@@ -1,3 +1,4 @@
+import type { NumberParameter } from "@/lib/engine/device";
 import { noteName, parseNote } from "@/lib/engine/pitch";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import type {
@@ -6,7 +7,11 @@ import type {
   ModelChange,
   Source,
 } from "@/models/model";
-import type { ChangeOrigin } from "@/models/parameter";
+import {
+  type ChangeOrigin,
+  positionOf,
+  valueAtPosition,
+} from "@/models/parameter";
 import {
   barsOf,
   beatsAt,
@@ -77,6 +82,8 @@ export interface SequenceSpec {
   length: number;
   /** For notes, the lowest and highest MIDI pitch; for points, the lowest and highest value. */
   range?: { max: number; min: number };
+  /** How points' values spread up a view, as their parameter's do: a cutoff on `"log"`. @default "linear" */
+  scale?: "db" | "linear" | "log";
   signature?: Signature;
   /** The grid an item starts on and lasts, in beats: 0.25 is a sixteenth. */
   step: number;
@@ -724,12 +731,26 @@ export interface EnvelopePoint {
 
 /** The points of a point sequence, as an envelope takes them: its time and its range, each from 0 to 1. */
 export function envelopeOf(sequence: Sequence): EnvelopePoint[] {
-  const { length, range = { max: 1, min: 0 } } = sequence.spec;
+  const { length } = sequence.spec;
+  const axis = axisOf(sequence);
   return sequence.get().map((item) => ({
     ...(item.curve === undefined ? {} : { curve: item.curve }),
     x: item.start / length,
-    y: ((item.value ?? range.min) - range.min) / (range.max - range.min || 1),
+    y: positionOf(axis, item.value ?? axis.min),
   }));
+}
+
+/** A point sequence's values as a parameter's travel: its range and its scale. */
+function axisOf(sequence: Sequence): NumberParameter {
+  const { range = { max: 1, min: 0 }, scale = "linear" } = sequence.spec;
+  return {
+    default: range.min,
+    id: sequence.id,
+    label: sequence.label,
+    max: range.max,
+    min: range.min,
+    scale,
+  };
 }
 
 /**
@@ -741,7 +762,8 @@ export function envelopeEdits(
   sequence: Sequence,
   points: readonly EnvelopePoint[]
 ): Edit[] {
-  const { length, range = { max: 1, min: 0 }, step } = sequence.spec;
+  const { length, step } = sequence.spec;
+  const axis = axisOf(sequence);
   const ids = sequence.get().map((item) => item.id);
   return itemEdits(
     sequence,
@@ -751,7 +773,7 @@ export function envelopeEdits(
       lane: "",
       length: 0,
       start: Math.round((point.x * length) / step) * step,
-      value: range.min + point.y * (range.max - range.min),
+      value: Number((valueAtPosition(axis, point.y) as number).toPrecision(6)),
     }))
   );
 }

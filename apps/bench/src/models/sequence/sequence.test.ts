@@ -288,4 +288,22 @@ describe("Sequence, as a piano roll and an envelope take it", () => {
       { id: "n3", start: "5.1.1", value: 20 },
     ]);
   });
+
+  it("spreads points up an envelope on their parameter's scale", () => {
+    const cutoff = createSequence(
+      {
+        id: "cutoff",
+        kind: "points",
+        label: "Cutoff automation",
+        length: 16,
+        range: { max: 20_000, min: 20 },
+        scale: "log",
+        step: 0.25,
+      },
+      { items: [{ id: "p", lane: "", length: 0, start: 0, value: 2000 }] }
+    );
+    expect(envelopeOf(cutoff)[0]?.y).toBeCloseTo(2 / 3, 6);
+    cutoff.edit(envelopeEdits(cutoff, [{ x: 0, y: 1 / 3 }]));
+    expect(cutoff.get()[0]?.value).toBe(200);
+  });
 });

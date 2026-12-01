@@ -7,6 +7,7 @@ export const AUTOMATION: SequenceSpec = {
   label: "Cutoff automation",
   length: 16,
   range: { max: 20_000, min: 20 },
+  scale: "log",
   step: 0.25,
 };
 

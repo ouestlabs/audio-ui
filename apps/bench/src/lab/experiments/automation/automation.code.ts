@@ -21,6 +21,7 @@ automation.guard((edits, details) => {
     label: "Cutoff automation",
     length: 16,
     range: { min: 20, max: 20_000 },
+    scale: "log",
     step: 0.25,
   }${confirm}
 );

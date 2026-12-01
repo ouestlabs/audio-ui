@@ -26,13 +26,13 @@ export const automation: Experiment = {
   ],
   examples: [
     {
-      description: "A point at bar 3, at 2 kHz.",
+      description: "A point at bar 2, at 2 kHz.",
       label: "Add a point",
       settings: working,
       steps: [
         {
           action: "add",
-          args: [{ at: "3.1", value: 2000 }],
+          args: [{ at: "2.1", value: 2000 }],
           ref: "Cutoff automation",
         },
       ],
