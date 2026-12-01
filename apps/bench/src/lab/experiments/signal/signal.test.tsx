@@ -76,8 +76,9 @@ describe("Signal, as audio-ui-meter on the bench", () => {
 describe("the Signal's code", () => {
   it("follows the settings", () => {
     expect(signal.code({})).toContain("source={master.source}");
+    expect(signal.code({})).toContain("createValueAxis");
     expect(signal.code({ web: true })).toContain(
-      'document.querySelector("audio-ui-meter").source = master.source;'
+      "meter.source = master.source;"
     );
   });
 });

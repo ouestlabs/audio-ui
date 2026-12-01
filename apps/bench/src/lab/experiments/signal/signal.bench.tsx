@@ -4,9 +4,16 @@ import type { MeterFrame } from "@/components/audio-ui/meter/core";
 import { createSource } from "@/components/audio-ui/primitive";
 import { getAgent } from "@/lab/agent/bridge";
 import type { BenchProps } from "@/lab/types";
+import { createValueAxis } from "@/models/plane";
 import { createSignal, readLevels, type Signal } from "@/models/signal";
 
 const STILL: MeterFrame = { levels: [-9, -14], peaks: [-6, -10] };
+
+/** The meter's range in dB: its marks are the value axis' graduations. */
+const RANGE = { max: 0, min: -60 };
+const MARKS = createValueAxis({ ...RANGE, unit: "dB" })
+  .ticks(190, 30)
+  .map((tick) => tick.value);
 
 /** The levels as `audio-ui-meter`, made in the browser only. */
 function WebViews({ master }: { master: Signal<MeterFrame> }) {
@@ -77,7 +84,13 @@ export function SignalBench({ settings }: BenchProps) {
   }
   return (
     <div className="h-48" data-agent-hidden>
-      <Meter aria-label={master.label} source={master.source} />
+      <Meter
+        aria-label={master.label}
+        marks={MARKS}
+        max={RANGE.max}
+        min={RANGE.min}
+        source={master.source}
+      />
     </div>
   );
 }
