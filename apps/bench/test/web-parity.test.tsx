@@ -74,14 +74,7 @@ function differences(react: Anatomy, web: Anatomy) {
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Automation: { onlyReact: [], onlyWeb: [] },
   Melody: {
-    onlyReact: [
-      "piano-roll-note-end",
-      "piano-roll-note-start",
-      "piano-roll-selection-span",
-      "piano-roll-strip",
-      "timeline",
-      "timeline-viewport",
-    ],
+    onlyReact: ["piano-roll-strip", "timeline", "timeline-viewport"],
     onlyWeb: [],
   },
   Parameter: { onlyReact: [], onlyWeb: [] },

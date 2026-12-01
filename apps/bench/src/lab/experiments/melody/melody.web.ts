@@ -75,9 +75,13 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
   }
   const keys = tag("audio-ui-piano-roll-keys", "", [side]);
   keys.setAttribute("aria-label", "Keys");
+  // The notes carry an edge on each side to resize them, as the React roll's do.
+  const notes = tag("audio-ui-piano-roll-notes");
+  notes.setAttribute("handles", "");
   const grid = tag("audio-ui-piano-roll-grid", "", [
     tag("audio-ui-piano-roll-rows"),
-    tag("audio-ui-piano-roll-notes"),
+    tag("audio-ui-piano-roll-selection-span"),
+    notes,
     tag("audio-ui-piano-roll-marquee"),
   ]);
   grid.setAttribute("aria-label", "Notes");
