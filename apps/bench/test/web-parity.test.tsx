@@ -95,15 +95,7 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
     ],
     onlyWeb: [],
   },
-  Parameter: {
-    onlyReact: [
-      "fader-thumb-inner",
-      "fader-thumb-mark",
-      "knob-body",
-      "knob-needle",
-    ],
-    onlyWeb: [],
-  },
+  Parameter: { onlyReact: [], onlyWeb: [] },
   Sequence: { onlyReact: [], onlyWeb: [] },
   Signal: {
     onlyReact: ["meter-mark", "meter-mark-label", "meter-mark-tick"],

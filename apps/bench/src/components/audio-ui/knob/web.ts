@@ -1,4 +1,5 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
+import { dress } from "@/components/audio-ui/dress";
 import {
   arcOf,
   DEFAULT_ARC_STROKE_WIDTH,
@@ -8,6 +9,7 @@ import {
   knob,
   viewOf,
 } from "./core";
+import { knobParts, knobSizes } from "./skin";
 
 /** A thumb's attributes that name its input instead, so they are read once. */
 const INPUT_NAMES = ["aria-describedby", "aria-label", "aria-labelledby"];
@@ -82,6 +84,68 @@ function writeText(part: Element, text: string) {
   }
 }
 
+/** An element of the anatomy, with the `data-slot` the knob's skin reads. */
+function piece(tag: string, slot?: string) {
+  const element = document.createElement(tag);
+  if (slot) {
+    element.setAttribute("data-slot", slot);
+  }
+  return element;
+}
+
+/** The needle, as the React knob draws it: a short line from the rim. */
+function needle() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("data-slot", "knob-needle");
+  svg.setAttribute("viewBox", "0 0 48 48");
+  const line = document.createElementNS(SVG, "line");
+  for (const [name, value] of Object.entries({
+    stroke: "currentColor",
+    "stroke-linecap": "round",
+    "stroke-width": "2.75",
+    x1: "24",
+    x2: "24",
+    y1: "11.53",
+    y2: "18.84",
+  })) {
+    line.setAttribute(name, value);
+  }
+  svg.appendChild(line);
+  return svg;
+}
+
+/**
+ * The anatomy of the React knob, for a knob written with none: the body, the
+ * arcs, the thumb with its needle, and the readout. The name goes on the
+ * thumb, the one control. A knob written with parts of its own is left alone.
+ */
+function compose(el: HTMLElement) {
+  if (el.childElementCount > 0) {
+    return;
+  }
+  const control = piece("audio-ui-knob-control");
+  const thumb = piece("audio-ui-knob-thumb");
+  for (const name of INPUT_NAMES) {
+    const value = el.getAttribute(name);
+    if (value !== null) {
+      thumb.setAttribute(name, value);
+      el.removeAttribute(name);
+    }
+  }
+  thumb.appendChild(needle());
+  control.append(
+    piece("div", "knob-body"),
+    piece("audio-ui-knob-track"),
+    piece("audio-ui-knob-indicator"),
+    thumb
+  );
+  el.appendChild(control);
+  if (el.getAttribute("value-label") !== "hidden") {
+    el.appendChild(piece("audio-ui-knob-value"));
+  }
+}
+
 /**
  * What React renders as children, the knob draws here: the arcs and the
  * value's text, from the state the primitive shows, on every change. The
@@ -126,8 +190,21 @@ function drawParts(
   };
   draw();
   queueMicrotask(draw);
+  // A knob written with no parts gets the React knob's, once its own parts have had their turn to bind.
+  const size = el.getAttribute("size") ?? "default";
+  const readout = el.getAttribute("value-label");
+  el.setAttribute("data-size", size);
+  if (readout !== "hidden") {
+    el.setAttribute("data-readout", readout ?? "auto");
+  }
+  queueMicrotask(() => {
+    compose(el);
+    draw();
+  });
+  const stop = dress(el, knobParts, knobSizes, size);
   const unsubscribe = instance.subscribe(draw);
   return () => {
+    stop();
     unsubscribe();
     for (const detach of editable.values()) {
       detach();

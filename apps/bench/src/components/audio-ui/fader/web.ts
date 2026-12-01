@@ -1,5 +1,7 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
+import { dress } from "@/components/audio-ui/dress";
 import { editableReadout, type FaderState, fader, viewOf } from "./core";
+import { faderParts, faderSizes } from "./skin";
 
 /** A thumb's attributes that name its input instead, so they are read once. */
 const INPUT_NAMES = ["aria-describedby", "aria-label", "aria-labelledby"];
@@ -40,6 +42,55 @@ function writeText(part: Element, text: string) {
   }
 }
 
+/** An element of the anatomy, with the `data-slot` the fader's skin reads. */
+function piece(tag: string, slot?: string, orientation?: string) {
+  const element = document.createElement(tag);
+  if (slot) {
+    element.setAttribute("data-slot", slot);
+  }
+  if (orientation) {
+    element.setAttribute("data-orientation", orientation);
+  }
+  return element;
+}
+
+/** The marks on the thumb, as the React fader draws them. */
+const THUMB_MARKS = 3;
+
+/**
+ * The anatomy of the React fader, for a fader written with none: the track
+ * and its fill, the thumb with its grip, and the readout on the thumb. The
+ * name goes on the thumb, the one control. A fader written with parts of its
+ * own is left alone.
+ */
+function compose(el: HTMLElement) {
+  if (el.childElementCount > 0) {
+    return;
+  }
+  const orientation = el.getAttribute("orientation") ?? "vertical";
+  const thumb = piece("audio-ui-fader-thumb");
+  for (const name of INPUT_NAMES) {
+    const value = el.getAttribute(name);
+    if (value !== null) {
+      thumb.setAttribute(name, value);
+      el.removeAttribute(name);
+    }
+  }
+  const grip = piece("div", "fader-thumb-inner", orientation);
+  for (let index = 0; index < THUMB_MARKS; index += 1) {
+    grip.appendChild(piece("div", "fader-thumb-mark", orientation));
+  }
+  thumb.appendChild(grip);
+  if (el.getAttribute("value-label") !== "hidden") {
+    thumb.appendChild(piece("audio-ui-fader-value"));
+  }
+  const track = piece("audio-ui-fader-track");
+  track.appendChild(piece("audio-ui-fader-indicator"));
+  const control = piece("audio-ui-fader-control");
+  control.append(track, thumb);
+  el.appendChild(control);
+}
+
 /**
  * What React renders as children, the fader draws here: the value's text,
  * on every change, and the field of an editable readout. The fader connects before its parts are parsed, so it
@@ -77,9 +128,21 @@ function drawValue(
     }
   };
   draw();
-  queueMicrotask(draw);
+  const size = el.getAttribute("size") ?? "default";
+  const readout = el.getAttribute("value-label");
+  el.setAttribute("data-size", size);
+  if (readout !== "hidden") {
+    el.setAttribute("data-readout", readout ?? "auto");
+  }
+  // A fader written with no parts gets the React fader's, once its own parts have had their turn to bind.
+  queueMicrotask(() => {
+    compose(el);
+    draw();
+  });
+  const stop = dress(el, faderParts, faderSizes, size);
   const unsubscribe = instance.subscribe(draw);
   return () => {
+    stop();
     unsubscribe();
     for (const detach of editable.values()) {
       detach();
