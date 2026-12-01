@@ -182,6 +182,30 @@ export function createModelAgent(
     return result.ok ? { committed, result } : { error: result.error };
   };
 
+  /** Runs a step that names no model on the page's bridge, into `done`; false when it failed. */
+  const onPage = async (
+    done: ActResult,
+    each: AgentStep,
+    index: number,
+    fail: (message: string) => false,
+    signal?: AbortSignal
+  ): Promise<boolean> => {
+    if (!page) {
+      const known = [...models.values()].map((one) => one.label);
+      return fail(
+        `No model "${each.ref}". Its models: ${known.join(", ") || "none"}.`
+      );
+    }
+    const result = await page.act({ steps: [each] }, { signal });
+    done.appeared.push(...result.appeared);
+    Object.assign(done.values, result.values);
+    done.open = result.open ?? done.open;
+    for (const one of result.steps) {
+      done.steps.push({ ...one, step: index });
+    }
+    return result.ok || fail(result.error?.message ?? "The step failed.");
+  };
+
   /** Runs one step, on a model or on the page, into `done`; false when it failed. */
   const runStep = async (
     done: ActResult,
@@ -189,27 +213,14 @@ export function createModelAgent(
     index: number,
     signal?: AbortSignal
   ): Promise<boolean> => {
-    const fail = (message: string) => {
+    const fail = (message: string): false => {
       done.ok = false;
       done.error = { message, step: index };
       return false;
     };
     const model = find(each.ref);
     if (!model) {
-      if (!page) {
-        const known = [...models.values()].map((one) => one.label);
-        return fail(
-          `No model "${each.ref}". Its models: ${known.join(", ") || "none"}.`
-        );
-      }
-      const result = await page.act({ steps: [each] }, { signal });
-      done.appeared.push(...result.appeared);
-      Object.assign(done.values, result.values);
-      done.open = result.open ?? done.open;
-      for (const one of result.steps) {
-        done.steps.push({ ...one, step: index });
-      }
-      return result.ok || fail(result.error?.message ?? "The step failed.");
+      return onPage(done, each, index, fail, signal);
     }
     const ran =
       each.action === "expect"
