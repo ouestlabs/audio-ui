@@ -7,7 +7,7 @@ import {
   PlotTraceArea,
 } from "@/components/audio-ui/plot";
 import { cn } from "@/lib/utils";
-import type { PlotSource } from "./plot/plot";
+import type { PlotSource } from "@/components/audio-ui/plot/core";
 
 type PlotFrameProps = Omit<
   ComponentProps<typeof Plot>,

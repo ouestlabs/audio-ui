@@ -1,5 +1,5 @@
 import type { RegistryItem } from "shadcn/schema";
-import { styledItems } from "../../items";
+import { styledItems, UI_SDK } from "../../items";
 import { HARDWARE_CSS } from "./skins/hardware-css.ts";
 import { NEU_CSS } from "./skins/neu-css.ts";
 
@@ -1193,7 +1193,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["mixer"],
-    dependencies: ["@ui-sdk/core"],
+    dependencies: [`@ui-sdk/core@${UI_SDK}`],
     description:
       "The mixer of an arrangement, controlled: a channel for each track and return, then the main track. Each has its pan, its sends, its fader, its meter and its peak, and Solo, Mute and an Arm light; the main track reads its loudness in LUFS and stays in sight at the right while the channels scroll, and a channel moves by its name. Every change is a command of the arrangement.",
     files: [

@@ -21,7 +21,7 @@ import {
   type KnobPrimitiveOptions,
   type KnobPublicState,
   knob,
-} from "./knob";
+} from "./core";
 
 const noop = () => undefined;
 

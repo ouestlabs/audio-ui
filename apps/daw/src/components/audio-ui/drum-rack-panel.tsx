@@ -45,7 +45,7 @@ import {
   type RackMapping,
 } from "@/lib/arrangement";
 import { cn } from "@/lib/utils";
-import type { PadOnDetails } from "./pad/pad";
+import type { PadOnDetails } from "@/components/audio-ui/pad/core";
 import { pitchName } from "@/components/audio-ui/pitch";
 import { UploadIcon, XIcon, CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 

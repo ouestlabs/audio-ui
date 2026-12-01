@@ -7,7 +7,7 @@ import {
 } from "react";
 import { dbToGain, gainToDb } from "@/lib/engine/analysis";
 import { formatTime } from "@/lib/engine/format";
-import type { ClipChangeDetails } from "./timeline/timeline";
+import type { ClipChangeDetails } from "@/components/audio-ui/timeline/core";
 import {
   TimelineClip,
   TimelineClipFadeHandle,

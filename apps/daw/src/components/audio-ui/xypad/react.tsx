@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { type XYPadPublicState, xypad } from "./xypad";
+import { type XYPadPublicState, xypad } from "./core";
 
 const noop = () => undefined;
 

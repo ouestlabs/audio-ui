@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { sequencer, type VelocityState } from "./sequencer";
+import { sequencer, type VelocityState } from "./core";
 
 const noop = () => undefined;
 

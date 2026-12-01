@@ -1,5 +1,5 @@
 import { createParts } from "@ui-sdk/react/primitive";
-import { pad } from "./pad";
+import { pad } from "./core";
 
 /** Which element each part is. */
 const parts = createParts(pad, { item: "button", root: "div" });

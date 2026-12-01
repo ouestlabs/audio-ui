@@ -23,7 +23,7 @@ import {
   sliceOf,
 } from "@/components/audio-ui/devices/sampler/device";
 import { cn } from "@/lib/utils";
-import type { PadOnDetails } from "../../pad/pad";
+import type { PadOnDetails } from "@/components/audio-ui/pad/core";
 
 /** What the title bar holds: the sample, a list. */
 const HEADER_CONTROLS = ["sample"] as const;

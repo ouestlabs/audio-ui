@@ -300,11 +300,11 @@ export function libModuleItems(): RegistryItem[] {
 }
 
 /**
- * The kernel's version, in every item that imports it. `latest` on npm is
- * an older beta than the one the primitives are written for, so a bare name
- * would install the wrong one.
+ * The kernel's version, in every item that imports it: the one the site is
+ * built and tested with. A bare name would install whatever npm's `latest` is
+ * that day. `test/ui-sdk-version.test.ts` keeps it with the site's.
  */
-const UI_SDK = "0.1.0-beta.14";
+export const UI_SDK = "0.1.0-beta.17";
 
 /** The frameworks a primitive is rendered in, with the files each one installs. */
 export interface PrimitiveFramework {

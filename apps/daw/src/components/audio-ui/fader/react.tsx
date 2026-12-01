@@ -12,8 +12,8 @@ import {
   useRef,
   useState,
 } from "react";
-import type { FaderPublicState } from "./fader";
-import { fader } from "./fader";
+import type { FaderPublicState } from "./core";
+import { fader } from "./core";
 
 const noop = () => undefined;
 

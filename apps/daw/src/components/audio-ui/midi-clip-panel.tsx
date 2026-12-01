@@ -29,7 +29,7 @@ import { type KeyNote, rollScale, type Scale } from "@/lib/engine/pitch";
 import type {
   RollNoteOffDetails,
   RollNoteOnDetails,
-} from "./piano-roll/piano-roll";
+} from "@/components/audio-ui/piano-roll/core";
 import {
   ClipBox,
   type ClipMeter,
