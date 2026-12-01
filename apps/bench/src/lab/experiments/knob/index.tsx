@@ -56,15 +56,6 @@ export const knob: Experiment = {
       ],
     },
     {
-      description: "Two knobs in one call.",
-      label: "Set both knobs",
-      settings: working,
-      steps: [
-        { action: "setValue", args: [5000], ref: "Cutoff" },
-        { action: "setValue", args: [80], ref: "Resonance" },
-      ],
-    },
-    {
       description: "Refused, with the bounds.",
       label: "Out of range",
       settings: working,
@@ -89,8 +80,8 @@ export const knob: Experiment = {
       steps: [{ action: "setValue", args: [440], ref: "Cutoff" }],
     },
     {
-      description: "Lists the knobs with their bounds.",
-      label: "Read the knobs",
+      description: "Lists the knob with its bounds.",
+      label: "Read the knob",
       query: { kind: "knob" },
     },
     {

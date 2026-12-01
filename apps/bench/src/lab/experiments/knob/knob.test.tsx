@@ -55,7 +55,6 @@ describe("Knob, as an agent sees it", () => {
     expect(entries.map((entry) => entry.label).toSorted()).toStrictEqual([
       "Cutoff",
       "Last change",
-      "Resonance",
     ]);
   });
 
@@ -128,7 +127,7 @@ describe("Knob, as an agent sees it", () => {
     const refs = ACTING.flatMap((example) =>
       example.steps.map((step) => step.ref)
     );
-    expect(new Set(refs)).toStrictEqual(new Set(["Cutoff", "Resonance"]));
+    expect(new Set(refs)).toStrictEqual(new Set(["Cutoff"]));
   });
 
   it.each(ACTING.map((example) => [example.label, example] as const))(
@@ -145,7 +144,7 @@ describe("Knob, as an agent sees it", () => {
     const knobs = await agent.query({ kind: "knob" });
     expect(
       "error" in knobs ? [] : knobs.map((entry) => entry.label)
-    ).toStrictEqual(["Cutoff", "Resonance"]);
+    ).toStrictEqual(["Cutoff"]);
     const told = await agent.query({ text: "Last change" });
     expect("error" in told ? "" : told[0]?.value).toBe("Nothing yet");
     await act(async () => {
