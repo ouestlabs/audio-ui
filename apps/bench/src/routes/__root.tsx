@@ -5,13 +5,16 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { prepareAnnouncements } from "@ui-sdk/core";
-import { ThemeProvider } from "next-themes";
 import { type ReactNode, useEffect } from "react";
 import { SiteError, SiteNotFound } from "@/components/site-fallback";
+import { Preferences } from "@/components/ui/preferences";
+import { colorScheme } from "@/lib/site/color-scheme";
 import { focusTitle } from "@/lib/site/focus-title";
 import { PLATFORM_SCRIPT } from "@/lib/site/platform";
 import { SITE_NAME } from "@/lib/site/site-name";
 import appCss from "../styles/globals.css?url";
+
+const SITE_PREFERENCES = [colorScheme];
 
 export const Route = createRootRoute({
   errorComponent: SiteError,
@@ -52,20 +55,16 @@ function RootDocument({ children }: { children: ReactNode }) {
     prepareAnnouncements(document);
   }, []);
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      data-color-scheme={colorScheme.initialState.value}
+      lang="en"
+      suppressHydrationWarning
+    >
       <head>
         <HeadContent />
       </head>
       <body className="antialiased">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          disableTransitionOnChange
-          enableColorScheme
-          enableSystem
-        >
-          {children}
-        </ThemeProvider>
+        <Preferences preferences={SITE_PREFERENCES}>{children}</Preferences>
         <Scripts />
       </body>
     </html>

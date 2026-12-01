@@ -1,32 +1,34 @@
 import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
+import { cx } from "@/lib/cx";
 
-import { cn } from "@/lib/utils";
+const textareaVariants = cva(
+  "w-full min-w-0 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-2.5 text-base transition-colors placeholder:text-foreground/60 md:text-sm outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:inset-ring-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-invalid:inset-ring-destructive data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50",
+  {
+    defaultVariants: { variant: "default" },
+    variants: {
+      variant: {
+        default: "field-sizing-content h-auto max-h-48 min-h-16 py-2",
+        overlay:
+          "field-sizing-fixed h-full resize-none overflow-hidden rounded-none border-0 inset-ring-0 text-transparent caret-foreground selection:bg-primary/15 selection:text-transparent focus-visible:ring-1 focus-visible:ring-inset md:text-xs bg-transparent",
+      },
+    },
+  }
+);
 
-// A number or a list is a valid value of a native textarea: ui-sdk's holds text.
-const text = (value: string | number | readonly string[] | undefined) =>
-  Array.isArray(value) ? value.join(",") : value?.toString();
-
-function Textarea({
+const Textarea = ({
   className,
-  defaultValue,
-  value,
+  variant,
   ...props
-}: Omit<ComponentProps<typeof TextareaPrimitive>, "defaultValue" | "value"> & {
-  defaultValue?: string | number | readonly string[];
-  value?: string | number | readonly string[];
-}) {
-  return (
-    <TextareaPrimitive
-      className={cn(
-        "border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 rounded-lg border bg-transparent px-2.5 py-2 text-base transition-colors focus-visible:ring-3 aria-invalid:ring-3 md:text-sm flex field-sizing-content min-h-16 w-full outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-        className
-      )}
-      defaultValue={text(defaultValue)}
-      value={text(value)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof TextareaPrimitive> &
+  VariantProps<typeof textareaVariants>) => (
+  <TextareaPrimitive
+    autoResize={variant !== "overlay"}
+    className={cx(textareaVariants({ variant }), className)}
+    {...props}
+  />
+);
 
-export { Textarea };
+export { Textarea, textareaVariants };

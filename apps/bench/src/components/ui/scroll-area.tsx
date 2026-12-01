@@ -1,50 +1,102 @@
+import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
 import {
+  ScrollAreaContent as ScrollAreaContentPrimitive,
+  ScrollAreaCorner as ScrollAreaCornerPrimitive,
+  ScrollArea as ScrollAreaPrimitive,
+  ScrollAreaScrollbar as ScrollAreaScrollbarPrimitive,
+  ScrollAreaScrollToEnd as ScrollAreaScrollToEndPrimitive,
+  ScrollAreaThumb as ScrollAreaThumbPrimitive,
+  ScrollAreaViewport as ScrollAreaViewportPrimitive,
+} from "@ui-sdk/react/scroll-area";
+import type { ComponentProps } from "react";
+import { cx } from "@/lib/cx";
+
+const ScrollArea = ({
+  className,
+  ...props
+}: ComponentProps<typeof ScrollAreaPrimitive>) => (
+  <ScrollAreaPrimitive
+    className={cx("relative overflow-hidden", className)}
+    {...props}
+  />
+);
+
+const ScrollAreaViewport = ({
+  className,
+  ...props
+}: ComponentProps<typeof ScrollAreaViewportPrimitive>) => (
+  <ScrollAreaViewportPrimitive
+    className={cx(
+      "relative size-full rounded-[inherit] outline-none focus-visible:inset-ring focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50",
+      className
+    )}
+    {...props}
+  />
+);
+
+const ScrollAreaContent = ({
+  className,
+  ...props
+}: ComponentProps<typeof ScrollAreaContentPrimitive>) => (
+  <ScrollAreaContentPrimitive className={cx("", className)} {...props} />
+);
+
+const ScrollAreaScrollbar = ({
+  className,
+  ...props
+}: ComponentProps<typeof ScrollAreaScrollbarPrimitive>) => (
+  <ScrollAreaScrollbarPrimitive
+    className={cx(
+      "flex touch-none p-px opacity-0 transition-opacity select-none data-visible:opacity-100 data-[orientation=horizontal]:h-2.5 data-[orientation=horizontal]:flex-col data-[orientation=vertical]:w-2.5",
+      className
+    )}
+    {...props}
+  />
+);
+
+const ScrollAreaThumb = ({
+  className,
+  ...props
+}: ComponentProps<typeof ScrollAreaThumbPrimitive>) => (
+  <ScrollAreaThumbPrimitive
+    className={cx("relative flex-1 rounded-none bg-foreground/45", className)}
+    {...props}
+  />
+);
+
+const ScrollAreaCorner = ({
+  className,
+  ...props
+}: ComponentProps<typeof ScrollAreaCornerPrimitive>) => (
+  <ScrollAreaCornerPrimitive className={cx("", className)} {...props} />
+);
+
+// Left alone, an agent can't press a `ScrollAreaScrollToEnd`: vercel-labs/ui#1655.
+const ScrollAreaScrollToEnd = ({
+  className,
+  ...props
+}: ComponentProps<typeof ScrollAreaScrollToEndPrimitive>) => (
+  <ButtonPrimitive
+    render={
+      <ScrollAreaScrollToEndPrimitive
+        className={cx(
+          "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-border bg-background px-2.5 text-sm font-medium transition-[color,background-color,box-shadow] ease-out select-none motion-reduce:transition-none hover:bg-muted aria-expanded:bg-muted dark:inset-ring-input dark:focus-visible:inset-ring-foreground/50 outline-none focus-visible:inset-ring focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+          className
+        )}
+        {...props}
+      />
+    }
+  />
+);
+
+export { createScrollAreaController } from "@ui-sdk/react/scroll-area";
+
+export {
+  ScrollArea,
   ScrollAreaContent,
   ScrollAreaCorner,
-  ScrollArea as ScrollAreaPrimitive,
   ScrollAreaScrollbar,
+  ScrollAreaScrollToEnd,
   ScrollAreaThumb,
   ScrollAreaViewport,
-} from "@ui-sdk/react/scroll-area";
-import type { ComponentProps, ReactNode } from "react";
-
-import { cn } from "@/lib/utils";
-
-function ScrollArea({
-  className,
-  children,
-  ...props
-}: Omit<ComponentProps<typeof ScrollAreaPrimitive>, "children"> & {
-  children?: ReactNode;
-}) {
-  return (
-    <ScrollAreaPrimitive className={cn("relative", className)} {...props}>
-      <ScrollAreaViewport className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
-        <ScrollAreaContent>{children}</ScrollAreaContent>
-      </ScrollAreaViewport>
-      <ScrollBar />
-      <ScrollAreaCorner />
-    </ScrollAreaPrimitive>
-  );
-}
-
-function ScrollBar({
-  className,
-  orientation = "vertical",
-  ...props
-}: Omit<ComponentProps<typeof ScrollAreaScrollbar>, "children">) {
-  return (
-    <ScrollAreaScrollbar
-      className={cn(
-        "data-[orientation=horizontal]:h-2.5 data-[orientation=horizontal]:flex-col data-[orientation=horizontal]:border-t data-[orientation=horizontal]:border-t-transparent data-[orientation=vertical]:h-full data-[orientation=vertical]:w-2.5 data-[orientation=vertical]:border-l data-[orientation=vertical]:border-l-transparent flex touch-none p-px transition-colors select-none",
-        className
-      )}
-      orientation={orientation}
-      {...props}
-    >
-      <ScrollAreaThumb className="rounded-full relative flex-1 bg-border" />
-    </ScrollAreaScrollbar>
-  );
-}
-
-export { ScrollArea, ScrollBar };
+};

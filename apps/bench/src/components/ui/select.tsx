@@ -1,180 +1,283 @@
+import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import {
-  type ListData,
+  SelectArrow as SelectArrowPrimitive,
+  SelectClear as SelectClearPrimitive,
   SelectContent as SelectContentPrimitive,
-  SelectGroupLabel,
+  SelectEmpty as SelectEmptyPrimitive,
+  SelectGroupLabel as SelectGroupLabelPrimitive,
   SelectGroup as SelectGroupPrimitive,
-  SelectItemIndicator,
+  SelectInput as SelectInputPrimitive,
+  SelectItemIcon as SelectItemIconPrimitive,
+  SelectItemIndicator as SelectItemIndicatorPrimitive,
   SelectItem as SelectItemPrimitive,
+  SelectItems as SelectItemsPrimitive,
+  SelectItemText as SelectItemTextPrimitive,
+  SelectLabel as SelectLabelPrimitive,
+  SelectList as SelectListPrimitive,
   Select as SelectPrimitive,
-  type SelectProps,
+  SelectSelectAll as SelectSelectAllPrimitive,
   SelectSeparator as SelectSeparatorPrimitive,
+  SelectStatus as SelectStatusPrimitive,
   SelectTrigger as SelectTriggerPrimitive,
+  SelectValueIcon as SelectValueIconPrimitive,
   SelectValue as SelectValuePrimitive,
 } from "@ui-sdk/react/select";
-import {
-  Children,
-  type ComponentProps,
-  isValidElement,
-  type ReactNode,
-} from "react";
-import { cn } from "@/lib/utils";
-import { usePopupContainer } from "@/hooks/use-popup-container";
-import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
+import type { ComponentProps } from "react";
+import { cx } from "@/lib/cx";
 
-// ui-sdk types `items` as a mutable list, the shared sources hold theirs as `as const`.
-function Select<T = string>({
-  container,
-  items,
-  ...props
-}: Omit<SelectProps<T, false>, "items"> & {
-  items?: ListData<T> | readonly unknown[];
-}) {
-  const popups = usePopupContainer();
-  return (
-    <SelectPrimitive<T>
-      {...(props as SelectProps<T, false>)}
-      container={container ?? popups}
-      items={items as ListData<T> | undefined}
-    />
-  );
-}
-
-// A group without a label only wraps its items in the shadcn API, and ui-sdk misplaces the selected item over the trigger inside any group.
-function SelectGroup({
-  children,
+const SelectLabel = ({
   className,
   ...props
-}: Omit<ComponentProps<typeof SelectGroupPrimitive>, "children"> & {
-  children?: ReactNode;
-}) {
-  const labelled = Children.toArray(children).some(
-    (child) => isValidElement(child) && child.type === SelectLabel
-  );
-  if (!labelled) {
-    return children;
-  }
-  return (
-    <SelectGroupPrimitive className={cn("scroll-my-1", className)} {...props}>
-      {children}
-    </SelectGroupPrimitive>
-  );
-}
+}: ComponentProps<typeof SelectLabelPrimitive>) => (
+  <SelectLabelPrimitive
+    className={cx(
+      "flex items-center gap-2 text-sm leading-none font-medium select-none data-disabled:opacity-50",
+      className
+    )}
+    {...props}
+  />
+);
 
-function SelectValue({
-  className,
-  ...props
-}: ComponentProps<typeof SelectValuePrimitive>) {
-  return (
-    <SelectValuePrimitive
-      className={cn("flex flex-1 text-left", className)}
-      data-slot="select-value"
-      {...props}
-    />
-  );
-}
-
-function SelectTrigger({
-  className,
-  size = "default",
-  children,
-  ...props
-}: Omit<ComponentProps<typeof SelectTriggerPrimitive>, "children"> & {
-  children?: ReactNode;
-  size?: "sm" | "default";
-}) {
-  return (
-    <SelectTriggerPrimitive
-      className={cn(
-        "border-input data-placeholder:text-muted-foreground dark:bg-input/30 dark:hover:bg-input/50 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 gap-1.5 rounded-lg border bg-transparent py-2 pr-2 pl-2.5 text-sm transition-colors select-none focus-visible:ring-3 aria-invalid:ring-3 data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:flex *:data-[slot=select-value]:gap-1.5 [&_svg:not([class*='size-'])]:size-4 flex w-fit items-center justify-between whitespace-nowrap outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        className
-      )}
-      data-size={size}
-      {...props}
-    >
-      {children}
-      <CaretDownIcon className="text-muted-foreground size-4 pointer-events-none" />
-    </SelectTriggerPrimitive>
-  );
-}
-
-function SelectContent({
-  className,
-  side = "bottom",
-  sideOffset = 4,
-  align = "center",
-  // Items go straight in SelectContent: inside a SelectGroup, ui-sdk misplaces the selected item over the trigger.
-  alignItemWithTrigger = true,
-  ...props
-}: ComponentProps<typeof SelectContentPrimitive>) {
-  return (
-    <SelectContentPrimitive
-      align={align}
-      alignItemWithTrigger={alignItemWithTrigger}
-      className={cn(
-        "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 min-w-36 rounded-lg shadow-md ring-1 duration-100 data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2 animate-none! relative bg-popover/70 backdrop-blur-2xl backdrop-saturate-150 **:data-[slot$=-item]:focus:bg-foreground/10 **:data-[slot$=-item]:data-highlighted:bg-foreground/10 **:data-[slot$=-item]:focus:text-foreground **:data-[slot$=-item]:data-highlighted:text-foreground **:data-[slot$=-separator]:bg-foreground/5 **:data-[slot$=-trigger]:focus:bg-foreground/10 **:data-[slot$=-trigger]:focus:text-foreground **:data-[slot$=-trigger]:aria-expanded:text-foreground **:data-[slot$=-trigger]:aria-expanded:bg-foreground/10! **:data-[variant=destructive]:focus:bg-foreground/10! **:data-[variant=destructive]:text-accent-foreground! **:data-[variant=destructive]:**:text-accent-foreground! relative p-1 isolate z-50 max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto data-[align-trigger=true]:animate-none",
-        className
-      )}
-      data-align-trigger={alignItemWithTrigger}
-      side={side}
-      sideOffset={sideOffset}
-      {...props}
-    />
-  );
-}
-
-function SelectLabel({
-  className,
-  ...props
-}: ComponentProps<typeof SelectGroupLabel>) {
-  return (
-    <SelectGroupLabel className={cn("text-muted-foreground px-1.5 py-1 text-xs", className)} {...props} />
-  );
-}
-
-function SelectItem({
+const SelectTrigger = ({
   className,
   children,
   ...props
-}: Omit<ComponentProps<typeof SelectItemPrimitive>, "children"> & {
-  children?: ReactNode;
-}) {
-  return (
-    <SelectItemPrimitive
-      className={cn(
-        "focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 relative flex w-full cursor-default items-center outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        className
-      )}
-      {...props}
-    >
-      <span className="flex flex-1 gap-2 shrink-0 whitespace-nowrap">
+}: ComponentProps<typeof SelectTriggerPrimitive>) => (
+  <SelectTriggerPrimitive
+    className={
+      props.render
+        ? className
+        : cx(
+            "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-2.5 text-sm transition-[color,background-color,border-color,box-shadow,opacity,translate,scale] select-none hover:bg-muted aria-expanded:bg-muted dark:inset-ring-input outline-none focus-visible:inset-ring-foreground/50 dark:focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 w-fit min-w-36 justify-between font-normal data-placeholder:text-foreground/60",
+            className
+          )
+    }
+    {...props}
+  >
+    {typeof children === "function" ? (
+      children
+    ) : (
+      <>
         {children}
-      </span>
-      <SelectItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-        <CheckIcon className="pointer-events-none" />
-      </SelectItemIndicator>
-    </SelectItemPrimitive>
-  );
-}
+        <CaretDownIcon aria-hidden className="text-muted-foreground" />
+      </>
+    )}
+  </SelectTriggerPrimitive>
+);
 
-function SelectSeparator({
+const SelectValue = ({
   className,
   ...props
-}: ComponentProps<typeof SelectSeparatorPrimitive>) {
-  return (
-    <SelectSeparatorPrimitive
-      className={cn("bg-border -mx-1 my-1 h-px pointer-events-none", className)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof SelectValuePrimitive>) => (
+  <SelectValuePrimitive className={cx("truncate", className)} {...props} />
+);
+
+const SelectValueIcon = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectValueIconPrimitive>) => (
+  <SelectValueIconPrimitive className={cx("", className)} {...props} />
+);
+
+const SelectClear = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectClearPrimitive>) => (
+  <SelectClearPrimitive
+    className={cx(
+      "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      className
+    )}
+    {...props}
+  />
+);
+
+const SelectArrow = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectArrowPrimitive>) => (
+  <SelectArrowPrimitive
+    className={cx("size-2 rotate-45 bg-popover", className)}
+    {...props}
+  />
+);
+
+const SelectInput = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectInputPrimitive>) => (
+  <SelectInputPrimitive
+    className={cx(
+      "h-8 w-full min-w-0 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-2.5 py-1 text-base transition-colors placeholder:text-foreground/60 md:text-sm outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:inset-ring-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-invalid:inset-ring-destructive data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50",
+      className
+    )}
+    {...props}
+  />
+);
+
+const SelectList = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectListPrimitive>) => (
+  <SelectListPrimitive className={cx("flex flex-col", className)} {...props} />
+);
+
+const SelectItem = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectItemPrimitive>) => (
+  <SelectItemPrimitive
+    className={cx(
+      "relative flex w-full cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm in-data-[presentation=sheet]:min-h-11 in-data-[presentation=sheet]:px-3 outline-none select-none data-highlighted:bg-foreground/10 data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 pe-8",
+      className
+    )}
+    {...props}
+  />
+);
+
+const SelectItemIndicator = ({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof SelectItemIndicatorPrimitive>) => (
+  <SelectItemIndicatorPrimitive
+    className={cx(
+      "absolute inset-e-2 flex size-4 items-center justify-center",
+      className
+    )}
+    {...props}
+  >
+    {children ?? <CheckIcon aria-hidden />}
+  </SelectItemIndicatorPrimitive>
+);
+
+const SelectItemIcon = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectItemIconPrimitive>) => (
+  <SelectItemIconPrimitive
+    className={cx("text-muted-foreground", className)}
+    {...props}
+  />
+);
+
+const SelectItemText = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectItemTextPrimitive>) => (
+  <SelectItemTextPrimitive className={cx("truncate", className)} {...props} />
+);
+
+const SelectSelectAll = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectSelectAllPrimitive>) => (
+  <SelectSelectAllPrimitive
+    className={cx(
+      "relative flex w-full cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-none select-none data-highlighted:bg-foreground/10 data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 pe-8",
+      className
+    )}
+    {...props}
+  />
+);
+
+const SelectGroup = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectGroupPrimitive>) => (
+  <SelectGroupPrimitive className={cx("", className)} {...props} />
+);
+
+const SelectGroupLabel = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectGroupLabelPrimitive>) => (
+  <SelectGroupLabelPrimitive
+    className={cx(
+      "px-1.5 py-1 text-xs font-medium text-muted-foreground",
+      className
+    )}
+    {...props}
+  />
+);
+
+const SelectSeparator = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectSeparatorPrimitive>) => (
+  <SelectSeparatorPrimitive
+    className={cx("-mx-1 my-1 h-px bg-border", className)}
+    {...props}
+  />
+);
+
+const SelectEmpty = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectEmptyPrimitive>) => (
+  <SelectEmptyPrimitive
+    className={cx(
+      "py-6 text-center text-sm text-muted-foreground empty:hidden",
+      className
+    )}
+    {...props}
+  />
+);
+
+const SelectStatus = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectStatusPrimitive>) => (
+  <SelectStatusPrimitive
+    className={cx(
+      "px-1.5 py-1 text-xs font-medium text-muted-foreground empty:hidden",
+      className
+    )}
+    {...props}
+  />
+);
+
+const Select = <T = string, Multiple extends boolean | undefined = false>(
+  props: ComponentProps<typeof SelectPrimitive<T, Multiple>>
+) => <SelectPrimitive<T, Multiple> presentation="auto" {...props} />;
+
+const SelectItems = (props: ComponentProps<typeof SelectItemsPrimitive>) => (
+  <SelectItemsPrimitive {...props} />
+);
+
+const SelectContent = ({
+  className,
+  ...props
+}: ComponentProps<typeof SelectContentPrimitive>) => (
+  <SelectContentPrimitive
+    className={cx(
+      "origin-(--transform-origin) dark isolate rounded-lg border-0 inset-ring-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto scrollbar-none overscroll-contain p-1 data-[presentation=sheet]:w-full data-[presentation=sheet]:max-w-lg data-[presentation=sheet]:mx-auto data-[presentation=sheet]:bg-popover data-[presentation=sheet]:p-2 data-[presentation=sheet]:pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+      className
+    )}
+    {...props}
+  />
+);
 
 export {
   Select,
+  SelectArrow,
+  SelectClear,
   SelectContent,
+  SelectEmpty,
   SelectGroup,
+  SelectGroupLabel,
+  SelectInput,
   SelectItem,
+  SelectItemIcon,
+  SelectItemIndicator,
+  SelectItems,
+  SelectItemText,
   SelectLabel,
+  SelectList,
+  SelectSelectAll,
   SelectSeparator,
+  SelectStatus,
   SelectTrigger,
   SelectValue,
+  SelectValueIcon,
 };

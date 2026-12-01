@@ -1,200 +1,178 @@
 import {
   CommandEmpty as CommandEmptyPrimitive,
-  CommandGroupLabel,
+  CommandGroupLabel as CommandGroupLabelPrimitive,
   CommandGroup as CommandGroupPrimitive,
   CommandInput as CommandInputPrimitive,
+  CommandItemIcon as CommandItemIconPrimitive,
   CommandItem as CommandItemPrimitive,
+  CommandItems as CommandItemsPrimitive,
+  CommandItemText as CommandItemTextPrimitive,
   CommandList as CommandListPrimitive,
+  CommandPage as CommandPagePrimitive,
   Command as CommandPrimitive,
   CommandSeparator as CommandSeparatorPrimitive,
   CommandShortcut as CommandShortcutPrimitive,
+  CommandStatus as CommandStatusPrimitive,
 } from "@ui-sdk/react/command";
-import type { ComponentProps, ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  InputGroup,
-  InputGroupAddon,
-} from "@/components/ui/input-group";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import type { ComponentProps } from "react";
+import { cx } from "@/lib/cx";
 
-function Command({
+const Command = ({
   className,
   ...props
-}: ComponentProps<typeof CommandPrimitive>) {
-  return (
-    <CommandPrimitive
-      className={cn(
-        "bg-popover text-popover-foreground rounded-xl! p-1 flex size-full flex-col overflow-hidden",
-        className
-      )}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof CommandPrimitive>) => (
+  <CommandPrimitive
+    className={cx(
+      "flex w-full flex-col overflow-hidden rounded-xl p-1 border-0 inset-ring-0 bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10 outline-none",
+      className
+    )}
+    {...props}
+  />
+);
 
-function CommandDialog({
-  title = "Command Palette",
-  description = "Search for a command to run...",
-  children,
-  className,
-  showCloseButton = false,
-  ...props
-}: Omit<ComponentProps<typeof Dialog>, "children"> & {
-  title?: string;
-  description?: string;
-  className?: string;
-  showCloseButton?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
-      <DialogContent
-        className={cn(
-          "rounded-xl! top-1/3 translate-y-0 overflow-hidden p-0",
-          className
-        )}
-        showCloseButton={showCloseButton}
-      >
-        {children}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CommandInput({
+const CommandInput = ({
   className,
   ...props
-}: ComponentProps<typeof CommandInputPrimitive>) {
-  return (
-    <div className="p-1 pb-0" data-slot="command-input-wrapper">
-      <InputGroup className="bg-input/30 border-input/30 h-8! rounded-lg! shadow-none! *:data-[slot=input-group-addon]:pl-2!">
-        <CommandInputPrimitive
-          className={cn(
-            "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
-            className
-          )}
-          {...props}
-        />
-        <InputGroupAddon>
-          <MagnifyingGlassIcon className="size-4 shrink-0 opacity-50" />
-        </InputGroupAddon>
-      </InputGroup>
-    </div>
-  );
-}
+}: ComponentProps<typeof CommandInputPrimitive>) => (
+  <CommandInputPrimitive
+    className={cx(
+      "h-8 w-full min-w-0 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-2.5 py-1 text-base transition-colors placeholder:text-foreground/60 md:text-sm outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:inset-ring-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-invalid:inset-ring-destructive data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50",
+      className
+    )}
+    {...props}
+  />
+);
 
-function CommandList({
+const CommandItem = ({
   className,
   ...props
-}: ComponentProps<typeof CommandListPrimitive>) {
-  return (
-    <CommandListPrimitive
-      className={cn(
-        "no-scrollbar max-h-72 scroll-py-1 outline-none overflow-x-hidden overflow-y-auto",
-        className
-      )}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof CommandItemPrimitive>) => (
+  <CommandItemPrimitive
+    className={cx(
+      "relative flex w-full cursor-default items-center gap-1.5 rounded-md px-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 py-1.5",
+      className
+    )}
+    {...props}
+  />
+);
 
-function CommandEmpty({
+const CommandItemIcon = ({
   className,
   ...props
-}: ComponentProps<typeof CommandEmptyPrimitive>) {
-  return (
-    <CommandEmptyPrimitive
-      className={cn("py-6 text-center text-sm not-data-empty:py-0", className)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof CommandItemIconPrimitive>) => (
+  <CommandItemIconPrimitive
+    className={cx("text-muted-foreground", className)}
+    {...props}
+  />
+);
 
-// The `heading` of a group is its label, as in the shadcn API.
-function CommandGroup({
-  className,
-  heading,
-  children,
-  ...props
-}: Omit<ComponentProps<typeof CommandGroupPrimitive>, "children"> & {
-  children?: ReactNode;
-  heading?: ReactNode;
-}) {
-  return (
-    <CommandGroupPrimitive
-      className={cn(
-        "text-foreground **:[[cmdk-group-heading]]:text-muted-foreground overflow-hidden p-1 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:data-[slot=command-group-label]:px-2 **:data-[slot=command-group-label]:py-1.5 **:data-[slot=command-group-label]:font-medium **:data-[slot=command-group-label]:text-muted-foreground **:data-[slot=command-group-label]:text-xs",
-        className
-      )}
-      {...props}
-    >
-      {heading ? <CommandGroupLabel>{heading}</CommandGroupLabel> : null}
-      {children}
-    </CommandGroupPrimitive>
-  );
-}
-
-function CommandSeparator({
+const CommandItemText = ({
   className,
   ...props
-}: ComponentProps<typeof CommandSeparatorPrimitive>) {
-  return (
-    <CommandSeparatorPrimitive
-      className={cn("bg-border -mx-1 h-px", className)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof CommandItemTextPrimitive>) => (
+  <CommandItemTextPrimitive className={cx("truncate", className)} {...props} />
+);
 
-function CommandItem({
+const CommandShortcut = ({
   className,
   ...props
-}: ComponentProps<typeof CommandItemPrimitive>) {
-  return (
-    <CommandItemPrimitive
-      className={cn(
-        "data-selected:bg-muted data-selected:text-foreground data-selected:*:[svg]:text-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none in-data-[slot=dialog-content]:rounded-lg! [&_svg:not([class*='size-'])]:size-4 group/command-item data-highlighted:bg-muted data-highlighted:text-foreground data-highlighted:*:[svg]:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        className
-      )}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof CommandShortcutPrimitive>) => (
+  <CommandShortcutPrimitive
+    className={cx(
+      "ms-auto ps-4 text-xs tracking-widest text-muted-foreground",
+      className
+    )}
+    {...props}
+  />
+);
 
-function CommandShortcut({
+const CommandGroup = ({
   className,
   ...props
-}: ComponentProps<typeof CommandShortcutPrimitive>) {
-  return (
-    <CommandShortcutPrimitive
-      className={cn(
-        "text-muted-foreground group-data-selected/command-item:text-foreground ml-auto text-xs tracking-widest group-data-highlighted/command-item:text-foreground",
-        className
-      )}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof CommandGroupPrimitive>) => (
+  <CommandGroupPrimitive className={cx("", className)} {...props} />
+);
+
+const CommandGroupLabel = ({
+  className,
+  ...props
+}: ComponentProps<typeof CommandGroupLabelPrimitive>) => (
+  <CommandGroupLabelPrimitive
+    className={cx(
+      "px-1.5 py-1 text-xs font-medium text-muted-foreground",
+      className
+    )}
+    {...props}
+  />
+);
+
+const CommandSeparator = ({
+  className,
+  ...props
+}: ComponentProps<typeof CommandSeparatorPrimitive>) => (
+  <CommandSeparatorPrimitive
+    className={cx("-mx-1 my-1 h-px bg-border", className)}
+    {...props}
+  />
+);
+
+const CommandEmpty = ({
+  className,
+  ...props
+}: ComponentProps<typeof CommandEmptyPrimitive>) => (
+  <CommandEmptyPrimitive
+    className={cx(
+      "py-6 text-center text-sm text-muted-foreground empty:hidden",
+      className
+    )}
+    {...props}
+  />
+);
+
+const CommandStatus = ({
+  className,
+  ...props
+}: ComponentProps<typeof CommandStatusPrimitive>) => (
+  <CommandStatusPrimitive
+    className={cx(
+      "px-1.5 py-1 text-xs font-medium text-muted-foreground empty:hidden",
+      className
+    )}
+    {...props}
+  />
+);
+
+const CommandItems = (props: ComponentProps<typeof CommandItemsPrimitive>) => (
+  <CommandItemsPrimitive {...props} />
+);
+
+const CommandPage = (props: ComponentProps<typeof CommandPagePrimitive>) => (
+  <CommandPagePrimitive {...props} />
+);
+
+const CommandList = ({
+  className,
+  ...props
+}: ComponentProps<typeof CommandListPrimitive>) => (
+  <CommandListPrimitive
+    className={cx("max-h-72 overflow-y-auto pt-1", className)}
+    {...props}
+  />
+);
 
 export {
   Command,
-  CommandDialog,
   CommandEmpty,
   CommandGroup,
+  CommandGroupLabel,
   CommandInput,
   CommandItem,
+  CommandItemIcon,
+  CommandItems,
+  CommandItemText,
   CommandList,
+  CommandPage,
   CommandSeparator,
   CommandShortcut,
+  CommandStatus,
 };

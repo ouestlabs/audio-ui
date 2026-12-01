@@ -1,6 +1,6 @@
 import { SidebarSimpleIcon } from "@phosphor-icons/react";
-import { createResizableController } from "@ui-sdk/react/resizable";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
+import { cn } from "cn";
 import {
   type ComponentProps,
   createContext,
@@ -12,12 +12,14 @@ import {
 } from "react";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import {
+  createResizableController,
+  Resizable,
   ResizableHandle,
   ResizablePanel,
-  ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { cx } from "@/lib/cx";
 import { outsideTypeahead } from "@/lib/site/outside-typeahead";
 import {
   layoutStorage,
@@ -25,7 +27,6 @@ import {
   useFirstSize,
 } from "@/lib/site/saved-layout";
 import { useWide } from "@/lib/site/use-wide";
-import { cn } from "@/lib/utils";
 
 type Side = "left" | "right";
 
@@ -33,6 +34,7 @@ interface SidebarState {
   desktop: boolean;
   drawer: Side | null;
   open: Record<Side, boolean>;
+  reset: (side: Side) => void;
   saved: Partial<Record<Side, number>>;
   setDrawer: (side: Side | null) => void;
   toggle: (side: Side) => void;
@@ -80,9 +82,7 @@ export function SidebarProvider({
   className,
   sides = BOTH_SIDES,
   ...props
-}: Omit<ComponentProps<typeof ResizablePanelGroup>, "controller"> & {
-  sides?: Side[];
-}) {
+}: Omit<ComponentProps<typeof Resizable>, "controller"> & { sides?: Side[] }) {
   const desktop = useWide();
   const controller = useMemo(() => createResizableController(), []);
   const saved = useMemo(() => readSaved(sides), [sides]);
@@ -125,31 +125,38 @@ export function SidebarProvider({
     [desktop, controller]
   );
 
-  useShortcut(
-    "mod+b",
-    () => {
-      toggle("left");
+  const reset = useCallback(
+    (side: Side) => {
+      controller.resize(panelId(side), defaultSizes[side]);
     },
-    { description: "Toggle left sidebar" }
-  );
-  useShortcut(
-    "o",
-    () => {
-      toggle("right");
-    },
-    { description: "Toggle right sidebar", when: outsideTypeahead }
+    [controller]
   );
 
+  const toggleLeft = useCallback(() => {
+    toggle("left");
+  }, [toggle]);
+  const toggleRight = useCallback(() => {
+    toggle("right");
+  }, [toggle]);
+  useShortcut("mod+b", toggleLeft, { description: "Toggle left sidebar" });
+  useShortcut("o", toggleRight, {
+    description: "Toggle right sidebar",
+    when: outsideTypeahead,
+  });
+
   const value = useMemo(
-    () => ({ desktop, drawer, open, saved, setDrawer, toggle }),
-    [desktop, drawer, open, saved, toggle]
+    () => ({ desktop, drawer, open, reset, saved, setDrawer, toggle }),
+    [desktop, drawer, open, reset, saved, toggle]
   );
 
   return (
     <SidebarContext value={value}>
-      <ResizablePanelGroup
+      <Resizable
         autoSaveId={COLUMNS}
-        className={cn("relative h-svh", className)}
+        className={cx(
+          "relative h-svh rounded-none border-0 inset-ring-0",
+          className
+        )}
         controller={controller}
         data-slot="sidebar-provider"
         onLayoutChange={read}
@@ -161,7 +168,7 @@ export function SidebarProvider({
   );
 }
 
-/** A sidebar of the page, named by `title`: a column on a wide window, a sheet over the page on a narrow one. */
+/** A sidebar of the page, named by `title`: a column on a wide window, a drawer over the page on a narrow one. */
 export function Sidebar({
   children,
   className,
@@ -169,7 +176,7 @@ export function Sidebar({
   title,
   ...props
 }: Omit<ComponentProps<"aside">, "ref"> & { side?: Side; title: string }) {
-  const { desktop, drawer, saved, setDrawer } = useSidebar();
+  const { desktop, drawer, reset, saved, setDrawer } = useSidebar();
   const firstSize = useFirstSize(saved[side], defaultSizes[side]);
   const slide = useCallback(
     (next: boolean) => {
@@ -177,18 +184,17 @@ export function Sidebar({
     },
     [setDrawer, side]
   );
+  const restore = useCallback(() => {
+    reset(side);
+  }, [reset, side]);
   if (!desktop) {
     return (
-      <Sheet onOpenChange={slide} open={drawer === side}>
-        <SheetContent
-          className="w-80 max-w-[85vw] gap-0 bg-sidebar p-0 text-sidebar-foreground"
-          side={side}
-          {...props}
-        >
-          <SheetTitle className="sr-only">{title}</SheetTitle>
+      <Drawer onOpenChange={slide} open={drawer === side} side={side}>
+        <DrawerContent {...props} className="w-80 max-w-[85vw] gap-0 p-0">
+          <DrawerTitle className="sr-only">{title}</DrawerTitle>
           {children}
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
     );
   }
   const handle = (
@@ -196,6 +202,7 @@ export function Sidebar({
       aria-label={`Resize ${title.toLowerCase()}`}
       className="max-lg:hidden"
       data-agent-hidden
+      onReset={restore}
     />
   );
   return (
@@ -245,7 +252,7 @@ export function SidebarHeader({
 export function SidebarContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex min-h-0 flex-1 flex-col", className)}
+      className={cn("flex min-h-0 flex-1 flex-col gap-4 p-3", className)}
       data-slot="sidebar-content"
       {...props}
     />

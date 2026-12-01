@@ -7,7 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { AgentAction } from "@ui-sdk/react/agent";
-import { Switch } from "@/components/ui/switch";
+import { Switch, SwitchThumb } from "@/components/ui/switch";
 import { createApprovals } from "@/lab/agent/approvals";
 import { getAgent } from "@/lab/agent/bridge";
 import { useBridge } from "@/lab/agent/use-bridge";
@@ -72,7 +72,9 @@ const mount = (policy: Policy) =>
 const bench = () =>
   render(
     <main aria-label="Bench">
-      <Switch aria-label="Email me" />
+      <Switch aria-label="Email me">
+        <SwitchThumb />
+      </Switch>
     </main>
   );
 

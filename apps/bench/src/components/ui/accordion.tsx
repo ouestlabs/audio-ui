@@ -1,81 +1,105 @@
+import type { ComponentProps } from "react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import {
-  AccordionHeader,
+  AccordionHeader as AccordionHeaderPrimitive,
   AccordionItem as AccordionItemPrimitive,
-  AccordionPanel,
+  AccordionPanel as AccordionPanelPrimitive,
   Accordion as AccordionPrimitive,
   AccordionTrigger as AccordionTriggerPrimitive,
 } from "@ui-sdk/react/accordion";
-import type { ComponentProps, ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import { cx } from "@/lib/cx";
 
-function Accordion({
+const Accordion = ({
   className,
   ...props
-}: ComponentProps<typeof AccordionPrimitive>) {
-  return (
-    <AccordionPrimitive
-      className={cn(" flex w-full flex-col", className)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof AccordionPrimitive>) => (
+  <AccordionPrimitive
+    className={cx("flex w-full flex-col", className)}
+    {...props}
+  />
+);
 
-function AccordionItem({
+const AccordionItem = ({
   className,
   ...props
-}: ComponentProps<typeof AccordionItemPrimitive>) {
-  return (
-    <AccordionItemPrimitive
-      className={cn("not-last:border-b", className)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof AccordionItemPrimitive>) => (
+  <AccordionItemPrimitive
+    className={cx("border-b last:border-b-0", className)}
+    {...props}
+  />
+);
 
-function AccordionTrigger({
+const AccordionHeader = ({
+  className,
+  ...props
+}: ComponentProps<typeof AccordionHeaderPrimitive>) => (
+  <AccordionHeaderPrimitive className={cx("flex", className)} {...props} />
+);
+
+const accordionTriggerVariants = cva(
+  "group/accordion-trigger flex flex-1 items-center justify-between gap-4 text-start font-medium border border-transparent inset-ring inset-ring-transparent focus-visible:inset-ring-foreground/50 transition-[background-color,box-shadow] duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50",
+  {
+    defaultVariants: { variant: "default" },
+    variants: {
+      variant: {
+        default: "-mx-2 rounded-lg px-2 py-2.5 text-sm hover:underline",
+        section: "h-8 px-3 text-xs hover:bg-muted focus-visible:ring-inset",
+      },
+    },
+  }
+);
+
+const AccordionTrigger = ({
+  className,
+  children,
+  variant,
+  ...props
+}: ComponentProps<typeof AccordionTriggerPrimitive> &
+  VariantProps<typeof accordionTriggerVariants>) => (
+  <AccordionTriggerPrimitive
+    className={cx(accordionTriggerVariants({ variant }), className)}
+    {...props}
+  >
+    {typeof children === "function" ? (
+      children
+    ) : (
+      <>
+        {children}
+        <CaretDownIcon
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out motion-reduce:transition-none group-data-open/accordion-trigger:rotate-180"
+        />
+      </>
+    )}
+  </AccordionTriggerPrimitive>
+);
+
+const AccordionPanel = ({
   className,
   children,
   ...props
-}: Omit<ComponentProps<typeof AccordionTriggerPrimitive>, "children"> & {
-  children?: ReactNode;
-}) {
-  return (
-    <AccordionHeader className="flex">
-      <AccordionTriggerPrimitive
-        className={cn(
-          "focus-visible:ring-ring/50 focus-visible:border-ring focus-visible:after:border-ring **:data-[slot=accordion-trigger-icon]:text-muted-foreground rounded-lg py-2.5 text-left text-sm font-medium hover:underline focus-visible:ring-3 **:data-[slot=accordion-trigger-icon]:ml-auto **:data-[slot=accordion-trigger-icon]:size-4 group/accordion-trigger relative flex flex-1 items-start justify-between border border-transparent transition-all outline-none aria-disabled:pointer-events-none aria-disabled:opacity-50",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        <CaretDownIcon className="pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden" />
-        <CaretUpIcon className="pointer-events-none hidden shrink-0 group-aria-expanded/accordion-trigger:inline" />
-      </AccordionTriggerPrimitive>
-    </AccordionHeader>
-  );
-}
-
-function AccordionContent({
-  className,
-  children,
-  ...props
-}: Omit<ComponentProps<typeof AccordionPanel>, "children"> & {
-  children?: ReactNode;
-}) {
-  return (
-    <AccordionPanel className="data-open:animate-accordion-down data-closed:animate-accordion-up text-sm overflow-hidden" {...props}>
-      <div
-        className={cn(
-          "pt-0 pb-2.5 h-(--accordion-panel-height) data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
-          className
-        )}
-      >
-        {children}
+}: ComponentProps<typeof AccordionPanelPrimitive>) => (
+  <AccordionPanelPrimitive
+    className={cx(
+      "-mx-1 h-(--accordion-panel-height) overflow-hidden text-sm transition-[height] duration-200 ease-out data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none",
+      className
+    )}
+    {...props}
+  >
+    {(state) => (
+      <div className="px-1 pt-1 pb-2.5">
+        {typeof children === "function" ? children(state) : children}
       </div>
-    </AccordionPanel>
-  );
-}
+    )}
+  </AccordionPanelPrimitive>
+);
 
-export { Accordion, AccordionContent, AccordionItem, AccordionTrigger };
+export {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+};

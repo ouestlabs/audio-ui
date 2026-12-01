@@ -5,7 +5,6 @@ import {
   Popover,
   PopoverContent,
   PopoverDescription,
-  PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
@@ -37,7 +36,10 @@ function Badge({
       <PopoverTrigger
         render={
           <Button
-            className={cn("hidden font-normal text-xs", className)}
+            className={cn(
+              "hidden h-8 items-center gap-2 px-2.5 font-normal text-xs",
+              className
+            )}
             variant="secondary"
           />
         }
@@ -49,13 +51,11 @@ function Badge({
         />
         {active ? "WebMCP" : "No WebMCP"}
       </PopoverTrigger>
-      <PopoverContent className="w-96 gap-3" data-agent-hidden>
-        <PopoverHeader>
-          <PopoverTitle>{title}</PopoverTitle>
-          <PopoverDescription className="text-xs">
-            {description}
-          </PopoverDescription>
-        </PopoverHeader>
+      <PopoverContent className="w-100 gap-3 p-3" data-agent-hidden>
+        <PopoverTitle>{title}</PopoverTitle>
+        <PopoverDescription className="text-xs">
+          {description}
+        </PopoverDescription>
         {children}
       </PopoverContent>
     </Popover>

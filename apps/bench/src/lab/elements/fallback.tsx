@@ -69,7 +69,6 @@ export function LabNotFound({ id }: { id: string }) {
           : "Choose another component, or go back to the home page."
       }
       id={id}
-      kind="not-found"
       title={
         id.trim() === "" || id.length > LONGEST ? (
           "Component not found"
@@ -86,7 +85,6 @@ export function LabNotFound({ id }: { id: string }) {
         .map((item) => (
           <Button
             key={item.id}
-            nativeButton={false}
             render={
               <Link params={{ component: item.id }} to="/lab/$component" />
             }
@@ -96,7 +94,6 @@ export function LabNotFound({ id }: { id: string }) {
           </Button>
         ))}
       <Button
-        nativeButton={false}
         render={<Link to="/" />}
         variant={near.length > 0 ? "ghost" : "outline"}
       >
@@ -133,7 +130,6 @@ export function LabError({ changed, id }: { changed: boolean; id: string }) {
           : "Try again, or choose another component."
       }
       id={id}
-      kind="error"
       title={`Unable to show ${name}`}
     >
       <Button onClick={retry} variant="outline">

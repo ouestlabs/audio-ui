@@ -1,32 +1,52 @@
-import { Input as InputPrimitive } from "@ui-sdk/react/input";
+import { XIcon } from "@phosphor-icons/react";
+import {
+  InputClear as InputClearPrimitive,
+  InputGroup as InputGroupPrimitive,
+  Input as InputPrimitive,
+} from "@ui-sdk/react/input";
 import type { ComponentProps } from "react";
+import { cx } from "@/lib/cx";
 
-import { cn } from "@/lib/utils";
-
-// A number or a list is a valid value of a native input: ui-sdk's holds text.
-const text = (value: string | number | readonly string[] | undefined) =>
-  Array.isArray(value) ? value.join(",") : value?.toString();
-
-function Input({
+const Input = ({
   className,
-  defaultValue,
-  value,
   ...props
-}: Omit<ComponentProps<typeof InputPrimitive>, "defaultValue" | "value"> & {
-  defaultValue?: string | number | readonly string[];
-  value?: string | number | readonly string[];
-}) {
-  return (
-    <InputPrimitive
-      className={cn(
-        "dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 h-8 rounded-lg border bg-transparent px-2.5 py-1 text-base transition-colors file:h-6 file:text-sm file:font-medium focus-visible:ring-3 aria-invalid:ring-3 md:text-sm w-full min-w-0 outline-none file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-        className
-      )}
-      defaultValue={text(defaultValue)}
-      value={text(value)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof InputPrimitive>) => (
+  <InputPrimitive
+    className={cx(
+      "h-8 w-full min-w-0 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-2.5 py-1 text-base transition-colors placeholder:text-foreground/60 md:text-sm outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:inset-ring-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-invalid:inset-ring-destructive data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 in-data-[slot=input-group]:h-full in-data-[slot=input-group]:flex-1 in-data-[slot=input-group]:border-0 in-data-[slot=input-group]:inset-ring-0 in-data-[slot=input-group]:bg-transparent in-data-[slot=input-group]:text-foreground in-data-[slot=input-group]:px-0 in-data-[slot=input-group]:focus-visible:ring-0 in-data-[slot=input-group]:aria-invalid:ring-0 in-data-[slot=input-group]:data-disabled:opacity-100 in-data-[slot=input-group]:disabled:opacity-100",
+      className
+    )}
+    {...props}
+  />
+);
 
-export { Input };
+const InputGroup = ({
+  className,
+  ...props
+}: ComponentProps<typeof InputGroupPrimitive>) => (
+  <InputGroupPrimitive
+    className={cx(
+      "flex h-8 w-full items-center gap-1.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-2.5 text-base text-foreground/60 transition-colors md:text-sm has-[input:focus-visible]:inset-ring-foreground/50 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 has-[input[aria-invalid=true]]:inset-ring-destructive has-[input[aria-invalid=true]]:ring-3 has-[input[aria-invalid=true]]:ring-destructive/20 has-[input:disabled]:opacity-50 has-[input:disabled]:pointer-events-none [&>span]:shrink-0 [&>span]:select-none",
+      className
+    )}
+    {...props}
+  />
+);
+
+const InputClear = ({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof InputClearPrimitive>) => (
+  <InputClearPrimitive
+    className={cx(
+      "-me-1.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent inset-ring inset-ring-transparent bg-clip-padding text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+      className
+    )}
+    {...props}
+  >
+    {children ?? <XIcon aria-hidden />}
+  </InputClearPrimitive>
+);
+
+export { Input, InputClear, InputGroup };

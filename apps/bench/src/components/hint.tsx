@@ -1,8 +1,8 @@
-import { TooltipShortcut } from "@ui-sdk/react/tooltip";
 import type { ReactElement } from "react";
 import {
   Tooltip,
   TooltipContent,
+  TooltipShortcut,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
@@ -27,9 +27,7 @@ export function Hint({
       <TooltipTrigger render={children} />
       <TooltipContent>
         {label}
-        {shortcut === undefined ? null : (
-          <TooltipShortcut className="ms-2 text-background/70" />
-        )}
+        {shortcut === undefined || shortcut === "" ? null : <TooltipShortcut />}
       </TooltipContent>
     </Tooltip>
   );

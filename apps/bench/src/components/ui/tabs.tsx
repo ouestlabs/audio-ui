@@ -1,94 +1,103 @@
 import {
-  TabsIndicator,
+  TabsIndicator as TabsIndicatorPrimitive,
   TabsList as TabsListPrimitive,
-  TabsPanel,
+  TabsPanel as TabsPanelPrimitive,
   Tabs as TabsPrimitive,
-  TabsTab,
+  TabsTabIcon as TabsTabIconPrimitive,
+  TabsTab as TabsTabPrimitive,
 } from "@ui-sdk/react/tabs";
-import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps, ReactNode } from "react";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import type { ComponentProps } from "react";
+import { cx } from "@/lib/cx";
 
-import { cn } from "@/lib/utils";
-
-function Tabs({
-  activation = "manual",
+const Tabs = ({
   className,
   ...props
-}: ComponentProps<typeof TabsPrimitive>) {
-  return (
-    <TabsPrimitive
-      activation={activation}
-      className={cn(
-        "gap-2 group/tabs flex data-[orientation=horizontal]:flex-col",
-        className
-      )}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof TabsPrimitive>) => (
+  <TabsPrimitive
+    className={cx(
+      "flex flex-col gap-2 data-[orientation=vertical]:flex-row",
+      className
+    )}
+    {...props}
+  />
+);
 
 const tabsListVariants = cva(
-  "rounded-lg p-[3px] group-data-[orientation=horizontal]/tabs:h-8 data-[variant=line]:rounded-none group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col",
+  "group/tabs-list relative isolate inline-flex w-fit items-center rounded-lg bg-muted p-0.75 text-foreground/60 data-[orientation=vertical]:h-auto data-[orientation=vertical]:flex-col",
   {
-    defaultVariants: {
-      variant: "default",
-    },
+    defaultVariants: { size: "default" },
     variants: {
-      variant: {
-        default: "bg-muted",
-        line: "gap-1 bg-transparent",
-      },
+      size: { default: "h-8", sm: "h-7" },
     },
   }
 );
 
-function TabsList({
+const TabsList = ({
+  className,
   children,
-  className,
-  variant = "default",
+  size = "default",
   ...props
-}: Omit<ComponentProps<typeof TabsListPrimitive>, "children"> & {
-  children?: ReactNode;
-} & VariantProps<typeof tabsListVariants>) {
-  return (
-    <TabsListPrimitive
-      className={cn(tabsListVariants({ variant }), "relative", className)}
-      data-variant={variant}
-      {...props}
-    >
-      {variant === "default" && (
-        <TabsIndicator className="rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30 absolute top-(--active-tab-top) left-(--active-tab-left) z-0 h-(--active-tab-height) w-(--active-tab-width) transition-[top,left,width,height] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[top,left,width,height] data-[activation-direction=none]:transition-none motion-reduce:transition-none" />
-      )}
-      {children}
-    </TabsListPrimitive>
-  );
-}
+}: ComponentProps<typeof TabsListPrimitive> &
+  VariantProps<typeof tabsListVariants>) => (
+  <TabsListPrimitive
+    className={cx(tabsListVariants({ size }), className)}
+    data-size={size}
+    {...props}
+  >
+    {typeof children === "function" ? (
+      children
+    ) : (
+      <>
+        <TabsIndicator />
+        {children}
+      </>
+    )}
+  </TabsListPrimitive>
+);
 
-function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsTab>) {
-  return (
-    <TabsTab
-      className={cn(
-        "gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium group-data-[variant=default]/tabs-list:data-selected:shadow-sm group-data-[variant=line]/tabs-list:data-selected:shadow-none [&_svg:not([class*='size-'])]:size-4 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 relative z-1 inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-selected:bg-transparent dark:group-data-[variant=line]/tabs-list:data-selected:border-transparent dark:group-data-[variant=line]/tabs-list:data-selected:bg-transparent",
-        "data-selected:text-foreground dark:data-selected:text-foreground",
-        "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-selected:after:opacity-100",
-        className
-      )}
-      {...props}
-    />
-  );
-}
-
-function TabsContent({
+const TabsIndicator = ({
   className,
   ...props
-}: ComponentProps<typeof TabsPanel>) {
-  return (
-    <TabsPanel
-      className={cn("text-sm flex-1 outline-none", className)}
-      {...props}
-    />
-  );
-}
+}: ComponentProps<typeof TabsIndicatorPrimitive>) => (
+  <TabsIndicatorPrimitive
+    className={cx(
+      "not-data-visible:hidden absolute top-(--active-tab-top) left-(--active-tab-left) -z-10 h-(--active-tab-height) w-(--active-tab-width) rounded-[calc(var(--radius)-3px)] border-b-2 border-foreground bg-background shadow-sm ring-1 ring-foreground/5 transition-[top,left,width,height] duration-200 ease-out data-[activation-direction=none]:transition-none motion-reduce:transition-none dark:bg-input dark:ring-foreground/10",
+      className
+    )}
+    {...props}
+  />
+);
 
-export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants };
+const TabsTab = ({
+  className,
+  ...props
+}: ComponentProps<typeof TabsTabPrimitive>) => (
+  <TabsTabPrimitive
+    className={cx(
+      "relative before:absolute before:-inset-px before:-z-10 before:hidden before:rounded-[calc(var(--radius)-3px)] before:border-b-2 before:border-foreground before:bg-background before:shadow-sm before:ring-1 before:ring-foreground/5 dark:before:bg-input dark:before:ring-foreground/10 group-has-[>[data-slot=tabs-indicator]:not([data-visible])]/tabs-list:data-selected:before:block inline-flex h-full items-center justify-center gap-1.5 rounded-[calc(var(--radius)-3px)] px-2 py-0.5 text-sm in-data-[size=sm]:text-xs font-medium whitespace-nowrap hover:text-foreground data-selected:text-foreground data-[orientation=vertical]:w-full outline-none transition-colors border border-transparent inset-ring inset-ring-transparent bg-clip-padding focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      className
+    )}
+    {...props}
+  />
+);
+
+const TabsTabIcon = ({
+  className,
+  ...props
+}: ComponentProps<typeof TabsTabIconPrimitive>) => (
+  <TabsTabIconPrimitive className={cx("", className)} {...props} />
+);
+
+const TabsPanel = ({
+  className,
+  ...props
+}: ComponentProps<typeof TabsPanelPrimitive>) => (
+  <TabsPanelPrimitive
+    className={cx("flex-1 text-sm outline-none", className)}
+    {...props}
+  />
+);
+
+export { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon, tabsListVariants };

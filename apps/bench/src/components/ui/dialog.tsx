@@ -1,145 +1,164 @@
 import {
-  DialogBackdrop,
-  DialogClose,
+  DialogBackdrop as DialogBackdropPrimitive,
+  DialogClose as DialogClosePrimitive,
   DialogContent as DialogContentPrimitive,
   DialogDescription as DialogDescriptionPrimitive,
   Dialog as DialogPrimitive,
+  DialogShortcut as DialogShortcutPrimitive,
   DialogTitle as DialogTitlePrimitive,
-  DialogTrigger,
+  DialogTrigger as DialogTriggerPrimitive,
 } from "@ui-sdk/react/dialog";
-import type { ComponentProps, ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import { usePopupContainer } from "@/hooks/use-popup-container";
-import { Button } from "@/components/ui/button";
-import { XIcon } from "@phosphor-icons/react";
+import { cn } from "cn";
+import type { ComponentProps } from "react";
+import { cx } from "@/lib/cx";
+import { createTriggerGuard } from "@/lib/trigger-guard";
 
-function Dialog({
-  container,
-  ...props
-}: ComponentProps<typeof DialogPrimitive>) {
-  const popups = usePopupContainer();
-  return <DialogPrimitive container={container ?? popups} {...props} />;
-}
+const triggerGuard = createTriggerGuard();
 
-function DialogOverlay({
+const DialogTrigger = ({
   className,
+  ref,
   ...props
-}: ComponentProps<typeof DialogBackdrop>) {
+}: ComponentProps<typeof DialogTriggerPrimitive>) => {
+  const attach = triggerGuard.useTrigger(ref, props.controller !== undefined);
+
   return (
-    <DialogBackdrop
-      className={cn("data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs fixed inset-0 isolate z-50", className)}
+    <DialogTriggerPrimitive
+      className={
+        props.render
+          ? className
+          : cx(
+              "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-border bg-background px-2.5 text-sm font-medium transition-[color,background-color,box-shadow] ease-out select-none motion-reduce:transition-none hover:bg-muted aria-expanded:bg-muted dark:inset-ring-input dark:bg-input/30 outline-none focus-visible:inset-ring-foreground/50 dark:focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+              className
+            )
+      }
+      ref={attach}
       {...props}
     />
   );
-}
+};
 
-function DialogContent({
+const DialogBackdrop = ({
   className,
-  children,
-  showCloseButton = true,
   ...props
-}: Omit<ComponentProps<typeof DialogContentPrimitive>, "children"> & {
-  children?: ReactNode;
-  showCloseButton?: boolean;
-}) {
+}: ComponentProps<typeof DialogBackdropPrimitive>) => (
+  <DialogBackdropPrimitive
+    className={cx(
+      "fixed inset-0 bg-black/10 transition-opacity duration-150 ease-out motion-reduce:transition-none supports-backdrop-filter:backdrop-blur-xs data-starting-style:opacity-0 data-ending-style:opacity-0",
+      className
+    )}
+    {...props}
+  />
+);
+
+const DialogContent = ({
+  className,
+  ...props
+}: ComponentProps<typeof DialogContentPrimitive>) => (
+  <DialogContentPrimitive
+    className={cx(
+      "fixed inset-0 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] gap-4 overflow-y-auto rounded-xl p-4 sm:max-w-sm border-0 inset-ring-0 bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10 outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none data-[presentation=sheet]:inset-auto data-[presentation=sheet]:inset-x-0 data-[presentation=sheet]:my-0 data-[presentation=sheet]:max-h-(--available-height) data-[presentation=sheet]:max-w-lg data-[presentation=sheet]:sm:max-w-lg data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:pb-[max(1rem,env(safe-area-inset-bottom))] data-[presentation=sheet]:data-starting-style:scale-100 data-[presentation=sheet]:data-starting-style:opacity-100 data-[presentation=sheet]:data-ending-style:scale-100 data-[presentation=sheet]:data-ending-style:opacity-100",
+      className
+    )}
+    {...props}
+  />
+);
+
+const DialogHeader = ({ className, ...props }: ComponentProps<"div">) => (
+  <div
+    className={cn("flex flex-col gap-2", className)}
+    data-slot="dialog-header"
+    {...props}
+  />
+);
+
+const DialogFooter = ({ className, ...props }: ComponentProps<"div">) => (
+  <div
+    className={cn(
+      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+      className
+    )}
+    data-slot="dialog-footer"
+    {...props}
+  />
+);
+
+const DialogTitle = ({
+  className,
+  ...props
+}: ComponentProps<typeof DialogTitlePrimitive>) => (
+  <DialogTitlePrimitive
+    className={cx("font-heading text-base leading-none font-medium", className)}
+    {...props}
+  />
+);
+
+const DialogDescription = ({
+  className,
+  ...props
+}: ComponentProps<typeof DialogDescriptionPrimitive>) => (
+  <DialogDescriptionPrimitive
+    className={cx("text-sm text-muted-foreground", className)}
+    {...props}
+  />
+);
+
+const DialogClose = ({
+  className,
+  ...props
+}: ComponentProps<typeof DialogClosePrimitive>) => (
+  <DialogClosePrimitive
+    className={
+      props.render
+        ? className
+        : cx(
+            "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-border bg-background px-2.5 text-sm font-medium transition-[color,background-color,box-shadow] ease-out select-none motion-reduce:transition-none hover:bg-muted aria-expanded:bg-muted dark:inset-ring-input dark:bg-input/30 outline-none focus-visible:inset-ring-foreground/50 dark:focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+            className
+          )
+    }
+    {...props}
+  />
+);
+
+const DialogShortcut = ({
+  className,
+  ...props
+}: ComponentProps<typeof DialogShortcutPrimitive>) => (
+  <DialogShortcutPrimitive
+    className={cx(
+      "ms-auto ps-4 text-xs tracking-widest text-muted-foreground",
+      className
+    )}
+    {...props}
+  />
+);
+
+const Dialog = ({
+  onOpenChange,
+  ...props
+}: ComponentProps<typeof DialogPrimitive>) => {
+  const { triggers, guard } = triggerGuard.useGuard();
+
   return (
-    <>
-      <DialogOverlay />
-      <DialogContentPrimitive
-        className={cn(
-          "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%-2rem)] gap-4 rounded-xl p-4 text-sm ring-1 duration-100 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
-          className
-        )}
+    <triggerGuard.Triggers value={triggers}>
+      <DialogPrimitive
+        onOpenChange={guard(onOpenChange)}
+        presentation="auto"
         {...props}
-      >
-        {children}
-        {showCloseButton ? (
-          <DialogClose
-            render={
-              <Button
-                className="absolute top-2 right-2"
-                size="icon-sm"
-                variant="ghost"
-              />
-            }
-          >
-            <XIcon
-            />
-            <span className="sr-only">Close</span>
-          </DialogClose>
-        ) : null}
-      </DialogContentPrimitive>
-    </>
+      />
+    </triggerGuard.Triggers>
   );
-}
-
-function DialogHeader({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("gap-2 flex flex-col", className)}
-      data-slot="dialog-header"
-      {...props}
-    />
-  );
-}
-
-function DialogFooter({
-  className,
-  showCloseButton = false,
-  children,
-  ...props
-}: ComponentProps<"div"> & {
-  showCloseButton?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "bg-muted/50 -mx-4 -mb-4 rounded-b-xl border-t p-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        className
-      )}
-      data-slot="dialog-footer"
-      {...props}
-    >
-      {children}
-      {showCloseButton ? (
-        <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
-      ) : null}
-    </div>
-  );
-}
-
-function DialogTitle({
-  className,
-  ...props
-}: ComponentProps<typeof DialogTitlePrimitive>) {
-  return (
-    <DialogTitlePrimitive
-      className={cn("text-base leading-none font-medium font-heading", className)}
-      {...props}
-    />
-  );
-}
-
-function DialogDescription({
-  className,
-  ...props
-}: ComponentProps<typeof DialogDescriptionPrimitive>) {
-  return (
-    <DialogDescriptionPrimitive
-      className={cn("text-muted-foreground *:[a]:hover:text-foreground text-sm *:[a]:underline *:[a]:underline-offset-3", className)}
-      {...props}
-    />
-  );
-}
+};
 
 export {
   Dialog,
+  DialogBackdrop,
   DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogOverlay,
+  DialogShortcut,
   DialogTitle,
   DialogTrigger,
 };

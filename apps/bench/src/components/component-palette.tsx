@@ -1,23 +1,22 @@
-import { CheckIcon } from "@phosphor-icons/react";
-import { CommandItemText } from "@ui-sdk/react/command";
-import { DialogShortcut } from "@ui-sdk/react/dialog";
+import { CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { formatShortcut } from "@ui-sdk/react/shortcuts";
 import { useCallback, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
   CommandInput,
   CommandItem,
+  CommandItemText,
   CommandList,
 } from "@/components/ui/command";
 import {
   Dialog,
+  DialogBackdrop,
   DialogContent,
+  DialogShortcut,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Kbd } from "@/components/ui/kbd";
 import { experiments } from "@/lab/experiments";
 import type { Experiment } from "@/lab/types";
 import { keywords } from "@/lib/site/keywords";
@@ -85,10 +84,7 @@ export function ComponentPalette({
   );
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger
-        render={<Button className="min-w-0" variant="outline" />}
-        shortcut={SHORTCUT}
-      >
+      <DialogTrigger shortcut={SHORTCUT}>
         {experiment === null ? (
           "Choose a component"
         ) : (
@@ -96,10 +92,10 @@ export function ComponentPalette({
             <span className="text-muted-foreground max-sm:sr-only">
               Component:
             </span>
-            <span className="truncate">{experiment.name}</span>
+            {experiment.name}
           </>
         )}
-        <DialogShortcut className="ps-2 text-muted-foreground max-sm:hidden">
+        <DialogShortcut className="ps-2 max-sm:hidden">
           <span className="in-data-apple:hidden">
             {formatShortcut(SHORTCUT, false)}
           </span>
@@ -108,19 +104,31 @@ export function ComponentPalette({
           </span>
         </DialogShortcut>
       </DialogTrigger>
+      <DialogBackdrop />
       <DialogContent
-        className="top-1/3 translate-y-0 gap-0 overflow-hidden p-1"
+        className="grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-1"
         data-agent-hidden
-        showCloseButton={false}
       >
         <DialogTitle className="sr-only">Switch component</DialogTitle>
-        <Command autoHighlight filter={score} onAction={run}>
-          <CommandInput
-            aria-label="Search components"
-            placeholder="Search a component"
-          />
-          <CommandList className="my-1 max-h-80">
-            <CommandEmpty>No component matches.</CommandEmpty>
+        <Command
+          autoHighlight
+          className="min-h-0 shadow-none ring-0"
+          filter={score}
+          onAction={run}
+        >
+          <div className="relative shrink-0">
+            <MagnifyingGlassIcon
+              aria-hidden
+              className="pointer-events-none absolute inset-s-2.5 top-1/2 size-4 -translate-y-1/2 text-foreground/60"
+            />
+            <CommandInput
+              aria-label="Search components"
+              className="ps-8"
+              placeholder="Search a component"
+            />
+          </div>
+          <CommandEmpty>No component matches.</CommandEmpty>
+          <CommandList className="scroll-fade-y my-1 max-h-80 min-h-0 flex-1 pb-1 scrollbar-none">
             {experiments.map((item) => (
               <CommandItem
                 key={item.id}
@@ -130,7 +138,7 @@ export function ComponentPalette({
                 <CommandItemText className="[&_mark]:bg-transparent [&_mark]:text-foreground [&_mark]:underline [&_mark]:underline-offset-4">
                   {item.name}
                 </CommandItemText>
-                <span className="ms-auto ps-4 text-muted-foreground text-xs max-sm:hidden">
+                <span className="ms-auto ps-4 text-foreground/60 text-xs max-sm:hidden">
                   {count(item.controls.length, "setting")} ·{" "}
                   {count(item.examples.length, "example")}
                 </span>
@@ -147,11 +155,11 @@ export function ComponentPalette({
           </CommandList>
           <p
             aria-hidden
-            className="flex shrink-0 gap-4 border-t px-1.5 pt-2 pb-1 text-muted-foreground text-xs pointer-coarse:hidden"
+            className="flex shrink-0 gap-4 border-t px-1.5 pt-2 pb-1 text-foreground/60 text-xs pointer-coarse:hidden"
           >
             {HINTS.map(([keys, label]) => (
               <span className="flex items-center gap-1.5" key={keys}>
-                <Kbd>{keys}</Kbd>
+                <kbd className="font-mono text-foreground">{keys}</kbd>
                 {label}
               </span>
             ))}

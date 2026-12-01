@@ -38,10 +38,9 @@ export function SiteNotFound() {
   return (
     <SiteFallback
       description="Check the address, choose a component, or go back to the home page."
-      kind="not-found"
       title="Page not found"
     >
-      <Button nativeButton={false} render={<Link to="/" />} variant="outline">
+      <Button render={<Link to="/" />} variant="outline">
         Back to home
       </Button>
     </SiteFallback>
@@ -59,7 +58,6 @@ export function SiteError() {
   return (
     <SiteFallback
       description="Try again, or choose a component."
-      kind="error"
       title="Unable to show this page"
     >
       <Button onClick={retry} variant="outline">

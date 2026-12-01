@@ -6,7 +6,6 @@ export function Brand() {
   return (
     <Button
       className="w-fit shrink-0 ps-2"
-      nativeButton={false}
       render={
         <Link
           aria-label="audio/ui bench, home"
