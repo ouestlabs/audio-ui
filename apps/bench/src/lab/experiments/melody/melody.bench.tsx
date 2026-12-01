@@ -18,9 +18,9 @@ import { createSequence, type Sequence } from "@/models/sequence";
 function Views({ sequence }: { sequence: Sequence }) {
   const { pianoRoll, timeline } = useSequence(sequence);
   return (
-    <div className="h-72 w-[32rem]" data-agent-hidden>
+    <div className="w-[32rem]" data-agent-hidden>
       <Timeline {...timeline}>
-        <PianoRoll {...pianoRoll} className="h-full">
+        <PianoRoll {...pianoRoll} className="h-52">
           <PianoRollViewport>
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
               <PianoRollGrid aria-label="Notes" gridStep={1} />

@@ -12,7 +12,7 @@ const PARTS = [
 /** The melody as `audio-ui-piano-roll`, bound to the sequence. Returns it, and how to take it away. */
 export function mountMelodyElements(into: Element, sequence: Sequence) {
   const roll = document.createElement("audio-ui-piano-roll");
-  roll.className = "block h-72 w-[32rem]";
+  roll.className = "block h-52 w-[32rem]";
   const grid = document.createElement("audio-ui-piano-roll-grid");
   grid.setAttribute("aria-label", "Notes");
   grid.className = "relative block h-full";
