@@ -12,6 +12,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { type Bridge, type Entry, useBridge } from "@/lab/agent/use-bridge";
 import {
   changeSettings,
   type LabSearch,
@@ -25,12 +26,21 @@ import { outsideTypeahead } from "@/lib/site/outside-typeahead";
 import { readSavedLayout } from "@/lib/site/saved-layout";
 
 type LabState = View & {
+  journal: Entry[];
   panelOpen: boolean;
+  /** The question the agent waits on, until a person answers it. */
+  pending: Bridge["pending"];
   settings: Settings;
+  snapshot: Bridge["snapshot"];
+  /** Whether the browser hands the page's tools to an agent, `null` until the page is hydrated. */
+  webmcp: boolean | null;
   width: number | null;
 };
 
-interface LabActions {
+type LabActions = Pick<
+  Bridge,
+  "act" | "answer" | "clearJournal" | "log" | "query" | "refresh"
+> & {
   closePanel: () => void;
   /** Shows a width while it is being chosen, without writing it to the link. */
   previewWidth: (width: number) => void;
@@ -41,7 +51,7 @@ interface LabActions {
   /** Reads whether the bottom panel is open, once a person resized it. */
   syncPanel: () => void;
   togglePanel: () => void;
-}
+};
 
 interface LabMeta {
   experiment: Experiment;
@@ -70,8 +80,9 @@ export function useLab() {
 
 /**
  * The lab of one experiment. It is the only part that knows where the state
- * comes from: what someone else should see is in the link (`search`), and
- * every part reads it with `useLab()` rather than through props.
+ * comes from: what someone else should see is in the link (`search`), what
+ * is happening now is in the bridge, and every part reads it with `useLab()`
+ * rather than through props.
  */
 export function LabProvider({
   children,
@@ -88,6 +99,7 @@ export function LabProvider({
   const { on } = search;
   const settings = useMemo(() => readSettings(on), [on]);
   const savedWidth = search.width ?? null;
+  const bridge = useBridge(policy);
   const rows = useMemo(() => createResizableController(), []);
   const [panelOpen, setPanelOpen] = useState(
     () => readSavedLayout("lab-rows", ["lab-main", PANEL])?.[1] !== 0
@@ -149,11 +161,20 @@ export function LabProvider({
   });
   useShortcut("mod+j", togglePanel, { description: "Toggle panel" });
 
+  const { journal, pending, snapshot, webmcp } = bridge;
+  const { act, answer, clearJournal, log, query, refresh } = bridge;
+
   const value = useMemo<LabValue>(
     () => ({
       actions: {
+        act,
+        answer,
+        clearJournal,
         closePanel,
+        log,
         previewWidth: setPreview,
+        query,
+        refresh,
         resetSetup: reset,
         setSettings,
         setView,
@@ -163,31 +184,45 @@ export function LabProvider({
       },
       meta: { experiment, rows },
       state: {
+        journal,
         mode,
         panel: panelTab,
         panelOpen,
+        pending,
         policy,
         settings,
+        snapshot,
         tab,
+        webmcp,
         width,
       },
     }),
     [
+      act,
+      answer,
+      clearJournal,
       closePanel,
       experiment,
+      journal,
+      log,
       mode,
       panelOpen,
       panelTab,
+      pending,
       policy,
+      query,
+      refresh,
       reset,
       rows,
       setSettings,
       setView,
       setWidth,
       settings,
+      snapshot,
       syncPanel,
       tab,
       togglePanel,
+      webmcp,
       width,
     ]
   );

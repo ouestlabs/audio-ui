@@ -7,8 +7,9 @@ import { SidebarHeader, SidebarTrigger } from "@/components/sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useLab } from "@/lab/context";
+import { WebMcpBadge } from "@/lab/elements/webmcp-badge";
 
-/** The bar above the bench: the sidebars' buttons, the component on the bench, the theme and the bottom panel. */
+/** The bar above the bench: the sidebars' buttons, the component on the bench, whether a browser agent can reach it, the theme and the bottom panel. */
 export function LabHeader() {
   const { actions, meta, state } = useLab();
   const navigate = useNavigate();
@@ -26,6 +27,7 @@ export function LabHeader() {
         <ComponentPalette experiment={meta.experiment} onPick={pick} />
       </div>
       <div className="flex items-center gap-2">
+        <WebMcpBadge active={state.webmcp} />
         <ThemeToggle />
         <Hint label="Toggle panel" shortcut="mod+j">
           <Button
