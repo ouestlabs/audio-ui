@@ -39,17 +39,17 @@ describe("the lab's fallback pages", () => {
   });
 
   it("suggests the experiments closest to what was typed", async () => {
-    await show("knb", <LabNotFound id="knb" />);
+    await show("paramter", <LabNotFound id="paramter" />);
     expect(
-      screen.getByRole("link", { name: "Open Knob" }).getAttribute("href")
-    ).toBe("/lab/knob");
+      screen.getByRole("link", { name: "Open Parameter" }).getAttribute("href")
+    ).toBe("/lab/parameter");
   });
 
   it("suggests a component by another name people give it", async () => {
     await show("dial", <LabNotFound id="dial" />);
     expect(
-      screen.getByRole("link", { name: "Open Knob" }).getAttribute("href")
-    ).toBe("/lab/knob");
+      screen.getByRole("link", { name: "Open Parameter" }).getAttribute("href")
+    ).toBe("/lab/parameter");
   });
 
   it.each(["  ", "a".repeat(41)])("keeps %p out of the title", async (id) => {
@@ -66,9 +66,9 @@ describe("the lab's fallback pages", () => {
   });
 
   it("marks the experiment that failed as the current page", async () => {
-    await show("knob", <LabError changed={false} id="knob" />);
+    await show("parameter", <LabError changed={false} id="parameter" />);
     expect(screen.getByRole("link", { current: "page" }).textContent).toBe(
-      "Knob"
+      "Parameter"
     );
   });
 

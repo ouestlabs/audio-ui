@@ -56,7 +56,7 @@ A default is left out of the link, and an unknown value reads as the default.
    - `<id>.bench.tsx`: the component in the middle of the page, as an app would use it. Call `onChange(details)` from its change callback, and put `confirm` on the one control the agent changes (`data-agent-confirm`).
    - `<id>.code.ts`: a function of the settings that returns the component as an app would write it.
    - `index.tsx`: the `Experiment` (`lab/types`): its `controls`, which arrive as `settings` and each take a one-line `description`; its `examples` for the console, with `steps` for `act()` or `query` for `query()`, and the `settings` each needs; its `notes`, what its tests verify; its `browserNotes`, what was checked by hand in a browser.
-   - `<id>.test.tsx`: what an agent sees and does, what a person does, and the code. `experiments/knob/knob.test.tsx` is the model.
+   - `<id>.test.tsx`: what an agent sees and does, what a person does, and the code. `experiments/parameter/parameter.test.tsx` is the model.
 3. Add it to `src/lab/experiments/index.ts`, and the words people use for it to `lib/site/keywords.ts`. `test/bench-settings.test.tsx` fails on a folder that isn't listed.
 
 Probe what the agent does first, with a test you delete afterwards: unknown values, a wrong type, disabled, a change the app cancels. Write in the notes only what a test verifies.

@@ -77,21 +77,23 @@ describe("the lab's link", () => {
 
   it("keeps the view and the policy on the way to another component, and drops its settings", async () => {
     const router = await open(
-      "/lab/knob?on=disabled&width=390&tab=code&policy=refuse"
+      "/lab/parameter?on=disabled&width=390&tab=code&policy=refuse"
     );
     await settled(
       router.navigate({
-        params: { component: "fader" },
+        params: { component: "trigger" },
         to: "/lab/$component",
       })
     );
     expect(router.state.location.href).toBe(
-      "/lab/fader?tab=code&policy=refuse"
+      "/lab/trigger?tab=code&policy=refuse"
     );
   });
 
   it("never hands the page a value it doesn't know", async () => {
-    const router = await open("/lab/knob?on=1&width=wide&tab=zzz&policy=root");
+    const router = await open(
+      "/lab/parameter?on=1&width=wide&tab=zzz&policy=root"
+    );
     const search: unknown = router.state.matches.at(-1)?.search;
     expect(search).toStrictEqual(
       expect.objectContaining({
@@ -104,22 +106,22 @@ describe("the lab's link", () => {
   });
 
   it("leaves a default out of the link", async () => {
-    const router = await open("/lab/knob?tab=code&policy=refuse");
+    const router = await open("/lab/parameter?tab=code&policy=refuse");
     await settled(
       router.navigate({
-        params: { component: "knob" },
+        params: { component: "parameter" },
         search: (current) => ({ ...current, tab: "settings" as const }),
         to: "/lab/$component",
       })
     );
-    expect(router.state.location.href).toBe("/lab/knob?policy=refuse");
+    expect(router.state.location.href).toBe("/lab/parameter?policy=refuse");
   });
 
   it("keeps both of two changes made at once", async () => {
-    const router = await open("/lab/knob?tab=code");
+    const router = await open("/lab/parameter?tab=code");
     const change = (key: string) =>
       router.navigate({
-        params: { component: "knob" },
+        params: { component: "parameter" },
         replace: true,
         search: (current) => changeSettings(current, { [key]: true }),
         to: "/lab/$component",
