@@ -56,7 +56,7 @@ describe("Automation, as an agent sees it", () => {
     const entry = getAgent()
       .snapshot()
       .find((each) => each.offPage !== true && each.label === ref);
-    expect(entry?.items).toStrictEqual([
+    expect(entry?.items as unknown).toStrictEqual([
       { id: "p1", start: "1.1.1", value: 200 },
       { id: "p2", start: "3.1.1", value: 12_000 },
       { id: "p3", start: "5.1.1", value: 200 },

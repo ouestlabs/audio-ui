@@ -62,7 +62,7 @@ describe("Melody, as an agent sees it", () => {
         .filter((each) => each.offPage !== true)
         .map((each) => each.label)
     ).toStrictEqual(["Melody", "Notes"]);
-    expect(entry()?.items).toStrictEqual([
+    expect(entry()?.items as unknown).toStrictEqual([
       { id: "a", lane: "E4", length: "1/2", start: "1.1.1", velocity: 0.8 },
       { id: "b", lane: "G4", length: "1/4", start: "2.1.1", velocity: 0.6 },
     ]);
