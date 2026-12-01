@@ -118,7 +118,7 @@ export interface ValueAxis {
   readonly kind: "value";
   /**
    * Every line of the grid, whether or not it has a label: on a log scale the
-   * preferred frequencies of ISO 266 (1, 2 and 5 of each decade), the decades
+   * 1, 2 and 5 of each decade, as an equalizer's graph draws them, the decades
    * `major`; on a linear one the same steps as the graduations.
    */
   lines: () => readonly GridLine[];
