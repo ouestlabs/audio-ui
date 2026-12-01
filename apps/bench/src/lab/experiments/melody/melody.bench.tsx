@@ -65,7 +65,7 @@ function Views({ sequence }: { sequence: Sequence }) {
           className="rounded-none border-0"
           style={{ minHeight: rows.state.height }}
         >
-          <PianoRollViewport>
+          <PianoRollViewport className="overflow-y-hidden">
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
               <PianoRollGrid aria-label="Notes" gridStep={zoom.state.grid} />
             </PianoRollStrip>

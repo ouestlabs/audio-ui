@@ -43,7 +43,7 @@ bindSequence(document.querySelector("audio-ui-piano-roll"), melody);
   return (
     <Timeline {...timeline}>
       <PianoRoll {...pianoRoll}>
-        <PianoRollViewport>
+        <PianoRollViewport className="overflow-y-hidden">
           <PianoRollStrip lead={<PianoRollKeys />}>
             <PianoRollGrid aria-label="Notes" />
           </PianoRollStrip>

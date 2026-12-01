@@ -382,12 +382,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
         }),
         bind: (el, part) => part.api.wheel(el),
         on: {
-          // A double click, an Alt press or Delete return to the default, as in a DAW.
-          dblclick: (event, { api, store }) => {
-            if (!store.get().disabled) {
-              api.reset(event);
-            }
-          },
+          // An Alt press or Delete returns to the default, as in a DAW: a double click does not, it is two presses of the point.
           pointerdown: (event, { api, el, store }) => {
             if (!el || store.get().disabled || event.button !== 0) {
               return;

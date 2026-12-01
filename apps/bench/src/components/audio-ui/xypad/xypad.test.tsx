@@ -72,3 +72,25 @@ describe("the XY pad, built on ui-sdk's area", () => {
     expect(changes.at(0)?.[2]).toBe("track-press");
   });
 });
+
+describe("the XY pad's double click", () => {
+  it("does not send the point back to the center", () => {
+    const changes: [number, number, string][] = [];
+    render(
+      <XYPad
+        aria-label="Filter"
+        defaultValue={{ x: 20, y: 80 }}
+        onValueChange={(value, details) =>
+          changes.push([value.x, value.y, details.reason])
+        }
+      />
+    );
+    const control = document.querySelector(
+      '[data-slot="xypad-control"]'
+    ) as HTMLElement;
+    act(() => {
+      fireEvent.doubleClick(control);
+    });
+    expect(changes.some(([, , reason]) => reason === "reset")).toBe(false);
+  });
+});
