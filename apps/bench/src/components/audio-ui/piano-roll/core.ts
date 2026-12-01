@@ -9,8 +9,6 @@ import {
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
-
-import { isBlackKey, pitchName } from "../pitch";
 import {
   createPianoRollController,
   type PianoRollBand,
@@ -24,6 +22,7 @@ import {
   selectionSpan,
   spatialOrder,
 } from "./edits";
+import { isBlackKey, pitchName } from "./pitch";
 import type { RollScale, Rows } from "./rows";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */

@@ -15,7 +15,7 @@ import {
   type NumberScale,
   valueAt,
 } from "@ui-sdk/core/number";
-import { adaptiveSamples } from "../adaptive-samples";
+import { adaptiveSamples } from "./adaptive-samples";
 
 /** What a gesture hears, from the press that started it to its release. */
 interface GestureHandlers<Data> {

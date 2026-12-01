@@ -1,4 +1,4 @@
-import { createFrameTask } from "../frame";
+import { createFrameTask } from "./frame";
 
 /** How near an edge of a view the pointer is held, in px, for the view to scroll. */
 const EDGE_PX = 48;

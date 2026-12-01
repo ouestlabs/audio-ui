@@ -1,5 +1,5 @@
 import { clamp } from "@ui-sdk/core/number";
-import { adaptiveSamples } from "../adaptive-samples";
+import { adaptiveSamples } from "./adaptive-samples";
 
 /**
  * The geometry of a breakpoint envelope, with nothing to draw: its points and

@@ -1,5 +1,4 @@
-import { createFrameTask, observeVisibility } from "../frame";
-import type { Source } from "../source";
+import { createFrameTask, observeVisibility } from "./frame";
 import { createLevelsEngine, type WaveformIdle } from "./levels-engine";
 import {
   peakCount,
@@ -7,6 +6,7 @@ import {
   rangeShares,
   type WaveformPeaks,
 } from "./peaks";
+import type { Source } from "./source";
 
 const LEVEL_PROPERTY = "--waveform-level";
 /** A level has to move this much before its bar is written to again. */

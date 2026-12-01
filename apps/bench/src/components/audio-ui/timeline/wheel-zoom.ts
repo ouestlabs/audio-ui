@@ -1,4 +1,4 @@
-import { createChangeEventDetails } from "../change-event-details";
+import { createChangeEventDetails } from "./change-event-details";
 import type { TimelineZoomChangeEventDetails } from "./position";
 import { valueAtOffset } from "./scale";
 

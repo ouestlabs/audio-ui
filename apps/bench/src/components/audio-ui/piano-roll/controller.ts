@@ -3,10 +3,7 @@ import {
   type ChangeEventDetails,
   type CommitEventDetails,
   createChangeEventDetails,
-} from "../change-event-details";
-import { bypassesGrid, type Grid, snapMove, snapToGrid } from "../grid";
-import { type MeasuredBox, measuredBox } from "../measured-box";
-import { createPointerLock } from "../pointer-lock";
+} from "./change-event-details";
 import {
   cellStart,
   changeLevel,
@@ -30,6 +27,9 @@ import {
   spatialOrder,
   stretchNotes,
 } from "./edits";
+import { bypassesGrid, type Grid, snapMove, snapToGrid } from "./grid";
+import { type MeasuredBox, measuredBox } from "./measured-box";
+import { createPointerLock } from "./pointer-lock";
 import { type RollScale, type Rows, rollRows } from "./rows";
 
 /** A gesture between two frames is followed in steps this long, in px, so a quick stroke misses no cell. */

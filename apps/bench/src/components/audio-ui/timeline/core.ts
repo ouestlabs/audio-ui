@@ -9,9 +9,6 @@ import {
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
-import { clampFinite, type Grid } from "../grid";
-import type { Source } from "../source";
-import { createStore, type Store } from "../store";
 import type { ClipValue } from "./clip";
 import {
   type ClipApi,
@@ -21,6 +18,7 @@ import {
   clipSlots,
   createClipApi,
 } from "./clips";
+import { clampFinite, type Grid } from "./grid";
 import {
   LENGTH_PROPERTY,
   laneOf,
@@ -55,6 +53,8 @@ import {
   rangeSlots,
 } from "./ranges";
 import { anchoredScroll, valueAtOffset, type ZoomAnchor } from "./scale";
+import type { Source } from "./source";
+import { createStore, type Store } from "./store";
 import {
   createTrackController,
   type TrackController,
@@ -91,7 +91,6 @@ const hiddenInput = {
  * prop and report through the Root, with their name in the details.
  */
 
-export type { Grid } from "../grid";
 export type { ClipValue, FadeShape } from "./clip";
 export { fadeGain } from "./clip";
 export type {
@@ -105,6 +104,7 @@ export type {
   ClipRef,
   ClipSlots,
 } from "./clips";
+export type { Grid } from "./grid";
 export type {
   NavigatorApi,
   NavigatorEdgeState,

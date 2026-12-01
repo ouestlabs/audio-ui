@@ -2,7 +2,8 @@ import {
   type ChangeEventDetails,
   type CommitEventDetails,
   createChangeEventDetails,
-} from "../change-event-details";
+} from "./change-event-details";
+import { keyTargets } from "./clip-controller";
 import {
   bypassesGrid,
   type Grid,
@@ -14,9 +15,8 @@ import {
   snapToGrid,
   withoutSnapPoints,
   withSnapRadius,
-} from "../grid";
-import { createPointerLock } from "../pointer-lock";
-import { keyTargets } from "./clip-controller";
+} from "./grid";
+import { createPointerLock } from "./pointer-lock";
 import { valueAtLane } from "./position";
 
 type Edged<Details> = Details & {

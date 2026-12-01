@@ -1,4 +1,4 @@
-import { type Grid, snapMove } from "../grid";
+import { type Grid, snapMove } from "./grid";
 import { pitchClassOf, type RollScale } from "./rows";
 
 /** A note's id: unique within its clip. */

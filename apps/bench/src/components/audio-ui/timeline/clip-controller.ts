@@ -2,17 +2,7 @@ import {
   type ChangeEventDetails,
   type CommitEventDetails,
   createChangeEventDetails,
-} from "../change-event-details";
-import {
-  bypassesGrid,
-  type Grid,
-  SNAP_RADIUS_PX,
-  snapMove,
-  snapSpanMove,
-  withoutSnapPoints,
-  withSnapRadius,
-} from "../grid";
-import { createPointerLock } from "../pointer-lock";
+} from "./change-event-details";
 import {
   type ClipLimits,
   type ClipValue,
@@ -27,6 +17,16 @@ import {
   trimClipStart,
 } from "./clip";
 import { createEdgeScroll, screenScale, scrollParent } from "./edge-scroll";
+import {
+  bypassesGrid,
+  type Grid,
+  SNAP_RADIUS_PX,
+  snapMove,
+  snapSpanMove,
+  withoutSnapPoints,
+  withSnapRadius,
+} from "./grid";
+import { createPointerLock } from "./pointer-lock";
 
 /** What a change to the clip moves. */
 export type ClipTarget =

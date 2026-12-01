@@ -18,7 +18,7 @@ import {
   stepBy,
   stepFromKey,
 } from "@ui-sdk/core/number";
-import { measuredBox } from "../measured-box";
+import { measuredBox } from "./measured-box";
 
 /** The pointer gesture that runs: one at a time. */
 type Running = { pointerId: number; stop: () => void };

@@ -9,8 +9,8 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { measuredBox } from "../measured-box";
-import { isBlackKey, pitchName } from "../pitch";
+import { measuredBox } from "./measured-box";
+import { isBlackKey, pitchName } from "./pitch";
 
 /**
  * The piano keyboard: a key sounds while it is pressed, by pointer or from
@@ -34,7 +34,7 @@ const BLACK_KEY_DEPTH = 0.6;
 /** A black key's width, as a share of a white key's. */
 const BLACK_KEY_WIDTH = 0.65;
 
-export { pitchName } from "../pitch";
+export { pitchName } from "./pitch";
 
 /**
  * How the keys share the keyboard's length: `"keyboard"` like a piano, white

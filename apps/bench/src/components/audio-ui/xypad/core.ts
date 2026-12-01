@@ -15,7 +15,7 @@ import {
   numberFormatter,
   scrubTo,
 } from "@ui-sdk/core/number";
-import { formatPair } from "../format-pair";
+import { formatPair } from "./format-pair";
 
 /** The pointer gesture that runs: one at a time. */
 type Running = { pointerId: number; stop: () => void };

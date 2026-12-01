@@ -3,8 +3,8 @@ import {
   type ChangeEventDetails,
   type CommitEventDetails,
   createChangeEventDetails,
-} from "../change-event-details";
-import { createPointerLock } from "../pointer-lock";
+} from "./change-event-details";
+import { createPointerLock } from "./pointer-lock";
 
 /** What `onHeightChange` receives with each resize of a track: the reason (`"drag"`, `"keyboard"`, `"input-change"` or `"double-click"`), the event, and `cancel()` to refuse it. */
 export type TrackHeightChangeEventDetails =

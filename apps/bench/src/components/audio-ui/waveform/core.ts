@@ -18,14 +18,14 @@ import {
   normalizeRange,
   type RangeEdge,
   type RangeValue,
-} from "../grid";
-import type { Source } from "../source";
-import { createStore, type Store } from "../store";
+} from "./grid";
 import { isAudible } from "./levels";
 import type { WaveformIdle } from "./levels-engine";
 import { attachWaveformBars } from "./paint-bars";
 import { attachWaveformCanvas } from "./paint-canvas";
 import type { WaveformPeaks } from "./peaks";
+import type { Source } from "./source";
+import { createStore, type Store } from "./store";
 
 /** A change or a commit's details: the reason, the event, and who caused it when the event says. */
 function detailsOf(reason: string, event?: Event, extra?: object) {

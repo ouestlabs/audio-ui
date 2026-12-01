@@ -13,8 +13,7 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
-import { formatPair } from "../format-pair";
-import { measuredBox } from "../measured-box";
+import { formatPair } from "./format-pair";
 import {
   type Breakpoint,
   CURVE_EPSILON,
@@ -30,6 +29,7 @@ import {
   segmentNear,
   snapPoint,
 } from "./geometry";
+import { measuredBox } from "./measured-box";
 
 /** A change or a commit's details: the reason, the event, and who caused it when the event says. */
 function detailsOf(reason: string, event?: Event, extra?: object) {

@@ -1,6 +1,5 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
 import { cn } from "@/lib/utils";
-import { editableReadout } from "../editable-readout";
 import {
   arcOf,
   DEFAULT_ARC_STROKE_WIDTH,
@@ -9,6 +8,7 @@ import {
   knob,
   viewOf,
 } from "./core";
+import { editableReadout } from "./editable-readout";
 
 /*
  * What the knob wears in this framework: the same classes as `react.tsx`

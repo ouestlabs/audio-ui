@@ -1,5 +1,3 @@
-import { createFrameTask, observeVisibility } from "../frame";
-import type { Source } from "../source";
 import {
   type BarLayout,
   type BarRect,
@@ -11,6 +9,7 @@ import {
   scrollShift,
   type WaveformVariant,
 } from "./bar-layout";
+import { createFrameTask, observeVisibility } from "./frame";
 import { createLevelHistory, type LevelHistory } from "./level-history";
 import { clampUnit, loudest } from "./levels";
 import {
@@ -26,6 +25,7 @@ import {
   type WaveformPeaks,
 } from "./peaks";
 import { type ScopePoint, scopePoints } from "./scope";
+import type { Source } from "./source";
 
 const BAR_RADIUS_PROPERTY = "--waveform-bar-radius";
 const THEME_ATTRIBUTES = ["class", "style", "data-theme"];
