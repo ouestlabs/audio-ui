@@ -571,3 +571,59 @@ export function usePitchAxis(axis: PitchAxis, pitches: readonly number[]) {
   }, [axis]);
   return { scroller, state };
 }
+
+/**
+ * Two parameters on one plane, in a React view: the props that bind an
+ * XYPad to them, `x` across and `y` up. The pad moves each along its own
+ * travel, on its own scale; a drag is one gesture of both; either guard's
+ * refusal cancels the point; each axis reads in its parameter's unit.
+ */
+export function useXY(x: Parameter, y: Parameter) {
+  const xValue = useSyncExternalStore(x.subscribe, x.get, x.get);
+  const yValue = useSyncExternalStore(y.subscribe, y.get, y.get);
+  const onValueChange = useCallback(
+    (
+      point: { x: number; y: number },
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      x.begin(origin);
+      y.begin(origin);
+      const movedX = x.setPosition(point.x, origin);
+      const movedY = y.setPosition(point.y, origin);
+      if (!(movedX.ok && movedY.ok)) {
+        details.cancel();
+      }
+    },
+    [x, y]
+  );
+  const onValueCommitted = useCallback(() => {
+    x.end();
+    y.end();
+  }, [x, y]);
+  return useMemo(() => {
+    const read = (parameter: Parameter, position: number) =>
+      parameter.display(valueAtPosition(parameter.descriptor, position));
+    return {
+      "aria-label": `${x.label} and ${y.label}`,
+      "data-agent-hidden": "",
+      formatValue: (point: { x: number; y: number }) =>
+        `${read(x, point.x)} · ${read(y, point.y)}`,
+      getAriaValueText: (
+        _: unknown,
+        point: { x: number; y: number },
+        axis: "x" | "y"
+      ) => (axis === "x" ? read(x, point.x) : read(y, point.y)),
+      maxX: 1,
+      maxY: 1,
+      minX: 0,
+      minY: 0,
+      onValueChange,
+      onValueCommitted,
+      stepX: 0.001,
+      stepY: 0.001,
+      value: { x: x.position(), y: y.position() },
+      values: { x: xValue, y: yValue },
+    };
+  }, [onValueChange, onValueCommitted, x, xValue, y, yValue]);
+}

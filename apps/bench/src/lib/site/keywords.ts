@@ -16,4 +16,5 @@ export const keywords: Record<string, string[]> = {
   signal: ["meter", "levels", "vu", "peak", "loudness", "pitch", "spectrum"],
   transport: ["play", "stop", "tempo", "bpm", "loop", "seek", "playhead"],
   trigger: ["piano", "keyboard", "keys", "pads", "drum pad", "midi", "notes"],
+  xy: ["xy pad", "two axis", "kaoss", "touch pad", "morph", "filter"],
 };

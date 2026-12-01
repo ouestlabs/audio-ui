@@ -6,6 +6,7 @@ import { sequence } from "@/lab/experiments/sequence";
 import { signal } from "@/lab/experiments/signal";
 import { transport } from "@/lab/experiments/transport";
 import { trigger } from "@/lab/experiments/trigger";
+import { xy } from "@/lab/experiments/xy";
 import type { Experiment } from "@/lab/types";
 
 const all: Experiment[] = [
@@ -17,6 +18,7 @@ const all: Experiment[] = [
   signal,
   transport,
   trigger,
+  xy,
 ];
 
 /** Every component on the bench, in the order of their names. */

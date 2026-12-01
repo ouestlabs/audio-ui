@@ -295,3 +295,63 @@ export function bindTimeAxis(
     element.removeEventListener("zoomchange", onZoom);
   };
 }
+
+/**
+ * Binds `audio-ui-xypad` to two parameters, `x` across and `y` up, each on
+ * its own travel and scale: a drag is one gesture of both, and either
+ * guard's refusal cancels the point. Returns how to unbind.
+ */
+export function bindXY(element: HTMLElement, x: Parameter, y: Parameter) {
+  const target = element as HTMLElement & Record<string, unknown>;
+  Object.assign(target, {
+    getAriaValueText: (
+      _: unknown,
+      point: { x: number; y: number },
+      axis: "x" | "y"
+    ) =>
+      axis === "x"
+        ? x.display(valueAtPosition(x.descriptor, point.x))
+        : y.display(valueAtPosition(y.descriptor, point.y)),
+    maxX: 1,
+    maxY: 1,
+    minX: 0,
+    minY: 0,
+    stepX: 0.001,
+    stepY: 0.001,
+  });
+  element.setAttribute("data-agent-hidden", "");
+  const show = () => {
+    target.value = { x: x.position(), y: y.position() };
+  };
+  show();
+  const stops = [x.subscribe(show), y.subscribe(show)];
+  const onChange = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason?: string;
+      source?: string;
+      value: { x: number; y: number };
+    }>;
+    const origin = { reason: detail.reason, source: detail.source };
+    x.begin(origin);
+    y.begin(origin);
+    const movedX = x.setPosition(detail.value.x, origin);
+    const movedY = y.setPosition(detail.value.y, origin);
+    if (!(movedX.ok && movedY.ok)) {
+      event.preventDefault();
+      show();
+    }
+  };
+  const onCommit = () => {
+    x.end();
+    y.end();
+  };
+  element.addEventListener("input", onChange);
+  element.addEventListener("change", onCommit);
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+    element.removeEventListener("input", onChange);
+    element.removeEventListener("change", onCommit);
+  };
+}
