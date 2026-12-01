@@ -1,10 +1,6 @@
 import { clamp } from "@ui-sdk/core/number";
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-} from "./change-event-details";
 import { createPointerLock } from "./pointer-lock";
+import type { ChangeEventDetails, CommitEventDetails } from "./position";
 
 /** What `onHeightChange` receives with each resize of a track: the reason (`"drag"`, `"keyboard"`, `"input-change"` or `"double-click"`), the event, and `cancel()` to refuse it. */
 export type TrackHeightChangeEventDetails =
@@ -31,7 +27,7 @@ export interface TrackOptions {
   onHeightChange?: (
     height: number | undefined,
     details: TrackHeightChangeEventDetails
-  ) => void;
+  ) => boolean | undefined;
   onHeightCommitted?: (
     height: number | undefined,
     details: TrackHeightCommitEventDetails
@@ -95,8 +91,7 @@ export function createTrackController(initial: TrackOptions): TrackController {
     if (clamped === options.height) {
       return false;
     }
-    options.onHeightChange?.(clamped, details);
-    return !details.isCanceled;
+    return options.onHeightChange?.(clamped, details) !== false;
   };
 
   const commit = (
@@ -110,12 +105,11 @@ export function createTrackController(initial: TrackOptions): TrackController {
     if (options.height === undefined) {
       return;
     }
-    const details = createChangeEventDetails(
-      "double-click",
-      event
-    ) as TrackHeightChangeEventDetails;
-    options.onHeightChange?.(undefined, details);
-    if (!details.isCanceled) {
+    const details = {
+      event,
+      reason: "double-click",
+    } as TrackHeightChangeEventDetails;
+    if (options.onHeightChange?.(undefined, details) !== false) {
       commit(undefined, {
         event,
         reason: "double-click",
@@ -129,10 +123,7 @@ export function createTrackController(initial: TrackOptions): TrackController {
     reason: "input-change" | "keyboard",
     event: Event
   ) => {
-    const details = createChangeEventDetails(
-      reason,
-      event
-    ) as TrackHeightChangeEventDetails;
+    const details = { event, reason } as TrackHeightChangeEventDetails;
     if (resize(to, details)) {
       commit(clamp(to, options.min, options.max), {
         event,
@@ -165,10 +156,10 @@ export function createTrackController(initial: TrackOptions): TrackController {
       event,
       (move) => {
         const next = started.from + move.clientY - started.startY;
-        const details = createChangeEventDetails(
-          "drag",
-          move
-        ) as TrackHeightChangeEventDetails;
+        const details = {
+          event: move,
+          reason: "drag",
+        } as TrackHeightChangeEventDetails;
         if (resize(next, details)) {
           started.changed = true;
           started.latest = clamp(next, options.min, options.max);

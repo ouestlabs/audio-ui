@@ -11,7 +11,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 
@@ -453,7 +452,6 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           {
             event,
             reason,
-            ...(event ? { source: sourceOf(event) } : {}),
           } as never
         )
       ) {
@@ -490,7 +488,6 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         dispatch(context, "onVelocityChange", next, {
           event,
           reason,
-          ...(event ? { source: sourceOf(event) } : {}),
         })
       ) {
         return false;

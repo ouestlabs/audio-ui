@@ -3,7 +3,6 @@ import {
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 
 import type {
@@ -76,7 +75,6 @@ export interface RangeEdgeState extends RangePublicState {
 
 /** What a range's change reports. */
 export interface RangeChangeDetails {
-  cancel: () => void;
   edge: "both" | "end" | "start";
   event?: Event;
   /** The name of the range that moved. */
@@ -184,19 +182,12 @@ export function createRangeApi(
         movable: own.movable ?? true,
         onValueChange: (
           value: RangeValue,
-          details: { cancel: () => void; event?: Event; reason: string }
-        ) => {
-          const { cancel, ...rest } = details;
-          if (
-            dispatch(context, "onRangeChange", value, {
-              ...rest,
-              range: name,
-              ...(details.event ? { source: sourceOf(details.event) } : {}),
-            })
-          ) {
-            cancel();
-          }
-        },
+          details: { event?: Event; reason: string }
+        ) =>
+          !dispatch(context, "onRangeChange", value, {
+            ...details,
+            range: name,
+          }),
         onValueCommit: (
           value: RangeValue,
           details: { event?: Event; reason: string }

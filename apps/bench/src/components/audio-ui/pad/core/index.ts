@@ -6,7 +6,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 
@@ -332,7 +331,6 @@ export const pad: PadPrimitive = definePrimitive({
       const canceled = dispatch(context, "onPadOn", target.value, {
         event,
         reason,
-        ...(event ? { source: sourceOf(event) } : {}),
         velocity,
       });
       if (canceled) {

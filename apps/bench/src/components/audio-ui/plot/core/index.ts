@@ -7,7 +7,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import {
   clamp,
@@ -839,7 +838,6 @@ export const plot: PlotPrimitive = definePrimitive({
         event,
         handle: String(record.props.handle),
         reason,
-        ...(event ? { source: sourceOf(event) } : {}),
       });
       if (canceled) {
         return null;

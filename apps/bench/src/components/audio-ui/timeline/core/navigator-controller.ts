@@ -1,4 +1,3 @@
-import { createChangeEventDetails } from "./change-event-details";
 import { createPointerLock } from "./pointer-lock";
 import type { TimelineZoomChangeEventDetails } from "./position";
 import type { ZoomAnchor } from "./scale";
@@ -233,11 +232,10 @@ export function createNavigatorController(
           bar,
           drawnWidth((leastSpan / duration) * bar, bar, minWindowWidth)
         );
-        showRange(
-          part,
-          rangeOfThumb(next, duration, bar, minWindowWidth),
-          createChangeEventDetails("drag", move)
-        );
+        showRange(part, rangeOfThumb(next, duration, bar, minWindowWidth), {
+          event: move,
+          reason: "drag",
+        });
       },
       () => undefined
     );
@@ -262,14 +260,10 @@ export function createNavigatorController(
     if (delta === undefined) {
       return false;
     }
-    showRange(
-      part,
-      movedRange(part, range(), delta, options.duration),
-      createChangeEventDetails(
-        "keyboard",
-        event
-      ) as TimelineZoomChangeEventDetails
-    );
+    showRange(part, movedRange(part, range(), delta, options.duration), {
+      event,
+      reason: "keyboard",
+    } as TimelineZoomChangeEventDetails);
     return true;
   };
 
@@ -279,14 +273,10 @@ export function createNavigatorController(
     }
     const current = range();
     const from = part === "end" ? current[1] : current[0];
-    showRange(
-      part,
-      movedRange(part, current, value - from, options.duration),
-      createChangeEventDetails(
-        "input-change",
-        event
-      ) as TimelineZoomChangeEventDetails
-    );
+    showRange(part, movedRange(part, current, value - from, options.duration), {
+      event,
+      reason: "input-change",
+    } as TimelineZoomChangeEventDetails);
   };
 
   return {
@@ -294,14 +284,10 @@ export function createNavigatorController(
       if (options.disabled) {
         return;
       }
-      showRange(
-        "end",
-        [0, options.duration],
-        createChangeEventDetails(
-          "double-click",
-          event
-        ) as TimelineZoomChangeEventDetails
-      );
+      showRange("end", [0, options.duration], {
+        event,
+        reason: "double-click",
+      } as TimelineZoomChangeEventDetails);
     },
     keyDown,
     press,

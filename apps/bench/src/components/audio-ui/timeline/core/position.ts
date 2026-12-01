@@ -1,8 +1,4 @@
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-} from "./change-event-details";
+import type { ChangeOptions } from "@ui-sdk/core";
 import {
   bypassesGrid,
   clampFinite,
@@ -14,6 +10,18 @@ import {
 import { createPointerLock } from "./pointer-lock";
 import { clampZoom } from "./scale";
 import type { Source } from "./source";
+
+/** What a change reports: ui-sdk's `ChangeOptions`, with the reason and the event it was made from. */
+export type ChangeEventDetails<
+  Reason extends string,
+  E extends Event,
+> = Required<ChangeOptions<Reason>> & { event: E };
+
+/** What a commit reports once a gesture ends. */
+export type CommitEventDetails<
+  Reason extends string,
+  E extends Event,
+> = Required<ChangeOptions<Reason>> & { event: E };
 
 /** What `onPositionChange` receives with each move of the playhead: the reason (`"press"`, `"drag"`, `"keyboard"` or `"input-change"`), the event, and `cancel()` to refuse the move. */
 export type TimelinePositionChangeEventDetails =
@@ -49,7 +57,7 @@ export interface TimelineOptions {
   onPositionChange?: (
     value: number,
     details: TimelinePositionChangeEventDetails
-  ) => void;
+  ) => boolean | undefined;
   onPositionCommitted?: (
     value: number,
     details: TimelinePositionCommitEventDetails
@@ -57,7 +65,7 @@ export interface TimelineOptions {
   onZoomChange?: (
     zoom: number,
     details: TimelineZoomChangeEventDetails
-  ) => void;
+  ) => boolean | undefined;
   /** The controlled position. */
   position?: number;
   /** A live position, followed without a render: it takes precedence over `position`. */
@@ -96,7 +104,7 @@ export interface TimelineSelectionHandlers {
   onSelectionChange?: (
     range: readonly [number, number],
     details: TimelineSelectionChangeEventDetails
-  ) => void;
+  ) => boolean | undefined;
   onSelectionCommitted?: (
     range: readonly [number, number],
     details: TimelineSelectionCommitEventDetails
@@ -230,8 +238,7 @@ export function createTimelineController(
     if (next === current()) {
       return false;
     }
-    options.onPositionChange?.(next, details);
-    if (details.isCanceled) {
+    if (options.onPositionChange?.(next, details) === false) {
       return false;
     }
     latest = next;
@@ -251,8 +258,7 @@ export function createTimelineController(
     if (clamped === null || clamped === heldZoom()) {
       return false;
     }
-    options.onZoomChange?.(clamped, details);
-    if (details.isCanceled) {
+    if (options.onZoomChange?.(clamped, details) === false) {
       return false;
     }
     if (options.zoom === undefined) {
@@ -310,7 +316,7 @@ export function createTimelineController(
       range: null,
     };
     setScrubbing(true);
-    gesture.changed = seek(anchor, createChangeEventDetails("press", event));
+    gesture.changed = seek(anchor, { event, reason: "press" });
     /** A drag that selects: the stretch from the press to the pointer, once it has length. */
     const select = (move: PointerEvent) => {
       const at = landingAt(move);
@@ -318,9 +324,8 @@ export function createTimelineController(
         return;
       }
       const range = [Math.min(anchor, at), Math.max(anchor, at)] as const;
-      const details = createChangeEventDetails("drag", move);
-      selecting?.onSelectionChange?.(range, details);
-      if (!details.isCanceled) {
+      const details = { event: move, reason: "drag" as const };
+      if (selecting?.onSelectionChange?.(range, details) !== false) {
         gesture.range = range;
       }
     };
@@ -333,7 +338,7 @@ export function createTimelineController(
           return;
         }
         gesture.moved = true;
-        if (seek(landingAt(move), createChangeEventDetails("drag", move))) {
+        if (seek(landingAt(move), { event: move, reason: "drag" })) {
           gesture.changed = true;
         }
       },
@@ -377,7 +382,7 @@ export function createTimelineController(
     if (target === undefined) {
       return false;
     }
-    if (seek(target, createChangeEventDetails("keyboard", event))) {
+    if (seek(target, { event, reason: "keyboard" })) {
       commitSeek(current(), {
         event,
         reason: "keyboard",
@@ -419,9 +424,8 @@ export function createTimelineController(
         (move) => {
           const at = landing(move);
           const range = [Math.min(anchor, at), Math.max(anchor, at)] as const;
-          const details = createChangeEventDetails("drag", move);
-          selection.onSelectionChange?.(range, details);
-          if (!details.isCanceled) {
+          const details = { event: move, reason: "drag" as const };
+          if (selection.onSelectionChange?.(range, details) !== false) {
             selecting.range = range;
           }
         },
@@ -450,10 +454,7 @@ export function createTimelineController(
       moved: false,
     };
     setScrubbing(true);
-    gesture.changed = seek(
-      anchor.value,
-      createChangeEventDetails("press", event)
-    );
+    gesture.changed = seek(anchor.value, { event, reason: "press" });
     pointers.follow(
       handle,
       event,
@@ -468,7 +469,7 @@ export function createTimelineController(
           value = landing(move);
           anchor = { clientX: move.clientX, value };
         }
-        if (seek(value, createChangeEventDetails("drag", move))) {
+        if (seek(value, { event: move, reason: "drag" })) {
           gesture.changed = true;
         }
       },
@@ -499,7 +500,7 @@ export function createTimelineController(
       if (options.disabled) {
         return;
       }
-      if (seek(value, createChangeEventDetails("input-change", event))) {
+      if (seek(value, { event, reason: "input-change" })) {
         commitSeek(current(), {
           event,
           reason: "input-change",

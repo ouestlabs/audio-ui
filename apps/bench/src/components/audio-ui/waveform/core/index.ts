@@ -10,7 +10,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import {
@@ -32,7 +31,6 @@ function detailsOf(reason: string, event?: Event, extra?: object) {
   return {
     event,
     reason,
-    ...(event ? { source: sourceOf(event) } : {}),
     ...extra,
   };
 }
@@ -738,7 +736,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
           event,
           reason,
           region: name,
-          ...(event ? { source: sourceOf(event) } : {}),
         });
         if (canceled) {
           return null;

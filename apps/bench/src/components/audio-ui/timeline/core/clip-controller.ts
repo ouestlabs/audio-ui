@@ -1,9 +1,4 @@
 import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-} from "./change-event-details";
-import {
   type ClipLimits,
   type ClipValue,
   clipEnd,
@@ -27,6 +22,7 @@ import {
   withSnapRadius,
 } from "./grid";
 import { createPointerLock } from "./pointer-lock";
+import type { ChangeEventDetails, CommitEventDetails } from "./position";
 
 /** What a change to the clip moves. */
 export type ClipTarget =
@@ -86,8 +82,11 @@ export interface ClipOptions {
   onSelectedChange?: (
     selected: boolean,
     details: ChangeEventDetails<"press", PointerEvent>
-  ) => void;
-  onValueChange?: (value: ClipValue, details: ClipChangeEventDetails) => void;
+  ) => boolean | undefined;
+  onValueChange?: (
+    value: ClipValue,
+    details: ClipChangeEventDetails
+  ) => boolean | undefined;
   onValueCommit?: (value: ClipValue, details: ClipCommitEventDetails) => void;
   /** The controlled selection. */
   selected?: boolean;
@@ -444,8 +443,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     if (sameClip(next, current())) {
       return false;
     }
-    options.onValueChange?.(next, details);
-    if (details.isCanceled) {
+    if (options.onValueChange?.(next, details) === false) {
       return false;
     }
     latest = next;
@@ -484,9 +482,11 @@ export function createClipController(initial: ClipOptions): ClipController {
     ) {
       return;
     }
-    const details = createChangeEventDetails("press", event);
-    options.onSelectedChange?.(true, details);
-    if (!details.isCanceled && options.selected === undefined) {
+    const details = { event, reason: "press" as const };
+    if (
+      options.onSelectedChange?.(true, details) !== false &&
+      options.selected === undefined
+    ) {
       uncontrolledSelected = true;
       notify();
     }
@@ -543,13 +543,15 @@ export function createClipController(initial: ClipOptions): ClipController {
       if (target === "move") {
         setDragOffset(move.clientY - started.startY + shift.y);
       }
-      const details = Object.assign(createChangeEventDetails("drag", move), {
+      const details = {
+        event: move,
+        reason: "drag",
         copy: started.copy,
         delta:
           target === "move" ? next.start - started.origin.start : undefined,
         lane: target === "move" ? laneAt(move, view) : undefined,
         target,
-      }) as ClipChangeEventDetails;
+      } as ClipChangeEventDetails;
       if (change(next, details)) {
         started.changed = true;
       }
@@ -605,9 +607,11 @@ export function createClipController(initial: ClipOptions): ClipController {
       return;
     }
     const next = moveClip(current(), start, limits());
-    const details = Object.assign(createChangeEventDetails(reason, event), {
+    const details = {
+      event,
+      reason,
       target: "move" as const,
-    }) as ClipChangeEventDetails;
+    } as ClipChangeEventDetails;
     if (change(next, details)) {
       commit(current(), {
         event,
@@ -656,9 +660,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     event: Event
   ) => {
     const next = clipWithEdge(current(), target, to, limits());
-    const details = Object.assign(createChangeEventDetails(reason, event), {
-      target,
-    }) as ClipChangeEventDetails;
+    const details = { event, reason, target } as ClipChangeEventDetails;
     if (change(next, details)) {
       commit(current(), { event, reason, target } as ClipCommitEventDetails);
     }
@@ -704,9 +706,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     );
     const next = setClipFadeShape(latestClip, edge, shape);
     const target = edge === "in" ? "fade-in" : "fade-out";
-    const details = Object.assign(createChangeEventDetails(reason, event), {
-      target,
-    }) as ClipChangeEventDetails;
+    const details = { event, reason, target } as ClipChangeEventDetails;
     if (change(next, details)) {
       commit(current(), { event, reason, target } as ClipCommitEventDetails);
     }

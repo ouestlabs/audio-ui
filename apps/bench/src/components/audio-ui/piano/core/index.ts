@@ -6,7 +6,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import { measuredBox } from "./measured-box";
@@ -395,7 +394,6 @@ export const piano: PianoPrimitive = definePrimitive({
       const canceled = dispatch(context, "onNoteOn", pitch, {
         event,
         reason,
-        ...(event ? { source: sourceOf(event) } : {}),
         velocity,
       });
       if (canceled) {

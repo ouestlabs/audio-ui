@@ -7,7 +7,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import type { ClipValue } from "./clip";
 import {
@@ -459,34 +458,22 @@ export const timeline: TimelinePrimitive = definePrimitive({
       const held = context.store.get();
       controller.setOptions({
         ...adjustOptions(wanted),
-        onPositionChange: (value, details) => {
-          if (
-            !change("position", value, {
-              event: details.event,
-              reason: details.reason,
-              ...(details.event ? { source: sourceOf(details.event) } : {}),
-            } as never)
-          ) {
-            details.cancel();
-          }
-        },
+        onPositionChange: (value, details) =>
+          change("position", value, {
+            event: details.event,
+            reason: details.reason,
+          } as never),
         onPositionCommitted: (value, details) => {
           dispatch(context, "onPositionCommitted", value, {
             event: details.event,
             reason: details.reason,
           });
         },
-        onZoomChange: (zoom, details) => {
-          if (
-            !change("zoom", zoom, {
-              event: details.event,
-              reason: details.reason,
-              ...(details.event ? { source: sourceOf(details.event) } : {}),
-            } as never)
-          ) {
-            details.cancel();
-          }
-        },
+        onZoomChange: (zoom, details) =>
+          change("zoom", zoom, {
+            event: details.event,
+            reason: details.reason,
+          } as never),
         position: held.position,
         zoom: held.zoom,
       });
@@ -522,16 +509,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
       const wanted = options();
       return {
         onSelectionChange: wanted.onSelectionChange
-          ? (range, details) => {
-              if (
-                dispatch(context, "onSelectionChange", range, {
-                  event: details.event,
-                  reason: details.reason,
-                })
-              ) {
-                details.cancel();
-              }
-            }
+          ? (range, details) =>
+              !dispatch(context, "onSelectionChange", range, {
+                event: details.event,
+                reason: details.reason,
+              })
           : undefined,
         onSelectionCommitted: wanted.onSelectionCommitted
           ? (range, details) => {
@@ -598,7 +580,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
           onValueChange: (
             range: readonly [number, number],
             details: {
-              cancel: () => void;
               event: Event;
               reason: string;
             }
@@ -607,21 +588,15 @@ export const timeline: TimelinePrimitive = definePrimitive({
             const held = markPress.get(name) ?? { moved: false, x: 0 };
             if (details.reason === "drag" && !held.moved) {
               if (Math.abs(pointer.clientX - held.x) < PRESS_SLOP_PX) {
-                details.cancel();
-                return;
+                return false;
               }
               held.moved = true;
             }
-            if (
-              dispatch(context, "onMarkChange", range[0], {
-                event: details.event,
-                mark: name,
-                reason: details.reason,
-                ...(details.event ? { source: sourceOf(details.event) } : {}),
-              })
-            ) {
-              details.cancel();
-            }
+            return !dispatch(context, "onMarkChange", range[0], {
+              event: details.event,
+              mark: name,
+              reason: details.reason,
+            });
           },
           onValueCommit: (
             range: readonly [number, number],
@@ -668,19 +643,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
           min: props.minHeight ?? 32,
           onHeightChange: (
             height: number | undefined,
-            details: { cancel: () => void; event?: Event; reason: string }
-          ) => {
-            if (
-              dispatch(context, "onTrackHeightChange", height, {
-                event: details.event,
-                reason: details.reason,
-                track: name,
-                ...(details.event ? { source: sourceOf(details.event) } : {}),
-              })
-            ) {
-              details.cancel();
-            }
-          },
+            details: { event?: Event; reason: string }
+          ) =>
+            !dispatch(context, "onTrackHeightChange", height, {
+              event: details.event,
+              reason: details.reason,
+              track: name,
+            }),
           onHeightCommitted: (
             height: number | undefined,
             details: { event?: Event; reason: string }

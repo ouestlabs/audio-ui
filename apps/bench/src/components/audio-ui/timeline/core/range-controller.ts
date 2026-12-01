@@ -1,8 +1,3 @@
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-} from "./change-event-details";
 import { keyTargets } from "./clip-controller";
 import {
   bypassesGrid,
@@ -17,6 +12,7 @@ import {
   withSnapRadius,
 } from "./grid";
 import { createPointerLock } from "./pointer-lock";
+import type { ChangeEventDetails, CommitEventDetails } from "./position";
 import { valueAtLane } from "./position";
 
 type Edged<Details> = Details & {
@@ -52,7 +48,10 @@ export interface RangeOptions {
   minLength: number;
   /** Whether dragging the body, or its keys, moves the range. */
   movable: boolean;
-  onValueChange?: (value: RangeValue, details: RangeChangeEventDetails) => void;
+  onValueChange?: (
+    value: RangeValue,
+    details: RangeChangeEventDetails
+  ) => boolean | undefined;
   onValueCommit?: (value: RangeValue, details: RangeCommitEventDetails) => void;
   step: number;
   /** The controlled range. */
@@ -187,8 +186,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
     if (next[0] === start && next[1] === end) {
       return false;
     }
-    options.onValueChange?.(next, details);
-    if (details.isCanceled) {
+    if (options.onValueChange?.(next, details) === false) {
       return false;
     }
     latest = next;
@@ -227,9 +225,11 @@ export function createRangeController(initial: RangeOptions): RangeController {
     const [start, end] = current();
     const span = end - start;
     const from = Math.min(Math.max(0, target), options.duration - span);
-    const details = Object.assign(createChangeEventDetails(reason, event), {
+    const details = {
+      event,
+      reason,
       edge: "both" as const,
-    }) as RangeChangeEventDetails;
+    } as RangeChangeEventDetails;
     const next: RangeValue = [from, from + span];
     if (change(next, details)) {
       // The range just proposed: telling a view of it can redraw it from its own props before this reads `current()`.
@@ -300,9 +300,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
     const [start, end] = current();
     const next: RangeValue =
       edge === "start" ? [clamped, end] : [start, clamped];
-    const details = Object.assign(createChangeEventDetails(reason, event), {
-      edge,
-    }) as RangeChangeEventDetails;
+    const details = { event, reason, edge } as RangeChangeEventDetails;
     if (change(next, details)) {
       commit(next, { edge, event, reason } as RangeCommitEventDetails);
     }
@@ -401,9 +399,11 @@ export function createRangeController(initial: RangeOptions): RangeController {
               units * SNAP_RADIUS_PX
             );
         const next = snapRangeMove(gesture.origin, edge, delta, limits(), grid);
-        const details = Object.assign(createChangeEventDetails("drag", move), {
+        const details = {
+          event: move,
+          reason: "drag",
           edge,
-        }) as RangeChangeEventDetails;
+        } as RangeChangeEventDetails;
         if (change(next, details)) {
           gesture.changed = true;
         }
@@ -444,12 +444,11 @@ export function createRangeController(initial: RangeOptions): RangeController {
         [Math.min(from, options.duration - options.minLength), to],
         options.duration
       );
-      return change(
-        next,
-        Object.assign(createChangeEventDetails("draw", pointer), {
-          edge: "both" as const,
-        }) as RangeChangeEventDetails
-      );
+      return change(next, {
+        event: pointer,
+        reason: "draw",
+        edge: "both" as const,
+      } as RangeChangeEventDetails);
     };
     dragging = true;
     notify();

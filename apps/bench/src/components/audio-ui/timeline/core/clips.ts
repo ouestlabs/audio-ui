@@ -1,9 +1,10 @@
 import {
+  type ChangeDetails,
+  type CommitDetails,
   css,
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import type {
   DescribePosition,
@@ -11,7 +12,6 @@ import type {
   TimelinePublicState,
   TimelineState,
 } from ".";
-import { createChangeEventDetails } from "./change-event-details";
 import { type ClipValue, clipEnd, type FadeShape, fadeGain } from "./clip";
 import {
   type ClipChangeEventDetails,
@@ -89,13 +89,16 @@ export interface ClipFadeState extends ClipEdgeState {
 }
 
 /** What the clip's change reports: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason, the event, and the clip's name. */
-export type ClipChangeDetails = ClipChangeEventDetails & {
-  clip: string;
-  source?: string;
-};
+export type ClipChangeDetails = ChangeDetails<
+  ClipChangeEventDetails["reason"]
+> &
+  Omit<ClipChangeEventDetails, "event" | "reason"> & { clip: string };
 
 /** What a clip's gesture ending reports. */
-export type ClipCommitDetails = ClipCommitEventDetails & { clip: string };
+export type ClipCommitDetails = CommitDetails<
+  ClipCommitEventDetails["reason"]
+> &
+  Omit<ClipCommitEventDetails, "event" | "reason"> & { clip: string };
 
 type Slot<Props, Public = ClipPublicState> = SlotDefinition<
   TimelineState,
@@ -233,7 +236,7 @@ export function createClipApi(
           dispatch(context, "onClipRemove", name, {
             clip: name,
             event,
-            reason: createChangeEventDetails("keyboard", event).reason,
+            reason: { event, reason: "keyboard" }.reason,
           });
         },
         onSelectedChange: (
@@ -249,22 +252,14 @@ export function createClipApi(
         onValueChange: (
           value: ClipValue,
           details: {
-            cancel: () => void;
             event?: Event;
             reason: string;
           }
-        ) => {
-          const { cancel, ...rest } = details;
-          if (
-            dispatch(context, "onClipChange", value, {
-              ...rest,
-              clip: name,
-              ...(details.event ? { source: sourceOf(details.event) } : {}),
-            })
-          ) {
-            cancel();
-          }
-        },
+        ) =>
+          !dispatch(context, "onClipChange", value, {
+            ...details,
+            clip: name,
+          }),
         onValueCommit: (
           value: ClipValue,
           details: { event?: Event; reason: string }

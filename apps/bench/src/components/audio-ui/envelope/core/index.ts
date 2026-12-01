@@ -10,7 +10,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
 import { formatPair } from "./format-pair";
@@ -36,7 +35,6 @@ function detailsOf(reason: string, event?: Event, extra?: object) {
   return {
     event,
     reason,
-    ...(event ? { source: sourceOf(event) } : {}),
     ...extra,
   };
 }

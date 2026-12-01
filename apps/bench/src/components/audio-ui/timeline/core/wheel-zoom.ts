@@ -1,4 +1,3 @@
-import { createChangeEventDetails } from "./change-event-details";
 import type { TimelineZoomChangeEventDetails } from "./position";
 import { valueAtOffset } from "./scale";
 
@@ -78,10 +77,7 @@ export function createWheelZoom(
     );
     options.zoomTo(
       current * Math.exp(exponent),
-      createChangeEventDetails(
-        "wheel",
-        event
-      ) as TimelineZoomChangeEventDetails,
+      { event, reason: "wheel" } as TimelineZoomChangeEventDetails,
       { offset, value: Math.min(options.duration, Math.max(0, value)) }
     );
   };
