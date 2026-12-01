@@ -4,6 +4,7 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
+import type { Trigger } from "@/models/trigger";
 
 /**
  * A parameter in a React view: its value, and the props that bind a Knob, a
@@ -102,4 +103,72 @@ export function useParameter(parameter: Parameter) {
       value,
     };
   }, [onPositionChange, onValueChange, onValueCommitted, parameter, value]);
+}
+
+/** What a key or pad strike hands its callback, as the Piano and the Pad report it. */
+interface StrikeDetails {
+  cancel: () => void;
+  reason: string;
+  source?: string;
+  velocity: number;
+}
+
+/**
+ * A trigger in a React view: what is held, and the props that bind a Piano
+ * (`piano`) or a Pad (`pads`) to it. A key or pad a person strikes strikes the
+ * trigger, its guard's refusal cancels the strike, what the agent or an engine
+ * holds lights up, and the views stay out of the page agent's sight.
+ */
+export function useTrigger(trigger: Trigger) {
+  const held = useSyncExternalStore(
+    trigger.subscribe,
+    trigger.held,
+    trigger.held
+  );
+  const on = useCallback(
+    (target: number | string, details: StrikeDetails) => {
+      const origin = { reason: details.reason, source: details.source };
+      if (!trigger.press(target, details.velocity, origin).ok) {
+        details.cancel();
+      }
+    },
+    [trigger]
+  );
+  const off = useCallback(
+    (target: number | string, details: { reason: string }) => {
+      trigger.release(target, { reason: details.reason });
+    },
+    [trigger]
+  );
+  return useMemo(() => {
+    const { spec } = trigger;
+    const named = { "aria-label": trigger.label, "data-agent-hidden": "" };
+    const targets = held.map((each) => each.target);
+    return {
+      held,
+      /** For a Piano: its keys, and what is held lit. */
+      piano:
+        spec.kind === "notes"
+          ? {
+              ...named,
+              activeNotes: targets as number[],
+              maxPitch: spec.max,
+              minPitch: spec.min,
+              onNoteOff: off,
+              onNoteOn: on,
+              pitches: spec.pitches,
+            }
+          : undefined,
+      /** For a Pad grid: what is held lit. */
+      pads:
+        spec.kind === "pads"
+          ? {
+              ...named,
+              activePads: targets as string[],
+              onPadOff: off,
+              onPadOn: on,
+            }
+          : undefined,
+    };
+  }, [held, off, on, trigger]);
 }

@@ -3,6 +3,7 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
+import type { Trigger } from "@/models/trigger";
 
 /** What a custom element of audio/ui or ui-sdk reports with a change. */
 interface ChangeEventDetail {
@@ -74,7 +75,7 @@ export function bindParameter(
 
   const events = eventsOf(element);
   const onChange = (event: Event) => {
-    const detail = (event as CustomEvent<ChangeEventDetail>).detail;
+    const { detail } = event as CustomEvent<ChangeEventDetail>;
     if (detail?.value === null || detail?.value === undefined) {
       return;
     }
@@ -98,5 +99,62 @@ export function bindParameter(
     stop();
     element.removeEventListener(events.change, onChange);
     element.removeEventListener(events.commit, onCommit);
+  };
+}
+
+/**
+ * Binds a custom element of keys or pads (`audio-ui-piano`, `audio-ui-pad`)
+ * to a trigger: a strike on it strikes the trigger, the guard's refusal
+ * cancels it, and what is held lights up. Returns how to unbind.
+ */
+export function bindTrigger(element: HTMLElement, trigger: Trigger) {
+  const target = element as HTMLElement & Record<string, unknown>;
+  const { spec } = trigger;
+  const notes = spec.kind === "notes";
+  if (notes) {
+    Object.assign(target, {
+      maxPitch: spec.max,
+      minPitch: spec.min,
+      pitches: spec.pitches,
+    });
+  }
+  element.setAttribute("data-agent-hidden", "");
+  const show = () => {
+    const lit = trigger.held().map((each) => each.target);
+    target[notes ? "activeNotes" : "activePads"] = lit;
+  };
+  show();
+  const stop = trigger.subscribe(show);
+  const onStrike = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: number | string;
+      velocity: number;
+    }>;
+    const struck = trigger.press(detail.value, detail.velocity, {
+      reason: detail.reason,
+      source: detail.source,
+    });
+    if (!struck.ok) {
+      event.preventDefault();
+    }
+  };
+  const onRelease = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      value: number | string;
+    }>;
+    trigger.release(detail.value, { reason: detail.reason });
+  };
+  const names = notes
+    ? { off: "noteoff", on: "noteon" }
+    : { off: "padoff", on: "padon" };
+  element.addEventListener(names.on, onStrike);
+  element.addEventListener(names.off, onRelease);
+  return () => {
+    stop();
+    element.removeEventListener(names.on, onStrike);
+    element.removeEventListener(names.off, onRelease);
   };
 }

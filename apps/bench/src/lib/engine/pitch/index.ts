@@ -1,4 +1,9 @@
-export { cents, midiToHz } from "@audio/note";
+export {
+  cents,
+  midiToHz,
+  name as noteName,
+  parse as parseNote,
+} from "@audio/note";
 export { detectKeys, type KeyNote } from "./key";
 export {
   inScale,
