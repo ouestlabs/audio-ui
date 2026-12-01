@@ -51,7 +51,8 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
     tag("audio-ui-piano-roll-marquee"),
   ]);
   grid.setAttribute("aria-label", "Notes");
-  const roll = tag("audio-ui-piano-roll", "", [
+  // The frame draws the border and the corners, as in the React bench.
+  const roll = tag("audio-ui-piano-roll", "rounded-none border-0", [
     tag("div", "flex min-w-full", [
       tag(
         "div",

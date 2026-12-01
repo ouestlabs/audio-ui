@@ -13,6 +13,7 @@ import { cx } from "@/lib/cx";
 
 /** How the parts of the number input are drawn: what the React parts below and the custom element of a page both wear. */
 const numberInputParts = Object.freeze({
+  root: "flex w-full flex-col gap-2",
   control:
     "h-full w-full min-w-0 flex-1 border-0 inset-ring-0 bg-transparent px-1 text-center text-base tabular-nums outline-none placeholder:text-foreground/60 md:text-sm",
   group:
@@ -25,7 +26,7 @@ const NumberInput = ({
   ...props
 }: ComponentProps<typeof NumberInputPrimitive>) => (
   <NumberInputPrimitive
-    className={cx("flex w-full flex-col gap-2", className)}
+    className={cx(numberInputParts.root, className)}
     {...props}
   />
 );

@@ -46,6 +46,9 @@ function labelsOf(el: HTMLElement): string[] | undefined {
 }
 
 /** A cell: the wrapper, and the button inside it that is the step. */
+/** Steps between the firmer cells, a beat in sixteenths: the React sequencer's `beatEvery`. */
+const BEAT_EVERY = 4;
+
 function makeCell(row: number, step: number, name?: string) {
   const element = document.createElement(CELL);
   element.setAttribute("cell", `${row}:${step}`);
@@ -56,6 +59,10 @@ function makeCell(row: number, step: number, name?: string) {
     "aria-label",
     `${name ?? `Row ${row + 1}`}, step ${step + 1}`
   );
+  button.setAttribute("data-slot", "sequencer-cell");
+  if (step % BEAT_EVERY === 0) {
+    button.setAttribute("data-beat", "");
+  }
   element.appendChild(button);
   return element;
 }

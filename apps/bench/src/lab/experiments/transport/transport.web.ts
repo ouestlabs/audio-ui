@@ -1,6 +1,7 @@
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import { numberInput } from "@/lab/experiments/web-number-input";
+import { cn } from "@/lib/utils";
 import type { Transport } from "@/models/transport";
 import { watchPosition } from "@/models/transport";
 import { bindParameter } from "@/models/web";
@@ -14,17 +15,22 @@ export function mountTransportElements(into: Element, transport: Transport) {
   const play = document.createElement("button");
   const loop = document.createElement("button");
   const position = document.createElement("output");
-  const field = numberInput("Tempo", { className: "w-44", unit: "BPM" });
+  const field = numberInput("Tempo", { unit: "BPM" });
   for (const button of [play, loop]) {
     button.type = "button";
     button.setAttribute("data-agent-hidden", "");
   }
-  play.className = buttonVariants({ size: "sm" });
-  loop.className = toggleVariants({ size: "sm", variant: "outline" });
+  play.className = cn(buttonVariants({ size: "sm" }));
+  loop.className = cn(toggleVariants({ size: "sm", variant: "outline" }));
   position.className = "w-16 font-mono text-sm tabular-nums";
   const row = document.createElement("div");
   row.className = "flex items-center gap-3";
-  row.append(play, loop, position, field);
+  const sized = document.createElement("div");
+  sized.className = "w-44";
+  sized.append(field);
+  play.setAttribute("data-slot", "button");
+  loop.setAttribute("data-slot", "toggle");
+  row.append(play, loop, position, sized);
   into.append(row);
 
   const show = () => {

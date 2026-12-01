@@ -48,7 +48,6 @@ export function mountParameterElements(into: Element, parameter: Parameter) {
     tag("audio-ui-fader-value"),
   ]);
   const field = numberInput(parameter.label, {
-    className: "w-44",
     unit:
       parameter.descriptor.kind === "toggle" ||
       parameter.descriptor.kind === "choice"
@@ -56,10 +55,11 @@ export function mountParameterElements(into: Element, parameter: Parameter) {
         : parameter.descriptor.unit,
   });
   const stage = tag("div", { class: "h-44" }, [fader]);
+  const sized = tag("div", { class: "w-36" }, [field]);
   const row = tag("div", { class: "flex items-end gap-10" }, [
     knob,
     stage,
-    field,
+    sized,
   ]);
   into.append(row);
   const unbind = [

@@ -1,0 +1,168 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { act, cleanup, render } from "@testing-library/react";
+import type { ComponentType } from "react";
+import { AutomationBench } from "@/lab/experiments/automation/automation.bench";
+import { MelodyBench } from "@/lab/experiments/melody/melody.bench";
+import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
+import { SequenceBench } from "@/lab/experiments/sequence/sequence.bench";
+import { SignalBench } from "@/lab/experiments/signal/signal.bench";
+import { TransportBench } from "@/lab/experiments/transport/transport.bench";
+import { TriggerBench } from "@/lab/experiments/trigger/trigger.bench";
+import { XYBench } from "@/lab/experiments/xy/xy.bench";
+import type { BenchProps, Settings } from "@/lab/types";
+
+/**
+ * A component and its custom element are the same component: the same parts,
+ * wearing the same classes. Each bench is drawn in React and as custom
+ * elements, and what each part of the first wears must be what the same part
+ * of the second wears. A change to one side alone fails here.
+ */
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+type Anatomy = Map<string, Set<string>>;
+
+/** Each `data-slot` of what a bench drew, with every class any element of that part wears. */
+function anatomyOf(root: ParentNode): Anatomy {
+  const found: Anatomy = new Map();
+  for (const element of root.querySelectorAll("[data-slot]")) {
+    const slot = element.getAttribute("data-slot") ?? "";
+    const classes = found.get(slot) ?? new Set<string>();
+    for (const name of element.classList) {
+      classes.add(name);
+    }
+    found.set(slot, classes);
+  }
+  return found;
+}
+
+async function drawn(Bench: ComponentType<BenchProps>, web: boolean) {
+  const settings: Settings = web ? { web: true } : {};
+  const props = { onChange: () => true, settings };
+  const view = render(<Bench {...props} />);
+  await act(() => wait(web ? 250 : 50));
+  const main = view.container;
+  const found = anatomyOf(main);
+  cleanup();
+  return found;
+}
+
+/** The slots both sides draw, and for each one what only one side wears. */
+function differences(react: Anatomy, web: Anatomy) {
+  const out: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {};
+  for (const [slot, classes] of react) {
+    const other = web.get(slot);
+    if (!other) {
+      continue;
+    }
+    const onlyReact = [...classes].filter((name) => !other.has(name));
+    const onlyWeb = [...other].filter((name) => !classes.has(name));
+    if (onlyReact.length > 0 || onlyWeb.length > 0) {
+      out[slot] = { onlyReact, onlyWeb };
+    }
+  }
+  return out;
+}
+
+/**
+ * The parts one side draws and the other does not, as they stand. A list may
+ * only get shorter: a part that appears on both sides must come off it, and a
+ * new difference fails. `number-input-hidden-input` is ui-sdk's own React
+ * artifact, and the roll's `timeline`, `viewport` and `strip` are React's
+ * wrappers around a timeline the custom roll does not use.
+ */
+const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
+  Automation: {
+    onlyReact: [
+      "envelope-fill",
+      "envelope-frame",
+      "envelope-graph",
+      "envelope-line",
+      "envelope-point-value",
+      "envelope-segment-value",
+    ],
+    onlyWeb: [],
+  },
+  Melody: {
+    onlyReact: [
+      "piano-label",
+      "piano-roll-note-end",
+      "piano-roll-note-start",
+      "piano-roll-selection-span",
+      "piano-roll-strip",
+      "piano-roll-viewport",
+      "timeline",
+    ],
+    onlyWeb: [],
+  },
+  Parameter: {
+    onlyReact: [
+      "fader-thumb-inner",
+      "fader-thumb-mark",
+      "knob-body",
+      "knob-needle",
+    ],
+    onlyWeb: [],
+  },
+  Sequence: { onlyReact: [], onlyWeb: [] },
+  Signal: {
+    onlyReact: ["meter-mark", "meter-mark-label", "meter-mark-tick"],
+    onlyWeb: ["meter-track", "meter-value"],
+  },
+  Transport: { onlyReact: [], onlyWeb: [] },
+  Trigger: { onlyReact: [], onlyWeb: [] },
+  XY: {
+    onlyReact: [
+      "xypad-crosshair",
+      "xypad-cursor-dot",
+      "xypad-cursor-glow",
+      "xypad-cursor-highlight",
+      "xypad-grid",
+      "xypad-grid-line",
+      "xypad-value",
+    ],
+    onlyWeb: [],
+  },
+};
+
+const FROM_UI_SDK = new Set(["number-input-hidden-input"]);
+
+const BENCHES: [string, ComponentType<BenchProps>][] = [
+  ["Parameter", ParameterBench],
+  ["Trigger", TriggerBench],
+  ["Sequence", SequenceBench],
+  ["Melody", MelodyBench],
+  ["Automation", AutomationBench],
+  ["XY", XYBench],
+  ["Signal", SignalBench],
+  ["Transport", TransportBench],
+];
+
+afterEach(cleanup);
+
+describe("a component and its custom element, the same", () => {
+  it.each(BENCHES)(
+    "%s: the parts both draw wear the same classes",
+    async (_, Bench) => {
+      const react = await drawn(Bench, false);
+      const web = await drawn(Bench, true);
+      expect(differences(react, web)).toStrictEqual({});
+    }
+  );
+
+  it.each(BENCHES)(
+    "%s: the parts only one side draws are the known ones",
+    async (name, Bench) => {
+      const react = await drawn(Bench, false);
+      const web = await drawn(Bench, true);
+      const only = (from: Anatomy, other: Anatomy) =>
+        [...from.keys()]
+          .filter((slot) => !(other.has(slot) || FROM_UI_SDK.has(slot)))
+          .sort();
+      expect({
+        onlyReact: only(react, web),
+        onlyWeb: only(web, react),
+      }).toStrictEqual(KNOWN[name]);
+    }
+  );
+});

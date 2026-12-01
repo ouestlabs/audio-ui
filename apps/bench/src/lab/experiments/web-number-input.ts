@@ -1,15 +1,18 @@
 import "@ui-sdk/web/number-input";
 import { parameterFieldParts } from "@/components/audio-ui/parameter-field";
 import { numberInputParts } from "@/components/ui/number-input";
+import { cn } from "@/lib/utils";
 
 /** A scrub area holding a word: the name or the unit, which a drag scrubs. */
 function scrubbing(text: string, className: string) {
   const area = document.createElement("ui-number-input-scrub-area");
   area.className = numberInputParts.scrubArea;
+  area.setAttribute("data-slot", "number-input-scrub-area");
   area.setAttribute("pixels-per-step", "4");
   const word = document.createElement("span");
-  word.className = `${parameterFieldParts.scrub} ${className}`;
+  word.className = className;
   word.textContent = text;
+  area.className = cn(numberInputParts.scrubArea, parameterFieldParts.scrub);
   area.append(word);
   return area;
 }
@@ -19,18 +22,17 @@ function scrubbing(text: string, className: string) {
  * `ParameterField` is: the name, the number, the unit. Both wear the same
  * classes.
  */
-export function numberInput(
-  label: string,
-  { className = "w-44", unit }: { className?: string; unit?: string } = {}
-) {
+export function numberInput(label: string, { unit }: { unit?: string } = {}) {
   const field = document.createElement("ui-number-input");
-  field.className = className;
+  field.setAttribute("data-slot", "number-input");
+  field.className = cn(numberInputParts.root, "w-auto min-w-0");
   const group = document.createElement("ui-number-input-group");
+  group.setAttribute("data-slot", "number-input-group");
   group.className = numberInputParts.group;
   const control = document.createElement("ui-number-input-control");
-  control.className = "min-w-0 flex-1";
+  control.setAttribute("data-slot", "number-input-control");
   const input = document.createElement("input");
-  input.className = `${numberInputParts.control} ${parameterFieldParts.control}`;
+  input.className = cn(numberInputParts.control, parameterFieldParts.control);
   input.setAttribute("aria-label", label);
   control.append(input);
   group.append(scrubbing(label, parameterFieldParts.label), control);
