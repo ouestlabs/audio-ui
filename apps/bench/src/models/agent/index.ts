@@ -114,17 +114,17 @@ export function createModelAgent(
         error: `${model.label} (${model.id}) has no single value to expect: read it in the snapshot.`,
       };
     }
-    const [asked] = args;
+    const [wanted] = args;
     const shown =
       typeof reading.display === "string" ? reading.display : undefined;
     const holds =
-      Object.is(reading.value, asked) ||
-      (typeof asked === "string" &&
-        (fold(asked) === fold(String(reading.value)) ||
-          (shown !== undefined && fold(asked) === fold(shown))));
+      Object.is(reading.value, wanted) ||
+      (typeof wanted === "string" &&
+        (fold(wanted) === fold(String(reading.value)) ||
+          (shown !== undefined && fold(wanted) === fold(shown))));
     if (!holds) {
       return {
-        error: `${model.label} (${model.id}) is ${shown ?? JSON.stringify(reading.value)}, not ${JSON.stringify(asked)}.`,
+        error: `${model.label} (${model.id}) is ${shown ?? JSON.stringify(reading.value)}, not ${JSON.stringify(wanted)}.`,
       };
     }
     return { committed: false, result: { ok: true, value: reading.value } };
@@ -139,9 +139,6 @@ export function createModelAgent(
     { error: string } | { committed: boolean; result: Record<string, unknown> }
   > => {
     const { actions, component } = model.agent;
-    if (step.action === "expect") {
-      return expect(model, step.args ?? []);
-    }
     if (actions.length === 0) {
       return {
         error: `${model.label} (${model.id}) is a reading: it takes no action. Read it in the snapshot.`,
@@ -214,7 +211,10 @@ export function createModelAgent(
       }
       return result.ok || fail(result.error?.message ?? "The step failed.");
     }
-    const ran = await run(model, each, signal);
+    const ran =
+      each.action === "expect"
+        ? expect(model, each.args ?? [])
+        : await run(model, each, signal);
     const reading = model.agent.read();
     // A model with no single value, like a sequence, is reported as the agent reads it.
     const value = "value" in reading ? reading.value : reading;
