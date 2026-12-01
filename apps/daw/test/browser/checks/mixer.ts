@@ -121,7 +121,7 @@ export const checks: Checks = {
         `the faders start at ${[...new Set(tops)].join(", ")}`
       );
     },
-  "MIX-017: a track's channel moves by its name, dragged or with Left and Right, and its row moves with it":
+  "MIX-017: a track's channel moves by its name, dragged or picked up with the keyboard, and its row moves with it":
     async (browser) => {
       const page = await open(browser);
       await showMixer(page);
@@ -167,8 +167,11 @@ export const checks: Checks = {
         "the arrangement kept its old order"
       );
       await mixer.getByRole("button", { name: `Move ${first}` }).focus();
-      await page.keyboard.press("ArrowLeft");
-      await page.waitForTimeout(150);
+      // Picked up with Space, moved with the arrows, dropped with Enter.
+      for (const key of ["Space", "ArrowLeft", "Enter"]) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(150);
+      }
       assert(
         (await order())[0] === first,
         "Left did not move it back to the start"
