@@ -62,6 +62,8 @@ export interface XYPadState {
   draft: XYPadPoint | null;
   dragging: boolean;
   format: Intl.NumberFormatOptions | undefined;
+  /** The text screen readers hear for the point, from the option: kept in state so a server render reads it. */
+  getAriaValueText: ((value: XYPadPoint) => string) | undefined;
   /** Whether a label part names the pad. */
   labelled: boolean;
   locale: Intl.LocalesArgument | undefined;
@@ -257,6 +259,7 @@ function stateOf(options: XYPadPrimitiveOptions) {
     defaultValue: options.defaultValue,
     disabled: options.disabled ?? false,
     format: options.format,
+    getAriaValueText: options.getAriaValueText,
     locale: options.locale,
     maxX: options.maxX ?? 100,
     maxY: options.maxY ?? 100,
@@ -303,9 +306,8 @@ export const xypad: XYPadPrimitive = definePrimitive({
       },
       value: (current) => displayed(current as XYPadState),
       valueText: (value) =>
-        (context.options() as XYPadPrimitiveOptions).getAriaValueText?.(
-          value
-        ) ?? viewOf({ ...state(), draft: value }).formattedPair,
+        state().getAriaValueText?.(value) ??
+        viewOf({ ...state(), draft: value }).formattedPair,
       x: () => ({ max: state().maxX, min: state().minX, step: state().stepX }),
       y: () => ({ max: state().maxY, min: state().minY, step: state().stepY }),
     });
