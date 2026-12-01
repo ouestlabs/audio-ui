@@ -8,32 +8,40 @@ import { meter } from "@/lab/experiments/meter";
 import { needleMeter } from "@/lab/experiments/needle-meter";
 import { pad } from "@/lab/experiments/pad";
 import { parameterField } from "@/lab/experiments/parameter-field";
+import { piano } from "@/lab/experiments/piano";
+import { pianoRoll } from "@/lab/experiments/piano-roll";
+import { plot } from "@/lab/experiments/plot";
 import { rockerSwitch } from "@/lab/experiments/rocker-switch";
 import { sequencer } from "@/lab/experiments/sequencer";
 import { spectrumAnalyzer } from "@/lab/experiments/spectrum-analyzer";
 import { timeline } from "@/lab/experiments/timeline";
 import { tuner } from "@/lab/experiments/tuner";
 import { valueDisplay } from "@/lab/experiments/value-display";
+import { waveform } from "@/lab/experiments/waveform";
 import { xypad } from "@/lab/experiments/xypad";
 import type { Experiment } from "@/lab/types";
 
 const all: Experiment[] = [
-  lcd,
-  led,
-  needleMeter,
-  parameterField,
-  rockerSwitch,
-  spectrumAnalyzer,
-  tuner,
-  valueDisplay,
   ducker,
   envelope,
   fader,
   knob,
+  lcd,
+  led,
   meter,
+  needleMeter,
   pad,
+  parameterField,
+  piano,
+  pianoRoll,
+  plot,
+  rockerSwitch,
   sequencer,
+  spectrumAnalyzer,
   timeline,
+  tuner,
+  valueDisplay,
+  waveform,
   xypad,
 ];
 

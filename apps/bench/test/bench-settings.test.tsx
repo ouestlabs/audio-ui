@@ -68,3 +68,16 @@ describe("a bench whose setting turns on while it is shown", () => {
     });
   }
 });
+
+describe("the experiments", () => {
+  it("are every folder of lab/experiments", async () => {
+    const folders = await Array.fromAsync(
+      new Bun.Glob("*/index.tsx").scan(
+        `${import.meta.dir}/../src/lab/experiments`
+      )
+    );
+    expect(
+      experiments.map((item) => `${item.id}/index.tsx`).toSorted()
+    ).toStrictEqual(folders.toSorted());
+  });
+});
