@@ -17,6 +17,8 @@ export const keywords: Record<string, string[]> = {
   led: ["light", "indicator", "lamp"],
   "needle-meter": ["vu meter", "analog meter", "needle"],
   parameter: ["model", "value", "cutoff", "automation", "agent"],
+  automation: ["envelope", "points", "curve", "sequence", "agent"],
+  melody: ["notes", "piano roll", "midi", "sequence", "agent"],
   signal: ["levels", "reading", "meter", "pitch", "spectrum", "agent"],
   sequence: ["pattern", "steps", "notes", "clips", "automation", "agent"],
   transport: ["play", "stop", "tempo", "bpm", "loop", "seek", "agent"],

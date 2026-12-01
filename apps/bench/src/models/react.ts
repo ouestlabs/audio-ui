@@ -4,7 +4,17 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
-import { type Sequence, stepEdits, stepGridOf } from "@/models/sequence";
+import {
+  type EnvelopePoint,
+  envelopeEdits,
+  envelopeOf,
+  type RollNote,
+  rollEdits,
+  rollNotesOf,
+  type Sequence,
+  stepEdits,
+  stepGridOf,
+} from "@/models/sequence";
 import type { Transport } from "@/models/transport";
 import type { Trigger } from "@/models/trigger";
 
@@ -255,19 +265,97 @@ export function useSequence(sequence: Sequence) {
     },
     [sequence]
   );
+  const selection = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.selection,
+    sequence.selection
+  );
+  const onNotesChange = useCallback(
+    (
+      notes: RollNote[],
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      if (!sequence.edit(rollEdits(sequence, notes), origin).ok) {
+        details.cancel();
+      }
+    },
+    [sequence]
+  );
+  const onSelectionChange = useCallback(
+    (
+      ids: readonly (number | string)[],
+      details: { reason: string; source?: string }
+    ) => {
+      sequence.select(ids.map(String), {
+        reason: details.reason,
+        source: details.source,
+      });
+    },
+    [sequence]
+  );
+  const onPointsChange = useCallback(
+    (
+      points: EnvelopePoint[],
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      if (!sequence.edit(envelopeEdits(sequence, points), origin).ok) {
+        details.cancel();
+      }
+    },
+    [sequence]
+  );
   return useMemo(() => {
+    const { kind, length, range, step } = sequence.spec;
     const grid = stepGridOf(sequence);
     return {
+      /** For an Envelope: the points in 0 to 1, on the sequence's grid. */
+      envelope:
+        kind === "points"
+          ? {
+              "aria-label": sequence.label,
+              onValueChange: onPointsChange,
+              snap: { x: step / length, y: 0 },
+              value: envelopeOf(sequence),
+            }
+          : undefined,
       items,
-      sequencer: {
-        "aria-label": sequence.label,
-        "data-agent-hidden": "",
-        onValueChange,
-        onVelocityChange,
-        rowLabels: grid.rows,
-        value: grid.pattern,
-        velocities: grid.velocities,
-      },
+      /** For a PianoRoll, inside a Timeline of `timeline`: the notes and the selection. */
+      pianoRoll:
+        kind === "notes"
+          ? {
+              maxPitch: range?.max,
+              minPitch: range?.min,
+              onSelectionChange,
+              onValueChange: onNotesChange,
+              selection,
+              value: rollNotesOf(sequence),
+            }
+          : undefined,
+      sequencer:
+        kind === "steps"
+          ? {
+              "aria-label": sequence.label,
+              "data-agent-hidden": "",
+              onValueChange,
+              onVelocityChange,
+              rowLabels: grid.rows,
+              value: grid.pattern,
+              velocities: grid.velocities,
+            }
+          : undefined,
+      /** For the Timeline around a PianoRoll: the sequence's length and grid, in beats. */
+      timeline: { duration: length, snapStep: step },
     };
-  }, [items, onValueChange, onVelocityChange, sequence]);
+  }, [
+    items,
+    onNotesChange,
+    onPointsChange,
+    onSelectionChange,
+    onValueChange,
+    onVelocityChange,
+    selection,
+    sequence,
+  ]);
 }

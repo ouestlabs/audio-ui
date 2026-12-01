@@ -51,6 +51,8 @@ export type SequenceKind = "clips" | "notes" | "points" | "steps";
 
 /** One dated item. `lane` is a row's or a track's id, or a MIDI pitch for a note. */
 export interface Item {
+  /** How an automation point bends toward the next, from -1 to 1. */
+  curve?: number;
   id: string;
   lane: string;
   /** Beats it lasts. */
@@ -286,9 +288,12 @@ export function createSequence(
   /** An item as an agent reads it, in bars, note values and lane names. */
   const describe = (item: Item) => ({
     id: item.id,
-    lane: laneName(item.lane),
-    length: noteValueOf(item.length, signature),
+    ...(spec.kind === "points" ? {} : { lane: laneName(item.lane) }),
+    ...(spec.kind === "points"
+      ? {}
+      : { length: noteValueOf(item.length, signature) }),
     start: barsOf(item.start, signature),
+    ...(item.curve === undefined ? {} : { curve: item.curve }),
     ...(item.velocity === undefined ? {} : { velocity: item.velocity }),
     ...(item.value === undefined ? {} : { value: item.value }),
     ...(item.name === undefined ? {} : { name: item.name }),
@@ -331,10 +336,13 @@ export function createSequence(
         error: `${POSITION_TAKES} ${JSON.stringify(asked.at ?? asked.start)} is not.`,
       };
     }
-    const length =
-      asked.length === undefined
-        ? spec.step
-        : beatsLong(asked.length, signature);
+    let length: number | undefined = 0;
+    if (spec.kind !== "points") {
+      length =
+        asked.length === undefined
+          ? spec.step
+          : beatsLong(asked.length, signature);
+    }
     if (length === undefined) {
       return {
         error: `${LENGTH_TAKES} ${JSON.stringify(asked.length)} is not.`,
@@ -463,7 +471,7 @@ export function createSequence(
     set: onItem((item, args, origin) => {
       const fields = (args[1] ?? {}) as Record<string, unknown>;
       const allowed = Object.fromEntries(
-        (["velocity", "value", "name"] as const)
+        (["velocity", "value", "name", "curve"] as const)
           .filter((key) => fields[key] !== undefined)
           .map((key) => [key, fields[key]])
       ) as Partial<Item>;
@@ -620,4 +628,130 @@ export function stepEdits(
     });
   });
   return edits;
+}
+
+/** An item a view asks for: one of the sequence's, by its id, or a new one, without. */
+export type Wanted = Omit<Item, "id"> & { id?: string };
+
+const SAME_FIELDS = [
+  "curve",
+  "lane",
+  "length",
+  "name",
+  "start",
+  "value",
+  "velocity",
+] as const;
+
+/** The edits that take the sequence to `wanted`: what is gone removed, what is new added, what moved set. */
+export function itemEdits(
+  sequence: Sequence,
+  wanted: readonly Wanted[]
+): Edit[] {
+  const items = new Map(sequence.get().map((item) => [item.id, item]));
+  const kept = new Set<string>();
+  const edits: Edit[] = [];
+  for (const each of wanted) {
+    const item = each.id === undefined ? undefined : items.get(each.id);
+    if (!item) {
+      edits.push({ item: each, type: "add" });
+      continue;
+    }
+    kept.add(item.id);
+    const fields = Object.fromEntries(
+      SAME_FIELDS.filter((key) => each[key] !== item[key]).map((key) => [
+        key,
+        each[key],
+      ])
+    ) as Partial<Item>;
+    if (Object.keys(fields).length > 0) {
+      edits.push({ fields, id: item.id, type: "set" });
+    }
+  }
+  for (const id of items.keys()) {
+    if (!kept.has(id)) {
+      edits.push({ id, type: "remove" });
+    }
+  }
+  return edits;
+}
+
+/** A note as a piano roll holds it. */
+export interface RollNote {
+  /** A piano roll's note id, a string or a number: the sequence keeps it as text. */
+  id: number | string;
+  length: number;
+  pitch: number;
+  start: number;
+  /** How hard, 0 to 1; a piano roll leaves it out for full. */
+  velocity?: number;
+}
+
+/** The notes of a note sequence, as a piano roll takes them: in beats, by MIDI pitch. */
+export function rollNotesOf(sequence: Sequence): RollNote[] {
+  return sequence.get().map((item) => ({
+    id: item.id,
+    length: item.length,
+    pitch: Number(item.lane),
+    start: item.start,
+    velocity: item.velocity ?? 0.8,
+  }));
+}
+
+/** The edits that take a note sequence to the notes a piano roll reports. */
+export function rollEdits(
+  sequence: Sequence,
+  notes: readonly RollNote[]
+): Edit[] {
+  return itemEdits(
+    sequence,
+    notes.map((note) => ({
+      id: String(note.id),
+      lane: String(note.pitch),
+      length: note.length,
+      start: note.start,
+      velocity: note.velocity ?? 1,
+    }))
+  );
+}
+
+/** An automation point as an envelope holds it: both axes from 0 to 1. */
+export interface EnvelopePoint {
+  curve?: number;
+  x: number;
+  y: number;
+}
+
+/** The points of a point sequence, as an envelope takes them: its time and its range, each from 0 to 1. */
+export function envelopeOf(sequence: Sequence): EnvelopePoint[] {
+  const { length, range = { max: 1, min: 0 } } = sequence.spec;
+  return sequence.get().map((item) => ({
+    ...(item.curve === undefined ? {} : { curve: item.curve }),
+    x: item.start / length,
+    y: ((item.value ?? range.min) - range.min) / (range.max - range.min || 1),
+  }));
+}
+
+/**
+ * The edits that take a point sequence to the points an envelope reports.
+ * An envelope's points have no ids: they match the sequence's in order, and
+ * a time lands on the grid.
+ */
+export function envelopeEdits(
+  sequence: Sequence,
+  points: readonly EnvelopePoint[]
+): Edit[] {
+  const { length, range = { max: 1, min: 0 }, step } = sequence.spec;
+  const ids = sequence.get().map((item) => item.id);
+  return itemEdits(
+    sequence,
+    points.map((point, index) => ({
+      ...(point.curve === undefined ? {} : { curve: point.curve }),
+      id: ids[index],
+      lane: "",
+      length: 0,
+      start: Math.round((point.x * length) / step) * step,
+      value: range.min + point.y * (range.max - range.min),
+    }))
+  );
 }

@@ -1,9 +1,11 @@
+import { automation } from "@/lab/experiments/automation";
 import { ducker } from "@/lab/experiments/ducker";
 import { envelope } from "@/lab/experiments/envelope";
 import { fader } from "@/lab/experiments/fader";
 import { knob } from "@/lab/experiments/knob";
 import { lcd } from "@/lab/experiments/lcd";
 import { led } from "@/lab/experiments/led";
+import { melody } from "@/lab/experiments/melody";
 import { meter } from "@/lab/experiments/meter";
 import { needleMeter } from "@/lab/experiments/needle-meter";
 import { pad } from "@/lab/experiments/pad";
@@ -27,12 +29,14 @@ import { xypad } from "@/lab/experiments/xypad";
 import type { Experiment } from "@/lab/types";
 
 const all: Experiment[] = [
+  automation,
   ducker,
   envelope,
   fader,
   knob,
   lcd,
   led,
+  melody,
   meter,
   needleMeter,
   pad,

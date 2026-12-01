@@ -2,7 +2,14 @@ import { describe, expect, it } from "bun:test";
 import { createModelAgent } from "@/models/agent";
 import { createModelHistory } from "@/models/history";
 import type { ModelChange } from "@/models/model";
-import { createSequence } from "@/models/sequence";
+import {
+  createSequence,
+  envelopeEdits,
+  envelopeOf,
+  type RollNote,
+  rollEdits,
+  rollNotesOf,
+} from "@/models/sequence";
 
 const drums = () =>
   createSequence({
@@ -202,5 +209,82 @@ describe("Sequence, as an agent sees it", () => {
         length: "2.1.1",
       })
     );
+  });
+});
+
+describe("Sequence, as a piano roll and an envelope take it", () => {
+  it("gives a piano roll its notes, and takes its edits as one batch", () => {
+    const sequence = melody();
+    act(sequence, "add", [
+      { at: "1.1", lane: "C4", length: "1/4" },
+      { at: "1.2", lane: "E4", length: "1/4" },
+    ]);
+    const notes = rollNotesOf(sequence);
+    expect(notes[0]).toStrictEqual({
+      id: "n1",
+      length: 1,
+      pitch: 60,
+      start: 0,
+      velocity: 0.8,
+    });
+    const next = [
+      { ...(notes[0] as RollNote), pitch: 62 },
+      { id: "fresh", length: 0.5, pitch: 67, start: 2, velocity: 1 },
+    ];
+    const edits = rollEdits(sequence, next);
+    expect(edits.map((edit) => edit.type)).toStrictEqual([
+      "set",
+      "add",
+      "remove",
+    ]);
+    expect(sequence.edit(edits).ok).toBe(true);
+    expect(
+      (sequence.agent.read().items as { lane: string }[]).map(
+        (item) => item.lane
+      )
+    ).toStrictEqual(["D4", "G4"]);
+  });
+
+  it("gives an envelope its points in 0 to 1, and lands its moves on the grid", () => {
+    const automation = createSequence({
+      id: "cutoff",
+      kind: "points",
+      label: "Cutoff automation",
+      length: 16,
+      range: { max: 20_000, min: 20 },
+      step: 0.25,
+    });
+    automation.agent.call(
+      "add",
+      [
+        [
+          { at: "1.1", value: 20 },
+          { at: "3.1", value: 20_000 },
+        ],
+      ],
+      { reason: "add", source: "agent" }
+    );
+    expect(envelopeOf(automation)).toStrictEqual([
+      { x: 0, y: 0 },
+      { x: 0.5, y: 1 },
+    ]);
+    const edits = envelopeEdits(automation, [
+      { x: 0, y: 0 },
+      { curve: 0.5, x: 0.51, y: 0.5 },
+      { x: 1, y: 0 },
+    ]);
+    expect(automation.edit(edits).ok).toBe(true);
+    expect(
+      automation.get().map((item) => [item.start, item.value, item.curve])
+    ).toStrictEqual([
+      [0, 20, undefined],
+      [8.25, 10_010, 0.5],
+      [16, 20, undefined],
+    ]);
+    expect(automation.agent.read().items).toStrictEqual([
+      { id: "n1", start: "1.1.1", value: 20 },
+      { curve: 0.5, id: "n2", start: "3.1.2", value: 10_010 },
+      { id: "n3", start: "5.1.1", value: 20 },
+    ]);
   });
 });

@@ -3,7 +3,17 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
-import { type Sequence, stepEdits, stepGridOf } from "@/models/sequence";
+import {
+  type EnvelopePoint,
+  envelopeEdits,
+  envelopeOf,
+  type RollNote,
+  rollEdits,
+  rollNotesOf,
+  type Sequence,
+  stepEdits,
+  stepGridOf,
+} from "@/models/sequence";
 import type { Trigger } from "@/models/trigger";
 
 /** What a custom element of audio/ui or ui-sdk reports with a change. */
@@ -160,18 +170,56 @@ export function bindTrigger(element: HTMLElement, trigger: Trigger) {
   };
 }
 
+/** What a sequence view takes and reports: its value from the items, and the edits its value asks for. */
+function sequenceViewOf(element: Element, sequence: Sequence) {
+  const { length, range, step } = sequence.spec;
+  if (element.localName === "audio-ui-piano-roll") {
+    return {
+      edits: (value: unknown) => rollEdits(sequence, value as RollNote[]),
+      fixed: {
+        duration: length,
+        maxPitch: range?.max,
+        minPitch: range?.min,
+        snapStep: step,
+      },
+      show: () => ({
+        selection: sequence.selection(),
+        value: rollNotesOf(sequence),
+      }),
+    };
+  }
+  if (element.localName === "audio-ui-envelope") {
+    return {
+      edits: (value: unknown) =>
+        envelopeEdits(sequence, value as EnvelopePoint[]),
+      fixed: { snap: { x: step / length, y: 0 } },
+      show: () => ({ value: envelopeOf(sequence) }),
+    };
+  }
+  return {
+    edits: (value: unknown) => stepEdits(sequence, value as boolean[][]),
+    fixed: {},
+    show: () => {
+      const grid = stepGridOf(sequence);
+      return { value: grid.pattern, velocities: grid.velocities };
+    },
+  };
+}
+
 /**
- * Binds `audio-ui-sequencer` to a step sequence: a cell toggled on it is one
- * batch of edits, the guard's refusal cancels it, and what the agent adds
- * shows. Returns how to unbind.
+ * Binds a custom element of a sequence to it: `audio-ui-sequencer` to steps,
+ * `audio-ui-piano-roll` to notes and their selection, `audio-ui-envelope` to
+ * automation points. An edit on it is one batch of the sequence's, the
+ * guard's refusal cancels it, and what the agent changes shows. Returns how
+ * to unbind.
  */
 export function bindSequence(element: HTMLElement, sequence: Sequence) {
   const target = element as HTMLElement & Record<string, unknown>;
+  const view = sequenceViewOf(element, sequence);
+  Object.assign(target, view.fixed);
   element.setAttribute("data-agent-hidden", "");
   const show = () => {
-    const grid = stepGridOf(sequence);
-    target.value = grid.pattern;
-    target.velocities = grid.velocities;
+    Object.assign(target, view.show());
   };
   show();
   const stop = sequence.subscribe(show);
@@ -179,9 +227,9 @@ export function bindSequence(element: HTMLElement, sequence: Sequence) {
     const { detail } = event as CustomEvent<{
       reason: string;
       source?: string;
-      value: boolean[][];
+      value: unknown;
     }>;
-    const result = sequence.edit(stepEdits(sequence, detail.value), {
+    const result = sequence.edit(view.edits(detail.value), {
       reason: detail.reason,
       source: detail.source,
     });
@@ -190,9 +238,22 @@ export function bindSequence(element: HTMLElement, sequence: Sequence) {
       show();
     }
   };
+  const onSelect = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: (number | string)[];
+    }>;
+    sequence.select(detail.value.map(String), {
+      reason: detail.reason,
+      source: detail.source,
+    });
+  };
   element.addEventListener("input", onChange);
+  element.addEventListener("selectionchange", onSelect);
   return () => {
     stop();
     element.removeEventListener("input", onChange);
+    element.removeEventListener("selectionchange", onSelect);
   };
 }
