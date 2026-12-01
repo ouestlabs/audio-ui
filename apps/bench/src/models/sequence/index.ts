@@ -568,8 +568,8 @@ export interface StepGrid {
 export function stepGridOf(sequence: Sequence): StepGrid {
   const { lanes = [], length, step } = sequence.spec;
   const steps = Math.round(length / step);
-  const pattern = lanes.map(() => Array<boolean>(steps).fill(false));
-  const velocities = lanes.map(() => Array<number>(steps).fill(0.8));
+  const pattern = lanes.map(() => new Array<boolean>(steps).fill(false));
+  const velocities = lanes.map(() => new Array<number>(steps).fill(0.8));
   for (const item of sequence.get()) {
     const row = lanes.findIndex((lane) => lane.id === item.lane);
     const at = Math.round(item.start / step);
@@ -594,13 +594,17 @@ export function stepEdits(
     (pattern[row] ?? []).forEach((on, at) => {
       const start = at * step;
       const item = items.find(
-        (each) =>
-          each.lane === lane.id && Math.abs(each.start - start) < 1e-9
+        (each) => each.lane === lane.id && Math.abs(each.start - start) < 1e-9
       );
       const velocity = velocities?.[row]?.[at];
       if (on && !item) {
         edits.push({
-          item: { lane: lane.id, length: step, start, velocity: velocity ?? 0.8 },
+          item: {
+            lane: lane.id,
+            length: step,
+            start,
+            velocity: velocity ?? 0.8,
+          },
           type: "add",
         });
       } else if (!on && item) {

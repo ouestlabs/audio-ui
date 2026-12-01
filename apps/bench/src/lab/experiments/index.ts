@@ -13,6 +13,7 @@ import { piano } from "@/lab/experiments/piano";
 import { pianoRoll } from "@/lab/experiments/piano-roll";
 import { plot } from "@/lab/experiments/plot";
 import { rockerSwitch } from "@/lab/experiments/rocker-switch";
+import { sequence } from "@/lab/experiments/sequence";
 import { sequencer } from "@/lab/experiments/sequencer";
 import { spectrumAnalyzer } from "@/lab/experiments/spectrum-analyzer";
 import { timeline } from "@/lab/experiments/timeline";
@@ -40,6 +41,7 @@ const all: Experiment[] = [
   pianoRoll,
   plot,
   rockerSwitch,
+  sequence,
   sequencer,
   spectrumAnalyzer,
   timeline,

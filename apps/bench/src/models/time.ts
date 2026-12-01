@@ -9,10 +9,11 @@ export type Signature = Pick<Tempo, "beatsPerBar" | "beatUnit">;
 /** A position in beats as bars, beats and sixteenths, each from one: `"3.2.1"`. */
 export function barsOf(beat: number, signature: Signature) {
   const tempo = { ...signature, bpm: 60 };
-  const { bar, beat: inBar, sixteenth } = barsBeatsAt(
-    beat * secondsPerBeat(tempo),
-    tempo
-  );
+  const {
+    bar,
+    beat: inBar,
+    sixteenth,
+  } = barsBeatsAt(beat * secondsPerBeat(tempo), tempo);
   return `${bar}.${inBar}.${sixteenth}`;
 }
 
@@ -67,7 +68,9 @@ export function beatsLong(
     return;
   }
   const [over, under] = [Number(match[1]), Number(match[2])];
-  return over > 0 && under > 0 ? (over / under) * signature.beatUnit : undefined;
+  return over > 0 && under > 0
+    ? (over / under) * signature.beatUnit
+    : undefined;
 }
 
 /** A length in beats as the note value it is, `"1/16"`, or as beats. */

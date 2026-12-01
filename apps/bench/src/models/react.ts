@@ -4,8 +4,8 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
-import type { Transport } from "@/models/transport";
 import { type Sequence, stepEdits, stepGridOf } from "@/models/sequence";
+import type { Transport } from "@/models/transport";
 import type { Trigger } from "@/models/trigger";
 
 /**

@@ -1,8 +1,4 @@
-import {
-  DEFAULT_TEMPO,
-  secondsPerBeat,
-  type Tempo,
-} from "@/lib/engine/time";
+import { DEFAULT_TEMPO, secondsPerBeat, type Tempo } from "@/lib/engine/time";
 import type {
   AgentFace,
   ModelCallResult,
