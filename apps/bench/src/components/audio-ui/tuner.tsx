@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Source } from "@/components/audio-ui/primitive";
+import type { Source } from "@/components/audio-ui/source";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMicrophone } from "@/hooks/use-microphone";

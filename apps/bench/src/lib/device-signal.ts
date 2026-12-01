@@ -1,3 +1,6 @@
+import { createFrameTask, type FrameTask } from "@/components/audio-ui/frame";
+import type { MeterFrame } from "@/components/audio-ui/meter/levels";
+import { createSource, type Source } from "@/components/audio-ui/source";
 import {
   type LogSpectrumOptions,
   logSpectrum,
@@ -12,9 +15,6 @@ import type {
   DeviceTaps,
   ParameterDescriptor,
 } from "@/lib/engine/device";
-import { createFrameTask, type FrameTask } from "@/components/audio-ui/frame";
-import type { MeterFrame } from "@/components/audio-ui/meter/levels";
-import { createSource, type Source } from "@/components/audio-ui/primitive";
 
 /** The level a meter of silence reads, in dB. */
 const SILENCE_DB = -100;

@@ -12,7 +12,9 @@ import {
   type NumberScale,
   valueAt,
 } from "@ui-sdk/core/number";
-import { adaptiveSamples, createGestures, definePrimitive } from "../primitive";
+import { adaptiveSamples } from "../adaptive-samples";
+import { definePrimitive } from "../define-primitive";
+import { createGestures } from "../gestures";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {

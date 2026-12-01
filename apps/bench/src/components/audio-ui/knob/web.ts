@@ -1,9 +1,9 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
 import { cn } from "@/lib/utils";
+import { editableReadout } from "../editable-readout";
 import {
   arcOf,
   DEFAULT_ARC_STROKE_WIDTH,
-  editableReadout,
   indicatorSpan,
   type KnobState,
   knob,

@@ -1,13 +1,12 @@
 import { clamp } from "@ui-sdk/core/number";
-import { bypassesGrid, type Grid, snapMove, snapToGrid } from "../grid";
 import {
   type ChangeEventDetails,
   type CommitEventDetails,
   createChangeEventDetails,
-  createPointerLock,
-  type MeasuredBox,
-  measuredBox,
-} from "../primitive";
+} from "../change-event-details";
+import { bypassesGrid, type Grid, snapMove, snapToGrid } from "../grid";
+import { type MeasuredBox, measuredBox } from "../measured-box";
+import { createPointerLock } from "../pointer-lock";
 import {
   cellStart,
   changeLevel,

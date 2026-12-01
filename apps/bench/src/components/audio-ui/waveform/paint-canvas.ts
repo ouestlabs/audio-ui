@@ -1,5 +1,5 @@
 import { createFrameTask, observeVisibility } from "../frame";
-import type { Source } from "../primitive";
+import type { Source } from "../source";
 import {
   type BarLayout,
   type BarRect,

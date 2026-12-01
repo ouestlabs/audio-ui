@@ -20,7 +20,7 @@ const master = createSignal({
 `;
   if (settings.web && !settings.offscreen) {
     return `import "@/components/audio-ui/meter/web";
-import { createSource } from "@/components/audio-ui/primitive";
+import { createSource } from "@/components/audio-ui/source";
 import { createAgent } from "@ui-sdk/web/agent";
 import { createModelAgent } from "@/models/agent";
 import { createValueAxis } from "@/models/plane";
@@ -48,7 +48,7 @@ meter.marks = marks;
   );`;
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { Meter } from "@/components/audio-ui/meter";
-import { createSource } from "@/components/audio-ui/primitive";
+import { createSource } from "@/components/audio-ui/source";
 import { createModelAgent } from "@/models/agent";
 import { createValueAxis } from "@/models/plane";
 import { createSignal, readLevels } from "@/models/signal";

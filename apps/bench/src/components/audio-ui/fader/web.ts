@@ -1,6 +1,7 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
 import { cn } from "@/lib/utils";
-import { editableReadout, type FaderState, fader, viewOf } from "./core";
+import { editableReadout } from "../editable-readout";
+import { type FaderState, fader, viewOf } from "./core";
 
 /*
  * What the fader wears in this framework: the same classes as `react.tsx`

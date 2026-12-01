@@ -8,8 +8,8 @@ import {
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
+import { definePrimitive } from "../define-primitive";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive } from "../primitive";
 import {
   createPianoRollController,
   type PianoRollBand,

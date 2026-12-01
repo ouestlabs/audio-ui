@@ -8,7 +8,7 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { definePrimitive } from "../primitive";
+import { definePrimitive } from "../define-primitive";
 
 /**
  * The pad grid: a pad sounds while it is held, by pointer or from the

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import { createSource, type Source } from "@/components/audio-ui/source";
 import { detectPitch, type PitchEstimate } from "@/lib/engine/analysis";
 import { cents } from "@/lib/engine/pitch";
-import { createSource, type Source } from "@/components/audio-ui/primitive";
 
 /** What a tuner shows: the note nearest the sound, and how far from it the sound is. */
 export interface PitchReading {

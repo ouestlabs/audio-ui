@@ -14,12 +14,10 @@ import {
   stepBy,
   stepFromKey,
 } from "@ui-sdk/core/number";
-import {
-  createGestures,
-  createReporter,
-  definePrimitive,
-  measuredBox,
-} from "../primitive";
+import { definePrimitive } from "../define-primitive";
+import { createGestures } from "../gestures";
+import { measuredBox } from "../measured-box";
+import { createReporter } from "../reporter";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -35,9 +33,6 @@ const hiddenInput = {
   "clip-path": "inset(50%)",
   "white-space": "nowrap",
 };
-
-/** The readout a reader types a value into, for the adapters that draw their own: React writes its field itself. */
-export { editableReadout } from "../primitive";
 
 /** Which way a fader's travel runs. */
 export type FaderOrientation = "horizontal" | "vertical";

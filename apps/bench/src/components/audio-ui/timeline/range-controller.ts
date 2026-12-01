@@ -1,4 +1,9 @@
 import {
+  type ChangeEventDetails,
+  type CommitEventDetails,
+  createChangeEventDetails,
+} from "../change-event-details";
+import {
   bypassesGrid,
   type Grid,
   normalizeRange,
@@ -10,12 +15,7 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "../grid";
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-  createPointerLock,
-} from "../primitive";
+import { createPointerLock } from "../pointer-lock";
 import { keyTargets } from "./clip-controller";
 import { valueAtLane } from "./position";
 

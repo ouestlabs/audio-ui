@@ -1,5 +1,4 @@
 import type { ComponentProps } from "react";
-import { formatFrequency } from "@/lib/engine/format";
 import {
   Plot,
   PlotCursor,
@@ -8,9 +7,10 @@ import {
   PlotTrace,
   PlotTraceArea,
 } from "@/components/audio-ui/plot";
+import type { Source } from "@/components/audio-ui/source";
 import { useSpectrumPeaks } from "@/hooks/use-spectrum";
+import { formatFrequency } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
-import type { Source } from "@/components/audio-ui/primitive";
 
 /** Every 20 dB strictly inside the scale, so no label sits on an edge. */
 const dbTicks = (min: number, max: number) => {

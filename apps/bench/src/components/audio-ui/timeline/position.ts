@@ -1,4 +1,9 @@
 import {
+  type ChangeEventDetails,
+  type CommitEventDetails,
+  createChangeEventDetails,
+} from "../change-event-details";
+import {
   bypassesGrid,
   clampFinite,
   type Grid,
@@ -6,13 +11,8 @@ import {
   snapToGrid,
   withSnapRadius,
 } from "../grid";
-import type { Source } from "../primitive";
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-  createPointerLock,
-} from "../primitive";
+import { createPointerLock } from "../pointer-lock";
+import type { Source } from "../source";
 import { clampZoom } from "./scale";
 
 /** What `onPositionChange` receives with each move of the playhead: the reason (`"press"`, `"drag"`, `"keyboard"` or `"input-change"`), the event, and `cancel()` to refuse the move. */

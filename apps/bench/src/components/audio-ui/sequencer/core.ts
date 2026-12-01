@@ -12,7 +12,8 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { createGestures, definePrimitive } from "../primitive";
+import { definePrimitive } from "../define-primitive";
+import { createGestures } from "../gestures";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {

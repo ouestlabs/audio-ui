@@ -5,7 +5,7 @@ import {
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
-import { createChangeEventDetails } from "../primitive";
+import { createChangeEventDetails } from "../change-event-details";
 import { type ClipValue, clipEnd, type FadeShape, fadeGain } from "./clip";
 import {
   type ClipChangeEventDetails,

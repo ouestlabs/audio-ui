@@ -1,4 +1,9 @@
 import {
+  type ChangeEventDetails,
+  type CommitEventDetails,
+  createChangeEventDetails,
+} from "../change-event-details";
+import {
   bypassesGrid,
   type Grid,
   SNAP_RADIUS_PX,
@@ -7,12 +12,7 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "../grid";
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-  createPointerLock,
-} from "../primitive";
+import { createPointerLock } from "../pointer-lock";
 import {
   type ClipLimits,
   type ClipValue,

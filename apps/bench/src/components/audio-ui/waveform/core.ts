@@ -8,20 +8,17 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
+import { definePrimitive } from "../define-primitive";
+import { createGestures } from "../gestures";
 import {
   moveRange,
   normalizeRange,
   type RangeEdge,
   type RangeValue,
 } from "../grid";
-import {
-  createGestures,
-  createReporter,
-  createStore,
-  definePrimitive,
-  type Source,
-  type Store,
-} from "../primitive";
+import { createReporter } from "../reporter";
+import type { Source } from "../source";
+import { createStore, type Store } from "../store";
 import { isAudible } from "./levels";
 import type { WaveformIdle } from "./levels-engine";
 import { attachWaveformBars } from "./paint-bars";

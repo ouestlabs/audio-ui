@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createSource, type Source } from "@/components/audio-ui/primitive";
+import { createSource, type Source } from "@/components/audio-ui/source";
 import {
   holdPeaks,
   type LogSpectrumOptions,

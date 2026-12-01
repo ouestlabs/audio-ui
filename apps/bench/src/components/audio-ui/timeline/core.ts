@@ -8,13 +8,10 @@ import {
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
+import { definePrimitive } from "../define-primitive";
 import { clampFinite, type Grid } from "../grid";
-import {
-  createStore,
-  definePrimitive,
-  type Source,
-  type Store,
-} from "../primitive";
+import type { Source } from "../source";
+import { createStore, type Store } from "../store";
 import type { ClipValue } from "./clip";
 import {
   type ClipApi,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createSource } from "@/components/audio-ui/primitive";
+import { createSource } from "@/components/audio-ui/source";
 import { createModelAgent } from "@/models/agent";
 import {
   createSignal,

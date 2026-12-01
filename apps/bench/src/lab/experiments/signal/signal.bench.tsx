@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Meter } from "@/components/audio-ui/meter";
 import type { MeterFrame } from "@/components/audio-ui/meter/core";
-import { createSource } from "@/components/audio-ui/primitive";
+import { createSource } from "@/components/audio-ui/source";
 import { getAgent } from "@/lab/agent/bridge";
 import type { BenchProps } from "@/lab/types";
 import { createValueAxis } from "@/models/plane";

@@ -5,7 +5,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { numberFormatter } from "@ui-sdk/core/number";
-import { definePrimitive } from "../primitive";
+import { definePrimitive } from "../define-primitive";
 import { type LevelScale, levelPosition, type MeterFrame } from "./levels";
 
 export type { LevelScale, LevelScaleFunction, MeterFrame } from "./levels";

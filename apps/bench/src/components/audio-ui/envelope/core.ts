@@ -6,13 +6,11 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
-import {
-  createGestures,
-  createReporter,
-  definePrimitive,
-  formatPair,
-  measuredBox,
-} from "../primitive";
+import { definePrimitive } from "../define-primitive";
+import { formatPair } from "../format-pair";
+import { createGestures } from "../gestures";
+import { measuredBox } from "../measured-box";
+import { createReporter } from "../reporter";
 import {
   type Breakpoint,
   CURVE_EPSILON,

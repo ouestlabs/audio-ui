@@ -1,4 +1,5 @@
-import { createChangeEventDetails, createPointerLock } from "../primitive";
+import { createChangeEventDetails } from "../change-event-details";
+import { createPointerLock } from "../pointer-lock";
 import type { TimelineZoomChangeEventDetails } from "./position";
 import type { ZoomAnchor } from "./scale";
 

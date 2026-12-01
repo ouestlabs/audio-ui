@@ -11,12 +11,10 @@ import {
   numberFormatter,
   scrubTo,
 } from "@ui-sdk/core/number";
-import {
-  createGestures,
-  createReporter,
-  definePrimitive,
-  formatPair,
-} from "../primitive";
+import { definePrimitive } from "../define-primitive";
+import { formatPair } from "../format-pair";
+import { createGestures } from "../gestures";
+import { createReporter } from "../reporter";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {

@@ -7,7 +7,7 @@ import {
   levelPosition,
   vuDeflection,
 } from "@/components/audio-ui/meter/levels";
-import type { Source } from "@/components/audio-ui/primitive";
+import type { Source } from "@/components/audio-ui/source";
 import { cn } from "@/lib/utils";
 
 /** The reading a needle meter follows: the levels of its channels, in dB. */

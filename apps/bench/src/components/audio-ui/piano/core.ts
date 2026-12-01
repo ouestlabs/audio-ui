@@ -8,8 +8,9 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
+import { definePrimitive } from "../define-primitive";
+import { measuredBox } from "../measured-box";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive, measuredBox } from "../primitive";
 
 /**
  * The piano keyboard: a key sounds while it is pressed, by pointer or from
