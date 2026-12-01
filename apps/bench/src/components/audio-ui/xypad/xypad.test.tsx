@@ -13,11 +13,15 @@ afterEach(cleanup);
 const thumb = () =>
   document.querySelector<HTMLElement>('[data-slot="xypad-thumb"]');
 
-function pad(onChange: (x: number, y: number, reason: string) => void) {
-  const report = (
-    value: { x: number; y: number },
-    details: { reason: string }
-  ) => onChange(value.x, value.y, details.reason);
+type Report = (x: number, y: number, reason: string) => void;
+
+/** The pad, reporting each change to `onChange`: one listener for the whole test, so the prop is stable. */
+let listener: Report = () => undefined;
+const report = (value: { x: number; y: number }, details: { reason: string }) =>
+  listener(value.x, value.y, details.reason);
+
+function pad(onChange: Report) {
+  listener = onChange;
   return render(
     <XYPad
       aria-label="Cutoff and resonance"
