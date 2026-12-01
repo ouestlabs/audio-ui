@@ -64,15 +64,34 @@ export function SignalBench({ settings }: BenchProps) {
       return;
     }
     const source = master.source as ReturnType<typeof createSource<MeterFrame>>;
-    const timer = setInterval(() => {
-      const levels = source.getSnapshot().levels.map((level) => {
-        const step = (Math.random() - 0.5) * 12;
-        return Math.min(-3, Math.max(-40, level + step));
+    // A frame every display refresh: two slow swells and a quick flutter per channel, like a song's level, with each peak held and let fall.
+    let frame = 0;
+    let last = performance.now();
+    const peaks = [...(STILL.peaks ?? [-6, -10])];
+    const tick = (now: number) => {
+      const seconds = now / 1000;
+      const elapsed = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const levels = [0, 1].map((channel) => {
+        const swell =
+          -16 +
+          7 * Math.sin(seconds * 5.6 + channel) +
+          4 * Math.sin(seconds * 14.5 + channel * 2) +
+          2 * Math.sin(seconds * 41 + channel * 3);
+        return Math.min(-3, Math.max(-40, swell));
       });
-      source.set({ levels, peaks: STILL.peaks });
-    }, 120);
+      for (const [channel, level] of levels.entries()) {
+        peaks[channel] = Math.max(
+          level,
+          (peaks[channel] ?? level) - 14 * elapsed
+        );
+      }
+      source.set({ levels, peaks: [...peaks] });
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
     return () => {
-      clearInterval(timer);
+      cancelAnimationFrame(frame);
     };
   }, [master, settings.live]);
 

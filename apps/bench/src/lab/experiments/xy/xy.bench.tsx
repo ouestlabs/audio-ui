@@ -46,7 +46,7 @@ function WebViews({
       remove?.();
     };
   }, [cutoff, resonance]);
-  return <div ref={into} />;
+  return <div className="w-56" ref={into} />;
 }
 
 /**
