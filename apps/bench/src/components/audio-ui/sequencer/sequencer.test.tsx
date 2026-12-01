@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
-import { Sequencer } from "../sequencer";
+import { Sequencer } from "./react";
 
 afterEach(cleanup);
 

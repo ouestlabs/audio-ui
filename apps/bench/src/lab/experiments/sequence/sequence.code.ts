@@ -46,7 +46,7 @@ bindSequence(document.querySelector("audio-ui-sequencer"), pattern);
     : `  const { sequencer } = useSequence(pattern);
   return <Sequencer {...sequencer} beatEvery={4} />;`;
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { Sequencer } from "@/components/audio-ui/sequencer";
+import { Sequencer } from "@/components/audio-ui/sequencer/react";
 import { createModelAgent } from "@/models/agent";
 import { useSequence } from "@/models/react";
 import { createSequence } from "@/models/sequence";

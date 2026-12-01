@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pad, PadItem } from "@/components/audio-ui/pad";
-import { Piano } from "@/components/audio-ui/piano";
+import { Pad, PadItem } from "@/components/audio-ui/pad/react";
+import { Piano } from "@/components/audio-ui/piano/react";
 import { getAgent } from "@/lab/agent/bridge";
 import { Result } from "@/lab/experiments/result";
 import { DRUMS, KEYS } from "@/lab/experiments/trigger/trigger.model";

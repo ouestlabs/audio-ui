@@ -58,8 +58,8 @@ bindTrigger(document.querySelector("audio-ui-pad"), drums);
     </>
   );`;
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { Pad, PadItem } from "@/components/audio-ui/pad";
-import { Piano } from "@/components/audio-ui/piano";
+import { Pad, PadItem } from "@/components/audio-ui/pad/react";
+import { Piano } from "@/components/audio-ui/piano/react";
 import { createModelAgent } from "@/models/agent";
 import { useTrigger } from "@/models/react";
 import { createTrigger } from "@/models/trigger";

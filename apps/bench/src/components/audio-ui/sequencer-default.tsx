@@ -1,6 +1,6 @@
 import { PauseIcon, PlayIcon } from "@audio-ui/icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sequencer } from "@/components/audio-ui/sequencer";
+import { Sequencer } from "@/components/audio-ui/sequencer/react";
 import { createSource } from "@/components/audio-ui/source";
 import { Button } from "@/components/ui/button";
 import { useMasterBus } from "@/hooks/use-master-bus";

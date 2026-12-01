@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Sequencer } from "@/components/audio-ui/sequencer";
+import { Sequencer } from "@/components/audio-ui/sequencer/react";
 import { getAgent } from "@/lab/agent/bridge";
 import { Result } from "@/lab/experiments/result";
 import { BEAT, PATTERN } from "@/lab/experiments/sequence/sequence.model";

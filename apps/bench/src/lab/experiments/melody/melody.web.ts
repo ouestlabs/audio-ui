@@ -58,6 +58,7 @@ function tag(name: string, className = "", children: Element[] = []) {
 export function mountMelodyElements(into: Element, sequence: Sequence) {
   const { max = 127, min = 0 } = sequence.spec.range ?? {};
   const side = tag("audio-ui-piano");
+  side.setAttribute("bare", "");
   side.setAttribute("layout", "even");
   side.setAttribute("orientation", "vertical");
   side.setAttribute("min-pitch", String(min));

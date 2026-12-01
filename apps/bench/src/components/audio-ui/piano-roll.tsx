@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
+import { PianoPrimitive } from "@/components/audio-ui/piano/react";
 import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
 import {
   NOTE_HANDLE,

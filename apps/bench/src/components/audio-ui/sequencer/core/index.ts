@@ -327,7 +327,7 @@ export type SequencerSlots = {
     SequencerRootState
   >;
   velocity: SlotDefinition<SequencerState, SequencerApi, AtStep, VelocityState>;
-  velocityInput: SlotDefinition<
+  "velocity-input": SlotDefinition<
     SequencerState,
     SequencerApi,
     {
@@ -991,7 +991,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       },
     }),
     // The native range input of a velocity bar: it takes the keys and carries the name.
-    velocityInput: slot<{
+    "velocity-input": slot<{
       cell: string;
       getAriaValueText?: (velocity: number) => string;
       row: number;

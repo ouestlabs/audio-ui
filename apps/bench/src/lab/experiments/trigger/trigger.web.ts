@@ -1,7 +1,4 @@
-import { dress } from "@/components/audio-ui/dress";
-import { padParts } from "@/components/audio-ui/pad";
 import "@/components/audio-ui/pad/web";
-import { pianoParts, pianoSizes } from "@/components/audio-ui/piano";
 import "@/components/audio-ui/piano/web";
 import { DRUMS } from "@/lab/experiments/trigger/trigger.model";
 import type { Trigger } from "@/models/trigger";
@@ -17,7 +14,6 @@ export function mountTriggerElements(
   drums: Trigger
 ) {
   const piano = document.createElement("audio-ui-piano");
-  piano.setAttribute("data-size", "default");
   const pad = document.createElement("audio-ui-pad");
   pad.style.setProperty("--pad-columns", "4");
   for (const each of DRUMS.pads) {
@@ -38,12 +34,7 @@ export function mountTriggerElements(
   row.className = "flex flex-col items-center gap-8";
   row.append(keyboard, grid);
   into.append(row);
-  const unbind = [
-    dress(piano, pianoParts, pianoSizes),
-    dress(pad, padParts),
-    bindTrigger(piano, keys),
-    bindTrigger(pad, drums),
-  ];
+  const unbind = [bindTrigger(piano, keys), bindTrigger(pad, drums)];
   return {
     elements: { pad, piano },
     remove: () => {
