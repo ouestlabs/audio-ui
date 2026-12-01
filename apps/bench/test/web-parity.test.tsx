@@ -75,7 +75,6 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Automation: { onlyReact: [], onlyWeb: [] },
   Melody: {
     onlyReact: [
-      "piano-label",
       "piano-roll-note-end",
       "piano-roll-note-start",
       "piano-roll-selection-span",

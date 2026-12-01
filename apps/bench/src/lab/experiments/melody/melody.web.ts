@@ -17,7 +17,21 @@ const ROW_ROOM = {
 const KEY_CLASSES = {
   "piano-key": pianoRollParts["piano-roll-keys piano-key"],
   "piano-label": pianoRollParts["piano-roll-keys piano-label"],
+  "piano-label[data-octave]":
+    pianoRollParts["piano-roll-keys piano-label[data-octave]"],
 };
+
+/** Lines every beat across the grid, firmer every bar, as the React roll draws them from its timeline's unit. */
+function gridLines(grid: HTMLElement, length: number, beat: number) {
+  const line = (color: string) =>
+    `repeating-linear-gradient(to right, ${color} 0 1px, transparent 1px 100%)`;
+  const share = (units: number) => `${(units / length) * 100}% 100%`;
+  grid.style.backgroundImage = [
+    line("color-mix(in oklab, var(--foreground) 16%, transparent)"),
+    line("color-mix(in oklab, var(--border) 70%, transparent)"),
+  ].join(", ");
+  grid.style.backgroundSize = [share(beat * 4), share(beat)].join(", ");
+}
 const PIANO_ROLL_SIZES = {
   "piano-roll-grid": ROW_ROOM,
   "piano-roll-keys": ROW_ROOM,
@@ -43,6 +57,17 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
   side.setAttribute("orientation", "vertical");
   side.setAttribute("min-pitch", String(min));
   side.setAttribute("max-pitch", String(max));
+  // A key for each row, named by its pitch: only a C says its octave.
+  for (let pitch = max; pitch >= min; pitch -= 1) {
+    const key = tag("audio-ui-piano-key");
+    key.setAttribute("pitch", String(pitch));
+    const label = tag("audio-ui-piano-label");
+    if (pitch % 12 === 0) {
+      label.setAttribute("data-octave", "");
+    }
+    key.append(tag("button", "", [label]));
+    side.append(key);
+  }
   const keys = tag("audio-ui-piano-roll-keys", "", [side]);
   keys.setAttribute("aria-label", "Keys");
   const grid = tag("audio-ui-piano-roll-grid", "", [
@@ -51,6 +76,7 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
     tag("audio-ui-piano-roll-marquee"),
   ]);
   grid.setAttribute("aria-label", "Notes");
+  gridLines(grid, sequence.spec.length, 1);
   // The frame draws the border and the corners, as in the React bench.
   const roll = tag("audio-ui-piano-roll", "rounded-none border-0", [
     tag("div", "flex min-w-full", [

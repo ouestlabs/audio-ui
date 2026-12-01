@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Envelope } from "@/components/audio-ui/envelope/react";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -23,9 +23,12 @@ const CUTOFF_AXIS = {
 const PLOT_INSET = "(0.875rem + 1px)";
 const PLOT_INSET_PX = 15;
 
-/** The automation in an envelope, its graduations beside it. */
-function Views({ sequence }: { sequence: Sequence }) {
-  const { envelope } = useSequence(sequence);
+/** The cutoff's graduations beside the plot, which the view draws as it likes: `plot` gets the grid that lines up with them. */
+function Layout({
+  plot,
+}: {
+  plot: (grid: ReturnType<typeof gridBackground>) => ReactNode;
+}) {
   const values = useMemo(() => createValueAxis(CUTOFF_AXIS), []);
   const column = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
@@ -62,34 +65,64 @@ function Views({ sequence }: { sequence: Sequence }) {
         ))}
       </div>
       <div className="w-80">
-        <Envelope
-          {...envelope}
-          grid={gridBackground(values.ticks(height), AUTOMATION.length / 4)}
-        />
+        {plot(gridBackground(values.ticks(height), AUTOMATION.length / 4))}
       </div>
     </div>
   );
 }
 
-/** The automation as `audio-ui-envelope`, made in the browser only. */
-function WebViews({ sequence }: { sequence: Sequence }) {
+/** The automation in an envelope, its graduations beside it. */
+function Views({ sequence }: { sequence: Sequence }) {
+  const { envelope } = useSequence(sequence);
+  return <Layout plot={(grid) => <Envelope {...envelope} grid={grid} />} />;
+}
+
+/** The automation as `audio-ui-envelope`, made in the browser only, in the same layout as the React one. */
+function WebPlot({
+  grid,
+  sequence,
+}: {
+  grid: ReturnType<typeof gridBackground>;
+  sequence: Sequence;
+}) {
   const into = useRef<HTMLDivElement>(null);
+  const envelope = useRef<HTMLElement | null>(null);
+  const latest = useRef(grid);
+  latest.current = grid;
   useEffect(() => {
     let remove: (() => void) | undefined;
     let gone = false;
     import("@/lab/experiments/automation/automation.web").then(
       ({ mountAutomationElements }) => {
         if (!(gone || !into.current)) {
-          ({ remove } = mountAutomationElements(into.current, sequence));
+          const mounted = mountAutomationElements(
+            into.current,
+            sequence,
+            latest.current
+          );
+          envelope.current = mounted.elements.envelope;
+          ({ remove } = mounted);
         }
       }
     );
     return () => {
       gone = true;
+      envelope.current = null;
       remove?.();
     };
   }, [sequence]);
-  return <div className="w-80" ref={into} />;
+  useEffect(() => {
+    if (envelope.current) {
+      Object.assign(envelope.current.style, grid);
+    }
+  }, [grid]);
+  return <div ref={into} />;
+}
+
+function WebViews({ sequence }: { sequence: Sequence }) {
+  return (
+    <Layout plot={(grid) => <WebPlot grid={grid} sequence={sequence} />} />
+  );
 }
 
 /**

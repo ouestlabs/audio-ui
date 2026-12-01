@@ -233,7 +233,10 @@ function draw(
       el.getAttribute("class")
     )
   );
-  gridLines(el);
+  // A grid the author laid on the envelope, lined up with its own scale, stays; otherwise the grid of `snap`.
+  if (!el.style.backgroundImage) {
+    gridLines(el);
+  }
   // The points are made once the plot is, so none is made twice.
   let ready = false;
   const paint = () => {
