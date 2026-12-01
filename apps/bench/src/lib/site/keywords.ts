@@ -13,4 +13,12 @@ export const keywords: Record<string, string[]> = {
   waveform: ["audio", "sample", "seek", "playhead"],
   timeline: ["arrangement", "clips", "ruler", "playhead"],
   xypad: ["xy pad", "two axis", "kaoss", "touch pad", "morph"],
+  lcd: ["screen", "display", "preset name"],
+  led: ["light", "indicator", "lamp"],
+  "needle-meter": ["vu meter", "analog meter", "needle"],
+  "parameter-field": ["number field", "value", "spinbox", "input"],
+  "rocker-switch": ["power switch", "toggle", "on off"],
+  "spectrum-analyzer": ["fft", "frequency", "analyzer"],
+  tuner: ["pitch", "note", "cents"],
+  "value-display": ["readout", "value", "label"],
 };
