@@ -6,9 +6,9 @@ import { unwarpedTime, type WarpMarker, warpedTime } from "@/lib/engine/time";
 import {
   type Breakpoint,
   levelAt,
-} from "@/components/audio-ui/envelope/geometry";
-import type { Note } from "@/components/audio-ui/piano-roll/edits";
-import type { ClipValue } from "@/components/audio-ui/timeline/clip";
+} from "@/components/audio-ui/envelope/core/geometry";
+import type { Note } from "@/components/audio-ui/piano-roll/core/edits";
+import type { ClipValue } from "@/components/audio-ui/timeline/core/clip";
 
 /** What a clip's menu does to it. */
 export type ClipAction =

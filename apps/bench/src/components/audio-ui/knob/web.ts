@@ -8,7 +8,7 @@ import {
   knob,
   viewOf,
 } from "./core";
-import { editableReadout } from "./editable-readout";
+import { editableReadout } from "./core/editable-readout";
 
 /*
  * What the knob wears in this framework: the same classes as `react.tsx`

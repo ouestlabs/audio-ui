@@ -52,7 +52,7 @@ function detailsOf(reason: string, event?: Event, extra?: object) {
  */
 function createReporter<State extends { value: Value }, Value>(
   context: PrimitiveContext<any, State, any>,
-  displayed: (current: State) => Value,
+  shown: (current: State) => Value,
   same?: (a: Value, b: Value) => boolean
 ) {
   const change = createChange(context);
@@ -78,7 +78,7 @@ function createReporter<State extends { value: Value }, Value>(
     event?: Event,
     extra?: object
   ) => {
-    if (same?.(value, displayed(state()))) {
+    if (same?.(value, shown(state()))) {
       return;
     }
     if (report(value, reason, event, extra)) {

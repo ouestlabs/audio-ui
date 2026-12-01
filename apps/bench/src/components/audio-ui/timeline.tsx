@@ -17,7 +17,7 @@ import {
   FADE_SHAPES,
   type FadeShape,
   fadeGain,
-} from "@/components/audio-ui/timeline/clip";
+} from "@/components/audio-ui/timeline/core/clip";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import {
   ContextMenu,

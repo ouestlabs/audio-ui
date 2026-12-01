@@ -11,7 +11,7 @@ import type {
   TimelineApi,
   TimelinePublicState,
   TimelineState,
-} from "./core";
+} from ".";
 import { laneOf, placedOver } from "./layout";
 import {
   createRangeController,

@@ -4,7 +4,7 @@ import type {
   TimelineApi,
   TimelinePublicState,
   TimelineState,
-} from "./core";
+} from ".";
 import {
   createNavigatorController,
   type NavigatorController,

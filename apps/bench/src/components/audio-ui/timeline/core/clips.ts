@@ -5,6 +5,12 @@ import {
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
+import type {
+  DescribePosition,
+  TimelineApi,
+  TimelinePublicState,
+  TimelineState,
+} from ".";
 import { createChangeEventDetails } from "./change-event-details";
 import { type ClipValue, clipEnd, type FadeShape, fadeGain } from "./clip";
 import {
@@ -14,12 +20,6 @@ import {
   type ClipTarget,
   createClipController,
 } from "./clip-controller";
-import type {
-  DescribePosition,
-  TimelineApi,
-  TimelinePublicState,
-  TimelineState,
-} from "./core";
 import { laneOf, placedOver, UNIT_PROPERTY, unitLength } from "./layout";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */

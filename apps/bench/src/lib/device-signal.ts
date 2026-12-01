@@ -1,5 +1,5 @@
 import { createFrameTask, type FrameTask } from "@/components/audio-ui/frame";
-import type { MeterFrame } from "@/components/audio-ui/meter/levels";
+import type { MeterFrame } from "@/components/audio-ui/meter/core/levels";
 import { createSource, type Source } from "@/components/audio-ui/source";
 import {
   type LogSpectrumOptions,

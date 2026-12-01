@@ -2,11 +2,11 @@ import { useEffect, useRef } from "react";
 import {
   createVuBallistics,
   FLOOR_DB,
-} from "@/components/audio-ui/meter/ballistics";
+} from "@/components/audio-ui/meter/core/ballistics";
 import {
   levelPosition,
   vuDeflection,
-} from "@/components/audio-ui/meter/levels";
+} from "@/components/audio-ui/meter/core/levels";
 import type { Source } from "@/components/audio-ui/source";
 import { cn } from "@/lib/utils";
 
