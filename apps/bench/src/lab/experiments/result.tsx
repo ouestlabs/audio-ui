@@ -13,12 +13,12 @@ export function Result({
   value: string;
 }) {
   return (
-    <Field className={cx("gap-0.5", className)}>
+    <Field className={cx("w-fit items-center gap-0.5", className)}>
       <FieldLabel className="font-normal text-muted-foreground">
         {label}
       </FieldLabel>
       <Input
-        className="h-6 bg-transparent px-0 font-medium text-sm"
+        className="field-sizing-content h-6 w-auto min-w-0 bg-transparent px-1.5 text-center font-medium text-sm"
         readOnly
         value={value}
       />

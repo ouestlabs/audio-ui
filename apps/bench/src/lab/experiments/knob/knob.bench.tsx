@@ -22,9 +22,9 @@ export function KnobBench({ confirm, onChange, settings }: BenchProps) {
     [onChange]
   );
   return (
-    <div className="flex w-72 flex-col gap-10">
+    <div className="flex flex-col items-center gap-10">
       <div
-        className="flex flex-col items-center gap-3 self-center"
+        className="flex flex-col items-center gap-3"
         data-agent-confirm={confirm}
       >
         <Knob

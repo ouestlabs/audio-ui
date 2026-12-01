@@ -9,6 +9,13 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* ui-sdk marks what is selected with an empty attribute, and shadcn's variant wants "true". */
+@custom-variant data-selected {
+  &:where([data-selected]:not([data-selected="false"])) {
+    @slot;
+  }
+}
+
 @custom-variant dark {
   &:is(.dark *, [data-color-scheme="dark"] *) {
     @slot;

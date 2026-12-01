@@ -59,7 +59,7 @@ const ScrollAreaThumb = ({
   ...props
 }: ComponentProps<typeof ScrollAreaThumbPrimitive>) => (
   <ScrollAreaThumbPrimitive
-    className={cx("relative flex-1 rounded-none bg-foreground/45", className)}
+    className={cx("relative flex-1 rounded-full bg-foreground/45", className)}
     {...props}
   />
 );

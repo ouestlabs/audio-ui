@@ -20,12 +20,12 @@ export function FaderBench({ confirm, onChange, settings }: BenchProps) {
     [onChange]
   );
   return (
-    <div className="flex w-72 flex-col gap-10">
+    <div className="flex flex-col items-center gap-10">
       <div
         className={
           settings.horizontal
-            ? "flex w-full flex-col items-center gap-3"
-            : "flex h-56 flex-col items-center gap-3 self-center"
+            ? "flex w-64 flex-col items-center gap-3"
+            : "flex h-56 flex-col items-center gap-3"
         }
         data-agent-confirm={confirm}
       >
