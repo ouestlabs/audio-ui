@@ -12,7 +12,6 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
-import { formatPair } from "./format-pair";
 import {
   type Breakpoint,
   CURVE_EPSILON,
@@ -1001,14 +1000,19 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           "aria-valuenow": point ? String(point.y) : undefined,
           "aria-valuetext": point
             ? (props.getAriaValueText?.(point, index) ??
-              formatPair(
-                numberFormatter(
+              (() => {
+                const formatter = numberFormatter(
                   state.locale as string | undefined,
                   state.format
-                ),
-                point.x,
-                point.y
-              ))
+                );
+                return new Intl.ListFormat(state.locale as string | undefined, {
+                  style: "short",
+                  type: "unit",
+                }).format([
+                  formatter.format(point.x),
+                  formatter.format(point.y),
+                ]);
+              })())
             : undefined,
           "data-blocked": current.blocked ? "" : undefined,
           // The point says it is dragged when it is the one, as its state does: the others stay as they are.

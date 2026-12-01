@@ -15,7 +15,6 @@ import {
   numberFormatter,
   scrubTo,
 } from "@ui-sdk/core/number";
-import { formatPair } from "./format-pair";
 
 /** A point on the pad, in the units of each axis. */
 export interface XYPadPoint {
@@ -148,7 +147,10 @@ export function viewOf(state: XYPadState): XYPadSnapshot {
     disabled: state.disabled,
     dragging: state.dragging,
     formatted: { x: formatter.format(value.x), y: formatter.format(value.y) },
-    formattedPair: formatPair(formatter, value.x, value.y),
+    formattedPair: new Intl.ListFormat(state.locale as string | undefined, {
+      style: "short",
+      type: "unit",
+    }).format([formatter.format(value.x), formatter.format(value.y)]),
     maxX: state.maxX,
     maxY: state.maxY,
     minX: state.minX,
