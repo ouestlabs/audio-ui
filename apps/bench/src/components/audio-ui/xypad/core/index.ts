@@ -1,5 +1,6 @@
-import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  type ChangeDetails,
+  type CommitDetails,
   createArea,
   createChange,
   createCommit,

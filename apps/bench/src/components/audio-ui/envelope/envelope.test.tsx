@@ -7,19 +7,11 @@ afterEach(cleanup);
 const points = () =>
   [
     ...document.querySelectorAll<HTMLElement>('[role="slider"][data-index]'),
-  ].filter((element) => element.getAttribute("data-slot")?.endsWith("-point"));
+  ].filter((element) => element.getAttribute("data-slot") === "envelope-point");
 
 describe("the envelope's points, one tab stop", () => {
   it("only one point is in the tab order, and End takes the focus to the last", () => {
-    render(
-      <Envelope.Root aria-label="Amp">
-        <Envelope.Graph>
-          {[0, 1, 2, 3, 4].map((index) => (
-            <Envelope.Point index={index} key={String(index)} />
-          ))}
-        </Envelope.Graph>
-      </Envelope.Root>
-    );
+    render(<Envelope aria-label="Amp" curves={false} />);
     const all = points();
     expect(all.length).toBe(5);
     expect(all.filter((point) => point.tabIndex === 0).length).toBe(1);

@@ -45,7 +45,7 @@ bindSequence(document.querySelector("audio-ui-envelope"), automation);
     : `  const { envelope } = useSequence(automation);
   return <Envelope {...envelope} />;`;
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { Envelope } from "@/components/audio-ui/envelope";
+import { Envelope } from "@/components/audio-ui/envelope/react";
 import { createModelAgent } from "@/models/agent";
 import { useSequence } from "@/models/react";
 import { createSequence } from "@/models/sequence";

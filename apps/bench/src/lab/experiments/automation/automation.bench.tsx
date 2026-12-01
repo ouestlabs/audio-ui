@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Envelope } from "@/components/audio-ui/envelope";
+import { Envelope } from "@/components/audio-ui/envelope/react";
 import { getAgent } from "@/lab/agent/bridge";
 import {
   AUTOMATION,
@@ -89,7 +89,7 @@ function WebViews({ sequence }: { sequence: Sequence }) {
       remove?.();
     };
   }, [sequence]);
-  return <div ref={into} />;
+  return <div className="w-80" ref={into} />;
 }
 
 /**

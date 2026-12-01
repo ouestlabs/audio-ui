@@ -72,17 +72,7 @@ function differences(react: Anatomy, web: Anatomy) {
  * wrappers around a timeline the custom roll does not use.
  */
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
-  Automation: {
-    onlyReact: [
-      "envelope-fill",
-      "envelope-frame",
-      "envelope-graph",
-      "envelope-line",
-      "envelope-point-value",
-      "envelope-segment-value",
-    ],
-    onlyWeb: [],
-  },
+  Automation: { onlyReact: [], onlyWeb: [] },
   Melody: {
     onlyReact: [
       "piano-label",
