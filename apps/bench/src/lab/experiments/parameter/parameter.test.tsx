@@ -119,14 +119,43 @@ describe("Parameter, as an agent sees it", () => {
     );
   });
 
-  it("every act() example names the parameter", () => {
+  it("every act() example names the parameter or a button of the bench", () => {
     for (const example of parameter.examples) {
       if ("steps" in example) {
         for (const step of example.steps) {
-          expect(step.ref).toBe("Cutoff");
+          expect(["Cutoff", "Undo"]).toContain(step.ref);
         }
       }
     }
+  });
+});
+
+describe("Parameter, its history", () => {
+  it("a person takes back what the agent set, and every view follows", async () => {
+    bench();
+    await act(async () => {
+      await getAgent().act(toTwoKilohertz);
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Revert the agent" }));
+    });
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+  });
+
+  it("the agent presses Undo in the same turn as its set", async () => {
+    bench();
+    let ok: boolean | undefined;
+    await act(async () => {
+      ({ ok } = await getAgent().act({
+        steps: [
+          ...toTwoKilohertz.steps,
+          { action: "set", args: ["5 kHz"], ref: "Cutoff" },
+          { action: "press", ref: "Undo" },
+        ],
+      }));
+    });
+    expect(ok).toBe(true);
+    expect(shown()).toStrictEqual([2000, "2 kHz", "2000"]);
   });
 });
 

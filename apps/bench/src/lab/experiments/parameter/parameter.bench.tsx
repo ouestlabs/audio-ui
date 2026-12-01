@@ -1,11 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Fader } from "@/components/audio-ui/fader";
 import { Knob } from "@/components/audio-ui/knob";
 import { ParameterField } from "@/components/audio-ui/parameter-field";
+import { Button } from "@/components/ui/button";
 import { getAgent } from "@/lab/agent/bridge";
 import { CUTOFF } from "@/lab/experiments/parameter/parameter.model";
 import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
+import { createModelHistory, type ModelHistory } from "@/models/history";
+import type { Source } from "@/models/model";
 import { createParameter, type Parameter } from "@/models/parameter";
 import { useParameter } from "@/models/react";
 
@@ -34,7 +44,7 @@ function WebViews({ cutoff }: { cutoff: Parameter }) {
     import("@/lab/experiments/parameter/parameter.web").then(
       ({ mountParameterElements }) => {
         if (!(gone || !into.current)) {
-          remove = mountParameterElements(into.current, cutoff).remove;
+          ({ remove } = mountParameterElements(into.current, cutoff));
         }
       }
     );
@@ -44,6 +54,59 @@ function WebViews({ cutoff }: { cutoff: Parameter }) {
     };
   }, [cutoff]);
   return <div ref={into} />;
+}
+
+/** Undo, redo, and taking back what the agent did: buttons a person and the agent can both press. */
+function HistoryButtons({ history }: { history: ModelHistory }) {
+  const canUndo = useSyncExternalStore(
+    history.subscribe,
+    history.canUndo,
+    history.canUndo
+  );
+  const canRedo = useSyncExternalStore(
+    history.subscribe,
+    history.canRedo,
+    history.canRedo
+  );
+  const fromAgent = useSyncExternalStore(
+    history.subscribe,
+    () =>
+      history
+        .entries()
+        .some((entry) => entry.source === "agent" && !entry.reverted),
+    () => false
+  );
+  const undo = useCallback(
+    (_: unknown, { source }: { source: Source }) => history.undo(source),
+    [history]
+  );
+  const redo = useCallback(
+    (_: unknown, { source }: { source: Source }) => history.redo(source),
+    [history]
+  );
+  const revert = useCallback(
+    (_: unknown, { source }: { source: Source }) =>
+      history.undoSource("agent", source),
+    [history]
+  );
+  return (
+    <div className="flex gap-2">
+      <Button disabled={!canUndo} onClick={undo} size="sm" variant="outline">
+        Undo
+      </Button>
+      <Button disabled={!canRedo} onClick={redo} size="sm" variant="outline">
+        Redo
+      </Button>
+      <Button
+        disabled={!fromAgent}
+        onClick={revert}
+        size="sm"
+        variant="outline"
+      >
+        Revert the agent
+      </Button>
+    </div>
+  );
 }
 
 /**
@@ -58,6 +121,11 @@ export function ParameterBench({ confirm, onChange, settings }: BenchProps) {
     [confirm]
   );
   const [told, setTold] = useState("Nothing yet");
+  const history = useMemo(() => {
+    const made = createModelHistory();
+    made.track(cutoff);
+    return made;
+  }, [cutoff]);
 
   useEffect(() => getAgent().register(cutoff), [cutoff]);
   useEffect(
@@ -89,6 +157,7 @@ export function ParameterBench({ confirm, onChange, settings }: BenchProps) {
         <WebViews cutoff={cutoff} />
       ) : null}
       {settings.offscreen || settings.web ? null : <Views cutoff={cutoff} />}
+      <HistoryButtons history={history} />
       <Result label="Last change" value={told} />
     </div>
   );

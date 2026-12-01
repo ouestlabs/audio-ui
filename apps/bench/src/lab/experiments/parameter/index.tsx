@@ -69,6 +69,17 @@ export const parameter: Experiment = {
       steps: [{ action: "reset", ref: "Cutoff" }],
     },
     {
+      description: "Sets the cutoff twice, then presses Undo: back to 2 kHz.",
+      label: "Set, then undo",
+      settings: working,
+      steps: [
+        { action: "set", args: ["2 kHz"], ref: "Cutoff" },
+        { action: "set", args: ["5 kHz"], ref: "Cutoff" },
+        { action: "press", ref: "Undo" },
+        { action: "expect", args: [2000], ref: "Cutoff" },
+      ],
+    },
+    {
       description: "Lists the parameter with its value, display and range.",
       label: "Read the parameter",
       query: { kind: "parameter" },
@@ -81,7 +92,8 @@ export const parameter: Experiment = {
     'The agent sees one Cutoff, the parameter, with `set`, `reset` and `nudge`. `set` takes a number in Hz or text such as "2 kHz".',
     "With every view gone the agent still sets it, and the views show the new value when they come back.",
     'Every change carries its source to the app: "agent", "keyboard", "mouse". A guard that cancels it fails the step and says the value stayed.',
-    "A drag is one gesture: changes while it moves, one commit when it ends.",
+    "A drag is one gesture: changes while it moves, one commit when it ends, and one step of undo.",
+    "Undo, Redo and Revert the agent are buttons a person and the agent both press: Revert the agent takes back the agent's sets and keeps what a person did after.",
     "Under `data-agent-confirm` the bridge's `allow` receives `step.confirm`, and without `allow` the step needs a person.",
   ],
 };
