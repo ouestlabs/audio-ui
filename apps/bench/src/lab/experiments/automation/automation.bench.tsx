@@ -132,6 +132,58 @@ function WebPlot({
   return <div ref={into} />;
 }
 
+/** The automation as a Vue envelope, in the same layout as the React one. */
+function VuePlot({
+  grid,
+  sequence,
+}: {
+  grid: ReturnType<typeof gridBackground>;
+  sequence: Sequence;
+}) {
+  const into = useRef<HTMLDivElement>(null);
+  const mounted = useRef<{
+    setGrid: (grid: Record<string, string>) => void;
+  } | null>(null);
+  const latest = useRef(grid);
+  latest.current = grid;
+  useEffect(() => {
+    let remove: (() => void) | undefined;
+    let gone = false;
+    import("@/lab/experiments/automation/automation.vue").then(
+      ({ mountAutomationVue }) => {
+        if (!(gone || !into.current)) {
+          const made = mountAutomationVue(
+            into.current,
+            sequence,
+            latest.current as Record<string, string>
+          );
+          mounted.current = made;
+          ({ remove } = made);
+        }
+      }
+    );
+    return () => {
+      gone = true;
+      mounted.current = null;
+      remove?.();
+    };
+  }, [sequence]);
+  useEffect(() => {
+    mounted.current?.setGrid(grid as Record<string, string>);
+  }, [grid]);
+  return <div ref={into} />;
+}
+
+function VueViews({ sequence }: { sequence: Sequence }) {
+  const plot = useCallback(
+    (grid: ReturnType<typeof gridBackground>) => (
+      <VuePlot grid={grid} sequence={sequence} />
+    ),
+    [sequence]
+  );
+  return <Layout plot={plot} />;
+}
+
 function WebViews({ sequence }: { sequence: Sequence }) {
   const plot = useCallback(
     (grid: ReturnType<typeof gridBackground>) => (
@@ -180,6 +232,8 @@ export function AutomationBench({ confirm, onChange, settings }: BenchProps) {
         No view: the automation is still there for the agent.
       </p>
     );
+  } else if (settings.vue) {
+    views = <VueViews sequence={sequence} />;
   } else if (settings.web) {
     views = <WebViews sequence={sequence} />;
   }

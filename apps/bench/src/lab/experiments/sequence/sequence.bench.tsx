@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sequencer } from "@/components/audio-ui/sequencer/react";
 import { getAgent } from "@/lab/agent/bridge";
+import { Mounted } from "@/lab/experiments/mounted";
 import { Result } from "@/lab/experiments/result";
 import { BEAT, PATTERN } from "@/lab/experiments/sequence/sequence.model";
 import type { BenchProps } from "@/lab/types";
@@ -69,6 +70,16 @@ export function SequenceBench({ confirm, onChange, settings }: BenchProps) {
     };
   }, [onChange, sequence]);
 
+  const mountVue = useCallback(
+    async (into: Element) => {
+      const { mountSequenceVue } = await import(
+        "@/lab/experiments/sequence/sequence.vue"
+      );
+      return mountSequenceVue(into, sequence);
+    },
+    [sequence]
+  );
+
   let views = <Views sequence={sequence} />;
   if (settings.offscreen) {
     views = (
@@ -76,6 +87,8 @@ export function SequenceBench({ confirm, onChange, settings }: BenchProps) {
         No view: the pattern is still there for the agent.
       </p>
     );
+  } else if (settings.vue) {
+    views = <Mounted mount={mountVue} />;
   } else if (settings.web) {
     views = <WebViews sequence={sequence} />;
   }

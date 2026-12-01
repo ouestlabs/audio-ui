@@ -33,6 +33,21 @@ export const pianoSizes = Object.freeze({
 /** Which element each part is. */
 const parts = createParts(piano, { key: "button", label: "span", root: "div" });
 
+/** The name of the key it sits in, such as "C4", unless it has content of its own. */
+const Label = defineComponent(
+  (_props, { attrs, slots }) =>
+    () =>
+      h(parts.Label, attrs, {
+        default:
+          slots.default ??
+          (({ state }: { state: { name: string } }) => state.name),
+      }),
+  { inheritAttrs: false, name: "PianoLabel" }
+);
+
+/** The parts of the keyboard, unstyled: for a component that draws its own, such as the roll's keys. */
+export const PianoPrimitive = { Key: parts.Key, Label, Root: parts.Root };
+
 /**
  * The keyboard, drawn as the React one is: a key for each pitch. Give it
  * `size`; the rest, such as `minPitch`, `activeNotes` and `onNoteOn`, goes to

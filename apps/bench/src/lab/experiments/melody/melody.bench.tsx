@@ -9,6 +9,7 @@ import {
 import { Timeline } from "@/components/audio-ui/timeline";
 import { getAgent } from "@/lab/agent/bridge";
 import { MELODY, PHRASE } from "@/lab/experiments/melody/melody.model";
+import { Mounted } from "@/lab/experiments/mounted";
 import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
 import { createTimeAxis } from "@/models/axis";
@@ -135,6 +136,16 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
     };
   }, [onChange, sequence]);
 
+  const mountVue = useCallback(
+    async (into: Element) => {
+      const { mountMelodyVue } = await import(
+        "@/lab/experiments/melody/melody.vue"
+      );
+      return mountMelodyVue(into, sequence);
+    },
+    [sequence]
+  );
+
   let views = <Views sequence={sequence} />;
   if (settings.offscreen) {
     views = (
@@ -142,6 +153,8 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
         No view: the melody is still there for the agent.
       </p>
     );
+  } else if (settings.vue) {
+    views = <Mounted mount={mountVue} />;
   } else if (settings.web) {
     views = <WebViews sequence={sequence} />;
   }

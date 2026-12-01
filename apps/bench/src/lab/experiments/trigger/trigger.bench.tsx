@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pad, PadItem } from "@/components/audio-ui/pad/react";
 import { Piano } from "@/components/audio-ui/piano/react";
 import { getAgent } from "@/lab/agent/bridge";
+import { Mounted } from "@/lab/experiments/mounted";
 import { Result } from "@/lab/experiments/result";
 import { DRUMS, KEYS } from "@/lab/experiments/trigger/trigger.model";
 import type { BenchProps } from "@/lab/types";
@@ -85,6 +86,16 @@ export function TriggerBench({ confirm, onChange, settings }: BenchProps) {
     };
   }, [drums, keys, onChange]);
 
+  const mountVue = useCallback(
+    async (into: Element) => {
+      const { mountTriggerVue } = await import(
+        "@/lab/experiments/trigger/trigger.vue"
+      );
+      return mountTriggerVue(into, keys, drums);
+    },
+    [drums, keys]
+  );
+
   let views = <Views drums={drums} keys={keys} />;
   if (settings.offscreen) {
     views = (
@@ -92,6 +103,8 @@ export function TriggerBench({ confirm, onChange, settings }: BenchProps) {
         No view: the keys and the pads are still there for the agent.
       </p>
     );
+  } else if (settings.vue) {
+    views = <Mounted mount={mountVue} />;
   } else if (settings.web) {
     views = <WebViews drums={drums} keys={keys} />;
   }

@@ -1,0 +1,123 @@
+import { defineComponent, h, ref } from "vue";
+import {
+  NumberInput,
+  NumberInputControl,
+  NumberInputGroup,
+  NumberInputScrubArea,
+} from "@/components/ui/number-input/vue";
+import { cn } from "@/lib/utils";
+
+/** How the parts of the field are drawn, beyond the number input's: its name, its unit, the strip a scrub starts on. The React and web fields wear the same. */
+const parameterFieldParts = Object.freeze({
+  control: "text-end font-mono",
+  label: "font-normal text-muted-foreground text-xs uppercase tracking-wide",
+  scrub: "px-1.5",
+  unit: "font-normal text-muted-foreground",
+});
+
+/** How many digits after the point a step needs: 0.01 needs two. */
+function decimalsOf(step: number) {
+  const text = String(step);
+  const point = text.indexOf(".");
+  return point < 0 ? 0 : text.length - point - 1;
+}
+
+/**
+ * A number with its name and its unit, drawn as the React `ParameterField`
+ * is: scrub the name or the unit to change it, or type it. Give it `label`,
+ * `unit`, `value`, `min`, `max`, `step`, `locale`, `scrubSensitivity`,
+ * `onValueChange` and `onValueCommit`.
+ */
+export const ParameterField = defineComponent(
+  (
+    props: {
+      label: string;
+      locale?: string;
+      max?: number;
+      min?: number;
+      onValueChange?: (value: number, details: unknown) => void;
+      onValueCommit?: (value: number) => void;
+      scrubSensitivity?: number;
+      step?: number;
+      unit?: string;
+      value?: number;
+    },
+    { attrs }
+  ) => {
+    const own = ref(props.value ?? props.min ?? 0);
+    return () => {
+      const step = props.step ?? 1;
+      const digits = decimalsOf(step);
+      const word = (text: string, classes: string) =>
+        h(
+          NumberInputScrubArea,
+          {
+            class: parameterFieldParts.scrub,
+            pixelsPerStep: props.scrubSensitivity ?? 4,
+          },
+          () => [h("span", { class: classes }, text)]
+        );
+      return h(
+        NumberInput,
+        {
+          class: cn("w-auto min-w-0", attrs.class as string),
+          "data-part": "parameter-field",
+          format: {
+            maximumFractionDigits: digits,
+            minimumFractionDigits: digits,
+            useGrouping: false,
+          },
+          largeStep: step * 10,
+          locale: props.locale,
+          max: props.max,
+          min: props.min,
+          onValueChange: (next: number | null, details: { reason: string }) => {
+            // While it is being typed the field keeps its own text.
+            if (next === null || details.reason === "input-change") {
+              return;
+            }
+            props.onValueChange?.(next, details);
+            own.value = next;
+          },
+          onValueCommit: (next: number | null) => {
+            if (next !== null) {
+              props.onValueCommit?.(next);
+            }
+          },
+          smallStep: step / 10,
+          step,
+          value: props.value ?? own.value,
+          wheel: false,
+        },
+        () => [
+          h(NumberInputGroup, {}, () => [
+            word(props.label, parameterFieldParts.label),
+            h(NumberInputControl, {
+              "aria-label": props.label,
+              class: parameterFieldParts.control,
+            }),
+            props.unit === undefined
+              ? null
+              : word(props.unit, parameterFieldParts.unit),
+          ]),
+        ]
+      );
+    };
+  },
+  {
+    inheritAttrs: false,
+    name: "ParameterField",
+    props: [
+      "label",
+      "locale",
+      "max",
+      "min",
+      "onValueChange",
+      "onValueCommit",
+      "scrubSensitivity",
+      "step",
+      "unit",
+      "value",
+    ],
+  }
+);

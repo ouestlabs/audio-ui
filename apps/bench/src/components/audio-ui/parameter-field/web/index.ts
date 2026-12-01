@@ -1,5 +1,4 @@
-import { numberInputParts } from "@/components/ui/number-input/web";
-import { cn } from "@/lib/utils";
+import { numberInput, scrubArea } from "@/components/ui/number-input/web";
 
 /** How the parts of the field are drawn, beyond the number input's: its name, its unit, the strip a scrub starts on. The React field wears the same. */
 const parameterFieldParts = Object.freeze({
@@ -9,18 +8,12 @@ const parameterFieldParts = Object.freeze({
   unit: "font-normal text-muted-foreground",
 });
 
-/** A scrub area holding a word: the name or the unit, which a drag scrubs. */
-function scrubbing(text: string, className: string) {
-  const area = document.createElement("ui-number-input-scrub-area");
-  area.className = numberInputParts.scrubArea;
-  area.setAttribute("data-slot", "number-input-scrub-area");
-  area.setAttribute("pixels-per-step", "4");
-  const word = document.createElement("span");
-  word.className = className;
-  word.textContent = text;
-  area.className = cn(numberInputParts.scrubArea, parameterFieldParts.scrub);
-  area.append(word);
-  return area;
+/** A word, as a scrub area holds it. */
+function word(text: string, classes: string) {
+  const span = document.createElement("span");
+  span.className = classes;
+  span.textContent = text;
+  return scrubArea(span, parameterFieldParts.scrub);
 }
 
 /**
@@ -32,22 +25,10 @@ export function parameterField(
   label: string,
   { unit }: { unit?: string } = {}
 ) {
-  const field = document.createElement("ui-number-input");
-  field.setAttribute("data-slot", "number-input");
-  field.className = cn(numberInputParts.root, "w-auto min-w-0");
-  const group = document.createElement("ui-number-input-group");
-  group.setAttribute("data-slot", "number-input-group");
-  group.className = numberInputParts.group;
-  const control = document.createElement("ui-number-input-control");
-  control.setAttribute("data-slot", "number-input-control");
-  const input = document.createElement("input");
-  input.className = cn(numberInputParts.control, parameterFieldParts.control);
-  input.setAttribute("aria-label", label);
-  control.append(input);
-  group.append(scrubbing(label, parameterFieldParts.label), control);
-  if (unit) {
-    group.append(scrubbing(unit, parameterFieldParts.unit));
-  }
-  field.append(group);
-  return field;
+  return numberInput(label, {
+    after: unit ? word(unit, parameterFieldParts.unit) : undefined,
+    before: word(label, parameterFieldParts.label),
+    className: "w-auto min-w-0",
+    controlClass: parameterFieldParts.control,
+  });
 }

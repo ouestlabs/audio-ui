@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { MeterFrame } from "@/components/audio-ui/meter/core";
 import { Meter } from "@/components/audio-ui/meter/react";
 import { createSource } from "@/components/audio-ui/source";
 import { getAgent } from "@/lab/agent/bridge";
+import { Mounted } from "@/lab/experiments/mounted";
 import type { BenchProps } from "@/lab/types";
 import { createValueAxis } from "@/models/plane";
 import { createSignal, readLevels, type Signal } from "@/models/signal";
@@ -95,12 +96,29 @@ export function SignalBench({ settings }: BenchProps) {
     };
   }, [master, settings.live]);
 
+  const mountVue = useCallback(
+    async (into: Element) => {
+      const { mountSignalVue } = await import(
+        "@/lab/experiments/signal/signal.vue"
+      );
+      return mountSignalVue(into, master, {
+        marks: MARKS,
+        max: RANGE.max,
+        min: RANGE.min,
+      });
+    },
+    [master]
+  );
+
   if (settings.offscreen) {
     return (
       <p className="text-muted-foreground text-sm">
         No view: the levels are still there for the agent to read.
       </p>
     );
+  }
+  if (settings.vue) {
+    return <Mounted className="h-48" mount={mountVue} />;
   }
   if (settings.web) {
     return <WebViews master={master} />;

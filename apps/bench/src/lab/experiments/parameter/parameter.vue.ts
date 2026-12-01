@@ -1,6 +1,7 @@
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { Fader } from "@/components/audio-ui/fader/vue";
 import { Knob } from "@/components/audio-ui/knob/vue";
+import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import type { Parameter } from "@/models/parameter";
 import { numberScaleOf, valueAtPosition } from "@/models/parameter";
 
@@ -69,6 +70,25 @@ export function mountParameterVue(into: Element, parameter: Parameter) {
               },
               step: 0.001,
               value: position.value,
+            }),
+          ]),
+          h("div", { class: "w-36", "data-agent-hidden": "" }, [
+            h(ParameterField, {
+              label: parameter.label,
+              locale: parameter.locale,
+              max: descriptor.max,
+              min: descriptor.min,
+              onValueChange: (next: number, details: unknown) => {
+                const made = details as Details;
+                parameter.begin(origin(made));
+                if (!parameter.set(next, origin(made)).ok) {
+                  made.cancel();
+                }
+              },
+              onValueCommit: () => parameter.end(),
+              step: descriptor.step,
+              unit: descriptor.unit,
+              value: value.value,
             }),
           ]),
         ]);

@@ -6,6 +6,7 @@ import {
   createInlineEdit,
   css,
   definePrimitive,
+  isRTL,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
@@ -540,7 +541,13 @@ export const knob: KnobPrimitive = definePrimitive({
           setAtOnce(resetValue(current), "reset", event);
           return true;
         }
-        const move = stepFromKey(event);
+        const move = stepFromKey(event, {
+          dir:
+            event.target instanceof Element && isRTL(event.target)
+              ? "rtl"
+              : "ltr",
+          orientation: "horizontal",
+        });
         if (!move) {
           return false;
         }

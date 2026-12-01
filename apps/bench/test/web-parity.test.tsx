@@ -85,7 +85,11 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   XY: { onlyReact: [], onlyWeb: [] },
 };
 
-const FROM_UI_SDK = new Set(["number-input-hidden-input"]);
+// What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, the custom element writes it in the markup.
+const FROM_UI_SDK = new Set([
+  "number-input-hidden-input",
+  "number-input-scrub-area-cursor",
+]);
 
 const BENCHES: [string, ComponentType<BenchProps>][] = [
   ["Parameter", ParameterBench],
