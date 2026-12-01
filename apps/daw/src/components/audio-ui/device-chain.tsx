@@ -101,16 +101,21 @@ function slotMiddles(root: HTMLElement): number[] {
 }
 
 /**
- * The chain a device under `element` goes to: the one it is in, and anywhere
- * on a slot that holds a chain of its own, such as a rack's title bar or its
- * list of chains, that one: over a rack is into the rack.
+ * The chain a device under `element`, at `x`, goes to: the one it is in, and
+ * anywhere on a slot that holds a chain of its own, such as a rack's title bar
+ * or its list of chains, that one: over a rack is into the rack. The first
+ * 24 px of such a slot are the chain around it, so a device can go before a
+ * rack that nothing precedes.
  */
-function chainUnder(element: Element | null) {
+function chainUnder(element: Element | null, x: number) {
   const over = element?.closest(CHAIN) ?? null;
-  const inside = element
-    ?.closest('[data-slot="device-chain-slot"]')
-    ?.querySelector(CHAIN);
-  return inside && over?.contains(inside) ? inside : over;
+  const slot = element?.closest('[data-slot="device-chain-slot"]');
+  const inside = slot?.querySelector(CHAIN);
+  if (!(slot && inside && over?.contains(inside))) {
+    return over;
+  }
+  const before = over !== inside && x < slot.getBoundingClientRect().left + 24;
+  return before ? over : inside;
 }
 
 /** Whatever the chains around `element` mark goes: the innermost has the drop. */
@@ -145,7 +150,7 @@ function targetAt(
   id: string,
   scroller: HTMLElement
 ) {
-  const over = chainUnder(document.elementFromPoint(x, y));
+  const over = chainUnder(document.elementFromPoint(x, y), x);
   const target = over && over !== view ? chainTargets.get(over) : undefined;
   return target?.scroller === scroller && target.accepts(id) ? target : null;
 }
@@ -302,6 +307,7 @@ function DeviceChain({
           }
           return next !== null;
         },
+        event: event.nativeEvent,
         from,
         free: true,
         ghost: () => ghostRef.current,
@@ -327,8 +333,6 @@ function DeviceChain({
           setDragging(id);
         },
         scroller: scrolling,
-        x: event.clientX,
-        y: event.clientY,
       });
     },
     [scroller]
@@ -375,7 +379,7 @@ function DeviceChain({
       event.dataTransfer.dropEffect = "copy";
       const own = event.currentTarget;
       clearAround(own);
-      const under = chainUnder(event.target as Element);
+      const under = chainUnder(event.target as Element, event.clientX);
       const inner = under && under !== own ? chainTargets.get(under) : null;
       if (inner?.adds()) {
         setDropIndex(null);
@@ -762,13 +766,14 @@ function DeviceChainSlot({
     className: cn(
       "relative flex shrink-0 flex-col",
       // The line a device would land on, in the middle of the gap before this slot; or after the last, for the end of the chain.
+      // Flat, the first slot starts at the chain's edge: its line stands inside, clear of the ring of a chain marked.
       "before:absolute before:inset-y-0 before:z-10 before:hidden before:w-1 before:rounded-full before:bg-primary data-drop:before:block",
       "after:absolute after:inset-y-0 after:z-10 after:hidden after:w-1 after:rounded-full after:bg-primary data-drop-end:after:block",
       // Flat, the device's card gives way to the surface, and a hairline ends it, however deep its frame sits (a panel
       // may wrap it, a rack holds more). It fills the chain's height, and a device taller than the chain keeps its height:
       // the chain scrolls to it.
       flat
-        ? "border-e before:inset-s-[-2px] after:inset-e-[-2px] *:h-auto *:min-h-full **:data-frame:rounded-none **:data-frame:border-0 **:data-frame:bg-transparent **:data-[slot=rack-chain]:rounded-none"
+        ? "border-e before:inset-s-[-2px] first:before:inset-s-1 after:inset-e-[-2px] *:h-auto *:min-h-full **:data-frame:rounded-none **:data-frame:border-0 **:data-frame:bg-transparent **:data-[slot=rack-chain]:rounded-none"
         : "before:inset-s-[-6px] after:inset-e-[-6px]",
       className,
       // Folded, it is as wide as its strip, whatever width the host gives the panel.

@@ -12,7 +12,7 @@ import {
   type LineState,
   type PathState,
   plot,
-} from "./plot";
+} from "./core";
 
 const noop = () => undefined;
 

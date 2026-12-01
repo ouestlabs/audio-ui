@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps } from "react";
-import { envelope, type ShapeState } from "./envelope";
+import { envelope, type ShapeState } from "./core";
 
 /** Which element each part is. */
 const parts = createParts(envelope, {

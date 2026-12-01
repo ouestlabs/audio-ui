@@ -2,7 +2,7 @@ import { type RefObject, useCallback, useState } from "react";
 import type {
   ClipChangeDetails,
   ClipCommitDetails,
-} from "../components/audio-ui/timeline/timeline";
+} from "@/components/audio-ui/timeline/core";
 import type {
   Arranged,
   ArrangementTrack,

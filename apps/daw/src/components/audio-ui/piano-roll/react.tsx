@@ -5,8 +5,8 @@ import {
   Fragment,
   type ReactNode,
 } from "react";
-import type { Note as NoteValue } from "./piano-roll";
-import { pianoRoll } from "./piano-roll";
+import type { Note as NoteValue } from "./core";
+import { pianoRoll } from "./core";
 
 const noop = () => undefined;
 

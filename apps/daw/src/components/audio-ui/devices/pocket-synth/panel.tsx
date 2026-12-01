@@ -4,6 +4,7 @@ import { midiToHz } from "@/lib/engine/pitch";
 import { Fader } from "@/components/audio-ui/fader";
 import { WaveformSelect } from "@/components/audio-ui/waveform-select";
 import { XYPad } from "@/components/audio-ui/xypad";
+import { useDeviceFaces } from "@/components/audio-ui/device-faces";
 import {
   DeviceFrame,
   DeviceHeader,
@@ -112,6 +113,7 @@ function PocketSynthPanel({
     [onValueChange, value]
   );
 
+  const Face = useDeviceFaces().Fader ?? Fader;
   return (
     <DeviceFrame className={cn("h-full", className)}>
       <DeviceHeader
@@ -170,7 +172,7 @@ function PocketSynthPanel({
             >
               Volume
             </span>
-            <Fader
+            <Face
               aria-describedby={faderValueId}
               aria-labelledby={faderLabelId}
               id={faderId}

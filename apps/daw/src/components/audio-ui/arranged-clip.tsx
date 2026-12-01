@@ -23,7 +23,7 @@ import { dbToGain } from "@/lib/engine/analysis";
 import type {
   ClipChangeDetails,
   ClipCommitDetails,
-} from "./timeline/timeline";
+} from "@/components/audio-ui/timeline/core";
 import { BareInput } from "@/components/audio-ui/bare-input";
 import {
   type ClipSamples,

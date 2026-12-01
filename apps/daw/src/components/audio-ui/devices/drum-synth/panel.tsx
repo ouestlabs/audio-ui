@@ -11,14 +11,7 @@ import {
   drumSynthDevice,
 } from "@/components/audio-ui/devices/drum-synth/device";
 import { cn } from "@/lib/utils";
-import type { PadOnDetails } from "../../pad/pad";
-
-/** The controls by what they do. */
-const GROUPS = [
-  { label: "Drum", parameters: ["voice", "tune"] },
-  { label: "Sound", parameters: ["decay", "tone", "snap"] },
-  { label: "Output", parameters: ["volume"] },
-] as const;
+import type { PadOnDetails } from "@/components/audio-ui/pad/core";
 
 interface DrumSynthPanelProps {
   /** The notes held now, such as on a MIDI keyboard or from a sequencer: while any is, the pad lights up. */
@@ -74,7 +67,6 @@ function DrumSynthPanel({
       >
         <DevicePanel
           device={drumSynthDevice}
-          groups={GROUPS}
           onValueChange={onValueChange}
           value={value}
         />

@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { waveform } from "./waveform";
+import { waveform } from "./core";
 
 const noop = () => undefined;
 
