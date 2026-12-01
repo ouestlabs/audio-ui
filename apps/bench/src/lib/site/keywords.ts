@@ -6,4 +6,5 @@ export const keywords: Record<string, string[]> = {
   pad: ["drum pad", "trigger", "drum", "finger drumming", "sample pad"],
   knob: ["dial", "rotary", "pot", "potentiometer", "encoder"],
   sequencer: ["step sequencer", "pattern", "grid", "drum machine", "beats"],
+  xypad: ["xy pad", "two axis", "kaoss", "touch pad", "morph"],
 };
