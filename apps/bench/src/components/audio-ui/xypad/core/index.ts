@@ -32,6 +32,8 @@ export interface XYPadPrimitiveOptions {
   disabled?: boolean;
   /** How each axis is written, e.g. `{ maximumFractionDigits: 1 }`. */
   format?: Intl.NumberFormatOptions;
+  /** The text screen readers hear for the point. Defaults to both axes, formatted. */
+  getAriaValueText?: (value: XYPadPoint) => string;
   locale?: Intl.LocalesArgument;
   /** @default 100 */
   maxX?: number;
@@ -297,7 +299,10 @@ export const xypad: XYPadPrimitive = definePrimitive({
         return true;
       },
       value: (current) => displayed(current as XYPadState),
-      valueText: (value) => viewOf({ ...state(), draft: value }).formattedPair,
+      valueText: (value) =>
+        (context.options() as XYPadPrimitiveOptions).getAriaValueText?.(
+          value
+        ) ?? viewOf({ ...state(), draft: value }).formattedPair,
       x: () => ({ max: state().maxX, min: state().minX, step: state().stepX }),
       y: () => ({ max: state().maxY, min: state().minY, step: state().stepY }),
     });
@@ -352,6 +357,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
     defaultValue: "value",
     disabled: "boolean",
     format: "value",
+    getAriaValueText: "value",
     locale: "value",
     maxX: "number",
     maxY: "number",

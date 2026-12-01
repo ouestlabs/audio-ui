@@ -304,14 +304,8 @@ export function bindTimeAxis(
 export function bindXY(element: HTMLElement, x: Parameter, y: Parameter) {
   const target = element as HTMLElement & Record<string, unknown>;
   Object.assign(target, {
-    getAriaValueText: (
-      _: unknown,
-      point: { x: number; y: number },
-      axis: "x" | "y"
-    ) =>
-      axis === "x"
-        ? x.display(valueAtPosition(x.descriptor, point.x))
-        : y.display(valueAtPosition(y.descriptor, point.y)),
+    getAriaValueText: (point: { x: number; y: number }) =>
+      `${x.display(valueAtPosition(x.descriptor, point.x))}, ${y.display(valueAtPosition(y.descriptor, point.y))}`,
     maxX: 1,
     maxY: 1,
     minX: 0,

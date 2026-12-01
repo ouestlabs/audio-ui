@@ -609,11 +609,8 @@ export function useXY(x: Parameter, y: Parameter) {
       "data-agent-hidden": "",
       formatValue: (point: { x: number; y: number }) =>
         `${read(x, point.x)} · ${read(y, point.y)}`,
-      getAriaValueText: (
-        _: unknown,
-        point: { x: number; y: number },
-        axis: "x" | "y"
-      ) => (axis === "x" ? read(x, point.x) : read(y, point.y)),
+      getAriaValueText: (point: { x: number; y: number }) =>
+        `${read(x, point.x)}, ${read(y, point.y)}`,
       maxX: 1,
       maxY: 1,
       minX: 0,
