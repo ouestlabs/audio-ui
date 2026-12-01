@@ -1,0 +1,65 @@
+import { Suspense, useCallback, useEffect, useRef } from "react";
+import { useLab } from "@/lab/context";
+import { Approval } from "@/lab/elements/bench/approval";
+import { observeBounds } from "@/lab/elements/bench/observe-bounds";
+import type { BenchChange } from "@/lab/types";
+
+/**
+ * The component under test, in the middle of the page, with the settings of
+ * the link: right to left, a width, and the guards an agent meets
+ * (`data-agent-confirm`, `data-agent-secret`, a change callback that refuses
+ * the agent). The agent sees only this part of the page.
+ */
+export function BenchView() {
+  const { actions, meta, state } = useLab();
+  const { settings, width } = state;
+  const { Bench } = meta.experiment;
+  const { log } = actions;
+  const main = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const element = main.current;
+    return element === null ? undefined : observeBounds(element);
+  }, []);
+
+  const onChange = useCallback(
+    (details: BenchChange) => {
+      if (!settings.cancel || details.source !== "agent") {
+        return true;
+      }
+      details.cancel();
+      log("app", "Cancelled the agent's change in its change callback");
+      return false;
+    },
+    [log, settings.cancel]
+  );
+
+  return (
+    <main aria-label="Bench" className="relative h-full" ref={main}>
+      <div className="h-full overflow-auto">
+        <div className="flex min-h-full min-w-fit p-6">
+          <div className="m-auto">
+            <div
+              className="outline-offset-4 data-sized:outline-1 data-sized:outline-border data-sized:outline-dashed"
+              data-agent-secret={settings.secret ? "" : undefined}
+              data-sized={width === null ? undefined : ""}
+              dir={settings.rtl ? "rtl" : "ltr"}
+              style={width === null ? undefined : { width }}
+            >
+              <Suspense>
+                <Bench
+                  confirm={
+                    settings.confirm ? meta.experiment.confirm : undefined
+                  }
+                  onChange={onChange}
+                  settings={settings}
+                />
+              </Suspense>
+            </div>
+          </div>
+        </div>
+      </div>
+      <Approval />
+    </main>
+  );
+}

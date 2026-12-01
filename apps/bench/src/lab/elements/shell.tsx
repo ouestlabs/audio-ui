@@ -6,6 +6,7 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { useLab } from "@/lab/context";
+import { BenchView } from "@/lab/elements/bench";
 import { Explorer } from "@/lab/elements/explorer";
 import { LabHeader } from "@/lab/elements/header";
 import {
@@ -38,7 +39,7 @@ export function LabShell() {
           storage={layoutStorage}
         >
           <ResizablePanel id="lab-main" minSize="160px">
-            <main aria-label="Bench" className="relative h-full" />
+            <BenchView />
           </ResizablePanel>
           <ResizableHandle aria-label="Resize panel" data-agent-hidden />
           <ResizablePanel
