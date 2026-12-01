@@ -199,6 +199,7 @@ describe("Sequence, as an agent sees it", () => {
       ],
     });
     expect(result.ok).toBe(true);
+    expect(result.steps[0]?.changes).toHaveLength(1);
     expect(agent.snapshot()[0]).toStrictEqual(
       expect.objectContaining({
         actions: ["add", "move", "resize", "remove", "set", "select"],

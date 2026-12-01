@@ -106,7 +106,9 @@ export function createModelAgent(
     model: Model,
     step: AgentStep,
     signal?: AbortSignal
-  ): Promise<{ error: string } | { result: Record<string, unknown> }> => {
+  ): Promise<
+    { error: string } | { committed: boolean; result: Record<string, unknown> }
+  > => {
     const { actions, component } = model.agent;
     if (actions.length === 0) {
       return {
@@ -139,11 +141,16 @@ export function createModelAgent(
           : `${step.action} on ${model.label} is not allowed.`,
       };
     }
+    let committed = false;
+    const stop = model.subscribe((change) => {
+      committed ||= change.type === "commit";
+    });
     const result = model.agent.call(step.action, args, {
       reason: step.action,
       source: "agent",
     });
-    return result.ok ? { result } : { error: result.error };
+    stop();
+    return result.ok ? { committed, result } : { error: result.error };
   };
 
   /** Runs one step, on a model or on the page, into `done`; false when it failed. */
@@ -176,14 +183,15 @@ export function createModelAgent(
       return result.ok || fail(result.error?.message ?? "The step failed.");
     }
     const ran = await run(model, each, signal);
-    const { value } = model.agent.read();
+    const reading = model.agent.read();
+    // A model with no single value, like a sequence, is reported as the agent reads it.
+    const value = "value" in reading ? reading.value : reading;
     done.values[`${model.id} ${model.label}`] = value;
     if ("error" in ran) {
       return fail(ran.error);
     }
-    const moved = ran.result.previous !== ran.result.value;
     done.steps.push({
-      changes: moved
+      changes: ran.committed
         ? [
             {
               component: model.agent.component,
