@@ -1,0 +1,558 @@
+import { noteName, parseNote } from "@/lib/engine/pitch";
+import { DEFAULT_TEMPO } from "@/lib/engine/time";
+import type {
+  AgentFace,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
+import {
+  barsOf,
+  beatsAt,
+  beatsLong,
+  LENGTH_TAKES,
+  noteValueOf,
+  POSITION_TAKES,
+  type Signature,
+} from "@/models/time";
+
+const ACCENTS = /\p{Diacritic}/gu;
+const DIGITS = /^\d+$/;
+/** A note name as audio.js reads one: `C4`, `c#3`, `Bb2`. */
+const NOTE_NAME = /^[A-Ga-g][#b]?-?\d+$/;
+const fold = (text: string) =>
+  text.normalize("NFD").replace(ACCENTS, "").trim().toLowerCase();
+const AGENT_ITEMS = 50;
+
+/** The MIDI pitch a note name or a number names, or `undefined`. */
+function pitchOf(asked: unknown): number | undefined {
+  if (typeof asked === "number") {
+    return asked;
+  }
+  if (typeof asked !== "string") {
+    return;
+  }
+  if (DIGITS.test(asked.trim())) {
+    return Number(asked);
+  }
+  return NOTE_NAME.test(asked.trim()) ? parseNote(asked.trim()) : undefined;
+}
+
+/** What an agent's `add` or `remove` takes: one item, or a list of them. */
+const listOf = (args: unknown[]): unknown[] =>
+  Array.isArray(args[0]) ? args[0] : args;
+
+/**
+ * What a sequence holds: steps on rows, notes on pitches, automation points
+ * on one lane, or clips on tracks. One model for all four.
+ */
+export type SequenceKind = "clips" | "notes" | "points" | "steps";
+
+/** One dated item. `lane` is a row's or a track's id, or a MIDI pitch for a note. */
+export interface Item {
+  id: string;
+  lane: string;
+  /** Beats it lasts. */
+  length: number;
+  /** A clip's name. */
+  name?: string;
+  /** Beats from the start. */
+  start: number;
+  /** An automation point's value. */
+  value?: number;
+  /** How hard a step or a note plays, above 0 and up to 1. */
+  velocity?: number;
+}
+
+export interface SequenceSpec {
+  id: string;
+  kind: SequenceKind;
+  label: string;
+  /** Rows of steps, or tracks of clips. Notes have pitches; points one lane. */
+  lanes?: readonly { id: string; label: string }[];
+  /** Beats the sequence lasts. */
+  length: number;
+  /** For notes, the lowest and highest MIDI pitch; for points, the lowest and highest value. */
+  range?: { max: number; min: number };
+  signature?: Signature;
+  /** The grid an item starts on and lasts, in beats: 0.25 is a sixteenth. */
+  step: number;
+}
+
+/** One change of a sequence: every verb is one or several of these, applied at once. */
+export type Edit =
+  | { item: Omit<Item, "id"> & { id?: string }; type: "add" }
+  | { fields: Partial<Omit<Item, "id">>; id: string; type: "set" }
+  | { id: string; type: "remove" };
+
+/** What a guard is told of a batch of edits before it is applied, and how to refuse it. */
+export interface SequenceDetails extends Required<ChangeOrigin> {
+  cancel: () => void;
+  readonly canceled: boolean;
+}
+
+export interface Sequence {
+  readonly agent: AgentFace;
+  readonly confirm?: string;
+  /** Applies several edits as one change, one commit and one step of undo. */
+  edit: (edits: readonly Edit[], origin?: ChangeOrigin) => ModelCallResult;
+  get: () => readonly Item[];
+  guard: (
+    listener: (edits: readonly Edit[], details: SequenceDetails) => void
+  ) => () => void;
+  readonly id: string;
+  readonly label: string;
+  /** A lane as a person reads it: a row's name, `"C4"` for 60. */
+  laneName: (lane: string) => string;
+  select: (ids: readonly string[], origin?: ChangeOrigin) => ModelCallResult;
+  /** The ids selected now. */
+  selection: () => readonly string[];
+  /** Puts back a whole list of items, as undo does. */
+  set: (items: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  readonly spec: SequenceSpec;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+}
+
+/**
+ * A sequence: dated items on lanes, steps, notes, automation points or clips,
+ * with no framework and no DOM. A step grid, a piano roll, an automation lane,
+ * an arrangement and an agent all change it through the same verbs, each a
+ * batch of edits that makes one commit, in bars, note values and lane names.
+ */
+export function createSequence(
+  spec: SequenceSpec,
+  options: { confirm?: string; items?: readonly Item[] } = {}
+): Sequence {
+  const signature = spec.signature ?? DEFAULT_TEMPO;
+  let items: readonly Item[] = options.items ?? [];
+  let selection: readonly string[] = [];
+  let made = items.length;
+  const listeners = new Set<(change: ModelChange) => void>();
+  const guards = new Set<
+    (edits: readonly Edit[], details: SequenceDetails) => void
+  >();
+
+  const laneName = (lane: string) => {
+    if (spec.kind === "notes") {
+      return noteName(Number(lane));
+    }
+    return spec.lanes?.find((each) => each.id === lane)?.label ?? lane;
+  };
+
+  /** The lane a text or a number names, as the sequence stores it. */
+  const laneOf = (asked: unknown): string | undefined => {
+    if (spec.kind === "points") {
+      return asked === undefined || asked === "" ? "" : undefined;
+    }
+    if (spec.kind === "notes") {
+      const pitch = pitchOf(asked);
+      const { max = 127, min = 0 } = spec.range ?? {};
+      return pitch !== undefined && pitch >= min && pitch <= max
+        ? String(pitch)
+        : undefined;
+    }
+    if (typeof asked !== "string") {
+      return;
+    }
+    const wanted = fold(asked);
+    return spec.lanes?.find(
+      (lane) => fold(lane.id) === wanted || fold(lane.label) === wanted
+    )?.id;
+  };
+
+  const lanesTake = () => {
+    if (spec.kind === "notes") {
+      const { max = 127, min = 0 } = spec.range ?? {};
+      return `a note from ${noteName(min)} to ${noteName(max)}, such as "C4"`;
+    }
+    if (spec.kind === "points") {
+      return "no lane";
+    }
+    return `one of ${(spec.lanes ?? []).map((lane) => lane.label).join(", ")}`;
+  };
+
+  /** The problem with an item, or `undefined` when it fits the sequence. */
+  const problemOf = (item: Omit<Item, "id">): string | undefined => {
+    if (item.start < 0 || item.start + item.length > spec.length + 1e-9) {
+      return `${barsOf(item.start, signature)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${barsOf(spec.length, signature)}.`;
+    }
+    const steps = item.start / spec.step;
+    if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+      return `${barsOf(item.start, signature)} is not on the grid of ${noteValueOf(spec.step, signature)}.`;
+    }
+    if (
+      item.velocity !== undefined &&
+      !(item.velocity > 0 && item.velocity <= 1)
+    ) {
+      return `Velocity is how hard, above 0 and up to 1. ${item.velocity} is not.`;
+    }
+    if (spec.kind === "points" && spec.range && item.value !== undefined) {
+      const { max, min } = spec.range;
+      if (item.value < min || item.value > max) {
+        return `A point's value goes from ${min} to ${max}. ${item.value} is not.`;
+      }
+    }
+  };
+
+  /** The items after `edits`, or why they can't be applied. */
+  const after = (
+    edits: readonly Edit[]
+  ): { error: string } | { added: string[]; next: Item[] } => {
+    const next = [...items];
+    const added: string[] = [];
+    for (const edit of edits) {
+      if (edit.type === "add") {
+        made += 1;
+        const item = { ...edit.item, id: edit.item.id ?? `n${made}` };
+        const problem = problemOf(item);
+        if (problem) {
+          return { error: problem };
+        }
+        next.push(item);
+        added.push(item.id);
+        continue;
+      }
+      const index = next.findIndex((each) => each.id === edit.id);
+      if (index < 0) {
+        return {
+          error: `No item "${edit.id}" in ${spec.label}. Read the sequence for the ids it has.`,
+        };
+      }
+      if (edit.type === "remove") {
+        next.splice(index, 1);
+        continue;
+      }
+      const item = { ...(next[index] as Item), ...edit.fields };
+      const problem = problemOf(item);
+      if (problem) {
+        return { error: problem };
+      }
+      next[index] = item;
+    }
+    next.sort((a, b) => a.start - b.start || a.lane.localeCompare(b.lane));
+    return { added, next };
+  };
+
+  const emit = (previous: readonly Item[], origin: Required<ChangeOrigin>) => {
+    const change = { ...origin, previous, value: items };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+      listener({ ...change, type: "commit" });
+    }
+  };
+
+  const edit = (
+    edits: readonly Edit[],
+    origin: ChangeOrigin = {}
+  ): ModelCallResult => {
+    const full = {
+      reason: origin.reason ?? "edit",
+      source: origin.source ?? ("programmatic" as Source),
+    };
+    const result = after(edits);
+    if ("error" in result) {
+      return { error: result.error, ok: false };
+    }
+    let canceled = false;
+    const details: SequenceDetails = {
+      ...full,
+      cancel: () => {
+        canceled = true;
+      },
+      get canceled() {
+        return canceled;
+      },
+    };
+    for (const listener of guards) {
+      listener(edits, details);
+    }
+    if (canceled) {
+      return {
+        error: `The change was refused: ${spec.label} stays as it was.`,
+        ok: false,
+      };
+    }
+    const previous = items;
+    items = result.next;
+    const known = new Set(items.map((item) => item.id));
+    selection = selection.filter((id) => known.has(id));
+    emit(previous, full);
+    return result.added.length > 0
+      ? { added: result.added, count: items.length, ok: true }
+      : { count: items.length, ok: true };
+  };
+
+  /** An item as an agent reads it, in bars, note values and lane names. */
+  const describe = (item: Item) => ({
+    id: item.id,
+    lane: laneName(item.lane),
+    length: noteValueOf(item.length, signature),
+    start: barsOf(item.start, signature),
+    ...(item.velocity === undefined ? {} : { velocity: item.velocity }),
+    ...(item.value === undefined ? {} : { value: item.value }),
+    ...(item.name === undefined ? {} : { name: item.name }),
+  });
+
+  /** An item an agent names: by id, or by `{ lane, at }`. */
+  const find = (asked: unknown): Item | undefined => {
+    if (typeof asked === "string") {
+      return items.find((item) => item.id === asked);
+    }
+    if (asked && typeof asked === "object") {
+      const { at, lane } = asked as { at?: unknown; lane?: unknown };
+      const where = beatsAt(at, signature);
+      const row = laneOf(lane);
+      return items.find(
+        (item) =>
+          item.lane === row &&
+          where !== undefined &&
+          Math.abs(item.start - where) < 1e-9
+      );
+    }
+  };
+
+  const notFound = (asked: unknown): ModelCallResult => ({
+    error: `No item ${JSON.stringify(asked)} in ${spec.label}: name one by its id, or by { lane, at }.`,
+    ok: false,
+  });
+
+  /** What an agent's `add` asks for, read into an item, or why it can't be. */
+  const itemFrom = (
+    asked: Record<string, unknown>
+  ): { error: string } | { item: Omit<Item, "id"> } => {
+    const lane = laneOf(asked.lane);
+    if (lane === undefined) {
+      return { error: (laneError(asked.lane) as { error: string }).error };
+    }
+    const start = beatsAt(asked.at ?? asked.start, signature);
+    if (start === undefined) {
+      return {
+        error: `${POSITION_TAKES} ${JSON.stringify(asked.at ?? asked.start)} is not.`,
+      };
+    }
+    const length =
+      asked.length === undefined
+        ? spec.step
+        : beatsLong(asked.length, signature);
+    if (length === undefined) {
+      return {
+        error: `${LENGTH_TAKES} ${JSON.stringify(asked.length)} is not.`,
+      };
+    }
+    return { item: { lane, length, start, ...contentOf(asked) } };
+  };
+
+  /** The fields of an item its kind has: a velocity, a value or a name. */
+  const contentOf = (asked: Record<string, unknown>): Partial<Item> => {
+    if (spec.kind === "points") {
+      return { value: typeof asked.value === "number" ? asked.value : 0 };
+    }
+    if (spec.kind === "clips") {
+      return { name: typeof asked.name === "string" ? asked.name : "Clip" };
+    }
+    return {
+      velocity: typeof asked.velocity === "number" ? asked.velocity : 0.8,
+    };
+  };
+
+  const laneError = (asked: unknown): ModelCallResult => ({
+    error: `${spec.label} takes ${lanesTake()} as its lane. ${JSON.stringify(asked)} is not.`,
+    ok: false,
+  });
+
+  /** The ids of the items an agent names, or the first it names that isn't there. */
+  const idsOf = (
+    asked: unknown[]
+  ): { ids: string[] } | { missing: unknown } => {
+    const ids: string[] = [];
+    for (const each of asked) {
+      const item = find(each);
+      if (!item) {
+        return { missing: each };
+      }
+      ids.push(item.id);
+    }
+    return { ids };
+  };
+
+  /** Where `move` takes an item: a new place, a new lane, or both. */
+  const movedTo = (
+    to: Record<string, unknown>
+  ): { error: ModelCallResult } | { fields: Partial<Item> } => {
+    const fields: Partial<Item> = {};
+    if (to.at !== undefined) {
+      const start = beatsAt(to.at, signature);
+      if (start === undefined) {
+        return {
+          error: {
+            error: `${POSITION_TAKES} ${JSON.stringify(to.at)} is not.`,
+            ok: false,
+          },
+        };
+      }
+      fields.start = start;
+    }
+    if (to.lane !== undefined) {
+      const lane = laneOf(to.lane);
+      if (lane === undefined) {
+        return { error: laneError(to.lane) };
+      }
+      fields.lane = lane;
+    }
+    return { fields };
+  };
+
+  type Verb = (args: unknown[], origin: ChangeOrigin) => ModelCallResult;
+  /** A verb on one item an agent names first. */
+  const onItem =
+    (
+      verb: (
+        item: Item,
+        args: unknown[],
+        origin: ChangeOrigin
+      ) => ModelCallResult
+    ): Verb =>
+    (args, origin) => {
+      const item = find(args[0]);
+      return item ? verb(item, args, origin) : notFound(args[0]);
+    };
+
+  const verbs: Record<string, Verb> = {
+    add: (args, origin) => {
+      const edits: Edit[] = [];
+      for (const each of listOf(args)) {
+        const read = itemFrom((each ?? {}) as Record<string, unknown>);
+        if ("error" in read) {
+          return { error: read.error, ok: false };
+        }
+        edits.push({ item: read.item, type: "add" });
+      }
+      return edit(edits, origin);
+    },
+    move: onItem((item, args, origin) => {
+      const moved = movedTo((args[1] ?? {}) as Record<string, unknown>);
+      return "error" in moved
+        ? moved.error
+        : edit([{ fields: moved.fields, id: item.id, type: "set" }], origin);
+    }),
+    remove: (args, origin) => {
+      const named = idsOf(listOf(args));
+      return "missing" in named
+        ? notFound(named.missing)
+        : edit(
+            named.ids.map((id) => ({ id, type: "remove" as const })),
+            origin
+          );
+    },
+    resize: onItem((item, args, origin) => {
+      const length = beatsLong(args[1], signature);
+      return length === undefined
+        ? {
+            error: `${LENGTH_TAKES} ${JSON.stringify(args[1])} is not.`,
+            ok: false,
+          }
+        : edit([{ fields: { length }, id: item.id, type: "set" }], origin);
+    }),
+    select: (args, origin) => {
+      const named = idsOf(listOf(args));
+      return "missing" in named
+        ? notFound(named.missing)
+        : select(named.ids, origin);
+    },
+    set: onItem((item, args, origin) => {
+      const fields = (args[1] ?? {}) as Record<string, unknown>;
+      const allowed = Object.fromEntries(
+        (["velocity", "value", "name"] as const)
+          .filter((key) => fields[key] !== undefined)
+          .map((key) => [key, fields[key]])
+      ) as Partial<Item>;
+      return edit([{ fields: allowed, id: item.id, type: "set" }], origin);
+    }),
+  };
+
+  const call = (
+    action: string,
+    args: unknown[],
+    origin: ChangeOrigin
+  ): ModelCallResult => (verbs[action] ?? verbs.set)(args, origin);
+
+  const select = (
+    ids: readonly string[],
+    origin: ChangeOrigin = {}
+  ): ModelCallResult => {
+    const known = new Set(items.map((item) => item.id));
+    const unknown = ids.find((id) => !known.has(id));
+    if (unknown) {
+      return notFound(unknown);
+    }
+    selection = [...ids];
+    const full = {
+      reason: origin.reason ?? "select",
+      source: origin.source ?? ("programmatic" as Source),
+    };
+    for (const listener of listeners) {
+      listener({
+        ...full,
+        gesture: false,
+        previous: items,
+        type: "change",
+        value: items,
+      });
+    }
+    return { ok: true, selected: selection.length };
+  };
+
+  const read = () => {
+    const shown = items.slice(0, AGENT_ITEMS).map(describe);
+    return {
+      count: items.length,
+      grid: noteValueOf(spec.step, signature),
+      items: shown,
+      kind: spec.kind,
+      length: barsOf(spec.length, signature),
+      ...(spec.lanes ? { lanes: spec.lanes.map((lane) => lane.label) } : {}),
+      ...(items.length > AGENT_ITEMS
+        ? { more: items.length - AGENT_ITEMS }
+        : {}),
+      selection: [...selection],
+    };
+  };
+
+  return {
+    agent: {
+      actions: ["add", "move", "resize", "remove", "set", "select"],
+      call,
+      component: "sequence",
+      read,
+    },
+    confirm: options.confirm,
+    edit,
+    get: () => items,
+    guard: (listener) => {
+      guards.add(listener);
+      return () => guards.delete(listener);
+    },
+    id: spec.id,
+    label: spec.label,
+    laneName,
+    select,
+    selection: () => selection,
+    set: (next, origin = {}) => {
+      if (!Array.isArray(next)) {
+        return { error: "set takes a list of items.", ok: false };
+      }
+      const previous = items;
+      const edits: Edit[] = [
+        ...previous.map((item) => ({ id: item.id, type: "remove" as const })),
+        ...(next as Item[]).map((item) => ({ item, type: "add" as const })),
+      ];
+      return edit(edits, { reason: "set", ...origin });
+    },
+    spec,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

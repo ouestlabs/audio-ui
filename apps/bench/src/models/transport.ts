@@ -1,5 +1,4 @@
 import {
-  barsBeatsAt,
   DEFAULT_TEMPO,
   secondsPerBeat,
   type Tempo,
@@ -15,8 +14,7 @@ import {
   createParameter,
   type Parameter,
 } from "@/models/parameter";
-
-const BARS_TEXT = /^\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?\s*$/;
+import { barsOf, beatsAt, POSITION_TAKES } from "@/models/time";
 
 /** Where the loop runs, in beats from the start, and whether it does. */
 export interface Loop {
@@ -113,44 +111,8 @@ export function createTransport(
   };
   const beat = () => beatAt(clock());
 
-  const nameOf = (at: number) => {
-    const {
-      bar,
-      beat: inBar,
-      sixteenth,
-    } = barsBeatsAt(at * secondsPerBeat(tempoNow()), tempoNow());
-    return `${bar}.${inBar}.${sixteenth}`;
-  };
-
-  const parse = (position: unknown): number | undefined => {
-    if (typeof position === "number") {
-      return Number.isFinite(position) && position >= 0 ? position : undefined;
-    }
-    if (typeof position !== "string") {
-      return;
-    }
-    const match = BARS_TEXT.exec(position);
-    if (!match) {
-      return;
-    }
-    const [bar = 1, inBar = 1, sixteenth = 1] = match
-      .slice(1)
-      .map((part) => (part === undefined ? 1 : Number(part)));
-    if (
-      bar < 1 ||
-      inBar < 1 ||
-      inBar > signature.beatsPerBar ||
-      sixteenth < 1
-    ) {
-      return;
-    }
-    const sixteenthsPerBeat = 16 / signature.beatUnit;
-    return (
-      (bar - 1) * signature.beatsPerBar +
-      (inBar - 1) +
-      (sixteenth - 1) / sixteenthsPerBeat
-    );
-  };
+  const nameOf = (at: number) => barsOf(at, signature);
+  const parse = (position: unknown) => beatsAt(position, signature);
 
   const emit = (origin: ChangeOrigin, reason: string) => {
     const previous = state;
@@ -168,7 +130,7 @@ export function createTransport(
   };
 
   const positionError = (asked: unknown) =>
-    `A position is bars.beats.sixteenths, such as "5.1.1", or beats from the start, such as 16. ${JSON.stringify(asked)} is not.`;
+    `${POSITION_TAKES} ${JSON.stringify(asked)} is not.`;
 
   const where = () => ({
     ok: true as const,
