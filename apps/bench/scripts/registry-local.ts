@@ -7,12 +7,17 @@
  *
  *   bun run registry:local knob fader
  *
+ * The registry pins the ui-sdk version its items are built with, and the
+ * install writes it over the bench's, which is ahead of it: the bench's
+ * versions are put back afterwards.
+ *
  * Once the fix is deployed, `bunx shadcn@latest add @audio-ui/<name>` from
  * production must write the same files.
  */
 const PORT = 4100;
 const ROOT = `${import.meta.dir}/../../www/public`;
 const CONFIG = `${import.meta.dir}/../components.json`;
+const MANIFEST = `${import.meta.dir}/../package.json`;
 const DEPLOYED = "https://www.audio-ui.dev/r/{style}/{name}.json";
 
 const names = process.argv.slice(2);
@@ -30,6 +35,17 @@ const server = Bun.serve({
   },
   port: PORT,
 });
+/** The ui-sdk packages of the app and their versions. */
+async function sdkVersions(): Promise<Record<string, string>> {
+  const { dependencies } = await Bun.file(MANIFEST).json();
+  return Object.fromEntries(
+    Object.entries(dependencies as Record<string, string>).filter(([name]) =>
+      name.startsWith("@ui-sdk/")
+    )
+  );
+}
+
+const pinned = await sdkVersions();
 const original = await Bun.file(CONFIG).text();
 if (!original.includes(DEPLOYED)) {
   console.error(`components.json does not name ${DEPLOYED}`);
@@ -53,3 +69,8 @@ try {
   await Bun.write(CONFIG, original);
   server.stop(true);
 }
+
+const manifest = await Bun.file(MANIFEST).json();
+Object.assign(manifest.dependencies, pinned);
+await Bun.write(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
+await Bun.$`bun install`.cwd(`${import.meta.dir}/..`).quiet();

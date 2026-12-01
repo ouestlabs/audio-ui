@@ -38,6 +38,20 @@ describe("the lab's fallback pages", () => {
     expect(screen.queryByRole("link", { current: "page" })).toBeNull();
   });
 
+  it("suggests the experiments closest to what was typed", async () => {
+    await show("knb", <LabNotFound id="knb" />);
+    expect(
+      screen.getByRole("link", { name: "Open Knob" }).getAttribute("href")
+    ).toBe("/lab/knob");
+  });
+
+  it("suggests a component by another name people give it", async () => {
+    await show("dial", <LabNotFound id="dial" />);
+    expect(
+      screen.getByRole("link", { name: "Open Knob" }).getAttribute("href")
+    ).toBe("/lab/knob");
+  });
+
   it.each(["  ", "a".repeat(41)])("keeps %p out of the title", async (id) => {
     const title = await show("nope", <LabNotFound id={id} />);
     expect(title.textContent).toBe("Component not found");
@@ -49,6 +63,13 @@ describe("the lab's fallback pages", () => {
     expect(document.activeElement).toBe(title);
     expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Reset settings" })).toBeNull();
+  });
+
+  it("marks the experiment that failed as the current page", async () => {
+    await show("knob", <LabError changed={false} id="knob" />);
+    expect(screen.getByRole("link", { current: "page" }).textContent).toBe(
+      "Knob"
+    );
   });
 
   it("offers to reset the settings when the link has some", async () => {
