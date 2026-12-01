@@ -68,13 +68,13 @@ function differences(react: Anatomy, web: Anatomy) {
  * The parts one side draws and the other does not, as they stand. A list may
  * only get shorter: a part that appears on both sides must come off it, and a
  * new difference fails. `number-input-hidden-input` is ui-sdk's own React
- * artifact, and the roll's `timeline`, `viewport` and `strip` are React's
+ * artifact, and the roll's `timeline` and its viewport are React's
  * wrappers around a timeline the custom roll does not use.
  */
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Automation: { onlyReact: [], onlyWeb: [] },
   Melody: {
-    onlyReact: ["piano-roll-strip", "timeline", "timeline-viewport"],
+    onlyReact: ["timeline", "timeline-viewport"],
     onlyWeb: [],
   },
   Parameter: { onlyReact: [], onlyWeb: [] },

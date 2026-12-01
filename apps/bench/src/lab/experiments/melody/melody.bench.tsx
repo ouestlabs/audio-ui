@@ -5,7 +5,7 @@ import {
   PianoRollKeys,
   PianoRollStrip,
   PianoRollViewport,
-} from "@/components/audio-ui/piano-roll";
+} from "@/components/audio-ui/piano-roll/react";
 import { Timeline } from "@/components/audio-ui/timeline";
 import { getAgent } from "@/lab/agent/bridge";
 import { MELODY, PHRASE } from "@/lab/experiments/melody/melody.model";
