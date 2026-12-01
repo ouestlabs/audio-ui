@@ -135,7 +135,7 @@ export function createModelAgent(
       };
     }
     const result = model.agent.call(step.action, args, {
-      reason: "agent",
+      reason: step.action,
       source: "agent",
     });
     return result.ok ? { result } : { error: result.error };

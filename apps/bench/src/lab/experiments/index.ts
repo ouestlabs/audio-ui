@@ -16,6 +16,7 @@ import { rockerSwitch } from "@/lab/experiments/rocker-switch";
 import { sequencer } from "@/lab/experiments/sequencer";
 import { spectrumAnalyzer } from "@/lab/experiments/spectrum-analyzer";
 import { timeline } from "@/lab/experiments/timeline";
+import { transport } from "@/lab/experiments/transport";
 import { trigger } from "@/lab/experiments/trigger";
 import { tuner } from "@/lab/experiments/tuner";
 import { valueDisplay } from "@/lab/experiments/value-display";
@@ -42,6 +43,7 @@ const all: Experiment[] = [
   sequencer,
   spectrumAnalyzer,
   timeline,
+  transport,
   trigger,
   tuner,
   valueDisplay,

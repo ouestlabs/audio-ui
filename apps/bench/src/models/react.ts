@@ -4,6 +4,7 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
+import type { Transport } from "@/models/transport";
 import type { Trigger } from "@/models/trigger";
 
 /**
@@ -171,4 +172,42 @@ export function useTrigger(trigger: Trigger) {
           : undefined,
     };
   }, [held, off, on, trigger]);
+}
+
+/**
+ * A transport in a React view: its state, a play button's and a loop
+ * toggle's callbacks, each passing on who pressed it. The position moves
+ * every frame, so it goes through `watchPosition` into the DOM, never React
+ * state.
+ */
+export function useTransport(transport: Transport) {
+  const state = useSyncExternalStore(
+    transport.subscribe,
+    transport.state,
+    transport.state
+  );
+  const togglePlay = useCallback(
+    (_: unknown, details: { source?: string }) => {
+      const origin = { source: details.source };
+      if (transport.state().playing) {
+        transport.stop(origin);
+      } else {
+        transport.play(origin);
+      }
+    },
+    [transport]
+  );
+  const toggleLoop = useCallback(
+    (pressed: boolean, details: { source?: string }) => {
+      const origin = { source: details.source };
+      const { loop } = transport.state();
+      if (pressed) {
+        transport.loop(loop.start, loop.end, origin);
+      } else {
+        transport.loop(false, undefined, origin);
+      }
+    },
+    [transport]
+  );
+  return { state, toggleLoop, togglePlay };
 }

@@ -1,0 +1,122 @@
+import { describe, expect, it } from "bun:test";
+import { createModelAgent } from "@/models/agent";
+import type { ModelChange } from "@/models/model";
+import { createTransport } from "@/models/transport";
+
+/** A transport on a clock the test moves: at 120 BPM a beat is half a second. */
+function transport() {
+  let now = 0;
+  const made = createTransport({ clock: () => now });
+  return {
+    later: (seconds: number) => {
+      now += seconds;
+    },
+    transport: made,
+  };
+}
+
+describe("Transport, its position", () => {
+  it("runs while playing, and holds where it stopped", () => {
+    const { later, transport: t } = transport();
+    t.play();
+    later(2);
+    expect(t.beat()).toBe(4);
+    expect(t.nameOf(t.beat())).toBe("2.1.1");
+    t.stop();
+    later(5);
+    expect(t.beat()).toBe(4);
+  });
+
+  it("seeks to bars, beats and sixteenths, or to beats", () => {
+    const { transport: t } = transport();
+    t.seek("3.2.3");
+    expect(t.beat()).toBe(9.5);
+    t.seek(16);
+    expect(t.nameOf(t.beat())).toBe("5.1.1");
+    const wrong = t.seek("3.9");
+    expect(wrong.ok ? "" : wrong.error).toBe(
+      'A position is bars.beats.sixteenths, such as "5.1.1", or beats from the start, such as 16. "3.9" is not.'
+    );
+  });
+
+  it("loops between two positions once it reaches the end", () => {
+    const { later, transport: t } = transport();
+    expect(t.loop("1.1", "2.1").ok).toBe(true);
+    t.play();
+    later(2.5);
+    expect(t.beat()).toBe(1);
+    t.loop(false);
+    later(0.5);
+    expect(t.beat()).toBe(2);
+  });
+
+  it("refuses a loop that ends before it starts", () => {
+    const { transport: t } = transport();
+    const result = t.loop("3.1", "2.1");
+    expect(result.ok ? "" : result.error).toBe(
+      "The loop's end, 2.1.1, must come after its start, 3.1.1."
+    );
+  });
+
+  it("keeps the position where it is when the tempo changes", () => {
+    const { later, transport: t } = transport();
+    t.play();
+    later(1);
+    t.tempo.set(60);
+    expect(t.beat()).toBe(2);
+    later(1);
+    expect(t.beat()).toBe(3);
+  });
+});
+
+describe("Transport, its changes", () => {
+  it("says who played, stopped and changed the tempo", () => {
+    const { transport: t } = transport();
+    const commits: ModelChange[] = [];
+    t.subscribe((change) => change.type === "commit" && commits.push(change));
+    t.play({ source: "keyboard" });
+    t.tempo.set("128 BPM", { source: "agent" });
+    t.stop({ source: "mouse" });
+    expect(
+      commits.map((change) => [change.reason, change.source])
+    ).toStrictEqual([
+      ["play", "keyboard"],
+      ["set", "agent"],
+      ["stop", "mouse"],
+    ]);
+    expect(t.state()).toStrictEqual({
+      bpm: 128,
+      loop: { end: 16, on: false, start: 0 },
+      playing: false,
+    });
+  });
+});
+
+describe("Transport, as an agent sees it", () => {
+  it("reads in bars, and plays, seeks, loops and sets the tempo", async () => {
+    const agent = createModelAgent();
+    const { later, transport: t } = transport();
+    agent.register(t);
+    const result = await agent.act({
+      steps: [
+        { action: "seek", args: ["5.1"], ref: "Transport" },
+        { action: "tempo", args: ["90 BPM"], ref: "Transport" },
+        { action: "loop", args: ["5.1", "9.1"], ref: "Transport" },
+        { action: "play", ref: "Transport" },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    later(2);
+    expect(agent.snapshot()[0]).toStrictEqual({
+      actions: ["play", "stop", "seek", "loop", "tempo"],
+      bpm: 90,
+      component: "transport",
+      label: "Transport",
+      loop: "5.1.1 to 9.1.1",
+      playing: true,
+      position: "5.4.1",
+      ref: "transport",
+      signature: "4/4",
+    });
+  });
+});
