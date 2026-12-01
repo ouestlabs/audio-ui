@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Timeline,
   TimelineClip,
@@ -22,17 +22,20 @@ import {
   ARRANGEMENT,
   CLIPS,
   HEADER_WIDTH,
-  IN_BEATS,
-  MAX_ZOOM,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Result } from "@/lab/experiments/result";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
-import { gridInterval } from "@/lib/engine/time";
+import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
 import { createParameter, type Parameter } from "@/models/parameter";
-import { useSequence, useToggle, useTransport } from "@/models/react";
+import {
+  useSequence,
+  useTimeAxis,
+  useToggle,
+  useTransport,
+} from "@/models/react";
 import {
   createSequence,
   type Sequence,
@@ -41,30 +44,6 @@ import {
 import { createTransport, type Transport } from "@/models/transport";
 
 type Track = ReturnType<typeof tracksOf>[number];
-
-/** px the ruler keeps between two numbers. */
-const MARK_SPACING = 48;
-
-/**
- * The ruler's numbers at a zoom, in px per beat: every bar, or every few bars
- * when bars are narrow, and each beat as `bar.beat` once beats have room.
- */
-function marksAt(zoom: number, duration: number) {
-  const beats = zoom >= MARK_SPACING;
-  let every = 1;
-  if (!beats) {
-    every = 4;
-    while (every * zoom < MARK_SPACING) {
-      every *= 2;
-    }
-  }
-  return Array.from({ length: Math.floor(duration / every) }, (_, index) => {
-    const at = index * every;
-    const bar = Math.floor(at / 4) + 1;
-    const beat = (at % 4) + 1;
-    return { at, label: beats && beat > 1 ? `${bar}.${beat}` : String(bar) };
-  });
-}
 
 /** A track's switches: its mute and its solo, each a parameter the agent sees. */
 interface Switches {
@@ -143,7 +122,9 @@ function Views({
   sequence,
   switches,
   transport,
+  axis,
 }: {
+  axis: TimeAxis;
   sequence: Sequence;
   switches: Record<string, Switches>;
   transport: Transport;
@@ -151,35 +132,8 @@ function Views({
   const { timeline, tracks } = useSequence(sequence);
   const play = useTransport(transport);
   const { loop } = play.state;
-  const { duration } = timeline;
-  const frame = useRef<HTMLDivElement>(null);
-  // px per beat when the whole arrangement fits beside the headers: the farthest zoom.
-  const [fit, setFit] = useState(16);
-  // null while it fits, as the timeline reads it.
-  const [zoom, setZoom] = useState<number | null>(null);
-  useEffect(() => {
-    const element = frame.current;
-    if (!element) {
-      return;
-    }
-    const measure = () =>
-      setFit(Math.max(1, (element.clientWidth - HEADER_WIDTH) / duration));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, [duration]);
-  const onZoomChange = useCallback(
-    (next: number) => {
-      setZoom(next <= fit * 1.001 ? null : Math.min(next, MAX_ZOOM));
-    },
-    [fit]
-  );
-  const drawn = zoom ?? fit;
-  const grid = gridInterval("adaptive", drawn, IN_BEATS);
-  const marks = marksAt(drawn, duration);
+  const zoom = useTimeAxis(axis);
+  const { grid, marks } = zoom.state;
   const onLoopChange = useCallback(
     (
       value: readonly [number, number],
@@ -193,16 +147,13 @@ function Views({
     [transport]
   );
   return (
-    <div className="w-[48rem]" ref={frame}>
+    <div className="w-[48rem]" ref={zoom.frame}>
       <Timeline
         {...timeline}
         {...play.timeline}
+        {...zoom.timeline}
         className="overflow-hidden rounded-lg border"
-        maxZoom={MAX_ZOOM}
-        minZoom={fit}
-        onZoomChange={onZoomChange}
-        snapStep={Math.max(sequence.spec.step, grid)}
-        zoom={zoom}
+        snapStep={axis.snapStep(sequence.spec.step)}
       >
         <TimelineViewport>
           <div className="flex w-max min-w-full border-b">
@@ -257,6 +208,11 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [confirm]
   );
   const transport = useMemo(() => createTransport(), []);
+  const axis = useMemo(
+    () =>
+      createTimeAxis({ duration: ARRANGEMENT.length, header: HEADER_WIDTH }),
+    []
+  );
   const switches = useMemo(
     () =>
       Object.fromEntries(
@@ -330,6 +286,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
             <TransportBar transport={transport} />
           </div>
           <Views
+            axis={axis}
             sequence={sequence}
             switches={switches}
             transport={transport}

@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import type { TimeAxis } from "@/models/axis";
 import {
   numberScaleOf,
   type Parameter,
@@ -483,4 +490,38 @@ export function useToggle(parameter: Parameter) {
     onPressedChange,
     pressed: value === true,
   };
+}
+
+/**
+ * A time axis in a React view: a ref for the element it is drawn across,
+ * whose width it follows, its state (the grid, the ruler's numbers) and the
+ * props that bound a Timeline's zoom to it.
+ */
+export function useTimeAxis(axis: TimeAxis) {
+  const state = useSyncExternalStore(axis.subscribe, axis.state, axis.state);
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) {
+      return;
+    }
+    const measure = () => axis.measure(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [axis]);
+  const onZoomChange = useCallback((zoom: number) => axis.zoomTo(zoom), [axis]);
+  const timeline = useMemo(
+    () => ({
+      maxZoom: axis.maxZoom,
+      minZoom: state.fit,
+      onZoomChange,
+      zoom: state.zoom,
+    }),
+    [axis.maxZoom, onZoomChange, state.fit, state.zoom]
+  );
+  return { frame, state, timeline };
 }

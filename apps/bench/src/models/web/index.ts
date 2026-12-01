@@ -1,3 +1,4 @@
+import type { TimeAxis } from "@/models/axis";
 import {
   numberScaleOf,
   type Parameter,
@@ -255,5 +256,42 @@ export function bindSequence(element: HTMLElement, sequence: Sequence) {
     stop();
     element.removeEventListener("input", onChange);
     element.removeEventListener("selectionchange", onSelect);
+  };
+}
+
+/**
+ * Binds `audio-ui-timeline` to a time axis: the axis follows the element's
+ * width, and the timeline's zoom stays between the fit and the closest zoom,
+ * its grid and its snap following it. Returns how to unbind.
+ */
+export function bindTimeAxis(
+  element: HTMLElement,
+  axis: TimeAxis,
+  step: number
+) {
+  const target = element as HTMLElement & Record<string, unknown>;
+  const show = () => {
+    const state = axis.state();
+    Object.assign(target, {
+      maxZoom: axis.maxZoom,
+      minZoom: state.fit,
+      snapStep: axis.snapStep(step),
+      zoom: state.zoom,
+    });
+  };
+  const observer = new ResizeObserver(() => axis.measure(element.clientWidth));
+  observer.observe(element);
+  axis.measure(element.clientWidth);
+  show();
+  const stop = axis.subscribe(show);
+  const onZoom = (event: Event) => {
+    const { detail } = event as CustomEvent<{ value: number }>;
+    axis.zoomTo(detail.value);
+  };
+  element.addEventListener("zoomchange", onZoom);
+  return () => {
+    stop();
+    observer.disconnect();
+    element.removeEventListener("zoomchange", onZoom);
   };
 }
