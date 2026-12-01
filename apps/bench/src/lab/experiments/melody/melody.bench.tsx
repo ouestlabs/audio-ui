@@ -11,19 +11,32 @@ import { getAgent } from "@/lab/agent/bridge";
 import { MELODY, PHRASE } from "@/lab/experiments/melody/melody.model";
 import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
-import { useSequence } from "@/models/react";
+import { createTimeAxis } from "@/models/axis";
+import { useSequence, useTimeAxis } from "@/models/react";
 import { createSequence, type Sequence } from "@/models/sequence";
+
+/** The width of the roll's keys, in px: what the lanes start after. */
+const KEYS_WIDTH = 56;
 
 /** The melody in a piano roll, inside the timeline of its length and grid. */
 function Views({ sequence }: { sequence: Sequence }) {
   const { pianoRoll, timeline } = useSequence(sequence);
+  const axis = useMemo(
+    () => createTimeAxis({ duration: MELODY.length, header: KEYS_WIDTH }),
+    []
+  );
+  const zoom = useTimeAxis(axis);
   return (
-    <div className="w-[32rem]" data-agent-hidden>
-      <Timeline {...timeline}>
+    <div className="w-[32rem]" data-agent-hidden ref={zoom.frame}>
+      <Timeline
+        {...timeline}
+        {...zoom.timeline}
+        snapStep={axis.snapStep(MELODY.step)}
+      >
         <PianoRoll {...pianoRoll} className="h-52">
           <PianoRollViewport>
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
-              <PianoRollGrid aria-label="Notes" gridStep={1} />
+              <PianoRollGrid aria-label="Notes" gridStep={zoom.state.grid} />
             </PianoRollStrip>
           </PianoRollViewport>
         </PianoRoll>
