@@ -16,13 +16,24 @@ import { SwitchRow } from "@/lab/elements/inspector/settings/switch-row";
 import { WidthRow } from "@/lab/elements/inspector/settings/width-row";
 import { PaneHeader } from "@/lab/elements/inspector/shared/pane-header";
 import { guards } from "@/lab/lib/guards";
-import { isPolicy, type Policy } from "@/lab/lib/search";
+import {
+  type Framework,
+  isFramework,
+  isPolicy,
+  type Policy,
+} from "@/lab/lib/search";
 import type { Control } from "@/lab/types";
 
 const POLICIES: { label: string; value: Policy }[] = [
   { label: "Allow", value: "allow" },
   { label: "Ask me", value: "ask" },
   { label: "Refuse", value: "refuse" },
+];
+
+/** The frameworks the components are drawn in. */
+const FRAMEWORKS: { label: string; value: Framework }[] = [
+  { label: "React", value: "react" },
+  { label: "Web", value: "web" },
 ];
 
 const DIRECTIONS = [
@@ -35,7 +46,7 @@ const OPEN = ["component", "environment", "agent"];
 /** The settings of the bench: the component's own, its direction and width, and what an agent may do. They are in the link, so someone else sees the same. */
 export function Settings() {
   const { actions, meta, state } = useLab();
-  const { policy, settings, width } = state;
+  const { framework, policy, settings, width } = state;
   const { controls } = meta.experiment;
   const { closePanel, previewWidth, setSettings, setView, setWidth } = actions;
 
@@ -61,6 +72,14 @@ export function Settings() {
       set("rtl", value === "rtl");
     },
     [set]
+  );
+  const choose = useCallback(
+    (value: string) => {
+      if (isFramework(value)) {
+        setView({ framework: value });
+      }
+    },
+    [setView]
   );
   const decide = useCallback(
     (value: string) => {
@@ -111,6 +130,12 @@ export function Settings() {
                 title="Environment"
                 value="environment"
               >
+                <ChoiceRow
+                  label="Framework"
+                  onValueChange={choose}
+                  options={FRAMEWORKS}
+                  value={framework}
+                />
                 <ChoiceRow
                   label="Direction"
                   onValueChange={turn}

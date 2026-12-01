@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { sequenceCode } from "@/lab/experiments/sequence/sequence.code";
 import type { Experiment } from "@/lab/types";
 
-const working = { offscreen: false, web: false };
+const working = { offscreen: false };
 
 export const sequence: Experiment = {
   Bench: lazy(async () => {
@@ -13,11 +13,6 @@ export const sequence: Experiment = {
   code: sequenceCode,
   confirm: "Edits the pattern",
   controls: [
-    {
-      description: "The same grid as `audio-ui-sequencer`.",
-      key: "web",
-      label: "web components",
-    },
     {
       description: "The grid leaves the page; the sequence stays.",
       key: "offscreen",

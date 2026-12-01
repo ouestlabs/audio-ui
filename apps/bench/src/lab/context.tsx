@@ -95,9 +95,13 @@ export function LabProvider({
   onSearchChange: (change: (current: LabSearch) => LabSearch) => void;
   search: LabSearch;
 }) {
-  const { mode, panel: panelTab, policy, tab } = readView(search);
+  const { framework, mode, panel: panelTab, policy, tab } = readView(search);
   const { on } = search;
-  const settings = useMemo(() => readSettings(on), [on]);
+  // The framework is a choice for the whole bench, which an experiment reads as a flag of its settings.
+  const settings = useMemo(
+    () => ({ ...readSettings(on), web: framework === "web" }),
+    [on, framework]
+  );
   const savedWidth = search.width ?? null;
   const bridge = useBridge(policy);
   const rows = useMemo(() => createResizableController(), []);
@@ -184,6 +188,7 @@ export function LabProvider({
       },
       meta: { experiment, rows },
       state: {
+        framework,
         journal,
         mode,
         panel: panelTab,
@@ -203,6 +208,7 @@ export function LabProvider({
       clearJournal,
       closePanel,
       experiment,
+      framework,
       journal,
       log,
       mode,

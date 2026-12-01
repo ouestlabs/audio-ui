@@ -34,7 +34,7 @@ export const Route = createFileRoute("/lab/$component")({
   search: {
     middlewares: [
       stripSearchParams(defaultView),
-      retainSearchParams(["tab", "panel", "mode", "policy"]),
+      retainSearchParams(["tab", "panel", "mode", "policy", "framework"]),
     ],
   },
   validateSearch: readSearch,

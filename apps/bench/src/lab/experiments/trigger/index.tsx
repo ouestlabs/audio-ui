@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { triggerCode } from "@/lab/experiments/trigger/trigger.code";
 import type { Experiment } from "@/lab/types";
 
-const working = { offscreen: false, web: false };
+const working = { offscreen: false };
 
 export const trigger: Experiment = {
   Bench: lazy(async () => {
@@ -13,11 +13,6 @@ export const trigger: Experiment = {
   code: triggerCode,
   confirm: "Plays a note",
   controls: [
-    {
-      description: "The same views as custom elements: the piano and the pads.",
-      key: "web",
-      label: "web components",
-    },
     {
       description: "The views leave the page; the triggers stay.",
       key: "offscreen",

@@ -17,11 +17,6 @@ export const signal: Experiment = {
       label: "live",
     },
     {
-      description: "The same levels as `audio-ui-meter`.",
-      key: "web",
-      label: "web components",
-    },
-    {
       description: "The meter leaves the page; the signal stays.",
       key: "offscreen",
       label: "no view",

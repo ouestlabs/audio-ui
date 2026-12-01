@@ -41,6 +41,7 @@ describe("the lab's link", () => {
   it("keeps only the values it knows", () => {
     expect(
       readSearch({
+        framework: "angular",
         on: "disabled",
         panel: "nope",
         policy: 3,
@@ -49,6 +50,7 @@ describe("the lab's link", () => {
         x: 1,
       })
     ).toStrictEqual({
+      framework: undefined,
       mode: undefined,
       on: "disabled",
       panel: undefined,
@@ -56,6 +58,10 @@ describe("the lab's link", () => {
       tab: "code",
       width: 960,
     });
+  });
+
+  it("reads the framework when it is one it knows", () => {
+    expect(readSearch({ framework: "web" }).framework).toBe("web");
   });
 
   it("changes one setting and keeps the rest of the link", () => {
@@ -75,9 +81,9 @@ describe("the lab's link", () => {
     expect(view).toStrictEqual({ policy: "ask", tab: "code" });
   });
 
-  it("keeps the view and the policy on the way to another component, and drops its settings", async () => {
+  it("keeps the view, the policy and the framework on the way to another component, and drops its settings", async () => {
     const router = await open(
-      "/lab/parameter?on=disabled&width=390&tab=code&policy=refuse"
+      "/lab/parameter?on=disabled&width=390&tab=code&policy=refuse&framework=web"
     );
     await settled(
       router.navigate({
@@ -86,7 +92,7 @@ describe("the lab's link", () => {
       })
     );
     expect(router.state.location.href).toBe(
-      "/lab/trigger?tab=code&policy=refuse"
+      "/lab/trigger?framework=web&tab=code&policy=refuse"
     );
   });
 

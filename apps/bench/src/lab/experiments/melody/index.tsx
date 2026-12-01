@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { melodyCode } from "@/lab/experiments/melody/melody.code";
 import type { Experiment } from "@/lab/types";
 
-const working = { offscreen: false, web: false };
+const working = { offscreen: false };
 
 export const melody: Experiment = {
   Bench: lazy(async () => {
@@ -13,11 +13,6 @@ export const melody: Experiment = {
   code: melodyCode,
   confirm: "Edits the melody",
   controls: [
-    {
-      description: "The same roll as `audio-ui-piano-roll`.",
-      key: "web",
-      label: "web components",
-    },
     {
       description: "The roll leaves the page; the sequence stays.",
       key: "offscreen",

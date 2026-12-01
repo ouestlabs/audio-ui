@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { automationCode } from "@/lab/experiments/automation/automation.code";
 import type { Experiment } from "@/lab/types";
 
-const working = { offscreen: false, web: false };
+const working = { offscreen: false };
 
 export const automation: Experiment = {
   Bench: lazy(async () => {
@@ -13,11 +13,6 @@ export const automation: Experiment = {
   code: automationCode,
   confirm: "Edits the automation",
   controls: [
-    {
-      description: "The same envelope as `audio-ui-envelope`.",
-      key: "web",
-      label: "web components",
-    },
     {
       description: "The envelope leaves the page; the sequence stays.",
       key: "offscreen",

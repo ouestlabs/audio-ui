@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { xyCode } from "@/lab/experiments/xy/xy.code";
 import type { Experiment } from "@/lab/types";
 
-const working = { offscreen: false, web: false };
+const working = { offscreen: false };
 
 export const xy: Experiment = {
   Bench: lazy(async () => {
@@ -13,11 +13,6 @@ export const xy: Experiment = {
   code: xyCode,
   confirm: "Moves the filter",
   controls: [
-    {
-      description: "The same pad as `audio-ui-xypad`.",
-      key: "web",
-      label: "web components",
-    },
     {
       description: "The pad leaves the page; the parameters stay.",
       key: "offscreen",

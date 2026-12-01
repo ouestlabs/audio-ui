@@ -2,11 +2,14 @@ import { z } from "zod";
 import { readWidth } from "@/lab/lib/width";
 import type { Settings } from "@/lab/types";
 
+const frameworks = z.enum(["react", "web"]);
 const tabs = z.enum(["settings", "agent", "code"]);
 const panels = z.enum(["console", "journal"]);
 const modes = z.enum(["act", "query"]);
 const policies = z.enum(["allow", "ask", "refuse"]);
 
+/** The framework the components are drawn in, for everything on the bench at once. */
+export type Framework = z.infer<typeof frameworks>;
 export type Tab = z.infer<typeof tabs>;
 export type Panel = z.infer<typeof panels>;
 export type Mode = z.infer<typeof modes>;
@@ -14,6 +17,7 @@ export type Policy = z.infer<typeof policies>;
 
 /** What the lab shows around the bench: the inspector's tab, the bottom panel, the console's method and the agent's policy. */
 export interface View {
+  framework: Framework;
   mode: Mode;
   panel: Panel;
   policy: Policy;
@@ -25,6 +29,7 @@ export type LabSearch = Partial<View> & { on?: string; width?: number };
 
 /** What a link with nothing in it shows. A default is left out of the link. */
 export const defaultView: View = {
+  framework: "react",
   mode: "act",
   panel: "console",
   policy: "allow",
@@ -34,6 +39,8 @@ export const defaultView: View = {
 const pick = <Value>(schema: z.ZodType<Value>, value: unknown) =>
   schema.safeParse(value).data;
 
+export const isFramework = (value: unknown): value is Framework =>
+  frameworks.safeParse(value).success;
 export const isTab = (value: unknown): value is Tab =>
   tabs.safeParse(value).success;
 export const isPanel = (value: unknown): value is Panel =>
@@ -54,6 +61,7 @@ export function readSearch(search: Record<string, unknown>): LabSearch {
     on:
       typeof search.on === "string" && search.on !== "" ? search.on : undefined,
     width: readWidth(search.width) ?? undefined,
+    framework: pick(frameworks, search.framework),
     tab: pick(tabs, search.tab),
     panel: pick(panels, search.panel),
     mode: pick(modes, search.mode),
@@ -61,8 +69,15 @@ export function readSearch(search: Record<string, unknown>): LabSearch {
   };
 }
 
-export function readView({ mode, panel, policy, tab }: LabSearch): View {
+export function readView({
+  framework,
+  mode,
+  panel,
+  policy,
+  tab,
+}: LabSearch): View {
   return {
+    framework: framework ?? defaultView.framework,
     mode: mode ?? defaultView.mode,
     panel: panel ?? defaultView.panel,
     policy: policy ?? defaultView.policy,

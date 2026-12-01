@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { transportCode } from "@/lab/experiments/transport/transport.code";
 import type { Experiment } from "@/lab/types";
 
-const working = { offscreen: false, web: false };
+const working = { offscreen: false };
 
 export const transport: Experiment = {
   Bench: lazy(async () => {
@@ -13,12 +13,6 @@ export const transport: Experiment = {
   code: transportCode,
   confirm: "Changes the tempo",
   controls: [
-    {
-      description:
-        "The same bar as plain elements and ui-sdk's number input for the tempo.",
-      key: "web",
-      label: "web components",
-    },
     {
       description: "The bar leaves the page; the transport stays.",
       key: "offscreen",
