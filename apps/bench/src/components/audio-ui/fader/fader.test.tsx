@@ -45,6 +45,8 @@ describe("the fader's readout, typed into", () => {
         aria-label="Cutoff"
         defaultValue={20}
         editableValue
+        max={100}
+        min={0}
         onValueChange={(value) => values.push(value)}
       />
     );
