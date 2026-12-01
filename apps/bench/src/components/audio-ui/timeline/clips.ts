@@ -107,27 +107,27 @@ type Slot<Props, Public = ClipPublicState> = SlotDefinition<
 /** The clip slots, by name. */
 export type ClipSlots = {
   clip: Slot<ClipProps>;
-  clipFadeIn: Slot<ClipRef, ClipFadeState>;
-  clipFadeInHandle: Slot<ClipRef, ClipEdgeState>;
-  clipFadeInInput: Slot<
+  "clip-fade-in": Slot<ClipRef, ClipFadeState>;
+  "clip-fade-in-handle": Slot<ClipRef, ClipEdgeState>;
+  "clip-fade-in-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
-  clipFadeOut: Slot<ClipRef, ClipFadeState>;
-  clipFadeOutHandle: Slot<ClipRef, ClipEdgeState>;
-  clipFadeOutInput: Slot<
+  "clip-fade-out": Slot<ClipRef, ClipFadeState>;
+  "clip-fade-out-handle": Slot<ClipRef, ClipEdgeState>;
+  "clip-fade-out-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
-  clipHeader: Slot<ClipRef>;
-  clipInput: Slot<ClipRef & { getAriaValueText?: DescribePosition }, object>;
-  clipTrimEnd: Slot<ClipRef, ClipEdgeState>;
-  clipTrimEndInput: Slot<
+  "clip-header": Slot<ClipRef>;
+  "clip-input": Slot<ClipRef & { getAriaValueText?: DescribePosition }, object>;
+  "clip-trim-end": Slot<ClipRef, ClipEdgeState>;
+  "clip-trim-end-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
-  clipTrimStart: Slot<ClipRef, ClipEdgeState>;
-  clipTrimStartInput: Slot<
+  "clip-trim-start": Slot<ClipRef, ClipEdgeState>;
+  "clip-trim-start-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
@@ -672,14 +672,14 @@ export function clipSlots(slot: any) {
         { api, props }: { api: TimelineApi; props: ClipProps }
       ) => ({ ...stateOf(state, api, props) }),
     }),
-    clipFadeIn: fadeShade("in"),
-    clipFadeInHandle: edgeHandle("in"),
-    clipFadeInInput: edgeInput("in"),
-    clipFadeOut: fadeShade("out"),
-    clipFadeOutHandle: edgeHandle("out"),
-    clipFadeOutInput: edgeInput("out"),
+    "clip-fade-in": fadeShade("in"),
+    "clip-fade-in-handle": edgeHandle("in"),
+    "clip-fade-in-input": edgeInput("in"),
+    "clip-fade-out": fadeShade("out"),
+    "clip-fade-out-handle": edgeHandle("out"),
+    "clip-fade-out-input": edgeInput("out"),
     // The strip of the clip that moves it by dragging.
-    clipHeader: slot({
+    "clip-header": slot({
       attrs: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: ClipRef }
@@ -695,7 +695,7 @@ export function clipSlots(slot: any) {
       ) => stateOf(state, api, props),
     }),
     // The clip's own native input: it moves the clip from the keyboard and carries its name.
-    clipInput: slot({
+    "clip-input": slot({
       attrs: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: any }
@@ -752,9 +752,9 @@ export function clipSlots(slot: any) {
       },
       props: { clip: "key", getAriaValueText: "value" },
     }),
-    clipTrimEnd: edgeHandle("end"),
-    clipTrimEndInput: edgeInput("end"),
-    clipTrimStart: edgeHandle("start"),
-    clipTrimStartInput: edgeInput("start"),
+    "clip-trim-end": edgeHandle("end"),
+    "clip-trim-end-input": edgeInput("end"),
+    "clip-trim-start": edgeHandle("start"),
+    "clip-trim-start-input": edgeInput("start"),
   } as ClipSlots;
 }

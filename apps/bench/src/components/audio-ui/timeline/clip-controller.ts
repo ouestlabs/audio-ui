@@ -88,10 +88,7 @@ export interface ClipOptions {
     details: ChangeEventDetails<"press", PointerEvent>
   ) => void;
   onValueChange?: (value: ClipValue, details: ClipChangeEventDetails) => void;
-  onValueCommit?: (
-    value: ClipValue,
-    details: ClipCommitEventDetails
-  ) => void;
+  onValueCommit?: (value: ClipValue, details: ClipCommitEventDetails) => void;
   /** The controlled selection. */
   selected?: boolean;
   sourceLength?: number;

@@ -2,13 +2,13 @@ import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
   css,
+  definePrimitive,
   dispatch,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
-import { definePrimitive } from "../define-primitive";
 import { clampFinite, type Grid } from "../grid";
 import type { Source } from "../source";
 import { createStore, type Store } from "../store";
@@ -335,14 +335,14 @@ export type TimelineSlots = ClipSlots &
     playhead: Slot<PartProps>;
     root: Slot<PartProps>;
     ruler: Slot<PartProps>;
-    rulerInput: Slot<
+    "ruler-input": Slot<
       PartProps & { getAriaValueText?: DescribePosition },
       object
     >;
     track: Slot<TrackProps, TrackPublicState>;
-    trackHeader: Slot<PartProps, TrackPublicState>;
-    trackResizeHandle: Slot<TrackRef, TrackPublicState>;
-    trackResizeInput: Slot<TrackRef, object>;
+    "track-header": Slot<PartProps, TrackPublicState>;
+    "track-resize-handle": Slot<TrackRef, TrackPublicState>;
+    "track-resize-input": Slot<TrackRef, object>;
     viewport: Slot<PartProps>;
   };
 
@@ -1020,7 +1020,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         },
         state: (state: TimelineState) => publicState(state),
       }),
-      rulerInput: slot<{ getAriaValueText?: DescribePosition }>({
+      "ruler-input": slot<{ getAriaValueText?: DescribePosition }>({
         attrs: (state: TimelineState, { api, props }) => ({
           "aria-valuetext": (props.getAriaValueText ?? describeAsNumber)(
             api.position.get(),
@@ -1103,7 +1103,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }),
       }),
       // The strip beside a track's lane that names it: it stays at the left edge while the lane scrolls.
-      trackHeader: slot<object, TrackPublicState>({
+      "track-header": slot<object, TrackPublicState>({
         attrs: (state: TimelineState) => ({
           ...stateAttrs(state),
           style: css({
@@ -1119,7 +1119,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           selected: false,
         }),
       }),
-      trackResizeHandle: slot<TrackRef, TrackPublicState>({
+      "track-resize-handle": slot<TrackRef, TrackPublicState>({
         attrs: (state: TimelineState, { api, props }) => ({
           ...stateAttrs(state),
           "data-resizing": trackView(api, props).resizing ? "" : undefined,
@@ -1146,7 +1146,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           selected: false,
         }),
       }),
-      trackResizeInput: slot<TrackRef>({
+      "track-resize-input": slot<TrackRef>({
         attrs: (_state: TimelineState, { api, props }) => {
           const given = api.trackProps.get(String(props.track));
           return {

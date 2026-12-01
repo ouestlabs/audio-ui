@@ -156,8 +156,8 @@ export const parts = createParts(pianoRoll, {
   keys: { display: "block", tag: "audio-ui-piano-roll-keys" },
   marquee: { display: "block", tag: "audio-ui-piano-roll-marquee" },
   note: { display: "block", tag: "audio-ui-piano-roll-note" },
-  noteEnd: { display: "block", tag: "audio-ui-piano-roll-note-end" },
-  noteStart: { display: "block", tag: "audio-ui-piano-roll-note-start" },
+  "note-end": { display: "block", tag: "audio-ui-piano-roll-note-end" },
+  "note-start": { display: "block", tag: "audio-ui-piano-roll-note-start" },
   notes: {
     display: "contents",
     tag: "audio-ui-piano-roll-notes",
@@ -192,20 +192,23 @@ export const parts = createParts(pianoRoll, {
     display: "contents",
     tag: "audio-ui-piano-roll-rows",
   },
-  selectionSpan: {
+  "selection-span": {
     display: "block",
     tag: "audio-ui-piano-roll-selection-span",
   },
-  stretchEnd: { display: "block", tag: "audio-ui-piano-roll-stretch-end" },
-  stretchStart: { display: "block", tag: "audio-ui-piano-roll-stretch-start" },
+  "stretch-end": { display: "block", tag: "audio-ui-piano-roll-stretch-end" },
+  "stretch-start": {
+    display: "block",
+    tag: "audio-ui-piano-roll-stretch-start",
+  },
   velocity: { display: "block", tag: "audio-ui-piano-roll-velocity" },
-  velocityInput: {
+  "velocity-input": {
     display: "contents",
     properties: ["getAriaValueText"],
     tag: "audio-ui-piano-roll-velocity-input",
     target: (el) => el.querySelector("input"),
   },
-  velocityLane: {
+  "velocity-lane": {
     display: "block",
     tag: "audio-ui-piano-roll-velocity-lane",
   },

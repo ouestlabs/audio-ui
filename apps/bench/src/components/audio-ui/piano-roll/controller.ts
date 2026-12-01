@@ -174,10 +174,7 @@ export interface PianoRollOptions {
     details: PianoRollSelectionEventDetails
   ) => void;
   onValueChange?: (value: Note[], details: PianoRollChangeEventDetails) => void;
-  onValueCommit?: (
-    value: Note[],
-    details: PianoRollCommitEventDetails
-  ) => void;
+  onValueCommit?: (value: Note[], details: PianoRollCommitEventDetails) => void;
   /** Asks the view to move focus to a note, or to the grid with `null`, once it has rendered. */
   requestFocus?: (target: NoteId | null) => void;
   /** The scale whose rows are marked, and which `folded: "scale"` keeps. */

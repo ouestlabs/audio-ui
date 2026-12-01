@@ -10,16 +10,16 @@ import {
   useRef,
   useState,
 } from "react";
+import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
+import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
 import {
   NOTE_HANDLE,
   pianoRollParts,
   STRETCH_HANDLE,
 } from "@/components/audio-ui/piano-roll-parts";
 import { useTimelineValues } from "@/components/audio-ui/timeline";
-import { cn } from "@/lib/utils";
-import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
-import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
+import { cn } from "@/lib/utils";
 
 const pianoRollVariants = cva("", {
   defaultVariants: {
@@ -77,7 +77,7 @@ const VELOCITY_HEIGHT = { default: 56, keyStep: 8, max: 240, min: 32 };
 function tallestLane(element: HTMLElement): number {
   const strip = element.closest<HTMLElement>('[data-slot="piano-roll-strip"]');
   const viewport = element.closest<HTMLElement>(
-    '[data-slot="piano-roll-viewport"]'
+    '[data-slot="timeline-viewport"]'
   );
   if (!(strip && viewport)) {
     return VELOCITY_HEIGHT.max;
@@ -136,7 +136,6 @@ function PianoRollViewport({
         "relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
         className
       )}
-      data-slot="piano-roll-viewport"
       {...props}
     >
       {/* As wide as the lanes, so the sticky keys stay put however far it scrolls. */}

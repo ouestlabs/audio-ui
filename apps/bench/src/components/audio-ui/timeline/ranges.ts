@@ -107,11 +107,11 @@ type InputSlot = Slot<
 /** The range slots, by name. */
 export type RangeSlots = {
   range: Slot<RangeProps>;
-  rangeEnd: Slot<RangeRef, RangeEdgeState>;
-  rangeEndInput: InputSlot;
-  rangeInput: InputSlot;
-  rangeStart: Slot<RangeRef, RangeEdgeState>;
-  rangeStartInput: InputSlot;
+  "range-end": Slot<RangeRef, RangeEdgeState>;
+  "range-end-input": InputSlot;
+  "range-input": InputSlot;
+  "range-start": Slot<RangeRef, RangeEdgeState>;
+  "range-start-input": InputSlot;
 };
 
 /** What the timeline's `api` gives the range parts. */
@@ -432,10 +432,10 @@ export function rangeSlots(slot: any) {
         scrubbing: state.view.scrubbing,
       }),
     }),
-    rangeEnd: edge("end"),
-    rangeEndInput: edgeInput("end"),
+    "range-end": edge("end"),
+    "range-end-input": edgeInput("end"),
     // The range's own native input: it moves the range from the keyboard and carries its name.
-    rangeInput: slot({
+    "range-input": slot({
       attrs: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: any }
@@ -491,7 +491,7 @@ export function rangeSlots(slot: any) {
       },
       props: { getAriaValueText: "value", range: "key" },
     }),
-    rangeStart: edge("start"),
-    rangeStartInput: edgeInput("start"),
+    "range-start": edge("start"),
+    "range-start-input": edgeInput("start"),
   } as RangeSlots;
 }

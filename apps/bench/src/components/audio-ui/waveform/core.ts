@@ -3,6 +3,7 @@ import {
   bindDrag,
   createChange,
   css,
+  definePrimitive,
   dispatch,
   type PointerSample,
   type PrimitiveContext,
@@ -12,7 +13,6 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { definePrimitive } from "../define-primitive";
 import {
   moveRange,
   normalizeRange,
@@ -59,12 +59,7 @@ function createReporter<State extends { value: Value }, Value>(
     event?: Event,
     extra?: object
   ) => {
-    dispatch(
-      context,
-      "onValueCommit",
-      value,
-      detailsOf(reason, event, extra)
-    );
+    dispatch(context, "onValueCommit", value, detailsOf(reason, event, extra));
   };
   const report = (
     value: Value,
@@ -446,10 +441,10 @@ export type WaveformSlots = {
   marker: Slot<PartProps & { value: number }>;
   playhead: Slot<PartProps>;
   region: Slot<RegionProps, RegionPublicState>;
-  regionEnd: Slot<RegionPartProps, RegionPublicState>;
-  regionEndInput: Slot<RegionPartProps, object>;
-  regionStart: Slot<RegionPartProps, RegionPublicState>;
-  regionStartInput: Slot<RegionPartProps, object>;
+  "region-end": Slot<RegionPartProps, RegionPublicState>;
+  "region-end-input": Slot<RegionPartProps, object>;
+  "region-start": Slot<RegionPartProps, RegionPublicState>;
+  "region-start-input": Slot<RegionPartProps, object>;
   root: Slot<PartProps>;
   thumb: Slot<PartProps>;
 };
@@ -1429,10 +1424,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
           value: regionState(api, props).value,
         }),
       }),
-      regionEnd: edgeSlot("end"),
-      regionEndInput: edgeInputSlot("end"),
-      regionStart: edgeSlot("start"),
-      regionStartInput: edgeInputSlot("start"),
+      "region-end": edgeSlot("end"),
+      "region-end-input": edgeInputSlot("end"),
+      "region-start": edgeSlot("start"),
+      "region-start-input": edgeInputSlot("start"),
       root: slot<object, WaveformPublicState>({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),

@@ -3,6 +3,7 @@ import {
   bindDrag,
   createChange,
   css,
+  definePrimitive,
   dispatch,
   type PointerSample,
   type PrimitiveContext,
@@ -12,7 +13,6 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
-import { definePrimitive } from "../define-primitive";
 import { formatPair } from "../format-pair";
 import { measuredBox } from "../measured-box";
 import {
@@ -63,12 +63,7 @@ function createReporter<State extends { value: Value }, Value>(
     event?: Event,
     extra?: object
   ) => {
-    dispatch(
-      context,
-      "onValueCommit",
-      value,
-      detailsOf(reason, event, extra)
-    );
+    dispatch(context, "onValueCommit", value, detailsOf(reason, event, extra));
   };
   const report = (
     value: Value,

@@ -53,10 +53,7 @@ export interface RangeOptions {
   /** Whether dragging the body, or its keys, moves the range. */
   movable: boolean;
   onValueChange?: (value: RangeValue, details: RangeChangeEventDetails) => void;
-  onValueCommit?: (
-    value: RangeValue,
-    details: RangeCommitEventDetails
-  ) => void;
+  onValueCommit?: (value: RangeValue, details: RangeCommitEventDetails) => void;
   step: number;
   /** The controlled range. */
   value?: RangeValue;

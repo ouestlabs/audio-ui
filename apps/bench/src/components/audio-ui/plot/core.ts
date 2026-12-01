@@ -1,6 +1,7 @@
 import {
   bindDrag,
   css,
+  definePrimitive,
   dispatch,
   type PointerSample,
   type PrimitiveInstance,
@@ -15,7 +16,6 @@ import {
   valueAt,
 } from "@ui-sdk/core/number";
 import { adaptiveSamples } from "../adaptive-samples";
-import { definePrimitive } from "../define-primitive";
 
 /** What a gesture hears, from the press that started it to its release. */
 interface GestureHandlers<Data> {
@@ -479,7 +479,7 @@ export type PlotSlots = {
     PathState
   >;
   cursor: SlotDefinition<PlotState, PlotApi, PartProps, PlotPublicState>;
-  cursorReadout: SlotDefinition<
+  "cursor-readout": SlotDefinition<
     PlotState,
     PlotApi,
     PartProps & { format: (value: PlotPoint) => string },
@@ -498,8 +498,8 @@ export type PlotSlots = {
     GridState
   >;
   handle: SlotDefinition<PlotState, PlotApi, HandleProps, HandleState>;
-  inputX: SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
-  inputY: SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
+  "input-x": SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
+  "input-y": SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
   line: SlotDefinition<
     PlotState,
     PlotApi,
@@ -1185,7 +1185,7 @@ export const plot: PlotPrimitive = definePrimitive({
         },
         state: (state: PlotState) => publicState(state),
       }),
-      cursorReadout: slot<{ format: (value: PlotPoint) => string }>({
+      "cursor-readout": slot<{ format: (value: PlotPoint) => string }>({
         attrs: (state: PlotState) => ({
           "data-disabled": state.disabled ? "" : undefined,
           style: css({
@@ -1320,8 +1320,8 @@ export const plot: PlotPrimitive = definePrimitive({
           };
         },
       }),
-      inputX: handleInput("x"),
-      inputY: handleInput("y"),
+      "input-x": handleInput("x"),
+      "input-y": handleInput("y"),
       line: slot<{ axis: "x" | "y"; value: number }, LineState>({
         attrs: drawingAttrs,
         props: { axis: "string", value: "number" },

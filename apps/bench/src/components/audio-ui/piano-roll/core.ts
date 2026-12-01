@@ -2,13 +2,14 @@ import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
   css,
+  definePrimitive,
   dispatch,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
   sourceOf,
 } from "@ui-sdk/core";
-import { definePrimitive } from "../define-primitive";
+
 import { isBlackKey, pitchName } from "../pitch";
 import {
   createPianoRollController,
@@ -284,21 +285,24 @@ export type PianoRollSlots = {
   keys: Slot<PartProps, KeysPublicState>;
   marquee: Slot<PartProps>;
   note: Slot<NoteRef, NotePublicState>;
-  noteEnd: Slot<NoteRef, NoteEdgeState>;
-  noteStart: Slot<NoteRef, NoteEdgeState>;
+  "note-end": Slot<NoteRef, NoteEdgeState>;
+  "note-start": Slot<NoteRef, NoteEdgeState>;
   notes: Slot<PartProps, NotesPublicState>;
   root: Slot<PartProps>;
   row: Slot<PartProps & { pitch: number }, RowPublicState>;
   rows: Slot<PartProps, RowsPublicState>;
-  selectionSpan: Slot<PartProps>;
-  stretchEnd: Slot<PartProps, PianoRollPublicState & { edge: "end" | "start" }>;
-  stretchStart: Slot<
+  "selection-span": Slot<PartProps>;
+  "stretch-end": Slot<
+    PartProps,
+    PianoRollPublicState & { edge: "end" | "start" }
+  >;
+  "stretch-start": Slot<
     PartProps,
     PianoRollPublicState & { edge: "end" | "start" }
   >;
   velocity: Slot<VelocityProps, NotePublicState>;
-  velocityInput: Slot<VelocityProps, object>;
-  velocityLane: Slot<
+  "velocity-input": Slot<VelocityProps, object>;
+  "velocity-lane": Slot<
     VelocityLaneProps,
     PianoRollPublicState & { level: NoteLevel }
   >;
@@ -551,7 +555,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     };
   },
   controlled: ["value", "selection"],
-  name: "pianoRoll",
+  name: "piano-roll",
   options: {
     activePitches: "value",
     createNoteId: "value",
@@ -861,8 +865,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         state: (state: PianoRollState, { props }: { props: NoteRef }) =>
           noteState(state, props),
       }),
-      noteEnd: edge("end"),
-      noteStart: edge("start"),
+      "note-end": edge("end"),
+      "note-start": edge("start"),
       // The notes in reading order: a note moved past another keeps its place in the DOM while it is dragged.
       notes: slot({
         attrs: (state: PianoRollState) => ({
@@ -937,7 +941,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           pitches: state.view.rows.pitches,
         }),
       }),
-      selectionSpan: slot({
+      "selection-span": slot({
         attrs: (state: PianoRollState) => {
           const span = selectionSpan(state.view.notes, state.view.selection);
           return {
@@ -955,8 +959,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         },
         state: (state: PianoRollState) => publicOf(state),
       }),
-      stretchEnd: stretch("end", slot),
-      stretchStart: stretch("start", slot),
+      "stretch-end": stretch("end", slot),
+      "stretch-start": stretch("start", slot),
       velocity: slot({
         attrs: (state: PianoRollState, { props }: { props: VelocityProps }) => {
           const note = noteOf(state, props.note);
@@ -1027,7 +1031,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           selected: state.view.selection.has(idOf(state, props.note)),
         }),
       }),
-      velocityInput: slot({
+      "velocity-input": slot({
         attrs: (state: PianoRollState, { props }: { props: VelocityProps }) => {
           const note = noteOf(state, props.note);
           const value = levelOf(note, props.level ?? "velocity");
@@ -1094,7 +1098,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         props: { getAriaValueText: "value", level: "string", note: "key" },
       }),
       // A lane for the notes' velocities, or their chances: a press between the bars paints in draw mode.
-      velocityLane: slot({
+      "velocity-lane": slot({
         attrs: (
           state: PianoRollState,
           { props }: { props: VelocityLaneProps }

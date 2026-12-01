@@ -65,12 +65,12 @@ type InputSlot = Slot<
 /** The navigator slots, by name. */
 export type NavigatorSlots = {
   navigator: Slot<NavigatorProps>;
-  navigatorEnd: Slot<PartProps, NavigatorEdgeState>;
-  navigatorEndInput: InputSlot;
-  navigatorStart: Slot<PartProps, NavigatorEdgeState>;
-  navigatorStartInput: InputSlot;
-  navigatorWindow: Slot<PartProps>;
-  navigatorWindowInput: InputSlot;
+  "navigator-end": Slot<PartProps, NavigatorEdgeState>;
+  "navigator-end-input": InputSlot;
+  "navigator-start": Slot<PartProps, NavigatorEdgeState>;
+  "navigator-start-input": InputSlot;
+  "navigator-window": Slot<PartProps>;
+  "navigator-window-input": InputSlot;
 };
 
 /** What the navigator's `api` gives its parts. */
@@ -307,11 +307,11 @@ export function navigatorSlots(slot: any) {
       props: { minWindowWidth: "number" },
       state: (state: TimelineState) => publicOf(state),
     }),
-    navigatorEnd: edge("end"),
-    navigatorEndInput: edgeInput("end"),
-    navigatorStart: edge("start"),
-    navigatorStartInput: edgeInput("start"),
-    navigatorWindow: slot({
+    "navigator-end": edge("end"),
+    "navigator-end-input": edgeInput("end"),
+    "navigator-start": edge("start"),
+    "navigator-start-input": edgeInput("start"),
+    "navigator-window": slot({
       attrs: (state: TimelineState, { api }: { api: TimelineApi }) => {
         const { thumb } = layoutOf(api, state);
         return {
@@ -331,7 +331,7 @@ export function navigatorSlots(slot: any) {
       on: { pointerdown: press("window") },
       state: (state: TimelineState) => publicOf(state),
     }),
-    navigatorWindowInput: slot({
+    "navigator-window-input": slot({
       attrs: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: any }
