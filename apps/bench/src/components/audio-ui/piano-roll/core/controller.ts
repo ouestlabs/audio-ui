@@ -294,6 +294,9 @@ interface NoteGesture {
   copy: boolean;
   edit: PianoRollEdit;
   grid: Element;
+  /** Where the grid was on screen when the gesture began: a scroller moving it since moves the pointer's place in it. */
+  gridLeft: number;
+  gridTop: number;
   handle: PianoRollNoteHandle;
   /** The notes the gesture moves: the selection, or just this note. */
   ids: ReadonlySet<NoteId>;
@@ -1297,8 +1300,10 @@ export function createPianoRollController(
     if (!current) {
       return;
     }
-    const dx = event.clientX - current.startX;
-    const dy = event.clientY - current.startY;
+    // From where the pointer pressed in the grid to where it is in it now: the grid may have scrolled under a held pointer.
+    const box = boxOf(current.grid);
+    const dx = event.clientX - current.startX + (current.gridLeft - box.left);
+    const dy = event.clientY - current.startY + (current.gridTop - box.top);
     if (!current.started) {
       if (dx * dx + dy * dy < DRAG_THRESHOLD ** 2) {
         return;
@@ -1396,6 +1401,8 @@ export function createPianoRollController(
       copy: handle === "move" && event.altKey,
       edit: handle === "move" ? "move" : "resize",
       grid,
+      gridLeft: rect.left,
+      gridTop: rect.top,
       handle,
       ids,
       origin: [...displayed()],
