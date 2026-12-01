@@ -1,12 +1,12 @@
 import type { Item, SequenceSpec } from "@/models/sequence";
 
-/** Four bars of notes from C4 to C5, on a grid of sixteenths. */
+/** Four bars of notes over five octaves, C2 to C7, on a grid of sixteenths. */
 export const MELODY: SequenceSpec = {
   id: "melody",
   kind: "notes",
   label: "Melody",
   length: 16,
-  range: { max: 72, min: 60 },
+  range: { max: 96, min: 36 },
   step: 0.25,
 };
 

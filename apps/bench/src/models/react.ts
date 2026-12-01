@@ -11,6 +11,7 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
+import type { PitchAxis } from "@/models/plane";
 import {
   clipEdits,
   type EnvelopePoint,
@@ -524,4 +525,46 @@ export function useTimeAxis(axis: TimeAxis) {
     [axis.maxZoom, onZoomChange, state.fit, state.zoom]
   );
   return { frame, state, timeline };
+}
+
+/**
+ * A pitch axis in a React view: a ref for the element that scrolls the rows,
+ * opened on `pitches` (the notes there are), the rows' height, and
+ * Alt + wheel zooming a row's height around the pointer.
+ */
+export function usePitchAxis(axis: PitchAxis, pitches: readonly number[]) {
+  const state = useSyncExternalStore(axis.subscribe, axis.state, axis.state);
+  const scroller = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || opened.current) {
+      return;
+    }
+    opened.current = true;
+    element.scrollTop = axis.scrollToShow(pitches, element.clientHeight);
+  }, [axis, pitches]);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) {
+      return;
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (!event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      const box = element.getBoundingClientRect();
+      const under = axis.pitchAt(element.scrollTop + event.clientY - box.top);
+      axis.zoomTo(
+        axis.state().rowHeight * (event.deltaY < 0 ? 1.15 : 1 / 1.15)
+      );
+      element.scrollTop = axis.placeOf(under) - (event.clientY - box.top);
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      element.removeEventListener("wheel", onWheel);
+    };
+  }, [axis]);
+  return { scroller, state };
 }

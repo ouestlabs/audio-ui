@@ -7,15 +7,63 @@ import {
 } from "@/lab/experiments/automation/automation.model";
 import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
+import { createValueAxis } from "@/models/plane";
 import { useSequence } from "@/models/react";
 import { createSequence, type Sequence } from "@/models/sequence";
 
-/** The automation in an envelope. */
+/** The cutoff's range and scale, as its graduations read it. */
+const CUTOFF_AXIS = {
+  max: AUTOMATION.range?.max ?? 20_000,
+  min: AUTOMATION.range?.min ?? 20,
+  scale: "log" as const,
+  unit: "Hz",
+};
+
+/** Where an envelope's plot starts inside its frame: its padding and its border. */
+const PLOT_INSET = "(0.875rem + 1px)";
+const PLOT_INSET_PX = 15;
+
+/** The automation in an envelope, its graduations beside it. */
 function Views({ sequence }: { sequence: Sequence }) {
   const { envelope } = useSequence(sequence);
+  const values = useMemo(() => createValueAxis(CUTOFF_AXIS), []);
+  const column = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const element = column.current;
+    if (!element) {
+      return;
+    }
+    const observer = new ResizeObserver(() =>
+      setHeight(element.clientHeight - PLOT_INSET_PX * 2)
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   return (
-    <div className="h-40 w-80" data-agent-hidden>
-      <Envelope {...envelope} />
+    <div className="flex gap-2" data-agent-hidden>
+      <div
+        aria-hidden="true"
+        className="relative w-12 text-right text-[10px] text-muted-foreground tabular-nums"
+        ref={column}
+      >
+        {values.ticks(height).map((tick) => (
+          <span
+            className="absolute right-0 -translate-y-1/2 whitespace-nowrap"
+            key={tick.value}
+            style={{
+              top: `calc(${PLOT_INSET} + ${1 - tick.position} * (100% - 2 * ${PLOT_INSET}))`,
+            }}
+          >
+            {tick.label}
+          </span>
+        ))}
+      </div>
+      <div className="w-80">
+        <Envelope {...envelope} />
+      </div>
     </div>
   );
 }

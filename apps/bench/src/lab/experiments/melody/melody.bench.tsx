@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PianoRoll,
   PianoRollGrid,
@@ -12,7 +12,8 @@ import { MELODY, PHRASE } from "@/lab/experiments/melody/melody.model";
 import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
 import { createTimeAxis } from "@/models/axis";
-import { useSequence, useTimeAxis } from "@/models/react";
+import { createPitchAxis } from "@/models/plane";
+import { usePitchAxis, useSequence, useTimeAxis } from "@/models/react";
 import { createSequence, type Sequence } from "@/models/sequence";
 
 /** The width of the roll's keys, in px: what the lanes start after. */
@@ -26,14 +27,44 @@ function Views({ sequence }: { sequence: Sequence }) {
     []
   );
   const zoom = useTimeAxis(axis);
+  const pitches = useMemo(
+    () =>
+      createPitchAxis({
+        max: MELODY.range?.max ?? 96,
+        min: MELODY.range?.min ?? 36,
+      }),
+    []
+  );
+  const rows = usePitchAxis(
+    pitches,
+    PHRASE.map((note) => Number(note.lane))
+  );
+  const { frame: across } = zoom;
+  const { scroller } = rows;
+  // One element is both: the room the time axis spreads across, and what scrolls the rows.
+  const frame = useCallback(
+    (element: HTMLDivElement | null) => {
+      across.current = element;
+      scroller.current = element;
+    },
+    [across, scroller]
+  );
   return (
-    <div className="w-[32rem]" data-agent-hidden ref={zoom.frame}>
+    <div
+      className="h-52 w-[32rem] overflow-y-auto rounded-lg border"
+      data-agent-hidden
+      ref={frame}
+    >
       <Timeline
         {...timeline}
         {...zoom.timeline}
         snapStep={axis.snapStep(MELODY.step)}
       >
-        <PianoRoll {...pianoRoll} className="h-52">
+        <PianoRoll
+          {...pianoRoll}
+          className="rounded-none border-0"
+          style={{ minHeight: rows.state.height }}
+        >
           <PianoRollViewport>
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
               <PianoRollGrid aria-label="Notes" gridStep={zoom.state.grid} />
