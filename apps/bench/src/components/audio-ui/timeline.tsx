@@ -3,6 +3,7 @@ import {
   type ComponentProps,
   type CSSProperties,
   createContext,
+  type ReactNode,
   type RefObject,
   use,
   useCallback,
@@ -324,6 +325,9 @@ function Timeline({
   );
 }
 
+/** px of padding either side of a clip's title. */
+const TITLE_PADDING = 8;
+
 type TimelineViewportProps = ComponentProps<
   typeof TimelinePrimitive.Viewport
 > & {
@@ -336,6 +340,54 @@ function TimelineViewport({
   scrollbar = "native",
   ...props
 }: TimelineViewportProps) {
+  const own = useRef<HTMLDivElement | null>(null);
+  // A clip's title stays in view as its start scrolls out: each clip's header
+  // is shifted by what its clip has hidden to the left, written to the clip as
+  // a custom property on scroll, never through a render.
+  useEffect(() => {
+    const viewport = own.current;
+    if (!viewport) {
+      return;
+    }
+    const slide = () => {
+      const edge = viewport.getBoundingClientRect().left;
+      for (const clip of viewport.querySelectorAll<HTMLElement>(
+        '[data-slot="timeline-clip"]'
+      )) {
+        const box = clip.getBoundingClientRect();
+        const header = clip.querySelector<HTMLElement>(
+          '[data-slot="timeline-clip-header"]'
+        );
+        const title = header?.firstElementChild as HTMLElement | null;
+        if (!(header && title)) {
+          continue;
+        }
+        const row = clip.closest('[data-slot="timeline-track"]');
+        // Where the lanes start on screen: past the track header that sticks to the left.
+        const start =
+          row
+            ?.querySelector('[data-slot="timeline-track-header"]')
+            ?.getBoundingClientRect().right ?? edge;
+        const hidden = Math.max(0, start - box.left);
+        const room = Math.max(
+          0,
+          box.width - title.offsetWidth - TITLE_PADDING * 2
+        );
+        title.style.setProperty(
+          "--timeline-clip-shift",
+          `${Math.min(hidden, room)}px`
+        );
+      }
+    };
+    slide();
+    viewport.addEventListener("scroll", slide, { passive: true });
+    const watch = new MutationObserver(slide);
+    watch.observe(viewport, { childList: true, subtree: true });
+    return () => {
+      viewport.removeEventListener("scroll", slide);
+      watch.disconnect();
+    };
+  }, []);
   return (
     <TimelinePrimitive.Viewport
       className={cn(
@@ -345,6 +397,7 @@ function TimelineViewport({
         className
       )}
       data-slot="timeline-viewport"
+      ref={own}
       {...props}
     />
   );
@@ -695,7 +748,16 @@ function TimelineClip({
 }
 
 /** The clip's title bar: drag it to move the clip. Put the clip's name in it. */
+/** A header's content: what it is given, or what a function of the clip's state makes. */
+function titleOf<State>(
+  children: ReactNode | ((state: State) => ReactNode),
+  state: State
+): ReactNode {
+  return typeof children === "function" ? children(state) : children;
+}
+
 function TimelineClipHeader({
+  children,
   className,
   ...props
 }: Omit<ComponentProps<typeof TimelinePrimitive.ClipHeader>, "clip">) {
@@ -709,7 +771,16 @@ function TimelineClipHeader({
       clip={clip}
       data-slot="timeline-clip-header"
       {...props}
-    />
+    >
+      {(state) => (
+        <span
+          className="min-w-0 truncate will-change-transform"
+          style={{ translate: "var(--timeline-clip-shift, 0px) 0" }}
+        >
+          {titleOf(children, state)}
+        </span>
+      )}
+    </TimelinePrimitive.ClipHeader>
   );
 }
 
