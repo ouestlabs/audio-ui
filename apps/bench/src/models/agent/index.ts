@@ -101,6 +101,35 @@ export function createModelAgent(
     }
   };
 
+  /** Checks a model and changes nothing, as ui-sdk's `expect` does: its value or its display must be what is asked. */
+  const expect = (
+    model: Model,
+    args: unknown[]
+  ):
+    | { error: string }
+    | { committed: boolean; result: Record<string, unknown> } => {
+    const reading = model.agent.read();
+    if (!("value" in reading)) {
+      return {
+        error: `${model.label} (${model.id}) has no single value to expect: read it in the snapshot.`,
+      };
+    }
+    const [asked] = args;
+    const shown =
+      typeof reading.display === "string" ? reading.display : undefined;
+    const holds =
+      Object.is(reading.value, asked) ||
+      (typeof asked === "string" &&
+        (fold(asked) === fold(String(reading.value)) ||
+          (shown !== undefined && fold(asked) === fold(shown))));
+    if (!holds) {
+      return {
+        error: `${model.label} (${model.id}) is ${shown ?? JSON.stringify(reading.value)}, not ${JSON.stringify(asked)}.`,
+      };
+    }
+    return { committed: false, result: { ok: true, value: reading.value } };
+  };
+
   /** Runs one step on a model, or says why it can't. */
   const run = async (
     model: Model,
@@ -110,6 +139,9 @@ export function createModelAgent(
     { error: string } | { committed: boolean; result: Record<string, unknown> }
   > => {
     const { actions, component } = model.agent;
+    if (step.action === "expect") {
+      return expect(model, step.args ?? []);
+    }
     if (actions.length === 0) {
       return {
         error: `${model.label} (${model.id}) is a reading: it takes no action. Read it in the snapshot.`,

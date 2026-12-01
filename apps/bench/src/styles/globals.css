@@ -78,7 +78,6 @@
 .dark,
 [data-color-scheme] {
   @variant dark-root {
-    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -112,6 +111,7 @@
     --chart-3: oklch(0.72 0.15 155);
     --chart-4: oklch(0.65 0.17 265);
     --chart-5: oklch(0.65 0.18 305);
+    color-scheme: dark;
   }
 }
 
@@ -155,24 +155,24 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   @keyframes envelope-shake {
-  0% {
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    translate: 0 0;
+    0% {
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      translate: 0 0;
     }
-  28.57% {
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    translate: 6px 0;
+    28.57% {
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      translate: 6px 0;
     }
-  57.14% {
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    translate: -6px 0;
+    57.14% {
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      translate: -6px 0;
     }
-  78.57% {
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-    translate: 4px 0;
+    78.57% {
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      translate: 4px 0;
     }
-  100% {
-    translate: 0 0;
+    100% {
+      translate: 0 0;
     }
   }
 }

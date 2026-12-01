@@ -103,6 +103,22 @@ describe("an agent reaches a model no view renders", () => {
     expect(cutoff.get()).toBe(1000);
   });
 
+  it("checks a value with expect, by number or display, and changes nothing", async () => {
+    const agent = createModelAgent({ allow: () => false });
+    agent.register(createParameter(CUTOFF));
+    const held = await agent.act({
+      steps: [
+        { action: "expect", args: [1000], ref: "Cutoff" },
+        { action: "expect", args: ["1 kHz"], ref: "Cutoff" },
+      ],
+    });
+    expect(held.ok).toBe(true);
+    const wrong = await agent.act({
+      steps: [{ action: "expect", args: [2000], ref: "Cutoff" }],
+    });
+    expect(wrong.error?.message).toBe("Cutoff (cutoff) is 1 kHz, not 2000.");
+  });
+
   it("forgets a model once it is unregistered", async () => {
     const agent = createModelAgent();
     const unregister = agent.register(createParameter(CUTOFF));
