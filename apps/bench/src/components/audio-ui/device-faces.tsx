@@ -1,6 +1,6 @@
 import { type ComponentType, createContext, useContext } from "react";
 import type { FaderProps } from "@/components/audio-ui/fader";
-import type { KnobProps } from "@/components/audio-ui/knob";
+import type { KnobProps } from "@/components/audio-ui/knob/react";
 
 /** The controls a device panel draws, where a skin has its own. One left out is the element's. */
 export interface DeviceFaces {

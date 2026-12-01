@@ -5,7 +5,7 @@ import {
   FilterTypeSelect,
   isFilterType,
 } from "@/components/audio-ui/filter-type-select";
-import { Knob } from "@/components/audio-ui/knob";
+import { Knob } from "@/components/audio-ui/knob/react";
 import {
   isWaveform,
   WaveformSelect,
