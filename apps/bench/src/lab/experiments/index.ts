@@ -5,6 +5,7 @@ import { knob } from "@/lab/experiments/knob";
 import { meter } from "@/lab/experiments/meter";
 import { pad } from "@/lab/experiments/pad";
 import { sequencer } from "@/lab/experiments/sequencer";
+import { timeline } from "@/lab/experiments/timeline";
 import { xypad } from "@/lab/experiments/xypad";
 import type { Experiment } from "@/lab/types";
 
@@ -16,6 +17,7 @@ const all: Experiment[] = [
   meter,
   pad,
   sequencer,
+  timeline,
   xypad,
 ];
 
