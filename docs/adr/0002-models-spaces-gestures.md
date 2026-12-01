@@ -1,6 +1,6 @@
 # Primitives are models, spaces and gestures
 
-Status: proposed, 2026-12-01. Builds on [0001](0001-primitives-on-the-ui-sdk-kernel.md), which keeps the kernel and changes what a primitive is.
+Status: accepted, 2026-12-01; the Parameter is proven on the bench (`apps/bench/src/models`). Builds on [0001](0001-primitives-on-the-ui-sdk-kernel.md), which keeps the kernel and changes what a primitive is.
 
 ## Context
 
@@ -24,7 +24,9 @@ Three layers. A widget (Knob, Fader, Piano, PianoRoll, Meter) is only a model, a
 | Sequence  | dated items `{ id, start, length, lane, content }`, a selection; content is a note, a step, an automation point or a clip | `add`, `move`, `resize`, `remove`, `set`, `select`          |
 | Signal    | a reading (level, spectrum, pitch, peaks) with its unit and time; read only            | none                                                        |
 
-A set takes the domain's units (`2000` Hz, or `"2 kHz"`), clamps and snaps like `apply` does today, and says so (`adjusted`); a value of the wrong type is refused with a reason, never replaced by the default. A device is a named group of Parameters.
+A Parameter follows what plugin hosts and the audio.js contract already agree on, so one description serves a plugin, a panel and an agent: a stable id; number, choice or boolean; a unit; a normalized place from 0 to 1 (`position`, `setPosition`); text to value and value to text (`parse`, `display`); a gesture (`begin`, `end`) whose changes make one commit. A set takes the domain's units (`2000`, or `"2 kHz"`, `"1,5 kHz"` in French), clamps and snaps like `apply` does, and says so (`adjusted`); a value of the wrong type is refused with what the parameter takes, never replaced by the default. A device is a named group of Parameters: `defineDevice` and `apply` now run on the Parameter's functions, and the registry's 52 device tests pass on them.
+
+A model builds on ui-sdk's own core, never beside it: `@ui-sdk/core/number` for the grid, the scales, `Intl` formatting and locale parsing (`scrubTo`, `fractionOf`, `valueAt`, `numberFormatter`, `parseNumber`), `ChangeSource` for who made a change, `createUndoStack` for undo. It adds only what audio needs and `Intl` lacks: the dB scale, `Hz` and `dB` with their SI prefix, `ms` read from `"1.5 s"`.
 
 ### What an agent sees
 
@@ -57,7 +59,7 @@ Switch, Toggle, SegmentedControl, Select, the linear Slider, Number input and Bu
 
 ### Every framework
 
-A model has no framework, so nothing in it is written twice. A view binds to it once, inside its primitive: the model is an option of kind `"value"`, the primitive subscribes to it in `api` and calls its verbs from the gesture. React, Vue, Svelte, Solid and custom elements then pass `model` like any prop (a property on a custom element), with no glue per framework. The bench proves each model in React and in custom elements first, then Vue, Svelte and Solid with the shared suite of 0001.
+A model has no framework, so nothing in it is written twice. A view binds to it with a few lines per framework and no change to its gesture: `useParameter(model)` in React gives the props of a Knob (`control`, the value on its scale), a Fader (`travel`, the place from 0 to 1, as a host drives a control with no scale of its own) and a field (`field`); `bindParameter(element, model)` does the same for any custom element, audio/ui's or ui-sdk's, in any page. Every bound view shows the model whoever changes it, reports its gesture to it, cancels its change when the model's guard refuses, and stays out of the page agent's sight (`data-agent-hidden`). Both are proven on the bench, React and custom elements; Vue, Svelte and Solid bind the same way and come next, on the shared suite of 0001.
 
 ### How an agent reaches a model: the probe
 
@@ -70,9 +72,16 @@ A model has no framework, so nothing in it is written twice. A view binds to it 
 - A change the model makes itself (the engine, an automation, our own tool) reaches neither `agent.subscribe` nor `createHistory`; `undoSource("agent")` then restores the wrong value.
 - Our own tool reaches the model off screen, keeps `agent` as the source, and costs a few lines.
 
-So: **the models serve their own tools**, `describe`, `read` and `act` over model ids, beside `agentTools`, with the same `allow` function passed to both, and a model may carry a `confirm` sentence as `data-agent-confirm` does. A view bound to a model stays out of the bridge's snapshot (`agent.shown`), so the agent sees one Cutoff, the model. Undo and the journal of changes live in the models, by source.
+So: **one agent for the models and the page**. `createModelAgent({ page: createAgent() })` speaks ui-sdk's grammar, the same `snapshot`, `act`, `query`, `subscribe` and tools, with one `allow`: a step that names a model runs on it, any other goes to the page's bridge, in order, in one turn. A model carries a `confirm` sentence as `data-agent-confirm` does. The agent sees one Cutoff, the model, with its value, its display, its range and `set`, `reset`, `nudge`, whether a view shows it or not. Undo and the journal of changes live in the models, by source, on `createUndoStack`.
 
-What ui-sdk lacks, worth asking its authors for: a way to register a component that has no element (state, label, actions, a set function) so `snapshot`, `act`, `allow`, `subscribe` and `createHistory` cover it; one identity for several views of the same state; an off-page entry read from a live source; and a way for an owner to report a change it made, so `observe` hears it.
+What ui-sdk lacks, worth asking its authors for:
+
+- a way to register a component that has no element (state, label, actions, a set function), so `snapshot`, `act`, `allow`, `subscribe` and `createHistory` cover it, and `createModelAgent` shrinks to a registration;
+- one identity for several views of the same state; an off-page entry read from a live source; a way for an owner to report a change it made, so `observe` hears it;
+- a `format` and a `parse` of one's own on Number Input, for units `Intl` doesn't know (`"2 kHz"`, `"-6 dB"`): today the field shows the number and its unit apart;
+- in custom elements, an option of kind `"value"` that also reads an attribute holds objects but writes a function out as text.
+
+What is ours to fix when a primitive moves to the registry: the Fader takes no scale (the bench binds it by `travel`); a primitive's `format` takes a function as ui-sdk's `formatNumber` does (done on the bench's Knob and Fader); a field's change reports its source and can be refused (done on the bench's field, now ui-sdk's Number Input with no InputGroup).
 
 ## Consequences
 
@@ -82,6 +91,6 @@ What ui-sdk lacks, worth asking its authors for: a way to register a component t
 
 ## Open
 
-- Whether `"2 kHz"` strings are parsed by the model or only numbers in the unit are taken.
-- The Sequence's content types and their verbs' arguments, proven on the step sequencer, then notes, then clips.
+- Undo by source and by gesture, on `createUndoStack`, then the four other models: Trigger, Transport, Sequence (steps first, then notes, then clips), Signal.
 - Whether a Signal is sampled by the model or by the engine's source (`createSource`).
+- Vue, Svelte and Solid bindings, and the bench's custom elements styled like the React views.
