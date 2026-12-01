@@ -19,7 +19,7 @@ describe("Parameter, its value", () => {
     const parameter = cutoff();
     expect([parameter.get(), parameter.display()]).toStrictEqual([
       1000,
-      "1000 Hz",
+      "1 kHz",
     ]);
   });
 
@@ -59,7 +59,7 @@ describe("Parameter, its value", () => {
     const result = parameter.set("open");
     expect(result.ok).toBe(false);
     expect(result.ok ? "" : result.error).toBe(
-      'Cutoff takes a number in Hz from 20 to 20000, or text such as "1000 Hz". "open" is not.'
+      'Cutoff takes a number in Hz from 20 to 20000, or text such as "1 kHz". "open" is not.'
     );
     expect(parameter.get()).toBe(1000);
   });
@@ -110,6 +110,31 @@ describe("Parameter, its value", () => {
   });
 });
 
+describe("Parameter, in the reader's language", () => {
+  it("prints the locale's decimal mark, and reads it back", () => {
+    const parameter = createParameter(CUTOFF, { locale: "fr" });
+    parameter.set(1500);
+    expect(parameter.display()).toBe("1,5 kHz");
+    expect(parameter.parse("2,5 kHz")).toBe(2500);
+    expect(parameter.parse("2.5 kHz")).toBe(2500);
+  });
+
+  it("lets Intl write the units it knows", () => {
+    const attack = createParameter(
+      {
+        default: 20,
+        id: "attack",
+        label: "Attack",
+        max: 2000,
+        min: 0,
+        unit: "ms",
+      },
+      { locale: "en" }
+    );
+    expect(attack.display()).toBe("20 ms");
+  });
+});
+
 describe("Parameter, its changes", () => {
   it("says who made each change, and commits a set at once", () => {
     const parameter = cutoff();
@@ -153,7 +178,7 @@ describe("Parameter, its changes", () => {
     });
     const result = parameter.set(2000, { source: "agent" });
     expect(result.ok ? "" : result.error).toBe(
-      "The change was refused: Cutoff stays at 1000 Hz."
+      "The change was refused: Cutoff stays at 1 kHz."
     );
     expect(parameter.set(2000, { source: "keyboard" }).ok).toBe(true);
   });

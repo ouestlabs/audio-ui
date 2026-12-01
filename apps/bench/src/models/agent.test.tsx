@@ -28,7 +28,7 @@ describe("an agent reaches a model no view renders", () => {
         actions: ["set", "reset", "nudge"],
         component: "parameter",
         default: 1000,
-        display: "1000 Hz",
+        display: "1 kHz",
         kind: "number",
         label: "Cutoff",
         max: 20_000,
@@ -77,7 +77,7 @@ describe("an agent reaches a model no view renders", () => {
     agent.register(cutoff);
     const result = await agent.act(toTwoKilohertz);
     expect(result.error?.message).toBe(
-      "The change was refused: Cutoff stays at 1000 Hz."
+      "The change was refused: Cutoff stays at 1 kHz."
     );
   });
 

@@ -1,4 +1,13 @@
 import {
+  clamp,
+  decimalsOf,
+  fractionOf,
+  numberFormatter,
+  parseNumber,
+  scrubTo,
+  valueAt,
+} from "@ui-sdk/core/number";
+import {
   type ChoiceParameter,
   type NumberParameter,
   type ParameterDescriptor,
@@ -7,8 +16,8 @@ import {
 } from "@/lib/engine/device";
 import type { AgentFace, ModelChange, Source } from "@/models/model";
 
-const NUMBER_TEXT =
-  /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([^\s\d.+-]*)\s*$/i;
+/** A number, then what follows it: `"2,5 kHz"` is `"2,5"` and `"kHz"`. */
+const UNIT_TEXT = /^\s*(.*?\d[\d.,\s\u00a0\u202f]*?)\s*(\p{L}*|%)\s*$/u;
 const ACCENTS = /\p{Diacritic}/gu;
 const PREFIXES: Record<string, number> = {
   k: 1e3,
@@ -22,20 +31,10 @@ const BASE_UNITS = ["Hz", "s"];
 const TRUE_TEXT = new Set(["1", "on", "true", "yes"]);
 const FALSE_TEXT = new Set(["0", "false", "no", "off"]);
 
-const clamp = (value: number, min: number, max: number) =>
-  Math.max(min, Math.min(value, max));
 const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 const fold = (text: string) =>
   text.normalize("NFD").replace(ACCENTS, "").trim().toLowerCase();
-
-/** Decimals a step prints: 0.1 is one, 0.25 is two, 1 is none. */
-export function decimalsOf(step: number | undefined) {
-  if (!step || Number.isInteger(step)) {
-    return 0;
-  }
-  return Math.min(6, (String(step).split(".")[1] ?? "").length);
-}
 
 /** Why a value cannot go in a parameter, or `undefined` when it can (it may still be brought into range). */
 export function refusalOf(parameter: ParameterDescriptor, asked: unknown) {
@@ -50,27 +49,10 @@ export function refusalOf(parameter: ParameterDescriptor, asked: unknown) {
   return isNumber(asked) ? undefined : "not a number";
 }
 
-/** A number brought into the range and onto the grid of `step`, from `min`. */
+/** A number brought into the range and onto the grid of `step`, from `min`, as ui-sdk's controls snap it. */
 function snap(parameter: NumberParameter, value: number) {
-  const next = clamp(value, parameter.min, parameter.max);
-  if (!parameter.step) {
-    return next;
-  }
-  // The last step of the grid that is still within max: a grid that does
-  // not end on max still ends inside it, on a step.
-  const last = Math.floor(
-    (parameter.max - parameter.min) / parameter.step + 1e-9
-  );
-  const steps = Math.min(
-    last,
-    Math.round((next - parameter.min) / parameter.step)
-  );
-  // Undo the float drift of `0.1 * 3`.
-  return Number(
-    (parameter.min + steps * parameter.step).toFixed(
-      decimalsOf(parameter.step) + 2
-    )
-  );
+  const { max, min, step = 0 } = parameter;
+  return scrubTo(value, { max, min, step }).value;
 }
 
 /** `value` as the parameter can hold it: clamped and snapped, or its default when it is of the wrong type. */
@@ -100,10 +82,10 @@ export function positionOf(
     );
     return index < 0 ? 0 : index / (parameter.options.length - 1);
   }
-  return resolveScale(parameter.scale ?? "linear").toPosition(
+  return fractionOf(
     isNumber(value) ? value : parameter.default,
-    parameter.min,
-    parameter.max
+    parameter,
+    numberScaleOf(parameter)
   );
 }
 
@@ -120,14 +102,42 @@ export function valueAtPosition(
     const index = Math.round(at * (parameter.options.length - 1));
     return parameter.options[index]?.value ?? parameter.default;
   }
-  const scale = resolveScale(parameter.scale ?? "linear");
-  return snap(parameter, scale.toValue(at, parameter.min, parameter.max));
+  return snap(parameter, valueAt(at, parameter, numberScaleOf(parameter)));
 }
 
-/** A value as a readout prints it, with its unit. */
+/** The units `Intl.NumberFormat` names itself, so it prints and spaces them as the locale does. */
+const INTL_UNITS: Record<string, string> = {
+  "%": "percent",
+  min: "minute",
+  ms: "millisecond",
+  s: "second",
+};
+/** The units an SI prefix goes on once a value reaches a thousand: 2000 Hz reads 2 kHz. */
+const PREFIXED_UNITS = new Set(["Hz"]);
+
+/** `Intl.NumberFormat` for the locale, a number of decimals and a unit, built once by ui-sdk. */
+const numberFormat = (
+  locale: string | undefined,
+  decimals: { max: number; min: number },
+  unit?: string
+) =>
+  numberFormatter(locale, {
+    maximumFractionDigits: decimals.max,
+    minimumFractionDigits: decimals.min,
+    useGrouping: false,
+    ...(unit ? { style: "unit", unit, unitDisplay: "short" } : {}),
+  });
+
+/**
+ * A value as a readout prints it, with its unit, through `Intl.NumberFormat`
+ * for the locale: its decimal mark, and the units Intl knows (`ms`, `s`,
+ * `%`) as it writes them. Hz and dB, which Intl doesn't know, follow the
+ * same number with their symbol, and Hz takes `k` from a thousand.
+ */
 export function formatOf(
   parameter: ParameterDescriptor,
-  value: unknown
+  value: unknown,
+  locale?: string
 ): string {
   if (parameter.kind === "toggle") {
     return value ? "On" : "Off";
@@ -143,8 +153,23 @@ export function formatOf(
   if (parameter.format) {
     return parameter.format(value);
   }
-  const text = value.toFixed(decimalsOf(parameter.step));
-  return parameter.unit ? `${text} ${parameter.unit}` : text;
+  const { unit } = parameter;
+  const digits = parameter.step ? decimalsOf(parameter.step) : 0;
+  const decimals = { max: digits, min: digits };
+  const intl = unit ? INTL_UNITS[unit] : undefined;
+  if (intl) {
+    return numberFormat(locale, decimals, intl).format(value);
+  }
+  // The prefix follows what is shown: 999.9999 shows as 1000, so as 1 kHz.
+  const rounded = Number(value.toFixed(digits));
+  if (unit && PREFIXED_UNITS.has(unit) && Math.abs(rounded) >= 1000) {
+    const kilo = numberFormat(locale, { max: 2, min: 0 }).format(
+      rounded / 1000
+    );
+    return `${kilo} k${unit}`;
+  }
+  const text = numberFormat(locale, decimals).format(value);
+  return unit ? `${text} ${unit}` : text;
 }
 
 /** How many of the parameter's unit one of `unit` is, as `kHz` is 1000 `Hz`; `undefined` for another unit. */
@@ -177,7 +202,8 @@ function factorOf(unit: string, of: string | undefined) {
  */
 export function parseOf(
   parameter: ParameterDescriptor,
-  text: string
+  text: string,
+  locale?: string
 ): ParameterValue | undefined {
   const folded = fold(text);
   if (parameter.kind === "toggle") {
@@ -191,12 +217,10 @@ export function parseOf(
       (option) => fold(option.label) === folded || fold(option.value) === folded
     )?.value;
   }
-  const match = NUMBER_TEXT.exec(text);
-  if (!match) {
-    return;
-  }
-  const factor = factorOf(match[2] ?? "", parameter.unit);
-  return factor === undefined ? undefined : Number(match[1]) * factor;
+  const [, digits = "", unit = ""] = UNIT_TEXT.exec(text) ?? [];
+  const number = parseNumber(digits, locale);
+  const factor = factorOf(unit, parameter.unit);
+  return number === null || factor === undefined ? undefined : number * factor;
 }
 
 /** What a parameter takes, in a sentence an agent or a person can act on. */
@@ -286,6 +310,8 @@ export interface Parameter {
   ) => () => void;
   readonly id: string;
   readonly label: string;
+  /** The language its display is written and its text read in. */
+  readonly locale?: string;
   /** Moves by `steps`: grid steps on a linear scale with a step, hundredths of the travel otherwise, options of a choice. */
   nudge: (steps: number, origin?: ChangeOrigin) => ParameterResult;
   parse: (text: string) => ParameterValue | undefined;
@@ -308,7 +334,12 @@ export interface Parameter {
  */
 export function createParameter(
   descriptor: ParameterDescriptor,
-  options: { confirm?: string; value?: unknown } = {}
+  options: {
+    confirm?: string;
+    /** The language its display is written and its text read in, as `Intl` takes it. The page's by default. */
+    locale?: string;
+    value?: unknown;
+  } = {}
 ): Parameter {
   const own = descriptor;
   let value =
@@ -326,7 +357,9 @@ export function createParameter(
       listener(change);
     }
   };
-  const display = (shown: ParameterValue = value) => formatOf(own, shown);
+  const { locale } = options;
+  const display = (shown: ParameterValue = value) =>
+    formatOf(own, shown, locale);
   const failed = (error: string): ParameterResult => ({
     display: display(),
     error,
@@ -390,7 +423,9 @@ export function createParameter(
 
   const set = (asked: unknown, origin: ChangeOrigin = {}) => {
     const wanted =
-      typeof asked === "string" ? (parseOf(own, asked) ?? asked) : asked;
+      typeof asked === "string"
+        ? (parseOf(own, asked, locale) ?? asked)
+        : asked;
     if (refusalOf(own, wanted) !== undefined) {
       return failed(`${takesOf(own)} ${JSON.stringify(asked)} is not.`);
     }
@@ -492,8 +527,9 @@ export function createParameter(
     },
     id: own.id,
     label: own.label,
+    locale,
     nudge,
-    parse: (text) => parseOf(own, text),
+    parse: (text) => parseOf(own, text, locale),
     position: () => positionOf(own, value),
     read: reading,
     reset: (origin = {}) => set(own.default, { reason: "reset", ...origin }),

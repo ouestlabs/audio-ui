@@ -7,6 +7,7 @@ import { led } from "@/lab/experiments/led";
 import { meter } from "@/lab/experiments/meter";
 import { needleMeter } from "@/lab/experiments/needle-meter";
 import { pad } from "@/lab/experiments/pad";
+import { parameter } from "@/lab/experiments/parameter";
 import { parameterField } from "@/lab/experiments/parameter-field";
 import { piano } from "@/lab/experiments/piano";
 import { pianoRoll } from "@/lab/experiments/piano-roll";
@@ -31,6 +32,7 @@ const all: Experiment[] = [
   meter,
   needleMeter,
   pad,
+  parameter,
   parameterField,
   piano,
   pianoRoll,

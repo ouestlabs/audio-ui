@@ -1,13 +1,7 @@
+import type { ChangeSource } from "@ui-sdk/core";
+
 /** Who made a change: ui-sdk's sources (`"mouse"`, `"keyboard"`, `"agent"`...), or a host's own, like `"automation"`. */
-export type Source =
-  | "agent"
-  | "keyboard"
-  | "mouse"
-  | "pen"
-  | "programmatic"
-  | "touch"
-  | "virtual"
-  | (string & {});
+export type Source = ChangeSource | (string & {});
 
 /**
  * What a model tells its listeners. A `change` comes with every new value,

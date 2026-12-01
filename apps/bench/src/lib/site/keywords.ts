@@ -16,6 +16,7 @@ export const keywords: Record<string, string[]> = {
   lcd: ["screen", "display", "preset name"],
   led: ["light", "indicator", "lamp"],
   "needle-meter": ["vu meter", "analog meter", "needle"],
+  parameter: ["model", "value", "cutoff", "automation", "agent"],
   "parameter-field": ["number field", "value", "spinbox", "input"],
   "rocker-switch": ["power switch", "toggle", "on off"],
   "spectrum-analyzer": ["fft", "frequency", "analyzer"],

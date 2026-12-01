@@ -1,0 +1,159 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { getAgent, setAllow } from "@/lab/agent/bridge";
+import { parameter } from "@/lab/experiments/parameter";
+import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
+import type { BenchChange, Settings } from "@/lab/types";
+
+setAllow((step) => step.confirm === undefined);
+
+afterEach(cleanup);
+
+function bench(settings: Settings = {}, sources: string[] = []) {
+  const onChange = (details: BenchChange) => {
+    sources.push(details.source ?? "none");
+    if (settings.cancel) {
+      details.cancel();
+      return false;
+    }
+    return true;
+  };
+  const props = {
+    confirm: settings.confirm ? parameter.confirm : undefined,
+    onChange,
+    settings,
+  };
+  const view = render(<ParameterBench {...props} />);
+  return {
+    ...view,
+    again: (next: Settings) =>
+      view.rerender(<ParameterBench {...props} settings={next} />),
+  };
+}
+
+const toTwoKilohertz = {
+  steps: [{ action: "set", args: ["2 kHz"], ref: "Cutoff" }],
+};
+
+const input = (slot: string) => {
+  const found = document.querySelector<HTMLInputElement>(
+    `[data-slot="${slot}"]`
+  );
+  if (!found) {
+    throw new Error(`No ${slot}.`);
+  }
+  return found;
+};
+
+/** What each view shows: the knob's value, the fader's text, the field's number. */
+const shown = () => [
+  Number(input("knob-input").value),
+  input("fader-input").getAttribute("aria-valuetext"),
+  input("number-input-control").value,
+];
+
+const cutoffs = () =>
+  getAgent()
+    .snapshot()
+    .filter((entry) => entry.offPage !== true && entry.label === "Cutoff");
+
+describe("Parameter, as an agent sees it", () => {
+  it("is one Cutoff, the parameter, not its three views", () => {
+    bench();
+    expect(cutoffs()).toStrictEqual([
+      expect.objectContaining({
+        actions: ["set", "reset", "nudge"],
+        component: "parameter",
+        display: "1 kHz",
+        value: 1000,
+      }),
+    ]);
+  });
+
+  it("sets Cutoff to 2 kHz, and the knob, the fader and the field follow", async () => {
+    const sources: string[] = [];
+    bench({}, sources);
+    let result:
+      | Awaited<ReturnType<ReturnType<typeof getAgent>["act"]>>
+      | undefined;
+    await act(async () => {
+      result = await getAgent().act(toTwoKilohertz);
+    });
+    expect(result?.ok).toBe(true);
+    expect(shown()).toStrictEqual([2000, "2 kHz", "2000"]);
+    expect(sources).toStrictEqual(["agent"]);
+    expect(screen.getByDisplayValue("Cutoff 2 kHz, by agent")).toBeTruthy();
+  });
+
+  it("brings the app's refusal back, and every view keeps the value", async () => {
+    bench({ cancel: true });
+    let message: string | undefined;
+    await act(async () => {
+      message = (await getAgent().act(toTwoKilohertz)).error?.message;
+    });
+    expect(message).toBe("The change was refused: Cutoff stays at 1 kHz.");
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+  });
+
+  it("sets it with every view gone, and the views show it when they come back", async () => {
+    const view = bench({ offscreen: true });
+    expect(document.querySelector("[data-slot=knob]")).toBeNull();
+    await act(async () => {
+      await getAgent().act(toTwoKilohertz);
+    });
+    view.again({});
+    expect(shown()).toStrictEqual([2000, "2 kHz", "2000"]);
+  });
+
+  it("waits for a person on a marked parameter", async () => {
+    bench({ confirm: true });
+    const result = await getAgent().act(toTwoKilohertz);
+    expect(result.error?.message).toBe(
+      'The person said no to "Sets the cutoff".'
+    );
+  });
+
+  it("every act() example names the parameter", () => {
+    for (const example of parameter.examples) {
+      if ("steps" in example) {
+        for (const step of example.steps) {
+          expect(step.ref).toBe("Cutoff");
+        }
+      }
+    }
+  });
+});
+
+describe("Parameter, as a person uses it", () => {
+  it("a key on the knob moves every view, as the keyboard", () => {
+    const sources: string[] = [];
+    bench({}, sources);
+    const knob = input("knob-input");
+    act(() => {
+      fireEvent.keyDown(knob, { key: "ArrowUp" });
+    });
+    const [knobValue, faderText, fieldText] = shown();
+    expect(knobValue).toBeGreaterThan(1000);
+    expect(fieldText).toBe(String(knobValue));
+    expect(faderText).toBe(
+      document.querySelector('[data-slot="knob-value"]')?.textContent ?? null
+    );
+    expect(sources[0]).toBe("keyboard");
+  });
+});
+
+describe("the Parameter's code", () => {
+  it("follows the settings", () => {
+    expect(parameter.code({})).toContain("<Knob {...control} />");
+    expect(parameter.code({ offscreen: true })).toContain("return null;");
+    expect(parameter.code({ confirm: true })).toContain(
+      '{ confirm: "Sets the cutoff" }'
+    );
+  });
+});
