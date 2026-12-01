@@ -391,16 +391,13 @@ export const xypad: XYPadPrimitive = definePrimitive({
             if (!el || store.get().disabled || event.button !== 0) {
               return;
             }
-            event.preventDefault();
-            el.querySelector<HTMLElement>("[data-area-thumb]")?.focus({
-              focusVisible: false,
-              preventScroll: true,
-            } as FocusOptions);
             // Alt and a press returns to the default, as in a DAW.
             if (event.altKey) {
+              event.preventDefault();
               api.reset(event);
               return;
             }
+            // The area takes the press itself: it refuses one that is already canceled.
             api.area.pointerdown(event, el);
           },
         },

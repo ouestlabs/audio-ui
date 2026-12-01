@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { XYPad } from "@/components/audio-ui/xypad";
+import { XYPad } from "@/components/audio-ui/xypad/react";
 import { getAgent } from "@/lab/agent/bridge";
 import { Result } from "@/lab/experiments/result";
 import { CUTOFF, RESONANCE } from "@/lab/experiments/xy/xy.model";

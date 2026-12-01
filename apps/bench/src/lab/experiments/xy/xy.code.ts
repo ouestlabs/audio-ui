@@ -38,7 +38,7 @@ bindXY(document.querySelector("audio-ui-xypad"), cutoff, resonance);
     ? "  return null;"
     : "  return <XYPad {...useXY(cutoff, resonance)} />;";
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { XYPad } from "@/components/audio-ui/xypad";
+import { XYPad } from "@/components/audio-ui/xypad/react";
 import { createModelAgent } from "@/models/agent";
 import { createParameter } from "@/models/parameter";
 import { useXY } from "@/models/react";

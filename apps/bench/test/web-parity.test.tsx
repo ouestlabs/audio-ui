@@ -103,18 +103,7 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   },
   Transport: { onlyReact: [], onlyWeb: [] },
   Trigger: { onlyReact: [], onlyWeb: [] },
-  XY: {
-    onlyReact: [
-      "xypad-crosshair",
-      "xypad-cursor-dot",
-      "xypad-cursor-glow",
-      "xypad-cursor-highlight",
-      "xypad-grid",
-      "xypad-grid-line",
-      "xypad-value",
-    ],
-    onlyWeb: [],
-  },
+  XY: { onlyReact: [], onlyWeb: [] },
 };
 
 const FROM_UI_SDK = new Set(["number-input-hidden-input"]);

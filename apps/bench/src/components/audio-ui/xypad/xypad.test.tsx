@@ -15,17 +15,13 @@ const thumb = () =>
 
 function pad(onChange: (x: number, y: number, reason: string) => void) {
   return render(
-    <XYPad.Root
-      aria-label="Filter"
+    <XYPad
+      aria-label="Cutoff and resonance"
       defaultValue={{ x: 50, y: 50 }}
       onValueChange={(value, details) =>
         onChange(value.x, value.y, details.reason)
       }
-    >
-      <XYPad.Control>
-        <XYPad.Thumb aria-label="Cutoff and resonance" />
-      </XYPad.Control>
-    </XYPad.Root>
+    />
   );
 }
 
@@ -57,5 +53,22 @@ describe("the XY pad, built on ui-sdk's area", () => {
       fireEvent.keyDown(thumb() as HTMLElement, { key: "Delete" });
     });
     expect(changes.at(-1)).toStrictEqual([50, 50, "reset"]);
+  });
+
+  it("takes a press a mouse makes, which can be canceled", () => {
+    const changes: [number, number, string][] = [];
+    pad((x, y, reason) => changes.push([x, y, reason]));
+    const control = document.querySelector(
+      '[data-slot="xypad-control"]'
+    ) as HTMLElement;
+    act(() => {
+      fireEvent.pointerDown(control, {
+        button: 0,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: "mouse",
+      });
+    });
+    expect(changes.at(0)?.[2]).toBe("track-press");
   });
 });
