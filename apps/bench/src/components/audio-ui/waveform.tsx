@@ -9,8 +9,8 @@ import {
   useId,
   useRef,
 } from "react";
-import { cn } from "@/lib/utils";
 import { Waveform as WaveformPrimitive } from "@/components/audio-ui/waveform/react";
+import { cn } from "@/lib/utils";
 
 /** Fades the canvas out at both ends, so bars don't stop on a hard edge. */
 const EDGE_FADE =
@@ -33,8 +33,10 @@ export const waveformParts = Object.freeze({
   "waveform-canvas": `pointer-events-none [--waveform-bar-radius:max(0px,min(var(--radius-sm),3px))] [--waveform-color:color-mix(in_oklab,var(--muted-foreground)_50%,transparent)] [--waveform-progress-color:var(--primary)] block size-full ${EDGE_FADE}`,
   "waveform-playhead":
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
-  "waveform-thumb": "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
-  "waveform-region": "rounded-[min(var(--radius-sm),6px)] bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
+  "waveform-thumb":
+    "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
+  "waveform-region":
+    "rounded-[min(var(--radius-sm),6px)] bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
   "waveform-region-start": HANDLE,
   "waveform-region-end": HANDLE,
   "waveform-marker": "bg-foreground/50 pointer-events-none inset-y-0 w-px",

@@ -10,6 +10,7 @@ const readout = () =>
 describe("the fader's readout, typed into", () => {
   it("opens a field on a double click, and Enter gives the fader the number", () => {
     const values: number[] = [];
+    const record = (value: number) => values.push(value);
     render(
       <Fader
         aria-label="Cutoff"
@@ -17,7 +18,7 @@ describe("the fader's readout, typed into", () => {
         editableValue
         max={100}
         min={0}
-        onValueChange={(value) => values.push(value)}
+        onValueChange={record}
       />
     );
     act(() => {
@@ -40,6 +41,7 @@ describe("the fader's readout, typed into", () => {
 
   it("keeps the value on Escape", () => {
     const values: number[] = [];
+    const record = (value: number) => values.push(value);
     render(
       <Fader
         aria-label="Cutoff"
@@ -47,7 +49,7 @@ describe("the fader's readout, typed into", () => {
         editableValue
         max={100}
         min={0}
-        onValueChange={(value) => values.push(value)}
+        onValueChange={record}
       />
     );
     act(() => {

@@ -10,6 +10,7 @@ const readout = () =>
 describe("the knob's readout, typed into", () => {
   it("opens a field on a double click, and Enter gives the knob the number", () => {
     const values: number[] = [];
+    const record = (value: number) => values.push(value);
     render(
       <Knob
         aria-label="Cutoff"
@@ -17,7 +18,7 @@ describe("the knob's readout, typed into", () => {
         editableValue
         max={100}
         min={0}
-        onValueChange={(value) => values.push(value)}
+        onValueChange={record}
       />
     );
     act(() => {
@@ -38,12 +39,13 @@ describe("the knob's readout, typed into", () => {
 
   it("keeps the value on Escape", () => {
     const values: number[] = [];
+    const record = (value: number) => values.push(value);
     render(
       <Knob
         aria-label="Cutoff"
         defaultValue={20}
         editableValue
-        onValueChange={(value) => values.push(value)}
+        onValueChange={record}
       />
     );
     act(() => {

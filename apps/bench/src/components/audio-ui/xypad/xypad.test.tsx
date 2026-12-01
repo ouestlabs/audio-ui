@@ -14,13 +14,15 @@ const thumb = () =>
   document.querySelector<HTMLElement>('[data-slot="xypad-thumb"]');
 
 function pad(onChange: (x: number, y: number, reason: string) => void) {
+  const report = (
+    value: { x: number; y: number },
+    details: { reason: string }
+  ) => onChange(value.x, value.y, details.reason);
   return render(
     <XYPad
       aria-label="Cutoff and resonance"
       defaultValue={{ x: 50, y: 50 }}
-      onValueChange={(value, details) =>
-        onChange(value.x, value.y, details.reason)
-      }
+      onValueChange={report}
     />
   );
 }
@@ -76,13 +78,15 @@ describe("the XY pad, built on ui-sdk's area", () => {
 describe("the XY pad's double click", () => {
   it("does not send the point back to the center", () => {
     const changes: [number, number, string][] = [];
+    const record = (
+      value: { x: number; y: number },
+      details: { reason: string }
+    ) => changes.push([value.x, value.y, details.reason]);
     render(
       <XYPad
         aria-label="Filter"
         defaultValue={{ x: 20, y: 80 }}
-        onValueChange={(value, details) =>
-          changes.push([value.x, value.y, details.reason])
-        }
+        onValueChange={record}
       />
     );
     const control = document.querySelector(
