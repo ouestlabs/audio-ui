@@ -19,7 +19,7 @@ export const xypadParts = Object.freeze({
     "data-disabled:cursor-not-allowed data-fill:flex data-fill:min-h-0 data-fill:grow data-fill:flex-col",
   // Filling, it takes the room it is given, down to a strip, rather than a size's height.
   "xypad-control":
-    "rounded-xl border border-transparent bg-card ring-1 ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:ring-3 hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 has-focus-visible:border-ring active:border-ring motion-reduce:transition-none relative block w-full cursor-crosshair touch-none select-none overflow-hidden data-disabled:pointer-events-none data-disabled:opacity-50 in-data-fill:min-h-16 in-data-fill:grow in-data-fill:basis-0",
+    "rounded-xl bg-muted/40 in-data-frame:border in-data-frame:border-transparent in-data-frame:bg-card in-data-frame:ring-1 in-data-frame:ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:bg-muted/60 in-data-frame:hover:bg-card in-data-frame:hover:ring-3 in-data-frame:hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 in-data-frame:has-focus-visible:border-ring in-data-frame:active:border-ring motion-reduce:transition-none relative block w-full cursor-crosshair touch-none select-none overflow-hidden data-disabled:pointer-events-none data-disabled:opacity-50 in-data-fill:min-h-16 in-data-fill:grow in-data-fill:basis-0",
   "xypad-grid": "pointer-events-none absolute inset-0",
   "xypad-grid-line":
     "bg-border opacity-30 absolute data-[orientation=horizontal]:inset-x-0 data-[orientation=vertical]:inset-y-0 data-[orientation=horizontal]:h-px data-[orientation=vertical]:w-px",
@@ -154,6 +154,9 @@ function drawValue(
   el.setAttribute("data-size", size);
   if (fill) {
     el.setAttribute("data-fill", "");
+  }
+  if (el.hasAttribute("frame")) {
+    el.setAttribute("data-frame", "");
   }
   el.setAttribute("class", cn(xypadParts.xypad, el.getAttribute("class")));
   queueMicrotask(() => {

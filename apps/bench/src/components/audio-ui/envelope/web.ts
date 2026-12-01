@@ -15,7 +15,7 @@ import { type EnvelopeState, envelope, viewOf } from "./core";
  */
 export const envelopeParts = Object.freeze({
   envelope:
-    "data-disabled:pointer-events-none data-disabled:opacity-50 data-disabled:cursor-not-allowed rounded-xl border border-transparent bg-card ring-1 ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:ring-3 hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 has-focus-visible:border-ring active:border-ring motion-reduce:transition-none data-blocked:animate-[envelope-shake_280ms_linear] motion-reduce:data-blocked:animate-none [&_svg[data-blocked]]:animate-[envelope-shake_280ms_linear] motion-reduce:[&_svg[data-blocked]]:animate-none group/envelope box-border w-full cursor-crosshair touch-none select-none p-3.5",
+    "data-disabled:pointer-events-none data-disabled:opacity-50 data-disabled:cursor-not-allowed rounded-xl bg-muted/40 data-frame:border data-frame:border-transparent data-frame:bg-card data-frame:ring-1 data-frame:ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:bg-muted/60 data-frame:hover:bg-card data-frame:hover:ring-3 data-frame:hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 data-frame:has-focus-visible:border-ring data-frame:active:border-ring motion-reduce:transition-none data-blocked:animate-[envelope-shake_280ms_linear] motion-reduce:data-blocked:animate-none [&_svg[data-blocked]]:animate-[envelope-shake_280ms_linear] motion-reduce:[&_svg[data-blocked]]:animate-none group/envelope box-border w-full cursor-crosshair touch-none select-none p-3.5",
   // The plot is what the points are placed in, inside the frame's padding.
   "envelope-plot": "relative size-full",
   "envelope-graph": "size-full overflow-visible",
@@ -222,6 +222,9 @@ function draw(
 ) {
   const size = el.getAttribute("size") ?? "default";
   el.setAttribute("data-size", size);
+  if (el.hasAttribute("frame")) {
+    el.setAttribute("data-frame", "");
+  }
   el.setAttribute(
     "class",
     cn(

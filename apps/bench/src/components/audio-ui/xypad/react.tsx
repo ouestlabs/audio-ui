@@ -26,7 +26,7 @@ export const xypadParts = Object.freeze({
     "data-disabled:cursor-not-allowed data-fill:flex data-fill:min-h-0 data-fill:grow data-fill:flex-col",
   // Filling, it takes the room it is given, down to a strip, rather than a size's height.
   "xypad-control":
-    "rounded-xl border border-transparent bg-card ring-1 ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:ring-3 hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 has-focus-visible:border-ring active:border-ring motion-reduce:transition-none relative block w-full cursor-crosshair touch-none select-none overflow-hidden data-disabled:pointer-events-none data-disabled:opacity-50 in-data-fill:min-h-16 in-data-fill:grow in-data-fill:basis-0",
+    "rounded-xl bg-muted/40 in-data-frame:border in-data-frame:border-transparent in-data-frame:bg-card in-data-frame:ring-1 in-data-frame:ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:bg-muted/60 in-data-frame:hover:bg-card in-data-frame:hover:ring-3 in-data-frame:hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 in-data-frame:has-focus-visible:border-ring in-data-frame:active:border-ring motion-reduce:transition-none relative block w-full cursor-crosshair touch-none select-none overflow-hidden data-disabled:pointer-events-none data-disabled:opacity-50 in-data-fill:min-h-16 in-data-fill:grow in-data-fill:basis-0",
   "xypad-grid": "pointer-events-none absolute inset-0",
   "xypad-grid-line":
     "bg-border opacity-30 absolute data-[orientation=horizontal]:inset-x-0 data-[orientation=vertical]:inset-y-0 data-[orientation=horizontal]:h-px data-[orientation=vertical]:w-px",
@@ -64,6 +64,8 @@ interface XYPadProps
   /** Takes the height left in a column in place of its size's, down to a strip: in a short panel it gives way to the controls under it. */
   fill?: boolean;
   formatValue?: (value: { x: number; y: number }) => ReactNode;
+  /** Draws the pad on a card of its own: a border and a ring, for a pad that sits on the page itself. By default it has only a quiet surface. */
+  frame?: boolean;
   valueDisplay?: "visible" | "hidden";
 }
 
@@ -75,6 +77,7 @@ export function XYPad({
   "aria-labelledby": ariaLabelledBy,
   className,
   fill = false,
+  frame = false,
   size,
   formatValue,
   valueDisplay = "visible",
@@ -87,6 +90,7 @@ export function XYPad({
     <parts.Root
       className={xypadParts.xypad}
       data-fill={fill ? "" : undefined}
+      data-frame={frame ? "" : undefined}
       data-size={size ?? "default"}
       data-slot="xypad"
       {...props}

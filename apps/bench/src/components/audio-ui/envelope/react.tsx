@@ -66,7 +66,7 @@ function Fill(props: ComponentProps<typeof parts.Fill>) {
  */
 export const envelopeParts = Object.freeze({
   envelope:
-    "data-disabled:pointer-events-none data-disabled:opacity-50 data-disabled:cursor-not-allowed rounded-xl border border-transparent bg-card ring-1 ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:ring-3 hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 has-focus-visible:border-ring active:border-ring motion-reduce:transition-none data-blocked:animate-[envelope-shake_280ms_linear] motion-reduce:data-blocked:animate-none [&_svg[data-blocked]]:animate-[envelope-shake_280ms_linear] motion-reduce:[&_svg[data-blocked]]:animate-none group/envelope box-border w-full cursor-crosshair touch-none select-none p-3.5",
+    "data-disabled:pointer-events-none data-disabled:opacity-50 data-disabled:cursor-not-allowed rounded-xl bg-muted/40 data-frame:border data-frame:border-transparent data-frame:bg-card data-frame:ring-1 data-frame:ring-foreground/10 transition-[color,border-color,box-shadow,opacity] duration-150 ease-out hover:bg-muted/60 data-frame:hover:bg-card data-frame:hover:ring-3 data-frame:hover:ring-ring/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 data-frame:has-focus-visible:border-ring data-frame:active:border-ring motion-reduce:transition-none data-blocked:animate-[envelope-shake_280ms_linear] motion-reduce:data-blocked:animate-none [&_svg[data-blocked]]:animate-[envelope-shake_280ms_linear] motion-reduce:[&_svg[data-blocked]]:animate-none group/envelope box-border w-full cursor-crosshair touch-none select-none p-3.5",
   // The plot is what the points are placed in, inside the frame's padding.
   "envelope-plot": "relative size-full",
   "envelope-graph": "size-full overflow-visible",
@@ -150,6 +150,8 @@ interface EnvelopeProps
   curves?: boolean;
   /** Prints a point's value in the label that shows while it is dragged or focused, and in its accessible value text. Defaults to the values in `xDomain` and `yDomain`, or percentages. */
   formatValue?: (point: { x: number; y: number }) => string;
+  /** Draws the envelope on a card of its own: a border and a ring, for one that sits on the page itself. By default it has only a quiet surface. */
+  frame?: boolean;
   /** A grid of your own for the frame, such as a plane's on a log scale, in place of the lines of `snap`. Laid on the plot, inside the frame's padding. */
   grid?: CSSProperties;
   /** The values the horizontal axis runs from and to, for the labels: `[0, 2000]` with `xUnit="ms"`. Unset, it reads in percent. */
@@ -169,6 +171,7 @@ interface EnvelopeProps
 export function Envelope({
   className,
   curves = true,
+  frame = false,
   formatValue,
   grid,
   size,
@@ -190,6 +193,7 @@ export function Envelope({
   return (
     <parts.Root
       className={cn(envelopeVariants({ size }), className)}
+      data-frame={frame ? "" : undefined}
       data-size={size ?? "default"}
       data-slot="envelope"
       role="group"
