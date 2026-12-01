@@ -99,10 +99,13 @@ What is ours to fix when a primitive moves to the registry: the Fader takes no s
 | Sequence  | Sequencer                                    | `add`, `move`, `resize`, `remove`, `set`, `select`, in bars, note values and lane names, each a batch of edits |
 | Signal    | Meter, from its source                       | reads levels, a pitch or a spectrum in its units; no action      |
 
+The first space is proven too: the time axis (`apps/bench/src/models/axis`), with no framework and no DOM. Its zoom is bounded as a workstation bounds it, from the whole duration fitting beside the track headers to a 1/64 note keeping 24 px; its grid and its ruler's numbers follow the zoom (bars, groups of bars, then `bar.beat`); a drag snaps to the drawn grid, never finer than the model's step. `useTimeAxis` and `bindTimeAxis` bind a Timeline to it; the Arrangement and the Melody's roll read one each. An arrangement plays one clip a track at a time: a clip placed over others trims or splits them, on drop. Views are built from ui-sdk's parts (Button, Toggle, NumberInput, ContextMenu): the bench's Timeline keeps only those, with no Bare components and no built-in track controls, a track's mute and solo being parameters.
+
 `createModelHistory` undoes the models by commit (a whole drag, a batch of steps) and takes back one source (`undoSource("agent")`), on `createUndoStack`.
 
 ## Open
 
-- The other views of a Sequence: notes in the PianoRoll, points in the Envelope, clips in the Timeline; and the spaces (Axis, Plane) drawn out of them.
+- The Plane (time by pitch, x by y), and the Axis of a value (a knob's travel, a meter's range), as the time axis was.
+- A clip's name kept in sight while the lane scrolls past its start.
 - Vue, Svelte and Solid bindings, and the bench's custom elements styled like the React views.
 - Whether a Signal is sampled by the model or by the engine's source (`createSource`).
