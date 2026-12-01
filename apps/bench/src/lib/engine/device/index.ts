@@ -48,6 +48,7 @@ export {
   type ResponseMeasurement,
 } from "./measure";
 export {
+  DB_SCALE,
   LINEAR_SCALE,
   LOGARITHMIC_SCALE,
   type ParameterScale,

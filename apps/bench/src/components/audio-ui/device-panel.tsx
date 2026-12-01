@@ -1,23 +1,6 @@
 import type { NumberScale } from "@ui-sdk/core/number";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Toggle } from "@/components/ui/toggle";
-import type {
-  ChoiceParameter,
-  Device,
-  DeviceState,
-  NumberParameter,
-  ParameterDescriptor,
-  ParameterValue,
-  ToggleParameter,
-} from "@/lib/engine/device";
+import { useDeviceFaces } from "@/components/audio-ui/device-faces";
 import {
   FilterTypeSelect,
   isFilterType,
@@ -27,9 +10,27 @@ import {
   isWaveform,
   WaveformSelect,
 } from "@/components/audio-ui/waveform-select";
-import { useDeviceFaces } from "@/components/audio-ui/device-faces";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
 import type { DeviceSignal } from "@/lib/device-signal";
+import type {
+  ChoiceParameter,
+  Device,
+  DeviceState,
+  NumberParameter,
+  ParameterDescriptor,
+  ParameterValue,
+  ToggleParameter,
+} from "@/lib/engine/device";
 import { cn } from "@/lib/utils";
+import { numberScaleOf } from "@/models/parameter";
 
 type AnyDevice = Device<readonly ParameterDescriptor[]>;
 type AnyState = Record<string, ParameterValue>;
@@ -72,15 +73,7 @@ function NumberControl({
     (next: number) => device.format(parameter.id, next),
     [device, parameter.id]
   );
-  const { scale } = parameter;
-  const numberScale: NumberScale | undefined =
-    scale === undefined || typeof scale === "string"
-      ? scale
-      : {
-          from: (position) =>
-            scale.toValue(position, parameter.min, parameter.max),
-          to: (next) => scale.toPosition(next, parameter.min, parameter.max),
-        };
+  const numberScale: NumberScale = numberScaleOf(parameter);
   const change = useCallback(
     (next: number) =>
       onValueChange(device.set(value as never, parameter.id, next) as AnyState),
