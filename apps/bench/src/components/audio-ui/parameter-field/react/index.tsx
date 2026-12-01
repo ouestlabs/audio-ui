@@ -9,7 +9,7 @@ import {
   NumberInputIncrement,
   NumberInputScrubArea,
   NumberInputScrubAreaCursor,
-} from "@/components/ui/number-input";
+} from "@/components/ui/number-input/react";
 import { cn } from "@/lib/utils";
 
 /** How the parts of the field are drawn, beyond the number input's: its name, its unit, the strip a scrub starts on. A custom element of a page wears the same. */

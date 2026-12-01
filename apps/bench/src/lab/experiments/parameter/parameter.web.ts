@@ -1,6 +1,6 @@
 import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
-import { numberInput } from "@/lab/experiments/web-number-input";
+import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import type { Parameter } from "@/models/parameter";
 import { bindParameter } from "@/models/web";
 
@@ -32,7 +32,7 @@ export function mountParameterElements(into: Element, parameter: Parameter) {
     "value-label": "always",
   });
   const fader = tag("audio-ui-fader", { ...name });
-  const field = numberInput(parameter.label, {
+  const field = parameterField(parameter.label, {
     unit:
       parameter.descriptor.kind === "toggle" ||
       parameter.descriptor.kind === "choice"

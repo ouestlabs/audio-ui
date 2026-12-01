@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fader } from "@/components/audio-ui/fader/react";
 import { Knob } from "@/components/audio-ui/knob/react";
-import { ParameterField } from "@/components/audio-ui/parameter-field";
+import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { getAgent } from "@/lab/agent/bridge";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { CUTOFF } from "@/lab/experiments/parameter/parameter.model";

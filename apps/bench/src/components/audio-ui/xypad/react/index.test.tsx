@@ -6,7 +6,7 @@ import {
   fireEvent,
   render,
 } from "@testing-library/react";
-import { XYPad } from "./react";
+import { XYPad } from ".";
 
 afterEach(cleanup);
 

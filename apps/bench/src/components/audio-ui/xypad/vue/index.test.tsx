@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { createApp, h } from "vue";
-import { Fader as ReactFader } from "./react";
-import { Fader as VueFader } from "./vue";
+import { XYPad as ReactXYPad } from "../react";
+import { XYPad as VueXYPad } from ".";
 
 afterEach(cleanup);
 
@@ -20,14 +20,14 @@ function anatomyOf(root: ParentNode) {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe("the fader in Vue and in React, the same", () => {
+describe("the xypad in Vue and in React, the same", () => {
   it("draws the same parts wearing the same classes", async () => {
     const react = render(
-      <ReactFader
+      <ReactXYPad
         aria-label="Cutoff"
-        defaultValue={40}
+        defaultValue={{ x: 40, y: 60 }}
+        frame
         size="lg"
-        valueLabel="always"
       />
     );
     const expected = anatomyOf(react.container);
@@ -36,11 +36,11 @@ describe("the fader in Vue and in React, the same", () => {
     document.body.append(host);
     const app = createApp({
       render: () =>
-        h(VueFader, {
+        h(VueXYPad, {
           "aria-label": "Cutoff",
-          defaultValue: 40,
+          defaultValue: { x: 40, y: 60 },
+          frame: true,
           size: "lg",
-          valueLabel: "always",
         }),
     });
     app.mount(host);

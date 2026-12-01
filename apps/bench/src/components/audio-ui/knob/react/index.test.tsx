@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { Knob } from "./react";
+import { Knob } from ".";
 
 afterEach(cleanup);
 

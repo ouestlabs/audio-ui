@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
-import { Envelope } from "./react";
+import { Envelope } from ".";
 
 afterEach(cleanup);
 

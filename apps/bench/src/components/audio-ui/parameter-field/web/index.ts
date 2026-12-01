@@ -1,7 +1,13 @@
-import "@ui-sdk/web/number-input";
-import { parameterFieldParts } from "@/components/audio-ui/parameter-field";
-import { numberInputParts } from "@/components/ui/number-input";
+import { numberInputParts } from "@/components/ui/number-input/web";
 import { cn } from "@/lib/utils";
+
+/** How the parts of the field are drawn, beyond the number input's: its name, its unit, the strip a scrub starts on. The React field wears the same. */
+const parameterFieldParts = Object.freeze({
+  control: "text-end font-mono",
+  label: "font-normal text-muted-foreground text-xs uppercase tracking-wide",
+  scrub: "px-1.5",
+  unit: "font-normal text-muted-foreground",
+});
 
 /** A scrub area holding a word: the name or the unit, which a drag scrubs. */
 function scrubbing(text: string, className: string) {
@@ -22,7 +28,10 @@ function scrubbing(text: string, className: string) {
  * `ParameterField` is: the name, the number, the unit. Both wear the same
  * classes.
  */
-export function numberInput(label: string, { unit }: { unit?: string } = {}) {
+export function parameterField(
+  label: string,
+  { unit }: { unit?: string } = {}
+) {
   const field = document.createElement("ui-number-input");
   field.setAttribute("data-slot", "number-input");
   field.className = cn(numberInputParts.root, "w-auto min-w-0");

@@ -1,6 +1,6 @@
+import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
-import { numberInput } from "@/lab/experiments/web-number-input";
 import { cn } from "@/lib/utils";
 import type { Transport } from "@/models/transport";
 import { watchPosition } from "@/models/transport";
@@ -15,7 +15,7 @@ export function mountTransportElements(into: Element, transport: Transport) {
   const play = document.createElement("button");
   const loop = document.createElement("button");
   const position = document.createElement("output");
-  const field = numberInput("Tempo", { unit: "BPM" });
+  const field = parameterField("Tempo", { unit: "BPM" });
   for (const button of [play, loop]) {
     button.type = "button";
     button.setAttribute("data-agent-hidden", "");

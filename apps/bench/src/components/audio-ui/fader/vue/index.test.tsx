@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { createApp, h } from "vue";
-import { Knob as ReactKnob } from "./react";
-import { Knob as VueKnob } from "./vue";
+import { Fader as ReactFader } from "../react";
+import { Fader as VueFader } from ".";
 
 afterEach(cleanup);
 
@@ -20,10 +20,10 @@ function anatomyOf(root: ParentNode) {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe("the knob in Vue and in React, the same", () => {
+describe("the fader in Vue and in React, the same", () => {
   it("draws the same parts wearing the same classes", async () => {
     const react = render(
-      <ReactKnob
+      <ReactFader
         aria-label="Cutoff"
         defaultValue={40}
         size="lg"
@@ -36,7 +36,7 @@ describe("the knob in Vue and in React, the same", () => {
     document.body.append(host);
     const app = createApp({
       render: () =>
-        h(VueKnob, {
+        h(VueFader, {
           "aria-label": "Cutoff",
           defaultValue: 40,
           size: "lg",

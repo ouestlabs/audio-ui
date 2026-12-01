@@ -6,7 +6,7 @@ import {
   NumberInputGroup,
   NumberInputScrubArea,
   NumberInputScrubAreaCursor,
-} from "@/components/ui/number-input";
+} from "@/components/ui/number-input/react";
 import { ChoiceRow } from "@/lab/elements/inspector/settings/choice-row";
 import { widthLimits } from "@/lab/lib/width";
 

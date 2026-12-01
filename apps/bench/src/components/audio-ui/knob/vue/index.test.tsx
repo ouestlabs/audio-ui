@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { createApp, h } from "vue";
-import { XYPad as ReactXYPad } from "./react";
-import { XYPad as VueXYPad } from "./vue";
+import { Knob as ReactKnob } from "../react";
+import { Knob as VueKnob } from ".";
 
 afterEach(cleanup);
 
@@ -20,14 +20,14 @@ function anatomyOf(root: ParentNode) {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe("the xypad in Vue and in React, the same", () => {
+describe("the knob in Vue and in React, the same", () => {
   it("draws the same parts wearing the same classes", async () => {
     const react = render(
-      <ReactXYPad
+      <ReactKnob
         aria-label="Cutoff"
-        defaultValue={{ x: 40, y: 60 }}
-        frame
+        defaultValue={40}
         size="lg"
+        valueLabel="always"
       />
     );
     const expected = anatomyOf(react.container);
@@ -36,11 +36,11 @@ describe("the xypad in Vue and in React, the same", () => {
     document.body.append(host);
     const app = createApp({
       render: () =>
-        h(VueXYPad, {
+        h(VueKnob, {
           "aria-label": "Cutoff",
-          defaultValue: { x: 40, y: 60 },
-          frame: true,
+          defaultValue: 40,
           size: "lg",
+          valueLabel: "always",
         }),
     });
     app.mount(host);

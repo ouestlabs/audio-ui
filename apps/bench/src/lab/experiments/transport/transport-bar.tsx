@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ParameterField } from "@/components/audio-ui/parameter-field";
+import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import { useParameter, useTransport } from "@/models/react";
