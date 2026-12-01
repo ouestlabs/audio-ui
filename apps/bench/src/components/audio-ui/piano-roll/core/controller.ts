@@ -38,6 +38,25 @@ type CommitEventDetails<Reason extends string, E extends Event> = Required<
   ChangeOptions<Reason>
 > & { event: E };
 
+/** The overflow values of an element that scrolls. */
+const SCROLLS = /auto|scroll|overlay/;
+
+/** The nearest element around `element` that scrolls, along either axis. */
+function scrollerOf(element: Element): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const scrolls = (overflow: string, size: number, room: number) =>
+      SCROLLS.test(overflow) && size > room;
+    if (
+      scrolls(style.overflowY, node.scrollHeight, node.clientHeight) ||
+      scrolls(style.overflowX, node.scrollWidth, node.clientWidth)
+    ) {
+      return node;
+    }
+  }
+  return null;
+}
+
 /** A gesture between two frames is followed in steps this long, in px, so a quick stroke misses no cell. */
 const STROKE_SAMPLE_PX = 4;
 
@@ -461,6 +480,18 @@ export function createPianoRollController(
   ) => {
     measured = new Map();
     let latest: PointerEvent | null = null;
+    // The scroller is found once, from the grid: a pointer held past its edge still scrolls it, as if it sat on the edge.
+    const scroller = scrolls ? scrollerOf(target) : null;
+    const edgeOf = (event: PointerEvent) => {
+      if (!scroller) {
+        return { x: event.clientX, y: event.clientY };
+      }
+      const box = scroller.getBoundingClientRect();
+      return {
+        x: clamp(event.clientX, box.left + 1, box.right - 1),
+        y: clamp(event.clientY, box.top + 1, box.bottom - 1),
+      };
+    };
     const scroll = scrolls
       ? createAutoScroll({
           ignore: () => target,
@@ -476,7 +507,8 @@ export function createPianoRollController(
       down,
       (event, from) => {
         latest = event;
-        scroll?.update(event.clientX, event.clientY);
+        const at = edgeOf(event);
+        scroll?.update(at.x, at.y);
         move(event, from);
       },
       (event) => {
