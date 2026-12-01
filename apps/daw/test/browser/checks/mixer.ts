@@ -168,10 +168,12 @@ export const checks: Checks = {
       );
       await mixer.getByRole("button", { name: `Move ${first}` }).focus();
       // Picked up with Space, moved with the arrows, dropped with Enter.
-      for (const key of ["Space", "ArrowLeft", "Enter"]) {
-        await page.keyboard.press(key);
-        await page.waitForTimeout(150);
-      }
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(150);
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForTimeout(150);
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(150);
       assert(
         (await order())[0] === first,
         "Left did not move it back to the start"
