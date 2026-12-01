@@ -7,6 +7,12 @@ import type { BenchChange, BenchProps, Settings } from "@/lab/types";
 
 const agent = createAgent({ allow: () => true });
 
+/** What a query found on the page: components earlier tests removed come back as `offPage`. */
+const onPage = (
+  found: Awaited<ReturnType<typeof agent.query>>
+): { label?: string; value?: unknown }[] =>
+  "error" in found ? [] : found.filter((entry) => entry.offPage !== true);
+
 function bench(settings: Settings = {}, sources: string[] = []) {
   const onChange = (details: BenchChange) => {
     sources.push(details.source ?? "none");
@@ -56,10 +62,8 @@ describe("Pad, as an agent sees it", () => {
 
   it("reads the pads by kind", async () => {
     bench();
-    const found = await agent.query({ kind: "pad" });
-    expect(
-      "error" in found ? [] : found.map((entry) => entry.label)
-    ).toStrictEqual(["Drums"]);
+    const found = onPage(await agent.query({ kind: "pad" }));
+    expect(found.map((entry) => entry.label)).toStrictEqual(["Drums"]);
   });
 });
 

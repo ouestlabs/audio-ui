@@ -10,6 +10,12 @@ const agent = createAgent({
   allow: (step) => step.confirm === undefined || step.confirm === "" || approve,
 });
 
+/** What a query found on the page: components earlier tests removed come back as `offPage`. */
+const onPage = (
+  found: Awaited<ReturnType<typeof agent.query>>
+): { label?: string; value?: unknown }[] =>
+  "error" in found ? [] : found.filter((entry) => entry.offPage !== true);
+
 function bench(settings: Settings = {}, sources: string[] = []) {
   const onChange = (details: BenchChange) => {
     sources.push(details.source ?? "none");
@@ -141,17 +147,15 @@ describe("Fader, as an agent sees it", () => {
 
   it("is found by kind and by what the app was told", async () => {
     bench();
-    const knobs = await agent.query({ kind: "fader" });
-    expect(
-      "error" in knobs ? [] : knobs.map((entry) => entry.label)
-    ).toStrictEqual(["Volume"]);
-    const told = await agent.query({ text: "Last change" });
-    expect("error" in told ? "" : told[0]?.value).toBe("Nothing yet");
+    const faders = onPage(await agent.query({ kind: "fader" }));
+    expect(faders.map((entry) => entry.label)).toStrictEqual(["Volume"]);
+    const told = onPage(await agent.query({ text: "Last change" }));
+    expect(told[0]?.value).toBe("Nothing yet");
     await act(async () => {
       await agent.act(turn(-12));
     });
-    const after = await agent.query({ text: "Last change" });
-    expect("error" in after ? "" : after[0]?.value).toBe("Volume -12 dB");
+    const after = onPage(await agent.query({ text: "Last change" }));
+    expect(after[0]?.value).toBe("Volume -12 dB");
   });
 });
 
