@@ -112,7 +112,7 @@ export interface ValueAxis {
   readonly kind: "value";
   /** From 0 at the bottom to 1 at the top. */
   positionOf: (value: number) => number;
-  /** The graduations that fit `height` px, keeping at least `spacing` px between two: the round ones first. */
+  /** The graduations that fit `height` px, keeping at least `spacing` px between two: the round ones first, and always both ends of the range. */
   ticks: (height?: number, spacing?: number) => readonly Tick[];
   valueAt: (position: number) => number;
 }
@@ -200,6 +200,12 @@ export function createValueAxis(
           )
         ) {
           kept.push(tick);
+        }
+      }
+      // Both ends of the range are always graduated: the plot's top and bottom say what they are.
+      for (const end of [all.at(0), all.at(-1)]) {
+        if (end && !kept.some((tick) => tick.value === end.value)) {
+          kept.push(end);
         }
       }
       return kept.sort((a, b) => a.value - b.value);

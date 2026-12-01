@@ -62,7 +62,20 @@ describe("the value axis", () => {
       "100 Hz",
       "1 kHz",
       "10 kHz",
+      "20 kHz",
     ]);
+  });
+
+  it("always graduates both ends of a range, even closer than the spacing", () => {
+    const cutoff = createValueAxis({
+      max: 20_000,
+      min: 20,
+      scale: "log",
+      unit: "Hz",
+    });
+    const labels = cutoff.ticks(162).map((tick) => tick.label);
+    expect(labels.at(0)).toBe("20 Hz");
+    expect(labels.at(-1)).toBe("20 kHz");
   });
 
   it("graduates a linear range in even steps", () => {
