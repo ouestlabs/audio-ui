@@ -24,6 +24,31 @@ function Views({
   );
 }
 
+/** The pad in Vue, made in the browser only. */
+function VueViews({
+  cutoff,
+  resonance,
+}: {
+  cutoff: Parameter;
+  resonance: Parameter;
+}) {
+  const into = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let remove: (() => void) | undefined;
+    let gone = false;
+    import("@/lab/experiments/xy/xy.vue").then(({ mountXYVue }) => {
+      if (!(gone || !into.current)) {
+        ({ remove } = mountXYVue(into.current, cutoff, resonance));
+      }
+    });
+    return () => {
+      gone = true;
+      remove?.();
+    };
+  }, [cutoff, resonance]);
+  return <div className="w-56" ref={into} />;
+}
+
 /** The pad as `audio-ui-xypad`, made in the browser only. */
 function WebViews({
   cutoff,
@@ -96,6 +121,8 @@ export function XYBench({ confirm, onChange, settings }: BenchProps) {
         No view: the cutoff and the resonance are still there for the agent.
       </p>
     );
+  } else if (settings.vue) {
+    views = <VueViews cutoff={cutoff} resonance={resonance} />;
   } else if (settings.web) {
     views = <WebViews cutoff={cutoff} resonance={resonance} />;
   }
