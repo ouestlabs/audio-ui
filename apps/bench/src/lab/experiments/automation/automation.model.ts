@@ -9,6 +9,7 @@ export const AUTOMATION: SequenceSpec = {
   range: { max: 20_000, min: 20 },
   scale: "log",
   step: 0.25,
+  unit: "Hz",
 };
 
 /** A sweep up and back. */

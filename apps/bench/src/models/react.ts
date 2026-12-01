@@ -14,6 +14,7 @@ import {
 import type { PitchAxis } from "@/models/plane";
 import {
   clipEdits,
+  describePoint,
   type EnvelopePoint,
   envelopeEdits,
   envelopeOf,
@@ -406,6 +407,8 @@ export function useSequence(sequence: Sequence) {
         kind === "points"
           ? {
               "aria-label": sequence.label,
+              formatValue: (point: EnvelopePoint) =>
+                describePoint(sequence, point),
               onValueChange: onPointsChange,
               snap: { x: step / length, y: 0 },
               value: envelopeOf(sequence),

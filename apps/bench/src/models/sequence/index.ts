@@ -9,6 +9,7 @@ import type {
 } from "@/models/model";
 import {
   type ChangeOrigin,
+  formatOf,
   positionOf,
   valueAtPosition,
 } from "@/models/parameter";
@@ -140,6 +141,8 @@ export interface SequenceSpec {
   signature?: Signature;
   /** The grid an item starts on and lasts, in beats: 0.25 is a sixteenth. */
   step: number;
+  /** The unit points' values are in, as their parameter's: `"Hz"`, `"dB"`. */
+  unit?: string;
 }
 
 /** One change of a sequence: every verb is one or several of these, applied at once. */
@@ -893,8 +896,9 @@ export function envelopeOf(sequence: Sequence): EnvelopePoint[] {
 
 /** A point sequence's values as a parameter's travel: its range and its scale. */
 function axisOf(sequence: Sequence): NumberParameter {
-  const { range = { max: 1, min: 0 }, scale = "linear" } = sequence.spec;
+  const { range = { max: 1, min: 0 }, scale = "linear", unit } = sequence.spec;
   return {
+    unit,
     default: range.min,
     id: sequence.id,
     label: sequence.label,
@@ -986,4 +990,16 @@ export function clipEdits(
         : each
     )
   );
+}
+
+/** A point of an envelope as a person reads it, in bars and in its parameter's unit: `"3.1.1 · 2 kHz"`. */
+export function describePoint(
+  sequence: Sequence,
+  point: EnvelopePoint
+): string {
+  const { length, step } = sequence.spec;
+  const axis = axisOf(sequence);
+  const beat = Math.round((point.x * length) / step) * step;
+  const signature = sequence.spec.signature ?? DEFAULT_TEMPO;
+  return `${barsOf(beat, signature)} · ${formatOf(axis, valueAtPosition(axis, point.y))}`;
 }

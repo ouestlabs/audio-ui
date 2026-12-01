@@ -251,3 +251,29 @@ export function createPlane(options: {
 }
 
 export type Plane = ReturnType<typeof createPlane>;
+
+/** A grid line's color: the foreground, faint. */
+const GRID_COLOR = "color-mix(in oklab, var(--foreground) 9%, transparent)";
+
+/**
+ * A plane's grid as a CSS background over its plot: a line across at each
+ * graduation, on the value axis' own scale, and a line up every
+ * `1 / columns` of the width. Laid on the content box, so a frame's padding
+ * stays clear. Plain CSS, for any framework's view.
+ */
+export function gridBackground(
+  ticks: readonly Pick<Tick, "position">[],
+  columns: number
+) {
+  const across = ticks.map((tick) => {
+    const at = `${(1 - tick.position) * 100}%`;
+    return `linear-gradient(to bottom, transparent calc(${at} - 0.5px), ${GRID_COLOR} calc(${at} - 0.5px), ${GRID_COLOR} calc(${at} + 0.5px), transparent calc(${at} + 0.5px))`;
+  });
+  const up = `repeating-linear-gradient(to right, ${GRID_COLOR} 0 1px, transparent 1px calc(100% / ${columns}))`;
+  return {
+    backgroundImage: [...across, up].join(", "),
+    backgroundOrigin: "content-box",
+    backgroundRepeat: "no-repeat",
+    backgroundSize: "100% 100%",
+  };
+}

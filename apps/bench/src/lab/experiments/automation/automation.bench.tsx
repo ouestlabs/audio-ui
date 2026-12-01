@@ -7,7 +7,7 @@ import {
 } from "@/lab/experiments/automation/automation.model";
 import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
-import { createValueAxis } from "@/models/plane";
+import { createValueAxis, gridBackground } from "@/models/plane";
 import { useSequence } from "@/models/react";
 import { createSequence, type Sequence } from "@/models/sequence";
 
@@ -62,7 +62,10 @@ function Views({ sequence }: { sequence: Sequence }) {
         ))}
       </div>
       <div className="w-80">
-        <Envelope {...envelope} />
+        <Envelope
+          {...envelope}
+          grid={gridBackground(values.ticks(height), AUTOMATION.length / 4)}
+        />
       </div>
     </div>
   );

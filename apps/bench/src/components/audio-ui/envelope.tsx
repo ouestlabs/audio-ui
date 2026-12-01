@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { type ComponentProps, type CSSProperties, useCallback } from "react";
-import { cn } from "@/lib/utils";
 import { Envelope as EnvelopePrimitive } from "@/components/audio-ui/envelope/react";
+import { cn } from "@/lib/utils";
 
 /**
  * How each part of the envelope is drawn, by its `data-slot`. A part's look
@@ -95,6 +95,8 @@ interface EnvelopeProps
   curves?: boolean;
   /** Prints a point's value in the label that shows while it is dragged or focused, and in its accessible value text. Defaults to the values in `xDomain` and `yDomain`, or percentages. */
   formatValue?: (point: { x: number; y: number }) => string;
+  /** A grid of your own for the frame, such as a plane's on a log scale, in place of the lines of `snap`. Laid on the plot, inside the frame's padding. */
+  grid?: CSSProperties;
   /** The values the horizontal axis runs from and to, for the labels: `[0, 2000]` with `xUnit="ms"`. Unset, it reads in percent. */
   xDomain?: Domain;
   xUnit?: string;
@@ -113,6 +115,7 @@ export function Envelope({
   className,
   curves = true,
   formatValue,
+  grid,
   size,
   snap,
   xDomain,
@@ -134,7 +137,7 @@ export function Envelope({
       className={cn(envelopeVariants({ size }), className)}
       data-size={size ?? "default"}
       data-slot="envelope-frame"
-      style={gridLines(snap)}
+      style={grid ?? gridLines(snap)}
     >
       <EnvelopePrimitive.Root
         className={envelopeParts.envelope}
