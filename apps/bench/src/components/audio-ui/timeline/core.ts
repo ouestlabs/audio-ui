@@ -11,7 +11,6 @@ import { clampFinite, type Grid } from "../grid";
 import {
   createStore,
   definePrimitive,
-  flag,
   type Source,
   type Store,
   sourceOf,
@@ -407,9 +406,9 @@ const publicState = (state: TimelineState): TimelinePublicState => ({
 });
 
 const stateAttrs = (state: TimelineState) => ({
-  "data-disabled": flag(state.view.disabled),
-  "data-fitted": flag(state.view.fitted),
-  "data-scrubbing": flag(state.view.scrubbing),
+  "data-disabled": state.view.disabled ? "" : undefined,
+  "data-fitted": state.view.fitted ? "" : undefined,
+  "data-scrubbing": state.view.scrubbing ? "" : undefined,
 });
 
 /**
@@ -852,7 +851,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             : undefined;
           return {
             ...stateAttrs(state),
-            "data-dragging": flag(Boolean(moving?.dragging)),
+            "data-dragging": moving?.dragging ? "" : undefined,
             style: css(placedAt(moving ? moving.value[0] : props.value)),
           };
         },
@@ -1034,7 +1033,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             api.position.get(),
             state.duration
           ),
-          disabled: flag(state.view.disabled),
+          disabled: state.view.disabled ? "" : undefined,
           max: String(state.duration),
           min: "0",
           step: "any",
@@ -1077,10 +1076,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
       track: slot<TrackProps, TrackPublicState>({
         attrs: (state: TimelineState, { api, props }) => ({
           ...stateAttrs(state),
-          "data-resizing": flag(
-            api.trackFor(props, true).getSnapshot().resizing
-          ),
-          "data-selected": flag(Boolean(props.selected)),
+          "data-resizing": api.trackFor(props, true).getSnapshot().resizing
+            ? ""
+            : undefined,
+          "data-selected": props.selected ? "" : undefined,
           "data-track-name": String(props.track),
           style: css({
             display: "flex",
@@ -1130,7 +1129,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
       trackResizeHandle: slot<TrackRef, TrackPublicState>({
         attrs: (state: TimelineState, { api, props }) => ({
           ...stateAttrs(state),
-          "data-resizing": flag(trackView(api, props).resizing),
+          "data-resizing": trackView(api, props).resizing ? "" : undefined,
           style: css({ "touch-action": "none" }),
         }),
         on: {

@@ -8,7 +8,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive, flag, sourceOf } from "../primitive";
+import { definePrimitive, sourceOf } from "../primitive";
 import {
   createPianoRollController,
   type PianoRollBand,
@@ -379,9 +379,9 @@ const publicOf = (state: PianoRollState): PianoRollPublicState => ({
 });
 
 const stateAttrs = (state: PianoRollState) => ({
-  "data-disabled": flag(state.view.disabled),
-  "data-editing": flag(state.view.editing),
-  "data-folded": flag(state.view.folded),
+  "data-disabled": state.view.disabled ? "" : undefined,
+  "data-editing": state.view.editing ? "" : undefined,
+  "data-folded": state.view.folded ? "" : undefined,
   "data-mode": state.view.mode,
 });
 
@@ -638,10 +638,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           ...stateAttrs(state),
           "aria-hidden": "true",
           "data-edge": kind,
-          "data-muted": flag(noteOf(state, props.note)?.muted ?? false),
-          "data-selected": flag(
-            state.view.selection.has(idOf(state, props.note))
-          ),
+          "data-muted":
+            (noteOf(state, props.note)?.muted ?? false) ? "" : undefined,
+          "data-selected": state.view.selection.has(idOf(state, props.note))
+            ? ""
+            : undefined,
           style: css({ "touch-action": "none" }),
         }),
         on: { pointerdown: noteGesture(kind) },
@@ -774,9 +775,9 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
               ? (state.getNoteLabel ?? describeNote)(note)
               : undefined,
             "aria-pressed": String(selected),
-            "data-muted": flag(note?.muted ?? false),
+            "data-muted": (note?.muted ?? false) ? "" : undefined,
             "data-note": String(props.note),
-            "data-selected": flag(selected),
+            "data-selected": selected ? "" : undefined,
             hidden: note ? undefined : "",
             role: "button",
             style: css(
@@ -891,7 +892,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       root: slot({
         attrs: (state: PianoRollState) => ({
           ...stateAttrs(state),
-          "data-has-selection": flag(state.view.selection.size > 0),
+          "data-has-selection": state.view.selection.size > 0 ? "" : undefined,
           style: css({
             [ROWS_PROPERTY]: String(state.view.rows.pitches.length),
           }),
@@ -907,13 +908,13 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           return {
             ...stateAttrs(state),
             "aria-hidden": "true",
-            "data-selected": flag(view.active),
+            "data-selected": view.active ? "" : undefined,
             "data-color": view.color,
-            "data-in-scale": flag(view.inScale),
-            "data-octave": flag(view.octave),
-            "data-out-of-scale": flag(view.outOfScale),
+            "data-in-scale": view.inScale ? "" : undefined,
+            "data-octave": view.octave ? "" : undefined,
+            "data-out-of-scale": view.outOfScale ? "" : undefined,
             "data-pitch": String(props.pitch),
-            "data-scale-root": flag(view.scaleRoot),
+            "data-scale-root": view.scaleRoot ? "" : undefined,
             style: css({
               ...placedOnRow(state.view.rows.rowOf(Number(props.pitch))),
               left: "0",
@@ -965,11 +966,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           const value = levelOf(note, level);
           return {
             ...stateAttrs(state),
-            "data-muted": flag(note?.muted ?? false),
+            "data-muted": (note?.muted ?? false) ? "" : undefined,
             "data-note": String(props.note),
-            "data-selected": flag(
-              state.view.selection.has(idOf(state, props.note))
-            ),
+            "data-selected": state.view.selection.has(idOf(state, props.note))
+              ? ""
+              : undefined,
             hidden: note ? undefined : "",
             style: css(
               note
@@ -1036,7 +1037,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "aria-valuetext": (props.getAriaValueText ?? describeVelocity)(
               value
             ),
-            disabled: flag(state.view.disabled),
+            disabled: state.view.disabled ? "" : undefined,
             max: "1",
             min: "0",
             step: "any",

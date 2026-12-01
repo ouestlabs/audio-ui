@@ -4,7 +4,7 @@ import {
   type PrimitiveContext,
   type SlotDefinition,
 } from "@ui-sdk/core";
-import { createChangeEventDetails, flag, sourceOf } from "../primitive";
+import { createChangeEventDetails, sourceOf } from "../primitive";
 import { type ClipValue, clipEnd, type FadeShape, fadeGain } from "./clip";
 import {
   type ClipChangeEventDetails,
@@ -317,11 +317,11 @@ function stateOf(
 
 const attrsOf = (state: ClipPublicState, clip: string) => ({
   "data-clip": clip,
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
   "data-fading": state.fading,
-  "data-fitted": flag(state.fitted),
-  "data-selected": flag(state.selected),
+  "data-fitted": state.fitted ? "" : undefined,
+  "data-selected": state.selected ? "" : undefined,
 });
 
 /** The slots of the clip and its parts. */
@@ -397,7 +397,7 @@ export function clipSlots(slot: any) {
             : controller.edgeRange(target);
         return {
           "aria-valuetext": describe(current, state.duration),
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(max),
           min: String(min),
           step: "any",
@@ -706,7 +706,7 @@ export function clipSlots(slot: any) {
         const describe = props.getAriaValueText ?? describeNumber;
         return {
           "aria-valuetext": `${describe(value.start, state.duration)} to ${describe(value.start + value.length, state.duration)}`,
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(Math.max(0, state.duration - value.length)),
           min: "0",
           step: "any",

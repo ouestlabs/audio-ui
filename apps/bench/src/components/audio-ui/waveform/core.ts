@@ -18,7 +18,6 @@ import {
   createReporter,
   createStore,
   definePrimitive,
-  flag,
   type Source,
   type Store,
   sourceOf,
@@ -420,9 +419,9 @@ const publicState = (state: WaveformState): WaveformPublicState => ({
 });
 
 const stateAttrs = (state: WaveformState) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
-  "data-loading": flag(state.loading),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
+  "data-loading": state.loading ? "" : undefined,
 });
 
 const percentOf = (share: number) =>
@@ -936,8 +935,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (_state: WaveformState, { api, props }) => {
           const view = regionState(api, props);
           return {
-            "data-disabled": flag(view.disabled),
-            "data-dragging": flag(view.dragging),
+            "data-disabled": view.disabled ? "" : undefined,
+            "data-dragging": view.dragging ? "" : undefined,
             "data-edge": edge,
             "data-region": String(props.region),
             style: css({ "touch-action": "none" }),
@@ -983,7 +982,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               current,
               state.duration
             ),
-            disabled: flag(view.disabled),
+            disabled: view.disabled ? "" : undefined,
             max: String(max),
             min: String(min),
             step: "any",
@@ -1206,7 +1205,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               viewOf(state).value,
               state.duration
             ),
-            disabled: flag(state.disabled),
+            disabled: state.disabled ? "" : undefined,
             max: String(state.range[1]),
             min: String(state.range[0]),
             name: state.name,
@@ -1262,8 +1261,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
           const share = (length: number) =>
             `${(span > 0 ? length / span : 0) * 100}%`;
           return {
-            "data-disabled": flag(view.disabled),
-            "data-dragging": flag(view.dragging),
+            "data-disabled": view.disabled ? "" : undefined,
+            "data-dragging": view.dragging ? "" : undefined,
             "data-region": String(props.region),
             style: css({
               left: share(view.value[0] - from),

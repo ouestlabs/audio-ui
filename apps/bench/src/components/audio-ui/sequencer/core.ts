@@ -11,7 +11,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { createGestures, definePrimitive, flag, sourceOf } from "../primitive";
+import { createGestures, definePrimitive, sourceOf } from "../primitive";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -678,12 +678,12 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           view.tabStop.row === cell.row && view.tabStop.step === cell.step;
         return {
           "aria-pressed": String(on),
-          "data-disabled": flag(view.disabled),
-          "data-on": flag(on),
-          "data-painting": flag(view.painting),
+          "data-disabled": view.disabled ? "" : undefined,
+          "data-on": on ? "" : undefined,
+          "data-painting": view.painting ? "" : undefined,
           "data-row": String(cell.row),
           "data-step": String(cell.step),
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           tabindex: stop ? "0" : "-1",
           type: "button",
         };
@@ -736,8 +736,8 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     }),
     root: slot<object, SequencerRootState>({
       attrs: (state: SequencerState) => ({
-        "data-disabled": flag(state.disabled),
-        "data-painting": flag(state.painting),
+        "data-disabled": state.disabled ? "" : undefined,
+        "data-painting": state.painting ? "" : undefined,
         role: "group",
         // For a stylesheet to lay each row's cells out in a line.
         style: css({
@@ -792,8 +792,8 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     }),
     row: slot<{ index: number }, SequencerRootState>({
       attrs: (state: SequencerState) => ({
-        "data-disabled": flag(state.disabled),
-        "data-painting": flag(state.painting),
+        "data-disabled": state.disabled ? "" : undefined,
+        "data-painting": state.painting ? "" : undefined,
         role: "group",
       }),
       props: { index: "key" },
@@ -804,8 +804,8 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         const cell = addressOf(props);
         const velocity = velocityAt(state.velocities, cell);
         return {
-          "data-disabled": flag(state.disabled),
-          "data-on": flag(isOn(state.value, cell)),
+          "data-disabled": state.disabled ? "" : undefined,
+          "data-on": isOn(state.value, cell) ? "" : undefined,
           "data-velocity": String(velocity),
           style: css({
             "--sequencer-velocity": String(velocity),
@@ -860,7 +860,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           "aria-valuetext": props.getAriaValueText
             ? props.getAriaValueText(velocity)
             : `${Math.round(velocity * 100)}%`,
-          disabled: flag(state.disabled),
+          disabled: state.disabled ? "" : undefined,
           max: "1",
           min: "0",
           step: "any",

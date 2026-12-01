@@ -4,7 +4,7 @@ import {
   type PrimitiveContext,
   type SlotDefinition,
 } from "@ui-sdk/core";
-import { flag, sourceOf } from "../primitive";
+import { sourceOf } from "../primitive";
 import type {
   DescribePosition,
   TimelineApi,
@@ -230,11 +230,11 @@ const publicOf = (
 });
 
 const attrsOf = (state: RangePublicState, range: string) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
-  "data-fitted": flag(state.fitted),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
+  "data-fitted": state.fitted ? "" : undefined,
   "data-range": range,
-  "data-scrubbing": flag(state.scrubbing),
+  "data-scrubbing": state.scrubbing ? "" : undefined,
 });
 
 export function rangeSlots(slot: any) {
@@ -309,7 +309,7 @@ export function rangeSlots(slot: any) {
             current,
             state.duration
           ),
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(max),
           min: String(min),
           step: "any",
@@ -445,7 +445,7 @@ export function rangeSlots(slot: any) {
         const describe = props.getAriaValueText ?? describeNumber;
         return {
           "aria-valuetext": `${describe(start, state.duration)} to ${describe(end, state.duration)}`,
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(Math.max(0, state.duration - (end - start))),
           min: "0",
           step: "any",

@@ -16,12 +16,7 @@ import {
   stepFromKey,
   valueAt,
 } from "@ui-sdk/core/number";
-import {
-  createGestures,
-  createReporter,
-  definePrimitive,
-  flag,
-} from "../primitive";
+import { createGestures, createReporter, definePrimitive } from "../primitive";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -356,9 +351,9 @@ const publicState = (state: KnobState): KnobPublicState => {
 
 /** The state attributes every part carries. */
 const stateAttrs = (state: KnobState) => ({
-  "data-disabled": flag(state.disabled),
+  "data-disabled": state.disabled ? "" : undefined,
   "data-drag-mode": state.dragMode,
-  "data-dragging": flag(state.dragging),
+  "data-dragging": state.dragging ? "" : undefined,
 });
 
 /** What a knob's `api` gives an adapter. */
@@ -659,7 +654,7 @@ export const knob: KnobPrimitive = definePrimitive({
           "aria-valuetext": props.getAriaValueText
             ? props.getAriaValueText(view.formatted, view.value)
             : view.formatted,
-          disabled: flag(state.disabled),
+          disabled: state.disabled ? "" : undefined,
           max: String(state.max),
           min: String(state.min),
           name: state.name,
@@ -703,9 +698,10 @@ export const knob: KnobPrimitive = definePrimitive({
         return {
           ...stateAttrs(state),
           "aria-hidden": "true",
-          "data-selected": flag(
+          "data-selected":
             position >= lower - 1e-9 && position <= upper + 1e-9
-          ),
+              ? ""
+              : undefined,
           style: css({
             "--knob-mark-angle": `${angle}deg`,
             inset: "0",

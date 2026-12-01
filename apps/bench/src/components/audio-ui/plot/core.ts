@@ -15,7 +15,6 @@ import {
   adaptiveSamples,
   createGestures,
   definePrimitive,
-  flag,
   sourceOf,
 } from "../primitive";
 
@@ -537,7 +536,7 @@ const DRAWING_STYLE = {
 
 const drawingAttrs = (state: PlotState) => ({
   "aria-hidden": "true",
-  "data-disabled": flag(state.disabled),
+  "data-disabled": state.disabled ? "" : undefined,
   preserveAspectRatio: "none",
   style: css(DRAWING_STYLE),
   viewBox: "0 0 1 1",
@@ -997,7 +996,7 @@ export const plot: PlotPrimitive = definePrimitive({
             "aria-valuetext": props.getAriaValueText
               ? props.getAriaValueText(current, along)
               : String(Math.round(current * 100) / 100),
-            disabled: flag(view.disabled),
+            disabled: view.disabled ? "" : undefined,
             max: "1",
             min: "0",
             step: "any",
@@ -1044,7 +1043,7 @@ export const plot: PlotPrimitive = definePrimitive({
       >({
         attrs: (state: PlotState, { props }) => ({
           ...drawingAttrs(state),
-          "data-fill": flag(props.fillTo !== undefined),
+          "data-fill": props.fillTo === undefined ? undefined : "",
           "data-fn": fnId(props.fn),
         }),
         props: { fillTo: "number", fn: "value", samples: "number" },
@@ -1058,7 +1057,7 @@ export const plot: PlotPrimitive = definePrimitive({
       cursor: slot<object, PlotPublicState>({
         attrs: (state: PlotState) => ({
           "aria-hidden": "true",
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           style: css({
             inset: "0",
             "pointer-events": "none",
@@ -1124,7 +1123,7 @@ export const plot: PlotPrimitive = definePrimitive({
       }),
       cursorReadout: slot<{ format: (value: PlotPoint) => string }>({
         attrs: (state: PlotState) => ({
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           style: css({
             left: "var(--plot-cursor-x)",
             position: "absolute",
@@ -1156,7 +1155,7 @@ export const plot: PlotPrimitive = definePrimitive({
             props.value ?? { x: state.axes.x.min, y: state.axes.y.min };
           return {
             "aria-hidden": "true",
-            "data-disabled": flag(state.disabled),
+            "data-disabled": state.disabled ? "" : undefined,
             style: css({
               ...placement(point, state.axes),
               "pointer-events": "none",
@@ -1187,7 +1186,7 @@ export const plot: PlotPrimitive = definePrimitive({
       grid: slot<{ x?: GridAxis; y?: GridAxis }, GridState>({
         attrs: (state: PlotState, { props }) => ({
           "aria-hidden": "true",
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           // Changes when the ticks are given anew, so a part draws them again.
           "data-ticks": `${fnId(props.x)}.${fnId(props.y)}`,
           style: css({
@@ -1208,8 +1207,8 @@ export const plot: PlotPrimitive = definePrimitive({
           const view = api.handleView(state, props);
           return {
             "data-axis": view.axis,
-            "data-disabled": flag(view.disabled),
-            "data-dragging": flag(view.dragging),
+            "data-disabled": view.disabled ? "" : undefined,
+            "data-dragging": view.dragging ? "" : undefined,
             "data-handle": String(props.handle),
             style: css({
               left: `${view.position.x * 100}%`,
@@ -1274,7 +1273,7 @@ export const plot: PlotPrimitive = definePrimitive({
         attrs: (state: PlotState, { props }) => ({
           "aria-hidden": "true",
           "data-axis": props.axis,
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           style: css({
             ...(props.axis === "x"
               ? { left: percent(positionOn(state.axes.x, props.value)) }
@@ -1291,7 +1290,7 @@ export const plot: PlotPrimitive = definePrimitive({
       }),
       root: slot<object, PlotPublicState>({
         attrs: (state: PlotState) => ({
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           // Layout containment: what moves inside the plot never makes the page around it lay out again.
           style: css({ contain: "layout style", position: "relative" }),
         }),
@@ -1329,7 +1328,7 @@ export const plot: PlotPrimitive = definePrimitive({
         // An area, filled to `fillTo`, says so: a sheet tells it from the line by it.
         attrs: (state: PlotState, { props }) => ({
           ...liveDrawingAttrs(state),
-          "data-fill": flag(props.fillTo !== undefined),
+          "data-fill": props.fillTo === undefined ? undefined : "",
         }),
         // A live trace is drawn straight onto its path, frame by frame.
         bind: (el, part) => {

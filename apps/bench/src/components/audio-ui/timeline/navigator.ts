@@ -1,5 +1,4 @@
 import { css, type SlotDefinition } from "@ui-sdk/core";
-import { flag } from "../primitive";
 import type {
   DescribePosition,
   TimelineApi,
@@ -142,9 +141,9 @@ const publicOf = (state: TimelineState): TimelinePublicState => ({
 });
 
 const attrsOf = (state: TimelineState) => ({
-  "data-disabled": flag(state.view.disabled),
-  "data-fitted": flag(state.view.fitted),
-  "data-scrubbing": flag(state.view.scrubbing),
+  "data-disabled": state.view.disabled ? "" : undefined,
+  "data-fitted": state.view.fitted ? "" : undefined,
+  "data-scrubbing": state.view.scrubbing ? "" : undefined,
 });
 
 /** Runs `write` now and on each change of the viewport, outside any render. */
@@ -219,7 +218,7 @@ export function navigatorSlots(slot: any) {
             current,
             duration
           ),
-          disabled: flag(state.view.disabled),
+          disabled: state.view.disabled ? "" : undefined,
           max: String(kind === "start" ? range[1] : duration),
           min: String(kind === "start" ? 0 : range[0]),
           step: "any",
@@ -341,7 +340,7 @@ export function navigatorSlots(slot: any) {
         const describe = props.getAriaValueText ?? describeNumber;
         return {
           "aria-valuetext": `${describe(range[0], duration)} to ${describe(range[1], duration)}`,
-          disabled: flag(state.view.disabled),
+          disabled: state.view.disabled ? "" : undefined,
           max: String(Math.max(0, duration - (range[1] - range[0]))),
           min: "0",
           step: "any",

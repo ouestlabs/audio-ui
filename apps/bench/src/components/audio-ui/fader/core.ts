@@ -18,7 +18,6 @@ import {
   createGestures,
   createReporter,
   definePrimitive,
-  flag,
   measuredBox,
 } from "../primitive";
 
@@ -226,8 +225,8 @@ const publicState = (state: FaderState): FaderPublicState => {
 
 /** The state attributes every part carries. */
 const stateAttrs = (state: FaderState) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
   "data-orientation": state.orientation,
 });
 
@@ -567,7 +566,7 @@ export const fader: FaderPrimitive = definePrimitive({
           "aria-valuetext": props.getAriaValueText
             ? props.getAriaValueText(view.formatted, view.value, 0)
             : view.formatted,
-          disabled: flag(state.disabled),
+          disabled: state.disabled ? "" : undefined,
           max: String(state.max),
           min: String(state.min),
           name: state.name,
@@ -615,8 +614,8 @@ export const fader: FaderPrimitive = definePrimitive({
           props.value <= Math.max(from, value);
         return {
           "aria-hidden": "true",
-          "data-selected": flag(active),
-          "data-disabled": flag(state.disabled),
+          "data-selected": active ? "" : undefined,
+          "data-disabled": state.disabled ? "" : undefined,
           "data-orientation": state.orientation,
           style: css({
             position: "absolute",

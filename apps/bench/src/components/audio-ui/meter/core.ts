@@ -5,7 +5,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { numberFormatter } from "@ui-sdk/core/number";
-import { definePrimitive, flag } from "../primitive";
+import { definePrimitive } from "../primitive";
 import { type LevelScale, levelPosition, type MeterFrame } from "./levels";
 
 export type { LevelScale, LevelScaleFunction, MeterFrame } from "./levels";
@@ -284,9 +284,9 @@ function channelState(state: MeterState, index: number): ChannelPublicState {
 
 /** The attributes every part of a channel carries. */
 const channelAttrs = (channel: ChannelPublicState) => ({
-  "data-clipping": flag(channel.clipping),
+  "data-clipping": channel.clipping ? "" : undefined,
   "data-orientation": channel.orientation,
-  "data-warning": flag(channel.warning),
+  "data-warning": channel.warning ? "" : undefined,
 });
 
 /** What a meter's `api` gives an adapter. */

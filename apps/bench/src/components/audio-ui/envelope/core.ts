@@ -10,7 +10,6 @@ import {
   createGestures,
   createReporter,
   definePrimitive,
-  flag,
   formatPair,
   measuredBox,
 } from "../primitive";
@@ -153,8 +152,8 @@ const displayed = (state: EnvelopeState) => viewOf(state).value;
 
 /** The state attributes every part carries. */
 const stateAttrs = (state: EnvelopeState) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(viewOf(state).dragging),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": viewOf(state).dragging ? "" : undefined,
 });
 
 /** What a part's className, style and children functions read. */
@@ -827,7 +826,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     graph: slot<object, EnvelopePublicState>({
       attrs: (state: EnvelopeState) => ({
         ...stateAttrs(state),
-        "data-blocked": flag(state.isAddBlocked),
+        "data-blocked": state.isAddBlocked ? "" : undefined,
       }),
       on: {
         // A double click adds a point; with Alt it straightens the segment under it.
@@ -888,11 +887,11 @@ export const envelope: EnvelopePrimitive = definePrimitive({
                 point.y
               ))
             : undefined,
-          "data-blocked": flag(current.blocked),
+          "data-blocked": current.blocked ? "" : undefined,
           // The point says it is dragged when it is the one, as its state does: the others stay as they are.
-          "data-dragging": flag(current.dragging),
+          "data-dragging": current.dragging ? "" : undefined,
           "data-index": String(index),
-          "data-removable": flag(current.removable),
+          "data-removable": current.removable ? "" : undefined,
           role: "slider",
           style: css({
             bottom: `${(point?.y ?? 0) * 100}%`,
@@ -1002,8 +1001,8 @@ export const envelope: EnvelopePrimitive = definePrimitive({
             : String(Math.round(current.curve * 100) / 100),
           "data-curve": String(current.curve),
           // The segment says it is dragged when it is the one, as its state does.
-          "data-dragging": flag(current.dragging),
-          "data-flat": flag(current.flat),
+          "data-dragging": current.dragging ? "" : undefined,
+          "data-flat": current.flat ? "" : undefined,
           "data-index": String(index),
           role: "slider",
           style: css({

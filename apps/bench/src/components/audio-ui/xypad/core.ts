@@ -15,7 +15,6 @@ import {
   createGestures,
   createReporter,
   definePrimitive,
-  flag,
   formatPair,
 } from "../primitive";
 
@@ -267,8 +266,8 @@ const publicState = (state: XYPadState): XYPadPublicState => {
 
 /** Only `disabled` and `dragging` are data attributes; the numbers stay in the state. */
 const stateAttrs = (state: XYPadState) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
 });
 
 /** What an XY pad's `api` gives an adapter. */
@@ -531,7 +530,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
             "aria-valuetext": props.getAriaValueText
               ? props.getAriaValueText(formatted, value, axis)
               : formatted,
-            disabled: flag(state.disabled),
+            disabled: state.disabled ? "" : undefined,
             max: String(max),
             min: String(min),
             name:

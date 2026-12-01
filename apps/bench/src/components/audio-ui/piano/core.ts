@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive, flag, measuredBox, sourceOf } from "../primitive";
+import { definePrimitive, measuredBox, sourceOf } from "../primitive";
 
 /**
  * The piano keyboard: a key sounds while it is pressed, by pointer or from
@@ -562,11 +562,11 @@ export const piano: PianoPrimitive = definePrimitive({
         const size = `${(placement?.size ?? 0) * 100}%`;
         return {
           "aria-label": current.name,
-          "data-selected": flag(current.active),
+          "data-selected": current.active ? "" : undefined,
           "data-color": current.color,
-          "data-disabled": flag(current.disabled),
+          "data-disabled": current.disabled ? "" : undefined,
           "data-orientation": current.orientation,
-          disabled: flag(current.disabled),
+          disabled: current.disabled ? "" : undefined,
           style: css(
             view.orientation === "vertical"
               ? { bottom: start, height: size, position: "absolute" }
@@ -623,7 +623,7 @@ export const piano: PianoPrimitive = definePrimitive({
     }),
     root: slot<object, PianoRootState>({
       attrs: (state: PianoState) => ({
-        "data-disabled": flag(state.disabled),
+        "data-disabled": state.disabled ? "" : undefined,
         "data-layout": state.layout,
         "data-orientation": state.orientation,
         role: "group",

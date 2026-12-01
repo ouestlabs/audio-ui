@@ -8,9 +8,6 @@ import {
   type PrimitiveContext,
 } from "@ui-sdk/core";
 
-/** A boolean as a data attribute: present and empty, or absent. */
-export const flag = (on: boolean) => (on ? "" : undefined);
-
 /** What a change reports to `onValueChange`, beside the value. */
 export interface ChangeDetails {
   cancel: () => void;

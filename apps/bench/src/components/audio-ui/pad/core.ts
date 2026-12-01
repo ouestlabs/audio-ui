@@ -7,7 +7,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { definePrimitive, flag, sourceOf } from "../primitive";
+import { definePrimitive, sourceOf } from "../primitive";
 
 /**
  * The pad grid: a pad sounds while it is held, by pointer or from the
@@ -458,9 +458,9 @@ export const pad: PadPrimitive = definePrimitive({
         const disabled = isDisabled(state, props);
         const velocity = view.velocities.get(props.value);
         return {
-          "data-selected": flag(view.active.has(props.value)),
-          "data-disabled": flag(disabled),
-          disabled: flag(disabled),
+          "data-selected": view.active.has(props.value) ? "" : undefined,
+          "data-disabled": disabled ? "" : undefined,
+          disabled: disabled ? "" : undefined,
           style: css({
             "touch-action": "none",
             ...(velocity === undefined
@@ -529,7 +529,7 @@ export const pad: PadPrimitive = definePrimitive({
     }),
     root: slot<object, PadRootState>({
       attrs: (state: PadState) => ({
-        "data-disabled": flag(state.disabled),
+        "data-disabled": state.disabled ? "" : undefined,
         role: "group",
         // For a stylesheet to lay the grid out as the arrow keys walk it.
         style: css({ "--pad-columns": String(state.columns) }),
