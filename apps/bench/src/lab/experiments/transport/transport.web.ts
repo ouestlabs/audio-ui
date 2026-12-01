@@ -1,4 +1,6 @@
-import "@ui-sdk/web/number-input";
+import { buttonVariants } from "@/components/ui/button";
+import { toggleVariants } from "@/components/ui/toggle";
+import { numberInput } from "@/lab/experiments/web-number-input";
 import type { Transport } from "@/models/transport";
 import { watchPosition } from "@/models/transport";
 import { bindParameter } from "@/models/web";
@@ -12,20 +14,14 @@ export function mountTransportElements(into: Element, transport: Transport) {
   const play = document.createElement("button");
   const loop = document.createElement("button");
   const position = document.createElement("output");
-  const field = document.createElement("ui-number-input");
-  const group = document.createElement("ui-number-input-group");
-  const control = document.createElement("ui-number-input-control");
-  const input = document.createElement("input");
-  input.setAttribute("aria-label", "Tempo");
-  control.append(input);
-  group.append(control);
-  field.append(group);
+  const field = numberInput("Tempo", { className: "w-44", unit: "BPM" });
   for (const button of [play, loop]) {
     button.type = "button";
     button.setAttribute("data-agent-hidden", "");
-    button.className = "rounded-md border px-3 py-1 text-sm";
   }
-  position.className = "font-mono text-sm tabular-nums";
+  play.className = buttonVariants({ size: "sm" });
+  loop.className = toggleVariants({ size: "sm", variant: "outline" });
+  position.className = "w-16 font-mono text-sm tabular-nums";
   const row = document.createElement("div");
   row.className = "flex items-center gap-3";
   row.append(play, loop, position, field);

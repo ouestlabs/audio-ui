@@ -12,6 +12,14 @@ import {
 } from "@/components/ui/number-input";
 import { cn } from "@/lib/utils";
 
+/** How the parts of the field are drawn, beyond the number input's: its name, its unit, the strip a scrub starts on. A custom element of a page wears the same. */
+export const parameterFieldParts = Object.freeze({
+  control: "text-end font-mono",
+  label: "font-normal text-muted-foreground text-xs uppercase tracking-wide",
+  scrub: "px-1.5",
+  unit: "font-normal text-muted-foreground",
+});
+
 /** How many digits after the point a step needs: 0.01 needs two. */
 function decimalsOf(step: number) {
   const text = String(step);
@@ -156,7 +164,7 @@ export function ParameterField({
     scrub && !disabled ? (
       <NumberInputScrubArea
         className={cn(
-          "px-1.5",
+          parameterFieldParts.scrub,
           scrub === "vertical" ? "cursor-ns-resize" : "cursor-ew-resize"
         )}
         orientation={scrub}
@@ -166,7 +174,7 @@ export function ParameterField({
         {SCRUB_CURSOR}
       </NumberInputScrubArea>
     ) : (
-      <span className="px-1.5">{content}</span>
+      <span className={parameterFieldParts.scrub}>{content}</span>
     );
 
   const small = size === "sm";
@@ -200,7 +208,7 @@ export function ParameterField({
           : scrubbing(
               <span
                 className={cn(
-                  "font-normal text-muted-foreground text-xs uppercase tracking-wide",
+                  parameterFieldParts.label,
                   small && "text-[0.625rem]"
                 )}
               >
@@ -214,13 +222,11 @@ export function ParameterField({
         ) : null}
         <NumberInputControl
           aria-label={label}
-          className={cn("text-end font-mono", small && "md:text-xs")}
+          className={cn(parameterFieldParts.control, small && "md:text-xs")}
         />
         {unit === undefined
           ? null
-          : scrubbing(
-              <span className="font-normal text-muted-foreground">{unit}</span>
-            )}
+          : scrubbing(<span className={parameterFieldParts.unit}>{unit}</span>)}
         {steppers ? (
           <NumberInputIncrement aria-label={stepperNames.increment}>
             {stepperIcons?.increment}

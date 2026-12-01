@@ -1,0 +1,42 @@
+import "@ui-sdk/web/number-input";
+import { parameterFieldParts } from "@/components/audio-ui/parameter-field";
+import { numberInputParts } from "@/components/ui/number-input";
+
+/** A scrub area holding a word: the name or the unit, which a drag scrubs. */
+function scrubbing(text: string, className: string) {
+  const area = document.createElement("ui-number-input-scrub-area");
+  area.className = numberInputParts.scrubArea;
+  area.setAttribute("pixels-per-step", "4");
+  const word = document.createElement("span");
+  word.className = `${parameterFieldParts.scrub} ${className}`;
+  word.textContent = text;
+  area.append(word);
+  return area;
+}
+
+/**
+ * ui-sdk's `ui-number-input` as a page writes it, drawn as the React
+ * `ParameterField` is: the name, the number, the unit. Both wear the same
+ * classes.
+ */
+export function numberInput(
+  label: string,
+  { className = "w-44", unit }: { className?: string; unit?: string } = {}
+) {
+  const field = document.createElement("ui-number-input");
+  field.className = className;
+  const group = document.createElement("ui-number-input-group");
+  group.className = numberInputParts.group;
+  const control = document.createElement("ui-number-input-control");
+  control.className = "min-w-0 flex-1";
+  const input = document.createElement("input");
+  input.className = `${numberInputParts.control} ${parameterFieldParts.control}`;
+  input.setAttribute("aria-label", label);
+  control.append(input);
+  group.append(scrubbing(label, parameterFieldParts.label), control);
+  if (unit) {
+    group.append(scrubbing(unit, parameterFieldParts.unit));
+  }
+  field.append(group);
+  return field;
+}

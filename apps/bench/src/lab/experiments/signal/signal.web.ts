@@ -1,3 +1,5 @@
+import { dress } from "@/components/audio-ui/dress";
+import { meterParts, meterSizes } from "@/components/audio-ui/meter";
 import "@/components/audio-ui/meter/web";
 import type { MeterFrame } from "@/components/audio-ui/meter/core";
 import type { Signal } from "@/models/signal";
@@ -21,10 +23,17 @@ export function mountSignalElements(into: Element, signal: Signal<MeterFrame>) {
   const meter = document.createElement("audio-ui-meter") as HTMLElement & {
     source?: unknown;
   };
-  meter.className = "flex h-48 gap-1";
+  meter.setAttribute("data-size", "default");
   meter.setAttribute("data-agent-hidden", "");
   meter.append(channel(0, "Left"), channel(1, "Right"));
   meter.source = signal.source;
+  const stop = dress(meter, meterParts, meterSizes);
   into.append(meter);
-  return { elements: { meter }, remove: () => meter.remove() };
+  return {
+    elements: { meter },
+    remove: () => {
+      stop();
+      meter.remove();
+    },
+  };
 }

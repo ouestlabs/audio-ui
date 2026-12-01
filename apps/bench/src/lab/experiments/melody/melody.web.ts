@@ -1,32 +1,101 @@
+import { dress } from "@/components/audio-ui/dress";
+import "@/components/audio-ui/piano/web";
+import { pianoRollParts } from "@/components/audio-ui/piano-roll-parts";
 import "@/components/audio-ui/piano-roll/web";
+import { createPitchAxis } from "@/models/plane";
 import type { Sequence } from "@/models/sequence";
 import { bindSequence } from "@/models/web";
 
-/** The parts of `audio-ui-piano-roll`, as a page writes them. */
-const PARTS = [
-  "audio-ui-piano-roll-rows",
-  "audio-ui-piano-roll-notes",
-  "audio-ui-piano-roll-marquee",
-];
+/** How many frames the roll waits for its rows before it gives up opening on its notes. */
+const OPEN_FRAMES = 60;
 
-/** The melody as `audio-ui-piano-roll`, bound to the sequence. Returns it, and how to take it away. */
+/** The room the keys and the grid keep, a row each: what the React roll's size variants give them. */
+const ROW_ROOM = {
+  default: "min-h-[calc(var(--piano-roll-rows)*0.75rem)]",
+};
+/** The keys down the side are a vertical piano, its keys and labels worn as the React roll's. */
+const KEY_CLASSES = {
+  "piano-key": pianoRollParts["piano-roll-keys piano-key"],
+  "piano-label": pianoRollParts["piano-roll-keys piano-label"],
+};
+const PIANO_ROLL_SIZES = {
+  "piano-roll-grid": ROW_ROOM,
+  "piano-roll-keys": ROW_ROOM,
+};
+
+/** An element with its children. */
+function tag(name: string, className = "", children: Element[] = []) {
+  const element = document.createElement(name);
+  element.className = className;
+  element.append(...children);
+  return element;
+}
+
+/**
+ * The melody as `audio-ui-piano-roll`, composed as the React roll is: the
+ * keys down the left edge of a strip, the grid beside them. Returns it, and
+ * how to take it away.
+ */
 export function mountMelodyElements(into: Element, sequence: Sequence) {
-  const roll = document.createElement("audio-ui-piano-roll");
-  roll.className = "block h-52 w-[32rem]";
-  const grid = document.createElement("audio-ui-piano-roll-grid");
+  const { max = 127, min = 0 } = sequence.spec.range ?? {};
+  const side = tag("audio-ui-piano");
+  side.setAttribute("layout", "even");
+  side.setAttribute("orientation", "vertical");
+  side.setAttribute("min-pitch", String(min));
+  side.setAttribute("max-pitch", String(max));
+  const keys = tag("audio-ui-piano-roll-keys", "", [side]);
+  keys.setAttribute("aria-label", "Keys");
+  const grid = tag("audio-ui-piano-roll-grid", "", [
+    tag("audio-ui-piano-roll-rows"),
+    tag("audio-ui-piano-roll-notes"),
+    tag("audio-ui-piano-roll-marquee"),
+  ]);
   grid.setAttribute("aria-label", "Notes");
-  grid.className = "relative block h-full";
-  for (const tag of PARTS) {
-    grid.append(document.createElement(tag));
-  }
-  roll.append(grid);
-  into.append(roll);
+  const roll = tag("audio-ui-piano-roll", "", [
+    tag("div", "flex min-w-full", [
+      tag(
+        "div",
+        "sticky left-0 z-20 flex w-(--piano-roll-keys-width) shrink-0 flex-col border-e bg-background",
+        [keys]
+      ),
+      tag("div", "flex flex-1 flex-col", [grid]),
+    ]),
+  ]);
+  const frame = tag("div", "w-[32rem] h-52 overflow-y-auto rounded-lg border", [
+    roll,
+  ]);
+  into.append(frame);
+  const stops = [
+    dress(roll, pianoRollParts, PIANO_ROLL_SIZES),
+    dress(side, KEY_CLASSES),
+  ];
+  // Opens on the notes, as the React roll does.
+  const rows = createPitchAxis({ max, min });
+  // The rows are drawn a frame or two after the parts bind: wait until there is something to scroll.
+  let waited = 0;
+  let frameId = 0;
+  const open = () => {
+    if (frame.scrollHeight > frame.clientHeight) {
+      frame.scrollTop = rows.scrollToShow(
+        sequence.get().map((item) => Number(item.lane)),
+        frame.clientHeight
+      );
+    } else if (waited < OPEN_FRAMES) {
+      waited += 1;
+      frameId = requestAnimationFrame(open);
+    }
+  };
+  open();
   const unbind = bindSequence(roll, sequence);
   return {
     elements: { roll },
     remove: () => {
       unbind();
-      roll.remove();
+      cancelAnimationFrame(frameId);
+      for (const stop of stops) {
+        stop();
+      }
+      frame.remove();
     },
   };
 }

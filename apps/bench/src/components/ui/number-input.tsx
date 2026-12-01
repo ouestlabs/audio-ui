@@ -11,6 +11,15 @@ import {
 import type { ComponentProps } from "react";
 import { cx } from "@/lib/cx";
 
+/** How the parts of the number input are drawn: what the React parts below and the custom element of a page both wear. */
+const numberInputParts = Object.freeze({
+  control:
+    "h-full w-full min-w-0 flex-1 border-0 inset-ring-0 bg-transparent px-1 text-center text-base tabular-nums outline-none placeholder:text-foreground/60 md:text-sm",
+  group:
+    "flex h-8 w-full items-center gap-0.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-0.5 transition-colors has-[input:focus-visible]:inset-ring-foreground/50 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 has-[input[aria-invalid=true]]:inset-ring-destructive has-[input:disabled]:opacity-50",
+  scrubArea: "cursor-ew-resize text-sm font-medium select-none",
+});
+
 const NumberInput = ({
   className,
   ...props
@@ -26,10 +35,7 @@ const NumberInputGroup = ({
   ...props
 }: ComponentProps<typeof NumberInputGroupPrimitive>) => (
   <NumberInputGroupPrimitive
-    className={cx(
-      "flex h-8 w-full items-center gap-0.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-0.5 transition-colors has-[input:focus-visible]:inset-ring-foreground/50 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 has-[input[aria-invalid=true]]:inset-ring-destructive has-[input:disabled]:opacity-50",
-      className
-    )}
+    className={cx(numberInputParts.group, className)}
     {...props}
   />
 );
@@ -39,10 +45,7 @@ const NumberInputControl = ({
   ...props
 }: ComponentProps<typeof NumberInputControlPrimitive>) => (
   <NumberInputControlPrimitive
-    className={cx(
-      "h-full w-full min-w-0 flex-1 border-0 inset-ring-0 bg-transparent px-1 text-center text-base tabular-nums outline-none placeholder:text-foreground/60 md:text-sm",
-      className
-    )}
+    className={cx(numberInputParts.control, className)}
     {...props}
   />
 );
@@ -84,10 +87,7 @@ const NumberInputScrubArea = ({
   ...props
 }: ComponentProps<typeof NumberInputScrubAreaPrimitive>) => (
   <NumberInputScrubAreaPrimitive
-    className={cx(
-      "cursor-ew-resize text-sm font-medium select-none",
-      className
-    )}
+    className={cx(numberInputParts.scrubArea, className)}
     {...props}
   />
 );
@@ -110,4 +110,5 @@ export {
   NumberInputIncrement,
   NumberInputScrubArea,
   NumberInputScrubAreaCursor,
+  numberInputParts,
 };

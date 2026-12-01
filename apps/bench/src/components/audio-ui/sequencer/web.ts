@@ -26,14 +26,36 @@ function syncChildren(
   }
 }
 
+/** The child of `parent` that holds `slot`, made when it is not there: a plain element the sequencer draws, as the React one does. */
+function slotted(parent: Element, slot: string, before?: Element | null) {
+  let found = [...parent.children].find(
+    (child) => child.getAttribute("data-slot") === slot
+  );
+  if (!found) {
+    found = document.createElement("div");
+    found.setAttribute("data-slot", slot);
+    parent.insertBefore(found, before ?? null);
+  }
+  return found;
+}
+
+/** The names of the rows, from the `row-labels` attribute: a JSON list of text. */
+function labelsOf(el: HTMLElement): string[] | undefined {
+  const text = el.getAttribute("row-labels");
+  return text ? (JSON.parse(text) as string[]) : undefined;
+}
+
 /** A cell: the wrapper, and the button inside it that is the step. */
-function makeCell(row: number, step: number) {
+function makeCell(row: number, step: number, name?: string) {
   const element = document.createElement(CELL);
   element.setAttribute("cell", `${row}:${step}`);
   element.setAttribute("row", String(row));
   element.setAttribute("step", String(step));
   const button = document.createElement("button");
-  button.setAttribute("aria-label", `Row ${row + 1}, step ${step + 1}`);
+  button.setAttribute(
+    "aria-label",
+    `${name ?? `Row ${row + 1}`}, step ${step + 1}`
+  );
   element.appendChild(button);
   return element;
 }
@@ -88,10 +110,25 @@ function draw(
       element.setAttribute("aria-label", `Row ${row + 1}`);
       return element;
     });
+    const labels = labelsOf(el);
+    el.toggleAttribute("data-labels", Boolean(labels));
     for (const row of el.querySelectorAll(ROW)) {
       const index = Number(row.getAttribute("index"));
-      syncChildren(row, CELL, steps, (step) => makeCell(index, step));
-      syncChildren(row, VELOCITY, bars ? steps : 0, (step) =>
+      const name = labels?.[index];
+      if (name !== undefined) {
+        row.setAttribute("aria-label", name);
+        const label = slotted(
+          row,
+          "sequencer-row-label",
+          row.firstElementChild
+        );
+        label.setAttribute("aria-hidden", "true");
+        label.textContent = name;
+      }
+      const lane = slotted(row, "sequencer-steps");
+      const cells = slotted(lane, "sequencer-cells");
+      syncChildren(cells, CELL, steps, (step) => makeCell(index, step, name));
+      syncChildren(lane, VELOCITY, bars ? steps : 0, (step) =>
         makeVelocity(index, step)
       );
     }

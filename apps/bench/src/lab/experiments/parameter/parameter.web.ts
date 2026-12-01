@@ -1,6 +1,9 @@
 import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
-import "@ui-sdk/web/number-input";
+import { dress } from "@/components/audio-ui/dress";
+import { faderParts, faderSizes } from "@/components/audio-ui/fader";
+import { knobParts, knobSizes } from "@/components/audio-ui/knob";
+import { numberInput } from "@/lab/experiments/web-number-input";
 import type { Parameter } from "@/models/parameter";
 import { bindParameter } from "@/models/web";
 
@@ -25,33 +28,43 @@ function tag(
  */
 export function mountParameterElements(into: Element, parameter: Parameter) {
   const name = { "aria-label": parameter.label };
-  const knob = tag("audio-ui-knob", { class: "block size-20" }, [
-    tag("audio-ui-knob-control", {}, [
-      tag("audio-ui-knob-track"),
-      tag("audio-ui-knob-indicator"),
-      tag("audio-ui-knob-thumb", name),
-    ]),
-    tag("audio-ui-knob-value", { class: "text-sm tabular-nums" }),
-  ]);
-  const fader = tag("audio-ui-fader", { class: "block h-44" }, [
+  const knob = tag(
+    "audio-ui-knob",
+    { "data-readout": "always", "data-size": "lg" },
+    [
+      tag("audio-ui-knob-control", {}, [
+        tag("audio-ui-knob-track"),
+        tag("audio-ui-knob-indicator"),
+        tag("audio-ui-knob-thumb", name),
+      ]),
+      tag("audio-ui-knob-value"),
+    ]
+  );
+  const fader = tag("audio-ui-fader", { "data-readout": "auto" }, [
     tag("audio-ui-fader-control", {}, [
       tag("audio-ui-fader-track", {}, [tag("audio-ui-fader-indicator")]),
       tag("audio-ui-fader-thumb", name),
     ]),
-    tag("audio-ui-fader-value", { class: "text-sm tabular-nums" }),
+    tag("audio-ui-fader-value"),
   ]);
-  const field = tag("ui-number-input", { class: "w-36" }, [
-    tag("ui-number-input-group", {}, [
-      tag("ui-number-input-control", {}, [tag("input", name)]),
-    ]),
-  ]);
+  const field = numberInput(parameter.label, {
+    className: "w-44",
+    unit:
+      parameter.descriptor.kind === "toggle" ||
+      parameter.descriptor.kind === "choice"
+        ? undefined
+        : parameter.descriptor.unit,
+  });
+  const stage = tag("div", { class: "h-44" }, [fader]);
   const row = tag("div", { class: "flex items-end gap-10" }, [
     knob,
-    fader,
+    stage,
     field,
   ]);
   into.append(row);
   const unbind = [
+    dress(knob, knobParts, knobSizes, "lg"),
+    dress(fader, faderParts, faderSizes),
     bindParameter(knob, parameter),
     bindParameter(fader, parameter, "travel"),
     bindParameter(field, parameter, "field"),
