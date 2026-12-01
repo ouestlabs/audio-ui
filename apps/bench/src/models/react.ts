@@ -1,21 +1,24 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import {
   numberScaleOf,
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
 import {
+  clipEdits,
   type EnvelopePoint,
   envelopeEdits,
   envelopeOf,
+  type Item,
   type RollNote,
   rollEdits,
   rollNotesOf,
   type Sequence,
   stepEdits,
   stepGridOf,
+  tracksOf,
 } from "@/models/sequence";
-import type { Transport } from "@/models/transport";
+import { positionSourceOf, type Transport } from "@/models/transport";
 import type { Trigger } from "@/models/trigger";
 
 /**
@@ -62,10 +65,13 @@ export function useParameter(parameter: Parameter) {
 
   return useMemo(() => {
     const { descriptor } = parameter;
-    if (descriptor.kind === "toggle" || descriptor.kind === "choice") {
+    if (descriptor.kind === "toggle") {
       throw new Error(
-        `${parameter.label} is a ${descriptor.kind}: bind it to a Switch or a Select.`
+        `${parameter.label} is on or off: bind it with useToggle.`
       );
+    }
+    if (descriptor.kind === "choice") {
+      throw new Error(`${parameter.label} is a choice: bind it to a Select.`);
     }
     const number = value as number;
     const named = {
@@ -220,7 +226,17 @@ export function useTransport(transport: Transport) {
     },
     [transport]
   );
-  return { state, toggleLoop, togglePlay };
+  const seek = useCallback(
+    (beat: number, details: { reason: string; source?: string }) => {
+      transport.seek(beat, { reason: details.reason, source: details.source });
+    },
+    [transport]
+  );
+  const timeline = useMemo(
+    () => ({ onPositionChange: seek, source: positionSourceOf(transport) }),
+    [seek, transport]
+  );
+  return { state, timeline, toggleLoop, togglePlay };
 }
 
 /**
@@ -306,6 +322,73 @@ export function useSequence(sequence: Sequence) {
     },
     [sequence]
   );
+  const onClipChange = useCallback(
+    (
+      value: { length: number; offset: number; start: number },
+      details: {
+        cancel: () => void;
+        clip: string;
+        reason: string;
+        source?: string;
+      }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      if (!dragged.current.has(details.clip)) {
+        const item = sequence.get().find((each) => each.id === details.clip);
+        if (item) {
+          dragged.current.set(details.clip, item);
+        }
+      }
+      sequence.begin(origin);
+      const result = sequence.edit(
+        clipEdits(sequence, details.clip, value),
+        origin
+      );
+      if (!result.ok) {
+        details.cancel();
+      }
+    },
+    [sequence]
+  );
+  // What a clip was when its drag began, to put it back when the drop is a copy.
+  const dragged = useRef(new Map<string, Item>());
+  const onClipCommitted = useCallback(
+    (
+      value: { length: number; offset: number; start: number },
+      details: { clip: string; copy?: boolean; lane?: Element | null }
+    ) => {
+      const before = dragged.current.get(details.clip);
+      dragged.current.delete(details.clip);
+      const track = details.lane?.getAttribute("data-track") ?? undefined;
+      const lane =
+        track && sequence.spec.lanes?.some((each) => each.id === track)
+          ? track
+          : undefined;
+      if (details.copy && before) {
+        const { id: _, ...copy } = before;
+        sequence.edit([
+          { fields: before, id: before.id, type: "set" },
+          {
+            item: { ...copy, ...value, lane: lane ?? before.lane },
+            type: "add",
+          },
+        ]);
+      } else if (lane) {
+        sequence.edit(clipEdits(sequence, details.clip, { lane }));
+      }
+      sequence.end();
+    },
+    [sequence]
+  );
+  const onClipRemove = useCallback(
+    (clip: string) => {
+      sequence.edit([{ id: clip, type: "remove" }], {
+        reason: "keyboard",
+        source: "keyboard",
+      });
+    },
+    [sequence]
+  );
   return useMemo(() => {
     const { kind, length, range, step } = sequence.spec;
     const grid = stepGridOf(sequence);
@@ -345,11 +428,22 @@ export function useSequence(sequence: Sequence) {
               velocities: grid.velocities,
             }
           : undefined,
-      /** For the Timeline around a PianoRoll: the sequence's length and grid, in beats. */
-      timeline: { duration: length, snapStep: step },
+      /** For the Timeline: the sequence's length and grid in beats, and for clips, what a clip's drag does. */
+      timeline: {
+        duration: length,
+        snapStep: step,
+        ...(kind === "clips"
+          ? { onClipChange, onClipCommitted, onClipRemove }
+          : {}),
+      },
+      /** For a Timeline of clips: its tracks, each with its clips. */
+      tracks: kind === "clips" ? tracksOf(sequence) : [],
     };
   }, [
     items,
+    onClipChange,
+    onClipCommitted,
+    onClipRemove,
     onNotesChange,
     onPointsChange,
     onSelectionChange,
@@ -358,4 +452,35 @@ export function useSequence(sequence: Sequence) {
     selection,
     sequence,
   ]);
+}
+
+/**
+ * A parameter that is on or off, in a React view: the props of a Toggle or a
+ * Switch, pressed while it is on. A press sets it with its source, and the
+ * guard's refusal cancels the press.
+ */
+export function useToggle(parameter: Parameter) {
+  const value = useSyncExternalStore(
+    parameter.subscribe,
+    parameter.get,
+    parameter.get
+  );
+  const onPressedChange = useCallback(
+    (
+      pressed: boolean,
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      if (!parameter.set(pressed, origin).ok) {
+        details.cancel();
+      }
+    },
+    [parameter]
+  );
+  return {
+    "aria-label": parameter.label,
+    "data-agent-hidden": "",
+    onPressedChange,
+    pressed: value === true,
+  };
 }

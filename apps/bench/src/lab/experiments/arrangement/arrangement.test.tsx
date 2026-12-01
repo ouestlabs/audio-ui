@@ -1,0 +1,172 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { getAgent, setAllow } from "@/lab/agent/bridge";
+import { arrangement } from "@/lab/experiments/arrangement";
+import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
+import type { BenchChange, Settings } from "@/lab/types";
+
+setAllow((step) => step.confirm === undefined);
+
+afterEach(cleanup);
+
+function bench(settings: Settings = {}, sources: string[] = []) {
+  const onChange = (details: BenchChange) => {
+    sources.push(details.source ?? "none");
+    if (settings.cancel) {
+      details.cancel();
+      return false;
+    }
+    return true;
+  };
+  const props = {
+    confirm: settings.confirm ? arrangement.confirm : undefined,
+    onChange,
+    settings,
+  };
+  const view = render(<ArrangementBench {...props} />);
+  return {
+    ...view,
+    again: (next: Settings) =>
+      view.rerender(<ArrangementBench {...props} settings={next} />),
+  };
+}
+
+const run = async (
+  steps: { action: string; args?: unknown[]; ref: string }[]
+) => {
+  let result:
+    | Awaited<ReturnType<ReturnType<typeof getAgent>["act"]>>
+    | undefined;
+  await act(async () => {
+    result = await getAgent().act({ steps });
+  });
+  return result;
+};
+
+/** The clips each track's lane draws, by name. */
+const lanes = () =>
+  Object.fromEntries(
+    [...document.querySelectorAll("[data-track]")].map((lane) => [
+      lane.getAttribute("data-track"),
+      [...lane.querySelectorAll('[data-slot="timeline-clip-header"]')].map(
+        (header) => header.textContent
+      ),
+    ])
+  );
+
+const entry = (label: string) =>
+  getAgent()
+    .snapshot()
+    .find((each) => each.offPage !== true && each.label === label);
+
+describe("Arrangement, as an agent sees it", () => {
+  it("is the arrangement, the transport and each track's switches, not the view", () => {
+    bench();
+    expect(
+      getAgent()
+        .snapshot()
+        .filter((each) => each.offPage !== true)
+        .map((each) => each.label)
+    ).toStrictEqual([
+      "Arrangement",
+      "Transport",
+      "Mute Drums",
+      "Solo Drums",
+      "Mute Bass",
+      "Solo Bass",
+      "Mute Keys",
+      "Solo Keys",
+      "Undo",
+      "Redo",
+      "Revert the agent",
+      "Arrangement",
+    ]);
+    expect(lanes()).toStrictEqual({
+      bass: ["Groove"],
+      drums: ["Beat"],
+      keys: ["Chords"],
+    });
+  });
+
+  it("moves a clip onto another track, which plays one clip at a time", async () => {
+    const sources: string[] = [];
+    bench({}, sources);
+    const result = await run([
+      {
+        action: "move",
+        args: ["chords", { at: "4.1", lane: "Bass" }],
+        ref: "Arrangement",
+      },
+    ]);
+    expect(result?.ok).toBe(true);
+    expect(lanes()).toStrictEqual({
+      bass: ["Groove", "Chords", "Groove"],
+      drums: ["Beat"],
+      keys: [],
+    });
+    expect(sources).toStrictEqual(["agent"]);
+  });
+
+  it("splits a clip, and loops, mutes and plays in one turn", async () => {
+    bench();
+    const result = await run([
+      { action: "split", args: ["groove", "5.1"], ref: "Arrangement" },
+      { action: "loop", args: ["3.1", "5.1"], ref: "Transport" },
+      { action: "set", args: [true], ref: "Mute Drums" },
+      { action: "play", ref: "Transport" },
+    ]);
+    expect(result?.ok).toBe(true);
+    expect(lanes().bass).toStrictEqual(["Groove", "Groove"]);
+    expect(entry("Transport")).toStrictEqual(
+      expect.objectContaining({ loop: "3.1.1 to 5.1.1", playing: true })
+    );
+    expect(
+      screen
+        .getByRole("button", { name: "Mute Drums" })
+        .getAttribute("aria-pressed")
+    ).toBe("true");
+  });
+
+  it("takes back the agent's arranging with Revert the agent", async () => {
+    bench();
+    await run([
+      { action: "remove", args: ["beat"], ref: "Arrangement" },
+      { action: "set", args: [true], ref: "Solo Keys" },
+    ]);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Revert the agent" }));
+    });
+    expect(lanes().drums).toStrictEqual(["Beat"]);
+    expect(entry("Solo Keys")?.value).toBe(false);
+  });
+
+  it("arranges with the view gone, and the view shows it when it comes back", async () => {
+    const view = bench({ offscreen: true });
+    await run([
+      {
+        action: "add",
+        args: [{ at: "1.1", lane: "Keys", length: 8, name: "Intro" }],
+        ref: "Arrangement",
+      },
+    ]);
+    view.again({});
+    expect(lanes().keys).toStrictEqual(["Intro", "Chords"]);
+  });
+
+  it("every act() example names a model of the bench", () => {
+    const refs = ["Arrangement", "Transport", "Mute Drums"];
+    for (const example of arrangement.examples) {
+      if ("steps" in example) {
+        for (const step of example.steps) {
+          expect(refs).toContain(step.ref);
+        }
+      }
+    }
+  });
+});

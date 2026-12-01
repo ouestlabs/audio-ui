@@ -3,12 +3,14 @@ import { createModelAgent } from "@/models/agent";
 import { createModelHistory } from "@/models/history";
 import type { ModelChange } from "@/models/model";
 import {
+  clipEdits,
   createSequence,
   envelopeEdits,
   envelopeOf,
   type RollNote,
   rollEdits,
   rollNotesOf,
+  tracksOf,
 } from "@/models/sequence";
 
 const drums = () =>
@@ -202,7 +204,7 @@ describe("Sequence, as an agent sees it", () => {
     expect(result.steps[0]?.changes).toHaveLength(1);
     expect(agent.snapshot()[0]).toStrictEqual(
       expect.objectContaining({
-        actions: ["add", "move", "resize", "remove", "set", "select"],
+        actions: ["add", "move", "resize", "split", "remove", "set", "select"],
         component: "sequence",
         count: 2,
         grid: "1/16",
@@ -305,5 +307,93 @@ describe("Sequence, as a piano roll and an envelope take it", () => {
     expect(envelopeOf(cutoff)[0]?.y).toBeCloseTo(2 / 3, 6);
     cutoff.edit(envelopeEdits(cutoff, [{ x: 0, y: 1 / 3 }]));
     expect(cutoff.get()[0]?.value).toBe(200);
+  });
+});
+
+describe("Sequence of clips, as an arrangement holds them", () => {
+  const song = () =>
+    createSequence(
+      {
+        id: "song",
+        kind: "clips",
+        label: "Song",
+        lanes: [
+          { id: "bass", label: "Bass" },
+          { id: "keys", label: "Keys" },
+        ],
+        length: 32,
+        step: 1,
+      },
+      {
+        items: [
+          { id: "groove", lane: "bass", length: 16, name: "Groove", start: 8 },
+          { id: "chords", lane: "keys", length: 8, name: "Chords", start: 16 },
+        ],
+      }
+    );
+  const call = (
+    sequence: ReturnType<typeof song>,
+    action: string,
+    ...args: unknown[]
+  ) => sequence.agent.call(action, args, { reason: action, source: "agent" });
+  const placed = (sequence: ReturnType<typeof song>) =>
+    sequence
+      .get()
+      .map((item) => [
+        item.id,
+        item.lane,
+        item.start,
+        item.length,
+        item.offset ?? 0,
+      ]);
+
+  it("splits a clip, the second half playing on from where it was in the source", () => {
+    const sequence = song();
+    expect(call(sequence, "split", "groove", "4.1").ok).toBe(true);
+    expect(placed(sequence)).toStrictEqual([
+      ["groove", "bass", 8, 4, 0],
+      ["n3", "bass", 12, 12, 4],
+      ["chords", "keys", 16, 8, 0],
+    ]);
+  });
+
+  it("plays one clip at a time on a track: a clip placed over another splits it around itself", () => {
+    const sequence = song();
+    call(sequence, "move", "chords", { at: "4.1", lane: "Bass" });
+    expect(placed(sequence)).toStrictEqual([
+      ["groove", "bass", 8, 4, 0],
+      ["chords", "bass", 12, 8, 0],
+      ["n3", "bass", 20, 4, 12],
+    ]);
+  });
+
+  it("resolves a drag only when it ends, in one commit", () => {
+    const sequence = song();
+    const commits: ModelChange[] = [];
+    sequence.subscribe(
+      (change) => change.type === "commit" && commits.push(change)
+    );
+    sequence.begin({ source: "mouse" });
+    sequence.edit(clipEdits(sequence, "chords", { lane: "bass", start: 4 }));
+    sequence.edit(clipEdits(sequence, "chords", { start: 6 }));
+    expect(sequence.get()).toHaveLength(2);
+    sequence.end();
+    expect(commits).toHaveLength(1);
+    expect(placed(sequence)).toStrictEqual([
+      ["chords", "bass", 6, 8, 0],
+      ["groove", "bass", 14, 10, 6],
+    ]);
+  });
+
+  it("lays the clips out by track, as a timeline draws them", () => {
+    expect(
+      tracksOf(song()).map((track) => [
+        track.label,
+        track.clips.map((clip) => clip.name),
+      ])
+    ).toStrictEqual([
+      ["Bass", ["Groove"]],
+      ["Keys", ["Chords"]],
+    ]);
   });
 });

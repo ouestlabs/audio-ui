@@ -1,63 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ParameterField } from "@/components/audio-ui/parameter-field";
-import { Button } from "@/components/ui/button";
-import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import { Result } from "@/lab/experiments/result";
+import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
-import { useParameter, useTransport } from "@/models/react";
-import {
-  createTransport,
-  type Transport,
-  watchPosition,
-} from "@/models/transport";
-
-/** The position, written by `watchPosition` into one text node, never React state. */
-function Position({ transport }: { transport: Transport }) {
-  const output = useRef<HTMLOutputElement>(null);
-  useEffect(
-    () =>
-      watchPosition(transport, (text) => {
-        if (output.current) {
-          output.current.value = text;
-        }
-      }),
-    [transport]
-  );
-  return (
-    <output
-      aria-label="Position"
-      className="w-16 font-mono text-sm tabular-nums"
-      ref={output}
-    />
-  );
-}
-
-/** A transport bar: play, loop, the position and the tempo. */
-function Views({ transport }: { transport: Transport }) {
-  const { state, toggleLoop, togglePlay } = useTransport(transport);
-  const { field } = useParameter(transport.tempo);
-  return (
-    <div className="flex items-center gap-3">
-      <Button data-agent-hidden onClick={togglePlay} size="sm">
-        {state.playing ? "Stop" : "Play"}
-      </Button>
-      <Toggle
-        data-agent-hidden
-        onPressedChange={toggleLoop}
-        pressed={state.loop.on}
-        size="sm"
-        variant="outline"
-      >
-        Loop
-      </Toggle>
-      <Position transport={transport} />
-      <div className="w-44" data-agent-hidden>
-        <ParameterField {...field} />
-      </div>
-    </div>
-  );
-}
+import { createTransport, type Transport } from "@/models/transport";
 
 /** The same bar as plain elements and ui-sdk's number input, made in the browser only. */
 function WebViews({ transport }: { transport: Transport }) {
@@ -109,7 +55,7 @@ export function TransportBench({ confirm, onChange, settings }: BenchProps) {
     };
   }, [onChange, transport]);
 
-  let views = <Views transport={transport} />;
+  let views = <TransportBar transport={transport} />;
   if (settings.offscreen) {
     views = (
       <p className="text-muted-foreground text-sm">

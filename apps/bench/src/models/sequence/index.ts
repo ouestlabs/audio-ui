@@ -44,6 +44,54 @@ function pitchOf(asked: unknown): number | undefined {
   return NOTE_NAME.test(asked.trim()) ? parseNote(asked.trim()) : undefined;
 }
 
+/**
+ * A track plays one clip at a time: each clip just placed (`placed`) wins,
+ * and the clips it lands on are trimmed, split around it, or taken off,
+ * their source following the cut. `named` names a new piece.
+ */
+export function resolveOverlaps(
+  items: readonly Item[],
+  placed: ReadonlySet<string>,
+  named: () => string
+): Item[] {
+  let next = [...items];
+  for (const id of placed) {
+    const top = next.find((item) => item.id === id);
+    if (!top) {
+      continue;
+    }
+    const end = top.start + top.length;
+    next = next.flatMap((item): Item[] => {
+      const itemEnd = item.start + item.length;
+      if (
+        item.id === top.id ||
+        item.lane !== top.lane ||
+        itemEnd <= top.start ||
+        item.start >= end
+      ) {
+        return [item];
+      }
+      const pieces: Item[] = [];
+      if (item.start < top.start) {
+        pieces.push({ ...item, fadeOut: 0, length: top.start - item.start });
+      }
+      if (itemEnd > end) {
+        const cut = end - item.start;
+        pieces.push({
+          ...item,
+          fadeIn: 0,
+          id: pieces.length > 0 ? named() : item.id,
+          length: itemEnd - end,
+          offset: (item.offset ?? 0) + cut,
+          start: end,
+        });
+      }
+      return pieces;
+    });
+  }
+  return next.sort((a, b) => a.start - b.start || a.lane.localeCompare(b.lane));
+}
+
 /** What an agent's `add` or `remove` takes: one item, or a list of them. */
 const listOf = (args: unknown[]): unknown[] =>
   Array.isArray(args[0]) ? args[0] : args;
@@ -58,12 +106,17 @@ export type SequenceKind = "clips" | "notes" | "points" | "steps";
 export interface Item {
   /** How an automation point bends toward the next, from -1 to 1. */
   curve?: number;
+  /** A clip's fade in from its start, and fade out to its end, in beats. */
+  fadeIn?: number;
+  fadeOut?: number;
   id: string;
   lane: string;
   /** Beats it lasts. */
   length: number;
   /** A clip's name. */
   name?: string;
+  /** Where in its source a clip begins, in beats: what trimming its start moves. */
+  offset?: number;
   /** Beats from the start. */
   start: number;
   /** An automation point's value. */
@@ -103,9 +156,13 @@ export interface SequenceDetails extends Required<ChangeOrigin> {
 
 export interface Sequence {
   readonly agent: AgentFace;
+  /** Starts a gesture: the edits until `end` are one commit, and one step of undo, as a drag is. */
+  begin: (origin?: ChangeOrigin) => void;
   readonly confirm?: string;
   /** Applies several edits as one change, one commit and one step of undo. */
   edit: (edits: readonly Edit[], origin?: ChangeOrigin) => ModelCallResult;
+  /** Ends a gesture, and commits it when the items changed. */
+  end: () => void;
   get: () => readonly Item[];
   guard: (
     listener: (edits: readonly Edit[], details: SequenceDetails) => void
@@ -136,6 +193,30 @@ export function createSequence(
   const signature = spec.signature ?? DEFAULT_TEMPO;
   let items: readonly Item[] = options.items ?? [];
   let selection: readonly string[] = [];
+  let gesture:
+    | {
+        origin: Required<ChangeOrigin>;
+        start: readonly Item[];
+        touched: Set<string>;
+      }
+    | undefined;
+  const pieceId = () => {
+    made += 1;
+    return `n${made}`;
+  };
+  /** The ids an edit places: what it adds and what it moves or resizes. */
+  const placedBy = (edits: readonly Edit[], added: readonly string[]) =>
+    new Set([
+      ...added,
+      ...edits.flatMap((each) =>
+        each.type === "set" &&
+        ("start" in each.fields ||
+          "length" in each.fields ||
+          "lane" in each.fields)
+          ? [each.id]
+          : []
+      ),
+    ]);
   let made = items.length;
   const listeners = new Set<(change: ModelChange) => void>();
   const guards = new Set<
@@ -246,8 +327,10 @@ export function createSequence(
   const emit = (previous: readonly Item[], origin: Required<ChangeOrigin>) => {
     const change = { ...origin, previous, value: items };
     for (const listener of listeners) {
-      listener({ ...change, gesture: false, type: "change" });
-      listener({ ...change, type: "commit" });
+      listener({ ...change, gesture: gesture !== undefined, type: "change" });
+      if (!gesture) {
+        listener({ ...change, type: "commit" });
+      }
     }
   };
 
@@ -283,7 +366,16 @@ export function createSequence(
       };
     }
     const previous = items;
-    items = result.next;
+    const placed = placedBy(edits, result.added);
+    if (spec.kind === "clips" && gesture) {
+      for (const id of placed) {
+        gesture.touched.add(id);
+      }
+    }
+    items =
+      spec.kind === "clips" && !gesture
+        ? resolveOverlaps(result.next, placed, pieceId)
+        : result.next;
     const known = new Set(items.map((item) => item.id));
     selection = selection.filter((id) => known.has(id));
     emit(previous, full);
@@ -301,6 +393,8 @@ export function createSequence(
       : { length: noteValueOf(item.length, signature) }),
     start: barsOf(item.start, signature),
     ...(item.curve === undefined ? {} : { curve: item.curve }),
+    ...(item.fadeIn ? { fadeIn: noteValueOf(item.fadeIn, signature) } : {}),
+    ...(item.fadeOut ? { fadeOut: noteValueOf(item.fadeOut, signature) } : {}),
     ...(item.velocity === undefined ? {} : { velocity: item.velocity }),
     ...(item.value === undefined ? {} : { value: item.value }),
     ...(item.name === undefined ? {} : { name: item.name }),
@@ -475,10 +569,41 @@ export function createSequence(
         ? notFound(named.missing)
         : select(named.ids, origin);
     },
+    split: onItem((item, args, origin) => {
+      const at = beatsAt(args[1], signature);
+      if (
+        at === undefined ||
+        at <= item.start ||
+        at >= item.start + item.length
+      ) {
+        return {
+          error: `split takes a position inside the item, between ${barsOf(item.start, signature)} and ${barsOf(item.start + item.length, signature)}. ${JSON.stringify(args[1])} is not.`,
+          ok: false,
+        };
+      }
+      const cut = at - item.start;
+      const { id: _, ...rest } = item;
+      return edit(
+        [
+          { fields: { fadeOut: 0, length: cut }, id: item.id, type: "set" },
+          {
+            item: {
+              ...rest,
+              fadeIn: 0,
+              length: item.length - cut,
+              offset: (item.offset ?? 0) + cut,
+              start: at,
+            },
+            type: "add",
+          },
+        ],
+        origin
+      );
+    }),
     set: onItem((item, args, origin) => {
       const fields = (args[1] ?? {}) as Record<string, unknown>;
       const allowed = Object.fromEntries(
-        (["velocity", "value", "name", "curve"] as const)
+        (["velocity", "value", "name", "curve", "fadeIn", "fadeOut"] as const)
           .filter((key) => fields[key] !== undefined)
           .map((key) => [key, fields[key]])
       ) as Partial<Item>;
@@ -536,13 +661,36 @@ export function createSequence(
 
   return {
     agent: {
-      actions: ["add", "move", "resize", "remove", "set", "select"],
+      actions: ["add", "move", "resize", "split", "remove", "set", "select"],
       call,
       component: "sequence",
       read,
     },
+    begin: (origin = {}) => {
+      gesture ??= {
+        origin: {
+          reason: origin.reason ?? "drag",
+          source: origin.source ?? "programmatic",
+        },
+        start: items,
+        touched: new Set(),
+      };
+    },
     confirm: options.confirm,
     edit,
+    end: () => {
+      const ended = gesture;
+      gesture = undefined;
+      if (ended && spec.kind === "clips" && ended.touched.size > 0) {
+        items = resolveOverlaps(items, ended.touched, pieceId);
+      }
+      if (ended && ended.start !== items) {
+        const change = { ...ended.origin, previous: ended.start, value: items };
+        for (const listener of listeners) {
+          listener({ ...change, type: "commit" });
+        }
+      }
+    },
     get: () => items,
     guard: (listener) => {
       guards.add(listener);
@@ -642,9 +790,12 @@ export type Wanted = Omit<Item, "id"> & { id?: string };
 
 const SAME_FIELDS = [
   "curve",
+  "fadeIn",
+  "fadeOut",
   "lane",
   "length",
   "name",
+  "offset",
   "start",
   "value",
   "velocity",
@@ -775,5 +926,64 @@ export function envelopeEdits(
       start: Math.round((point.x * length) / step) * step,
       value: Number((valueAtPosition(axis, point.y) as number).toPrecision(6)),
     }))
+  );
+}
+
+/** A clip as a timeline holds it: where it is, how long, where in its source it begins. */
+export interface TimelineClipValue {
+  fadeIn: number;
+  fadeOut: number;
+  length: number;
+  offset: number;
+  start: number;
+}
+
+/** A clip sequence's tracks and their clips, as a timeline draws them. */
+export function tracksOf(sequence: Sequence) {
+  const items = sequence.get();
+  return (sequence.spec.lanes ?? []).map((lane) => ({
+    clips: items
+      .filter((item) => item.lane === lane.id)
+      .map((item) => ({
+        id: item.id,
+        name: item.name ?? "Clip",
+        value: {
+          fadeIn: item.fadeIn ?? 0,
+          fadeOut: item.fadeOut ?? 0,
+          length: item.length,
+          offset: item.offset ?? 0,
+          start: item.start,
+        } satisfies TimelineClipValue,
+      })),
+    id: lane.id,
+    label: lane.label,
+  }));
+}
+
+/** The edit a clip's new place asks for: its start, its length and its offset. */
+export function clipEdits(
+  sequence: Sequence,
+  id: string,
+  value: Partial<TimelineClipValue> & { lane?: string }
+): Edit[] {
+  const item = sequence.get().find((each) => each.id === id);
+  if (!item) {
+    return [];
+  }
+  return itemEdits(
+    sequence,
+    sequence.get().map((each) =>
+      each.id === id
+        ? {
+            ...each,
+            fadeIn: value.fadeIn ?? each.fadeIn,
+            fadeOut: value.fadeOut ?? each.fadeOut,
+            lane: value.lane ?? each.lane,
+            length: value.length ?? each.length,
+            offset: value.offset ?? each.offset,
+            start: value.start ?? each.start,
+          }
+        : each
+    )
   );
 }

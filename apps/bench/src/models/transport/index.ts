@@ -280,3 +280,12 @@ export function watchPosition(
     cancelAnimationFrame(frame);
   };
 }
+
+/** The position as a source a playhead reads every frame: what a Timeline's `source` takes. */
+export function positionSourceOf(transport: Transport) {
+  return {
+    getSnapshot: transport.beat,
+    subscribe: (listener: () => void) =>
+      watchPosition(transport, () => listener()),
+  };
+}

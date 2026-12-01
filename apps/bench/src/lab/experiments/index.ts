@@ -1,3 +1,4 @@
+import { arrangement } from "@/lab/experiments/arrangement";
 import { automation } from "@/lab/experiments/automation";
 import { melody } from "@/lab/experiments/melody";
 import { parameter } from "@/lab/experiments/parameter";
@@ -8,6 +9,7 @@ import { trigger } from "@/lab/experiments/trigger";
 import type { Experiment } from "@/lab/types";
 
 const all: Experiment[] = [
+  arrangement,
   automation,
   melody,
   parameter,
