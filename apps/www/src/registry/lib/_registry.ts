@@ -1,5 +1,5 @@
 import type { RegistryItem } from "shadcn/schema";
-import { libItem, libModuleItems, movedItem } from "../bases/items";
+import { libItem, libModuleItems, movedItem, UI_SDK } from "../bases/items";
 
 const items: RegistryItem[] = [
   libItem("web-audio", {
@@ -359,7 +359,7 @@ const items: RegistryItem[] = [
   },
   libItem("sortable-drag", {
     categories: ["lib", "audio"],
-    dependencies: ["@ui-sdk/core"],
+    dependencies: [`@ui-sdk/core@${UI_SDK}`],
     description:
       "The gesture of reordering a row by dragging one of its items: the others slide aside, the item shows dimmed where it would land, what follows the pointer settles there, the view scrolls at its edges and Escape puts it back, with ui-sdk following the pointer. No render while it moves.",
   }),
