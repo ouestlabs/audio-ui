@@ -7,8 +7,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/audio-ui/ui/select";
-import { Toggle } from "@/components/audio-ui/ui/toggle";
+} from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
 import type {
   ChoiceParameter,
   Device,

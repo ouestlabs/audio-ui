@@ -6,7 +6,7 @@ import {
   TriangleIcon,
 } from "@audio-ui/icons/react";
 import { type ComponentType, useCallback } from "react";
-import { ToggleGroup, ToggleGroupItem } from "@/components/audio-ui/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 const WAVE_ICONS: Record<string, ComponentType<IconProps>> = {

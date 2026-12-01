@@ -12,7 +12,7 @@ import {
 } from "react";
 
 import { cn } from "@/lib/utils";
-import { toggleVariants } from "@/components/audio-ui/ui/toggle";
+import { toggleVariants } from "@/components/ui/toggle";
 
 const ToggleGroupContext = createContext<
   VariantProps<typeof toggleVariants> & {

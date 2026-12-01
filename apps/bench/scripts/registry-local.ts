@@ -12,9 +12,8 @@
  * versions are put back afterwards.
  *
  * The registry's ui components install at \`components/ui\`, where the
- * bench's own are (they come from ui-lab). What it writes there moves to
- * \`components/audio-ui/ui\`, the files that import it follow, and the bench's
- * come back.
+ * bench's own are (they come from ui-lab). Its own keep their place: the ones
+ * the bench already has are put back, and the others stay.
  *
  * Once the fix is deployed, `bunx shadcn@latest add @audio-ui/<name>` from
  * production must write the same files.
@@ -23,12 +22,7 @@ const PORT = 4100;
 const ROOT = `${import.meta.dir}/../../www/public`;
 const CONFIG = `${import.meta.dir}/../components.json`;
 const MANIFEST = `${import.meta.dir}/../package.json`;
-const SOURCE = `${import.meta.dir}/../src`;
-/** The bench's own ui components. The registry's go beside them, in their own folder. */
-const UI = `${SOURCE}/components/ui`;
-const REGISTRY_UI = `${SOURCE}/components/audio-ui/ui`;
-const UI_IMPORT = "@/components/ui/";
-const REGISTRY_UI_IMPORT = "@/components/audio-ui/ui/";
+const UI = `${import.meta.dir}/../src/components/ui`;
 const DEPLOYED = "https://www.audio-ui.dev/r/{style}/{name}.json";
 
 const names = process.argv.slice(2);
@@ -69,51 +63,44 @@ async function ownUi(): Promise<Map<string, string>> {
   );
 }
 
-/** Moves one file the registry wrote over a ui component of the bench's, which gets its own text back. */
-async function moveUi(name: string, kept: Map<string, string>) {
-  const path = `${UI}/${name}`;
-  const text = await Bun.file(path).text();
-  const before = kept.get(name);
-  if (text === before) {
+/** Gives the bench's own ui components back their text. */
+async function keepOwnUi(kept: Map<string, string>) {
+  await Promise.all(
+    [...kept].map(async ([name, text]) => {
+      const path = `${UI}/${name}`;
+      if ((await Bun.file(path).text()) !== text) {
+        await Bun.write(path, text);
+      }
+    })
+  );
+}
+
+/** The text of every source file of the app. */
+async function sourceTexts(): Promise<string[]> {
+  const files = await Array.fromAsync(
+    new Bun.Glob("**/*.{ts,tsx}").scan(`${import.meta.dir}/../src`)
+  );
+  return await Promise.all(
+    files.map((file) => Bun.file(`${import.meta.dir}/../src/${file}`).text())
+  );
+}
+
+/** Removes the ui components an install brought that nothing imports, until none is left. */
+async function dropUnusedUi(kept: Map<string, string>): Promise<void> {
+  const files = await Array.fromAsync(new Bun.Glob("*.tsx").scan(UI));
+  const brought = files.filter((name) => !kept.has(name));
+  const texts = await sourceTexts();
+  const unused = brought.filter(
+    (name) =>
+      !texts.some((text) =>
+        text.includes(`"@/components/ui/${name.replace(".tsx", "")}"`)
+      )
+  );
+  if (unused.length === 0) {
     return;
   }
-  await Bun.write(`${REGISTRY_UI}/${name}`, text);
-  if (before === undefined) {
-    await Bun.file(path).delete();
-  } else {
-    await Bun.write(path, before);
-  }
-}
-
-/** Points the ui imports of an installed file at the registry's folder. */
-async function followUi(path: string) {
-  const text = await Bun.file(path).text();
-  const moved = text.replaceAll(UI_IMPORT, REGISTRY_UI_IMPORT);
-  if (moved !== text) {
-    await Bun.write(path, moved);
-  }
-}
-
-/** The files under a folder of the source, or none when it doesn't exist. */
-async function filesUnder(root: string): Promise<string[]> {
-  try {
-    const found = await Array.fromAsync(
-      new Bun.Glob("**/*.{ts,tsx}").scan(`${SOURCE}/${root}`)
-    );
-    return found.map((file) => `${SOURCE}/${root}/${file}`);
-  } catch {
-    return [];
-  }
-}
-
-/** Moves what the registry wrote over the bench's ui components, gives them back theirs, and points the installed files at the new place. */
-async function moveRegistryUi(kept: Map<string, string>) {
-  const written = await Array.fromAsync(new Bun.Glob("*.tsx").scan(UI));
-  await Promise.all(written.map((name) => moveUi(name, kept)));
-  const roots = await Promise.all(
-    ["components/audio-ui", "hooks", "lib"].map(filesUnder)
-  );
-  await Promise.all(roots.flat().map(followUi));
+  await Promise.all(unused.map((name) => Bun.file(`${UI}/${name}`).delete()));
+  await dropUnusedUi(kept);
 }
 
 const pinned = await sdkVersions();
@@ -142,7 +129,8 @@ try {
   server.stop(true);
 }
 
-await moveRegistryUi(own);
+await keepOwnUi(own);
+await dropUnusedUi(own);
 const manifest = await Bun.file(MANIFEST).json();
 Object.assign(manifest.dependencies, pinned);
 await Bun.write(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);

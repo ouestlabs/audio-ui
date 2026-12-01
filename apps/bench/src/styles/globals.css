@@ -154,6 +154,27 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  @keyframes envelope-shake {
+  0% {
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    translate: 0 0;
+    }
+  28.57% {
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    translate: 6px 0;
+    }
+  57.14% {
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    translate: -6px 0;
+    }
+  78.57% {
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    translate: 4px 0;
+    }
+  100% {
+    translate: 0 0;
+    }
+  }
 }
 
 @layer base {
@@ -177,4 +198,9 @@
 .theme-switching *::before,
 .theme-switching *::after {
   transition: none !important;
+}
+
+.dark {
+  --success: oklch(0.696 0.17 162.48);
+  --warning: oklch(0.795 0.184 86.047);
 }
