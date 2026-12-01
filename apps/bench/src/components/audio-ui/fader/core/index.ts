@@ -3,6 +3,7 @@ import {
   bindDrag,
   createChange,
   createCommit,
+  createInlineEdit,
   css,
   definePrimitive,
   type PrimitiveInstance,
@@ -14,6 +15,7 @@ import {
   formatNumber,
   fractionOf,
   type NumberFormat,
+  parseNumber,
   scrubTo,
   stepBy,
   stepFromKey,
@@ -54,6 +56,8 @@ export interface FaderPrimitiveOptions {
   /** Uncontrolled starting value, and what a reset returns to; defaults to the midpoint. */
   defaultValue?: number;
   disabled?: boolean;
+  /** Lets the reader type the value into the readout: a double click, or Enter or F2 on it. */
+  editable?: boolean;
   /** How the value is written, e.g. `{ maximumFractionDigits: 1 }`. */
   format?: NumberFormat;
   /** Step for Page Up, Page Down and Shift with the arrow keys. @default 10 */
@@ -82,6 +86,10 @@ export interface FaderState {
   /** Where a drag has taken the value, held until release so a controlled value that lags cannot pull the thumb back. */
   draft: number | null;
   dragging: boolean;
+  /** Whether the readout can be typed into. */
+  editable: boolean;
+  /** The part being typed into, or `null`: the readout's id while it is. */
+  editing: string | null;
   format: NumberFormat | undefined;
   /** Whether a label part names the fader. */
   labelled: boolean;
@@ -202,6 +210,8 @@ function valueUnder(
 export interface FaderPublicState {
   disabled: boolean;
   dragging: boolean;
+  /** Whether the readout is being typed into. */
+  editing: boolean;
   formatted: string;
   max: number;
   min: number;
@@ -214,6 +224,7 @@ const publicState = (state: FaderState): FaderPublicState => {
   return {
     disabled: view.disabled,
     dragging: view.dragging,
+    editing: state.editing !== null,
     formatted: view.formatted,
     max: view.max,
     min: view.min,
@@ -231,6 +242,8 @@ const stateAttrs = (state: FaderState) => ({
 
 /** What a fader's `api` gives an adapter. */
 export interface FaderApi {
+  /** Typing a value into the readout, from `createInlineEdit`. */
+  edit: ReturnType<typeof createInlineEdit>;
   /** Handles a key on the fader's input: arrows, Page Up and Down, Home and End. Returns whether the fader took the key. */
   keyDown: (event: KeyboardEvent, element: Element) => boolean;
   /** Starts a pointer gesture on the control: a press on the track jumps to the value under it, a press on the thumb drags from where it was taken. */
@@ -283,6 +296,7 @@ export type FaderSlots = {
   thumb: SlotDefinition<FaderState, FaderApi, PartProps, FaderPublicState>;
   track: SlotDefinition<FaderState, FaderApi, PartProps, FaderPublicState>;
   value: SlotDefinition<FaderState, FaderApi, PartProps, FaderPublicState>;
+  "value-input": SlotDefinition<FaderState, FaderApi, PartProps, object>;
 };
 
 /**
@@ -315,6 +329,7 @@ function stateOf(options: FaderPrimitiveOptions) {
     anchor: options.anchor,
     defaultValue: options.defaultValue,
     disabled: options.disabled ?? false,
+    editable: options.editable ?? false,
     format: options.format,
     largeStep: options.largeStep ?? 10,
     locale: options.locale,
@@ -345,10 +360,30 @@ export const fader: FaderPrimitive = definePrimitive({
         commit(value, reason, event);
       }
     };
+    const edit = createInlineEdit(context, {
+      commit: (_id, text, details) => {
+        const current = state();
+        const typed =
+          parseNumber(
+            text,
+            current.locale as string | undefined,
+            current.format as Intl.NumberFormatOptions | undefined
+          ) ?? Number.parseFloat(text.replace(",", "."));
+        if (!Number.isFinite(typed)) {
+          return false;
+        }
+        setAtOnce(onGrid(current, typed), "input-change", details.event);
+        return true;
+      },
+      disabled: () => state().disabled || !state().editable,
+      key: "editing",
+      value: () => viewOf(state()).formatted,
+    });
     let running: Running | null = null;
     context.onDestroy(() => running?.stop());
 
     return {
+      edit,
       keyDown: (event: KeyboardEvent, element: Element) => {
         const current = state();
         if (current.disabled) {
@@ -499,6 +534,7 @@ export const fader: FaderPrimitive = definePrimitive({
     anchor: "number",
     defaultValue: "number",
     disabled: "boolean",
+    editable: "boolean",
     format: "value",
     largeStep: "number",
     locale: "value",
@@ -700,8 +736,47 @@ export const fader: FaderPrimitive = definePrimitive({
       attrs: (state: FaderState) => ({
         ...stateAttrs(state),
         "aria-live": "off",
+        ...(state.editable
+          ? {
+              "aria-keyshortcuts": "Enter",
+              "data-editable": "",
+              "data-editing": state.editing === null ? undefined : "",
+              tabindex: "0",
+            }
+          : {}),
       }),
+      on: {
+        // A readout inside a thumb or a control must not also reset or drag it.
+        dblclick: (event, { api }) => {
+          event.stopPropagation();
+          api.edit.dblclick(event, "value");
+        },
+        keydown: (event, { api }) => {
+          if (event.target === event.currentTarget) {
+            api.edit.keydown(event, "value");
+          }
+        },
+        pointerdown: (event) => event.stopPropagation(),
+      },
       state: (state: FaderState) => publicState(state),
+    }),
+    // The field the readout turns into while a value is typed.
+    "value-input": slot({
+      attrs: () => ({
+        inputmode: "decimal",
+        style: css({ font: "inherit", "text-align": "inherit" }),
+        type: "text",
+      }),
+      bind: (el, { api }) => api.edit.bindInput(el as HTMLInputElement),
+      on: {
+        focusout: (event, { api }) => {
+          api.edit.end("focus-out", event);
+        },
+        keydown: (event, { api }) => {
+          event.stopPropagation();
+          api.edit.inputKeydown(event);
+        },
+      },
     }),
   }),
   state: (options: FaderPrimitiveOptions): FaderState => {
@@ -709,6 +784,7 @@ export const fader: FaderPrimitive = definePrimitive({
       ...stateOf(options),
       draft: null,
       dragging: false,
+      editing: null,
       labelled: false,
       value: 0,
     } satisfies FaderState;

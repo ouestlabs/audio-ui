@@ -1,0 +1,62 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { Knob } from "./react";
+
+afterEach(cleanup);
+
+const readout = () =>
+  document.querySelector<HTMLElement>('[data-slot="knob-value"]');
+
+describe("the knob's readout, typed into", () => {
+  it("opens a field on a double click, and Enter gives the knob the number", () => {
+    const values: number[] = [];
+    render(
+      <Knob
+        aria-label="Cutoff"
+        defaultValue={20}
+        editableValue
+        max={100}
+        min={0}
+        onValueChange={(value) => values.push(value)}
+      />
+    );
+    act(() => {
+      fireEvent.doubleClick(readout() as HTMLElement);
+    });
+    const field = document.querySelector<HTMLInputElement>(
+      '[data-slot="knob-value-input"]'
+    );
+    expect(field).not.toBeNull();
+    act(() => {
+      fireEvent.change(field as HTMLInputElement, { target: { value: "64" } });
+      fireEvent.keyDown(field as HTMLInputElement, { key: "Enter" });
+    });
+    expect(values).toStrictEqual([64]);
+    expect(document.querySelector('[data-slot="knob-value-input"]')).toBeNull();
+    expect(readout()?.textContent).toBe("64");
+  });
+
+  it("keeps the value on Escape", () => {
+    const values: number[] = [];
+    render(
+      <Knob
+        aria-label="Cutoff"
+        defaultValue={20}
+        editableValue
+        onValueChange={(value) => values.push(value)}
+      />
+    );
+    act(() => {
+      fireEvent.doubleClick(readout() as HTMLElement);
+    });
+    const field = document.querySelector(
+      '[data-slot="knob-value-input"]'
+    ) as HTMLInputElement;
+    act(() => {
+      fireEvent.change(field, { target: { value: "99" } });
+      fireEvent.keyDown(field, { key: "Escape" });
+    });
+    expect(values).toStrictEqual([]);
+    expect(readout()?.textContent).toBe("20");
+  });
+});

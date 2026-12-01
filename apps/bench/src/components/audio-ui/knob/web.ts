@@ -8,7 +8,6 @@ import {
   knob,
   viewOf,
 } from "./core";
-import { editableReadout } from "./core/editable-readout";
 
 /*
  * What the knob wears in this framework: the same classes as `react.tsx`
@@ -39,6 +38,7 @@ export const knobParts = Object.freeze({
   "knob-mark-label":
     "text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[selected]:text-[color:var(--audio-readout,var(--foreground))] -top-6 absolute left-1/2 -translate-x-1/2 [rotate:calc(var(--knob-mark-angle)*-1)]",
   // The readout hangs under the dial, below the labels at the ends of the sweep. Shown on demand, it appears while the knob is hovered, turned or focused.
+  "knob-value-input": "w-full min-w-0 bg-transparent text-center outline-none",
   "knob-value":
     "rounded-[min(var(--radius-sm),6px)] bg-[color:var(--audio-readout,var(--foreground))] px-1.5 py-0.5 font-medium text-[10px] text-[color:var(--audio-readout-ink,var(--background))] tabular-nums leading-none shadow-sm pointer-events-none absolute top-full left-1/2 z-10 mt-1 -translate-x-1/2 whitespace-nowrap in-data-[marks=labels]:mt-6 data-editable:pointer-events-auto data-editable:cursor-text in-data-[readout=auto]:opacity-0 in-data-[readout=auto]:transition-opacity in-data-[readout=auto]:duration-150 in-data-[readout=auto]:ease-out in-data-[readout=auto]:motion-reduce:transition-none group-hover/knob:opacity-100 group-has-focus-visible/knob:opacity-100 group-data-dragging/knob:opacity-100 data-editing:opacity-100",
 });
@@ -216,25 +216,7 @@ function drawParts(
     subscribe: (listener: () => void) => () => void;
   }
 ) {
-  // A readout given `editable` lays a field over the text the knob keeps drawing.
-  const editable = new Map<Element, () => void>();
-  const bindEditable = () => {
-    for (const [readout, detach] of editable) {
-      if (!(readout.isConnected && readout.hasAttribute("editable"))) {
-        detach();
-        editable.delete(readout);
-      }
-    }
-    for (const readout of el.querySelectorAll<HTMLElement>(
-      "audio-ui-knob-value[editable]"
-    )) {
-      if (!editable.has(readout)) {
-        editable.set(readout, editableReadout(readout, "knob"));
-      }
-    }
-  };
   const draw = () => {
-    bindEditable();
     const view = viewOf(instance.get() as KnobState);
     for (const track of el.querySelectorAll("audio-ui-knob-track")) {
       drawArc(track, 0, 1);
@@ -242,8 +224,26 @@ function drawParts(
     for (const indicator of el.querySelectorAll("audio-ui-knob-indicator")) {
       drawArc(indicator, ...indicatorSpan(view));
     }
+    const editing = (instance.get() as KnobState).editing !== null;
     for (const value of el.querySelectorAll("audio-ui-knob-value")) {
-      writeText(value, view.formatted);
+      const field = value.querySelector("audio-ui-knob-value-input");
+      if (editing) {
+        if (!field) {
+          const part = document.createElement("audio-ui-knob-value-input");
+          part.setAttribute("data-slot", "knob-value-input");
+          part.setAttribute("class", knobParts["knob-value-input"]);
+          const input = document.createElement("input");
+          const label = value.getAttribute("aria-label");
+          if (label) {
+            input.setAttribute("aria-label", label);
+          }
+          part.appendChild(input);
+          value.replaceChildren(part);
+        }
+      } else {
+        field?.remove();
+        writeText(value, view.formatted);
+      }
     }
   };
   draw();
@@ -270,10 +270,6 @@ function drawParts(
   const unsubscribe = instance.subscribe(draw);
   return () => {
     unsubscribe();
-    for (const detach of editable.values()) {
-      detach();
-    }
-    editable.clear();
   };
 }
 
@@ -308,4 +304,9 @@ export const parts = createParts(knob, {
   thumb: { display: "block", render: renderThumb, tag: "audio-ui-knob-thumb" },
   track: { display: "block", tag: "audio-ui-knob-track" },
   value: "audio-ui-knob-value",
+  "value-input": {
+    display: "contents",
+    tag: "audio-ui-knob-value-input",
+    target: wrappedChild("input"),
+  },
 });

@@ -3,6 +3,7 @@ import {
   bindDrag,
   createChange,
   createCommit,
+  createInlineEdit,
   css,
   definePrimitive,
   type PrimitiveInstance,
@@ -15,6 +16,7 @@ import {
   fractionOf,
   type NumberFormat,
   type NumberScale,
+  parseNumber,
   scrubTo,
   stepBy,
   stepFromKey,
@@ -83,6 +85,8 @@ export interface KnobPrimitiveOptions {
   disabled?: boolean;
   /** @default "circular" */
   dragMode?: KnobDragMode;
+  /** Lets the reader type the value into the readout: a double click, or Enter or F2 on it. */
+  editable?: boolean;
   /** How the value is written, e.g. `{ maximumFractionDigits: 1 }`. */
   format?: NumberFormat;
   /** Step for Page Up, Page Down and Shift with the arrow keys. @default 10 */
@@ -112,6 +116,10 @@ export interface KnobState {
   draft: number | null;
   dragging: boolean;
   dragMode: KnobDragMode;
+  /** Whether the readout can be typed into. */
+  editable: boolean;
+  /** The part being typed into, or `null`: the readout's id while it is. */
+  editing: string | null;
   format: NumberFormat | undefined;
   /** Whether a label part names the knob. */
   labelled: boolean;
@@ -328,6 +336,8 @@ export interface KnobPublicState {
   disabled: boolean;
   dragging: boolean;
   dragMode: KnobDragMode;
+  /** Whether the readout is being typed into. */
+  editing: boolean;
   formatted: string;
   max: number;
   min: number;
@@ -345,6 +355,7 @@ const publicState = (state: KnobState): KnobPublicState => {
     disabled: view.disabled,
     dragging: view.dragging,
     dragMode: view.dragMode,
+    editing: state.editing !== null,
     formatted: view.formatted,
     max: view.max,
     min: view.min,
@@ -361,6 +372,8 @@ const stateAttrs = (state: KnobState) => ({
 
 /** What a knob's `api` gives an adapter. */
 export interface KnobApi {
+  /** Typing a value into the readout, from `createInlineEdit`. */
+  edit: ReturnType<typeof createInlineEdit>;
   /** Handles a key on the knob's input: arrows, Page Up and Down, Home, End, Delete or Backspace to reset. Returns whether the knob took the key. */
   keyDown: (event: KeyboardEvent) => boolean;
   /** Starts a pointer gesture on `control`: a drag turns the knob, a double tap or an Alt press resets it. */
@@ -415,6 +428,7 @@ export type KnobSlots = {
     ArcState
   >;
   value: SlotDefinition<KnobState, KnobApi, PartProps, KnobPublicState>;
+  "value-input": SlotDefinition<KnobState, KnobApi, PartProps, object>;
 };
 
 /**
@@ -445,6 +459,7 @@ function stateOf(options: KnobPrimitiveOptions) {
     defaultValue: options.defaultValue,
     disabled: options.disabled ?? false,
     dragMode: options.dragMode ?? "circular",
+    editable: options.editable ?? false,
     format: options.format,
     largeStep: options.largeStep ?? 10,
     locale: options.locale,
@@ -472,6 +487,25 @@ export const knob: KnobPrimitive = definePrimitive({
         commit(value, reason, event);
       }
     };
+    const edit = createInlineEdit(context, {
+      commit: (_id, text, details) => {
+        const current = state();
+        const typed =
+          parseNumber(
+            text,
+            current.locale as string | undefined,
+            current.format as Intl.NumberFormatOptions | undefined
+          ) ?? Number.parseFloat(text.replace(",", "."));
+        if (!Number.isFinite(typed)) {
+          return false;
+        }
+        setAtOnce(onGrid(current, typed), "input-change", details.event);
+        return true;
+      },
+      disabled: () => state().disabled || !state().editable,
+      key: "editing",
+      value: () => viewOf(state()).formatted,
+    });
     let running: Running | null = null;
     context.onDestroy(() => running?.stop());
     let lastTapAt = 0;
@@ -496,6 +530,7 @@ export const knob: KnobPrimitive = definePrimitive({
     };
 
     return {
+      edit,
       keyDown: (event: KeyboardEvent) => {
         const current = state();
         if (current.disabled) {
@@ -632,6 +667,7 @@ export const knob: KnobPrimitive = definePrimitive({
     defaultValue: "number",
     disabled: "boolean",
     dragMode: "string",
+    editable: "boolean",
     format: "value",
     largeStep: "number",
     locale: "value",
@@ -773,8 +809,47 @@ export const knob: KnobPrimitive = definePrimitive({
       attrs: (state: KnobState) => ({
         ...stateAttrs(state),
         "aria-live": "off",
+        ...(state.editable
+          ? {
+              "aria-keyshortcuts": "Enter",
+              "data-editable": "",
+              "data-editing": state.editing === null ? undefined : "",
+              tabindex: "0",
+            }
+          : {}),
       }),
+      on: {
+        // A readout inside a thumb or a control must not also reset or drag it.
+        dblclick: (event, { api }) => {
+          event.stopPropagation();
+          api.edit.dblclick(event, "value");
+        },
+        keydown: (event, { api }) => {
+          if (event.target === event.currentTarget) {
+            api.edit.keydown(event, "value");
+          }
+        },
+        pointerdown: (event) => event.stopPropagation(),
+      },
       state: (state: KnobState) => publicState(state),
+    }),
+    // The field the readout turns into while a value is typed.
+    "value-input": slot({
+      attrs: () => ({
+        inputmode: "decimal",
+        style: css({ font: "inherit", "text-align": "inherit" }),
+        type: "text",
+      }),
+      bind: (el, { api }) => api.edit.bindInput(el as HTMLInputElement),
+      on: {
+        focusout: (event, { api }) => {
+          api.edit.end("focus-out", event);
+        },
+        keydown: (event, { api }) => {
+          event.stopPropagation();
+          api.edit.inputKeydown(event);
+        },
+      },
     }),
   }),
   state: (options: KnobPrimitiveOptions): KnobState => {
@@ -783,6 +858,7 @@ export const knob: KnobPrimitive = definePrimitive({
       ...rest,
       draft: null,
       dragging: false,
+      editing: null,
       labelled: false,
       value: 0,
     } satisfies KnobState;

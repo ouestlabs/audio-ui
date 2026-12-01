@@ -1,7 +1,6 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
 import { cn } from "@/lib/utils";
 import { type FaderState, fader, viewOf } from "./core";
-import { editableReadout } from "./core/editable-readout";
 
 /*
  * What the fader wears in this framework: the same classes as `react.tsx`
@@ -39,6 +38,7 @@ export const faderParts = Object.freeze({
   "fader-thumb-mark":
     "bg-[color:var(--audio-accent,var(--primary))] opacity-50",
   // Beside the thumb, shown on demand while the fader is hovered, dragged or focused.
+  "fader-value-input": "w-full min-w-0 bg-transparent text-center outline-none",
   "fader-value":
     "rounded-[min(var(--radius-sm),6px)] bg-[color:var(--audio-readout,var(--foreground))] px-1.5 py-0.5 font-medium text-[10px] text-[color:var(--audio-readout-ink,var(--background))] tabular-nums leading-none shadow-sm pointer-events-none absolute z-20 whitespace-nowrap data-editable:pointer-events-auto data-editable:cursor-text group-data-[orientation=vertical]/fader:start-full group-data-[orientation=vertical]/fader:top-1/2 group-data-[orientation=vertical]/fader:ms-2 group-data-[orientation=vertical]/fader:-translate-y-1/2 group-data-[orientation=horizontal]/fader:bottom-full group-data-[orientation=horizontal]/fader:left-1/2 group-data-[orientation=horizontal]/fader:mb-2 group-data-[orientation=horizontal]/fader:-translate-x-1/2 in-data-[readout=auto]:opacity-0 in-data-[readout=auto]:transition-opacity in-data-[readout=auto]:duration-150 in-data-[readout=auto]:ease-out in-data-[readout=auto]:motion-reduce:transition-none group-hover/fader:opacity-100 group-has-focus-visible/fader:opacity-100 group-has-data-dragging/fader:opacity-100 data-editing:opacity-100",
 });
@@ -176,28 +176,28 @@ function drawValue(
     subscribe: (listener: () => void) => () => void;
   }
 ) {
-  // A readout given `editable` lays a field over the text the fader keeps drawing.
-  const editable = new Map<Element, () => void>();
-  const bindEditable = () => {
-    for (const [readout, detach] of editable) {
-      if (!(readout.isConnected && readout.hasAttribute("editable"))) {
-        detach();
-        editable.delete(readout);
-      }
-    }
-    for (const readout of el.querySelectorAll<HTMLElement>(
-      "audio-ui-fader-value[editable]"
-    )) {
-      if (!editable.has(readout)) {
-        editable.set(readout, editableReadout(readout, "fader"));
-      }
-    }
-  };
   const draw = () => {
-    bindEditable();
     const view = viewOf(instance.get() as FaderState);
+    const editing = (instance.get() as FaderState).editing !== null;
     for (const value of el.querySelectorAll("audio-ui-fader-value")) {
-      writeText(value, view.formatted);
+      const field = value.querySelector("audio-ui-fader-value-input");
+      if (editing) {
+        if (!field) {
+          const part = document.createElement("audio-ui-fader-value-input");
+          part.setAttribute("data-slot", "fader-value-input");
+          part.setAttribute("class", faderParts["fader-value-input"]);
+          const input = document.createElement("input");
+          const label = value.getAttribute("aria-label");
+          if (label) {
+            input.setAttribute("aria-label", label);
+          }
+          part.appendChild(input);
+          value.replaceChildren(part);
+        }
+      } else {
+        field?.remove();
+        writeText(value, view.formatted);
+      }
     }
   };
   draw();
@@ -216,10 +216,6 @@ function drawValue(
   const unsubscribe = instance.subscribe(draw);
   return () => {
     unsubscribe();
-    for (const detach of editable.values()) {
-      detach();
-    }
-    editable.clear();
   };
 }
 
@@ -254,4 +250,9 @@ export const parts = createParts(fader, {
   thumb: { display: "block", render: renderThumb, tag: "audio-ui-fader-thumb" },
   track: { display: "block", tag: "audio-ui-fader-track" },
   value: "audio-ui-fader-value",
+  "value-input": {
+    display: "contents",
+    tag: "audio-ui-fader-value-input",
+    target: wrappedChild("input"),
+  },
 });
