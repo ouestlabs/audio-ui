@@ -1,0 +1,96 @@
+import { z } from "zod";
+import { readWidth } from "@/lab/lib/width";
+import type { Settings } from "@/lab/types";
+
+const tabs = z.enum(["settings", "agent", "code"]);
+const panels = z.enum(["console", "journal"]);
+const modes = z.enum(["act", "query"]);
+const policies = z.enum(["allow", "ask", "refuse"]);
+
+export type Tab = z.infer<typeof tabs>;
+export type Panel = z.infer<typeof panels>;
+export type Mode = z.infer<typeof modes>;
+export type Policy = z.infer<typeof policies>;
+
+/** What the lab shows around the bench: the inspector's tab, the bottom panel, the console's method and the agent's policy. */
+export interface View {
+  mode: Mode;
+  panel: Panel;
+  policy: Policy;
+  tab: Tab;
+}
+
+/** The link: the settings that are on, the width, and the view. */
+export type LabSearch = Partial<View> & { on?: string; width?: number };
+
+/** What a link with nothing in it shows. A default is left out of the link. */
+export const defaultView: View = {
+  mode: "act",
+  panel: "console",
+  policy: "allow",
+  tab: "settings",
+};
+
+const pick = <Value>(schema: z.ZodType<Value>, value: unknown) =>
+  schema.safeParse(value).data;
+
+export const isTab = (value: unknown): value is Tab =>
+  tabs.safeParse(value).success;
+export const isPanel = (value: unknown): value is Panel =>
+  panels.safeParse(value).success;
+export const isMode = (value: unknown): value is Mode =>
+  modes.safeParse(value).success;
+export const isPolicy = (value: unknown): value is Policy =>
+  policies.safeParse(value).success;
+
+/**
+ * Reads the link, keeping only the values it knows: an unknown one reads as
+ * the default. It returns every key, since the router hands the page the raw
+ * value of a key it leaves out.
+ */
+export function readSearch(search: Record<string, unknown>): LabSearch {
+  // In the order of the link: the settings, then the view.
+  return {
+    on:
+      typeof search.on === "string" && search.on !== "" ? search.on : undefined,
+    width: readWidth(search.width) ?? undefined,
+    tab: pick(tabs, search.tab),
+    panel: pick(panels, search.panel),
+    mode: pick(modes, search.mode),
+    policy: pick(policies, search.policy),
+  };
+}
+
+export function readView({ mode, panel, policy, tab }: LabSearch): View {
+  return {
+    mode: mode ?? defaultView.mode,
+    panel: panel ?? defaultView.panel,
+    policy: policy ?? defaultView.policy,
+    tab: tab ?? defaultView.tab,
+  };
+}
+
+export function readSettings(on: string | undefined): Settings {
+  return Object.fromEntries((on?.split(",") ?? []).map((key) => [key, true]));
+}
+
+function writeSettings(settings: Settings) {
+  const enabled = Object.keys(settings).filter((key) => settings[key]);
+  return enabled.length > 0 ? enabled.join(",") : undefined;
+}
+
+/** Turns settings on or off and keeps the rest of the link. */
+export function changeSettings(
+  search: LabSearch,
+  changes: Settings
+): LabSearch {
+  return {
+    ...search,
+    on: writeSettings({ ...readSettings(search.on), ...changes }),
+  };
+}
+
+/** Turns every setting off and drops the width, keeping the view and the policy. */
+export function resetSetup(search: LabSearch): LabSearch {
+  return { ...search, on: undefined, width: undefined };
+}
