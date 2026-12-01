@@ -39,7 +39,7 @@ export function TimelineBench({ confirm, onChange, settings }: BenchProps) {
           <TimelineViewport>
             <TimelineRuler aria-label="Position" className="h-6" />
             <TimelineTrack aria-label="Drums" track="drums">
-              <TimelineLane className="h-14">
+              <TimelineLane className="h-14 flex-1">
                 <TimelinePlayhead />
                 <TimelineClip aria-label="Kick loop" clip="kick" value={CLIP} />
               </TimelineLane>
