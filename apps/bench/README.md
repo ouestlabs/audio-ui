@@ -23,7 +23,7 @@ bun run registry:local knob fader   # installs items from this checkout's regist
 | `src/lab/experiments/`       | One folder per component                                                                       |
 | `src/components/ui/`         | ui-lab's components, pure ui-sdk, restyled by the tokens of `styles/globals.css`               |
 | `src/components/audio-ui/`   | What the registry installs: the components on the bench                                        |
-| `src/models/`                | The models, proven here before the registry ([ADR 0002](../../docs/adr/0002-models-spaces-gestures.md)): the Parameter, one agent for models and page, the React and custom element bindings |
+| `src/models/`                | The models, proven here before the registry ([ADR 0002](../../docs/adr/0002-models-spaces-gestures.md)): Parameter, Trigger, Transport, Sequence, Signal (a folder each, with its test), the history, one agent for models and page, the React and custom element bindings |
 
 `components/ui` follows ui-lab's list, also where audio/ui's own base has nothing yet. The registry's items import some ui components by shadcn's names: `context-menu`, `dropdown-menu` and `toggle-group` are those names over ui-lab's parts, and `input-group` is the registry's. `registry:local` puts the bench's ui components and its ui-sdk versions back after an install, and drops the ui components nothing imports.
 

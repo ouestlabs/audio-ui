@@ -1,6 +1,6 @@
 # Primitives are models, spaces and gestures
 
-Status: accepted, 2026-12-01; the Parameter is proven on the bench (`apps/bench/src/models`). Builds on [0001](0001-primitives-on-the-ui-sdk-kernel.md), which keeps the kernel and changes what a primitive is.
+Status: accepted, 2026-12-01; the five models are proven on the bench (`apps/bench/src/models`, one folder each with its test), in React and custom elements. Builds on [0001](0001-primitives-on-the-ui-sdk-kernel.md), which keeps the kernel and changes what a primitive is.
 
 ## Context
 
@@ -89,8 +89,20 @@ What is ours to fix when a primitive moves to the registry: the Fader takes no s
 - Undo of a model is ours, not `createHistory`'s, until ui-sdk can register a model.
 - Each widget gets smaller, and the agent surface is the same in every framework, since it is not in the views.
 
+## Proven on the bench
+
+| Model     | Views bound                                  | What an agent does                                               |
+| --------- | -------------------------------------------- | ---------------------------------------------------------------- |
+| Parameter | Knob, Fader (`travel`), field                | `set("2 kHz")`, `reset`, `nudge`                                 |
+| Trigger   | Piano, Pad                                   | `playNote("E4", 0.8, 0.5)`, `press`, `release`; notes named by audio.js's `@audio/note` |
+| Transport | play button, loop toggle, position, tempo field | `play`, `stop`, `seek("5.1")`, `loop("1.1", "5.1")`, `tempo("128 BPM")`; the position read per frame by `watchPosition` |
+| Sequence  | Sequencer                                    | `add`, `move`, `resize`, `remove`, `set`, `select`, in bars, note values and lane names, each a batch of edits |
+| Signal    | Meter, from its source                       | reads levels, a pitch or a spectrum in its units; no action      |
+
+`createModelHistory` undoes the models by commit (a whole drag, a batch of steps) and takes back one source (`undoSource("agent")`), on `createUndoStack`.
+
 ## Open
 
-- Undo by source and by gesture, on `createUndoStack`, then the four other models: Trigger, Transport, Sequence (steps first, then notes, then clips), Signal.
-- Whether a Signal is sampled by the model or by the engine's source (`createSource`).
+- The other views of a Sequence: notes in the PianoRoll, points in the Envelope, clips in the Timeline; and the spaces (Axis, Plane) drawn out of them.
 - Vue, Svelte and Solid bindings, and the bench's custom elements styled like the React views.
+- Whether a Signal is sampled by the model or by the engine's source (`createSource`).
