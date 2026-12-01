@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Meter } from "@/components/audio-ui/meter";
 import type { MeterFrame } from "@/components/audio-ui/meter/core";
+import { Meter } from "@/components/audio-ui/meter/react";
 import { createSource } from "@/components/audio-ui/source";
 import { getAgent } from "@/lab/agent/bridge";
 import type { BenchProps } from "@/lab/types";
@@ -24,7 +24,11 @@ function WebViews({ master }: { master: Signal<MeterFrame> }) {
     import("@/lab/experiments/signal/signal.web").then(
       ({ mountSignalElements }) => {
         if (!(gone || !into.current)) {
-          ({ remove } = mountSignalElements(into.current, master));
+          ({ remove } = mountSignalElements(into.current, master, {
+            marks: MARKS,
+            max: RANGE.max,
+            min: RANGE.min,
+          }));
         }
       }
     );
@@ -33,7 +37,7 @@ function WebViews({ master }: { master: Signal<MeterFrame> }) {
       remove?.();
     };
   }, [master]);
-  return <div ref={into} />;
+  return <div className="h-48" data-agent-hidden ref={into} />;
 }
 
 /**

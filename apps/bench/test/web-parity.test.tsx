@@ -87,10 +87,7 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   },
   Parameter: { onlyReact: [], onlyWeb: [] },
   Sequence: { onlyReact: [], onlyWeb: [] },
-  Signal: {
-    onlyReact: ["meter-mark", "meter-mark-label", "meter-mark-tick"],
-    onlyWeb: ["meter-track", "meter-value"],
-  },
+  Signal: { onlyReact: [], onlyWeb: [] },
   Transport: { onlyReact: [], onlyWeb: [] },
   Trigger: { onlyReact: [], onlyWeb: [] },
   XY: { onlyReact: [], onlyWeb: [] },

@@ -47,7 +47,7 @@ meter.marks = marks;
     />
   );`;
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { Meter } from "@/components/audio-ui/meter";
+import { Meter } from "@/components/audio-ui/meter/react";
 import { createSource } from "@/components/audio-ui/source";
 import { createModelAgent } from "@/models/agent";
 import { createValueAxis } from "@/models/plane";
