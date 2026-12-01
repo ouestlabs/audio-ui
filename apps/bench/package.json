@@ -55,6 +55,7 @@
     "@tanstack/react-start": "catalog:",
     "@ui-sdk/core": "0.1.0-beta.23",
     "@ui-sdk/react": "0.1.0-beta.23",
+    "@ui-sdk/web": "0.1.0-beta.23",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "react": "catalog:",

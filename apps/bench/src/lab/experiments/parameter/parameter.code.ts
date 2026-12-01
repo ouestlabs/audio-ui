@@ -22,6 +22,34 @@ cutoff.guard((value, details) => {
       <ParameterField {...field} />
     </>
   );`;
+  if (settings.web && !settings.offscreen) {
+    return `import "@/components/audio-ui/fader/web";
+import "@/components/audio-ui/knob/web";
+import "@ui-sdk/web/number-input";
+import { createAgent } from "@ui-sdk/web/agent";
+import { createModelAgent } from "@/models/agent";
+import { createParameter } from "@/models/parameter";
+import { bindParameter } from "@/models/web";
+
+const cutoff = createParameter({
+  default: 1000,
+  id: "cutoff",
+  label: "Cutoff",
+  max: 20_000,
+  min: 20,
+  scale: "log",
+  unit: "Hz",
+}${confirm});
+${guard}
+const agent = createModelAgent({ page: createAgent() });
+agent.register(cutoff);
+
+// <audio-ui-knob>, <audio-ui-fader> and <ui-number-input> are on the page.
+bindParameter(document.querySelector("audio-ui-knob"), cutoff);
+bindParameter(document.querySelector("audio-ui-fader"), cutoff, "travel");
+bindParameter(document.querySelector("ui-number-input"), cutoff, "field");
+`;
+  }
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { Fader } from "@/components/audio-ui/fader";
 import { Knob } from "@/components/audio-ui/knob";

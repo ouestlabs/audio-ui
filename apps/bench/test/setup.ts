@@ -27,6 +27,20 @@ globalThis.ResizeObserver ??= class {
   observe = doNothing;
   unobserve = doNothing;
 };
+// happy-dom has no form-associated custom elements, which ui-sdk's web fields are.
+HTMLElement.prototype.attachInternals ??= function attachInternals() {
+  return {
+    checkValidity: () => true,
+    form: null,
+    labels: [],
+    reportValidity: () => true,
+    setFormValue: doNothing,
+    setValidity: doNothing,
+    validationMessage: "",
+    validity: {},
+    willValidate: false,
+  } as unknown as ElementInternals;
+};
 document.head.append(
   Object.assign(document.createElement("style"), {
     textContent: "[popover] { display: block !important }",

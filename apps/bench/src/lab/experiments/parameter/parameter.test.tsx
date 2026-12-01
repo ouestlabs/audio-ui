@@ -130,6 +130,24 @@ describe("Parameter, as an agent sees it", () => {
   });
 });
 
+describe("Parameter, as custom elements on the bench", () => {
+  it("the agent sets Cutoff to 2 kHz, and the elements follow", async () => {
+    bench({ web: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const knob = document.querySelector("audio-ui-knob");
+    expect(knob).not.toBeNull();
+    await act(async () => {
+      await getAgent().act(toTwoKilohertz);
+    });
+    expect(knob?.querySelector("input")?.value).toBe("2000");
+    expect(document.querySelector("audio-ui-fader-value")?.textContent).toBe(
+      "2 kHz"
+    );
+  });
+});
+
 describe("Parameter, as a person uses it", () => {
   it("a key on the knob moves every view, as the keyboard", () => {
     const sources: string[] = [];
@@ -152,6 +170,9 @@ describe("the Parameter's code", () => {
   it("follows the settings", () => {
     expect(parameter.code({})).toContain("<Knob {...control} />");
     expect(parameter.code({ offscreen: true })).toContain("return null;");
+    expect(parameter.code({ web: true })).toContain(
+      'bindParameter(document.querySelector("audio-ui-fader"), cutoff, "travel");'
+    );
     expect(parameter.code({ confirm: true })).toContain(
       '{ confirm: "Sets the cutoff" }'
     );

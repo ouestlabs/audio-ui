@@ -25,6 +25,27 @@ function Views({ cutoff }: { cutoff: Parameter }) {
   );
 }
 
+/** The same three views as custom elements, made in the browser only. */
+function WebViews({ cutoff }: { cutoff: Parameter }) {
+  const into = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let remove: (() => void) | undefined;
+    let gone = false;
+    import("@/lab/experiments/parameter/parameter.web").then(
+      ({ mountParameterElements }) => {
+        if (!(gone || !into.current)) {
+          remove = mountParameterElements(into.current, cutoff).remove;
+        }
+      }
+    );
+    return () => {
+      gone = true;
+      remove?.();
+    };
+  }, [cutoff]);
+  return <div ref={into} />;
+}
+
 /**
  * One parameter, the cutoff, shown three ways, and the last change the app
  * committed. The agent reaches the parameter, not its views, so it can set it
@@ -63,9 +84,11 @@ export function ParameterBench({ confirm, onChange, settings }: BenchProps) {
         <p className="text-muted-foreground text-sm">
           No view: the cutoff is still there for the agent.
         </p>
-      ) : (
-        <Views cutoff={cutoff} />
-      )}
+      ) : null}
+      {!settings.offscreen && settings.web ? (
+        <WebViews cutoff={cutoff} />
+      ) : null}
+      {settings.offscreen || settings.web ? null : <Views cutoff={cutoff} />}
       <Result label="Last change" value={told} />
     </div>
   );

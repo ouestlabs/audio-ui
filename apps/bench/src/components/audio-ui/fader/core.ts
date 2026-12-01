@@ -6,8 +6,9 @@ import {
 } from "@ui-sdk/core";
 import {
   clamp,
+  formatNumber,
   fractionOf,
-  numberFormatter,
+  type NumberFormat,
   scrubTo,
   stepBy,
   stepFromKey,
@@ -44,7 +45,7 @@ export interface FaderPrimitiveOptions {
   defaultValue?: number;
   disabled?: boolean;
   /** How the value is written, e.g. `{ maximumFractionDigits: 1 }`. */
-  format?: Intl.NumberFormatOptions;
+  format?: NumberFormat;
   /** Step for Page Up, Page Down and Shift with the arrow keys. @default 10 */
   largeStep?: number;
   locale?: Intl.LocalesArgument;
@@ -71,7 +72,7 @@ export interface FaderState {
   /** Where a drag has taken the value, held until release so a controlled value that lags cannot pull the thumb back. */
   draft: number | null;
   dragging: boolean;
-  format: Intl.NumberFormatOptions | undefined;
+  format: NumberFormat | undefined;
   /** Whether a label part names the fader. */
   labelled: boolean;
   largeStep: number;
@@ -143,10 +144,11 @@ export function viewOf(state: FaderState): FaderSnapshot {
       from: shareOf(state, Math.min(anchor, value)),
       to: shareOf(state, Math.max(anchor, value)),
     },
-    formatted: numberFormatter(
+    formatted: formatNumber(
+      value,
       state.locale as string | undefined,
       state.format
-    ).format(value),
+    ),
     largeStep: state.largeStep,
     max: state.max,
     min: state.min,

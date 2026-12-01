@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { parameterCode } from "@/lab/experiments/parameter/parameter.code";
 import type { Experiment } from "@/lab/types";
 
-const working = { offscreen: false };
+const working = { offscreen: false, web: false };
 
 export const parameter: Experiment = {
   Bench: lazy(async () => {
@@ -13,6 +13,12 @@ export const parameter: Experiment = {
   code: parameterCode,
   confirm: "Sets the cutoff",
   controls: [
+    {
+      description:
+        "The same views as custom elements: the knob, the fader and ui-sdk's number input.",
+      key: "web",
+      label: "web components",
+    },
     {
       description: "The views leave the page; the parameter stays.",
       key: "offscreen",

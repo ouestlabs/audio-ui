@@ -1,0 +1,93 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { CUTOFF } from "@/lab/experiments/parameter/parameter.model";
+import { mountParameterElements } from "@/lab/experiments/parameter/parameter.web";
+import { createModelAgent } from "@/models/agent";
+import type { ModelChange } from "@/models/model";
+import { createParameter, type Parameter } from "@/models/parameter";
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+let page: HTMLElement | undefined;
+afterEach(() => {
+  page?.remove();
+});
+
+/** The three elements on a page, bound to `cutoff`. */
+async function mount(cutoff: Parameter) {
+  page = document.createElement("div");
+  document.body.append(page);
+  const { elements, remove } = mountParameterElements(page, cutoff);
+  await settle();
+  return {
+    element: (name: keyof typeof elements) => elements[name],
+    shown: () => [
+      elements.knob.querySelector("input")?.value,
+      elements.fader.querySelector("audio-ui-fader-value")?.textContent,
+      elements.field.querySelector("input")?.value,
+    ],
+    unbind: remove,
+  };
+}
+
+const toTwoKilohertz = {
+  steps: [{ action: "set", args: ["2 kHz"], ref: "Cutoff" }],
+};
+
+describe("Parameter in custom elements", () => {
+  it("shows the parameter in a knob, a fader and a ui-sdk number input", async () => {
+    const { shown } = await mount(createParameter(CUTOFF, { locale: "en" }));
+    expect(shown()).toStrictEqual(["1000", "1 kHz", "1000"]);
+  });
+
+  it("the agent sets Cutoff to 2 kHz, and every element follows", async () => {
+    const cutoff = createParameter(CUTOFF, { locale: "en" });
+    const agent = createModelAgent();
+    agent.register(cutoff);
+    const { shown } = await mount(cutoff);
+    expect((await agent.act(toTwoKilohertz)).ok).toBe(true);
+    await settle();
+    expect(shown()).toStrictEqual(["2000", "2 kHz", "2000"]);
+  });
+
+  it("a key on the knob changes the parameter, as the keyboard, in one commit", async () => {
+    const cutoff = createParameter(CUTOFF, { locale: "en" });
+    const commits: ModelChange[] = [];
+    cutoff.subscribe(
+      (change) => change.type === "commit" && commits.push(change)
+    );
+    const { element, shown } = await mount(cutoff);
+    const input = element("knob").querySelector("input");
+    input?.focus();
+    input?.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
+    );
+    await settle();
+    expect(cutoff.get()).toBeGreaterThan(1000);
+    expect(commits.map((change) => change.source)).toStrictEqual(["keyboard"]);
+    expect(shown()[2]).toBe(String(cutoff.get()));
+  });
+
+  it("the guard's refusal keeps every element at the value", async () => {
+    const cutoff = createParameter(CUTOFF, { locale: "en" });
+    cutoff.guard((_, details) => details.cancel());
+    const { element, shown } = await mount(cutoff);
+    const input = element("knob").querySelector("input");
+    input?.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
+    );
+    await settle();
+    expect(cutoff.get()).toBe(1000);
+    expect(shown()).toStrictEqual(["1000", "1 kHz", "1000"]);
+  });
+
+  it("the agent sets it with the elements gone, and new ones show it", async () => {
+    const cutoff = createParameter(CUTOFF, { locale: "en" });
+    const agent = createModelAgent();
+    agent.register(cutoff);
+    const first = await mount(cutoff);
+    first.unbind();
+    expect((await agent.act(toTwoKilohertz)).ok).toBe(true);
+    const second = await mount(cutoff);
+    expect(second.shown()).toStrictEqual(["2000", "2 kHz", "2000"]);
+  });
+});
