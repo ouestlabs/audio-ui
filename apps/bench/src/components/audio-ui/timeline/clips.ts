@@ -4,12 +4,7 @@ import {
   type PrimitiveContext,
   type SlotDefinition,
 } from "@ui-sdk/core";
-import {
-  createChangeEventDetails,
-  flag,
-  sourceOf,
-  VISUALLY_HIDDEN,
-} from "../primitive";
+import { createChangeEventDetails, flag, sourceOf } from "../primitive";
 import { type ClipValue, clipEnd, type FadeShape, fadeGain } from "./clip";
 import {
   type ClipChangeEventDetails,
@@ -25,6 +20,21 @@ import type {
   TimelineState,
 } from "./core";
 import { laneOf, placedOver, UNIT_PROPERTY, unitLength } from "./layout";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The clips of the timeline: a stretch of a source laid on a lane. A clip is
@@ -391,7 +401,7 @@ export function clipSlots(slot: any) {
           max: String(max),
           min: String(min),
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(current),
         };
@@ -700,7 +710,7 @@ export function clipSlots(slot: any) {
           max: String(Math.max(0, state.duration - value.length)),
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(value.start),
         };

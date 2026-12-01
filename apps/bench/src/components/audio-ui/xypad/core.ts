@@ -17,8 +17,22 @@ import {
   definePrimitive,
   flag,
   formatPair,
-  VISUALLY_HIDDEN,
 } from "../primitive";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /** A point on the pad, in the units of each axis. */
 export interface XYPadPoint {
@@ -523,7 +537,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
             name:
               state.name === undefined ? undefined : `${state.name}.${axis}`,
             step: String(step),
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             // Only the X input is in the tab order: its keys move both axes.
             tabindex: axis === "x" ? undefined : "-1",
             type: "range",

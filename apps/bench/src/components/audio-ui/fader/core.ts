@@ -20,8 +20,22 @@ import {
   definePrimitive,
   flag,
   measuredBox,
-  VISUALLY_HIDDEN,
 } from "../primitive";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /** The readout a reader types a value into, for the adapters that draw their own: React writes its field itself. */
 export { editableReadout } from "../primitive";
@@ -559,9 +573,7 @@ export const fader: FaderPrimitive = definePrimitive({
           name: state.name,
           step: String(state.step),
           style: css({
-            ...VISUALLY_HIDDEN,
-            height: "100%",
-            width: "100%",
+            ...hiddenInput,
             ...(state.orientation === "vertical"
               ? { "writing-mode": "vertical-lr" }
               : {}),

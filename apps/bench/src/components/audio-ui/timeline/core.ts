@@ -15,7 +15,6 @@ import {
   type Source,
   type Store,
   sourceOf,
-  VISUALLY_HIDDEN,
 } from "../primitive";
 import type { ClipValue } from "./clip";
 import {
@@ -65,6 +64,21 @@ import {
   type TrackController,
 } from "./track-controller";
 import { createWheelZoom } from "./wheel-zoom";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The timeline, over its controllers, beside it (`position.ts`,
@@ -1024,7 +1038,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           max: String(state.duration),
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(api.position.get()),
         }),
@@ -1148,7 +1162,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             max: String(given?.maxHeight ?? 480),
             min: String(given?.minHeight ?? 32),
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             type: "range",
             value: String(given?.height ?? given?.minHeight ?? 32),
           };

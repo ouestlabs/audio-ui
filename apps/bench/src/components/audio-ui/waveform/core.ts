@@ -22,13 +22,27 @@ import {
   type Source,
   type Store,
   sourceOf,
-  VISUALLY_HIDDEN,
 } from "../primitive";
 import { isAudible } from "./levels";
 import type { WaveformIdle } from "./levels-engine";
 import { attachWaveformBars } from "./paint-bars";
 import { attachWaveformCanvas } from "./paint-canvas";
 import type { WaveformPeaks } from "./peaks";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 export type { WaveformIdle } from "./levels-engine";
 export type { WaveformPeaks } from "./peaks";
@@ -973,7 +987,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
             max: String(max),
             min: String(min),
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             type: "range",
             value: String(current),
           };
@@ -1197,7 +1211,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
             min: String(state.range[0]),
             name: state.name,
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             type: "range",
             value: String(viewOf(state).value),
           };

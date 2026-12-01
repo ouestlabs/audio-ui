@@ -4,7 +4,7 @@ import {
   type PrimitiveContext,
   type SlotDefinition,
 } from "@ui-sdk/core";
-import { flag, sourceOf, VISUALLY_HIDDEN } from "../primitive";
+import { flag, sourceOf } from "../primitive";
 import type {
   DescribePosition,
   TimelineApi,
@@ -16,6 +16,21 @@ import {
   createRangeController,
   type RangeController,
 } from "./range-controller";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The ranges of the timeline: a stretch laid over a lane, such as a loop or a
@@ -298,7 +313,7 @@ export function rangeSlots(slot: any) {
           max: String(max),
           min: String(min),
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(current),
         };
@@ -434,7 +449,7 @@ export function rangeSlots(slot: any) {
           max: String(Math.max(0, state.duration - (end - start))),
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(start),
         };

@@ -8,7 +8,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive, flag, sourceOf, VISUALLY_HIDDEN } from "../primitive";
+import { definePrimitive, flag, sourceOf } from "../primitive";
 import {
   createPianoRollController,
   type PianoRollBand,
@@ -23,6 +23,21 @@ import {
   spatialOrder,
 } from "./edits";
 import type { RollScale, Rows } from "./rows";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 export type { Note, NoteId, NoteLevel } from "./edits";
 export type { RollScale } from "./rows";
@@ -1025,7 +1040,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             max: "1",
             min: "0",
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             type: "range",
             value: String(value),
           };

@@ -1,5 +1,5 @@
 import { css, type SlotDefinition } from "@ui-sdk/core";
-import { flag, VISUALLY_HIDDEN } from "../primitive";
+import { flag } from "../primitive";
 import type {
   DescribePosition,
   TimelineApi,
@@ -13,6 +13,21 @@ import {
   thumbOf,
   visibleRange,
 } from "./navigator-controller";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The navigator: a bar with the stretch the viewport shows inside it, which a
@@ -208,7 +223,7 @@ export function navigatorSlots(slot: any) {
           max: String(kind === "start" ? range[1] : duration),
           min: String(kind === "start" ? 0 : range[0]),
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(current),
         };
@@ -330,7 +345,7 @@ export function navigatorSlots(slot: any) {
           max: String(Math.max(0, duration - (range[1] - range[0]))),
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(range[0]),
         };

@@ -17,8 +17,22 @@ import {
   definePrimitive,
   flag,
   sourceOf,
-  VISUALLY_HIDDEN,
 } from "../primitive";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The plot: a surface with two axes (a range and a scale each, linear or
@@ -987,7 +1001,7 @@ export const plot: PlotPrimitive = definePrimitive({
             max: "1",
             min: "0",
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             // Only the first input is in the tab order.
             tabindex: along === "x" || view.axis === "y" ? undefined : "-1",
             type: "range",

@@ -21,8 +21,22 @@ import {
   createReporter,
   definePrimitive,
   flag,
-  VISUALLY_HIDDEN,
 } from "../primitive";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /** How a drag turns a knob: up and down, around its centre, or by the turns of the pointer. */
 export type KnobDragMode = "circular" | "revolution" | "vertical";
@@ -650,7 +664,7 @@ export const knob: KnobPrimitive = definePrimitive({
           min: String(state.min),
           name: state.name,
           step: String(state.step),
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(view.value),
         };

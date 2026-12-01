@@ -28,19 +28,6 @@ export interface CommitDetails {
   reason: string;
 }
 
-/** How a native input is hidden while it keeps the focus, the keys and the name. */
-export const VISUALLY_HIDDEN = {
-  border: "0",
-  "clip-path": "inset(50%)",
-  height: "1px",
-  margin: "-1px",
-  overflow: "hidden",
-  padding: "0",
-  position: "absolute",
-  "white-space": "nowrap",
-  width: "1px",
-};
-
 /**
  * How a change came about, when its event says. The kernel reads it from
  * input it tracks, so the first interaction would report "programmatic"
