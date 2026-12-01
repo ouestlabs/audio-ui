@@ -2,6 +2,7 @@
 export const keywords: Record<string, string[]> = {
   ducker: ["sidechain", "compressor", "pump", "dynamics", "ducking"],
   fader: ["slider", "volume", "channel strip", "level", "gain"],
+  meter: ["level", "peak", "vu", "loudness", "db"],
   pad: ["drum pad", "trigger", "drum", "finger drumming", "sample pad"],
   knob: ["dial", "rotary", "pot", "potentiometer", "encoder"],
   sequencer: ["step sequencer", "pattern", "grid", "drum machine", "beats"],
