@@ -104,4 +104,18 @@ describe("the plane", () => {
     expect(automation.pointAt(0, 0).y).toBe(20_000);
     expect(automation.placeOf({ beat: 0, y: 20 }).y).toBe(100);
   });
+
+  it("draws a grid line at each preferred frequency of a log range, the decades major", () => {
+    const cutoff = createValueAxis({
+      max: 20_000,
+      min: 20,
+      scale: "log",
+      unit: "Hz",
+    });
+    const lines = cutoff.lines();
+    expect(lines.length).toBe(10);
+    expect(lines.filter((line) => line.major).length).toBe(3);
+    expect(lines.at(0)?.position).toBe(0);
+    expect(lines.at(-1)?.position).toBe(1);
+  });
 });

@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Envelope } from "@/components/audio-ui/envelope/react";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -65,7 +72,7 @@ function Layout({
         ))}
       </div>
       <div className="w-80">
-        {plot(gridBackground(values.ticks(height), AUTOMATION.length / 4))}
+        {plot(gridBackground(values.lines(), AUTOMATION.length / 4))}
       </div>
     </div>
   );
@@ -74,7 +81,13 @@ function Layout({
 /** The automation in an envelope, its graduations beside it. */
 function Views({ sequence }: { sequence: Sequence }) {
   const { envelope } = useSequence(sequence);
-  return <Layout plot={(grid) => <Envelope {...envelope} grid={grid} />} />;
+  const plot = useCallback(
+    (grid: ReturnType<typeof gridBackground>) => (
+      <Envelope {...envelope} grid={grid} />
+    ),
+    [envelope]
+  );
+  return <Layout plot={plot} />;
 }
 
 /** The automation as `audio-ui-envelope`, made in the browser only, in the same layout as the React one. */
@@ -120,9 +133,13 @@ function WebPlot({
 }
 
 function WebViews({ sequence }: { sequence: Sequence }) {
-  return (
-    <Layout plot={(grid) => <WebPlot grid={grid} sequence={sequence} />} />
+  const plot = useCallback(
+    (grid: ReturnType<typeof gridBackground>) => (
+      <WebPlot grid={grid} sequence={sequence} />
+    ),
+    [sequence]
   );
+  return <Layout plot={plot} />;
 }
 
 /**

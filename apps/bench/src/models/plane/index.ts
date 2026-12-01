@@ -97,6 +97,12 @@ export function createPitchAxis(options: {
 }
 
 /** One graduation of a value axis: its value, its text, and its place from 0 at the bottom to 1 at the top. */
+/** A line of a plot's grid: where it sits from 0 at the bottom to 1 at the top, and whether it is a major one, a decade. */
+export interface GridLine {
+  major: boolean;
+  position: number;
+}
+
 export interface Tick {
   label: string;
   position: number;
@@ -110,6 +116,12 @@ export interface Tick {
  */
 export interface ValueAxis {
   readonly kind: "value";
+  /**
+   * Every line of the grid, whether or not it has a label: on a log scale the
+   * preferred frequencies of ISO 266 (1, 2 and 5 of each decade), the decades
+   * `major`; on a linear one the same steps as the graduations.
+   */
+  lines: () => readonly GridLine[];
   /** From 0 at the bottom to 1 at the top. */
   positionOf: (value: number) => number;
   /** The graduations that fit `height` px, keeping at least `spacing` px between two: the round ones first, and always both ends of the range. */
@@ -187,6 +199,11 @@ export function createValueAxis(
   }));
   return {
     kind: "value",
+    lines: () =>
+      all.map((tick) => ({
+        major: parameter.scale !== "log" || roundness(tick.value) === 3,
+        position: tick.position,
+      })),
     positionOf: (value) => positionOf(descriptor, value),
     ticks: (height = Number.POSITIVE_INFINITY, spacing = 18) => {
       const kept: Tick[] = [];
@@ -259,7 +276,10 @@ export function createPlane(options: {
 export type Plane = ReturnType<typeof createPlane>;
 
 /** A grid line's color: the foreground, faint. */
-const GRID_COLOR = "color-mix(in oklab, var(--foreground) 9%, transparent)";
+const GRID_COLOR = "color-mix(in oklab, var(--foreground) 14%, transparent)";
+/** A minor line, between the decades: fainter. */
+const MINOR_GRID_COLOR =
+  "color-mix(in oklab, var(--foreground) 6%, transparent)";
 
 /**
  * A plane's grid as a CSS background over its plot: a line across at each
@@ -268,12 +288,13 @@ const GRID_COLOR = "color-mix(in oklab, var(--foreground) 9%, transparent)";
  * stays clear. Plain CSS, for any framework's view.
  */
 export function gridBackground(
-  ticks: readonly Pick<Tick, "position">[],
+  lines: readonly (Pick<GridLine, "position"> & { major?: boolean })[],
   columns: number
 ) {
-  const across = ticks.map((tick) => {
-    const at = `${(1 - tick.position) * 100}%`;
-    return `linear-gradient(to bottom, transparent calc(${at} - 0.5px), ${GRID_COLOR} calc(${at} - 0.5px), ${GRID_COLOR} calc(${at} + 0.5px), transparent calc(${at} + 0.5px))`;
+  const across = lines.map((line) => {
+    const at = `${(1 - line.position) * 100}%`;
+    const color = line.major === false ? MINOR_GRID_COLOR : GRID_COLOR;
+    return `linear-gradient(to bottom, transparent calc(${at} - 0.5px), ${color} calc(${at} - 0.5px), ${color} calc(${at} + 0.5px), transparent calc(${at} + 0.5px))`;
   });
   const up = `repeating-linear-gradient(to right, ${GRID_COLOR} 0 1px, transparent 1px calc(100% / ${columns}))`;
   // The plot is closed: a line on each of its four edges, so the grid reads as a whole.
