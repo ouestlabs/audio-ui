@@ -52,7 +52,7 @@ function Views({ transport }: { transport: Transport }) {
         Loop
       </Toggle>
       <Position transport={transport} />
-      <div className="w-36" data-agent-hidden>
+      <div className="w-44" data-agent-hidden>
         <ParameterField {...field} />
       </div>
     </div>
