@@ -99,7 +99,11 @@ export function LabProvider({
   const { on } = search;
   // The framework is a choice for the whole bench, which an experiment reads as a flag of its settings.
   const settings = useMemo(
-    () => ({ ...readSettings(on), web: framework === "web" }),
+    () => ({
+      ...readSettings(on),
+      vue: framework === "vue",
+      web: framework === "web",
+    }),
     [on, framework]
   );
   const savedWidth = search.width ?? null;

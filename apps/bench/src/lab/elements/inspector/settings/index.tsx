@@ -33,6 +33,7 @@ const POLICIES: { label: string; value: Policy }[] = [
 /** The frameworks the components are drawn in. */
 const FRAMEWORKS: { label: string; value: Framework }[] = [
   { label: "React", value: "react" },
+  { label: "Vue", value: "vue" },
   { label: "Web", value: "web" },
 ];
 

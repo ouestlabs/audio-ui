@@ -2,7 +2,7 @@ import { z } from "zod";
 import { readWidth } from "@/lab/lib/width";
 import type { Settings } from "@/lab/types";
 
-const frameworks = z.enum(["react", "web"]);
+const frameworks = z.enum(["react", "vue", "web"]);
 const tabs = z.enum(["settings", "agent", "code"]);
 const panels = z.enum(["console", "journal"]);
 const modes = z.enum(["act", "query"]);

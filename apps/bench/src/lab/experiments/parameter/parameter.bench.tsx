@@ -27,6 +27,27 @@ function Views({ cutoff }: { cutoff: Parameter }) {
   );
 }
 
+/** The knob in Vue, made in the browser only. */
+function VueViews({ cutoff }: { cutoff: Parameter }) {
+  const into = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let remove: (() => void) | undefined;
+    let gone = false;
+    import("@/lab/experiments/parameter/parameter.vue").then(
+      ({ mountParameterVue }) => {
+        if (!(gone || !into.current)) {
+          ({ remove } = mountParameterVue(into.current, cutoff));
+        }
+      }
+    );
+    return () => {
+      gone = true;
+      remove?.();
+    };
+  }, [cutoff]);
+  return <div ref={into} />;
+}
+
 /** The same three views as custom elements, made in the browser only. */
 function WebViews({ cutoff }: { cutoff: Parameter }) {
   const into = useRef<HTMLDivElement>(null);
@@ -95,7 +116,12 @@ export function ParameterBench({ confirm, onChange, settings }: BenchProps) {
       {!settings.offscreen && settings.web ? (
         <WebViews cutoff={cutoff} />
       ) : null}
-      {settings.offscreen || settings.web ? null : <Views cutoff={cutoff} />}
+      {!settings.offscreen && settings.vue ? (
+        <VueViews cutoff={cutoff} />
+      ) : null}
+      {settings.offscreen || settings.web || settings.vue ? null : (
+        <Views cutoff={cutoff} />
+      )}
       <HistoryButtons history={history} />
       <Result label="Last change" value={told} />
     </div>
