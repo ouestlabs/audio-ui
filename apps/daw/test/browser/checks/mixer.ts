@@ -778,6 +778,10 @@ export const checks: Checks = {
         "the group's lane does not show its track's clip"
       );
       await showMixer(page);
+      // The track's name keeps the focus, and Space on a focused button presses it, not play.
+      await page.evaluate(() =>
+        (document.activeElement as HTMLElement)?.blur()
+      );
       await page.keyboard.press("Home");
       await page.keyboard.press("Space");
       const level = await loudest(page, 1500);
