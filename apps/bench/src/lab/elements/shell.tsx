@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { Sidebar, SidebarInset, SidebarProvider } from "@/components/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/sidebar";
 import {
   Resizable,
   ResizableHandle,
@@ -10,6 +10,7 @@ import { BenchView } from "@/lab/elements/bench";
 import { Console } from "@/lab/elements/console";
 import { Explorer } from "@/lab/elements/explorer";
 import { LabHeader } from "@/lab/elements/header";
+import { Inspector } from "@/lab/elements/inspector";
 import {
   layoutStorage,
   readSavedLayout,
@@ -64,7 +65,7 @@ export function LabShell() {
           </ResizablePanel>
         </Resizable>
       </SidebarInset>
-      <Sidebar data-agent-hidden side="right" title="Inspector" />
+      <Inspector />
     </SidebarProvider>
   );
 }
