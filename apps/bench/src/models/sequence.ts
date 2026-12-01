@@ -556,3 +556,64 @@ export function createSequence(
     },
   };
 }
+
+/** A step sequence as a step grid takes it: a row per lane, a cell per step. */
+export interface StepGrid {
+  pattern: boolean[][];
+  rows: string[];
+  velocities: number[][];
+}
+
+/** Each lane's step at `index`, from the items: the grid a Sequencer shows. */
+export function stepGridOf(sequence: Sequence): StepGrid {
+  const { lanes = [], length, step } = sequence.spec;
+  const steps = Math.round(length / step);
+  const pattern = lanes.map(() => Array<boolean>(steps).fill(false));
+  const velocities = lanes.map(() => Array<number>(steps).fill(0.8));
+  for (const item of sequence.get()) {
+    const row = lanes.findIndex((lane) => lane.id === item.lane);
+    const at = Math.round(item.start / step);
+    if (row >= 0 && at < steps) {
+      (pattern[row] as boolean[])[at] = true;
+      (velocities[row] as number[])[at] = item.velocity ?? 0.8;
+    }
+  }
+  return { pattern, rows: lanes.map((lane) => lane.label), velocities };
+}
+
+/** The edits that take the sequence to `pattern`: a step on is an item, a step off none. */
+export function stepEdits(
+  sequence: Sequence,
+  pattern: readonly (readonly boolean[])[],
+  velocities?: readonly (readonly number[])[]
+): Edit[] {
+  const { lanes = [], step } = sequence.spec;
+  const edits: Edit[] = [];
+  const items = sequence.get();
+  lanes.forEach((lane, row) => {
+    (pattern[row] ?? []).forEach((on, at) => {
+      const start = at * step;
+      const item = items.find(
+        (each) =>
+          each.lane === lane.id && Math.abs(each.start - start) < 1e-9
+      );
+      const velocity = velocities?.[row]?.[at];
+      if (on && !item) {
+        edits.push({
+          item: { lane: lane.id, length: step, start, velocity: velocity ?? 0.8 },
+          type: "add",
+        });
+      } else if (!on && item) {
+        edits.push({ id: item.id, type: "remove" });
+      } else if (
+        on &&
+        item &&
+        velocity !== undefined &&
+        velocity !== item.velocity
+      ) {
+        edits.push({ fields: { velocity }, id: item.id, type: "set" });
+      }
+    });
+  });
+  return edits;
+}

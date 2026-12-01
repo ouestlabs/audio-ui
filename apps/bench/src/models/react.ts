@@ -5,6 +5,7 @@ import {
   valueAtPosition,
 } from "@/models/parameter";
 import type { Transport } from "@/models/transport";
+import { type Sequence, stepEdits, stepGridOf } from "@/models/sequence";
 import type { Trigger } from "@/models/trigger";
 
 /**
@@ -210,4 +211,63 @@ export function useTransport(transport: Transport) {
     [transport]
   );
   return { state, toggleLoop, togglePlay };
+}
+
+/**
+ * A step sequence in a React view: the props that bind a Sequencer to it. A
+ * cell a person toggles is one batch of edits, the guard's refusal cancels
+ * it, what the agent adds shows, and the grid stays out of the page agent's
+ * sight.
+ */
+export function useSequence(sequence: Sequence) {
+  const items = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.get,
+    sequence.get
+  );
+  const onValueChange = useCallback(
+    (
+      pattern: boolean[][],
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      const result = sequence.edit(stepEdits(sequence, pattern), origin);
+      if (!result.ok) {
+        details.cancel();
+      }
+    },
+    [sequence]
+  );
+  const onVelocityChange = useCallback(
+    (
+      velocities: number[][],
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const { pattern } = stepGridOf(sequence);
+      const origin = { reason: details.reason, source: details.source };
+      const result = sequence.edit(
+        stepEdits(sequence, pattern, velocities),
+        origin
+      );
+      if (!result.ok) {
+        details.cancel();
+      }
+    },
+    [sequence]
+  );
+  return useMemo(() => {
+    const grid = stepGridOf(sequence);
+    return {
+      items,
+      sequencer: {
+        "aria-label": sequence.label,
+        "data-agent-hidden": "",
+        onValueChange,
+        onVelocityChange,
+        rowLabels: grid.rows,
+        value: grid.pattern,
+        velocities: grid.velocities,
+      },
+    };
+  }, [items, onValueChange, onVelocityChange, sequence]);
 }

@@ -3,6 +3,7 @@ import {
   type Parameter,
   valueAtPosition,
 } from "@/models/parameter";
+import { type Sequence, stepEdits, stepGridOf } from "@/models/sequence";
 import type { Trigger } from "@/models/trigger";
 
 /** What a custom element of audio/ui or ui-sdk reports with a change. */
@@ -156,5 +157,42 @@ export function bindTrigger(element: HTMLElement, trigger: Trigger) {
     stop();
     element.removeEventListener(names.on, onStrike);
     element.removeEventListener(names.off, onRelease);
+  };
+}
+
+/**
+ * Binds `audio-ui-sequencer` to a step sequence: a cell toggled on it is one
+ * batch of edits, the guard's refusal cancels it, and what the agent adds
+ * shows. Returns how to unbind.
+ */
+export function bindSequence(element: HTMLElement, sequence: Sequence) {
+  const target = element as HTMLElement & Record<string, unknown>;
+  element.setAttribute("data-agent-hidden", "");
+  const show = () => {
+    const grid = stepGridOf(sequence);
+    target.value = grid.pattern;
+    target.velocities = grid.velocities;
+  };
+  show();
+  const stop = sequence.subscribe(show);
+  const onChange = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: boolean[][];
+    }>;
+    const result = sequence.edit(stepEdits(sequence, detail.value), {
+      reason: detail.reason,
+      source: detail.source,
+    });
+    if (!result.ok) {
+      event.preventDefault();
+      show();
+    }
+  };
+  element.addEventListener("input", onChange);
+  return () => {
+    stop();
+    element.removeEventListener("input", onChange);
   };
 }
