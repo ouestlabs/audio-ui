@@ -1,11 +1,11 @@
 import {
   bindDrag,
-  type ChangeSource,
   createChange,
   definePrimitive as definePrimitiveOf,
   dispatch,
   type PointerSample,
   type PrimitiveContext,
+  sourceOf,
 } from "@ui-sdk/core";
 
 /** What a change reports to `onValueChange`, beside the value. */
@@ -25,30 +25,14 @@ export interface CommitDetails {
   reason: string;
 }
 
-/**
- * How a change came about, when its event says. The kernel reads it from
- * input it tracks, so the first interaction would report "programmatic"
- * without this. With no event, the kernel decides, and an agent's change
- * stays the agent's.
- */
-export function sourceOf(event?: Event): ChangeSource | undefined {
-  if (typeof PointerEvent !== "undefined" && event instanceof PointerEvent) {
-    return event.pointerType === "touch" || event.pointerType === "pen"
-      ? event.pointerType
-      : "mouse";
-  }
-  if (event instanceof MouseEvent) {
-    return "mouse";
-  }
-  if (event instanceof KeyboardEvent) {
-    return "keyboard";
-  }
-}
-
 /** A change or a commit's details: the reason, the event, and who caused it when the event says. */
 function detailsOf(reason: string, event?: Event, extra?: object) {
-  const source = sourceOf(event);
-  return { event, reason, ...(source ? { source } : {}), ...extra };
+  return {
+    event,
+    reason,
+    ...(event ? { source: sourceOf(event) } : {}),
+    ...extra,
+  };
 }
 
 /**

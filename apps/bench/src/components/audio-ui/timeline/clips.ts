@@ -3,8 +3,9 @@ import {
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
-import { createChangeEventDetails, sourceOf } from "../primitive";
+import { createChangeEventDetails } from "../primitive";
 import { type ClipValue, clipEnd, type FadeShape, fadeGain } from "./clip";
 import {
   type ClipChangeEventDetails,
@@ -254,12 +255,11 @@ export function createClipApi(
           }
         ) => {
           const { cancel, ...rest } = details;
-          const source = sourceOf(details.event);
           if (
             dispatch(context, "onClipChange", value, {
               ...rest,
               clip: name,
-              ...(source ? { source } : {}),
+              ...(details.event ? { source: sourceOf(details.event) } : {}),
             })
           ) {
             cancel();

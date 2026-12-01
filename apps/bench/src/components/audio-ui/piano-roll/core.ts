@@ -6,9 +6,10 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive, sourceOf } from "../primitive";
+import { definePrimitive } from "../primitive";
 import {
   createPianoRollController,
   type PianoRollBand,
@@ -444,12 +445,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           });
         },
         onNoteOn: (pitch: number, details: RollNoteOnDetails) => {
-          const source = sourceOf(details.event);
           if (
             dispatch(context, "onNoteOn", pitch, {
               event: details.event,
               reason: details.reason,
-              ...(source ? { source } : {}),
+              ...(details.event ? { source: sourceOf(details.event) } : {}),
               velocity: details.velocity,
             })
           ) {
@@ -460,12 +460,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           selection: readonly NoteId[],
           details: { cancel: () => void; event?: Event; reason: string }
         ) => {
-          const source = sourceOf(details.event);
           if (
             !change("selection", [...selection], {
               event: details.event,
               reason: details.reason,
-              ...(source ? { source } : {}),
+              ...(details.event ? { source: sourceOf(details.event) } : {}),
             } as never)
           ) {
             details.cancel();
@@ -476,11 +475,10 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           details: { cancel: () => void; event?: Event; reason: string }
         ) => {
           const { cancel, ...rest } = details;
-          const source = sourceOf(details.event);
           if (
             !change("value", value, {
               ...rest,
-              ...(source ? { source } : {}),
+              ...(details.event ? { source: sourceOf(details.event) } : {}),
             } as never)
           ) {
             cancel();

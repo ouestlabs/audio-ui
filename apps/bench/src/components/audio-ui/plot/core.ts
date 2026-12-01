@@ -4,6 +4,7 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
 import {
   clamp,
@@ -11,12 +12,7 @@ import {
   type NumberScale,
   valueAt,
 } from "@ui-sdk/core/number";
-import {
-  adaptiveSamples,
-  createGestures,
-  definePrimitive,
-  sourceOf,
-} from "../primitive";
+import { adaptiveSamples, createGestures, definePrimitive } from "../primitive";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -770,12 +766,11 @@ export const plot: PlotPrimitive = definePrimitive({
       if (clamped.x === now.x && clamped.y === now.y) {
         return null;
       }
-      const source = sourceOf(event);
       const canceled = dispatch(context, "onValueChange", clamped, {
         event,
         handle: String(record.props.handle),
         reason,
-        ...(source ? { source } : {}),
+        ...(event ? { source: sourceOf(event) } : {}),
       });
       if (canceled) {
         return null;

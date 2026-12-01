@@ -58,9 +58,10 @@ describe("Parameter in custom elements", () => {
     const { element, shown } = await mount(cutoff);
     const input = element("knob").querySelector("input");
     input?.focus();
-    input?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
-    );
+    // A person's key is trusted: a script's event is "programmatic" to ui-sdk.
+    const key = new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" });
+    Object.defineProperty(key, "isTrusted", { value: true });
+    input?.dispatchEvent(key);
     await settle();
     expect(cutoff.get()).toBeGreaterThan(1000);
     expect(commits.map((change) => change.source)).toStrictEqual(["keyboard"]);

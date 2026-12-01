@@ -5,6 +5,7 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import {
@@ -20,7 +21,6 @@ import {
   definePrimitive,
   type Source,
   type Store,
-  sourceOf,
 } from "../primitive";
 import { isAudible } from "./levels";
 import type { WaveformIdle } from "./levels-engine";
@@ -611,13 +611,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (next[0] === start && next[1] === end) {
           return null;
         }
-        const source = sourceOf(event);
         const canceled = dispatch(context, "onRegionChange", next, {
           edge,
           event,
           reason,
           region: name,
-          ...(source ? { source } : {}),
+          ...(event ? { source: sourceOf(event) } : {}),
         });
         if (canceled) {
           return null;

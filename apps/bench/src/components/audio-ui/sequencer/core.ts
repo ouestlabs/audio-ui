@@ -9,9 +9,10 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { createGestures, definePrimitive, sourceOf } from "../primitive";
+import { createGestures, definePrimitive } from "../primitive";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -440,7 +441,6 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         return false;
       }
       const next = setCell(current, cell, on);
-      const source = sourceOf(event);
       if (
         !change(
           "value",
@@ -448,7 +448,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           {
             event,
             reason,
-            ...(source ? { source } : {}),
+            ...(event ? { source: sourceOf(event) } : {}),
           } as never
         )
       ) {
@@ -480,13 +480,12 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       if (next[cell.row]?.[cell.step] === velocityAt(current, cell)) {
         return false;
       }
-      const source = sourceOf(event);
       // `createChange` would call `onVelocitiesChange`: this one is named by hand.
       if (
         dispatch(context, "onVelocityChange", next, {
           event,
           reason,
-          ...(source ? { source } : {}),
+          ...(event ? { source: sourceOf(event) } : {}),
         })
       ) {
         return false;

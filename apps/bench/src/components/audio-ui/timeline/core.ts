@@ -6,6 +6,7 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
 import { clampFinite, type Grid } from "../grid";
 import {
@@ -13,7 +14,6 @@ import {
   definePrimitive,
   type Source,
   type Store,
-  sourceOf,
 } from "../primitive";
 import type { ClipValue } from "./clip";
 import {
@@ -463,12 +463,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
       controller.setOptions({
         ...adjustOptions(wanted),
         onPositionChange: (value, details) => {
-          const source = sourceOf(details.event);
           if (
             !change("position", value, {
               event: details.event,
               reason: details.reason,
-              ...(source ? { source } : {}),
+              ...(details.event ? { source: sourceOf(details.event) } : {}),
             } as never)
           ) {
             details.cancel();
@@ -481,12 +480,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
           });
         },
         onZoomChange: (zoom, details) => {
-          const source = sourceOf(details.event);
           if (
             !change("zoom", zoom, {
               event: details.event,
               reason: details.reason,
-              ...(source ? { source } : {}),
+              ...(details.event ? { source: sourceOf(details.event) } : {}),
             } as never)
           ) {
             details.cancel();
@@ -617,13 +615,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
               }
               held.moved = true;
             }
-            const source = sourceOf(details.event);
             if (
               dispatch(context, "onMarkChange", range[0], {
                 event: details.event,
                 mark: name,
                 reason: details.reason,
-                ...(source ? { source } : {}),
+                ...(details.event ? { source: sourceOf(details.event) } : {}),
               })
             ) {
               details.cancel();
@@ -676,13 +673,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
             height: number | undefined,
             details: { cancel: () => void; event?: Event; reason: string }
           ) => {
-            const source = sourceOf(details.event);
             if (
               dispatch(context, "onTrackHeightChange", height, {
                 event: details.event,
                 reason: details.reason,
                 track: name,
-                ...(source ? { source } : {}),
+                ...(details.event ? { source: sourceOf(details.event) } : {}),
               })
             ) {
               details.cancel();

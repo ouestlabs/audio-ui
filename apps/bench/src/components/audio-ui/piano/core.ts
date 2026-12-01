@@ -5,10 +5,11 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive, measuredBox, sourceOf } from "../primitive";
+import { definePrimitive, measuredBox } from "../primitive";
 
 /**
  * The piano keyboard: a key sounds while it is pressed, by pointer or from
@@ -389,12 +390,11 @@ export const piano: PianoPrimitive = definePrimitive({
       if (state().disabled) {
         return false;
       }
-      const source = sourceOf(event);
       // The kernel makes the details the listener sees: its answer is the cancel.
       const canceled = dispatch(context, "onNoteOn", pitch, {
         event,
         reason,
-        ...(source ? { source } : {}),
+        ...(event ? { source: sourceOf(event) } : {}),
         velocity,
       });
       if (canceled) {

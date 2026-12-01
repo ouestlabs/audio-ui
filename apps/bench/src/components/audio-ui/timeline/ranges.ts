@@ -3,8 +3,9 @@ import {
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
-import { sourceOf } from "../primitive";
+
 import type {
   DescribePosition,
   TimelineApi,
@@ -186,12 +187,11 @@ export function createRangeApi(
           details: { cancel: () => void; event?: Event; reason: string }
         ) => {
           const { cancel, ...rest } = details;
-          const source = sourceOf(details.event);
           if (
             dispatch(context, "onRangeChange", value, {
               ...rest,
               range: name,
-              ...(source ? { source } : {}),
+              ...(details.event ? { source: sourceOf(details.event) } : {}),
             })
           ) {
             cancel();

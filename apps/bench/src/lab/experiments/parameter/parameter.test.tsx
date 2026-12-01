@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   act,
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -182,8 +183,11 @@ describe("Parameter, as a person uses it", () => {
     const sources: string[] = [];
     bench({}, sources);
     const knob = input("knob-input");
+    // A person's key is trusted: a script's event is "programmatic" to ui-sdk.
+    const key = createEvent.keyDown(knob, { key: "ArrowUp" });
+    Object.defineProperty(key, "isTrusted", { value: true });
     act(() => {
-      fireEvent.keyDown(knob, { key: "ArrowUp" });
+      fireEvent(knob, key);
     });
     const [knobValue, faderText, fieldText] = shown();
     expect(knobValue).toBeGreaterThan(1000);

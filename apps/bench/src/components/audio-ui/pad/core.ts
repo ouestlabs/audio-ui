@@ -5,9 +5,10 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { definePrimitive, sourceOf } from "../primitive";
+import { definePrimitive } from "../primitive";
 
 /**
  * The pad grid: a pad sounds while it is held, by pointer or from the
@@ -327,12 +328,11 @@ export const pad: PadPrimitive = definePrimitive({
       if (state().disabled) {
         return false;
       }
-      const source = sourceOf(event);
       // The kernel makes the details the listener sees: its answer is the cancel.
       const canceled = dispatch(context, "onPadOn", target.value, {
         event,
         reason,
-        ...(source ? { source } : {}),
+        ...(event ? { source: sourceOf(event) } : {}),
         velocity,
       });
       if (canceled) {
