@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/resizable";
 import { useLab } from "@/lab/context";
 import { BenchView } from "@/lab/elements/bench";
+import { Console } from "@/lab/elements/console";
 import { Explorer } from "@/lab/elements/explorer";
 import { LabHeader } from "@/lab/elements/header";
 import {
@@ -58,7 +59,9 @@ export function LabShell() {
             defaultSize={firstSize}
             id="lab-panel"
             minSize="120px"
-          />
+          >
+            <Console />
+          </ResizablePanel>
         </Resizable>
       </SidebarInset>
       <Sidebar data-agent-hidden side="right" title="Inspector" />

@@ -10,6 +10,7 @@ import { SiteError, SiteNotFound } from "@/components/site-fallback";
 import { Preferences } from "@/components/ui/preferences";
 import { colorScheme } from "@/lib/site/color-scheme";
 import { focusTitle } from "@/lib/site/focus-title";
+import { HIGHLIGHT_CSS } from "@/lib/site/highlight";
 import { PLATFORM_SCRIPT } from "@/lib/site/platform";
 import { SITE_NAME } from "@/lib/site/site-name";
 import appCss from "../styles/globals.css?url";
@@ -30,6 +31,7 @@ export const Route = createRootRoute({
       { content: "noindex", name: "robots" },
     ],
     scripts: [{ children: PLATFORM_SCRIPT }],
+    styles: [{ children: HIGHLIGHT_CSS }],
   }),
   notFoundComponent: SiteNotFound,
   shellComponent: RootDocument,
