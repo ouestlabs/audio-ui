@@ -7,7 +7,6 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
-  sourceOf,
 } from "@ui-sdk/core";
 import {
   createPianoRollController,
@@ -238,10 +237,14 @@ function keyCalls(controller: PianoRollController) {
       keyOn: (pitch, details) => {
         // The controller reads Shift from the event; a piano's key may report none.
         details.event ??= new Event(details.reason);
-        controller.keyOn(
-          pitch,
-          details as Parameters<PianoRollController["keyOn"]>[1]
-        );
+        if (
+          !controller.keyOn(
+            pitch,
+            details as unknown as Parameters<PianoRollController["keyOn"]>[1]
+          )
+        ) {
+          details.cancel();
+        }
       },
     };
     keyCallsOf.set(controller, calls);
@@ -447,46 +450,24 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             reason: details.reason,
           });
         },
-        onNoteOn: (pitch: number, details: RollNoteOnDetails) => {
-          if (
-            dispatch(context, "onNoteOn", pitch, {
-              event: details.event,
-              reason: details.reason,
-              ...(details.event ? { source: sourceOf(details.event) } : {}),
-              velocity: details.velocity,
-            })
-          ) {
-            details.cancel();
-          }
-        },
+        onNoteOn: (pitch: number, details: RollNoteOnDetails) =>
+          !dispatch(context, "onNoteOn", pitch, {
+            event: details.event,
+            reason: details.reason,
+            velocity: details.velocity,
+          }),
         onSelectionChange: (
           selection: readonly NoteId[],
-          details: { cancel: () => void; event?: Event; reason: string }
-        ) => {
-          if (
-            !change("selection", [...selection], {
-              event: details.event,
-              reason: details.reason,
-              ...(details.event ? { source: sourceOf(details.event) } : {}),
-            } as never)
-          ) {
-            details.cancel();
-          }
-        },
+          details: { event?: Event; reason: string }
+        ) =>
+          change("selection", [...selection], {
+            event: details.event,
+            reason: details.reason,
+          } as never),
         onValueChange: (
           value: Note[],
-          details: { cancel: () => void; event?: Event; reason: string }
-        ) => {
-          const { cancel, ...rest } = details;
-          if (
-            !change("value", value, {
-              ...rest,
-              ...(details.event ? { source: sourceOf(details.event) } : {}),
-            } as never)
-          ) {
-            cancel();
-          }
-        },
+          details: { event?: Event; reason: string }
+        ) => change("value", value, details as never),
         onValueCommit: (
           value: Note[],
           details: { event?: Event; reason: string }
