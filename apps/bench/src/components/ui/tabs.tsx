@@ -63,7 +63,7 @@ const TabsIndicator = ({
 }: ComponentProps<typeof TabsIndicatorPrimitive>) => (
   <TabsIndicatorPrimitive
     className={cx(
-      "not-data-visible:hidden absolute top-(--active-tab-top) left-(--active-tab-left) -z-10 h-(--active-tab-height) w-(--active-tab-width) rounded-[calc(var(--radius)-3px)] border-b-2 border-foreground bg-background shadow-sm ring-1 ring-foreground/5 transition-[top,left,width,height] duration-200 ease-out data-[activation-direction=none]:transition-none motion-reduce:transition-none dark:bg-input dark:ring-foreground/10",
+      "not-data-visible:hidden absolute top-(--active-tab-top) left-(--active-tab-left) -z-10 h-(--active-tab-height) w-(--active-tab-width) rounded-[calc(var(--radius)-3px)] bg-background shadow-sm ring-1 ring-foreground/5 transition-[top,left,width,height] duration-200 ease-out data-[activation-direction=none]:transition-none motion-reduce:transition-none dark:bg-input dark:ring-foreground/10",
       className
     )}
     {...props}
@@ -76,7 +76,7 @@ const TabsTab = ({
 }: ComponentProps<typeof TabsTabPrimitive>) => (
   <TabsTabPrimitive
     className={cx(
-      "relative before:absolute before:-inset-px before:-z-10 before:hidden before:rounded-[calc(var(--radius)-3px)] before:border-b-2 before:border-foreground before:bg-background before:shadow-sm before:ring-1 before:ring-foreground/5 dark:before:bg-input dark:before:ring-foreground/10 group-has-[>[data-slot=tabs-indicator]:not([data-visible])]/tabs-list:data-selected:before:block inline-flex h-full items-center justify-center gap-1.5 rounded-[calc(var(--radius)-3px)] px-2 py-0.5 text-sm in-data-[size=sm]:text-xs font-medium whitespace-nowrap hover:text-foreground data-selected:text-foreground data-[orientation=vertical]:w-full outline-none transition-colors border border-transparent inset-ring inset-ring-transparent bg-clip-padding focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      "relative before:absolute before:-inset-px before:-z-10 before:hidden before:rounded-[calc(var(--radius)-3px)] before:bg-background before:shadow-sm before:ring-1 before:ring-foreground/5 dark:before:bg-input dark:before:ring-foreground/10 group-has-[>[data-slot=tabs-indicator]:not([data-visible])]/tabs-list:data-selected:before:block inline-flex h-full items-center justify-center gap-1.5 rounded-[calc(var(--radius)-3px)] px-2 py-0.5 text-sm in-data-[size=sm]:text-xs font-medium whitespace-nowrap hover:text-foreground data-selected:text-foreground data-[orientation=vertical]:w-full outline-none transition-colors border border-transparent inset-ring inset-ring-transparent bg-clip-padding focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
       className
     )}
     {...props}
