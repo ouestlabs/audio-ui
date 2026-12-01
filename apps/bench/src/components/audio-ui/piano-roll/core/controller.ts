@@ -1,4 +1,4 @@
-import type { ChangeOptions } from "@ui-sdk/core";
+import { type ChangeOptions, createAutoScroll } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import {
   cellStart,
@@ -442,15 +442,49 @@ export function createPianoRollController(
     }
     return box.get();
   };
-  const follow: (typeof pointers)["follow"] = (target, down, move, end) => {
+  /**
+   * Follows a gesture. Near an edge of a scroller around the roll, the
+   * scroller moves while the pointer is held there, and the gesture is placed
+   * again under the pointer: a note dragged up reaches the rows above the ones
+   * on screen. A gesture that is not about the rows or the time, such as a
+   * velocity bar, does not scroll.
+   */
+  const follow = (
+    target: Element,
+    down: PointerEvent,
+    move: (event: PointerEvent, from: { x: number; y: number }) => void,
+    end: (event: PointerEvent) => void,
+    scrolls = true
+  ) => {
     measured = new Map();
-    pointers.follow(target, down, move, (event) => {
-      for (const box of measured?.values() ?? []) {
-        box.stop();
+    let latest: PointerEvent | null = null;
+    const scroll = scrolls
+      ? createAutoScroll({
+          ignore: () => target,
+          onScroll: () => {
+            if (latest) {
+              move(latest, { x: latest.clientX, y: latest.clientY });
+            }
+          },
+        })
+      : null;
+    pointers.follow(
+      target,
+      down,
+      (event, from) => {
+        latest = event;
+        scroll?.update(event.clientX, event.clientY);
+        move(event, from);
+      },
+      (event) => {
+        scroll?.stop();
+        for (const box of measured?.values() ?? []) {
+          box.stop();
+        }
+        measured = null;
+        end(event);
       }
-      measured = null;
-      end(event);
-    });
+    );
   };
   const bounds = (): RollBounds => {
     const { duration, grid, step } = options.timeline;
@@ -1520,7 +1554,7 @@ export function createPianoRollController(
       origin: [...displayed()],
       startY: event.clientY,
     };
-    follow(element, event, moveVelocity, endVelocity);
+    follow(element, event, moveVelocity, endVelocity, false);
   };
 
   const keyVelocity: PianoRollController["keyVelocity"] = (
