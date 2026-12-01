@@ -1,6 +1,6 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
-  bindDrag,
+  createArea,
   createChange,
   createCommit,
   css,
@@ -17,24 +17,6 @@ import {
 } from "@ui-sdk/core/number";
 import { formatPair } from "./format-pair";
 
-/** The pointer gesture that runs: one at a time. */
-type Running = { pointerId: number; stop: () => void };
-
-/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
-const hiddenInput = {
-  position: "absolute",
-  inset: 0,
-  width: "100%",
-  height: "100%",
-  margin: 0,
-  padding: 0,
-  border: 0,
-  opacity: 0,
-  overflow: "hidden",
-  "clip-path": "inset(50%)",
-  "white-space": "nowrap",
-};
-
 /** A point on the pad, in the units of each axis. */
 export interface XYPadPoint {
   x: number;
@@ -43,9 +25,6 @@ export interface XYPadPoint {
 
 /** One of the pad's two axes. */
 export type XYPadAxis = "x" | "y";
-
-/** Shift with the arrows, and Page Up and Down, move this many steps at once. */
-const LARGE_STEP_MULTIPLIER = 10;
 
 export interface XYPadPrimitiveOptions {
   /** Uncontrolled starting point, and what a reset returns to; defaults to the center of the pad. */
@@ -182,62 +161,6 @@ export function viewOf(state: XYPadState): XYPadSnapshot {
   return view;
 }
 
-/** The point under a pointer, in the pad's rectangle at the press. */
-function pointUnder(
-  state: XYPadState,
-  rect: DOMRect,
-  x: number,
-  y: number
-): XYPadPoint {
-  const fromLeft = clamp((x - rect.left) / Math.max(rect.width, 1), 0, 1);
-  const fromBottom = clamp((rect.bottom - y) / Math.max(rect.height, 1), 0, 1);
-  return {
-    x: state.minX + fromLeft * (state.maxX - state.minX),
-    y: state.minY + fromBottom * (state.maxY - state.minY),
-  };
-}
-
-/** The point a key moves to from `current`, or nothing for a key the pad does not take. */
-function keyTarget(
-  state: XYPadState,
-  current: XYPadPoint,
-  event: KeyboardEvent
-): XYPadPoint | undefined {
-  const multiplier = event.shiftKey ? LARGE_STEP_MULTIPLIER : 1;
-  const dx = state.stepX * multiplier;
-  const dy = state.stepY * multiplier;
-  const largeDy = state.stepY * LARGE_STEP_MULTIPLIER;
-  switch (event.key) {
-    case "ArrowDown":
-      return { x: current.x, y: current.y - dy };
-    case "ArrowLeft":
-      return { x: current.x - dx, y: current.y };
-    case "ArrowRight":
-      return { x: current.x + dx, y: current.y };
-    case "ArrowUp":
-      return { x: current.x, y: current.y + dy };
-    case "End":
-      return { x: state.maxX, y: current.y };
-    case "Home":
-      return { x: state.minX, y: current.y };
-    case "PageDown":
-      return { x: current.x, y: current.y - largeDy };
-    case "PageUp":
-      return { x: current.x, y: current.y + largeDy };
-    default:
-      return;
-  }
-}
-
-/** One pointer gesture, from press to release. */
-interface Gesture {
-  /** Whether the gesture changed the point at least once; if so its end commits, even back on the start point. */
-  changed: boolean;
-  /** Whether the pointer moved after the press: the commit reason is "drag", else "press". */
-  moved: boolean;
-  rect: DOMRect;
-}
-
 /** What a part's className, style and children functions read. */
 export interface XYPadPublicState {
   disabled: boolean;
@@ -274,23 +197,14 @@ const stateAttrs = (state: XYPadState) => ({
 
 /** What an XY pad's `api` gives an adapter. */
 export interface XYPadApi {
-  /**
-   * Handles a key on one of the pad's inputs: arrows move by a step (Shift
-   * for ten), Page Up and Down move the y axis by ten steps, Home and End go
-   * to the ends of x, Delete or Backspace reset. Returns whether the pad took
-   * the key.
-   */
-  keyDown: (event: KeyboardEvent) => boolean;
-  /** Starts a pointer gesture on `control`: a press moves the point under the pointer, a drag follows it, and an Alt press resets it. */
-  press: (event: PointerEvent, control: HTMLElement) => void;
+  /** The pad's two-dimensional behavior, from `createArea`: the surface presses and the thumb's keys. */
+  area: ReturnType<typeof createArea>;
   /** Returns to the default point, reporting a `"reset"` change and commit. */
   reset: (event?: Event) => void;
   /** Moves the pad to `point` from outside, as a property does: no change is reported. */
   set: (point: XYPadPoint) => void;
   /** Sets both axes as typed: on the grid, reported and committed. */
   setValue: (x: number, y: number, event?: Event) => void;
-  /** Sets one axis as typed: on the grid, reported and committed. */
-  type: (axis: XYPadAxis, value: number, event?: Event) => void;
   /** The point as displayed. */
   value: () => XYPadPoint;
   /** Listens to wheel and trackpad scrolling on `element`; returns what removes the listener. */
@@ -302,20 +216,9 @@ interface PartProps {
   id?: string;
 }
 
-/** What an axis input takes: how its value is announced. */
-interface AxisInputProps extends PartProps {
-  getAriaValueText?: (
-    formatted: string,
-    value: number,
-    axis: XYPadAxis
-  ) => string;
-}
-
 /** The pad's slots, by name, with the props and the public state of each. */
 export type XYPadSlots = {
   control: SlotDefinition<XYPadState, XYPadApi, PartProps, XYPadPublicState>;
-  "input-x": SlotDefinition<XYPadState, XYPadApi, AxisInputProps, object>;
-  "input-y": SlotDefinition<XYPadState, XYPadApi, AxisInputProps, object>;
   label: SlotDefinition<XYPadState, XYPadApi, PartProps, object>;
   root: SlotDefinition<XYPadState, XYPadApi, PartProps, XYPadPublicState>;
   thumb: SlotDefinition<XYPadState, XYPadApi, PartProps, XYPadPublicState>;
@@ -366,120 +269,46 @@ export const xypad: XYPadPrimitive = definePrimitive({
     const change = createChange(context);
     const commitValue = createCommit(context);
     const state = () => context.store.get() as XYPadState;
-    const report = (value: XYPadPoint, reason: string, event?: Event) =>
-      change("value", value, { event, reason } as never);
-    const commit = (value: XYPadPoint, reason: string, event?: Event) =>
-      commitValue("value", value, { event, reason } as never);
+    // A change that is over as soon as it is made: a reset, the wheel, a typed point.
     const setAtOnce = (value: XYPadPoint, reason: string, event?: Event) => {
+      const next = onGrid(state(), value);
       if (
-        !samePoint(value, displayed(state())) &&
-        report(value, reason, event)
+        !samePoint(next, displayed(state())) &&
+        change("value", next, { event, reason } as never)
       ) {
-        commit(value, reason, event);
+        commitValue("value", next, { event, reason } as never);
       }
     };
-    let running: Running | null = null;
-    context.onDestroy(() => running?.stop());
-    /** A change of a point already on the grid that is over as soon as it is made. */
-    const settle = (raw: XYPadPoint, reason: string, event?: Event) =>
-      setAtOnce(onGrid(state(), raw), reason, event);
-    /** Moves the point during a gesture; says whether it moved. */
-    const drag = (raw: XYPadPoint, reason: string, event: PointerEvent) => {
-      const next = onGrid(state(), raw);
-      if (samePoint(next, displayed(state())) || !report(next, reason, event)) {
-        return false;
-      }
-      context.store.set({ draft: next } as never);
-      return true;
-    };
-
-    return {
-      keyDown: (event: KeyboardEvent) => {
-        const current = state();
-        if (current.disabled) {
+    const area = createArea(context, {
+      disabled: () => state().disabled,
+      onCommit: (value, details) => {
+        context.store.set({ dragging: false, draft: null } as never);
+        commitValue("value", value, details as never);
+      },
+      set: (value, details) => {
+        if (!change("value", value, details as never)) {
           return false;
         }
-        if (event.key === "Delete" || event.key === "Backspace") {
-          settle(resetValue(current), "reset", event);
-          return true;
-        }
-        const target = keyTarget(current, displayed(current), event);
-        if (!target) {
-          return false;
-        }
-        settle(target, "keyboard", event);
+        // Held until release, so a controlled point that lags cannot pull the pad back.
+        context.store.set({
+          dragging: details.reason !== "step-key",
+          draft: value,
+        } as never);
         return true;
       },
-      press: (event: PointerEvent, control: HTMLElement) => {
-        if (state().disabled || event.button !== 0) {
-          return;
-        }
-        // Another pointer is refused; the same one pressing again missed its release.
-        if (running) {
-          if (running.pointerId !== event.pointerId) {
-            return;
-          }
-          running.stop();
-          running = null;
-          context.store.set({ dragging: false, draft: null } as never);
-        }
-        // Alt and a press returns to the default, as in a DAW.
-        if (event.altKey) {
-          settle(resetValue(state()), "reset", event);
-          return;
-        }
-        const started: Gesture = {
-          changed: false,
-          moved: false,
-          rect: control.getBoundingClientRect(),
-        };
-        context.store.set({ dragging: true } as never);
-        started.changed = drag(
-          pointUnder(state(), started.rect, event.clientX, event.clientY),
-          "press",
-          event
-        );
-        const entry: Running = {
-          pointerId: event.pointerId,
-          stop: () => undefined,
-        };
-        running = entry;
-        entry.stop = bindDrag(control, event, {
-          onEnd: (end) => {
-            if (running === entry) {
-              running = null;
-            }
-            const settled = displayed(state());
-            context.store.set({ dragging: false, draft: null } as never);
-            if (started.changed) {
-              commit(settled, started.moved ? "drag" : "press", end);
-            }
-          },
-          onMove: ({ event: move }) => {
-            started.moved = true;
-            if (
-              drag(
-                pointUnder(state(), started.rect, move.clientX, move.clientY),
-                "drag",
-                move
-              )
-            ) {
-              started.changed = true;
-            }
-          },
-        });
-      },
+      value: (current) => displayed(current as XYPadState),
+      valueText: (value) => viewOf({ ...state(), draft: value }).formattedPair,
+      x: () => ({ max: state().maxX, min: state().minX, step: state().stepX }),
+      y: () => ({ max: state().maxY, min: state().minY, step: state().stepY }),
+    });
+
+    return {
+      area,
       reset: (event?: Event) =>
-        settle(resetValue(state()), "reset", event ?? new Event("reset")),
+        setAtOnce(resetValue(state()), "reset", event ?? new Event("reset")),
       set: (point: XYPadPoint) => context.store.set({ value: point } as never),
       setValue: (x: number, y: number, event?: Event) =>
-        settle({ x, y }, "input-change", event ?? new Event("change")),
-      type: (axis: XYPadAxis, value: number, event?: Event) =>
-        settle(
-          { ...displayed(state()), [axis]: value },
-          "input-change",
-          event ?? new Event("change")
-        ),
+        setAtOnce({ x, y }, "input-change", event ?? new Event("change")),
       value: () => displayed(state()),
       wheel: (element: HTMLElement) => {
         const handle = (event: WheelEvent) => {
@@ -492,7 +321,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
           const point = displayed(current);
           // Trackpads scroll in two dimensions: the wheel moves the point by
           // the same distance a drag would.
-          settle(
+          setAtOnce(
             {
               x:
                 point.x +
@@ -536,53 +365,6 @@ export const xypad: XYPadPrimitive = definePrimitive({
     value: "value",
   },
   slots: (slot) => {
-    const axisInput = (axis: XYPadAxis) =>
-      slot<{
-        getAriaValueText?: (
-          formatted: string,
-          value: number,
-          axis: XYPadAxis
-        ) => string;
-      }>({
-        attrs: (state: XYPadState, { id, props }) => {
-          const view = viewOf(state);
-          const value = view.value[axis];
-          const formatted = view.formatted[axis];
-          const { max, min, step } = axisOf(state, axis);
-          return {
-            "aria-labelledby": state.labelled ? `${id}-label` : undefined,
-            "aria-orientation": axis === "x" ? "horizontal" : "vertical",
-            "aria-valuetext": props.getAriaValueText
-              ? props.getAriaValueText(formatted, value, axis)
-              : formatted,
-            disabled: state.disabled ? "" : undefined,
-            max: String(max),
-            min: String(min),
-            name:
-              state.name === undefined ? undefined : `${state.name}.${axis}`,
-            step: String(step),
-            style: css(hiddenInput),
-            // Only the X input is in the tab order: its keys move both axes.
-            tabindex: axis === "x" ? undefined : "-1",
-            type: "range",
-            value: String(value),
-          };
-        },
-        on: {
-          change: (event, { api, el }) =>
-            api.type(axis, Number((el as HTMLInputElement).value), event),
-          input: (event, { api, el }) =>
-            api.type(axis, Number((el as HTMLInputElement).value), event),
-          keydown: (event, { api }) => {
-            if (api.keyDown(event)) {
-              event.preventDefault();
-            }
-          },
-        },
-        // A formatter, read for its result: "callback" would make it an event in Vue.
-        props: { getAriaValueText: "value" },
-      });
-
     return {
       control: slot<object, XYPadPublicState>({
         attrs: (state: XYPadState) => ({
@@ -602,17 +384,20 @@ export const xypad: XYPadPrimitive = definePrimitive({
               return;
             }
             event.preventDefault();
-            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
+            el.querySelector<HTMLElement>("[data-area-thumb]")?.focus({
               focusVisible: false,
               preventScroll: true,
             } as FocusOptions);
-            api.press(event, el);
+            // Alt and a press returns to the default, as in a DAW.
+            if (event.altKey) {
+              api.reset(event);
+              return;
+            }
+            api.area.pointerdown(event, el);
           },
         },
         state: (state: XYPadState) => publicState(state),
       }),
-      "input-x": axisInput("x"),
-      "input-y": axisInput("y"),
       // Names the pad's inputs, when the thumb does not.
       label: slot({
         attrs: (state: XYPadState, { id }) => ({
@@ -638,16 +423,31 @@ export const xypad: XYPadPrimitive = definePrimitive({
         state: (state: XYPadState) => publicState(state),
       }),
       thumb: slot<object, XYPadPublicState>({
-        attrs: (state: XYPadState) => {
+        attrs: (state: XYPadState, { api, id }) => {
           const view = viewOf(state);
           return {
             ...stateAttrs(state),
+            ...api.area.thumbAttrs(state),
+            "aria-labelledby": state.labelled ? `${id}-label` : undefined,
             style: css({
               left: `${view.percentX * 100}%`,
               top: `${100 - view.percentY * 100}%`,
               translate: "-50% -50%",
             }),
           };
+        },
+        on: {
+          keydown: (event, { api, store }) => {
+            if (store.get().disabled) {
+              return;
+            }
+            if (event.key === "Delete" || event.key === "Backspace") {
+              event.preventDefault();
+              api.reset(event);
+            } else if (api.area.keydown(event)) {
+              event.preventDefault();
+            }
+          },
         },
         state: (state: XYPadState) => publicState(state),
       }),
