@@ -145,7 +145,12 @@ function drawValue(
   const draw = () => {
     const view = viewOf(instance.get() as XYPadState);
     for (const value of el.querySelectorAll("audio-ui-xypad-value")) {
-      writeText(value, view.formattedPair);
+      const format = (
+        el as HTMLElement & {
+          formatValue?: (point: { x: number; y: number }) => string;
+        }
+      ).formatValue;
+      writeText(value, format ? format(view.value) : view.formattedPair);
     }
   };
   draw();
@@ -183,6 +188,8 @@ export const parts = createParts(xypad, {
       locale: "string",
       value: jsonAttribute,
     },
+    // How the value reads, as a function of the point, is set as a property.
+    properties: ["formatValue"],
     render: drawValue,
     state: {
       value: {

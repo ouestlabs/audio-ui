@@ -16,6 +16,9 @@ import { createPitchAxis } from "@/models/plane";
 import { usePitchAxis, useSequence, useTimeAxis } from "@/models/react";
 import { createSequence, type Sequence } from "@/models/sequence";
 
+/** A bar is four beats: the grid is firmer there. */
+const BEATS_PER_BAR = 4;
+
 /** The width of the roll's keys, in px: what the lanes start after. */
 const KEYS_WIDTH = 56;
 
@@ -67,7 +70,11 @@ function Views({ sequence }: { sequence: Sequence }) {
         >
           <PianoRollViewport className="overflow-y-hidden">
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
-              <PianoRollGrid aria-label="Notes" gridStep={zoom.state.grid} />
+              <PianoRollGrid
+                accentStep={BEATS_PER_BAR}
+                aria-label="Notes"
+                gridStep={zoom.state.grid}
+              />
             </PianoRollStrip>
           </PianoRollViewport>
         </PianoRoll>

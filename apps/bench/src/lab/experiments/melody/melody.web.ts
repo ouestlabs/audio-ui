@@ -6,6 +6,9 @@ import { createPitchAxis } from "@/models/plane";
 import type { Sequence } from "@/models/sequence";
 import { bindSequence } from "@/models/web";
 
+/** A bar is four beats: the grid is firmer there. */
+const BEATS_PER_BAR = 4;
+
 /** How many frames the roll waits for its rows before it gives up opening on its notes. */
 const OPEN_FRAMES = 60;
 
@@ -30,7 +33,9 @@ function gridLines(grid: HTMLElement, length: number, beat: number) {
     line("color-mix(in oklab, var(--foreground) 16%, transparent)"),
     line("color-mix(in oklab, var(--border) 70%, transparent)"),
   ].join(", ");
-  grid.style.backgroundSize = [share(beat * 4), share(beat)].join(", ");
+  grid.style.backgroundSize = [share(beat * BEATS_PER_BAR), share(beat)].join(
+    ", "
+  );
 }
 const PIANO_ROLL_SIZES = {
   "piano-roll-grid": ROW_ROOM,

@@ -14,6 +14,8 @@ export function mountSignalElements(
   };
   meter.setAttribute("aria-label", signal.label);
   meter.setAttribute("data-agent-hidden", "");
+  // The React meter's default scale.
+  meter.setAttribute("scale", "iec");
   meter.setAttribute("marks", JSON.stringify(range.marks));
   meter.setAttribute("max", String(range.max));
   meter.setAttribute("min", String(range.min));

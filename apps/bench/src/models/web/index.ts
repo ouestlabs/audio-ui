@@ -1,3 +1,4 @@
+import { decimalsOf } from "@ui-sdk/core/number";
 import type { TimeAxis } from "@/models/axis";
 import {
   numberScaleOf,
@@ -65,7 +66,12 @@ export function bindParameter(
   });
   if (as === "field") {
     Object.assign(target, {
-      format: { maximumFractionDigits: 6, useGrouping: false },
+      // As many decimals as the step has, as the React field writes them.
+      format: {
+        maximumFractionDigits: 6,
+        minimumFractionDigits: decimalsOf(descriptor.step ?? 1),
+        useGrouping: false,
+      },
       locale: parameter.locale,
     });
   } else {
@@ -304,6 +310,8 @@ export function bindTimeAxis(
 export function bindXY(element: HTMLElement, x: Parameter, y: Parameter) {
   const target = element as HTMLElement & Record<string, unknown>;
   Object.assign(target, {
+    formatValue: (point: { x: number; y: number }) =>
+      `${x.display(valueAtPosition(x.descriptor, point.x))} · ${y.display(valueAtPosition(y.descriptor, point.y))}`,
     getAriaValueText: (point: { x: number; y: number }) =>
       `${x.display(valueAtPosition(x.descriptor, point.x))}, ${y.display(valueAtPosition(y.descriptor, point.y))}`,
     maxX: 1,
