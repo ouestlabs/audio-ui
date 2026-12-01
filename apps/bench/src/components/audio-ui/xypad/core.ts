@@ -1,6 +1,10 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  bindDrag,
+  createChange,
+  createCommit,
   css,
+  definePrimitive,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
@@ -11,10 +15,10 @@ import {
   numberFormatter,
   scrubTo,
 } from "@ui-sdk/core/number";
-import { definePrimitive } from "../define-primitive";
 import { formatPair } from "../format-pair";
-import { createGestures } from "../gestures";
-import { createReporter } from "../reporter";
+
+/** The pointer gesture that runs: one at a time. */
+type Running = { pointerId: number; stop: () => void };
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -61,7 +65,7 @@ export interface XYPadPrimitiveOptions {
   /** The form field's name: each axis input is `<name>.x` and `<name>.y`. */
   name?: string;
   onValueChange?: (value: XYPadPoint, details: ChangeDetails) => void;
-  onValueCommitted?: (value: XYPadPoint, details: CommitDetails) => void;
+  onValueCommit?: (value: XYPadPoint, details: CommitDetails) => void;
   /** @default 1 */
   stepX?: number;
   /** @default 1 */
@@ -310,8 +314,8 @@ interface AxisInputProps extends PartProps {
 /** The pad's slots, by name, with the props and the public state of each. */
 export type XYPadSlots = {
   control: SlotDefinition<XYPadState, XYPadApi, PartProps, XYPadPublicState>;
-  inputX: SlotDefinition<XYPadState, XYPadApi, AxisInputProps, object>;
-  inputY: SlotDefinition<XYPadState, XYPadApi, AxisInputProps, object>;
+  "input-x": SlotDefinition<XYPadState, XYPadApi, AxisInputProps, object>;
+  "input-y": SlotDefinition<XYPadState, XYPadApi, AxisInputProps, object>;
   label: SlotDefinition<XYPadState, XYPadApi, PartProps, object>;
   root: SlotDefinition<XYPadState, XYPadApi, PartProps, XYPadPublicState>;
   thumb: SlotDefinition<XYPadState, XYPadApi, PartProps, XYPadPublicState>;
@@ -359,12 +363,23 @@ function stateOf(options: XYPadPrimitiveOptions) {
 export const xypad: XYPadPrimitive = definePrimitive({
   agent: { actions: ["setValue"] },
   api: (context) => {
-    const { commit, report, setAtOnce, state } = createReporter(
-      context,
-      displayed,
-      samePoint
-    );
-    const gestures = createGestures<Gesture>(context);
+    const change = createChange(context);
+    const commitValue = createCommit(context);
+    const state = () => context.store.get() as XYPadState;
+    const report = (value: XYPadPoint, reason: string, event?: Event) =>
+      change("value", value, { event, reason } as never);
+    const commit = (value: XYPadPoint, reason: string, event?: Event) =>
+      commitValue("value", value, { event, reason } as never);
+    const setAtOnce = (value: XYPadPoint, reason: string, event?: Event) => {
+      if (
+        !samePoint(value, displayed(state())) &&
+        report(value, reason, event)
+      ) {
+        commit(value, reason, event);
+      }
+    };
+    let running: Running | null = null;
+    context.onDestroy(() => running?.stop());
     /** A change of a point already on the grid that is over as soon as it is made. */
     const settle = (raw: XYPadPoint, reason: string, event?: Event) =>
       setAtOnce(onGrid(state(), raw), reason, event);
@@ -396,14 +411,17 @@ export const xypad: XYPadPrimitive = definePrimitive({
         return true;
       },
       press: (event: PointerEvent, control: HTMLElement) => {
-        if (
-          state().disabled ||
-          event.button !== 0 ||
-          !gestures.accepts(event, () =>
-            context.store.set({ dragging: false, draft: null } as never)
-          )
-        ) {
+        if (state().disabled || event.button !== 0) {
           return;
+        }
+        // Another pointer is refused; the same one pressing again missed its release.
+        if (running) {
+          if (running.pointerId !== event.pointerId) {
+            return;
+          }
+          running.stop();
+          running = null;
+          context.store.set({ dragging: false, draft: null } as never);
         }
         // Alt and a press returns to the default, as in a DAW.
         if (event.altKey) {
@@ -421,15 +439,23 @@ export const xypad: XYPadPrimitive = definePrimitive({
           "press",
           event
         );
-        gestures.start(control, event, started, {
+        const entry: Running = {
+          pointerId: event.pointerId,
+          stop: () => undefined,
+        };
+        running = entry;
+        entry.stop = bindDrag(control, event, {
           onEnd: (end) => {
+            if (running === entry) {
+              running = null;
+            }
             const settled = displayed(state());
             context.store.set({ dragging: false, draft: null } as never);
             if (started.changed) {
               commit(settled, started.moved ? "drag" : "press", end);
             }
           },
-          onMove: (move) => {
+          onMove: ({ event: move }) => {
             started.moved = true;
             if (
               drag(
@@ -490,6 +516,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
       },
     };
   },
+  commits: ["value"],
   controlled: ["value"],
   name: "xypad",
   options: {
@@ -503,7 +530,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
     minY: "number",
     name: "string",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     stepX: "number",
     stepY: "number",
     value: "value",
@@ -584,8 +611,8 @@ export const xypad: XYPadPrimitive = definePrimitive({
         },
         state: (state: XYPadState) => publicState(state),
       }),
-      inputX: axisInput("x"),
-      inputY: axisInput("y"),
+      "input-x": axisInput("x"),
+      "input-y": axisInput("y"),
       // Names the pad's inputs, when the thumb does not.
       label: slot({
         attrs: (state: XYPadState, { id }) => ({

@@ -160,14 +160,14 @@ type WaveformRegionProps = Omit<
   region?: string;
   /** A move or a resize, as `[start, end]`. */
   onValueChange?: RegionCallbacks["onRegionChange"];
-  onValueCommitted?: RegionCallbacks["onRegionCommitted"];
+  onValueCommit?: RegionCallbacks["onRegionCommitted"];
 };
 
 /** A stretch of the audio, `[start, end]`, with handles to move and resize it. */
 function WaveformRegion({
   className,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   region,
   ...props
 }: WaveformRegionProps) {
@@ -178,12 +178,12 @@ function WaveformRegion({
     const handlers = regions?.current;
     handlers?.set(name, {
       onRegionChange: onValueChange,
-      onRegionCommitted: onValueCommitted,
+      onRegionCommitted: onValueCommit,
     });
     return () => {
       handlers?.delete(name);
     };
-  }, [name, onValueChange, onValueCommitted, regions]);
+  }, [name, onValueChange, onValueCommit, regions]);
   return (
     <RegionName value={name}>
       <WaveformPrimitive.Region

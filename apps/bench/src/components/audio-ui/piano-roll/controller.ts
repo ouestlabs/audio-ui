@@ -88,7 +88,7 @@ export type PianoRollChangeEventDetails =
   | Edited<ChangeEventDetails<"input-change", Event>>;
 /** Why the notes changed: `"draw"`, `"drag"`, `"keyboard"`, `"double-click"` or `"input-change"`. */
 export type PianoRollChangeEventReason = PianoRollChangeEventDetails["reason"];
-/** What `onValueCommitted` receives once a gesture ends: the `edit` it made (one for every change of a gesture), the reason and the event behind it. */
+/** What `onValueCommit` receives once a gesture ends: the `edit` it made (one for every change of a gesture), the reason and the event behind it. */
 export type PianoRollCommitEventDetails =
   | Edited<CommitEventDetails<"draw" | "drag", PointerEvent>>
   | Edited<CommitEventDetails<"keyboard", KeyboardEvent>>
@@ -174,7 +174,7 @@ export interface PianoRollOptions {
     details: PianoRollSelectionEventDetails
   ) => void;
   onValueChange?: (value: Note[], details: PianoRollChangeEventDetails) => void;
-  onValueCommitted?: (
+  onValueCommit?: (
     value: Note[],
     details: PianoRollCommitEventDetails
   ) => void;
@@ -625,7 +625,7 @@ export function createPianoRollController(
   };
 
   const commit = (value: Note[], details: PianoRollCommitEventDetails) => {
-    options.onValueCommitted?.(value, details);
+    options.onValueCommit?.(value, details);
   };
 
   /** Ends the editing, dropping the held notes: the controlled value rules again. */

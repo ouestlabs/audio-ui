@@ -623,7 +623,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
               details.cancel();
             }
           },
-          onValueCommitted: (
+          onValueCommit: (
             range: readonly [number, number],
             details: { event: Event; reason: string }
           ) => {

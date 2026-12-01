@@ -49,7 +49,7 @@ export const plotParts = Object.freeze({
 });
 
 type RootProps = ComponentProps<typeof PlotPrimitive.Root>;
-type HandleCallbacks = Pick<RootProps, "onValueChange" | "onValueCommitted">;
+type HandleCallbacks = Pick<RootProps, "onValueChange" | "onValueCommit">;
 
 /** What `useValueAtPointer` reads: the plot's element, and its axes. */
 const PlotAxes = createContext<{
@@ -66,7 +66,7 @@ const PlotAxes = createContext<{
 function Plot({
   className,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   ...props
 }: RootProps) {
   const el = useRef<HTMLDivElement | null>(null);
@@ -79,12 +79,12 @@ function Plot({
     },
     [onValueChange]
   );
-  const commit = useCallback<NonNullable<RootProps["onValueCommitted"]>>(
+  const commit = useCallback<NonNullable<RootProps["onValueCommit"]>>(
     (value, details) => {
-      handlers.current.get(details.handle)?.onValueCommitted?.(value, details);
-      onValueCommitted?.(value, details);
+      handlers.current.get(details.handle)?.onValueCommit?.(value, details);
+      onValueCommit?.(value, details);
     },
-    [onValueCommitted]
+    [onValueCommit]
   );
   const { maxX = 1, maxY = 1, minX = 0, minY = 0, scaleX, scaleY } = props;
   const context = useMemo(
@@ -104,7 +104,7 @@ function Plot({
         className={cn(plotParts.plot, className)}
         data-slot="plot"
         onValueChange={change}
-        onValueCommitted={commit}
+        onValueCommit={commit}
         ref={el}
         {...props}
       />
@@ -300,7 +300,7 @@ function PlotHandle({
   className,
   handle,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   ...props
 }: PlotHandleProps) {
   const own = useId();
@@ -308,11 +308,11 @@ function PlotHandle({
   const context = use(PlotAxes);
   useEffect(() => {
     const handlers = context?.handlers.current;
-    handlers?.set(name, { onValueChange, onValueCommitted });
+    handlers?.set(name, { onValueChange, onValueCommit });
     return () => {
       handlers?.delete(name);
     };
-  }, [context, name, onValueChange, onValueCommitted]);
+  }, [context, name, onValueChange, onValueCommit]);
   return (
     <PlotPrimitive.Handle
       className={cn(plotParts["plot-handle"], className)}

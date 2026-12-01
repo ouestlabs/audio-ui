@@ -121,7 +121,7 @@ export interface PianoRollPrimitiveOptions {
     details: ChangeDetails
   ) => void;
   onValueChange?: (value: Note[], details: ChangeDetails) => void;
-  onValueCommitted?: (value: Note[], details: CommitDetails) => void;
+  onValueCommit?: (value: Note[], details: CommitDetails) => void;
   /** The playback position, in the timeline's units. */
   position?: number;
   scale?: RollScale | null;
@@ -484,11 +484,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             cancel();
           }
         },
-        onValueCommitted: (
+        onValueCommit: (
           value: Note[],
           details: { event?: Event; reason: string }
         ) => {
-          dispatch(context, "onValueCommitted", value, { ...details });
+          dispatch(context, "onValueCommit", value, { ...details });
         },
         requestFocus: (target: NoteId | null) => {
           pending = { target };
@@ -570,7 +570,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     onNoteOn: "callback",
     onSelectionChange: "callback",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     position: "number",
     scale: "value",
     selection: "value",

@@ -1,6 +1,10 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  bindDrag,
+  createChange,
+  createCommit,
   css,
+  definePrimitive,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
@@ -14,10 +18,10 @@ import {
   stepBy,
   stepFromKey,
 } from "@ui-sdk/core/number";
-import { definePrimitive } from "../define-primitive";
-import { createGestures } from "../gestures";
 import { measuredBox } from "../measured-box";
-import { createReporter } from "../reporter";
+
+/** The pointer gesture that runs: one at a time. */
+type Running = { pointerId: number; stop: () => void };
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -62,7 +66,7 @@ export interface FaderPrimitiveOptions {
   /** The form field's name, which the native input carries. */
   name?: string;
   onValueChange?: (value: number, details: ChangeDetails) => void;
-  onValueCommitted?: (value: number, details: CommitDetails) => void;
+  onValueCommit?: (value: number, details: CommitDetails) => void;
   /** @default "vertical" */
   orientation?: FaderOrientation;
   /** @default 1 */
@@ -325,12 +329,24 @@ function stateOf(options: FaderPrimitiveOptions) {
 export const fader: FaderPrimitive = definePrimitive({
   agent: { actions: ["setValue"] },
   api: (context) => {
-    const { commit, report, setAtOnce, state } = createReporter(
-      context,
-      displayed,
-      Object.is
-    );
-    const gestures = createGestures(context);
+    const change = createChange(context);
+    const commitValue = createCommit(context);
+    const state = () => context.store.get() as FaderState;
+    const report = (value: number, reason: string, event?: Event) =>
+      change("value", value, { event, reason } as never);
+    const commit = (value: number, reason: string, event?: Event) =>
+      commitValue("value", value, { event, reason } as never);
+    // A change that is over as soon as it is made: a key, the wheel, a reset.
+    const setAtOnce = (value: number, reason: string, event?: Event) => {
+      if (
+        !Object.is(value, displayed(state())) &&
+        report(value, reason, event)
+      ) {
+        commit(value, reason, event);
+      }
+    };
+    let running: Running | null = null;
+    context.onDestroy(() => running?.stop());
 
     return {
       keyDown: (event: KeyboardEvent, element: Element) => {
@@ -354,14 +370,17 @@ export const fader: FaderPrimitive = definePrimitive({
         control: HTMLElement,
         thumb: HTMLElement | null
       ) => {
-        if (
-          state().disabled ||
-          event.button !== 0 ||
-          !gestures.accepts(event, () =>
-            context.store.set({ dragging: false, draft: null } as never)
-          )
-        ) {
+        if (state().disabled || event.button !== 0) {
           return;
+        }
+        // Another pointer is refused; the same one pressing again missed its release.
+        if (running) {
+          if (running.pointerId !== event.pointerId) {
+            return;
+          }
+          running.stop();
+          running = null;
+          context.store.set({ dragging: false, draft: null } as never);
         }
         const current = state();
         const vertical = current.orientation === "vertical";
@@ -396,15 +415,23 @@ export const fader: FaderPrimitive = definePrimitive({
           );
         }
         context.store.set({ dragging: true } as never);
-        gestures.start(control, event, null, {
+        const entry: Running = {
+          pointerId: event.pointerId,
+          stop: () => undefined,
+        };
+        running = entry;
+        entry.stop = bindDrag(control, event, {
           onEnd: (end) => {
+            if (running === entry) {
+              running = null;
+            }
             box.stop();
             context.store.set({ dragging: false, draft: null } as never);
             if (changed) {
               commit(value, moved ? "drag" : "track-press", end);
             }
           },
-          onMove: (move) => {
+          onMove: ({ event: move }) => {
             moved = true;
             set(
               valueUnder(
@@ -465,6 +492,7 @@ export const fader: FaderPrimitive = definePrimitive({
       },
     };
   },
+  commits: ["value"],
   controlled: ["value"],
   name: "fader",
   options: {
@@ -478,7 +506,7 @@ export const fader: FaderPrimitive = definePrimitive({
     min: "number",
     name: "string",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     orientation: "string",
     step: "number",
     value: "number",

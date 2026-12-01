@@ -237,7 +237,7 @@ export const parts = createParts(fader, {
   root: {
     api: ["setValue"],
     display: "block",
-    events: { onValueChange: "input", onValueCommitted: "change" },
+    events: { onValueChange: "input", onValueCommit: "change" },
     kinds: {
       locale: "string",
       orientation: "string",

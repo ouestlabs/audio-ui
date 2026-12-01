@@ -164,7 +164,7 @@ export const parts = createParts(sequencer, {
     display: "block",
     events: {
       onValueChange: "input",
-      onValueCommitted: "change",
+      onValueCommit: "change",
       onVelocityChange: "velocitychange",
       onVelocityCommitted: "velocitycommit",
     },

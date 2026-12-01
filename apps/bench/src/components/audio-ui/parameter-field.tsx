@@ -54,7 +54,7 @@ export interface ParameterFieldProps {
   /** Every change, as a scrub or a step goes; a typed value once it is committed. */
   onValueChange?: (value: number, details: ChangeDetails) => void;
   /** A gesture that changed the value ended: a scrub let go, a step, a typed value committed. */
-  onValueCommitted?: (value: number) => void;
+  onValueCommit?: (value: number) => void;
   /** Digits after the point. @default as many as `step` has, or as `format` says when it is given */
   precision?: number;
   /**
@@ -109,7 +109,7 @@ export function ParameterField({
   max,
   min,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   precision,
   scrub = "horizontal",
   scrubSensitivity = 4,
@@ -154,10 +154,10 @@ export function ParameterField({
   const handleCommit = useCallback(
     (next: number | null) => {
       if (next !== null) {
-        onValueCommitted?.(next);
+        onValueCommit?.(next);
       }
     },
-    [onValueCommitted]
+    [onValueCommit]
   );
 
   const scrubbing = (content: ReactNode) =>

@@ -44,7 +44,7 @@ interface ControlProps<Parameter> {
   /** Called with the whole new state. */
   onValueChange: (state: AnyState) => void;
   /** Called once a change is done, with the state and the parameter's id. */
-  onValueCommitted?: (state: AnyState, id: string) => void;
+  onValueCommit?: (state: AnyState, id: string) => void;
   parameter: Parameter;
   value: AnyState;
 }
@@ -63,7 +63,7 @@ function NumberControl({
   disabled,
   group,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   parameter,
   value,
 }: ControlProps<NumberParameter>) {
@@ -81,11 +81,11 @@ function NumberControl({
   );
   const commit = useCallback(
     (next: number) =>
-      onValueCommitted?.(
+      onValueCommit?.(
         device.set(value as never, parameter.id, next) as AnyState,
         parameter.id
       ),
-    [device, onValueCommitted, parameter.id, value]
+    [device, onValueCommit, parameter.id, value]
   );
   return (
     <div className="flex min-w-0 max-w-full flex-col items-center gap-0.5">
@@ -106,7 +106,7 @@ function NumberControl({
         max={parameter.max}
         min={parameter.min}
         onValueChange={change}
-        onValueCommitted={commit}
+        onValueCommit={commit}
         scale={numberScale}
         size="sm"
         step={parameter.step}
@@ -122,7 +122,7 @@ function ToggleControl({
   device,
   disabled,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   parameter,
   value,
 }: ControlProps<ToggleParameter>) {
@@ -135,9 +135,9 @@ function ToggleControl({
         pressed
       ) as AnyState;
       onValueChange(next);
-      onValueCommitted?.(next, parameter.id);
+      onValueCommit?.(next, parameter.id);
     },
-    [device, onValueChange, onValueCommitted, parameter.id, value]
+    [device, onValueChange, onValueCommit, parameter.id, value]
   );
   return (
     <Toggle
@@ -164,7 +164,7 @@ function ChoiceControl({
   disabled,
   group,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   parameter,
   value,
 }: ControlProps<ChoiceParameter>) {
@@ -173,9 +173,9 @@ function ChoiceControl({
     (option: string) => {
       const next = device.set(value as never, parameter.id, option) as AnyState;
       onValueChange(next);
-      onValueCommitted?.(next, parameter.id);
+      onValueCommit?.(next, parameter.id);
     },
-    [device, onValueChange, onValueCommitted, parameter.id, value]
+    [device, onValueChange, onValueCommit, parameter.id, value]
   );
   const pickFromList = useCallback(
     (option: string | null) => {
@@ -353,7 +353,7 @@ interface DeviceHeaderProps<Parameters extends readonly ParameterDescriptor[]> {
   device: Device<Parameters>;
   onValueChange: (state: DeviceState<Parameters>) => void;
   /** Called once a change is done (a drag let go, a key, a press), with the state and the parameter's id: where a host ends an automation gesture. */
-  onValueCommitted?: (
+  onValueCommit?: (
     state: DeviceState<Parameters>,
     id: Parameters[number]["id"]
   ) => void;
@@ -363,7 +363,7 @@ interface DeviceHeaderProps<Parameters extends readonly ParameterDescriptor[]> {
 function Activator({
   device,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   parameter,
   value,
 }: ControlProps<ToggleParameter>) {
@@ -376,9 +376,9 @@ function Activator({
         pressed
       ) as AnyState;
       onValueChange(next);
-      onValueCommitted?.(next, parameter.id);
+      onValueCommit?.(next, parameter.id);
     },
-    [device, onValueChange, onValueCommitted, parameter.id, value]
+    [device, onValueChange, onValueCommit, parameter.id, value]
   );
   return (
     // A cell as tall as the buttons at the end, so the square sits the same distance from the top, the bottom and the start of the bar.
@@ -406,7 +406,7 @@ function DeviceHeader<const Parameters extends readonly ParameterDescriptor[]>({
   children,
   device,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   value,
 }: DeviceHeaderProps<Parameters>) {
   const parameter = device.parameters.find(
@@ -421,8 +421,8 @@ function DeviceHeader<const Parameters extends readonly ParameterDescriptor[]>({
         <Activator
           device={device as unknown as AnyDevice}
           onValueChange={onValueChange as unknown as (state: AnyState) => void}
-          onValueCommitted={
-            onValueCommitted as unknown as ControlProps<ToggleParameter>["onValueCommitted"]
+          onValueCommit={
+            onValueCommit as unknown as ControlProps<ToggleParameter>["onValueCommit"]
           }
           parameter={parameter}
           value={value as unknown as AnyState}
@@ -447,7 +447,7 @@ interface DeviceToggleProps<Parameters extends readonly ParameterDescriptor[]> {
   id: Parameters[number]["id"];
   onValueChange: (state: DeviceState<Parameters>) => void;
   /** Called once a change is done (a drag let go, a key, a press), with the state and the parameter's id: where a host ends an automation gesture. */
-  onValueCommitted?: (
+  onValueCommit?: (
     state: DeviceState<Parameters>,
     id: Parameters[number]["id"]
   ) => void;
@@ -462,7 +462,7 @@ function DeviceToggle<const Parameters extends readonly ParameterDescriptor[]>({
   device,
   id,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   value,
 }: DeviceToggleProps<Parameters>) {
   const parameter = device.parameters.find((candidate) => candidate.id === id);
@@ -473,8 +473,8 @@ function DeviceToggle<const Parameters extends readonly ParameterDescriptor[]>({
     <ToggleControl
       device={device as unknown as AnyDevice}
       onValueChange={onValueChange as unknown as (state: AnyState) => void}
-      onValueCommitted={
-        onValueCommitted as unknown as ControlProps<ToggleParameter>["onValueCommitted"]
+      onValueCommit={
+        onValueCommit as unknown as ControlProps<ToggleParameter>["onValueCommit"]
       }
       parameter={parameter}
       value={value as unknown as AnyState}
@@ -504,7 +504,7 @@ interface DevicePanelProps<Parameters extends readonly ParameterDescriptor[]> {
   /** Called with the whole new state: store it, and drive the engine from it. */
   onValueChange: (state: DeviceState<Parameters>) => void;
   /** Called once a change is done (a drag let go, a key, a press), with the state and the parameter's id: where a host ends an automation gesture. */
-  onValueCommitted?: (
+  onValueCommit?: (
     state: DeviceState<Parameters>,
     id: Parameters[number]["id"]
   ) => void;
@@ -528,14 +528,14 @@ function DevicePanel<const Parameters extends readonly ParameterDescriptor[]>({
   groups,
   labelPrefix,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   value,
 }: DevicePanelProps<Parameters>) {
   const props = {
     device: device as unknown as AnyDevice,
     onValueChange: onValueChange as unknown as (state: AnyState) => void,
-    onValueCommitted:
-      onValueCommitted as unknown as ControlProps<ParameterDescriptor>["onValueCommitted"],
+    onValueCommit:
+      onValueCommit as unknown as ControlProps<ParameterDescriptor>["onValueCommit"],
     value: value as unknown as AnyState,
   };
   const control = (parameter: ParameterDescriptor, group?: string) => {

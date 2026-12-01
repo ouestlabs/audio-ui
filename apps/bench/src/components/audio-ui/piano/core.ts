@@ -1,6 +1,7 @@
 import {
   bindDrag,
   css,
+  definePrimitive,
   dispatch,
   type PrimitiveInstance,
   type PropSpec,
@@ -8,7 +9,6 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { definePrimitive } from "../define-primitive";
 import { measuredBox } from "../measured-box";
 import { isBlackKey, pitchName } from "../pitch";
 

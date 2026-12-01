@@ -291,7 +291,7 @@ export const parts = createParts(knob, {
   root: {
     api: ["setValue"],
     display: "block",
-    events: { onValueChange: "input", onValueCommitted: "change" },
+    events: { onValueChange: "input", onValueCommit: "change" },
     kinds: {
       locale: "string",
       scale: (value) => value ?? undefined,

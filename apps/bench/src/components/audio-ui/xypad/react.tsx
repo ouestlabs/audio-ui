@@ -27,8 +27,8 @@ function quietInputs<Parts extends object>(source: Parts): Parts {
 const parts = quietInputs(
   createParts(xypad, {
     control: "div",
-    inputX: "input",
-    inputY: "input",
+    "input-x": "input",
+    "input-y": "input",
     label: "div",
     root: "div",
     thumb: "div",

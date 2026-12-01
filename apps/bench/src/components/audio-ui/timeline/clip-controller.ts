@@ -54,7 +54,7 @@ export type ClipChangeEventDetails = WithTarget<
   | ChangeEventDetails<"input-change", Event>
   | ChangeEventDetails<"double-click", MouseEvent>
 >;
-/** What `onValueCommitted` receives once a gesture on a clip ends: what moved, the reason and the event behind it. */
+/** What `onValueCommit` receives once a gesture on a clip ends: what moved, the reason and the event behind it. */
 export type ClipCommitEventDetails = WithTarget<
   | CommitEventDetails<"drag", PointerEvent>
   | CommitEventDetails<"keyboard", KeyboardEvent>
@@ -88,7 +88,7 @@ export interface ClipOptions {
     details: ChangeEventDetails<"press", PointerEvent>
   ) => void;
   onValueChange?: (value: ClipValue, details: ClipChangeEventDetails) => void;
-  onValueCommitted?: (
+  onValueCommit?: (
     value: ClipValue,
     details: ClipCommitEventDetails
   ) => void;
@@ -460,7 +460,7 @@ export function createClipController(initial: ClipOptions): ClipController {
   };
 
   const commit = (value: ClipValue, details: ClipCommitEventDetails) => {
-    options.onValueCommitted?.(value, details);
+    options.onValueCommit?.(value, details);
   };
 
   const setDragOffset = (pixels: number) => {

@@ -1,8 +1,10 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  bindDrag,
   createChange,
   createGridFocus,
   css,
+  definePrimitive,
   dispatch,
   type GridCell,
   type GridFocus,
@@ -12,8 +14,9 @@ import {
   sourceOf,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { definePrimitive } from "../define-primitive";
-import { createGestures } from "../gestures";
+
+/** The pointer gesture that runs: one at a time. */
+type Running = { data: Gesture; pointerId: number; stop: () => void };
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -142,7 +145,7 @@ export interface SequencerPrimitiveOptions {
   defaultVelocities?: Velocities;
   disabled?: boolean;
   onValueChange?: (value: boolean[][], details: ChangeDetails) => void;
-  onValueCommitted?: (value: boolean[][], details: CommitDetails) => void;
+  onValueCommit?: (value: boolean[][], details: CommitDetails) => void;
   onVelocityChange?: (velocities: number[][], details: ChangeDetails) => void;
   onVelocityCommitted?: (
     velocities: number[][],
@@ -400,7 +403,8 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     const options = () => context.options() as SequencerPrimitiveOptions;
     const cells = new Map<string, HTMLElement>();
     const velocities = new Map<string, HTMLElement>();
-    const gestures = createGestures<Gesture>(context);
+    let running: Running | null = null;
+    context.onDestroy(() => running?.stop());
     // The grid reads its active cell by row and column: the tab stop, by row and step.
     const grid = createGridFocus<{ active: GridCell }>(
       {
@@ -460,7 +464,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     };
 
     const commitValue = (reason: string, event: Event) =>
-      dispatch(context, "onValueCommitted", currentValue(), { event, reason });
+      dispatch(context, "onValueCommit", currentValue(), { event, reason });
 
     /** Sets one step's velocity, if it differs; says whether the change went through. */
     const changeVelocity = (
@@ -556,10 +560,25 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     };
 
     /** Follows a press on `root` until it lifts, drawing the stroke between moves. */
-    const follow = (root: HTMLElement, event: PointerEvent, gesture: Gesture) =>
-      gestures.start(root, event, gesture, {
-        onEnd: (end) => finish(gesture, end),
-        onMove: (move) => {
+    const follow = (
+      root: HTMLElement,
+      event: PointerEvent,
+      gesture: Gesture
+    ) => {
+      const entry: Running = {
+        data: gesture,
+        pointerId: event.pointerId,
+        stop: () => undefined,
+      };
+      running = entry;
+      entry.stop = bindDrag(root, event, {
+        onEnd: (end) => {
+          if (running === entry) {
+            running = null;
+          }
+          finish(gesture, end);
+        },
+        onMove: ({ event: move }) => {
           for (const point of strokePoints(
             gesture.last,
             move.clientX,
@@ -572,12 +591,24 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           gesture.last = { x: move.clientX, y: move.clientY };
         },
       });
+    };
 
     /** Whether a press may start a gesture, ending a stale one of the same pointer first. */
-    const accepts = (event: PointerEvent) =>
-      !state().disabled &&
-      event.button === 0 &&
-      gestures.accepts(event, (stale) => finish(stale, event));
+    const accepts = (event: PointerEvent) => {
+      if (state().disabled || event.button !== 0) {
+        return false;
+      }
+      if (running) {
+        if (running.pointerId !== event.pointerId) {
+          return false;
+        }
+        const stale = running;
+        running = null;
+        stale.stop();
+        finish(stale.data, event);
+      }
+      return true;
+    };
 
     return {
       cells,
@@ -661,7 +692,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     defaultVelocities: "value",
     disabled: "boolean",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     onVelocityChange: "callback",
     onVelocityCommitted: "callback",
     source: "value",

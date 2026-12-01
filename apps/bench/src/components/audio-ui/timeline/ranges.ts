@@ -197,7 +197,7 @@ export function createRangeApi(
             cancel();
           }
         },
-        onValueCommitted: (
+        onValueCommit: (
           value: RangeValue,
           details: { event?: Event; reason: string }
         ) => {

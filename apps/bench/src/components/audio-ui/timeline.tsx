@@ -35,15 +35,15 @@ type ClipCallbacks = {
   onRemove?: (details: { clip: string }) => void;
   onSelectedChange?: RootProps["onClipSelectedChange"];
   onValueChange?: RootProps["onClipChange"];
-  onValueCommitted?: RootProps["onClipCommitted"];
+  onValueCommit?: RootProps["onClipCommitted"];
 };
 type RangeCallbacks = {
   onValueChange?: RootProps["onRangeChange"];
-  onValueCommitted?: RootProps["onRangeCommitted"];
+  onValueCommit?: RootProps["onRangeCommitted"];
 };
 type MarkCallbacks = {
   onValueChange?: RootProps["onMarkChange"];
-  onValueCommitted?: RootProps["onMarkCommitted"];
+  onValueCommit?: RootProps["onMarkCommitted"];
 };
 type TrackCallbacks = {
   onHeightChange?: RootProps["onTrackHeightChange"];
@@ -223,7 +223,7 @@ function Timeline({
       onClipCommitted: (value, details) => {
         registry.current.clips
           .get(details.clip)
-          ?.onValueCommitted?.(value, details);
+          ?.onValueCommit?.(value, details);
         onClipCommitted?.(value, details);
       },
       onClipDragOffsetChange: (offset, details) => {
@@ -249,7 +249,7 @@ function Timeline({
       onMarkCommitted: (value, details) => {
         registry.current.marks
           .get(details.mark)
-          ?.onValueCommitted?.(value, details);
+          ?.onValueCommit?.(value, details);
         onMarkCommitted?.(value, details);
       },
       onRangeChange: (value, details) => {
@@ -261,7 +261,7 @@ function Timeline({
       onRangeCommitted: (value, details) => {
         registry.current.ranges
           .get(details.range)
-          ?.onValueCommitted?.(value, details);
+          ?.onValueCommit?.(value, details);
         onRangeCommitted?.(value, details);
       },
       onSelectionChange: (range, details) => {
@@ -565,14 +565,14 @@ function TimelineMark({
   mark,
   movable,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   ...props
 }: TimelineMarkProps) {
   const own = useId();
   const name = mark ?? own;
   const callbacks = useMemo(
-    () => ({ onValueChange, onValueCommitted }),
-    [onValueChange, onValueCommitted]
+    () => ({ onValueChange, onValueCommit }),
+    [onValueChange, onValueCommit]
   );
   useRegistered("marks", name, callbacks);
   return (
@@ -584,7 +584,7 @@ function TimelineMark({
       data-slot="timeline-mark"
       mark={name}
       // A mark that is told of its moves can be dragged.
-      movable={movable ?? Boolean(onValueChange || onValueCommitted)}
+      movable={movable ?? Boolean(onValueChange || onValueCommit)}
       {...props}
     />
   );
@@ -616,15 +616,15 @@ function TimelineRange({
   children,
   className,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   range,
   ...props
 }: TimelineRangeProps) {
   const own = useId();
   const name = range ?? own;
   const callbacks = useMemo(
-    () => ({ onValueChange, onValueCommitted }),
-    [onValueChange, onValueCommitted]
+    () => ({ onValueChange, onValueCommit }),
+    [onValueChange, onValueCommit]
   );
   useRegistered("ranges", name, callbacks);
   return (
@@ -692,7 +692,7 @@ function TimelineClip({
   onRemove,
   onSelectedChange,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   ...props
 }: TimelineClipProps) {
   const own = useId();
@@ -703,14 +703,14 @@ function TimelineClip({
       onRemove,
       onSelectedChange,
       onValueChange,
-      onValueCommitted,
+      onValueCommit,
     }),
     [
       onDragOffsetChange,
       onRemove,
       onSelectedChange,
       onValueChange,
-      onValueCommitted,
+      onValueCommit,
     ]
   );
   useRegistered("clips", name, callbacks);

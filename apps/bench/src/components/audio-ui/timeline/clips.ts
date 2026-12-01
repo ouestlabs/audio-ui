@@ -265,7 +265,7 @@ export function createClipApi(
             cancel();
           }
         },
-        onValueCommitted: (
+        onValueCommit: (
           value: ClipValue,
           details: { event?: Event; reason: string }
         ) => {

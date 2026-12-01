@@ -79,12 +79,12 @@ const jsonAttribute = (value: string | null) =>
 /** The whole web adapter of the XY pad: a tag for each part, and how attributes read. */
 export const parts = createParts(xypad, {
   control: { display: "block", tag: "audio-ui-xypad-control" },
-  inputX: {
+  "input-x": {
     display: "contents",
     tag: "audio-ui-xypad-input-x",
     target: wrappedChild("input"),
   },
-  inputY: {
+  "input-y": {
     display: "contents",
     tag: "audio-ui-xypad-input-y",
     target: wrappedChild("input"),
@@ -93,7 +93,7 @@ export const parts = createParts(xypad, {
   root: {
     api: ["setValue"],
     display: "block",
-    events: { onValueChange: "input", onValueCommitted: "change" },
+    events: { onValueChange: "input", onValueCommit: "change" },
     kinds: {
       defaultValue: jsonAttribute,
       format: jsonAttribute,

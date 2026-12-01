@@ -1,6 +1,10 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  bindDrag,
+  createChange,
+  createCommit,
   css,
+  definePrimitive,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
@@ -16,9 +20,9 @@ import {
   stepFromKey,
   valueAt,
 } from "@ui-sdk/core/number";
-import { definePrimitive } from "../define-primitive";
-import { createGestures } from "../gestures";
-import { createReporter } from "../reporter";
+
+/** The pointer gesture that runs: one at a time. */
+type Running = { data: Gesture; pointerId: number; stop: () => void };
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -91,7 +95,7 @@ export interface KnobPrimitiveOptions {
   /** The form field's name, which the native input carries. */
   name?: string;
   onValueChange?: (value: number, details: ChangeDetails) => void;
-  onValueCommitted?: (value: number, details: CommitDetails) => void;
+  onValueCommit?: (value: number, details: CommitDetails) => void;
   /** `"linear"`, `"log"`, or a `{ to, from }` pair that maps values into an even space and back. @default "linear" */
   scale?: NumberScale;
   /** @default 1 */
@@ -455,11 +459,21 @@ function stateOf(options: KnobPrimitiveOptions) {
 export const knob: KnobPrimitive = definePrimitive({
   agent: { actions: ["setValue"] },
   api: (context) => {
-    const { commit, report, setAtOnce, state } = createReporter(
-      context,
-      displayed
-    );
-    const gestures = createGestures<Gesture>(context);
+    const change = createChange(context);
+    const commitValue = createCommit(context);
+    const state = () => context.store.get() as KnobState;
+    const report = (value: number, reason: string, event?: Event) =>
+      change("value", value, { event, reason } as never);
+    const commit = (value: number, reason: string, event?: Event) =>
+      commitValue("value", value, { event, reason } as never);
+    // A change that is over as soon as it is made: a key, the wheel, a reset.
+    const setAtOnce = (value: number, reason: string, event?: Event) => {
+      if (report(value, reason, event)) {
+        commit(value, reason, event);
+      }
+    };
+    let running: Running | null = null;
+    context.onDestroy(() => running?.stop());
     let lastTapAt = 0;
 
     /** Ends a gesture: a tap that moved little is a tap, and a second one soon after resets. */
@@ -508,11 +522,18 @@ export const knob: KnobPrimitive = definePrimitive({
         return true;
       },
       press: (event: PointerEvent, control: HTMLElement) => {
-        if (
-          state().disabled ||
-          !gestures.accepts(event, (stale) => finish(event, stale, false))
-        ) {
+        if (state().disabled) {
           return;
+        }
+        // Another pointer is refused; the same one pressing again missed its release.
+        if (running) {
+          if (running.pointerId !== event.pointerId) {
+            return;
+          }
+          const stale = running;
+          running = null;
+          stale.stop();
+          finish(event, stale.data, false);
         }
         const current = state();
         // Alt and a press returns to the default, as in a DAW.
@@ -532,9 +553,20 @@ export const knob: KnobPrimitive = definePrimitive({
           startY: event.clientY,
         };
         context.store.set({ dragging: true } as never);
-        gestures.start(control, event, started, {
-          onEnd: (end, ended, canceled) => finish(end, ended, !canceled),
-          onMove: (move) => {
+        const entry: Running = {
+          data: started,
+          pointerId: event.pointerId,
+          stop: () => undefined,
+        };
+        running = entry;
+        entry.stop = bindDrag(control, event, {
+          onEnd: (end, canceled) => {
+            if (running === entry) {
+              running = null;
+            }
+            finish(end, started, !canceled);
+          },
+          onMove: ({ event: move }) => {
             started.maxDistance = Math.max(
               started.maxDistance,
               Math.hypot(
@@ -592,6 +624,7 @@ export const knob: KnobPrimitive = definePrimitive({
       },
     };
   },
+  commits: ["value"],
   controlled: ["value"],
   name: "knob",
   options: {
@@ -606,7 +639,7 @@ export const knob: KnobPrimitive = definePrimitive({
     min: "number",
     name: "string",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     scale: "value",
     step: "number",
     value: "number",

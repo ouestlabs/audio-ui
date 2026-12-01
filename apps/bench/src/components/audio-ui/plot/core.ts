@@ -1,6 +1,8 @@
 import {
+  bindDrag,
   css,
   dispatch,
+  type PointerSample,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
@@ -14,7 +16,72 @@ import {
 } from "@ui-sdk/core/number";
 import { adaptiveSamples } from "../adaptive-samples";
 import { definePrimitive } from "../define-primitive";
-import { createGestures } from "../gestures";
+
+/** What a gesture hears, from the press that started it to its release. */
+interface GestureHandlers<Data> {
+  /** The pointer lifted, or the browser took it over (`canceled`). */
+  onEnd: (event: PointerEvent, data: Data, canceled: boolean) => void;
+  /** At most once per frame, with the latest pointer event. */
+  onMove: (event: PointerEvent, data: Data, sample: PointerSample) => void;
+}
+
+/**
+ * A primitive's pointer gestures, one at a time. Call `accepts` first, before
+ * the primitive's own guards: another pointer pressing while a gesture runs
+ * is refused, so a second finger does not take the gesture over, and the
+ * same pointer pressing again means its release was missed, so its gesture
+ * ends there, through `onStale`. A gesture carries `data` of its own, read
+ * back by `active`, and stops when the primitive is destroyed.
+ */
+function createGestures<Data>(context: {
+  onDestroy: (cleanup: () => void) => void;
+}) {
+  type Running = { data: Data; pointerId: number; stop: () => void };
+  let running: Running | null = null;
+  context.onDestroy(() => running?.stop());
+  return {
+    /** Whether `event` may start a gesture, ending a stale one of the same pointer first. */
+    accepts(event: PointerEvent, onStale?: (data: Data) => void) {
+      const stale = running;
+      if (!stale) {
+        return true;
+      }
+      if (stale.pointerId !== event.pointerId) {
+        return false;
+      }
+      running = null;
+      stale.stop();
+      onStale?.(stale.data);
+      return true;
+    },
+    /** The data of the gesture that runs, if any. */
+    active: () => running?.data ?? null,
+    /** Follows the press on `el` until it lifts. */
+    start(
+      el: HTMLElement,
+      event: PointerEvent,
+      data: Data,
+      handlers: GestureHandlers<Data>
+    ) {
+      running?.stop();
+      const entry: Running = {
+        data,
+        pointerId: event.pointerId,
+        stop: () => undefined,
+      };
+      running = entry;
+      entry.stop = bindDrag(el, event, {
+        onEnd: (end, canceled) => {
+          if (running === entry) {
+            running = null;
+          }
+          handlers.onEnd(end, data, canceled);
+        },
+        onMove: (sample) => handlers.onMove(sample.event, data, sample),
+      });
+    },
+  };
+}
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -42,7 +109,7 @@ const hiddenInput = {
  * is painted straight onto that child, with no render.
  *
  * A handle is keyed by its `handle` name and holds a value of its own. What it
- * reports goes through the Root, `onValueChange` and `onValueCommitted`, with
+ * reports goes through the Root, `onValueChange` and `onValueCommit`, with
  * the handle's name in the details.
  */
 
@@ -232,7 +299,7 @@ export interface PlotPrimitiveOptions {
   /** A handle moved: its name is `details.handle`. `details.cancel()` refuses it. */
   onValueChange?: (value: PlotPoint, details: HandleChangeDetails) => void;
   /** A handle's gesture ended, or a key or input moved it. */
-  onValueCommitted?: (value: PlotPoint, details: HandleCommitDetails) => void;
+  onValueCommit?: (value: PlotPoint, details: HandleCommitDetails) => void;
   /** How x values spread across: `"log"` for frequency, or a `{ to, from }` pair that maps values into an even space and back. @default "linear" */
   scaleX?: NumberScale;
   /** How y values spread up. @default "linear" */
@@ -790,7 +857,7 @@ export const plot: PlotPrimitive = definePrimitive({
       reason: string,
       event: Event
     ) =>
-      dispatch(context, "onValueCommitted", value, {
+      dispatch(context, "onValueCommit", value, {
         event,
         handle: String(record.props.handle),
         reason,
@@ -977,7 +1044,7 @@ export const plot: PlotPrimitive = definePrimitive({
     minX: "number",
     minY: "number",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     scaleX: "value",
     scaleY: "value",
   },

@@ -30,7 +30,7 @@ export type RangeChangeEventDetails = Edged<
   | ChangeEventDetails<"keyboard", KeyboardEvent>
   | ChangeEventDetails<"input-change", Event>
 >;
-/** What `onValueCommitted` receives once a gesture on a range ends: which edge moved, the reason and the event behind it. */
+/** What `onValueCommit` receives once a gesture on a range ends: which edge moved, the reason and the event behind it. */
 export type RangeCommitEventDetails = Edged<
   | CommitEventDetails<"drag" | "draw", PointerEvent>
   | CommitEventDetails<"keyboard", KeyboardEvent>
@@ -53,7 +53,7 @@ export interface RangeOptions {
   /** Whether dragging the body, or its keys, moves the range. */
   movable: boolean;
   onValueChange?: (value: RangeValue, details: RangeChangeEventDetails) => void;
-  onValueCommitted?: (
+  onValueCommit?: (
     value: RangeValue,
     details: RangeCommitEventDetails
   ) => void;
@@ -203,7 +203,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
   };
 
   const commit = (value: RangeValue, details: RangeCommitEventDetails) => {
-    options.onValueCommitted?.(value, details);
+    options.onValueCommit?.(value, details);
   };
 
   /** The limits of an edge: how far it can go before it meets the other one. */

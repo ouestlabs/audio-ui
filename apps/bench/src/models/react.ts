@@ -70,7 +70,7 @@ export function useParameter(parameter: Parameter) {
     },
     [parameter]
   );
-  const onValueCommitted = useCallback(() => parameter.end(), [parameter]);
+  const onValueCommit = useCallback(() => parameter.end(), [parameter]);
 
   return useMemo(() => {
     const { descriptor } = parameter;
@@ -86,7 +86,7 @@ export function useParameter(parameter: Parameter) {
     const named = {
       "aria-label": parameter.label,
       "data-agent-hidden": "",
-      onValueCommitted,
+      onValueCommit,
     };
     return {
       /** For a control that takes a scale, like a Knob: the value in its unit. */
@@ -107,7 +107,7 @@ export function useParameter(parameter: Parameter) {
         max: descriptor.max,
         min: descriptor.min,
         onValueChange,
-        onValueCommitted,
+        onValueCommit,
         step: descriptor.step,
         unit: descriptor.unit,
         value: number,
@@ -129,7 +129,7 @@ export function useParameter(parameter: Parameter) {
       },
       value,
     };
-  }, [onPositionChange, onValueChange, onValueCommitted, parameter, value]);
+  }, [onPositionChange, onValueChange, onValueCommit, parameter, value]);
 }
 
 /** What a key or pad strike hands its callback, as the Piano and the Pad report it. */
@@ -597,7 +597,7 @@ export function useXY(x: Parameter, y: Parameter) {
     },
     [x, y]
   );
-  const onValueCommitted = useCallback(() => {
+  const onValueCommit = useCallback(() => {
     x.end();
     y.end();
   }, [x, y]);
@@ -619,11 +619,11 @@ export function useXY(x: Parameter, y: Parameter) {
       minX: 0,
       minY: 0,
       onValueChange,
-      onValueCommitted,
+      onValueCommit,
       stepX: 0.001,
       stepY: 0.001,
       value: { x: x.position(), y: y.position() },
       values: { x: xValue, y: yValue },
     };
-  }, [onValueChange, onValueCommitted, x, xValue, y, yValue]);
+  }, [onValueChange, onValueCommit, x, xValue, y, yValue]);
 }

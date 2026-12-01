@@ -169,7 +169,7 @@ export const parts = createParts(pianoRoll, {
       onNoteOn: "noteon",
       onSelectionChange: "selectionchange",
       onValueChange: "input",
-      onValueCommitted: "change",
+      onValueCommit: "change",
     },
     kinds: {
       activePitches: jsonAttribute,
