@@ -121,7 +121,7 @@ export const checks: Checks = {
         `the faders start at ${[...new Set(tops)].join(", ")}`
       );
     },
-  "MIX-017: a track's channel moves by its name, dragged or with Left and Right, and its row moves with it":
+  "MIX-017: a track's channel moves by its name, dragged or picked up with the keyboard, and its row moves with it":
     async (browser) => {
       const page = await open(browser);
       await showMixer(page);
@@ -167,7 +167,12 @@ export const checks: Checks = {
         "the arrangement kept its old order"
       );
       await mixer.getByRole("button", { name: `Move ${first}` }).focus();
+      // Picked up with Space, moved with the arrows, dropped with Enter.
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(150);
       await page.keyboard.press("ArrowLeft");
+      await page.waitForTimeout(150);
+      await page.keyboard.press("Enter");
       await page.waitForTimeout(150);
       assert(
         (await order())[0] === first,
@@ -775,6 +780,10 @@ export const checks: Checks = {
         "the group's lane does not show its track's clip"
       );
       await showMixer(page);
+      // The track's name keeps the focus, and Space on a focused button presses it, not play.
+      await page.evaluate(() =>
+        (document.activeElement as HTMLElement)?.blur()
+      );
       await page.keyboard.press("Home");
       await page.keyboard.press("Space");
       const level = await loudest(page, 1500);
