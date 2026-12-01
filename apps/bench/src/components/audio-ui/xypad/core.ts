@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   css,
   type PrimitiveInstance,
@@ -11,8 +12,6 @@ import {
   scrubTo,
 } from "@ui-sdk/core/number";
 import {
-  type ChangeDetails,
-  type CommitDetails,
   createGestures,
   createReporter,
   definePrimitive,
@@ -20,8 +19,6 @@ import {
   formatPair,
   VISUALLY_HIDDEN,
 } from "../primitive";
-
-export type { ChangeDetails, CommitDetails } from "../primitive";
 
 /** A point on the pad, in the units of each axis. */
 export interface XYPadPoint {

@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
   createGridFocus,
@@ -11,16 +12,12 @@ import {
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import {
-  type ChangeDetails,
-  type CommitDetails,
   createGestures,
   definePrimitive,
   flag,
   sourceOf,
   VISUALLY_HIDDEN,
 } from "../primitive";
-
-export type { ChangeDetails, CommitDetails } from "../primitive";
 
 /**
  * The step sequencer: a grid of steps to switch on and off, one row per

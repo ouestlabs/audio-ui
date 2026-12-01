@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   css,
   type PrimitiveInstance,
@@ -14,8 +15,6 @@ import {
   stepFromKey,
 } from "@ui-sdk/core/number";
 import {
-  type ChangeDetails,
-  type CommitDetails,
   createGestures,
   createReporter,
   definePrimitive,
@@ -24,7 +23,6 @@ import {
   VISUALLY_HIDDEN,
 } from "../primitive";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
 /** The readout a reader types a value into, for the adapters that draw their own: React writes its field itself. */
 export { editableReadout } from "../primitive";
 

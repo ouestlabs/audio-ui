@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   css,
   type PrimitiveInstance,
@@ -16,8 +17,6 @@ import {
   valueAt,
 } from "@ui-sdk/core/number";
 import {
-  type ChangeDetails,
-  type CommitDetails,
   createGestures,
   createReporter,
   definePrimitive,
@@ -161,7 +160,6 @@ const onGrid = (state: KnobState, raw: number) =>
 const displayed = (state: KnobState) =>
   state.draft ?? clamp(state.value, state.min, state.max);
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
 /** The readout a reader types a value into, for the adapters that draw their own: React writes its field itself. */
 export { editableReadout } from "../primitive";
 

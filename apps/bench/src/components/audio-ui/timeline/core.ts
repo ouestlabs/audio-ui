@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
   css,
@@ -8,8 +9,6 @@ import {
 } from "@ui-sdk/core";
 import { clampFinite, type Grid } from "../grid";
 import {
-  type ChangeDetails,
-  type CommitDetails,
   createStore,
   definePrimitive,
   flag,

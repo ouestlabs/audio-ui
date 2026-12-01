@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   css,
   dispatch,
@@ -13,8 +14,6 @@ import {
   type RangeValue,
 } from "../grid";
 import {
-  type ChangeDetails,
-  type CommitDetails,
   createGestures,
   createReporter,
   createStore,
@@ -31,7 +30,6 @@ import { attachWaveformBars } from "./paint-bars";
 import { attachWaveformCanvas } from "./paint-canvas";
 import type { WaveformPeaks } from "./peaks";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
 export type { WaveformIdle } from "./levels-engine";
 export type { WaveformPeaks } from "./peaks";
 

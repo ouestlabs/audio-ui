@@ -51,7 +51,7 @@ bindParameter(document.querySelector("ui-number-input"), cutoff, "field");
 `;
   }
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { Fader } from "@/components/audio-ui/fader";
+import { Fader } from "@/components/audio-ui/fader/react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { createModelAgent } from "@/models/agent";

@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   css,
   type PrimitiveInstance,
@@ -6,8 +7,6 @@ import {
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
 import {
-  type ChangeDetails,
-  type CommitDetails,
   createGestures,
   createReporter,
   definePrimitive,
@@ -31,7 +30,6 @@ import {
   snapPoint,
 } from "./geometry";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
 export {
   type Breakpoint,
   type EnvelopeSnap,

@@ -1,3 +1,4 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
   css,
@@ -7,14 +8,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { isBlackKey, pitchName } from "../pitch";
-import {
-  type ChangeDetails,
-  type CommitDetails,
-  definePrimitive,
-  flag,
-  sourceOf,
-  VISUALLY_HIDDEN,
-} from "../primitive";
+import { definePrimitive, flag, sourceOf, VISUALLY_HIDDEN } from "../primitive";
 import {
   createPianoRollController,
   type PianoRollBand,
@@ -30,7 +24,6 @@ import {
 } from "./edits";
 import type { RollScale, Rows } from "./rows";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
 export type { Note, NoteId, NoteLevel } from "./edits";
 export type { RollScale } from "./rows";
 
