@@ -15,6 +15,7 @@ import { plot } from "@/lab/experiments/plot";
 import { rockerSwitch } from "@/lab/experiments/rocker-switch";
 import { sequence } from "@/lab/experiments/sequence";
 import { sequencer } from "@/lab/experiments/sequencer";
+import { signal } from "@/lab/experiments/signal";
 import { spectrumAnalyzer } from "@/lab/experiments/spectrum-analyzer";
 import { timeline } from "@/lab/experiments/timeline";
 import { transport } from "@/lab/experiments/transport";
@@ -43,6 +44,7 @@ const all: Experiment[] = [
   rockerSwitch,
   sequence,
   sequencer,
+  signal,
   spectrumAnalyzer,
   timeline,
   transport,

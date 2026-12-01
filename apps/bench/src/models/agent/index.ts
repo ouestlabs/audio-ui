@@ -108,6 +108,11 @@ export function createModelAgent(
     signal?: AbortSignal
   ): Promise<{ error: string } | { result: Record<string, unknown> }> => {
     const { actions, component } = model.agent;
+    if (actions.length === 0) {
+      return {
+        error: `${model.label} (${model.id}) is a reading: it takes no action. Read it in the snapshot.`,
+      };
+    }
     if (!actions.includes(step.action)) {
       return {
         error: `${model.label} (${model.id}) takes no ${step.action}. It takes: ${actions.join(", ")}.`,
