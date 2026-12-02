@@ -251,7 +251,12 @@ function Views({
       >
         <TimelineViewport onPointerDown={onLanePress} scrollbar="hidden">
           <div className="flex w-max min-w-full">
-            <div className="sticky left-0 z-20 w-40 shrink-0 bg-background" />
+            <div
+              aria-hidden="true"
+              className="sticky left-0 z-20 flex w-40 shrink-0 items-center bg-background ps-2 text-muted-foreground text-xs"
+            >
+              Loop
+            </div>
             <TimelineRuler
               aria-label="Position"
               className="h-5 flex-1"
@@ -288,8 +293,16 @@ function Views({
             ) : null;
           })}
         </TimelineViewport>
-        <div style={{ paddingInlineStart: HEADER_WIDTH }}>
-          <TimelineNavigator />
+        <div className="flex items-center">
+          <span
+            aria-hidden="true"
+            className="w-40 shrink-0 ps-2 text-[10px] text-muted-foreground leading-3"
+          >
+            Zoom
+          </span>
+          <div className="min-w-0 flex-1">
+            <TimelineNavigator />
+          </div>
         </div>
       </Timeline>
     </div>
