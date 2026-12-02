@@ -30,10 +30,11 @@ export const waveformParts = Object.freeze({
   "waveform-wave": "pointer-events-none block size-full text-foreground/70",
   "waveform-playhead":
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
+  // Its edges part the sound from the times, there or not a thumb to drag.
   "waveform-scrollbar":
-    "h-1.5 w-full cursor-pointer bg-muted/50 data-whole:invisible has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+    "h-2 w-full cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   "waveform-scroll-thumb":
-    "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40",
+    "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
   // The ticks are the ruler's own spans: a major one carries its label.
   "waveform-ruler":
     "h-5 w-full select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-0 *:h-1 *:border-border *:border-l *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:pl-1 [&>[data-major]]:leading-5",
