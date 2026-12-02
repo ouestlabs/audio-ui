@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
 import type { ComponentType } from "react";
+import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import { AutomationBench } from "@/lab/experiments/automation/automation.bench";
 import { MelodyBench } from "@/lab/experiments/melody/melody.bench";
 import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
@@ -72,6 +73,7 @@ function differences(react: Anatomy, web: Anatomy) {
  * wrappers around a timeline the custom roll does not use.
  */
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
+  Arrangement: { onlyReact: ["timeline-clip-fade-curve"], onlyWeb: [] },
   Automation: { onlyReact: [], onlyWeb: [] },
   Melody: {
     onlyReact: ["timeline", "timeline-viewport"],
@@ -92,6 +94,7 @@ const FROM_UI_SDK = new Set([
 ]);
 
 const BENCHES: [string, ComponentType<BenchProps>][] = [
+  ["Arrangement", ArrangementBench],
   ["Parameter", ParameterBench],
   ["Trigger", TriggerBench],
   ["Sequence", SequenceBench],

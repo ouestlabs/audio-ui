@@ -1,5 +1,6 @@
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
+import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
@@ -20,7 +21,7 @@ const wear = {
   clipFade:
     "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)]",
   clipFadeHandle:
-    "rounded-[2px] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100 after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
+    "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100 after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
   clipHandle:
     "bg-primary/0 hover:bg-primary/60 has-focus-visible:bg-primary absolute inset-y-0 z-10 w-2 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3",
   clipHeader:
@@ -43,10 +44,10 @@ const wear = {
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
   root: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50 overflow-hidden rounded-lg border",
   ruler:
-    "h-6 flex-1 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted shrink-0 cursor-pointer touch-none select-none data-disabled:pointer-events-none",
+    "h-6 flex-1 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted cursor-pointer touch-none select-none data-disabled:pointer-events-none",
   track: "relative min-w-full w-max border-foreground/20 border-b",
   trackHeader:
-    "flex items-center gap-1 border-foreground/20 px-2 border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
+    "w-44 flex items-center gap-1 border-foreground/20 px-2 border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
   viewport:
     "bg-background relative min-h-0 min-w-0 overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
 };
@@ -142,6 +143,7 @@ export function mountArrangementVue(
               "size-6 px-0"
             ),
             "data-agent-hidden": "",
+            "data-slot": "toggle",
             "data-pressed": parameter.get() === true ? "" : undefined,
             onClick: (event: MouseEvent) =>
               parameter.set(parameter.get() !== true, {
@@ -191,8 +193,10 @@ export function mountArrangementVue(
               "button",
               {
                 "aria-label": label as string,
-                class:
-                  "inline-flex size-6 items-center justify-center rounded-md text-xs hover:bg-muted",
+                class: cn(
+                  buttonVariants({ size: "icon-xs", variant: "ghost" })
+                ),
+                "data-slot": "button",
                 onClick: click as () => void,
                 type: "button",
               },
@@ -388,6 +392,12 @@ export function mountArrangementVue(
                                   },
                                   {
                                     default: () => [
+                                      h("span", {
+                                        "aria-hidden": "true",
+                                        class:
+                                          "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
+                                        "data-slot": "timeline-range-extent",
+                                      }),
                                       h(Timeline.RangeHandle, {
                                         "aria-label": "Loop start",
                                         class: wear.rangeHandle,

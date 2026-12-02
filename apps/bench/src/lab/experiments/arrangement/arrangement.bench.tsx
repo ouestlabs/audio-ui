@@ -702,6 +702,22 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     return made;
   }, [layout, markers, sequence, switches]);
   const [told, setTold] = useState(`${CLIPS.length} clips`);
+  const mountWeb = useCallback(
+    async (into: Element) => {
+      const { mountArrangementElements } = await import(
+        "@/lab/experiments/arrangement/arrangement.web"
+      );
+      return mountArrangementElements(into, {
+        axis,
+        layout,
+        markers,
+        sequence,
+        switches,
+        transport,
+      });
+    },
+    [axis, layout, markers, sequence, switches, transport]
+  );
   const mountVue = useCallback(
     async (into: Element) => {
       const { mountArrangementVue } = await import(
@@ -759,8 +775,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
           <div className="flex items-center justify-between">
             <TransportBar transport={transport} />
           </div>
-          {settings.vue ? (
-            <Mounted mount={mountVue} />
+          {settings.vue || settings.web ? (
+            <Mounted mount={settings.vue ? mountVue : mountWeb} />
           ) : (
             <Views
               axis={axis}
