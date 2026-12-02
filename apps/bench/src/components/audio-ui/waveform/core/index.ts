@@ -45,7 +45,7 @@ function detailsOf(reason: string, event?: Event, extra?: object) {
  * the details, such as the `index` of the point that moved.
  */
 function createReporter<State extends { value: Value }, Value>(
-  context: PrimitiveContext<any, State, any>,
+  context: PrimitiveContext<object, State, string>,
   displayed: (state: State) => Value,
   same?: (a: Value, b: Value) => boolean
 ) {

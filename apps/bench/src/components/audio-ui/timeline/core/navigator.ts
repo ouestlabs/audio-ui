@@ -1,4 +1,4 @@
-import { css, type SlotDefinition } from "@ui-sdk/core";
+import { css, type SlotDefinition, type SlotFactory } from "@ui-sdk/core";
 import type {
   DescribePosition,
   TimelineApi,
@@ -156,7 +156,7 @@ function follow(
   return part.api.viewport.subscribe(run);
 }
 
-export function navigatorSlots(slot: any) {
+export function navigatorSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
   const press =
     (kind: NavigatorPart) =>
     (
@@ -197,7 +197,7 @@ export function navigatorSlots(slot: any) {
           }),
         };
       },
-      bind: (el: HTMLElement, part: any) =>
+      bind: (el, part) =>
         follow(part, ({ thumb }) => {
           el.style.left = percent(kind === "start" ? thumb.start : thumb.end);
         }),
@@ -206,11 +206,8 @@ export function navigatorSlots(slot: any) {
     });
 
   const edgeInput = (kind: "end" | "start") =>
-    slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    slot<PartProps & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
         const { duration, range } = layoutOf(api, state);
         const current = kind === "start" ? range[0] : range[1];
         return {
@@ -227,7 +224,7 @@ export function navigatorSlots(slot: any) {
           value: String(current),
         };
       },
-      bind: (el: HTMLElement, part: any) =>
+      bind: (el, part) =>
         follow(part, ({ duration, range }) => {
           const input = el as HTMLInputElement;
           const current = kind === "start" ? range[0] : range[1];
@@ -271,12 +268,12 @@ export function navigatorSlots(slot: any) {
     });
 
   return {
-    navigator: slot({
+    navigator: slot<NavigatorProps>({
       attrs: (state: TimelineState) => ({
         ...attrsOf(state),
         style: css({ position: "relative", "touch-action": "none" }),
       }),
-      bind: (el: HTMLElement, part: any) => {
+      bind: (el, part) => {
         const { navigator } = part.api;
         navigator.el = el;
         navigator.minWindowWidth = part.props.minWindowWidth ?? 0;
@@ -323,7 +320,7 @@ export function navigatorSlots(slot: any) {
           }),
         };
       },
-      bind: (el: HTMLElement, part: any) =>
+      bind: (el, part) =>
         follow(part, ({ thumb }) => {
           el.style.left = percent(thumb.start);
           el.style.width = percent(thumb.width);
@@ -331,11 +328,10 @@ export function navigatorSlots(slot: any) {
       on: { pointerdown: press("window") },
       state: (state: TimelineState) => publicOf(state),
     }),
-    "navigator-window-input": slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    "navigator-window-input": slot<
+      PartProps & { getAriaValueText?: DescribePosition }
+    >({
+      attrs: (state, { api, props }) => {
         const { duration, range } = layoutOf(api, state);
         const describe = props.getAriaValueText ?? describeNumber;
         return {
@@ -349,7 +345,7 @@ export function navigatorSlots(slot: any) {
           value: String(range[0]),
         };
       },
-      bind: (el: HTMLElement, part: any) =>
+      bind: (el, part) =>
         follow(part, ({ duration, range }) => {
           const input = el as HTMLInputElement;
           const describe = part.props.getAriaValueText ?? describeNumber;

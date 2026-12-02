@@ -5,10 +5,12 @@ import {
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
+  type SlotFactory,
 } from "@ui-sdk/core";
 import type {
   DescribePosition,
   TimelineApi,
+  TimelinePrimitiveOptions,
   TimelinePublicState,
   TimelineState,
 } from ".";
@@ -188,7 +190,7 @@ const TARGETS = {
 
 /** The controllers of the clips, and what each was given. */
 export function createClipApi(
-  context: PrimitiveContext<any, any, any>,
+  context: PrimitiveContext<TimelinePrimitiveOptions, TimelineState, string>,
   settings: () => {
     duration: number;
     grid: { offset: number; points?: readonly number[]; step: number };
@@ -344,7 +346,7 @@ const attrsOf = (state: ClipPublicState, clip: string) => ({
 });
 
 /** The slots of the clip and its parts. */
-export function clipSlots(slot: any) {
+export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
   const focusInput = (el: HTMLElement | undefined) =>
     el
       ?.querySelector<HTMLInputElement>('input[type="range"]')
@@ -389,11 +391,8 @@ export function clipSlots(slot: any) {
   /** A native input of the clip that works on `edge`. */
   const edgeInput = (edge: "end" | "in" | "out" | "start") => {
     const target = TARGETS[edge];
-    return slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    return slot<ClipRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
         const controller = api.clipFor(state, props);
         const view = controller.getSnapshot();
         const { value } = view;
@@ -839,11 +838,8 @@ export function clipSlots(slot: any) {
       ) => stateOf(state, api, props),
     }),
     // The clip's own native input: it moves the clip from the keyboard and carries its name.
-    "clip-input": slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    "clip-input": slot<ClipRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
         const controller = api.clipFor(state, props);
         const view = controller.getSnapshot();
         const { value } = view;

@@ -7,6 +7,7 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  type SlotFactory,
 } from "@ui-sdk/core";
 import {
   createPianoRollController,
@@ -747,7 +748,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           style: css({ ...laneStyle(state), "touch-action": "none" }),
           tabindex: state.view.disabled ? "-1" : "0",
         }),
-        bind: (el: HTMLElement, part: any) => {
+        bind: (el, part) => {
           part.api.grid.el = el;
           part.api.settleFocus?.();
           return () => {
@@ -876,7 +877,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             tabindex: state.view.disabled ? "-1" : "0",
           };
         },
-        bind: (el: HTMLElement, part: any) => {
+        bind: (el, part) => {
           const id = String(part.props.note);
           part.api.noteEls.set(id, el);
           part.api.settleFocus?.();
@@ -1198,7 +1199,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
-        bind: (el: HTMLElement, part: any) => {
+        bind: (el, part) => {
           const level = String(part.props.level ?? "velocity");
           part.api.laneEls.set(level, el);
           return () => part.api.laneEls.delete(level);
@@ -1348,7 +1349,10 @@ function rowState(state: PianoRollState, pitch: number): RowPublicState {
 }
 
 /** A handle on the selection's span that stretches the selected notes from one edge. */
-function stretch(kind: "end" | "start", slot: any) {
+function stretch(
+  kind: "end" | "start",
+  slot: SlotFactory<PianoRollState, PianoRollApi>
+) {
   return slot({
     attrs: (state: PianoRollState) => ({
       ...stateAttrs(state),

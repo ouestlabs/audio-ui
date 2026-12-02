@@ -3,11 +3,13 @@ import {
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
+  type SlotFactory,
 } from "@ui-sdk/core";
 
 import type {
   DescribePosition,
   TimelineApi,
+  TimelinePrimitiveOptions,
   TimelinePublicState,
   TimelineState,
 } from ".";
@@ -128,7 +130,7 @@ export interface RangeApi {
 const describeNumber = (value: number) => String(Math.round(value * 100) / 100);
 
 export function createRangeApi(
-  context: PrimitiveContext<any, any, any>,
+  context: PrimitiveContext<TimelinePrimitiveOptions, TimelineState, string>,
   settings: () => {
     duration: number;
     grid: { offset: number; points?: readonly number[]; step: number };
@@ -233,7 +235,7 @@ const attrsOf = (state: RangePublicState, range: string) => ({
   "data-scrubbing": state.scrubbing ? "" : undefined,
 });
 
-export function rangeSlots(slot: any) {
+export function rangeSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
   /** A drag of `edge` from a part of the range: the press stops here, so the lane underneath takes none. */
   const press =
     (side: "both" | "end" | "start") =>
@@ -291,11 +293,8 @@ export function rangeSlots(slot: any) {
     });
 
   const edgeInput = (kind: "end" | "start") =>
-    slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    slot<RangeRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
         const controller = api.rangeFor(state, props);
         const view = controller.getSnapshot();
         const current = kind === "start" ? view.value[0] : view.value[1];
@@ -384,7 +383,7 @@ export function rangeSlots(slot: any) {
         };
       },
       // Drawing a new range across empty lane: the press is listened for on the lane itself, which the range does not render.
-      bind: (el: HTMLElement, part: any) => {
+      bind: (el, part) => {
         const handleDown = (event: PointerEvent) => {
           const given = part.props as RangeProps;
           const controller = part.api.rangeFor(part.store.get(), given, true);
@@ -431,11 +430,8 @@ export function rangeSlots(slot: any) {
     "range-end": edge("end"),
     "range-end-input": edgeInput("end"),
     // The range's own native input: it moves the range from the keyboard and carries its name.
-    "range-input": slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    "range-input": slot<RangeRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
         const view = api.rangeFor(state, props).getSnapshot();
         const [start, end] = view.value;
         const describe = props.getAriaValueText ?? describeNumber;
