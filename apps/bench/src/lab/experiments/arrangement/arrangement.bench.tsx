@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -23,9 +24,11 @@ import {
   TimelineRuler,
   TimelineTrack,
   TimelineTrackHeader,
+  TimelineTrackResizeHandle,
   TimelineViewport,
 } from "@/components/audio-ui/timeline";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -64,6 +67,11 @@ interface Switches {
   solo: Parameter;
 }
 
+/** How short and how tall a track goes, and by what it steps: a track is a lane of 64px unless it is told. */
+const MIN_TRACK_HEIGHT = 48;
+const MAX_TRACK_HEIGHT = 240;
+const TRACK_HEIGHT_STEP = 8;
+
 /** The grid as a note value, the way a ruler's menu names it: a quarter, a sixteenth, a bar. */
 const gridLabel = (beats: number) =>
   beats >= 4 ? `${beats / 4} bar` : `1/${Math.round(4 / beats)}`;
@@ -94,8 +102,82 @@ function HeadRow({
   );
 }
 
-/** A marker on its lane: dragged, it moves in the markers, and the markers can refuse it. */
-function MarkerMark({ marker, markers }: { marker: Marker; markers: Markers }) {
+/** A name typed into a marker: Enter or leaving the field keeps it, Escape gives it up. */
+function MarkerName({
+  name,
+  onDone,
+}: {
+  name: string;
+  onDone: (name: string | undefined) => void;
+}) {
+  const wrap = useRef<HTMLSpanElement>(null);
+  const done = useRef<boolean>(false);
+  useEffect(() => {
+    // The mark takes a press to drag it: a press in the field is the field's alone.
+    const keep = (event: Event) => event.stopPropagation();
+    const own = wrap.current;
+    own?.addEventListener("pointerdown", keep);
+    return () => own?.removeEventListener("pointerdown", keep);
+  }, []);
+  const finish = useCallback(
+    (value: string | undefined) => {
+      if (!done.current) {
+        done.current = true;
+        onDone(value);
+      }
+    },
+    [onDone]
+  );
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLInputElement>) => {
+      event.stopPropagation();
+      if (event.key === "Enter") {
+        finish(event.currentTarget.value);
+      } else if (event.key === "Escape") {
+        finish(undefined);
+      }
+    },
+    [finish]
+  );
+  const onBlur = useCallback(
+    (event: React.FocusEvent<HTMLInputElement>) =>
+      finish(event.currentTarget.value),
+    [finish]
+  );
+  const onFocus = useCallback(
+    (event: React.FocusEvent<HTMLInputElement>) => event.currentTarget.select(),
+    []
+  );
+  return (
+    <span className="contents" ref={wrap}>
+      <Input
+        aria-label="Marker name"
+        autoFocus
+        className="h-5 w-24 px-1 text-xs"
+        defaultValue={name}
+        onBlur={onBlur}
+        onFocus={onFocus}
+        onKeyDown={onKeyDown}
+      />
+    </span>
+  );
+}
+
+/**
+ * A marker on its lane. A drag moves it, and so do the arrows (a beat, a bar
+ * with Shift); a double-click or Enter names it; Delete takes it away. The
+ * markers can refuse each of those, and say who made them.
+ */
+function MarkerMark({
+  marker,
+  markers,
+  place,
+}: {
+  marker: Marker;
+  markers: Markers;
+  place: string;
+}) {
+  const [naming, setNaming] = useState(false);
   const onValueChange = useCallback(
     (
       value: number,
@@ -111,14 +193,50 @@ function MarkerMark({ marker, markers }: { marker: Marker; markers: Markers }) {
     },
     [marker.id, markers]
   );
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      const origin = { reason: "keyboard", source: "keyboard" };
+      const step = event.shiftKey ? 4 : 1;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const direction = event.key === "ArrowLeft" ? -1 : 1;
+        markers.move(marker.id, marker.at + direction * step, origin);
+      } else if (event.key === "Delete" || event.key === "Backspace") {
+        markers.remove(marker.id, origin);
+      } else if (event.key === "Enter" || event.key === "F2") {
+        setNaming(true);
+      } else {
+        return;
+      }
+      event.preventDefault();
+    },
+    [marker.at, marker.id, markers]
+  );
+  const onDoubleClick = useCallback(() => setNaming(true), []);
+  const onDone = useCallback(
+    (name: string | undefined) => {
+      setNaming(false);
+      if (name !== undefined && name.trim() !== marker.name) {
+        markers.rename(marker.id, name, {
+          reason: "rename",
+          source: "keyboard",
+        });
+      }
+    },
+    [marker.id, marker.name, markers]
+  );
   return (
     <TimelineMark
-      className="pointer-events-auto cursor-ew-resize"
+      aria-label={`Marker ${marker.name}, ${place}`}
+      className="pointer-events-auto cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       mark={`marker-${marker.id}`}
+      onDoubleClick={onDoubleClick}
+      onKeyDown={onKeyDown}
       onValueChange={onValueChange}
+      role="button"
+      tabIndex={0}
       value={marker.at}
     >
-      {marker.name}
+      {naming ? <MarkerName name={marker.name} onDone={onDone} /> : marker.name}
     </TimelineMark>
   );
 }
@@ -219,12 +337,17 @@ function FadeCurve({
 /** One track: its header with its name, mute and solo, and its lane of clips. */
 function TrackRow({
   grid,
+  height,
+  onResize,
   onShape,
   selection,
   switches,
   track,
 }: {
   grid: number;
+  /** A height set by hand, or none: the track keeps its own. */
+  height?: number;
+  onResize: (track: string, height: number | undefined) => void;
   onShape: (
     clip: string,
     edge: "in" | "out",
@@ -237,10 +360,19 @@ function TrackRow({
 }) {
   const mute = useToggle(switches.mute);
   const solo = useToggle(switches.solo);
+  const onHeightChange = useCallback(
+    (next: number | undefined) => onResize(track.id, next),
+    [onResize, track.id]
+  );
   return (
     <TimelineTrack
       aria-label={track.label}
-      className="min-w-full w-max border-foreground/20 border-b"
+      className="relative min-h-16 min-w-full w-max border-foreground/20 border-b"
+      height={height}
+      maxHeight={MAX_TRACK_HEIGHT}
+      minHeight={MIN_TRACK_HEIGHT}
+      onHeightChange={onHeightChange}
+      step={TRACK_HEIGHT_STEP}
       track={track.id}
     >
       <TimelineTrackHeader
@@ -258,7 +390,7 @@ function TrackRow({
         </Toggle>
       </TimelineTrackHeader>
       <TimelineLane
-        className="h-16 flex-1 border-b-0"
+        className="h-auto flex-1 border-b-0"
         data-track={track.id}
         gridStep={grid}
         seekable
@@ -307,6 +439,7 @@ function TrackRow({
           </TimelineClip>
         ))}
       </TimelineLane>
+      <TimelineTrackResizeHandle aria-label={`${track.label} height`} />
     </TimelineTrack>
   );
 }
@@ -330,6 +463,15 @@ function Views({
     (listener) => markers.subscribe(() => listener()),
     markers.get,
     markers.get
+  );
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const onResize = useCallback(
+    (track: string, height: number | undefined) =>
+      setHeights((held) => {
+        const { [track]: _, ...rest } = held;
+        return height === undefined ? rest : { ...rest, [track]: height };
+      }),
+    []
   );
   const play = useTransport(transport);
   const { loop } = play.state;
@@ -420,7 +562,12 @@ function Views({
           >
             <TimelineLane className="h-6 border-b-0 text-foreground text-xs">
               {named.map((marker) => (
-                <MarkerMark key={marker.id} marker={marker} markers={markers} />
+                <MarkerMark
+                  key={marker.id}
+                  marker={marker}
+                  markers={markers}
+                  place={transport.nameOf(marker.at)}
+                />
               ))}
             </TimelineLane>
           </HeadRow>
@@ -429,7 +576,9 @@ function Views({
             return own ? (
               <TrackRow
                 grid={grid}
+                height={heights[track.id]}
                 key={track.id}
+                onResize={onResize}
                 onShape={onShape}
                 selection={selection}
                 switches={own}

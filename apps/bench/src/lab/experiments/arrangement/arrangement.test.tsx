@@ -266,7 +266,7 @@ const LETTERS = /[A-Za-z]/;
 describe("Arrangement, its markers", () => {
   const names = () =>
     [...document.querySelectorAll('[data-slot="timeline-mark"]')]
-      .map((mark) => mark.textContent ?? "")
+      .map((each) => each.textContent ?? "")
       .filter((text) => LETTERS.test(text));
 
   it("names the song's sections, as the agent reads them", () => {
@@ -326,5 +326,100 @@ describe("Arrangement, its markers", () => {
         .querySelector('output[aria-label="Position"]')
         ?.textContent?.startsWith("3.1")
     ).toBe(true);
+  });
+});
+
+const trusted = (key: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", { bubbles: true, key, ...init });
+  Object.defineProperty(event, "isTrusted", { value: true });
+  return event;
+};
+
+const mark = (name: string) =>
+  [
+    ...document.querySelectorAll<HTMLElement>('[data-slot="timeline-mark"]'),
+  ].find((each) => each.textContent === name);
+
+const places = () =>
+  Object.fromEntries(
+    (
+      getAgent()
+        .snapshot()
+        .find((each) => each.offPage !== true && each.label === "Markers") as
+        | { markers: { name: string; place: string }[] }
+        | undefined
+    )?.markers.map((each) => [each.name, each.place]) ?? []
+  );
+
+describe("Arrangement, a marker from the keyboard", () => {
+  it("is a button with its name and place, in the tab order", () => {
+    bench();
+    const verse = mark("Verse");
+    expect(verse?.getAttribute("role")).toBe("button");
+    expect(verse?.getAttribute("aria-label")).toBe("Marker Verse, 3.1.1");
+    expect(verse?.tabIndex).toBe(0);
+  });
+
+  it("moves a beat with an arrow and a bar with Shift", () => {
+    bench();
+    const verse = mark("Verse");
+    act(() => {
+      verse?.dispatchEvent(trusted("ArrowRight"));
+    });
+    expect(places().Verse).toBe("3.2.1");
+    act(() => {
+      mark("Verse")?.dispatchEvent(trusted("ArrowLeft", { shiftKey: true }));
+    });
+    expect(places().Verse).toBe("2.2.1");
+  });
+
+  it("is taken away with Delete", () => {
+    bench();
+    act(() => {
+      mark("Verse")?.dispatchEvent(trusted("Delete"));
+    });
+    expect(places().Verse).toBeUndefined();
+    expect(places().Intro).toBe("1.1.1");
+  });
+
+  it("is named with Enter, Enter again keeps the name and Escape gives it up", () => {
+    bench();
+    act(() => {
+      mark("Verse")?.dispatchEvent(trusted("Enter"));
+    });
+    const field = screen.getByLabelText("Marker name") as HTMLInputElement;
+    expect(field.value).toBe("Verse");
+    act(() => {
+      fireEvent.change(field, { target: { value: "Refrain" } });
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+    expect(Object.keys(places())).toContain("Refrain");
+    act(() => {
+      mark("Refrain")?.dispatchEvent(trusted("Enter"));
+    });
+    const again = screen.getByLabelText("Marker name") as HTMLInputElement;
+    act(() => {
+      fireEvent.change(again, { target: { value: "Nope" } });
+      fireEvent.keyDown(again, { key: "Escape" });
+    });
+    expect(Object.keys(places())).toContain("Refrain");
+    expect(Object.keys(places())).not.toContain("Nope");
+  });
+});
+
+describe("Arrangement, a track's height", () => {
+  const height = (name: string) =>
+    Number(
+      document
+        .querySelector<HTMLElement>(
+          `[aria-label="${name}"][data-slot="timeline-track"]`
+        )
+        ?.style.height.replace("px", "") || 0
+    );
+
+  it("has a handle named for its track, which keeps its own height until it is moved", () => {
+    bench();
+    expect(screen.getByLabelText("Bass height")).toBeTruthy();
+    expect(height("Bass")).toBe(0);
   });
 });
