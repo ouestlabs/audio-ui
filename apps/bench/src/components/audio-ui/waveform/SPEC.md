@@ -66,9 +66,11 @@ tested without a browser.
   - The level ruler (`level-ruler`, `levelRuler` on the styled one) marks each channel's row, in decibels mirrored about silence or in sample values (`levelUnit`), as many as there is room for; `level-lines` draws the same marks behind the sound, full scale and silence stronger.
   - With `zoomable`, on the ruler: Ctrl or Cmd and the wheel, or a pinch, zooms under the pointer, in the row it is over, and stops on full scale on the way through; the wheel or a drag scrolls; a double-click shows full scale. Focused, the arrows, Page Up and Page Down, Home and End scroll, `+` `-` `0` zoom. A second `createViewport` does it, held to the other axis.
   - Over the sound, up and down scrolls the levels while they are zoomed in, and time otherwise; across always scrolls time.
-  - With `mod` held, the pointer's level is read on the ruler, with a line at it in every row (`aim.level`).
-  - An agent has `setLevels([low, high])`, `showAllLevels()` and `aim(time, level)`, and reads `levels`.
-- Channels apart by a gap, each read on its own; caret, playhead, selection and cues drawn in each row, never across the gap.
+  - With `mod` held, the pointer's level is read on the ruler, in the channel it is over, with a line at it there (`aim.level`, `aim.channel`); between two channels there is none.
+  - An agent has `setLevels([low, high])`, `showAllLevels()` and `aim(time, level, channel)`, where no channel is every one, and reads `levels`.
+- Channels apart by a gap, each read on its own (done):
+  - The rows of the sound, of the lines and of the level ruler are cut by one function, `laneRows`, 4 px apart. `gaps` lies over all that runs through time, so the caret, the playhead, the selection, the cues and a region are drawn in each channel, never across. Its strips take the page's colour: a waveform on another ground gives them its own.
+  - A press in the gap is a press at its time, as in a channel.
 - Tracks: a row for each, the one edited holding the caret and the selection.
 
 ### 5. Edits on the picture

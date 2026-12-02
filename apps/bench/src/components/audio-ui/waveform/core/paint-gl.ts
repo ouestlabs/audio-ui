@@ -27,11 +27,18 @@ export function sampleRange(
   return [range[0] * share, range[1] * share];
 }
 
-/** The rows a canvas of `height` px is divided into, one for each of `count` channels, as `[y, height]` in CSS px: the rounding gives each row the pixel its neighbour does not. */
+/** The pixels between two channels, which hold no sound. */
+const ROW_GAP = 4;
+
+/** The rows a canvas of `height` px is divided into, one for each of `count` channels, as `[y, height]` in CSS px, apart by a gap: the rounding gives each row the pixel its neighbour does not. */
 export function laneRows(height: number, count: number) {
+  const room = Math.max(0, height - ROW_GAP * (count - 1));
   return Array.from({ length: count }, (_, index) => {
-    const top = Math.round((height * index) / count);
-    return [top, Math.round((height * (index + 1)) / count) - top] as const;
+    const top = Math.round((room * index) / count);
+    return [
+      top + ROW_GAP * index,
+      Math.round((room * (index + 1)) / count) - top,
+    ] as const;
   });
 }
 

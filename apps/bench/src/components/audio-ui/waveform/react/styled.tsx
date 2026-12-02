@@ -41,10 +41,12 @@ export const waveformParts = Object.freeze({
     "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10",
   // Its rows are its own spans, one a channel, and their lines, at the level ruler's levels: full scale and silence stronger.
   "waveform-level-lines":
-    "*:not-first:border-foreground/10 *:not-first:border-t [&>*>*]:inset-x-0 [&>*>*]:h-px [&>*>*]:bg-foreground/5 [&>*>[data-full]]:bg-foreground/25 [&>*>[data-silence]]:bg-foreground/10 [&>*>[data-slot=waveform-level-aim]]:bg-foreground/40",
+    "[&>*>*]:inset-x-0 [&>*>*]:h-px [&>*>*]:bg-foreground/5 [&>*>[data-full]]:bg-foreground/25 [&>*>[data-silence]]:bg-foreground/10 [&>*>[data-slot=waveform-level-aim]]:bg-foreground/40",
   // As its lines, with a label each: at an edge of its row, it stays inside.
   "waveform-level-ruler":
-    "w-9 select-none border-l text-[0.625rem] text-muted-foreground leading-none tabular-nums has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 data-zoomable:cursor-ns-resize *:not-first:border-t [&>*>*]:right-1 [&>*>*]:-translate-y-1/2 [&>*>*]:whitespace-nowrap [&>*>[data-edge=top]]:translate-y-0.5 [&>*>[data-edge=bottom]]:-translate-y-[calc(100%+2px)] [&>*>[data-full]]:text-foreground [&>*>[data-slot=waveform-level-aim]]:rounded-sm [&>*>[data-slot=waveform-level-aim]]:bg-foreground [&>*>[data-slot=waveform-level-aim]]:px-1 [&>*>[data-slot=waveform-level-aim]]:py-0.5 [&>*>[data-slot=waveform-level-aim]]:text-background",
+    "w-9 select-none border-l text-[0.625rem] text-muted-foreground leading-none tabular-nums has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 data-zoomable:cursor-ns-resize [&>[data-slot=waveform-gap]]:border-y [&>[data-slot=waveform-gap]]:bg-background [&>*>*]:right-1 [&>*>*]:-translate-y-1/2 [&>*>*]:whitespace-nowrap [&>*>[data-edge=top]]:translate-y-0.5 [&>*>[data-edge=bottom]]:-translate-y-[calc(100%+2px)] [&>*>[data-full]]:text-foreground [&>*>[data-slot=waveform-level-aim]]:rounded-sm [&>*>[data-slot=waveform-level-aim]]:bg-foreground [&>*>[data-slot=waveform-level-aim]]:px-1 [&>*>[data-slot=waveform-level-aim]]:py-0.5 [&>*>[data-slot=waveform-level-aim]]:text-background",
+  // Its strips are its own spans, over everything: each channel stands alone.
+  "waveform-gaps": "z-20 *:border-y *:bg-background",
   "waveform-selection": "bg-primary/15 inset-y-0",
   // The ranges and the carets beside the active one, its own spans: lighter, a range taken by its edges.
   "waveform-others":
@@ -244,6 +246,10 @@ function Waveform({
               className={waveformParts["waveform-playhead"]}
             />
           ) : null}
+          <WaveformPrimitive.Gaps
+            className={waveformParts["waveform-gaps"]}
+            data-slot="waveform-gaps"
+          />
         </WaveformPrimitive.Control>
         {levelRuler ? (
           <WaveformPrimitive.LevelRuler

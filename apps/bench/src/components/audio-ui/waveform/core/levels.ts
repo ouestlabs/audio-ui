@@ -77,7 +77,7 @@ export function levelsIn(
 export const depthOf = ([low, high]: WaveformLevels, level: number) =>
   (high - level) / (high - low);
 
-/** The level at `y` px down `height` px cut in a row for each of `count` channels. */
+/** The channel and the level at `y` px down `height` px cut in a row for each of `count` channels; `null` between two. */
 export function levelAt(
   y: number,
   height: number,
@@ -85,10 +85,13 @@ export function levelAt(
   [low, high]: WaveformLevels
 ) {
   const rows = laneRows(height, count);
-  const [top, length] = rows.find(([from, size]) => y < from + size) ??
-    rows.at(-1) ?? [0, height];
-  const depth = length > 0 ? (y - top) / length : 0;
-  return high - Math.min(Math.max(depth, 0), 1) * (high - low);
+  const channel = rows.findIndex(
+    ([from, length]) => y >= from && y <= from + length
+  );
+  const [top, size] = rows[channel] ?? [0, 0];
+  return size > 0
+    ? { channel, level: high - ((y - top) / size) * (high - low) }
+    : null;
 }
 
 /** A level as the axis writes it: decibels have the digits asked for at most, a sample value exactly those. */

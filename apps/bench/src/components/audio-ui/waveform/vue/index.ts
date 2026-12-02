@@ -8,6 +8,7 @@ const parts = createParts(waveform, {
   cues: "div",
   measure: "div",
   others: "div",
+  gaps: "div",
   grid: "div",
   snap: "div",
   hover: "div",
@@ -200,6 +201,7 @@ const LevelRuler = defineComponent(
 
 export const Waveform = {
   Cues: parts.Cues,
+  Gaps: parts.Gaps,
   Grid: parts.Grid,
   Measure: parts.Measure,
   Others: parts.Others,

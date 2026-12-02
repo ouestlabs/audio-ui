@@ -389,13 +389,15 @@ export interface RegionCommitDetails extends CommitDetails {
 
 /** What `mod` held over an editor shows: where a press would go, and how far that is. */
 export interface WaveformAim {
+  /** The channel whose level is pointed at, from 0; `null` for every channel, or with no level. */
+  channel: number | null;
   /** The cue a press here takes, or `null` with none near. */
   cue: number | null;
   /** The cues in the window shown. */
   cues: readonly number[];
   /** What lies between here and the selection, or the caret with none: one stretch, or two inside the selection. None during a drag. */
   distances: readonly Stretch[];
-  /** The level pointed at, as a sample value; `null` with none, as on the ruler. */
+  /** The level pointed at, as a sample value; `null` with none, as on the ruler or between two channels. */
   level: number | null;
   /** The time pointed at: the cue, when there is one. */
   time: number;
@@ -550,8 +552,8 @@ export interface WaveformApi {
   addNext: () => void;
   /** Adds a range beside what is selected, and makes it the active one. */
   addSelection: (range: Stretch) => void;
-  /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis. */
-  aim: (time: number, level?: number) => void;
+  /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis, in one channel (from 0) or in all. */
+  aim: (time: number, level?: number, channel?: number) => void;
   /** Joins the element the selection is. */
   bindSpan: (element: HTMLElement) => () => void;
   /** Joins a track a selection is drawn on. */
@@ -664,6 +666,7 @@ export type WaveformSlots = {
   wave: Slot<PartProps>;
   control: Slot<PartProps>;
   cues: Slot<PartProps>;
+  gaps: Slot<PartProps>;
   grid: Slot<PartProps>;
   hover: Slot<PartProps & { format?: TimeFormat }>;
   input: Slot<PartProps & { getAriaValueText?: DescribeValue }, object>;
@@ -863,6 +866,7 @@ const sameAim = (a: WaveformAim | null, b: WaveformAim) =>
   a.time === b.time &&
   a.cue === b.cue &&
   a.cues === b.cues &&
+  a.channel === b.channel &&
   a.level === b.level &&
   String(a.distances) === String(b.distances);
 
@@ -1018,9 +1022,57 @@ function followTicks(
   };
 }
 
+/** The level pointed at, and the channel it is read in. */
+type Pointed = Pick<WaveformAim, "channel" | "level">;
+
 /** The level the pointer aims at, as it is written beside its line. */
 const aimedLevel = (state: WaveformState, level: number) =>
   formatLevel(level, state.levelUnit, state.levelUnit === "db" ? 1 : 3);
+
+/** Puts a strip over each gap between two channels in `el`, in place of those before: nothing that runs through time is drawn there. */
+function drawGaps(el: HTMLElement, rows: ReturnType<typeof laneRows>) {
+  for (const gap of el.querySelectorAll('[data-slot="waveform-gap"]')) {
+    gap.remove();
+  }
+  for (const [index, [top]] of rows.entries()) {
+    const [above, length] = rows[index - 1] ?? [0, 0];
+    if (index > 0) {
+      const gap = el.ownerDocument.createElement("span");
+      gap.dataset.slot = "waveform-gap";
+      gap.style.insetInline = "0";
+      gap.style.pointerEvents = "none";
+      gap.style.position = "absolute";
+      gap.style.top = `${above + length}px`;
+      gap.style.height = `${top - above - length}px`;
+      el.append(gap);
+    }
+  }
+}
+
+/** Keeps a strip over each gap between two channels. Returns what empties `el`. */
+function followGaps(el: HTMLElement, store: Store<WaveformState>) {
+  let drawn = "";
+  const paint = () => {
+    const count = store.get().channels?.length || 1;
+    const next = `${el.clientHeight} ${count}`;
+    if (next !== drawn) {
+      drawn = next;
+      drawGaps(el, laneRows(el.clientHeight, count));
+    }
+  };
+  paint();
+  const off = store.subscribe(paint);
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(paint);
+  observer?.observe(el);
+  return () => {
+    off();
+    observer?.disconnect();
+    el.replaceChildren();
+  };
+}
 
 /**
  * Fills `el` with a row for each channel, and each row with a mark for each
@@ -1047,7 +1099,8 @@ function followLevels(
     const height = el.clientHeight;
     const count = state.channels?.length || 1;
     const level = aim?.level ?? null;
-    const next = `${levels} ${levelUnit} ${height} ${count} ${level}`;
+    const channel = aim?.channel ?? null;
+    const next = `${levels} ${levelUnit} ${height} ${count} ${level} ${channel}`;
     if (next === drawn) {
       return;
     }
@@ -1065,6 +1118,9 @@ function followLevels(
       el.append(...rows);
     }
     const places = laneRows(height, count);
+    if (labelled) {
+      drawGaps(el, places);
+    }
     for (const [index, row] of rows.entries()) {
       const [top, length] = places[index] ?? [0, height];
       row.style.top = `${top}px`;
@@ -1090,7 +1146,7 @@ function followLevels(
         mark.toggleAttribute("data-silence", each.value === 0);
         return mark;
       });
-      if (level !== null) {
+      if (level !== null && (channel ?? index) === index) {
         marks.push(
           place("waveform-level-aim", level, aimedLevel(state, level))
         );
@@ -1108,6 +1164,7 @@ function followLevels(
   return () => {
     off();
     observer?.disconnect();
+    drawGaps(el, []);
     for (const row of rows) {
       row.remove();
     }
@@ -1639,7 +1696,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     /** The moment a drag holds, which is what the pointer reads during it. */
     let heldAt: number | null = null;
     /** The time an agent aims at. */
-    let askedAim: { level: number | null; time: number } | null = null;
+    let askedAim: (Pointed & { time: number }) | null = null;
     /** The cues in the window shown, the same list while neither changes. */
     let inView: { all?: readonly number[]; cues: number[]; window: string } = {
       cues: [],
@@ -1655,7 +1712,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       return inView.cues;
     };
-    const showAim = (time: number | null, level: number | null) => {
+    const showAim = (time: number | null, pointed: Pointed | null) => {
       if (time === null) {
         if (state().aim) {
           set({ aim: null });
@@ -1672,7 +1729,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
         cues: cuesInView(),
         distances:
           heldAt === null ? measured(cue ?? time, measuredFrom(state())) : [],
-        level,
+        channel: null,
+        level: null,
+        ...pointed,
         time: cue ?? time,
       };
       if (!sameAim(state().aim, aim)) {
@@ -1689,7 +1748,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (aiming) {
         showAim(pointed, pointedLevel());
       } else {
-        showAim(askedAim?.time ?? null, askedAim?.level ?? null);
+        showAim(askedAim?.time ?? null, askedAim);
       }
       hover.set(state().aim?.time ?? pointed);
     };
@@ -2830,13 +2889,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         const [low, high] = state().levels;
         // With the levels zoomed in there is more above and below, which up and down go to.
         if (!across && high - low < FULL_SPAN) {
-          const rows = state().channels?.length || 1;
-          event.preventDefault();
-          return scrollLevels(
-            event.deltaY * unit,
-            (surfaces()?.getBoundingClientRect().height ?? 0) / rows,
-            event
+          const [row] = laneRows(
+            surfaces()?.getBoundingClientRect().height ?? 0,
+            state().channels?.length || 1
           );
+          event.preventDefault();
+          return scrollLevels(event.deltaY * unit, row?.[1] ?? 0, event);
         }
         // Up and down scrolls time too, as an audio editor does; with nothing to scroll, the page keeps the wheel.
         const delta = across ? event.deltaX : event.deltaY;
@@ -2959,10 +3017,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return record.handle;
       },
-      aim: (time: number, level?: number) => {
+      aim: (time: number, level?: number, channel?: number) => {
         need("selectable");
         if (!inert()) {
-          askedAim = { level: level ?? null, time: toDuration(time) };
+          askedAim = {
+            channel: level === undefined ? null : (channel ?? null),
+            level: level ?? null,
+            time: toDuration(time),
+          };
           look();
         }
       },
@@ -3529,6 +3591,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
             position: "absolute",
           }),
         }),
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // Over all that runs through time, between two channels: it is drawn in each, never across.
+      gaps: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          style: css(overlay),
+        }),
+        bind: (el, part) => followGaps(el, part.store),
         state: (state: WaveformState) => publicState(state),
       }),
       // Lines behind the sound at the ruler's times.

@@ -30,6 +30,7 @@ const parts = quietInputs(
     cues: "div",
     measure: "div",
     others: "div",
+    gaps: "div",
     grid: "div",
     snap: "div",
     hover: "div",
@@ -236,6 +237,7 @@ function LevelRuler({
 
 export const Waveform = {
   Cues: parts.Cues,
+  Gaps: parts.Gaps,
   Grid: parts.Grid,
   Measure: parts.Measure,
   Others: parts.Others,

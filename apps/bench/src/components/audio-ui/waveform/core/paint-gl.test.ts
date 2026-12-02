@@ -15,15 +15,18 @@ describe("the real waveform's geometry", () => {
     expect(sampleRange([0, 4], 0, 1000)).toStrictEqual([0, 0]);
   });
 
-  it("divides the height among the channels with no pixel lost or doubled", () => {
+  it("divides the height among the channels, apart by a gap, with no pixel lost or doubled", () => {
     const rows = laneRows(101, 2);
     expect(rows).toStrictEqual([
-      [0, 51],
-      [51, 50],
+      [0, 49],
+      [53, 48],
     ]);
-    const stereo = laneRows(300, 3);
-    expect(stereo.map(([, height]) => height)).toStrictEqual([100, 100, 100]);
-    expect(stereo.at(-1)?.[0]).toBe(200);
+    const three = laneRows(308, 3);
+    expect(three).toStrictEqual([
+      [0, 100],
+      [104, 100],
+      [208, 100],
+    ]);
   });
 
   it("gives one channel the whole height", () => {

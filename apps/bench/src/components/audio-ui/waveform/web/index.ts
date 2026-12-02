@@ -100,6 +100,7 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-measure",
   },
   others: { display: "block", tag: "audio-ui-waveform-others" },
+  gaps: { display: "block", tag: "audio-ui-waveform-gaps" },
   grid: { display: "block", tag: "audio-ui-waveform-grid" },
   snap: { display: "block", tag: "audio-ui-waveform-snap" },
   hover: {

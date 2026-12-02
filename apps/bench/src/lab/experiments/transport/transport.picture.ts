@@ -14,6 +14,7 @@ import { type Player, positionOf } from "@/models/player";
 /** What the picture wears: the same classes as the React one. */
 const wear = {
   cues: waveformParts["waveform-cues"],
+  gaps: waveformParts["waveform-gaps"],
   grid: waveformParts["waveform-grid"],
   hover: waveformParts["waveform-hover"],
   levelLines: waveformParts["waveform-level-lines"],
@@ -113,6 +114,7 @@ export function mountPictureVue(
                       format: formatTime,
                     }),
                     h(VueWaveform.Playhead, { class: wear.playhead }),
+                    h(VueWaveform.Gaps, { class: wear.gaps }),
                     held.value.on &&
                       h(
                         VueWaveform.Region,
@@ -217,7 +219,8 @@ export function mountPictureElement(
     tag("audio-ui-waveform-snap", { class: wear.snap }),
     tag("audio-ui-waveform-measure", { class: wear.measure }),
     hover,
-    tag("audio-ui-waveform-playhead", { class: wear.playhead })
+    tag("audio-ui-waveform-playhead", { class: wear.playhead }),
+    tag("audio-ui-waveform-gaps", { class: wear.gaps })
   );
   const root = tag("audio-ui-waveform", {
     class: wear.root,

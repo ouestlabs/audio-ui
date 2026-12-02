@@ -4,9 +4,10 @@ import { mount } from "@ui-sdk/core/testing";
 import { waveform } from ".";
 
 const markup =
-  '<root aria-label="Take"><control><level-lines/><input aria-label="Position"/></control><level-ruler><level-input aria-label="Levels"/></level-ruler></root>';
+  '<root aria-label="Take"><control><level-lines/><gaps/><input aria-label="Position"/></control><level-ruler><level-input aria-label="Levels"/></level-ruler></root>';
 
-const HEIGHT = 200;
+/** Two rows of 100 px and the gap between them. */
+const HEIGHT = 204;
 const ROWS = '[data-slot="waveform-level-ruler"] > [data-slot$=level-row]';
 
 /** A zoomable sound of two channels, each row 100 px high, that records where its levels go. */
@@ -44,7 +45,7 @@ function make(options: Record<string, unknown> = {}) {
   }
   const rows = [...document.querySelectorAll<HTMLElement>(ROWS)];
   for (const [index, row] of rows.entries()) {
-    row.getBoundingClientRect = () => new DOMRect(200, index * 100, 40, 100);
+    row.getBoundingClientRect = () => new DOMRect(200, index * 104, 40, 100);
   }
   return {
     changes,
@@ -114,6 +115,56 @@ describe("the level ruler", () => {
     }
   });
 
+  it("keeps the channels apart, over the sound and beside it, and one alone whole", () => {
+    const strips = () =>
+      [
+        ...document.querySelectorAll<HTMLElement>('[data-slot="waveform-gap"]'),
+      ].map(({ style }) => [style.top, style.height]);
+    const { unmount } = make();
+    try {
+      expect(strips()).toStrictEqual([
+        ["100px", "4px"],
+        ["100px", "4px"],
+      ]);
+    } finally {
+      unmount();
+    }
+    const mono = make({ channels: [new Float32Array(8)] });
+    try {
+      expect(strips()).toStrictEqual([]);
+    } finally {
+      mono.unmount();
+    }
+  });
+
+  it("reads the pointer's level in the channel it is over, and none between two", () => {
+    const { rows, unmount, view } = make();
+    const control = document.querySelector("[data-slot$=control]");
+    const aimAt = (clientY: number) => {
+      const event = new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: 100,
+        clientY,
+        ctrlKey: true,
+        metaKey: true,
+      });
+      control?.dispatchEvent(event);
+      return view.state.aim;
+    };
+    const read = () =>
+      rows.map(
+        (row) => row.querySelector('[data-slot$="level-aim"]')?.textContent
+      );
+    try {
+      expect(aimAt(129)).toMatchObject({ channel: 1, level: 0.5 });
+      expect(read()).toStrictEqual([undefined, "-6"]);
+      expect(aimAt(102)).toMatchObject({ channel: null, level: null });
+      expect(read()).toStrictEqual([undefined, undefined]);
+    } finally {
+      unmount();
+    }
+  });
+
   it("writes sample values when asked", () => {
     const { labels, unmount } = make({ levelUnit: "linear" });
     try {
@@ -128,7 +179,7 @@ describe("the level ruler", () => {
     try {
       // A quarter of the way down the second row, the level is 0.5.
       const event = wheel(rows[1], {
-        clientY: 125,
+        clientY: 129,
         ctrlKey: true,
         deltaY: -40,
       });
@@ -243,6 +294,14 @@ describe("an agent and the levels", () => {
       expect((await act("aim", 40, 0.05)).ok).toBe(true);
       expect(entry()?.aim).toMatchObject({ level: 0.05, time: 40 });
       expect(labels()).toContain("-26");
+      const aimed = () =>
+        document.querySelectorAll(
+          '[data-slot="waveform-level-ruler"] [data-slot$="level-aim"]'
+        ).length;
+      expect(aimed()).toBe(2);
+      await act("aim", 40, 0.05, 1);
+      expect(entry()?.aim).toMatchObject({ channel: 1, level: 0.05 });
+      expect(aimed()).toBe(1);
       await act("showAllLevels");
       expect(view.state.levels).toStrictEqual([-1, 1]);
     } finally {

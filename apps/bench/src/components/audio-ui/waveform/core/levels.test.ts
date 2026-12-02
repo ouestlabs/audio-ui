@@ -46,10 +46,17 @@ describe("the levels shown", () => {
   });
 
   it("are read in the row pointed at", () => {
-    expect(levelAt(0, 100, 2, [-1, 1])).toBe(1);
-    expect(levelAt(25, 100, 2, [-1, 1])).toBe(0);
-    expect(levelAt(75, 100, 2, [-1, 1])).toBe(0);
-    expect(levelAt(100, 100, 2, [-1, 1])).toBe(-1);
+    const at = (y: number) => levelAt(y, 104, 2, [-1, 1]);
+    expect(at(0)).toStrictEqual({ channel: 0, level: 1 });
+    expect(at(25)).toStrictEqual({ channel: 0, level: 0 });
+    expect(at(79)).toStrictEqual({ channel: 1, level: 0 });
+    expect(at(104)).toStrictEqual({ channel: 1, level: -1 });
+  });
+});
+
+describe("the gap between two channels", () => {
+  it("has no level", () => {
+    expect(levelAt(52, 104, 2, [-1, 1])).toBeNull();
   });
 });
 
