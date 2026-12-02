@@ -90,7 +90,7 @@ export function Brand() {
     if (first) {
       // Loaded after the page: where WebGL is missing, the static mark stays.
       import("@/lab/brand/audiojs/mark.js").then(({ mark }) => {
-        mark(link, { favicon: false });
+        mark(link);
       });
     }
     return () => {
