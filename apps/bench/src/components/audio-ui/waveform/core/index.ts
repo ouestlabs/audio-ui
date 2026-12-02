@@ -805,7 +805,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
       };
 
-      const handle: RegionHandle = {
+      const regionHandle: RegionHandle = {
         edgeRange,
         getSnapshot: () => {
           const now = state();
@@ -908,7 +908,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           }
         },
       };
-      return Object.assign(record, { handle });
+      return Object.assign(record, { handle: regionHandle });
     };
 
     return {
