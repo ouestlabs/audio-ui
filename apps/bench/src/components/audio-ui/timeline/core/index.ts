@@ -557,7 +557,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     const bump = () =>
       context.store.set({ parts: context.store.get().parts + 1 });
 
-    const result = {
+    const result: TimelineApi = {
       ...createClipApi(context, () => adjustOptions(options()), bump),
       ...createRangeApi(context, () => adjustOptions(options()), bump),
       ...createNavigatorApi(
@@ -711,7 +711,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         anchor.current = at ?? null;
         return true;
       },
-    } as unknown as TimelineApi;
+    };
     return result;
   },
   controlled: ["position", "zoom"],

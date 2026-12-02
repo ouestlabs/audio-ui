@@ -1,4 +1,3 @@
-import type { ComponentProps } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import {
   AccordionHeader as AccordionHeaderPrimitive,
@@ -9,6 +8,7 @@ import {
 } from "@ui-sdk/react/accordion";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
+import type { ComponentProps } from "react";
 import { cx } from "@/lib/cx";
 
 const Accordion = ({
@@ -90,7 +90,7 @@ const AccordionPanel = ({
   >
     {(state) => (
       <div className="px-1 pt-1 pb-2.5">
-        {typeof children === "function" ? children(state) : children}
+        {typeof children === "function" ? children(state) : (children ?? null)}
       </div>
     )}
   </AccordionPanelPrimitive>

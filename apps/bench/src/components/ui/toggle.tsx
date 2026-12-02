@@ -1,7 +1,7 @@
 import {
-  Toggle as TogglePrimitive,
   ToggleGroup as ToggleGroupPrimitive,
   ToggleIcon as ToggleIconPrimitive,
+  Toggle as TogglePrimitive,
 } from "@ui-sdk/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
 import { type ComponentProps, useCallback, useRef } from "react";
@@ -41,8 +41,8 @@ const Toggle = ({
 }: ComponentProps<typeof TogglePrimitive> &
   VariantProps<typeof toggleVariants>) => (
   <TogglePrimitive
-    data-value={props.value}
     className={cx(toggleVariants({ size, variant }), className)}
+    data-value={props.value}
     {...props}
   />
 );
@@ -81,34 +81,40 @@ const ToggleGroup = ({
     group.current = node;
   }, []);
   const attach = useMergedRef(ref, keep);
+  const { deselectable, multiple: multipleProp } = props;
+  const handleValueChange = useCallback<
+    NonNullable<ComponentProps<typeof ToggleGroupPrimitive>["onValueChange"]>
+  >(
+    (value, details) => {
+      const multiple = multipleProp === true;
+      const toggles = [
+        ...(group.current?.querySelectorAll<HTMLElement>("[data-value]") ?? []),
+      ];
+      if (
+        details.source === "agent" &&
+        !canBePressed(
+          value,
+          toggles,
+          !multiple && deselectable === false,
+          multiple
+        )
+      ) {
+        details.cancel();
+        return;
+      }
+      onValueChange?.(value, details);
+    },
+    [deselectable, multipleProp, onValueChange]
+  );
 
   return (
     <ToggleGroupPrimitive
-      ref={attach}
       className={cx(
         "flex w-fit items-center gap-1 data-[orientation=vertical]:flex-col",
         className
       )}
-      onValueChange={(value, details) => {
-        const multiple = props.multiple === true;
-        const toggles = [
-          ...(group.current?.querySelectorAll<HTMLElement>("[data-value]") ??
-            []),
-        ];
-        if (
-          details.source === "agent" &&
-          !canBePressed(
-            value,
-            toggles,
-            !multiple && props.deselectable === false,
-            multiple
-          )
-        ) {
-          details.cancel();
-          return;
-        }
-        onValueChange?.(value, details);
-      }}
+      onValueChange={handleValueChange}
+      ref={attach}
       {...props}
     />
   );

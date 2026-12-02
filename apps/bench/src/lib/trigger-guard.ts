@@ -3,8 +3,8 @@ import { createContext, use, useCallback, useMemo } from "react";
 import { useMergedRef } from "@/lib/use-merged-ref";
 
 interface OpenDetails {
-  source: string;
   cancel: () => void;
+  source: string;
 }
 
 const isOff = (trigger: HTMLElement) =>

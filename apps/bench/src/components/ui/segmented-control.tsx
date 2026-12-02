@@ -5,7 +5,7 @@ import {
 } from "@ui-sdk/react/segmented-control";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useCallback } from "react";
 import { cx } from "@/lib/cx";
 
 const segmentedControlVariants = cva(
@@ -24,20 +24,30 @@ const SegmentedControl = ({
   onValueChange,
   ...props
 }: ComponentProps<typeof SegmentedControlPrimitive> &
-  VariantProps<typeof segmentedControlVariants>) => (
-  <SegmentedControlPrimitive
-    className={cx(segmentedControlVariants({ size }), className)}
-    data-size={size}
-    onValueChange={(value, details) => {
+  VariantProps<typeof segmentedControlVariants>) => {
+  const handleValueChange = useCallback<
+    NonNullable<
+      ComponentProps<typeof SegmentedControlPrimitive>["onValueChange"]
+    >
+  >(
+    (value, details) => {
       if (details.source === "agent" && value === null) {
         details.cancel();
         return;
       }
       onValueChange?.(value, details);
-    }}
-    {...props}
-  />
-);
+    },
+    [onValueChange]
+  );
+  return (
+    <SegmentedControlPrimitive
+      className={cx(segmentedControlVariants({ size }), className)}
+      data-size={size}
+      onValueChange={handleValueChange}
+      {...props}
+    />
+  );
+};
 
 const SegmentedControlIndicator = ({
   className,

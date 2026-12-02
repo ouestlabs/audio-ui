@@ -48,7 +48,6 @@ const SelectTrigger = ({
   size?: "default" | "sm";
 }) => (
   <SelectTriggerPrimitive
-    data-size={size}
     className={
       props.render
         ? className
@@ -57,6 +56,7 @@ const SelectTrigger = ({
             className
           )
     }
+    data-size={size}
     {...props}
   >
     {typeof children === "function" ? (

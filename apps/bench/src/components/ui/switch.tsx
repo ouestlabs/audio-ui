@@ -6,7 +6,7 @@ import {
   SwitchThumb as SwitchThumbPrimitive,
 } from "@ui-sdk/react/switch";
 import type { ComponentProps } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
 
 type Source = Parameters<typeof withSource>[0];
@@ -35,35 +35,62 @@ const Switch = ({
   const phase = useRef<Phase>(idle);
   const target = controller ?? own;
 
-  const show = (checked: boolean, source: Source) => {
-    phase.current = { status: "showing" };
-    withSource(source, () => target.setChecked(checked));
-    if (phase.current.status === "showing") {
-      const shown = target.getChecked();
-      phase.current =
-        shown === undefined || shown === checked
-          ? idle
-          : { status: "saved", checked, source };
-    }
-  };
+  const show = useCallback(
+    (checked: boolean, source: Source) => {
+      phase.current = { status: "showing" };
+      withSource(source, () => target.setChecked(checked));
+      if (phase.current.status === "showing") {
+        const shown = target.getChecked();
+        phase.current =
+          shown === undefined || shown === checked
+            ? idle
+            : { status: "saved", checked, source };
+      }
+    },
+    [target]
+  );
 
-  const save = async (checked: boolean, source: Source) => {
-    if (!onSave) {
-      return;
-    }
-    phase.current = { status: "saving" };
-    setSaving(true);
-    try {
-      await onSave(checked, { source });
-    } catch (error) {
-      phase.current = idle;
+  const save = useCallback(
+    async (checked: boolean, source: Source) => {
+      if (!onSave) {
+        return;
+      }
+      phase.current = { status: "saving" };
+      setSaving(true);
+      try {
+        await onSave(checked, { source });
+      } catch (error) {
+        phase.current = idle;
+        setSaving(false);
+        onSaveError?.(error);
+        return;
+      }
       setSaving(false);
-      onSaveError?.(error);
-      return;
-    }
-    setSaving(false);
-    show(checked, source);
-  };
+      show(checked, source);
+    },
+    [onSave, onSaveError, show]
+  );
+
+  const handleCheckedChange = useCallback<
+    NonNullable<ComponentProps<typeof SwitchPrimitive>["onCheckedChange"]>
+  >(
+    (checked, details) => {
+      if (phase.current.status === "showing") {
+        phase.current = idle;
+        onCheckedChange?.(checked, details);
+        return;
+      }
+      if (!onSave || details.reason === "reset") {
+        onCheckedChange?.(checked, details);
+        return;
+      }
+      details.cancel();
+      if (phase.current.status !== "saving") {
+        save(checked, details.source).catch(() => undefined);
+      }
+    },
+    [onCheckedChange, onSave, save]
+  );
 
   useEffect(() => {
     if (phase.current.status === "saved") {
@@ -80,21 +107,7 @@ const Switch = ({
       )}
       {...props}
       controller={target}
-      onCheckedChange={(checked, details) => {
-        if (phase.current.status === "showing") {
-          phase.current = idle;
-          onCheckedChange?.(checked, details);
-          return;
-        }
-        if (!onSave || details.reason === "reset") {
-          onCheckedChange?.(checked, details);
-          return;
-        }
-        details.cancel();
-        if (phase.current.status !== "saving") {
-          void save(checked, details.source);
-        }
-      }}
+      onCheckedChange={handleCheckedChange}
     />
   );
 };

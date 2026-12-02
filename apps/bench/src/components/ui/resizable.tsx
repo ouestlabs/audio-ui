@@ -82,25 +82,59 @@ const Resizable = ({
   }, []);
   const attach = useMergedRef(ref, keep);
 
-  const settle = (layout: number[]) => {
-    if (!snapPoints || layout.length !== 2) {
-      return;
-    }
-    const { point } = scrubTo(layout[0], {
-      min: 0,
-      max: 100,
-      step: 0.1,
-      snap: { points: snapPoints, threshold: snapDistance },
-    });
-    const element = group.current;
-    if (point === undefined || point === layout[0] || !element) {
-      return;
-    }
-    stopSnap(snap);
-    snap.current = snapTo(element, () => {
-      resize.setLayout([point, 100 - point]);
-    });
-  };
+  const settle = useCallback(
+    (layout: number[]) => {
+      if (!snapPoints || layout.length !== 2) {
+        return;
+      }
+      const { point } = scrubTo(layout[0], {
+        min: 0,
+        max: 100,
+        step: 0.1,
+        snap: { points: snapPoints, threshold: snapDistance },
+      });
+      const element = group.current;
+      if (point === undefined || point === layout[0] || !element) {
+        return;
+      }
+      stopSnap(snap);
+      snap.current = snapTo(element, () => {
+        resize.setLayout([point, 100 - point]);
+      });
+    },
+    [resize, snapPoints]
+  );
+
+  const handleLayoutChange = useCallback<
+    NonNullable<ComponentProps<typeof ResizablePrimitive>["onLayoutChange"]>
+  >(
+    (layout, details) => {
+      if (
+        details.source === "agent" &&
+        movesDisabledHandle(group.current, layout)
+      ) {
+        details.cancel();
+        return;
+      }
+      if (details.reason === "drag" || details.reason === "step-key") {
+        stopSnap(snap);
+      }
+      onLayoutChange?.(layout, details);
+    },
+    [onLayoutChange]
+  );
+
+  const handleLayoutCommit = useCallback<
+    NonNullable<ComponentProps<typeof ResizablePrimitive>["onLayoutCommit"]>
+  >(
+    (layout, details) => {
+      onLayoutCommit?.(layout, details);
+      if (details.reason === "drag") {
+        settle(layout);
+      }
+    },
+    [onLayoutCommit, settle]
+  );
 
   return (
     <ResizablePrimitive
@@ -109,25 +143,8 @@ const Resizable = ({
         className
       )}
       controller={resize}
-      onLayoutChange={(layout, details) => {
-        if (
-          details.source === "agent" &&
-          movesDisabledHandle(group.current, layout)
-        ) {
-          details.cancel();
-          return;
-        }
-        if (details.reason === "drag" || details.reason === "step-key") {
-          stopSnap(snap);
-        }
-        onLayoutChange?.(layout, details);
-      }}
-      onLayoutCommit={(layout, details) => {
-        onLayoutCommit?.(layout, details);
-        if (details.reason === "drag") {
-          settle(layout);
-        }
-      }}
+      onLayoutChange={handleLayoutChange}
+      onLayoutCommit={handleLayoutCommit}
       ref={attach}
       {...props}
     />
@@ -153,17 +170,13 @@ const ResizableHandle = ({
 }: ComponentProps<typeof ResizableHandlePrimitive> & {
   grip?: boolean;
   onReset?: () => void;
-}) => (
-  <ResizableHandlePrimitive
-    className={cx(
-      cn(
-        "bg-border transition-colors data-dragging:bg-ring data-hovering:bg-ring data-[orientation=horizontal]:w-px data-[orientation=vertical]:h-px outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50",
-        grip &&
-          "relative before:absolute before:top-1/2 before:left-1/2 before:-translate-1/2 before:bg-foreground/45 before:transition-colors data-disabled:before:hidden data-dragging:before:bg-foreground data-hovering:before:bg-foreground data-[orientation=horizontal]:before:h-6 data-[orientation=horizontal]:before:w-1 data-[orientation=vertical]:before:h-1 data-[orientation=vertical]:before:w-6"
-      ),
-      className
-    )}
-    onDoubleClick={(event) => {
+}) => {
+  const handleDoubleClick = useCallback<
+    NonNullable<
+      ComponentProps<typeof ResizableHandlePrimitive>["onDoubleClick"]
+    >
+  >(
+    (event) => {
       onDoubleClick?.(event);
       if (
         onReset &&
@@ -173,10 +186,24 @@ const ResizableHandle = ({
         event.preventDefault();
         onReset();
       }
-    }}
-    {...props}
-  />
-);
+    },
+    [onDoubleClick, onReset]
+  );
+  return (
+    <ResizableHandlePrimitive
+      className={cx(
+        cn(
+          "bg-border transition-colors data-dragging:bg-ring data-hovering:bg-ring data-[orientation=horizontal]:w-px data-[orientation=vertical]:h-px outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50",
+          grip &&
+            "relative before:absolute before:top-1/2 before:left-1/2 before:-translate-1/2 before:bg-foreground/45 before:transition-colors data-disabled:before:hidden data-dragging:before:bg-foreground data-hovering:before:bg-foreground data-[orientation=horizontal]:before:h-6 data-[orientation=horizontal]:before:w-1 data-[orientation=vertical]:before:h-1 data-[orientation=vertical]:before:w-6"
+        ),
+        className
+      )}
+      onDoubleClick={handleDoubleClick}
+      {...props}
+    />
+  );
+};
 
 export { createResizableController } from "@ui-sdk/react/resizable";
 export { Resizable, ResizableHandle, ResizablePanel };

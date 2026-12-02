@@ -5,7 +5,7 @@ import {
   TooltipShortcut as TooltipShortcutPrimitive,
   TooltipTrigger as TooltipTriggerPrimitive,
 } from "@ui-sdk/react/tooltip";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useCallback } from "react";
 import { cx } from "@/lib/cx";
 
 // Left alone, an agent's `setOpen` opens a `disabled` tooltip: vercel-labs/ui#1656.
@@ -13,19 +13,27 @@ const Tooltip = ({
   disabled,
   onOpenChange,
   ...props
-}: ComponentProps<typeof TooltipPrimitive>) => (
-  <TooltipPrimitive
-    disabled={disabled}
-    onOpenChange={(open, details) => {
+}: ComponentProps<typeof TooltipPrimitive>) => {
+  const handleOpenChange = useCallback<
+    NonNullable<ComponentProps<typeof TooltipPrimitive>["onOpenChange"]>
+  >(
+    (open, details) => {
       if (disabled === true && open && details.source === "agent") {
         details.cancel();
         return;
       }
       onOpenChange?.(open, details);
-    }}
-    {...props}
-  />
-);
+    },
+    [disabled, onOpenChange]
+  );
+  return (
+    <TooltipPrimitive
+      disabled={disabled}
+      onOpenChange={handleOpenChange}
+      {...props}
+    />
+  );
+};
 
 const TooltipTrigger = ({
   className,

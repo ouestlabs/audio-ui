@@ -626,10 +626,9 @@ interface RegionGesture {
 }
 
 /** What the waveform keeps of one region. */
-interface RegionRecord {
+interface RegionState {
   dragging: boolean;
   gestures: ReturnType<typeof createGestures<RegionGesture>>;
-  handle: RegionHandle;
   /** The region as the gesture under way left it: a controlled region that lags behind must not pull it back mid-drag. */
   latest: WaveformRegionValue | null;
   /** The props of the region part's newest render. */
@@ -637,6 +636,11 @@ interface RegionRecord {
   snapshot: RegionView | null;
   /** Held by the region, unless its `value` is given. */
   uncontrolled: WaveformRegionValue | undefined;
+}
+
+/** A region's state, and the handle its parts read it through. */
+interface RegionRecord extends RegionState {
+  handle: RegionHandle;
 }
 
 export const waveform: WaveformPrimitive = definePrimitive({
@@ -699,10 +703,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const bump = () => set({ regions: state().regions + 1 });
 
     const createRecord = (name: string, props: RegionProps) => {
-      const record: RegionRecord = {
+      const record: RegionState = {
         dragging: false,
         gestures: createGestures<RegionGesture>(context),
-        handle: undefined as unknown as RegionHandle,
         latest: null,
         props,
         snapshot: null,
@@ -802,7 +805,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
       };
 
-      record.handle = {
+      const handle: RegionHandle = {
         edgeRange,
         getSnapshot: () => {
           const now = state();
@@ -905,7 +908,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           }
         },
       };
-      return record;
+      return Object.assign(record, { handle });
     };
 
     return {

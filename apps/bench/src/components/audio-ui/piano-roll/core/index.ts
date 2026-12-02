@@ -254,6 +254,7 @@ function keyCalls(controller: PianoRollController) {
       keyOn: (pitch, details) => {
         // The controller reads Shift from the event; a piano's key may report none.
         details.event ??= new Event(details.reason);
+        // A piano reports its reason as a string, which the controller narrows to the ones a key gives.
         if (
           !controller.keyOn(
             pitch,

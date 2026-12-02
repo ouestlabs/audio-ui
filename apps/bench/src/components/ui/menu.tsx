@@ -1,25 +1,25 @@
-import type { ComponentProps } from "react";
 import { CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
 import {
-  MenuContent as MenuContentPrimitive,
-  Menu as MenuPrimitive,
-  MenuItems as MenuItemsPrimitive,
-  MenuSub as MenuSubPrimitive,
-  MenuTrigger as MenuTriggerPrimitive,
-  MenuContextTrigger as MenuContextTriggerPrimitive,
-  MenuSubContent as MenuSubContentPrimitive,
-  MenuItem as MenuItemPrimitive,
   MenuCheckboxItem as MenuCheckboxItemPrimitive,
+  MenuContent as MenuContentPrimitive,
+  MenuContextTrigger as MenuContextTriggerPrimitive,
+  MenuGroupLabel as MenuGroupLabelPrimitive,
+  MenuGroup as MenuGroupPrimitive,
+  MenuItemIcon as MenuItemIconPrimitive,
+  MenuItemIndicator as MenuItemIndicatorPrimitive,
+  MenuItem as MenuItemPrimitive,
+  MenuItems as MenuItemsPrimitive,
+  Menu as MenuPrimitive,
   MenuRadioGroup as MenuRadioGroupPrimitive,
   MenuRadioItem as MenuRadioItemPrimitive,
-  MenuItemIndicator as MenuItemIndicatorPrimitive,
-  MenuItemIcon as MenuItemIconPrimitive,
-  MenuSubTrigger as MenuSubTriggerPrimitive,
-  MenuShortcut as MenuShortcutPrimitive,
-  MenuGroup as MenuGroupPrimitive,
-  MenuGroupLabel as MenuGroupLabelPrimitive,
   MenuSeparator as MenuSeparatorPrimitive,
+  MenuShortcut as MenuShortcutPrimitive,
+  MenuSubContent as MenuSubContentPrimitive,
+  MenuSub as MenuSubPrimitive,
+  MenuSubTrigger as MenuSubTriggerPrimitive,
+  MenuTrigger as MenuTriggerPrimitive,
 } from "@ui-sdk/react/menu";
+import type { ComponentProps } from "react";
 import { cx } from "@/lib/cx";
 import { createTriggerGuard } from "@/lib/trigger-guard";
 
@@ -35,7 +35,6 @@ const MenuTrigger = ({
 
   return (
     <MenuTriggerPrimitive
-      ref={attach}
       className={
         props.render
           ? className
@@ -44,6 +43,7 @@ const MenuTrigger = ({
               className
             )
       }
+      ref={attach}
       {...props}
     />
   );
@@ -58,11 +58,11 @@ const MenuContextTrigger = ({
 
   return (
     <MenuContextTriggerPrimitive
-      ref={attach}
       className={cx(
         "flex min-h-32 items-center justify-center rounded-lg border border-dashed text-sm select-none outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
         className
       )}
+      ref={attach}
       {...props}
     />
   );
@@ -163,11 +163,11 @@ const MenuSubTrigger = ({
 
   return (
     <MenuSubTriggerPrimitive
-      ref={attach}
       className={cx(
         "relative flex w-full cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm in-data-[presentation=sheet]:min-h-11 in-data-[presentation=sheet]:px-3 outline-none select-none data-highlighted:bg-foreground/10 data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-open:bg-foreground/10",
         className
       )}
+      ref={attach}
       {...props}
     >
       {typeof children === "function" ? (
@@ -234,8 +234,8 @@ const Menu = ({
   return (
     <triggerGuard.Triggers value={triggers}>
       <MenuPrimitive
-        presentation="auto"
         onOpenChange={guard(onOpenChange)}
+        presentation="auto"
         {...props}
       />
     </triggerGuard.Triggers>
@@ -273,22 +273,22 @@ const MenuContent = ({
 );
 
 export {
-  MenuTrigger,
-  MenuContextTrigger,
-  MenuSubContent,
-  MenuItem,
+  Menu,
   MenuCheckboxItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuItemIndicator,
-  MenuItemIcon,
-  MenuSubTrigger,
-  MenuShortcut,
+  MenuContent,
+  MenuContextTrigger,
   MenuGroup,
   MenuGroupLabel,
-  MenuSeparator,
-  MenuContent,
-  Menu,
+  MenuItem,
+  MenuItemIcon,
+  MenuItemIndicator,
   MenuItems,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuShortcut,
   MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
 };

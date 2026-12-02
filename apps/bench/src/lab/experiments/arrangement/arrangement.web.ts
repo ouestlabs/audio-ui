@@ -611,11 +611,8 @@ export function mountArrangementElements(
       });
     }),
     listen("rangechange", (event) => {
-      const { detail } = event as Detail<object>;
-      on.onLoopChange(
-        detail.value as unknown as readonly [number, number],
-        detail
-      );
+      const { detail } = event as Detail<{ value: readonly [number, number] }>;
+      on.onLoopChange(detail.value, detail);
     }),
     listen("trackheightchange", (event) => {
       const { detail } = event as Detail<{ track: string }>;
