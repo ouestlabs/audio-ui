@@ -1,8 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Transport } from "@/components/audio-ui/transport/react";
-import { Waveform } from "@/components/audio-ui/waveform/react/styled";
 import {
-  LOOP,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { TransportLoop } from "@/components/audio-ui/transport/core";
+import { Transport } from "@/components/audio-ui/transport/react";
+import {
+  Waveform,
+  WaveformRegion,
+  WaveformRegionHandle,
+} from "@/components/audio-ui/waveform/react/styled";
+import {
+  beatsOf,
+  createLoopStore,
+  type LoopStore,
+  secondsOf,
+  TEMPO,
+} from "@/lab/experiments/transport/transport.loop";
+import {
   mountTransportElement,
   mountTransportVue,
 } from "@/lab/experiments/transport/transport.mount";
@@ -18,17 +36,25 @@ import {
 import type { BenchProps } from "@/lab/types";
 import { positionOf } from "@/models/player";
 
-/** Beats a minute: the sample's own tempo is not known, so the bar counts bars at a steady 120. */
-const TEMPO = 120;
-
 /** The bar in the framework the bench is set to, over a player. */
 function Bar({
   framework,
+  loop,
   sound,
 }: {
   framework: "react" | "vue" | "web";
+  loop: LoopStore;
   sound: Sound;
 }) {
+  const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
+  const change = useCallback(
+    (next: TransportLoop | null) => {
+      if (next) {
+        loop.set(next);
+      }
+    },
+    [loop]
+  );
   const into = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (framework === "react" || !into.current) {
@@ -36,14 +62,15 @@ function Bar({
     }
     const mounted =
       framework === "vue"
-        ? mountTransportVue(into.current, sound.player, TEMPO)
-        : mountTransportElement(into.current, sound.player, TEMPO);
+        ? mountTransportVue(into.current, sound.player, loop)
+        : mountTransportElement(into.current, sound.player, loop);
     return mounted.remove;
-  }, [framework, sound]);
+  }, [framework, loop, sound]);
   return framework === "react" ? (
     <Transport
       aria-label="Transport"
-      defaultLoop={LOOP}
+      loop={held}
+      onLoopChange={change}
       player={sound.player}
       tempo={TEMPO}
     />
@@ -56,21 +83,34 @@ function Bar({
 function Picture({
   audio,
   framework,
+  loop,
   sound,
 }: {
   audio: Audio;
   framework: "react" | "vue" | "web";
+  loop: LoopStore;
   sound: Sound;
 }) {
   const { player } = sound;
+  const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
+  const move = useCallback(
+    (value: readonly [number, number]) => {
+      loop.set({
+        ...loop.get(),
+        end: beatsOf(value[1]),
+        start: beatsOf(value[0]),
+      });
+    },
+    [loop]
+  );
   const into = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (framework === "react" || !into.current) {
       return;
     }
     const mount = framework === "vue" ? mountPictureVue : mountPictureElement;
-    return mount(into.current, audio, player).remove;
-  }, [audio, framework, player]);
+    return mount(into.current, audio, player, loop).remove;
+  }, [audio, framework, loop, player]);
   const source = useMemo(() => positionOf(player), [player]);
   const seek = useCallback(
     (value: number) => {
@@ -91,7 +131,17 @@ function Picture({
         onValueChange={seek}
         source={source}
         variant="playhead"
-      />
+      >
+        <WaveformRegion
+          className={held.on ? undefined : "opacity-40"}
+          onValueChange={move}
+          region="loop"
+          value={[secondsOf(held.start), secondsOf(held.end)]}
+        >
+          <WaveformRegionHandle aria-label="Loop start" edge="start" />
+          <WaveformRegionHandle aria-label="Loop end" edge="end" />
+        </WaveformRegion>
+      </Waveform>
     </div>
   );
 }
@@ -103,6 +153,7 @@ function Picture({
  * a player.
  */
 export function TransportBench({ settings }: BenchProps) {
+  const loop = useMemo(() => createLoopStore(), []);
   const picture = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState<Sound | null>(null);
   const [audio, setAudio] = useState<Audio | null>(null);
@@ -143,11 +194,16 @@ export function TransportBench({ settings }: BenchProps) {
   return (
     <div className="flex h-full w-full flex-col">
       <div className="sticky top-0 z-10 shrink-0 border-b bg-background px-3 py-2">
-        {sound ? <Bar framework={framework} sound={sound} /> : null}
+        {sound ? <Bar framework={framework} loop={loop} sound={sound} /> : null}
       </div>
       <div className="relative min-h-0 flex-1" ref={picture}>
         {sound && audio ? (
-          <Picture audio={audio} framework={framework} sound={sound} />
+          <Picture
+            audio={audio}
+            framework={framework}
+            loop={loop}
+            sound={sound}
+          />
         ) : null}
         {sound?.source === "silent" ? (
           <p className="p-6 text-muted-foreground text-sm">

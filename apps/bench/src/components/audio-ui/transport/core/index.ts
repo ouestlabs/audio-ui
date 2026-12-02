@@ -366,4 +366,7 @@ export const transport: TransportPrimitive = definePrimitive({
     loop: options.loop ?? options.defaultLoop ?? null,
     playing: options.player?.playing ?? false,
   }),
+  // A loop the caller holds is read again when it changes; what plays is the player's.
+  sync: (options: TransportPrimitiveOptions) =>
+    options.loop === undefined ? {} : { loop: options.loop },
 });

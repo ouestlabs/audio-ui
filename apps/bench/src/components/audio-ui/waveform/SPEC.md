@@ -5,6 +5,27 @@ does when a sound is edited on it. The primitive is the interface (the view, the
 agent) in React, Vue and as custom elements; the drawing is `gl-waveform`'s; the audio and its edits are the engine's
 (`onedit`): the view never changes audio, it says what was asked.
 
+## Built on ui-sdk
+
+Their gestures are the spec; the behaviors are ui-sdk's, so each one keeps the keyboard, the focus, the touch, the
+announcements and the agent that ui-sdk gives it. No gesture is written by hand when ui-sdk has it:
+
+| The editor does | ui-sdk's behavior |
+|---|---|
+| Draw a range on a track, move it, resize its edges, with a step to snap to | `createSpans` (`spanPointerdown`, `trackPointerdown`, `keydown`, `update`, `remove`, `cancel`) |
+| The keys that move a range, or its end, and delete it | `createSpans`'s `keydown`: arrows move, Shift moves the end, Delete removes |
+| Scroll while a drag is near an edge | `createAutoScroll` (`createSpans`' `createAutoScroll` option) |
+| Follow a pointer, with a threshold and Escape to cancel | `bindDrag` |
+| Zoom under the pointer, scroll, snap to points | `@ui-sdk/core/number` (`scrubTo`, snap points), and the wheel and pinch on the viewport |
+| Undo and redo of what was done | `createHistory` |
+| Name a range in place | `createInlineEdit` |
+| Say what a gesture did, to a screen reader and an agent | `spansMessage`, and the primitive's `agent` surface |
+| Hear the moment under the caret or an edge as it is held | `onscrub`, an option of the primitive: the engine plays it |
+
+What ui-sdk does not have, and the primitive writes: the time ruler's 1-2-5 ticks, snapping to cues and markers, the
+fragment and pause selection (double and triple click), the modifier map, the levels axis. Those are pure functions,
+tested without a browser.
+
 ## Phases
 
 ### 1. The view of a sound (done, or under way)

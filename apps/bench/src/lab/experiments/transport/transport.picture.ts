@@ -1,6 +1,11 @@
-import { createApp, defineComponent, h } from "vue";
+import { createApp, defineComponent, h, ref } from "vue";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
+import {
+  beatsOf,
+  type LoopStore,
+  secondsOf,
+} from "@/lab/experiments/transport/transport.loop";
 import type { Audio } from "@/lab/experiments/transport/transport.sound";
 import { type Player, positionOf } from "@/models/player";
 
@@ -11,14 +16,27 @@ const wear = {
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   root: "group/waveform h-full w-full min-w-0",
+  handle:
+    "rounded-[min(var(--radius-sm),6px)] bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
+  region:
+    "rounded-[min(var(--radius-sm),6px)] bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
   thumb:
     "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
   wave: "pointer-events-none block size-full text-foreground/70",
 };
 
 /** The shape of the sound as a Vue waveform, with a playhead the player moves and a press that seeks. Returns how to take it away. */
-export function mountPictureVue(into: Element, audio: Audio, player: Player) {
+export function mountPictureVue(
+  into: Element,
+  audio: Audio,
+  player: Player,
+  loop: LoopStore
+) {
   const source = positionOf(player);
+  const held = ref(loop.get());
+  const stop = loop.subscribe(() => {
+    held.value = loop.get();
+  });
   const app = createApp(
     defineComponent(
       () => () =>
@@ -28,13 +46,20 @@ export function mountPictureVue(into: Element, audio: Audio, player: Player) {
             channels: audio.channels,
             class: wear.root,
             duration: audio.duration,
+            onRegionChange: (value: readonly [number, number]) => {
+              loop.set({
+                ...loop.get(),
+                end: beatsOf(value[1]),
+                start: beatsOf(value[0]),
+              });
+            },
             onValueChange: (value: number) => {
               player.time = value;
             },
             source,
           },
           {
-            default: () =>
+            default: () => [
               h(
                 VueWaveform.Control,
                 { "aria-label": "Song", class: wear.control },
@@ -46,12 +71,45 @@ export function mountPictureVue(into: Element, audio: Audio, player: Player) {
                   ],
                 }
               ),
+              h(
+                VueWaveform.Region,
+                {
+                  class: [wear.region, held.value.on ? "" : "opacity-40"],
+                  region: "loop",
+                  value: [
+                    secondsOf(held.value.start),
+                    secondsOf(held.value.end),
+                  ],
+                },
+                {
+                  default: () => [
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop start",
+                      class: wear.handle,
+                      edge: "start",
+                      region: "loop",
+                    }),
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop end",
+                      class: wear.handle,
+                      edge: "end",
+                      region: "loop",
+                    }),
+                  ],
+                }
+              ),
+            ],
           }
         )
     )
   );
   app.mount(into);
-  return { remove: () => app.unmount() };
+  return {
+    remove: () => {
+      stop();
+      app.unmount();
+    },
+  };
 }
 
 /** An element with its attributes and classes. */
@@ -67,7 +125,8 @@ function tag(name: string, attributes: Record<string, string> = {}) {
 export function mountPictureElement(
   into: Element,
   audio: Audio,
-  player: Player
+  player: Player,
+  loop: LoopStore
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -82,13 +141,48 @@ export function mountPictureElement(
     class: wear.root,
     duration: String(audio.duration),
   });
-  root.append(control);
+  const region = tag("audio-ui-waveform-region", { region: "loop" });
+  region.append(
+    tag("audio-ui-waveform-region-start", {
+      "aria-label": "Loop start",
+      class: wear.handle,
+      region: "loop",
+    }),
+    tag("audio-ui-waveform-region-end", {
+      "aria-label": "Loop end",
+      class: wear.handle,
+      region: "loop",
+    })
+  );
+  const place = () => {
+    const { end, on, start } = loop.get();
+    region.setAttribute("class", `${wear.region} ${on ? "" : "opacity-40"}`);
+    Object.assign(region, { value: [secondsOf(start), secondsOf(end)] });
+  };
+  place();
+  root.append(control, region);
   Object.assign(root, { channels: audio.channels, source: positionOf(player) });
+  root.addEventListener("regionchange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      const value = event.detail.value as readonly [number, number];
+      loop.set({
+        ...loop.get(),
+        end: beatsOf(value[1]),
+        start: beatsOf(value[0]),
+      });
+    }
+  });
+  const stop = loop.subscribe(place);
   root.addEventListener("input", (event: Event) => {
     if (event instanceof CustomEvent) {
       player.time = (event.detail as { value: number }).value;
     }
   });
   into.append(root);
-  return { remove: () => root.remove() };
+  return {
+    remove: () => {
+      stop();
+      root.remove();
+    },
+  };
 }
