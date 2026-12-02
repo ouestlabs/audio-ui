@@ -1,5 +1,5 @@
+import { bindDrag } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { createPointerLock } from "./pointer-lock";
 import type { ChangeEventDetails, CommitEventDetails } from "./position";
 
 /** What `onHeightChange` receives with each resize of a track: the reason (`"drag"`, `"keyboard"`, `"input-change"` or `"double-click"`), the event, and `cancel()` to refuse it. */
@@ -47,7 +47,7 @@ export interface TrackController {
   /** Handles a key on the handle's input: the arrows move by a step (Down is taller), Page keys by a large one, Home and End go to the limits. Returns `true` when the handle takes the key. */
   keyDown: (event: KeyboardEvent) => boolean;
   /** Starts a drag from `handle`: the height moves with the pointer, measured from where it was taken. */
-  press: (event: PointerEvent, handle: Element) => void;
+  press: (event: PointerEvent, handle: HTMLElement) => void;
   /** Gives the height up, so the row shares the room again. */
   reset: (event: MouseEvent) => void;
   /** Asks for a new height: a drag, a key or an input. Returns `true` when the height is applied. */
@@ -65,7 +65,7 @@ export interface TrackController {
  */
 export function createTrackController(initial: TrackOptions): TrackController {
   let options = initial;
-  const pointers = createPointerLock();
+  let stop: (() => void) | undefined;
   let resizing = false;
   const listeners = new Set<() => void>();
   const notify = () => {
@@ -133,7 +133,7 @@ export function createTrackController(initial: TrackOptions): TrackController {
   };
 
   const press: TrackController["press"] = (event, handle) => {
-    if (event.button !== 0 || !pointers.claim(event)) {
+    if (event.button !== 0) {
       return;
     }
     handle.setPointerCapture?.(event.pointerId);
@@ -151,10 +151,19 @@ export function createTrackController(initial: TrackOptions): TrackController {
     };
     resizing = true;
     notify();
-    pointers.follow(
-      handle,
-      event,
-      (move) => {
+    stop?.();
+    stop = bindDrag(handle, event, {
+      onEnd: (end) => {
+        resizing = false;
+        notify();
+        if (started.changed) {
+          commit(started.latest, {
+            event: end,
+            reason: "drag",
+          } as TrackHeightCommitEventDetails);
+        }
+      },
+      onMove: ({ event: move }) => {
         const next = started.from + move.clientY - started.startY;
         const details = {
           event: move,
@@ -165,17 +174,7 @@ export function createTrackController(initial: TrackOptions): TrackController {
           started.latest = clamp(next, options.min, options.max);
         }
       },
-      (end) => {
-        resizing = false;
-        notify();
-        if (started.changed) {
-          commit(started.latest, {
-            event: end,
-            reason: "drag",
-          } as TrackHeightCommitEventDetails);
-        }
-      }
-    );
+    });
   };
 
   const keyDown: TrackController["keyDown"] = (event) => {

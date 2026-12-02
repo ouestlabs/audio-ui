@@ -1,4 +1,4 @@
-import { createPointerLock } from "./pointer-lock";
+import { bindDrag } from "@ui-sdk/core";
 import type { TimelineZoomChangeEventDetails } from "./position";
 import type { ZoomAnchor } from "./scale";
 
@@ -157,7 +157,7 @@ export interface NavigatorController {
   press: (
     part: NavigatorPart,
     event: PointerEvent,
-    handle: Element,
+    handle: HTMLElement,
     track: Element | null
   ) => void;
   /** The stretch shown now. */
@@ -176,7 +176,7 @@ export function createNavigatorController(
   initial: NavigatorOptions
 ): NavigatorController {
   let options = initial;
-  const pointers = createPointerLock();
+  let stop: (() => void) | undefined;
 
   /** Scrolls or zooms the viewport so it shows `next`. */
   const showRange = (
@@ -206,16 +206,16 @@ export function createNavigatorController(
   const range = () => visibleRange(options.metrics(), options.duration);
 
   const press: NavigatorController["press"] = (part, event, handle, track) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     handle.setPointerCapture?.(event.pointerId);
     const from = range();
     const startX = event.clientX;
-    pointers.follow(
-      handle,
-      event,
-      (move) => {
+    stop?.();
+    stop = bindDrag(handle, event, {
+      onEnd: () => undefined,
+      onMove: ({ event: move }) => {
         // The window follows the pointer on the bar, and what the view shows follows the window.
         const { duration, maxZoom, minWindowWidth = 0 } = options;
         const bar = Math.max(track?.getBoundingClientRect().width ?? 0, 1);
@@ -237,8 +237,7 @@ export function createNavigatorController(
           reason: "drag",
         });
       },
-      () => undefined
-    );
+    });
   };
 
   const keyDown: NavigatorController["keyDown"] = (part, event) => {

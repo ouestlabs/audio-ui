@@ -23,7 +23,6 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "./grid";
-import { createPointerLock } from "./pointer-lock";
 import type { ChangeEventDetails, CommitEventDetails } from "./position";
 
 /** What a change to the clip moves. */
@@ -203,7 +202,7 @@ function laneAt(event: PointerEvent, scope: Element | null): Element | null {
  */
 function edgeViews(
   view: HTMLElement | null,
-  handle: Element,
+  handle: HTMLElement,
   lane: Element | null,
   vertical: boolean
 ) {
@@ -382,7 +381,7 @@ export interface ClipController {
   press: (
     target: ClipTarget,
     event: PointerEvent,
-    handle: Element,
+    handle: HTMLElement,
     lane: Element | null
   ) => void;
   /** Marks the clip selected, from a press on it. */
@@ -397,7 +396,7 @@ export interface ClipController {
  */
 export function createClipController(initial: ClipOptions): ClipController {
   let options = initial;
-  const pointers = createPointerLock();
+  let stop: (() => void) | undefined;
   const limits = (): ClipLimits => ({
     duration: options.duration,
     minLength: options.minLength,
@@ -513,7 +512,7 @@ export function createClipController(initial: ClipOptions): ClipController {
   };
 
   const press: ClipController["press"] = (target, event, handle, lane) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     if (target === "move" && !options.movable) {
@@ -575,15 +574,9 @@ export function createClipController(initial: ClipOptions): ClipController {
         : {},
       () => place(last)
     );
-    pointers.follow(
-      handle,
-      event,
-      (move) => {
-        last = move;
-        edges.follow(move.clientX, move.clientY);
-        place(move);
-      },
-      (end) => {
+    stop?.();
+    stop = bindDrag(handle, event, {
+      onEnd: (end) => {
         edges.stop();
         const finished = gesture;
         gesture = null;
@@ -605,8 +598,13 @@ export function createClipController(initial: ClipOptions): ClipController {
             target,
           } as ClipCommitEventDetails);
         }
-      }
-    );
+      },
+      onMove: ({ event: move }) => {
+        last = move;
+        edges.follow(move.clientX, move.clientY);
+        place(move);
+      },
+    });
   };
 
   /** Moves the whole clip so it starts at `start`, from an input or the keys. */

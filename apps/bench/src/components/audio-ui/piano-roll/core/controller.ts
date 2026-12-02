@@ -1,4 +1,4 @@
-import { type ChangeOptions, createAutoScroll } from "@ui-sdk/core";
+import { bindDrag, type ChangeOptions, createAutoScroll } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import {
   cellStart,
@@ -25,7 +25,6 @@ import {
 } from "./edits";
 import { bypassesGrid, type Grid, snapMove, snapToGrid } from "./grid";
 import { type MeasuredBox, measuredBox } from "./measured-box";
-import { createPointerLock } from "./pointer-lock";
 import { type RollScale, type Rows, rollRows } from "./rows";
 
 /** What a change reports: ui-sdk's `ChangeOptions`, with the reason and the event it was made from. */
@@ -244,7 +243,7 @@ export type PianoRollNoteHandle = "end" | "move" | "start";
 export interface PianoRollController {
   /** Adds a note at the playback position, from the keyboard. Returns `true` when the note is added. */
   addAtPlayback: (event: KeyboardEvent) => boolean;
-  doubleClickGrid: (event: MouseEvent, grid: Element) => void;
+  doubleClickGrid: (event: MouseEvent, grid: HTMLElement) => void;
   doubleClickNote: (id: NoteId, event: MouseEvent) => void;
   getSnapshot: () => PianoRollSnapshot;
   /** Handles a key on the grid: a command, Escape clears the selection, Cmd/Ctrl+A selects all. Returns `true` when the grid takes the key. */
@@ -261,23 +260,27 @@ export interface PianoRollController {
    * every bar under the pointer, in the grid cell it is over, to the
    * pointer's height. Does nothing in select mode.
    */
-  paintLevels: (event: PointerEvent, lane: Element, level?: NoteLevel) => void;
+  paintLevels: (
+    event: PointerEvent,
+    lane: HTMLElement,
+    level?: NoteLevel
+  ) => void;
   /** Starts a press on the grid: a draw in draw mode, or a selection rectangle. */
-  pressGrid: (event: PointerEvent, grid: Element) => void;
+  pressGrid: (event: PointerEvent, grid: HTMLElement) => void;
   /** Starts a press on a note: a drag moves it, or resizes it from an edge; Alt copies, Shift toggles its selection. */
   pressNote: (
     id: NoteId,
     handle: PianoRollNoteHandle,
     event: PointerEvent,
-    element: Element,
-    grid: Element
+    element: HTMLElement,
+    grid: HTMLElement
   ) => void;
   /** Starts a press on one edge of the selection's span: a drag stretches the selected notes in time from the other edge. */
   pressStretch: (
     edge: "end" | "start",
     event: PointerEvent,
-    element: Element,
-    grid: Element
+    element: HTMLElement,
+    grid: HTMLElement
   ) => void;
   /**
    * Starts a press on a velocity bar, or a chance bar with `level` "chance": a
@@ -287,8 +290,8 @@ export interface PianoRollController {
   pressVelocity: (
     id: NoteId,
     event: PointerEvent,
-    element: Element,
-    lane: Element | null,
+    element: HTMLElement,
+    lane: HTMLElement | null,
     level?: NoteLevel
   ) => void;
   /** Stops the pitch a key moved a note to, once the key is released. */
@@ -315,7 +318,7 @@ interface NoteGesture {
   /** Alt was held: the drag carries copies off and leaves the notes. */
   copy: boolean;
   edit: PianoRollEdit;
-  grid: Element;
+  grid: HTMLElement;
   /** Where the grid was on screen when the gesture began: a scroller moving it since moves the pointer's place in it. */
   gridLeft: number;
   gridTop: number;
@@ -336,7 +339,7 @@ interface NoteGesture {
 /** One pointer gesture on the grid: a note drawn to its end, or a selection rectangle. */
 type GridGesture =
   | {
-      grid: Element;
+      grid: HTMLElement;
       id: NoteId;
       kind: "draw";
       sounding: number | null;
@@ -348,7 +351,7 @@ type GridGesture =
   | {
       /** The cells painted, by their start, so a cell is painted once. */
       cells: Set<number>;
-      grid: Element;
+      grid: HTMLElement;
       /** The notes painted, kept selected together. */
       ids: NoteId[];
       kind: "paint";
@@ -359,7 +362,7 @@ type GridGesture =
   | {
       /** What was selected before, kept when Shift started the rectangle. */
       base: readonly NoteId[];
-      grid: Element;
+      grid: HTMLElement;
       kind: "marquee";
       x: number;
       y: number;
@@ -381,7 +384,7 @@ interface VelocityGesture {
 /** One drag across a lane in draw mode, painting the bars under the pointer. */
 interface PaintLevelGesture {
   changed: boolean;
-  lane: Element;
+  lane: HTMLElement;
   level: NoteLevel;
 }
 
@@ -391,7 +394,7 @@ interface StretchGesture {
   anchor: number;
   changed: boolean;
   edge: "end" | "start";
-  grid: Element;
+  grid: HTMLElement;
   ids: ReadonlySet<NoteId>;
   /** Where the dragged edge was. */
   moving: number;
@@ -453,7 +456,7 @@ export function createPianoRollController(
   initial: PianoRollOptions
 ): PianoRollController {
   let options = initial;
-  const pointers = createPointerLock();
+  let stop: (() => void) | undefined;
   // The boxes a gesture measured, kept till it ends: read on each move, after the move wrote, they made the browser lay the page out every frame.
   let measured: Map<Element, MeasuredBox> | null = null;
   const boxOf = (element: Element): DOMRect => {
@@ -475,7 +478,7 @@ export function createPianoRollController(
    * velocity bar, does not scroll.
    */
   const follow = (
-    target: Element,
+    target: HTMLElement,
     down: PointerEvent,
     move: (event: PointerEvent, from: { x: number; y: number }) => void,
     end: (event: PointerEvent) => void,
@@ -505,24 +508,26 @@ export function createPianoRollController(
           },
         })
       : null;
-    pointers.follow(
-      target,
-      down,
-      (event, from) => {
-        latest = event;
-        const at = edgeOf(event);
-        scroll?.update(at.x, at.y);
-        move(event, from);
-      },
-      (event) => {
+    // Where the pointer was at the last move: a gesture that draws along the way reads it.
+    let from = { x: down.clientX, y: down.clientY };
+    stop?.();
+    stop = bindDrag(target, down, {
+      onEnd: (event) => {
         scroll?.stop();
         for (const box of measured?.values() ?? []) {
           box.stop();
         }
         measured = null;
         end(event);
-      }
-    );
+      },
+      onMove: ({ event }) => {
+        latest = event;
+        const at = edgeOf(event);
+        scroll?.update(at.x, at.y);
+        move(event, from);
+        from = { x: event.clientX, y: event.clientY };
+      },
+    });
   };
   const bounds = (): RollBounds => {
     const { duration, grid, step } = options.timeline;
@@ -835,7 +840,7 @@ export function createPianoRollController(
   };
 
   /** The timeline's units per px of the grid, which a drag converts with. */
-  const unitsPerPixel = (grid: Element): number => {
+  const unitsPerPixel = (grid: HTMLElement): number => {
     const { duration, zoom } = options.timeline;
     if (zoom !== null) {
       return 1 / zoom;
@@ -845,7 +850,7 @@ export function createPianoRollController(
   };
 
   /** How far apart, in px, a stroke is followed over `element`: at most a grid cell, so none is missed. */
-  const cellSpacing = (element: Element) => {
+  const cellSpacing = (element: HTMLElement) => {
     const { step } = options.timeline.grid;
     return step > 0
       ? Math.min(STROKE_SAMPLE_PX, step / unitsPerPixel(element))
@@ -854,7 +859,7 @@ export function createPianoRollController(
 
   /** Where a note drawn under the pointer starts: the grid cell it is in. */
   const startAt = (
-    grid: Element,
+    grid: HTMLElement,
     event: { clientX: number; ctrlKey?: boolean; metaKey?: boolean }
   ) => {
     const { duration, grid: cells, zoom } = options.timeline;
@@ -863,7 +868,7 @@ export function createPianoRollController(
   };
 
   /** The pitch of the row under `clientY`. */
-  const pitchAt = (grid: Element, clientY: number): number => {
+  const pitchAt = (grid: HTMLElement, clientY: number): number => {
     const rows = rowsFor(displayed());
     const count = rows.pitches.length;
     const rect = boxOf(grid);
@@ -1188,7 +1193,7 @@ export function createPianoRollController(
   };
 
   /** Starts painting: the first note under the pointer, then one per cell the drag crosses. */
-  const paintFrom = (event: PointerEvent, grid: Element) => {
+  const paintFrom = (event: PointerEvent, grid: HTMLElement) => {
     const start = startAt(grid, event);
     const pitch = pitchAt(grid, event.clientY);
     const note = paintNote(start, pitch, event);
@@ -1212,7 +1217,7 @@ export function createPianoRollController(
   };
 
   const pressGrid: PianoRollController["pressGrid"] = (event, grid) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     if ((options.mode ?? "select") === "select") {
@@ -1408,7 +1413,7 @@ export function createPianoRollController(
     element,
     grid
   ) => {
-    if (options.disabled || !pointers.claim(event)) {
+    if (options.disabled) {
       return;
     }
     const selection = selectedIds();
@@ -1561,7 +1566,7 @@ export function createPianoRollController(
     lane,
     level = "velocity"
   ) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     const selection = selectedIds();
@@ -1717,7 +1722,6 @@ export function createPianoRollController(
     if (
       options.disabled ||
       event.button !== 0 ||
-      !pointers.claim(event) ||
       (options.mode ?? "select") !== "draw"
     ) {
       return;
@@ -1797,7 +1801,7 @@ export function createPianoRollController(
     element,
     grid
   ) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     const ids = selectedIds();

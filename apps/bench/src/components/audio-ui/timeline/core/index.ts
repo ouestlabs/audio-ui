@@ -853,7 +853,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
             }
           },
           pointerdown: (event, { api, el, props, store }) => {
-            if (!props.movable || event.button !== 0 || inField(event.target)) {
+            if (
+              !(el && props.movable) ||
+              event.button !== 0 ||
+              inField(event.target)
+            ) {
               return;
             }
             // The press stops here, so the lane underneath doesn't take it.
@@ -864,12 +868,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             });
             api
               .markFor(store.get(), props)
-              .press(
-                "both",
-                event,
-                event.target as Element,
-                laneOf(el ?? null)
-              );
+              .press("both", event, el, laneOf(el));
           },
         },
         props: {

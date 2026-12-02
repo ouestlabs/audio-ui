@@ -1,3 +1,4 @@
+import { bindDrag } from "@ui-sdk/core";
 import { keyTargets } from "./clip-controller";
 import {
   bypassesGrid,
@@ -11,7 +12,6 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "./grid";
-import { createPointerLock } from "./pointer-lock";
 import type { ChangeEventDetails, CommitEventDetails } from "./position";
 import { valueAtLane } from "./position";
 
@@ -95,14 +95,14 @@ export interface RangeController {
   press: (
     edge: RangeEdge,
     event: PointerEvent,
-    handle: Element,
+    handle: HTMLElement,
     lane: Element | null
   ) => void;
   /**
    * Starts drawing a new range from a press on `lane` itself, where no range is:
    * the drag runs from where the press began to where the pointer is.
    */
-  pressDraw: (event: PointerEvent, lane: Element) => void;
+  pressDraw: (event: PointerEvent, lane: HTMLElement) => void;
   setOptions: (options: RangeOptions) => void;
   subscribe: (listener: () => void) => () => void;
 }
@@ -136,7 +136,7 @@ interface RangeGesture {
  */
 export function createRangeController(initial: RangeOptions): RangeController {
   let options = initial;
-  const pointers = createPointerLock();
+  let stop: (() => void) | undefined;
   const limits = () => ({
     duration: options.duration,
     minLength: options.minLength,
@@ -358,7 +358,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
   };
 
   const press: RangeController["press"] = (edge, event, handle, lane) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     if (edge === "both" && !options.movable) {
@@ -372,10 +372,23 @@ export function createRangeController(initial: RangeOptions): RangeController {
     };
     dragging = true;
     notify();
-    pointers.follow(
-      handle,
-      event,
-      (move) => {
+    stop?.();
+    stop = bindDrag(handle, event, {
+      onEnd: (end) => {
+        // Read before settling: the range falls back to the known value after.
+        const committed = current();
+        dragging = false;
+        latest = null;
+        notify();
+        if (gesture.changed) {
+          commit(committed, {
+            edge,
+            event: end,
+            reason: "drag",
+          } as RangeCommitEventDetails);
+        }
+      },
+      onMove: ({ event: move }) => {
         // Pixels become units along the lane, the same way a drag reads them.
         const units = perPixel(lane);
         const moved = move.clientX - gesture.startX;
@@ -408,21 +421,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
           gesture.changed = true;
         }
       },
-      (end) => {
-        // Read before settling: the range falls back to the known value after.
-        const committed = current();
-        dragging = false;
-        latest = null;
-        notify();
-        if (gesture.changed) {
-          commit(committed, {
-            edge,
-            event: end,
-            reason: "drag",
-          } as RangeCommitEventDetails);
-        }
-      }
-    );
+    });
   };
 
   const pressDraw: RangeController["pressDraw"] = (event, lane) => {
@@ -430,7 +429,6 @@ export function createRangeController(initial: RangeOptions): RangeController {
       options.disabled ||
       !options.drawable ||
       event.button !== 0 ||
-      !pointers.claim(event) ||
       event.target !== lane
     ) {
       return;
@@ -453,15 +451,9 @@ export function createRangeController(initial: RangeOptions): RangeController {
     dragging = true;
     notify();
     const gesture = { changed: drawTo(event, anchor) };
-    pointers.follow(
-      lane,
-      event,
-      (move) => {
-        if (drawTo(move, valueAt(lane, move))) {
-          gesture.changed = true;
-        }
-      },
-      (end) => {
+    stop?.();
+    stop = bindDrag(lane, event, {
+      onEnd: (end) => {
         const committed = current();
         dragging = false;
         latest = null;
@@ -473,8 +465,13 @@ export function createRangeController(initial: RangeOptions): RangeController {
             reason: "draw",
           } as RangeCommitEventDetails);
         }
-      }
-    );
+      },
+      onMove: ({ event: move }) => {
+        if (drawTo(move, valueAt(lane, move))) {
+          gesture.changed = true;
+        }
+      },
+    });
   };
 
   return {
