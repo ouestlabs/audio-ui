@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { looks } from "@/components/audio-ui/mark/core";
-import { Mark } from "@/components/audio-ui/mark/react";
 import { Button } from "@/components/ui/button";
+import { AudioJsMark } from "@/lab/brand/audiojs-mark";
 
 /** The audio/ui wordmark as the docs draw it, with audio.js's animated mark as its pictogram, and the bench's name: a link to the first experiment. */
 export function Brand() {
@@ -21,7 +20,7 @@ export function Brand() {
         aria-hidden
         className="flex select-none items-center gap-2 font-[650] font-wordmark text-foreground text-xl leading-none tracking-[-0.05em]"
       >
-        <Mark look={looks.audioUi} />
+        <AudioJsMark className="flex" />
         <span>
           audio
           <span className="font-normal tracking-[-0.02em]">/ui</span>
