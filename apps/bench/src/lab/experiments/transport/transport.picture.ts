@@ -13,6 +13,7 @@ import { type Player, positionOf } from "@/models/player";
 /** What the picture wears: the same classes as the React one. */
 const wear = {
   grid: waveformParts["waveform-grid"],
+  snap: waveformParts["waveform-snap"],
   selection: waveformParts["waveform-selection"],
   selectionStart: waveformParts["waveform-selection-start"],
   selectionEnd: waveformParts["waveform-selection-end"],
@@ -95,6 +96,7 @@ export function mountPictureVue(
                         ],
                       }
                     ),
+                    h(VueWaveform.Snap, { class: wear.snap }),
                     h(VueWaveform.Playhead, { class: wear.playhead }),
                     held.value.on &&
                       h(
@@ -188,6 +190,7 @@ export function mountPictureElement(
     tag("audio-ui-waveform-grid", { class: wear.grid }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
     selection,
+    tag("audio-ui-waveform-snap", { class: wear.snap }),
     tag("audio-ui-waveform-playhead", { class: wear.playhead })
   );
   const root = tag("audio-ui-waveform", {

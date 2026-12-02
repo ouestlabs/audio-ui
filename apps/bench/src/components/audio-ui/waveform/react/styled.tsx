@@ -37,6 +37,9 @@ export const waveformParts = Object.freeze({
   "waveform-grid":
     "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10",
   "waveform-selection": "bg-primary/15 inset-y-0",
+  // A band either side of the line, so the cue shows under a caret or an edge.
+  "waveform-snap":
+    "inset-y-0 w-2 -translate-x-1/2 bg-primary/25 before:absolute before:inset-x-0 before:top-0 before:h-2 before:bg-primary after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-primary",
   "waveform-selection-start":
     "has-focus-visible:ring-3 has-focus-visible:ring-ring/50 absolute inset-y-0 left-0 w-0.5 cursor-ew-resize bg-primary after:absolute after:-inset-x-1.5 after:inset-y-0 hover:after:bg-primary/15 pointer-coarse:after:-inset-x-3",
   "waveform-selection-end":
@@ -182,6 +185,12 @@ function Waveform({
           />
           {children}
           {props.selectable ? <WaveformSelection /> : null}
+          {props.selectable ? (
+            <WaveformPrimitive.Snap
+              className={waveformParts["waveform-snap"]}
+              data-slot="waveform-snap"
+            />
+          ) : null}
           {variant === "playhead" ? (
             <WaveformPrimitive.Playhead
               className={waveformParts["waveform-playhead"]}

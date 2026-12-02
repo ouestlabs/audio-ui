@@ -6,6 +6,7 @@ import { waveform } from "../core";
 const parts = createParts(waveform, {
   control: "div",
   grid: "div",
+  snap: "div",
   hover: "div",
   input: "input",
   marker: "div",
@@ -168,6 +169,7 @@ const SelectionHandle = defineComponent(
 
 export const Waveform = {
   Grid: parts.Grid,
+  Snap: parts.Snap,
   Selection: parts.Selection,
   SelectionHandle,
   Wave: parts.Wave,

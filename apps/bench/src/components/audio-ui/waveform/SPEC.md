@@ -37,15 +37,15 @@ tested without a browser.
 - A time ruler under the rows (`ruler`), labels by a 1-2-5 step, and a scrollbar at its top that shows where the view is in the sound and drags it.
 - A grid behind the sound (`grid`): upright lines at the ruler's times, the labelled ones stronger. The level lines come with the levels axis (phase 4).
 
-### 2. One gesture, select (done, but for the lit cue)
+### 2. One gesture, select (done)
 - A press puts the caret and sounds the moment under it; a drag selects; a double-click selects the fragment around it (between cues: where sounds start and end, the markers), a triple-click the sound between the pauses either side. A selection puts the caret at its start.
 - A caret's line drags the caret; a range's edge drags it, lighting when a press would take it; meeting the other edge leaves a caret.
 - The ruler: a press puts the caret alone (what is selected stays); a drag selects a range.
 - Holding or dragging the caret or an edge hears the moment under it (`onscrub`).
-- Snapping: a pressed or dragged time goes onto a cue or a marker within a few pixels. Left: the cue it goes onto does not light yet, it comes with the cues shown (phase 3).
+- Snapping: a pressed or dragged time goes onto a cue or a marker within a few pixels, which lights (`snap`).
 
 ### 3. The modifiers, the same everywhere
-- Shift sums: the selection, or the caret, extended to the press, as in a text.
+- Shift sums (done): the selection, or the caret, extended to the press from where it was begun, as in a text; on the ruler, a selection's edge and a double-click too (`extendSelection` for an agent). Alt or Ctrl and the arrows step by cue, up and down by sound, Shift extending.
 - Alt adds: another caret, or another range; at a range's end, its length (trimmed, stretched, sped).
 - Ctrl or Cmd aims and measures: every cue shows where a press would snap; any drag aims finely (a quarter as far, nothing snapping); the pointer's place read out to the axes, and how far it is from the selection.
 - The keys say what a press would do before the pointer moves.

@@ -28,6 +28,7 @@ const parts = quietInputs(
   createParts(waveform, {
     control: "div",
     grid: "div",
+    snap: "div",
     hover: "div",
     input: "input",
     marker: "div",
@@ -201,6 +202,7 @@ function SelectionHandle({
 
 export const Waveform = {
   Grid: parts.Grid,
+  Snap: parts.Snap,
   Selection: parts.Selection,
   SelectionHandle,
   Wave: parts.Wave,

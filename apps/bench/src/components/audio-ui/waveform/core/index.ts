@@ -318,6 +318,8 @@ export interface WaveformState {
   drawing: SpansDraft | null;
   duration: number;
   largeStep: number;
+  /** The cue a pointer's time went onto, while it holds it; `null` otherwise. */
+  lit: number | null;
   loading: boolean;
   name: string | undefined;
   pauses: readonly Stretch[];
@@ -432,6 +434,8 @@ export interface WaveformApi {
   describe: { current: DescribeValue };
   /** Handles a key on a selection's edge input. Returns whether the edge took it. */
   edgeKey: (edge: "end" | "start", event: KeyboardEvent) => boolean;
+  /** Reaches the selection, or the caret, out to a time, from where it was begun. */
+  extendSelection: (time: number) => void;
   /** The position under the pointer while it hovers, in `duration` units, or null. */
   hover: Store<number | null>;
   /** Sets the hover from a pointer over `element`. */
@@ -525,6 +529,7 @@ export type WaveformSlots = {
   root: Slot<PartProps>;
   thumb: Slot<PartProps>;
   selection: Slot<PartProps>;
+  snap: Slot<PartProps>;
   "selection-end": Slot<PartProps>;
   "selection-end-input": Slot<
     PartProps & { getAriaValueText?: DescribeValue },
@@ -824,6 +829,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     actions: [
       "setValue",
       "setSelection",
+      "extendSelection",
       "clearSelection",
       "selectFragment",
       "selectPhrase",
@@ -903,6 +909,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       );
     };
     const scrolls = createGestures<null>(context);
+    const sums = createGestures<null>(context);
 
     // ---- the selection
 
@@ -978,6 +985,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const snapped = (time: number) =>
       nearestCue(time, state().cues, state().tolerance) ?? time;
     const scrub = (time: number | null) => options().onScrub?.(time);
+    /** Lights the cue a time went onto, while a pointer holds it. */
+    const light = (time: number | null) => {
+      const lit = time !== null && state().cues.includes(time) ? time : null;
+      if (lit !== state().lit) {
+        set({ lit });
+      }
+    };
     /** The pointer lifting, or being taken, ends what is heard. */
     const heardUntilRelease = (event: PointerEvent) => {
       const view = (event.target as Element | null)?.ownerDocument.defaultView;
@@ -987,6 +1001,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         view?.removeEventListener("pointerup", release);
         view?.removeEventListener("pointercancel", release);
         scrub(null);
+        light(null);
       };
       // While a selection is drawn or resized, the edge that moves is the one heard.
       let last: Stretch | null = null;
@@ -996,14 +1011,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         const next = selectionOf(state());
         if (next && (next[0] !== last?.[0] || next[1] !== last?.[1])) {
-          scrub(last && next[0] !== last[0] ? next[0] : next[1]);
+          const moved = last && next[0] !== last[0] ? next[0] : next[1];
           last = next;
+          scrub(moved);
+          light(moved);
         }
       });
       view?.addEventListener("pointerup", release);
       view?.addEventListener("pointercancel", release);
     };
-    /** Where a keyboard selection is held from, while it is extended. */
+    /** Where the selection was begun, which Shift reaches from. */
     let anchor: number | null = null;
     const edgeLimits = (edge: "end" | "start"): Stretch => {
       const [start, end] = selectionOf(state()) ?? [0, state().duration];
@@ -1027,6 +1044,34 @@ export const waveform: WaveformPrimitive = definePrimitive({
     };
     const toDuration = (value: number) =>
       clampFinite(value, 0, state().duration);
+    /** The end of the selection it was begun from, or the caret with none. */
+    const begunAt = () => {
+      const held = state().selection;
+      if (!held) {
+        return positionOf(state());
+      }
+      const near = (state().duration / SELECTION_STEPS) * 2;
+      return anchor !== null && Math.abs(anchor - held[1]) <= near
+        ? held[1]
+        : held[0];
+    };
+    /** The end of the selection that was not begun from: what Shift moves. */
+    const headOf = () => {
+      const held = state().selection;
+      if (!held) {
+        return positionOf(state());
+      }
+      return held[0] === begunAt() ? held[1] : held[0];
+    };
+    /** Shift sums: the selection, or the caret, out to `to` from where it was begun. */
+    const extendTo = (to: number, reason: string, event?: Event) => {
+      const from = begunAt();
+      anchor = from;
+      const start = Math.min(from, to);
+      if (select([start, Math.max(from, to)], reason, event)) {
+        setAtOnce(start, "press", event);
+      }
+    };
     const valueAt = (element: Element, clientX: number) => {
       const rect = element.getBoundingClientRect();
       return atShare(
@@ -1087,15 +1132,21 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       return normalizeRange([start, end], state().duration);
     };
-    /** Selects what `find` reads around a time, as a double or triple click does. */
+    /** Selects what `find` reads around a time, as a double or triple click does; with Shift, takes it in. */
     const take = (
       time: number,
       find: typeof fragmentAt,
       reason: string,
-      event?: Event
+      event?: Event,
+      sum = false
     ) => {
       const { cues, duration, pauses } = state();
-      const range = find(toDuration(time), duration, cues, pauses);
+      const found = find(toDuration(time), duration, cues, pauses);
+      const caret = positionOf(state());
+      const [from, to] = state().selection ?? [caret, caret];
+      const range = sum
+        ? ([Math.min(from, found[0]), Math.max(to, found[1])] as const)
+        : found;
       // A selection puts the caret at its start.
       if (select(range, reason, event)) {
         setAtOnce(range[0], "press", event);
@@ -1358,6 +1409,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return true;
     };
 
+    /** A Shift press sums at once, and a drag goes on with it. */
+    const extendPress = (event: PointerEvent, element: HTMLElement) => {
+      set({ tolerance: reach() });
+      heardUntilRelease(event);
+      const reachTo = (by: PointerEvent) => {
+        const to = toDuration(snapped(valueAt(element, by.clientX)));
+        extendTo(to, by === event ? "press" : "drag", by);
+        light(to);
+        scrub(to);
+      };
+      reachTo(event);
+      sums.start(element, event, null, { onEnd: noop, onMove: reachTo });
+    };
+
     /**
      * A press in an editor: the caret goes there, the selection goes, and a
      * drag draws another. False on the caret's own line, where the press is
@@ -1368,6 +1433,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       element: HTMLElement,
       gesture: SeekGesture
     ) => {
+      // Wherever it is, the caret's own line too.
+      if (event.shiftKey) {
+        extendPress(event, element);
+        return true;
+      }
       set({ tolerance: reach() });
       const pressed = valueAt(element, event.clientX);
       const onCaret =
@@ -1382,6 +1452,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         select(null, "press", by);
         const at = toDuration(snapped(pressed));
         setAtOnce(at, "press", by);
+        anchor = at;
+        light(at);
         scrub(at);
       };
       if (event.pointerType === "touch" && state().zoomable) {
@@ -1454,21 +1526,46 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (!event.shiftKey) {
         return false;
       }
-      const held = selectionOf(state());
-      const head =
-        held && anchor !== null
-          ? held[held[0] === anchor ? 1 : 0]
-          : positionOf(state());
+      const head = headOf();
       const bounds = keyBounds();
       const target = keyTarget(event.key, head, state().step, bounds);
       if (target === undefined) {
         return false;
       }
-      anchor ??= held ? held[0] : positionOf(state());
       const to = clamp(target, bounds[0], bounds[1]);
-      const from = Math.min(anchor, to);
-      select([from, Math.max(anchor, to)], "keyboard", event);
-      setAtOnce(from, "keyboard", event);
+      extendTo(to, "keyboard", event);
+      reveal(to, event);
+      return true;
+    };
+
+    /** Alt or Ctrl and the arrows step as in a text: by cue as by word, up and down by sound as by line. */
+    const stepKey = (event: KeyboardEvent) => {
+      const stepping =
+        state().selectable &&
+        (event.altKey || event.ctrlKey) &&
+        !event.metaKey &&
+        event.key.startsWith("Arrow");
+      if (!stepping) {
+        return false;
+      }
+      const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
+      const { cues, duration, pauses } = state();
+      const bySound = event.key === "ArrowUp" || event.key === "ArrowDown";
+      const edges = (bySound ? pauses.flat() : [...cues]).toSorted(
+        (a, b) => a - b
+      );
+      const head = event.shiftKey ? headOf() : positionOf(state());
+      const near = (duration / SELECTION_STEPS) * 3;
+      const to = forward
+        ? (edges.find((time) => time > head + near) ?? duration)
+        : (edges.filter((time) => time < head - near).at(-1) ?? 0);
+      if (event.shiftKey) {
+        extendTo(to, "keyboard", event);
+      } else {
+        anchor = null;
+        select(null, "keyboard", event);
+        setAtOnce(to, "keyboard", event);
+      }
       reveal(to, event);
       return true;
     };
@@ -1526,7 +1623,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (inert()) {
           return false;
         }
-        return zoomKey(event) || selectionKey(event) || caretKey(event);
+        return (
+          zoomKey(event) ||
+          stepKey(event) ||
+          selectionKey(event) ||
+          caretKey(event)
+        );
       },
       bindSpan: (element: HTMLElement) => spans.bindSpan(element, "selection"),
       bindTrack: (element: HTMLElement, track: string) =>
@@ -1539,7 +1641,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
           valueAt(element, event.clientX),
           event.detail === 2 ? fragmentAt : phraseAt,
           event.detail === 2 ? "double-click" : "triple-click",
-          event
+          event,
+          event.shiftKey
         );
       },
       edgeKey: (edge: "end" | "start", event: KeyboardEvent) => {
@@ -1571,6 +1674,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (inert()) {
           return;
         }
+        const surface = surfaces();
+        if (event.shiftKey && surface) {
+          extendPress(event, surface);
+          return;
+        }
         set({ tolerance: reach() });
         heardUntilRelease(event);
         spans.spanPointerdown(event, "selection");
@@ -1579,10 +1687,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (inert() || !state().selectable || event.button !== 0) {
           return;
         }
+        if (event.shiftKey) {
+          extendPress(event, element);
+          return;
+        }
         set({ tolerance: reach() });
         heardUntilRelease(event);
         const at = toDuration(snapped(valueAt(element, event.clientX)));
         setAtOnce(at, "press", event);
+        anchor = at;
+        light(at);
         scrub(at);
         spans.trackPointerdown(event, "ruler");
       },
@@ -1768,6 +1882,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         need("selectable");
         if (!inert()) {
           select(null, "imperative");
+        }
+      },
+      extendSelection: (time: number) => {
+        need("selectable");
+        if (!inert()) {
+          extendTo(toDuration(time), "imperative");
         }
       },
       selectFragment: (time: number) => takeAsked(time, fragmentAt),
@@ -2043,7 +2163,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
             if (!el || now.disabled || now.loading || event.button !== 0) {
               return;
             }
-            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
+            // By name: the selection's edges have inputs of their own, before it.
+            el.querySelector<HTMLInputElement>(
+              '[data-slot="waveform-input"]'
+            )?.focus({
               preventScroll: true,
             });
             api.pressSeek(event, el);
@@ -2157,6 +2280,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
           "aria-hidden": "true",
           style: css({
             left: `var(${POSITION_PROPERTY})`,
+            position: "absolute",
+          }),
+        }),
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // The cue a pointer's time went onto.
+      snap: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          hidden: state.lit === null ? "" : undefined,
+          style: css({
+            left: `${shareOf(state, state.lit ?? 0) * 100}%`,
+            "pointer-events": "none",
             position: "absolute",
           }),
         }),
@@ -2472,6 +2609,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         : options.selection,
       options.duration ?? 1
     ),
+    lit: null,
     regions: {},
     tolerance: 0,
     viewport: { x: 0, y: 0, zoom: 1 },
