@@ -81,6 +81,7 @@ export const Meter = defineComponent(
         {
           scale: "iec",
           ...rest,
+          "aria-label": label as string | undefined,
           class: cn(meterParts.meter, meterSizes.meter[size], extra as string),
           "data-marks": props.marks ? "labels" : undefined,
           "data-size": size,
