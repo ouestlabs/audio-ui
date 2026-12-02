@@ -64,14 +64,14 @@ function along(
   let high = map.length - 2;
   while (index < high) {
     const middle = (index + high + 1) >> 1;
-    if (time >= (map[middle] as WarpMarker)[from]) {
+    if (time >= map[middle][from]) {
       index = middle;
     } else {
       high = middle - 1;
     }
   }
-  const a = map[index] as WarpMarker;
-  const b = map[index + 1] as WarpMarker;
+  const a = map[index];
+  const b = map[index + 1];
   return a[to] + ((time - a[from]) * (b[to] - a[to])) / (b[from] - a[from]);
 }
 

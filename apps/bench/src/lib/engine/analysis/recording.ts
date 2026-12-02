@@ -72,7 +72,7 @@ function fittedGrid(
     let covariance = 0;
     let spread = 0;
     for (const [index, beat] of beats.entries()) {
-      covariance += (beat - meanBeat) * ((times[index] as number) - meanTime);
+      covariance += (beat - meanBeat) * (times[index] - meanTime);
       spread += (beat - meanBeat) ** 2;
     }
     const slope = covariance / spread;
@@ -112,7 +112,7 @@ export function audioChroma(
     for (let frame = 0; frame < CHROMA_WINDOW; frame += 1) {
       let sample = 0;
       for (const channel of channels) {
-        sample += channel[at + frame] as number;
+        sample += channel[at + frame];
       }
       sample /= channels.length;
       mix[frame] = sample;
@@ -121,7 +121,7 @@ export function audioChroma(
     if (energy / CHROMA_WINDOW >= CHROMA_SILENCE) {
       const read = chroma(mix, { fs: sampleRate });
       for (let pitchClass = 0; pitchClass < 12; pitchClass += 1) {
-        sum[pitchClass] = (sum[pitchClass] as number) + (read[pitchClass] ?? 0);
+        sum[pitchClass] = sum[pitchClass] + (read[pitchClass] ?? 0);
       }
       frames += 1;
     }
@@ -146,7 +146,7 @@ export function analyzeBeat(
     mix = new Float32Array(mix.length);
     for (const channel of channels) {
       for (const [index, sample] of channel.entries()) {
-        mix[index] = (mix[index] as number) + sample / channels.length;
+        mix[index] = mix[index] + sample / channels.length;
       }
     }
   }

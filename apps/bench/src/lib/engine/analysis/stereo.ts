@@ -7,8 +7,8 @@ export function stereoCorrelation(
   let leftEnergy = 0;
   let rightEnergy = 0;
   for (let index = 0; index < length; index += 1) {
-    const l = left[index] as number;
-    const r = right[index] as number;
+    const l = left[index];
+    const r = right[index];
     both += l * r;
     leftEnergy += l * l;
     rightEnergy += r * r;

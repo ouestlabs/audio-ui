@@ -35,7 +35,7 @@ function rises(
     let sum = 0;
     for (const channel of channels) {
       for (let index = from; index < to; index += 1) {
-        sum += (channel[index] as number) ** 2;
+        sum += channel[index] ** 2;
       }
     }
     return sum;
@@ -53,14 +53,14 @@ function rises(
     const whole = Math.ceil(from / hop);
     let sum = squares(from, whole * hop);
     for (let index = whole; index <= frame; index += 1) {
-      sum += hops[index] as number;
+      sum += hops[index];
     }
     level[frame] = Math.sqrt(sum / ((to - from) * channels.length || 1));
   }
   const strength = new Float32Array(count);
   for (let frame = 1; frame < count; frame += 1) {
-    const before = level[frame - 1] as number;
-    const rise = (level[frame] as number) - before;
+    const before = level[frame - 1];
+    const rise = level[frame] - before;
     // A held sound wavers a little; only a rise of a share of the level before it is a sound starting.
     strength[frame] = rise > RISE_SHARE * before ? rise : 0;
   }
@@ -98,17 +98,14 @@ export function detectTransients(
   const found: number[] = [];
   let last = Number.NEGATIVE_INFINITY;
   for (let frame = 1; frame < count; frame += 1) {
-    const value = strength[frame] as number;
+    const value = strength[frame];
     let sum = 0;
     let isPeak = value > 0;
     const from = Math.max(0, frame - reach);
     const to = Math.min(count, frame + reach + 1);
     for (let other = from; other < to; other += 1) {
-      sum += strength[other] as number;
-      if (
-        Math.abs(other - frame) <= peakReach &&
-        (strength[other] as number) > value
-      ) {
+      sum += strength[other];
+      if (Math.abs(other - frame) <= peakReach && strength[other] > value) {
         isPeak = false;
       }
     }
@@ -133,10 +130,7 @@ function sampleOf(
   const slopeAt = (index: number) => {
     let most = 0;
     for (const channel of channels) {
-      most = Math.max(
-        most,
-        Math.abs((channel[index] as number) - (channel[index - 1] as number))
-      );
+      most = Math.max(most, Math.abs(channel[index] - channel[index - 1]));
     }
     return most;
   };

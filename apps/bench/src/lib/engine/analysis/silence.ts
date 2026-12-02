@@ -23,9 +23,9 @@ function blockPeaks(channels: readonly Float32Array[], length: number) {
   let peak = 0;
   for (const channel of channels) {
     for (let index = 0; index < channel.length; index += 1) {
-      const level = Math.abs(channel[index] as number);
+      const level = Math.abs(channel[index]);
       const block = Math.floor(index / BLOCK);
-      if (level > (loudest[block] as number)) {
+      if (level > loudest[block]) {
         loudest[block] = level;
       }
       peak = Math.max(peak, level);
@@ -59,7 +59,7 @@ export function detectSilences(
   const found: [number, number][] = [];
   let start: number | null = null;
   for (let block = 0; block <= blocks; block += 1) {
-    const quiet = block < blocks && (loudest[block] as number) <= threshold;
+    const quiet = block < blocks && loudest[block] <= threshold;
     if (quiet && start === null) {
       start = block;
     } else if (!quiet && start !== null) {

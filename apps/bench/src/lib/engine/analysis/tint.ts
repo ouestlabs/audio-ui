@@ -34,8 +34,7 @@ export function bandShares(
   const mix = new Float32Array(length);
   for (const channel of channels) {
     for (let index = 0; index < length; index += 1) {
-      mix[index] =
-        (mix[index] as number) + (channel[index] as number) / channels.length;
+      mix[index] = mix[index] + channel[index] / channels.length;
     }
   }
   const low = Float32Array.from(mix);
@@ -54,9 +53,9 @@ export function bandShares(
     let m = 0;
     let h = 0;
     for (let index = from; index < to && index < length; index += 1) {
-      const lo = low[index] as number;
-      const hi = high[index] as number;
-      const mi = (mix[index] as number) - lo - hi;
+      const lo = low[index];
+      const hi = high[index];
+      const mi = mix[index] - lo - hi;
       l += lo * lo;
       m += mi * mi;
       h += hi * hi;
@@ -135,8 +134,7 @@ export function splitBands(
   const mix = new Float32Array(length);
   for (const channel of channels) {
     for (let index = 0; index < length; index += 1) {
-      mix[index] =
-        (mix[index] as number) + (channel[index] as number) / channels.length;
+      mix[index] = mix[index] + channel[index] / channels.length;
     }
   }
   const { high, low, mid } = createBandSplit(sampleRate)(mix);

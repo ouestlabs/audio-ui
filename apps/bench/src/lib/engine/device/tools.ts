@@ -101,8 +101,7 @@ export function deviceTools<
   );
   const label = (id: string) =>
     device.parameters.find((parameter) => parameter.id === id)?.label ?? id;
-  const show = (id: string, value: ParameterValue) =>
-    device.format(id as never, value);
+  const show = (id: string, value: ParameterValue) => device.format(id, value);
 
   const set: DeviceTool<State> = {
     description: `Set parameters of the ${device.name}: ${device.description} Give only the parameters to change.`,

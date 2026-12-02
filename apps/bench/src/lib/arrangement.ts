@@ -1,14 +1,14 @@
-import { autoWarp, type BeatAnalysis } from "@/lib/engine/analysis";
-import type { ParameterValue } from "@/lib/engine/device";
-import type { Scale } from "@/lib/engine/pitch";
-import type { PlayedClip, WarpMode } from "@/lib/engine/playback";
-import { unwarpedTime, type WarpMarker, warpedTime } from "@/lib/engine/time";
 import {
   type Breakpoint,
   levelAt,
 } from "@/components/audio-ui/envelope/core/geometry";
 import type { Note } from "@/components/audio-ui/piano-roll/core/edits";
 import type { ClipValue } from "@/components/audio-ui/timeline/core/clip";
+import { autoWarp, type BeatAnalysis } from "@/lib/engine/analysis";
+import type { ParameterValue } from "@/lib/engine/device";
+import type { Scale } from "@/lib/engine/pitch";
+import type { PlayedClip, WarpMode } from "@/lib/engine/playback";
+import { unwarpedTime, type WarpMarker, warpedTime } from "@/lib/engine/time";
 
 /** What a clip's menu does to it. */
 export type ClipAction =
@@ -275,7 +275,7 @@ export function newDrumRack(ids: readonly [string, string, string]): Rack {
   return {
     chains: pads.map(([voice, note, name], index) => ({
       devices: [],
-      id: ids[index] as string,
+      id: ids[index],
       name,
       pad: {
         note,
@@ -670,7 +670,7 @@ export function clipSegments(
     to,
   ];
   return times.slice(1).map((end, index) => {
-    const start = times[index] as number;
+    const start = times[index];
     return {
       frames: [
         share(start + BREAK) * frames,
@@ -982,8 +982,8 @@ export function automationAt(points: readonly Breakpoint[], x: number): number {
     return first.y;
   }
   for (let index = 0; index < points.length - 1; index += 1) {
-    const from = points[index] as Breakpoint;
-    const to = points[index + 1] as Breakpoint;
+    const from = points[index];
+    const to = points[index + 1];
     if (x < to.x) {
       const span = to.x - from.x;
       return span > 0 ? levelAt(from, to, (x - from.x) / span) : to.y;
@@ -1070,8 +1070,8 @@ export function warpOnImport<Clip extends Arranged>(
 export function withCrossfades(played: readonly PlayedClip[]): PlayedClip[] {
   const clips = [...played];
   for (let index = 1; index < clips.length; index += 1) {
-    const left = clips[index - 1] as PlayedClip;
-    const right = clips[index] as PlayedClip;
+    const left = clips[index - 1];
+    const right = clips[index];
     if (
       Math.abs(left.end - right.start) <= 1 &&
       Math.abs(left.fadeOut - right.fadeIn) <= 1 &&
