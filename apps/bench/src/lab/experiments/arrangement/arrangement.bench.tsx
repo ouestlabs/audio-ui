@@ -68,6 +68,7 @@ interface Switches {
 }
 
 /** How short and how tall a track goes, and by what it steps: a track is a lane of 64px unless it is told. */
+const DEFAULT_TRACK_HEIGHT = 64;
 const MIN_TRACK_HEIGHT = 48;
 const MAX_TRACK_HEIGHT = 240;
 const TRACK_HEIGHT_STEP = 8;
@@ -367,8 +368,8 @@ function TrackRow({
   return (
     <TimelineTrack
       aria-label={track.label}
-      className="relative min-h-16 min-w-full w-max border-foreground/20 border-b"
-      height={height}
+      className="relative min-w-full w-max border-foreground/20 border-b"
+      height={height ?? DEFAULT_TRACK_HEIGHT}
       maxHeight={MAX_TRACK_HEIGHT}
       minHeight={MIN_TRACK_HEIGHT}
       onHeightChange={onHeightChange}

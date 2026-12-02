@@ -420,6 +420,17 @@ describe("Arrangement, a track's height", () => {
   it("has a handle named for its track, which keeps its own height until it is moved", () => {
     bench();
     expect(screen.getByLabelText("Bass height")).toBeTruthy();
-    expect(height("Bass")).toBe(0);
+    expect(height("Bass")).toBe(64);
+  });
+
+  it("reads its real height on its handle, so the arrows start from it", () => {
+    bench();
+    const input = screen.getByLabelText("Bass height") as HTMLInputElement;
+    expect(input.value).toBe("64");
+    input.focus();
+    act(() => {
+      input.dispatchEvent(trusted("ArrowDown"));
+    });
+    expect(height("Bass")).toBe(72);
   });
 });
