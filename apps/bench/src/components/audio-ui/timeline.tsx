@@ -764,7 +764,7 @@ function TimelineClipHeader({
   return (
     <TimelinePrimitive.ClipHeader
       className={cn(
-        "bg-primary/30 data-[selected]:bg-primary/50 flex h-5 cursor-grab border-primary/60 border-b items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+        "bg-primary/30 data-[selected]:bg-primary/50 relative z-10 flex h-5 cursor-grab border-primary/60 border-b items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
         className
       )}
       clip={clip}
@@ -802,7 +802,12 @@ function TimelineClipHandle({
   );
 }
 
-/** Shades what a fade attenuates, over the clip's content: it starts under the header (`--clip-fade-top`, set on the clip). Its curve may go past the box, so the stroke at the top is not cut in two. */
+/**
+ * Shades what a fade attenuates, over the clip's content: it starts under the
+ * header (`--clip-fade-top`, set on the clip). Its drawing reaches half a pixel
+ * up, so the curve's 1px line lies on the header's border line, which is above
+ * the drawing and so is not shaded.
+ */
 function TimelineClipFade({
   className,
   ...props
@@ -811,7 +816,7 @@ function TimelineClipFade({
   return (
     <TimelinePrimitive.ClipFade
       className={cn(
-        "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px]",
+        "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)]",
         className
       )}
       clip={clip}
