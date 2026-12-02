@@ -7,6 +7,9 @@ import { useSequence } from "@/models/vue";
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;
 
+/** The beats between two lines of the drawn grid: what a note snaps to, never finer than the sequence's step. */
+const GRID_STEP = 1;
+
 /** How many frames the roll waits for its rows before it gives up opening on its notes. */
 const OPEN_FRAMES = 60;
 
@@ -28,9 +31,10 @@ export function mountMelodyVue(into: Element, sequence: Sequence) {
           gridLines: {
             accent: BEATS_PER_BAR,
             length: sequence.spec.length,
-            step: 1,
+            step: GRID_STEP,
           },
           ...props.value.pianoRoll,
+          snapStep: Math.max(sequence.spec.step, GRID_STEP),
         });
     })
   );

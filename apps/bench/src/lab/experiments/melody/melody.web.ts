@@ -7,6 +7,9 @@ import { bindSequence } from "@/models/web";
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;
 
+/** The beats between two lines of the drawn grid: what a note snaps to, never finer than the sequence's step. */
+const GRID_STEP = 1;
+
 /** How many frames the roll waits for its rows before it gives up opening on its notes. */
 const OPEN_FRAMES = 60;
 
@@ -24,7 +27,7 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
     JSON.stringify({
       accent: BEATS_PER_BAR,
       length: sequence.spec.length,
-      step: 1,
+      step: GRID_STEP,
     })
   );
   // The scroller around the roll, as in the React bench.
@@ -50,6 +53,7 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
   };
   open();
   const unbind = bindSequence(roll, sequence);
+  Object.assign(roll, { snapStep: Math.max(sequence.spec.step, GRID_STEP) });
   return {
     elements: { roll },
     remove: () => {
