@@ -31,12 +31,27 @@ function callOf(edit: WaveformEdit) {
   if (edit.type === "gain") {
     return `.gain(${edit.db}, { at: ${at}, d: ${length} })`;
   }
+  if (edit.type === "gain-line") {
+    const { points } = edit;
+    return points.length
+      ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
+      : "";
+  }
   if (edit.type === "move") {
     return moveOf(edit, at, length);
   }
   return edit.type === "crossfade"
     ? `.crossfade({ at: ${at}, d: ${length} })`
     : `.fade(${edit.edge === "in" ? length : -length}, { at: ${at}, curve: '${edit.curve}' })`;
+}
+
+/** The gain line a track has, while nothing was made over it since: an edit after it holds its gains, and a line begins again. */
+export function gainLineOf(
+  edits: readonly WaveformEdit[],
+  track: string | null
+) {
+  const last = edits.findLast((edit) => edit.track === track);
+  return last?.type === "gain-line" ? last.points : [];
 }
 
 /** The script of a sound with the edits of `track` made, in the order they were asked. */
@@ -48,6 +63,11 @@ export const edited = (
   script +
   edits
     .filter((edit) => edit.track === track)
+    // A line has all its points: the next takes its place.
+    .filter(
+      (edit, index, all) =>
+        edit.type !== "gain-line" || all[index + 1]?.type !== "gain-line"
+    )
     .map(callOf)
     .join("");
 

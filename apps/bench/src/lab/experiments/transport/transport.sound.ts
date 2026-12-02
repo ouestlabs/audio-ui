@@ -1,11 +1,13 @@
 import type {
   WaveformEdit,
+  WaveformGainPoint,
   WaveformTrack,
 } from "@/components/audio-ui/waveform/core";
 import {
   createEdits,
   type Edits,
   edited,
+  gainLineOf,
 } from "@/lab/experiments/transport/transport.edits";
 import { detectTransients } from "@/lib/engine/analysis/beat";
 import { detectSilences } from "@/lib/engine/analysis/silence";
@@ -22,6 +24,8 @@ export interface Audio {
   cues: readonly number[];
   /** How long it is, in seconds. */
   duration: number;
+  /** The gain line it was made with. */
+  gainLine?: readonly WaveformGainPoint[];
   /** Its silences, `[from, to]` in seconds. */
   pauses: readonly (readonly [number, number])[];
   /** The sounds it is a mix of, when there are several. */
@@ -84,8 +88,9 @@ async function tracksOf(
   for (const [name, code] of Object.entries(TRACKS)) {
     const script = edited(code, edits, name);
     const made = known.get(script);
+    const gainLine = gainLineOf(edits, name);
     if (made) {
-      tracks.push(made);
+      tracks.push({ ...made, gainLine });
       continue;
     }
     const sound = soundOf(into, script);
@@ -95,7 +100,7 @@ async function tracksOf(
     if (audio) {
       const track = { ...audio, name };
       known.set(script, track);
-      tracks.push(track);
+      tracks.push({ ...track, gainLine });
     }
   }
   return tracks;
@@ -172,7 +177,7 @@ export async function createSound(
     const made =
       audio && several
         ? { ...audio, tracks: await tracksOf(into, edits, known) }
-        : audio;
+        : audio && { ...audio, gainLine: gainLineOf(edits, null) };
     return asked === edits ? made : null;
   };
   return {

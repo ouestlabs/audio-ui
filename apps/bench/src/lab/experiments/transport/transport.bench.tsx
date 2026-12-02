@@ -109,6 +109,13 @@ function EditButtons({ edits }: { edits: Edits }) {
   );
 }
 
+/** The sound with no gain line to edit: the one it has is in its samples. */
+const withoutLine = (audio: Audio): Audio => ({
+  ...audio,
+  gainLine: undefined,
+  tracks: audio.tracks?.map((track) => ({ ...track, gainLine: undefined })),
+});
+
 /** The shape of the sound, as its samples draw it, with the playhead the player moves and a press that seeks: in the framework the bench is set to. */
 function Picture({
   audio,
@@ -169,6 +176,7 @@ function Picture({
         cues={audio.cues}
         duration={audio.duration}
         editable
+        gainLine={audio.gainLine}
         grid
         levelRuler
         onEdit={edits.add}
@@ -208,6 +216,11 @@ export function TransportBench({ settings }: BenchProps) {
   const [sound, setSound] = useState<Sound | null>(null);
   const [audio, setAudio] = useState<Audio | null>(null);
   const several = Boolean(settings.tracks);
+  const lined = Boolean(settings.gainLine);
+  const shown = useMemo(
+    () => (audio && !lined ? withoutLine(audio) : audio),
+    [audio, lined]
+  );
   useEffect(() => {
     const into = picture.current;
     if (!into) {
@@ -281,9 +294,9 @@ export function TransportBench({ settings }: BenchProps) {
         {sound ? <EditButtons edits={sound.edits} /> : null}
       </div>
       <div className="relative min-h-0 flex-1" ref={picture}>
-        {sound && audio ? (
+        {sound && shown ? (
           <Picture
-            audio={audio}
+            audio={shown}
             framework={framework}
             loop={loop}
             sound={sound}

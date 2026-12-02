@@ -97,7 +97,16 @@ tested without a browser.
   - From the keys, `move` is a native range input over the selection: the arrows draw the move, Space takes the next way, Enter asks it, Escape drops it.
   - `onEdit` says `{ type: "move", to, copy, over }` with its `range` and its `track`: `to` is where its start is once it is moved. An agent has `move(to, { copy, over })`.
   - Not yet: into another track, or a new one under the last; the window scrolling under a drag at its edge.
-- The gain line and its points; cues, shown while Ctrl is held.
+- The gain line (done), with `editable` and `gainLine`, the points the samples were made with, `[time, decibels]` in order: `[]` is a line at 0 dB to begin, and left out there is none. With `tracks`, each has its own.
+  - It runs over each channel, or the track edited: -36 dB at the middle of the row, +12 at its edge, mirrored fainter in the other half. It is straight between its points and flat past the ends, whatever levels are shown.
+  - A press on it puts a point where the line is, so nothing changes, and a drag goes on with it; on a point it drags it, in either half. It comes before the selection's own drag, and leaves the caret and the selection; Shift and Alt pressed do what they do elsewhere. A double-click takes a point off.
+  - A point goes onto the cues and 0 dB, by a tenth of a decibel, no further than the points beside it; finely with `mod`; with Shift one way alone, the one it has gone further.
+  - The sound is drawn with it as it goes, by what the line changes (`lineChange`), with the gain written beside the point. `data-gain` on the control says what a press would take, `line` or `point`.
+  - From the keys, `gain-line` has one native range input: Left and Right go from point to point, Up and Down give the gain (Shift a tenth), Shift with Left or Right moves it in time, Enter asks what was drawn, else puts a point at the caret, Delete takes one off, Escape drops.
+  - `onEdit` says `{ type: "gain-line", points }`, all of them each time. An agent has `setGainLine(points)`, `putGainPoint(time, db)` and `removeGainPoint(time)`, and reads `gainLine`.
+  - The transport's page writes it as one `gain({ t, v })`. An edit made after it holds its gains, and the line begins again at 0 dB, as audio.js's does.
+  - Not yet: the sound heard while it is dragged.
+- Cues, shown while Ctrl is held.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 ### Not here

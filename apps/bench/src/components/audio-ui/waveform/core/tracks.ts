@@ -1,6 +1,7 @@
 /** Several sounds side by side in time, a row each, one of them edited: pure. */
 
 import type { Stretch } from "./cues";
+import type { WaveformGainPoint } from "./gain-line";
 import { ROW_GAP, type WaveformChannels } from "./paint-gl";
 
 /** A sound among others, in a row of its own. */
@@ -9,6 +10,8 @@ export interface WaveformTrack {
   channels: WaveformChannels;
   /** The times the engine found in it, in place of the waveform's. */
   cues?: readonly number[];
+  /** The gain line its samples were made with, in place of the waveform's. */
+  gainLine?: readonly WaveformGainPoint[];
   /** What it is called, which no other is. */
   name: string;
   /** The silences the engine found in it, in place of the waveform's. */

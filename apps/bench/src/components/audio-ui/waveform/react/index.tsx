@@ -1,6 +1,11 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { type DescribeEdit, type WaveformEditHandle, waveform } from "../core";
+import {
+  type DescribeEdit,
+  type DescribeGainPoint,
+  type WaveformEditHandle,
+  waveform,
+} from "../core";
 
 const noop = () => undefined;
 
@@ -35,6 +40,8 @@ const parts = quietInputs(
     "fade-out-input": "input",
     gain: "div",
     "gain-input": "input",
+    "gain-line": "div",
+    "gain-line-input": "input",
     move: "div",
     "move-input": "input",
     measure: "div",
@@ -258,6 +265,32 @@ function EditHandle({
   );
 }
 
+type GainLineProps = Omit<ComponentProps<typeof parts.GainLine>, "children"> &
+  Naming & {
+    /** Returns how the point the keys are on is announced, `null` with none. Defaults to its gain, its time and which it is. */
+    getAriaValueText?: DescribeGainPoint;
+  };
+
+/** The gain line over the sound: a press puts a point and a drag moves it, a double-click takes it off, and its native input does it from the keys. */
+function GainLine({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  getAriaValueText,
+  ...props
+}: GainLineProps) {
+  return (
+    <parts.GainLine {...props}>
+      <parts.GainLineInput
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </parts.GainLine>
+  );
+}
+
 type LevelRulerProps = ComponentProps<typeof parts.LevelRuler> &
   Naming & {
     /** Returns how the levels shown are announced, from their sample values. Defaults to shares of full scale, e.g. `"-25% to 25%"`. */
@@ -290,6 +323,7 @@ export const Waveform = {
   Cues: parts.Cues,
   Edit: parts.Edit,
   EditHandle,
+  GainLine,
   Gaps: parts.Gaps,
   Grid: parts.Grid,
   Measure: parts.Measure,

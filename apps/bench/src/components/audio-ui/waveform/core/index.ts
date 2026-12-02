@@ -54,6 +54,18 @@ import {
   type WaveformMoveWay,
 } from "./edits";
 import {
+  gainAt,
+  LINE_LEAST,
+  LINE_MOST,
+  LINE_SPAN,
+  lineGain,
+  lineOf,
+  lineUnder,
+  type WaveformGainPoint,
+  withMoved,
+  withPoint,
+} from "./gain-line";
+import {
   moveRange,
   normalizeRange,
   type RangeEdge,
@@ -294,6 +306,7 @@ export type {
   WaveformFadeEdge,
   WaveformMoveWay,
 } from "./edits";
+export type { WaveformGainPoint } from "./gain-line";
 export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type { WaveformChannels } from "./paint-gl";
 export { formatTime } from "./ruler";
@@ -310,6 +323,8 @@ const CLICK_SLOP = 3;
 const SELECTION_STEPS = 1_000_000;
 /** How far a finger goes before it is scrubbing, not about to pinch. */
 const TOUCH_SLOP = 6;
+/** How near a finger is to take the gain line. */
+const TOUCH_REACH = 14;
 /** The closest zoom with no samples to measure it by. */
 const MOST_ZOOM = 100;
 /** The pixels in a line and a page of wheel delta, for a wheel that counts in those. */
@@ -374,6 +389,8 @@ export interface WaveformPrimitiveOptions {
   editable?: boolean;
   /** The curve of the fades made from the selection's corners. */
   fadeCurve?: WaveformFadeCurve;
+  /** The gain line the samples were made with, as `[time, decibels]` points in order: with `editable` it is drawn over the sound, and `onEdit` says its new points. An empty one is there to begin; left out, there is none. */
+  gainLine?: readonly WaveformGainPoint[];
   /** Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`. */
   largeStep?: number;
   /** The sample values at the bottom and the top of each row: under full scale a quiet sound is magnified, over it what clips is seen. @default [-1, 1] */
@@ -504,8 +521,14 @@ export interface WaveformState {
   edit: WaveformEdit | null;
   editable: boolean;
   /** The handle an edit is being made from, by a drag or the keys. */
-  editing: WaveformEditHandle | null;
+  editing: WaveformEditHandle | "gain-line" | null;
   fadeCurve: WaveformFadeCurve;
+  /** The gain line of the samples; `null` with none. */
+  gainLine: readonly WaveformGainPoint[] | null;
+  /** The point of the gain line under the pointer or the keys, by its index. */
+  gainPoint: number | null;
+  /** What of the gain line a press would take. */
+  gainUnder: "line" | "point" | null;
   /** What a drag from under the pointer carries: what is selected, or a copy of it; `null` off it. */
   grab: "copy" | "move" | null;
   largeStep: number;
@@ -685,10 +708,14 @@ export interface WaveformApi {
   levelPress: (event: PointerEvent, row: HTMLElement) => void;
   /** Takes a wheel over a row of the level ruler: with Ctrl or ⌘ it zooms the levels under the pointer, else it scrolls them. Returns whether they could move. */
   levelWheel: (event: WheelEvent, row: HTMLElement) => boolean;
+  /** Handles a key on the gain line's input. Returns whether the line took it. */
+  lineKey: (event: KeyboardEvent) => boolean;
   /** Asks the engine to move what is selected, its start at a time of the sound once it is moved: put in there, the rest closing up and making room, or `over` what is there, with silence where it was. With `copy`, it stays where it was too. */
   move: (to: number, way?: Partial<WaveformMoveWay>) => boolean;
   /** The pointer or the focus came to an edit's handle, or left it: left by the focus, an edit not asked yet is dropped. */
   pointEdit: (handle: WaveformEditHandle, on: boolean, focus?: boolean) => void;
+  /** The focus came to the gain line from the keys, or left it: left, a line not asked yet is dropped. */
+  pointLine: (on: boolean) => void;
   /** The played share, 0 to 1, observable outside any render. */
   position: Store<number>;
   /** Starts a resize of the selection from one of its edges. */
@@ -705,12 +732,16 @@ export interface WaveformApi {
   pressRuler: (event: PointerEvent, element: HTMLElement) => void;
   /** Starts a press on `element`: a press seeks, a drag scrubs; with Shift held and a selection listener, a drag selects a stretch instead. */
   pressSeek: (event: PointerEvent, element: HTMLElement) => void;
+  /** Puts a point on the gain line, or gives the one at that time another gain. */
+  putGainPoint: (time: number, db: number) => boolean;
   /** The region named in `props`, with the latest props when they are the region part's own. */
   regionFor: (
     props: RegionProps | RegionPartProps,
     /** Whether `props` are the region part's own, which hold what the region is given. */
     owner?: boolean
   ) => RegionHandle;
+  /** Takes a point off the gain line, by its time. */
+  removeGainPoint: (time: number) => boolean;
   /** Handles a key on the scrollbar's input. Returns whether it scrolled. */
   scrollKey: (event: KeyboardEvent) => boolean;
   /** Brings a level to the middle of each row. */
@@ -731,6 +762,8 @@ export interface WaveformApi {
     reason?: string,
     event?: Event
   ) => boolean;
+  /** Asks the engine for a gain line, as `[time, decibels]` points; none takes it away. */
+  setGainLine: (points: readonly WaveformGainPoint[]) => boolean;
   /** Shows levels, `[low, high]` in sample values: a little of them magnifies a quiet sound, more than full scale shows what clips. */
   setLevels: (levels: WaveformLevels) => boolean;
   /** Shows a stretch of the audio: zooms and scrolls to it. */
@@ -755,6 +788,8 @@ export interface WaveformApi {
   typeEdge: (edge: "end" | "start", position: number, event: Event) => void;
   /** Takes an edit's handle to a time, or to decibels, from its input: it is asked with Enter. */
   typeEdit: (handle: WaveformEditHandle, value: number) => void;
+  /** Takes the point the keys are on to a gain, from its input: it is asked with Enter. */
+  typeLine: (db: number) => void;
   /** The position as displayed. */
   value: () => number;
   /** Takes a wheel: with Ctrl or ⌘ it zooms under the pointer, else it scrolls. Returns whether the window could move. */
@@ -771,6 +806,13 @@ export interface RegionPartProps extends PartProps {
 export type DescribeEdit = (
   edit: WaveformEdit | null,
   curve: WaveformFadeCurve
+) => string;
+
+/** Says a point of the gain line, `null` with none, by its index among `count`. */
+export type DescribeGainPoint = (
+  point: WaveformGainPoint | null,
+  index: number,
+  count: number
 ) => string;
 
 /** Says the levels shown, `low` and `high` in sample values. */
@@ -804,6 +846,11 @@ export type WaveformSlots = {
   >;
   gain: Slot<PartProps>;
   "gain-input": Slot<PartProps & { getAriaValueText?: DescribeEdit }, object>;
+  "gain-line": Slot<PartProps>;
+  "gain-line-input": Slot<
+    PartProps & { getAriaValueText?: DescribeGainPoint },
+    object
+  >;
   move: Slot<PartProps>;
   "move-input": Slot<PartProps & { getAriaValueText?: DescribeEdit }, object>;
   gaps: Slot<PartProps>;
@@ -1126,11 +1173,41 @@ function handleText(
     : describeHandle(handle, state.fadeCurve, state.moving);
 }
 
+/** The gain line the samples of a track have, or the sound's. */
+const lineHeld = ({ gainLine, tracks }: WaveformState, track: string | null) =>
+  (track === null
+    ? gainLine
+    : tracks.find(({ name }) => name === track)?.gainLine) ?? null;
+
+/** The gain line as shown: the one being made, or asked, else the one held. */
+function lineShown(state: WaveformState) {
+  const { edit, editable } = state;
+  const track = state.tracks.length ? state.track : null;
+  const held = editable ? lineHeld(state, track) : null;
+  return held && edit?.type === "gain-line" && edit.track === track
+    ? edit.points
+    : held;
+}
+
+/** The point of the gain line the keys are on. */
+const pointOf = (state: WaveformState) =>
+  Math.min(state.gainPoint ?? 0, (lineShown(state)?.length ?? 0) - 1);
+
+const describeGainPoint: DescribeGainPoint = (point, index, count) =>
+  point
+    ? `${formatGain(point[1])} at ${formatTime(point[0], 0.01)}, point ${index + 1} of ${count}`
+    : "No points";
+
 /** An edit drawn before the engine made it, in the row it is in. */
-function draftOf({ duration, edit, trackNames }: WaveformState) {
+function draftOf(state: WaveformState) {
+  const { duration, edit, trackNames } = state;
   return edit
     ? {
-        pieces: piecesOf(edit, duration),
+        pieces: piecesOf(
+          edit,
+          duration,
+          lineHeld(state, edit.track) ?? undefined
+        ),
         row: edit.track === null ? null : trackNames.indexOf(edit.track),
       }
     : null;
@@ -1551,7 +1628,7 @@ function followEdit(
     const state = store.get();
     const { duration, edit, editing, fadeCurve, levels, moving, pointed } =
       state;
-    const handle = editing ?? pointed;
+    const handle = editing === "gain-line" ? null : (editing ?? pointed);
     const held = selectionShown(state);
     const next = [duration, edit, editing, fadeCurve, levels, moving, handle];
     const window = [...shownOf(state), ...(held ?? []), el.clientHeight];
@@ -1599,6 +1676,115 @@ function followEdit(
   };
 }
 
+/** Draws the gain line in `el`, over each channel or in the track edited, with its points, and the gain of the one under the pointer or the keys. Returns what empties it. */
+function followGainLine(el: HTMLElement, store: Store<WaveformState>) {
+  const { ownerDocument: page } = el;
+  const place = (name: string, left: string, top: number) => {
+    const mark = page.createElement("span");
+    mark.dataset.slot = name;
+    mark.style.position = "absolute";
+    mark.style.left = left;
+    mark.style.top = `${top}px`;
+    return mark;
+  };
+  const pathOf = (points: readonly WaveformGainPoint[], state: WaveformState) =>
+    [
+      [0, points[0]?.[1] ?? 0] as const,
+      ...points,
+      [state.duration, points.at(-1)?.[1] ?? 0] as const,
+    ].map(
+      ([time, db]) =>
+        [shareOf(state, time), (db - LINE_LEAST) / LINE_SPAN / 2] as const
+    );
+  const rowOf = (
+    state: WaveformState,
+    points: readonly WaveformGainPoint[],
+    [top, length]: readonly [number, number]
+  ) => {
+    const svg = page.createElementNS(SVG, "svg");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("viewBox", "0 0 1 1");
+    svg.style.position = "absolute";
+    svg.style.left = "0";
+    svg.style.top = `${top}px`;
+    svg.style.width = "100%";
+    svg.style.height = `${length}px`;
+    const line = pathOf(points, state);
+    for (const side of [1, -1]) {
+      const path = page.createElementNS(SVG, "path");
+      path.setAttribute(
+        "d",
+        line
+          .map(
+            ([x, y], index) =>
+              `${index ? "L" : "M"}${x.toFixed(5)} ${(0.5 - side * y).toFixed(4)}`
+          )
+          .join("")
+      );
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("vector-effect", "non-scaling-stroke");
+      path.toggleAttribute("data-mirrored", side < 0);
+      svg.append(path);
+    }
+    const marks = points.flatMap(([time, db], index) => {
+      const share = shareOf(state, time);
+      if (share < 0 || share > 1) {
+        return [];
+      }
+      const y = top + (0.5 - (db - LINE_LEAST) / LINE_SPAN / 2) * length;
+      const left = `${share * 100}%`;
+      const mark = place("waveform-gain-point", left, y);
+      if (index !== state.gainPoint) {
+        return [mark];
+      }
+      mark.dataset.active = "";
+      const label = place("waveform-gain-label", left, y);
+      label.textContent = formatGain(db);
+      // Inside the row, and the window.
+      label.toggleAttribute("data-under", y - top < LABEL_ROOM);
+      label.toggleAttribute(
+        "data-before",
+        (1 - share) * el.clientWidth < LABEL_PIXELS
+      );
+      return [mark, label];
+    });
+    return [svg, ...marks];
+  };
+  let drawn: unknown[] = [];
+  const paint = () => {
+    const state = store.get();
+    const points = lineShown(state);
+    const { channels, duration, gainPoint } = state;
+    const size = [el.clientHeight, el.clientWidth, channels?.length];
+    const next = [points, duration, gainPoint, ...shownOf(state), ...size];
+    if (
+      next.length === drawn.length &&
+      next.every((each, index) => each === drawn[index])
+    ) {
+      return;
+    }
+    drawn = next;
+    const rows = state.tracks.length
+      ? [[0, el.clientHeight] as const]
+      : rowsOf(state, el.clientHeight);
+    el.replaceChildren(
+      ...(points ? rows.flatMap((row) => rowOf(state, points, row)) : [])
+    );
+  };
+  paint();
+  const off = store.subscribe(paint);
+  // The points are placed in pixels: they are placed again with the surface.
+  const view = page.defaultView;
+  const sizes = view?.ResizeObserver ? new view.ResizeObserver(paint) : null;
+  sizes?.observe(el);
+  return () => {
+    off();
+    sizes?.disconnect();
+    el.replaceChildren();
+  };
+}
+
 const LEVEL_ROW = '[data-slot="waveform-level-row"]';
 
 /** The row of the level ruler an event is over. */
@@ -1618,6 +1804,9 @@ const LABEL_GAP = 6;
 
 /** Half the height of a level's label. */
 const LEVEL_PIXELS = 7;
+
+/** Closer than this to the top of its row, a point's gain is written under it. */
+const LABEL_ROOM = 24;
 
 /** Fewer pixels than this, and a time is written beside its line, or on its other side, not over it. */
 const LABEL_PIXELS = 64;
@@ -1773,6 +1962,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "crossfade",
       "gain",
       "move",
+      "setGainLine",
+      "putGainPoint",
+      "removeGainPoint",
       "setFadeCurve",
       "selectFragment",
       "selectPhrase",
@@ -2164,11 +2356,67 @@ export const waveform: WaveformPrimitive = definePrimitive({
         trackAt(by.clientY - top, rowsOf(state(), height)) === editedOf(state())
       );
     };
+    /** What of the gain line is under the pointer, and how it is dragged from there; `null` off it. */
+    const lineAt = (
+      {
+        clientX,
+        clientY,
+        pointerType,
+      }: { clientX: number; clientY: number; pointerType?: string },
+      element: Element
+    ) => {
+      const points = lineShown(state());
+      if (!points || inert()) {
+        return null;
+      }
+      const { height, top } = element.getBoundingClientRect();
+      const rows = rowsOf(state(), height);
+      const y = clientY - top;
+      const row = state().tracks.length
+        ? rows[editedOf(state())]
+        : rows.find(([from, length]) => y >= from && y <= from + length);
+      if (!row || y < row[0] || y > row[0] + row[1]) {
+        return null;
+      }
+      const half = row[1] / 2;
+      const off = y - row[0] - half;
+      const perPixel = LINE_SPAN / Math.max(half, 1);
+      // As the line is, either side of the middle.
+      const db = LINE_LEAST + Math.abs(off) * perPixel;
+      const pixels = pointerType === "touch" ? TOUCH_REACH : SNAP_PIXELS;
+      const under = lineUnder(points, [valueAt(element, clientX), db], {
+        db: pixels * perPixel,
+        time: (reach() / SNAP_PIXELS) * pixels,
+      });
+      return under === null
+        ? null
+        : { perPixel, points, side: off <= 0 ? 1 : -1, under };
+    };
+    /** Says what of the gain line a press would take. */
+    const lookLine = () => {
+      const { editing, gainPoint, gainUnder, press } = state();
+      if (editing) {
+        return;
+      }
+      const at =
+        over && !overHandle && press === null && overEdited(over)
+          ? lineAt(over, over.element)
+          : null;
+      const point = typeof at?.under === "number" ? at.under : null;
+      const line = at ? "line" : null;
+      const next = point === null ? line : "point";
+      // Off the line, the point the keys are on stays.
+      const active = next || gainUnder ? point : gainPoint;
+      if (next !== gainUnder || active !== gainPoint) {
+        set({ gainPoint: active, gainUnder: next });
+      }
+    };
     /** Says what a drag from under the pointer would carry. */
     const lookGrab = () => {
       const { grab, press } = state();
       const on =
         over !== null &&
+        state().gainUnder === null &&
         overEdited(over) &&
         !(overHandle || inert()) &&
         carries(valueAt(over.element, over.clientX));
@@ -2179,6 +2427,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
     };
     const look = () => {
+      lookLine();
       lookGrab();
       const pointed =
         heldAt ?? (over ? valueAt(over.element, over.clientX) : null);
@@ -2193,8 +2442,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       } else {
         showAim(askedAim?.time ?? null, askedAim);
       }
-      // On an edit's handle the time gives way to what it does.
-      const onHandle = overHandle && selectionOf(state()) !== null;
+      // On an edit's handle, or a point, the time gives way to what it does.
+      const onHandle =
+        (overHandle && selectionOf(state()) !== null) ||
+        state().gainUnder === "point";
       hover.set(
         state().editing || onHandle ? null : (state().aim?.time ?? pointed)
       );
@@ -2217,6 +2468,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return;
       }
       if (state().press !== press) {
+        lookLine();
         lookGrab();
       }
       if (mod === was) {
@@ -2274,6 +2526,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
     };
     nameTrack();
     context.store.subscribe(nameTrack);
+    // With tracks, the line is the one of the track edited: what an agent reads.
+    const holdLine = () => {
+      const { gainLine, track, tracks } = state();
+      const next = tracks.length ? lineHeld(state(), track) : gainLine;
+      if (next !== gainLine) {
+        set({ gainLine: next });
+      }
+    };
+    holdLine();
+    context.store.subscribe(holdLine);
     let lastRead = read();
     let lastSelection = state().selection;
     context.store.subscribe(() => {
@@ -3048,6 +3310,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     let draftedOn: Stretch | null = null;
     /** Where what was moved past the end is, once the longer sound comes: until then it is held as far as there is. */
     let landing: { held: string; to: Stretch } | null = null;
+    /** What was asked and is not in the samples yet: drawn again when a draft over it is dropped. */
+    let pending: WaveformEdit | null = null;
     /** The keys are no longer followed: what was carried is let go, or dropped. */
     const putDown = () => {
       carrying = null;
@@ -3064,7 +3328,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       heldAt = null;
       light(null);
       if (state().editing) {
-        set({ dragging: false, edit: null, editing: null });
+        set({ dragging: false, edit: pending, editing: null });
       }
       set({ moving: MOVE_WAYS[0] });
       look();
@@ -3100,7 +3364,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
       light(null);
       landing = null;
       set({ dragging: false, edit, editing: null, moving: MOVE_WAYS[0] });
+      pending = edit;
       if (dispatch(context, "onEdit", edit, detailsOf(reason, event))) {
+        pending = null;
         set({ edit: null });
         look();
         return false;
@@ -3124,6 +3390,194 @@ export const waveform: WaveformPrimitive = definePrimitive({
       } else {
         dropEdit();
       }
+    };
+    /** Draws the gain line with other points, before the engine hears of it. */
+    const draftLine = (
+      points: readonly WaveformGainPoint[],
+      gainPoint: number | null
+    ) => {
+      draftedOn = selectionOf(state());
+      const edit: WaveformEdit = {
+        points,
+        range: [0, state().duration],
+        track: trackNow(),
+        type: "gain-line",
+      };
+      set({ edit, editing: "gain-line", gainPoint });
+      return edit;
+    };
+    const askLine = (
+      points: readonly WaveformGainPoint[],
+      gainPoint: number | null,
+      reason: string,
+      event?: Event
+    ) => askEdit(draftLine(points, gainPoint), reason, event);
+    /** Its points as an agent or an app edits them. */
+    const editedLine = () => {
+      need("editable");
+      const points = lineShown(state());
+      if (!points) {
+        throw new Error("There is no gain line here: give one, `[]` to begin.");
+      }
+      return points;
+    };
+    const asPoint = (time: number, db: number): WaveformGainPoint => {
+      if (!(Number.isFinite(time) && Number.isFinite(db))) {
+        throw new Error(
+          `A point is a time and a gain in decibels, from ${LINE_LEAST} to ${LINE_MOST}.`
+        );
+      }
+      return [toDuration(time), lineGain(db)];
+    };
+    const samePoint = (points: readonly WaveformGainPoint[], time: number) =>
+      points.findIndex((point) => Math.abs(point[0] - time) < 1e-6);
+    /** A press on the gain line: on a point it drags it, between two it puts one there. Returns whether it took the press. */
+    const pressLine = (event: PointerEvent, element: HTMLElement) => {
+      const at = event.shiftKey || event.altKey ? null : lineAt(event, element);
+      if (!(at && pulls.accepts(event, () => dropEdit()))) {
+        return false;
+      }
+      set({ tolerance: reach() });
+      const pressed = valueAt(element, event.clientX);
+      const fine = modHeld(event);
+      const put = toDuration(snapped(pressed));
+      const { index, points } =
+        typeof at.under === "number"
+          ? { index: at.under, points: at.points }
+          : withPoint(at.points, [put, lineGain(gainAt(at.points, put))]);
+      const [time, db] = points[index] ?? [0, 0];
+      const toTime = followDrag({ at: pressed, fine, to: time }, snapped);
+      const toLevel = followDrag({ at: 0, fine, to: db }, (level) =>
+        Math.abs(level) <= CLICK_SLOP * at.perPixel
+          ? 0
+          : Math.round(level * 10) / 10
+      );
+      let moved = false;
+      if (points !== at.points) {
+        draftLine(points, index);
+      }
+      pulls.start(element, event, true, {
+        onEnd: (end, _data, canceled) => {
+          firstTouch = null;
+          const { edit } = state();
+          const same =
+            edit?.type === "gain-line" &&
+            String(edit.points) === String(at.points);
+          if (canceled || same) {
+            dropEdit();
+          } else if (state().editing) {
+            settleEdit(moved ? "drag" : "press", end);
+          }
+        },
+        onMove: (move) => {
+          const across = Math.abs(move.clientX - event.clientX);
+          const up = Math.abs(move.clientY - event.clientY);
+          if (!moved && Math.max(across, up) < CLICK_SLOP) {
+            return;
+          }
+          if (!moved) {
+            moved = true;
+            set({ dragging: true });
+          }
+          const by = modHeld(move);
+          const free = [
+            toTime(valueAt(element, move.clientX), by),
+            toLevel(at.side * (event.clientY - move.clientY) * at.perPixel, by),
+          ] as const;
+          // Shift keeps it to the way it has gone further; a few pixels across are none.
+          const held = move.shiftKey ? across < up : across < CLICK_SLOP;
+          const next = withMoved(
+            points,
+            index,
+            [held ? time : free[0], move.shiftKey && !held ? db : free[1]],
+            state().duration
+          );
+          heldAt = next[index]?.[0] ?? null;
+          light(heldAt);
+          draftLine(next, index);
+          look();
+        },
+      });
+      return true;
+    };
+    /** A point of the line taken off it. */
+    const removePoint = (index: number, reason: string, event?: Event) => {
+      const points = lineShown(state()) ?? [];
+      const left = points.toSpliced(index, 1);
+      return askLine(left, left.length ? index : null, reason, event);
+    };
+    /** The keys go from point to point, across; up and down give one its gain, and Shift moves it in time. */
+    const pointKey = (event: KeyboardEvent) => {
+      const points = lineShown(state()) ?? [];
+      const index = pointOf(state());
+      const point = points[index];
+      const last = points.length - 1;
+      const { shiftKey } = event;
+      const stride = shiftKey ? 0.1 : GAIN_STEP;
+      const up = {
+        ArrowDown: -stride,
+        ArrowUp: stride,
+        PageDown: -6,
+        PageUp: 6,
+      }[event.key];
+      const across = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      const end = { End: last, Home: 0 }[event.key];
+      if (up === undefined && across === undefined && end === undefined) {
+        return false;
+      }
+      if (!point) {
+        return true;
+      }
+      if (up !== undefined || (across && shiftKey)) {
+        const to = [
+          point[0] + (up === undefined ? (across ?? 0) * state().step : 0),
+          point[1] + (up ?? 0),
+        ] as const;
+        draftLine(withMoved(points, index, to, state().duration), index);
+      } else {
+        const next = end ?? index + (across ?? 0);
+        set({ gainPoint: clamp(next, 0, last) });
+      }
+      return true;
+    };
+    const putAtCaret = (
+      points: readonly WaveformGainPoint[],
+      event: KeyboardEvent
+    ) => {
+      const caret = positionOf(state());
+      if (samePoint(points, caret) < 0) {
+        const gain = lineGain(gainAt(points, caret));
+        const put = withPoint(points, [caret, gain]);
+        askLine(put.points, put.index, "keyboard", event);
+      }
+    };
+    const lineKey = (event: KeyboardEvent) => {
+      const points = lineShown(state());
+      if (inert() || !points) {
+        return false;
+      }
+      const { editing } = state();
+      if (editing && keyed(event, waveformShortcuts.clear)) {
+        dropEdit();
+        announce("Edit dropped");
+        return true;
+      }
+      if (event.key === "Enter") {
+        if (editing) {
+          settleEdit("keyboard", event);
+        } else {
+          putAtCaret(points, event);
+        }
+        return true;
+      }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        if (points.length) {
+          removePoint(pointOf(state()), "keyboard", event);
+        }
+        return true;
+      }
+      const modified = event.altKey || event.ctrlKey || event.metaKey;
+      return (!modified && pointKey(event)) || selectionKey(event);
     };
     /** The selection an agent or an app edits. */
     const editedStretch = (): Stretch => {
@@ -3248,7 +3702,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (!setFadeCurve(nextCurve(state().fadeCurve), reason, event)) {
         return;
       }
-      if (editing && editing !== "gain") {
+      if (editing === "fade-in" || editing === "fade-out") {
         draftEdit(editing, editAt(state(), editing));
       }
     };
@@ -3319,6 +3773,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       draftEdit(handle, target);
       return true;
     };
+    /** Whether the samples have the line asked: they may be the same ones, when it changed nothing. */
+    const lineCame = (edit: WaveformEdit) =>
+      edit.type === "gain-line" &&
+      String(lineHeld(state(), edit.track)) === String(edit.points);
     // The engine's samples are in: what stood for them goes. What is selected moved: what was being made of it too.
     let lastSamples = samplesOf();
     context.store.subscribe(() => {
@@ -3328,9 +3786,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
         samples.some((each, index) => each !== lastSamples[index]);
       lastSamples = samples;
       const { edit, editing } = state();
-      if (editing && (came || !sameStretch(selectionOf(state()), draftedOn))) {
+      if (came) {
+        pending = null;
+      }
+      // A line being made is the whole of it, whatever came meanwhile.
+      const standing = editing === null || editing === "gain-line";
+      if (
+        !standing &&
+        (came || !sameStretch(selectionOf(state()), draftedOn))
+      ) {
         dropEdit();
-      } else if (came && edit) {
+      } else if (edit && !editing && (came || lineCame(edit))) {
+        pending = null;
         set({ edit: null });
       }
       const past = landing;
@@ -3587,9 +4054,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (inert()) {
           return false;
         }
-        if (carrying && keyed(event, waveformShortcuts.clear)) {
+        if (pulls.active() && keyed(event, waveformShortcuts.clear)) {
           dropEdit();
-          announce("Move dropped");
+          announce("Edit dropped");
           return true;
         }
         return (
@@ -3604,6 +4071,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
       bindTrack: (element: HTMLElement, track: string) =>
         spans.bindTrack(element, track),
       clicks: (event: MouseEvent, element: HTMLElement) => {
+        const keys = event.shiftKey || event.altKey;
+        const line = event.detail < 2 || keys ? null : lineAt(event, element);
+        if (line) {
+          if (event.detail === 2 && typeof line.under === "number") {
+            removePoint(line.under, "double-click", event);
+          }
+          return;
+        }
         if (inert() || !state().selectable || event.detail < 2) {
           return;
         }
@@ -3686,6 +4161,57 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (on ? pointed !== handle : pointed === handle) {
           set({ pointed: on ? handle : null });
           look();
+        }
+      },
+      lineKey,
+      pointLine: (on: boolean) => {
+        if (on) {
+          set({
+            gainPoint: lineShown(state())?.length ? pointOf(state()) : null,
+          });
+          return;
+        }
+        if (state().editing === "gain-line" && !pulls.active()) {
+          dropEdit();
+        }
+        set({ gainPoint: null });
+        look();
+      },
+      removeGainPoint: (time: number) => {
+        const index = samePoint(editedLine(), time);
+        if (index < 0) {
+          throw new Error(
+            `No point at ${time}. Points: ${editedLine()
+              .map((point) => point[0])
+              .join(", ")}.`
+          );
+        }
+        return !inert() && removePoint(index, "imperative");
+      },
+      setGainLine: (points: readonly WaveformGainPoint[]) => {
+        editedLine();
+        const next = points.map(([time, db]) => asPoint(time, db));
+        return (
+          !inert() &&
+          askLine(lineOf(next, state().duration), null, "imperative")
+        );
+      },
+      putGainPoint: (time: number, db: number) => {
+        const points = editedLine();
+        const point = asPoint(time, db);
+        const index = samePoint(points, point[0]);
+        const next =
+          index < 0
+            ? withPoint(points, point).points
+            : points.with(index, point);
+        return !inert() && askLine(next, null, "imperative");
+      },
+      typeLine: (db: number) => {
+        const points = lineShown(state());
+        const index = pointOf(state());
+        const point = points?.[index];
+        if (points && point && !inert()) {
+          draftLine(points.with(index, [point[0], lineGain(db)]), index);
         }
       },
       pressEdit,
@@ -3904,6 +4430,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return;
         }
         trackPress(event, element);
+        if (pressLine(event, element)) {
+          return;
+        }
         const gesture: SeekGesture = {
           anchor: 0,
           changed: false,
@@ -4132,6 +4661,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "levels",
     "track",
     "trackNames",
+    "gainLine",
     "selection",
     "selections",
     "regions",
@@ -4149,6 +4679,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     duration: "number",
     editable: "boolean",
     fadeCurve: "string",
+    gainLine: "value",
     largeStep: "number",
     levels: "value",
     levelUnit: "string",
@@ -4333,7 +4864,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
           // The pill gives way to a fade's handle, which goes through where it is, and all of them to a move.
           const covered =
             state.editing === "move" ||
-            (handle === "gain" && state.editing && state.editing !== "gain");
+            (handle === "gain" &&
+              (state.editing === "fade-in" || state.editing === "fade-out"));
           const share = ((editAt(state, handle) - start) / (end - start)) * 100;
           return {
             ...stateAttrs(state),
@@ -4464,6 +4996,65 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "fade-out-input": editInput("fade-out"),
       gain: editHandle("gain"),
       "gain-input": editInput("gain"),
+      // The gain line over the sound: the pointer takes it from the surface, so it takes no press.
+      "gain-line": slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "data-editing": state.editing === "gain-line" ? "" : undefined,
+          hidden: lineShown(state) ? undefined : "",
+          style: css({ ...overlay, ...inTrack(state, editedOf(state)) }),
+        }),
+        bind: (el, part) => {
+          // Its own element, beside the input.
+          const layer = el.ownerDocument.createElement("div");
+          layer.setAttribute("aria-hidden", "true");
+          layer.style.position = "absolute";
+          layer.style.inset = "0";
+          el.prepend(layer);
+          const empty = followGainLine(layer, part.store);
+          return () => {
+            empty();
+            layer.remove();
+          };
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      "gain-line-input": slot<{ getAriaValueText?: DescribeGainPoint }>({
+        attrs: (state: WaveformState, { props }) => {
+          const points = lineShown(state) ?? [];
+          const index = pointOf(state);
+          const point = points[index] ?? null;
+          return {
+            "aria-keyshortcuts":
+              "Enter Delete ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight",
+            "aria-orientation": "vertical",
+            "aria-valuetext": (props.getAriaValueText ?? describeGainPoint)(
+              point,
+              index,
+              points.length
+            ),
+            disabled: state.disabled || !lineShown(state) ? "" : undefined,
+            max: String(LINE_MOST),
+            min: String(LINE_LEAST),
+            step: "any",
+            style: css(hiddenInput),
+            type: "range",
+            value: String(point?.[1] ?? 0),
+          };
+        },
+        on: {
+          blur: (_event, { api }) => api.pointLine(false),
+          change: (_event, { api, el }) =>
+            api.typeLine(Number((el as HTMLInputElement).value)),
+          focus: (_event, { api }) => api.pointLine(true),
+          keydown: (event, { api }) => {
+            if (api.lineKey(event)) {
+              event.preventDefault();
+            }
+          },
+        },
+        props: { getAriaValueText: "value" },
+      }),
       // What is selected, moved from the keys: the pointer carries it from the surface, so this takes no press.
       move: slot<object, WaveformPublicState>({
         attrs: (state: WaveformState) => ({
@@ -4539,6 +5130,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "data-aiming": state.aim ? "" : undefined,
+          "data-gain":
+            state.editing === "gain-line"
+              ? "point"
+              : (state.gainUnder ?? undefined),
           "data-grab": grabOf(state) ?? undefined,
           "data-press": (grabOf(state) ? null : state.press) ?? undefined,
           "data-selectable": state.selectable ? "" : undefined,
@@ -5201,6 +5796,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     edit: null,
     editing: null,
     fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
+    gainLine: options.gainLine ?? null,
+    gainPoint: null,
+    gainUnder: null,
     grab: null,
     moving: MOVE_WAYS[0],
     pointed: null,
@@ -5224,6 +5822,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
   }),
   sync: (options: WaveformPrimitiveOptions) => ({
     ...stateOf(options),
+    // The one of the track edited, with tracks.
+    ...(options.tracks?.length ? {} : { gainLine: options.gainLine ?? null }),
     ...(options.fadeCurve === undefined
       ? {}
       : { fadeCurve: options.fadeCurve }),

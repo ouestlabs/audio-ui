@@ -1,6 +1,11 @@
 import { createParts } from "@ui-sdk/vue/primitive";
 import { defineComponent, h } from "vue";
-import { type DescribeEdit, type WaveformEditHandle, waveform } from "../core";
+import {
+  type DescribeEdit,
+  type DescribeGainPoint,
+  type WaveformEditHandle,
+  waveform,
+} from "../core";
 
 /** Which element each part is. */
 const parts = createParts(waveform, {
@@ -13,6 +18,8 @@ const parts = createParts(waveform, {
   "fade-out-input": "input",
   gain: "div",
   "gain-input": "input",
+  "gain-line": "div",
+  "gain-line-input": "input",
   move: "div",
   "move-input": "input",
   measure: "div",
@@ -218,6 +225,27 @@ const EditHandle = defineComponent(
   }
 );
 
+/** The gain line over the sound: a press puts a point and a drag moves it, a double-click takes it off, and its native input does it from the keys. */
+const GainLine = defineComponent(
+  (props: { getAriaValueText?: DescribeGainPoint }, { attrs }) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      return h(parts.GainLine, rest, {
+        default: () => [
+          h(parts.GainLineInput, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformGainLine",
+    props: ["getAriaValueText"],
+  }
+);
+
 /** The levels beside the sound: the wheel, a drag, a pinch or its native input's keys zoom and scroll them, and a double-click shows full scale. */
 const LevelRuler = defineComponent(
   (
@@ -247,6 +275,7 @@ export const Waveform = {
   Cues: parts.Cues,
   Edit: parts.Edit,
   EditHandle,
+  GainLine,
   Gaps: parts.Gaps,
   Grid: parts.Grid,
   Measure: parts.Measure,

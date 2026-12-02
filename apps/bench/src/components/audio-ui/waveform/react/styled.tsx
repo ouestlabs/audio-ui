@@ -31,7 +31,7 @@ export const waveformParts = Object.freeze({
   waveform:
     "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed has-data-[slot=waveform-level-ruler]:grid has-data-[slot=waveform-level-ruler]:grid-cols-[minmax(0,1fr)_auto]",
   "waveform-control":
-    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing",
+    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
@@ -60,6 +60,9 @@ export const waveformParts = Object.freeze({
   "waveform-fade-out": `${FADE} -ml-0.5`,
   "waveform-gain":
     "top-0 z-10 hidden h-3 w-9 -translate-x-1/2 cursor-ns-resize rounded-full @min-[4.5rem]:not-[[hidden]]:block has-focus-visible:ring-3 has-focus-visible:ring-ring/50 before:absolute before:inset-x-2 before:top-1 before:h-1 before:rounded-full before:bg-primary/60 before:ring-1 before:ring-background hover:before:bg-primary data-editing:before:bg-primary pointer-coarse:h-6",
+  // Its line, mirrored fainter under the middle, its points and the gain of one are its own.
+  "waveform-gain-line":
+    "z-10 text-foreground has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 [&_[data-mirrored]]:opacity-40 [&_[data-slot=waveform-gain-point]]:size-2 [&_[data-slot=waveform-gain-point]]:-translate-1/2 [&_[data-slot=waveform-gain-point]]:border [&_[data-slot=waveform-gain-point]]:border-foreground [&_[data-slot=waveform-gain-point]]:bg-background [&_[data-slot=waveform-gain-point][data-active]]:bg-foreground [&_[data-slot=waveform-gain-label]]:-mt-5 [&_[data-slot=waveform-gain-label]]:ml-2 [&_[data-slot=waveform-gain-label]]:whitespace-nowrap [&_[data-slot=waveform-gain-label]]:rounded-sm [&_[data-slot=waveform-gain-label]]:bg-foreground [&_[data-slot=waveform-gain-label]]:px-1 [&_[data-slot=waveform-gain-label]]:py-0.5 [&_[data-slot=waveform-gain-label]]:font-medium [&_[data-slot=waveform-gain-label]]:text-[0.625rem] [&_[data-slot=waveform-gain-label]]:text-background [&_[data-slot=waveform-gain-label]]:leading-none [&_[data-slot=waveform-gain-label]]:tabular-nums [&_[data-slot=waveform-gain-label][data-under]]:mt-2 [&_[data-slot=waveform-gain-label][data-before]]:-ml-2 [&_[data-slot=waveform-gain-label][data-before]]:-translate-x-full",
   // Over the selection, for the focus: the pointer carries it from anywhere in it.
   "waveform-move":
     "has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50",
@@ -288,6 +291,13 @@ function Waveform({
             <WaveformPrimitive.Edit
               className={waveformParts["waveform-edit"]}
               data-slot="waveform-edit"
+            />
+          ) : null}
+          {props.editable ? (
+            <WaveformPrimitive.GainLine
+              aria-label="Gain line"
+              className={waveformParts["waveform-gain-line"]}
+              data-slot="waveform-gain-line"
             />
           ) : null}
           {props.selectable ? <WaveformAim /> : null}

@@ -65,6 +65,10 @@ const renderSelectionEdge = (edge: "end" | "start") => (el: HTMLElement) =>
 const renderEditHandle = (handle: WaveformEditHandle) => (el: HTMLElement) =>
   addInput(el as Hosted, `audio-ui-waveform-${handle}-input`, {});
 
+/** The gain line holds the input that edits it from the keys. */
+const renderGainLine = (el: HTMLElement) =>
+  addInput(el as Hosted, "audio-ui-waveform-gain-line-input", {});
+
 /** The scrollbar holds the input that scrolls it. */
 const renderScrollbar = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-scroll-input", {});
@@ -137,6 +141,18 @@ export const parts = createParts(waveform, {
     display: "contents",
     properties: ["getAriaValueText"],
     tag: "audio-ui-waveform-gain-input",
+    target: wrappedChild("input"),
+  },
+  "gain-line": {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderGainLine,
+    tag: "audio-ui-waveform-gain-line",
+  },
+  "gain-line-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-gain-line-input",
     target: wrappedChild("input"),
   },
   move: {
@@ -239,6 +255,7 @@ export const parts = createParts(waveform, {
       defaultRange: jsonAttribute,
       defaultSelection: jsonAttribute,
       defaultSelections: jsonAttribute,
+      gainLine: jsonAttribute,
       levels: jsonAttribute,
       pauses: jsonAttribute,
       range: jsonAttribute,

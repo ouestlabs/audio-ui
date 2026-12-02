@@ -21,6 +21,7 @@ const wear = {
   fadeIn: waveformParts["waveform-fade-in"],
   fadeOut: waveformParts["waveform-fade-out"],
   gain: waveformParts["waveform-gain"],
+  gainLine: waveformParts["waveform-gain-line"],
   gaps: waveformParts["waveform-gaps"],
   grid: waveformParts["waveform-grid"],
   hover: waveformParts["waveform-hover"],
@@ -37,7 +38,7 @@ const wear = {
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
   control:
-    "relative min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing",
+    "relative min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   root: "group/waveform grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto_auto]",
@@ -76,6 +77,7 @@ export function mountPictureVue(
           selectable: true,
           duration: audio.duration,
           editable: true,
+          gainLine: audio.gainLine,
           onEdit: ask,
           onRegionChange: (value: readonly [number, number]) => {
             loop.set({
@@ -141,6 +143,10 @@ export function mountPictureVue(
                     }
                   ),
                   h(VueWaveform.Edit, { class: wear.edit }),
+                  h(VueWaveform.GainLine, {
+                    "aria-label": "Gain line",
+                    class: wear.gainLine,
+                  }),
                   h(VueWaveform.Cues, { class: wear.cues }),
                   h(VueWaveform.Snap, { class: wear.snap }),
                   h(VueWaveform.Measure, { class: wear.measure }),
@@ -278,6 +284,10 @@ export function mountPictureElement(
     tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
     tag("audio-ui-waveform-edit", { class: wear.edit }),
+    tag("audio-ui-waveform-gain-line", {
+      "aria-label": "Gain line",
+      class: wear.gainLine,
+    }),
     tag("audio-ui-waveform-cues", { class: wear.cues }),
     tag("audio-ui-waveform-snap", { class: wear.snap }),
     tag("audio-ui-waveform-measure", { class: wear.measure }),
@@ -342,6 +352,7 @@ export function mountPictureElement(
       channels: next.channels,
       cues: next.cues,
       duration: next.duration,
+      gainLine: next.gainLine,
       pauses: next.pauses,
       tracks: next.tracks,
     });

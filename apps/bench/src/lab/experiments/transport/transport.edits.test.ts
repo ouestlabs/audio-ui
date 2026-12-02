@@ -3,6 +3,7 @@ import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
 import {
   createEdits,
   edited,
+  gainLineOf,
 } from "@/lab/experiments/transport/transport.edits";
 
 const louder: WaveformEdit = {
@@ -70,4 +71,24 @@ it("writes a move as what audio.js has for it", () => {
   expect(move({ copy: true, over: true })).toBe(
     ".copy({ at: 1, d: 0.5 }).paste(3).remove({ at: 3.5, d: 0.5 })"
   );
+});
+
+it("writes the gain line as one curve, the last one asked, till another edit is made over it", () => {
+  const line = (...points: [number, number][]): WaveformEdit => ({
+    points,
+    range: [0, 8],
+    track: null,
+    type: "gain-line",
+  });
+  const first = line([1, 0]);
+  const second = line([1, 0], [2.5, -6]);
+  expect(edited("", [first, cut, second], null)).toBe(
+    ".gain({ t: [1, 2.5], v: [0, -6] })"
+  );
+  expect(gainLineOf([first, second, cut], null)).toHaveLength(2);
+  expect(edited("", [second, louder, first], null)).toBe(
+    ".gain({ t: [1, 2.5], v: [0, -6] }).gain(3, { at: 1, d: 1.5 }).gain({ t: [1], v: [0] })"
+  );
+  expect(gainLineOf([second, louder], null)).toEqual([]);
+  expect(edited("", [second, line()], null)).toBe("");
 });

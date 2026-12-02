@@ -1,6 +1,7 @@
 /** What is asked of a sound on its picture, how it is drawn before the engine made it, and how it is said: pure. */
 
 import type { Stretch } from "./cues";
+import { lineChange, type WaveformGainPoint } from "./gain-line";
 
 /** The gain along a fade, over 0 to 1: the names are audio.js's. */
 const CURVES = {
@@ -64,6 +65,8 @@ export type WaveformEdit = {
   | { db: number; type: "gain" }
   /** The stretch goes elsewhere: `to` is where its start is, once it is moved. */
   | (WaveformMoveWay & { to: number; type: "move" })
+  /** The gain line has these points, in place of those it had; none takes it away. Its range is the whole sound. */
+  | { points: readonly WaveformGainPoint[]; type: "gain-line" }
 );
 
 /** The levels a gain goes between, in decibels, and its step. */
@@ -330,11 +333,19 @@ function piecesMoved(
   });
 }
 
-/** The sound with `edit` made, as pieces of the one it is made of: what is drawn until the engine's comes. */
+/** The sound with `edit` made, as pieces of the one it is made of: what is drawn until the engine's comes. `line` is the gain line that one has. */
 export function piecesOf(
   edit: WaveformEdit,
-  duration: number
+  duration: number,
+  line: readonly WaveformGainPoint[] = []
 ): WaveformPiece[] {
+  if (edit.type === "gain-line") {
+    return lineChange(line, edit.points, duration).map(({ db, from, to }) => ({
+      from: [from, to],
+      gain: 10 ** (db / 20),
+      to: from,
+    }));
+  }
   const [start, end] = edit.range;
   const before = { from: [0, start] as const, gain: 1, to: 0 };
   const after = { from: [end, duration] as const, gain: 1, to: end };
@@ -373,7 +384,7 @@ export interface WaveformRamp {
 /** How many segments a ramp's line has. */
 const LINE_STEPS = 32;
 
-/** The lines drawn over `edit` while it is made: a fade's curve, both of a crossfade's, a gain's level; none for a move. */
+/** The lines drawn over `edit` while it is made: a fade's curve, both of a crossfade's, a gain's level; none for the others. */
 export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
   const line = (range: Stretch, gainAt: (share: number) => number) => ({
     gains: Array.from({ length: LINE_STEPS + 1 }, (_, index) =>
@@ -381,7 +392,7 @@ export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
     ),
     range,
   });
-  if (edit.type === "move") {
+  if (edit.type === "move" || edit.type === "gain-line") {
     return [];
   }
   if (edit.type === "gain") {
@@ -441,6 +452,10 @@ export function describeEdit(
   }
   if (edit.type === "move") {
     return `${describeWay(edit)} at ${seconds(edit.to)}`;
+  }
+  if (edit.type === "gain-line") {
+    const { length: count } = edit.points;
+    return `Gain line, ${count} point${count === 1 ? "" : "s"}`;
   }
   const length = seconds(edit.range[1] - edit.range[0]);
   return edit.type === "crossfade"
