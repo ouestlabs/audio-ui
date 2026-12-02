@@ -40,6 +40,8 @@ export interface Markers {
     name: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Puts a list back, as a history does: each marker with its id, its name and its place. */
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
 }
 
@@ -143,6 +145,20 @@ export function createMarkers(
     const previous = items;
     items = next.toSorted(byPlace);
     emit(previous, origin, reason);
+  };
+
+  const set: Markers["set"] = (value, origin = {}) => {
+    if (!Array.isArray(value)) {
+      return { error: "A list of markers is an array.", ok: false };
+    }
+    const next = value.filter(
+      (each): each is Marker =>
+        typeof each?.id === "string" &&
+        typeof each.name === "string" &&
+        Number.isFinite(each.at)
+    );
+    replace(next, origin, "set");
+    return { ok: true };
   };
 
   const add: Markers["add"] = (name, at, origin = {}) => {
@@ -253,6 +269,7 @@ export function createMarkers(
     previous: (from) => items.findLast((each) => each.at < from - SAME_PLACE),
     remove,
     rename,
+    set,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

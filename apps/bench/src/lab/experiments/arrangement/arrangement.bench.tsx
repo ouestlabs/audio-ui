@@ -335,7 +335,7 @@ function Views({
             ) : null;
           })}
         </TimelineViewport>
-        <div className="flex items-center">
+        <div className="flex items-stretch">
           <span
             aria-hidden="true"
             className="flex shrink-0 items-center border-foreground/20 border-e ps-3 text-muted-foreground text-xs"
