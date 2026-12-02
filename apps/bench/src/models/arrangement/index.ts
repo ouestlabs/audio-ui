@@ -177,6 +177,35 @@ export function createArrangementHandlers(models: {
         reason: "keyboard",
         source: "keyboard",
       }),
+    /** A key on a marker: arrows move it, Delete takes it away, Enter or F2 starts naming it. Says whether it took the key. */
+    markerKey: (
+      event: KeyboardEvent,
+      marker: { at: number; id: string },
+      startNaming: () => void
+    ) => {
+      // A key typed in the name field inside the mark is the field's.
+      if (event.target !== event.currentTarget) {
+        return false;
+      }
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        markers.move(
+          marker.id,
+          marker.at +
+            (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 4 : 1),
+          { reason: "keyboard", source: "keyboard" }
+        );
+      } else if (event.key === "Delete" || event.key === "Backspace") {
+        markers.remove(marker.id, { reason: "keyboard", source: "keyboard" });
+      } else if (event.key === "Enter" || event.key === "F2") {
+        startNaming();
+      } else {
+        return false;
+      }
+      // The mark moves from the keys too: this is the one that does, so the primitive's own does not move it a second time.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return true;
+    },
     removeMarker: (marker: string) =>
       markers.remove(marker, { reason: "keyboard", source: "keyboard" }),
     renameMarker: (marker: string, name: string) =>

@@ -8,6 +8,13 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import {
+  type FadeShape,
+  fadeCurveKeyDown,
+  fadeCurvePointerDown,
+  fadeCurveView,
+  nameField,
+} from "@/models/arrangement/gestures";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
@@ -101,6 +108,7 @@ export function mountArrangementVue(
         version.value += 1;
       };
       const frame = ref<HTMLElement | null>(null);
+      const naming = ref<string | null>(null);
       const stops = [
         sequence.subscribe(bump),
         markers.subscribe(bump),
@@ -213,27 +221,65 @@ export function mountArrangementVue(
             class: cn(wear.mark, wear.markMovable),
             mark: `marker-${marker.id}`,
             movable: true,
-            onKeydown: (event: KeyboardEvent) => {
-              if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                on.nudgeMarker(
-                  marker.id,
-                  marker.at,
-                  event.key === "ArrowLeft" ? -1 : 1,
-                  event.shiftKey
-                );
-              } else if (event.key === "Delete" || event.key === "Backspace") {
-                on.removeMarker(marker.id);
-              } else {
-                return;
-              }
-              event.preventDefault();
+            onDblclick: () => {
+              naming.value = marker.id;
             },
+            onKeydownCapture: (event: KeyboardEvent) =>
+              on.markerKey(event, marker, () => {
+                naming.value = marker.id;
+              }),
             role: "button",
             tabindex: 0,
             value: marker.at,
           },
-          { default: () => marker.name }
+          {
+            default: () =>
+              naming.value === marker.id
+                ? h("span", {
+                    class: "contents",
+                    ref: (host: unknown) => {
+                      const el = host as HTMLElement | null;
+                      if (el && !el.firstChild) {
+                        nameField(el, marker.name, (name) => {
+                          naming.value = null;
+                          if (
+                            name !== undefined &&
+                            name.trim() !== marker.name
+                          ) {
+                            on.renameMarker(marker.id, name);
+                          }
+                        });
+                      }
+                    },
+                  })
+                : marker.name,
+          }
         );
+
+      const curveFor = (
+        clip: ReturnType<typeof tracksOf>[number]["clips"][number],
+        edge: "in" | "out"
+      ) => {
+        const length = edge === "in" ? clip.value.fadeIn : clip.value.fadeOut;
+        if (!(length > 0)) {
+          return null;
+        }
+        const shape: FadeShape =
+          (edge === "in" ? clip.value.fadeInShape : clip.value.fadeOutShape) ??
+          "linear";
+        const view = fadeCurveView(edge, shape);
+        const change = (next: FadeShape, details: { source: string }) =>
+          on.onFadeShape(clip.id, edge, next, details.source);
+        return h("div", {
+          ...view.attrs,
+          "aria-label": `${clip.name} fade ${edge} curve`,
+          onKeydown: (event: KeyboardEvent) =>
+            fadeCurveKeyDown(event, shape, change),
+          onPointerdown: (event: PointerEvent) =>
+            fadeCurvePointerDown(event, shape, change),
+          style: view.style,
+        });
+      };
 
       const clipFor = (
         track: { label: string },
@@ -281,6 +327,8 @@ export function mountArrangementVue(
                 clip: clip.id,
                 edge: "end",
               }),
+              curveFor(clip, "in"),
+              curveFor(clip, "out"),
               h(Timeline.ClipFadeHandle, {
                 "aria-label": `${clip.name} fade in`,
                 class: wear.clipFadeHandle,

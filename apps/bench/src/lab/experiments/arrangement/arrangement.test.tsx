@@ -477,3 +477,139 @@ describe("Arrangement, a track's height", () => {
     expect(height("Bass")).toBe(64);
   });
 });
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const MARKS = '[data-slot="timeline-mark"], audio-ui-timeline-mark';
+const CURVE = '[data-slot="timeline-clip-fade-curve"]';
+
+describe.each([
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, as a person uses it", (_, settings) => {
+  const show = async () => {
+    const view = bench(settings);
+    await act(() => wait(500));
+    return view;
+  };
+  const marks = () =>
+    [...document.querySelectorAll(MARKS)]
+      .map((each) => each.textContent ?? "")
+      .filter((text) => LETTERS.test(text));
+  const find = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>(MARKS)].find(
+      (each) => each.textContent === name
+    );
+
+  it("draws the three markers and a handle on the fade that has a length", async () => {
+    await show();
+    expect(marks()).toStrictEqual(["Intro", "Verse", "Chorus"]);
+    expect(document.querySelectorAll(CURVE)).toHaveLength(1);
+    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
+      "Linear"
+    );
+  });
+
+  it("steps a fade's shape with the arrows on its handle, and the sequence keeps it", async () => {
+    await show();
+    const handle = document.querySelector<HTMLElement>(CURVE);
+    handle?.focus();
+    act(() => {
+      handle?.dispatchEvent(trusted("ArrowUp"));
+    });
+    await act(() => wait(50));
+    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
+      "Fast"
+    );
+    act(() => {
+      document.querySelector(CURVE)?.dispatchEvent(trusted("End"));
+    });
+    await act(() => wait(50));
+    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
+      "Fast"
+    );
+    act(() => {
+      document.querySelector(CURVE)?.dispatchEvent(trusted("Home"));
+    });
+    await act(() => wait(50));
+    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
+      "Slow"
+    );
+  });
+
+  it("names a marker with Enter, Enter keeps and Escape gives up", async () => {
+    await show();
+    act(() => {
+      find("Verse")?.dispatchEvent(trusted("Enter"));
+    });
+    await act(() => wait(50));
+    const field = screen.getByLabelText("Marker name") as HTMLInputElement;
+    expect(field.value).toBe("Verse");
+    act(() => {
+      field.value = "Refrain";
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+    await act(() => wait(50));
+    expect(marks()).toStrictEqual(["Intro", "Refrain", "Chorus"]);
+    act(() => {
+      find("Refrain")?.dispatchEvent(trusted("Enter"));
+    });
+    await act(() => wait(50));
+    const again = screen.getByLabelText("Marker name") as HTMLInputElement;
+    act(() => {
+      again.value = "Nope";
+      fireEvent.keyDown(again, { key: "Escape" });
+    });
+    await act(() => wait(50));
+    expect(marks()).toStrictEqual(["Intro", "Refrain", "Chorus"]);
+  });
+
+  it("keeps a marker's own element when it moves, so a key can follow a key", async () => {
+    await show();
+    const before = find("Verse");
+    act(() => {
+      before?.dispatchEvent(trusted("ArrowRight"));
+    });
+    await act(() => wait(50));
+    expect(find("Verse")).toBe(before ?? undefined);
+  });
+
+  it("moves a marker a beat with an arrow and takes it away with Delete", async () => {
+    await show();
+    act(() => {
+      find("Verse")?.dispatchEvent(trusted("ArrowRight"));
+    });
+    await act(() => wait(50));
+    expect(places().Verse).toBe("3.2.1");
+    act(() => {
+      find("Verse")?.dispatchEvent(trusted("Delete"));
+    });
+    await act(() => wait(50));
+    expect(marks()).toStrictEqual(["Intro", "Chorus"]);
+  });
+
+  it("moves a track's height from the keyboard, and Undo gives it back", async () => {
+    await show();
+    const input = document.querySelector<HTMLInputElement>(
+      '[aria-label="Bass height"] input, input[aria-label="Bass height"]'
+    );
+    expect(input?.value).toBe("64");
+    input?.focus();
+    act(() => {
+      input?.dispatchEvent(trusted("ArrowDown"));
+    });
+    await act(() => wait(50));
+    const bass = () =>
+      (
+        document.querySelector(
+          '[data-slot="timeline-track"][aria-label="Bass"], audio-ui-timeline-track[aria-label="Bass"]'
+        ) as HTMLElement | null
+      )?.style.height;
+    expect(bass()).toBe("72px");
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
+    expect(bass()).toBe("64px");
+  });
+});

@@ -7,9 +7,16 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import {
+  type FadeShape,
+  fadeCurveKeyDown,
+  fadeCurvePointerDown,
+  fadeCurveView,
+  nameField,
+} from "@/models/arrangement/gestures";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
-import type { Markers } from "@/models/markers";
+import type { Marker, Markers } from "@/models/markers";
 import type { Parameter } from "@/models/parameter";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import { positionSourceOf, type Transport } from "@/models/transport";
@@ -352,48 +359,152 @@ export function mountArrangementElements(
     }
   };
 
-  const showMarkers = () => {
-    const named = markers
-      .get()
-      .map((each) => `${each.id}:${each.name}:${each.at}`)
-      .join("|");
-    if (markerLane.getAttribute("data-markers") !== named) {
-      markerLane.setAttribute("data-markers", named);
-      markerLane.replaceChildren(
-        ...markers.get().map((marker) => {
-          const node = part(
-            "mark",
-            {
-              "aria-label": `Marker ${marker.name}, ${transport.nameOf(marker.at)}`,
-              class: cn(wear.mark, wear.markMovable),
-              mark: `marker-${marker.id}`,
-              movable: "",
-              role: "button",
-              tabindex: "0",
-            },
-            [marker.name]
-          );
-          Object.assign(node, { value: marker.at });
-          node.addEventListener("keydown", (event) => {
-            const { key } = event as KeyboardEvent;
-            if (key === "ArrowLeft" || key === "ArrowRight") {
-              on.nudgeMarker(
-                marker.id,
-                marker.at,
-                key === "ArrowLeft" ? -1 : 1,
-                (event as KeyboardEvent).shiftKey
-              );
-            } else if (key === "Delete" || key === "Backspace") {
-              on.removeMarker(marker.id);
-            } else {
-              return;
-            }
-            event.preventDefault();
-          });
-          return node;
+  let naming: string | null = null;
+  type MarkerNode = HTMLElement & { marker?: Marker; naming?: boolean };
+  const markerNodes = new Map<string, MarkerNode>();
+
+  /** A marker's element, made once: its handlers read the marker it holds now, so a change never rebuilds it and the focus stays. */
+  const makeMarkerNode = (marker: Marker) => {
+    const node = part("mark", {
+      class: cn(wear.mark, wear.markMovable),
+      mark: `marker-${marker.id}`,
+      movable: "",
+      role: "button",
+      tabindex: "0",
+    }) as MarkerNode;
+    const startNaming = () => {
+      naming = marker.id;
+      showMarkers();
+    };
+    node.addEventListener(
+      "keydown",
+      (event) => {
+        if (node.marker) {
+          on.markerKey(event as KeyboardEvent, node.marker, startNaming);
+        }
+      },
+      true
+    );
+    node.addEventListener("dblclick", startNaming);
+    return node;
+  };
+
+  /** Puts the name field in a marker's element, or the name back. */
+  const showName = (node: MarkerNode, marker: Marker) => {
+    const isNaming = naming === marker.id;
+    if (isNaming && !node.naming) {
+      node.naming = true;
+      const host = tag("span", { class: "contents" });
+      node.replaceChildren(host);
+      queueMicrotask(() =>
+        nameField(host, marker.name, (name) => {
+          naming = null;
+          if (name !== undefined && name.trim() !== marker.name) {
+            on.renameMarker(marker.id, name);
+          }
+          showMarkers();
         })
       );
+    } else if (!isNaming) {
+      node.naming = false;
+      if (node.textContent !== marker.name) {
+        node.textContent = marker.name;
+      }
     }
+  };
+
+  const showMarkers = () => {
+    const list = markers.get();
+    const ids = new Set(list.map((each) => each.id));
+    for (const [id, node] of markerNodes) {
+      if (!ids.has(id)) {
+        node.remove();
+        markerNodes.delete(id);
+      }
+    }
+    list.forEach((marker, index) => {
+      let node = markerNodes.get(marker.id);
+      if (!node) {
+        node = makeMarkerNode(marker);
+        markerNodes.set(marker.id, node);
+      }
+      node.marker = marker;
+      node.setAttribute(
+        "aria-label",
+        `Marker ${marker.name}, ${transport.nameOf(marker.at)}`
+      );
+      Object.assign(node, { value: marker.at });
+      showName(node, marker);
+      // Moved only when the order changed: a node taken out and put back loses the focus.
+      if (markerLane.children[index] !== node) {
+        markerLane.insertBefore(node, markerLane.children[index] ?? null);
+      }
+    });
+  };
+
+  /** Writes what a fade's handle shows onto its element. */
+  const dressCurve = (
+    curve: HTMLElement,
+    clip: ReturnType<typeof tracksOf>[number]["clips"][number],
+    edge: "in" | "out",
+    shape: FadeShape
+  ) => {
+    const view = fadeCurveView(edge, shape);
+    for (const [name, value] of Object.entries(view.attrs)) {
+      curve.setAttribute(name, value);
+    }
+    curve.setAttribute("aria-label", `${clip.name} fade ${edge} curve`);
+    Object.assign(curve.style, { insetInlineEnd: "", insetInlineStart: "" });
+    for (const [name, value] of Object.entries(view.style)) {
+      curve.style.setProperty(name, value);
+    }
+  };
+
+  /** One fade's handle: made, moved or taken away as the clip changes. The handlers read the shape held on the element, so a redraw only changes it. */
+  const showCurve = (
+    node: HTMLElement,
+    clip: ReturnType<typeof tracksOf>[number]["clips"][number],
+    edge: "in" | "out"
+  ) => {
+    const length = edge === "in" ? clip.value.fadeIn : clip.value.fadeOut;
+    const shape: FadeShape =
+      (edge === "in" ? clip.value.fadeInShape : clip.value.fadeOutShape) ??
+      "linear";
+    const held = node.querySelector<HTMLElement>(
+      `:scope > [data-slot="timeline-clip-fade-curve"][data-edge="${edge}"]`
+    );
+    if (!(length > 0)) {
+      held?.remove();
+      return;
+    }
+    const curve = held ?? document.createElement("div");
+    const shaped = curve as HTMLElement & { shape?: FadeShape };
+    dressCurve(curve, clip, edge, shape);
+    shaped.shape = shape;
+    if (held) {
+      return;
+    }
+    const change = (next: FadeShape, details: { source: string }) =>
+      on.onFadeShape(clip.id, edge, next, details.source);
+    curve.addEventListener("keydown", (event) =>
+      fadeCurveKeyDown(event as KeyboardEvent, shaped.shape ?? "linear", change)
+    );
+    curve.addEventListener("pointerdown", (event) =>
+      fadeCurvePointerDown(
+        event as PointerEvent,
+        shaped.shape ?? "linear",
+        change
+      )
+    );
+    node.append(curve);
+  };
+
+  const showCurves = (
+    node: HTMLElement,
+    clip: ReturnType<typeof tracksOf>[number]["clips"][number]
+  ) => {
+    showCurve(node, clip, "in");
+    showCurve(node, clip, "out");
   };
 
   const showTracks = () => {
@@ -456,6 +567,7 @@ export function mountArrangementElements(
         if (node) {
           node.value = clip.value;
           node.selected = selection.includes(clip.id);
+          showCurves(node, clip);
         }
       }
       row.lane.style.backgroundImage =

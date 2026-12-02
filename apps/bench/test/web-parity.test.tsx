@@ -37,11 +37,20 @@ function anatomyOf(root: ParentNode): Anatomy {
   return found;
 }
 
-async function drawn(Bench: ComponentType<BenchProps>, web: boolean) {
-  const settings: Settings = web ? { web: true } : {};
+async function drawn(
+  Bench: ComponentType<BenchProps>,
+  web: boolean,
+  vue = false
+) {
+  let settings: Settings = {};
+  if (web) {
+    settings = { web: true };
+  } else if (vue) {
+    settings = { vue: true };
+  }
   const props = { onChange: () => true, settings };
   const view = render(<Bench {...props} />);
-  await act(() => wait(web ? 250 : 50));
+  await act(() => wait(web || vue ? 400 : 50));
   const main = view.container;
   const found = anatomyOf(main);
   cleanup();
@@ -73,7 +82,7 @@ function differences(react: Anatomy, web: Anatomy) {
  * wrappers around a timeline the custom roll does not use.
  */
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
-  Arrangement: { onlyReact: ["timeline-clip-fade-curve"], onlyWeb: [] },
+  Arrangement: { onlyReact: [], onlyWeb: [] },
   Automation: { onlyReact: [], onlyWeb: [] },
   Melody: {
     onlyReact: ["timeline", "timeline-viewport"],
@@ -132,4 +141,20 @@ describe("a component and its custom element, the same", () => {
       }).toStrictEqual(KNOWN[name]);
     }
   );
+});
+
+describe("the arrangement in Vue and in React, the same", () => {
+  it("the parts both draw wear the same classes, and none is drawn by one side only", async () => {
+    const react = await drawn(ArrangementBench, false);
+    const vue = await drawn(ArrangementBench, false, true);
+    expect(differences(react, vue)).toStrictEqual({});
+    const only = (from: Anatomy, other: Anatomy) =>
+      [...from.keys()]
+        .filter((slot) => !(other.has(slot) || FROM_UI_SDK.has(slot)))
+        .sort();
+    expect({
+      onlyReact: only(react, vue),
+      onlyVue: only(vue, react),
+    }).toStrictEqual({ onlyReact: [], onlyVue: [] });
+  });
 });
