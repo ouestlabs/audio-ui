@@ -66,7 +66,7 @@ const entry = (label: string) =>
     .find((each) => each.offPage !== true && each.label === label);
 
 describe("Arrangement, as an agent sees it", () => {
-  it("is the arrangement, the transport and each track's switches, not the view", () => {
+  it("is the arrangement, the transport, the markers and each track's switches, not the view", () => {
     bench();
     expect(
       getAgent()
@@ -76,6 +76,7 @@ describe("Arrangement, as an agent sees it", () => {
     ).toStrictEqual([
       "Arrangement",
       "Transport",
+      "Markers",
       "Mute Drums",
       "Solo Drums",
       "Mute Bass",
@@ -160,7 +161,7 @@ describe("Arrangement, as an agent sees it", () => {
   });
 
   it("every act() example names a model of the bench", () => {
-    const refs = ["Arrangement", "Transport", "Mute Drums"];
+    const refs = ["Arrangement", "Transport", "Markers", "Mute Drums"];
     for (const example of arrangement.examples) {
       if ("steps" in example) {
         for (const step of example.steps) {
@@ -257,5 +258,73 @@ describe("Arrangement, a fade's curve", () => {
         .querySelector('[data-slot="timeline-clip-fade-curve"]')
         ?.getAttribute("aria-valuetext")
     ).toBe("Fast");
+  });
+});
+
+const LETTERS = /[A-Za-z]/;
+
+describe("Arrangement, its markers", () => {
+  const names = () =>
+    [...document.querySelectorAll('[data-slot="timeline-mark"]')]
+      .map((mark) => mark.textContent ?? "")
+      .filter((text) => LETTERS.test(text));
+
+  it("names the song's sections, as the agent reads them", () => {
+    bench();
+    expect(names()).toStrictEqual(["Intro", "Verse", "Chorus"]);
+    expect(
+      getAgent()
+        .snapshot()
+        .find((each) => each.offPage !== true && each.label === "Markers")
+    ).toMatchObject({ component: "markers" });
+  });
+
+  it("adds, moves, renames and removes a marker by its name, in bars", async () => {
+    bench();
+    await run([
+      { action: "add", args: ["Bridge", "6.1"], ref: "Markers" },
+      { action: "move", args: ["Verse", "4.1"], ref: "Markers" },
+      { action: "rename", args: ["Chorus", "Hook"], ref: "Markers" },
+      { action: "remove", args: ["Intro"], ref: "Markers" },
+    ]);
+    expect(names()).toStrictEqual(["Verse", "Hook", "Bridge"]);
+  });
+
+  it("refuses a marker off the song, saying where the song goes", async () => {
+    bench();
+    const result = await run([
+      { action: "add", args: ["Coda", "99.1"], ref: "Markers" },
+    ]);
+    expect(result?.ok).toBe(false);
+    expect(result?.error?.message).toContain("A marker goes from");
+    expect(names()).toStrictEqual(["Intro", "Verse", "Chorus"]);
+  });
+
+  it("is put back by Undo, as a person would", async () => {
+    bench();
+    await run([{ action: "remove", args: ["Intro"], ref: "Markers" }]);
+    expect(names()).toStrictEqual(["Verse", "Chorus"]);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    expect(names()).toStrictEqual(["Intro", "Verse", "Chorus"]);
+  });
+
+  it("puts a marker at the playhead from its button, and jumps with the arrows", () => {
+    bench();
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Add a marker at the playhead" })
+      );
+    });
+    expect(names()).toContain("Marker 4");
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Next marker" }));
+    });
+    expect(
+      document
+        .querySelector('output[aria-label="Position"]')
+        ?.textContent?.startsWith("3.1")
+    ).toBe(true);
   });
 });

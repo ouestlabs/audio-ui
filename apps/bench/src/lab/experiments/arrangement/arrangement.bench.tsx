@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   Timeline,
@@ -24,6 +25,7 @@ import {
   TimelineTrackHeader,
   TimelineViewport,
 } from "@/components/audio-ui/timeline";
+import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -38,6 +40,7 @@ import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
+import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createParameter, type Parameter } from "@/models/parameter";
 import {
   useSequence,
@@ -65,19 +68,115 @@ interface Switches {
 const gridLabel = (beats: number) =>
   beats >= 4 ? `${beats / 4} bar` : `1/${Math.round(4 / beats)}`;
 
-/** A row of the head: its label under the track headers' column, and its lane beside it. */
-function HeadRow({ children, label }: { children: ReactNode; label: string }) {
+/** A row of the head: its label under the track headers' column, with what acts on the row beside it, and its lane. */
+function HeadRow({
+  children,
+  label,
+  trailing,
+}: {
+  children: ReactNode;
+  label: string;
+  trailing?: ReactNode;
+}) {
   return (
     <div className="flex w-max min-w-full border-foreground/20 border-b">
       <div
-        aria-hidden="true"
         className="sticky left-0 z-20 flex h-6 shrink-0 items-center border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
         style={{ width: HEADER_WIDTH }}
       >
-        {label}
+        <span aria-hidden="true" className="me-auto">
+          {label}
+        </span>
+        {trailing}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
+  );
+}
+
+/** A marker on its lane: dragged, it moves in the markers, and the markers can refuse it. */
+function MarkerMark({ marker, markers }: { marker: Marker; markers: Markers }) {
+  const onValueChange = useCallback(
+    (
+      value: number,
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const moved = markers.move(marker.id, value, {
+        reason: details.reason,
+        source: details.source,
+      });
+      if (!moved.ok) {
+        details.cancel();
+      }
+    },
+    [marker.id, markers]
+  );
+  return (
+    <TimelineMark
+      className="pointer-events-auto cursor-ew-resize"
+      mark={`marker-${marker.id}`}
+      onValueChange={onValueChange}
+      value={marker.at}
+    >
+      {marker.name}
+    </TimelineMark>
+  );
+}
+
+/** Jump to the marker before or after the playhead, or put one at the playhead. */
+function MarkerSteps({
+  markers,
+  transport,
+}: {
+  markers: Markers;
+  transport: Transport;
+}) {
+  const jump = useCallback(
+    (next: boolean) => {
+      const from = transport.beat();
+      const to = next ? markers.next(from) : markers.previous(from);
+      if (to) {
+        transport.seek(to.at, { reason: "marker", source: "mouse" });
+      }
+    },
+    [markers, transport]
+  );
+  const onPrevious = useCallback(() => jump(false), [jump]);
+  const onNext = useCallback(() => jump(true), [jump]);
+  const onAdd = useCallback(() => {
+    markers.add(
+      `Marker ${markers.get().length + 1}`,
+      transport.nameOf(transport.beat()),
+      { reason: "add", source: "mouse" }
+    );
+  }, [markers, transport]);
+  return (
+    <span className="flex" data-agent-hidden>
+      <Button
+        aria-label="Previous marker"
+        onClick={onPrevious}
+        size="icon-xs"
+        variant="ghost"
+      >
+        ‹
+      </Button>
+      <Button
+        aria-label="Next marker"
+        onClick={onNext}
+        size="icon-xs"
+        variant="ghost"
+      >
+        ›
+      </Button>
+      <Button
+        aria-label="Add a marker at the playhead"
+        onClick={onAdd}
+        size="icon-xs"
+        variant="ghost"
+      >
+        +
+      </Button>
+    </span>
   );
 }
 
@@ -215,16 +314,23 @@ function TrackRow({
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
 function Views({
   sequence,
+  markers,
   switches,
   transport,
   axis,
 }: {
   axis: TimeAxis;
+  markers: Markers;
   sequence: Sequence;
   switches: Record<string, Switches>;
   transport: Transport;
 }) {
   const { selection, timeline, tracks } = useSequence(sequence);
+  const named = useSyncExternalStore(
+    (listener) => markers.subscribe(() => listener()),
+    markers.get,
+    markers.get
+  );
   const play = useTransport(transport);
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
@@ -308,16 +414,13 @@ function Views({
               <TimelinePlayhead />
             </TimelineRuler>
           </HeadRow>
-          <HeadRow label="Markers">
+          <HeadRow
+            label="Markers"
+            trailing={<MarkerSteps markers={markers} transport={transport} />}
+          >
             <TimelineLane className="h-6 border-b-0 text-foreground text-xs">
-              {MARKERS.map((marker) => (
-                <TimelineMark
-                  key={marker.name}
-                  mark={`marker-${marker.name}`}
-                  value={marker.at}
-                >
-                  {marker.name}
-                </TimelineMark>
+              {named.map((marker) => (
+                <MarkerMark key={marker.id} marker={marker} markers={markers} />
               ))}
             </TimelineLane>
           </HeadRow>
@@ -391,15 +494,25 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       ) as Record<string, Switches>,
     []
   );
+  const markers = useMemo(
+    () =>
+      createMarkers({
+        confirm,
+        initial: MARKERS,
+        length: ARRANGEMENT.length,
+      }),
+    [confirm]
+  );
   const history = useMemo(() => {
     const made = createModelHistory();
     made.track(sequence);
+    made.track(markers);
     for (const own of Object.values(switches)) {
       made.track(own.mute);
       made.track(own.solo);
     }
     return made;
-  }, [sequence, switches]);
+  }, [markers, sequence, switches]);
   const [told, setTold] = useState(`${CLIPS.length} clips`);
 
   useEffect(() => {
@@ -407,6 +520,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     const stops = [
       agent.register(sequence),
       agent.register(transport),
+      agent.register(markers),
       ...Object.values(switches).flatMap((own) => [
         agent.register(own.mute),
         agent.register(own.solo),
@@ -426,7 +540,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         stop();
       }
     };
-  }, [onChange, sequence, switches, transport]);
+  }, [markers, onChange, sequence, switches, transport]);
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -442,6 +556,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
           </div>
           <Views
             axis={axis}
+            markers={markers}
             sequence={sequence}
             switches={switches}
             transport={transport}
