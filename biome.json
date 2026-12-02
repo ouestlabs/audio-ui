@@ -21,7 +21,8 @@
       "!apps/www/public/r",
       "!apps/www/public/css",
       "!apps/www/public/web",
-      "!apps/www/src/registry/styles/skins"
+      "!apps/www/src/registry/styles/skins",
+      "!apps/bench/src/lab/brand/audiojs/**/*.js"
     ]
   },
   "linter": {
