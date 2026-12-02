@@ -33,7 +33,9 @@ export async function createSound(into: Element): Promise<Sound> {
   sound.setAttribute("script", "audio('chime.wav')");
   sound.style.display = "contents";
   const wave = document.createElement("audio-wave");
-  wave.className = "block h-full w-full text-primary";
+  wave.className = "block text-primary";
+  // Their element sizes itself to 96px by its own rule: the picture takes the room there is, so it is told.
+  Object.assign(wave.style, { height: "100%", width: "100%" });
   sound.append(wave);
   into.append(sound);
   const player = playerOf(sound as unknown as Parameters<typeof playerOf>[0]);
