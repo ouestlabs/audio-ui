@@ -1,4 +1,10 @@
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
+import type { FadeShape } from "@/components/audio-ui/timeline/core/clip";
+import {
+  fadeCurveKeyDown,
+  fadeCurvePointerDown,
+  fadeCurveView,
+} from "@/components/audio-ui/timeline/core/fade-curve";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
@@ -8,13 +14,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
-import {
-  type FadeShape,
-  fadeCurveKeyDown,
-  fadeCurvePointerDown,
-  fadeCurveView,
-  nameField,
-} from "@/models/arrangement/gestures";
+import { nameField } from "@/models/arrangement/gestures";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";

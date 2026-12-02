@@ -1,4 +1,10 @@
 import "@/components/audio-ui/timeline/web";
+import type { FadeShape } from "@/components/audio-ui/timeline/core/clip";
+import {
+  fadeCurveKeyDown,
+  fadeCurvePointerDown,
+  fadeCurveView,
+} from "@/components/audio-ui/timeline/core/fade-curve";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -7,13 +13,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
-import {
-  type FadeShape,
-  fadeCurveKeyDown,
-  fadeCurvePointerDown,
-  fadeCurveView,
-  nameField,
-} from "@/models/arrangement/gestures";
+import { nameField } from "@/models/arrangement/gestures";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";

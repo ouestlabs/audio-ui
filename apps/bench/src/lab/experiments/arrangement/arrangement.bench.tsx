@@ -28,7 +28,6 @@ import {
   TimelineViewport,
 } from "@/components/audio-ui/timeline";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -42,6 +41,8 @@ import { Mounted } from "@/lab/experiments/mounted";
 import { Result } from "@/lab/experiments/result";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
+import { keyOnMarker } from "@/models/arrangement";
+import { nameField } from "@/models/arrangement/gestures";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
 import { createLayout, type Layout } from "@/models/layout";
@@ -105,7 +106,7 @@ function HeadRow({
   );
 }
 
-/** A name typed into a marker: Enter or leaving the field keeps it, Escape gives it up. */
+/** A name typed into a marker, in the field the other frameworks use: Enter or leaving it keeps the name, Escape gives it up. */
 function MarkerName({
   name,
   onDone,
@@ -113,57 +114,16 @@ function MarkerName({
   name: string;
   onDone: (name: string | undefined) => void;
 }) {
-  const wrap = useRef<HTMLSpanElement>(null);
-  const done = useRef<boolean>(false);
+  const host = useRef<HTMLSpanElement>(null);
+  const latest = useRef(onDone);
+  latest.current = onDone;
   useEffect(() => {
-    // The mark takes a press to drag it: a press in the field is the field's alone.
-    const keep = (event: Event) => event.stopPropagation();
-    const own = wrap.current;
-    own?.addEventListener("pointerdown", keep);
-    return () => own?.removeEventListener("pointerdown", keep);
-  }, []);
-  const finish = useCallback(
-    (value: string | undefined) => {
-      if (!done.current) {
-        done.current = true;
-        onDone(value);
-      }
-    },
-    [onDone]
-  );
-  const onKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLInputElement>) => {
-      event.stopPropagation();
-      if (event.key === "Enter") {
-        finish(event.currentTarget.value);
-      } else if (event.key === "Escape") {
-        finish(undefined);
-      }
-    },
-    [finish]
-  );
-  const onBlur = useCallback(
-    (event: React.FocusEvent<HTMLInputElement>) =>
-      finish(event.currentTarget.value),
-    [finish]
-  );
-  const onFocus = useCallback(
-    (event: React.FocusEvent<HTMLInputElement>) => event.currentTarget.select(),
-    []
-  );
-  return (
-    <span className="contents" ref={wrap}>
-      <Input
-        aria-label="Marker name"
-        autoFocus
-        className="h-5 w-24 px-1 text-xs"
-        defaultValue={name}
-        onBlur={onBlur}
-        onFocus={onFocus}
-        onKeyDown={onKeyDown}
-      />
-    </span>
-  );
+    // The field is made once; what it reports goes to the latest callback.
+    if (host.current && !host.current.firstChild) {
+      nameField(host.current, name, (kept) => latest.current(kept));
+    }
+  }, [name]);
+  return <span className="contents" ref={host} />;
 }
 
 /**
@@ -196,23 +156,11 @@ function MarkerMark({
     },
     [marker.id, markers]
   );
+  const startNaming = useCallback(() => setNaming(true), []);
   const onKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLElement>) => {
-      const origin = { reason: "keyboard", source: "keyboard" };
-      const step = event.shiftKey ? 4 : 1;
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        const direction = event.key === "ArrowLeft" ? -1 : 1;
-        markers.move(marker.id, marker.at + direction * step, origin);
-      } else if (event.key === "Delete" || event.key === "Backspace") {
-        markers.remove(marker.id, origin);
-      } else if (event.key === "Enter" || event.key === "F2") {
-        setNaming(true);
-      } else {
-        return;
-      }
-      event.preventDefault();
-    },
-    [marker.at, marker.id, markers]
+    (event: React.KeyboardEvent<HTMLElement>) =>
+      keyOnMarker(markers, event, marker, startNaming),
+    [marker, markers, startNaming]
   );
   const onDoubleClick = useCallback(() => setNaming(true), []);
   const onDone = useCallback(
