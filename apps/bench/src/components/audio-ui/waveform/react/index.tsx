@@ -56,6 +56,7 @@ const parts = quietInputs(
     "scroll-thumb": "div",
     scrollbar: "div",
     thumb: "div",
+    "track-head": "button",
     wave: "canvas",
   })
 );
@@ -258,4 +259,5 @@ export const Waveform = {
   ScrollThumb: parts.ScrollThumb,
   Scrollbar,
   Thumb: parts.Thumb,
+  TrackHead: parts.TrackHead,
 };

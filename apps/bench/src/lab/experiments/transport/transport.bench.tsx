@@ -136,6 +136,7 @@ function Picture({
         ruler
         selectable
         source={source}
+        tracks={audio.tracks}
         variant="playhead"
         zoomable
       >
@@ -165,6 +166,7 @@ export function TransportBench({ settings }: BenchProps) {
   const picture = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState<Sound | null>(null);
   const [audio, setAudio] = useState<Audio | null>(null);
+  const several = Boolean(settings.tracks);
   useEffect(() => {
     const into = picture.current;
     if (!into) {
@@ -173,7 +175,7 @@ export function TransportBench({ settings }: BenchProps) {
     let gone = false;
     let made: Sound | undefined;
     const load = async () => {
-      const next = await createSound(into);
+      const next = await createSound(into, several);
       if (gone) {
         next.remove();
         return;
@@ -192,7 +194,7 @@ export function TransportBench({ settings }: BenchProps) {
       setSound(null);
       setAudio(null);
     };
-  }, []);
+  }, [several]);
   let framework: "react" | "vue" | "web" = "react";
   if (settings.vue) {
     framework = "vue";

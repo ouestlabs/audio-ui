@@ -11,7 +11,13 @@ export const transport: Experiment = {
   code: transportCode,
   confirm: "Changes the tempo",
   fill: true,
-  controls: [],
+  controls: [
+    {
+      description: "Two sounds mixed, a row each: a press in one edits it.",
+      key: "tracks",
+      label: "tracks",
+    },
+  ],
   examples: [],
   id: "transport",
   name: "Transport",

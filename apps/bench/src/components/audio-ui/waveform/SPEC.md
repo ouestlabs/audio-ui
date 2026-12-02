@@ -24,7 +24,7 @@ announcements and the agent that ui-sdk gives it. No gesture is written by hand 
 | Hear the moment under the caret or an edge as it is held | `onscrub`, an option of the primitive: the engine plays it |
 
 What ui-sdk does not have, and the primitive writes: the time ruler's 1-2-5 ticks, snapping to cues and markers, the
-fragment and pause selection (double and triple click), the modifier map, the fine drag and the distances, several ranges joined, the levels and their marks. Those are pure functions,
+fragment and pause selection (double and triple click), the modifier map, the fine drag and the distances, several ranges joined, the levels and their marks, the tracks' rows. Those are pure functions,
 tested without a browser.
 
 ## Phases
@@ -71,7 +71,13 @@ tested without a browser.
 - Channels apart by a gap, each read on its own (done):
   - The rows of the sound, of the lines and of the level ruler are cut by one function, `laneRows`, 4 px apart. `gaps` lies over all that runs through time, so the caret, the playhead, the selection, the cues and a region are drawn in each channel, never across. Its strips take the page's colour: a waveform on another ground gives them its own.
   - A press in the gap is a press at its time, as in a channel.
-- Tracks: a row for each, the one edited holding the caret and the selection.
+- Tracks, a row for each (done):
+  - `tracks` in place of `channels`: each has a `name`, its `channels` (its row draws them averaged) and the `cues` and `pauses` found in it. A track shorter than the sound ends before it. One view of time and of levels for all.
+  - One is edited, `track` (`defaultTrack`, `onTrackChange`): the selection, its carets and its edges are in its row alone, its cues are the ones a press goes onto and a double-click stops at, and its row is a shade apart. The playhead, which is the caret too, and a region run through them all.
+  - A press in a track's band, its name's included, edits it before it does anything else, with nothing left selected in the other. Its name over its row is a button (`track-head`), and on the position up and down go to the track above and below, in place of stepping through time.
+  - With `mod` held, the cues, the one a press takes, the distance and the level are those of the track pointed at.
+  - An agent has `setTrack(name)`, and `aim`'s third argument is a track; it reads `track` and `trackNames`.
+  - Not yet: a selection through several tracks, each track's own height, more of them than fit, a locked or muted one, a new one made under the last. They come with the edits that need them.
 
 ### 5. Edits on the picture
 - A range's top corners are fades (inward from its edge, outward crossfading); the pill on its top edge sets its level.

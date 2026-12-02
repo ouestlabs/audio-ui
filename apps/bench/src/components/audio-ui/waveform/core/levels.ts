@@ -1,6 +1,6 @@
 /** The levels a waveform shows, and the marks of its axis: pure. */
 
-import { laneRows } from "./paint-gl";
+import type { laneRows } from "./paint-gl";
 import { rulerStep } from "./ruler";
 
 /** The sample values at the bottom and the top of a row, `[low, high]`. */
@@ -77,14 +77,12 @@ export function levelsIn(
 export const depthOf = ([low, high]: WaveformLevels, level: number) =>
   (high - level) / (high - low);
 
-/** The channel and the level at `y` px down `height` px cut in a row for each of `count` channels; `null` between two. */
+/** The channel and the level at `y` px down `rows`; `null` between two. */
 export function levelAt(
   y: number,
-  height: number,
-  count: number,
+  rows: ReturnType<typeof laneRows>,
   [low, high]: WaveformLevels
 ) {
-  const rows = laneRows(height, count);
   const channel = rows.findIndex(
     ([from, length]) => y >= from && y <= from + length
   );

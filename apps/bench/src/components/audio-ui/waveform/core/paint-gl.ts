@@ -9,6 +9,8 @@ export interface WaveformGlOptions {
   channels: WaveformChannels;
   /** How long the audio is, in the unit `range` is in. */
   duration: number;
+  /** The pixels left over each row, for a name. @default 0 */
+  head?: number;
   /** The sample values at the bottom and the top of each row. @default [-1, 1] */
   levels?: readonly [number, number];
   /** The stretch shown, `[start, end]` in `duration` units. */
@@ -28,15 +30,15 @@ export function sampleRange(
 }
 
 /** The pixels between two channels, which hold no sound. */
-const ROW_GAP = 4;
+export const ROW_GAP = 4;
 
-/** The rows a canvas of `height` px is divided into, one for each of `count` channels, as `[y, height]` in CSS px, apart by a gap: the rounding gives each row the pixel its neighbour does not. */
-export function laneRows(height: number, count: number) {
-  const room = Math.max(0, height - ROW_GAP * (count - 1));
+/** The rows a canvas of `height` px is divided into, one for each of `count` channels, as `[y, height]` in CSS px, apart by a gap and each with `head` px over it: the rounding gives each row the pixel its neighbour does not. */
+export function laneRows(height: number, count: number, head = 0) {
+  const room = Math.max(0, height - ROW_GAP * (count - 1) - head * count);
   return Array.from({ length: count }, (_, index) => {
     const top = Math.round((room * index) / count);
     return [
-      top + ROW_GAP * index,
+      top + ROW_GAP * index + head * (index + 1),
       Math.round((room * (index + 1)) / count) - top,
     ] as const;
   });
@@ -125,7 +127,9 @@ export function attachWaveformGl(
   let observer: ResizeObserver | undefined;
   let unwatch: (() => void) | undefined;
   let frame = 0;
-  const { channels, duration, rms = true } = options;
+  const { channels, duration, head = 0, rms = true } = options;
+  // A track shorter than another ends before it.
+  const length = Math.max(0, ...channels.map((each) => each.length));
   let { levels = [-1, 1], range } = options;
 
   const draw = () => {
@@ -143,11 +147,10 @@ export function attachWaveformGl(
       canvas.width = size[0];
       canvas.height = size[1];
     }
-    const rows = laneRows(height, lanes.length);
+    const rows = laneRows(height, lanes.length, head);
     const { color } = getComputedStyle(canvas);
     lanes.forEach((lane, index) => {
       const [top, rowHeight] = rows[index] ?? [0, height];
-      const length = channels[index]?.length ?? 0;
       lane
         .update({
           amplitude: [levels[0], levels[1]],

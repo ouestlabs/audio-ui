@@ -1,4 +1,4 @@
-import { createParts, wrappedChild } from "@ui-sdk/web";
+import { createParts, wrappedButton, wrappedChild } from "@ui-sdk/web";
 import { waveform } from "../core";
 
 const NAMES = ["aria-describedby", "aria-label", "aria-labelledby"];
@@ -170,6 +170,7 @@ export const parts = createParts(waveform, {
       onSelectionChange: "selectionchange",
       onSelectionCommitted: "selectioncommit",
       onSelectionsChange: "selectionschange",
+      onTrackChange: "trackchange",
       onValueChange: "input",
       onValueCommit: "change",
     },
@@ -185,7 +186,7 @@ export const parts = createParts(waveform, {
       selection: jsonAttribute,
       selections: jsonAttribute,
     },
-    properties: ["channels", "source"],
+    properties: ["channels", "source", "tracks"],
     state: {
       value: {
         get: (api) => api.value(),
@@ -236,6 +237,11 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-scrollbar",
   },
   thumb: { display: "block", tag: "audio-ui-waveform-thumb" },
+  "track-head": {
+    display: "contents",
+    tag: "audio-ui-waveform-track-head",
+    target: wrappedButton,
+  },
   wave: {
     display: "block",
     tag: "audio-ui-waveform-wave",

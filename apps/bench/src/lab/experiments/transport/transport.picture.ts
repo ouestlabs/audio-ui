@@ -37,6 +37,7 @@ const wear = {
     "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
   region:
     "bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
+  trackHead: waveformParts["waveform-track-head"],
   wave: waveformParts["waveform-wave"],
 };
 
@@ -75,6 +76,7 @@ export function mountPictureVue(
               player.time = value;
             },
             source,
+            tracks: audio.tracks,
             zoomable: true,
           },
           {
@@ -115,6 +117,13 @@ export function mountPictureVue(
                     }),
                     h(VueWaveform.Playhead, { class: wear.playhead }),
                     h(VueWaveform.Gaps, { class: wear.gaps }),
+                    audio.tracks?.map(({ name }) =>
+                      h(
+                        VueWaveform.TrackHead,
+                        { class: wear.trackHead, key: name, value: name },
+                        { default: () => name }
+                      )
+                    ),
                     held.value.on &&
                       h(
                         VueWaveform.Region,
@@ -220,7 +229,14 @@ export function mountPictureElement(
     tag("audio-ui-waveform-measure", { class: wear.measure }),
     hover,
     tag("audio-ui-waveform-playhead", { class: wear.playhead }),
-    tag("audio-ui-waveform-gaps", { class: wear.gaps })
+    tag("audio-ui-waveform-gaps", { class: wear.gaps }),
+    ...(audio.tracks ?? []).map(({ name }) => {
+      const head = tag("audio-ui-waveform-track-head", { value: name });
+      const button = tag("button", { class: wear.trackHead });
+      button.textContent = name;
+      head.append(button);
+      return head;
+    })
   );
   const root = tag("audio-ui-waveform", {
     class: wear.root,
@@ -272,6 +288,7 @@ export function mountPictureElement(
     cues: audio.cues,
     pauses: audio.pauses,
     source: positionOf(player),
+    tracks: audio.tracks,
   });
   root.addEventListener("regionchange", (event: Event) => {
     if (event instanceof CustomEvent) {

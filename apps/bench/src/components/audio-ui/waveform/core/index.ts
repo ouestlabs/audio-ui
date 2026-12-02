@@ -54,6 +54,13 @@ import { heldList, isCaret, joined, sameStretch } from "./selections";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
 import {
+  mixed,
+  TRACK_HEAD,
+  trackAt,
+  trackPlace,
+  type WaveformTrack,
+} from "./tracks";
+import {
   revealed,
   shownWindow,
   viewportOf,
@@ -251,6 +258,7 @@ export type { Stretch as WaveformStretch } from "./cues";
 export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type { WaveformChannels } from "./paint-gl";
 export { formatTime } from "./ruler";
+export type { WaveformTrack } from "./tracks";
 export type { WaveformWindow } from "./window";
 
 /** The most pixels one sample is drawn over, at the closest zoom. */
@@ -313,6 +321,8 @@ export interface WaveformPrimitiveOptions {
   defaultSelection?: Stretch | null;
   /** The ranges and carets at first, when the waveform holds them. */
   defaultSelections?: readonly Stretch[];
+  /** The track edited at first, when the waveform holds it. Defaults to the first. */
+  defaultTrack?: string;
   defaultValue?: number;
   disabled?: boolean;
   /** Length of the audio, in the unit `value` is in. @default 1 */
@@ -353,6 +363,8 @@ export interface WaveformPrimitiveOptions {
     list: readonly Stretch[],
     details: ChangeDetails
   ) => void;
+  /** Another track is edited, by a press in it, its name or a key: nothing is selected in it. */
+  onTrackChange?: (name: string, details: ChangeDetails) => void;
   onValueChange?: (value: number, details: ChangeDetails) => void;
   onValueCommit?: (value: number, details: CommitDetails) => void;
   /** The silences the engine found: what a triple-click stops at. */
@@ -369,6 +381,10 @@ export interface WaveformPrimitiveOptions {
   source?: PositionSource;
   /** Step for the arrow keys. Defaults to a hundredth of `duration`. */
   step?: number;
+  /** The name of the track edited, which holds the selection. */
+  track?: string;
+  /** Sounds side by side in time, a row each under its name, in place of `channels`. */
+  tracks?: readonly WaveformTrack[];
   value?: number;
   /** Whether the person can zoom and scroll through time, and through the levels on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
   zoomable?: boolean;
@@ -389,7 +405,7 @@ export interface RegionCommitDetails extends CommitDetails {
 
 /** What `mod` held over an editor shows: where a press would go, and how far that is. */
 export interface WaveformAim {
-  /** The channel whose level is pointed at, from 0; `null` for every channel, or with no level. */
+  /** The channel, or the track, pointed at, from 0; `null` for every channel, for the track edited, or with no level. */
   channel: number | null;
   /** The cue a press here takes, or `null` with none near. */
   cue: number | null;
@@ -418,7 +434,7 @@ interface SelectionPull extends Pull {
 export interface WaveformState {
   /** What is aimed at with `mod` held, or by an agent; `null` otherwise. */
   aim: WaveformAim | null;
-  /** The samples the `wave` part draws. */
+  /** The samples the `wave` part draws, a row each: the channels, or each track's averaged. */
   channels: WaveformChannels | undefined;
   /** The times a selection snaps to. */
   cues: readonly number[];
@@ -463,6 +479,11 @@ export interface WaveformState {
   step: number;
   /** How far a time reaches for a cue, in `duration` units: a few pixels of the window as it was last pressed. */
   tolerance: number;
+  /** The name of the track edited; `null` with none. */
+  track: string | null;
+  /** What an agent may edit. */
+  trackNames: readonly string[];
+  tracks: readonly WaveformTrack[];
   /** The position the app holds, or the waveform's own. */
   value: number;
   /** The window as ui-sdk's viewport reads it, written before each gesture. */
@@ -552,7 +573,7 @@ export interface WaveformApi {
   addNext: () => void;
   /** Adds a range beside what is selected, and makes it the active one. */
   addSelection: (range: Stretch) => void;
-  /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis, in one channel (from 0) or in all. */
+  /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis, in one channel (from 0) or in all; with tracks, in one of them. */
   aim: (time: number, level?: number, channel?: number) => void;
   /** Joins the element the selection is. */
   bindSpan: (element: HTMLElement) => () => void;
@@ -626,6 +647,8 @@ export interface WaveformApi {
   setSelection: (range: Stretch) => void;
   /** Selects several ranges and carets, `[time, time]`, the last one active. */
   setSelections: (list: readonly Stretch[]) => void;
+  /** Edits another track, by its name, with nothing selected in it. */
+  setTrack: (name: string, reason?: string, event?: Event) => boolean;
   /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
   setValue: (value: number, event?: Event) => void;
   /** Shows the whole audio. */
@@ -694,6 +717,7 @@ export type WaveformSlots = {
   "region-start-input": Slot<RegionPartProps, object>;
   root: Slot<PartProps>;
   thumb: Slot<PartProps>;
+  "track-head": Slot<PartProps & { value: string }>;
   selection: Slot<PartProps>;
   snap: Slot<PartProps>;
   "selection-end": Slot<PartProps>;
@@ -822,8 +846,44 @@ export const othersOf = (state: WaveformState) => state.selections.slice(0, -1);
 const othersShown = (state: WaveformState) =>
   state.drawing && state.pull ? state.pull.beside : othersOf(state);
 
+/** The row of the track edited: the first while none is named. */
+const editedOf = ({ track, tracks }: WaveformState) =>
+  Math.max(
+    0,
+    tracks.findIndex(({ name }) => name === track)
+  );
+
+/** The row the pointer aims at, the edited track's when it is over none. */
+const aimedOf = (state: WaveformState) => state.aim?.channel ?? editedOf(state);
+
+/** What the engine found in the track at `row`, or in the sound with no tracks. */
+function heardOf(state: WaveformState, row = editedOf(state)) {
+  const track = state.tracks[row];
+  return {
+    cues: track?.cues ?? state.cues,
+    pauses: track?.pauses ?? state.pauses,
+  };
+}
+
+/** The rows of a surface `height` px high: the channels', or the tracks' under their names. */
+const rowsOf = (state: WaveformState, height: number) =>
+  laneRows(
+    height,
+    state.channels?.length || 1,
+    state.tracks.length ? TRACK_HEAD : 0
+  );
+
+/** Holds a part to the track at `row`: what is selected is in one track. Nothing to hold it to with none. */
+function inTrack(state: WaveformState, row: number) {
+  if (!state.tracks.length) {
+    return {};
+  }
+  const { bottom, top } = trackPlace(row, state.tracks.length);
+  return { bottom, top };
+}
+
 const cueNear = (state: WaveformState) => (time: number) =>
-  nearestCue(time, state.cues, state.tolerance) ?? time;
+  nearestCue(time, heardOf(state).cues, state.tolerance) ?? time;
 
 /** Where the pointer has the end of `span` that its drag moves: the one away from the end that stays. */
 const pulledEnd = (span: Span, { base }: SelectionPull) =>
@@ -899,7 +959,9 @@ function atShare(state: WaveformState, share: number) {
 function stateOf(options: WaveformPrimitiveOptions) {
   const duration = options.duration ?? 1;
   return {
-    channels: options.channels,
+    channels: options.tracks?.length
+      ? options.tracks.map(({ channels }) => mixed(channels))
+      : options.channels,
     cues: options.cues ?? [],
     pauses: options.pauses ?? [],
     selectable: options.selectable ?? false,
@@ -911,6 +973,8 @@ function stateOf(options: WaveformPrimitiveOptions) {
     name: options.name,
     source: options.source,
     step: options.step ?? duration / 100,
+    trackNames: options.tracks?.map(({ name }) => name) ?? [],
+    tracks: options.tracks ?? [],
     zoomable: options.zoomable ?? false,
   };
 }
@@ -1029,14 +1093,14 @@ type Pointed = Pick<WaveformAim, "channel" | "level">;
 const aimedLevel = (state: WaveformState, level: number) =>
   formatLevel(level, state.levelUnit, state.levelUnit === "db" ? 1 : 3);
 
-/** Puts a strip over each gap between two channels in `el`, in place of those before: nothing that runs through time is drawn there. */
+/** Puts a strip over each gap between two channels, and behind each track's name, in `el`, in place of those before: nothing that runs through time is drawn there. */
 function drawGaps(el: HTMLElement, rows: ReturnType<typeof laneRows>) {
   for (const gap of el.querySelectorAll('[data-slot="waveform-gap"]')) {
     gap.remove();
   }
   for (const [index, [top]] of rows.entries()) {
     const [above, length] = rows[index - 1] ?? [0, 0];
-    if (index > 0) {
+    if (top > above + length) {
       const gap = el.ownerDocument.createElement("span");
       gap.dataset.slot = "waveform-gap";
       gap.style.insetInline = "0";
@@ -1053,11 +1117,11 @@ function drawGaps(el: HTMLElement, rows: ReturnType<typeof laneRows>) {
 function followGaps(el: HTMLElement, store: Store<WaveformState>) {
   let drawn = "";
   const paint = () => {
-    const count = store.get().channels?.length || 1;
-    const next = `${el.clientHeight} ${count}`;
+    const rows = rowsOf(store.get(), el.clientHeight);
+    const next = String(rows);
     if (next !== drawn) {
       drawn = next;
-      drawGaps(el, laneRows(el.clientHeight, count));
+      drawGaps(el, rows);
     }
   };
   paint();
@@ -1091,16 +1155,35 @@ function followLevels(
     element.style.position = "absolute";
     return element;
   };
+  /** Puts a mark down its row, with its label when there are labels: at the top or the bottom of the row, it stays inside. */
+  const placed = (
+    mark: HTMLElement,
+    depth: number,
+    length: number,
+    text: string
+  ) => {
+    mark.style.top = `${depth * 100}%`;
+    if (labelled) {
+      mark.textContent = text;
+      if (depth * length < LEVEL_PIXELS) {
+        mark.dataset.edge = "top";
+      } else if ((1 - depth) * length < LEVEL_PIXELS) {
+        mark.dataset.edge = "bottom";
+      }
+    }
+    return mark;
+  };
   let rows: HTMLElement[] = [];
   let drawn = "";
   const paint = () => {
     const state = store.get();
     const { aim, levels, levelUnit } = state;
     const height = el.clientHeight;
-    const count = state.channels?.length || 1;
-    const level = aim?.level ?? null;
-    const channel = aim?.channel ?? null;
-    const next = `${levels} ${levelUnit} ${height} ${count} ${level} ${channel}`;
+    const places = rowsOf(state, height);
+    const count = places.length;
+    const edited = state.tracks.length ? editedOf(state) : null;
+    const { channel, level } = aim ?? { channel: null, level: null };
+    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel}`;
     if (next === drawn) {
       return;
     }
@@ -1117,29 +1200,16 @@ function followLevels(
       });
       el.append(...rows);
     }
-    const places = laneRows(height, count);
     if (labelled) {
       drawGaps(el, places);
     }
     for (const [index, row] of rows.entries()) {
       const [top, length] = places[index] ?? [0, height];
+      row.toggleAttribute("data-edited", index === edited);
       row.style.top = `${top}px`;
       row.style.height = `${length}px`;
-      const place = (slot: string, value: number, text: string) => {
-        const mark = make(slot);
-        const depth = depthOf(levels, value);
-        mark.style.top = `${depth * 100}%`;
-        if (labelled) {
-          mark.textContent = text;
-          // At the top or the bottom of the row, its label stays inside.
-          if (depth * length < LEVEL_PIXELS) {
-            mark.dataset.edge = "top";
-          } else if ((1 - depth) * length < LEVEL_PIXELS) {
-            mark.dataset.edge = "bottom";
-          }
-        }
-        return mark;
-      };
+      const place = (slot: string, value: number, text: string) =>
+        placed(make(slot), depthOf(levels, value), length, text);
       const marks = levelMarks(levels, length, levelUnit).map((each) => {
         const mark = place("waveform-level", each.value, each.label);
         mark.toggleAttribute("data-full", each.full);
@@ -1234,6 +1304,14 @@ const LEVEL_ROW = '[data-slot="waveform-level-row"]';
 /** The row of the level ruler an event is over. */
 const levelRowOf = (event: Event) =>
   (event.target as Element | null)?.closest<HTMLElement>(LEVEL_ROW) ?? null;
+
+/** Whether an event is a track's name's: the surface leaves it alone. React hears it there too, whatever the name stopped. */
+const onTrackHead = (event: Event) =>
+  Boolean(
+    (event.target as Element | null)?.closest(
+      '[data-slot="waveform-track-head"]'
+    )
+  );
 
 /** Half the height of a level's label. */
 const LEVEL_PIXELS = 7;
@@ -1394,6 +1472,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "clearAim",
       "setRange",
       "showAll",
+      "setTrack",
       "setLevels",
       "showAllLevels",
       "setRegion",
@@ -1419,7 +1498,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       context.element("control") ?? context.element("root") ?? null;
     const surfaceWidth = () => surfaces()?.getBoundingClientRect().width ?? 0;
     const mostZoom = () => {
-      const samples = state().channels?.[0]?.length;
+      const samples = Math.max(
+        0,
+        ...(state().channels ?? []).map(({ length }) => length)
+      );
       const width = surfaceWidth();
       return samples && width
         ? Math.max(1, (samples * SAMPLE_PIXELS) / width)
@@ -1661,7 +1743,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const snapped = (time: number) => cueNear(state())(time);
     /** Lights the cue a time went onto, while a pointer holds it. */
     const light = (time: number | null) => {
-      const lit = time !== null && state().cues.includes(time) ? time : null;
+      const lit =
+        time !== null && heardOf(state(), aimedOf(state())).cues.includes(time)
+          ? time
+          : null;
       if (lit !== state().lit) {
         set({ lit });
       }
@@ -1679,8 +1764,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return null;
       }
       const { height, top } = over.element.getBoundingClientRect();
-      const { channels, levels } = state();
-      return levelAt(over.clientY - top, height, channels?.length || 1, levels);
+      return levelAt(
+        over.clientY - top,
+        rowsOf(state(), height),
+        state().levels
+      );
     };
     let mod = false;
     /** Reads the keys held off an event: what a press would do is said before the pointer moves. */
@@ -1702,8 +1790,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       cues: [],
       window: "",
     };
-    const cuesInView = () => {
-      const all = state().cues;
+    const cuesInView = (all: readonly number[]) => {
       const [start, end] = shownOf(state());
       const window = `${start} ${end}`;
       if (inView.all !== all || inView.window !== window) {
@@ -1722,11 +1809,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return;
       }
+      const heard = heardOf(state(), pointed?.channel ?? editedOf(state()));
       const cue =
-        heldAt === null ? nearestCue(time, state().cues, reach()) : state().lit;
+        heldAt === null ? nearestCue(time, heard.cues, reach()) : state().lit;
       const aim: WaveformAim = {
         cue,
-        cues: cuesInView(),
+        cues: cuesInView(heard.cues),
         distances:
           heldAt === null ? measured(cue ?? time, measuredFrom(state())) : [],
         channel: null,
@@ -1799,9 +1887,23 @@ export const waveform: WaveformPrimitive = definePrimitive({
     context.onDestroy(() => unwatch?.());
     /** What an aim is read from, other than the pointer: it is read again when one changes. */
     const read = () => {
-      const { cues, duration, levels, range, selection, value } = state();
-      return [cues, duration, levels, range, selection, value];
+      const { cues, duration, levels, range } = state();
+      const { selection, track, tracks, value } = state();
+      return [cues, duration, levels, range, selection, track, tracks, value];
     };
+    // The tracks may come after the waveform, or the one edited may go.
+    const nameTrack = () => {
+      const { track, trackNames } = state();
+      const next =
+        track !== null && trackNames.includes(track)
+          ? track
+          : (trackNames[0] ?? null);
+      if (next !== track) {
+        set({ track: next });
+      }
+    };
+    nameTrack();
+    context.store.subscribe(nameTrack);
     let lastRead = read();
     let lastSelection = state().selection;
     context.store.subscribe(() => {
@@ -2035,7 +2137,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       event?: Event,
       how: WaveformState["press"] = null
     ) => {
-      const { cues, duration, pauses, selections } = state();
+      const { duration, selections } = state();
+      const { cues, pauses } = heardOf(state());
       const found = find(toDuration(time), duration, cues, pauses);
       if (how === "add") {
         // The caret its clicks left goes into it.
@@ -2061,7 +2164,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
     };
     const takeNext = (reason: string, event?: Event) => {
-      const { cues, duration, pauses, selection, selections } = state();
+      const { duration, selection, selections } = state();
+      const { cues, pauses } = heardOf(state());
       if (!selection) {
         take(positionOf(state()), fragmentAt, reason, event, "add");
         return;
@@ -2477,6 +2581,53 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return true;
     };
 
+    const setTrack = (name: string, reason = "imperative", event?: Event) => {
+      const { track, trackNames } = state();
+      if (!trackNames.includes(name)) {
+        throw new Error(
+          `No track "${name}". Tracks: ${trackNames.join(", ") || "none"}.`
+        );
+      }
+      if (
+        inert() ||
+        name === track ||
+        !changeKey("track", name, detailsOf(reason, event))
+      ) {
+        return false;
+      }
+      // What was selected was in the other one.
+      anchor = null;
+      select(null, reason, event);
+      return true;
+    };
+    /** A press in a track's band edits it, before the press does anything else. */
+    const trackPress = (event: PointerEvent, element: HTMLElement) => {
+      const { trackNames } = state();
+      if (trackNames.length) {
+        const { height, top } = element.getBoundingClientRect();
+        const rows = rowsOf(state(), height);
+        const name = trackNames[trackAt(event.clientY - top, rows)];
+        if (name !== undefined) {
+          setTrack(name, "press", event);
+        }
+      }
+    };
+    /** Up and down go through the tracks, when there are several. */
+    const trackKey = (event: KeyboardEvent) => {
+      const { trackNames } = state();
+      const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      const modified =
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+      if (by === undefined || modified || trackNames.length < 2) {
+        return false;
+      }
+      const name = trackNames[editedOf(state()) + by];
+      if (name !== undefined && setTrack(name, "keyboard", event)) {
+        announce(name);
+      }
+      return true;
+    };
+
     /** `+`, `-` and `0`, which ui-sdk's viewport reads. */
     const zoomKey = (event: KeyboardEvent) => {
       if (!state().zoomable || event.ctrlKey || event.metaKey) {
@@ -2549,7 +2700,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (!(stepping && state().selectable)) {
         return false;
       }
-      const { cues, duration, pauses } = state();
+      const { duration } = state();
+      const { cues, pauses } = heardOf(state());
       const edges = (bySound ? pauses.flat() : [...cues]).toSorted(
         (a, b) => a - b
       );
@@ -2674,6 +2826,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return (
           zoomKey(event) ||
+          trackKey(event) ||
           stepKey(event) ||
           selectionKey(event) ||
           caretKey(event)
@@ -2889,9 +3042,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
         const [low, high] = state().levels;
         // With the levels zoomed in there is more above and below, which up and down go to.
         if (!across && high - low < FULL_SPAN) {
-          const [row] = laneRows(
-            surfaces()?.getBoundingClientRect().height ?? 0,
-            state().channels?.length || 1
+          const [row] = rowsOf(
+            state(),
+            surfaces()?.getBoundingClientRect().height ?? 0
           );
           event.preventDefault();
           return scrollLevels(event.deltaY * unit, row?.[1] ?? 0, event);
@@ -2920,6 +3073,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         ) {
           return;
         }
+        trackPress(event, element);
         const gesture: SeekGesture = {
           anchor: 0,
           changed: false,
@@ -3065,6 +3219,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       },
       selectFragment: (time: number) => takeAsked(time, fragmentAt),
       selectPhrase: (time: number) => takeAsked(time, phraseAt),
+      setTrack,
       setLevels: (levels: WaveformLevels) => {
         need("zoomable");
         const [low, high] = Array.isArray(levels) ? levels : [];
@@ -3145,6 +3300,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "duration",
     "range",
     "levels",
+    "track",
+    "trackNames",
     "selection",
     "selections",
     "regions",
@@ -3153,6 +3310,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
   live: ["viewport", "levelView"],
   name: "waveform",
   options: {
+    defaultTrack: "string",
     defaultValue: "number",
     disabled: "boolean",
     duration: "number",
@@ -3178,12 +3336,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
     onSelectionChange: "callback",
     onSelectionCommitted: "callback",
     onSelectionsChange: "callback",
+    onTrackChange: "callback",
     onValueChange: "callback",
     onValueCommit: "callback",
     channels: "value",
     range: "value",
     source: "value",
     step: "number",
+    track: "string",
+    tracks: "value",
     value: "number",
     zoomable: "boolean",
   },
@@ -3338,15 +3499,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
             el,
             part.store,
             () => {
-              const { channels, duration } = part.store.get();
-              return [channels, duration];
+              const { channels, duration, tracks } = part.store.get();
+              // By sample, not by list: the rows of the tracks are listed again at each render.
+              return [duration, tracks.length > 0, ...(channels ?? [])];
             },
             () => {
-              const { channels, duration } = part.store.get();
+              const { channels, duration, tracks } = part.store.get();
               painter = channels
                 ? attachWaveformGl(el as HTMLCanvasElement, {
                     channels,
                     duration,
+                    head: tracks.length ? TRACK_HEAD : 0,
                     levels: part.store.get().levels,
                     range: shownOf(part.store.get()),
                   })
@@ -3388,7 +3551,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
         on: {
           pointerdown: (event, { api, el, store }) => {
             const now = store.get();
-            if (!el || now.disabled || now.loading || event.button !== 0) {
+            if (
+              !el ||
+              now.disabled ||
+              now.loading ||
+              event.button !== 0 ||
+              onTrackHead(event)
+            ) {
               return;
             }
             // By name: the selection's edges have inputs of their own, before it.
@@ -3402,7 +3571,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
             event.preventDefault();
           },
           click: (event, { api, el }) => {
-            if (el) {
+            if (el && !onTrackHead(event)) {
               api.clicks(event, el);
             }
           },
@@ -3425,7 +3594,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
           ...stateAttrs(state),
           "aria-hidden": "true",
           hidden: "",
-          style: css({ position: "absolute" }),
+          style: css({
+            position: "absolute",
+            // Its time is written under the first name.
+            ...(state.tracks.length
+              ? { "padding-top": `${TRACK_HEAD}px` }
+              : {}),
+          }),
         }),
         bind: (el, part) => {
           // An element of its own, so it can be drawn clear of the lines it crosses.
@@ -3533,7 +3708,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
-          style: css(overlay),
+          style: css({ ...overlay, ...inTrack(state, editedOf(state)) }),
         }),
         bind: (el, part) => followOthers(el, part.store),
         on: {
@@ -3557,7 +3732,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
-          style: css(overlay),
+          style: css({ ...overlay, ...inTrack(state, aimedOf(state)) }),
         }),
         bind: (el, part) => followCues(el, part.store),
         state: (state: WaveformState) => publicState(state),
@@ -3567,7 +3742,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
-          style: css(overlay),
+          style: css({ ...overlay, ...inTrack(state, aimedOf(state)) }),
         }),
         bind: (el, part) =>
           followDistances(
@@ -3586,6 +3761,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           "aria-hidden": "true",
           hidden: state.lit === null ? "" : undefined,
           style: css({
+            ...inTrack(state, aimedOf(state)),
             left: `${shareOf(state, state.lit ?? 0) * 100}%`,
             "pointer-events": "none",
             position: "absolute",
@@ -3710,6 +3886,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
             "data-span-id": "selection",
             hidden: held ? undefined : "",
             style: css({
+              ...inTrack(state, editedOf(state)),
               left: held ? share(held[0]) : "0",
               "pointer-events": "none",
               position: "absolute",
@@ -3963,6 +4140,35 @@ export const waveform: WaveformPrimitive = definePrimitive({
         },
         state: (state: WaveformState) => publicState(state),
       }),
+      // A track's name over its row, pressed to edit it.
+      "track-head": slot<{ value: string }, WaveformPublicState>({
+        attrs: (state: WaveformState, { props }) => {
+          const index = state.trackNames.indexOf(props.value);
+          const edited = index >= 0 && index === editedOf(state);
+          return {
+            ...stateAttrs(state),
+            "aria-pressed": String(edited),
+            "data-edited": edited ? "" : undefined,
+            disabled: state.disabled ? "" : undefined,
+            hidden: index < 0 ? "" : undefined,
+            style: css({
+              height: `${TRACK_HEAD}px`,
+              left: "0",
+              position: "absolute",
+              top: trackPlace(Math.max(index, 0), state.tracks.length || 1)
+                .head,
+            }),
+            type: "button",
+          };
+        },
+        on: {
+          click: (event, { api, props }) => {
+            api.setTrack(props.value, "press", event);
+          },
+        },
+        props: { value: "string" },
+        state: (state: WaveformState) => publicState(state),
+      }),
       thumb: slot<object, WaveformPublicState>({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
@@ -3990,6 +4196,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     pull: null,
     regions: {},
     tolerance: 0,
+    track: options.track ?? options.defaultTrack ?? null,
     levelView: { x: 0, y: 0, zoom: 1 },
     viewport: { x: 0, y: 0, zoom: 1 },
     draft: null,
@@ -4008,6 +4215,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       : { levels: shownLevels(options.levels) }),
     ...(options.range === undefined ? {} : { range: options.range }),
     ...selectionAsked(options),
+    ...(options.track === undefined ? {} : { track: options.track }),
     ...(options.value === undefined ? {} : { value: options.value }),
   }),
 });

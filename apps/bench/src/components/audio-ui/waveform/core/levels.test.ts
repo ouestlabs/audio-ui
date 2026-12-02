@@ -9,6 +9,7 @@ import {
   levelViewport,
   shownLevels,
 } from "./levels";
+import { laneRows } from "./paint-gl";
 
 const labels = (...args: Parameters<typeof levelMarks>) =>
   levelMarks(...args).map(({ label }) => label);
@@ -46,7 +47,7 @@ describe("the levels shown", () => {
   });
 
   it("are read in the row pointed at", () => {
-    const at = (y: number) => levelAt(y, 104, 2, [-1, 1]);
+    const at = (y: number) => levelAt(y, laneRows(104, 2), [-1, 1]);
     expect(at(0)).toStrictEqual({ channel: 0, level: 1 });
     expect(at(25)).toStrictEqual({ channel: 0, level: 0 });
     expect(at(79)).toStrictEqual({ channel: 1, level: 0 });
@@ -56,7 +57,7 @@ describe("the levels shown", () => {
 
 describe("the gap between two channels", () => {
   it("has no level", () => {
-    expect(levelAt(52, 104, 2, [-1, 1])).toBeNull();
+    expect(levelAt(52, laneRows(104, 2), [-1, 1])).toBeNull();
   });
 });
 
