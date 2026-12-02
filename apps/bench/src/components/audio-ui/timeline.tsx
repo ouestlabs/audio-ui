@@ -1052,7 +1052,7 @@ function TimelineNavigator({
 }) {
   return (
     <TimelinePrimitive.Navigator
-      className={cn("h-6 bg-muted/60 shrink-0 select-none", className)}
+      className={cn("h-3 bg-muted/60 shrink-0 select-none", className)}
       data-slot="timeline-navigator"
       minWindowWidth={48}
       {...props}
