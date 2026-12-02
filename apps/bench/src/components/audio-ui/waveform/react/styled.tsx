@@ -13,7 +13,7 @@ import { Waveform as WaveformPrimitive } from "@/components/audio-ui/waveform/re
 import { cn } from "@/lib/utils";
 
 const HANDLE =
-  "rounded-[min(var(--radius-sm),6px)] bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3";
+  "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3";
 
 /**
  * How each part of the waveform is drawn, by its `data-slot`. A part's look
@@ -33,7 +33,7 @@ export const waveformParts = Object.freeze({
   "waveform-thumb":
     "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
   "waveform-region":
-    "rounded-[min(var(--radius-sm),6px)] bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
+    "bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
   "waveform-region-start": HANDLE,
   "waveform-region-end": HANDLE,
   "waveform-marker": "bg-foreground/50 pointer-events-none inset-y-0 w-px",
