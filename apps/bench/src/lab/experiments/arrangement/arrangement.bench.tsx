@@ -38,6 +38,7 @@ import {
   MARKERS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
+import { Mounted } from "@/lab/experiments/mounted";
 import { Result } from "@/lab/experiments/result";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
@@ -701,6 +702,22 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     return made;
   }, [layout, markers, sequence, switches]);
   const [told, setTold] = useState(`${CLIPS.length} clips`);
+  const mountVue = useCallback(
+    async (into: Element) => {
+      const { mountArrangementVue } = await import(
+        "@/lab/experiments/arrangement/arrangement.vue"
+      );
+      return mountArrangementVue(into, {
+        axis,
+        layout,
+        markers,
+        sequence,
+        switches,
+        transport,
+      });
+    },
+    [axis, layout, markers, sequence, switches, transport]
+  );
 
   useEffect(() => {
     const agent = getAgent();
@@ -742,14 +759,18 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
           <div className="flex items-center justify-between">
             <TransportBar transport={transport} />
           </div>
-          <Views
-            axis={axis}
-            layout={layout}
-            markers={markers}
-            sequence={sequence}
-            switches={switches}
-            transport={transport}
-          />
+          {settings.vue ? (
+            <Mounted mount={mountVue} />
+          ) : (
+            <Views
+              axis={axis}
+              layout={layout}
+              markers={markers}
+              sequence={sequence}
+              switches={switches}
+              transport={transport}
+            />
+          )}
         </div>
       )}
       <div className="flex items-center gap-6">

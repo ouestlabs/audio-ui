@@ -186,13 +186,17 @@ const RangeHandle = holder(
 
 /** A point of interest at a `value`. Its name defaults to its value, which is enough for one that does not move. */
 const Mark = defineComponent(
-  (props: { mark?: string; value?: number }, { attrs }) =>
+  (props: { mark?: string; value?: number }, { attrs, slots }) =>
     () =>
-      h(parts.Mark as never, {
-        ...attrs,
-        mark: props.mark ?? String(props.value),
-        value: props.value,
-      }),
+      h(
+        parts.Mark as never,
+        {
+          ...attrs,
+          mark: props.mark ?? String(props.value),
+          value: props.value,
+        },
+        slots as never
+      ),
   { inheritAttrs: false, name: "TimelineMark", props: ["mark", "value"] }
 );
 
