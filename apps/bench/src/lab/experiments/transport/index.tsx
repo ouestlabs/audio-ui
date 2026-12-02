@@ -12,6 +12,7 @@ export const transport: Experiment = {
   browserNotes: [],
   code: transportCode,
   confirm: "Changes the tempo",
+  fill: true,
   controls: [
     {
       description: "The bar leaves the page; the transport stays.",

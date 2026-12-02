@@ -11,6 +11,8 @@ export function mountAutomationElements(
   // An envelope written with no parts draws the React envelope's own.
   const envelope = document.createElement("audio-ui-envelope");
   envelope.setAttribute("aria-label", sequence.label);
+  envelope.className =
+    "h-full rounded-none has-focus-visible:ring-inset active:ring-0";
   // The grid of the plot that the graduations beside it line up with, set before it connects.
   Object.assign(envelope.style, grid);
   into.append(envelope);

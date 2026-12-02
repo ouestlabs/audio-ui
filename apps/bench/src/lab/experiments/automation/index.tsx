@@ -12,6 +12,7 @@ export const automation: Experiment = {
   browserNotes: [],
   code: automationCode,
   confirm: "Edits the automation",
+  fill: true,
   controls: [
     {
       description: "The envelope leaves the page; the sequence stays.",

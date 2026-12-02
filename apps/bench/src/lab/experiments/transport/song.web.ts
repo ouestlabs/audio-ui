@@ -13,12 +13,12 @@ const songClasses = {
   bar: "h-[calc(var(--waveform-level)*100%)] w-full rounded-full bg-muted-foreground/40 data-played:bg-primary",
   bars: "absolute inset-0 flex items-center gap-px px-1",
   control:
-    "h-full cursor-pointer overflow-hidden rounded-lg bg-muted/40 ring-1 ring-foreground/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+    "h-full cursor-pointer overflow-hidden bg-muted/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   edge: "pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize bg-primary/60 has-focus-visible:bg-primary",
   playhead: "absolute inset-y-0 w-px bg-primary",
   region:
     "pointer-events-none absolute inset-y-0 bg-primary/10 data-[loop=off]:opacity-40",
-  root: "relative h-16 w-96",
+  root: "relative h-full w-full",
 };
 
 /** An element with its attributes and children, as a page writes it. */

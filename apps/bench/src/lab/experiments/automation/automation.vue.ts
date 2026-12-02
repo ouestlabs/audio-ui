@@ -18,7 +18,12 @@ export function mountAutomationVue(
     defineComponent(() => {
       const props = useSequence(sequence);
       return () =>
-        h(Envelope, { ...props.value.envelope, grid: current.value });
+        h(Envelope, {
+          ...props.value.envelope,
+          class:
+            "h-full rounded-none has-focus-visible:ring-inset active:ring-0",
+          grid: current.value,
+        });
     })
   );
   app.mount(into);

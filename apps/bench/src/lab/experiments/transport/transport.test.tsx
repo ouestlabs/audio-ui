@@ -61,7 +61,7 @@ describe("Transport, as an agent sees it", () => {
       .snapshot()
       .filter((each) => each.offPage !== true)
       .map((each) => each.label);
-    expect(labels).toStrictEqual(["Transport", "Last change"]);
+    expect(labels).toStrictEqual(["Transport"]);
     expect(entry()).toStrictEqual(
       expect.objectContaining({ bpm: 120, playing: false, position: "1.1.1" })
     );
@@ -86,7 +86,6 @@ describe("Transport, as an agent sees it", () => {
     expect(
       screen.getByLabelText("Position").textContent?.startsWith("5.1")
     ).toBe(true);
-    expect(screen.getByDisplayValue("play, by agent")).toBeTruthy();
   });
 
   it("seeks and loops, and the song's playhead and loop region follow", async () => {

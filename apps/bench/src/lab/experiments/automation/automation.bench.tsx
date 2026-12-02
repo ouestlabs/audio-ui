@@ -12,7 +12,6 @@ import {
   AUTOMATION,
   SWEEP,
 } from "@/lab/experiments/automation/automation.model";
-import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
 import { createValueAxis, gridBackground } from "@/models/plane";
 import { useSequence } from "@/models/react";
@@ -53,7 +52,7 @@ function Layout({
     };
   }, []);
   return (
-    <div className="flex gap-2" data-agent-hidden>
+    <div className="flex h-full w-full gap-2" data-agent-hidden>
       <div
         aria-hidden="true"
         className="relative w-12 text-right text-[10px] text-muted-foreground tabular-nums"
@@ -71,7 +70,7 @@ function Layout({
           </span>
         ))}
       </div>
-      <div className="w-80">
+      <div className="min-w-0 flex-1">
         {plot(gridBackground(values.lines(), AUTOMATION.length / 4))}
       </div>
     </div>
@@ -83,7 +82,11 @@ function Views({ sequence }: { sequence: Sequence }) {
   const { envelope } = useSequence(sequence);
   const plot = useCallback(
     (grid: ReturnType<typeof gridBackground>) => (
-      <Envelope {...envelope} grid={grid} />
+      <Envelope
+        {...envelope}
+        className="h-full rounded-none has-focus-visible:ring-inset active:ring-0"
+        grid={grid}
+      />
     ),
     [envelope]
   );
@@ -129,7 +132,7 @@ function WebPlot({
       Object.assign(envelope.current.style, grid);
     }
   }, [grid]);
-  return <div ref={into} />;
+  return <div className="h-full" ref={into} />;
 }
 
 /** The automation as a Vue envelope, in the same layout as the React one. */
@@ -171,7 +174,7 @@ function VuePlot({
   useEffect(() => {
     mounted.current?.setGrid(grid as Record<string, string>);
   }, [grid]);
-  return <div ref={into} />;
+  return <div className="h-full" ref={into} />;
 }
 
 function VueViews({ sequence }: { sequence: Sequence }) {
@@ -204,18 +207,12 @@ export function AutomationBench({ confirm, onChange, settings }: BenchProps) {
     () => createSequence(AUTOMATION, { confirm, items: SWEEP }),
     [confirm]
   );
-  const [told, setTold] = useState(String(SWEEP.length));
 
   useEffect(() => {
     const stops = [
       getAgent().register(sequence),
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
-      }),
-      sequence.subscribe((change) => {
-        if (change.type === "commit") {
-          setTold(`${sequence.get().length}, by ${change.source}`);
-        }
       }),
     ];
     return () => {
@@ -237,10 +234,5 @@ export function AutomationBench({ confirm, onChange, settings }: BenchProps) {
   } else if (settings.web) {
     views = <WebViews sequence={sequence} />;
   }
-  return (
-    <div className="flex flex-col items-center gap-10">
-      {views}
-      <Result label="Points" value={told} />
-    </div>
-  );
+  return <div className="h-full w-full">{views}</div>;
 }
