@@ -16,7 +16,8 @@ announcements and the agent that ui-sdk gives it. No gesture is written by hand 
 | The keys that move a range, or its end, and delete it | `createSpans`'s `keydown`: arrows move, Shift moves the end, Delete removes |
 | Scroll while a drag is near an edge | `createAutoScroll` (`createSpans`' `createAutoScroll` option) |
 | Follow a pointer, with a threshold and Escape to cancel | `bindDrag` |
-| Zoom under the pointer, scroll, snap to points | `@ui-sdk/core/number` (`scrubTo`, snap points), and the wheel and pinch on the viewport |
+| Zoom under the pointer, pinch, `+` `-` `0` | `createViewport`, held to the time axis and to the sound |
+| Snap to points | `@ui-sdk/core/number` (`scrubTo`, snap points) |
 | Undo and redo of what was done | `createHistory` |
 | Name a range in place | `createInlineEdit` |
 | Say what a gesture did, to a screen reader and an agent | `spansMessage`, and the primitive's `agent` surface |
@@ -28,12 +29,12 @@ tested without a browser.
 
 ## Phases
 
-### 1. The view of a sound (done, or under way)
-- A row for each channel, drawn from the samples: the exact extremes of each column and their RMS inside. Done.
-- A playhead the player moves, and a press that seeks. Done.
-- A loop region on the waveform that is the transport's loop, both ways. Under way.
-- The wheel scrolls through time; Ctrl and the wheel, or a pinch, zoom the time axis under the pointer (`range`).
-- A time ruler under the rows: ticks and labels by a 1-2-5 step of a pixel or a little more; a faint scrollbar at its top that shows where the view is in the sound and drags it.
+### 1. The view of a sound (done)
+- A row for each channel, drawn from the samples: the exact extremes of each column and their RMS inside.
+- A playhead the player moves, and a press that seeks.
+- A loop region on the waveform that is the transport's loop, both ways.
+- `zoomable`: the wheel scrolls through time; Ctrl or Cmd and the wheel, a pinch, `+` `-` `0` zoom the time axis (`range`, `onRangeChange`), through ui-sdk's `createViewport`. A playing position that runs off the window turns the page.
+- A time ruler under the rows (`ruler`), labels by a 1-2-5 step, and a scrollbar at its top that shows where the view is in the sound and drags it.
 
 ### 2. One gesture, select
 - A press puts the caret and sounds the moment under it; a drag selects; a double-click selects the fragment around it (between cues: where sounds start and end, the markers), a triple-click the sound between the pauses either side. A selection puts the caret at its start.

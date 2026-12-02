@@ -30,6 +30,13 @@ export const waveformParts = Object.freeze({
   "waveform-wave": "pointer-events-none block size-full text-foreground/70",
   "waveform-playhead":
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
+  "waveform-scrollbar":
+    "h-1.5 w-full cursor-pointer bg-muted/50 data-whole:invisible has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+  "waveform-scroll-thumb":
+    "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40",
+  // The ticks are the ruler's own spans: a major one carries its label.
+  "waveform-ruler":
+    "h-5 w-full select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-0 *:h-1 *:border-border *:border-l *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:pl-1 [&>[data-major]]:leading-5",
   "waveform-thumb":
     "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
   "waveform-region":
@@ -55,8 +62,32 @@ const RegionName = createContext<string | null>(null);
 type WaveformProps = Omit<RootProps, "children"> &
   Pick<ComponentProps<typeof WaveformPrimitive.Control>, "getAriaValueText"> & {
     children?: ReactNode;
+    /** Shows the scrollbar and the time ruler under the sound. */
+    ruler?: boolean;
     variant?: "default" | "playhead";
   };
+
+/** The scrollbar and the time ruler under the sound. */
+function WaveformTimes() {
+  return (
+    <>
+      <WaveformPrimitive.Scrollbar
+        aria-label="Scroll"
+        className={waveformParts["waveform-scrollbar"]}
+        data-slot="waveform-scrollbar"
+      >
+        <WaveformPrimitive.ScrollThumb
+          className={waveformParts["waveform-scroll-thumb"]}
+          data-slot="waveform-scroll-thumb"
+        />
+      </WaveformPrimitive.Scrollbar>
+      <WaveformPrimitive.Ruler
+        className={waveformParts["waveform-ruler"]}
+        data-slot="waveform-ruler"
+      />
+    </>
+  );
+}
 
 function Waveform({
   "aria-describedby": ariaDescribedBy,
@@ -67,6 +98,7 @@ function Waveform({
   getAriaValueText,
   onRegionChange,
   onRegionCommitted,
+  ruler = false,
   variant = "default",
   ...props
 }: WaveformProps) {
@@ -109,16 +141,12 @@ function Waveform({
           />
           {children}
           {variant === "playhead" ? (
-            <>
-              <WaveformPrimitive.Playhead
-                className={waveformParts["waveform-playhead"]}
-              />
-              <WaveformPrimitive.Thumb
-                className={waveformParts["waveform-thumb"]}
-              />
-            </>
+            <WaveformPrimitive.Playhead
+              className={waveformParts["waveform-playhead"]}
+            />
           ) : null}
         </WaveformPrimitive.Control>
+        {ruler ? <WaveformTimes /> : null}
       </WaveformPrimitive.Root>
     </RegionHandlers>
   );

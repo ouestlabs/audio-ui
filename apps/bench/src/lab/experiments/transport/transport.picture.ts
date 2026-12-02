@@ -1,4 +1,5 @@
 import { createApp, defineComponent, h, ref } from "vue";
+import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
 import {
@@ -11,17 +12,18 @@ import { type Player, positionOf } from "@/models/player";
 
 /** What the picture wears: the same classes as the React one. */
 const wear = {
+  scrollbar: waveformParts["waveform-scrollbar"],
+  scrollThumb: waveformParts["waveform-scroll-thumb"],
+  ruler: waveformParts["waveform-ruler"],
   control:
-    "relative h-full w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+    "relative min-h-0 flex-1 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
-  root: "group/waveform h-full w-full min-w-0",
+  root: "group/waveform flex h-full w-full min-w-0 flex-col",
   handle:
     "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
   region:
     "bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
-  thumb:
-    "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
   wave: "pointer-events-none block size-full text-foreground/70",
 };
 
@@ -57,6 +59,7 @@ export function mountPictureVue(
               player.time = value;
             },
             source,
+            zoomable: true,
           },
           {
             default: () => [
@@ -67,37 +70,46 @@ export function mountPictureVue(
                   default: () => [
                     h(VueWaveform.Wave, { class: wear.wave }),
                     h(VueWaveform.Playhead, { class: wear.playhead }),
-                    h(VueWaveform.Thumb, { class: wear.thumb }),
+                    h(
+                      VueWaveform.Region,
+                      {
+                        class: [wear.region, held.value.on ? "" : "opacity-40"],
+                        region: "loop",
+                        value: [
+                          secondsOf(held.value.start),
+                          secondsOf(held.value.end),
+                        ],
+                      },
+                      {
+                        default: () => [
+                          h(VueWaveform.RegionHandle, {
+                            "aria-label": "Loop start",
+                            class: wear.handle,
+                            edge: "start",
+                            region: "loop",
+                          }),
+                          h(VueWaveform.RegionHandle, {
+                            "aria-label": "Loop end",
+                            class: wear.handle,
+                            edge: "end",
+                            region: "loop",
+                          }),
+                        ],
+                      }
+                    ),
                   ],
                 }
               ),
               h(
-                VueWaveform.Region,
-                {
-                  class: [wear.region, held.value.on ? "" : "opacity-40"],
-                  region: "loop",
-                  value: [
-                    secondsOf(held.value.start),
-                    secondsOf(held.value.end),
-                  ],
-                },
+                VueWaveform.Scrollbar,
+                { "aria-label": "Scroll", class: wear.scrollbar },
                 {
                   default: () => [
-                    h(VueWaveform.RegionHandle, {
-                      "aria-label": "Loop start",
-                      class: wear.handle,
-                      edge: "start",
-                      region: "loop",
-                    }),
-                    h(VueWaveform.RegionHandle, {
-                      "aria-label": "Loop end",
-                      class: wear.handle,
-                      edge: "end",
-                      region: "loop",
-                    }),
+                    h(VueWaveform.ScrollThumb, { class: wear.scrollThumb }),
                   ],
                 }
               ),
+              h(VueWaveform.Ruler, { class: wear.ruler }),
             ],
           }
         )
@@ -134,13 +146,20 @@ export function mountPictureElement(
   });
   control.append(
     tag("audio-ui-waveform-wave", { class: wear.wave }),
-    tag("audio-ui-waveform-playhead", { class: wear.playhead }),
-    tag("audio-ui-waveform-thumb", { class: wear.thumb })
+    tag("audio-ui-waveform-playhead", { class: wear.playhead })
   );
   const root = tag("audio-ui-waveform", {
     class: wear.root,
     duration: String(audio.duration),
+    zoomable: "",
   });
+  const scrollbar = tag("audio-ui-waveform-scrollbar", {
+    "aria-label": "Scroll",
+    class: wear.scrollbar,
+  });
+  scrollbar.append(
+    tag("audio-ui-waveform-scroll-thumb", { class: wear.scrollThumb })
+  );
   const region = tag("audio-ui-waveform-region", { region: "loop" });
   region.append(
     tag("audio-ui-waveform-region-start", {
@@ -160,7 +179,12 @@ export function mountPictureElement(
     Object.assign(region, { value: [secondsOf(start), secondsOf(end)] });
   };
   place();
-  root.append(control, region);
+  control.append(region);
+  root.append(
+    control,
+    scrollbar,
+    tag("audio-ui-waveform-ruler", { class: wear.ruler })
+  );
   Object.assign(root, { channels: audio.channels, source: positionOf(player) });
   root.addEventListener("regionchange", (event: Event) => {
     if (event instanceof CustomEvent) {

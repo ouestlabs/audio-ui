@@ -37,6 +37,10 @@ const parts = quietInputs(
     "region-start": "div",
     "region-start-input": "input",
     root: "div",
+    ruler: "div",
+    "scroll-input": "input",
+    "scroll-thumb": "div",
+    scrollbar: "div",
     thumb: "div",
     wave: "canvas",
   })
@@ -123,6 +127,34 @@ function RegionHandle({
   );
 }
 
+type ScrollbarProps = ComponentProps<typeof parts.Scrollbar> &
+  Naming & {
+    /** Returns how the window's start is announced. Defaults to its share, e.g. `"30%"`. */
+    getAriaValueText?: (value: number, duration: number) => string;
+  };
+
+/** Where the window is in the whole sound: a drag or its native input's keys scroll it. */
+function Scrollbar({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  children,
+  getAriaValueText,
+  ...props
+}: ScrollbarProps) {
+  return (
+    <parts.Scrollbar {...props}>
+      {children as ReactNode}
+      <parts.ScrollInput
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </parts.Scrollbar>
+  );
+}
+
 export const Waveform = {
   Wave: parts.Wave,
   Control,
@@ -132,5 +164,8 @@ export const Waveform = {
   Region: parts.Region,
   RegionHandle,
   Root: parts.Root,
+  Ruler: parts.Ruler,
+  ScrollThumb: parts.ScrollThumb,
+  Scrollbar,
   Thumb: parts.Thumb,
 };

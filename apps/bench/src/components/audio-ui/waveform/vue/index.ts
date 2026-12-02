@@ -15,6 +15,10 @@ const parts = createParts(waveform, {
   "region-start": "div",
   "region-start-input": "input",
   root: "div",
+  ruler: "div",
+  "scroll-input": "input",
+  "scroll-thumb": "div",
+  scrollbar: "div",
   thumb: "div",
   wave: "canvas",
 });
@@ -97,6 +101,31 @@ const RegionHandle = defineComponent(
   }
 );
 
+/** Where the window is in the whole sound: a drag or its native input's keys scroll it. */
+const Scrollbar = defineComponent(
+  (
+    props: { getAriaValueText?: (value: number, duration: number) => string },
+    { attrs, slots }
+  ) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      return h(parts.Scrollbar, rest, {
+        default: () => [
+          slots.default?.(),
+          h(parts.ScrollInput, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformScrollbar",
+    props: ["getAriaValueText"],
+  }
+);
+
 export const Waveform = {
   Wave: parts.Wave,
   Control,
@@ -106,5 +135,8 @@ export const Waveform = {
   Region: parts.Region,
   RegionHandle,
   Root: parts.Root,
+  Ruler: parts.Ruler,
+  ScrollThumb: parts.ScrollThumb,
+  Scrollbar,
   Thumb: parts.Thumb,
 };

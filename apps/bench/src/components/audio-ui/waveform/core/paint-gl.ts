@@ -33,25 +33,88 @@ export function laneRows(height: number, count: number) {
   });
 }
 
+/** The attributes a theme is switched by, on the canvas or any element around it. */
+const THEME_ATTRIBUTES = [
+  "class",
+  "data-color-scheme",
+  "data-mode",
+  "data-theme",
+];
+
+/**
+ * Calls `changed` when the text colour of `element` is no longer the one it
+ * had: a canvas keeps what was drawn, so a theme switched on an element
+ * around it, or by the system, has to be seen. `style` is read on the page's
+ * own elements only: nearer ones may write theirs every frame, as a
+ * playhead's position. Returns what stops watching.
+ */
+export function watchColor(element: Element, changed: () => void) {
+  const view = element.ownerDocument.defaultView;
+  if (!view) {
+    return () => undefined;
+  }
+  let { color } = view.getComputedStyle(element);
+  const check = () => {
+    const { color: next } = view.getComputedStyle(element);
+    if (next !== color) {
+      color = next;
+      changed();
+    }
+  };
+  const observer = new view.MutationObserver(check);
+  const page = [
+    element.ownerDocument.documentElement,
+    element.ownerDocument.body,
+  ];
+  for (
+    let node: Element | null = element;
+    node !== null;
+    node = node.parentElement
+  ) {
+    observer.observe(node, {
+      attributeFilter: page.includes(node as HTMLElement)
+        ? [...THEME_ATTRIBUTES, "style"]
+        : THEME_ATTRIBUTES,
+      attributes: true,
+    });
+  }
+  const system = view.matchMedia?.("(prefers-color-scheme: dark)");
+  system?.addEventListener("change", check);
+  return () => {
+    observer.disconnect();
+    system?.removeEventListener("change", check);
+  };
+}
+
+/** A canvas being painted: told the stretch to show, and stopped. */
+export interface WaveformPainter {
+  destroy: () => void;
+  /** Shows another stretch, drawn on the next frame: the samples are not read again. */
+  setRange: (range: readonly [number, number]) => void;
+}
+
 /**
  * Draws a recording's real shape on a canvas with `gl-waveform`: a row for
  * each channel, and in each row, zoomed out, every column of pixels as the
  * exact lowest and highest of its samples with their RMS inside, and zoomed
  * in, the samples joined by a line. In the canvas's text colour. It draws
- * again when the canvas is resized. Returns what stops it. Where WebGL 2 is
+ * again when the canvas is resized, the range moves or the colour changes. Where WebGL 2 is
  * missing, or on a server, it draws nothing and the canvas stays empty.
  */
 export function attachWaveformGl(
   canvas: HTMLCanvasElement,
   options: WaveformGlOptions
-): () => void {
+): WaveformPainter {
   if (typeof ResizeObserver === "undefined") {
-    return () => undefined;
+    return { destroy: () => undefined, setRange: () => undefined };
   }
   let gone = false;
   let lanes: Waveform[] = [];
   let observer: ResizeObserver | undefined;
-  const { channels, duration, range, rms = true } = options;
+  let unwatch: (() => void) | undefined;
+  let frame = 0;
+  const { channels, duration, rms = true } = options;
+  let { range } = options;
 
   const draw = () => {
     const width = canvas.clientWidth;
@@ -99,16 +162,26 @@ export function attachWaveformGl(
       }
       observer = new ResizeObserver(draw);
       observer.observe(canvas);
+      unwatch = watchColor(canvas, draw);
       draw();
     })
     .catch(() => undefined);
 
-  return () => {
-    gone = true;
-    observer?.disconnect();
-    for (const lane of lanes) {
-      lane.destroy();
-    }
-    lanes = [];
+  return {
+    destroy: () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      unwatch?.();
+      for (const lane of lanes) {
+        lane.destroy();
+      }
+      lanes = [];
+    },
+    setRange: (next) => {
+      range = next;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(draw);
+    },
   };
 }

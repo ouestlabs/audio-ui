@@ -122,15 +122,17 @@ function Picture({
     return <div className="h-full" ref={into} />;
   }
   return (
-    <div className="h-full [&>[data-slot=waveform]]:h-full">
+    <div className="h-full [&>[data-slot=waveform]]:flex [&>[data-slot=waveform]]:h-full [&>[data-slot=waveform]]:flex-col">
       <Waveform
         aria-label="Song"
         channels={audio.channels}
-        className="h-full rounded-none"
+        className="h-auto min-h-0 flex-1 rounded-none"
         duration={audio.duration}
         onValueChange={seek}
+        ruler
         source={source}
         variant="playhead"
+        zoomable
       >
         <WaveformRegion
           className={held.on ? undefined : "opacity-40"}

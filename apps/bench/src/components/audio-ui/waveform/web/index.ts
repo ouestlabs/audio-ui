@@ -57,6 +57,10 @@ const renderEdge = (edge: "end" | "start") => (el: HTMLElement) =>
     region: el.getAttribute("region") ?? "",
   });
 
+/** The scrollbar holds the input that scrolls it. */
+const renderScrollbar = (el: HTMLElement) =>
+  addInput(el as Hosted, "audio-ui-waveform-scroll-input", {});
+
 /** The canvas is a native element the part holds, made on first use, filling it. */
 function ownCanvas(el: HTMLElement) {
   const held = el.querySelector("canvas");
@@ -127,6 +131,7 @@ export const parts = createParts(waveform, {
     api: ["setValue"],
     display: "block",
     events: {
+      onRangeChange: "rangechange",
       onRegionChange: "regionchange",
       onRegionCommitted: "regioncommit",
       onSelectionChange: "selectionchange",
@@ -134,7 +139,7 @@ export const parts = createParts(waveform, {
       onValueChange: "input",
       onValueCommit: "change",
     },
-    kinds: { range: jsonAttribute },
+    kinds: { defaultRange: jsonAttribute, range: jsonAttribute },
     properties: ["channels", "source"],
     state: {
       value: {
@@ -143,6 +148,24 @@ export const parts = createParts(waveform, {
       },
     },
     tag: "audio-ui-waveform",
+  },
+  ruler: {
+    display: "block",
+    properties: ["format"],
+    tag: "audio-ui-waveform-ruler",
+  },
+  "scroll-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-scroll-input",
+    target: wrappedChild("input"),
+  },
+  "scroll-thumb": { display: "block", tag: "audio-ui-waveform-scroll-thumb" },
+  scrollbar: {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderScrollbar,
+    tag: "audio-ui-waveform-scrollbar",
   },
   thumb: { display: "block", tag: "audio-ui-waveform-thumb" },
   wave: {
