@@ -121,7 +121,7 @@ export function audioChroma(
     if (energy / CHROMA_WINDOW >= CHROMA_SILENCE) {
       const read = chroma(mix, { fs: sampleRate });
       for (let pitchClass = 0; pitchClass < 12; pitchClass += 1) {
-        sum[pitchClass] = sum[pitchClass] + (read[pitchClass] ?? 0);
+        sum[pitchClass] += read[pitchClass] ?? 0;
       }
       frames += 1;
     }
@@ -146,7 +146,7 @@ export function analyzeBeat(
     mix = new Float32Array(mix.length);
     for (const channel of channels) {
       for (const [index, sample] of channel.entries()) {
-        mix[index] = mix[index] + sample / channels.length;
+        mix[index] += sample / channels.length;
       }
     }
   }

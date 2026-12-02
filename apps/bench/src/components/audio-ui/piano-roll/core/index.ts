@@ -48,6 +48,7 @@ const hiddenInput = {
 
 export type { Note, NoteId, NoteLevel } from "./edits";
 export type { RollScale } from "./rows";
+export { type ScaleMark, scaleMarks } from "./scale";
 
 /**
  * The piano roll, over its controller (`controller.ts`): the notes and their

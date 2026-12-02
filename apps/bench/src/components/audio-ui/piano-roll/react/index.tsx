@@ -19,7 +19,7 @@ import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/re
 import { useTimelineValues } from "@/components/audio-ui/timeline/react/styled";
 import { cn } from "@/lib/utils";
 import type { NoteLevel, Note as NoteValue } from "../core";
-import { pianoRoll } from "../core";
+import { pianoRoll, scaleMarks } from "../core";
 
 const noop = () => undefined;
 
@@ -262,6 +262,11 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-selection-span": "bg-primary/10",
   "piano-roll-velocity-resize-handle":
     "absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-within:bg-ring/50 data-resizing:bg-primary/30",
+  "piano-roll-velocity-scale":
+    "relative my-1.5 flex-1 text-[10px] text-muted-foreground tabular-nums leading-none",
+  "piano-roll-velocity-scale-mark":
+    "absolute end-1.5 flex translate-y-1/2 items-center gap-1",
+  "piano-roll-velocity-scale-tick": "h-px w-1 bg-muted-foreground",
   "piano-roll-velocity-lane":
     "bg-background touch-none select-none data-[mode=draw]:cursor-crosshair",
   "piano-roll-velocity":
@@ -281,31 +286,6 @@ const pianoRollVariants = cva("", {
     },
   },
 });
-
-/**
- * The velocities the scale beside the velocity lane labels, in MIDI's 1…127:
- * every 16 when the lane is tall enough, else every 32 or 64, and only the
- * ends when it is short. Labels stay about 13px apart, so they never touch.
- */
-function velocityMarks(height: number): number[] {
-  const step = [16, 32, 64].find((every) => (height * every) / 127 >= 13);
-  if (!step) {
-    return [127, 1];
-  }
-  const marks = [127];
-  for (let mark = Math.floor(126 / step) * step; mark >= step; mark -= step) {
-    marks.push(mark);
-  }
-  marks.push(1);
-  return marks;
-}
-/** The chances the scale labels, in percent: every 25 when the lane is tall enough, else every 50, else the ends. */
-function chanceMarks(height: number): number[] {
-  const step = [25, 50].find((every) => (height * every) / 100 >= 13);
-  return step
-    ? Array.from({ length: 100 / step + 1 }, (_, index) => 100 - index * step)
-    : [100, 0];
-}
 
 /** A velocity bar's deviation, from its top: up past it when positive, down into it when negative, as a share of the lane. */
 const DEVIATION_BAND = {
@@ -782,28 +762,21 @@ function PianoRollVelocityScale({
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "relative my-1.5 flex-1 text-[10px] text-muted-foreground tabular-nums leading-none",
-        className
-      )}
+      className={cn(pianoRollParts["piano-roll-velocity-scale"], className)}
       data-slot="piano-roll-velocity-scale"
       ref={ref}
       {...props}
     >
-      {(level === "chance" ? chanceMarks(height) : velocityMarks(height)).map(
-        (mark) => (
-          <span
-            className="absolute end-1.5 flex translate-y-1/2 items-center gap-1"
-            key={mark}
-            style={{
-              bottom: `${level === "chance" ? mark : (mark / 127) * 100}%`,
-            }}
-          >
-            {level === "chance" ? `${mark}%` : String(mark)}
-            <span className="h-px w-1 bg-muted-foreground" />
-          </span>
-        )
-      )}
+      {scaleMarks(level, height).map((mark) => (
+        <span
+          className={pianoRollParts["piano-roll-velocity-scale-mark"]}
+          key={mark.label}
+          style={{ bottom: `${mark.at}%` }}
+        >
+          {mark.label}
+          <span className={pianoRollParts["piano-roll-velocity-scale-tick"]} />
+        </span>
+      ))}
     </div>
   );
 }

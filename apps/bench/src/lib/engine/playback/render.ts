@@ -314,9 +314,9 @@ function renderStretchedClip(
     ? lookAheadShare(clip) * hop
     : Number.POSITIVE_INFINITY;
   const add = (out: number, l: number, r: number, gain: number) => {
-    outLeft[out] = outLeft[out] + l * gain;
+    outLeft[out] += l * gain;
     if (outRight) {
-      outRight[out] = outRight[out] + r * gain;
+      outRight[out] += r * gain;
     }
   };
   let grain = -1;
@@ -415,9 +415,9 @@ function renderClip(
       const index = at + frame - position;
       const gain = gainAt(clip, frame);
       const source = locate(read);
-      outLeft[index] = outLeft[index] + sample(left, source) * gain;
+      outLeft[index] += sample(left, source) * gain;
       if (outRight) {
-        outRight[index] = outRight[index] + sample(right, source) * gain;
+        outRight[index] += sample(right, source) * gain;
       }
     }
   }
@@ -466,9 +466,9 @@ function renderStreamedClip(
     if (!Number.isNaN(source)) {
       const index = at + frame - position;
       const gain = gainAt(clip, frame);
-      outLeft[index] = outLeft[index] + left(source) * gain;
+      outLeft[index] += left(source) * gain;
       if (outRight) {
-        outRight[index] = outRight[index] + right(source) * gain;
+        outRight[index] += right(source) * gain;
       }
     }
   }
@@ -635,7 +635,7 @@ export class TrackRenderer {
         continue;
       }
       for (let index = at; index < at + length; index += 1) {
-        buffer[index] = buffer[index] + scratch[index] * ramp(frame + index);
+        buffer[index] += scratch[index] * ramp(frame + index);
       }
     }
   }

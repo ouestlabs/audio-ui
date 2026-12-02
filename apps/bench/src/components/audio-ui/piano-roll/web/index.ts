@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/web";
 import { cn } from "@/lib/utils";
-import { type PianoRollState, pianoRoll } from "../core";
+import { type PianoRollState, pianoRoll, scaleMarks } from "../core";
 
 /*
  * What the piano roll wears in this framework: the same classes as `react.tsx`
@@ -48,6 +48,11 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-selection-span": "bg-primary/10",
   "piano-roll-velocity-resize-handle":
     "absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-within:bg-ring/50 data-resizing:bg-primary/30",
+  "piano-roll-velocity-scale":
+    "relative my-1.5 flex-1 text-[10px] text-muted-foreground tabular-nums leading-none",
+  "piano-roll-velocity-scale-mark":
+    "absolute end-1.5 flex translate-y-1/2 items-center gap-1",
+  "piano-roll-velocity-scale-tick": "h-px w-1 bg-muted-foreground",
   "piano-roll-velocity-lane":
     "bg-background touch-none select-none data-[mode=draw]:cursor-crosshair",
   "piano-roll-velocity":
@@ -227,8 +232,44 @@ function composeVelocity(
     "sticky bottom-0 z-30 mt-auto flex min-w-full border-t",
     "piano-roll-strip"
   );
-  strip.append(piece("div", KEYS_COLUMN), lanes);
+  const lead = piece("div", KEYS_COLUMN);
+  lead.append(velocityScale());
+  strip.append(lead, lanes);
   scroller.append(strip);
+}
+
+/** The scale beside the velocity lane: it labels more values as the lane grows taller, and is drawn again when the lane is resized. */
+function velocityScale() {
+  const scale = piece(
+    "div",
+    pianoRollParts["piano-roll-velocity-scale"],
+    "piano-roll-velocity-scale"
+  );
+  scale.setAttribute("aria-hidden", "true");
+  let frame = 0;
+  const draw = (height: number) => {
+    scale.replaceChildren(
+      ...scaleMarks("velocity", height).map((mark) => {
+        const label = piece(
+          "span",
+          pianoRollParts["piano-roll-velocity-scale-mark"]
+        );
+        label.style.bottom = `${mark.at}%`;
+        label.append(
+          mark.label,
+          piece("span", pianoRollParts["piano-roll-velocity-scale-tick"])
+        );
+        return label;
+      })
+    );
+  };
+  draw(0);
+  // Measured on the next frame, outside the layout pass that resized it.
+  new ResizeObserver(([entry]) => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => draw(entry?.contentRect.height ?? 0));
+  }).observe(scale);
+  return scale;
 }
 
 /** Makes, or takes away, the children of `parent` named `tag` so there is one for each key, in the order they came. */

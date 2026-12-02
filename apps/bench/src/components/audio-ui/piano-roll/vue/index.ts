@@ -1,8 +1,15 @@
 import { createParts } from "@ui-sdk/vue/primitive";
-import { defineComponent, h, ref, type VNodeChild } from "vue";
+import {
+  defineComponent,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  type VNodeChild,
+} from "vue";
 import { PianoPrimitive } from "@/components/audio-ui/piano/vue";
 import { cn } from "@/lib/utils";
-import { type Note, pianoRoll } from "../core";
+import { type Note, pianoRoll, scaleMarks } from "../core";
 
 /*
  * What the piano roll wears in Vue: the same classes as `react` and `web` give
@@ -50,6 +57,11 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-selection-span": "bg-primary/10",
   "piano-roll-velocity-resize-handle":
     "absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-within:bg-ring/50 data-resizing:bg-primary/30",
+  "piano-roll-velocity-scale":
+    "relative my-1.5 flex-1 text-[10px] text-muted-foreground tabular-nums leading-none",
+  "piano-roll-velocity-scale-mark":
+    "absolute end-1.5 flex translate-y-1/2 items-center gap-1",
+  "piano-roll-velocity-scale-tick": "h-px w-1 bg-muted-foreground",
   "piano-roll-velocity-lane":
     "bg-background touch-none select-none data-[mode=draw]:cursor-crosshair",
   "piano-roll-velocity":
@@ -89,6 +101,60 @@ const parts = createParts(pianoRoll, {
 /** How tall the velocity lane starts, how far a key moves it, and its bounds, in px. */
 const VELOCITY_HEIGHT = { default: 56, keyStep: 8, max: 240, min: 32 };
 
+/** The scale beside the velocity lane: it labels more values as the lane grows taller. */
+const VelocityScale = defineComponent(
+  (props: { level?: "chance" | "velocity" }) => {
+    const element = ref<HTMLElement | null>(null);
+    const height = ref(0);
+    let observer: ResizeObserver | undefined;
+    let frame = 0;
+    onMounted(() => {
+      if (!element.value) {
+        return;
+      }
+      // Measured on the next frame, outside the layout pass that resized it.
+      observer = new ResizeObserver(([entry]) => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          height.value = entry?.contentRect.height ?? 0;
+        });
+      });
+      observer.observe(element.value);
+    });
+    onBeforeUnmount(() => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    });
+    return () =>
+      h(
+        "div",
+        {
+          "aria-hidden": "true",
+          class: pianoRollParts["piano-roll-velocity-scale"],
+          "data-slot": "piano-roll-velocity-scale",
+          ref: element,
+        },
+        scaleMarks(props.level ?? "velocity", height.value).map((mark) =>
+          h(
+            "span",
+            {
+              class: pianoRollParts["piano-roll-velocity-scale-mark"],
+              key: mark.label,
+              style: { bottom: `${mark.at}%` },
+            },
+            [
+              mark.label,
+              h("span", {
+                class: pianoRollParts["piano-roll-velocity-scale-tick"],
+              }),
+            ]
+          )
+        )
+      );
+  },
+  { name: "PianoRollVelocityScale", props: ["level"] }
+);
+
 /** The strip under the grid: the velocity lane, with its resize handle and a bar for each note. */
 function velocityStrip(
   height: number,
@@ -101,7 +167,9 @@ function velocityStrip(
       "data-slot": "piano-roll-strip",
     },
     [
-      h("div", { class: KEYS_COLUMN }),
+      h("div", { class: KEYS_COLUMN }, [
+        h(VelocityScale, { level: "velocity" }),
+      ]),
       h("div", { class: "flex flex-1 flex-col" }, [
         h(
           parts.VelocityLane,

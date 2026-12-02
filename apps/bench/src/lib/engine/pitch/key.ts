@@ -27,7 +27,7 @@ export function detectKeys(
   for (const note of notes) {
     if (!note.muted && note.length > 0) {
       const at = ((Math.round(note.pitch) % 12) + 12) % 12;
-      chroma[at] = chroma[at] + note.length;
+      chroma[at] += note.length;
     }
   }
   // One pitch class alone, or none, correlates with nothing.
