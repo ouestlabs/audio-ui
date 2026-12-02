@@ -2,6 +2,7 @@
 
 import type { Stretch } from "./cues";
 import { lineChange, type WaveformGainPoint } from "./gain-line";
+import { describeLength, piecesLengthened, timeLengthened } from "./length";
 import { piecesWarped } from "./warp";
 
 /** The gain along a fade, over 0 to 1: the names are audio.js's. */
@@ -32,6 +33,9 @@ export const CURVE_WORDS: Record<WaveformFadeCurve, string> = {
 
 /** Which end of the selection a fade is at: `"in"` at its start, `"out"` at its end. */
 export type WaveformFadeEdge = "in" | "out";
+
+/** How a range's length changes from its end: `"trim"` cuts it back or puts silence after it, `"stretch"` keeps its pitch, `"speed"` changes it, as a tape's. */
+export type WaveformLengthMode = "speed" | "stretch" | "trim";
 
 /** A handle an edit is made from: the selection itself for `"move"`. */
 export type WaveformEditHandle = "fade-in" | "fade-out" | "gain" | "move";
@@ -74,6 +78,8 @@ export type WaveformEdit = {
    * stretch; where there is none, it goes to the start or the end of the sound.
    */
   | { from: number; pins: readonly number[]; to: number; type: "warp" }
+  /** The range ends at `to`, what follows it coming sooner or later: trimmed, stretched or sped. */
+  | { mode: WaveformLengthMode; to: number; type: "length" }
 );
 
 /** The levels a gain goes between, in decibels, and its step. */
@@ -220,6 +226,9 @@ export function selectedAfter(
   if (edit?.type === "move") {
     return [edit.to, edit.to + end - start];
   }
+  if (edit?.type === "length") {
+    return [start, Math.max(start, edit.to)];
+  }
   if (edit?.type !== "crossfade" || edit.edge === "out") {
     return [start, end];
   }
@@ -248,6 +257,9 @@ function timeMoved(
 export function timeAfter(time: number, edit: WaveformEdit | null) {
   if (edit?.type === "move") {
     return timeMoved(time, edit);
+  }
+  if (edit?.type === "length") {
+    return timeLengthened(time, edit);
   }
   if (edit?.type !== "crossfade") {
     return time;
@@ -369,6 +381,9 @@ export function piecesOf(
     if (edit.type === "warp") {
       return piecesWarped(edit, duration);
     }
+    if (edit.type === "length") {
+      return piecesLengthened(edit, duration);
+    }
     if (edit.type === "fade") {
       const gainAt = (share: number) =>
         CURVES[edit.curve](edit.edge === "in" ? share : 1 - share);
@@ -407,7 +422,8 @@ export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
   if (
     edit.type === "move" ||
     edit.type === "gain-line" ||
-    edit.type === "warp"
+    edit.type === "warp" ||
+    edit.type === "length"
   ) {
     return [];
   }
@@ -468,6 +484,9 @@ export function describeEdit(
   }
   if (edit.type === "move") {
     return `${describeWay(edit)} at ${seconds(edit.to)}`;
+  }
+  if (edit.type === "length") {
+    return describeLength(edit, seconds);
   }
   if (edit.type === "warp") {
     return `Cue to ${seconds(edit.to)}`;

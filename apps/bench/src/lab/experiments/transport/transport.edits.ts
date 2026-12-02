@@ -31,6 +31,21 @@ const warpOf = ({ from, pins, to }: Extract<WaveformEdit, { type: "warp" }>) =>
     .map((marker) => `[${marker.map(time).join(", ")}]`)
     .join(", ")}])`;
 
+/** A stretch made longer or shorter from its end: trimmed, or silence put after it; stretched, the pitch kept; or sped, the pitch following. */
+function lengthOf(
+  { mode, range: [start, end], to }: Extract<WaveformEdit, { type: "length" }>,
+  at: number,
+  length: number
+) {
+  if (mode === "trim") {
+    return to < end
+      ? `.remove({ at: ${time(to)}, d: ${time(end - to)}, xfade: ${SPLICE} })`
+      : `.insert(${time(to - end)}, { at: ${time(end)} })`;
+  }
+  const ratio = (to - start) / (end - start);
+  return `.${mode}(${time(mode === "speed" ? 1 / ratio : ratio)}, { at: ${at}, d: ${length} })`;
+}
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: WaveformEdit) {
   const at = time(edit.range[0]);
@@ -46,6 +61,9 @@ function callOf(edit: WaveformEdit) {
   }
   if (edit.type === "warp") {
     return warpOf(edit);
+  }
+  if (edit.type === "length") {
+    return lengthOf(edit, at, length);
   }
   if (edit.type === "move") {
     return moveOf(edit, at, length);
@@ -83,7 +101,11 @@ export function cuesWith(
         (cue) => Math.abs(cue - edit.from) > SAME_CUE
       );
       placed = [...others, edit.to];
-    } else if (edit.type === "move" || edit.type === "crossfade") {
+    } else if (
+      edit.type === "move" ||
+      edit.type === "crossfade" ||
+      edit.type === "length"
+    ) {
       placed = [];
     }
   }

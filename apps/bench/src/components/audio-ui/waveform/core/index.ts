@@ -57,6 +57,7 @@ import {
   type WaveformEditHandle,
   type WaveformFadeCurve,
   type WaveformFadeEdge,
+  type WaveformLengthMode,
   type WaveformMoveWay,
 } from "./edits";
 import {
@@ -77,6 +78,12 @@ import {
   type RangeEdge,
   type RangeValue,
 } from "./grid";
+import {
+  LENGTH_MODES,
+  LENGTH_WORDS,
+  lengthenedTo,
+  nextLengthMode,
+} from "./length";
 import {
   depthOf,
   describeLevels,
@@ -311,6 +318,7 @@ export type {
   WaveformEditHandle,
   WaveformFadeCurve,
   WaveformFadeEdge,
+  WaveformLengthMode,
   WaveformMoveWay,
 } from "./edits";
 export type { WaveformGainPoint } from "./gain-line";
@@ -378,6 +386,8 @@ export interface WaveformPrimitiveOptions {
   cues?: readonly number[];
   /** The curve of the fades at first, when the waveform holds it. @default "linear" */
   defaultFadeCurve?: WaveformFadeCurve;
+  /** How a range's length changes at first, when the waveform holds it. @default "stretch" */
+  defaultLengthMode?: WaveformLengthMode;
   /** The levels shown at first, when the waveform holds them. */
   defaultLevels?: WaveformLevels;
   /** The stretch shown at first, when the waveform holds it. */
@@ -400,6 +410,8 @@ export interface WaveformPrimitiveOptions {
   gainLine?: readonly WaveformGainPoint[];
   /** Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`. */
   largeStep?: number;
+  /** How a range's length changes, by Alt at its end. */
+  lengthMode?: WaveformLengthMode;
   /** The sample values at the bottom and the top of each row: under full scale a quiet sound is magnified, over it what clips is seen. @default [-1, 1] */
   levels?: WaveformLevels;
   /** How levels are written: decibels under full scale, or sample values. @default "db" */
@@ -413,6 +425,11 @@ export interface WaveformPrimitiveOptions {
   /** Another curve for the fades, by a click on a corner. */
   onFadeCurveChange?: (
     curve: WaveformFadeCurve,
+    details: ChangeDetails
+  ) => void;
+  /** Another way of changing a range's length, by an Alt-click at its end. */
+  onLengthModeChange?: (
+    mode: WaveformLengthMode,
     details: ChangeDetails
   ) => void;
   /** The levels shown moved: by the wheel, a drag, a pinch or a key on their axis. */
@@ -532,7 +549,7 @@ export interface WaveformState {
   edit: WaveformEdit | null;
   editable: boolean;
   /** The handle an edit is being made from, by a drag or the keys. */
-  editing: WaveformEditHandle | "cue" | "gain-line" | null;
+  editing: WaveformEditHandle | "cue" | "gain-line" | "length" | null;
   fadeCurve: WaveformFadeCurve;
   /** The gain line of the samples; `null` with none. */
   gainLine: readonly WaveformGainPoint[] | null;
@@ -543,6 +560,8 @@ export interface WaveformState {
   /** What a drag from under the pointer carries: what is selected, or a copy of it; `null` off it. */
   grab: "copy" | "move" | null;
   largeStep: number;
+  /** How a range's length changes, by Alt at its end. */
+  lengthMode: WaveformLengthMode;
   /** The sample values at the bottom and the top of each row. */
   levels: WaveformLevels;
   levelUnit: WaveformLevelUnit;
@@ -715,6 +734,8 @@ export interface WaveformApi {
   keyDown: (event: KeyboardEvent) => boolean;
   /** The pointer left the surface: the hover goes. */
   leave: () => void;
+  /** The focus left the end of the selection: a length not asked yet is dropped. */
+  leaveEdge: () => void;
   /** Handles a key on the level ruler's input. Returns whether it moved the levels. */
   levelKey: (event: KeyboardEvent) => boolean;
   /** Starts a drag, or a pinch, of the levels from a row of their ruler. */
@@ -759,6 +780,8 @@ export interface WaveformApi {
   ) => RegionHandle;
   /** Takes a point off the gain line, by its time. */
   removeGainPoint: (time: number) => boolean;
+  /** Asks the engine to make the selection `length` long from its start, what follows it coming sooner or later: trimmed (back, or with silence after it), stretched with its pitch kept, or sped with its pitch changed. */
+  resize: (length: number, mode?: WaveformLengthMode) => boolean;
   /** Handles a key on the scrollbar's input. Returns whether it scrolled. */
   scrollKey: (event: KeyboardEvent) => boolean;
   /** Brings a level to the middle of each row. */
@@ -781,6 +804,12 @@ export interface WaveformApi {
   ) => boolean;
   /** Asks the engine for a gain line, as `[time, decibels]` points; none takes it away. */
   setGainLine: (points: readonly WaveformGainPoint[]) => boolean;
+  /** Sets how a range's length changes from its end. */
+  setLengthMode: (
+    mode: WaveformLengthMode,
+    reason?: string,
+    event?: Event
+  ) => boolean;
   /** Shows levels, `[low, high]` in sample values: a little of them magnifies a quiet sound, more than full scale shows what clips. */
   setLevels: (levels: WaveformLevels) => boolean;
   /** Shows a stretch of the audio: zooms and scrolls to it. */
@@ -1233,7 +1262,7 @@ function restText(
 /** What an edit's handle says, its own words for one being made. */
 function handleText(
   state: WaveformState,
-  handle: WaveformEditHandle | "cue",
+  handle: WaveformEditHandle | "cue" | "length",
   describe?: DescribeEdit
 ) {
   const edit = state.editing === handle ? state.edit : null;
@@ -1242,6 +1271,9 @@ function handleText(
   }
   if (handle === "cue") {
     return edit ? editText(edit) : "Cue";
+  }
+  if (handle === "length") {
+    return edit ? editText(edit) : LENGTH_WORDS[state.lengthMode];
   }
   return edit
     ? editText(edit)
@@ -1691,12 +1723,15 @@ function drawRamps(el: HTMLElement, state: WaveformState, edit: WaveformEdit) {
 /** The time the words of an edit are written at: its handle's, or the middle of what its level changes. `null` with nothing to write. */
 function labelledAt(
   state: WaveformState,
-  handle: WaveformEditHandle | "cue" | null
+  handle: WaveformEditHandle | "cue" | "length" | null
 ) {
   if (handle === "cue") {
     return cueShown(state);
   }
   const held = selectionShown(state);
+  if (handle === "length") {
+    return held?.[1] ?? null;
+  }
   if (!(handle && held && state.editable)) {
     return null;
   }
@@ -1746,7 +1781,7 @@ function followEdit(
       ...(editing && edit ? drawRamps(el, state, edit) : []),
       label
     );
-    if (handle === "move" || handle === "cue") {
+    if (handle === "move" || handle === "cue" || handle === "length") {
       // Clear of the edge's line: after it, or before it with no room left in the window.
       const edge = share * el.clientWidth;
       const after = edge + LABEL_GAP;
@@ -2089,6 +2124,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "putGainPoint",
       "removeGainPoint",
       "moveCue",
+      "resize",
+      "setLengthMode",
       "setFadeCurve",
       "selectFragment",
       "selectPhrase",
@@ -3990,6 +4027,124 @@ export const waveform: WaveformPrimitive = definePrimitive({
         },
       });
     };
+    const setLengthMode = (
+      mode: WaveformLengthMode,
+      reason = "imperative",
+      event?: Event
+    ) => {
+      if (!LENGTH_MODES.includes(mode)) {
+        throw new Error(
+          `No length mode "${mode}". Modes: ${LENGTH_MODES.join(", ")}.`
+        );
+      }
+      return (
+        mode !== state().lengthMode &&
+        changeKey("lengthMode", mode, detailsOf(reason, event))
+      );
+    };
+    /** Draws the selection ending at `to`, before the engine hears of it. */
+    const draftLength = (to: number) => {
+      const held = selectionOf(state());
+      if (!held) {
+        return;
+      }
+      draftedOn = held;
+      const edit = lengthenedTo(held, to, state().lengthMode, trackNow());
+      set({ edit, editing: "length" });
+    };
+    /** Where the end is drawn: where the length being made takes it, or where it is. */
+    const lengthEnd = () => {
+      const { edit } = state();
+      return edit?.type === "length"
+        ? edit.to
+        : (selectionOf(state())?.[1] ?? 0);
+    };
+    /** The next way of changing the length, for the one being made too. */
+    const takeNextLength = (reason: string, event: Event) => {
+      const to = lengthEnd();
+      if (
+        setLengthMode(nextLengthMode(state().lengthMode), reason, event) &&
+        state().editing === "length"
+      ) {
+        draftLength(to);
+      }
+    };
+    /** Where the pointer is in time, past the window too: a length may go past the end of the sound. */
+    const timeAt = (element: Element, clientX: number) => {
+      const rect = element.getBoundingClientRect();
+      return atShare(state(), (clientX - rect.left) / Math.max(rect.width, 1));
+    };
+    /**
+     * An Alt press at the end of a range: a drag changes its length, trimmed,
+     * stretched or sped, and a click takes the next way.
+     */
+    const pressLength = (
+      event: PointerEvent,
+      handle: HTMLElement,
+      surface: HTMLElement,
+      held: Stretch
+    ) => {
+      if (!pulls.accepts(event, () => dropEdit())) {
+        return;
+      }
+      set({ tolerance: reach() });
+      const at = timeAt(surface, event.clientX);
+      const go = followDrag({ at, fine: modHeld(event), to: held[1] }, snapped);
+      let moved = false;
+      pulls.start(handle, event, true, {
+        onEnd: (end, _data, canceled) => {
+          if (canceled) {
+            dropEdit();
+          } else if (moved) {
+            settleEdit("drag", end);
+          } else {
+            takeNextLength("press", end);
+          }
+        },
+        onMove: (move) => {
+          if (!moved && Math.abs(move.clientX - event.clientX) < CLICK_SLOP) {
+            return;
+          }
+          if (!moved) {
+            moved = true;
+            set({ dragging: true });
+          }
+          draftLength(go(timeAt(surface, move.clientX), modHeld(move)));
+          heldAt = lengthEnd();
+          light(heldAt);
+          look();
+        },
+      });
+    };
+    /** The keys at the end of the selection: Alt and the arrows draw its length, Alt and Space take the next way, Enter asks it. Returns whether they took the key. */
+    const lengthKey = (event: KeyboardEvent) => {
+      const { editable, editing, largeStep, step } = state();
+      if (!editable) {
+        return false;
+      }
+      if (editing === "length" && keyed(event, waveformShortcuts.clear)) {
+        dropEdit();
+        announce("Edit dropped");
+        return true;
+      }
+      if (editing === "length" && event.key === "Enter") {
+        settleEdit("keyboard", event);
+        return true;
+      }
+      if (!event.altKey) {
+        return false;
+      }
+      if (event.key === " ") {
+        takeNextLength("keyboard", event);
+        return true;
+      }
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (by === undefined) {
+        return false;
+      }
+      draftLength(lengthEnd() + by * (event.shiftKey ? largeStep : step));
+      return true;
+    };
     /** The next way of moving, for the move being made too. */
     const takeNextWay = () => {
       const at = editAt(state(), "move");
@@ -4329,6 +4484,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return;
       }
       const edge = handle.dataset.spanEdge === "start" ? "start" : "end";
+      if (edge === "end" && event.altKey && state().editable) {
+        pressLength(event, handle, surface, held);
+        return;
+      }
       const [from, stays] = edge === "start" ? held : [held[1], held[0]];
       const at = valueAt(surface, event.clientX);
       const fine = modHeld(event);
@@ -4406,6 +4565,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (!held || inert()) {
           return false;
         }
+        if (edge === "end" && lengthKey(event)) {
+          return true;
+        }
         const at = edge === "start" ? held[0] : held[1];
         const { largeStep, step } = state();
         const stride = event.shiftKey ? largeStep : step;
@@ -4473,6 +4635,43 @@ export const waveform: WaveformPrimitive = definePrimitive({
           set({ pointed: on ? handle : null });
           look();
         }
+      },
+      leaveEdge: () => {
+        if (state().editing === "length" && !pulls.active()) {
+          dropEdit();
+        }
+      },
+      resize: (length: number, mode?: WaveformLengthMode) => {
+        const range = editedStretch();
+        const way = mode ?? state().lengthMode;
+        if (!(Number.isFinite(length) && length >= 0)) {
+          throw new Error("A length is in seconds, 0 or more.");
+        }
+        if (!LENGTH_MODES.includes(way)) {
+          throw new Error(
+            `No length mode "${way}". Modes: ${LENGTH_MODES.join(", ")}.`
+          );
+        }
+        const to = range[0] + length;
+        const edit = lengthenedTo(range, to, way, trackNow());
+        if (!edit) {
+          throw new Error("The selection is that long already.");
+        }
+        if (Math.abs(edit.to - to) > 1e-9) {
+          const [start, end] = range;
+          throw new Error(
+            `A ${way} goes from ${formatTime((end - start) / 4, 0.01)} to ${formatTime((end - start) * 4, 0.01)} long.`
+          );
+        }
+        return !inert() && askEdit(edit, "imperative");
+      },
+      setLengthMode: (
+        mode: WaveformLengthMode,
+        reason?: string,
+        event?: Event
+      ) => {
+        need("editable");
+        return setLengthMode(mode, reason, event);
       },
       cueKey,
       moveCue: (from: number, to: number) => {
@@ -5015,17 +5214,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "aim",
     "edit",
     "fadeCurve",
+    "lengthMode",
   ],
   live: ["viewport", "levelView"],
   name: "waveform",
   options: {
     defaultFadeCurve: "string",
+    defaultLengthMode: "string",
     defaultTrack: "string",
     defaultValue: "number",
     disabled: "boolean",
     duration: "number",
     editable: "boolean",
     fadeCurve: "string",
+    lengthMode: "string",
     gainLine: "value",
     largeStep: "number",
     levels: "value",
@@ -5041,6 +5243,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     defaultSelections: "value",
     onEdit: "callback",
     onFadeCurveChange: "callback",
+    onLengthModeChange: "callback",
     onScrub: "callback",
     pauses: "value",
     selectable: "boolean",
@@ -5179,6 +5382,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
               current,
               state.duration
             ),
+            "aria-keyshortcuts":
+              edge === "end" && state.editable
+                ? "Alt+ArrowLeft Alt+ArrowRight Alt+Space Enter"
+                : undefined,
             disabled: state.disabled ? "" : undefined,
             max: String(edge === "start" ? end : state.duration),
             min: String(edge === "start" ? 0 : start),
@@ -5189,6 +5396,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           };
         },
         on: {
+          blur: (_event, { api }) => api.leaveEdge(),
           change: (event, { api, el }) =>
             api.typeEdge(edge, Number((el as HTMLInputElement).value), event),
           keydown: (event, { api }) => {
@@ -6202,6 +6410,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     edit: null,
     editing: null,
     fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
+    lengthMode: options.lengthMode ?? options.defaultLengthMode ?? "stretch",
     gainLine: options.gainLine ?? null,
     cue: null,
     cueUnder: null,
@@ -6235,6 +6444,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...(options.fadeCurve === undefined
       ? {}
       : { fadeCurve: options.fadeCurve }),
+    ...(options.lengthMode === undefined
+      ? {}
+      : { lengthMode: options.lengthMode }),
     ...(options.levels === undefined
       ? {}
       : { levels: shownLevels(options.levels) }),

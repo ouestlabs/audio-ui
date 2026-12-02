@@ -112,3 +112,16 @@ it("writes a cue moved as markers, and finds it where it was put", () => {
   };
   expect(cuesWith([1], [...twice, taken], null)).toEqual([1]);
 });
+
+it("writes a length as what audio.js has for each way", () => {
+  const length = (mode: "speed" | "stretch" | "trim", to: number) =>
+    edited(
+      "",
+      [{ mode, range: [1, 3], to, track: null, type: "length" }],
+      null
+    );
+  expect(length("trim", 2)).toBe(".remove({ at: 2, d: 1, xfade: 0.01 })");
+  expect(length("trim", 4)).toBe(".insert(1, { at: 3 })");
+  expect(length("stretch", 4)).toBe(".stretch(1.5, { at: 1, d: 2 })");
+  expect(length("speed", 5)).toBe(".speed(0.5, { at: 1, d: 2 })");
+});

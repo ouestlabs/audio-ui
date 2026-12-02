@@ -52,7 +52,7 @@ tested without a browser.
   - Shift, the edges, the measure and the keys act on the active one. A press on another's edge or line takes it, and makes it the active one (`others`).
   - A plain press, or Escape, leaves one: Escape lets the others go first, then the one left. `mod+D` adds the next stretch like the one selected, so the keyboard adds too.
   - An agent has `addCaret`, `addSelection`, `addNext` and `setSelections`, and reads `selections`.
-- Alt at a range's end: its length (trimmed, stretched, sped), with the edits of phase 5.
+- Alt at a range's end: its length (trimmed, stretched, sped), done with the edits of phase 5.
 - Ctrl or Cmd (the platform's `mod`) aims and measures (done):
   - Over the sound or its ruler, the pointer's time is read on its line (`hover`). With `mod` held, pressed over a still pointer too, every cue shows (`cues`), the one a press takes lights (`snap`) and is the time read, and the distance to the selection, or the caret with none, is drawn with its length (`measure`): to the nearer edge, or to both from inside.
   - A drag goes a quarter as far and onto nothing, the cues staying shown: a selection drawn, its edges, the caret's line, a Shift sum, the ruler, a region. Pressed or let go on the way, it turns from where the drag is, with no jump.
@@ -115,7 +115,14 @@ tested without a browser.
   - `onEdit` says `{ type: "warp", from, to, pins }` with its `range` and its `track`: `pins` are the cues that stay. An agent has `moveCue(from, to)`, and finds the cues with `aim`.
   - The transport's page writes it as `warp([[pin, pin], [from, to], [pin, pin]])`, the pitch kept, and holds the cue where it was put when it is not found there again.
   - Not yet: a cue added or taken off by hand, and the sound heard while one is dragged.
-- The length of a range, by Alt at its end: trimmed, stretched, sped.
+- A range's length (done), with `editable`: Alt at its end, any range's, and a drag makes it longer or shorter from there, what follows coming sooner or later (`core/length.ts`).
+  - `lengthMode` (`defaultLengthMode`, `onLengthModeChange`) says how: `stretch`, the pitch kept; `speed`, the pitch following, as a tape's; `trim`, cut back, or silence put after it. Only clicked, Alt at the end takes the next.
+  - A stretch or a speed goes from a quarter of the length to four times it, a trim no further back than its start. The end goes onto the cues, finely with `mod`, and past the end of the sound.
+  - It is drawn as it is made, the range in its new length and what follows moved, with its words (`Stretch ×1.50, 0:30.00`, `Trim 0:00.45`, `Silence 0:00.64`), and is selected in its new length once asked.
+  - From the keys, on the end's input: Alt and Left or Right draw it by a step (Shift a large one), Alt and Space take the next way, Enter asks it, Escape or the focus leaving drops it.
+  - `onEdit` says `{ type: "length", mode, to }` with its `range` and its `track`: `to` is where it ends. An agent has `resize(length, mode)` and `setLengthMode(mode)`, and reads `lengthMode`.
+  - The transport's page writes it as audio.js's `stretch(factor)`, `speed(rate)`, `remove` or `insert` of silence.
+  - Not yet: the sound heard while it is dragged, and the window scrolling with a drag past its edge.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 ### Not here
