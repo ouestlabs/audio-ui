@@ -5,13 +5,21 @@ import { Timeline } from ".";
 
 const agent = createAgent();
 
+let refuse = false;
 const moves: { source?: string; value: number }[] = [];
-const record = (value: number, details: { source?: string }) => {
+const record = (
+  value: number,
+  details: { cancel: () => void; source?: string }
+) => {
   moves.push({ source: details.source, value });
+  if (refuse) {
+    details.cancel();
+  }
 };
 
 afterEach(() => {
   cleanup();
+  refuse = false;
   moves.length = 0;
 });
 
@@ -20,10 +28,11 @@ const arrangement = () =>
     .snapshot()
     .find((entry) => entry.offPage !== true && entry.label === "Arrangement");
 
-function Arrangement() {
+function Arrangement({ disabled }: { disabled?: boolean }) {
   return (
     <Timeline.Root
       aria-label="Arrangement"
+      disabled={disabled}
       duration={16}
       onPositionChange={record}
     >
@@ -50,8 +59,7 @@ describe("the timeline, as an agent sees it", () => {
     }
   });
 
-  // The primitive lists `setPosition` for the agent, but its api has no such method (the controller has `seek`), so the bridge offers nothing.
-  it.failing("moves the playhead, and the app sees it as the agent's", async () => {
+  it("moves the playhead, and the app sees it as the agent's", async () => {
     render(<Arrangement />);
     let result: Awaited<ReturnType<typeof agent.act>> | undefined;
     await act(async () => {
@@ -61,5 +69,39 @@ describe("the timeline, as an agent sees it", () => {
     });
     expect(result?.ok, result?.error?.message).toBe(true);
     expect(moves).toStrictEqual([{ source: "agent", value: 8 }]);
+  });
+
+  it("holds a position past the end on the end", async () => {
+    render(<Arrangement />);
+    await act(async () => {
+      await agent.act({
+        steps: [{ action: "setPosition", args: [99], ref: "Arrangement" }],
+      });
+    });
+    expect(arrangement()?.position).toBe(16);
+  });
+
+  it("brings the app's refusal back, and keeps the position", async () => {
+    refuse = true;
+    render(<Arrangement />);
+    let result: Awaited<ReturnType<typeof agent.act>> | undefined;
+    await act(async () => {
+      result = await agent.act({
+        steps: [{ action: "setPosition", args: [8], ref: "Arrangement" }],
+      });
+    });
+    expect(result?.ok).toBe(false);
+    expect(arrangement()?.position).toBe(0);
+  });
+
+  it("is not moved while disabled", async () => {
+    render(<Arrangement disabled />);
+    await act(async () => {
+      await agent.act({
+        steps: [{ action: "setPosition", args: [8], ref: "Arrangement" }],
+      });
+    });
+    expect(arrangement()?.position).toBe(0);
+    expect(moves).toStrictEqual([]);
   });
 });

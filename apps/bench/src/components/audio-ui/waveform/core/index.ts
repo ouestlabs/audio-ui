@@ -388,6 +388,8 @@ export interface WaveformApi {
     /** Whether `props` are the region part's own, which hold what the region is given. */
     owner?: boolean
   ) => RegionHandle;
+  /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
+  setValue: (value: number, event?: Event) => void;
   /** Sets the position from an input, reporting an `"input-change"` change and commit. */
   typeAt: (value: number, event: Event) => void;
 }
@@ -1013,6 +1015,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
           }
         }
         return record.handle;
+      },
+      setValue: (value: number, event?: Event) => {
+        if (!inert()) {
+          setAtOnce(
+            toDuration(value),
+            "input-change",
+            event ?? new Event("change")
+          );
+        }
       },
       typeAt: (value: number, event: Event) => {
         if (!inert()) {

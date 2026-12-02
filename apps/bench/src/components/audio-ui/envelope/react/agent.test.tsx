@@ -67,8 +67,7 @@ describe("the envelope, as an agent sees it", () => {
     expect(count()).toBe(5);
   });
 
-  // The action is offered, but it reads `event.metaKey` of an event an agent has none of.
-  it.failing("adds a point at a place on the graph", async () => {
+  it("adds a point at a place on the graph, as the agent's change", async () => {
     render(<Envelope aria-label="Amp" onValueChange={record as never} />);
     let result: Awaited<ReturnType<typeof run>> | undefined;
     await act(async () => {
@@ -76,5 +75,8 @@ describe("the envelope, as an agent sees it", () => {
     });
     expect(result?.ok, result?.error?.message).toBe(true);
     expect(count()).toBe(6);
+    expect(changes).toStrictEqual([
+      { count: 6, reason: "add", source: "agent" },
+    ]);
   });
 });

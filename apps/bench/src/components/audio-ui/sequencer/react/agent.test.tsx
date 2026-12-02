@@ -56,8 +56,11 @@ describe("the sequencer, as an agent sees it", () => {
       component: "sequencer",
       value: pattern,
     });
-    expect(steps()?.actions).toContain("toggleCell");
-    expect(steps()?.actions).toContain("setVelocity");
+    expect(steps()?.actions).toStrictEqual([
+      "clearRange",
+      "setVelocity",
+      "toggleCell",
+    ]);
   });
 
   it("turns a step on, and the app sees it as the agent's", async () => {

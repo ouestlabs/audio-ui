@@ -359,7 +359,7 @@ const segmentState = (state: EnvelopeState, index: number): SegmentState => {
 /** What an envelope's `api` gives an adapter. */
 export interface EnvelopeApi {
   /** Adds a point at `at`, 0 to 1 of the graph, snapped unless Cmd or Ctrl is held, and moves the tab stop to it; blocked at `maxPoints`. */
-  addPoint: (at: { x: number; y: number }, event: MouseEvent) => void;
+  addPoint: (at: { x: number; y: number }, event?: MouseEvent) => void;
   focusPoint: (index: number) => void;
   focusSegment: (index: number) => void;
   /** Which key a `"key"` prop is keyed by. */
@@ -527,6 +527,7 @@ const stateOf = (options: EnvelopePrimitiveOptions) => ({
 });
 
 export const envelope: EnvelopePrimitive = definePrimitive({
+  agent: { actions: ["addPoint", "removePoint"] },
   api: (context) => {
     const { commit, report, state } = createReporter(context, displayed);
     const set = (next: Partial<EnvelopeState>) =>
@@ -710,7 +711,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     };
 
     return {
-      addPoint: (at: { x: number; y: number }, event: MouseEvent) => {
+      addPoint: (at: { x: number; y: number }, event?: MouseEvent) => {
         const current = state();
         if (current.disabled) {
           return;
@@ -720,12 +721,12 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           signal("add", { isAddBlocked: true });
           return;
         }
-        const free = event.metaKey || event.ctrlKey;
+        const free = event?.metaKey || event?.ctrlKey;
         const { index, value } = insertPoint(
           base,
           free ? at : snapPoint(at, current.snap)
         );
-        if (settle(value, "add", event, index)) {
+        if (settle(value, "add", event ?? new Event("add"), index)) {
           focusPoint(index);
         }
       },

@@ -407,6 +407,7 @@ const optionsState = (options: SequencerPrimitiveOptions) => ({
 });
 
 export const sequencer: SequencerPrimitive = definePrimitive({
+  agent: { actions: ["clearRange", "setVelocity", "toggleCell"] },
   api: (context) => {
     const change = createChange(context);
     const state = () => context.store.get() as SequencerState;

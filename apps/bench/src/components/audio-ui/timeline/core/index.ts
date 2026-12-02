@@ -298,6 +298,8 @@ export interface TimelineApi extends ClipApi, NavigatorApi, RangeApi {
   scrollerTo: { current: ((left: number) => void) | null };
   /** What a selection reports to the app, for a gesture that makes one. */
   selecting: () => TimelineSelectionHandlers;
+  /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
+  setPosition: (value: number, event?: Event) => void;
   trackFor: (
     props: TrackProps,
     /** Whether `props` are the track part's own, which hold what the track is given. */
@@ -564,6 +566,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
       anchor,
       controller,
       selecting,
+      setPosition: (value: number, event?: Event) =>
+        controller.typeAt(value, event ?? new Event("change")),
       internal: { keyOf: (value: unknown) => String(value) },
       lanes: new Set<HTMLElement>(),
       latest: () => context.store.get().frame,

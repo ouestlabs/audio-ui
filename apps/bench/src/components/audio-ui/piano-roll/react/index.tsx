@@ -413,7 +413,6 @@ function PianoRollKeys({
 }: PianoRollKeysProps) {
   return (
     <PianoRollPrimitive.Keys
-      aria-label="Keys"
       className={cn(
         pianoRollParts["piano-roll-keys"],
         pianoRollVariants({ size }),
@@ -426,6 +425,7 @@ function PianoRollKeys({
       {({ active, keyOff, keyOn, pitches }) => (
         <PianoPrimitive.Root
           activeNotes={active}
+          aria-label={props["aria-label"] ?? "Keys"}
           layout="even"
           onNoteOff={keyOff}
           onNoteOn={keyOn}

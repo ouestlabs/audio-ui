@@ -14,13 +14,21 @@ const agent = createAgent();
 
 const notes = [{ id: "a", length: 1, pitch: 60, start: 0 }];
 
+let refuse = false;
 const changes: { source?: string; count: number }[] = [];
-const record = (value: unknown[], details: { source?: string }) => {
+const record = (
+  value: unknown[],
+  details: { cancel: () => void; source?: string }
+) => {
   changes.push({ count: value.length, source: details.source });
+  if (refuse) {
+    details.cancel();
+  }
 };
 
 afterEach(() => {
   cleanup();
+  refuse = false;
   changes.length = 0;
 });
 
@@ -28,6 +36,9 @@ const melody = () =>
   agent
     .snapshot()
     .find((entry) => entry.offPage !== true && entry.label === "Melody");
+
+const valueOf = () =>
+  (melody()?.value ?? []) as { length: number; pitch: number; start: number }[];
 
 function Melody() {
   return (
@@ -57,8 +68,7 @@ describe("the piano roll, as an agent sees it", () => {
     });
   });
 
-  // The keys beside the roll are a piano with no name of its own.
-  it.failing("names every entry it adds to the page", () => {
+  it("names every entry it adds to the page", () => {
     render(<Melody />);
     for (const entry of agent
       .snapshot()
@@ -67,8 +77,7 @@ describe("the piano roll, as an agent sees it", () => {
     }
   });
 
-  // The primitive lists `setValue` for the agent, but its api has no such method, so the bridge offers nothing.
-  it.failing("replaces the notes, and the app sees it as the agent's", async () => {
+  it("replaces the notes, and the app sees it as the agent's", async () => {
     render(<Melody />);
     let result: Awaited<ReturnType<typeof agent.act>> | undefined;
     await act(async () => {
@@ -84,5 +93,38 @@ describe("the piano roll, as an agent sees it", () => {
     });
     expect(result?.ok, result?.error?.message).toBe(true);
     expect(changes).toStrictEqual([{ count: 2, source: "agent" }]);
+    expect(valueOf()).toHaveLength(2);
+  });
+
+  it("keeps the notes it is given on the roll", async () => {
+    render(<Melody />);
+    await act(async () => {
+      await agent.act({
+        steps: [
+          {
+            action: "setValue",
+            args: [[{ id: "z", length: 99, pitch: 200, start: 50 }]],
+            ref: "Melody",
+          },
+        ],
+      });
+    });
+    const [note] = valueOf();
+    expect(note?.pitch).toBe(72);
+    expect(note?.start).toBeGreaterThanOrEqual(0);
+    expect((note?.start ?? 0) + (note?.length ?? 0)).toBeLessThanOrEqual(8);
+  });
+
+  it("brings the app's refusal back, and keeps the notes", async () => {
+    refuse = true;
+    render(<Melody />);
+    let result: Awaited<ReturnType<typeof agent.act>> | undefined;
+    await act(async () => {
+      result = await agent.act({
+        steps: [{ action: "setValue", args: [[]], ref: "Melody" }],
+      });
+    });
+    expect(result?.ok).toBe(false);
+    expect(melody()?.value).toStrictEqual(notes);
   });
 });

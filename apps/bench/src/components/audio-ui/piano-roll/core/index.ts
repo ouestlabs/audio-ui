@@ -272,6 +272,8 @@ export interface PianoRollApi {
   noteEls: Map<string, HTMLElement>;
   /** Gives the focus to what a gesture asked for, once it is mounted. */
   settleFocus: () => void;
+  /** Replaces the notes as typed, or as an agent sets them: reports an `"input-change"` change and commit. */
+  setValue: (value: readonly Note[], event?: Event) => void;
 }
 
 type Slot<Props, Public = PianoRollPublicState> = SlotDefinition<
@@ -532,6 +534,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       frozen: { ids: null as NoteId[] | null },
       noteEls,
       settleFocus,
+      setValue: (value: readonly Note[], event?: Event) =>
+        controller.setValue(value, event),
     };
   },
   controlled: ["value", "selection"],

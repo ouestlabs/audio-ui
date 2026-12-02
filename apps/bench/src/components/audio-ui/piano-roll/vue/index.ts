@@ -143,7 +143,6 @@ export const PianoRoll = defineComponent(
                   h(
                     parts.Keys,
                     {
-                      "aria-label": "Keys",
                       class: cn(pianoRollParts["piano-roll-keys"], ROW_ROOM),
                       "data-slot": "piano-roll-keys",
                     },
@@ -162,6 +161,7 @@ export const PianoRoll = defineComponent(
                           PianoPrimitive.Root,
                           {
                             activeNotes: state.active,
+                            "aria-label": "Keys",
                             layout: "even",
                             onNoteOff: state.keyOff,
                             onNoteOn: state.keyOn,

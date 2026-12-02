@@ -97,6 +97,7 @@ export type PianoRollEdit =
   | "quantize"
   | "remove"
   | "resize"
+  | "set"
   | "stretch"
   | "velocity";
 
@@ -293,6 +294,8 @@ export interface PianoRollController {
   /** Stops the pitch a key moved a note to, once the key is released. */
   releaseKey: (event: Event) => void;
   setOptions: (options: PianoRollOptions) => void;
+  /** Replaces the notes as typed, or as an agent sets them, each kept on the roll: reports an `"input-change"` change and commit. */
+  setValue: (notes: readonly Note[], event?: Event) => void;
   /** Sets a velocity, or a chance with `level` "chance", from an input, reporting an `"input-change"` change and commit. */
   setVelocity: (
     id: NoteId,
@@ -1632,6 +1635,29 @@ export function createPianoRollController(
     nudgeLevel(id, level, value - current, "input-change", event);
   };
 
+  const setValue: PianoRollController["setValue"] = (notes, event) => {
+    if (options.disabled) {
+      return;
+    }
+    const limits = bounds();
+    const next = notes.map((note) => sanitizeNote(note, limits));
+    const at = event ?? new Event("change");
+    if (
+      !change(next, {
+        edit: "set",
+        event: at,
+        reason: "input-change",
+      } as PianoRollChangeEventDetails)
+    ) {
+      return;
+    }
+    commit(next, {
+      edit: "set",
+      event: at,
+      reason: "input-change",
+    } as PianoRollCommitEventDetails);
+  };
+
   // ---- painting a lane
 
   /** Sets the bars in the grid cell under the pointer to its height. */
@@ -1931,6 +1957,7 @@ export function createPianoRollController(
     setOptions: (next) => {
       options = next;
     },
+    setValue,
     setVelocity,
     shortcut,
     subscribe: (listener) => {

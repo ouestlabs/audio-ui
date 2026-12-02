@@ -408,6 +408,8 @@ interface WritableSource<Value> extends PlotSource<Value> {
 export interface PlotApi {
   /** The latest value under the pointer, for a cursor readout. */
   cursor: WritableSource<PlotPoint | null>;
+  /** The names of the handles on the plot, in the order they were drawn. */
+  handles: () => string[];
   /** What the handle named in `props` shows, with the latest props and axes. */
   handleView: (
     state: PlotState,
@@ -422,9 +424,11 @@ export interface PlotApi {
   /** Starts a drag of a handle from where it is (Shift makes it four times finer); an Alt press resets it. */
   press: (name: string, event: PointerEvent, element: HTMLElement) => void;
   /** Returns a handle to its default value, reporting a `"reset"` change and commit. */
-  reset: (name: string, event: Event) => void;
+  reset: (name: string, event?: Event) => void;
   /** The plot's element and what forgets its box, once it binds. */
   root: { el: HTMLElement | undefined; forget: () => void };
+  /** Moves a handle to a point, as typed or as an agent sets it: a coordinate along an axis it does not move along is ignored. Reports an `"input-change"` change and commit. */
+  setValue: (name: string, x: number, y: number, event?: Event) => void;
   /** Moves a handle along one axis to a position, 0 to 1, from an input. */
   typeAt: (
     name: string,
@@ -745,6 +749,11 @@ interface HandleRecord {
 }
 
 export const plot: PlotPrimitive = definePrimitive({
+  agent: {
+    actions: ["reset", "setValue"],
+    items: (api: PlotApi) =>
+      api.handles().map((handle) => ({ label: handle, value: handle })),
+  },
   api: (context) => {
     const state = () => context.store.get() as PlotState;
     const records = new Map<string, HandleRecord>();
@@ -906,6 +915,7 @@ export const plot: PlotPrimitive = definePrimitive({
 
     return {
       cursor: createWritable<PlotPoint | null>(null),
+      handles: () => [...records.keys()],
       handleView: (now: PlotState, props: HandleProps | HandleInputProps) => {
         const record = recordOf(props);
         const value = held(record);
@@ -1012,8 +1022,29 @@ export const plot: PlotPrimitive = definePrimitive({
           },
         });
       },
-      reset: (name: string, event: Event) => reset(byName(name), event),
+      reset: (name: string, event?: Event) =>
+        reset(byName(name), event ?? new Event("reset")),
       root,
+      setValue: (name: string, x: number, y: number, event?: Event) => {
+        const record = byName(name);
+        if (disabledOf(record)) {
+          return;
+        }
+        const now = current(record);
+        const at = event ?? new Event("change");
+        const applied = change(
+          record,
+          {
+            x: moves(record, "x") ? x : now.x,
+            y: moves(record, "y") ? y : now.y,
+          },
+          "input-change",
+          at
+        );
+        if (applied) {
+          commit(record, applied, "input-change", at);
+        }
+      },
       typeAt: (
         name: string,
         along: "x" | "y",

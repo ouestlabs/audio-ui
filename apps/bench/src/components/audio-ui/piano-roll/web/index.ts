@@ -111,6 +111,7 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
   }
   const side = document.createElement("audio-ui-piano");
   side.setAttribute("bare", "");
+  side.setAttribute("aria-label", "Keys");
   side.setAttribute("layout", "even");
   side.setAttribute("orientation", "vertical");
   side.setAttribute("min-pitch", String(Math.min(...pitches)));
@@ -138,7 +139,6 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
     cn(pianoRollParts["piano-roll-keys"], ROW_ROOM),
     "piano-roll-keys"
   );
-  keys.setAttribute("aria-label", "Keys");
   keys.append(side);
   const notes = piece("audio-ui-piano-roll-notes", "", "piano-roll-notes");
   notes.setAttribute("handles", "");
