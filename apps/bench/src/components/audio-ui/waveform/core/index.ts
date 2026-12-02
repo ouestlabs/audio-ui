@@ -392,6 +392,8 @@ export interface WaveformApi {
   setValue: (value: number, event?: Event) => void;
   /** Sets the position from an input, reporting an `"input-change"` change and commit. */
   typeAt: (value: number, event: Event) => void;
+  /** The position as displayed. */
+  value: () => number;
 }
 
 /** The props of a region's edge parts. */
@@ -1030,6 +1032,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           setAtOnce(toDuration(value), "input-change", event);
         }
       },
+      value: () => positionOf(state()),
     };
   },
   controlled: ["value"],

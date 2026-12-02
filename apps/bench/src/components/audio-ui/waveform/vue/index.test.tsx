@@ -1,0 +1,147 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { cleanup, render } from "@testing-library/react";
+import { createApp, h } from "vue";
+import { Waveform as ReactWaveform } from "../react";
+import { Waveform as VueWaveform } from ".";
+
+afterEach(cleanup);
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The tags and `data-slot` of each element, in order: the shape of what was drawn. */
+const shapeOf = (root: Element) =>
+  [root, ...root.querySelectorAll("*")].map(
+    (element) =>
+      `${element.localName}[${element.getAttribute("data-slot") ?? ""}]`
+  );
+
+const peaks = Array.from({ length: 64 }, (_, index) =>
+  Math.abs(Math.sin(index / 5))
+);
+
+describe("the waveform in Vue and in React, the same", () => {
+  it("draws the same elements in the same order", async () => {
+    const react = render(
+      <ReactWaveform.Root
+        aria-label="Take"
+        defaultValue={30}
+        duration={100}
+        peaks={peaks}
+      >
+        <ReactWaveform.Control aria-label="Position">
+          <ReactWaveform.Bars count={8} />
+          <ReactWaveform.Playhead />
+          <ReactWaveform.Thumb />
+          <ReactWaveform.Marker value={50} />
+        </ReactWaveform.Control>
+        <ReactWaveform.Region defaultValue={[20, 80]} region="loop">
+          <ReactWaveform.RegionHandle
+            aria-label="Loop start"
+            edge="start"
+            region="loop"
+          />
+          <ReactWaveform.RegionHandle
+            aria-label="Loop end"
+            edge="end"
+            region="loop"
+          />
+        </ReactWaveform.Region>
+      </ReactWaveform.Root>
+    );
+    const expected = shapeOf(react.container.firstElementChild as Element);
+    cleanup();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(
+          VueWaveform.Root,
+          { "aria-label": "Take", defaultValue: 30, duration: 100, peaks },
+          {
+            default: () => [
+              h(
+                VueWaveform.Control,
+                { "aria-label": "Position" },
+                {
+                  default: () => [
+                    h(VueWaveform.Bars, { count: 8 }),
+                    h(VueWaveform.Playhead),
+                    h(VueWaveform.Thumb),
+                    h(VueWaveform.Marker, { value: 50 }),
+                  ],
+                }
+              ),
+              h(
+                VueWaveform.Region,
+                { defaultValue: [20, 80], region: "loop" },
+                {
+                  default: () => [
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop start",
+                      edge: "start",
+                      region: "loop",
+                    }),
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop end",
+                      edge: "end",
+                      region: "loop",
+                    }),
+                  ],
+                }
+              ),
+            ],
+          }
+        ),
+    });
+    app.mount(host);
+    await wait(50);
+    const drawn = shapeOf(host.firstElementChild as Element);
+    app.unmount();
+    host.remove();
+    expect(drawn).toStrictEqual(expected);
+    expect(drawn.length).toBeGreaterThan(14);
+  });
+
+  it("names the position input and the two edges of the region", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(
+          VueWaveform.Root,
+          { "aria-label": "Take", duration: 100 },
+          {
+            default: () => [
+              h(VueWaveform.Control, { "aria-label": "Position" }),
+              h(
+                VueWaveform.Region,
+                { defaultValue: [20, 80], region: "loop" },
+                {
+                  default: () => [
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop start",
+                      edge: "start",
+                      region: "loop",
+                    }),
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop end",
+                      edge: "end",
+                      region: "loop",
+                    }),
+                  ],
+                }
+              ),
+            ],
+          }
+        ),
+    });
+    app.mount(host);
+    await wait(50);
+    const names = [...host.querySelectorAll("input")].map((input) =>
+      input.getAttribute("aria-label")
+    );
+    app.unmount();
+    host.remove();
+    expect(names).toStrictEqual(["Position", "Loop start", "Loop end"]);
+  });
+});

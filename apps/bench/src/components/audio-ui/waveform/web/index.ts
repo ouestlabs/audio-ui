@@ -1,0 +1,166 @@
+import { createParts, wrappedChild } from "@ui-sdk/web";
+import { waveform } from "../core";
+
+const NAMES = ["aria-describedby", "aria-label", "aria-labelledby"];
+
+/** An element of the page with the attributes given. */
+function make(tag: string, attributes: Record<string, string> = {}) {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    element.setAttribute(name, value);
+  }
+  return element;
+}
+
+type Hosted = HTMLElement & {
+  getAriaValueText?: (value: number, duration: number) => string;
+};
+
+/**
+ * Makes the input part a surface or a region edge holds: a native
+ * `<input type="range">` takes the focus, the keys and the name, and the
+ * naming attributes of the part move onto it. Its own `input` and `change`
+ * events stop here, because the waveform's report the position with a reason.
+ */
+function addInput(
+  host: Hosted,
+  tag: string,
+  attributes: Record<string, string>
+) {
+  if (host.querySelector("input")) {
+    return;
+  }
+  const part = make(tag, attributes) as Hosted;
+  part.getAriaValueText = host.getAriaValueText;
+  const input = make("input");
+  for (const name of NAMES) {
+    const value = host.getAttribute(name);
+    if (value !== null) {
+      input.setAttribute(name, value);
+      host.removeAttribute(name);
+    }
+  }
+  for (const type of ["input", "change"]) {
+    input.addEventListener(type, (event) => event.stopPropagation());
+  }
+  part.append(input);
+  host.append(part);
+}
+
+/** The seekable surface holds the input that names it. */
+const renderControl = (el: HTMLElement) =>
+  addInput(el as Hosted, "audio-ui-waveform-input", {});
+
+/** A region's edge holds the input that resizes it, of the same region. */
+const renderEdge = (edge: "end" | "start") => (el: HTMLElement) =>
+  addInput(el as Hosted, `audio-ui-waveform-region-${edge}-input`, {
+    region: el.getAttribute("region") ?? "",
+  });
+
+/** The bars hold one `audio-ui-waveform-bar` for each of `count`, 24 unless it says. */
+function renderBars(el: HTMLElement) {
+  if (el.querySelector("audio-ui-waveform-bar")) {
+    return;
+  }
+  const count = Number(el.getAttribute("count") ?? 24) || 24;
+  for (let index = 0; index < count; index += 1) {
+    el.append(make("audio-ui-waveform-bar", { index: String(index) }));
+  }
+}
+
+/** The canvas is a native element the part holds, made on first use, filling it. */
+function ownCanvas(el: HTMLElement) {
+  const held = el.querySelector("canvas");
+  if (held) {
+    return held;
+  }
+  const canvas = make("canvas", {
+    style: "display:block;height:100%;width:100%",
+  });
+  el.append(canvas);
+  return canvas;
+}
+
+const jsonAttribute = (value: string | null) =>
+  value ? JSON.parse(value) : undefined;
+
+/** The whole web adapter of the waveform: a tag for each part, and how attributes read. */
+export const parts = createParts(waveform, {
+  bar: { display: "block", tag: "audio-ui-waveform-bar" },
+  bars: { display: "block", render: renderBars, tag: "audio-ui-waveform-bars" },
+  canvas: {
+    display: "block",
+    tag: "audio-ui-waveform-canvas",
+    target: ownCanvas,
+  },
+  control: {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderControl,
+    tag: "audio-ui-waveform-control",
+  },
+  hover: {
+    display: "block",
+    properties: ["format"],
+    tag: "audio-ui-waveform-hover",
+  },
+  input: {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-input",
+    target: wrappedChild("input"),
+  },
+  marker: { display: "block", tag: "audio-ui-waveform-marker" },
+  playhead: { display: "block", tag: "audio-ui-waveform-playhead" },
+  region: {
+    display: "block",
+    properties: ["defaultValue", "value"],
+    tag: "audio-ui-waveform-region",
+  },
+  "region-end": {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderEdge("end"),
+    tag: "audio-ui-waveform-region-end",
+  },
+  "region-end-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-region-end-input",
+    target: wrappedChild("input"),
+  },
+  "region-start": {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderEdge("start"),
+    tag: "audio-ui-waveform-region-start",
+  },
+  "region-start-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-region-start-input",
+    target: wrappedChild("input"),
+  },
+  root: {
+    api: ["setValue"],
+    display: "block",
+    events: {
+      onRegionChange: "regionchange",
+      onRegionCommitted: "regioncommit",
+      onSelectionChange: "selectionchange",
+      onSelectionCommitted: "selectioncommit",
+      onValueChange: "input",
+      onValueCommit: "change",
+    },
+    kinds: { range: jsonAttribute },
+    properties: ["levels", "peaks", "source"],
+    state: {
+      value: {
+        get: (api) => api.value(),
+        set: (api, value: number) => api.setValue(value),
+      },
+    },
+    tag: "audio-ui-waveform",
+  },
+  thumb: { display: "block", tag: "audio-ui-waveform-thumb" },
+});
