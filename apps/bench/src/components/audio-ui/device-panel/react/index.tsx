@@ -1,15 +1,15 @@
 import type { NumberScale } from "@ui-sdk/core/number";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { useDeviceFaces } from "@/components/audio-ui/device-faces";
+import { useDeviceFaces } from "@/components/audio-ui/device-panel/react/faces";
 import {
   FilterTypeSelect,
   isFilterType,
-} from "@/components/audio-ui/filter-type-select";
+} from "@/components/audio-ui/device-panel/react/filter-type-select";
 import { Knob } from "@/components/audio-ui/knob/react";
 import {
   isWaveform,
   WaveformSelect,
-} from "@/components/audio-ui/waveform-select";
+} from "@/components/audio-ui/device-panel/react/waveform-select";
 import {
   Select,
   SelectContent,

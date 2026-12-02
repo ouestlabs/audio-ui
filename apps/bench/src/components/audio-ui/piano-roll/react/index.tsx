@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { PianoPrimitive } from "@/components/audio-ui/piano/react";
-import { useTimelineValues } from "@/components/audio-ui/timeline";
+import { useTimelineValues } from "@/components/audio-ui/timeline/react/styled";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import { cn } from "@/lib/utils";
 import type { Note as NoteValue } from "../core";

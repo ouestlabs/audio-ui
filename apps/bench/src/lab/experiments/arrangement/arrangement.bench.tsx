@@ -26,7 +26,7 @@ import {
   TimelineTrackHeader,
   TimelineTrackResizeHandle,
   TimelineViewport,
-} from "@/components/audio-ui/timeline";
+} from "@/components/audio-ui/timeline/react/styled";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";

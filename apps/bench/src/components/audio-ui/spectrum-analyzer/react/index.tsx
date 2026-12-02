@@ -6,7 +6,7 @@ import {
   PlotGrid,
   PlotTrace,
   PlotTraceArea,
-} from "@/components/audio-ui/plot";
+} from "@/components/audio-ui/plot/react/styled";
 import type { Source } from "@/components/audio-ui/source";
 import { useSpectrumPeaks } from "@/hooks/use-spectrum";
 import { formatFrequency } from "@/lib/engine/format";
