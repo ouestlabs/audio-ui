@@ -9,33 +9,26 @@ const LOBES = [
 ];
 
 /**
- * audio.js's wordmark, as it draws it: the mark is a sine through a window,
- * drawn live, which copies the pointer's sideways moves while hovered and turns
- * under a drag. Their mark module wants a plain element holding a `.logo` with
- * the static `svg` and a hidden `canvas`, and removes the `svg` once it has
- * drawn, so the wordmark is made by hand, once, and moved in and out of the
- * page: React never owns what it takes apart.
+ * audio.js's mark, as they draw it: a sine through a window, drawn live, which
+ * copies the pointer's sideways moves while it is hovered and turns under a
+ * drag. Their mark module wants an element holding a `.logo` with the static
+ * `svg` and a hidden `canvas`, and removes the `svg` once it has drawn, so it
+ * is made by hand, once, and moved in and out of the page: React never owns
+ * what it takes apart. It takes the colour and the size of the text around it.
  */
-let wordmark: HTMLAnchorElement | undefined;
+let pictogram: HTMLSpanElement | undefined;
 
-function makeWordmark() {
-  const link = document.createElement("a");
-  link.href = "https://audio.js.org";
-  link.target = "_blank";
-  link.rel = "noreferrer";
-  link.setAttribute("aria-label", "audio.js");
-  link.draggable = false;
-  link.className =
-    "inline-flex select-none items-start font-[650] font-wordmark text-foreground text-xl leading-none no-underline";
+function makePictogram() {
+  const wrap = document.createElement("span");
+  wrap.className = "inline-flex";
+  wrap.setAttribute("aria-hidden", "true");
   const logo = document.createElement("span");
-  logo.className =
-    "logo relative mr-[.38em] aspect-[96/101] w-[.92em] flex-none";
+  logo.className = "logo relative aspect-[96/101] w-[.92em] flex-none";
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 96 101");
   svg.setAttribute("fill", "currentColor");
   svg.setAttribute("stroke", "currentColor");
   svg.setAttribute("stroke-width", "4.5");
-  svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "block size-full overflow-visible");
   for (const d of LOBES) {
     const path = document.createElementNS(SVG, "path");
@@ -47,14 +40,11 @@ function makeWordmark() {
   canvas.className =
     "pointer-events-none absolute top-1/2 left-0 h-[168%] w-full -translate-y-1/2";
   logo.append(svg, canvas);
-  const word = document.createElement("span");
-  word.className = "self-baseline tracking-[-0.05em]";
-  word.textContent = "audio";
-  link.append(logo, word);
-  return link;
+  wrap.append(logo);
+  return wrap;
 }
 
-/** audio.js's wordmark, with its animated mark: `audio.js` is built on, and is credited here. */
+/** audio.js's animated mark, in the place of a pictogram, at the size of the text around it. */
 export function AudioJsMark({ className }: { className?: string }) {
   const host = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -62,21 +52,21 @@ export function AudioJsMark({ className }: { className?: string }) {
     if (!into) {
       return;
     }
-    let drawn = false;
-    if (!wordmark) {
-      wordmark = makeWordmark();
-      drawn = true;
+    let first = false;
+    if (!pictogram) {
+      pictogram = makePictogram();
+      first = true;
     }
-    into.append(wordmark);
-    if (drawn) {
-      const made = wordmark;
-      // Loaded when the page has, as it is the page's last concern: where WebGL is missing, the static mark stays.
+    into.append(pictogram);
+    if (first) {
+      const made = pictogram;
+      // Loaded after the page: where WebGL is missing, the static mark stays.
       import("@/lab/brand/audiojs/mark.js").then(({ mark }) => {
         mark(made, { favicon: false });
       });
     }
     return () => {
-      wordmark?.remove();
+      pictogram?.remove();
     };
   }, []);
   return <span className={className} ref={host} />;

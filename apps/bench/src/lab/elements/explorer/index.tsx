@@ -7,7 +7,6 @@ import {
   ScrollAreaContent,
   ScrollAreaViewport,
 } from "@/components/ui/scroll-area";
-import { AudioJsMark } from "@/lab/brand/audiojs-mark";
 import { experiments } from "@/lab/experiments";
 
 /** The left sidebar: every experiment, with the one on the bench marked as the current page. */
@@ -43,10 +42,6 @@ export function Explorer({ current }: { current: string }) {
           </ScrollAreaContent>
         </ScrollAreaViewport>
       </ScrollArea>
-      <div className="flex items-center gap-2 border-t px-5 py-3 text-muted-foreground text-xs">
-        Built on
-        <AudioJsMark />
-      </div>
     </Sidebar>
   );
 }
