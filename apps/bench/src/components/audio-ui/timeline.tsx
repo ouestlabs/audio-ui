@@ -13,7 +13,6 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { FADE_INSET } from "@/components/audio-ui/timeline/core";
 import {
   FADE_SHAPES,
   type FadeShape,
@@ -812,7 +811,7 @@ function TimelineClipFade({
   return (
     <TimelinePrimitive.ClipFade
       className={cn(
-        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round]",
+        "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px]",
         className
       )}
       clip={clip}
@@ -860,7 +859,7 @@ function TimelineClipFadeHandle({
   const handle = (
     <TimelinePrimitive.ClipFadeHandle
       className={cn(
-        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-[calc(var(--clip-fade-top)+(100%-var(--clip-fade-top))*0.0566)] z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity",
+        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity",
         "group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100",
         "after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
         className
@@ -944,8 +943,7 @@ function TimelineClipFadeCurve({
   ...props
 }: TimelineClipFadeCurveProps) {
   const index = Math.max(0, MIDDLE_SHAPES.indexOf(shape as never));
-  // Where the curve is at its middle, as a share of the room under the header, with the room the fade's drawing leaves above it.
-  const height = (FADE_INSET + 1 - fadeGain(shape, 0.5)) / (1 + FADE_INSET);
+  const height = 1 - fadeGain(shape, 0.5);
   const lengthVar = edge === "in" ? "--clip-fade-in" : "--clip-fade-out";
   const onPointerDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {

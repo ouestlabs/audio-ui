@@ -1,5 +1,5 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
-import { FADE_INSET, type FadeShape, fadePaths, timeline } from "../core";
+import { type FadeShape, fadePaths, timeline } from "../core";
 
 const NAMING = ["aria-describedby", "aria-label", "aria-labelledby"];
 const SVG = "http://www.w3.org/2000/svg";
@@ -84,7 +84,7 @@ function drawFade(edge: "in" | "out") {
       let svg = el.querySelector("svg");
       if (!svg) {
         svg = document.createElementNS(SVG, "svg");
-        svg.setAttribute("viewBox", `0 ${-FADE_INSET} 1 ${1 + FADE_INSET}`);
+        svg.setAttribute("viewBox", "0 0 1 1");
         svg.setAttribute("preserveAspectRatio", "none");
         svg.setAttribute("aria-hidden", "true");
         svg.setAttribute("style", "display:block;height:100%;width:100%");
