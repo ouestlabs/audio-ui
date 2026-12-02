@@ -1,6 +1,7 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import {
+  type DescribeCue,
   type DescribeEdit,
   type DescribeGainPoint,
   type WaveformEditHandle,
@@ -32,6 +33,8 @@ function quietInputs<Parts extends object>(source: Parts): Parts {
 const parts = quietInputs(
   createParts(waveform, {
     control: "div",
+    warp: "div",
+    "warp-input": "input",
     cues: "div",
     edit: "div",
     "fade-in": "div",
@@ -265,6 +268,32 @@ function EditHandle({
   );
 }
 
+type WarpProps = Omit<ComponentProps<typeof parts.Warp>, "children"> &
+  Naming & {
+    /** Returns how the cue the keys are on is announced, `null` with none. Defaults to its time and which it is. */
+    getAriaValueText?: DescribeCue;
+  };
+
+/** The cue moved, with the sound either side stretching: a drag with `mod` held moves one, and its native input does it from the keys. */
+function Warp({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  getAriaValueText,
+  ...props
+}: WarpProps) {
+  return (
+    <parts.Warp {...props}>
+      <parts.WarpInput
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </parts.Warp>
+  );
+}
+
 type GainLineProps = Omit<ComponentProps<typeof parts.GainLine>, "children"> &
   Naming & {
     /** Returns how the point the keys are on is announced, `null` with none. Defaults to its gain, its time and which it is. */
@@ -320,6 +349,7 @@ function LevelRuler({
 }
 
 export const Waveform = {
+  Warp,
   Cues: parts.Cues,
   Edit: parts.Edit,
   EditHandle,

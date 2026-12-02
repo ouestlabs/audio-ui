@@ -24,6 +24,13 @@ function moveOf(
     : `.cut({ at: ${at}, d: ${length}, xfade: ${SPLICE} }).paste(${to}, ${SPLICE})`;
 }
 
+/** A cue moved between the ones beside it: a marker for each, the start and the end holding by themselves. */
+const warpOf = ({ from, pins, to }: Extract<WaveformEdit, { type: "warp" }>) =>
+  `.warp([${[...pins.map((pin) => [pin, pin]), [from, to]]
+    .sort(([a = 0], [b = 0]) => a - b)
+    .map((marker) => `[${marker.map(time).join(", ")}]`)
+    .join(", ")}])`;
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: WaveformEdit) {
   const at = time(edit.range[0]);
@@ -36,6 +43,9 @@ function callOf(edit: WaveformEdit) {
     return points.length
       ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
       : "";
+  }
+  if (edit.type === "warp") {
+    return warpOf(edit);
   }
   if (edit.type === "move") {
     return moveOf(edit, at, length);
@@ -52,6 +62,37 @@ export function gainLineOf(
 ) {
   const last = edits.findLast((edit) => edit.track === track);
   return last?.type === "gain-line" ? last.points : [];
+}
+
+/** How near two cues are to be the same one, in seconds. */
+const SAME_CUE = 0.03;
+
+/** The cues found in a track, with each one moved where it was put: a stretched sound may not be found there again. An edit that moves the sound leaves those found alone. */
+export function cuesWith(
+  found: readonly number[],
+  edits: readonly WaveformEdit[],
+  track: string | null
+) {
+  let placed: number[] = [];
+  for (const edit of edits) {
+    if (edit.track !== track) {
+      continue;
+    }
+    if (edit.type === "warp") {
+      const others = placed.filter(
+        (cue) => Math.abs(cue - edit.from) > SAME_CUE
+      );
+      placed = [...others, edit.to];
+    } else if (edit.type === "move" || edit.type === "crossfade") {
+      placed = [];
+    }
+  }
+  return [
+    ...found.filter((cue) =>
+      placed.every((each) => Math.abs(each - cue) > SAME_CUE)
+    ),
+    ...placed,
+  ].sort((a, b) => a - b);
 }
 
 /** The script of a sound with the edits of `track` made, in the order they were asked. */

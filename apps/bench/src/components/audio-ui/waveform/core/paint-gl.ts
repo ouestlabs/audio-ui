@@ -49,7 +49,7 @@ export function laneRows(height: number, count: number, head = 0) {
 
 /** The part of a piece a row `width` px wide shows, on whole device pixels so one meets the next: where it is drawn, and the stretch of the sound drawn there. */
 export function pieceShown(
-  { from: [start, end], to }: WaveformPiece,
+  { from: [start, end], length = end - start, to }: WaveformPiece,
   range: readonly [number, number],
   width: number,
   ratio: number
@@ -61,8 +61,9 @@ export function pieceShown(
       Math.round(width * ratio)
     );
   const left = pixelAt(to);
-  const right = pixelAt(to + end - start);
-  const timeAt = (pixel: number) => range[0] + pixel * perPixel + start - to;
+  const right = pixelAt(to + length);
+  const timeAt = (pixel: number) =>
+    start + ((range[0] + pixel * perPixel - to) * (end - start)) / length;
   return right > left
     ? {
         left: left / ratio,

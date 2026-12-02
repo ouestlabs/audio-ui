@@ -4,7 +4,7 @@
 export type Stretch = readonly [number, number];
 
 /** How near a cue and a pause's edge are to be the same place, in seconds: two ways of finding one hit. */
-const SAME_PLACE = 0.03;
+export const SAME_PLACE = 0.03;
 
 /** `time`, or the nearest of `cues` when one is within `tolerance` of it. */
 export function nearestCue(

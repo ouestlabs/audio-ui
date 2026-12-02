@@ -69,6 +69,10 @@ const renderEditHandle = (handle: WaveformEditHandle) => (el: HTMLElement) =>
 const renderGainLine = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-gain-line-input", {});
 
+/** The cue holds the input that moves it from the keys. */
+const renderWarp = (el: HTMLElement) =>
+  addInput(el as Hosted, "audio-ui-waveform-warp-input", {});
+
 /** The scrollbar holds the input that scrolls it. */
 const renderScrollbar = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-scroll-input", {});
@@ -100,6 +104,18 @@ export const parts = createParts(waveform, {
     properties: ["getAriaValueText"],
     render: renderControl,
     tag: "audio-ui-waveform-control",
+  },
+  warp: {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderWarp,
+    tag: "audio-ui-waveform-warp",
+  },
+  "warp-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-warp-input",
+    target: wrappedChild("input"),
   },
   cues: { display: "block", tag: "audio-ui-waveform-cues" },
   edit: {

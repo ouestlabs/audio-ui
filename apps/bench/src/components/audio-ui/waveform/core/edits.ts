@@ -2,6 +2,7 @@
 
 import type { Stretch } from "./cues";
 import { lineChange, type WaveformGainPoint } from "./gain-line";
+import { piecesWarped } from "./warp";
 
 /** The gain along a fade, over 0 to 1: the names are audio.js's. */
 const CURVES = {
@@ -67,6 +68,12 @@ export type WaveformEdit = {
   | (WaveformMoveWay & { to: number; type: "move" })
   /** The gain line has these points, in place of those it had; none takes it away. Its range is the whole sound. */
   | { points: readonly WaveformGainPoint[]; type: "gain-line" }
+  /**
+   * What sounds at `from` sounds at `to`, and the stretch either side of it is
+   * longer or shorter by as much. `pins` are the cues at the ends of that
+   * stretch; where there is none, it goes to the start or the end of the sound.
+   */
+  | { from: number; pins: readonly number[]; to: number; type: "warp" }
 );
 
 /** The levels a gain goes between, in decibels, and its step. */
@@ -249,10 +256,12 @@ export function timeAfter(time: number, edit: WaveformEdit | null) {
   return time >= end ? time - (end - start) : Math.min(time, start);
 }
 
-/** A stretch of the sound as it is now, `from`, drawn at `to` for as long, at `gain`. */
+/** A stretch of the sound as it is now, `from`, drawn at `to` at `gain`. */
 export interface WaveformPiece {
   from: Stretch;
   gain: number;
+  /** How long it is there. @default as long as it is now */
+  length?: number;
   to: number;
 }
 
@@ -357,6 +366,9 @@ export function piecesOf(
     if (edit.type === "move") {
       return piecesMoved(edit, duration);
     }
+    if (edit.type === "warp") {
+      return piecesWarped(edit, duration);
+    }
     if (edit.type === "fade") {
       const gainAt = (share: number) =>
         CURVES[edit.curve](edit.edge === "in" ? share : 1 - share);
@@ -392,7 +404,11 @@ export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
     ),
     range,
   });
-  if (edit.type === "move" || edit.type === "gain-line") {
+  if (
+    edit.type === "move" ||
+    edit.type === "gain-line" ||
+    edit.type === "warp"
+  ) {
     return [];
   }
   if (edit.type === "gain") {
@@ -452,6 +468,9 @@ export function describeEdit(
   }
   if (edit.type === "move") {
     return `${describeWay(edit)} at ${seconds(edit.to)}`;
+  }
+  if (edit.type === "warp") {
+    return `Cue to ${seconds(edit.to)}`;
   }
   if (edit.type === "gain-line") {
     const { length: count } = edit.points;

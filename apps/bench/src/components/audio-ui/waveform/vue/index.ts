@@ -1,6 +1,7 @@
 import { createParts } from "@ui-sdk/vue/primitive";
 import { defineComponent, h } from "vue";
 import {
+  type DescribeCue,
   type DescribeEdit,
   type DescribeGainPoint,
   type WaveformEditHandle,
@@ -10,6 +11,8 @@ import {
 /** Which element each part is. */
 const parts = createParts(waveform, {
   control: "div",
+  warp: "div",
+  "warp-input": "input",
   cues: "div",
   edit: "div",
   "fade-in": "div",
@@ -225,6 +228,27 @@ const EditHandle = defineComponent(
   }
 );
 
+/** The cue moved, with the sound either side stretching: a drag with `mod` held moves one, and its native input does it from the keys. */
+const Warp = defineComponent(
+  (props: { getAriaValueText?: DescribeCue }, { attrs }) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      return h(parts.Warp, rest, {
+        default: () => [
+          h(parts.WarpInput, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformWarp",
+    props: ["getAriaValueText"],
+  }
+);
+
 /** The gain line over the sound: a press puts a point and a drag moves it, a double-click takes it off, and its native input does it from the keys. */
 const GainLine = defineComponent(
   (props: { getAriaValueText?: DescribeGainPoint }, { attrs }) =>
@@ -272,6 +296,7 @@ const LevelRuler = defineComponent(
 );
 
 export const Waveform = {
+  Warp,
   Cues: parts.Cues,
   Edit: parts.Edit,
   EditHandle,

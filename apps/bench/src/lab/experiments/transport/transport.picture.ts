@@ -16,6 +16,7 @@ import { type Player, positionOf } from "@/models/player";
 
 /** What the picture wears: the same classes as the React one. */
 const wear = {
+  warp: waveformParts["waveform-warp"],
   cues: waveformParts["waveform-cues"],
   edit: waveformParts["waveform-edit"],
   fadeIn: waveformParts["waveform-fade-in"],
@@ -38,7 +39,7 @@ const wear = {
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
   control:
-    "relative min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
+    "relative min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   root: "group/waveform grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto_auto]",
@@ -143,6 +144,10 @@ export function mountPictureVue(
                     }
                   ),
                   h(VueWaveform.Edit, { class: wear.edit }),
+                  h(VueWaveform.Warp, {
+                    "aria-label": "Cues",
+                    class: wear.warp,
+                  }),
                   h(VueWaveform.GainLine, {
                     "aria-label": "Gain line",
                     class: wear.gainLine,
@@ -284,6 +289,7 @@ export function mountPictureElement(
     tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
     tag("audio-ui-waveform-edit", { class: wear.edit }),
+    tag("audio-ui-waveform-warp", { "aria-label": "Cues", class: wear.warp }),
     tag("audio-ui-waveform-gain-line", {
       "aria-label": "Gain line",
       class: wear.gainLine,

@@ -5,6 +5,7 @@ import type {
 } from "@/components/audio-ui/waveform/core";
 import {
   createEdits,
+  cuesWith,
   type Edits,
   edited,
   gainLineOf,
@@ -98,7 +99,8 @@ async function tracksOf(
     // biome-ignore lint/performance/noAwaitInLoops: see above
     const audio = await heard(sound).finally(() => sound.remove());
     if (audio) {
-      const track = { ...audio, name };
+      const cues = cuesWith(audio.cues, edits, name);
+      const track = { ...audio, cues, name };
       known.set(script, track);
       tracks.push({ ...track, gainLine });
     }
@@ -177,7 +179,11 @@ export async function createSound(
     const made =
       audio && several
         ? { ...audio, tracks: await tracksOf(into, edits, known) }
-        : audio && { ...audio, gainLine: gainLineOf(edits, null) };
+        : audio && {
+            ...audio,
+            cues: cuesWith(audio.cues, edits, null),
+            gainLine: gainLineOf(edits, null),
+          };
     return asked === edits ? made : null;
   };
   return {

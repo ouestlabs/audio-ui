@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
 import {
   createEdits,
+  cuesWith,
   edited,
   gainLineOf,
 } from "@/lab/experiments/transport/transport.edits";
@@ -91,4 +92,23 @@ it("writes the gain line as one curve, the last one asked, till another edit is 
   );
   expect(gainLineOf([second, louder], null)).toEqual([]);
   expect(edited("", [second, line()], null)).toBe("");
+});
+
+it("writes a cue moved as markers, and finds it where it was put", () => {
+  const warp = (from: number, to: number, pins: readonly number[]) =>
+    ({ from, pins, range: [0, 8], to, track: null, type: "warp" }) as const;
+  expect(edited("", [warp(2, 2.4, [1, 3]), warp(4, 4.5, [])], null)).toBe(
+    ".warp([[1, 1], [2, 2.4], [3, 3]]).warp([[4, 4.5]])"
+  );
+  const twice = [warp(2, 2.4, []), warp(2.4, 2.6, [])];
+  expect(cuesWith([1, 2.61, 3], twice, null)).toEqual([1, 2.6, 3]);
+  expect(cuesWith([1, 3], twice, null)).toEqual([1, 2.6, 3]);
+  expect(cuesWith([1, 3], twice, "Chime")).toEqual([1, 3]);
+  const taken: WaveformEdit = {
+    edge: "in",
+    range: [0, 1],
+    track: null,
+    type: "crossfade",
+  };
+  expect(cuesWith([1], [...twice, taken], null)).toEqual([1]);
 });

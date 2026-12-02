@@ -21,7 +21,13 @@ import {
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import { followDrag, landed, measured, type Pull, turned } from "./aim";
-import { fragmentAt, nearestCue, phraseAt, type Stretch } from "./cues";
+import {
+  fragmentAt,
+  nearestCue,
+  phraseAt,
+  SAME_PLACE,
+  type Stretch,
+} from "./cues";
 import {
   CURVE_WORDS,
   curvePath,
@@ -104,6 +110,7 @@ import {
   trackPlace,
   type WaveformTrack,
 } from "./tracks";
+import { type CueRoom, cuesAfter, movableCues, roomOf, warpedTo } from "./warp";
 import {
   revealed,
   shownWindow,
@@ -507,8 +514,12 @@ export interface WaveformState {
   aim: WaveformAim | null;
   /** The samples the `wave` part draws, a row each: the channels, or each track's averaged. */
   channels: WaveformChannels | undefined;
+  /** The cue moved, or the one the keys are on; `null` otherwise. */
+  cue: number | null;
   /** The times a selection snaps to. */
   cues: readonly number[];
+  /** The cue a press would take. */
+  cueUnder: number | null;
   disabled: boolean;
   /** Where a drag has taken the position, held until release so a controlled position that lags cannot pull the waveform back. */
   draft: number | null;
@@ -521,7 +532,7 @@ export interface WaveformState {
   edit: WaveformEdit | null;
   editable: boolean;
   /** The handle an edit is being made from, by a drag or the keys. */
-  editing: WaveformEditHandle | "gain-line" | null;
+  editing: WaveformEditHandle | "cue" | "gain-line" | null;
   fadeCurve: WaveformFadeCurve;
   /** The gain line of the samples; `null` with none. */
   gainLine: readonly WaveformGainPoint[] | null;
@@ -676,6 +687,8 @@ export interface WaveformApi {
   clicks: (event: MouseEvent, element: HTMLElement) => void;
   /** Asks the engine for a crossfade: the `duration` before the selection (`"in"`) or after it (`"out"`) goes, and what is either side crossfades over its length. */
   crossfade: (edge: WaveformFadeEdge, duration: number) => boolean;
+  /** Handles a key on the input of the cues. Returns whether they took it. */
+  cueKey: (event: KeyboardEvent) => boolean;
   /** How the position is announced; set by the input. */
   describe: { current: DescribeValue };
   /** Handles a key on a selection's edge input. Returns whether the edge took it. */
@@ -712,6 +725,10 @@ export interface WaveformApi {
   lineKey: (event: KeyboardEvent) => boolean;
   /** Asks the engine to move what is selected, its start at a time of the sound once it is moved: put in there, the rest closing up and making room, or `over` what is there, with silence where it was. With `copy`, it stays where it was too. */
   move: (to: number, way?: Partial<WaveformMoveWay>) => boolean;
+  /** Asks the engine to move a cue to a time: what sounds there goes with it, and the sound between it and the cues either side stretches. `aim` gives the cues. */
+  moveCue: (from: number, to: number) => boolean;
+  /** The focus came to the cues from the keys, or left them: left, a move not asked yet is dropped. */
+  pointCue: (on: boolean) => void;
   /** The pointer or the focus came to an edit's handle, or left it: left by the focus, an edit not asked yet is dropped. */
   pointEdit: (handle: WaveformEditHandle, on: boolean, focus?: boolean) => void;
   /** The focus came to the gain line from the keys, or left it: left, a line not asked yet is dropped. */
@@ -784,6 +801,8 @@ export interface WaveformApi {
   showAllLevels: (reason?: string, event?: Event) => boolean;
   /** Sets the position from an input, reporting an `"input-change"` change and commit. */
   typeAt: (value: number, event: Event) => void;
+  /** Draws the cue the keys are on at a time, as its input gives it. */
+  typeCue: (time: number) => void;
   /** Moves a selection's edge to a position from its input. */
   typeEdge: (edge: "end" | "start", position: number, event: Event) => void;
   /** Takes an edit's handle to a time, or to decibels, from its input: it is asked with Enter. */
@@ -806,6 +825,13 @@ export interface RegionPartProps extends PartProps {
 export type DescribeEdit = (
   edit: WaveformEdit | null,
   curve: WaveformFadeCurve
+) => string;
+
+/** Says the cue the keys are on, its time or `null` with none, by its index among `count`. */
+export type DescribeCue = (
+  time: number | null,
+  index: number,
+  count: number
 ) => string;
 
 /** Says a point of the gain line, `null` with none, by its index among `count`. */
@@ -844,6 +870,8 @@ export type WaveformSlots = {
     PartProps & { getAriaValueText?: DescribeEdit },
     object
   >;
+  warp: Slot<PartProps>;
+  "warp-input": Slot<PartProps & { getAriaValueText?: DescribeCue }, object>;
   gain: Slot<PartProps>;
   "gain-input": Slot<PartProps & { getAriaValueText?: DescribeEdit }, object>;
   "gain-line": Slot<PartProps>;
@@ -1020,14 +1048,58 @@ const editedOf = ({ track, tracks }: WaveformState) =>
 /** The row the pointer aims at, the edited track's when it is over none. */
 const aimedOf = (state: WaveformState) => state.aim?.channel ?? editedOf(state);
 
-/** What the engine found in the track at `row`, or in the sound with no tracks. */
+/** What the engine found in the track at `row`, or in the sound with no tracks; a cue asked elsewhere is there already. */
 function heardOf(state: WaveformState, row = editedOf(state)) {
-  const track = state.tracks[row];
+  const { edit, editing, tracks } = state;
+  const track = tracks[row];
+  const cues = track?.cues ?? state.cues;
+  const asked =
+    edit?.type === "warp" && !editing && edit.track === (track?.name ?? null);
   return {
-    cues: track?.cues ?? state.cues,
+    cues: asked ? cuesAfter(cues, edit) : cues,
     pauses: track?.pauses ?? state.pauses,
   };
 }
+
+/** Where the sound of a row ends: a track may be shorter than another. */
+function endOf({ channels = [], duration }: WaveformState, row: number) {
+  const longest = Math.max(0, ...channels.map(({ length }) => length));
+  return longest && channels[row]
+    ? (duration * channels[row].length) / longest
+    : duration;
+}
+
+/** The cues of a row that can be moved. */
+const cuesHeld = (state: WaveformState, row = editedOf(state)) =>
+  state.editable && state.selectable
+    ? movableCues(heardOf(state, row).cues, endOf(state, row))
+    : [];
+
+/** The cue the keys are on, with where it can go: the nearest to the caret at first. `null` with none to move. */
+function cueOf(state: WaveformState) {
+  const cues = cuesHeld(state);
+  const cue = nearestCue(
+    state.cue ?? positionOf(state),
+    cues,
+    Number.POSITIVE_INFINITY
+  );
+  return cue === null
+    ? null
+    : {
+        ...roomOf(cue, cues, endOf(state, editedOf(state))),
+        count: cues.length,
+        index: cues.indexOf(cue),
+      };
+}
+
+/** Where the cue moved is, or the one the keys are on. */
+const cueShown = ({ cue, edit, editing }: WaveformState) =>
+  editing === "cue" && edit?.type === "warp" ? edit.to : cue;
+
+const describeCue: DescribeCue = (time, index, count) =>
+  time === null
+    ? "No cues"
+    : `${formatTime(time, 0.01)}, cue ${index + 1} of ${count}`;
 
 /** The rows of a surface `height` px high: the channels', or the tracks' under their names. */
 const rowsOf = (state: WaveformState, height: number) =>
@@ -1161,12 +1233,15 @@ function restText(
 /** What an edit's handle says, its own words for one being made. */
 function handleText(
   state: WaveformState,
-  handle: WaveformEditHandle,
+  handle: WaveformEditHandle | "cue",
   describe?: DescribeEdit
 ) {
   const edit = state.editing === handle ? state.edit : null;
   if (describe) {
     return describe(edit, state.fadeCurve);
+  }
+  if (handle === "cue") {
+    return edit ? editText(edit) : "Cue";
   }
   return edit
     ? editText(edit)
@@ -1613,6 +1688,21 @@ function drawRamps(el: HTMLElement, state: WaveformState, edit: WaveformEdit) {
   });
 }
 
+/** The time the words of an edit are written at: its handle's, or the middle of what its level changes. `null` with nothing to write. */
+function labelledAt(
+  state: WaveformState,
+  handle: WaveformEditHandle | "cue" | null
+) {
+  if (handle === "cue") {
+    return cueShown(state);
+  }
+  const held = selectionShown(state);
+  if (!(handle && held && state.editable)) {
+    return null;
+  }
+  return handle === "gain" ? (held[0] + held[1]) / 2 : editAt(state, handle);
+}
+
 /**
  * Writes in `el` what the handle of an edit does while the pointer or the
  * focus is on it, and draws the edit being made from it, with its words.
@@ -1626,13 +1716,13 @@ function followEdit(
   let drawn: unknown[] = [];
   const paint = () => {
     const state = store.get();
-    const { duration, edit, editing, fadeCurve, levels, moving, pointed } =
-      state;
+    const { cue, duration, edit, editing } = state;
+    const { fadeCurve, levels, moving, pointed } = state;
     const handle = editing === "gain-line" ? null : (editing ?? pointed);
     const held = selectionShown(state);
     const next = [duration, edit, editing, fadeCurve, levels, moving, handle];
     const window = [...shownOf(state), ...(held ?? []), el.clientHeight];
-    const all = [...next, ...window];
+    const all = [...next, cue, ...window];
     if (
       all.length === drawn.length &&
       all.every((each, index) => each === drawn[index])
@@ -1640,7 +1730,8 @@ function followEdit(
       return;
     }
     drawn = all;
-    if (!(handle && held && state.editable)) {
+    const at = labelledAt(state, handle);
+    if (!handle || at === null) {
       el.replaceChildren();
       return;
     }
@@ -1648,8 +1739,6 @@ function followEdit(
     label.dataset.slot = "waveform-edit-label";
     label.dataset.handle = handle;
     label.style.position = "absolute";
-    const at =
-      handle === "gain" ? (held[0] + held[1]) / 2 : editAt(state, handle);
     const share = shareOf(state, at);
     label.style.left = `${share * 100}%`;
     label.textContent = handleText(state, handle, describe());
@@ -1657,7 +1746,7 @@ function followEdit(
       ...(editing && edit ? drawRamps(el, state, edit) : []),
       label
     );
-    if (handle === "move") {
+    if (handle === "move" || handle === "cue") {
       // Clear of the edge's line: after it, or before it with no room left in the window.
       const edge = share * el.clientWidth;
       const after = edge + LABEL_GAP;
@@ -1845,6 +1934,40 @@ function followCues(el: HTMLElement, store: Store<WaveformState>) {
   };
 }
 
+/** Draws in `el` the cue moved, or the one the keys are on, and the cues it stays between. Returns what empties it. */
+function followCue(el: HTMLElement, store: Store<WaveformState>) {
+  let drawn = "";
+  const paint = () => {
+    const state = store.get();
+    const at = cueShown(state);
+    const { cue, edit, editing } = state;
+    const pins = editing === "cue" && edit?.type === "warp" ? edit.pins : [];
+    const next = `${at} ${cue} ${pins} ${shownOf(state)}`;
+    if (next === drawn) {
+      return;
+    }
+    drawn = next;
+    const lineAt = (time: number, pinned: boolean) => {
+      const line = el.ownerDocument.createElement("span");
+      line.dataset.slot = "waveform-warp-line";
+      line.toggleAttribute("data-pinned", pinned);
+      line.style.position = "absolute";
+      line.style.left = `${shareOf(state, time) * 100}%`;
+      return line;
+    };
+    el.replaceChildren(
+      ...pins.map((pin) => lineAt(pin, true)),
+      ...(at === null ? [] : [lineAt(at, false)])
+    );
+  };
+  paint();
+  const off = store.subscribe(paint);
+  return () => {
+    off();
+    el.replaceChildren();
+  };
+}
+
 /**
  * Draws in `el` what lies between the time aimed at and the selection or the
  * caret: a line for each stretch, with its length written on it, or beside it
@@ -1965,6 +2088,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setGainLine",
       "putGainPoint",
       "removeGainPoint",
+      "moveCue",
       "setFadeCurve",
       "selectFragment",
       "selectPhrase",
@@ -2392,14 +2516,42 @@ export const waveform: WaveformPrimitive = definePrimitive({
         ? null
         : { perPixel, points, side: off <= 0 ? 1 : -1, under };
     };
+    /** The cue a press with `mod` held would take at `time` in a row: none in what is selected, which it carries. */
+    const cueAt = (time: number, row = editedOf(state())) =>
+      inert() || (row === editedOf(state()) && carries(time))
+        ? null
+        : nearestCue(time, cuesHeld(state(), row), reach());
+    /** Says which cue a press would take. */
+    const lookCue = () => {
+      const { cueUnder, editing, press, tracks } = state();
+      const sound = context.element("control");
+      let next: number | null = null;
+      if (
+        mod &&
+        over &&
+        over.element === sound &&
+        !(overHandle || press || editing)
+      ) {
+        const { height, top } = over.element.getBoundingClientRect();
+        next = cueAt(
+          valueAt(over.element, over.clientX),
+          tracks.length
+            ? trackAt(over.clientY - top, rowsOf(state(), height))
+            : undefined
+        );
+      }
+      if (next !== cueUnder) {
+        set({ cueUnder: next });
+      }
+    };
     /** Says what of the gain line a press would take. */
     const lookLine = () => {
-      const { editing, gainPoint, gainUnder, press } = state();
+      const { cueUnder, editing, gainPoint, gainUnder, press } = state();
       if (editing) {
         return;
       }
       const at =
-        over && !overHandle && press === null && overEdited(over)
+        over && !(overHandle || press) && cueUnder === null && overEdited(over)
           ? lineAt(over, over.element)
           : null;
       const point = typeof at?.under === "number" ? at.under : null;
@@ -2427,6 +2579,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
     };
     const look = () => {
+      lookCue();
       lookLine();
       lookGrab();
       const pointed =
@@ -2436,6 +2589,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         over !== null &&
         state().selectable &&
         state().editing !== "move" &&
+        state().editing !== "cue" &&
         !inert();
       if (aiming) {
         showAim(pointed, pointedLevel());
@@ -2468,6 +2622,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return;
       }
       if (state().press !== press) {
+        lookCue();
         lookLine();
         lookGrab();
       }
@@ -3320,6 +3475,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         unwatch?.();
       }
     };
+    /** Whether the keys are on a cue: it stays shown once it is moved. */
+    let cueKeyed = false;
     const dropEdit = () => {
       pulls.cancel();
       if (carrying) {
@@ -3330,7 +3487,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (state().editing) {
         set({ dragging: false, edit: pending, editing: null });
       }
-      set({ moving: MOVE_WAYS[0] });
+      set({ cue: cueKeyed ? state().cue : null, moving: MOVE_WAYS[0] });
       look();
     };
     /** Draws the edit a handle asks at `value`, a time or decibels, before the engine hears of it. */
@@ -3390,6 +3547,151 @@ export const waveform: WaveformPrimitive = definePrimitive({
       } else {
         dropEdit();
       }
+    };
+    /** Draws a cue at `to`, before the engine hears of it. */
+    const draftCue = (room: CueRoom, to: number) => {
+      const edit = warpedTo(room, to, trackNow());
+      set({ cue: room.cue, edit, editing: "cue" });
+      return edit;
+    };
+    /** Says where a cue goes, and leaves the keys on it. */
+    const askCue = (edit: WaveformEdit, reason: string, event?: Event) => {
+      const asked = askEdit(edit, reason, event);
+      if (asked && edit.type === "warp") {
+        set({ cue: cueKeyed ? edit.to : null });
+      } else {
+        set({ cue: cueKeyed ? state().cue : null });
+      }
+      return asked;
+    };
+    const settleCue = (reason: string, event: Event) => {
+      const { edit, editing } = state();
+      if (editing && edit) {
+        askCue(edit, reason, event);
+      } else if (editing) {
+        dropEdit();
+      }
+    };
+    /**
+     * A press on a cue with `mod` held: a drag moves it between the ones beside
+     * it, and a click puts the caret on it. Returns whether it took the press.
+     */
+    const pressCue = (event: PointerEvent, element: HTMLElement) => {
+      if (!modHeld(event) || event.shiftKey || event.altKey) {
+        return false;
+      }
+      const pressed = valueAt(element, event.clientX);
+      const cue = cueAt(pressed);
+      if (cue === null || !pulls.accepts(event, () => dropEdit())) {
+        return false;
+      }
+      const room = roomOf(
+        cue,
+        cuesHeld(state()),
+        endOf(state(), editedOf(state()))
+      );
+      let moved = false;
+      pulls.start(element, event, true, {
+        onEnd: (end, _data, canceled) => {
+          firstTouch = null;
+          if (canceled) {
+            dropEdit();
+          } else if (moved) {
+            settleCue("drag", end);
+          } else {
+            anchor = cue;
+            choose([cue, cue], [], "press", end);
+            setAtOnce(cue, "press", end);
+          }
+        },
+        onMove: (move) => {
+          if (!moved && Math.abs(move.clientX - event.clientX) < CLICK_SLOP) {
+            return;
+          }
+          if (!moved) {
+            moved = true;
+            set({ dragging: true });
+          }
+          // From where it was pressed: the cue does not jump under the pointer.
+          const to = cue + valueAt(element, move.clientX) - pressed;
+          heldAt = draftCue(room, to)?.to ?? cue;
+          // What lit it goes with it.
+          set({ lit: heldAt });
+          look();
+        },
+      });
+      return true;
+    };
+    /** The cue the keys move, with where it can go: as it was when they began. */
+    let keyedRoom: CueRoom | null = null;
+    const nudgeCue = (to: (at: number) => number) => {
+      const room =
+        state().editing === "cue" && keyedRoom ? keyedRoom : cueOf(state());
+      if (room) {
+        keyedRoom = room;
+        draftCue(room, to(cueShown(state()) ?? room.cue));
+      }
+    };
+    /** Where a key takes a cue, from where it is: by a step, or a tenth of one with Shift up and down. */
+    const cueStride = ({ key, shiftKey }: KeyboardEvent) => {
+      const { largeStep, step } = state();
+      const fine = shiftKey ? step / 10 : step;
+      return {
+        ArrowDown: -fine,
+        ArrowLeft: shiftKey ? -step : undefined,
+        ArrowRight: shiftKey ? step : undefined,
+        ArrowUp: fine,
+        PageDown: -largeStep,
+        PageUp: largeStep,
+      }[key];
+    };
+    /** The keys go from cue to cue, across: one being moved and not asked goes back. */
+    const goToCue = (event: KeyboardEvent) => {
+      const at = cueOf(state());
+      const cues = cuesHeld(state());
+      const index =
+        at &&
+        {
+          ArrowLeft: at.index - 1,
+          ArrowRight: at.index + 1,
+          End: cues.length - 1,
+          Home: 0,
+        }[event.key];
+      if (typeof index !== "number") {
+        return false;
+      }
+      if (state().editing) {
+        dropEdit();
+      }
+      const cue = cues[clamp(index, 0, cues.length - 1)] ?? null;
+      set({ cue });
+      if (cue !== null) {
+        reveal(cue, event);
+      }
+      return true;
+    };
+    const cueKey = (event: KeyboardEvent) => {
+      if (inert() || !cueOf(state())) {
+        return false;
+      }
+      if (state().editing && keyed(event, waveformShortcuts.clear)) {
+        dropEdit();
+        announce("Edit dropped");
+        return true;
+      }
+      if (event.key === "Enter") {
+        settleCue("keyboard", event);
+        return true;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey) {
+        return selectionKey(event);
+      }
+      const by = cueStride(event);
+      if (by !== undefined) {
+        nudgeCue((at) => at + by);
+        return true;
+      }
+      return goToCue(event) || selectionKey(event);
     };
     /** Draws the gain line with other points, before the engine hears of it. */
     const draftLine = (
@@ -3777,6 +4079,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const lineCame = (edit: WaveformEdit) =>
       edit.type === "gain-line" &&
       String(lineHeld(state(), edit.track)) === String(edit.points);
+    /** Whether what is being made no longer holds: the sound or what is selected is not the one it was begun on. */
+    const isStale = (came: boolean) => {
+      const { cue, editing } = state();
+      // A line being made is the whole of it, whatever came meanwhile.
+      if (editing === null || editing === "gain-line") {
+        return false;
+      }
+      if (editing === "cue") {
+        // It goes on where its cue is found again.
+        const { cues } = heardOf(state());
+        return came && nearestCue(cue ?? 0, cues, SAME_PLACE) === null;
+      }
+      return came || !sameStretch(selectionOf(state()), draftedOn);
+    };
     // The engine's samples are in: what stood for them goes. What is selected moved: what was being made of it too.
     let lastSamples = samplesOf();
     context.store.subscribe(() => {
@@ -3789,12 +4105,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (came) {
         pending = null;
       }
-      // A line being made is the whole of it, whatever came meanwhile.
-      const standing = editing === null || editing === "gain-line";
-      if (
-        !standing &&
-        (came || !sameStretch(selectionOf(state()), draftedOn))
-      ) {
+      if (isStale(came)) {
         dropEdit();
       } else if (edit && !editing && (came || lineCame(edit))) {
         pending = null;
@@ -4163,6 +4474,42 @@ export const waveform: WaveformPrimitive = definePrimitive({
           look();
         }
       },
+      cueKey,
+      moveCue: (from: number, to: number) => {
+        need("selectable");
+        need("editable");
+        const cues = cuesHeld(state());
+        const near = nearestCue(from, cues, Number.POSITIVE_INFINITY);
+        if (near === null || !(Math.abs(near - from) <= 1e-3)) {
+          throw new Error(
+            near === null
+              ? "There is no cue to move here."
+              : `No cue at ${from}. The nearest is at ${near}.`
+          );
+        }
+        const room = roomOf(near, cues, endOf(state(), editedOf(state())));
+        const edit = Number.isFinite(to)
+          ? warpedTo(room, to, trackNow())
+          : null;
+        if (!edit) {
+          throw new Error(
+            `The cue at ${near} goes between ${room.range.join(" and ")}, and not where it is.`
+          );
+        }
+        return !inert() && askCue(edit, "imperative");
+      },
+      pointCue: (on: boolean) => {
+        cueKeyed = on;
+        if (!on && state().editing === "cue" && !pulls.active()) {
+          dropEdit();
+        }
+        set({ cue: on ? (cueOf(state())?.cue ?? null) : null });
+      },
+      typeCue: (time: number) => {
+        if (!inert()) {
+          nudgeCue(() => time);
+        }
+      },
       lineKey,
       pointLine: (on: boolean) => {
         if (on) {
@@ -4430,7 +4777,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return;
         }
         trackPress(event, element);
-        if (pressLine(event, element)) {
+        if (pressCue(event, element) || pressLine(event, element)) {
           return;
         }
         const gesture: SeekGesture = {
@@ -5019,6 +5366,63 @@ export const waveform: WaveformPrimitive = definePrimitive({
         },
         state: (state: WaveformState) => publicState(state),
       }),
+      // The cue moved over the sound: the pointer takes it from the surface, so it takes no press.
+      warp: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "data-editing": state.editing === "cue" ? "" : undefined,
+          hidden: cuesHeld(state).length ? undefined : "",
+          style: css({ ...overlay, ...inTrack(state, editedOf(state)) }),
+        }),
+        bind: (el, part) => {
+          // Its own element, beside the input.
+          const layer = el.ownerDocument.createElement("div");
+          layer.setAttribute("aria-hidden", "true");
+          layer.style.position = "absolute";
+          layer.style.inset = "0";
+          el.prepend(layer);
+          const empty = followCue(layer, part.store);
+          return () => {
+            empty();
+            layer.remove();
+          };
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      "warp-input": slot<{ getAriaValueText?: DescribeCue }>({
+        attrs: (state: WaveformState, { props }) => {
+          const at = cueOf(state);
+          const time = at && (cueShown(state) ?? at.cue);
+          return {
+            "aria-keyshortcuts":
+              "Enter ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight",
+            "aria-valuetext": (props.getAriaValueText ?? describeCue)(
+              time,
+              at?.index ?? 0,
+              at?.count ?? 0
+            ),
+            disabled: state.disabled || !at ? "" : undefined,
+            max: String(at?.range[1] ?? 1),
+            min: String(at?.range[0] ?? 0),
+            step: "any",
+            style: css(hiddenInput),
+            type: "range",
+            value: String(time ?? 0),
+          };
+        },
+        on: {
+          blur: (_event, { api }) => api.pointCue(false),
+          change: (_event, { api, el }) =>
+            api.typeCue(Number((el as HTMLInputElement).value)),
+          focus: (_event, { api }) => api.pointCue(true),
+          keydown: (event, { api }) => {
+            if (api.cueKey(event)) {
+              event.preventDefault();
+            }
+          },
+        },
+        props: { getAriaValueText: "value" },
+      }),
       "gain-line-input": slot<{ getAriaValueText?: DescribeGainPoint }>({
         attrs: (state: WaveformState, { props }) => {
           const points = lineShown(state) ?? [];
@@ -5130,6 +5534,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "data-aiming": state.aim ? "" : undefined,
+          "data-cue":
+            state.editing === "cue" || state.cueUnder !== null ? "" : undefined,
           "data-gain":
             state.editing === "gain-line"
               ? "point"
@@ -5797,6 +6203,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     editing: null,
     fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
     gainLine: options.gainLine ?? null,
+    cue: null,
+    cueUnder: null,
     gainPoint: null,
     gainUnder: null,
     grab: null,

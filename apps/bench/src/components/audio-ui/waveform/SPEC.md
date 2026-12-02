@@ -106,7 +106,16 @@ tested without a browser.
   - `onEdit` says `{ type: "gain-line", points }`, all of them each time. An agent has `setGainLine(points)`, `putGainPoint(time, db)` and `removeGainPoint(time)`, and reads `gainLine`.
   - The transport's page writes it as one `gain({ t, v })`. An edit made after it holds its gains, and the line begins again at 0 dB, as audio.js's does.
   - Not yet: the sound heard while it is dragged.
-- Cues, shown while Ctrl is held.
+- The cues (done), with `editable`: with `mod` held, one is dragged in time and the sound either side stretches to meet it (`core/warp.ts`).
+  - It goes between the cues beside it, which stay, or the sound's own start and end, and follows the pointer from where it was taken, with no snapping. Only clicked, it takes the caret. Hits closer than 30 ms are one cue, and those at the sound's start and end do not move.
+  - It comes before the gain line, and gives way to what is selected, which `mod` carries over what is there. `data-cue` on the control says a press would take one.
+  - The sound is drawn stretched as it goes, a piece having its own `length` there, with the cue's time in words and the cues it stays between. Escape puts it back. A second cue can be dragged before the samples of the first come: the drag goes on.
+  - The selection and the caret stay at their times: the sound changes under them.
+  - From the keys, `warp` has one native range input: Left and Right go from cue to cue, Up and Down move one by a step (Shift a tenth), Shift with Left or Right too, Enter asks it, Escape or the focus leaving drops it.
+  - `onEdit` says `{ type: "warp", from, to, pins }` with its `range` and its `track`: `pins` are the cues that stay. An agent has `moveCue(from, to)`, and finds the cues with `aim`.
+  - The transport's page writes it as `warp([[pin, pin], [from, to], [pin, pin]])`, the pitch kept, and holds the cue where it was put when it is not found there again.
+  - Not yet: a cue added or taken off by hand, and the sound heard while one is dragged.
+- The length of a range, by Alt at its end: trimmed, stretched, sped.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 ### Not here
