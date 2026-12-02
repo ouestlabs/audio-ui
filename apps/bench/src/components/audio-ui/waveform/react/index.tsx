@@ -34,6 +34,9 @@ const parts = quietInputs(
     snap: "div",
     hover: "div",
     input: "input",
+    "level-input": "input",
+    "level-lines": "div",
+    "level-ruler": "div",
     marker: "div",
     playhead: "div",
     region: "div",
@@ -203,6 +206,34 @@ function SelectionHandle({
   );
 }
 
+type LevelRulerProps = ComponentProps<typeof parts.LevelRuler> &
+  Naming & {
+    /** Returns how the levels shown are announced, from their sample values. Defaults to shares of full scale, e.g. `"-25% to 25%"`. */
+    getAriaValueText?: (low: number, high: number) => string;
+  };
+
+/** The levels beside the sound: the wheel, a drag, a pinch or its native input's keys zoom and scroll them, and a double-click shows full scale. */
+function LevelRuler({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  children,
+  getAriaValueText,
+  ...props
+}: LevelRulerProps) {
+  return (
+    <parts.LevelRuler {...props}>
+      {children as ReactNode}
+      <parts.LevelInput
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </parts.LevelRuler>
+  );
+}
+
 export const Waveform = {
   Cues: parts.Cues,
   Grid: parts.Grid,
@@ -214,6 +245,8 @@ export const Waveform = {
   Wave: parts.Wave,
   Control,
   Hover: parts.Hover,
+  LevelLines: parts.LevelLines,
+  LevelRuler,
   Marker: parts.Marker,
   Playhead: parts.Playhead,
   Region: parts.Region,

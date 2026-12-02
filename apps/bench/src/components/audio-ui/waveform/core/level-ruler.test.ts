@@ -1,0 +1,252 @@
+import { describe, expect, it } from "bun:test";
+import { createAgent } from "@ui-sdk/core/agent";
+import { mount } from "@ui-sdk/core/testing";
+import { waveform } from ".";
+
+const markup =
+  '<root aria-label="Take"><control><level-lines/><input aria-label="Position"/></control><level-ruler><level-input aria-label="Levels"/></level-ruler></root>';
+
+const HEIGHT = 200;
+const ROWS = '[data-slot="waveform-level-ruler"] > [data-slot$=level-row]';
+
+/** A zoomable sound of two channels, each row 100 px high, that records where its levels go. */
+function make(options: Record<string, unknown> = {}) {
+  const changes: { levels: readonly [number, number]; reason: string }[] = [];
+  const held = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "clientHeight"
+  );
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    value: HEIGHT,
+  });
+  const view = mount(
+    waveform,
+    {
+      channels: [new Float32Array(8), new Float32Array(8)],
+      cues: [10, 20],
+      duration: 100,
+      onLevelsChange: (
+        levels: readonly [number, number],
+        { reason }: { reason: string }
+      ) => {
+        changes.push({ levels, reason });
+      },
+      selectable: true,
+      zoomable: true,
+      ...options,
+    },
+    markup
+  );
+  const control = document.querySelector("[data-slot$=control]");
+  if (control) {
+    control.getBoundingClientRect = () => new DOMRect(0, 0, 200, HEIGHT);
+  }
+  const rows = [...document.querySelectorAll<HTMLElement>(ROWS)];
+  for (const [index, row] of rows.entries()) {
+    row.getBoundingClientRect = () => new DOMRect(200, index * 100, 40, 100);
+  }
+  return {
+    changes,
+    labels: () =>
+      [...(rows[0]?.children ?? [])].map(({ textContent }) => textContent),
+    rows,
+    unmount: () => {
+      view.unmount();
+      if (held) {
+        Object.defineProperty(HTMLElement.prototype, "clientHeight", held);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
+      }
+    },
+    view,
+  };
+}
+
+/** A wheel over `row`, with what happy-dom's own constructor leaves out. */
+function wheel(
+  row: HTMLElement | undefined,
+  { clientY = 0, ctrlKey = false, ...init }: WheelEventInit
+) {
+  const event = new WheelEvent("wheel", {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  Object.defineProperties(event, {
+    clientX: { value: 210 },
+    clientY: { value: clientY },
+    ctrlKey: { value: ctrlKey },
+  });
+  row?.dispatchEvent(event);
+  return event;
+}
+
+const press = (type: string, clientY: number) =>
+  new PointerEvent(type, {
+    bubbles: true,
+    button: 0,
+    cancelable: true,
+    clientX: 210,
+    clientY,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: "mouse",
+  });
+
+describe("the level ruler", () => {
+  it("marks the levels of each channel, and the lines behind the sound the same", () => {
+    const { labels, rows, unmount } = make();
+    try {
+      expect(rows).toHaveLength(2);
+      expect(labels()[0]).toBe("0dB");
+      const places = (slot: string) =>
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            `[data-slot="${slot}"] [data-slot="waveform-level"]`
+          ),
+        ].map(({ style }) => style.top);
+      expect(places("waveform-level-lines")).toStrictEqual(
+        places("waveform-level-ruler")
+      );
+    } finally {
+      unmount();
+    }
+  });
+
+  it("writes sample values when asked", () => {
+    const { labels, unmount } = make({ levelUnit: "linear" });
+    try {
+      expect(labels()).toContain("0.5");
+    } finally {
+      unmount();
+    }
+  });
+
+  it("zooms with Ctrl and the wheel, keeping the level under the pointer in its own row", () => {
+    const { changes, rows, unmount, view } = make();
+    try {
+      // A quarter of the way down the second row, the level is 0.5.
+      const event = wheel(rows[1], {
+        clientY: 125,
+        ctrlKey: true,
+        deltaY: -40,
+      });
+      expect(event.defaultPrevented).toBe(true);
+      const [low, high] = view.state.levels;
+      expect(high - low).toBeLessThan(2);
+      expect(high - (high - low) / 4).toBeCloseTo(0.5);
+      expect(changes.at(-1)?.reason).toBe("wheel");
+      expect(view.state.range).toBeNull();
+    } finally {
+      unmount();
+    }
+  });
+
+  it("scrolls with the wheel when zoomed in, over the sound too, and leaves it to the page when not", () => {
+    const { rows, unmount, view } = make();
+    try {
+      expect(wheel(rows[0], { deltaY: 10 }).defaultPrevented).toBe(false);
+      view.api.setLevels([-0.5, 0.5]);
+      wheel(rows[0], { deltaY: -10 });
+      expect(view.state.levels[1]).toBeCloseTo(0.6);
+      view.api.wheel(new WheelEvent("wheel", { deltaY: 10 }));
+      expect(view.state.levels[1]).toBeCloseTo(0.5);
+      view.api.wheel(new WheelEvent("wheel", { deltaY: 10_000 }));
+      expect(view.state.levels).toStrictEqual([-1, 0]);
+    } finally {
+      unmount();
+    }
+  });
+
+  it("is dragged, held to full scale, and a double-click shows all of it", () => {
+    const { changes, rows, unmount, view } = make({
+      defaultLevels: [-0.5, 0.5],
+    });
+    try {
+      const [row] = rows;
+      row?.dispatchEvent(press("pointerdown", 50));
+      row?.dispatchEvent(press("pointermove", 70));
+      expect(view.state.levels[1]).toBeCloseTo(0.7);
+      row?.dispatchEvent(press("pointermove", 500));
+      expect(view.state.levels).toStrictEqual([0, 1]);
+      row?.dispatchEvent(press("pointerup", 500));
+      expect(changes.at(-1)?.reason).toBe("drag");
+      row?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      expect(view.state.levels).toStrictEqual([-1, 1]);
+    } finally {
+      unmount();
+    }
+  });
+
+  it("is moved from the keyboard, and says what it shows", () => {
+    const { unmount, view } = make({ defaultLevels: [-0.5, 0.5] });
+    try {
+      const input = document.querySelector('[data-slot$="level-input"]');
+      const key = (name: string) =>
+        input?.dispatchEvent(
+          new KeyboardEvent("keydown", { bubbles: true, key: name })
+        );
+      expect(input?.getAttribute("aria-valuetext")).toBe("-50% to 50%");
+      key("ArrowUp");
+      expect(view.state.levels[1]).toBeCloseTo(0.6);
+      key("End");
+      expect(view.state.levels).toStrictEqual([0, 1]);
+      key("0");
+      expect(view.state.levels).toStrictEqual([-1, 1]);
+      key("-");
+      expect(view.state.levels[1]).toBeCloseTo(1.25);
+      key("+");
+      expect(view.state.levels[1]).toBeCloseTo(1);
+    } finally {
+      unmount();
+    }
+  });
+
+  it("stays as it is when it cannot be zoomed, or an app refuses", () => {
+    const { rows, unmount, view } = make({ zoomable: false });
+    try {
+      wheel(rows[0], { ctrlKey: true, deltaY: -40 });
+      rows[0]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      expect(view.state.levels).toStrictEqual([-1, 1]);
+    } finally {
+      unmount();
+    }
+    const refused = make({
+      onLevelsChange: (_levels: unknown, details: { cancel: () => void }) =>
+        details.cancel(),
+    });
+    try {
+      wheel(refused.rows[0], { ctrlKey: true, deltaY: -40 });
+      expect(refused.view.state.levels).toStrictEqual([-1, 1]);
+    } finally {
+      refused.unmount();
+    }
+  });
+});
+
+describe("an agent and the levels", () => {
+  it("reads them, sets them, shows all and aims at one", async () => {
+    const { labels, unmount, view } = make();
+    const agent = createAgent();
+    const entry = () =>
+      agent.snapshot().find((found) => found.label === "Take") as
+        | Record<string, unknown>
+        | undefined;
+    const act = (action: string, ...args: unknown[]) =>
+      agent.act({ steps: [{ action, args, ref: "Take" }] });
+    try {
+      expect(entry()?.levels).toStrictEqual([-1, 1]);
+      expect((await act("setLevels", [-0.1, 0.1])).ok).toBe(true);
+      expect(entry()?.levels).toStrictEqual([-0.1, 0.1]);
+      expect((await act("setLevels", [1, -1])).ok).toBe(false);
+      expect((await act("aim", 40, 0.05)).ok).toBe(true);
+      expect(entry()?.aim).toMatchObject({ level: 0.05, time: 40 });
+      expect(labels()).toContain("-26");
+      await act("showAllLevels");
+      expect(view.state.levels).toStrictEqual([-1, 1]);
+    } finally {
+      unmount();
+    }
+  });
+});

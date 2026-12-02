@@ -325,6 +325,7 @@ describe("an agent aims and measures too", () => {
         cue: 20,
         cues: [10, 20, 30, 40],
         distances: [[20, 50]],
+        level: null,
         time: 20,
       });
       // The person sees what the agent aims at.

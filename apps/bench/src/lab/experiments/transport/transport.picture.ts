@@ -16,6 +16,8 @@ const wear = {
   cues: waveformParts["waveform-cues"],
   grid: waveformParts["waveform-grid"],
   hover: waveformParts["waveform-hover"],
+  levelLines: waveformParts["waveform-level-lines"],
+  levelRuler: waveformParts["waveform-level-ruler"],
   measure: waveformParts["waveform-measure"],
   others: waveformParts["waveform-others"],
   snap: waveformParts["waveform-snap"],
@@ -26,10 +28,10 @@ const wear = {
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
   control:
-    "relative min-h-0 flex-1 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text",
+    "relative min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
-  root: "group/waveform flex h-full w-full min-w-0 flex-col",
+  root: "group/waveform grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto_auto]",
   handle:
     "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
   region:
@@ -82,6 +84,7 @@ export function mountPictureVue(
                 {
                   default: () => [
                     h(VueWaveform.Grid, { class: wear.grid }),
+                    h(VueWaveform.LevelLines, { class: wear.levelLines }),
                     h(VueWaveform.Wave, { class: wear.wave }),
                     h(VueWaveform.Others, { class: wear.others }),
                     h(
@@ -141,6 +144,10 @@ export function mountPictureVue(
                   ],
                 }
               ),
+              h(VueWaveform.LevelRuler, {
+                "aria-label": "Levels",
+                class: wear.levelRuler,
+              }),
               h(
                 VueWaveform.Scrollbar,
                 { "aria-label": "Scroll", class: wear.scrollbar },
@@ -202,6 +209,7 @@ export function mountPictureElement(
   Object.assign(hover, { format: formatTime });
   control.append(
     tag("audio-ui-waveform-grid", { class: wear.grid }),
+    tag("audio-ui-waveform-level-lines", { class: wear.levelLines }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
     tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
@@ -249,6 +257,10 @@ export function mountPictureElement(
   control.append(region);
   root.append(
     control,
+    tag("audio-ui-waveform-level-ruler", {
+      "aria-label": "Levels",
+      class: wear.levelRuler,
+    }),
     scrollbar,
     tag("audio-ui-waveform-ruler", { class: wear.ruler })
   );

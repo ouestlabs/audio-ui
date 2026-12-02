@@ -12,6 +12,9 @@ const parts = createParts(waveform, {
   snap: "div",
   hover: "div",
   input: "input",
+  "level-input": "input",
+  "level-lines": "div",
+  "level-ruler": "div",
   marker: "div",
   playhead: "div",
   region: "div",
@@ -170,6 +173,31 @@ const SelectionHandle = defineComponent(
   }
 );
 
+/** The levels beside the sound: the wheel, a drag, a pinch or its native input's keys zoom and scroll them, and a double-click shows full scale. */
+const LevelRuler = defineComponent(
+  (
+    props: { getAriaValueText?: (low: number, high: number) => string },
+    { attrs, slots }
+  ) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      return h(parts.LevelRuler, rest, {
+        default: () => [
+          slots.default?.(),
+          h(parts.LevelInput, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformLevelRuler",
+    props: ["getAriaValueText"],
+  }
+);
+
 export const Waveform = {
   Cues: parts.Cues,
   Grid: parts.Grid,
@@ -181,6 +209,8 @@ export const Waveform = {
   Wave: parts.Wave,
   Control,
   Hover: parts.Hover,
+  LevelLines: parts.LevelLines,
+  LevelRuler,
   Marker: parts.Marker,
   Playhead: parts.Playhead,
   Region: parts.Region,

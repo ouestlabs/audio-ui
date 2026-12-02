@@ -122,14 +122,15 @@ function Picture({
     return <div className="h-full" ref={into} />;
   }
   return (
-    <div className="h-full [&>[data-slot=waveform]]:flex [&>[data-slot=waveform]]:h-full [&>[data-slot=waveform]]:flex-col">
+    <div className="h-full [&>[data-slot=waveform]]:h-full [&>[data-slot=waveform]]:grid-rows-[minmax(0,1fr)_auto_auto]">
       <Waveform
         aria-label="Song"
         channels={audio.channels}
-        className="h-auto min-h-0 flex-1 rounded-none"
+        className="h-auto min-h-0 rounded-none"
         cues={audio.cues}
         duration={audio.duration}
         grid
+        levelRuler
         onValueChange={seek}
         pauses={audio.pauses}
         ruler

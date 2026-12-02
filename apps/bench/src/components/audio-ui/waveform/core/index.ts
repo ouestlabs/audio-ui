@@ -28,7 +28,24 @@ import {
   type RangeValue,
 } from "./grid";
 import {
+  depthOf,
+  describeLevels,
+  FULL_SPAN,
+  formatLevel,
+  LEAST_LEVEL_ZOOM,
+  levelAt,
+  levelMarks,
+  levelsAround,
+  levelsIn,
+  levelViewport,
+  MOST_LEVEL_ZOOM,
+  shownLevels,
+  type WaveformLevels,
+  type WaveformLevelUnit,
+} from "./levels";
+import {
   attachWaveformGl,
+  laneRows,
   type WaveformChannels,
   type WaveformPainter,
 } from "./paint-gl";
@@ -231,6 +248,7 @@ const overlay = {
 };
 
 export type { Stretch as WaveformStretch } from "./cues";
+export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type { WaveformChannels } from "./paint-gl";
 export { formatTime } from "./ruler";
 export type { WaveformWindow } from "./window";
@@ -287,6 +305,8 @@ export interface WaveformPrimitiveOptions {
   channels?: WaveformChannels;
   /** Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at. */
   cues?: readonly number[];
+  /** The levels shown at first, when the waveform holds them. */
+  defaultLevels?: WaveformLevels;
   /** The stretch shown at first, when the waveform holds it. */
   defaultRange?: WaveformWindow;
   /** The selection at first, when the waveform holds it. */
@@ -299,10 +319,16 @@ export interface WaveformPrimitiveOptions {
   duration?: number;
   /** Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`. */
   largeStep?: number;
+  /** The sample values at the bottom and the top of each row: under full scale a quiet sound is magnified, over it what clips is seen. @default [-1, 1] */
+  levels?: WaveformLevels;
+  /** How levels are written: decibels under full scale, or sample values. @default "db" */
+  levelUnit?: WaveformLevelUnit;
   /** Whether the audio is still on its way. @default false */
   loading?: boolean;
   /** The form field's name. */
   name?: string;
+  /** The levels shown moved: by the wheel, a drag, a pinch or a key on their axis. */
+  onLevelsChange?: (levels: WaveformLevels, details: ChangeDetails) => void;
   /** The stretch shown moved: by the wheel, a pinch, a key, the scrollbar, or following the position. */
   onRangeChange?: (range: WaveformWindow, details: ChangeDetails) => void;
   /** A Shift + drag moved the selection: `[start, end]`, with `details.cancel()` to keep it. */
@@ -344,7 +370,7 @@ export interface WaveformPrimitiveOptions {
   /** Step for the arrow keys. Defaults to a hundredth of `duration`. */
   step?: number;
   value?: number;
-  /** Whether the person can zoom and scroll through time: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
+  /** Whether the person can zoom and scroll through time, and through the levels on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
   zoomable?: boolean;
 }
 
@@ -369,6 +395,8 @@ export interface WaveformAim {
   cues: readonly number[];
   /** What lies between here and the selection, or the caret with none: one stretch, or two inside the selection. None during a drag. */
   distances: readonly Stretch[];
+  /** The level pointed at, as a sample value; `null` with none, as on the ruler. */
+  level: number | null;
   /** The time pointed at: the cue, when there is one. */
   time: number;
 }
@@ -401,6 +429,11 @@ export interface WaveformState {
   drawing: SpansDraft | null;
   duration: number;
   largeStep: number;
+  /** The sample values at the bottom and the top of each row. */
+  levels: WaveformLevels;
+  levelUnit: WaveformLevelUnit;
+  /** The levels as ui-sdk's viewport reads them, written before each gesture. */
+  levelView: { x: number; y: number; zoom: number };
   /** The cue a pointer's time went onto, while it holds it; `null` otherwise. */
   lit: number | null;
   loading: boolean;
@@ -517,8 +550,8 @@ export interface WaveformApi {
   addNext: () => void;
   /** Adds a range beside what is selected, and makes it the active one. */
   addSelection: (range: Stretch) => void;
-  /** Aims at a time, as the pointer does with `mod` held: shows the cues, the one a press would take and the distance. */
-  aim: (time: number) => void;
+  /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis. */
+  aim: (time: number, level?: number) => void;
   /** Joins the element the selection is. */
   bindSpan: (element: HTMLElement) => () => void;
   /** Joins a track a selection is drawn on. */
@@ -545,6 +578,12 @@ export interface WaveformApi {
   keyDown: (event: KeyboardEvent) => boolean;
   /** The pointer left the surface: the hover goes. */
   leave: () => void;
+  /** Handles a key on the level ruler's input. Returns whether it moved the levels. */
+  levelKey: (event: KeyboardEvent) => boolean;
+  /** Starts a drag, or a pinch, of the levels from a row of their ruler. */
+  levelPress: (event: PointerEvent, row: HTMLElement) => void;
+  /** Takes a wheel over a row of the level ruler: with Ctrl or ⌘ it zooms the levels under the pointer, else it scrolls them. Returns whether they could move. */
+  levelWheel: (event: WheelEvent, row: HTMLElement) => boolean;
   /** The played share, 0 to 1, observable outside any render. */
   position: Store<number>;
   /** Starts a resize of the selection from one of its edges. */
@@ -563,6 +602,8 @@ export interface WaveformApi {
   ) => RegionHandle;
   /** Handles a key on the scrollbar's input. Returns whether it scrolled. */
   scrollKey: (event: KeyboardEvent) => boolean;
+  /** Brings a level to the middle of each row. */
+  scrollLevelsTo: (middle: number, reason: string, event?: Event) => boolean;
   /** Starts a drag of the scrollbar from `element`, its track; a press off the thumb brings the window there first. */
   scrollPress: (event: PointerEvent, element: HTMLElement) => void;
   /** Moves the window so it starts at `start`, keeping its length. */
@@ -573,6 +614,8 @@ export interface WaveformApi {
   selectFragment: (time: number) => void;
   /** Selects the sound around a time: between the pauses either side. */
   selectPhrase: (time: number) => void;
+  /** Shows levels, `[low, high]` in sample values: a little of them magnifies a quiet sound, more than full scale shows what clips. */
+  setLevels: (levels: WaveformLevels) => boolean;
   /** Shows a stretch of the audio: zooms and scrolls to it. */
   setRange: (range: Stretch) => boolean;
   /** Moves a region, by its name. */
@@ -585,6 +628,8 @@ export interface WaveformApi {
   setValue: (value: number, event?: Event) => void;
   /** Shows the whole audio. */
   showAll: () => boolean;
+  /** Shows full scale, each row from -1 to 1. */
+  showAllLevels: (reason?: string, event?: Event) => boolean;
   /** Sets the position from an input, reporting an `"input-change"` change and commit. */
   typeAt: (value: number, event: Event) => void;
   /** Moves a selection's edge to a position from its input. */
@@ -600,6 +645,9 @@ export interface RegionPartProps extends PartProps {
   getAriaValueText?: DescribeValue;
   region: string;
 }
+
+/** Says the levels shown, `low` and `high` in sample values. */
+export type DescribeLevels = (low: number, high: number) => string;
 
 /** Writes a time; `step` is the least that tells two apart, such as a pixel of the window. */
 export type TimeFormat = (value: number, step: number) => string;
@@ -619,6 +667,12 @@ export type WaveformSlots = {
   grid: Slot<PartProps>;
   hover: Slot<PartProps & { format?: TimeFormat }>;
   input: Slot<PartProps & { getAriaValueText?: DescribeValue }, object>;
+  "level-input": Slot<
+    PartProps & { getAriaValueText?: DescribeLevels },
+    object
+  >;
+  "level-lines": Slot<PartProps>;
+  "level-ruler": Slot<PartProps>;
   marker: Slot<PartProps & { value: number }>;
   measure: Slot<PartProps & { format?: TimeFormat }>;
   others: Slot<PartProps>;
@@ -809,6 +863,7 @@ const sameAim = (a: WaveformAim | null, b: WaveformAim) =>
   a.time === b.time &&
   a.cue === b.cue &&
   a.cues === b.cues &&
+  a.level === b.level &&
   String(a.distances) === String(b.distances);
 
 /** The selection as shown: the one being drawn, else the one held. `null` with none. */
@@ -847,6 +902,7 @@ function stateOf(options: WaveformPrimitiveOptions) {
     disabled: options.disabled ?? false,
     duration,
     largeStep: options.largeStep ?? duration / 10,
+    levelUnit: options.levelUnit ?? "db",
     loading: options.loading ?? false,
     name: options.name,
     source: options.source,
@@ -962,6 +1018,102 @@ function followTicks(
   };
 }
 
+/** The level the pointer aims at, as it is written beside its line. */
+const aimedLevel = (state: WaveformState, level: number) =>
+  formatLevel(level, state.levelUnit, state.levelUnit === "db" ? 1 : 3);
+
+/**
+ * Fills `el` with a row for each channel, and each row with a mark for each
+ * level it shows, and one for the level aimed at: the ruler's and the lines
+ * behind the sound fall at the same places. `labelled` writes them. The rows
+ * stay while their marks change, as a drag holds one. Returns what empties it.
+ */
+function followLevels(
+  el: HTMLElement,
+  store: Store<WaveformState>,
+  labelled: boolean
+) {
+  const make = (slot: string) => {
+    const element = el.ownerDocument.createElement("span");
+    element.dataset.slot = slot;
+    element.style.position = "absolute";
+    return element;
+  };
+  let rows: HTMLElement[] = [];
+  let drawn = "";
+  const paint = () => {
+    const state = store.get();
+    const { aim, levels, levelUnit } = state;
+    const height = el.clientHeight;
+    const count = state.channels?.length || 1;
+    const level = aim?.level ?? null;
+    const next = `${levels} ${levelUnit} ${height} ${count} ${level}`;
+    if (next === drawn) {
+      return;
+    }
+    drawn = next;
+    if (rows.length !== count) {
+      for (const row of rows) {
+        row.remove();
+      }
+      rows = Array.from({ length: count }, () => {
+        const row = make("waveform-level-row");
+        row.style.insetInline = "0";
+        row.style.overflow = "hidden";
+        return row;
+      });
+      el.append(...rows);
+    }
+    const places = laneRows(height, count);
+    for (const [index, row] of rows.entries()) {
+      const [top, length] = places[index] ?? [0, height];
+      row.style.top = `${top}px`;
+      row.style.height = `${length}px`;
+      const place = (slot: string, value: number, text: string) => {
+        const mark = make(slot);
+        const depth = depthOf(levels, value);
+        mark.style.top = `${depth * 100}%`;
+        if (labelled) {
+          mark.textContent = text;
+          // At the top or the bottom of the row, its label stays inside.
+          if (depth * length < LEVEL_PIXELS) {
+            mark.dataset.edge = "top";
+          } else if ((1 - depth) * length < LEVEL_PIXELS) {
+            mark.dataset.edge = "bottom";
+          }
+        }
+        return mark;
+      };
+      const marks = levelMarks(levels, length, levelUnit).map((each) => {
+        const mark = place("waveform-level", each.value, each.label);
+        mark.toggleAttribute("data-full", each.full);
+        mark.toggleAttribute("data-silence", each.value === 0);
+        return mark;
+      });
+      if (level !== null) {
+        marks.push(
+          place("waveform-level-aim", level, aimedLevel(state, level))
+        );
+      }
+      row.replaceChildren(...marks);
+    }
+  };
+  paint();
+  const off = store.subscribe(paint);
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(paint);
+  observer?.observe(el);
+  return () => {
+    off();
+    observer?.disconnect();
+    for (const row of rows) {
+      row.remove();
+    }
+  };
+}
+
 /** The time a pixel of `el` is of the window shown. */
 const pixelOf = (state: WaveformState, el: Element) => {
   const [start, end] = shownOf(state);
@@ -1019,6 +1171,15 @@ function followOthers(el: HTMLElement, store: Store<WaveformState>) {
     el.replaceChildren();
   };
 }
+
+const LEVEL_ROW = '[data-slot="waveform-level-row"]';
+
+/** The row of the level ruler an event is over. */
+const levelRowOf = (event: Event) =>
+  (event.target as Element | null)?.closest<HTMLElement>(LEVEL_ROW) ?? null;
+
+/** Half the height of a level's label. */
+const LEVEL_PIXELS = 7;
 
 /** Fewer pixels than this, and a time is written beside its line, or on its other side, not over it. */
 const LABEL_PIXELS = 64;
@@ -1176,6 +1337,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "clearAim",
       "setRange",
       "showAll",
+      "setLevels",
+      "showAllLevels",
       "setRegion",
     ],
   },
@@ -1246,6 +1409,58 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return showWindow(
         windowAt(start, to - from, state().duration),
         reason,
+        event
+      );
+    };
+    // ---- the levels shown
+
+    const showLevels = (
+      next: WaveformLevels,
+      reason: string,
+      event?: Event
+    ) => {
+      const [low, high] = state().levels;
+      if (next[0] === low && next[1] === high) {
+        return false;
+      }
+      return changeKey("levels", next, detailsOf(reason, event));
+    };
+    /** The row a gesture on the levels is over, which they are measured on. */
+    let levelRow: HTMLElement | null = null;
+    const rowHeight = () => levelRow?.getBoundingClientRect().height ?? 0;
+    const syncLevels = () =>
+      set({ levelView: levelViewport(state().levels, rowHeight()) });
+    // The same viewport on the other axis.
+    const levelViews = createViewport(context, {
+      key: "levelView",
+      maxZoom: () => MOST_LEVEL_ZOOM,
+      message: (zoom) => `Levels ${Math.round(zoom * 100)}%`,
+      minZoom: () => LEAST_LEVEL_ZOOM,
+      set: (next, { event, reason }) => {
+        const moved = showLevels(
+          levelsIn(next, rowHeight(), state().levels),
+          reason,
+          event
+        );
+        syncLevels();
+        return moved;
+      },
+      surface: () => levelRow,
+    });
+    const scrollLevelsTo = (middle: number, reason: string, event?: Event) => {
+      const [low, high] = state().levels;
+      return showLevels(levelsAround(middle, high - low), reason, event);
+    };
+    const showAllLevels = (reason = "imperative", event?: Event) => {
+      need("zoomable");
+      return showLevels(shownLevels(undefined), reason, event);
+    };
+    /** Scrolls the levels by `pixels` of a row `height` px high. */
+    const scrollLevels = (pixels: number, height: number, event: Event) => {
+      const [low, high] = state().levels;
+      return scrollLevelsTo(
+        (low + high) / 2 - (pixels / Math.max(height, 1)) * (high - low),
+        "wheel",
         event
       );
     };
@@ -1398,7 +1613,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
     // ---- what the pointer reads, and aims at with `mod` held
 
     /** The pointer over the sound or its ruler. */
-    let over: { clientX: number; element: Element } | null = null;
+    let over: { clientX: number; clientY: number; element: Element } | null =
+      null;
+    /** The level under the pointer: none over the times, and none during a drag. */
+    const pointedLevel = () => {
+      const sound = context.element("control");
+      if (heldAt !== null || !over || over.element !== sound) {
+        return null;
+      }
+      const { height, top } = over.element.getBoundingClientRect();
+      const { channels, levels } = state();
+      return levelAt(over.clientY - top, height, channels?.length || 1, levels);
+    };
     let mod = false;
     /** Reads the keys held off an event: what a press would do is said before the pointer moves. */
     const readKeys = (event: KeyboardEvent | PointerEvent | null) => {
@@ -1413,7 +1639,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     /** The moment a drag holds, which is what the pointer reads during it. */
     let heldAt: number | null = null;
     /** The time an agent aims at. */
-    let askedAim: number | null = null;
+    let askedAim: { level: number | null; time: number } | null = null;
     /** The cues in the window shown, the same list while neither changes. */
     let inView: { all?: readonly number[]; cues: number[]; window: string } = {
       cues: [],
@@ -1429,7 +1655,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       return inView.cues;
     };
-    const showAim = (time: number | null) => {
+    const showAim = (time: number | null, level: number | null) => {
       if (time === null) {
         if (state().aim) {
           set({ aim: null });
@@ -1446,6 +1672,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         cues: cuesInView(),
         distances:
           heldAt === null ? measured(cue ?? time, measuredFrom(state())) : [],
+        level,
         time: cue ?? time,
       };
       if (!sameAim(state().aim, aim)) {
@@ -1459,7 +1686,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       const pointed =
         heldAt ?? (over ? valueAt(over.element, over.clientX) : null);
       const aiming = mod && over !== null && state().selectable && !inert();
-      showAim(aiming ? pointed : askedAim);
+      if (aiming) {
+        showAim(pointed, pointedLevel());
+      } else {
+        showAim(askedAim?.time ?? null, askedAim?.level ?? null);
+      }
       hover.set(state().aim?.time ?? pointed);
     };
     const scrub = (time: number | null) => {
@@ -1509,8 +1740,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     context.onDestroy(() => unwatch?.());
     /** What an aim is read from, other than the pointer: it is read again when one changes. */
     const read = () => {
-      const { cues, duration, range, selection, value } = state();
-      return [cues, duration, range, selection, value];
+      const { cues, duration, levels, range, selection, value } = state();
+      return [cues, duration, levels, range, selection, value];
     };
     let lastRead = read();
     let lastSelection = state().selection;
@@ -2372,7 +2603,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (inert()) {
           return;
         }
-        over = { clientX: event.clientX, element };
+        over = { clientX: event.clientX, clientY: event.clientY, element };
         readKeys(event);
         watch(element);
         look();
@@ -2525,6 +2756,65 @@ export const waveform: WaveformPrimitive = definePrimitive({
         });
       },
       scrollTo,
+      levelKey: (event: KeyboardEvent) => {
+        if (inert() || !state().zoomable) {
+          return false;
+        }
+        const [low, high] = state().levels;
+        const span = high - low;
+        const middle = (low + high) / 2;
+        const target = {
+          ArrowDown: middle - span / 10,
+          ArrowLeft: middle - span / 10,
+          ArrowRight: middle + span / 10,
+          ArrowUp: middle + span / 10,
+          End: 1,
+          Home: -1,
+          PageDown: middle - span,
+          PageUp: middle + span,
+        }[event.key];
+        if (target !== undefined) {
+          scrollLevelsTo(target, "keyboard", event);
+          return true;
+        }
+        levelRow =
+          context.element("level-ruler")?.querySelector(LEVEL_ROW) ?? null;
+        syncLevels();
+        return levelViews.keydown(event);
+      },
+      levelPress: (event: PointerEvent, row: HTMLElement) => {
+        if (inert() || !state().zoomable) {
+          return;
+        }
+        // A second finger pinches on the row the first one holds.
+        if (event.isPrimary || event.pointerType !== "touch") {
+          levelRow = row;
+          syncLevels();
+        }
+        levelViews.pointerdown(event);
+      },
+      levelWheel: (event: WheelEvent, row: HTMLElement) => {
+        if (inert() || !state().zoomable) {
+          return false;
+        }
+        if (event.ctrlKey || event.metaKey) {
+          levelRow = row;
+          syncLevels();
+          levelViews.wheel(event);
+          return true;
+        }
+        const moved = scrollLevels(
+          event.deltaY * (WHEEL_UNIT[event.deltaMode] ?? 1),
+          row.getBoundingClientRect().height,
+          event
+        );
+        if (moved) {
+          event.preventDefault();
+        }
+        return moved;
+      },
+      scrollLevelsTo,
+      showAllLevels,
       wheel: (event: WheelEvent) => {
         if (inert() || !state().zoomable) {
           return false;
@@ -2536,11 +2826,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
           viewport.wheel(event);
           return true;
         }
+        const across = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+        const [low, high] = state().levels;
+        // With the levels zoomed in there is more above and below, which up and down go to.
+        if (!across && high - low < FULL_SPAN) {
+          const rows = state().channels?.length || 1;
+          event.preventDefault();
+          return scrollLevels(
+            event.deltaY * unit,
+            (surfaces()?.getBoundingClientRect().height ?? 0) / rows,
+            event
+          );
+        }
         // Up and down scrolls time too, as an audio editor does; with nothing to scroll, the page keeps the wheel.
-        const delta =
-          Math.abs(event.deltaX) > Math.abs(event.deltaY)
-            ? event.deltaX
-            : event.deltaY;
+        const delta = across ? event.deltaX : event.deltaY;
         const [start, end] = shownOf(state());
         const moved = scrollTo(
           start +
@@ -2660,10 +2959,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return record.handle;
       },
-      aim: (time: number) => {
+      aim: (time: number, level?: number) => {
         need("selectable");
         if (!inert()) {
-          askedAim = toDuration(time);
+          askedAim = { level: level ?? null, time: toDuration(time) };
           look();
         }
       },
@@ -2704,6 +3003,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
       },
       selectFragment: (time: number) => takeAsked(time, fragmentAt),
       selectPhrase: (time: number) => takeAsked(time, phraseAt),
+      setLevels: (levels: WaveformLevels) => {
+        need("zoomable");
+        const [low, high] = Array.isArray(levels) ? levels : [];
+        if (
+          !(typeof low === "number" && typeof high === "number" && high > low)
+        ) {
+          throw new Error(
+            "Levels are [low, high] in sample values, low under high: [-1, 1] is full scale."
+          );
+        }
+        return showLevels(shownLevels([low, high]), "imperative");
+      },
       setRange: (range: Stretch) => {
         need("zoomable");
         const { duration } = state();
@@ -2771,23 +3082,27 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "value",
     "duration",
     "range",
+    "levels",
     "selection",
     "selections",
     "regions",
     "aim",
   ],
-  live: ["viewport"],
+  live: ["viewport", "levelView"],
   name: "waveform",
   options: {
     defaultValue: "number",
     disabled: "boolean",
     duration: "number",
     largeStep: "number",
+    levels: "value",
+    levelUnit: "string",
     loading: "boolean",
     name: "string",
     onRegionChange: "callback",
     onRegionCommitted: "callback",
     cues: "value",
+    defaultLevels: "value",
     defaultRange: "value",
     defaultSelection: "value",
     defaultSelections: "value",
@@ -2796,6 +3111,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     selectable: "boolean",
     selection: "value",
     selections: "value",
+    onLevelsChange: "callback",
     onRangeChange: "callback",
     onSelectionChange: "callback",
     onSelectionCommitted: "callback",
@@ -2969,18 +3285,24 @@ export const waveform: WaveformPrimitive = definePrimitive({
                 ? attachWaveformGl(el as HTMLCanvasElement, {
                     channels,
                     duration,
+                    levels: part.store.get().levels,
                     range: shownOf(part.store.get()),
                   })
                 : undefined;
               return () => painter?.destroy();
             }
           );
-          let shown = shownOf(part.store.get());
+          const view = () => {
+            const now = part.store.get();
+            return [...shownOf(now), ...now.levels] as const;
+          };
+          let shown = view();
           const follow = part.store.subscribe(() => {
-            const next = shownOf(part.store.get());
-            if (next[0] !== shown[0] || next[1] !== shown[1]) {
+            const next = view();
+            if (next.some((each, index) => each !== shown[index])) {
               shown = next;
-              painter?.setRange(next);
+              const [start, end, low, high] = next;
+              painter?.show([start, end], [low, high]);
             }
           });
           return () => {
@@ -3225,6 +3547,83 @@ export const waveform: WaveformPrimitive = definePrimitive({
             noop
           ),
         state: (state: WaveformState) => publicState(state),
+      }),
+      // Lines behind the sound at the level ruler's levels.
+      "level-lines": slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          style: css(overlay),
+        }),
+        bind: (el, part) => followLevels(el, part.store, false),
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // The levels beside the sound, a row for each channel; as high as the control, so they line up.
+      "level-ruler": slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "data-zoomable": state.zoomable ? "" : undefined,
+          style: css({ position: "relative", "touch-action": "none" }),
+        }),
+        bind: (el, part) => followLevels(el, part.store, true),
+        on: {
+          dblclick: (event, { api, store }) => {
+            const now = store.get();
+            if (now.zoomable && !(now.disabled || now.loading)) {
+              api.showAllLevels("press", event);
+            }
+          },
+          pointerdown: (event, { api, el }) => {
+            const row = levelRowOf(event);
+            if (el && row) {
+              el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
+                preventScroll: true,
+              });
+              api.levelPress(event, row);
+            }
+          },
+          wheel: (event, { api }) => {
+            const row = levelRowOf(event);
+            if (row) {
+              api.levelWheel(event, row);
+            }
+          },
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      "level-input": slot<{ getAriaValueText?: DescribeLevels }>({
+        attrs: (state: WaveformState, { props }) => {
+          const [low, high] = state.levels;
+          const room = Math.max(0, 1 - (high - low) / 2);
+          return {
+            "aria-orientation": "vertical",
+            "aria-valuetext": (props.getAriaValueText ?? describeLevels)(
+              low,
+              high
+            ),
+            disabled: state.disabled || !state.zoomable ? "" : undefined,
+            max: String(room),
+            min: String(-room),
+            step: "any",
+            style: css(hiddenInput),
+            type: "range",
+            value: String((low + high) / 2),
+          };
+        },
+        on: {
+          change: (event, { api, el }) =>
+            api.scrollLevelsTo(
+              Number((el as HTMLInputElement).value),
+              "input-change",
+              event
+            ),
+          keydown: (event, { api }) => {
+            if (api.levelKey(event)) {
+              event.preventDefault();
+            }
+          },
+        },
+        props: { getAriaValueText: "value" },
       }),
       // The stretch selected; its body takes no press, so a press inside starts again.
       selection: slot<object, WaveformPublicState>({
@@ -3509,6 +3908,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
   },
   state: (options: WaveformPrimitiveOptions): WaveformState => ({
     ...stateOf(options),
+    levels: shownLevels(options.levels ?? options.defaultLevels),
     range: options.range ?? options.defaultRange ?? null,
     drawing: null,
     ...initialSelection(options),
@@ -3518,6 +3918,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     pull: null,
     regions: {},
     tolerance: 0,
+    levelView: { x: 0, y: 0, zoom: 1 },
     viewport: { x: 0, y: 0, zoom: 1 },
     draft: null,
     dragging: false,
@@ -3530,6 +3931,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
   }),
   sync: (options: WaveformPrimitiveOptions) => ({
     ...stateOf(options),
+    ...(options.levels === undefined
+      ? {}
+      : { levels: shownLevels(options.levels) }),
     ...(options.range === undefined ? {} : { range: options.range }),
     ...selectionAsked(options),
     ...(options.value === undefined ? {} : { value: options.value }),

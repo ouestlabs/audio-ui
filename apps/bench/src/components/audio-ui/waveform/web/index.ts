@@ -65,6 +65,10 @@ const renderSelectionEdge = (edge: "end" | "start") => (el: HTMLElement) =>
 const renderScrollbar = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-scroll-input", {});
 
+/** The level ruler holds the input that moves the levels. */
+const renderLevelRuler = (el: HTMLElement) =>
+  addInput(el as Hosted, "audio-ui-waveform-level-input", {});
+
 /** The canvas is a native element the part holds, made on first use, filling it. */
 function ownCanvas(el: HTMLElement) {
   const held = el.querySelector("canvas");
@@ -109,6 +113,19 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-input",
     target: wrappedChild("input"),
   },
+  "level-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-level-input",
+    target: wrappedChild("input"),
+  },
+  "level-lines": { display: "block", tag: "audio-ui-waveform-level-lines" },
+  "level-ruler": {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderLevelRuler,
+    tag: "audio-ui-waveform-level-ruler",
+  },
   marker: { display: "block", tag: "audio-ui-waveform-marker" },
   playhead: { display: "block", tag: "audio-ui-waveform-playhead" },
   region: {
@@ -144,6 +161,7 @@ export const parts = createParts(waveform, {
     api: ["setValue"],
     display: "block",
     events: {
+      onLevelsChange: "levelschange",
       onRangeChange: "rangechange",
       onRegionChange: "regionchange",
       onRegionCommitted: "regioncommit",
@@ -156,9 +174,11 @@ export const parts = createParts(waveform, {
     },
     kinds: {
       cues: jsonAttribute,
+      defaultLevels: jsonAttribute,
       defaultRange: jsonAttribute,
       defaultSelection: jsonAttribute,
       defaultSelections: jsonAttribute,
+      levels: jsonAttribute,
       pauses: jsonAttribute,
       range: jsonAttribute,
       selection: jsonAttribute,

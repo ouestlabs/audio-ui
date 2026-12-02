@@ -9,6 +9,8 @@ export interface WaveformGlOptions {
   channels: WaveformChannels;
   /** How long the audio is, in the unit `range` is in. */
   duration: number;
+  /** The sample values at the bottom and the top of each row. @default [-1, 1] */
+  levels?: readonly [number, number];
   /** The stretch shown, `[start, end]` in `duration` units. */
   range: readonly [number, number];
   /** How far the RMS band shows inside the extremes; `false` hides it. @default true */
@@ -86,11 +88,14 @@ export function watchColor(element: Element, changed: () => void) {
   };
 }
 
-/** A canvas being painted: told the stretch to show, and stopped. */
+/** A canvas being painted: told what to show, and stopped. */
 export interface WaveformPainter {
   destroy: () => void;
-  /** Shows another stretch, drawn on the next frame: the samples are not read again. */
-  setRange: (range: readonly [number, number]) => void;
+  /** Shows another stretch and other levels, drawn on the next frame: the samples are not read again. */
+  show: (
+    range: readonly [number, number],
+    levels: readonly [number, number]
+  ) => void;
 }
 
 /**
@@ -98,7 +103,7 @@ export interface WaveformPainter {
  * each channel, and in each row, zoomed out, every column of pixels as the
  * exact lowest and highest of its samples with their RMS inside, and zoomed
  * in, the samples joined by a line. In the canvas's text colour. It draws
- * again when the canvas is resized, the range moves or the colour changes. Where WebGL 2 is
+ * again when the canvas is resized, the range or the levels move, or the colour changes. Where WebGL 2 is
  * missing, or on a server, it draws nothing and the canvas stays empty.
  */
 export function attachWaveformGl(
@@ -106,7 +111,7 @@ export function attachWaveformGl(
   options: WaveformGlOptions
 ): WaveformPainter {
   if (typeof ResizeObserver === "undefined") {
-    return { destroy: () => undefined, setRange: () => undefined };
+    return { destroy: () => undefined, show: () => undefined };
   }
   let gone = false;
   let lanes: Waveform[] = [];
@@ -114,7 +119,7 @@ export function attachWaveformGl(
   let unwatch: (() => void) | undefined;
   let frame = 0;
   const { channels, duration, rms = true } = options;
-  let { range } = options;
+  let { levels = [-1, 1], range } = options;
 
   const draw = () => {
     const width = canvas.clientWidth;
@@ -138,6 +143,7 @@ export function attachWaveformGl(
       const length = channels[index]?.length ?? 0;
       lane
         .update({
+          amplitude: [levels[0], levels[1]],
           color,
           pixelRatio: ratio,
           range: sampleRange(range, duration, length),
@@ -178,8 +184,9 @@ export function attachWaveformGl(
       }
       lanes = [];
     },
-    setRange: (next) => {
-      range = next;
+    show: (nextRange, nextLevels) => {
+      range = nextRange;
+      levels = nextLevels;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(draw);
     },

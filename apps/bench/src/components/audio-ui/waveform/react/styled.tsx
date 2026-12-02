@@ -24,9 +24,11 @@ const HANDLE =
  * playhead is out of view; a region's handle its `data-edge`.
  */
 export const waveformParts = Object.freeze({
-  waveform: "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed",
+  // The level ruler stands beside the sound, the times under the sound alone.
+  waveform:
+    "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed has-data-[slot=waveform-level-ruler]:grid has-data-[slot=waveform-level-ruler]:grid-cols-[minmax(0,1fr)_auto]",
   "waveform-control":
-    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden py-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text",
+    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
@@ -37,6 +39,12 @@ export const waveformParts = Object.freeze({
   // The grid's lines are its own spans, at the ruler's times.
   "waveform-grid":
     "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10",
+  // Its rows are its own spans, one a channel, and their lines, at the level ruler's levels: full scale and silence stronger.
+  "waveform-level-lines":
+    "*:not-first:border-foreground/10 *:not-first:border-t [&>*>*]:inset-x-0 [&>*>*]:h-px [&>*>*]:bg-foreground/5 [&>*>[data-full]]:bg-foreground/25 [&>*>[data-silence]]:bg-foreground/10 [&>*>[data-slot=waveform-level-aim]]:bg-foreground/40",
+  // As its lines, with a label each: at an edge of its row, it stays inside.
+  "waveform-level-ruler":
+    "w-9 select-none border-l text-[0.625rem] text-muted-foreground leading-none tabular-nums has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 data-zoomable:cursor-ns-resize *:not-first:border-t [&>*>*]:right-1 [&>*>*]:-translate-y-1/2 [&>*>*]:whitespace-nowrap [&>*>[data-edge=top]]:translate-y-0.5 [&>*>[data-edge=bottom]]:-translate-y-[calc(100%+2px)] [&>*>[data-full]]:text-foreground [&>*>[data-slot=waveform-level-aim]]:rounded-sm [&>*>[data-slot=waveform-level-aim]]:bg-foreground [&>*>[data-slot=waveform-level-aim]]:px-1 [&>*>[data-slot=waveform-level-aim]]:py-0.5 [&>*>[data-slot=waveform-level-aim]]:text-background",
   "waveform-selection": "bg-primary/15 inset-y-0",
   // The ranges and the carets beside the active one, its own spans: lighter, a range taken by its edges.
   "waveform-others":
@@ -54,12 +62,12 @@ export const waveformParts = Object.freeze({
   "waveform-selection-end":
     "has-focus-visible:ring-3 has-focus-visible:ring-ring/50 absolute inset-y-0 right-0 w-0.5 cursor-ew-resize bg-primary after:absolute after:-inset-x-1.5 after:inset-y-0 hover:after:bg-primary/15 pointer-coarse:after:-inset-x-3",
   "waveform-scrollbar":
-    "h-2 w-full cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+    "col-start-1 h-2 w-full cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   "waveform-scroll-thumb":
     "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
   // The ticks are the ruler's own spans: a major one carries its label.
   "waveform-ruler":
-    "h-5 w-full select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-0 *:h-1 *:border-border *:border-l *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:pl-1 [&>[data-major]]:leading-5",
+    "col-start-1 h-5 w-full select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-0 *:h-1 *:border-border *:border-l *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:pl-1 [&>[data-major]]:leading-5",
   "waveform-thumb":
     "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
   "waveform-region":
@@ -87,6 +95,8 @@ type WaveformProps = Omit<RootProps, "children"> &
     children?: ReactNode;
     /** Shows lines behind the sound at the ruler's times. */
     grid?: boolean;
+    /** Shows the levels on the right of the sound, and their lines behind it with the grid. */
+    levelRuler?: boolean;
     /** Shows the scrollbar and the time ruler under the sound. */
     ruler?: boolean;
     variant?: "default" | "playhead";
@@ -164,6 +174,7 @@ function Waveform({
   className,
   getAriaValueText,
   grid = false,
+  levelRuler = false,
   onRegionChange,
   onRegionCommitted,
   ruler = false,
@@ -209,6 +220,12 @@ function Waveform({
               data-slot="waveform-grid"
             />
           ) : null}
+          {grid && levelRuler ? (
+            <WaveformPrimitive.LevelLines
+              className={waveformParts["waveform-level-lines"]}
+              data-slot="waveform-level-lines"
+            />
+          ) : null}
           <WaveformPrimitive.Wave
             className={waveformParts["waveform-wave"]}
             data-slot="waveform-wave"
@@ -228,6 +245,13 @@ function Waveform({
             />
           ) : null}
         </WaveformPrimitive.Control>
+        {levelRuler ? (
+          <WaveformPrimitive.LevelRuler
+            aria-label="Levels"
+            className={waveformParts["waveform-level-ruler"]}
+            data-slot="waveform-level-ruler"
+          />
+        ) : null}
         {ruler ? <WaveformTimes /> : null}
       </WaveformPrimitive.Root>
     </RegionHandlers>

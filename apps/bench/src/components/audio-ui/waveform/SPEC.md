@@ -24,7 +24,7 @@ announcements and the agent that ui-sdk gives it. No gesture is written by hand 
 | Hear the moment under the caret or an edge as it is held | `onscrub`, an option of the primitive: the engine plays it |
 
 What ui-sdk does not have, and the primitive writes: the time ruler's 1-2-5 ticks, snapping to cues and markers, the
-fragment and pause selection (double and triple click), the modifier map, the fine drag and the distances, several ranges joined, the levels axis. Those are pure functions,
+fragment and pause selection (double and triple click), the modifier map, the fine drag and the distances, several ranges joined, the levels and their marks. Those are pure functions,
 tested without a browser.
 
 ## Phases
@@ -35,7 +35,7 @@ tested without a browser.
 - A loop region on the waveform that is the transport's loop, both ways, shown while the loop is on.
 - `zoomable`: the wheel scrolls through time; Ctrl or Cmd and the wheel, a pinch, `+` `-` `0` zoom the time axis (`range`, `onRangeChange`), through ui-sdk's `createViewport`. A playing position that runs off the window turns the page.
 - A time ruler under the rows (`ruler`), labels by a 1-2-5 step, and a scrollbar at its top that shows where the view is in the sound and drags it.
-- A grid behind the sound (`grid`): upright lines at the ruler's times, the labelled ones stronger. The level lines come with the levels axis (phase 4).
+- A grid behind the sound (`grid`): upright lines at the ruler's times, the labelled ones stronger. The level ruler's lines come with it (phase 4).
 
 ### 2. One gesture, select (done)
 - A press puts the caret and sounds the moment under it; a drag selects; a double-click selects the fragment around it (between cues: where sounds start and end, the markers), a triple-click the sound between the pauses either side. A selection puts the caret at its start.
@@ -61,7 +61,13 @@ tested without a browser.
 - The keys say what a press would do before the pointer moves (done): `data-press` is `add` or `extend`, `data-aiming` is there with `mod`, each with its pointer.
 
 ### 4. Levels and lanes
-- A levels axis on the right (dB, or sample values), zoomable like time (a quiet sound magnified, what goes over full scale shown).
+- A levels axis on the right, zoomable like time (done):
+  - `levels` is the sample values at the bottom and the top of each row, `[-1, 1]` by default (`defaultLevels`, `onLevelsChange`): less magnifies a quiet sound, more shows what goes over full scale, down to a thousandth and up to four times it. More than full scale stays centred on silence; less stays inside it.
+  - The level ruler (`level-ruler`, `levelRuler` on the styled one) marks each channel's row, in decibels mirrored about silence or in sample values (`levelUnit`), as many as there is room for; `level-lines` draws the same marks behind the sound, full scale and silence stronger.
+  - With `zoomable`, on the ruler: Ctrl or Cmd and the wheel, or a pinch, zooms under the pointer, in the row it is over, and stops on full scale on the way through; the wheel or a drag scrolls; a double-click shows full scale. Focused, the arrows, Page Up and Page Down, Home and End scroll, `+` `-` `0` zoom. A second `createViewport` does it, held to the other axis.
+  - Over the sound, up and down scrolls the levels while they are zoomed in, and time otherwise; across always scrolls time.
+  - With `mod` held, the pointer's level is read on the ruler, with a line at it in every row (`aim.level`).
+  - An agent has `setLevels([low, high])`, `showAllLevels()` and `aim(time, level)`, and reads `levels`.
 - Channels apart by a gap, each read on its own; caret, playhead, selection and cues drawn in each row, never across the gap.
 - Tracks: a row for each, the one edited holding the caret and the selection.
 
