@@ -19,7 +19,7 @@ import { bindTimeAxis } from "@/models/web";
 
 /** What the arrangement wears: the same classes as the React one. */
 const wear = {
-  clip: "rounded-[min(var(--radius-sm),6px)] overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
+  clip: "overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
   clipFade:
     "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)]",
   clipFadeCurve: FADE_CURVE_CLASS,
@@ -45,14 +45,16 @@ const wear = {
     "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
   resize:
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
-  root: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50 overflow-hidden rounded-lg border",
+  root: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50 overflow-hidden h-full rounded-none border-0",
   ruler:
     "h-6 flex-1 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted cursor-pointer touch-none select-none data-disabled:pointer-events-none",
-  track: "relative min-w-full w-max border-foreground/20 border-b",
+  track:
+    "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b",
+  trackSized: "relative min-w-full w-max border-foreground/20 border-b",
   trackHeader:
     "w-44 flex items-center gap-1 border-foreground/20 px-2 border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
   viewport:
-    "bg-background relative min-h-0 min-w-0 overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
+    "bg-background relative min-h-0 min-w-0 overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden flex flex-1 flex-col",
 };
 
 type Switches = { mute: Parameter; solo: Parameter };
@@ -116,7 +118,7 @@ export function mountArrangementElements(
     sequence,
     transport,
   });
-  const frame = tag("div", { class: "w-[48rem]" });
+  const frame = tag("div", { class: "h-full w-full" });
   const timeline = tag("audio-ui-timeline", {
     class: wear.root,
     duration: String(ARRANGEMENT.length),
@@ -137,7 +139,7 @@ export function mountArrangementElements(
     );
     return tag(
       "div",
-      { class: "flex w-max min-w-full border-foreground/20 border-b" },
+      { class: "flex w-max min-w-full shrink-0 border-foreground/20 border-b" },
       [cell, tag("div", { class: "flex min-w-0 flex-1 flex-col" }, [lane])]
     );
   };
@@ -280,7 +282,6 @@ export function mountArrangementElements(
       ]
     ) as HTMLElement & Record<string, unknown>;
     Object.assign(track, {
-      height: LIMITS.height,
       maxHeight: LIMITS.maxHeight,
       minHeight: LIMITS.minHeight,
       step: LIMITS.step,
@@ -479,7 +480,12 @@ export function mountArrangementElements(
       if (!row) {
         continue;
       }
-      row.track.height = layout.heightOf(track.id);
+      const sized = layout.get()[track.id];
+      row.track.height = sized;
+      row.track.setAttribute(
+        "class",
+        sized === undefined ? wear.track : wear.trackSized
+      );
       const built = track.clips.map((clip) => clip.id).join("|");
       if (row.clips !== built) {
         row.clips = built;

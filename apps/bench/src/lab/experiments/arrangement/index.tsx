@@ -14,6 +14,7 @@ export const arrangement: Experiment = {
   browserNotes: [],
   code: arrangementCode,
   confirm: "Edits the arrangement",
+  fill: true,
   controls: [
     {
       description: "The arrangement leaves the page; its models stay.",

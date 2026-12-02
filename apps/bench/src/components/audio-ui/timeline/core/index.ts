@@ -668,6 +668,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
           step: props.step ?? 8,
         };
         if (owner) {
+          // The parts inside the track (its handle's input) read this height: they are told, once this render is done, when it changed.
+          if (
+            trackProps.has(name) &&
+            trackProps.get(name)?.height !== props.height
+          ) {
+            queueMicrotask(bump);
+          }
           trackProps.set(name, props);
         }
         let track = trackControllers.get(name);

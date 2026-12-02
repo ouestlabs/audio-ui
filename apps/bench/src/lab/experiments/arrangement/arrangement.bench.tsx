@@ -38,7 +38,6 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
-import { Result } from "@/lab/experiments/result";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { keyOnMarker } from "@/models/arrangement";
@@ -90,7 +89,7 @@ function HeadRow({
   trailing?: ReactNode;
 }) {
   return (
-    <div className="flex w-max min-w-full border-foreground/20 border-b">
+    <div className="flex w-max min-w-full shrink-0 border-foreground/20 border-b">
       <div
         className="sticky left-0 z-20 flex h-6 shrink-0 items-center border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
         style={{ width: HEADER_WIDTH }}
@@ -300,8 +299,13 @@ function TrackRow({
   return (
     <TimelineTrack
       aria-label={track.label}
-      className="relative min-w-full w-max border-foreground/20 border-b"
-      height={height ?? DEFAULT_TRACK_HEIGHT}
+      // A height set by hand holds; the rest of the tracks share the room there is.
+      className={
+        height === undefined
+          ? "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b"
+          : "relative min-w-full w-max border-foreground/20 border-b"
+      }
+      height={height}
       maxHeight={MAX_TRACK_HEIGHT}
       minHeight={MIN_TRACK_HEIGHT}
       onHeightChange={onHeightChange}
@@ -440,15 +444,19 @@ function Views({
     [transport]
   );
   return (
-    <div className="w-[48rem]" ref={zoom.frame}>
+    <div className="h-full w-full" ref={zoom.frame}>
       <Timeline
         {...timeline}
         {...play.timeline}
         {...zoom.timeline}
-        className="overflow-hidden rounded-lg border"
+        className="h-full overflow-hidden rounded-none border-0"
         snapStep={axis.snapStep(sequence.spec.step)}
       >
-        <TimelineViewport onPointerDown={onLanePress} scrollbar="hidden">
+        <TimelineViewport
+          className="flex flex-1 flex-col"
+          onPointerDown={onLanePress}
+          scrollbar="hidden"
+        >
           <HeadRow label="Loop">
             <TimelineLane className="h-6 border-b-0">
               <TimelineRange
@@ -508,7 +516,7 @@ function Views({
             ) : null;
           })}
         </TimelineViewport>
-        <div className="flex items-stretch">
+        <div className="flex shrink-0 items-stretch">
           <span
             aria-hidden="true"
             className="flex shrink-0 items-center border-foreground/20 border-e ps-3 text-muted-foreground text-xs"
@@ -596,7 +604,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     }
     return made;
   }, [layout, markers, sequence, switches]);
-  const [told, setTold] = useState(`${CLIPS.length} clips`);
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountArrangementElements } = await import(
@@ -644,11 +651,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
       }),
-      sequence.subscribe((change) => {
-        if (change.type === "commit") {
-          setTold(`${sequence.get().length} clips, by ${change.source}`);
-        }
-      }),
     ];
     return () => {
       transport.stop();
@@ -659,35 +661,39 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
   }, [layout, markers, onChange, sequence, switches, transport]);
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex h-full w-full flex-col">
       {settings.offscreen ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="p-6 text-muted-foreground text-sm">
           No view: the arrangement and the transport are still there for the
           agent.
         </p>
       ) : (
-        <div className="flex flex-col gap-3" data-agent-hidden>
-          <div className="flex items-center justify-between">
-            <TransportBar transport={transport} />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2">
+            <div data-agent-hidden>
+              <TransportBar transport={transport} />
+            </div>
+            <HistoryButtons history={history} />
           </div>
-          {settings.vue || settings.web ? (
-            <Mounted mount={settings.vue ? mountVue : mountWeb} />
-          ) : (
-            <Views
-              axis={axis}
-              layout={layout}
-              markers={markers}
-              sequence={sequence}
-              switches={switches}
-              transport={transport}
-            />
-          )}
+          <div className="min-h-0 flex-1" data-agent-hidden>
+            {settings.vue || settings.web ? (
+              <Mounted
+                className="h-full [&>div]:h-full"
+                mount={settings.vue ? mountVue : mountWeb}
+              />
+            ) : (
+              <Views
+                axis={axis}
+                layout={layout}
+                markers={markers}
+                sequence={sequence}
+                switches={switches}
+                transport={transport}
+              />
+            )}
+          </div>
         </div>
       )}
-      <div className="flex items-center gap-6">
-        <HistoryButtons history={history} />
-        <Result label="Arrangement" value={told} />
-      </div>
     </div>
   );
 }

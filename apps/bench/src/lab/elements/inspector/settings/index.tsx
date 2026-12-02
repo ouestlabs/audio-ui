@@ -48,12 +48,14 @@ const OPEN = ["component", "environment", "agent"];
 export function Settings() {
   const { actions, meta, state } = useLab();
   const { framework, policy, settings, width } = state;
-  const { controls } = meta.experiment;
+  // An experiment that fills the bench has no width to choose.
+  const { controls, fill } = meta.experiment;
   const { closePanel, previewWidth, setSettings, setView, setWidth } = actions;
 
   const count = (items: { key: string }[]) =>
     items.filter((item) => settings[item.key]).length;
-  const environment = Number(settings.rtl ?? false) + Number(width !== null);
+  const environment =
+    Number(settings.rtl ?? false) + Number(!fill && width !== null);
   const active = count([...controls, ...guards]) + environment;
 
   const set = useCallback(
@@ -143,11 +145,13 @@ export function Settings() {
                   options={DIRECTIONS}
                   value={settings.rtl ? "rtl" : "ltr"}
                 />
-                <WidthRow
-                  onWidthChange={setWidth}
-                  onWidthPreview={previewWidth}
-                  width={width}
-                />
+                {fill ? null : (
+                  <WidthRow
+                    onWidthChange={setWidth}
+                    onWidthPreview={previewWidth}
+                    width={width}
+                  />
+                )}
               </Section>
               <Section active={count(guards)} title="Agent" value="agent">
                 <ChoiceRow

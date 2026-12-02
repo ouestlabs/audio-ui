@@ -87,7 +87,6 @@ describe("Arrangement, as an agent sees it", () => {
       "Undo",
       "Redo",
       "Revert the agent",
-      "Arrangement",
     ]);
     expect(lanes()).toStrictEqual({
       bass: ["Groove"],
@@ -420,34 +419,43 @@ describe("Arrangement, a track's height", () => {
         ?.style.height.replace("px", "") || 0
     );
 
-  it("has a handle named for its track, which keeps its own height until it is moved", () => {
+  const setBass = async (px: number) => {
+    await run([{ action: "resize", args: ["bass", px], ref: "Layout" }]);
+    // The track's parts are told of its new height a moment after.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  };
+
+  it("has a handle named for its track, and shares the room until it is given a height", () => {
     bench();
     expect(screen.getByLabelText("Bass height")).toBeTruthy();
-    expect(height("Bass")).toBe(64);
+    expect(height("Bass")).toBe(0);
+    expect(
+      document
+        .querySelector('[aria-label="Bass"][data-slot="timeline-track"]')
+        ?.className.includes("grow")
+    ).toBe(true);
   });
 
-  it("reads its real height on its handle, so the arrows start from it", () => {
+  it("reads its real height on its handle, so the arrows start from it", async () => {
     bench();
+    await setBass(80);
     const input = screen.getByLabelText("Bass height") as HTMLInputElement;
-    expect(input.value).toBe("64");
+    expect(input.value).toBe("80");
     input.focus();
     act(() => {
       input.dispatchEvent(trusted("ArrowDown"));
     });
-    expect(height("Bass")).toBe(72);
+    expect(height("Bass")).toBe(88);
   });
 
   it("is set by the agent in px, kept within the limits, and Undo gives it back", async () => {
     bench();
-    const result = await run([
-      { action: "resize", args: ["bass", 1000], ref: "Layout" },
-    ]);
-    expect(result?.ok).toBe(true);
+    await setBass(1000);
     expect(height("Bass")).toBe(240);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     });
-    expect(height("Bass")).toBe(64);
+    expect(height("Bass")).toBe(0);
   });
 
   it("refuses a track that is not there, saying which are", async () => {
@@ -459,18 +467,19 @@ describe("Arrangement, a track's height", () => {
     expect(result?.error?.message).toContain("drums, bass, keys");
   });
 
-  it("is moved from the keyboard and Undo gives it back", () => {
+  it("is moved from the keyboard and Undo gives it back", async () => {
     bench();
+    await setBass(80);
     const input = screen.getByLabelText("Bass height") as HTMLInputElement;
     input.focus();
     act(() => {
       input.dispatchEvent(trusted("ArrowDown"));
     });
-    expect(height("Bass")).toBe(72);
+    expect(height("Bass")).toBe(88);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     });
-    expect(height("Bass")).toBe(64);
+    expect(height("Bass")).toBe(80);
   });
 });
 
@@ -586,10 +595,12 @@ describe.each([
 
   it("moves a track's height from the keyboard, and Undo gives it back", async () => {
     await show();
+    await run([{ action: "resize", args: ["bass", 80], ref: "Layout" }]);
+    await act(() => wait(50));
     const input = document.querySelector<HTMLInputElement>(
       '[aria-label="Bass height"] input, input[aria-label="Bass height"]'
     );
-    expect(input?.value).toBe("64");
+    expect(input?.value).toBe("80");
     input?.focus();
     act(() => {
       input?.dispatchEvent(trusted("ArrowDown"));
@@ -601,11 +612,11 @@ describe.each([
           '[data-slot="timeline-track"][aria-label="Bass"], audio-ui-timeline-track[aria-label="Bass"]'
         ) as HTMLElement | null
       )?.style.height;
-    expect(bass()).toBe("72px");
+    expect(bass()).toBe("88px");
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     });
     await act(() => wait(50));
-    expect(bass()).toBe("64px");
+    expect(bass()).toBe("80px");
   });
 });
