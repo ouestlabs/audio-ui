@@ -276,6 +276,29 @@ function drawParts(
       "audio-ui-piano-roll-velocity-lane"
     )) {
       const level = lane.getAttribute("level") ?? "velocity";
+      if (!lane.querySelector("audio-ui-piano-roll-velocity-resize-handle")) {
+        const handle = part(
+          "audio-ui-piano-roll-velocity-resize-handle",
+          "level",
+          level
+        );
+        const holder = part(
+          "audio-ui-piano-roll-velocity-resize-input",
+          "level",
+          level
+        );
+        const input = document.createElement("input");
+        input.setAttribute(
+          "aria-label",
+          `${level === "chance" ? "Chance" : "Velocity"} lane height`
+        );
+        for (const type of ["input", "change"]) {
+          input.addEventListener(type, (event) => event.stopPropagation());
+        }
+        holder.appendChild(input);
+        handle.appendChild(holder);
+        lane.prepend(handle);
+      }
       syncChildren(
         lane,
         "audio-ui-piano-roll-velocity",
@@ -352,6 +375,8 @@ export const parts = createParts(pianoRoll, {
   root: {
     display: "block",
     events: {
+      onLaneHeightChange: "laneheightchange",
+      onLaneHeightCommitted: "laneheightcommit",
       onNoteOff: "noteoff",
       onNoteOn: "noteon",
       onSelectionChange: "selectionchange",
@@ -398,5 +423,14 @@ export const parts = createParts(pianoRoll, {
   "velocity-lane": {
     display: "block",
     tag: "audio-ui-piano-roll-velocity-lane",
+  },
+  "velocity-resize-handle": {
+    display: "block",
+    tag: "audio-ui-piano-roll-velocity-resize-handle",
+  },
+  "velocity-resize-input": {
+    display: "contents",
+    tag: "audio-ui-piano-roll-velocity-resize-input",
+    target: (el) => el.querySelector("input"),
   },
 });

@@ -4,20 +4,21 @@ import {
   type ComponentProps,
   type ComponentType,
   type CSSProperties,
+  createContext,
   Fragment,
-  type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
+  use,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { PianoPrimitive } from "@/components/audio-ui/piano/react";
-import { useTimelineValues } from "@/components/audio-ui/timeline/react/styled";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
+import { useTimelineValues } from "@/components/audio-ui/timeline/react/styled";
 import { cn } from "@/lib/utils";
-import type { Note as NoteValue } from "../core";
+import type { NoteLevel, Note as NoteValue } from "../core";
 import { pianoRoll } from "../core";
 
 const noop = () => undefined;
@@ -60,6 +61,8 @@ const parts = quietInputs(
     velocity: "div",
     "velocity-input": "input",
     "velocity-lane": "div",
+    "velocity-resize-handle": "div",
+    "velocity-resize-input": "input",
   })
 );
 
@@ -172,6 +175,34 @@ function StretchHandle({ edge, ...props }: StretchHandleProps) {
   return <Handle {...(props as object)} />;
 }
 
+type VelocityResizeHandleProps = Omit<
+  ComponentProps<typeof parts.VelocityResizeHandle>,
+  "children"
+> &
+  Naming & { children?: ReactNode };
+
+/** Sets the lane's height: by dragging, or from the keyboard through its native input. A double-click gives the height up. Place it inside a `VelocityLane`. */
+function VelocityResizeHandle({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  children,
+  level,
+  ...props
+}: VelocityResizeHandleProps) {
+  return (
+    <parts.VelocityResizeHandle {...props} level={level}>
+      {children}
+      <parts.VelocityResizeInput
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        level={level}
+      />
+    </parts.VelocityResizeHandle>
+  );
+}
+
 const PianoRollPrimitive = {
   Grid: parts.Grid,
   Keys: parts.Keys,
@@ -186,6 +217,7 @@ const PianoRollPrimitive = {
   StretchHandle,
   Velocity,
   VelocityLane: parts.VelocityLane,
+  VelocityResizeHandle,
 };
 
 export const NOTE_HANDLE =
@@ -309,6 +341,12 @@ function tallestLane(element: HTMLElement): number {
   );
 }
 
+/** The heights of the velocity lanes the roll holds, and the tallest each can be. */
+const LaneHeights = createContext<{
+  heights: Partial<Record<NoteLevel, number>>;
+  tallest: Partial<Record<NoteLevel, number>>;
+}>({ heights: {}, tallest: {} });
+
 type PianoRollProps = Omit<
   ComponentProps<typeof PianoRollPrimitive.Root>,
   "className"
@@ -321,18 +359,56 @@ type PianoRollProps = Omit<
  * the left, the timeline's beside it. Give it a height; its viewport takes
  * what is left. Sits inside a `Timeline`.
  */
-function PianoRoll({ className, style, ...props }: PianoRollProps) {
+function PianoRoll({
+  className,
+  onLaneHeightChange,
+  style,
+  ...props
+}: PianoRollProps) {
   // The duration, the grid, the zoom and the position of the timeline it sits in, which it was given both.
   const timeline = useTimelineValues();
+  const [heights, setHeights] = useState<Partial<Record<NoteLevel, number>>>(
+    {}
+  );
+  const [tallest, setTallest] = useState<Partial<Record<NoteLevel, number>>>(
+    {}
+  );
+  const handleLaneHeightChange = useCallback<
+    NonNullable<PianoRollProps["onLaneHeightChange"]>
+  >(
+    (height, details) => {
+      onLaneHeightChange?.(height, details);
+      if (details.canceled) {
+        return;
+      }
+      const target = details.event?.target;
+      const max =
+        target instanceof HTMLElement
+          ? tallestLane(target)
+          : VELOCITY_HEIGHT.max;
+      setTallest((held) => ({ ...held, [details.level]: max }));
+      setHeights((held) => ({
+        ...held,
+        [details.level]: Math.round(
+          Math.min(max, height ?? VELOCITY_HEIGHT.default)
+        ),
+      }));
+    },
+    [onLaneHeightChange]
+  );
+  const lanes = useMemo(() => ({ heights, tallest }), [heights, tallest]);
   return (
-    <PianoRollPrimitive.Root
-      className={cn(pianoRollParts["piano-roll"], className)}
-      data-slot="piano-roll"
-      {...timeline}
-      {...props}
-      // A copy: the part merges its own style into the one it is given, which a frozen object does not take.
-      style={style && { ...style }}
-    />
+    <LaneHeights value={lanes}>
+      <PianoRollPrimitive.Root
+        className={cn(pianoRollParts["piano-roll"], className)}
+        data-slot="piano-roll"
+        {...timeline}
+        onLaneHeightChange={handleLaneHeightChange}
+        {...props}
+        // A copy: the part merges its own style into the one it is given, which a frozen object does not take.
+        style={style && { ...style }}
+      />
+    </LaneHeights>
   );
 }
 
@@ -589,70 +665,27 @@ function PianoRollVelocity({
   style,
   ...props
 }: PianoRollVelocityProps) {
-  const [height, setHeight] = useState(VELOCITY_HEIGHT.default);
-  const [tallest, setTallest] = useState(VELOCITY_HEIGHT.max);
-  const dragRef = useRef<{ height: number; y: number } | null>(null);
-  const resize = useCallback((element: HTMLElement, next: number) => {
-    const max = tallestLane(element);
-    setTallest(max);
-    setHeight(Math.round(Math.min(max, Math.max(VELOCITY_HEIGHT.min, next))));
-  }, []);
-  const handlePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      event.stopPropagation();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      dragRef.current = { height, y: event.clientY };
-    },
-    [height]
-  );
-  const handlePointerMove = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      const drag = dragRef.current;
-      if (drag) {
-        resize(event.currentTarget, drag.height + drag.y - event.clientY);
-      }
-    },
-    [resize]
-  );
-  const handleLostPointerCapture = useCallback(() => {
-    dragRef.current = null;
-  }, []);
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      const direction = { ArrowDown: -1, ArrowUp: 1 }[event.key];
-      if (direction) {
-        event.preventDefault();
-        resize(
-          event.currentTarget,
-          height + direction * VELOCITY_HEIGHT.keyStep
-        );
-      }
-    },
-    [height, resize]
-  );
+  const { heights, tallest } = use(LaneHeights);
   return (
     <PianoRollPrimitive.VelocityLane
       aria-label={level === "chance" ? "Chance" : "Velocity"}
       className={cn(pianoRollParts["piano-roll-velocity-lane"], className)}
       data-slot="piano-roll-velocity-lane"
+      height={heights[level] ?? VELOCITY_HEIGHT.default}
+      largeStep={VELOCITY_HEIGHT.keyStep * 4}
       level={level}
-      style={{ ...gridLines(gridStep, accentStep), height, ...style }}
+      maxHeight={Math.round(tallest[level] ?? VELOCITY_HEIGHT.max)}
+      minHeight={VELOCITY_HEIGHT.min}
+      step={VELOCITY_HEIGHT.keyStep}
+      style={{ ...gridLines(gridStep, accentStep), ...style }}
       {...props}
     >
-      <div
-        aria-label="Velocity lane height"
-        aria-orientation="horizontal"
-        aria-valuemax={Math.round(tallest)}
-        aria-valuemin={VELOCITY_HEIGHT.min}
-        aria-valuenow={height}
-        className="absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-visible:bg-ring/50"
-        data-slot="piano-roll-velocity-resize"
-        onKeyDown={handleKeyDown}
-        onLostPointerCapture={handleLostPointerCapture}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        role="separator"
-        tabIndex={0}
+      <PianoRollPrimitive.VelocityResizeHandle
+        aria-label={
+          level === "chance" ? "Chance lane height" : "Velocity lane height"
+        }
+        className="absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-within:bg-ring/50 data-resizing:bg-primary/30"
+        level={level}
       />
       <PianoRollSelectionSpan />
       <PianoRollPrimitive.Notes>

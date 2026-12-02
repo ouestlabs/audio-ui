@@ -80,6 +80,8 @@ const parts = createParts(pianoRoll, {
   velocity: "div",
   "velocity-input": "input",
   "velocity-lane": "div",
+  "velocity-resize-handle": "div",
+  "velocity-resize-input": "input",
 });
 
 /** Lines every `step` units across the grid, firmer every `accent`, from the timeline's length. */
