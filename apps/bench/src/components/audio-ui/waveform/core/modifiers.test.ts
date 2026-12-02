@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createAgent } from "@ui-sdk/core/agent";
-import { mount } from "@ui-sdk/core/testing";
+import { mount, setPlatform } from "@ui-sdk/core/testing";
 import { selectionOf, waveform } from ".";
 
 const markup =
@@ -201,6 +201,33 @@ describe("focus after a press", () => {
       );
     } finally {
       view.unmount();
+    }
+  });
+});
+
+describe("the shortcuts", () => {
+  it("selects all with the platform's own modifier, and says its keys", () => {
+    for (const [platform, ctrlSelects, hint] of [
+      ["apple", false, "Meta+A"],
+      ["other", true, "Control+A"],
+    ] as const) {
+      setPlatform(platform);
+      const { part, selected, view } = make();
+      try {
+        const input = part("control")?.querySelector("input");
+        expect(input?.getAttribute("aria-keyshortcuts")).toContain(hint);
+        input?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            ctrlKey: true,
+            key: "a",
+          })
+        );
+        expect(selected() !== null).toBe(ctrlSelects);
+      } finally {
+        view.unmount();
+      }
     }
   });
 });

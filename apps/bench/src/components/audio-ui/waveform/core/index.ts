@@ -1,5 +1,6 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  ariaKeyshortcuts,
   bindDrag,
   createChange,
   createSpans,
@@ -7,6 +8,7 @@ import {
   css,
   definePrimitive,
   dispatch,
+  matchesShortcut,
   type PointerSample,
   type PrimitiveContext,
   type PrimitiveInstance,
@@ -39,6 +41,28 @@ import {
   windowAt,
   windowOf,
 } from "./window";
+
+/** An editor's keys, one name for what answers them, what says them and what lists them. `mod` is Command on Apple platforms and Control elsewhere. */
+export const waveformShortcuts = {
+  clear: ["Escape"],
+  nextCue: ["Alt+ArrowRight", "Ctrl+ArrowRight"],
+  nextSound: ["Alt+ArrowDown", "Ctrl+ArrowDown"],
+  previousCue: ["Alt+ArrowLeft", "Ctrl+ArrowLeft"],
+  previousSound: ["Alt+ArrowUp", "Ctrl+ArrowUp"],
+  selectAll: ["mod+A"],
+} as const;
+
+/** Whether a key press is one of `keys`, Shift held or not when `extending`. */
+const keyed = (
+  event: KeyboardEvent,
+  keys: readonly string[],
+  extending = false
+) =>
+  keys.some(
+    (shortcut) =>
+      matchesShortcut(event, shortcut) ||
+      (extending && matchesShortcut(event, `Shift+${shortcut}`))
+  );
 
 /** A change or a commit's details: the reason, the event, and who caused it when the event says. */
 function detailsOf(reason: string, event?: Event, extra?: object) {
@@ -1540,17 +1564,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
 
     /** Alt or Ctrl and the arrows step as in a text: by cue as by word, up and down by sound as by line. */
     const stepKey = (event: KeyboardEvent) => {
-      const stepping =
-        state().selectable &&
-        (event.altKey || event.ctrlKey) &&
-        !event.metaKey &&
-        event.key.startsWith("Arrow");
-      if (!stepping) {
+      const { nextCue, nextSound, previousCue, previousSound } =
+        waveformShortcuts;
+      const bySound =
+        keyed(event, previousSound, true) || keyed(event, nextSound, true);
+      const forward =
+        keyed(event, nextCue, true) || keyed(event, nextSound, true);
+      const stepping = bySound || forward || keyed(event, previousCue, true);
+      if (!(stepping && state().selectable)) {
         return false;
       }
-      const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
       const { cues, duration, pauses } = state();
-      const bySound = event.key === "ArrowUp" || event.key === "ArrowDown";
       const edges = (bySound ? pauses.flat() : [...cues]).toSorted(
         (a, b) => a - b
       );
@@ -1575,11 +1599,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (!state().selectable) {
         return false;
       }
-      if (event.key === "a" && (event.metaKey || event.ctrlKey)) {
+      if (keyed(event, waveformShortcuts.selectAll)) {
         select([0, state().duration], "keyboard", event);
         return true;
       }
-      if (event.key === "Escape" && selectionOf(state())) {
+      if (keyed(event, waveformShortcuts.clear) && selectionOf(state())) {
         anchor = null;
         select(null, "keyboard", event);
         return true;
@@ -2232,6 +2256,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
           // Kept current for the paints that happen outside any render.
           api.describe.current = props.getAriaValueText ?? describeAsPercent;
           return {
+            "aria-keyshortcuts": state.selectable
+              ? Object.values(waveformShortcuts)
+                  .flat()
+                  .map((shortcut) => ariaKeyshortcuts(shortcut))
+                  .join(" ")
+              : undefined,
             "aria-valuetext": api.describe.current(
               viewOf(state).value,
               state.duration
