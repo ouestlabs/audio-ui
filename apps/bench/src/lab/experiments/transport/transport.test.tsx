@@ -89,6 +89,44 @@ describe("Transport, as an agent sees it", () => {
     expect(screen.getByDisplayValue("play, by agent")).toBeTruthy();
   });
 
+  it("seeks and loops, and the song's playhead and loop region follow", async () => {
+    bench();
+    const region = () =>
+      document.querySelector<HTMLElement>('[data-slot="waveform-region"]');
+    const position = () =>
+      document
+        .querySelector('[data-slot="waveform-input"]')
+        ?.getAttribute("aria-valuetext");
+    expect(position()).toBe("1.1.1");
+    await run([
+      { action: "seek", args: ["5.1"], ref: "Transport" },
+      { action: "loop", args: ["3.1", "7.1"], ref: "Transport" },
+    ]);
+    expect(position()).toBe("5.1.1");
+    expect(region()?.style.left).toBe("25%");
+    expect(region()?.style.width).toBe("50%");
+    expect(region()?.getAttribute("data-loop")).toBe("on");
+  });
+
+  it("seeks with a key on the song's position", () => {
+    const view = bench();
+    const input = view.container.querySelector<HTMLInputElement>(
+      '[data-slot="waveform-input"]'
+    );
+    input?.focus();
+    const key = new KeyboardEvent("keydown", {
+      bubbles: true,
+      key: "ArrowRight",
+    });
+    Object.defineProperty(key, "isTrusted", { value: true });
+    act(() => {
+      input?.dispatchEvent(key);
+    });
+    expect(
+      screen.getByLabelText("Position").textContent?.startsWith("1.2")
+    ).toBe(true);
+  });
+
   it("brings the app's refusal of a tempo back", async () => {
     bench({ cancel: true });
     const result = await run([

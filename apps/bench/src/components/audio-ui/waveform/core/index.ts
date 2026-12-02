@@ -1011,9 +1011,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
           records.set(name, record);
         } else if (owner) {
           // The region is told the props of its newest render.
+          const known = record.props.value;
           record.props = props as RegionProps;
           if (!record.dragging) {
             record.latest = null;
+          }
+          // A controlled region that moved is news to the parts that draw it from the record, its edges' inputs: a framework that does not draw them again with it would show them one move behind.
+          const next = (props as RegionProps).value;
+          if (known && next && (known[0] !== next[0] || known[1] !== next[1])) {
+            queueMicrotask(bump);
           }
         }
         return record.handle;

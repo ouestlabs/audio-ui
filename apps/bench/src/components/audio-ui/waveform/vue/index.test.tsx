@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
-import { createApp, h } from "vue";
+import { createApp, h, ref } from "vue";
 import { Waveform as ReactWaveform } from "../react";
 import { Waveform as VueWaveform } from ".";
 
@@ -143,5 +143,51 @@ describe("the waveform in Vue and in React, the same", () => {
     app.unmount();
     host.remove();
     expect(names).toStrictEqual(["Position", "Loop start", "Loop end"]);
+  });
+
+  it("draws a region's edge inputs again when its controlled value moves", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const range = ref<[number, number]>([20, 80]);
+    const app = createApp({
+      render: () =>
+        h(
+          VueWaveform.Root,
+          { "aria-label": "Take", duration: 100 },
+          {
+            default: () =>
+              h(
+                VueWaveform.Region,
+                { region: "loop", value: [...range.value] },
+                {
+                  default: () => [
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop start",
+                      edge: "start",
+                      region: "loop",
+                    }),
+                    h(VueWaveform.RegionHandle, {
+                      "aria-label": "Loop end",
+                      edge: "end",
+                      region: "loop",
+                    }),
+                  ],
+                }
+              ),
+          }
+        ),
+    });
+    app.mount(host);
+    await wait(50);
+    const start = () =>
+      (host.querySelector("input") as HTMLInputElement).getAttribute(
+        "aria-valuetext"
+      );
+    expect(start()).toBe("20%");
+    range.value = [30, 80];
+    await wait(50);
+    expect(start()).toBe("30%");
+    app.unmount();
+    host.remove();
   });
 });
