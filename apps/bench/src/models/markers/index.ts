@@ -1,0 +1,261 @@
+import { DEFAULT_TEMPO, type Tempo } from "@/lib/engine/time";
+import type {
+  AgentFace,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
+import { barsOf, beatsAt, POSITION_TAKES } from "@/models/time";
+
+/** A named place in the song: where a section begins, in beats from the start. */
+export interface Marker {
+  at: number;
+  id: string;
+  name: string;
+}
+
+export interface Markers {
+  /** Names a marker at the place given, in bars: `"3.1"`. A name is the marker's own unless it is taken. */
+  add: (name: unknown, at: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  readonly agent: AgentFace;
+  readonly confirm?: string;
+  /** The markers in order, a new list after each change. */
+  get: () => readonly Marker[];
+  readonly id: string;
+  readonly label: string;
+  /** Moves a marker, named by its id or its name, to a place in bars. */
+  move: (
+    marker: unknown,
+    at: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The first marker after `from`, in beats, or `undefined`. */
+  next: (from: number) => Marker | undefined;
+  /** The last marker before `from`, in beats, or `undefined`. */
+  previous: (from: number) => Marker | undefined;
+  remove: (marker: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  rename: (
+    marker: unknown,
+    name: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+}
+
+/** How far apart two markers must be to tell: a marker on another is a mistake. */
+const SAME_PLACE = 1e-6;
+
+const byPlace = (a: Marker, b: Marker) => a.at - b.at;
+
+/**
+ * The markers of a song, with no framework and no DOM: named places a person
+ * jumps between and an agent arranges by name, in bars. Each change says who
+ * made it, so a view, a key and an agent are told apart.
+ */
+export function createMarkers(
+  options: {
+    confirm?: string;
+    id?: string;
+    initial?: readonly { at: number; name: string }[];
+    label?: string;
+    /** How long the song is, in beats: a marker stays inside it. */
+    length: number;
+    tempo?: Tempo;
+  } = { length: 1 }
+): Markers {
+  const signature = { ...DEFAULT_TEMPO, ...options.tempo };
+  const { length } = options;
+  const listeners = new Set<(change: ModelChange) => void>();
+  let count = 0;
+  const nextId = () => {
+    count += 1;
+    return `marker-${count}`;
+  };
+  let items: readonly Marker[] = (options.initial ?? [])
+    .map((each) => ({ ...each, id: nextId() }))
+    .toSorted(byPlace);
+
+  const nameOf = (at: number) => barsOf(at, signature);
+
+  const emit = (
+    previous: readonly Marker[],
+    origin: ChangeOrigin,
+    reason: string
+  ) => {
+    const change = {
+      previous,
+      reason: origin.reason ?? reason,
+      source: origin.source ?? ("programmatic" as Source),
+      value: items,
+    };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+      listener({ ...change, type: "commit" });
+    }
+  };
+
+  const placeOf = (asked: unknown): { at: number } | { error: string } => {
+    const at = beatsAt(asked, signature);
+    if (at === undefined) {
+      return {
+        error: `${POSITION_TAKES} ${JSON.stringify(asked)} is not.`,
+      };
+    }
+    if (at < 0 || at > length) {
+      return {
+        error: `A marker goes from ${nameOf(0)} to ${nameOf(length)}, not ${nameOf(at)}.`,
+      };
+    }
+    return { at };
+  };
+
+  const find = (asked: unknown): { error: string } | { marker: Marker } => {
+    const wanted = String(asked).trim().toLowerCase();
+    const byId = items.find((each) => each.id === asked);
+    if (byId) {
+      return { marker: byId };
+    }
+    const named = items.filter((each) => each.name.toLowerCase() === wanted);
+    if (named.length === 1 && named[0]) {
+      return { marker: named[0] };
+    }
+    if (named.length > 1) {
+      return {
+        error: `${named.length} markers are named ${JSON.stringify(asked)}: ${named.map((each) => each.id).join(", ")}. Say which by its id.`,
+      };
+    }
+    return {
+      error: `No marker is ${JSON.stringify(asked)}. There are ${items.map((each) => each.name).join(", ") || "none"}.`,
+    };
+  };
+
+  const nameError = (name: unknown) =>
+    typeof name === "string" && name.trim().length > 0
+      ? undefined
+      : "A marker needs a name.";
+
+  const replace = (
+    next: readonly Marker[],
+    origin: ChangeOrigin,
+    reason: string
+  ) => {
+    const previous = items;
+    items = next.toSorted(byPlace);
+    emit(previous, origin, reason);
+  };
+
+  const add: Markers["add"] = (name, at, origin = {}) => {
+    const problem = nameError(name);
+    if (problem) {
+      return { error: problem, ok: false };
+    }
+    const place = placeOf(at);
+    if ("error" in place) {
+      return { error: place.error, ok: false };
+    }
+    const id = nextId();
+    replace(
+      [...items, { at: place.at, id, name: String(name).trim() }],
+      origin,
+      "add"
+    );
+    return { id, ok: true, place: nameOf(place.at) };
+  };
+
+  const move: Markers["move"] = (asked, at, origin = {}) => {
+    const found = find(asked);
+    if ("error" in found) {
+      return { error: found.error, ok: false };
+    }
+    const place = placeOf(at);
+    if ("error" in place) {
+      return { error: place.error, ok: false };
+    }
+    if (Math.abs(found.marker.at - place.at) < SAME_PLACE) {
+      return { ok: true, place: nameOf(place.at) };
+    }
+    replace(
+      items.map((each) =>
+        each.id === found.marker.id ? { ...each, at: place.at } : each
+      ),
+      origin,
+      "move"
+    );
+    return { ok: true, place: nameOf(place.at) };
+  };
+
+  const rename: Markers["rename"] = (asked, name, origin = {}) => {
+    const found = find(asked);
+    if ("error" in found) {
+      return { error: found.error, ok: false };
+    }
+    const problem = nameError(name);
+    if (problem) {
+      return { error: problem, ok: false };
+    }
+    replace(
+      items.map((each) =>
+        each.id === found.marker.id
+          ? { ...each, name: String(name).trim() }
+          : each
+      ),
+      origin,
+      "rename"
+    );
+    return { ok: true };
+  };
+
+  const remove: Markers["remove"] = (asked, origin = {}) => {
+    const found = find(asked);
+    if ("error" in found) {
+      return { error: found.error, ok: false };
+    }
+    replace(
+      items.filter((each) => each.id !== found.marker.id),
+      origin,
+      "remove"
+    );
+    return { ok: true };
+  };
+
+  return {
+    add,
+    agent: {
+      actions: ["add", "move", "rename", "remove"],
+      call: (action, args, origin) => {
+        if (action === "add") {
+          return add(args[0], args[1], origin);
+        }
+        if (action === "move") {
+          return move(args[0], args[1], origin);
+        }
+        if (action === "rename") {
+          return rename(args[0], args[1], origin);
+        }
+        return remove(args[0], origin);
+      },
+      component: "markers",
+      read: () => ({
+        markers: items.map((each) => ({
+          id: each.id,
+          name: each.name,
+          place: nameOf(each.at),
+        })),
+      }),
+    },
+    confirm: options.confirm,
+    get: () => items,
+    id: options.id ?? "markers",
+    label: options.label ?? "Markers",
+    move,
+    next: (from) => items.find((each) => each.at > from + SAME_PLACE),
+    previous: (from) => items.findLast((each) => each.at < from - SAME_PLACE),
+    remove,
+    rename,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

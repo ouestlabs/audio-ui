@@ -338,7 +338,7 @@ function Views({
         <div className="flex items-center">
           <span
             aria-hidden="true"
-            className="shrink-0 self-stretch border-foreground/20 border-e ps-3 text-[10px] text-muted-foreground leading-3"
+            className="flex shrink-0 items-center border-foreground/20 border-e ps-3 text-muted-foreground text-xs"
             style={{ width: HEADER_WIDTH }}
           >
             Zoom
