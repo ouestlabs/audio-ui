@@ -249,12 +249,6 @@ function Views({
         className="overflow-hidden rounded-lg border"
         snapStep={axis.snapStep(sequence.spec.step)}
       >
-        <div
-          className="border-b p-1"
-          style={{ paddingInlineStart: HEADER_WIDTH }}
-        >
-          <TimelineNavigator />
-        </div>
         <TimelineViewport onPointerDown={onLanePress} scrollbar="hidden">
           <div className="flex w-max min-w-full border-b">
             <div className="sticky left-0 z-20 w-40 shrink-0 bg-background" />
@@ -294,6 +288,12 @@ function Views({
             ) : null;
           })}
         </TimelineViewport>
+        <div
+          className="border-t p-1"
+          style={{ paddingInlineStart: HEADER_WIDTH }}
+        >
+          <TimelineNavigator />
+        </div>
       </Timeline>
     </div>
   );
