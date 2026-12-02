@@ -114,7 +114,7 @@ function TrackRow({
   return (
     <TimelineTrack
       aria-label={track.label}
-      className="min-w-full w-max border-foreground/20 border-b"
+      className="min-w-full w-max border-foreground/20 border-b last:border-b-0"
       track={track.id}
     >
       <TimelineTrackHeader className="flex w-40 items-center gap-1 px-2">
@@ -250,7 +250,7 @@ function Views({
         snapStep={axis.snapStep(sequence.spec.step)}
       >
         <TimelineViewport onPointerDown={onLanePress} scrollbar="hidden">
-          <div className="flex w-max min-w-full border-foreground/20 border-b">
+          <div className="flex w-max min-w-full">
             <div className="sticky left-0 z-20 w-40 shrink-0 bg-background" />
             <TimelineRuler
               aria-label="Position"
