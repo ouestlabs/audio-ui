@@ -254,7 +254,7 @@ function Views({
             <div className="sticky left-0 z-20 w-40 shrink-0 bg-background" />
             <TimelineRuler
               aria-label="Position"
-              className="h-8 flex-1"
+              className="h-5 flex-1"
               getAriaValueText={transport.nameOf}
             >
               {marks.map((mark) => (
