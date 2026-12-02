@@ -803,7 +803,7 @@ function TimelineClipHandle({
   );
 }
 
-/** Shades what a fade attenuates, over the clip's content. */
+/** Shades what a fade attenuates, over the clip's content: it starts under the header, which is `h-5`. */
 function TimelineClipFade({
   className,
   ...props
@@ -812,7 +812,7 @@ function TimelineClipFade({
   return (
     <TimelinePrimitive.ClipFade
       className={cn(
-        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)]",
+        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] [--clip-fade-top:1.25rem]",
         className
       )}
       clip={clip}
