@@ -7,6 +7,10 @@ import {
   mountTransportVue,
 } from "@/lab/experiments/transport/transport.mount";
 import {
+  mountPictureElement,
+  mountPictureVue,
+} from "@/lab/experiments/transport/transport.picture";
+import {
   type Audio,
   createSound,
   type Sound,
@@ -48,9 +52,25 @@ function Bar({
   );
 }
 
-/** The shape of the sound, as its samples draw it, with the playhead the player moves and a press that seeks. */
-function Picture({ audio, sound }: { audio: Audio; sound: Sound }) {
+/** The shape of the sound, as its samples draw it, with the playhead the player moves and a press that seeks: in the framework the bench is set to. */
+function Picture({
+  audio,
+  framework,
+  sound,
+}: {
+  audio: Audio;
+  framework: "react" | "vue" | "web";
+  sound: Sound;
+}) {
   const { player } = sound;
+  const into = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (framework === "react" || !into.current) {
+      return;
+    }
+    const mount = framework === "vue" ? mountPictureVue : mountPictureElement;
+    return mount(into.current, audio, player).remove;
+  }, [audio, framework, player]);
   const source = useMemo(() => positionOf(player), [player]);
   const seek = useCallback(
     (value: number) => {
@@ -58,6 +78,9 @@ function Picture({ audio, sound }: { audio: Audio; sound: Sound }) {
     },
     [player]
   );
+  if (framework !== "react") {
+    return <div className="h-full" ref={into} />;
+  }
   return (
     <div className="h-full [&>[data-slot=waveform]]:h-full">
       <Waveform
@@ -123,7 +146,9 @@ export function TransportBench({ settings }: BenchProps) {
         {sound ? <Bar framework={framework} sound={sound} /> : null}
       </div>
       <div className="relative min-h-0 flex-1" ref={picture}>
-        {sound && audio ? <Picture audio={audio} sound={sound} /> : null}
+        {sound && audio ? (
+          <Picture audio={audio} framework={framework} sound={sound} />
+        ) : null}
         {sound?.source === "silent" ? (
           <p className="p-6 text-muted-foreground text-sm">
             A silent player stands in: run <code>bun run audiojs:build</code>{" "}
