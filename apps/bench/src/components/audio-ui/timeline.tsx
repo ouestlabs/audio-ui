@@ -659,7 +659,7 @@ function TimelineRangeHandle({
   return (
     <TimelinePrimitive.RangeHandle
       className={cn(
-        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none absolute inset-y-1 w-2 cursor-ew-resize data-[edge=end]:right-1 data-[edge=start]:left-1",
+        "rounded-[2px] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none absolute inset-y-1 w-2 cursor-ew-resize data-[edge=end]:right-1 data-[edge=start]:left-1",
         // The room to aim at grows away from the other handle, never over it.
         "after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
         className
@@ -802,7 +802,7 @@ function TimelineClipHandle({
   );
 }
 
-/** Shades what a fade attenuates, over the clip's content: it starts under the header (`--clip-fade-top`, set on the clip). */
+/** Shades what a fade attenuates, over the clip's content: it starts under the header (`--clip-fade-top`, set on the clip). Its curve may go past the box, so the stroke at the top is not cut in two. */
 function TimelineClipFade({
   className,
   ...props
@@ -811,7 +811,7 @@ function TimelineClipFade({
   return (
     <TimelinePrimitive.ClipFade
       className={cn(
-        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)]",
+        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round]",
         className
       )}
       clip={clip}
@@ -859,7 +859,7 @@ function TimelineClipFadeHandle({
   const handle = (
     <TimelinePrimitive.ClipFadeHandle
       className={cn(
-        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-[calc(var(--clip-fade-top)+0.25rem)] z-20 size-3 cursor-ew-resize data-[edge=in]:ms-1 data-[edge=out]:me-1 opacity-0 transition-opacity",
+        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity",
         "group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100",
         "after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
         className
