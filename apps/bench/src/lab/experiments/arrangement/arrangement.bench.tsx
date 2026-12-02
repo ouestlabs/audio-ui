@@ -288,10 +288,7 @@ function Views({
             ) : null;
           })}
         </TimelineViewport>
-        <div
-          className="border-t p-1"
-          style={{ paddingInlineStart: HEADER_WIDTH }}
-        >
+        <div className="border-t" style={{ paddingInlineStart: HEADER_WIDTH }}>
           <TimelineNavigator />
         </div>
       </Timeline>

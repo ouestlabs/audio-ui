@@ -659,7 +659,7 @@ function TimelineRangeHandle({
   return (
     <TimelinePrimitive.RangeHandle
       className={cn(
-        "rounded-[2px] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none absolute inset-y-1 w-2 cursor-ew-resize data-[edge=end]:right-1 data-[edge=start]:left-1",
+        "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
         // The room to aim at grows away from the other handle, never over it.
         "after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
         className
@@ -1052,27 +1052,24 @@ function TimelineNavigator({
 }) {
   return (
     <TimelinePrimitive.Navigator
-      className={cn(
-        "h-6 rounded-[min(var(--radius-sm),6px)] bg-muted shrink-0 select-none",
-        className
-      )}
+      className={cn("h-6 bg-muted/60 shrink-0 select-none", className)}
       data-slot="timeline-navigator"
       minWindowWidth={48}
       {...props}
     >
       <TimelinePrimitive.NavigatorWindow
         aria-label="Visible range"
-        className="bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 inset-y-0 cursor-grab rounded-[inherit] active:cursor-grabbing"
+        className="bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 inset-y-0 cursor-grab active:cursor-grabbing"
         getAriaValueText={getAriaValueText}
       />
       <TimelinePrimitive.NavigatorHandle
         aria-label="Start of the visible range"
-        className="rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none inset-y-1 ms-1 w-2 cursor-ew-resize after:absolute after:-inset-x-1.5 after:inset-y-0"
+        className="bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none inset-y-0 w-0.5 cursor-ew-resize after:absolute after:-inset-x-1.5 after:inset-y-0"
         edge="start"
       />
       <TimelinePrimitive.NavigatorHandle
         aria-label="End of the visible range"
-        className="rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none inset-y-1 w-2 cursor-ew-resize data-[edge=end]:-translate-x-[calc(100%+0.25rem)] after:absolute after:-inset-x-1.5 after:inset-y-0"
+        className="bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:-translate-x-full after:absolute after:-inset-x-1.5 after:inset-y-0"
         edge="end"
       />
     </TimelinePrimitive.Navigator>
