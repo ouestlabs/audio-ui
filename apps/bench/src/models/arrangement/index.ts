@@ -1,11 +1,6 @@
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
-import {
-  clipEdits,
-  type FadeShape,
-  type Item,
-  type Sequence,
-} from "@/models/sequence";
+import { clipEdits, type Item, type Sequence } from "@/models/sequence";
 import type { Transport } from "@/models/transport";
 
 type Details = { cancel: () => void; reason: string; source?: string };
@@ -150,25 +145,6 @@ export function createArrangementHandlers(models: {
       ) {
         sequence.select([], { reason: "press", source: "mouse" });
       }
-    },
-    /** The shape of one of a clip's fades. */
-    onFadeShape: (
-      clip: string,
-      edge: "in" | "out",
-      shape: FadeShape,
-      source: string
-    ) => {
-      sequence.edit(
-        [
-          {
-            fields:
-              edge === "in" ? { fadeInShape: shape } : { fadeOutShape: shape },
-            id: clip,
-            type: "set",
-          },
-        ],
-        { reason: "fade-shape", source }
-      );
     },
     /** The loop dragged on the ruler: the transport's own loop. */
     onLoopChange: (

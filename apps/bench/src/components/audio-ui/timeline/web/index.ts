@@ -147,6 +147,13 @@ export const parts = createParts(timeline, {
     render: drawFade("in"),
     tag: "audio-ui-timeline-clip-fade-in",
   },
+  "clip-fade-in-curve": handle("audio-ui-timeline-clip-fade-in-curve", {
+    ...keyed("clip"),
+    tag: "audio-ui-timeline-clip-fade-in-curve-input",
+  }),
+  "clip-fade-in-curve-input": inputPart(
+    "audio-ui-timeline-clip-fade-in-curve-input"
+  ),
   "clip-fade-in-handle": handle("audio-ui-timeline-clip-fade-in-handle", {
     ...keyed("clip"),
     tag: "audio-ui-timeline-clip-fade-in-input",
@@ -157,6 +164,13 @@ export const parts = createParts(timeline, {
     render: drawFade("out"),
     tag: "audio-ui-timeline-clip-fade-out",
   },
+  "clip-fade-out-curve": handle("audio-ui-timeline-clip-fade-out-curve", {
+    ...keyed("clip"),
+    tag: "audio-ui-timeline-clip-fade-out-curve-input",
+  }),
+  "clip-fade-out-curve-input": inputPart(
+    "audio-ui-timeline-clip-fade-out-curve-input"
+  ),
   "clip-fade-out-handle": handle("audio-ui-timeline-clip-fade-out-handle", {
     ...keyed("clip"),
     tag: "audio-ui-timeline-clip-fade-out-input",

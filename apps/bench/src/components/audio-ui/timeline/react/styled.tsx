@@ -19,11 +19,8 @@ import {
   fadeGain,
 } from "@/components/audio-ui/timeline/core/clip";
 import {
+  FADE_CURVE_CLASS,
   FADE_SHAPE_LABELS,
-  fadeCurveKeyDown,
-  fadeCurvePointerDown,
-  fadeCurveView,
-  type ShapeChange,
 } from "@/components/audio-ui/timeline/core/fade-curve";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import {
@@ -902,84 +899,29 @@ function TimelineClipFadeHandle({
 }
 
 type TimelineClipFadeCurveProps = Omit<
-  ComponentProps<"div">,
-  "onChange" | "role"
+  ComponentProps<typeof TimelinePrimitive.ClipFadeCurve>,
+  "children" | "className" | "clip"
 > & {
-  /** The fade this shapes: the one at the clip's start or at its end. */
-  edge: "in" | "out";
-  /** Called with the shape picked, and whether a pointer or a key picked it. */
-  onShapeChange: ShapeChange;
-  /** The fade's curve now. */
-  shape?: FadeShape;
+  className?: string;
 };
-
-/** A CSS property name as React writes it. */
-const camel = (name: string) =>
-  name.replace(DASH_LETTER, (_, letter: string) => letter.toUpperCase());
-
-const DASH_LETTER = /-([a-z])/g;
 
 /**
  * A handle on the middle of a fade's curve: drag it up for a fade that rises
  * quickly then slows, down for one that holds back then rises, as in an
  * arrangement. The arrows do the same from the keyboard. Put it in the clip,
- * only while the fade has a length. Its gestures are the timeline's own, the
- * same in every framework, listened to on the element.
+ * only while the fade has a length. The clip reports the new shape through
+ * the timeline's `onClipChange`, as a fade's length does.
  */
 function TimelineClipFadeCurve({
   className,
-  edge,
-  onShapeChange,
-  shape = "linear",
-  style,
   ...props
 }: TimelineClipFadeCurveProps) {
-  const own = useRef<HTMLDivElement>(null);
-  const held = useRef({ onShapeChange, shape });
-  held.current = { onShapeChange, shape };
-  useEffect(() => {
-    const element = own.current;
-    if (!element) {
-      return;
-    }
-    const down = (event: Event) =>
-      fadeCurvePointerDown(
-        event as PointerEvent,
-        held.current.shape,
-        held.current.onShapeChange
-      );
-    const key = (event: Event) =>
-      fadeCurveKeyDown(
-        event as KeyboardEvent,
-        held.current.shape,
-        held.current.onShapeChange
-      );
-    element.addEventListener("pointerdown", down);
-    element.addEventListener("keydown", key);
-    return () => {
-      element.removeEventListener("pointerdown", down);
-      element.removeEventListener("keydown", key);
-    };
-  }, []);
-  const { attrs, style: place } = fadeCurveView(edge, shape);
+  const clip = use(ClipName);
   return (
-    <div
-      aria-valuemax={2}
-      aria-valuemin={0}
-      aria-valuenow={Number(attrs["aria-valuenow"])}
-      aria-valuetext={attrs["aria-valuetext"]}
-      className={cn(attrs.class, className)}
-      data-edge={edge}
+    <TimelinePrimitive.ClipFadeCurve
+      className={cn(FADE_CURVE_CLASS, className)}
+      clip={clip}
       data-slot="timeline-clip-fade-curve"
-      ref={own}
-      role="slider"
-      style={{
-        ...Object.fromEntries(
-          Object.entries(place).map(([name, value]) => [camel(name), value])
-        ),
-        ...style,
-      }}
-      tabIndex={0}
       {...props}
     />
   );

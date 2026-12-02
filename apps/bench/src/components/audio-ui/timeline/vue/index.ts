@@ -6,9 +6,13 @@ import { timeline } from "../core";
 const parts = createParts(timeline, {
   clip: "div",
   "clip-fade-in": "svg",
+  "clip-fade-in-curve": "div",
+  "clip-fade-in-curve-input": "input",
   "clip-fade-in-handle": "div",
   "clip-fade-in-input": "input",
   "clip-fade-out": "svg",
+  "clip-fade-out-curve": "div",
+  "clip-fade-out-curve-input": "input",
   "clip-fade-out-handle": "div",
   "clip-fade-out-input": "input",
   "clip-header": "div",
@@ -155,6 +159,16 @@ const ClipFadeHandle = holder(
   { keys: ["clip"] }
 );
 
+/** A handle on the middle of a fade's curve: drag it up for a faster fade, down for a slower one, or step the shape through its native input. */
+const ClipFadeCurve = holder(
+  "TimelineClipFadeCurve",
+  (edge) =>
+    edge === "in"
+      ? [parts.ClipFadeInCurve, parts.ClipFadeInCurveInput]
+      : [parts.ClipFadeOutCurve, parts.ClipFadeOutCurveInput],
+  { keys: ["clip"] }
+);
+
 /** The stretch the viewport shows, inside the navigator: dragging it scrolls. */
 const NavigatorWindow = holder("TimelineNavigatorWindow", () => [
   parts.NavigatorWindow,
@@ -228,6 +242,7 @@ const ClipFade = defineComponent(
 export const Timeline = {
   Clip,
   ClipFade,
+  ClipFadeCurve,
   ClipFadeHandle,
   ClipHandle,
   ClipHeader: parts.ClipHeader,

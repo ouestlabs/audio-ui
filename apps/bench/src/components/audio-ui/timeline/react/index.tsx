@@ -28,9 +28,13 @@ const parts = quietInputs(
   createParts(timeline, {
     clip: "div",
     "clip-fade-in": "svg",
+    "clip-fade-in-curve": "div",
+    "clip-fade-in-curve-input": "input",
     "clip-fade-in-handle": "div",
     "clip-fade-in-input": "input",
     "clip-fade-out": "svg",
+    "clip-fade-out-curve": "div",
+    "clip-fade-out-curve-input": "input",
     "clip-fade-out-handle": "div",
     "clip-fade-out-input": "input",
     "clip-header": "div",
@@ -259,6 +263,42 @@ function ClipFadeHandle({
   );
 }
 
+type ClipFadeCurveProps = Omit<
+  ComponentProps<typeof parts.ClipFadeInCurve>,
+  "children"
+> &
+  Naming & {
+    children?: ReactNode;
+    /** The fade whose curve this shapes: the one at the clip's start or at its end. */
+    edge: "in" | "out";
+  };
+
+/** A handle on the middle of a fade's curve: drag it up for a faster fade, down for a slower one, or step the shape with the arrows through its native input. Put it in the clip, while the fade has a length. */
+function ClipFadeCurve({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  children,
+  clip,
+  edge,
+  ...props
+}: ClipFadeCurveProps) {
+  const Handle = edge === "in" ? parts.ClipFadeInCurve : parts.ClipFadeOutCurve;
+  const Input =
+    edge === "in" ? parts.ClipFadeInCurveInput : parts.ClipFadeOutCurveInput;
+  return (
+    <Handle {...props} clip={clip}>
+      {children}
+      <Input
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        clip={clip}
+      />
+    </Handle>
+  );
+}
+
 type ClipFadeProps = Omit<
   ComponentProps<typeof parts.ClipFadeIn>,
   "children"
@@ -437,6 +477,7 @@ function RangeHandle({
 export const Timeline = {
   Clip,
   ClipFade,
+  ClipFadeCurve,
   ClipFadeHandle,
   ClipHandle,
   ClipHeader: parts.ClipHeader,

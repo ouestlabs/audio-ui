@@ -56,7 +56,6 @@ import {
 } from "@/models/react";
 import {
   createSequence,
-  type FadeShape,
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
@@ -251,36 +250,18 @@ function MarkerSteps({
 
 /** The handle on the middle of a clip's fade, while the fade has a length. */
 function FadeCurve({
-  clip,
   edge,
   length,
   name,
-  onShape,
-  shape,
 }: {
-  clip: string;
   edge: "in" | "out";
   length: number;
   name: string;
-  onShape: (
-    clip: string,
-    edge: "in" | "out",
-    shape: FadeShape,
-    source: string
-  ) => void;
-  shape?: FadeShape;
 }) {
-  const onShapeChange = useCallback(
-    (next: FadeShape, details: { source: string }) =>
-      onShape(clip, edge, next, details.source),
-    [clip, edge, onShape]
-  );
   return length > 0 ? (
     <TimelineClipFadeCurve
       aria-label={`${name} fade ${edge} curve`}
       edge={edge}
-      onShapeChange={onShapeChange}
-      shape={shape}
     />
   ) : null;
 }
@@ -291,7 +272,6 @@ function TrackRow({
   height,
   onResize,
   onResized,
-  onShape,
   selection,
   switches,
   track,
@@ -306,12 +286,6 @@ function TrackRow({
     during: boolean
   ) => void;
   onResized: () => void;
-  onShape: (
-    clip: string,
-    edge: "in" | "out",
-    shape: FadeShape,
-    source: string
-  ) => void;
   selection: readonly string[];
   switches: Switches;
   track: Track;
@@ -372,21 +346,11 @@ function TrackRow({
               edge="start"
             />
             <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
+            <FadeCurve edge="in" length={clip.value.fadeIn} name={clip.name} />
             <FadeCurve
-              clip={clip.id}
-              edge="in"
-              length={clip.value.fadeIn}
-              name={clip.name}
-              onShape={onShape}
-              shape={clip.value.fadeInShape}
-            />
-            <FadeCurve
-              clip={clip.id}
               edge="out"
               length={clip.value.fadeOut}
               name={clip.name}
-              onShape={onShape}
-              shape={clip.value.fadeOutShape}
             />
             <TimelineClipFadeHandle
               aria-label={`${clip.name} fade in`}
@@ -450,22 +414,6 @@ function Views({
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
   const { grid, marks } = zoom.state;
-  const onShape = useCallback(
-    (clip: string, edge: "in" | "out", shape: FadeShape, source: string) => {
-      sequence.edit(
-        [
-          {
-            fields:
-              edge === "in" ? { fadeInShape: shape } : { fadeOutShape: shape },
-            id: clip,
-            type: "set",
-          },
-        ],
-        { reason: "fade-shape", source }
-      );
-    },
-    [sequence]
-  );
   // A press on a lane away from every clip puts the selection down.
   const onLanePress = useCallback(
     (event: React.PointerEvent) => {
@@ -553,7 +501,6 @@ function Views({
                 key={track.id}
                 onResize={onResize}
                 onResized={onResized}
-                onShape={onShape}
                 selection={selection}
                 switches={own}
                 track={track}

@@ -1,3 +1,4 @@
+import { bindDrag } from "@ui-sdk/core";
 import {
   type ClipLimits,
   type ClipValue,
@@ -12,6 +13,7 @@ import {
   trimClipStart,
 } from "./clip";
 import { createEdgeScroll, screenScale, scrollParent } from "./edge-scroll";
+import { MIDDLE_SHAPES, shapeAt, shapeIndex } from "./fade-curve";
 import {
   bypassesGrid,
   type Grid,
@@ -361,6 +363,16 @@ export interface ClipController {
     to: number,
     event: Event
   ) => void;
+  /** Keys on a fade's curve handle: the arrows step the shape, Home and End go to the ends. Returns `true` when the handle takes the key. */
+  fadeCurveKeyDown: (edge: "in" | "out", event: KeyboardEvent) => boolean;
+  /** Starts a drag from a fade's curve handle: where the pointer is under the clip's header picks the shape, a faster one the higher it goes. */
+  fadeCurvePress: (
+    edge: "in" | "out",
+    event: PointerEvent,
+    handle: HTMLElement
+  ) => void;
+  /** Gives a fade the shape `index` of the shapes the curve handle picks from, from an input. */
+  fadeCurveTypeAt: (edge: "in" | "out", index: number, event: Event) => void;
   getSnapshot: () => ClipSnapshot;
   /** Keys on the clip itself: Delete removes, arrows move it. Returns `true` when the clip takes the key. */
   keyDown: (event: KeyboardEvent) => boolean;
@@ -712,8 +724,105 @@ export function createClipController(initial: ClipOptions): ClipController {
     }
   };
 
+  /** Gives a fade a shape, reporting the change as `reason`: whether it applied. */
+  const setFadeShape = (
+    edge: "in" | "out",
+    shape: FadeShape,
+    reason: "drag" | "input-change" | "keyboard",
+    event: Event
+  ) => {
+    if (options.disabled) {
+      return false;
+    }
+    const target = edge === "in" ? "fade-in" : "fade-out";
+    const details = { event, reason, target } as ClipChangeEventDetails;
+    return change(setClipFadeShape(current(), edge, shape), details);
+  };
+
+  const shapeFromCurve = (
+    edge: "in" | "out",
+    shape: FadeShape,
+    reason: "input-change" | "keyboard",
+    event: Event
+  ) => {
+    if (setFadeShape(edge, shape, reason, event)) {
+      commit(current(), {
+        event,
+        reason,
+        target: edge === "in" ? "fade-in" : "fade-out",
+      } as ClipCommitEventDetails);
+    }
+  };
+
+  const shapeOf = (edge: "in" | "out") =>
+    edge === "in" ? current().fadeInShape : current().fadeOutShape;
+
+  let stopCurve: (() => void) | undefined;
+  const fadeCurvePress: ClipController["fadeCurvePress"] = (
+    edge,
+    event,
+    handle
+  ) => {
+    const clip = handle.closest<HTMLElement>("[data-timeline-clip]");
+    if (options.disabled || event.button !== 0 || !clip) {
+      return;
+    }
+    stopCurve?.();
+    const header = clip.querySelector<HTMLElement>(
+      "[data-timeline-clip-header]"
+    );
+    const box = clip.getBoundingClientRect();
+    const headerHeight = header?.offsetHeight ?? 0;
+    const top = box.top + headerHeight;
+    const room = Math.max(1, box.height - headerHeight);
+    let changed = false;
+    stopCurve = bindDrag(handle, event, {
+      onEnd: (end) => {
+        if (changed) {
+          commit(current(), {
+            event: end,
+            reason: "drag",
+            target: edge === "in" ? "fade-in" : "fade-out",
+          } as ClipCommitEventDetails);
+        }
+      },
+      onMove: ({ event: move }) => {
+        const next = shapeAt(1 - (move.clientY - top) / room);
+        if (setFadeShape(edge, next, "drag", move)) {
+          changed = true;
+        }
+      },
+    });
+  };
+
+  const fadeCurveKeyDown: ClipController["fadeCurveKeyDown"] = (
+    edge,
+    event
+  ) => {
+    const index = shapeIndex(shapeOf(edge));
+    const step =
+      { ArrowDown: -1, ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1 }[event.key] ??
+      0;
+    const jump = { End: 2, Home: 0 }[event.key as "End" | "Home"];
+    const to = jump ?? index + step;
+    const shape = MIDDLE_SHAPES[to];
+    if (!shape || to === index) {
+      return false;
+    }
+    shapeFromCurve(edge, shape, "keyboard", event);
+    return true;
+  };
+
   return {
     cycleFadeShape,
+    fadeCurveKeyDown,
+    fadeCurvePress,
+    fadeCurveTypeAt: (edge, index, event) => {
+      const shape = MIDDLE_SHAPES[Math.round(index)];
+      if (shape) {
+        shapeFromCurve(edge, shape, "input-change", event);
+      }
+    },
     edgeKeyDown,
     edgeRange,
     edgeTypeAt: (target, to, event) => {

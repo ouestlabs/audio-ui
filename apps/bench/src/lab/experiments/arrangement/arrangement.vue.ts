@@ -1,10 +1,5 @@
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
-import type { FadeShape } from "@/components/audio-ui/timeline/core/clip";
-import {
-  fadeCurveKeyDown,
-  fadeCurvePointerDown,
-  fadeCurveView,
-} from "@/components/audio-ui/timeline/core/fade-curve";
+import { FADE_CURVE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
@@ -27,6 +22,7 @@ const wear = {
   clip: "rounded-[min(var(--radius-sm),6px)] overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
   clipFade:
     "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)]",
+  clipFadeCurve: FADE_CURVE_CLASS,
   clipFadeHandle:
     "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100 after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
   clipHandle:
@@ -259,27 +255,16 @@ export function mountArrangementVue(
       const curveFor = (
         clip: ReturnType<typeof tracksOf>[number]["clips"][number],
         edge: "in" | "out"
-      ) => {
-        const length = edge === "in" ? clip.value.fadeIn : clip.value.fadeOut;
-        if (!(length > 0)) {
-          return null;
-        }
-        const shape: FadeShape =
-          (edge === "in" ? clip.value.fadeInShape : clip.value.fadeOutShape) ??
-          "linear";
-        const view = fadeCurveView(edge, shape);
-        const change = (next: FadeShape, details: { source: string }) =>
-          on.onFadeShape(clip.id, edge, next, details.source);
-        return h("div", {
-          ...view.attrs,
-          "aria-label": `${clip.name} fade ${edge} curve`,
-          onKeydown: (event: KeyboardEvent) =>
-            fadeCurveKeyDown(event, shape, change),
-          onPointerdown: (event: PointerEvent) =>
-            fadeCurvePointerDown(event, shape, change),
-          style: view.style,
-        });
-      };
+      ) =>
+        (edge === "in" ? clip.value.fadeIn : clip.value.fadeOut) > 0
+          ? h(Timeline.ClipFadeCurve, {
+              "aria-label": `${clip.name} fade ${edge} curve`,
+              class: wear.clipFadeCurve,
+              clip: clip.id,
+              "data-slot": "timeline-clip-fade-curve",
+              edge,
+            })
+          : null;
 
       const clipFor = (
         track: { label: string },

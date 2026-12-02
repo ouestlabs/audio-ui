@@ -230,9 +230,7 @@ describe("Arrangement, a fade's curve", () => {
       },
     ]);
     expect(result?.ok).toBe(true);
-    const handle = document.querySelector(
-      '[data-slot="timeline-clip-fade-curve"]'
-    );
+    const handle = document.querySelector('input[aria-label$="curve"]');
     expect(handle?.getAttribute("aria-valuetext")).toBe("Fast");
   });
 
@@ -245,16 +243,14 @@ describe("Arrangement, a fade's curve", () => {
         ref: "Arrangement",
       },
     ]);
-    const handle = document.querySelector(
-      '[data-slot="timeline-clip-fade-curve"]'
-    );
+    const handle = document.querySelector('input[aria-label$="curve"]');
     expect(handle?.getAttribute("aria-valuetext")).toBe("Linear");
   });
 
   it("changes with the arrows on its handle, as the keyboard", () => {
     bench();
     const handle = document.querySelector<HTMLElement>(
-      '[data-slot="timeline-clip-fade-curve"]'
+      'input[aria-label$="curve"]'
     );
     handle?.focus();
     act(() => {
@@ -262,7 +258,7 @@ describe("Arrangement, a fade's curve", () => {
     });
     expect(
       document
-        .querySelector('[data-slot="timeline-clip-fade-curve"]')
+        .querySelector('input[aria-label$="curve"]')
         ?.getAttribute("aria-valuetext")
     ).toBe("Fast");
   });
@@ -481,7 +477,7 @@ describe("Arrangement, a track's height", () => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const MARKS = '[data-slot="timeline-mark"], audio-ui-timeline-mark';
-const CURVE = '[data-slot="timeline-clip-fade-curve"]';
+const CURVE = 'input[aria-label$="curve"]';
 
 describe.each([
   ["Vue", { vue: true }],

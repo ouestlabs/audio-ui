@@ -1,10 +1,5 @@
 import "@/components/audio-ui/timeline/web";
-import type { FadeShape } from "@/components/audio-ui/timeline/core/clip";
-import {
-  fadeCurveKeyDown,
-  fadeCurvePointerDown,
-  fadeCurveView,
-} from "@/components/audio-ui/timeline/core/fade-curve";
+import { FADE_CURVE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -27,6 +22,7 @@ const wear = {
   clip: "rounded-[min(var(--radius-sm),6px)] overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
   clipFade:
     "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)]",
+  clipFadeCurve: FADE_CURVE_CLASS,
   clipFadeHandle:
     "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100 after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
   clipHandle:
@@ -442,61 +438,30 @@ export function mountArrangementElements(
     });
   };
 
-  /** Writes what a fade's handle shows onto its element. */
-  const dressCurve = (
-    curve: HTMLElement,
-    clip: ReturnType<typeof tracksOf>[number]["clips"][number],
-    edge: "in" | "out",
-    shape: FadeShape
-  ) => {
-    const view = fadeCurveView(edge, shape);
-    for (const [name, value] of Object.entries(view.attrs)) {
-      curve.setAttribute(name, value);
-    }
-    curve.setAttribute("aria-label", `${clip.name} fade ${edge} curve`);
-    Object.assign(curve.style, { insetInlineEnd: "", insetInlineStart: "" });
-    for (const [name, value] of Object.entries(view.style)) {
-      curve.style.setProperty(name, value);
-    }
-  };
-
-  /** One fade's handle: made, moved or taken away as the clip changes. The handlers read the shape held on the element, so a redraw only changes it. */
+  /** One fade's handle: made or taken away as the fade gains or loses its length. */
   const showCurve = (
     node: HTMLElement,
     clip: ReturnType<typeof tracksOf>[number]["clips"][number],
     edge: "in" | "out"
   ) => {
     const length = edge === "in" ? clip.value.fadeIn : clip.value.fadeOut;
-    const shape: FadeShape =
-      (edge === "in" ? clip.value.fadeInShape : clip.value.fadeOutShape) ??
-      "linear";
-    const held = node.querySelector<HTMLElement>(
-      `:scope > [data-slot="timeline-clip-fade-curve"][data-edge="${edge}"]`
+    const held = node.querySelector(
+      `:scope > audio-ui-timeline-clip-fade-${edge}-curve`
     );
     if (!(length > 0)) {
       held?.remove();
       return;
     }
-    const curve = held ?? document.createElement("div");
-    const shaped = curve as HTMLElement & { shape?: FadeShape };
-    dressCurve(curve, clip, edge, shape);
-    shaped.shape = shape;
-    if (held) {
-      return;
+    if (!held) {
+      node.append(
+        part(`clip-fade-${edge}-curve`, {
+          "aria-label": `${clip.name} fade ${edge} curve`,
+          class: wear.clipFadeCurve,
+          clip: clip.id,
+          "data-slot": "timeline-clip-fade-curve",
+        })
+      );
     }
-    const change = (next: FadeShape, details: { source: string }) =>
-      on.onFadeShape(clip.id, edge, next, details.source);
-    curve.addEventListener("keydown", (event) =>
-      fadeCurveKeyDown(event as KeyboardEvent, shaped.shape ?? "linear", change)
-    );
-    curve.addEventListener("pointerdown", (event) =>
-      fadeCurvePointerDown(
-        event as PointerEvent,
-        shaped.shape ?? "linear",
-        change
-      )
-    );
-    node.append(curve);
   };
 
   const showCurves = (
