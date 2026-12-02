@@ -1,0 +1,43 @@
+# The waveform, as an editor
+
+The spec is audio.js's own editor view (`repl/view.js` and `repl/view/*`, about 4,800 lines, MIT): what a waveform
+does when a sound is edited on it. The primitive is the interface (the view, the gestures, the keys, the ARIA, the
+agent) in React, Vue and as custom elements; the drawing is `gl-waveform`'s; the audio and its edits are the engine's
+(`onedit`): the view never changes audio, it says what was asked.
+
+## Phases
+
+### 1. The view of a sound (done, or under way)
+- A row for each channel, drawn from the samples: the exact extremes of each column and their RMS inside. Done.
+- A playhead the player moves, and a press that seeks. Done.
+- A loop region on the waveform that is the transport's loop, both ways. Under way.
+- The wheel scrolls through time; Ctrl and the wheel, or a pinch, zoom the time axis under the pointer (`range`).
+- A time ruler under the rows: ticks and labels by a 1-2-5 step of a pixel or a little more; a faint scrollbar at its top that shows where the view is in the sound and drags it.
+
+### 2. One gesture, select
+- A press puts the caret and sounds the moment under it; a drag selects; a double-click selects the fragment around it (between cues: where sounds start and end, the markers), a triple-click the sound between the pauses either side. A selection puts the caret at its start.
+- A caret's line drags the caret; a range's edge drags it, lighting when a press would take it; meeting the other edge leaves a caret.
+- The ruler: a press puts the caret alone (what is selected stays); a drag selects a range.
+- Holding or dragging the caret or an edge hears the moment under it (`onscrub`).
+- Snapping: a pressed or dragged time goes onto a cue or a marker within a few pixels, which lights.
+
+### 3. The modifiers, the same everywhere
+- Shift sums: the selection, or the caret, extended to the press, as in a text.
+- Alt adds: another caret, or another range; at a range's end, its length (trimmed, stretched, sped).
+- Ctrl or Cmd aims and measures: every cue shows where a press would snap; any drag aims finely (a quarter as far, nothing snapping); the pointer's place read out to the axes, and how far it is from the selection.
+- The keys say what a press would do before the pointer moves.
+
+### 4. Levels and lanes
+- A levels axis on the right (dB, or sample values), zoomable like time (a quiet sound magnified, what goes over full scale shown).
+- Channels apart by a gap, each read on its own; caret, playhead, selection and cues drawn in each row, never across the gap.
+- Tracks: a row for each, the one edited holding the caret and the selection.
+
+### 5. Edits on the picture
+- A range's top corners are fades (inward from its edge, outward crossfading); the pill on its top edge sets its level.
+- Dragging a selection moves its audio, as selected text is dragged (shuffle); with Ctrl a slip, with Alt a copy.
+- The gain line and its points; cues, shown while Ctrl is held.
+- All of it goes to the engine as `onedit`, with the agent able to say the same things.
+
+### Not here
+- The spectrogram and the pitch editing: a view of its own, with the engine's frequencies.
+- The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own.
