@@ -11,9 +11,9 @@ import type { Parameter } from "@/models/parameter";
 
 /** What the plot wears: the same classes as the React one. */
 const plotClasses = {
-  area: "fill-primary/15 stroke-none",
-  curve: "fill-none stroke-2 stroke-primary",
-  grid: "[&_[data-axis=x][data-part=label]]:bottom-1 [&_[data-axis=x][data-part=label]]:-translate-x-1/2 [&_[data-axis=y][data-part=label]]:left-1.5 [&_[data-axis=y][data-part=label]]:-translate-y-1/2 [&_[data-part=label]]:text-[10px] [&_[data-part=label]]:text-muted-foreground [&_[data-part=line]]:stroke-foreground/10 [&_[data-part=line][data-zero]]:stroke-foreground/30",
+  area: "[clip-path:inset(0_round_14px)] fill-primary/15 stroke-none",
+  curve: "[clip-path:inset(0_round_14px)] fill-none stroke-2 stroke-primary",
+  grid: "[clip-path:inset(0_round_14px)] [&_[data-axis=x][data-part=label]]:bottom-1 [&_[data-axis=x][data-part=label]]:-translate-x-1/2 [&_[data-axis=y][data-part=label]]:left-1.5 [&_[data-axis=y][data-part=label]]:-translate-y-1/2 [&_[data-part=label]]:text-[10px] [&_[data-part=label]]:text-muted-foreground [&_[data-part=line]]:stroke-foreground/10 [&_[data-part=line][data-zero]]:stroke-foreground/30",
   handle:
     "cursor-grab touch-none active:cursor-grabbing has-focus-visible:ring-3 has-focus-visible:ring-ring/50 rounded-full",
   handleDot:
