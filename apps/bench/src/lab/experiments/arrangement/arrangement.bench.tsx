@@ -43,6 +43,7 @@ import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
+import { createLayout, type Layout } from "@/models/layout";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createParameter, type Parameter } from "@/models/parameter";
 import {
@@ -340,6 +341,7 @@ function TrackRow({
   grid,
   height,
   onResize,
+  onResized,
   onShape,
   selection,
   switches,
@@ -348,7 +350,13 @@ function TrackRow({
   grid: number;
   /** A height set by hand, or none: the track keeps its own. */
   height?: number;
-  onResize: (track: string, height: number | undefined) => void;
+  onResize: (
+    track: string,
+    height: number | undefined,
+    source: string,
+    during: boolean
+  ) => void;
+  onResized: () => void;
   onShape: (
     clip: string,
     edge: "in" | "out",
@@ -362,7 +370,8 @@ function TrackRow({
   const mute = useToggle(switches.mute);
   const solo = useToggle(switches.solo);
   const onHeightChange = useCallback(
-    (next: number | undefined) => onResize(track.id, next),
+    (next: number | undefined, details?: { source?: string }) =>
+      onResize(track.id, next, details?.source ?? "mouse", true),
     [onResize, track.id]
   );
   return (
@@ -373,6 +382,7 @@ function TrackRow({
       maxHeight={MAX_TRACK_HEIGHT}
       minHeight={MIN_TRACK_HEIGHT}
       onHeightChange={onHeightChange}
+      onHeightCommitted={onResized}
       step={TRACK_HEIGHT_STEP}
       track={track.id}
     >
@@ -448,12 +458,14 @@ function TrackRow({
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
 function Views({
   sequence,
+  layout,
   markers,
   switches,
   transport,
   axis,
 }: {
   axis: TimeAxis;
+  layout: Layout;
   markers: Markers;
   sequence: Sequence;
   switches: Record<string, Switches>;
@@ -465,15 +477,26 @@ function Views({
     markers.get,
     markers.get
   );
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const onResize = useCallback(
-    (track: string, height: number | undefined) =>
-      setHeights((held) => {
-        const { [track]: _, ...rest } = held;
-        return height === undefined ? rest : { ...rest, [track]: height };
-      }),
-    []
+  const heights = useSyncExternalStore(
+    (listener) => layout.subscribe(() => listener()),
+    layout.get,
+    layout.get
   );
+  const onResize = useCallback(
+    (
+      track: string,
+      height: number | undefined,
+      source: string,
+      during: boolean
+    ) => {
+      if (during) {
+        layout.begin({ reason: "resize", source });
+      }
+      layout.resize(track, height, { reason: "resize", source });
+    },
+    [layout]
+  );
+  const onResized = useCallback(() => layout.end(), [layout]);
   const play = useTransport(transport);
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
@@ -580,6 +603,7 @@ function Views({
                 height={heights[track.id]}
                 key={track.id}
                 onResize={onResize}
+                onResized={onResized}
                 onShape={onShape}
                 selection={selection}
                 switches={own}
@@ -653,16 +677,29 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       }),
     [confirm]
   );
+  const layout = useMemo(
+    () =>
+      createLayout({
+        confirm,
+        defaultHeight: DEFAULT_TRACK_HEIGHT,
+        maxHeight: MAX_TRACK_HEIGHT,
+        minHeight: MIN_TRACK_HEIGHT,
+        step: TRACK_HEIGHT_STEP,
+        tracks: (ARRANGEMENT.lanes ?? []).map((lane) => lane.id),
+      }),
+    [confirm]
+  );
   const history = useMemo(() => {
     const made = createModelHistory();
     made.track(sequence);
     made.track(markers);
+    made.track(layout);
     for (const own of Object.values(switches)) {
       made.track(own.mute);
       made.track(own.solo);
     }
     return made;
-  }, [markers, sequence, switches]);
+  }, [layout, markers, sequence, switches]);
   const [told, setTold] = useState(`${CLIPS.length} clips`);
 
   useEffect(() => {
@@ -671,6 +708,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(sequence),
       agent.register(transport),
       agent.register(markers),
+      agent.register(layout),
       ...Object.values(switches).flatMap((own) => [
         agent.register(own.mute),
         agent.register(own.solo),
@@ -690,7 +728,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         stop();
       }
     };
-  }, [markers, onChange, sequence, switches, transport]);
+  }, [layout, markers, onChange, sequence, switches, transport]);
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -706,6 +744,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
           </div>
           <Views
             axis={axis}
+            layout={layout}
             markers={markers}
             sequence={sequence}
             switches={switches}

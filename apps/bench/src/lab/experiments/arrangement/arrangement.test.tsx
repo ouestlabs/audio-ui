@@ -77,6 +77,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Arrangement",
       "Transport",
       "Markers",
+      "Layout",
       "Mute Drums",
       "Solo Drums",
       "Mute Bass",
@@ -161,7 +162,13 @@ describe("Arrangement, as an agent sees it", () => {
   });
 
   it("every act() example names a model of the bench", () => {
-    const refs = ["Arrangement", "Transport", "Markers", "Mute Drums"];
+    const refs = [
+      "Arrangement",
+      "Transport",
+      "Markers",
+      "Layout",
+      "Mute Drums",
+    ];
     for (const example of arrangement.examples) {
       if ("steps" in example) {
         for (const step of example.steps) {
@@ -432,5 +439,41 @@ describe("Arrangement, a track's height", () => {
       input.dispatchEvent(trusted("ArrowDown"));
     });
     expect(height("Bass")).toBe(72);
+  });
+
+  it("is set by the agent in px, kept within the limits, and Undo gives it back", async () => {
+    bench();
+    const result = await run([
+      { action: "resize", args: ["bass", 1000], ref: "Layout" },
+    ]);
+    expect(result?.ok).toBe(true);
+    expect(height("Bass")).toBe(240);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    expect(height("Bass")).toBe(64);
+  });
+
+  it("refuses a track that is not there, saying which are", async () => {
+    bench();
+    const result = await run([
+      { action: "resize", args: ["lead", 80], ref: "Layout" },
+    ]);
+    expect(result?.ok).toBe(false);
+    expect(result?.error?.message).toContain("drums, bass, keys");
+  });
+
+  it("is moved from the keyboard and Undo gives it back", () => {
+    bench();
+    const input = screen.getByLabelText("Bass height") as HTMLInputElement;
+    input.focus();
+    act(() => {
+      input.dispatchEvent(trusted("ArrowDown"));
+    });
+    expect(height("Bass")).toBe(72);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    expect(height("Bass")).toBe(64);
   });
 });
