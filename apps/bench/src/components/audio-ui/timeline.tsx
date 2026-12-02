@@ -671,9 +671,9 @@ function TimelineRangeHandle({
   );
 }
 
-/** Where a fade being dragged stops: the other fade's start, as a dashed line. */
+/** Where a fade being dragged stops: the other fade's start, as a dashed line, under the header like the fade. */
 const FADE_LIMIT =
-  "pointer-events-none absolute inset-y-0 z-30 hidden border-foreground/60 border-l border-dashed";
+  "pointer-events-none absolute top-(--clip-fade-top) bottom-0 z-30 hidden border-foreground/60 border-l border-dashed";
 
 type TimelineClipProps = Omit<
   ComponentProps<typeof TimelinePrimitive.Clip>,
@@ -718,7 +718,7 @@ function TimelineClip({
     <ClipName value={name}>
       <TimelinePrimitive.Clip
         className={cn(
-          "rounded-[min(var(--radius-sm),6px)] overflow-hidden bg-primary/25 ring-1 ring-primary/60 ring-inset data-[selected]:bg-primary/40 data-[selected]:ring-2 data-[selected]:ring-primary has-focus-visible:ring-2 has-focus-visible:ring-ring group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed",
+          "rounded-[min(var(--radius-sm),6px)] overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
           className
         )}
         clip={name}
@@ -731,15 +731,14 @@ function TimelineClip({
           className={cn(FADE_LIMIT, "group-data-[fading=in]/clip:block")}
           style={{
             insetInlineStart:
-              "calc(var(--timeline-unit) * var(--clip-fade-in-max))",
+              "calc(var(--clip-unit) * var(--clip-fade-in-max))",
           }}
         />
         <span
           aria-hidden="true"
           className={cn(FADE_LIMIT, "group-data-[fading=out]/clip:block")}
           style={{
-            insetInlineEnd:
-              "calc(var(--timeline-unit) * var(--clip-fade-out-max))",
+            insetInlineEnd: "calc(var(--clip-unit) * var(--clip-fade-out-max))",
           }}
         />
       </TimelinePrimitive.Clip>
@@ -803,7 +802,7 @@ function TimelineClipHandle({
   );
 }
 
-/** Shades what a fade attenuates, over the clip's content: it starts under the header, which is `h-5`. */
+/** Shades what a fade attenuates, over the clip's content: it starts under the header (`--clip-fade-top`, set on the clip). */
 function TimelineClipFade({
   className,
   ...props
@@ -812,7 +811,7 @@ function TimelineClipFade({
   return (
     <TimelinePrimitive.ClipFade
       className={cn(
-        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] [--clip-fade-top:1.25rem]",
+        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)]",
         className
       )}
       clip={clip}
@@ -860,7 +859,7 @@ function TimelineClipFadeHandle({
   const handle = (
     <TimelinePrimitive.ClipFadeHandle
       className={cn(
-        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-6 z-20 size-3 cursor-ew-resize data-[edge=in]:ms-1 data-[edge=out]:me-1 opacity-0 transition-opacity",
+        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-[calc(var(--clip-fade-top)+0.25rem)] z-20 size-3 cursor-ew-resize data-[edge=in]:ms-1 data-[edge=out]:me-1 opacity-0 transition-opacity",
         "group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100",
         "after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
         className
