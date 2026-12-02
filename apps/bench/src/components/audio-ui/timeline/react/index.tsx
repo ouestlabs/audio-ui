@@ -211,7 +211,7 @@ function ClipHandle({
   const Input =
     edge === "start" ? parts.ClipTrimStartInput : parts.ClipTrimEndInput;
   return (
-    <Handle {...(props as object)} clip={clip}>
+    <Handle {...props} clip={clip}>
       {children}
       <Input
         aria-describedby={describedBy}
@@ -250,7 +250,7 @@ function ClipFadeHandle({
     edge === "in" ? parts.ClipFadeInHandle : parts.ClipFadeOutHandle;
   const Input = edge === "in" ? parts.ClipFadeInInput : parts.ClipFadeOutInput;
   return (
-    <Handle {...(props as object)} clip={clip}>
+    <Handle {...props} clip={clip}>
       {children}
       <Input
         aria-describedby={describedBy}
@@ -311,7 +311,7 @@ type ClipFadeProps = Omit<
 function ClipFade({ clip, edge, ...props }: ClipFadeProps) {
   const Fade = edge === "in" ? parts.ClipFadeIn : parts.ClipFadeOut;
   return (
-    <Fade {...(props as object)} clip={clip}>
+    <Fade {...props} clip={clip}>
       {({ fill, line }: { fill: string; line: string }) => (
         <>
           <path
@@ -387,7 +387,7 @@ function NavigatorHandle({
   const Input =
     edge === "start" ? parts.NavigatorStartInput : parts.NavigatorEndInput;
   return (
-    <Handle {...(props as object)}>
+    <Handle {...props}>
       {children}
       <Input
         aria-describedby={describedBy}
@@ -461,7 +461,7 @@ function RangeHandle({
   const Handle = edge === "start" ? parts.RangeStart : parts.RangeEnd;
   const Input = edge === "start" ? parts.RangeStartInput : parts.RangeEndInput;
   return (
-    <Handle {...(props as object)} range={range}>
+    <Handle {...props} range={range}>
       {children}
       <Input
         aria-describedby={describedBy}

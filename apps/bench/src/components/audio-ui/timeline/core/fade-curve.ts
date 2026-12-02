@@ -1,7 +1,7 @@
 import { type FadeShape, fadeGain } from "./clip";
 
 /** The shapes a drag on the curve's middle picks from, by how high the curve is there: low is slow, middle is linear, high is fast. */
-export const MIDDLE_SHAPES = ["slow", "linear", "fast"] as const;
+export const MIDDLE_SHAPES: readonly FadeShape[] = ["slow", "linear", "fast"];
 
 export const FADE_SHAPE_LABELS: Record<FadeShape, string> = {
   fast: "Fast",
@@ -26,7 +26,7 @@ export function shapeAt(gain: number): FadeShape {
 
 /** The index of `shape` among the shapes a drag on the curve picks from. */
 export const shapeIndex = (shape: FadeShape = "linear") =>
-  Math.max(0, MIDDLE_SHAPES.indexOf(shape as never));
+  Math.max(0, MIDDLE_SHAPES.indexOf(shape));
 
 /** The classes of the handle on a fade's middle. */
 export const FADE_CURVE_CLASS =

@@ -15,6 +15,7 @@ import { laneOf, placedOver } from "./layout";
 import {
   createRangeController,
   type RangeController,
+  type RangeOptions,
 } from "./range-controller";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
@@ -140,7 +141,11 @@ export function createRangeApi(
   const rangeProps = new Map<string, RangeProps>();
   const provisional = new Set<string>();
   /** The controller of a range: made once, and again when the range itself first binds after a part that started it. */
-  const controllerFor = (name: string, options: object, owner: boolean) => {
+  const controllerFor = (
+    name: string,
+    options: RangeOptions,
+    owner: boolean
+  ) => {
     let controller = controllers.get(name);
     // A part that binds before the range itself starts the controller without what the range was given: the range starts it again, with it.
     if (controller && owner && provisional.has(name)) {
@@ -150,10 +155,10 @@ export function createRangeApi(
     }
     if (controller) {
       if (owner) {
-        controller.setOptions(options as never);
+        controller.setOptions(options);
       }
     } else {
-      controller = createRangeController(options as never);
+      controller = createRangeController(options);
       controller.subscribe(bump);
       controllers.set(name, controller);
       if (!owner) {

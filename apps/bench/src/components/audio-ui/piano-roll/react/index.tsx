@@ -125,7 +125,7 @@ type NoteHandleProps = Omit<ComponentProps<typeof parts.NoteStart>, "note"> & {
 /** Resizes one edge of a note by dragging. */
 function NoteHandle({ edge, note, ...props }: NoteHandleProps) {
   const Handle = edge === "start" ? parts.NoteStart : parts.NoteEnd;
-  return <Handle {...(props as object)} note={note.id} />;
+  return <Handle {...props} note={note.id} />;
 }
 
 type VelocityProps = Omit<ComponentProps<typeof parts.Velocity>, "note"> &
@@ -172,7 +172,7 @@ type StretchHandleProps = Omit<
 /** Stretches the selected notes from one edge of their span. Place it inside a `SelectionSpan`. */
 function StretchHandle({ edge, ...props }: StretchHandleProps) {
   const Handle = edge === "start" ? parts.StretchStart : parts.StretchEnd;
-  return <Handle {...(props as object)} />;
+  return <Handle {...props} />;
 }
 
 type VelocityResizeHandleProps = Omit<

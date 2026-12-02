@@ -12,6 +12,7 @@ import {
   createPianoRollController,
   type PianoRollBand,
   type PianoRollController,
+  type PianoRollNoteOnEventDetails,
   type PianoRollSnapshot,
 } from "./controller";
 import {
@@ -502,7 +503,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             reason: details.reason,
           });
         },
-        onNoteOn: (pitch: number, details: RollNoteOnDetails) =>
+        onNoteOn: (pitch: number, details: PianoRollNoteOnEventDetails) =>
           !dispatch(context, "onNoteOn", pitch, {
             event: details.event,
             reason: details.reason,
@@ -515,11 +516,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           change("selection", [...selection], {
             event: details.event,
             reason: details.reason,
-          } as never),
+          }),
         onValueChange: (
           value: Note[],
           details: { event?: Event; reason: string }
-        ) => change("value", value, details as never),
+        ) => change("value", value, details),
         onValueCommit: (
           value: Note[],
           details: { event?: Event; reason: string }
@@ -542,11 +543,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     };
 
     const controller: PianoRollController = createPianoRollController(
-      settings() as never
+      settings()
     );
     const configure = () => {
-      controller.setOptions(settings() as never);
-      context.store.set({ view: controller.getSnapshot() } as never);
+      controller.setOptions(settings());
+      context.store.set({ view: controller.getSnapshot() });
     };
     configure();
     context.onOptions(configure);
@@ -573,7 +574,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     );
     context.onDestroy(
       controller.subscribe(() =>
-        context.store.set({ view: controller.getSnapshot() } as never)
+        context.store.set({ view: controller.getSnapshot() })
       )
     );
 
@@ -1307,7 +1308,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       selection,
       timeline: timelineOf(options),
       value: notes,
-    } as never).getSnapshot();
+    }).getSnapshot();
     return {
       duration: options.duration ?? 1,
       getNoteLabel: options.getNoteLabel,

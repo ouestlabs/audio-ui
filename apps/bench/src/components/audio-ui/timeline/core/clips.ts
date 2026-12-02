@@ -17,6 +17,7 @@ import {
   type ClipChangeEventDetails,
   type ClipCommitEventDetails,
   type ClipController,
+  type ClipOptions,
   type ClipTarget,
   createClipController,
   sameClip,
@@ -200,7 +201,11 @@ export function createClipApi(
   const clipProps = new Map<string, ClipProps>();
   const provisional = new Set<string>();
   /** The controller of a clip: made once, and again when the clip itself first binds after a part that started it. */
-  const controllerFor = (name: string, options: object, owner: boolean) => {
+  const controllerFor = (
+    name: string,
+    options: ClipOptions,
+    owner: boolean
+  ) => {
     let controller = controllers.get(name);
     // A part that binds before the clip itself (custom elements make what a clip holds as they connect) starts the controller without what the clip was given: the clip starts it again, with it.
     if (controller && owner && provisional.has(name)) {
@@ -212,14 +217,14 @@ export function createClipApi(
     if (controller) {
       if (owner) {
         const before = controller.getSnapshot().value;
-        controller.setOptions(options as never);
+        controller.setOptions(options);
         // The parts inside the clip read its value too (a fade's shape, an input's value): they are told, once this render is done, when it changed.
         if (!sameClip(before, controller.getSnapshot().value)) {
           queueMicrotask(bump);
         }
       }
     } else {
-      controller = createClipController(options as never);
+      controller = createClipController(options);
       controller.subscribe(bump);
       controllers.set(name, controller);
       if (!owner) {
@@ -262,13 +267,12 @@ export function createClipApi(
         onSelectedChange: (
           selected: boolean,
           details: { event: PointerEvent; reason: string }
-        ) => {
-          dispatch(context, "onClipSelectedChange", selected, {
+        ) =>
+          !dispatch(context, "onClipSelectedChange", selected, {
             clip: name,
             event: details.event,
             reason: details.reason,
-          });
-        },
+          }),
         onValueChange: (
           value: ClipValue,
           details: {

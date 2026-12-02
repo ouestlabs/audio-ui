@@ -465,7 +465,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           change("position", value, {
             event: details.event,
             reason: details.reason,
-          } as never),
+          }),
         onPositionCommitted: (value, details) => {
           dispatch(context, "onPositionCommitted", value, {
             event: details.event,
@@ -476,7 +476,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           change("zoom", zoom, {
             event: details.event,
             reason: details.reason,
-          } as never),
+          }),
         position: held.position,
         zoom: held.zoom,
       });
@@ -489,7 +489,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     context.onOptions(() => {
       const given = options().zoom !== undefined;
       if (zoomGiven && !given) {
-        context.store.set({ zoom: options().defaultZoom ?? null } as never);
+        context.store.set({ zoom: options().defaultZoom ?? null });
       }
       zoomGiven = given;
     });
@@ -555,7 +555,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     const markControllers = new Map<string, RangeController>();
     const markPress = new Map<string, { moved: boolean; x: number }>();
     const bump = () =>
-      context.store.set({ parts: context.store.get().parts + 1 } as never);
+      context.store.set({ parts: context.store.get().parts + 1 });
 
     const result = {
       ...createClipApi(context, () => adjustOptions(options()), bump),
@@ -621,9 +621,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
         };
         let mark = markControllers.get(name);
         if (mark) {
-          mark.setOptions(rangeOptions as never);
+          mark.setOptions(rangeOptions);
         } else {
-          mark = createRangeController(rangeOptions as never);
+          mark = createRangeController(rangeOptions);
           mark.subscribe(bump);
           markControllers.set(name, mark);
         }
@@ -673,10 +673,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
         let track = trackControllers.get(name);
         if (track) {
           if (owner) {
-            track.setOptions(trackOptions as never);
+            track.setOptions(trackOptions);
           }
         } else {
-          track = createTrackController(trackOptions as never);
+          track = createTrackController(trackOptions);
           track.subscribe(bump);
           trackControllers.set(name, track);
         }
