@@ -1,5 +1,5 @@
 import { createParts, wrappedButton, wrappedChild } from "@ui-sdk/web";
-import { waveform } from "../core";
+import { type WaveformEditHandle, waveform } from "../core";
 
 const NAMES = ["aria-describedby", "aria-label", "aria-labelledby"];
 
@@ -61,6 +61,10 @@ const renderEdge = (edge: "end" | "start") => (el: HTMLElement) =>
 const renderSelectionEdge = (edge: "end" | "start") => (el: HTMLElement) =>
   addInput(el as Hosted, `audio-ui-waveform-selection-${edge}-input`, {});
 
+/** The handle of an edit holds the input that makes it from the keys. */
+const renderEditHandle = (handle: WaveformEditHandle) => (el: HTMLElement) =>
+  addInput(el as Hosted, `audio-ui-waveform-${handle}-input`, {});
+
 /** The scrollbar holds the input that scrolls it. */
 const renderScrollbar = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-scroll-input", {});
@@ -94,6 +98,47 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-control",
   },
   cues: { display: "block", tag: "audio-ui-waveform-cues" },
+  edit: {
+    display: "block",
+    properties: ["describe"],
+    tag: "audio-ui-waveform-edit",
+  },
+  "fade-in": {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderEditHandle("fade-in"),
+    tag: "audio-ui-waveform-fade-in",
+  },
+  "fade-in-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-fade-in-input",
+    target: wrappedChild("input"),
+  },
+  "fade-out": {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderEditHandle("fade-out"),
+    tag: "audio-ui-waveform-fade-out",
+  },
+  "fade-out-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-fade-out-input",
+    target: wrappedChild("input"),
+  },
+  gain: {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderEditHandle("gain"),
+    tag: "audio-ui-waveform-gain",
+  },
+  "gain-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-gain-input",
+    target: wrappedChild("input"),
+  },
   measure: {
     display: "block",
     properties: ["format"],
@@ -162,6 +207,8 @@ export const parts = createParts(waveform, {
     api: ["setValue"],
     display: "block",
     events: {
+      onEdit: "edit",
+      onFadeCurveChange: "fadecurvechange",
       onLevelsChange: "levelschange",
       onRangeChange: "rangechange",
       onRegionChange: "regionchange",

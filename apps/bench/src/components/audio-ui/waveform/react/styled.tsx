@@ -16,6 +16,9 @@ import { cn } from "@/lib/utils";
 const HANDLE =
   "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3";
 
+const FADE =
+  "top-px z-10 hidden size-4 cursor-ew-resize bg-background/90 text-muted-foreground @min-[3rem]:not-[[hidden]]:block has-focus-visible:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50 hover:text-foreground data-editing:text-foreground after:absolute after:-inset-0.5 pointer-coarse:after:-inset-2 [&>svg]:size-full";
+
 /**
  * How each part of the waveform is drawn, by its `data-slot`. A part's look
  * follows its attributes, never the waveform's props: the React waveform
@@ -50,7 +53,16 @@ export const waveformParts = Object.freeze({
   // A track's name over its row, the edited one's stronger: on the strip behind it.
   "waveform-track-head":
     "z-30 flex max-w-full cursor-pointer items-center truncate px-2 text-left font-medium text-muted-foreground text-xs outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 data-edited:text-foreground",
-  "waveform-selection": "bg-primary/15 inset-y-0",
+  // Its width tells whether its handles fit.
+  "waveform-selection": "@container bg-primary/15 inset-y-0",
+  // A corner of the selection: the curve of its fade, against the line of the edge and never over it.
+  "waveform-fade-in": `${FADE} ml-0.5`,
+  "waveform-fade-out": `${FADE} -ml-0.5`,
+  "waveform-gain":
+    "top-0 z-10 hidden h-3 w-9 -translate-x-1/2 cursor-ns-resize rounded-full @min-[4.5rem]:not-[[hidden]]:block has-focus-visible:ring-3 has-focus-visible:ring-ring/50 before:absolute before:inset-x-2 before:top-1 before:h-1 before:rounded-full before:bg-primary/60 before:ring-1 before:ring-background hover:before:bg-primary data-editing:before:bg-primary pointer-coarse:h-6",
+  // Its own spans: what a handle does, under it, and the ramps of the edit being made.
+  "waveform-edit":
+    "z-10 text-foreground [&>[data-slot=waveform-edit-label]]:top-5 [&>[data-slot=waveform-edit-label]]:whitespace-nowrap [&>[data-slot=waveform-edit-label]]:rounded-sm [&>[data-slot=waveform-edit-label]]:bg-foreground [&>[data-slot=waveform-edit-label]]:px-1 [&>[data-slot=waveform-edit-label]]:py-0.5 [&>[data-slot=waveform-edit-label]]:font-medium [&>[data-slot=waveform-edit-label]]:text-[0.625rem] [&>[data-slot=waveform-edit-label]]:text-background [&>[data-slot=waveform-edit-label]]:leading-none [&>[data-slot=waveform-edit-label]]:tabular-nums [&>[data-handle=fade-out]]:-translate-x-full [&>[data-handle=gain]]:-translate-x-1/2",
   // The ranges and the carets beside the active one, its own spans: lighter, a range taken by its edges.
   "waveform-others":
     "*:inset-y-0 *:bg-primary/10 [&>[data-caret]]:w-px [&>[data-caret]]:bg-primary [&>*>*]:inset-y-0 [&>*>*]:w-px [&>*>*]:cursor-ew-resize [&>*>*]:bg-primary/60 [&>*>*]:after:absolute [&>*>*]:after:-inset-x-1.5 [&>*>*]:after:inset-y-0 [&>*>*]:hover:after:bg-primary/15 [&>*>[data-edge=end]]:right-0 [&>*>[data-edge=start]]:left-0",
@@ -129,8 +141,8 @@ function WaveformTimes() {
   );
 }
 
-/** What an editor selects: the stretch, with a handle on each edge. */
-function WaveformSelection() {
+/** What an editor selects: the stretch, with a handle on each edge, and those of its edits. */
+function WaveformSelection({ editable }: { editable?: boolean }) {
   return (
     <WaveformPrimitive.Selection
       className={waveformParts["waveform-selection"]}
@@ -146,6 +158,25 @@ function WaveformSelection() {
         className={waveformParts["waveform-selection-end"]}
         edge="end"
       />
+      {editable ? (
+        <>
+          <WaveformPrimitive.EditHandle
+            aria-label="Fade in"
+            className={waveformParts["waveform-fade-in"]}
+            edit="fade-in"
+          />
+          <WaveformPrimitive.EditHandle
+            aria-label="Level"
+            className={waveformParts["waveform-gain"]}
+            edit="gain"
+          />
+          <WaveformPrimitive.EditHandle
+            aria-label="Fade out"
+            className={waveformParts["waveform-fade-out"]}
+            edit="fade-out"
+          />
+        </>
+      ) : null}
     </WaveformPrimitive.Selection>
   );
 }
@@ -242,7 +273,15 @@ function Waveform({
               data-slot="waveform-others"
             />
           ) : null}
-          {props.selectable ? <WaveformSelection /> : null}
+          {props.selectable ? (
+            <WaveformSelection editable={props.editable} />
+          ) : null}
+          {props.selectable && props.editable ? (
+            <WaveformPrimitive.Edit
+              className={waveformParts["waveform-edit"]}
+              data-slot="waveform-edit"
+            />
+          ) : null}
           {props.selectable ? <WaveformAim /> : null}
           {variant === "playhead" ? (
             <WaveformPrimitive.Playhead

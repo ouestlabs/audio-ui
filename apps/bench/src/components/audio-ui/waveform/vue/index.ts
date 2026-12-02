@@ -1,11 +1,18 @@
 import { createParts } from "@ui-sdk/vue/primitive";
 import { defineComponent, h } from "vue";
-import { waveform } from "../core";
+import { type DescribeEdit, type WaveformEditHandle, waveform } from "../core";
 
 /** Which element each part is. */
 const parts = createParts(waveform, {
   control: "div",
   cues: "div",
+  edit: "div",
+  "fade-in": "div",
+  "fade-in-input": "input",
+  "fade-out": "div",
+  "fade-out-input": "input",
+  gain: "div",
+  "gain-input": "input",
   measure: "div",
   others: "div",
   gaps: "div",
@@ -175,6 +182,39 @@ const SelectionHandle = defineComponent(
   }
 );
 
+/** What each handle of an edit is made of. */
+const editParts = {
+  "fade-in": [parts.FadeIn, parts.FadeInInput],
+  "fade-out": [parts.FadeOut, parts.FadeOutInput],
+  gain: [parts.Gain, parts.GainInput],
+} as const;
+
+/** Edits the selection by a drag, or from the keyboard through its native input: the arrows draw the edit, Enter asks it, Escape drops it. */
+const EditHandle = defineComponent(
+  (
+    props: { edit: WaveformEditHandle; getAriaValueText?: DescribeEdit },
+    { attrs, slots }
+  ) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      const [Handle, Input] = editParts[props.edit];
+      return h(Handle, rest, {
+        default: () => [
+          slots.default?.(),
+          h(Input, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformEditHandle",
+    props: ["edit", "getAriaValueText"],
+  }
+);
+
 /** The levels beside the sound: the wheel, a drag, a pinch or its native input's keys zoom and scroll them, and a double-click shows full scale. */
 const LevelRuler = defineComponent(
   (
@@ -202,6 +242,8 @@ const LevelRuler = defineComponent(
 
 export const Waveform = {
   Cues: parts.Cues,
+  Edit: parts.Edit,
+  EditHandle,
   Gaps: parts.Gaps,
   Grid: parts.Grid,
   Measure: parts.Measure,

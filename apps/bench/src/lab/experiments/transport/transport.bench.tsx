@@ -1,4 +1,6 @@
+import { matchesShortcut } from "@ui-sdk/core";
 import {
+  type KeyboardEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -13,6 +15,8 @@ import {
   WaveformRegion,
   WaveformRegionHandle,
 } from "@/components/audio-ui/waveform/react/styled";
+import { Button } from "@/components/ui/button";
+import type { Edits } from "@/lab/experiments/transport/transport.edits";
 import {
   beatsOf,
   createLoopStore,
@@ -79,6 +83,32 @@ function Bar({
   );
 }
 
+/** Undo and redo of the edits made on the picture. */
+function EditButtons({ edits }: { edits: Edits }) {
+  const canUndo = useSyncExternalStore(edits.subscribe, edits.canUndo);
+  const canRedo = useSyncExternalStore(edits.subscribe, edits.canRedo);
+  return (
+    <div className="flex gap-2">
+      <Button
+        disabled={!canUndo}
+        onClick={edits.undo}
+        size="sm"
+        variant="outline"
+      >
+        Undo
+      </Button>
+      <Button
+        disabled={!canRedo}
+        onClick={edits.redo}
+        size="sm"
+        variant="outline"
+      >
+        Redo
+      </Button>
+    </div>
+  );
+}
+
 /** The shape of the sound, as its samples draw it, with the playhead the player moves and a press that seeks: in the framework the bench is set to. */
 function Picture({
   audio,
@@ -91,7 +121,7 @@ function Picture({
   loop: LoopStore;
   sound: Sound;
 }) {
-  const { player } = sound;
+  const { edits, player } = sound;
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
   const move = useCallback(
     (value: readonly [number, number]) => {
@@ -104,13 +134,22 @@ function Picture({
     [loop]
   );
   const into = useRef<HTMLDivElement>(null);
+  const first = useRef(audio);
+  const mounted = useRef<{ show: (next: Audio) => void } | null>(null);
   useEffect(() => {
     if (framework === "react" || !into.current) {
       return;
     }
     const mount = framework === "vue" ? mountPictureVue : mountPictureElement;
-    return mount(into.current, audio, player, loop).remove;
-  }, [audio, framework, loop, player]);
+    const made = mount(into.current, first.current, player, loop, edits.add);
+    mounted.current = made;
+    return made.remove;
+  }, [edits, framework, loop, player]);
+  useEffect(() => {
+    // Edited, it stays the one it was: its window and what is selected with it.
+    first.current = audio;
+    mounted.current?.show(audio);
+  }, [audio]);
   const source = useMemo(() => positionOf(player), [player]);
   const seek = useCallback(
     (value: number) => {
@@ -129,8 +168,10 @@ function Picture({
         className="h-auto min-h-0 rounded-none"
         cues={audio.cues}
         duration={audio.duration}
+        editable
         grid
         levelRuler
+        onEdit={edits.add}
         onValueChange={seek}
         pauses={audio.pauses}
         ruler
@@ -195,6 +236,37 @@ export function TransportBench({ settings }: BenchProps) {
       setAudio(null);
     };
   }, [several]);
+  useEffect(() => {
+    if (!sound) {
+      return;
+    }
+    let gone = false;
+    const make = async () => {
+      const samples = await sound.edit(sound.edits.get());
+      if (samples && !gone) {
+        setAudio(samples);
+      }
+    };
+    const stop = sound.edits.subscribe(() => {
+      make().catch(() => undefined);
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [sound]);
+  const undoKey = useCallback(
+    (event: KeyboardEvent) => {
+      if (matchesShortcut(event.nativeEvent, "mod+Z")) {
+        event.preventDefault();
+        sound?.edits.undo();
+      } else if (matchesShortcut(event.nativeEvent, "mod+Shift+Z")) {
+        event.preventDefault();
+        sound?.edits.redo();
+      }
+    },
+    [sound]
+  );
   let framework: "react" | "vue" | "web" = "react";
   if (settings.vue) {
     framework = "vue";
@@ -202,9 +274,11 @@ export function TransportBench({ settings }: BenchProps) {
     framework = "web";
   }
   return (
-    <div className="flex h-full w-full flex-col">
-      <div className="sticky top-0 z-10 shrink-0 border-b bg-background px-3 py-2">
+    // biome-ignore lint/a11y/noStaticElementInteractions: hears the undo keys of what is in it
+    <div className="flex h-full w-full flex-col" onKeyDown={undoKey}>
+      <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-6 border-b bg-background px-3 py-2">
         {sound ? <Bar framework={framework} loop={loop} sound={sound} /> : null}
+        {sound ? <EditButtons edits={sound.edits} /> : null}
       </div>
       <div className="relative min-h-0 flex-1" ref={picture}>
         {sound && audio ? (

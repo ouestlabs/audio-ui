@@ -9,6 +9,7 @@ import {
   css,
   definePrimitive,
   dispatch,
+  isFocusFromKeyboard,
   matchesShortcut,
   type PointerSample,
   type PrimitiveContext,
@@ -21,6 +22,31 @@ import {
 import { clamp } from "@ui-sdk/core/number";
 import { followDrag, landed, measured, type Pull, turned } from "./aim";
 import { fragmentAt, nearestCue, phraseAt, type Stretch } from "./cues";
+import {
+  CURVE_WORDS,
+  curvePath,
+  describeEdit,
+  describeHandle,
+  edgeOf,
+  FADE_CURVES,
+  fadedTo,
+  fadeHandleAt,
+  formatGain,
+  GAIN_SPAN,
+  GAIN_STEP,
+  gainOf,
+  LEAST_GAIN,
+  MOST_GAIN,
+  nextCurve,
+  piecesOf,
+  rampsOf,
+  selectedAfter,
+  timeAfter,
+  type WaveformEdit,
+  type WaveformEditHandle,
+  type WaveformFadeCurve,
+  type WaveformFadeEdge,
+} from "./edits";
 import {
   moveRange,
   normalizeRange,
@@ -255,6 +281,12 @@ const overlay = {
 };
 
 export type { Stretch as WaveformStretch } from "./cues";
+export type {
+  WaveformEdit,
+  WaveformEditHandle,
+  WaveformFadeCurve,
+  WaveformFadeEdge,
+} from "./edits";
 export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type { WaveformChannels } from "./paint-gl";
 export { formatTime } from "./ruler";
@@ -265,6 +297,8 @@ export type { WaveformWindow } from "./window";
 const SAMPLE_PIXELS = 16;
 /** How near, in pixels, a press is to take a cue or the caret. */
 const SNAP_PIXELS = 6;
+/** How far a press goes before it drags an edit's handle: under it, it is a click. */
+const CLICK_SLOP = 3;
 /** How many steps a selection's drag cuts the sound in: finer than a pixel at any zoom. */
 const SELECTION_STEPS = 1_000_000;
 /** How far a finger goes before it is scrubbing, not about to pinch. */
@@ -313,6 +347,8 @@ export interface WaveformPrimitiveOptions {
   channels?: WaveformChannels;
   /** Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at. */
   cues?: readonly number[];
+  /** The curve of the fades at first, when the waveform holds it. @default "linear" */
+  defaultFadeCurve?: WaveformFadeCurve;
   /** The levels shown at first, when the waveform holds them. */
   defaultLevels?: WaveformLevels;
   /** The stretch shown at first, when the waveform holds it. */
@@ -327,6 +363,10 @@ export interface WaveformPrimitiveOptions {
   disabled?: boolean;
   /** Length of the audio, in the unit `value` is in. @default 1 */
   duration?: number;
+  /** Whether the sound can be edited from its picture: the selection's handles fade it and set its level, and `onEdit` says it to the engine. @default false */
+  editable?: boolean;
+  /** The curve of the fades made from the selection's corners. */
+  fadeCurve?: WaveformFadeCurve;
   /** Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`. */
   largeStep?: number;
   /** The sample values at the bottom and the top of each row: under full scale a quiet sound is magnified, over it what clips is seen. @default [-1, 1] */
@@ -337,6 +377,13 @@ export interface WaveformPrimitiveOptions {
   loading?: boolean;
   /** The form field's name. */
   name?: string;
+  /** An edit to make: the engine makes it and gives its new samples back, and the waveform draws it until they come. `details.cancel()` drops it. */
+  onEdit?: (edit: WaveformEdit, details: ChangeDetails) => void;
+  /** Another curve for the fades, by a click on a corner. */
+  onFadeCurveChange?: (
+    curve: WaveformFadeCurve,
+    details: ChangeDetails
+  ) => void;
   /** The levels shown moved: by the wheel, a drag, a pinch or a key on their axis. */
   onLevelsChange?: (levels: WaveformLevels, details: ChangeDetails) => void;
   /** The stretch shown moved: by the wheel, a pinch, a key, the scrollbar, or following the position. */
@@ -446,6 +493,12 @@ export interface WaveformState {
   /** The selection while a pointer draws or resizes it. */
   drawing: SpansDraft | null;
   duration: number;
+  /** The edit being made, or said to the engine and not in its samples yet; `null` otherwise. */
+  edit: WaveformEdit | null;
+  editable: boolean;
+  /** The handle an edit is being made from, by a drag or the keys. */
+  editing: WaveformEditHandle | null;
+  fadeCurve: WaveformFadeCurve;
   largeStep: number;
   /** The sample values at the bottom and the top of each row. */
   levels: WaveformLevels;
@@ -457,6 +510,8 @@ export interface WaveformState {
   loading: boolean;
   name: string | undefined;
   pauses: readonly Stretch[];
+  /** The handle the pointer is on, or the focus: what it does is written beside it. */
+  pointed: WaveformEditHandle | null;
   /** What a press here does with the key held: Alt adds, Shift extends. */
   press: "add" | "extend" | null;
   /** How the selection's drag follows the pointer, from its press. */
@@ -585,12 +640,24 @@ export interface WaveformApi {
   clearSelection: () => void;
   /** A click's count on the surface: a second takes the fragment under it, a third the sound between the pauses. */
   clicks: (event: MouseEvent, element: HTMLElement) => void;
+  /** Asks the engine for a crossfade: the `duration` before the selection (`"in"`) or after it (`"out"`) goes, and what is either side crossfades over its length. */
+  crossfade: (edge: WaveformFadeEdge, duration: number) => boolean;
   /** How the position is announced; set by the input. */
   describe: { current: DescribeValue };
   /** Handles a key on a selection's edge input. Returns whether the edge took it. */
   edgeKey: (edge: "end" | "start", event: KeyboardEvent) => boolean;
+  /** Handles a key on the input of an edit's handle. Returns whether it took the key. */
+  editKey: (handle: WaveformEditHandle, event: KeyboardEvent) => boolean;
   /** Reaches the selection, or the caret, out to a time, from where it was begun. */
   extendSelection: (time: number) => void;
+  /** Asks the engine to fade the selection: in from its start, or out to its end, over `duration`. */
+  fade: (
+    edge: WaveformFadeEdge,
+    duration: number,
+    curve?: WaveformFadeCurve
+  ) => boolean;
+  /** Asks the engine for the selection's level, up or down by decibels. */
+  gain: (db: number) => boolean;
   /** The position under the pointer while it hovers, in `duration` units, or null. */
   hover: Store<number | null>;
   /** Sets the hover from a pointer over `element`, and with `mod` held what it aims at. */
@@ -607,10 +674,18 @@ export interface WaveformApi {
   levelPress: (event: PointerEvent, row: HTMLElement) => void;
   /** Takes a wheel over a row of the level ruler: with Ctrl or ⌘ it zooms the levels under the pointer, else it scrolls them. Returns whether they could move. */
   levelWheel: (event: WheelEvent, row: HTMLElement) => boolean;
+  /** The pointer or the focus came to an edit's handle, or left it: left by the focus, an edit not asked yet is dropped. */
+  pointEdit: (handle: WaveformEditHandle, on: boolean, focus?: boolean) => void;
   /** The played share, 0 to 1, observable outside any render. */
   position: Store<number>;
   /** Starts a resize of the selection from one of its edges. */
   pressEdge: (event: PointerEvent) => void;
+  /** Starts a drag of an edit's handle; only clicked, a fade's takes the next curve. */
+  pressEdit: (
+    handle: WaveformEditHandle,
+    event: PointerEvent,
+    element: HTMLElement
+  ) => void;
   /** Starts a resize of another range from one of its edges, and makes it the active one. */
   pressOther: (event: PointerEvent) => void;
   /** A press on the ruler: the caret goes there and the selection stays; a drag selects. */
@@ -637,6 +712,12 @@ export interface WaveformApi {
   selectFragment: (time: number) => void;
   /** Selects the sound around a time: between the pauses either side. */
   selectPhrase: (time: number) => void;
+  /** Sets the curve of the fades made from the selection's corners. */
+  setFadeCurve: (
+    curve: WaveformFadeCurve,
+    reason?: string,
+    event?: Event
+  ) => boolean;
   /** Shows levels, `[low, high]` in sample values: a little of them magnifies a quiet sound, more than full scale shows what clips. */
   setLevels: (levels: WaveformLevels) => boolean;
   /** Shows a stretch of the audio: zooms and scrolls to it. */
@@ -659,6 +740,8 @@ export interface WaveformApi {
   typeAt: (value: number, event: Event) => void;
   /** Moves a selection's edge to a position from its input. */
   typeEdge: (edge: "end" | "start", position: number, event: Event) => void;
+  /** Takes an edit's handle to a time, or to decibels, from its input: it is asked with Enter. */
+  typeEdit: (handle: WaveformEditHandle, value: number) => void;
   /** The position as displayed. */
   value: () => number;
   /** Takes a wheel: with Ctrl or ⌘ it zooms under the pointer, else it scrolls. Returns whether the window could move. */
@@ -670,6 +753,12 @@ export interface RegionPartProps extends PartProps {
   getAriaValueText?: DescribeValue;
   region: string;
 }
+
+/** Says an edit being made, or what a handle does with `null`. */
+export type DescribeEdit = (
+  edit: WaveformEdit | null,
+  curve: WaveformFadeCurve
+) => string;
 
 /** Says the levels shown, `low` and `high` in sample values. */
 export type DescribeLevels = (low: number, high: number) => string;
@@ -689,6 +778,19 @@ export type WaveformSlots = {
   wave: Slot<PartProps>;
   control: Slot<PartProps>;
   cues: Slot<PartProps>;
+  edit: Slot<PartProps & { describe?: DescribeEdit }>;
+  "fade-in": Slot<PartProps>;
+  "fade-in-input": Slot<
+    PartProps & { getAriaValueText?: DescribeEdit },
+    object
+  >;
+  "fade-out": Slot<PartProps>;
+  "fade-out-input": Slot<
+    PartProps & { getAriaValueText?: DescribeEdit },
+    object
+  >;
+  gain: Slot<PartProps>;
+  "gain-input": Slot<PartProps & { getAriaValueText?: DescribeEdit }, object>;
   gaps: Slot<PartProps>;
   grid: Slot<PartProps>;
   hover: Slot<PartProps & { format?: TimeFormat }>;
@@ -915,6 +1017,10 @@ function drawnStretch(span: Span, state: WaveformState): Stretch {
 const drawnSpan = ({ drawing }: WaveformState) =>
   drawing?.spans.find((candidate) => candidate.id === drawing.id);
 
+/** The end of the selection a fade's handle is at. */
+const fadeEdge = (handle: "fade-in" | "fade-out"): WaveformFadeEdge =>
+  handle === "fade-in" ? "in" : "out";
+
 /** What a distance is measured from: the selection, or the caret with none. */
 function measuredFrom(state: WaveformState): Stretch {
   const caret = positionOf(state);
@@ -943,6 +1049,55 @@ export function selectionOf(state: WaveformState): Stretch | null {
   return end > start ? [start, end] : null;
 }
 
+/** The selection as drawn: while a crossfade takes what is before it, it goes back by as much. */
+function selectionShown(state: WaveformState) {
+  const held = selectionOf(state);
+  return held && state.editing ? selectedAfter(held, state.edit) : held;
+}
+
+/** Where an edit's handle is: a time for a fade's, decibels for the gain's. */
+function editAt(state: WaveformState, handle: WaveformEditHandle) {
+  const edit = state.editing === handle ? state.edit : null;
+  if (handle === "gain") {
+    return edit?.type === "gain" ? edit.db : 0;
+  }
+  const edge = fadeEdge(handle);
+  return (
+    fadeHandleAt(edit, edge) ?? edgeOf(selectionShown(state) ?? [0, 0], edge)
+  );
+}
+
+/** An edit in words, as it is announced and written. */
+const editText = (edit: WaveformEdit) =>
+  describeEdit(edit, (length) => formatTime(length, 0.01));
+
+/** What a handle not dragged is at, to a screen reader, which knows its name. */
+const restText = (handle: WaveformEditHandle, curve: WaveformFadeCurve) =>
+  handle === "gain" ? formatGain(0) : `None, ${CURVE_WORDS[curve]}`;
+
+/** What an edit's handle says, its own words for one being made. */
+function handleText(
+  state: WaveformState,
+  handle: WaveformEditHandle,
+  describe?: DescribeEdit
+) {
+  const edit = state.editing === handle ? state.edit : null;
+  if (describe) {
+    return describe(edit, state.fadeCurve);
+  }
+  return edit ? editText(edit) : describeHandle(handle, state.fadeCurve);
+}
+
+/** An edit drawn before the engine made it, in the row it is in. */
+function draftOf({ duration, edit, trackNames }: WaveformState) {
+  return edit
+    ? {
+        pieces: piecesOf(edit, duration),
+        row: edit.track === null ? null : trackNames.indexOf(edit.track),
+      }
+    : null;
+}
+
 /** How far across the shown stretch `value` is: 0 at its start, 1 at its end. */
 function shareOf(state: WaveformState, value: number) {
   const [start, end] = shownOf(state);
@@ -967,6 +1122,7 @@ function stateOf(options: WaveformPrimitiveOptions) {
     selectable: options.selectable ?? false,
     disabled: options.disabled ?? false,
     duration,
+    editable: options.editable ?? false,
     largeStep: options.largeStep ?? duration / 10,
     levelUnit: options.levelUnit ?? "db",
     loading: options.loading ?? false,
@@ -1299,6 +1455,100 @@ function followOthers(el: HTMLElement, store: Store<WaveformState>) {
   };
 }
 
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The ramps of an edit over a row `height` px high, each mirrored about silence as the sound is. */
+function drawRamps(el: HTMLElement, state: WaveformState, edit: WaveformEdit) {
+  const height = el.clientHeight;
+  const [start, end] = shownOf(state);
+  const rows = state.tracks.length
+    ? [[0, height] as const]
+    : rowsOf(state, height);
+  return rows.map(([top, length]) => {
+    const svg = el.ownerDocument.createElementNS(SVG, "svg");
+    svg.dataset.slot = "waveform-ramp";
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("viewBox", "0 0 1 1");
+    svg.style.position = "absolute";
+    svg.style.left = "0";
+    svg.style.top = `${top}px`;
+    svg.style.width = "100%";
+    svg.style.height = `${length}px`;
+    for (const { gains, range } of rampsOf(edit, state.duration)) {
+      for (const side of [1, -1]) {
+        const path = el.ownerDocument.createElementNS(SVG, "path");
+        const step = (range[1] - range[0]) / (gains.length - 1);
+        path.setAttribute(
+          "d",
+          gains
+            .map((gain, index) => {
+              const x = (range[0] + index * step - start) / (end - start);
+              const y = depthOf(state.levels, side * gain);
+              return `${index ? "L" : "M"}${x.toFixed(5)} ${y.toFixed(4)}`;
+            })
+            .join("")
+        );
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "currentColor");
+        path.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.append(path);
+      }
+    }
+    return svg;
+  });
+}
+
+/**
+ * Writes in `el` what the handle of an edit does while the pointer or the
+ * focus is on it, and draws the edit being made from it, with its words.
+ * Returns what empties it.
+ */
+function followEdit(
+  el: HTMLElement,
+  store: Store<WaveformState>,
+  describe: () => DescribeEdit | undefined
+) {
+  let drawn: unknown[] = [];
+  const paint = () => {
+    const state = store.get();
+    const { duration, edit, editing, fadeCurve, levels, pointed } = state;
+    const handle = editing ?? pointed;
+    const held = selectionShown(state);
+    const next = [duration, edit, editing, fadeCurve, levels, handle];
+    const window = [...shownOf(state), ...(held ?? []), el.clientHeight];
+    const all = [...next, ...window];
+    if (
+      all.length === drawn.length &&
+      all.every((each, index) => each === drawn[index])
+    ) {
+      return;
+    }
+    drawn = all;
+    if (!(handle && held && state.editable)) {
+      el.replaceChildren();
+      return;
+    }
+    const label = el.ownerDocument.createElement("span");
+    label.dataset.slot = "waveform-edit-label";
+    label.dataset.handle = handle;
+    label.style.position = "absolute";
+    const at =
+      handle === "gain" ? (held[0] + held[1]) / 2 : editAt(state, handle);
+    label.style.left = `${shareOf(state, at) * 100}%`;
+    label.textContent = handleText(state, handle, describe());
+    el.replaceChildren(
+      ...(editing && edit ? drawRamps(el, state, edit) : []),
+      label
+    );
+  };
+  paint();
+  const off = store.subscribe(paint);
+  return () => {
+    off();
+    el.replaceChildren();
+  };
+}
+
 const LEVEL_ROW = '[data-slot="waveform-level-row"]';
 
 /** The row of the level ruler an event is over. */
@@ -1466,6 +1716,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "addNext",
       "extendSelection",
       "clearSelection",
+      "fade",
+      "crossfade",
+      "gain",
+      "setFadeCurve",
       "selectFragment",
       "selectPhrase",
       "aim",
@@ -1665,7 +1919,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       event?: Event
     ) => {
       const caret = positionOf(state());
-      return choose(range ?? [caret, caret], [], reason, event) !== null;
+      const active: Stretch = range === null ? [caret, caret] : range;
+      return choose(active, [], reason, event) !== null;
     };
     /** The same, with the caret put at its start. */
     const chooseAtStart = (
@@ -1783,6 +2038,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     let dragging = false;
     /** The moment a drag holds, which is what the pointer reads during it. */
     let heldAt: number | null = null;
+    /** Whether the pointer is on the handle of an edit. */
+    let overHandle = false;
     /** The time an agent aims at. */
     let askedAim: (Pointed & { time: number }) | null = null;
     /** The cues in the window shown, the same list while neither changes. */
@@ -1838,7 +2095,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       } else {
         showAim(askedAim?.time ?? null, askedAim);
       }
-      hover.set(state().aim?.time ?? pointed);
+      // On an edit's handle the time gives way to what it does.
+      const onHandle = overHandle && selectionOf(state()) !== null;
+      hover.set(
+        state().editing || onHandle ? null : (state().aim?.time ?? pointed)
+      );
     };
     const scrub = (time: number | null) => {
       heldAt = time;
@@ -2110,7 +2371,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
 
     // ---- what an agent, or an app, asks without a gesture
 
-    const need = (option: "selectable" | "zoomable") => {
+    const need = (option: "editable" | "selectable" | "zoomable") => {
       if (!state()[option]) {
         throw new Error(
           `This waveform is not ${option}: set \`${option}\` on it.`
@@ -2581,6 +2842,277 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return true;
     };
 
+    // ---- the edits, said to the engine
+
+    const pulls = createGestures<true>(context);
+    const samplesOf = () => [...(state().channels ?? [])];
+    const trackNow = () => (state().tracks.length ? state().track : null);
+    const setFadeCurve = (
+      curve: WaveformFadeCurve,
+      reason = "imperative",
+      event?: Event
+    ) => {
+      if (!FADE_CURVES.includes(curve)) {
+        throw new Error(
+          `No fade curve "${curve}". Curves: ${FADE_CURVES.join(", ")}.`
+        );
+      }
+      return (
+        curve !== state().fadeCurve &&
+        changeKey("fadeCurve", curve, detailsOf(reason, event))
+      );
+    };
+    /** The selection as a draft started from it: one that moved under it drops it. */
+    let draftedOn: Stretch | null = null;
+    const dropEdit = () => {
+      pulls.cancel();
+      heldAt = null;
+      light(null);
+      if (state().editing) {
+        set({ dragging: false, edit: null, editing: null });
+      }
+      look();
+    };
+    /** Draws the edit a handle asks at `value`, a time or decibels, before the engine hears of it. */
+    const draftEdit = (handle: WaveformEditHandle, value: number) => {
+      const held = selectionOf(state());
+      if (!held) {
+        return;
+      }
+      draftedOn = held;
+      const track = trackNow();
+      const db = handle === "gain" ? gainOf(value) : 0;
+      const gained: WaveformEdit | null =
+        db === 0 ? null : { db, range: held, track, type: "gain" };
+      const edit =
+        handle === "gain"
+          ? gained
+          : fadedTo(
+              held,
+              fadeEdge(handle),
+              toDuration(value),
+              state().fadeCurve,
+              track
+            );
+      set({ edit, editing: handle });
+    };
+    /** Says an edit to the engine, and draws it until its samples come. */
+    const askEdit = (edit: WaveformEdit, reason: string, event?: Event) => {
+      const held = selectionOf(state());
+      heldAt = null;
+      light(null);
+      set({ dragging: false, edit, editing: null });
+      if (dispatch(context, "onEdit", edit, detailsOf(reason, event))) {
+        set({ edit: null });
+        look();
+        return false;
+      }
+      announce(editText(edit));
+      if (held && edit.type === "crossfade" && edit.edge === "in") {
+        // What was taken before it: it is the same sound, sooner.
+        chooseAtStart(selectedAfter(held, edit), [], reason, event);
+      }
+      look();
+      return true;
+    };
+    const settleEdit = (reason: string, event: Event) => {
+      const { edit } = state();
+      if (edit) {
+        askEdit(edit, reason, event);
+      } else {
+        dropEdit();
+      }
+    };
+    /** The selection an agent or an app edits. */
+    const editedStretch = (): Stretch => {
+      need("selectable");
+      need("editable");
+      const held = selectionOf(state());
+      if (!held) {
+        throw new Error("Nothing is selected: select a stretch to edit first.");
+      }
+      return held;
+    };
+    const askFade = (
+      edge: WaveformFadeEdge,
+      length: number,
+      outward: boolean,
+      curve: WaveformFadeCurve
+    ) => {
+      const held = editedStretch();
+      if (!((edge === "in" || edge === "out") && length > 0)) {
+        throw new Error(
+          'A fade is "in" or "out", and how long it is, more than 0.'
+        );
+      }
+      if (!FADE_CURVES.includes(curve)) {
+        throw new Error(
+          `No fade curve "${curve}". Curves: ${FADE_CURVES.join(", ")}.`
+        );
+      }
+      const to =
+        edgeOf(held, edge) + ((edge === "in") === outward ? -length : length);
+      const edit = fadedTo(held, edge, toDuration(to), curve, trackNow());
+      return edit !== null && !inert() && askEdit(edit, "imperative");
+    };
+    /** Follows a drag of a handle: gives what it asks for each place of the pointer. */
+    const followHandle = (
+      handle: WaveformEditHandle,
+      event: PointerEvent,
+      surface: Element
+    ) => {
+      const held = selectionOf(state()) ?? [0, 0];
+      const fine = modHeld(event);
+      if (handle === "gain") {
+        const { height } = surface.getBoundingClientRect();
+        const [row] = rowsOf(state(), height);
+        const perPixel = GAIN_SPAN / Math.max(row?.[1] ?? height, 1);
+        const go = followDrag(
+          { at: 0, fine, to: 0 },
+          (db) => Math.round(db / GAIN_STEP) * GAIN_STEP
+        );
+        return (by: PointerEvent) =>
+          go((event.clientY - by.clientY) * perPixel, modHeld(by));
+      }
+      const edge = edgeOf(held, fadeEdge(handle));
+      const at = valueAt(surface, event.clientX);
+      const go = followDrag({ at, fine, to: edge }, snapped);
+      const least = (reach() / SNAP_PIXELS) * CLICK_SLOP;
+      return (by: PointerEvent) => {
+        const to = toDuration(go(valueAt(surface, by.clientX), modHeld(by)));
+        // Back where it began, give or take a few pixels: nothing.
+        return !modHeld(by) && Math.abs(to - edge) < least ? edge : to;
+      };
+    };
+    const pressEdit = (
+      handle: WaveformEditHandle,
+      event: PointerEvent,
+      element: HTMLElement
+    ) => {
+      const surface = surfaces();
+      if (
+        inert() ||
+        !(surface && selectionOf(state())) ||
+        !pulls.accepts(event, () => dropEdit())
+      ) {
+        return;
+      }
+      set({ tolerance: reach() });
+      const follow = followHandle(handle, event, surface);
+      let moved = false;
+      pulls.start(element, event, true, {
+        onEnd: (end, _data, canceled) => {
+          if (canceled) {
+            dropEdit();
+          } else if (moved) {
+            settleEdit("drag", end);
+          } else if (handle !== "gain") {
+            takeNextCurve("press", end);
+          }
+        },
+        onMove: (move) => {
+          const away = Math.max(
+            Math.abs(move.clientX - event.clientX),
+            Math.abs(move.clientY - event.clientY)
+          );
+          if (!moved && away < CLICK_SLOP) {
+            return;
+          }
+          if (!moved) {
+            moved = true;
+            set({ dragging: true });
+          }
+          const to = follow(move);
+          if (handle !== "gain") {
+            heldAt = to;
+            light(to);
+          }
+          draftEdit(handle, to);
+          look();
+        },
+      });
+    };
+    /** The next curve, for the fade being made too. */
+    const takeNextCurve = (reason: string, event: Event) => {
+      const { editing } = state();
+      if (!setFadeCurve(nextCurve(state().fadeCurve), reason, event)) {
+        return;
+      }
+      if (editing && editing !== "gain") {
+        draftEdit(editing, editAt(state(), editing));
+      }
+    };
+    /** Where a key takes a handle: along the time for a fade's, by decibels for the gain's. */
+    const editTarget = (handle: WaveformEditHandle, event: KeyboardEvent) => {
+      const at = editAt(state(), handle);
+      const { step } = state();
+      const held = selectionOf(state()) ?? [0, 0];
+      if (handle === "gain") {
+        const stride = event.shiftKey ? 0.1 : GAIN_STEP;
+        return {
+          ArrowDown: at - stride,
+          ArrowLeft: at - stride,
+          ArrowRight: at + stride,
+          ArrowUp: at + stride,
+          End: MOST_GAIN,
+          Home: LEAST_GAIN,
+          PageDown: at - 6,
+          PageUp: at + 6,
+        }[event.key];
+      }
+      const [least, most] =
+        handle === "fade-in" ? [0, held[1]] : [held[0], state().duration];
+      return keyTarget(
+        event.key,
+        at,
+        event.shiftKey ? state().largeStep : step,
+        [least, most]
+      );
+    };
+    const editKey = (handle: WaveformEditHandle, event: KeyboardEvent) => {
+      if (inert() || !selectionOf(state())) {
+        return false;
+      }
+      const { editing } = state();
+      if (editing && keyed(event, waveformShortcuts.clear)) {
+        dropEdit();
+        announce("Edit dropped");
+        return true;
+      }
+      if (event.key === "Enter") {
+        if (editing) {
+          settleEdit("keyboard", event);
+        }
+        return true;
+      }
+      if (event.key === " " && handle !== "gain") {
+        takeNextCurve("keyboard", event);
+        return true;
+      }
+      const modified = event.altKey || event.ctrlKey || event.metaKey;
+      const target = modified ? undefined : editTarget(handle, event);
+      if (target === undefined) {
+        return selectionKey(event);
+      }
+      draftEdit(handle, target);
+      return true;
+    };
+    // The engine's samples are in: what stood for them goes. What is selected moved: what was being made of it too.
+    let lastSamples = samplesOf();
+    context.store.subscribe(() => {
+      const samples = samplesOf();
+      const came =
+        samples.length !== lastSamples.length ||
+        samples.some((each, index) => each !== lastSamples[index]);
+      lastSamples = samples;
+      const { edit, editing } = state();
+      if (editing && (came || !sameStretch(selectionOf(state()), draftedOn))) {
+        dropEdit();
+      } else if (came && edit) {
+        set({ edit: null });
+      }
+    });
+
     const setTrack = (name: string, reason = "imperative", event?: Event) => {
       const { track, trackNames } = state();
       if (!trackNames.includes(name)) {
@@ -2871,6 +3403,56 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         moveEdge(edge, target, "keyboard", event);
         return true;
+      },
+      crossfade: (edge: WaveformFadeEdge, length: number) =>
+        askFade(edge, length, true, state().fadeCurve),
+      editKey,
+      fade: (
+        edge: WaveformFadeEdge,
+        length: number,
+        curve: WaveformFadeCurve = state().fadeCurve
+      ) => askFade(edge, length, false, curve),
+      gain: (asked: number) => {
+        const range = editedStretch();
+        if (!Number.isFinite(asked) || gainOf(asked) === 0) {
+          throw new Error(
+            `A gain is in decibels, from ${LEAST_GAIN} to ${MOST_GAIN}, and not 0.`
+          );
+        }
+        const edit: WaveformEdit = {
+          db: gainOf(asked),
+          range,
+          track: trackNow(),
+          type: "gain",
+        };
+        return !inert() && askEdit(edit, "imperative");
+      },
+      pointEdit: (handle: WaveformEditHandle, on: boolean, focus = false) => {
+        const { editing, pointed } = state();
+        if (focus && !on && editing === handle && !pulls.active()) {
+          dropEdit();
+        }
+        if (!focus) {
+          overHandle = on;
+        }
+        if (on ? pointed !== handle : pointed === handle) {
+          set({ pointed: on ? handle : null });
+          look();
+        }
+      },
+      pressEdit,
+      setFadeCurve: (
+        curve: WaveformFadeCurve,
+        reason?: string,
+        event?: Event
+      ) => {
+        need("editable");
+        return setFadeCurve(curve, reason, event);
+      },
+      typeEdit: (handle: WaveformEditHandle, value: number) => {
+        if (!inert()) {
+          draftEdit(handle, value);
+        }
       },
       pressEdge,
       pressOther: (event: PointerEvent) => {
@@ -3306,14 +3888,19 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "selections",
     "regions",
     "aim",
+    "edit",
+    "fadeCurve",
   ],
   live: ["viewport", "levelView"],
   name: "waveform",
   options: {
+    defaultFadeCurve: "string",
     defaultTrack: "string",
     defaultValue: "number",
     disabled: "boolean",
     duration: "number",
+    editable: "boolean",
+    fadeCurve: "string",
     largeStep: "number",
     levels: "value",
     levelUnit: "string",
@@ -3326,6 +3913,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     defaultRange: "value",
     defaultSelection: "value",
     defaultSelections: "value",
+    onEdit: "callback",
+    onFadeCurveChange: "callback",
     onScrub: "callback",
     pauses: "value",
     selectable: "boolean",
@@ -3485,7 +4074,146 @@ export const waveform: WaveformPrimitive = definePrimitive({
         props: { getAriaValueText: "value" },
       });
 
+    const describable = (state: WaveformState) =>
+      state.editable && selectionOf(state) !== null;
+
+    /** A handle an edit of the selection is dragged from, with its curve drawn in it for a fade's. */
+    const editHandle = (handle: WaveformEditHandle) =>
+      slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => {
+          const [start, end] = selectionShown(state) ?? [0, 1];
+          // The pill gives way to a fade's handle, which goes through where it is.
+          const covered =
+            handle === "gain" && state.editing && state.editing !== "gain";
+          const share = ((editAt(state, handle) - start) / (end - start)) * 100;
+          return {
+            ...stateAttrs(state),
+            "data-curve": handle === "gain" ? undefined : state.fadeCurve,
+            "data-editing": state.editing === handle ? "" : undefined,
+            hidden: describable(state) && !covered ? undefined : "",
+            style: css({
+              left: handle === "gain" ? "50%" : `${share}%`,
+              "pointer-events": "auto",
+              position: "absolute",
+              "touch-action": "none",
+              // Inside the selection, whatever its width.
+              ...(handle === "fade-out"
+                ? { transform: "translateX(-100%)" }
+                : {}),
+            }),
+          };
+        },
+        bind: (el, part) => {
+          if (handle === "gain") {
+            return noop;
+          }
+          const edge = fadeEdge(handle);
+          const svg = el.ownerDocument.createElementNS(SVG, "svg");
+          svg.setAttribute("aria-hidden", "true");
+          svg.setAttribute("viewBox", "-4 -4 18 18");
+          const path = el.ownerDocument.createElementNS(SVG, "path");
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", "currentColor");
+          path.setAttribute("stroke-linecap", "round");
+          path.setAttribute("stroke-linejoin", "round");
+          path.setAttribute("stroke-width", "1.5");
+          svg.append(path);
+          el.append(svg);
+          const paint = () => {
+            const d = curvePath(part.store.get().fadeCurve, edge, 10);
+            if (path.getAttribute("d") !== d) {
+              path.setAttribute("d", d);
+            }
+          };
+          paint();
+          const off = part.store.subscribe(paint);
+          return () => {
+            off();
+            svg.remove();
+          };
+        },
+        on: {
+          pointerdown: (event, { api, el }) => {
+            if (event.button !== 0 || !el) {
+              return;
+            }
+            event.stopPropagation();
+            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
+              preventScroll: true,
+            });
+            api.pressEdit(handle, event, el);
+            event.preventDefault();
+          },
+          pointerenter: (_event, { api }) => api.pointEdit(handle, true),
+          pointerleave: (_event, { api }) => api.pointEdit(handle, false),
+        },
+        state: (state: WaveformState) => publicState(state),
+      });
+
+    const editInput = (handle: WaveformEditHandle) =>
+      slot<{ getAriaValueText?: DescribeEdit }>({
+        attrs: (state: WaveformState, { props }) => {
+          const [start, end] = selectionOf(state) ?? [0, 0];
+          const limits = {
+            "fade-in": [0, end],
+            "fade-out": [start, state.duration],
+            gain: [LEAST_GAIN, MOST_GAIN],
+          } as const;
+          const [min, max] = limits[handle];
+          return {
+            "aria-keyshortcuts": handle === "gain" ? "Enter" : "Enter Space",
+            "aria-orientation": handle === "gain" ? "vertical" : undefined,
+            "aria-valuetext":
+              props.getAriaValueText || state.editing === handle
+                ? handleText(state, handle, props.getAriaValueText)
+                : restText(handle, state.fadeCurve),
+            disabled: state.disabled || !describable(state) ? "" : undefined,
+            max: String(max),
+            min: String(min),
+            step: "any",
+            style: css(hiddenInput),
+            type: "range",
+            value: String(editAt(state, handle)),
+          };
+        },
+        on: {
+          blur: (_event, { api }) => api.pointEdit(handle, false, true),
+          change: (_event, { api, el }) =>
+            api.typeEdit(handle, Number((el as HTMLInputElement).value)),
+          // After a press, what the handle does has been read already.
+          focus: (_event, { api }) => {
+            if (isFocusFromKeyboard()) {
+              api.pointEdit(handle, true, true);
+            }
+          },
+          keydown: (event, { api }) => {
+            if (api.editKey(handle, event)) {
+              event.preventDefault();
+            }
+          },
+        },
+        props: { getAriaValueText: "value" },
+      });
+
     return {
+      // What an edit does: beside its handle, and over the sound while it is made.
+      edit: slot<{ describe?: DescribeEdit }, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          style: css({ ...overlay, ...inTrack(state, editedOf(state)) }),
+        }),
+        bind: (el, part) =>
+          followEdit(el, part.store, () => part.props.describe),
+        props: { describe: "value" },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      "fade-in": editHandle("fade-in"),
+      "fade-in-input": editInput("fade-in"),
+      "fade-out": editHandle("fade-out"),
+      "fade-out-input": editInput("fade-out"),
+      gain: editHandle("gain"),
+      "gain-input": editInput("gain"),
       // The real shape of the sound, drawn by gl-waveform from its samples.
       wave: slot<PartProps, WaveformPublicState>({
         attrs: (state: WaveformState) => ({
@@ -3508,6 +4236,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               painter = channels
                 ? attachWaveformGl(el as HTMLCanvasElement, {
                     channels,
+                    draft: draftOf(part.store.get()),
                     duration,
                     head: tracks.length ? TRACK_HEAD : 0,
                     levels: part.store.get().levels,
@@ -3519,7 +4248,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           );
           const view = () => {
             const now = part.store.get();
-            return [...shownOf(now), ...now.levels] as const;
+            return [...shownOf(now), ...now.levels, now.edit] as const;
           };
           let shown = view();
           const follow = part.store.subscribe(() => {
@@ -3527,7 +4256,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
             if (next.some((each, index) => each !== shown[index])) {
               shown = next;
               const [start, end, low, high] = next;
-              painter?.show([start, end], [low, high]);
+              painter?.show(
+                [start, end],
+                [low, high],
+                draftOf(part.store.get())
+              );
             }
           });
           return () => {
@@ -3876,7 +4609,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       // The stretch selected; its body takes no press, so a press inside starts again.
       selection: slot<object, WaveformPublicState>({
         attrs: (state: WaveformState) => {
-          const held = selectionOf(state);
+          const held = selectionShown(state);
           const [from, to] = shownOf(state);
           const share = (time: number) =>
             `${((time - from) / Math.max(to - from, Number.EPSILON)) * 100}%`;
@@ -4077,7 +4810,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           style: css({
-            [POSITION_PROPERTY]: percentOf(shareOf(state, viewOf(state).value)),
+            [POSITION_PROPERTY]: percentOf(
+              shareOf(
+                state,
+                state.editing
+                  ? timeAfter(viewOf(state).value, state.edit)
+                  : viewOf(state).value
+              )
+            ),
           }),
         }),
         // The single place a position reaches the DOM, outside any render.
@@ -4104,7 +4844,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
             if (ranOff) {
               part.api.scrollTo(next, "follow");
             }
-            const share = shareOf(part.store.get(), next);
+            // While a crossfade is made, the caret is where its sound is drawn.
+            const drawn = now.editing ? timeAfter(next, now.edit) : next;
+            const share = shareOf(part.store.get(), drawn);
             el.style.setProperty(POSITION_PROPERTY, percentOf(share));
             // Outside the stretch shown, a playhead has nowhere true to stand.
             el.toggleAttribute("data-outside", share < 0 || share > 1);
@@ -4190,6 +4932,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
     range: options.range ?? options.defaultRange ?? null,
     drawing: null,
     ...initialSelection(options),
+    edit: null,
+    editing: null,
+    fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
+    pointed: null,
     aim: null,
     lit: null,
     press: null,
@@ -4210,6 +4956,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
   }),
   sync: (options: WaveformPrimitiveOptions) => ({
     ...stateOf(options),
+    ...(options.fadeCurve === undefined
+      ? {}
+      : { fadeCurve: options.fadeCurve }),
     ...(options.levels === undefined
       ? {}
       : { levels: shownLevels(options.levels) }),

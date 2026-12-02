@@ -1,5 +1,6 @@
 import type Waveform from "gl-waveform";
 import type { Options } from "gl-waveform";
+import type { WaveformPiece } from "./edits";
 
 /** The samples a waveform is drawn from: a channel each, as the decoder gives them. */
 export type WaveformChannels = readonly ArrayLike<number>[];
@@ -7,6 +8,8 @@ export type WaveformChannels = readonly ArrayLike<number>[];
 export interface WaveformGlOptions {
   /** The samples, one array for each channel. */
   channels: WaveformChannels;
+  /** An edit being made, drawn in place of the sound it is made of. */
+  draft?: WaveformDraft | null;
   /** How long the audio is, in the unit `range` is in. */
   duration: number;
   /** The pixels left over each row, for a name. @default 0 */
@@ -42,6 +45,40 @@ export function laneRows(height: number, count: number, head = 0) {
       Math.round((room * (index + 1)) / count) - top,
     ] as const;
   });
+}
+
+/** The part of a piece a row `width` px wide shows, on whole device pixels so one meets the next: where it is drawn, and the stretch of the sound drawn there. */
+export function pieceShown(
+  { from: [start, end], to }: WaveformPiece,
+  range: readonly [number, number],
+  width: number,
+  ratio: number
+) {
+  const perPixel = (range[1] - range[0]) / (width * ratio);
+  const pixelAt = (time: number) =>
+    Math.min(
+      Math.max(Math.round((time - range[0]) / perPixel), 0),
+      Math.round(width * ratio)
+    );
+  const left = pixelAt(to);
+  const right = pixelAt(to + end - start);
+  const timeAt = (pixel: number) => range[0] + pixel * perPixel + start - to;
+  return right > left
+    ? {
+        left: left / ratio,
+        range: [timeAt(left), timeAt(right)] as const,
+        width: (right - left) / ratio,
+      }
+    : null;
+}
+
+/** A gain of nothing draws nothing: the levels are divided by it. */
+const LEAST_GAIN = 1e-4;
+
+/** An edit drawn before the engine made it: the row it is in, or every one, as pieces of the sound. */
+export interface WaveformDraft {
+  pieces: readonly WaveformPiece[];
+  row: number | null;
 }
 
 /** The attributes a theme is switched by, on the canvas or any element around it. */
@@ -100,10 +137,11 @@ export function watchColor(element: Element, changed: () => void) {
 /** A canvas being painted: told what to show, and stopped. */
 export interface WaveformPainter {
   destroy: () => void;
-  /** Shows another stretch and other levels, drawn on the next frame: the samples are not read again. */
+  /** Shows another stretch, other levels and an edit being made, drawn on the next frame: the samples are not read again. */
   show: (
     range: readonly [number, number],
-    levels: readonly [number, number]
+    levels: readonly [number, number],
+    draft?: WaveformDraft | null
   ) => void;
 }
 
@@ -130,7 +168,7 @@ export function attachWaveformGl(
   const { channels, duration, head = 0, rms = true } = options;
   // A track shorter than another ends before it.
   const length = Math.max(0, ...channels.map((each) => each.length));
-  let { levels = [-1, 1], range } = options;
+  let { draft = null, levels = [-1, 1], range } = options;
 
   const draw = () => {
     const width = canvas.clientWidth;
@@ -160,8 +198,24 @@ export function attachWaveformGl(
           rms,
           viewport: [0, top, width, rowHeight],
         } satisfies Options)
-        .clear()
-        .render();
+        .clear();
+      if (!(draft && (draft.row ?? index) === index)) {
+        lane.render();
+        return;
+      }
+      for (const piece of draft.pieces) {
+        const shown = pieceShown(piece, range, width, ratio);
+        if (shown) {
+          const gain = Math.max(piece.gain, LEAST_GAIN);
+          lane
+            .update({
+              amplitude: [levels[0] / gain, levels[1] / gain],
+              range: sampleRange(shown.range, duration, length),
+              viewport: [shown.left, top, shown.width, rowHeight],
+            } satisfies Options)
+            .render();
+        }
+      }
     });
   };
 
@@ -194,7 +248,8 @@ export function attachWaveformGl(
       }
       lanes = [];
     },
-    show: (nextRange, nextLevels) => {
+    show: (nextRange, nextLevels, nextDraft = null) => {
+      draft = nextDraft;
       range = nextRange;
       levels = nextLevels;
       cancelAnimationFrame(frame);

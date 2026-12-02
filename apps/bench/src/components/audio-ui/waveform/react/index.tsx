@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { waveform } from "../core";
+import { type DescribeEdit, type WaveformEditHandle, waveform } from "../core";
 
 const noop = () => undefined;
 
@@ -28,6 +28,13 @@ const parts = quietInputs(
   createParts(waveform, {
     control: "div",
     cues: "div",
+    edit: "div",
+    "fade-in": "div",
+    "fade-in-input": "input",
+    "fade-out": "div",
+    "fade-out-input": "input",
+    gain: "div",
+    "gain-input": "input",
     measure: "div",
     others: "div",
     gaps: "div",
@@ -208,6 +215,46 @@ function SelectionHandle({
   );
 }
 
+/** What each handle of an edit is made of. */
+const editParts = {
+  "fade-in": [parts.FadeIn, parts.FadeInInput],
+  "fade-out": [parts.FadeOut, parts.FadeOutInput],
+  gain: [parts.Gain, parts.GainInput],
+} as const;
+
+type EditHandleProps = Omit<ComponentProps<typeof parts.Gain>, "children"> &
+  Naming & {
+    children?: ReactNode;
+    /** What it does to the selection: fades it at a corner, or sets its level. */
+    edit: WaveformEditHandle;
+    /** Returns how the edit being made is announced, or what is there with none. */
+    getAriaValueText?: DescribeEdit;
+  };
+
+/** Edits the selection by a drag, or from the keyboard through its native input: the arrows draw the edit, Enter asks it, Escape drops it. */
+function EditHandle({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  children,
+  edit,
+  getAriaValueText,
+  ...props
+}: EditHandleProps) {
+  const [Handle, Input] = editParts[edit];
+  return (
+    <Handle {...props}>
+      {children}
+      <Input
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </Handle>
+  );
+}
+
 type LevelRulerProps = ComponentProps<typeof parts.LevelRuler> &
   Naming & {
     /** Returns how the levels shown are announced, from their sample values. Defaults to shares of full scale, e.g. `"-25% to 25%"`. */
@@ -238,6 +285,8 @@ function LevelRuler({
 
 export const Waveform = {
   Cues: parts.Cues,
+  Edit: parts.Edit,
+  EditHandle,
   Gaps: parts.Gaps,
   Grid: parts.Grid,
   Measure: parts.Measure,

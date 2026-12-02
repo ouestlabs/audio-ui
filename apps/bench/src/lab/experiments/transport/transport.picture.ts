@@ -1,5 +1,8 @@
-import { createApp, defineComponent, h, ref } from "vue";
-import { formatTime } from "@/components/audio-ui/waveform/core";
+import { createApp, defineComponent, h, ref, shallowRef } from "vue";
+import {
+  formatTime,
+  type WaveformEdit,
+} from "@/components/audio-ui/waveform/core";
 import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
@@ -14,6 +17,10 @@ import { type Player, positionOf } from "@/models/player";
 /** What the picture wears: the same classes as the React one. */
 const wear = {
   cues: waveformParts["waveform-cues"],
+  edit: waveformParts["waveform-edit"],
+  fadeIn: waveformParts["waveform-fade-in"],
+  fadeOut: waveformParts["waveform-fade-out"],
+  gain: waveformParts["waveform-gain"],
   gaps: waveformParts["waveform-gaps"],
   grid: waveformParts["waveform-grid"],
   hover: waveformParts["waveform-hover"],
@@ -41,144 +48,167 @@ const wear = {
   wave: waveformParts["waveform-wave"],
 };
 
-/** The shape of the sound as a Vue waveform, with a playhead the player moves and a press that seeks. Returns how to take it away. */
+/** The shape of the sound as a Vue waveform, with a playhead the player moves, a press that seeks and edits said to `ask`. Returns how to show it edited, and how to take it away. */
 export function mountPictureVue(
   into: Element,
-  audio: Audio,
+  first: Audio,
   player: Player,
-  loop: LoopStore
+  loop: LoopStore,
+  ask: (edit: WaveformEdit) => void
 ) {
+  const shown = shallowRef(first);
   const source = positionOf(player);
   const held = ref(loop.get());
   const stop = loop.subscribe(() => {
     held.value = loop.get();
   });
   const app = createApp(
-    defineComponent(
-      () => () =>
-        h(
-          VueWaveform.Root,
-          {
-            channels: audio.channels,
-            class: wear.root,
-            cues: audio.cues,
-            pauses: audio.pauses,
-            selectable: true,
-            duration: audio.duration,
-            onRegionChange: (value: readonly [number, number]) => {
-              loop.set({
-                ...loop.get(),
-                end: beatsOf(value[1]),
-                start: beatsOf(value[0]),
-              });
-            },
-            onValueChange: (value: number) => {
-              player.time = value;
-            },
-            source,
-            tracks: audio.tracks,
-            zoomable: true,
+    defineComponent(() => () => {
+      const audio = shown.value;
+      return h(
+        VueWaveform.Root,
+        {
+          channels: audio.channels,
+          class: wear.root,
+          cues: audio.cues,
+          pauses: audio.pauses,
+          selectable: true,
+          duration: audio.duration,
+          editable: true,
+          onEdit: ask,
+          onRegionChange: (value: readonly [number, number]) => {
+            loop.set({
+              ...loop.get(),
+              end: beatsOf(value[1]),
+              start: beatsOf(value[0]),
+            });
           },
-          {
-            default: () => [
-              h(
-                VueWaveform.Control,
-                { "aria-label": "Song", class: wear.control },
-                {
-                  default: () => [
-                    h(VueWaveform.Grid, { class: wear.grid }),
-                    h(VueWaveform.LevelLines, { class: wear.levelLines }),
-                    h(VueWaveform.Wave, { class: wear.wave }),
-                    h(VueWaveform.Others, { class: wear.others }),
+          onValueChange: (value: number) => {
+            player.time = value;
+          },
+          source,
+          tracks: audio.tracks,
+          zoomable: true,
+        },
+        {
+          default: () => [
+            h(
+              VueWaveform.Control,
+              { "aria-label": "Song", class: wear.control },
+              {
+                default: () => [
+                  h(VueWaveform.Grid, { class: wear.grid }),
+                  h(VueWaveform.LevelLines, { class: wear.levelLines }),
+                  h(VueWaveform.Wave, { class: wear.wave }),
+                  h(VueWaveform.Others, { class: wear.others }),
+                  h(
+                    VueWaveform.Selection,
+                    { class: wear.selection },
+                    {
+                      default: () => [
+                        h(VueWaveform.SelectionHandle, {
+                          "aria-label": "Selection start",
+                          class: wear.selectionStart,
+                          edge: "start",
+                        }),
+                        h(VueWaveform.SelectionHandle, {
+                          "aria-label": "Selection end",
+                          class: wear.selectionEnd,
+                          edge: "end",
+                        }),
+                        h(VueWaveform.EditHandle, {
+                          "aria-label": "Fade in",
+                          class: wear.fadeIn,
+                          edit: "fade-in",
+                        }),
+                        h(VueWaveform.EditHandle, {
+                          "aria-label": "Level",
+                          class: wear.gain,
+                          edit: "gain",
+                        }),
+                        h(VueWaveform.EditHandle, {
+                          "aria-label": "Fade out",
+                          class: wear.fadeOut,
+                          edit: "fade-out",
+                        }),
+                      ],
+                    }
+                  ),
+                  h(VueWaveform.Edit, { class: wear.edit }),
+                  h(VueWaveform.Cues, { class: wear.cues }),
+                  h(VueWaveform.Snap, { class: wear.snap }),
+                  h(VueWaveform.Measure, { class: wear.measure }),
+                  h(VueWaveform.Hover, {
+                    class: wear.hover,
+                    format: formatTime,
+                  }),
+                  h(VueWaveform.Playhead, { class: wear.playhead }),
+                  h(VueWaveform.Gaps, { class: wear.gaps }),
+                  audio.tracks?.map(({ name }) =>
                     h(
-                      VueWaveform.Selection,
-                      { class: wear.selection },
+                      VueWaveform.TrackHead,
+                      { class: wear.trackHead, key: name, value: name },
+                      { default: () => name }
+                    )
+                  ),
+                  held.value.on &&
+                    h(
+                      VueWaveform.Region,
+                      {
+                        class: wear.region,
+                        region: "loop",
+                        value: [
+                          secondsOf(held.value.start),
+                          secondsOf(held.value.end),
+                        ],
+                      },
                       {
                         default: () => [
-                          h(VueWaveform.SelectionHandle, {
-                            "aria-label": "Selection start",
-                            class: wear.selectionStart,
+                          h(VueWaveform.RegionHandle, {
+                            "aria-label": "Loop start",
+                            class: wear.handle,
                             edge: "start",
+                            region: "loop",
                           }),
-                          h(VueWaveform.SelectionHandle, {
-                            "aria-label": "Selection end",
-                            class: wear.selectionEnd,
+                          h(VueWaveform.RegionHandle, {
+                            "aria-label": "Loop end",
+                            class: wear.handle,
                             edge: "end",
+                            region: "loop",
                           }),
                         ],
                       }
                     ),
-                    h(VueWaveform.Cues, { class: wear.cues }),
-                    h(VueWaveform.Snap, { class: wear.snap }),
-                    h(VueWaveform.Measure, { class: wear.measure }),
-                    h(VueWaveform.Hover, {
-                      class: wear.hover,
-                      format: formatTime,
-                    }),
-                    h(VueWaveform.Playhead, { class: wear.playhead }),
-                    h(VueWaveform.Gaps, { class: wear.gaps }),
-                    audio.tracks?.map(({ name }) =>
-                      h(
-                        VueWaveform.TrackHead,
-                        { class: wear.trackHead, key: name, value: name },
-                        { default: () => name }
-                      )
-                    ),
-                    held.value.on &&
-                      h(
-                        VueWaveform.Region,
-                        {
-                          class: wear.region,
-                          region: "loop",
-                          value: [
-                            secondsOf(held.value.start),
-                            secondsOf(held.value.end),
-                          ],
-                        },
-                        {
-                          default: () => [
-                            h(VueWaveform.RegionHandle, {
-                              "aria-label": "Loop start",
-                              class: wear.handle,
-                              edge: "start",
-                              region: "loop",
-                            }),
-                            h(VueWaveform.RegionHandle, {
-                              "aria-label": "Loop end",
-                              class: wear.handle,
-                              edge: "end",
-                              region: "loop",
-                            }),
-                          ],
-                        }
-                      ),
-                  ],
-                }
-              ),
-              h(VueWaveform.LevelRuler, {
-                "aria-label": "Levels",
-                class: wear.levelRuler,
-              }),
-              h(
-                VueWaveform.Scrollbar,
-                { "aria-label": "Scroll", class: wear.scrollbar },
-                {
-                  default: () => [
-                    h(VueWaveform.ScrollThumb, { class: wear.scrollThumb }),
-                  ],
-                }
-              ),
-              h(VueWaveform.Ruler, { class: wear.ruler }),
-            ],
-          }
-        )
-    )
+                ],
+              }
+            ),
+            h(VueWaveform.LevelRuler, {
+              "aria-label": "Levels",
+              class: wear.levelRuler,
+            }),
+            h(
+              VueWaveform.Scrollbar,
+              { "aria-label": "Scroll", class: wear.scrollbar },
+              {
+                default: () => [
+                  h(VueWaveform.ScrollThumb, { class: wear.scrollThumb }),
+                ],
+              }
+            ),
+            h(VueWaveform.Ruler, { class: wear.ruler }),
+          ],
+        }
+      );
+    })
   );
   app.mount(into);
   return {
     remove: () => {
       stop();
       app.unmount();
+    },
+    show: (next: Audio) => {
+      shown.value = next;
     },
   };
 }
@@ -192,12 +222,13 @@ function tag(name: string, attributes: Record<string, string> = {}) {
   return element;
 }
 
-/** The shape of the sound as `audio-ui-waveform`, as the React one is. Returns how to take it away. */
+/** The shape of the sound as `audio-ui-waveform`, as the React one is. Returns how to show it edited, and how to take it away. */
 export function mountPictureElement(
   into: Element,
   audio: Audio,
   player: Player,
-  loop: LoopStore
+  loop: LoopStore,
+  ask: (edit: WaveformEdit) => void
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -214,6 +245,18 @@ export function mountPictureElement(
     tag("audio-ui-waveform-selection-end", {
       "aria-label": "Selection end",
       class: wear.selectionEnd,
+    }),
+    tag("audio-ui-waveform-fade-in", {
+      "aria-label": "Fade in",
+      class: wear.fadeIn,
+    }),
+    tag("audio-ui-waveform-gain", {
+      "aria-label": "Level",
+      class: wear.gain,
+    }),
+    tag("audio-ui-waveform-fade-out", {
+      "aria-label": "Fade out",
+      class: wear.fadeOut,
     })
   );
   const hover = tag("audio-ui-waveform-hover", { class: wear.hover });
@@ -224,6 +267,7 @@ export function mountPictureElement(
     tag("audio-ui-waveform-wave", { class: wear.wave }),
     tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
+    tag("audio-ui-waveform-edit", { class: wear.edit }),
     tag("audio-ui-waveform-cues", { class: wear.cues }),
     tag("audio-ui-waveform-snap", { class: wear.snap }),
     tag("audio-ui-waveform-measure", { class: wear.measure }),
@@ -240,7 +284,7 @@ export function mountPictureElement(
   );
   const root = tag("audio-ui-waveform", {
     class: wear.root,
-    duration: String(audio.duration),
+    editable: "",
     selectable: "",
     zoomable: "",
   });
@@ -283,12 +327,21 @@ export function mountPictureElement(
     scrollbar,
     tag("audio-ui-waveform-ruler", { class: wear.ruler })
   );
-  Object.assign(root, {
-    channels: audio.channels,
-    cues: audio.cues,
-    pauses: audio.pauses,
-    source: positionOf(player),
-    tracks: audio.tracks,
+  const show = (next: Audio) => {
+    Object.assign(root, {
+      channels: next.channels,
+      cues: next.cues,
+      duration: next.duration,
+      pauses: next.pauses,
+      tracks: next.tracks,
+    });
+  };
+  show(audio);
+  Object.assign(root, { source: positionOf(player) });
+  root.addEventListener("edit", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      ask(event.detail.value as WaveformEdit);
+    }
   });
   root.addEventListener("regionchange", (event: Event) => {
     if (event instanceof CustomEvent) {
@@ -312,5 +365,6 @@ export function mountPictureElement(
       stop();
       root.remove();
     },
+    show,
   };
 }

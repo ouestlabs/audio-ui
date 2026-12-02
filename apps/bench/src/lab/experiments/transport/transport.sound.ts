@@ -1,4 +1,12 @@
-import type { WaveformTrack } from "@/components/audio-ui/waveform/core";
+import type {
+  WaveformEdit,
+  WaveformTrack,
+} from "@/components/audio-ui/waveform/core";
+import {
+  createEdits,
+  type Edits,
+  edited,
+} from "@/lab/experiments/transport/transport.edits";
 import { detectTransients } from "@/lib/engine/analysis/beat";
 import { detectSilences } from "@/lib/engine/analysis/silence";
 import { createSilentPlayer, type Player, playerOf } from "@/models/player";
@@ -21,16 +29,22 @@ export interface Audio {
 }
 
 /** The sounds of the mix, by name, and the script of each. */
-const TRACKS = {
+const TRACKS: Record<string, string> = {
   Chime: "audio('chime.wav')",
   Handpan: "audio('handpan.wav')",
 };
 
 /** A script of audio.js that plays each of `sounds` beside the others. */
-const mixOf = (sounds: Record<string, string>) =>
-  Object.entries(sounds)
-    .map(([name, code]) => `const ${name.toLowerCase()} = ${code}`)
+const mixOf = (edits: readonly WaveformEdit[]) =>
+  Object.entries(TRACKS)
+    .map(
+      ([name, code]) =>
+        `const ${name.toLowerCase()} = ${edited(code, edits, name)}`
+    )
     .join("\n");
+
+/** The one sound of the experiment with no tracks. */
+const ALONE = "audio('chime.wav')";
 
 /** What `<audio-sound>` is, past a player. */
 type Engine = HTMLElement & {
@@ -60,16 +74,28 @@ async function heard(sound: Engine) {
     : null;
 }
 
-/** Each sound of the mix as a track: run alone, since the mix gives one sound. */
-async function tracksOf(into: Element, sounds: Record<string, string>) {
+/** Each sound of the mix as a track: run alone, since the mix gives one sound; one whose script is in `known` is not run again. */
+async function tracksOf(
+  into: Element,
+  edits: readonly WaveformEdit[],
+  known: Map<string, WaveformTrack>
+) {
   const tracks: WaveformTrack[] = [];
-  for (const [name, script] of Object.entries(sounds)) {
+  for (const [name, code] of Object.entries(TRACKS)) {
+    const script = edited(code, edits, name);
+    const made = known.get(script);
+    if (made) {
+      tracks.push(made);
+      continue;
+    }
     const sound = soundOf(into, script);
     // One at a time: the engine drops a run for a newer one.
     // biome-ignore lint/performance/noAwaitInLoops: see above
     const audio = await heard(sound).finally(() => sound.remove());
     if (audio) {
-      tracks.push({ ...audio, name });
+      const track = { ...audio, name };
+      known.set(script, track);
+      tracks.push(track);
     }
   }
   return tracks;
@@ -95,6 +121,10 @@ function listened(
 }
 
 export interface Sound {
+  /** Makes the edits given, all of them from the sound as it was: what plays is that from then on. `null` when others were asked since. */
+  edit: (edits: readonly WaveformEdit[]) => Promise<Audio | null>;
+  /** The edits asked of it, which `edit` makes. */
+  edits: Edits;
   /** What plays: audio.js's `<audio-sound>`, or a silent player where their build is not there. */
   player: Player;
   /** The sound's samples, once the engine has made it: what the waveform draws. */
@@ -120,23 +150,36 @@ export async function createSound(
     await import(/* @vite-ignore */ new URL(ELEMENTS, location.origin).href);
   } catch {
     return {
+      edit: () => Promise.resolve(null),
+      edits: createEdits(),
       player: createSilentPlayer(8),
       ready: Promise.resolve(null),
       remove: () => undefined,
       source: "silent",
     };
   }
-  const sound = soundOf(into, several ? mixOf(TRACKS) : TRACKS.Chime);
+  const sound = soundOf(into, several ? mixOf([]) : ALONE);
   const player = playerOf(sound as unknown as Parameters<typeof playerOf>[0]);
-  const made = async () => {
+  const known = new Map<string, WaveformTrack>();
+  let asked: readonly WaveformEdit[] = [];
+  const edit = async (edits: readonly WaveformEdit[]) => {
+    asked = edits;
+    sound.setAttribute(
+      "script",
+      several ? mixOf(edits) : edited(ALONE, edits, null)
+    );
     const audio = await heard(sound);
-    return audio && several
-      ? { ...audio, tracks: await tracksOf(into, TRACKS) }
-      : audio;
+    const made =
+      audio && several
+        ? { ...audio, tracks: await tracksOf(into, edits, known) }
+        : audio;
+    return asked === edits ? made : null;
   };
   return {
+    edit,
+    edits: createEdits(),
     player,
-    ready: made(),
+    ready: edit(asked),
     remove: () => sound.remove(),
     source: "audio.js",
   };

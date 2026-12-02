@@ -24,6 +24,7 @@ export const transport: Experiment = {
   notes: [
     "A transport bar over a real sound: audio.js's engine plays one of its samples and draws its waveform; the bar plays, pauses, loops and seeks it.",
     "The bar reads a Player (a subset of the media element), so a native audio element, audio-sound or an engine of your own fit it, in React, Vue and as custom elements.",
+    "Select a stretch of the sound: its corners fade it, dragged in, or crossfade over what they go through, dragged out; the pill between them sets its level. audio.js makes each edit, and mod+Z takes it back.",
     "Space plays and pauses, Home goes back to the start. Run `bun run audiojs:build` once for audio.js's engine; without it a silent player stands in.",
   ],
 };

@@ -18,7 +18,7 @@ announcements and the agent that ui-sdk gives it. No gesture is written by hand 
 | Follow a pointer, with a threshold and Escape to cancel | `bindDrag` |
 | Zoom under the pointer, pinch, `+` `-` `0` | `createViewport`, held to the time axis and to the sound |
 | Snap to points | `@ui-sdk/core/number` (`scrubTo`, snap points) |
-| Undo and redo of what was done | `createHistory` |
+| Undo and redo of what was done | `createUndoStack`, in the app |
 | Name a range in place | `createInlineEdit` |
 | Say what a gesture did, to a screen reader and an agent | `spansMessage`, and the primitive's `agent` surface |
 | Hear the moment under the caret or an edge as it is held | `onscrub`, an option of the primitive: the engine plays it |
@@ -80,10 +80,18 @@ tested without a browser.
   - Not yet: a selection through several tracks, each track's own height, more of them than fit, a locked or muted one, a new one made under the last. They come with the edits that need them.
 
 ### 5. Edits on the picture
-- A range's top corners are fades (inward from its edge, outward crossfading); the pill on its top edge sets its level.
+- The selection's handles (done), with `editable`:
+  - Its top corners are fades (`fade-in`, `fade-out`): dragged inward, from its edge; outward, what the corner goes through is taken out and what is either side crossfades over its length, the selection going back with its sound. A corner goes onto the cues, and finely with `mod`. Only clicked, it takes the next curve (`fadeCurve`: `linear`, `exp`, `log`, `cos`), drawn in it.
+  - The pill on its top edge (`gain`) sets its level: a row's height is 24 dB, by a decibel, a tenth with `mod`, from -24 to +12.
+  - The edit is drawn as it is made, the sound in pieces at their gain (`core/edits.ts`), with its ramps and its words (`edit`), and stays drawn until the engine's samples come. Back on the edge, or with Escape, nothing is asked.
+  - Each handle has a native range input: the arrows draw the edit, Enter asks it, Escape or the focus leaving drops it, Space takes the next curve.
+  - It is said once, to `onEdit`: `{ type: "fade", edge, curve }`, `{ type: "crossfade", edge }` or `{ type: "gain", db }`, each with its `range` and its `track`. `details.cancel()` drops it.
+  - An agent has `fade(edge, duration, curve)`, `crossfade(edge, duration)`, `gain(db)` and `setFadeCurve(curve)` on the selection, and reads `edit` and `fadeCurve`.
+  - The waveform keeps no history: the app has the edits. The transport's page writes them into audio.js's script, and undoes them with ui-sdk's `createUndoStack`.
+  - Not yet: an edit of several ranges at once (the active one alone is), and the sound heard while its level is dragged.
 - Dragging a selection moves its audio, as selected text is dragged (shuffle); with Ctrl a slip, with Alt a copy.
 - The gain line and its points; cues, shown while Ctrl is held.
-- All of it goes to the engine as `onedit`, with the agent able to say the same things.
+- All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 ### Not here
 - The spectrogram and the pitch editing: a view of its own, with the engine's frequencies.

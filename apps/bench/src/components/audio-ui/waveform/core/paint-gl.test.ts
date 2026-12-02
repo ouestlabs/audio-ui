@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { laneRows, sampleRange, watchColor } from "./paint-gl";
+import { laneRows, pieceShown, sampleRange, watchColor } from "./paint-gl";
 
 describe("the real waveform's geometry", () => {
   it("turns the stretch shown into samples of a channel", () => {
@@ -31,6 +31,28 @@ describe("the real waveform's geometry", () => {
 
   it("gives one channel the whole height", () => {
     expect(laneRows(96, 1)).toStrictEqual([[0, 96]]);
+  });
+});
+
+describe("a piece of the sound drawn elsewhere", () => {
+  it("is on whole device pixels, with the stretch those show", () => {
+    // 10 s over 100 px at a ratio of 2: a device pixel is 0.05 s.
+    const piece = { from: [4, 6.01] as const, gain: 1, to: 3 };
+    const shown = pieceShown(piece, [0, 10], 100, 2);
+    expect(shown?.left).toBe(30);
+    expect(shown?.width).toBe(20);
+    expect(shown?.range[0]).toBeCloseTo(4);
+    expect(shown?.range[1]).toBeCloseTo(6);
+  });
+
+  it("is cut by the window, and not drawn out of it", () => {
+    const piece = { from: [4, 6] as const, gain: 1, to: 4 };
+    expect(pieceShown(piece, [5, 10], 100, 1)).toMatchObject({
+      left: 0,
+      range: [5, 6],
+      width: 20,
+    });
+    expect(pieceShown(piece, [7, 10], 100, 1)).toBeNull();
   });
 });
 
