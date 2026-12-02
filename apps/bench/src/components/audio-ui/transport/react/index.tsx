@@ -1,0 +1,110 @@
+import { createParts } from "@ui-sdk/react/primitive";
+import type { ComponentProps, ReactNode } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { transport } from "../core";
+import { transportIcons } from "../core/icons";
+
+/** Which element each part is. */
+const parts = createParts(transport, {
+  loop: "button",
+  play: "button",
+  position: "output",
+  rewind: "button",
+  root: "div",
+  seek: "input",
+  time: "output",
+});
+
+/**
+ * How each part of the transport is drawn, by its `data-slot`. A part's look
+ * follows its attributes, never the options: `data-playing` and `data-loop`
+ * on the root and the buttons, `aria-pressed` on the loop.
+ */
+export const transportParts = Object.freeze({
+  transport: "flex items-center gap-3",
+  "transport-loop": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
+  "transport-position": "w-16 font-mono text-sm tabular-nums",
+  "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
+  "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
+  "transport-time": "font-mono text-muted-foreground text-xs tabular-nums",
+});
+
+/** A glyph of the transport's buttons. */
+function Glyph({ name }: { name: keyof typeof transportIcons }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-4"
+      fill="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path d={transportIcons[name]} />
+    </svg>
+  );
+}
+
+export type TransportProps = Omit<
+  ComponentProps<typeof parts.Root>,
+  "children"
+> & {
+  /** What sits at the end of the bar: a tempo field, say. */
+  children?: ReactNode;
+};
+
+/**
+ * A transport bar over a player: back to the start, play and pause, a loop,
+ * the position in bars, the time and a seek. Give it `player` (a native
+ * `<audio>` or audio.js's `<audio-sound>`, through `playerOf`), `tempo` and
+ * `beatsPerBar`; Space plays and pauses, Home goes back to the start.
+ */
+export function Transport({ children, className, ...props }: TransportProps) {
+  return (
+    <parts.Root
+      className={cn(transportParts.transport, className)}
+      data-slot="transport"
+      {...props}
+    >
+      {({ playing }) => (
+        <>
+          <parts.Rewind
+            className={transportParts["transport-rewind"]}
+            data-slot="transport-rewind"
+          >
+            <Glyph name="rewind" />
+          </parts.Rewind>
+          <parts.Play
+            className={transportParts["transport-play"]}
+            data-slot="transport-play"
+          >
+            <Glyph name={playing ? "pause" : "play"} />
+          </parts.Play>
+          <parts.Loop
+            aria-label="Loop"
+            className={transportParts["transport-loop"]}
+            data-slot="transport-loop"
+          >
+            <Glyph name="loop" />
+          </parts.Loop>
+          <parts.Position
+            className={transportParts["transport-position"]}
+            data-slot="transport-position"
+          />
+          <parts.Seek
+            className={transportParts["transport-seek"]}
+            data-slot="transport-seek"
+          />
+          <parts.Time
+            className={transportParts["transport-time"]}
+            data-slot="transport-time"
+          />
+          {children}
+        </>
+      )}
+    </parts.Root>
+  );
+}

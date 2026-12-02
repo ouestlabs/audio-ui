@@ -1,114 +1,99 @@
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
-import { getAgent } from "@/lab/agent/bridge";
-import { Song } from "@/lab/experiments/transport/song";
-import { TransportBar } from "@/lab/experiments/transport/transport-bar";
+import { useEffect, useRef, useState } from "react";
+import { Transport } from "@/components/audio-ui/transport/react";
+import {
+  LOOP,
+  mountTransportElement,
+  mountTransportVue,
+} from "@/lab/experiments/transport/transport.mount";
+import {
+  createSound,
+  type Sound,
+} from "@/lab/experiments/transport/transport.sound";
 import type { BenchProps } from "@/lab/types";
-import { createTransport, type Transport } from "@/models/transport";
 
-/** The same bar as plain elements and ui-sdk's number input, made in the browser only. */
-function WebViews({ transport }: { transport: Transport }) {
-  const into = useRef<HTMLDivElement>(null);
-  const songInto = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let remove: (() => void) | undefined;
-    let gone = false;
-    Promise.all([
-      import("@/lab/experiments/transport/transport.web"),
-      import("@/lab/experiments/transport/song.web"),
-    ]).then(([{ mountTransportElements }, { mountSongElements }]) => {
-      if (!(gone || !(into.current && songInto.current))) {
-        const bar = mountTransportElements(into.current, transport);
-        const song = mountSongElements(songInto.current, transport);
-        remove = () => {
-          bar.remove();
-          song.remove();
-        };
-      }
-    });
-    return () => {
-      gone = true;
-      remove?.();
-    };
-  }, [transport]);
-  return (
-    <div className="flex h-full w-full flex-col">
-      <div className="shrink-0 border-b px-3 py-2" ref={into} />
-      <div className="min-h-0 flex-1" ref={songInto} />
-    </div>
-  );
-}
+/** Beats a minute: the sample's own tempo is not known, so the bar counts bars at a steady 120. */
+const TEMPO = 120;
 
-/** The song in Vue, under the React bar: made in the browser only. */
-function VueSong({ transport }: { transport: Transport }) {
+/** The bar in the framework the bench is set to, over a player. */
+function Bar({
+  framework,
+  sound,
+}: {
+  framework: "react" | "vue" | "web";
+  sound: Sound;
+}) {
   const into = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let remove: (() => void) | undefined;
-    let gone = false;
-    import("@/lab/experiments/transport/song.vue").then(({ mountSongVue }) => {
-      if (!(gone || !into.current)) {
-        ({ remove } = mountSongVue(into.current, transport));
-      }
-    });
-    return () => {
-      gone = true;
-      remove?.();
-    };
-  }, [transport]);
-  return <div className="h-full" ref={into} />;
-}
-
-/** The transport's bar above, the song under it, filling the bench. */
-function Screen({ bar, children }: { bar: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex h-full w-full flex-col">
-      <div className="shrink-0 border-b px-3 py-2">{bar}</div>
-      <div className="min-h-0 flex-1">{children}</div>
-    </div>
+    if (framework === "react" || !into.current) {
+      return;
+    }
+    const mounted =
+      framework === "vue"
+        ? mountTransportVue(into.current, sound.player, TEMPO)
+        : mountTransportElement(into.current, sound.player, TEMPO);
+    return mounted.remove;
+  }, [framework, sound]);
+  return framework === "react" ? (
+    <Transport
+      aria-label="Transport"
+      defaultLoop={LOOP}
+      player={sound.player}
+      tempo={TEMPO}
+    />
+  ) : (
+    <div ref={into} />
   );
 }
 
 /**
- * One transport and its bar, and the last change the app committed. The
- * agent plays, seeks, loops and sets the tempo on the transport, so it does
- * with the bar gone too.
+ * A transport bar over a real sound: audio.js's engine plays one of its
+ * samples and draws its waveform, and the bar plays, pauses, loops and seeks
+ * it, in bars and in time. The bar knows no framework and no engine: it reads
+ * a player.
  */
-export function TransportBench({ confirm, onChange, settings }: BenchProps) {
-  const transport = useMemo(() => createTransport({ confirm }), [confirm]);
-
+export function TransportBench({ settings }: BenchProps) {
+  const picture = useRef<HTMLDivElement>(null);
+  const [sound, setSound] = useState<Sound | null>(null);
   useEffect(() => {
-    const stops = [
-      getAgent().register(transport),
-      transport.tempo.guard((_, details) => {
-        onChange({ cancel: details.cancel, source: details.source });
-      }),
-    ];
-    return () => {
-      transport.stop();
-      for (const stop of stops) {
-        stop();
+    const into = picture.current;
+    if (!into) {
+      return;
+    }
+    let gone = false;
+    let made: Sound | undefined;
+    createSound(into).then((next) => {
+      if (gone) {
+        next.remove();
+        return;
       }
+      made = next;
+      setSound(next);
+    });
+    return () => {
+      gone = true;
+      made?.remove();
+      setSound(null);
     };
-  }, [onChange, transport]);
-
-  let views = (
-    <Screen bar={<TransportBar transport={transport} />}>
-      <Song transport={transport} />
-    </Screen>
-  );
-  if (settings.offscreen) {
-    views = (
-      <p className="p-6 text-muted-foreground text-sm">
-        No view: the transport is still there for the agent.
-      </p>
-    );
-  } else if (settings.vue) {
-    views = (
-      <Screen bar={<TransportBar transport={transport} />}>
-        <VueSong transport={transport} />
-      </Screen>
-    );
+  }, []);
+  let framework: "react" | "vue" | "web" = "react";
+  if (settings.vue) {
+    framework = "vue";
   } else if (settings.web) {
-    views = <WebViews transport={transport} />;
+    framework = "web";
   }
-  return <div className="h-full w-full">{views}</div>;
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="shrink-0 border-b px-3 py-2">
+        {sound ? <Bar framework={framework} sound={sound} /> : null}
+      </div>
+      <div className="relative min-h-0 flex-1" ref={picture}>
+        {sound?.source === "silent" ? (
+          <p className="p-6 text-muted-foreground text-sm">
+            A silent player stands in: run <code>bun run audiojs:build</code>{" "}
+            for audio.js's engine and a sound to play.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
 }

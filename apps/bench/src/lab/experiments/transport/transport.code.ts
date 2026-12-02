@@ -1,73 +1,33 @@
 import type { Settings } from "@/lab/types";
 
-/** The transport and its bar, as an app would write them for these settings. */
+/** The transport bar as an app would write it, over a player, for these settings. */
 export function transportCode(settings: Settings) {
-  const confirm = settings.confirm ? ', confirm: "Changes the tempo"' : "";
-  const guard = settings.cancel
-    ? `
-transport.tempo.guard((value, details) => {
-  if (details.source === "agent") {
-    details.cancel();
+  if (settings.web) {
+    return `import "@/components/audio-ui/transport/web";
+import { playerOf } from "@/models/player";
+
+const sound = document.querySelector("audio-sound");
+const bar = document.createElement("audio-ui-transport");
+bar.setAttribute("tempo", "120");
+Object.assign(bar, { player: playerOf(sound) });
+document.body.append(bar);`;
   }
-});
-`
-    : "";
-  const head = `const transport = createTransport({ clock: () => context.currentTime${confirm} });
-${guard}`;
-  if (settings.web && !settings.offscreen) {
-    return `import "@ui-sdk/web/number-input";
-import { createAgent } from "@ui-sdk/web/agent";
-import { createModelAgent } from "@/models/agent";
-import { createTransport, watchPosition } from "@/models/transport";
-import { bindParameter } from "@/models/web";
+  if (settings.vue) {
+    return `<script setup lang="ts">
+import { Transport } from "@/components/audio-ui/transport/vue";
+import { playerOf } from "@/models/player";
 
-${head}
-const agent = createModelAgent({ page: createAgent() });
-agent.register(transport);
+const player = playerOf(document.querySelector("audio-sound"));
+</script>
 
-play.addEventListener("click", () =>
-  transport.state().playing ? transport.stop() : transport.play()
-);
-watchPosition(transport, (text) => {
-  position.value = text;
-});
-bindParameter(document.querySelector("ui-number-input"), transport.tempo, "field");
-`;
+<template>
+  <Transport aria-label="Transport" :player="player" :tempo="120" />
+</template>`;
   }
-  const views = settings.offscreen
-    ? "  return null;"
-    : `  const { state, toggleLoop, togglePlay } = useTransport(transport);
-  const { field } = useParameter(transport.tempo);
-  const position = useRef<HTMLOutputElement>(null);
-  useEffect(
-    () => watchPosition(transport, (text) => (position.current.value = text)),
-    []
-  );
-  return (
-    <>
-      <Button onClick={togglePlay}>{state.playing ? "Stop" : "Play"}</Button>
-      <Toggle onPressedChange={toggleLoop} pressed={state.loop.on}>
-        Loop
-      </Toggle>
-      <output ref={position} />
-      <ParameterField {...field} />
-    </>
-  );`;
-  return `import { createAgent } from "@ui-sdk/react/agent";
-import { useEffect, useRef } from "react";
-import { ParameterField } from "@/components/audio-ui/parameter-field/react";
-import { Button } from "@/components/ui/button";
-import { Toggle } from "@/components/ui/toggle";
-import { createModelAgent } from "@/models/agent";
-import { useParameter, useTransport } from "@/models/react";
-import { createTransport, watchPosition } from "@/models/transport";
+  return `import { Transport } from "@/components/audio-ui/transport/react";
+import { playerOf } from "@/models/player";
 
-${head}
-const agent = createModelAgent({ page: createAgent() });
-agent.register(transport);
+const player = playerOf(document.querySelector("audio-sound"));
 
-export function TransportBar() {
-${views}
-}
-`;
+<Transport aria-label="Transport" player={player} tempo={120} />`;
 }

@@ -1,0 +1,142 @@
+import { describe, expect, it } from "bun:test";
+import { checkServer, mount } from "@ui-sdk/core/testing";
+import { createSilentPlayer } from "@/models/player";
+import { transport } from ".";
+import { barsOfBeats, clock } from "./time";
+
+const markup =
+  '<root aria-label="Transport"><rewind/><play/><loop/><position/><time/><seek/></root>';
+
+/** A transport over a silent player of 16 s at 120 BPM, which is 2 beats a second. */
+function make(options: Record<string, unknown> = {}) {
+  const player = createSilentPlayer(16);
+  const view = mount(
+    transport,
+    { beatsPerBar: 4, player, tempo: 120, ...options },
+    markup
+  );
+  const part = (name: string) =>
+    view.root.querySelector<HTMLElement>(`[data-slot="transport-${name}"]`);
+  const text = (name: string) => part(name)?.textContent;
+  return { part, player, text, view };
+}
+
+describe("the transport primitive", () => {
+  it("shows the position in bars and the time, from the player it is given", () => {
+    const { player, text, view } = make();
+    try {
+      expect(text("position")).toBe("1.1.1");
+      expect(text("time")).toBe("0:00 / 0:16");
+      player.time = 5;
+      // 5 s at 120 BPM is 10 beats: the third bar, its third beat.
+      expect(text("position")).toBe("3.3.1");
+      expect(text("time")).toBe("0:05 / 0:16");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("plays and pauses the player, and follows it", () => {
+    const { part, player, view } = make();
+    try {
+      part("play")?.click();
+      expect(player.playing).toBe(true);
+      expect(view.state.playing).toBe(true);
+      expect(part("play")?.getAttribute("aria-label")).toBe("Pause");
+      part("play")?.click();
+      expect(player.playing).toBe(false);
+      expect(view.state.playing).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("goes to a time from its seek, and says where it is", () => {
+    const { part, player, view } = make();
+    try {
+      const seek = part("seek") as HTMLInputElement;
+      expect(seek.max).toBe("16");
+      seek.value = "6";
+      seek.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(player.time).toBe(6);
+      expect(seek.getAttribute("aria-valuetext")).toBe("0:06 of 0:16");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("switches its loop on and off from its button, and tells it", () => {
+    const { part, view } = make({
+      defaultLoop: { end: 8, on: false, start: 0 },
+    });
+    try {
+      part("loop")?.click();
+      expect(view.state.loop?.on).toBe(true);
+      expect(part("loop")?.getAttribute("aria-pressed")).toBe("true");
+      expect(view.changes.at(-1)).toMatchObject({
+        key: "loop",
+        reason: "press",
+      });
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("goes back to the start with Home", async () => {
+    const { player, view } = make();
+    try {
+      player.time = 9;
+      await view.keys("Tab", "Home");
+      expect(player.time).toBe(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("wraps the position inside its loop while it plays", () => {
+    const { player, view } = make({
+      defaultLoop: { end: 8, on: true, start: 4 },
+    });
+    try {
+      player.time = 2;
+      player.play();
+      // Beat 8 is 4 s in: passing it sends the player back to beat 4, which is 2 s.
+      player.advance(2.5);
+      expect(player.time).toBe(2);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("leaves the position alone when the loop is off", () => {
+    const { player, view } = make({
+      defaultLoop: { end: 8, on: false, start: 4 },
+    });
+    try {
+      player.play();
+      player.advance(6);
+      expect(player.time).toBe(6);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("renders on the server", () => {
+    checkServer(transport, { player: createSilentPlayer(4) }, markup);
+  });
+});
+
+describe("the transport's time", () => {
+  it("names a position as bars, beats and sixteenths", () => {
+    expect(barsOfBeats(0, 4)).toBe("1.1.1");
+    expect(barsOfBeats(4, 4)).toBe("2.1.1");
+    expect(barsOfBeats(5.25, 4)).toBe("2.2.2");
+    expect(barsOfBeats(5, 3)).toBe("2.3.1");
+  });
+
+  it("says seconds as a player's clock", () => {
+    expect(clock(0)).toBe("0:00");
+    expect(clock(65)).toBe("1:05");
+    expect(clock(Number.NaN)).toBe("0:00");
+  });
+});
