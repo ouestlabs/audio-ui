@@ -75,6 +75,44 @@ describe("XY, as an agent sees it", () => {
     expect(sources).toStrictEqual(["agent", "agent"]);
   });
 
+  it("sets each in its unit, and the response plot follows: its handle and its curve", async () => {
+    bench();
+    const handle = () =>
+      document.querySelector<HTMLElement>('[data-handle="filter"]');
+    const curve = () =>
+      document
+        .querySelector('[data-slot="plot-curve"] path')
+        ?.getAttribute("d");
+    const before = [handle()?.style.left, handle()?.style.top, curve()];
+    await run([
+      { action: "set", args: ["4 kHz"], ref: "Cutoff" },
+      { action: "set", args: [8], ref: "Resonance" },
+    ]);
+    const after = [handle()?.style.left, handle()?.style.top, curve()];
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
+    expect(after[2]).not.toBe(before[2]);
+  });
+
+  it("moves both parameters with a key on the plot's handle, as the keyboard", () => {
+    const sources: string[] = [];
+    bench({}, sources);
+    const input = document.querySelector<HTMLInputElement>(
+      '[data-handle="filter"] input'
+    );
+    input?.focus();
+    const key = new KeyboardEvent("keydown", {
+      bubbles: true,
+      key: "ArrowRight",
+    });
+    Object.defineProperty(key, "isTrusted", { value: true });
+    act(() => {
+      input?.dispatchEvent(key);
+    });
+    expect(Number(entry("Cutoff")?.value)).toBeGreaterThan(1000);
+    expect(sources).toContain("keyboard");
+  });
+
   it("brings the app's refusal back, and the pad stays", async () => {
     bench({ cancel: true });
     const before = thumb();

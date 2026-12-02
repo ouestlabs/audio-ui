@@ -47,6 +47,15 @@ describe("the plot as a custom element", () => {
     expect(curve.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 1 1");
   });
 
+  it("draws the curve again when its function is set", async () => {
+    const { curve } = await show();
+    const before = curve.querySelector("path")?.getAttribute("d");
+    Object.assign(curve, { fn: () => 10 });
+    await wait(10);
+    const after = curve.querySelector("path")?.getAttribute("d");
+    expect(after).not.toBe(before);
+  });
+
   it("draws a line across the plot, and a band between two values", async () => {
     const { band, line } = await show();
     expect(line.querySelector("line")?.getAttribute("y1")).toBe("0.5");

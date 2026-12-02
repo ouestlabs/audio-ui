@@ -107,7 +107,13 @@ function drawParts(
   };
   queueMicrotask(paint);
   paint();
-  return instance.subscribe(paint);
+  // A curve told a new `fn` asks for a draw: its function is not state of the plot.
+  el.addEventListener("plotredraw", paint);
+  const stop = instance.subscribe(paint);
+  return () => {
+    stop();
+    el.removeEventListener("plotredraw", paint);
+  };
 }
 
 function drawCurves(el: HTMLElement, axes: PlotState["axes"]) {
@@ -239,6 +245,25 @@ function drawGrid(part: HTMLElement, axes: PlotState["axes"]) {
   part.replaceChildren(svg, ...labels);
 }
 
+/**
+ * Makes a curve's `fn` a property that asks the plot to draw again when it is
+ * set, keeping a function that was set before the element was upgraded.
+ */
+function observeFn(part: HTMLElement) {
+  const host = part as Hosted;
+  let held = host.fn;
+  // biome-ignore lint/performance/noDelete: an own property set before the upgrade would shadow the accessor.
+  delete host.fn;
+  Object.defineProperty(host, "fn", {
+    configurable: true,
+    get: () => held,
+    set: (next: Hosted["fn"]) => {
+      held = next;
+      host.dispatchEvent(new Event("plotredraw", { bubbles: true }));
+    },
+  });
+}
+
 const NAMES = ["aria-label", "aria-labelledby", "aria-describedby"];
 
 /**
@@ -299,7 +324,7 @@ export const parts = createParts(plot, {
   band: { display: "block", tag: "audio-ui-plot-band" },
   curve: {
     display: "block",
-    properties: ["fn"],
+    render: observeFn,
     tag: "audio-ui-plot-curve",
   },
   cursor: { display: "block", tag: "audio-ui-plot-cursor" },
