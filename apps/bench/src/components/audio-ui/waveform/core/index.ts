@@ -1,5 +1,6 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  announce,
   ariaKeyshortcuts,
   bindDrag,
   createChange,
@@ -32,6 +33,7 @@ import {
   type WaveformPainter,
 } from "./paint-gl";
 import { formatTime, type RulerTick, rulerTicks } from "./ruler";
+import { heldList, isCaret, joined, sameStretch } from "./selections";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
 import {
@@ -45,6 +47,7 @@ import {
 
 /** An editor's keys, one name for what answers them, what says them and what lists them. `mod` is Command on Apple platforms and Control elsewhere. */
 export const waveformShortcuts = {
+  addNext: ["mod+D"],
   clear: ["Escape"],
   nextCue: ["Alt+ArrowRight", "Ctrl+ArrowRight"],
   nextSound: ["Alt+ArrowDown", "Ctrl+ArrowDown"],
@@ -68,6 +71,14 @@ const keyed = (
 /** Whether the platform's own modifier is held, `mod` in a shortcut: Command on Apple platforms, Control elsewhere. */
 const modHeld = (event: { ctrlKey: boolean; metaKey: boolean }) =>
   ariaKeyshortcuts("mod") === "Meta" ? event.metaKey : event.ctrlKey;
+
+/** What a press does with the keys held, everywhere in an editor: Shift extends, Alt adds. */
+const pressOf = (event: { altKey: boolean; shiftKey: boolean }) => {
+  if (event.shiftKey) {
+    return "extend";
+  }
+  return event.altKey ? "add" : null;
+};
 
 /** A change or a commit's details: the reason, the event, and who caused it when the event says. */
 function detailsOf(reason: string, event?: Event, extra?: object) {
@@ -280,6 +291,8 @@ export interface WaveformPrimitiveOptions {
   defaultRange?: WaveformWindow;
   /** The selection at first, when the waveform holds it. */
   defaultSelection?: Stretch | null;
+  /** The ranges and carets at first, when the waveform holds them. */
+  defaultSelections?: readonly Stretch[];
   defaultValue?: number;
   disabled?: boolean;
   /** Length of the audio, in the unit `value` is in. @default 1 */
@@ -309,6 +322,11 @@ export interface WaveformPrimitiveOptions {
     range: Stretch | null,
     details: CommitDetails
   ) => void;
+  /** The ranges and carets changed, the active one last; empty for a caret alone. */
+  onSelectionsChange?: (
+    list: readonly Stretch[],
+    details: ChangeDetails
+  ) => void;
   onValueChange?: (value: number, details: ChangeDetails) => void;
   onValueCommit?: (value: number, details: CommitDetails) => void;
   /** The silences the engine found: what a triple-click stops at. */
@@ -317,8 +335,10 @@ export interface WaveformPrimitiveOptions {
   range?: WaveformWindow;
   /** Whether a press puts the caret and a drag selects, as in an audio editor, in place of a drag scrubbing. @default false */
   selectable?: boolean;
-  /** The selected stretch, or `null` for none. */
+  /** The selected stretch, or `null` for none: the active one among several. */
   selection?: Stretch | null;
+  /** Every range and caret, the active one last; a caret is `[time, time]`. In place of `selection`. */
+  selections?: readonly Stretch[];
   /** A live position followed outside any render; takes precedence over `value`. */
   source?: PositionSource;
   /** Step for the arrow keys. Defaults to a hundredth of `duration`. */
@@ -359,6 +379,8 @@ interface SelectionPull extends Pull {
   anchor: number;
   /** The end that stays, as the pointer left it. */
   base: number;
+  /** The other ranges and carets, which stay beside it. */
+  beside: readonly Stretch[];
   /** The edge dragged, which stops at the other; `null` for a selection being drawn. */
   edge: "end" | "start" | null;
 }
@@ -384,6 +406,8 @@ export interface WaveformState {
   loading: boolean;
   name: string | undefined;
   pauses: readonly Stretch[];
+  /** What a press here does with the key held: Alt adds, Shift extends. */
+  press: "add" | "extend" | null;
   /** How the selection's drag follows the pointer, from its press. */
   pull: SelectionPull | null;
   /** The stretch of the audio shown, as held: `null` shows all of it. Read it with `shownOf`. */
@@ -397,6 +421,8 @@ export interface WaveformState {
   selected: Span[];
   /** The selection held, as an app and an agent read it. */
   selection: Stretch | null;
+  /** Every range and caret, the active one last; empty for a caret alone. */
+  selections: readonly Stretch[];
   /** The live position the waveform follows, when it has one. */
   source: PositionSource | undefined;
   step: number;
@@ -485,6 +511,12 @@ export interface RegionView {
 
 /** What a waveform's `api` gives an adapter. */
 export interface WaveformApi {
+  /** Adds a caret beside what is selected, and makes it the active one. */
+  addCaret: (time: number) => void;
+  /** Adds the next stretch like the one selected: a fragment, a sound between pauses, or a pause. With a caret, takes the fragment it is in. */
+  addNext: () => void;
+  /** Adds a range beside what is selected, and makes it the active one. */
+  addSelection: (range: Stretch) => void;
   /** Aims at a time, as the pointer does with `mod` held: shows the cues, the one a press would take and the distance. */
   aim: (time: number) => void;
   /** Joins the element the selection is. */
@@ -517,6 +549,8 @@ export interface WaveformApi {
   position: Store<number>;
   /** Starts a resize of the selection from one of its edges. */
   pressEdge: (event: PointerEvent) => void;
+  /** Starts a resize of another range from one of its edges, and makes it the active one. */
+  pressOther: (event: PointerEvent) => void;
   /** A press on the ruler: the caret goes there and the selection stays; a drag selects. */
   pressRuler: (event: PointerEvent, element: HTMLElement) => void;
   /** Starts a press on `element`: a press seeks, a drag scrubs; with Shift held and a selection listener, a drag selects a stretch instead. */
@@ -545,6 +579,8 @@ export interface WaveformApi {
   setRegion: (name: string, range: WaveformRegionValue) => void;
   /** Selects `[start, end]` and puts the caret at its start. */
   setSelection: (range: Stretch) => void;
+  /** Selects several ranges and carets, `[time, time]`, the last one active. */
+  setSelections: (list: readonly Stretch[]) => void;
   /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
   setValue: (value: number, event?: Event) => void;
   /** Shows the whole audio. */
@@ -585,6 +621,7 @@ export type WaveformSlots = {
   input: Slot<PartProps & { getAriaValueText?: DescribeValue }, object>;
   marker: Slot<PartProps & { value: number }>;
   measure: Slot<PartProps & { format?: TimeFormat }>;
+  others: Slot<PartProps>;
   playhead: Slot<PartProps>;
   ruler: Slot<PartProps & { format?: TimeFormat }>;
   scrollbar: Slot<PartProps>;
@@ -680,7 +717,7 @@ function spansOf(range: Stretch | null | undefined, duration: number): Span[] {
   return end > start ? [{ end, id: "selection", start, track: "sound" }] : [];
 }
 
-/** A selection as the two keys that hold it. */
+/** A selection as the keys that hold it: the active range, as `createSpans` and as an app read it. */
 function selectionState(
   range: Stretch | null | undefined,
   duration: number
@@ -689,6 +726,44 @@ function selectionState(
   const [span] = selected;
   return { selected, selection: span ? [span.start, span.end] : null };
 }
+
+/** Several ranges and carets as the keys that hold them. */
+function selectionsState(list: readonly Stretch[], duration: number) {
+  const selections = heldList(list, duration);
+  return { ...selectionState(selections.at(-1), duration), selections };
+}
+
+/** What an options object selects, or nothing when it leaves it to the waveform. */
+function selectionAsked({
+  duration = 1,
+  selection,
+  selections,
+}: WaveformPrimitiveOptions) {
+  if (selections) {
+    return selectionsState(selections, duration);
+  }
+  return selection === undefined
+    ? undefined
+    : selectionState(selection, duration);
+}
+
+/** What is selected at first. */
+function initialSelection(options: WaveformPrimitiveOptions) {
+  const { defaultSelection, defaultSelections, duration = 1 } = options;
+  const { selection, selections } = options;
+  const one = selection === undefined ? defaultSelection : selection;
+  return selectionsState(
+    selections ?? defaultSelections ?? (one ? [one] : []),
+    duration
+  );
+}
+
+/** The ranges and carets beside the active one. */
+export const othersOf = (state: WaveformState) => state.selections.slice(0, -1);
+
+/** The ranges and carets to draw beside the active one: during a drag, those it leaves. */
+const othersShown = (state: WaveformState) =>
+  state.drawing && state.pull ? state.pull.beside : othersOf(state);
 
 const cueNear = (state: WaveformState) => (time: number) =>
   nearestCue(time, state.cues, state.tolerance) ?? time;
@@ -893,6 +968,58 @@ const pixelOf = (state: WaveformState, el: Element) => {
   return (end - start) / Math.max(el.clientWidth, 1);
 };
 
+/**
+ * Fills `el` with the ranges and carets beside the active one: a range has an
+ * edge at each end to take it by. Returns what empties it.
+ */
+function followOthers(el: HTMLElement, store: Store<WaveformState>) {
+  let drawn = "";
+  const make = (slot: string) => {
+    const element = el.ownerDocument.createElement("span");
+    element.dataset.slot = slot;
+    element.style.position = "absolute";
+    return element;
+  };
+  const paint = () => {
+    const state = store.get();
+    const others = othersShown(state);
+    const next = JSON.stringify([shownOf(state), others]);
+    if (next === drawn) {
+      return;
+    }
+    drawn = next;
+    el.replaceChildren(
+      ...others.map((other) => {
+        const [start, end] = other;
+        const mark = make("waveform-other");
+        const left = shareOf(state, start);
+        mark.style.left = `${left * 100}%`;
+        if (isCaret(other)) {
+          mark.dataset.caret = "";
+          return mark;
+        }
+        mark.style.width = `${(shareOf(state, end) - left) * 100}%`;
+        for (const edge of ["start", "end"]) {
+          const handle = make("waveform-other-edge");
+          handle.dataset.edge = edge;
+          handle.dataset.spanEdge = edge;
+          handle.dataset.time = String(start);
+          handle.style.pointerEvents = "auto";
+          handle.style.touchAction = "none";
+          mark.append(handle);
+        }
+        return mark;
+      })
+    );
+  };
+  paint();
+  const off = store.subscribe(paint);
+  return () => {
+    off();
+    el.replaceChildren();
+  };
+}
+
 /** Fewer pixels than this, and a time is written beside its line, or on its other side, not over it. */
 const LABEL_PIXELS = 64;
 
@@ -1037,6 +1164,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
     actions: [
       "setValue",
       "setSelection",
+      "setSelections",
+      "addSelection",
+      "addCaret",
+      "addNext",
       "extendSelection",
       "clearSelection",
       "selectFragment",
@@ -1126,26 +1257,84 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const setCaret = (time: number, event?: Event) =>
       setAtOnce(clampFinite(time, 0, state().duration), "press", event);
 
-    /** Tells the app a selection was asked, and holds it unless refused. */
+    /** Whether the selection is being changed here, so what is held is between two states. */
+    let choosing = false;
+    /**
+     * Makes `active`, a range or a caret, the active one with `others` beside
+     * it, what it meets going into it. Gives what it became, or `null` when an
+     * app refused.
+     */
+    const choose = (
+      active: Stretch,
+      others: readonly Stretch[],
+      reason: string,
+      event?: Event
+    ): Stretch | null => {
+      const { duration, selection: before, selections: listBefore } = state();
+      const next = selectionsState(joined(others, active), duration);
+      const became = next.selections.at(-1) ?? active;
+      const moved = !sameStretch(before, next.selection);
+      const listed = String(listBefore) !== String(next.selections);
+      if (!(moved || listed)) {
+        return became;
+      }
+      const details = detailsOf(reason, event);
+      choosing = true;
+      try {
+        if (listed && !changeKey("selections", next.selections, details)) {
+          return null;
+        }
+        if (moved && !changeKey("selection", next.selection, details)) {
+          set({ selections: listBefore });
+          return null;
+        }
+        // What the state kept: an app that holds the selection keeps its own.
+        set(
+          selectionAsked(options()) ??
+            selectionState(state().selection, duration)
+        );
+      } finally {
+        choosing = false;
+      }
+      look();
+      if (moved) {
+        dispatch(context, "onSelectionCommitted", next.selection, details);
+      }
+      return became;
+    };
+    /** The active range, or the caret. */
+    const activeOf = (): Stretch => measuredFrom(state());
+    /** Selects one stretch alone, or none. */
     const select = (
       range: Stretch | null,
       reason = "imperative",
       event?: Event
     ) => {
-      const { duration } = state();
-      const stretch = selectionState(range, duration).selection;
-      const held = state().selection;
-      if (held?.[0] === stretch?.[0] && held?.[1] === stretch?.[1]) {
-        return true;
+      const caret = positionOf(state());
+      return choose(range ?? [caret, caret], [], reason, event) !== null;
+    };
+    /** The same, with the caret put at its start. */
+    const chooseAtStart = (
+      range: Stretch,
+      others: readonly Stretch[],
+      reason: string,
+      event?: Event
+    ) => {
+      const became = choose(range, others, reason, event);
+      if (became) {
+        setAtOnce(became[0], "press", event);
       }
-      const details = detailsOf(reason, event);
-      if (!changeKey("selection", stretch, details)) {
-        return false;
+      return became;
+    };
+    /** The caret went to `time`: it is the active one still, with the others beside it. */
+    const keepCaret = (time: number, event?: Event) => {
+      if (state().selections.length > 0 && !state().selection) {
+        choose([time, time], othersOf(state()), "press", event);
       }
-      // What the state kept: an app that holds the selection keeps its own.
-      set(selectionState(state().selection, duration));
-      dispatch(context, "onSelectionCommitted", stretch, details);
-      return true;
+    };
+    const inAll = () => {
+      const { length } = state().selections;
+      return length > 1 ? `, ${length} in all` : "";
     };
     const spans = createSpans<WaveformState, Span>(context, {
       axis: "x",
@@ -1163,7 +1352,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         const [start, end] = drawnStretch(span, state());
         return type === "cancel"
           ? "Selection put back"
-          : `Selected ${formatTime(start, 0.01)} to ${formatTime(end, 0.01)}`;
+          : `Selected ${formatTime(start, 0.01)} to ${formatTime(end, 0.01)}${inAll()}`;
       },
       min: () => shownOf(state())[0],
       minSize: () => 0,
@@ -1173,18 +1362,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
           select(null, "keyboard", event);
           return true;
         }
+        const { pull } = state();
         const stretch = drawnStretch(span, state());
         // Under a pixel the edges have met: no selection, a caret where they did. A fine drag may leave less than one.
-        const least = state().pull?.fine ? 0 : reach() / SNAP_PIXELS;
+        const least = pull?.fine ? 0 : reach() / SNAP_PIXELS;
         const met = stretch[1] - stretch[0] <= least;
-        select(
-          met ? null : stretch,
+        const became = choose(
+          met ? [stretch[0], stretch[0]] : stretch,
+          pull?.beside ?? [],
           action === "draw" ? "drag" : "resize",
           event
         );
-        if (met || action === "draw") {
+        if (became && (met || action === "draw")) {
           // A selection puts the caret at its start.
-          queueMicrotask(() => setCaret(stretch[0], event));
+          queueMicrotask(() => setCaret(became[0], event));
         }
         return true;
       },
@@ -1209,6 +1400,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
     /** The pointer over the sound or its ruler. */
     let over: { clientX: number; element: Element } | null = null;
     let mod = false;
+    /** Reads the keys held off an event: what a press would do is said before the pointer moves. */
+    const readKeys = (event: KeyboardEvent | PointerEvent | null) => {
+      mod = event !== null && modHeld(event);
+      const press = event && state().selectable ? pressOf(event) : null;
+      if (press !== state().press) {
+        set({ press });
+      }
+    };
     /** Whether the selection or the caret is under a press. */
     let dragging = false;
     /** The moment a drag holds, which is what the pointer reads during it. */
@@ -1268,12 +1467,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
       options().onScrub?.(time);
       look();
     };
-    /** Hears `mod` pressed and let go while the pointer is still, and turns a selection's drag fine or back from where it is. */
+    /** Hears a key pressed and let go while the pointer is still, and turns a selection's drag fine or back from where it is. */
     const heed = (event: KeyboardEvent | PointerEvent) => {
-      if (modHeld(event) === mod) {
+      const was = mod;
+      readKeys(event);
+      if (mod === was) {
         return;
       }
-      mod = modHeld(event);
       const { pull } = state();
       if (pull && dragging) {
         const span = drawnSpan(state());
@@ -1290,7 +1490,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       // A page left with the key down never hears it come up.
       const blur = () => {
-        mod = false;
+        readKeys(null);
         look();
       };
       view.addEventListener("keydown", heed, true);
@@ -1313,10 +1513,25 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return [cues, duration, range, selection, value];
     };
     let lastRead = read();
+    let lastSelection = state().selection;
     context.store.subscribe(() => {
+      if (choosing) {
+        return;
+      }
       const next = read();
       if (next.some((each, index) => each !== lastRead[index])) {
+        const given = state().selection;
+        const changed = !sameStretch(given, lastSelection);
         lastRead = next;
+        lastSelection = given;
+        // An app that gave another selection gave it alone.
+        const active = state().selections.at(-1);
+        if (
+          changed &&
+          !sameStretch(given, active && isCaret(active) ? null : active)
+        ) {
+          set({ selections: given ? [given] : [] });
+        }
         look();
       }
     });
@@ -1333,7 +1548,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       const target = event.target as Element | null;
       const view = target?.ownerDocument.defaultView;
       dragging = true;
-      mod = modHeld(event);
+      readKeys(event);
       if (target) {
         watch(target);
       }
@@ -1374,13 +1589,19 @@ export const waveform: WaveformPrimitive = definePrimitive({
         go(valueAt(element, by.clientX), modHeld(by));
     };
     /** Starts the drag that draws a selection from a press at `pressed`, put at `from`. */
-    const pullFrom = (event: PointerEvent, pressed: number, from: number) => {
+    const pullFrom = (
+      event: PointerEvent,
+      pressed: number,
+      from: number,
+      beside: readonly Stretch[] = []
+    ) => {
       const fine = modHeld(event);
       set({
         pull: {
           anchor: from,
           at: pressed,
           base: pressed,
+          beside,
           edge: null,
           fine,
           to: fine ? from : pressed,
@@ -1405,7 +1626,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       const [min, max] = edgeLimits(edge);
       const at = clamp(time, min, max);
-      select(edge === "start" ? [at, held[1]] : [held[0], at], reason, event);
+      const range = edge === "start" ? [at, held[1]] : [held[0], at];
+      const [start = at, end = at] = range;
+      choose([start, end], othersOf(state()), reason, event);
+      if (start === end) {
+        setCaret(at, event);
+      }
       scrub(at);
       scrub(null);
     };
@@ -1431,13 +1657,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return held[0] === begunAt() ? held[1] : held[0];
     };
     /** Shift sums: the selection, or the caret, out to `to` from where it was begun. */
-    const extendTo = (to: number, reason: string, event?: Event) => {
-      const from = begunAt();
+    const extendTo = (
+      to: number,
+      reason: string,
+      event?: Event,
+      from = begunAt(),
+      others: readonly Stretch[] = othersOf(state())
+    ) => {
       anchor = from;
-      const start = Math.min(from, to);
-      if (select([start, Math.max(from, to)], reason, event)) {
-        setAtOnce(start, "press", event);
-      }
+      const range = [Math.min(from, to), Math.max(from, to)] as const;
+      chooseAtStart(range, others, reason, event);
     };
     const valueAt = (element: Element, clientX: number) => {
       const rect = element.getBoundingClientRect();
@@ -1466,6 +1695,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
         set({ dragging: false, draft: null });
         if (gesture.changed) {
           commit(committed, gesture.moved ? "drag" : "press", end);
+        }
+        if (state().selectable) {
+          // Dragged, the caret stays among the others; only clicked, it is there alone.
+          choose(
+            [committed, committed],
+            gesture.moved ? othersOf(state()) : [],
+            "press",
+            end
+          );
         }
         return;
       }
@@ -1505,18 +1743,64 @@ export const waveform: WaveformPrimitive = definePrimitive({
       find: typeof fragmentAt,
       reason: string,
       event?: Event,
-      sum = false
+      how: WaveformState["press"] = null
     ) => {
-      const { cues, duration, pauses } = state();
+      const { cues, duration, pauses, selections } = state();
       const found = find(toDuration(time), duration, cues, pauses);
-      const caret = positionOf(state());
-      const [from, to] = state().selection ?? [caret, caret];
-      const range = sum
-        ? ([Math.min(from, found[0]), Math.max(to, found[1])] as const)
-        : found;
-      // A selection puts the caret at its start.
-      if (select(range, reason, event)) {
-        setAtOnce(range[0], "press", event);
+      if (how === "add") {
+        // The caret its clicks left goes into it.
+        chooseAtStart(found, selections, reason, event);
+      } else if (how === "extend") {
+        const [from, to] = activeOf();
+        chooseAtStart(
+          [Math.min(from, found[0]), Math.max(to, found[1])],
+          othersOf(state()),
+          reason,
+          event
+        );
+      } else {
+        chooseAtStart(found, [], reason, event);
+      }
+    };
+    /** Everything there is, for another to go beside: the active one too. */
+    const besideAll = () => [...othersOf(state()), activeOf()];
+    const addCaretAt = (time: number, reason: string, event?: Event) => {
+      const became = chooseAtStart([time, time], besideAll(), reason, event);
+      if (became && isCaret(became)) {
+        announce(`Caret added at ${formatTime(time, 0.01)}${inAll()}`);
+      }
+    };
+    const takeNext = (reason: string, event?: Event) => {
+      const { cues, duration, pauses, selection, selections } = state();
+      if (!selection) {
+        take(positionOf(state()), fragmentAt, reason, event, "add");
+        return;
+      }
+      const near = (duration / SELECTION_STEPS) * 3;
+      const isPause = (found: Stretch) =>
+        pauses.some((pause) => sameStretch(pause, found));
+      const isOne = (around: typeof fragmentAt) =>
+        sameStretch(
+          around(selection[0] + near, duration, cues, pauses),
+          selection
+        );
+      const find =
+        isOne(phraseAt) && !isOne(fragmentAt) ? phraseAt : fragmentAt;
+      const wanted = isPause(selection);
+      let at = Math.max(...selections.map(([, end]) => end));
+      while (at + near < duration) {
+        const found = find(at + near, duration, cues, pauses);
+        if (isPause(found) === wanted) {
+          const became = chooseAtStart(found, selections, reason, event);
+          if (became) {
+            reveal(became[0], event);
+            announce(
+              `Selected ${formatTime(became[0], 0.01)} to ${formatTime(became[1], 0.01)}${inAll()}`
+            );
+          }
+          return;
+        }
+        at = Math.max(found[1], at + near);
       }
     };
     const takeAsked = (time: number, find: typeof fragmentAt) => {
@@ -1790,14 +2074,50 @@ export const waveform: WaveformPrimitive = definePrimitive({
       set({ tolerance: reach() });
       heardUntilRelease(event);
       const steered = steer(event, element);
+      // As they were at the press: a drag that goes over another range and back leaves it.
+      const from = begunAt();
+      const others = othersOf(state());
       const reachTo = (by: PointerEvent) => {
         const to = toDuration(steered(by));
-        extendTo(to, by === event ? "press" : "drag", by);
+        extendTo(to, by === event ? "press" : "drag", by, from, others);
         light(to);
         scrub(to);
       };
       reachTo(event);
       sums.start(element, event, null, { onEnd: noop, onMove: reachTo });
+    };
+
+    /** Makes one of the others the active one; the one there was goes among them. */
+    const activate = (other: Stretch, event: Event) => {
+      anchor = null;
+      const rest = besideAll().filter((each) => !sameStretch(each, other));
+      chooseAtStart(other, rest, "press", event);
+    };
+
+    /** An Alt press adds a caret at once, and a drag from it a range; on a caret there already, it takes it away. */
+    const addPress = (
+      event: PointerEvent,
+      element: HTMLElement,
+      other?: Stretch,
+      onCaret = false
+    ) => {
+      set({ tolerance: reach() });
+      if (other) {
+        const rest = othersOf(state()).filter((each) => each !== other);
+        choose(activeOf(), rest, "press", event);
+        announce(`Caret removed at ${formatTime(other[0], 0.01)}`);
+        return;
+      }
+      const pressed = valueAt(element, event.clientX);
+      // On the active caret's own line there is none to add: a drag goes from it.
+      const at = onCaret ? positionOf(state()) : toDuration(snapped(pressed));
+      pullFrom(event, pressed, at, besideAll());
+      heardUntilRelease(event);
+      addCaretAt(at, "press", event);
+      anchor = at;
+      light(at);
+      scrub(at);
+      spans.trackPointerdown(event, element === surfaces() ? "sound" : "ruler");
     };
 
     /**
@@ -1817,18 +2137,29 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       set({ tolerance: reach() });
       const pressed = valueAt(element, event.clientX);
-      const onCaret =
-        Math.abs(pressed - positionOf(state())) <= state().tolerance &&
-        !selectionOf(state());
+      const near = (time: number) =>
+        Math.abs(pressed - time) <= state().tolerance;
+      const onCaret = near(positionOf(state())) && !selectionOf(state());
+      const other = othersOf(state()).find(
+        (each) => isCaret(each) && near(each[0])
+      );
+      if (event.altKey) {
+        addPress(event, element, onCaret ? undefined : other, onCaret);
+        return true;
+      }
       if (onCaret) {
         return false;
       }
+      if (other) {
+        activate(other, event);
+        return false;
+      }
       anchor = null;
-      pullFrom(event, pressed, toDuration(snapped(pressed)));
+      const at = toDuration(snapped(pressed));
+      pullFrom(event, pressed, at);
       heardUntilRelease(event);
       const place = (by: PointerEvent) => {
-        select(null, "press", by);
-        const at = toDuration(snapped(pressed));
+        choose([at, at], [], "press", by);
         setAtOnce(at, "press", by);
         anchor = at;
         light(at);
@@ -1889,7 +2220,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const keyBounds = (): Stretch =>
       state().zoomable ? [0, state().duration] : shownOf(state());
 
-    const reveal = (time: number, event: Event) => {
+    const reveal = (time: number, event?: Event) => {
       if (state().zoomable) {
         showWindow(
           revealed(shownOf(state()), time, state().duration),
@@ -1957,9 +2288,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
         select([0, state().duration], "keyboard", event);
         return true;
       }
-      if (keyed(event, waveformShortcuts.clear) && selectionOf(state())) {
+      if (keyed(event, waveformShortcuts.addNext)) {
+        takeNext("keyboard", event);
+        return true;
+      }
+      if (keyed(event, waveformShortcuts.clear) && state().selections.length) {
         anchor = null;
-        select(null, "keyboard", event);
+        // The others go first, then the one that is left.
+        if (state().selections.length > 1) {
+          choose(activeOf(), [], "keyboard", event);
+        } else {
+          select(null, "keyboard", event);
+        }
         return true;
       }
       return extendKey(event);
@@ -1988,6 +2328,43 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return true;
     };
 
+    /** A press on an edge of the active range: a drag resizes it. */
+    const pressEdge = (event: PointerEvent) => {
+      if (inert()) {
+        return;
+      }
+      const surface = surfaces();
+      if (event.shiftKey && surface) {
+        extendPress(event, surface);
+        return;
+      }
+      const held = selectionOf(state());
+      const handle = (event.target as Element | null)?.closest<HTMLElement>(
+        "[data-span-edge]"
+      );
+      if (!(held && surface && handle)) {
+        return;
+      }
+      const edge = handle.dataset.spanEdge === "start" ? "start" : "end";
+      const [from, stays] = edge === "start" ? held : [held[1], held[0]];
+      const at = valueAt(surface, event.clientX);
+      const fine = modHeld(event);
+      set({
+        pull: {
+          anchor: stays,
+          at,
+          base: stays,
+          beside: othersOf(state()),
+          edge,
+          fine,
+          to: fine ? from : at,
+        },
+        tolerance: reach(),
+      });
+      heardUntilRelease(event);
+      spans.spanPointerdown(event, "selection");
+    };
+
     return {
       describe: { current: describeAsPercent },
       hover,
@@ -1996,7 +2373,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return;
         }
         over = { clientX: event.clientX, element };
-        mod = modHeld(event);
+        readKeys(event);
         watch(element);
         look();
       },
@@ -2024,7 +2401,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           event.detail === 2 ? fragmentAt : phraseAt,
           event.detail === 2 ? "double-click" : "triple-click",
           event,
-          event.shiftKey
+          pressOf(event)
         );
       },
       edgeKey: (edge: "end" | "start", event: KeyboardEvent) => {
@@ -2047,44 +2424,26 @@ export const waveform: WaveformPrimitive = definePrimitive({
           PageUp: at + largeStep,
         }[event.key];
         if (target === undefined) {
-          return false;
+          return selectionKey(event);
         }
         moveEdge(edge, target, "keyboard", event);
         return true;
       },
-      pressEdge: (event: PointerEvent) => {
-        if (inert()) {
-          return;
-        }
-        const surface = surfaces();
-        if (event.shiftKey && surface) {
-          extendPress(event, surface);
-          return;
-        }
-        const held = selectionOf(state());
-        const handle = (event.target as Element | null)?.closest<HTMLElement>(
-          "[data-span-edge]"
+      pressEdge,
+      pressOther: (event: PointerEvent) => {
+        const { time } =
+          (event.target as Element | null)?.closest<HTMLElement>("[data-time]")
+            ?.dataset ?? {};
+        const other = othersOf(state()).find(
+          (each) => !isCaret(each) && String(each[0]) === time
         );
-        if (!(held && surface && handle)) {
+        if (inert() || !other) {
           return;
         }
-        const edge = handle.dataset.spanEdge === "start" ? "start" : "end";
-        const [from, stays] = edge === "start" ? held : [held[1], held[0]];
-        const at = valueAt(surface, event.clientX);
-        const fine = modHeld(event);
-        set({
-          pull: {
-            anchor: stays,
-            at,
-            base: stays,
-            edge,
-            fine,
-            to: fine ? from : at,
-          },
-          tolerance: reach(),
-        });
-        heardUntilRelease(event);
-        spans.spanPointerdown(event, "selection");
+        if (!event.shiftKey) {
+          activate(other, event);
+        }
+        pressEdge(event);
       },
       pressRuler: (event: PointerEvent, element: HTMLElement) => {
         if (inert() || !state().selectable || event.button !== 0) {
@@ -2094,12 +2453,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
           extendPress(event, element);
           return;
         }
+        if (event.altKey) {
+          addPress(event, element);
+          return;
+        }
         set({ tolerance: reach() });
         const pressed = valueAt(element, event.clientX);
         const at = toDuration(snapped(pressed));
         pullFrom(event, pressed, at);
         heardUntilRelease(event);
         setAtOnce(at, "press", event);
+        keepCaret(at, event);
         anchor = at;
         light(at);
         scrub(at);
@@ -2307,6 +2671,25 @@ export const waveform: WaveformPrimitive = definePrimitive({
         askedAim = null;
         look();
       },
+      addCaret: (time: number) => {
+        need("selectable");
+        if (!inert()) {
+          addCaretAt(toDuration(time), "imperative");
+        }
+      },
+      addNext: () => {
+        need("selectable");
+        if (!inert()) {
+          takeNext("imperative");
+        }
+      },
+      addSelection: (range: Stretch) => {
+        need("selectable");
+        const stretch = stretchOf(range);
+        if (!inert()) {
+          chooseAtStart(stretch, state().selections, "imperative");
+        }
+      },
       clearSelection: () => {
         need("selectable");
         if (!inert()) {
@@ -2343,8 +2726,25 @@ export const waveform: WaveformPrimitive = definePrimitive({
       setSelection: (range: Stretch) => {
         need("selectable");
         const stretch = stretchOf(range);
-        if (!inert() && select(stretch, "imperative")) {
-          setCaret(stretch[0]);
+        if (!inert()) {
+          chooseAtStart(stretch, [], "imperative");
+        }
+      },
+      setSelections: (list: readonly Stretch[]) => {
+        need("selectable");
+        const all = list.map((each) =>
+          isCaret(each)
+            ? ([toDuration(each[0]), toDuration(each[0])] as const)
+            : stretchOf(each)
+        );
+        const active = all.pop();
+        if (inert()) {
+          return;
+        }
+        if (active) {
+          chooseAtStart(active, all, "imperative");
+        } else {
+          select(null);
         }
       },
       setValue: (value: number, event?: Event) => {
@@ -2354,18 +2754,28 @@ export const waveform: WaveformPrimitive = definePrimitive({
             "input-change",
             event ?? new Event("change")
           );
+          keepCaret(toDuration(value), event);
         }
       },
       typeAt: (value: number, event: Event) => {
         if (!inert()) {
           setAtOnce(toDuration(value), "input-change", event);
+          keepCaret(toDuration(value), event);
         }
       },
       value: () => positionOf(state()),
     };
   },
   // The agent reads these keys of the state: `duration` is what a time is between.
-  controlled: ["value", "duration", "range", "selection", "regions", "aim"],
+  controlled: [
+    "value",
+    "duration",
+    "range",
+    "selection",
+    "selections",
+    "regions",
+    "aim",
+  ],
   live: ["viewport"],
   name: "waveform",
   options: {
@@ -2380,13 +2790,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
     cues: "value",
     defaultRange: "value",
     defaultSelection: "value",
+    defaultSelections: "value",
     onScrub: "callback",
     pauses: "value",
     selectable: "boolean",
     selection: "value",
+    selections: "value",
     onRangeChange: "callback",
     onSelectionChange: "callback",
     onSelectionCommitted: "callback",
+    onSelectionsChange: "callback",
     onValueChange: "callback",
     onValueCommit: "callback",
     channels: "value",
@@ -2581,6 +2994,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "data-aiming": state.aim ? "" : undefined,
+          "data-press": state.press ?? undefined,
           "data-selectable": state.selectable ? "" : undefined,
           // Time runs from left to right, whatever way the page reads.
           dir: "ltr",
@@ -2728,6 +3142,30 @@ export const waveform: WaveformPrimitive = definePrimitive({
             position: "absolute",
           }),
         }),
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // The ranges and carets beside the active one.
+      others: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          style: css(overlay),
+        }),
+        bind: (el, part) => followOthers(el, part.store),
+        on: {
+          pointerdown: (event, { api, el }) => {
+            if (event.button !== 0) {
+              return;
+            }
+            // The press stops here, so the surface underneath takes no caret.
+            event.stopPropagation();
+            api.pressOther(event);
+            el?.parentElement
+              ?.querySelector<HTMLInputElement>('[data-slot="waveform-input"]')
+              ?.focus({ preventScroll: true });
+            event.preventDefault();
+          },
+        },
         state: (state: WaveformState) => publicState(state),
       }),
       // Every cue, while the pointer aims.
@@ -3073,14 +3511,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...stateOf(options),
     range: options.range ?? options.defaultRange ?? null,
     drawing: null,
-    ...selectionState(
-      options.selection === undefined
-        ? options.defaultSelection
-        : options.selection,
-      options.duration ?? 1
-    ),
+    ...initialSelection(options),
     aim: null,
     lit: null,
+    press: null,
     pull: null,
     regions: {},
     tolerance: 0,
@@ -3088,14 +3522,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
     draft: null,
     dragging: false,
     revision: 0,
-    value: options.value ?? options.defaultValue ?? 0,
+    value:
+      options.value ??
+      options.defaultValue ??
+      options.defaultSelections?.at(-1)?.[0] ??
+      0,
   }),
   sync: (options: WaveformPrimitiveOptions) => ({
     ...stateOf(options),
     ...(options.range === undefined ? {} : { range: options.range }),
-    ...(options.selection === undefined
-      ? {}
-      : selectionState(options.selection, options.duration ?? 1)),
+    ...selectionAsked(options),
     ...(options.value === undefined ? {} : { value: options.value }),
   }),
 });

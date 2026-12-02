@@ -95,6 +95,7 @@ export const parts = createParts(waveform, {
     properties: ["format"],
     tag: "audio-ui-waveform-measure",
   },
+  others: { display: "block", tag: "audio-ui-waveform-others" },
   grid: { display: "block", tag: "audio-ui-waveform-grid" },
   snap: { display: "block", tag: "audio-ui-waveform-snap" },
   hover: {
@@ -149,6 +150,7 @@ export const parts = createParts(waveform, {
       onScrub: "scrub",
       onSelectionChange: "selectionchange",
       onSelectionCommitted: "selectioncommit",
+      onSelectionsChange: "selectionschange",
       onValueChange: "input",
       onValueCommit: "change",
     },
@@ -156,9 +158,11 @@ export const parts = createParts(waveform, {
       cues: jsonAttribute,
       defaultRange: jsonAttribute,
       defaultSelection: jsonAttribute,
+      defaultSelections: jsonAttribute,
       pauses: jsonAttribute,
       range: jsonAttribute,
       selection: jsonAttribute,
+      selections: jsonAttribute,
     },
     properties: ["channels", "source"],
     state: {

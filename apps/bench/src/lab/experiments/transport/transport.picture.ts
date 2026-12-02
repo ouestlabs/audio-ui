@@ -17,6 +17,7 @@ const wear = {
   grid: waveformParts["waveform-grid"],
   hover: waveformParts["waveform-hover"],
   measure: waveformParts["waveform-measure"],
+  others: waveformParts["waveform-others"],
   snap: waveformParts["waveform-snap"],
   selection: waveformParts["waveform-selection"],
   selectionStart: waveformParts["waveform-selection-start"],
@@ -25,7 +26,7 @@ const wear = {
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
   control:
-    "relative min-h-0 flex-1 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair",
+    "relative min-h-0 flex-1 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   root: "group/waveform flex h-full w-full min-w-0 flex-col",
@@ -82,6 +83,7 @@ export function mountPictureVue(
                   default: () => [
                     h(VueWaveform.Grid, { class: wear.grid }),
                     h(VueWaveform.Wave, { class: wear.wave }),
+                    h(VueWaveform.Others, { class: wear.others }),
                     h(
                       VueWaveform.Selection,
                       { class: wear.selection },
@@ -201,6 +203,7 @@ export function mountPictureElement(
   control.append(
     tag("audio-ui-waveform-grid", { class: wear.grid }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
+    tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
     tag("audio-ui-waveform-cues", { class: wear.cues }),
     tag("audio-ui-waveform-snap", { class: wear.snap }),

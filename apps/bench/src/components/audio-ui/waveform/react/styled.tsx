@@ -26,7 +26,7 @@ const HANDLE =
 export const waveformParts = Object.freeze({
   waveform: "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed",
   "waveform-control":
-    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden py-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair",
+    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden py-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
@@ -38,6 +38,9 @@ export const waveformParts = Object.freeze({
   "waveform-grid":
     "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10",
   "waveform-selection": "bg-primary/15 inset-y-0",
+  // The ranges and the carets beside the active one, its own spans: lighter, a range taken by its edges.
+  "waveform-others":
+    "*:inset-y-0 *:bg-primary/10 [&>[data-caret]]:w-px [&>[data-caret]]:bg-primary [&>*>*]:inset-y-0 [&>*>*]:w-px [&>*>*]:cursor-ew-resize [&>*>*]:bg-primary/60 [&>*>*]:after:absolute [&>*>*]:after:-inset-x-1.5 [&>*>*]:after:inset-y-0 [&>*>*]:hover:after:bg-primary/15 [&>*>[data-edge=end]]:right-0 [&>*>[data-edge=start]]:left-0",
   // Its lines are its own spans, one a cue, while the pointer aims.
   "waveform-cues": "*:inset-y-0 *:w-px *:bg-primary/40",
   // Its lines are its own spans, closed at both ends, each with its length on it or beside it.
@@ -211,6 +214,12 @@ function Waveform({
             data-slot="waveform-wave"
           />
           {children}
+          {props.selectable ? (
+            <WaveformPrimitive.Others
+              className={waveformParts["waveform-others"]}
+              data-slot="waveform-others"
+            />
+          ) : null}
           {props.selectable ? <WaveformSelection /> : null}
           {props.selectable ? <WaveformAim /> : null}
           {variant === "playhead" ? (
