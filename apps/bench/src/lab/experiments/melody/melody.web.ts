@@ -21,7 +21,8 @@ const OPEN_FRAMES = 60;
 export function mountMelodyElements(into: Element, sequence: Sequence) {
   const { max = 127, min = 0 } = sequence.spec.range ?? {};
   const roll = document.createElement("audio-ui-piano-roll");
-  roll.className = "rounded-none border-0";
+  roll.className = "h-full rounded-none border-0";
+  roll.setAttribute("velocity", "");
   roll.setAttribute(
     "grid-lines",
     JSON.stringify({
@@ -32,7 +33,7 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
   );
   // The scroller around the roll, as in the React bench.
   const frame = document.createElement("div");
-  frame.className = "w-[32rem] h-52 overflow-y-auto rounded-lg border";
+  frame.className = "h-full w-full overflow-hidden";
   frame.append(roll);
   into.append(frame);
   // Opens on the notes, as the React roll does.
@@ -41,10 +42,13 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
   let waited = 0;
   let frameId = 0;
   const open = () => {
-    if (frame.scrollHeight > frame.clientHeight) {
-      frame.scrollTop = rows.scrollToShow(
+    const scroller =
+      frame.querySelector<HTMLElement>('[data-slot="piano-roll-scroller"]') ??
+      frame;
+    if (scroller.scrollHeight > scroller.clientHeight) {
+      scroller.scrollTop = rows.scrollToShow(
         sequence.get().map((item) => Number(item.lane)),
-        frame.clientHeight
+        scroller.clientHeight
       );
     } else if (waited < OPEN_FRAMES) {
       waited += 1;

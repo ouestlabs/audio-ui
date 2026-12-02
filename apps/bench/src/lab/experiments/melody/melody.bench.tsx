@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   PianoRoll,
   PianoRollGrid,
   PianoRollKeys,
   PianoRollStrip,
+  PianoRollVelocity,
+  PianoRollVelocityScale,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll/react";
 import { Timeline } from "@/components/audio-ui/timeline/react/styled";
 import { getAgent } from "@/lab/agent/bridge";
 import { MELODY, PHRASE } from "@/lab/experiments/melody/melody.model";
 import { Mounted } from "@/lab/experiments/mounted";
-import { Result } from "@/lab/experiments/result";
 import type { BenchProps } from "@/lab/types";
 import { createTimeAxis } from "@/models/axis";
 import { createPitchAxis } from "@/models/plane";
@@ -45,35 +46,47 @@ function Views({ sequence }: { sequence: Sequence }) {
   );
   const { frame: across } = zoom;
   const { scroller } = rows;
-  // One element is both: the room the time axis spreads across, and what scrolls the rows.
+  // The frame is the room the time axis spreads across; the roll's viewport scrolls the rows, so the velocity lane stays under them.
   const frame = useCallback(
     (element: HTMLDivElement | null) => {
       across.current = element;
+    },
+    [across]
+  );
+  const viewport = useCallback(
+    (element: HTMLDivElement | null) => {
       scroller.current = element;
     },
-    [across, scroller]
+    [scroller]
   );
   return (
     <div
-      className="h-52 w-[32rem] overflow-y-auto rounded-lg border"
+      className="h-full w-full overflow-hidden"
       data-agent-hidden
       ref={frame}
     >
       <Timeline
+        className="h-full"
         {...timeline}
         {...zoom.timeline}
         snapStep={axis.snapStep(MELODY.step)}
       >
-        <PianoRoll
-          {...pianoRoll}
-          className="rounded-none border-0"
-          style={{ minHeight: rows.state.height }}
-        >
-          <PianoRollViewport className="overflow-y-hidden">
+        <PianoRoll {...pianoRoll} className="h-full rounded-none border-0">
+          <PianoRollViewport ref={viewport}>
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
               <PianoRollGrid
                 accentStep={BEATS_PER_BAR}
                 aria-label="Notes"
+                gridStep={zoom.state.grid}
+              />
+            </PianoRollStrip>
+            <PianoRollStrip
+              className="border-t"
+              lead={<PianoRollVelocityScale />}
+              sticky="bottom"
+            >
+              <PianoRollVelocity
+                accentStep={BEATS_PER_BAR}
                 gridStep={zoom.state.grid}
               />
             </PianoRollStrip>
@@ -102,7 +115,7 @@ function WebViews({ sequence }: { sequence: Sequence }) {
       remove?.();
     };
   }, [sequence]);
-  return <div ref={into} />;
+  return <div className="h-full" ref={into} />;
 }
 
 /**
@@ -115,18 +128,12 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
     () => createSequence(MELODY, { confirm, items: PHRASE }),
     [confirm]
   );
-  const [told, setTold] = useState(String(PHRASE.length));
 
   useEffect(() => {
     const stops = [
       getAgent().register(sequence),
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
-      }),
-      sequence.subscribe((change) => {
-        if (change.type === "commit") {
-          setTold(`${sequence.get().length}, by ${change.source}`);
-        }
       }),
     ];
     return () => {
@@ -149,19 +156,14 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
   let views = <Views sequence={sequence} />;
   if (settings.offscreen) {
     views = (
-      <p className="text-muted-foreground text-sm">
+      <p className="p-6 text-muted-foreground text-sm">
         No view: the melody is still there for the agent.
       </p>
     );
   } else if (settings.vue) {
-    views = <Mounted mount={mountVue} />;
+    views = <Mounted className="h-full [&>div]:h-full" mount={mountVue} />;
   } else if (settings.web) {
     views = <WebViews sequence={sequence} />;
   }
-  return (
-    <div className="flex flex-col items-center gap-10">
-      {views}
-      <Result label="Notes" value={told} />
-    </div>
-  );
+  return <div className="h-full w-full">{views}</div>;
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { melody } from "@/lab/experiments/melody";
 import { MelodyBench } from "@/lab/experiments/melody/melody.bench";
@@ -61,7 +61,7 @@ describe("Melody, as an agent sees it", () => {
         .snapshot()
         .filter((each) => each.offPage !== true)
         .map((each) => each.label)
-    ).toStrictEqual(["Melody", "Notes"]);
+    ).toStrictEqual(["Melody"]);
     expect(entry()?.items as unknown).toStrictEqual([
       { id: "a", lane: "E4", length: "1/2", start: "1.1.1", velocity: 0.8 },
       { id: "b", lane: "G4", length: "1/4", start: "2.1.1", velocity: 0.6 },
@@ -117,7 +117,6 @@ describe("Melody, as an agent sees it", () => {
     ]);
     view.again({});
     expect(notes()).toBe(3);
-    expect(screen.getByDisplayValue("3, by agent")).toBeTruthy();
   });
 });
 

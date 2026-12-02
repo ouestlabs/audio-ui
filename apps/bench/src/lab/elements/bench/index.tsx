@@ -34,6 +34,31 @@ export function BenchView() {
     [log, settings.cancel]
   );
 
+  const bench = (
+    <Suspense>
+      <Bench
+        confirm={settings.confirm ? meta.experiment.confirm : undefined}
+        onChange={onChange}
+        settings={settings}
+      />
+    </Suspense>
+  );
+  const guarded = {
+    "data-agent-secret": settings.secret ? "" : undefined,
+    dir: settings.rtl ? ("rtl" as const) : ("ltr" as const),
+  };
+
+  if (meta.experiment.fill) {
+    return (
+      <main aria-label="Bench" className="relative h-full" ref={main}>
+        <div className="h-full" {...guarded}>
+          {bench}
+        </div>
+        <Approval />
+      </main>
+    );
+  }
+
   return (
     <main aria-label="Bench" className="relative h-full" ref={main}>
       <div className="h-full overflow-auto">
@@ -41,20 +66,11 @@ export function BenchView() {
           <div className="m-auto">
             <div
               className="outline-offset-4 data-sized:outline-1 data-sized:outline-border data-sized:outline-dashed"
-              data-agent-secret={settings.secret ? "" : undefined}
               data-sized={width === null ? undefined : ""}
-              dir={settings.rtl ? "rtl" : "ltr"}
               style={width === null ? undefined : { width }}
+              {...guarded}
             >
-              <Suspense>
-                <Bench
-                  confirm={
-                    settings.confirm ? meta.experiment.confirm : undefined
-                  }
-                  onChange={onChange}
-                  settings={settings}
-                />
-              </Suspense>
+              {bench}
             </div>
           </div>
         </div>

@@ -260,6 +260,8 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-note-end": NOTE_HANDLE,
   "piano-roll-marquee": "border border-primary bg-primary/15 z-10",
   "piano-roll-selection-span": "bg-primary/10",
+  "piano-roll-velocity-resize-handle":
+    "absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-within:bg-ring/50 data-resizing:bg-primary/30",
   "piano-roll-velocity-lane":
     "bg-background touch-none select-none data-[mode=draw]:cursor-crosshair",
   "piano-roll-velocity":
@@ -684,7 +686,7 @@ function PianoRollVelocity({
         aria-label={
           level === "chance" ? "Chance lane height" : "Velocity lane height"
         }
-        className="absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-within:bg-ring/50 data-resizing:bg-primary/30"
+        className={pianoRollParts["piano-roll-velocity-resize-handle"]}
         level={level}
       />
       <PianoRollSelectionSpan />

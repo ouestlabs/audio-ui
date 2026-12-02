@@ -12,6 +12,7 @@ export const melody: Experiment = {
   browserNotes: [],
   code: melodyCode,
   confirm: "Edits the melody",
+  fill: true,
   controls: [
     {
       description: "The roll leaves the page; the sequence stays.",

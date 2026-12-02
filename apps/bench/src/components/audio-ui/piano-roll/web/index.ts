@@ -46,6 +46,8 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-note-end": NOTE_HANDLE,
   "piano-roll-marquee": "border border-primary bg-primary/15 z-10",
   "piano-roll-selection-span": "bg-primary/10",
+  "piano-roll-velocity-resize-handle":
+    "absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-within:bg-ring/50 data-resizing:bg-primary/30",
   "piano-roll-velocity-lane":
     "bg-background touch-none select-none data-[mode=draw]:cursor-crosshair",
   "piano-roll-velocity":
@@ -53,6 +55,9 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-stretch-start": STRETCH_HANDLE,
   "piano-roll-stretch-end": STRETCH_HANDLE,
 });
+
+/** How tall the velocity lane starts, how far a key moves it, and its bounds, in px. */
+const VELOCITY_HEIGHT = { default: 56, keyStep: 8, max: 240, min: 32 };
 
 /** The room a row takes, as the React roll's default size gives it. */
 const ROW_ROOM = "min-h-[calc(var(--piano-roll-rows)*0.75rem)]";
@@ -172,7 +177,58 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
   lanes.append(grid);
   const strip = piece("div", "flex min-w-full flex-1", "piano-roll-strip");
   strip.append(column, lanes);
-  el.append(strip);
+  // The rows scroll here, so the velocity strip under them stays in view.
+  const scroller = piece(
+    "div",
+    "relative flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-none [&::-webkit-scrollbar]:hidden",
+    "piano-roll-scroller"
+  );
+  scroller.append(strip);
+  el.append(scroller);
+  if (el.hasAttribute("velocity")) {
+    composeVelocity(el, scroller, lines ? JSON.parse(lines) : undefined);
+  }
+}
+
+/** The strip under the grid, made when the roll has `velocity`: the velocity lane, which draws its own handle and a bar for each note. */
+function composeVelocity(
+  el: HTMLElement,
+  scroller: HTMLElement,
+  lines?: { accent?: number; length: number; step: number }
+) {
+  const lane = piece(
+    "audio-ui-piano-roll-velocity-lane",
+    pianoRollParts["piano-roll-velocity-lane"],
+    "piano-roll-velocity-lane"
+  );
+  lane.setAttribute("level", "velocity");
+  lane.setAttribute("height", String(VELOCITY_HEIGHT.default));
+  lane.setAttribute("min-height", String(VELOCITY_HEIGHT.min));
+  lane.setAttribute("max-height", String(VELOCITY_HEIGHT.max));
+  lane.setAttribute("step", String(VELOCITY_HEIGHT.keyStep));
+  lane.setAttribute("large-step", String(VELOCITY_HEIGHT.keyStep * 4));
+  if (lines) {
+    gridLines(lane, lines);
+  }
+  // The handle asks the roll for a height; the lane is given it.
+  el.addEventListener("laneheightchange", (event) => {
+    const { detail } = event as CustomEvent<{ value?: number }>;
+    if (!event.defaultPrevented) {
+      lane.setAttribute(
+        "height",
+        String(detail.value ?? VELOCITY_HEIGHT.default)
+      );
+    }
+  });
+  const lanes = piece("div", "flex flex-1 flex-col");
+  lanes.append(lane);
+  const strip = piece(
+    "div",
+    "sticky bottom-0 z-30 mt-auto flex min-w-full border-t",
+    "piano-roll-strip"
+  );
+  strip.append(piece("div", KEYS_COLUMN), lanes);
+  scroller.append(strip);
 }
 
 /** Makes, or takes away, the children of `parent` named `tag` so there is one for each key, in the order they came. */

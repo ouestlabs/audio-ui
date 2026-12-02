@@ -50,6 +50,8 @@ export interface Experiment {
   confirm: string;
   controls: Control[];
   examples: Example[];
+  /** Whether the component takes the whole bench, with no padding around it, as an editor does. */
+  fill?: boolean;
   id: string;
   name: string;
   /** What the experiment's tests verify. */

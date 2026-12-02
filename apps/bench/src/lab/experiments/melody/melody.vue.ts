@@ -20,14 +20,14 @@ const OPEN_FRAMES = 60;
 export function mountMelodyVue(into: Element, sequence: Sequence) {
   const { max = 127, min = 0 } = sequence.spec.range ?? {};
   const frame = document.createElement("div");
-  frame.className = "w-[32rem] h-52 overflow-y-auto rounded-lg border";
+  frame.className = "h-full w-full overflow-hidden";
   into.append(frame);
   const app = createApp(
     defineComponent(() => {
       const props = useSequence(sequence);
       return () =>
         h(PianoRoll, {
-          class: "rounded-none border-0",
+          class: "h-full rounded-none border-0",
           gridLines: {
             accent: BEATS_PER_BAR,
             length: sequence.spec.length,
@@ -35,6 +35,7 @@ export function mountMelodyVue(into: Element, sequence: Sequence) {
           },
           ...props.value.pianoRoll,
           snapStep: Math.max(sequence.spec.step, GRID_STEP),
+          velocity: true,
         });
     })
   );
@@ -44,10 +45,13 @@ export function mountMelodyVue(into: Element, sequence: Sequence) {
   let waited = 0;
   let frameId = 0;
   const open = () => {
-    if (frame.scrollHeight > frame.clientHeight) {
-      frame.scrollTop = rows.scrollToShow(
+    const scroller =
+      frame.querySelector<HTMLElement>('[data-slot="piano-roll-scroller"]') ??
+      frame;
+    if (scroller.scrollHeight > scroller.clientHeight) {
+      scroller.scrollTop = rows.scrollToShow(
         sequence.get().map((item) => Number(item.lane)),
-        frame.clientHeight
+        scroller.clientHeight
       );
     } else if (waited < OPEN_FRAMES) {
       waited += 1;

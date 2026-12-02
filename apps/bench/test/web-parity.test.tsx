@@ -79,14 +79,15 @@ function differences(react: Anatomy, web: Anatomy) {
  * only get shorter: a part that appears on both sides must come off it, and a
  * new difference fails. `number-input-hidden-input` is ui-sdk's own React
  * artifact, and the roll's `timeline` and its viewport are React's
- * wrappers around a timeline the custom roll does not use.
+ * wrappers around a timeline the custom roll does not use: its own scroller
+ * stands in. The velocity scale is React's alone for now.
  */
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Arrangement: { onlyReact: [], onlyWeb: [] },
   Automation: { onlyReact: [], onlyWeb: [] },
   Melody: {
-    onlyReact: ["timeline", "timeline-viewport"],
-    onlyWeb: [],
+    onlyReact: ["piano-roll-velocity-scale", "timeline", "timeline-viewport"],
+    onlyWeb: ["piano-roll-scroller"],
   },
   Parameter: { onlyReact: [], onlyWeb: [] },
   Sequence: { onlyReact: [], onlyWeb: [] },
