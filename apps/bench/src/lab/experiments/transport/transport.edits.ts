@@ -4,12 +4,35 @@ import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
 /** A time as a script has it: to the microsecond, finer than a sample. */
 const time = (seconds: number) => Number(seconds.toFixed(6));
 
+/** What joins two sides of a cut without a click, in seconds. */
+const SPLICE = 0.01;
+
+/** A stretch moved, put in or over what is there, or a copy of it. */
+function moveOf(
+  { copy, over, to: landing }: Extract<WaveformEdit, { type: "move" }>,
+  at: number,
+  length: number
+) {
+  const to = time(landing);
+  if (over) {
+    return copy
+      ? `.copy({ at: ${at}, d: ${length} }).paste(${to}).remove({ at: ${time(to + length)}, d: ${length} })`
+      : `.move({ at: ${at}, d: ${length}, to: ${to}, xfade: ${SPLICE} })`;
+  }
+  return copy
+    ? `.copy({ at: ${at}, d: ${length} }).paste(${to}, ${SPLICE})`
+    : `.cut({ at: ${at}, d: ${length}, xfade: ${SPLICE} }).paste(${to}, ${SPLICE})`;
+}
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: WaveformEdit) {
   const at = time(edit.range[0]);
   const length = time(edit.range[1] - edit.range[0]);
   if (edit.type === "gain") {
     return `.gain(${edit.db}, { at: ${at}, d: ${length} })`;
+  }
+  if (edit.type === "move") {
+    return moveOf(edit, at, length);
   }
   return edit.type === "crossfade"
     ? `.crossfade({ at: ${at}, d: ${length} })`

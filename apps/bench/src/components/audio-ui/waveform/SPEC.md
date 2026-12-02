@@ -89,7 +89,14 @@ tested without a browser.
   - An agent has `fade(edge, duration, curve)`, `crossfade(edge, duration)`, `gain(db)` and `setFadeCurve(curve)` on the selection, and reads `edit` and `fadeCurve`.
   - The waveform keeps no history: the app has the edits. The transport's page writes them into audio.js's script, and undoes them with ui-sdk's `createUndoStack`.
   - Not yet: an edit of several ranges at once (the active one alone is), and the sound heard while its level is dragged.
-- Dragging a selection moves its audio, as selected text is dragged (shuffle); with Ctrl a slip, with Alt a copy.
+- The selection, dragged (done), with `editable`: it carries its audio, as selected text is carried.
+  - From anywhere in it but its edges and its handles; only clicked, it gives way to the caret, and Shift sums as before. `data-grab` on the control says what a press would carry, `move` or `copy`.
+  - It goes in where it lands, the rest closing up where it was and making room where it goes. With `mod` it goes over what is there, with silence where it was; with Alt a copy goes; with both a copy goes over. The keys are read as it is dragged, the pointer still too.
+  - It lands back where it was first, else at a cue within reach, which is lit: put in, it goes in at the cue; over what is there, its start goes onto it, else its end.
+  - It is drawn where it lands, the sound in pieces around it, with its way and its time in words, and is selected there once let go, the caret at its start. Past the end, the sound is longer, and the selection is whole once its samples come. Escape puts it back.
+  - From the keys, `move` is a native range input over the selection: the arrows draw the move, Space takes the next way, Enter asks it, Escape drops it.
+  - `onEdit` says `{ type: "move", to, copy, over }` with its `range` and its `track`: `to` is where its start is once it is moved. An agent has `move(to, { copy, over })`.
+  - Not yet: into another track, or a new one under the last; the window scrolling under a drag at its edge.
 - The gain line and its points; cues, shown while Ctrl is held.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 

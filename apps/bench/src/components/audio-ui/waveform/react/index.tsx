@@ -35,6 +35,8 @@ const parts = quietInputs(
     "fade-out-input": "input",
     gain: "div",
     "gain-input": "input",
+    move: "div",
+    "move-input": "input",
     measure: "div",
     others: "div",
     gaps: "div",
@@ -220,12 +222,13 @@ const editParts = {
   "fade-in": [parts.FadeIn, parts.FadeInInput],
   "fade-out": [parts.FadeOut, parts.FadeOutInput],
   gain: [parts.Gain, parts.GainInput],
+  move: [parts.Move, parts.MoveInput],
 } as const;
 
 type EditHandleProps = Omit<ComponentProps<typeof parts.Gain>, "children"> &
   Naming & {
     children?: ReactNode;
-    /** What it does to the selection: fades it at a corner, or sets its level. */
+    /** What it does to the selection: fades it at a corner, sets its level, or moves it from the keys, as a drag of it does. */
     edit: WaveformEditHandle;
     /** Returns how the edit being made is announced, or what is there with none. */
     getAriaValueText?: DescribeEdit;

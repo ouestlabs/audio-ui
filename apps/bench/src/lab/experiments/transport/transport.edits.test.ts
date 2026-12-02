@@ -50,3 +50,24 @@ it("takes an edit back and makes it again", () => {
   edits.undo();
   expect(seen).toStrictEqual([1, 2, 1, 2, 1, 0]);
 });
+
+it("writes a move as what audio.js has for it", () => {
+  const move = (way: { copy: boolean; over: boolean }) =>
+    edited(
+      "",
+      [{ ...way, range: [1, 1.5], to: 3, track: null, type: "move" }],
+      null
+    );
+  expect(move({ copy: false, over: false })).toBe(
+    ".cut({ at: 1, d: 0.5, xfade: 0.01 }).paste(3, 0.01)"
+  );
+  expect(move({ copy: false, over: true })).toBe(
+    ".move({ at: 1, d: 0.5, to: 3, xfade: 0.01 })"
+  );
+  expect(move({ copy: true, over: false })).toBe(
+    ".copy({ at: 1, d: 0.5 }).paste(3, 0.01)"
+  );
+  expect(move({ copy: true, over: true })).toBe(
+    ".copy({ at: 1, d: 0.5 }).paste(3).remove({ at: 3.5, d: 0.5 })"
+  );
+});

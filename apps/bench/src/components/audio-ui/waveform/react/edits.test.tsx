@@ -69,3 +69,34 @@ it("asks an edit from its handle, leaves the caret, and draws it until the new s
   rerender(view(SECOND));
   expect(waiting()).toBeNull();
 });
+
+it("holds what was moved past the end once the longer sound comes", async () => {
+  const view = (channels: readonly Float32Array[], duration: number) => (
+    <Waveform
+      aria-label="Song"
+      channels={channels}
+      defaultSelection={SELECTED}
+      duration={duration}
+      editable
+      selectable
+    />
+  );
+  const { rerender } = render(view(FIRST, 10));
+  await act(frame);
+  const agent = createAgent();
+  await act(async () => {
+    await agent.act({
+      steps: [{ action: "move", args: [9, { over: true }], ref: "Song" }],
+    });
+  });
+  const selected = () =>
+    (
+      agent.snapshot().find(({ label }) => label === "Song") as {
+        selection?: unknown;
+      }
+    ).selection;
+  expect(selected()).toEqual([9, 10]);
+  rerender(view(SECOND, 11));
+  await act(frame);
+  expect(selected()).toEqual([9, 11]);
+});

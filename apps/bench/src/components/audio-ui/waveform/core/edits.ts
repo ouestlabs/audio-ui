@@ -31,8 +31,24 @@ export const CURVE_WORDS: Record<WaveformFadeCurve, string> = {
 /** Which end of the selection a fade is at: `"in"` at its start, `"out"` at its end. */
 export type WaveformFadeEdge = "in" | "out";
 
-/** A handle an edit is made from. */
-export type WaveformEditHandle = "fade-in" | "fade-out" | "gain";
+/** A handle an edit is made from: the selection itself for `"move"`. */
+export type WaveformEditHandle = "fade-in" | "fade-out" | "gain" | "move";
+
+/** How what is selected goes elsewhere: itself or a copy of it, put in or over what is there. */
+export interface WaveformMoveWay {
+  /** It stays where it was too. */
+  copy: boolean;
+  /** It goes over what is there, with silence where it was; else it is put in, and the rest makes room. */
+  over: boolean;
+}
+
+/** The ways of moving, in the order a key goes through them. */
+export const MOVE_WAYS: readonly [WaveformMoveWay, ...WaveformMoveWay[]] = [
+  { copy: false, over: false },
+  { copy: false, over: true },
+  { copy: true, over: false },
+  { copy: true, over: true },
+];
 
 /** An edit asked of the engine, in `duration` units: the waveform draws it, and changes no audio. */
 export type WaveformEdit = {
@@ -46,6 +62,8 @@ export type WaveformEdit = {
   | { edge: WaveformFadeEdge; type: "crossfade" }
   /** The level, up or down, in decibels. */
   | { db: number; type: "gain" }
+  /** The stretch goes elsewhere: `to` is where its start is, once it is moved. */
+  | (WaveformMoveWay & { to: number; type: "move" })
 );
 
 /** The levels a gain goes between, in decibels, and its step. */
@@ -100,18 +118,98 @@ export function fadeHandleAt(
   edit: WaveformEdit | null,
   edge: WaveformFadeEdge
 ) {
-  if (!edit || edit.type === "gain" || edit.edge !== edge) {
+  if (!(edit && "edge" in edit) || edit.edge !== edge) {
     return null;
   }
   const [start, end] = edit.range;
   return (edit.type === "fade") === (edge === "in") ? end : start;
 }
 
-/** Where what is selected is once `edit` is made: what a crossfade took before it, it goes back by. */
+export const nextWay = ({ copy, over }: WaveformMoveWay) =>
+  MOVE_WAYS[
+    (MOVE_WAYS.findIndex((way) => way.copy === copy && way.over === over) + 1) %
+      MOVE_WAYS.length
+  ] ?? MOVE_WAYS[0];
+
+/** How far the start of a stretch can go: put in with nothing left behind, it stays inside what is left. */
+const mostMoved = (
+  [start, end]: Stretch,
+  duration: number,
+  { copy, over }: WaveformMoveWay
+) => (copy || over ? duration : duration - (end - start));
+
+/** What a stretch taken to `to` asks; `null` where it was. */
+export function movedTo(
+  range: Stretch,
+  to: number,
+  duration: number,
+  { copy, over }: WaveformMoveWay,
+  track: string | null
+): WaveformEdit | null {
+  const most = mostMoved(range, duration, { copy, over });
+  const at = Math.min(Math.max(to, 0), most);
+  return Math.abs(at - range[0]) < 1e-9
+    ? null
+    : { copy, over, range, to: at, track, type: "move" };
+}
+
+/**
+ * Where a stretch dragged to `raw` lands: back where it was, else where a cue
+ * takes it, within reach. Put in, it goes in at the cue; over what is there,
+ * its start goes onto the cue, else its end. Gives the cue that took it too.
+ */
+export function landedMove(
+  range: Stretch,
+  raw: number,
+  way: WaveformMoveWay,
+  {
+    cues,
+    duration,
+    within,
+  }: { cues: readonly number[]; duration: number; within: number }
+): { cue: number | null; to: number } {
+  const [start, end] = range;
+  const length = end - start;
+  const most = mostMoved(range, duration, way);
+  const at = Math.min(Math.max(raw, 0), most);
+  if (Math.abs(at - start) <= within) {
+    return { cue: null, to: start };
+  }
+  // What goes takes the cues inside it along.
+  const places = [0, ...cues, duration].filter(
+    (cue) => way.copy || cue <= start || cue >= end
+  );
+  const nearest = (toOf: (cue: number) => number) => {
+    let found: { cue: number | null; to: number } | null = null;
+    let least = within;
+    for (const cue of places) {
+      const to = toOf(cue);
+      const away = Math.abs(to - at);
+      if (away <= least && to >= 0 && to <= most) {
+        found = { cue, to };
+        least = away;
+      }
+    }
+    return found;
+  };
+  const byStart = nearest((cue) =>
+    // What is after it comes sooner by as much as was taken.
+    way.copy || way.over || cue <= start ? cue : cue - length
+  );
+  return (
+    byStart ??
+    (way.over ? nearest((cue) => cue - length) : null) ?? { cue: null, to: at }
+  );
+}
+
+/** Where what is selected is once `edit` is made: where it was moved, or back by what a crossfade took before it. */
 export function selectedAfter(
   [start, end]: Stretch,
   edit: WaveformEdit | null
 ): Stretch {
+  if (edit?.type === "move") {
+    return [edit.to, edit.to + end - start];
+  }
   if (edit?.type !== "crossfade" || edit.edge === "out") {
     return [start, end];
   }
@@ -119,8 +217,28 @@ export function selectedAfter(
   return [start - length, end - length];
 }
 
+/** Where a time is once its stretch is moved: with it, or with what made room for it. */
+function timeMoved(
+  time: number,
+  { copy, over, range, to }: Extract<WaveformEdit, { type: "move" }>
+) {
+  const [start, end] = range;
+  if (time >= start && time <= end) {
+    return time - start + to;
+  }
+  if (over) {
+    return time;
+  }
+  const length = end - start;
+  const left = copy || time < start ? time : time - length;
+  return left >= to ? left + length : left;
+}
+
 /** Where a time of the sound is once `edit` is made: what a crossfade took is at its seam, and what is after it comes sooner. */
 export function timeAfter(time: number, edit: WaveformEdit | null) {
+  if (edit?.type === "move") {
+    return timeMoved(time, edit);
+  }
   if (edit?.type !== "crossfade") {
     return time;
   }
@@ -156,6 +274,62 @@ const ramp = (
   }));
 };
 
+/** The pieces with `[start, end]` of the picture left free. */
+const carved = (pieces: readonly WaveformPiece[], [start, end]: Stretch) =>
+  pieces.flatMap((piece) => {
+    const { from, to } = piece;
+    const shift = from[0] - to;
+    const last = to + from[1] - from[0];
+    return [
+      { ...piece, from: [from[0], Math.min(last, start) + shift] as const },
+      {
+        ...piece,
+        from: [Math.max(to, end) + shift, from[1]] as const,
+        to: Math.max(to, end),
+      },
+    ];
+  });
+
+/** The sound with a stretch of it moved. */
+function piecesMoved(
+  { copy, over, range, to }: Extract<WaveformEdit, { type: "move" }>,
+  duration: number
+): WaveformPiece[] {
+  const [start, end] = range;
+  const length = end - start;
+  if (over) {
+    const whole = { from: [0, duration] as const, gain: 1, to: 0 };
+    const under = copy
+      ? [whole]
+      : [
+          ...carved([whole], range),
+          // Silence where it was.
+          { from: range, gain: 0, to: start },
+        ];
+    return [...carved(under, [to, to + length]), { from: range, gain: 1, to }];
+  }
+  const before: Stretch[] =
+    copy || to <= start
+      ? [[0, to]]
+      : [
+          [0, start],
+          [end, to + length],
+        ];
+  const after: Stretch[] =
+    copy || to > start
+      ? [[copy ? to : to + length, duration]]
+      : [
+          [to, start],
+          [end, duration],
+        ];
+  let at = 0;
+  return [...before, range, ...after].map((from) => {
+    const piece = { from, gain: 1, to: at };
+    at += from[1] - from[0];
+    return piece;
+  });
+}
+
 /** The sound with `edit` made, as pieces of the one it is made of: what is drawn until the engine's comes. */
 export function piecesOf(
   edit: WaveformEdit,
@@ -168,6 +342,9 @@ export function piecesOf(
     if (edit.type === "gain") {
       const gain = 10 ** (edit.db / 20);
       return [before, { from: edit.range, gain, to: start }, after];
+    }
+    if (edit.type === "move") {
+      return piecesMoved(edit, duration);
     }
     if (edit.type === "fade") {
       const gainAt = (share: number) =>
@@ -196,7 +373,7 @@ export interface WaveformRamp {
 /** How many segments a ramp's line has. */
 const LINE_STEPS = 32;
 
-/** The lines drawn over `edit` while it is made: a fade's curve, both of a crossfade's, a gain's level. */
+/** The lines drawn over `edit` while it is made: a fade's curve, both of a crossfade's, a gain's level; none for a move. */
 export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
   const line = (range: Stretch, gainAt: (share: number) => number) => ({
     gains: Array.from({ length: LINE_STEPS + 1 }, (_, index) =>
@@ -204,6 +381,9 @@ export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
     ),
     range,
   });
+  if (edit.type === "move") {
+    return [];
+  }
   if (edit.type === "gain") {
     const gain = 10 ** (edit.db / 20);
     return [line(edit.range, () => gain)];
@@ -243,13 +423,24 @@ export function curvePath(
 
 export const formatGain = (db: number) => `${db > 0 ? "+" : ""}${db} dB`;
 
-/** What an edit is, in words; `seconds` writes a length. */
+/** A way of moving, in words. */
+export function describeWay({ copy, over }: WaveformMoveWay) {
+  if (copy) {
+    return over ? "Overwrite with a copy" : "Insert a copy";
+  }
+  return over ? "Overwrite" : "Insert";
+}
+
+/** What an edit is, in words; `seconds` writes a length, or a time. */
 export function describeEdit(
   edit: WaveformEdit,
   seconds: (length: number) => string
 ) {
   if (edit.type === "gain") {
     return formatGain(edit.db);
+  }
+  if (edit.type === "move") {
+    return `${describeWay(edit)} at ${seconds(edit.to)}`;
   }
   const length = seconds(edit.range[1] - edit.range[0]);
   return edit.type === "crossfade"
@@ -258,10 +449,15 @@ export function describeEdit(
 }
 
 /** What a handle does, in words, before it is dragged. */
-export const describeHandle = (
+export function describeHandle(
   handle: WaveformEditHandle,
-  curve: WaveformFadeCurve
-) =>
-  handle === "gain"
-    ? "Level"
+  curve: WaveformFadeCurve,
+  way: WaveformMoveWay
+) {
+  if (handle === "gain") {
+    return "Level";
+  }
+  return handle === "move"
+    ? describeWay(way)
     : `Fade ${handle === "fade-in" ? "in" : "out"}, ${CURVE_WORDS[curve]}`;
+}

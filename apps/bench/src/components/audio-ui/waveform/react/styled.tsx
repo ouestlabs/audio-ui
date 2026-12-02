@@ -31,7 +31,7 @@ export const waveformParts = Object.freeze({
   waveform:
     "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed has-data-[slot=waveform-level-ruler]:grid has-data-[slot=waveform-level-ruler]:grid-cols-[minmax(0,1fr)_auto]",
   "waveform-control":
-    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text",
+    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
@@ -60,6 +60,9 @@ export const waveformParts = Object.freeze({
   "waveform-fade-out": `${FADE} -ml-0.5`,
   "waveform-gain":
     "top-0 z-10 hidden h-3 w-9 -translate-x-1/2 cursor-ns-resize rounded-full @min-[4.5rem]:not-[[hidden]]:block has-focus-visible:ring-3 has-focus-visible:ring-ring/50 before:absolute before:inset-x-2 before:top-1 before:h-1 before:rounded-full before:bg-primary/60 before:ring-1 before:ring-background hover:before:bg-primary data-editing:before:bg-primary pointer-coarse:h-6",
+  // Over the selection, for the focus: the pointer carries it from anywhere in it.
+  "waveform-move":
+    "has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50",
   // Its own spans: what a handle does, under it, and the ramps of the edit being made.
   "waveform-edit":
     "z-10 text-foreground [&>[data-slot=waveform-edit-label]]:top-5 [&>[data-slot=waveform-edit-label]]:whitespace-nowrap [&>[data-slot=waveform-edit-label]]:rounded-sm [&>[data-slot=waveform-edit-label]]:bg-foreground [&>[data-slot=waveform-edit-label]]:px-1 [&>[data-slot=waveform-edit-label]]:py-0.5 [&>[data-slot=waveform-edit-label]]:font-medium [&>[data-slot=waveform-edit-label]]:text-[0.625rem] [&>[data-slot=waveform-edit-label]]:text-background [&>[data-slot=waveform-edit-label]]:leading-none [&>[data-slot=waveform-edit-label]]:tabular-nums [&>[data-handle=fade-out]]:-translate-x-full [&>[data-handle=gain]]:-translate-x-1/2",
@@ -160,6 +163,11 @@ function WaveformSelection({ editable }: { editable?: boolean }) {
       />
       {editable ? (
         <>
+          <WaveformPrimitive.EditHandle
+            aria-label="Move"
+            className={waveformParts["waveform-move"]}
+            edit="move"
+          />
           <WaveformPrimitive.EditHandle
             aria-label="Fade in"
             className={waveformParts["waveform-fade-in"]}

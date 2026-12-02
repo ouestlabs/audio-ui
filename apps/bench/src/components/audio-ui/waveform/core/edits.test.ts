@@ -6,7 +6,11 @@ import {
   fadedTo,
   fadeHandleAt,
   gainOf,
+  landedMove,
+  MOVE_WAYS,
+  movedTo,
   nextCurve,
+  nextWay,
   piecesOf,
   rampsOf,
   selectedAfter,
@@ -132,5 +136,118 @@ describe("an edit in words", () => {
       gainOf(1.26),
       gainOf(-0.01),
     ]).toStrictEqual([12, -24, 1.3, 0]);
+  });
+});
+
+describe("a stretch moved", () => {
+  const [insert, over, copy, copyOver] = MOVE_WAYS as [
+    (typeof MOVE_WAYS)[0],
+    (typeof MOVE_WAYS)[0],
+    (typeof MOVE_WAYS)[0],
+    (typeof MOVE_WAYS)[0],
+  ];
+  const move = (time: number, way = insert) =>
+    movedTo(held, time, 100, way, null) as WaveformEdit;
+  /** What is drawn, as `from start to end at`. */
+  const drawn = (edit: WaveformEdit) =>
+    piecesOf(edit, 100).map(
+      ({ from, gain, to: at }) =>
+        `${from[0]}-${from[1]} at ${at}${gain === 0 ? " silent" : ""}`
+    );
+
+  it("put in, closes up where it was and makes room where it goes", () => {
+    expect(drawn(move(5))).toEqual([
+      "0-5 at 0",
+      "20-40 at 5",
+      "5-20 at 25",
+      "40-100 at 40",
+    ]);
+    expect(drawn(move(50))).toEqual([
+      "0-20 at 0",
+      "40-70 at 20",
+      "20-40 at 50",
+      "70-100 at 70",
+    ]);
+  });
+
+  it("over what is there, leaves silence where it was, and shows what it does not cover", () => {
+    expect(drawn(move(50, over))).toEqual([
+      "0-20 at 0",
+      "40-50 at 40",
+      "70-100 at 70",
+      "20-40 at 20 silent",
+      "20-40 at 50",
+    ]);
+    expect(drawn(move(30, over))).toEqual([
+      "0-20 at 0",
+      "50-100 at 50",
+      "20-30 at 20 silent",
+      "20-40 at 30",
+    ]);
+  });
+
+  it("as a copy, stays where it was", () => {
+    expect(drawn(move(50, copy))).toEqual([
+      "0-50 at 0",
+      "20-40 at 50",
+      "50-100 at 70",
+    ]);
+    expect(drawn(move(90, copyOver))).toEqual(["0-90 at 0", "20-40 at 90"]);
+  });
+
+  it("goes no further than the sound has room for", () => {
+    expect(move(95)).toMatchObject({ to: 80 });
+    expect(move(95, copy)).toMatchObject({ to: 95 });
+    expect(move(-5)).toMatchObject({ to: 0 });
+    expect(movedTo(held, 20, 100, copy, null)).toBeNull();
+  });
+
+  it("takes the selection with it, and a time with its sound", () => {
+    expect(selectedAfter(held, move(50))).toEqual([50, 70]);
+    const times = [10, 20, 50, 90];
+    const went = (edit: WaveformEdit) =>
+      times.map((time) => timeAfter(time, edit));
+    expect(went(move(50))).toEqual([10, 50, 30, 90]);
+    expect(went(move(5))).toEqual([30, 5, 50, 90]);
+    expect(went(move(50, copy))).toEqual([10, 50, 70, 110]);
+    expect(went(move(50, over))).toEqual([10, 50, 50, 90]);
+  });
+
+  it("lands where it was, on a cue by what it is put in at, and by its end over what is there", () => {
+    const land = (raw: number, way = insert) =>
+      landedMove(held, raw, way, {
+        cues: [10, 30, 60],
+        duration: 100,
+        within: 2,
+      });
+    expect(land(21)).toEqual({ cue: null, to: 20 });
+    expect(land(11)).toEqual({ cue: 10, to: 10 });
+    // At the cue of 60, which comes 20 sooner.
+    expect(land(41)).toEqual({ cue: 60, to: 40 });
+    expect(land(61)).toEqual({ cue: null, to: 61 });
+    expect(land(61, over)).toEqual({ cue: 60, to: 60 });
+    expect(land(41, over)).toEqual({ cue: 60, to: 40 });
+    // A cue inside it goes with it, and stays for a copy.
+    expect(land(31, over)).toEqual({ cue: null, to: 31 });
+    expect(land(31, copy)).toEqual({ cue: 30, to: 30 });
+    expect(land(79)).toEqual({ cue: 100, to: 80 });
+  });
+
+  it("goes through every way, and is said in words", () => {
+    expect([insert, over, copy, copyOver].map(nextWay)).toEqual([
+      over,
+      copy,
+      copyOver,
+      insert,
+    ]);
+    expect(MOVE_WAYS.map((way) => describeEdit(move(50, way), String))).toEqual(
+      [
+        "Insert at 50",
+        "Overwrite at 50",
+        "Insert a copy at 50",
+        "Overwrite with a copy at 50",
+      ]
+    );
+    expect(rampsOf(move(50), 100)).toEqual([]);
   });
 });

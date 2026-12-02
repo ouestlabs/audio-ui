@@ -13,6 +13,8 @@ const parts = createParts(waveform, {
   "fade-out-input": "input",
   gain: "div",
   "gain-input": "input",
+  move: "div",
+  "move-input": "input",
   measure: "div",
   others: "div",
   gaps: "div",
@@ -187,6 +189,7 @@ const editParts = {
   "fade-in": [parts.FadeIn, parts.FadeInInput],
   "fade-out": [parts.FadeOut, parts.FadeOutInput],
   gain: [parts.Gain, parts.GainInput],
+  move: [parts.Move, parts.MoveInput],
 } as const;
 
 /** Edits the selection by a drag, or from the keyboard through its native input: the arrows draw the edit, Enter asks it, Escape drops it. */

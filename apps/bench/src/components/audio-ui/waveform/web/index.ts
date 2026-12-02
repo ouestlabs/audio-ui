@@ -139,6 +139,18 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-gain-input",
     target: wrappedChild("input"),
   },
+  move: {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderEditHandle("move"),
+    tag: "audio-ui-waveform-move",
+  },
+  "move-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-move-input",
+    target: wrappedChild("input"),
+  },
   measure: {
     display: "block",
     properties: ["format"],
