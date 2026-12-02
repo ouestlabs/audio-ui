@@ -114,7 +114,7 @@ function TrackRow({
   return (
     <TimelineTrack
       aria-label={track.label}
-      className="min-w-full w-max"
+      className="min-w-full w-max border-foreground/20 border-b"
       track={track.id}
     >
       <TimelineTrackHeader className="flex w-40 items-center gap-1 px-2">
@@ -129,7 +129,7 @@ function TrackRow({
         </Toggle>
       </TimelineTrackHeader>
       <TimelineLane
-        className="h-14 flex-1"
+        className="h-14 flex-1 border-b-0"
         data-track={track.id}
         gridStep={grid}
         seekable
@@ -250,7 +250,7 @@ function Views({
         snapStep={axis.snapStep(sequence.spec.step)}
       >
         <TimelineViewport onPointerDown={onLanePress} scrollbar="hidden">
-          <div className="flex w-max min-w-full border-b">
+          <div className="flex w-max min-w-full border-foreground/20 border-b">
             <div className="sticky left-0 z-20 w-40 shrink-0 bg-background" />
             <TimelineRuler
               aria-label="Position"
@@ -288,7 +288,7 @@ function Views({
             ) : null;
           })}
         </TimelineViewport>
-        <div className="border-t" style={{ paddingInlineStart: HEADER_WIDTH }}>
+        <div style={{ paddingInlineStart: HEADER_WIDTH }}>
           <TimelineNavigator />
         </div>
       </Timeline>
