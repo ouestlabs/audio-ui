@@ -5,6 +5,7 @@ import { waveform } from "../core";
 /** Which element each part is. */
 const parts = createParts(waveform, {
   control: "div",
+  grid: "div",
   hover: "div",
   input: "input",
   marker: "div",
@@ -16,6 +17,11 @@ const parts = createParts(waveform, {
   "region-start-input": "input",
   root: "div",
   ruler: "div",
+  selection: "div",
+  "selection-end": "div",
+  "selection-end-input": "input",
+  "selection-start": "div",
+  "selection-start-input": "input",
   "scroll-input": "input",
   "scroll-thumb": "div",
   scrollbar: "div",
@@ -126,7 +132,44 @@ const Scrollbar = defineComponent(
   }
 );
 
+/** Resizes one edge of the selection, by dragging or from the keyboard through its native input. */
+const SelectionHandle = defineComponent(
+  (
+    props: {
+      edge: "end" | "start";
+      getAriaValueText?: (value: number, duration: number) => string;
+    },
+    { attrs, slots }
+  ) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      const Handle =
+        props.edge === "start" ? parts.SelectionStart : parts.SelectionEnd;
+      const Input =
+        props.edge === "start"
+          ? parts.SelectionStartInput
+          : parts.SelectionEndInput;
+      return h(Handle, rest, {
+        default: () => [
+          slots.default?.(),
+          h(Input, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformSelectionHandle",
+    props: ["edge", "getAriaValueText"],
+  }
+);
+
 export const Waveform = {
+  Grid: parts.Grid,
+  Selection: parts.Selection,
+  SelectionHandle,
   Wave: parts.Wave,
   Control,
   Hover: parts.Hover,

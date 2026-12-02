@@ -12,6 +12,10 @@ import { type Player, positionOf } from "@/models/player";
 
 /** What the picture wears: the same classes as the React one. */
 const wear = {
+  grid: waveformParts["waveform-grid"],
+  selection: waveformParts["waveform-selection"],
+  selectionStart: waveformParts["waveform-selection-start"],
+  selectionEnd: waveformParts["waveform-selection-end"],
   scrollbar: waveformParts["waveform-scrollbar"],
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
@@ -24,7 +28,7 @@ const wear = {
     "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
   region:
     "bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
-  wave: "pointer-events-none block size-full text-foreground/70",
+  wave: waveformParts["waveform-wave"],
 };
 
 /** The shape of the sound as a Vue waveform, with a playhead the player moves and a press that seeks. Returns how to take it away. */
@@ -47,6 +51,9 @@ export function mountPictureVue(
           {
             channels: audio.channels,
             class: wear.root,
+            cues: audio.cues,
+            pauses: audio.pauses,
+            selectable: true,
             duration: audio.duration,
             onRegionChange: (value: readonly [number, number]) => {
               loop.set({
@@ -68,35 +75,55 @@ export function mountPictureVue(
                 { "aria-label": "Song", class: wear.control },
                 {
                   default: () => [
+                    h(VueWaveform.Grid, { class: wear.grid }),
                     h(VueWaveform.Wave, { class: wear.wave }),
-                    h(VueWaveform.Playhead, { class: wear.playhead }),
                     h(
-                      VueWaveform.Region,
-                      {
-                        class: [wear.region, held.value.on ? "" : "opacity-40"],
-                        region: "loop",
-                        value: [
-                          secondsOf(held.value.start),
-                          secondsOf(held.value.end),
-                        ],
-                      },
+                      VueWaveform.Selection,
+                      { class: wear.selection },
                       {
                         default: () => [
-                          h(VueWaveform.RegionHandle, {
-                            "aria-label": "Loop start",
-                            class: wear.handle,
+                          h(VueWaveform.SelectionHandle, {
+                            "aria-label": "Selection start",
+                            class: wear.selectionStart,
                             edge: "start",
-                            region: "loop",
                           }),
-                          h(VueWaveform.RegionHandle, {
-                            "aria-label": "Loop end",
-                            class: wear.handle,
+                          h(VueWaveform.SelectionHandle, {
+                            "aria-label": "Selection end",
+                            class: wear.selectionEnd,
                             edge: "end",
-                            region: "loop",
                           }),
                         ],
                       }
                     ),
+                    h(VueWaveform.Playhead, { class: wear.playhead }),
+                    held.value.on &&
+                      h(
+                        VueWaveform.Region,
+                        {
+                          class: wear.region,
+                          region: "loop",
+                          value: [
+                            secondsOf(held.value.start),
+                            secondsOf(held.value.end),
+                          ],
+                        },
+                        {
+                          default: () => [
+                            h(VueWaveform.RegionHandle, {
+                              "aria-label": "Loop start",
+                              class: wear.handle,
+                              edge: "start",
+                              region: "loop",
+                            }),
+                            h(VueWaveform.RegionHandle, {
+                              "aria-label": "Loop end",
+                              class: wear.handle,
+                              edge: "end",
+                              region: "loop",
+                            }),
+                          ],
+                        }
+                      ),
                   ],
                 }
               ),
@@ -144,13 +171,29 @@ export function mountPictureElement(
     "aria-label": "Song",
     class: wear.control,
   });
+  const selection = tag("audio-ui-waveform-selection", {
+    class: wear.selection,
+  });
+  selection.append(
+    tag("audio-ui-waveform-selection-start", {
+      "aria-label": "Selection start",
+      class: wear.selectionStart,
+    }),
+    tag("audio-ui-waveform-selection-end", {
+      "aria-label": "Selection end",
+      class: wear.selectionEnd,
+    })
+  );
   control.append(
+    tag("audio-ui-waveform-grid", { class: wear.grid }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
+    selection,
     tag("audio-ui-waveform-playhead", { class: wear.playhead })
   );
   const root = tag("audio-ui-waveform", {
     class: wear.root,
     duration: String(audio.duration),
+    selectable: "",
     zoomable: "",
   });
   const scrollbar = tag("audio-ui-waveform-scrollbar", {
@@ -160,7 +203,10 @@ export function mountPictureElement(
   scrollbar.append(
     tag("audio-ui-waveform-scroll-thumb", { class: wear.scrollThumb })
   );
-  const region = tag("audio-ui-waveform-region", { region: "loop" });
+  const region = tag("audio-ui-waveform-region", {
+    class: wear.region,
+    region: "loop",
+  });
   region.append(
     tag("audio-ui-waveform-region-start", {
       "aria-label": "Loop start",
@@ -175,7 +221,7 @@ export function mountPictureElement(
   );
   const place = () => {
     const { end, on, start } = loop.get();
-    region.setAttribute("class", `${wear.region} ${on ? "" : "opacity-40"}`);
+    region.toggleAttribute("hidden", !on);
     Object.assign(region, { value: [secondsOf(start), secondsOf(end)] });
   };
   place();
@@ -185,7 +231,12 @@ export function mountPictureElement(
     scrollbar,
     tag("audio-ui-waveform-ruler", { class: wear.ruler })
   );
-  Object.assign(root, { channels: audio.channels, source: positionOf(player) });
+  Object.assign(root, {
+    channels: audio.channels,
+    cues: audio.cues,
+    pauses: audio.pauses,
+    source: positionOf(player),
+  });
   root.addEventListener("regionchange", (event: Event) => {
     if (event instanceof CustomEvent) {
       const value = event.detail.value as readonly [number, number];

@@ -127,22 +127,27 @@ function Picture({
         aria-label="Song"
         channels={audio.channels}
         className="h-auto min-h-0 flex-1 rounded-none"
+        cues={audio.cues}
         duration={audio.duration}
+        grid
         onValueChange={seek}
+        pauses={audio.pauses}
         ruler
+        selectable
         source={source}
         variant="playhead"
         zoomable
       >
-        <WaveformRegion
-          className={held.on ? undefined : "opacity-40"}
-          onValueChange={move}
-          region="loop"
-          value={[secondsOf(held.start), secondsOf(held.end)]}
-        >
-          <WaveformRegionHandle aria-label="Loop start" edge="start" />
-          <WaveformRegionHandle aria-label="Loop end" edge="end" />
-        </WaveformRegion>
+        {held.on ? (
+          <WaveformRegion
+            onValueChange={move}
+            region="loop"
+            value={[secondsOf(held.start), secondsOf(held.end)]}
+          >
+            <WaveformRegionHandle aria-label="Loop start" edge="start" />
+            <WaveformRegionHandle aria-label="Loop end" edge="end" />
+          </WaveformRegion>
+        ) : null}
       </Waveform>
     </div>
   );

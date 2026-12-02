@@ -27,6 +27,7 @@ function quietInputs<Parts extends object>(source: Parts): Parts {
 const parts = quietInputs(
   createParts(waveform, {
     control: "div",
+    grid: "div",
     hover: "div",
     input: "input",
     marker: "div",
@@ -38,6 +39,11 @@ const parts = quietInputs(
     "region-start-input": "input",
     root: "div",
     ruler: "div",
+    selection: "div",
+    "selection-end": "div",
+    "selection-end-input": "input",
+    "selection-start": "div",
+    "selection-start-input": "input",
     "scroll-input": "input",
     "scroll-thumb": "div",
     scrollbar: "div",
@@ -155,7 +161,48 @@ function Scrollbar({
   );
 }
 
+type SelectionHandleProps = Omit<
+  ComponentProps<typeof parts.SelectionStart>,
+  "children"
+> &
+  Naming & {
+    children?: ReactNode;
+    /** The edge of the selection this handle resizes. */
+    edge: "end" | "start";
+    /** Returns how the edge's position is announced. Defaults to its share, e.g. `"30%"`. */
+    getAriaValueText?: (value: number, duration: number) => string;
+  };
+
+/** Resizes one edge of the selection, by dragging or from the keyboard through its native input. */
+function SelectionHandle({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  children,
+  edge,
+  getAriaValueText,
+  ...props
+}: SelectionHandleProps) {
+  const Handle = edge === "start" ? parts.SelectionStart : parts.SelectionEnd;
+  const Input =
+    edge === "start" ? parts.SelectionStartInput : parts.SelectionEndInput;
+  return (
+    <Handle {...props}>
+      {children}
+      <Input
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </Handle>
+  );
+}
+
 export const Waveform = {
+  Grid: parts.Grid,
+  Selection: parts.Selection,
+  SelectionHandle,
   Wave: parts.Wave,
   Control,
   Hover: parts.Hover,

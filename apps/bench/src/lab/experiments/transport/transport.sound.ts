@@ -1,3 +1,5 @@
+import { detectTransients } from "@/lib/engine/analysis/beat";
+import { detectSilences } from "@/lib/engine/analysis/silence";
 import { createSilentPlayer, type Player, playerOf } from "@/models/player";
 
 /** Where audio.js's elements are served from: `bun run audiojs:build` puts them in the bench's public folder, on its own origin, so their engine can start its worker. */
@@ -7,8 +9,31 @@ const ELEMENTS = "/audiojs/elements/index.js";
 export interface Audio {
   /** The samples of each channel, as the engine made them. */
   channels: readonly Float32Array[];
+  /** Where its sounds start and end, in seconds, as the engine found them. */
+  cues: readonly number[];
   /** How long it is, in seconds. */
   duration: number;
+  /** Its silences, `[from, to]` in seconds. */
+  pauses: readonly (readonly [number, number])[];
+}
+
+/** The samples with what the engine finds in them. */
+function listened(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  length: number
+): Audio {
+  const pauses = detectSilences(channels, sampleRate);
+  const found = [
+    ...detectTransients(channels, sampleRate),
+    ...pauses.map(([from]) => from),
+  ];
+  return {
+    channels,
+    cues: found.sort((a, b) => a - b),
+    duration: length / sampleRate,
+    pauses,
+  };
 }
 
 export interface Sound {
@@ -55,10 +80,7 @@ export async function createSound(into: Element): Promise<Sound> {
   const ready = engine.run().then((): Audio | null => {
     const { output } = engine;
     return output?.channels
-      ? {
-          channels: output.channels,
-          duration: output.length / output.sampleRate,
-        }
+      ? listened(output.channels, output.sampleRate, output.length)
       : null;
   });
   return { player, ready, remove: () => sound.remove(), source: "audio.js" };

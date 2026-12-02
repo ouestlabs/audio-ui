@@ -32,16 +32,17 @@ tested without a browser.
 ### 1. The view of a sound (done)
 - A row for each channel, drawn from the samples: the exact extremes of each column and their RMS inside.
 - A playhead the player moves, and a press that seeks.
-- A loop region on the waveform that is the transport's loop, both ways.
+- A loop region on the waveform that is the transport's loop, both ways, shown while the loop is on.
 - `zoomable`: the wheel scrolls through time; Ctrl or Cmd and the wheel, a pinch, `+` `-` `0` zoom the time axis (`range`, `onRangeChange`), through ui-sdk's `createViewport`. A playing position that runs off the window turns the page.
 - A time ruler under the rows (`ruler`), labels by a 1-2-5 step, and a scrollbar at its top that shows where the view is in the sound and drags it.
+- A grid behind the sound (`grid`): upright lines at the ruler's times, the labelled ones stronger. The level lines come with the levels axis (phase 4).
 
-### 2. One gesture, select
+### 2. One gesture, select (done, but for the lit cue)
 - A press puts the caret and sounds the moment under it; a drag selects; a double-click selects the fragment around it (between cues: where sounds start and end, the markers), a triple-click the sound between the pauses either side. A selection puts the caret at its start.
 - A caret's line drags the caret; a range's edge drags it, lighting when a press would take it; meeting the other edge leaves a caret.
 - The ruler: a press puts the caret alone (what is selected stays); a drag selects a range.
 - Holding or dragging the caret or an edge hears the moment under it (`onscrub`).
-- Snapping: a pressed or dragged time goes onto a cue or a marker within a few pixels, which lights.
+- Snapping: a pressed or dragged time goes onto a cue or a marker within a few pixels. Left: the cue it goes onto does not light yet, it comes with the cues shown (phase 3).
 
 ### 3. The modifiers, the same everywhere
 - Shift sums: the selection, or the caret, extended to the press, as in a text.

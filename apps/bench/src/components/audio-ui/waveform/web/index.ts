@@ -57,6 +57,10 @@ const renderEdge = (edge: "end" | "start") => (el: HTMLElement) =>
     region: el.getAttribute("region") ?? "",
   });
 
+/** A selection's edge holds the input that resizes it. */
+const renderSelectionEdge = (edge: "end" | "start") => (el: HTMLElement) =>
+  addInput(el as Hosted, `audio-ui-waveform-selection-${edge}-input`, {});
+
 /** The scrollbar holds the input that scrolls it. */
 const renderScrollbar = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-scroll-input", {});
@@ -85,6 +89,7 @@ export const parts = createParts(waveform, {
     render: renderControl,
     tag: "audio-ui-waveform-control",
   },
+  grid: { display: "block", tag: "audio-ui-waveform-grid" },
   hover: {
     display: "block",
     properties: ["format"],
@@ -134,12 +139,20 @@ export const parts = createParts(waveform, {
       onRangeChange: "rangechange",
       onRegionChange: "regionchange",
       onRegionCommitted: "regioncommit",
+      onScrub: "scrub",
       onSelectionChange: "selectionchange",
       onSelectionCommitted: "selectioncommit",
       onValueChange: "input",
       onValueCommit: "change",
     },
-    kinds: { defaultRange: jsonAttribute, range: jsonAttribute },
+    kinds: {
+      cues: jsonAttribute,
+      defaultRange: jsonAttribute,
+      defaultSelection: jsonAttribute,
+      pauses: jsonAttribute,
+      range: jsonAttribute,
+      selection: jsonAttribute,
+    },
     properties: ["channels", "source"],
     state: {
       value: {
@@ -153,6 +166,29 @@ export const parts = createParts(waveform, {
     display: "block",
     properties: ["format"],
     tag: "audio-ui-waveform-ruler",
+  },
+  selection: { display: "block", tag: "audio-ui-waveform-selection" },
+  "selection-end": {
+    display: "block",
+    render: renderSelectionEdge("end"),
+    tag: "audio-ui-waveform-selection-end",
+  },
+  "selection-end-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-selection-end-input",
+    target: wrappedChild("input"),
+  },
+  "selection-start": {
+    display: "block",
+    render: renderSelectionEdge("start"),
+    tag: "audio-ui-waveform-selection-start",
+  },
+  "selection-start-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-selection-start-input",
+    target: wrappedChild("input"),
   },
   "scroll-input": {
     display: "contents",

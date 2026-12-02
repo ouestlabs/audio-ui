@@ -27,10 +27,20 @@ export const waveformParts = Object.freeze({
   "waveform-control":
     "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden py-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
-  "waveform-wave": "pointer-events-none block size-full text-foreground/70",
+  // Positioned, so it is drawn over the grid behind it.
+  "waveform-wave":
+    "pointer-events-none relative block size-full text-foreground/70",
   "waveform-playhead":
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   // Its edges part the sound from the times, there or not a thumb to drag.
+  // The grid's lines are its own spans, at the ruler's times.
+  "waveform-grid":
+    "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10",
+  "waveform-selection": "bg-primary/15 inset-y-0",
+  "waveform-selection-start":
+    "has-focus-visible:ring-3 has-focus-visible:ring-ring/50 absolute inset-y-0 left-0 w-0.5 cursor-ew-resize bg-primary after:absolute after:-inset-x-1.5 after:inset-y-0 hover:after:bg-primary/15 pointer-coarse:after:-inset-x-3",
+  "waveform-selection-end":
+    "has-focus-visible:ring-3 has-focus-visible:ring-ring/50 absolute inset-y-0 right-0 w-0.5 cursor-ew-resize bg-primary after:absolute after:-inset-x-1.5 after:inset-y-0 hover:after:bg-primary/15 pointer-coarse:after:-inset-x-3",
   "waveform-scrollbar":
     "h-2 w-full cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   "waveform-scroll-thumb":
@@ -63,6 +73,8 @@ const RegionName = createContext<string | null>(null);
 type WaveformProps = Omit<RootProps, "children"> &
   Pick<ComponentProps<typeof WaveformPrimitive.Control>, "getAriaValueText"> & {
     children?: ReactNode;
+    /** Shows lines behind the sound at the ruler's times. */
+    grid?: boolean;
     /** Shows the scrollbar and the time ruler under the sound. */
     ruler?: boolean;
     variant?: "default" | "playhead";
@@ -90,6 +102,27 @@ function WaveformTimes() {
   );
 }
 
+/** What an editor selects: the stretch, with a handle on each edge. */
+function WaveformSelection() {
+  return (
+    <WaveformPrimitive.Selection
+      className={waveformParts["waveform-selection"]}
+      data-slot="waveform-selection"
+    >
+      <WaveformPrimitive.SelectionHandle
+        aria-label="Selection start"
+        className={waveformParts["waveform-selection-start"]}
+        edge="start"
+      />
+      <WaveformPrimitive.SelectionHandle
+        aria-label="Selection end"
+        className={waveformParts["waveform-selection-end"]}
+        edge="end"
+      />
+    </WaveformPrimitive.Selection>
+  );
+}
+
 function Waveform({
   "aria-describedby": ariaDescribedBy,
   "aria-label": ariaLabel,
@@ -97,6 +130,7 @@ function Waveform({
   children,
   className,
   getAriaValueText,
+  grid = false,
   onRegionChange,
   onRegionCommitted,
   ruler = false,
@@ -136,11 +170,18 @@ function Waveform({
           data-slot="waveform-control"
           getAriaValueText={getAriaValueText}
         >
+          {grid ? (
+            <WaveformPrimitive.Grid
+              className={waveformParts["waveform-grid"]}
+              data-slot="waveform-grid"
+            />
+          ) : null}
           <WaveformPrimitive.Wave
             className={waveformParts["waveform-wave"]}
             data-slot="waveform-wave"
           />
           {children}
+          {props.selectable ? <WaveformSelection /> : null}
           {variant === "playhead" ? (
             <WaveformPrimitive.Playhead
               className={waveformParts["waveform-playhead"]}
