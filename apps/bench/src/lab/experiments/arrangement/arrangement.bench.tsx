@@ -71,7 +71,7 @@ function HeadRow({ children, label }: { children: ReactNode; label: string }) {
     <div className="flex w-max min-w-full border-foreground/20 border-b">
       <div
         aria-hidden="true"
-        className="sticky left-0 z-20 flex h-6 shrink-0 items-center bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+        className="sticky left-0 z-20 flex h-6 shrink-0 items-center border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
         style={{ width: HEADER_WIDTH }}
       >
         {label}
@@ -145,7 +145,7 @@ function TrackRow({
       track={track.id}
     >
       <TimelineTrackHeader
-        className="flex items-center gap-1 px-2"
+        className="flex items-center gap-1 border-foreground/20 px-2"
         style={{ width: HEADER_WIDTH }}
       >
         <span className="flex-1 truncate font-medium text-sm">
@@ -338,7 +338,7 @@ function Views({
         <div className="flex items-center">
           <span
             aria-hidden="true"
-            className="shrink-0 ps-3 text-[10px] text-muted-foreground leading-3"
+            className="shrink-0 self-stretch border-foreground/20 border-e ps-3 text-[10px] text-muted-foreground leading-3"
             style={{ width: HEADER_WIDTH }}
           >
             Zoom
