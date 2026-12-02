@@ -141,7 +141,7 @@ function TrackRow({
   return (
     <TimelineTrack
       aria-label={track.label}
-      className="min-w-full w-max border-foreground/20 border-b last:border-b-0"
+      className="min-w-full w-max border-foreground/20 border-b"
       track={track.id}
     >
       <TimelineTrackHeader
