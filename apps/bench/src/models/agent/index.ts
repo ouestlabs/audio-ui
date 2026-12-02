@@ -333,3 +333,54 @@ export function createModelAgent(
 }
 
 export type ModelAgent = ReturnType<typeof createModelAgent>;
+
+/** The three tools of a browser's agent (WebMCP), as much of it as is used here. */
+interface ModelContext {
+  registerTool: (
+    tool: Record<string, unknown>,
+    options: { signal: AbortSignal }
+  ) => unknown;
+}
+
+/**
+ * Publishes `snapshot`, `act` and `query` to the browser's agent (WebMCP),
+ * until the returned function runs. ui-sdk's `registerTools` only publishes a
+ * bridge it made itself, so a model agent publishes its own: each step still
+ * asks the agent's `allow`. Nothing happens in a browser without WebMCP.
+ */
+export function registerModelTools(agent: ModelAgent) {
+  const context =
+    "modelContext" in document
+      ? (document.modelContext as ModelContext)
+      : undefined;
+  const controller = new AbortController();
+  for (const tool of context ? agentTools : []) {
+    context?.registerTool(
+      {
+        ...tool,
+        annotations: {
+          consequentialHint: tool.name === "act",
+          readOnlyHint: tool.name === "snapshot",
+          untrustedContentHint: true,
+        },
+        execute: async (
+          input: Parameters<ModelAgent["act"]>[0] &
+            Parameters<ModelAgent["query"]>[0]
+        ) => {
+          try {
+            if (tool.name === "snapshot") {
+              return agent.snapshot();
+            }
+            return tool.name === "act"
+              ? await agent.act(input)
+              : await agent.query(input);
+          } catch (error) {
+            return { error: String(error) };
+          }
+        },
+      },
+      { signal: controller.signal }
+    );
+  }
+  return () => controller.abort();
+}

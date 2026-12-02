@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 import { Input } from "@ui-sdk/react/input";
-import { createModelAgent } from "@/models/agent";
+import { createModelAgent, registerModelTools } from "@/models/agent";
 import { createParameter } from "@/models/parameter";
 
 const CUTOFF = {
@@ -158,5 +158,39 @@ describe("one agent for the models and the page", () => {
     expect("error" in found ? [] : found.map((entry) => entry.ref)).toContain(
       "cutoff"
     );
+  });
+});
+
+describe("a browser's agent", () => {
+  it("acts on a model and reads it through the published tools", async () => {
+    const tools = new Map<string, (input: object) => Promise<unknown>>();
+    Object.defineProperty(document, "modelContext", {
+      configurable: true,
+      value: {
+        registerTool: (tool: {
+          execute: (input: object) => Promise<unknown>;
+          name: string;
+        }) => tools.set(tool.name, tool.execute),
+      },
+    });
+    const agent = createModelAgent({ page: createAgent() });
+    agent.register(createParameter(CUTOFF));
+    const unregister = registerModelTools(agent);
+    try {
+      expect([...tools.keys()].toSorted()).toStrictEqual([
+        "act",
+        "query",
+        "snapshot",
+      ]);
+      expect(await tools.get("act")?.(toTwoKilohertz)).toMatchObject({
+        ok: true,
+      });
+      expect(await tools.get("snapshot")?.({})).toContainEqual(
+        expect.objectContaining({ label: "Cutoff", value: 2000 })
+      );
+    } finally {
+      unregister();
+      Reflect.deleteProperty(document, "modelContext");
+    }
   });
 });

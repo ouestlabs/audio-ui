@@ -1,8 +1,4 @@
-import {
-  type AgentComponent,
-  type AgentStep,
-  registerTools,
-} from "@ui-sdk/react/agent";
+import type { AgentComponent, AgentStep } from "@ui-sdk/react/agent";
 import {
   useCallback,
   useEffect,
@@ -15,6 +11,7 @@ import { createApprovals, type Verdict } from "@/lab/agent/approvals";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import type { Policy } from "@/lab/lib/search";
 import type { Query } from "@/lab/types";
+import { registerModelTools } from "@/models/agent";
 
 /** One change to a component, as the journal shows it. */
 interface Change {
@@ -179,7 +176,7 @@ export function useBridge(policy: Policy) {
   useEffect(() => {
     const agent = getAgent();
     // The bridge's own `allow` already asks the person: the browser's agent must not ask twice.
-    const unregister = registerTools(agent, { allow: () => true });
+    const unregister = registerModelTools(agent);
     const unsubscribe = agent.subscribe((change) => {
       add(change.source, {
         change: {

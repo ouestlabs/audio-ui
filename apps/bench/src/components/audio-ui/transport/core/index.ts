@@ -64,10 +64,16 @@ export interface TransportApi {
   clock: (seconds: number) => string;
   /** How long the player is, in seconds. */
   duration: () => number;
+  /** Stops, where it is. */
+  pause: () => void;
+  /** Plays, from where it is. */
+  play: () => void;
   /** Goes back to the start. */
   rewind: (event?: Event) => void;
   /** Goes to a time, in seconds. */
   seek: (seconds: number) => void;
+  /** Sets where the loop starts and ends, in beats; on or off stays as it is. */
+  setLoop: (range: readonly [number, number], event?: Event) => void;
   /** Where the player is, in seconds. */
   time: () => number;
   /** Plays, or pauses. */
@@ -196,6 +202,12 @@ export const transport: TransportPrimitive = definePrimitive({
       bar: (beats: number) => barsOfBeats(beats, options().beatsPerBar ?? 4),
       clock,
       duration: () => player()?.duration ?? 0,
+      pause: () => {
+        player()?.pause();
+      },
+      play: () => {
+        player()?.play();
+      },
       rewind: () => {
         const held = player();
         if (held) {
@@ -207,6 +219,16 @@ export const transport: TransportPrimitive = definePrimitive({
         if (held) {
           held.time = to;
         }
+      },
+      setLoop: (range: readonly [number, number], event?: Event) => {
+        const [start, end] = Array.isArray(range) ? range : [];
+        if (
+          !(typeof start === "number" && typeof end === "number" && end > start)
+        ) {
+          throw new Error("A loop is [start, end] in beats, start before end.");
+        }
+        const on = context.store.get().loop?.on ?? false;
+        change("loop", { end, on, start }, { event, reason: "imperative" });
       },
       time: () => player()?.time ?? 0,
       toggle: () => {
@@ -233,7 +255,19 @@ export const transport: TransportPrimitive = definePrimitive({
     };
     return api;
   },
-  controlled: ["loop"],
+  agent: {
+    actions: [
+      "play",
+      "pause",
+      "toggle",
+      "rewind",
+      "seek",
+      "setLoop",
+      "toggleLoop",
+    ],
+  },
+  // The agent reads these keys of the state; `playing` is the player's.
+  controlled: ["loop", "playing"],
   name: "transport",
   options: {
     beatsPerBar: "number",

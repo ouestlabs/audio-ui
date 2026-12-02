@@ -323,11 +323,15 @@ export interface WaveformState {
   pauses: readonly Stretch[];
   /** The stretch of the audio shown, as held: `null` shows all of it. Read it with `shownOf`. */
   range: WaveformWindow | null;
+  /** The stretch each region holds, by its name: what an agent reads. */
+  regions: Record<string, WaveformRegionValue>;
   /** Counts the changes a region made, so the parts read them again. */
-  regions: number;
+  revision: number;
   selectable: boolean;
   /** The selection held, as `createSpans` reads it: none or one. */
   selected: Span[];
+  /** The selection held, as an app and an agent read it. */
+  selection: Stretch | null;
   /** The live position the waveform follows, when it has one. */
   source: PositionSource | undefined;
   step: number;
@@ -420,6 +424,8 @@ export interface WaveformApi {
   bindSpan: (element: HTMLElement) => () => void;
   /** Joins a track a selection is drawn on. */
   bindTrack: (element: HTMLElement, track: string) => () => void;
+  /** Clears the selection. */
+  clearSelection: () => void;
   /** A click's count on the surface: a second takes the fragment under it, a third the sound between the pauses. */
   clicks: (event: MouseEvent, element: HTMLElement) => void;
   /** How the position is announced; set by the input. */
@@ -457,9 +463,21 @@ export interface WaveformApi {
   /** Moves the window so it starts at `start`, keeping its length. */
   scrollTo: (start: number, reason: string, event?: Event) => boolean;
   /** Selects a stretch, or clears the selection with `null`. */
-  select: (range: Stretch | null, reason?: string, event?: Event) => void;
+  select: (range: Stretch | null, reason?: string, event?: Event) => boolean;
+  /** Selects the fragment around a time: between the cues either side. */
+  selectFragment: (time: number) => void;
+  /** Selects the sound around a time: between the pauses either side. */
+  selectPhrase: (time: number) => void;
+  /** Shows a stretch of the audio: zooms and scrolls to it. */
+  setRange: (range: Stretch) => boolean;
+  /** Moves a region, by its name. */
+  setRegion: (name: string, range: WaveformRegionValue) => void;
+  /** Selects `[start, end]` and puts the caret at its start. */
+  setSelection: (range: Stretch) => void;
   /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
   setValue: (value: number, event?: Event) => void;
+  /** Shows the whole audio. */
+  showAll: () => boolean;
   /** Sets the position from an input, reporting an `"input-change"` change and commit. */
   typeAt: (value: number, event: Event) => void;
   /** Moves a selection's edge to a position from its input. */
@@ -583,6 +601,16 @@ function spansOf(range: Stretch | null | undefined, duration: number): Span[] {
   }
   const [start, end] = normalizeRange(range, duration);
   return end > start ? [{ end, id: "selection", start, track: "sound" }] : [];
+}
+
+/** A selection as the two keys that hold it. */
+function selectionState(
+  range: Stretch | null | undefined,
+  duration: number
+): { selected: Span[]; selection: Stretch | null } {
+  const selected = spansOf(range, duration);
+  const [span] = selected;
+  return { selected, selection: span ? [span.start, span.end] : null };
 }
 
 /** A span's stretch, each edge on a cue when one is within reach. */
@@ -785,10 +813,25 @@ interface RegionState {
 /** A region's state, and the handle its parts read it through. */
 interface RegionRecord extends RegionState {
   handle: RegionHandle;
+  /** The stretch held, whatever a drag shows. */
+  held: () => WaveformRegionValue;
+  /** Moves the whole region at once, as an agent does. */
+  moveTo: (next: WaveformRegionValue, event: Event) => void;
 }
 
 export const waveform: WaveformPrimitive = definePrimitive({
-  agent: { actions: ["setValue"] },
+  agent: {
+    actions: [
+      "setValue",
+      "setSelection",
+      "clearSelection",
+      "selectFragment",
+      "selectPhrase",
+      "setRange",
+      "showAll",
+      "setRegion",
+    ],
+  },
   api: (context) => {
     const { commit, report, setAtOnce, state } = createReporter(
       context,
@@ -872,21 +915,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
       reason = "imperative",
       event?: Event
     ) => {
-      const next = spansOf(range, state().duration);
-      const [held] = state().selected;
-      const [wanted] = next;
-      if (held?.start === wanted?.start && held?.end === wanted?.end) {
-        return;
+      const { duration } = state();
+      const stretch = selectionState(range, duration).selection;
+      const held = state().selection;
+      if (held?.[0] === stretch?.[0] && held?.[1] === stretch?.[1]) {
+        return true;
       }
-      const stretch = wanted ? ([wanted.start, wanted.end] as const) : null;
       const details = detailsOf(reason, event);
-      if (dispatch(context, "onSelectionChange", stretch, details)) {
-        return;
+      if (!changeKey("selection", stretch, details)) {
+        return false;
       }
-      if (options().selection === undefined) {
-        set({ selected: next });
-      }
+      // What the state kept: an app that holds the selection keeps its own.
+      set(selectionState(state().selection, duration));
       dispatch(context, "onSelectionCommitted", stretch, details);
+      return true;
     };
     const spans = createSpans<WaveformState, Span>(context, {
       axis: "x",
@@ -1024,11 +1066,59 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
     };
 
+    // ---- what an agent, or an app, asks without a gesture
+
+    const need = (option: "selectable" | "zoomable") => {
+      if (!state()[option]) {
+        throw new Error(
+          `This waveform is not ${option}: set \`${option}\` on it.`
+        );
+      }
+    };
+    /** A stretch as asked, refused with what one is. */
+    const stretchOf = (asked: unknown): Stretch => {
+      const [start, end] = Array.isArray(asked) ? asked : [];
+      if (
+        !(typeof start === "number" && typeof end === "number" && end > start)
+      ) {
+        throw new Error(
+          `A stretch is [start, end] between 0 and ${state().duration}, start before end.`
+        );
+      }
+      return normalizeRange([start, end], state().duration);
+    };
+    /** Selects what `find` reads around a time, as a double or triple click does. */
+    const take = (
+      time: number,
+      find: typeof fragmentAt,
+      reason: string,
+      event?: Event
+    ) => {
+      const { cues, duration, pauses } = state();
+      const range = find(toDuration(time), duration, cues, pauses);
+      // A selection puts the caret at its start.
+      if (select(range, reason, event)) {
+        setAtOnce(range[0], "press", event);
+      }
+    };
+    const takeAsked = (time: number, find: typeof fragmentAt) => {
+      need("selectable");
+      if (!inert()) {
+        take(time, find, "imperative");
+      }
+    };
+
     // ---- regions
 
     const records = new Map<string, RegionRecord>();
     let firstTouch: PointerEvent | null = null;
-    const bump = () => set({ regions: state().regions + 1 });
+    const bump = () =>
+      set({
+        regions: Object.fromEntries(
+          [...records].map(([name, record]) => [name, record.held()])
+        ),
+        revision: state().revision + 1,
+      });
 
     const createRecord = (name: string, props: RegionProps) => {
       const record: RegionState = {
@@ -1236,7 +1326,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
           }
         },
       };
-      return Object.assign(record, { handle: regionHandle });
+      return Object.assign(record, {
+        handle: regionHandle,
+        held,
+        moveTo: (next: WaveformRegionValue, event: Event) => {
+          if (!disabled()) {
+            settle(next, "both", "imperative", event);
+          }
+        },
+      });
     };
 
     /** A second finger on a zoomable surface: the seek stops where it is and both go to ui-sdk's viewport, which pinches. */
@@ -1434,20 +1532,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
       bindTrack: (element: HTMLElement, track: string) =>
         spans.bindTrack(element, track),
       clicks: (event: MouseEvent, element: HTMLElement) => {
-        const { cues, duration, pauses, selectable } = state();
-        if (inert() || !selectable || event.detail < 2) {
+        if (inert() || !state().selectable || event.detail < 2) {
           return;
         }
-        const at = valueAt(element, event.clientX);
-        const take = event.detail === 2 ? fragmentAt : phraseAt;
-        const range = take(at, duration, cues, pauses);
-        select(
-          range,
+        take(
+          valueAt(element, event.clientX),
+          event.detail === 2 ? fragmentAt : phraseAt,
           event.detail === 2 ? "double-click" : "triple-click",
           event
         );
-        // A selection puts the caret at its start.
-        setAtOnce(range[0], "press", event);
       },
       edgeKey: (edge: "end" | "start", event: KeyboardEvent) => {
         const held = selectionOf(state());
@@ -1654,20 +1747,56 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (!record) {
           record = createRecord(name, props as RegionProps);
           records.set(name, record);
+          // Not at once: a framework may ask while it renders.
+          queueMicrotask(bump);
         } else if (owner) {
           // The region is told the props of its newest render.
-          const known = record.props.value;
           record.props = props as RegionProps;
           if (!record.dragging) {
             record.latest = null;
           }
           // A controlled region that moved is news to the parts that draw it from the record, its edges' inputs: a framework that does not draw them again with it would show them one move behind.
-          const next = (props as RegionProps).value;
-          if (known && next && (known[0] !== next[0] || known[1] !== next[1])) {
+          const [start, end] = record.held();
+          const known = state().regions[name];
+          if (known && (known[0] !== start || known[1] !== end)) {
             queueMicrotask(bump);
           }
         }
         return record.handle;
+      },
+      clearSelection: () => {
+        need("selectable");
+        if (!inert()) {
+          select(null, "imperative");
+        }
+      },
+      selectFragment: (time: number) => takeAsked(time, fragmentAt),
+      selectPhrase: (time: number) => takeAsked(time, phraseAt),
+      setRange: (range: Stretch) => {
+        need("zoomable");
+        const { duration } = state();
+        const [start, end] = stretchOf(range);
+        const length = Math.max(end - start, duration / mostZoom());
+        return showWindow(windowAt(start, length, duration), "imperative");
+      },
+      showAll: () => {
+        need("zoomable");
+        return showWindow([0, state().duration], "imperative");
+      },
+      setRegion: (name: string, range: WaveformRegionValue) => {
+        const record = records.get(name);
+        if (!record) {
+          const known = [...records.keys()].join(", ") || "none";
+          throw new Error(`No region "${name}". Regions: ${known}.`);
+        }
+        record.moveTo(stretchOf(range), new Event("change"));
+      },
+      setSelection: (range: Stretch) => {
+        need("selectable");
+        const stretch = stretchOf(range);
+        if (!inert() && select(stretch, "imperative")) {
+          setCaret(stretch[0]);
+        }
       },
       setValue: (value: number, event?: Event) => {
         if (!inert()) {
@@ -1686,7 +1815,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       value: () => positionOf(state()),
     };
   },
-  controlled: ["value", "range"],
+  // The agent reads these keys of the state: `duration` is what a time is between.
+  controlled: ["value", "duration", "range", "selection", "regions"],
   live: ["viewport"],
   name: "waveform",
   options: {
@@ -2336,17 +2466,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...stateOf(options),
     range: options.range ?? options.defaultRange ?? null,
     drawing: null,
-    selected: spansOf(
+    ...selectionState(
       options.selection === undefined
         ? options.defaultSelection
         : options.selection,
       options.duration ?? 1
     ),
+    regions: {},
     tolerance: 0,
     viewport: { x: 0, y: 0, zoom: 1 },
     draft: null,
     dragging: false,
-    regions: 0,
+    revision: 0,
     value: options.value ?? options.defaultValue ?? 0,
   }),
   sync: (options: WaveformPrimitiveOptions) => ({
@@ -2354,7 +2485,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...(options.range === undefined ? {} : { range: options.range }),
     ...(options.selection === undefined
       ? {}
-      : { selected: spansOf(options.selection, options.duration ?? 1) }),
+      : selectionState(options.selection, options.duration ?? 1)),
     ...(options.value === undefined ? {} : { value: options.value }),
   }),
 });
