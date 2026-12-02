@@ -282,26 +282,26 @@ export const xypad: XYPadPrimitive = definePrimitive({
       const next = onGrid(state(), value);
       if (
         !samePoint(next, displayed(state())) &&
-        change("value", next, { event, reason } as never)
+        change("value", next, { event, reason })
       ) {
-        commitValue("value", next, { event, reason } as never);
+        commitValue("value", next, { event, reason });
       }
     };
     const area = createArea(context, {
       disabled: () => state().disabled,
       onCommit: (value, details) => {
-        context.store.set({ dragging: false, draft: null } as never);
-        commitValue("value", value, details as never);
+        context.store.set({ dragging: false, draft: null });
+        commitValue("value", value, details);
       },
       set: (value, details) => {
-        if (!change("value", value, details as never)) {
+        if (!change("value", value, details)) {
           return false;
         }
         // Held until release, so a controlled point that lags cannot pull the pad back.
         context.store.set({
           dragging: details.reason !== "step-key",
           draft: value,
-        } as never);
+        });
         return true;
       },
       value: (current) => displayed(current as XYPadState),
@@ -316,7 +316,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
       area,
       reset: (event?: Event) =>
         setAtOnce(resetValue(state()), "reset", event ?? new Event("reset")),
-      set: (point: XYPadPoint) => context.store.set({ value: point } as never),
+      set: (point: XYPadPoint) => context.store.set({ value: point }),
       setValue: (x: number, y: number, event?: Event) =>
         setAtOnce({ x, y }, "input-change", event ?? new Event("change")),
       value: () => displayed(state()),

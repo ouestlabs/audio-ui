@@ -411,8 +411,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
   api: (context) => {
     const change = createChange(context);
     const state = () => context.store.get() as SequencerState;
-    const set = (next: Partial<SequencerState>) =>
-      context.store.set(next as never);
+    const set = (next: Partial<SequencerState>) => context.store.set(next);
     const options = () => context.options() as SequencerPrimitiveOptions;
     const cells = new Map<string, HTMLElement>();
     const velocities = new Map<string, HTMLElement>();
@@ -432,9 +431,10 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           set: ({ active }: { active: GridCell }) =>
             context.store.set({
               tabStop: { row: active.row, step: active.col },
-            } as never),
-        },
-      } as never,
+            }),
+          // The grid focus only reads and writes the active cell: the rest of a store is left out.
+        } as never,
+      },
       {
         cols: () => currentValue()[0]?.length ?? 0,
         key: "active",
@@ -467,14 +467,10 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       }
       const next = setCell(current, cell, on);
       if (
-        !change(
-          "value",
-          next as never,
-          {
-            event,
-            reason,
-          } as never
-        )
+        !change("value", next, {
+          event,
+          reason,
+        })
       ) {
         return false;
       }
@@ -501,7 +497,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       ) {
         return;
       }
-      if (change("value", next as never, { event, reason } as never)) {
+      if (change("value", next, { event, reason })) {
         set({ draftValue: next });
         commitValue(reason, event);
         set({ draftValue: null });
@@ -656,7 +652,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
 
     return {
       clearRange: (event: KeyboardEvent) => {
-        const bounds = range.bounds(context.store.get() as never);
+        const bounds = range.bounds(context.store.get());
         if (!bounds || state().disabled) {
           return;
         }
@@ -677,13 +673,13 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         event.preventDefault();
         event.clipboardData?.setData(
           "text/plain",
-          range.text(context.store.get() as never, (cell) =>
+          range.text(context.store.get(), (cell) =>
             isOn(currentValue(), { row: cell.row, step: cell.col }) ? "1" : "0"
           )
         );
       },
       paste: (event: ClipboardEvent) => {
-        const bounds = range.bounds(context.store.get() as never);
+        const bounds = range.bounds(context.store.get());
         if (!bounds || state().disabled) {
           return;
         }

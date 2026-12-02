@@ -366,7 +366,7 @@ function keyTargets(
 export const piano: PianoPrimitive = definePrimitive({
   api: (context) => {
     const state = () => context.store.get() as PianoState;
-    const set = (next: Partial<PianoState>) => context.store.set(next as never);
+    const set = (next: Partial<PianoState>) => context.store.set(next);
     const keys = new Map<number, HTMLElement>();
     /** What each pointer holds; a refused note on has nothing to release. */
     const pointers = new Map<

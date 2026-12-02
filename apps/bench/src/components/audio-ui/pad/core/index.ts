@@ -242,7 +242,7 @@ const isDisabled = (state: PadState, props: ItemProps) =>
 export const pad: PadPrimitive = definePrimitive({
   api: (context) => {
     const state = () => context.store.get() as PadState;
-    const set = (next: Partial<PadState>) => context.store.set(next as never);
+    const set = (next: Partial<PadState>) => context.store.set(next);
     /** The pads bound now: their element and their part, whose props are the newest. */
     const items = new Map<
       string,

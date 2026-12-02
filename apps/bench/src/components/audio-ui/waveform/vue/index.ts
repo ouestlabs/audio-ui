@@ -48,15 +48,15 @@ const Control = defineComponent(
   ) =>
     () => {
       const { naming, rest } = split(attrs);
-      return h(parts.Control as never, rest, {
+      return h(parts.Control, rest, {
         default: () => [
           slots.default?.(),
-          h(parts.Input as never, {
+          h(parts.Input, {
             ...naming,
             getAriaValueText: props.getAriaValueText,
           }),
         ],
-      } as never);
+      });
     },
   { inheritAttrs: false, name: "WaveformControl", props: ["getAriaValueText"] }
 );
@@ -70,14 +70,18 @@ const Bars = defineComponent(
   (props: { count?: number }, { attrs, slots }) =>
     () => {
       const count = props.count ?? 24;
-      return h(parts.Bars as never, { ...attrs, count }, {
-        default: () =>
-          Array.from({ length: count }, (_, index) =>
-            slots.default
-              ? slots.default({ count, index })
-              : h(parts.Bar as never, { index, key: index })
-          ),
-      } as never);
+      return h(
+        parts.Bars,
+        { ...attrs, count },
+        {
+          default: () =>
+            Array.from({ length: count }, (_, index) =>
+              slots.default
+                ? slots.default({ count, index })
+                : h(parts.Bar, { index, key: index })
+            ),
+        }
+      );
     },
   { inheritAttrs: false, name: "WaveformBars", props: ["count"] }
 );
@@ -98,16 +102,20 @@ const RegionHandle = defineComponent(
         props.edge === "start" ? parts.RegionStart : parts.RegionEnd;
       const Input =
         props.edge === "start" ? parts.RegionStartInput : parts.RegionEndInput;
-      return h(Handle as never, { ...rest, region: props.region }, {
-        default: () => [
-          slots.default?.(),
-          h(Input as never, {
-            ...naming,
-            getAriaValueText: props.getAriaValueText,
-            region: props.region,
-          }),
-        ],
-      } as never);
+      return h(
+        Handle,
+        { ...rest, region: props.region },
+        {
+          default: () => [
+            slots.default?.(),
+            h(Input, {
+              ...naming,
+              getAriaValueText: props.getAriaValueText,
+              region: props.region,
+            }),
+          ],
+        }
+      );
     },
   {
     inheritAttrs: false,

@@ -348,9 +348,9 @@ export const fader: FaderPrimitive = definePrimitive({
     const commitValue = createCommit(context);
     const state = () => context.store.get() as FaderState;
     const report = (value: number, reason: string, event?: Event) =>
-      change("value", value, { event, reason } as never);
+      change("value", value, { event, reason });
     const commit = (value: number, reason: string, event?: Event) =>
-      commitValue("value", value, { event, reason } as never);
+      commitValue("value", value, { event, reason });
     // A change that is over as soon as it is made: a key, the wheel, a reset.
     const setAtOnce = (value: number, reason: string, event?: Event) => {
       if (
@@ -415,7 +415,7 @@ export const fader: FaderPrimitive = definePrimitive({
           }
           running.stop();
           running = null;
-          context.store.set({ dragging: false, draft: null } as never);
+          context.store.set({ dragging: false, draft: null });
         }
         const current = state();
         const vertical = current.orientation === "vertical";
@@ -439,7 +439,7 @@ export const fader: FaderPrimitive = definePrimitive({
           if (next !== value && report(next, reason, source)) {
             value = next;
             changed = true;
-            context.store.set({ draft: next } as never);
+            context.store.set({ draft: next });
           }
         };
         if (!onThumb) {
@@ -449,7 +449,7 @@ export const fader: FaderPrimitive = definePrimitive({
             event
           );
         }
-        context.store.set({ dragging: true } as never);
+        context.store.set({ dragging: true });
         const entry: Running = {
           pointerId: event.pointerId,
           stop: () => undefined,
@@ -461,7 +461,7 @@ export const fader: FaderPrimitive = definePrimitive({
               running = null;
             }
             box.stop();
-            context.store.set({ dragging: false, draft: null } as never);
+            context.store.set({ dragging: false, draft: null });
             if (changed) {
               commit(value, moved ? "drag" : "track-press", end);
             }
@@ -493,7 +493,7 @@ export const fader: FaderPrimitive = definePrimitive({
           event ?? new Event("reset")
         );
       },
-      set: (value: number) => context.store.set({ value } as never),
+      set: (value: number) => context.store.set({ value }),
       setValue: (value: number, event?: Event) =>
         setAtOnce(
           onGrid(state(), value),

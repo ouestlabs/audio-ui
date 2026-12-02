@@ -1,5 +1,5 @@
 import { createParts } from "@ui-sdk/vue/primitive";
-import { defineComponent, h, type VNodeChild } from "vue";
+import { type Component, defineComponent, h, type VNodeChild } from "vue";
 import type {
   BandState,
   GridState,
@@ -33,16 +33,16 @@ type State<Value> = { state: Value };
 
 /** A part whose drawing is its state: the attributes go to the part, and `draw` writes its child. */
 function drawn<Value>(
-  Part: unknown,
+  Part: Component,
   name: string,
   draw: (state: Value) => VNodeChild
 ) {
   return defineComponent(
     (_props: object, { attrs }) =>
       () =>
-        h(Part as never, attrs, {
+        h(Part, attrs, {
           default: ({ state }: State<Value>) => draw(state),
-        } as never),
+        }),
     { inheritAttrs: false, name }
   );
 }
@@ -168,19 +168,23 @@ const Handle = defineComponent(
         (label && axis === "both"
           ? `${label} ${along.toUpperCase()}`
           : (label as string | undefined));
-      const input = (Input: unknown) =>
-        h(Input as never, {
+      const input = (Input: Component) =>
+        h(Input, {
           getAriaLabel: nameOf,
           getAriaValueText: props.getAriaValueText,
           handle: props.handle,
         });
-      return h(parts.Handle as never, { ...rest, axis, handle: props.handle }, {
-        default: ({ state }: State<object>) => [
-          slots.default?.({ state }),
-          axis === "y" ? null : input(parts.InputX),
-          axis === "x" ? null : input(parts.InputY),
-        ],
-      } as never);
+      return h(
+        parts.Handle,
+        { ...rest, axis, handle: props.handle },
+        {
+          default: ({ state }: State<object>) => [
+            slots.default?.({ state }),
+            axis === "y" ? null : input(parts.InputX),
+            axis === "x" ? null : input(parts.InputY),
+          ],
+        }
+      );
     },
   {
     inheritAttrs: false,

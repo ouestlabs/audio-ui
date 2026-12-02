@@ -69,8 +69,7 @@ function createReporter<State extends { value: Value }, Value>(
     reason: string,
     event?: Event,
     extra?: object
-  ) =>
-    change("value", value as never, detailsOf(reason, event, extra) as never);
+  ) => change("value", value, detailsOf(reason, event, extra));
   const setAtOnce = (
     value: Value,
     reason: string,
@@ -530,8 +529,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
   agent: { actions: ["addPoint", "removePoint"] },
   api: (context) => {
     const { commit, report, state } = createReporter(context, displayed);
-    const set = (next: Partial<EnvelopeState>) =>
-      context.store.set(next as never);
+    const set = (next: Partial<EnvelopeState>) => context.store.set(next);
     const gestures = createGestures<Gesture>(context);
     const points = new Map<number, HTMLElement>();
     const segments = new Map<number, HTMLElement>();

@@ -479,9 +479,9 @@ export const knob: KnobPrimitive = definePrimitive({
     const commitValue = createCommit(context);
     const state = () => context.store.get() as KnobState;
     const report = (value: number, reason: string, event?: Event) =>
-      change("value", value, { event, reason } as never);
+      change("value", value, { event, reason });
     const commit = (value: number, reason: string, event?: Event) =>
-      commitValue("value", value, { event, reason } as never);
+      commitValue("value", value, { event, reason });
     // A change that is over as soon as it is made: a key, the wheel, a reset.
     const setAtOnce = (value: number, reason: string, event?: Event) => {
       if (report(value, reason, event)) {
@@ -514,7 +514,7 @@ export const knob: KnobPrimitive = definePrimitive({
     /** Ends a gesture: a tap that moved little is a tap, and a second one soon after resets. */
     const finish = (end: PointerEvent, ended: Gesture, allowTap: boolean) => {
       const turned = displayed(state());
-      context.store.set({ dragging: false, draft: null } as never);
+      context.store.set({ dragging: false, draft: null });
       if (allowTap && ended.maxDistance <= TAP_MAX_MOVE_PX) {
         const now = performance.now();
         const isDoubleTap = now - lastTapAt <= DOUBLE_TAP_MAX_MS;
@@ -594,7 +594,7 @@ export const knob: KnobPrimitive = definePrimitive({
           startX: event.clientX,
           startY: event.clientY,
         };
-        context.store.set({ dragging: true } as never);
+        context.store.set({ dragging: true });
         const entry: Running = {
           data: started,
           pointerId: event.pointerId,
@@ -620,7 +620,7 @@ export const knob: KnobPrimitive = definePrimitive({
             const next = onGrid(now, turn(now, started, move));
             if (report(next, "drag", move)) {
               started.changed = true;
-              context.store.set({ draft: next } as never);
+              context.store.set({ draft: next });
             }
           },
         });
@@ -631,7 +631,7 @@ export const knob: KnobPrimitive = definePrimitive({
           "reset",
           event ?? new Event("reset")
         ),
-      set: (value: number) => context.store.set({ value } as never),
+      set: (value: number) => context.store.set({ value }),
       setValue: (value: number, event?: Event) =>
         setAtOnce(
           onGrid(state(), value),

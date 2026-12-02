@@ -35,7 +35,10 @@ export const Pad = defineComponent(
           class: cn(padParts.pad, extra as string),
           columns,
           "data-slot": "pad",
-          style: { "--pad-columns": columns, ...(style as object) },
+          style: {
+            "--pad-columns": columns,
+            ...(typeof style === "object" ? style : undefined),
+          },
         },
         slots
       );
@@ -45,7 +48,7 @@ export const Pad = defineComponent(
 
 /** One pad: give it a `value`, and a label as its content or `aria-label`. */
 export const PadItem = defineComponent(
-  (_props, { attrs, slots }) =>
+  (props: { value: string }, { attrs, slots }) =>
     () => {
       const { class: extra, ...rest } = attrs;
       return h(
@@ -54,9 +57,10 @@ export const PadItem = defineComponent(
           ...rest,
           class: cn(padParts["pad-item"], extra as string),
           "data-slot": "pad-item",
-        } as never,
+          value: props.value,
+        },
         slots
       );
     },
-  { inheritAttrs: false, name: "PadItem" }
+  { inheritAttrs: false, name: "PadItem", props: ["value"] }
 );

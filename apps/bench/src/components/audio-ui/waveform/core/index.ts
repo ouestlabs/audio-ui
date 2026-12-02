@@ -64,8 +64,7 @@ function createReporter<State extends { value: Value }, Value>(
     reason: string,
     event?: Event,
     extra?: object
-  ) =>
-    change("value", value as never, detailsOf(reason, event, extra) as never);
+  ) => change("value", value, detailsOf(reason, event, extra));
   const setAtOnce = (
     value: Value,
     reason: string,
@@ -648,8 +647,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       positionOf,
       Object.is
     );
-    const set = (next: Partial<WaveformState>) =>
-      context.store.set(next as never);
+    const set = (next: Partial<WaveformState>) => context.store.set(next);
     const options = () => context.options() as WaveformPrimitiveOptions;
     const gestures = createGestures<SeekGesture>(context);
     const hover = createStore<number | null>(null);

@@ -161,7 +161,7 @@ export const Envelope = defineComponent(
           role: "group",
           style: {
             ...(props.grid ?? gridLines(rest.snap as Snap)),
-            ...(style as object),
+            ...(typeof style === "object" ? style : undefined),
           },
         },
         {

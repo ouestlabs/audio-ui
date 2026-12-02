@@ -133,7 +133,7 @@ function RegionHandle({
   const Input =
     edge === "start" ? parts.RegionStartInput : parts.RegionEndInput;
   return (
-    <Handle {...(props as object)} region={region}>
+    <Handle {...props} region={region}>
       {children}
       <Input
         aria-describedby={describedBy}

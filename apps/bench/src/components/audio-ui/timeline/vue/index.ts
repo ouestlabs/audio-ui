@@ -1,5 +1,5 @@
 import { createParts } from "@ui-sdk/vue/primitive";
-import { defineComponent, h, type VNodeChild } from "vue";
+import { type Component, defineComponent, h, type VNodeChild } from "vue";
 import { timeline } from "../core";
 
 /** Which element each part is. */
@@ -59,7 +59,7 @@ function split(attrs: Record<string, unknown>) {
   return { naming, rest };
 }
 
-type Pair = readonly [host: unknown, input: unknown];
+type Pair = readonly [host: Component, input: Component];
 
 interface HolderOptions {
   /** The props that name what the part belongs to, which the host and its input both take: `clip`, `range`, `track`. */
@@ -89,18 +89,18 @@ function holder(
         const hostProps = options.movable
           ? { ...rest, ...keyed, movable }
           : { ...rest, ...keyed };
-        return h(Host as never, hostProps, {
+        return h(Host, hostProps, {
           default: () => [
             slots.default?.(),
             options.movable && movable === false
               ? null
-              : h(Input as never, {
+              : h(Input, {
                   ...naming,
                   ...keyed,
                   getAriaValueText: props.getAriaValueText,
                 }),
           ],
-        } as never);
+        });
       },
     {
       inheritAttrs: false,
@@ -200,41 +200,45 @@ const RangeHandle = holder(
 
 /** A point of interest at a `value`. Its name defaults to its value, which is enough for one that does not move. */
 const Mark = defineComponent(
-  (props: { mark?: string; value?: number }, { attrs, slots }) =>
+  (props: { mark?: string; value: number }, { attrs, slots }) =>
     () =>
       h(
-        parts.Mark as never,
+        parts.Mark,
         {
           ...attrs,
           mark: props.mark ?? String(props.value),
           value: props.value,
         },
-        slots as never
+        slots
       ),
   { inheritAttrs: false, name: "TimelineMark", props: ["mark", "value"] }
 );
 
 /** Shades a fade of the clip: its curve, in a 1 by 1 box. Style its `color` for the line, and `--clip-fade-shade` for the fill. */
 const ClipFade = defineComponent(
-  (props: { clip?: string; edge?: "in" | "out" }, { attrs }) =>
+  (props: { clip: string; edge?: "in" | "out" }, { attrs }) =>
     () => {
       const Fade = props.edge === "in" ? parts.ClipFadeIn : parts.ClipFadeOut;
-      return h(Fade as never, { ...attrs, clip: props.clip }, {
-        default: ({ state }: { state: { fill: string; line: string } }) =>
-          [
-            h("path", {
-              d: state.fill,
-              style: { fill: "var(--clip-fade-shade, currentColor)" },
-            }),
-            h("path", {
-              d: state.line,
-              fill: "none",
-              stroke: "currentColor",
-              "stroke-width": 1.5,
-              "vector-effect": "non-scaling-stroke",
-            }),
-          ] as VNodeChild,
-      } as never);
+      return h(
+        Fade,
+        { ...attrs, clip: props.clip },
+        {
+          default: ({ state }: { state: { fill: string; line: string } }) =>
+            [
+              h("path", {
+                d: state.fill,
+                style: { fill: "var(--clip-fade-shade, currentColor)" },
+              }),
+              h("path", {
+                d: state.line,
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": 1.5,
+                "vector-effect": "non-scaling-stroke",
+              }),
+            ] as VNodeChild,
+        }
+      );
     },
   { inheritAttrs: false, name: "TimelineClipFade", props: ["clip", "edge"] }
 );
