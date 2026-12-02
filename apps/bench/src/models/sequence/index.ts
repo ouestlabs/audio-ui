@@ -103,13 +103,22 @@ const listOf = (args: unknown[]): unknown[] =>
  */
 export type SequenceKind = "clips" | "notes" | "points" | "steps";
 
+/** How a fade rises or falls: evenly, quick then slow, slow then quick, or eased at both ends. */
+export type FadeShape = "fast" | "linear" | "slow" | "smooth";
+
+const FADE_SHAPES: readonly string[] = ["fast", "linear", "slow", "smooth"];
+
 /** One dated item. `lane` is a row's or a track's id, or a MIDI pitch for a note. */
 export interface Item {
   /** How an automation point bends toward the next, from -1 to 1. */
   curve?: number;
   /** A clip's fade in from its start, and fade out to its end, in beats. */
   fadeIn?: number;
+  /** How a clip's fade in rises. @default "linear" */
+  fadeInShape?: FadeShape;
   fadeOut?: number;
+  /** How a clip's fade out falls. @default "linear" */
+  fadeOutShape?: FadeShape;
   id: string;
   lane: string;
   /** Beats it lasts. */
@@ -398,6 +407,8 @@ export function createSequence(
     ...(item.curve === undefined ? {} : { curve: item.curve }),
     ...(item.fadeIn ? { fadeIn: noteValueOf(item.fadeIn, signature) } : {}),
     ...(item.fadeOut ? { fadeOut: noteValueOf(item.fadeOut, signature) } : {}),
+    ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
+    ...(item.fadeOutShape ? { fadeOutShape: item.fadeOutShape } : {}),
     ...(item.velocity === undefined ? {} : { velocity: item.velocity }),
     ...(item.value === undefined ? {} : { value: item.value }),
     ...(item.name === undefined ? {} : { name: item.name }),
@@ -606,8 +617,24 @@ export function createSequence(
     set: onItem((item, args, origin) => {
       const fields = (args[1] ?? {}) as Record<string, unknown>;
       const allowed = Object.fromEntries(
-        (["velocity", "value", "name", "curve", "fadeIn", "fadeOut"] as const)
+        (
+          [
+            "velocity",
+            "value",
+            "name",
+            "curve",
+            "fadeIn",
+            "fadeOut",
+            "fadeInShape",
+            "fadeOutShape",
+          ] as const
+        )
           .filter((key) => fields[key] !== undefined)
+          .filter(
+            (key) =>
+              !key.endsWith("Shape") ||
+              FADE_SHAPES.includes(String(fields[key]))
+          )
           .map((key) => [key, fields[key]])
       ) as Partial<Item>;
       return edit([{ fields: allowed, id: item.id, type: "set" }], origin);
@@ -794,7 +821,9 @@ export type Wanted = Omit<Item, "id"> & { id?: string };
 const SAME_FIELDS = [
   "curve",
   "fadeIn",
+  "fadeInShape",
   "fadeOut",
+  "fadeOutShape",
   "lane",
   "length",
   "name",
@@ -936,7 +965,9 @@ export function envelopeEdits(
 /** A clip as a timeline holds it: where it is, how long, where in its source it begins. */
 export interface TimelineClipValue {
   fadeIn: number;
+  fadeInShape?: FadeShape;
   fadeOut: number;
+  fadeOutShape?: FadeShape;
   length: number;
   offset: number;
   start: number;
@@ -953,7 +984,9 @@ export function tracksOf(sequence: Sequence) {
         name: item.name ?? "Clip",
         value: {
           fadeIn: item.fadeIn ?? 0,
+          ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
           fadeOut: item.fadeOut ?? 0,
+          ...(item.fadeOutShape ? { fadeOutShape: item.fadeOutShape } : {}),
           length: item.length,
           offset: item.offset ?? 0,
           start: item.start,
@@ -981,7 +1014,9 @@ export function clipEdits(
         ? {
             ...each,
             fadeIn: value.fadeIn ?? each.fadeIn,
+            fadeInShape: value.fadeInShape ?? each.fadeInShape,
             fadeOut: value.fadeOut ?? each.fadeOut,
+            fadeOutShape: value.fadeOutShape ?? each.fadeOutShape,
             lane: value.lane ?? each.lane,
             length: value.length ?? each.length,
             offset: value.offset ?? each.offset,

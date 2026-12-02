@@ -319,6 +319,25 @@ export function useSequence(sequence: Sequence) {
     },
     [sequence]
   );
+  const onClipSelectedChange = useCallback(
+    (
+      _selected: boolean,
+      details: { clip: string; event: PointerEvent; reason: string }
+    ) => {
+      const { clip, event } = details;
+      const held = sequence.selection();
+      const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+      // A press selects the clip alone; with Shift, Cmd or Ctrl it adds the clip, or takes it out when it is in.
+      let next = [clip];
+      if (additive) {
+        next = held.includes(clip)
+          ? held.filter((id) => id !== clip)
+          : [...held, clip];
+      }
+      sequence.select(next, { reason: details.reason, source: "mouse" });
+    },
+    [sequence]
+  );
   const onPointsChange = useCallback(
     (
       points: EnvelopePoint[],
@@ -444,15 +463,23 @@ export function useSequence(sequence: Sequence) {
         duration: length,
         snapStep: step,
         ...(kind === "clips"
-          ? { onClipChange, onClipCommitted, onClipRemove }
+          ? {
+              onClipChange,
+              onClipCommitted,
+              onClipRemove,
+              onClipSelectedChange,
+            }
           : {}),
       },
+      /** The ids selected now: the clips of a Timeline, the notes of a PianoRoll. */
+      selection,
       /** For a Timeline of clips: its tracks, each with its clips. */
       tracks: kind === "clips" ? tracksOf(sequence) : [],
     };
   }, [
     items,
     onClipChange,
+    onClipSelectedChange,
     onClipCommitted,
     onClipRemove,
     onNotesChange,

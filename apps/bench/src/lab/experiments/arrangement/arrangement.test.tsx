@@ -170,3 +170,92 @@ describe("Arrangement, as an agent sees it", () => {
     }
   });
 });
+
+/** A press on a clip's header, as a pointer makes it, with the keys held. */
+const press = (index: number, keys: { shiftKey?: boolean } = {}) => {
+  const header = document.querySelectorAll(
+    '[data-slot="timeline-clip-header"]'
+  )[index];
+  act(() => {
+    fireEvent.pointerDown(header as Element, {
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+      ...keys,
+    });
+    fireEvent.pointerUp(header as Element, { pointerId: 1, ...keys });
+  });
+};
+
+const selected = () =>
+  [...document.querySelectorAll('[data-slot="timeline-clip"]')].map((clip) =>
+    clip.hasAttribute("data-selected")
+  );
+
+describe("Arrangement, its selection", () => {
+  it("selects the clip pressed and no other", () => {
+    bench();
+    press(0);
+    expect(selected()).toStrictEqual([true, false, false]);
+    press(1);
+    expect(selected()).toStrictEqual([false, true, false]);
+  });
+
+  it("adds a clip with Shift, and takes it out with Shift again", () => {
+    bench();
+    press(0);
+    press(1, { shiftKey: true });
+    expect(selected()).toStrictEqual([true, true, false]);
+    press(1, { shiftKey: true });
+    expect(selected()).toStrictEqual([true, false, false]);
+  });
+});
+
+describe("Arrangement, a fade's curve", () => {
+  it("is set by the agent as the clip's fade shape, and the curve handle follows", async () => {
+    bench();
+    const result = await run([
+      {
+        action: "set",
+        args: ["groove", { fadeInShape: "fast" }],
+        ref: "Arrangement",
+      },
+    ]);
+    expect(result?.ok).toBe(true);
+    const handle = document.querySelector(
+      '[data-slot="timeline-clip-fade-curve"]'
+    );
+    expect(handle?.getAttribute("aria-valuetext")).toBe("Fast");
+  });
+
+  it("refuses a shape that is not one", async () => {
+    bench();
+    await run([
+      {
+        action: "set",
+        args: ["groove", { fadeInShape: "wobbly" }],
+        ref: "Arrangement",
+      },
+    ]);
+    const handle = document.querySelector(
+      '[data-slot="timeline-clip-fade-curve"]'
+    );
+    expect(handle?.getAttribute("aria-valuetext")).toBe("Linear");
+  });
+
+  it("changes with the arrows on its handle, as the keyboard", () => {
+    bench();
+    const handle = document.querySelector<HTMLElement>(
+      '[data-slot="timeline-clip-fade-curve"]'
+    );
+    handle?.focus();
+    act(() => {
+      fireEvent.keyDown(handle as HTMLElement, { key: "ArrowUp" });
+    });
+    expect(
+      document
+        .querySelector('[data-slot="timeline-clip-fade-curve"]')
+        ?.getAttribute("aria-valuetext")
+    ).toBe("Fast");
+  });
+});

@@ -103,7 +103,7 @@ export type {
   ClipRef,
   ClipSlots,
 } from "./clips";
-export { fadePaths } from "./clips";
+export { FADE_INSET, fadePaths } from "./clips";
 export type { Grid } from "./grid";
 export type {
   NavigatorApi,

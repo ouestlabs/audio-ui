@@ -13,6 +13,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { FADE_INSET } from "@/components/audio-ui/timeline/core";
 import {
   FADE_SHAPES,
   type FadeShape,
@@ -859,7 +860,7 @@ function TimelineClipFadeHandle({
   const handle = (
     <TimelinePrimitive.ClipFadeHandle
       className={cn(
-        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity",
+        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-[calc(var(--clip-fade-top)+(100%-var(--clip-fade-top))*0.0566)] z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity",
         "group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100",
         "after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
         className
@@ -893,6 +894,145 @@ function TimelineClipFadeHandle({
         </ContextMenuRadioGroup>
       </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+/** The shapes a drag on the curve's middle picks from, by how high the curve is there: low is slow, middle is linear, high is fast. */
+const MIDDLE_SHAPES = ["slow", "linear", "fast"] as const;
+
+/** The shape whose curve is nearest `gain` at its middle. */
+function shapeAt(gain: number): FadeShape {
+  let nearest: FadeShape = "linear";
+  let gap = Number.POSITIVE_INFINITY;
+  for (const shape of MIDDLE_SHAPES) {
+    const distance = Math.abs(fadeGain(shape, 0.5) - gain);
+    if (distance < gap) {
+      gap = distance;
+      nearest = shape;
+    }
+  }
+  return nearest;
+}
+
+type TimelineClipFadeCurveProps = Omit<
+  ComponentProps<"div">,
+  "onChange" | "role"
+> & {
+  /** The fade this shapes: the one at the clip's start or at its end. */
+  edge: "in" | "out";
+  /** Called with the shape picked, and whether a pointer or a key picked it. */
+  onShapeChange: (
+    shape: FadeShape,
+    details: { source: "keyboard" | "mouse" }
+  ) => void;
+  /** The fade's curve now. */
+  shape?: FadeShape;
+};
+
+/**
+ * A handle on the middle of a fade's curve: drag it up for a fade that rises
+ * quickly then slows, down for one that holds back then rises, as in an
+ * arrangement. The arrows do the same from the keyboard. Put it in the clip,
+ * only while the fade has a length.
+ */
+function TimelineClipFadeCurve({
+  className,
+  edge,
+  onShapeChange,
+  shape = "linear",
+  style,
+  ...props
+}: TimelineClipFadeCurveProps) {
+  const index = Math.max(0, MIDDLE_SHAPES.indexOf(shape as never));
+  // Where the curve is at its middle, as a share of the room under the header, with the room the fade's drawing leaves above it.
+  const height = (FADE_INSET + 1 - fadeGain(shape, 0.5)) / (1 + FADE_INSET);
+  const lengthVar = edge === "in" ? "--clip-fade-in" : "--clip-fade-out";
+  const onPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const handle = event.currentTarget;
+      handle.setPointerCapture(event.pointerId);
+      handle.focus({ preventScroll: true });
+      const clip = handle.closest<HTMLElement>('[data-slot="timeline-clip"]');
+      const header = clip?.querySelector<HTMLElement>(
+        '[data-slot="timeline-clip-header"]'
+      );
+      if (!(clip && header)) {
+        return;
+      }
+      const box = clip.getBoundingClientRect();
+      const top = box.top + header.offsetHeight;
+      const room = Math.max(1, box.height - header.offsetHeight);
+      let last = shape;
+      const move = (at: PointerEvent) => {
+        const next = shapeAt(1 - (at.clientY - top) / room);
+        if (next !== last) {
+          last = next;
+          onShapeChange(next, { source: "mouse" });
+        }
+      };
+      const end = () => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", end);
+        handle.removeEventListener("pointercancel", end);
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    },
+    [onShapeChange, shape]
+  );
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const step =
+        { ArrowDown: -1, ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1 }[
+          event.key
+        ] ?? 0;
+      const jump = { End: 2, Home: 0 }[event.key as "End" | "Home"];
+      const to = jump ?? index + step;
+      if (to === index || to < 0 || to > 2) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onShapeChange(MIDDLE_SHAPES[to] as FadeShape, { source: "keyboard" });
+    },
+    [index, onShapeChange]
+  );
+  return (
+    <div
+      aria-valuemax={2}
+      aria-valuemin={0}
+      aria-valuenow={index}
+      aria-valuetext={FADE_SHAPE_LABELS[shape]}
+      className={cn(
+        "-translate-x-1/2 -translate-y-1/2 absolute z-20 size-2 cursor-ns-resize touch-none rounded-full border border-ring bg-card opacity-0 outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 pointer-coarse:opacity-100",
+        "after:absolute after:-inset-1.5",
+        className
+      )}
+      data-edge={edge}
+      data-slot="timeline-clip-fade-curve"
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      role="slider"
+      style={{
+        ...(edge === "in"
+          ? {
+              insetInlineStart: `calc(var(--clip-unit) * var(${lengthVar}) / 2)`,
+            }
+          : {
+              insetInlineEnd: `calc(var(--clip-unit) * var(${lengthVar}) / 2)`,
+            }),
+        top: `calc(var(--clip-fade-top) + (100% - var(--clip-fade-top)) * ${height})`,
+        ...style,
+      }}
+      tabIndex={0}
+      {...props}
+    />
   );
 }
 
@@ -940,6 +1080,7 @@ export {
   Timeline,
   TimelineClip,
   TimelineClipFade,
+  TimelineClipFadeCurve,
   TimelineClipFadeHandle,
   TimelineClipHandle,
   TimelineClipHeader,

@@ -3,6 +3,7 @@ import {
   Timeline,
   TimelineClip,
   TimelineClipFade,
+  TimelineClipFadeCurve,
   TimelineClipFadeHandle,
   TimelineClipHandle,
   TimelineClipHeader,
@@ -38,6 +39,7 @@ import {
 } from "@/models/react";
 import {
   createSequence,
+  type FadeShape,
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
@@ -51,13 +53,58 @@ interface Switches {
   solo: Parameter;
 }
 
+/** The handle on the middle of a clip's fade, while the fade has a length. */
+function FadeCurve({
+  clip,
+  edge,
+  length,
+  name,
+  onShape,
+  shape,
+}: {
+  clip: string;
+  edge: "in" | "out";
+  length: number;
+  name: string;
+  onShape: (
+    clip: string,
+    edge: "in" | "out",
+    shape: FadeShape,
+    source: string
+  ) => void;
+  shape?: FadeShape;
+}) {
+  const onShapeChange = useCallback(
+    (next: FadeShape, details: { source: string }) =>
+      onShape(clip, edge, next, details.source),
+    [clip, edge, onShape]
+  );
+  return length > 0 ? (
+    <TimelineClipFadeCurve
+      aria-label={`${name} fade ${edge} curve`}
+      edge={edge}
+      onShapeChange={onShapeChange}
+      shape={shape}
+    />
+  ) : null;
+}
+
 /** One track: its header with its name, mute and solo, and its lane of clips. */
 function TrackRow({
   grid,
+  onShape,
+  selection,
   switches,
   track,
 }: {
   grid: number;
+  onShape: (
+    clip: string,
+    edge: "in" | "out",
+    shape: FadeShape,
+    source: string
+  ) => void;
+  selection: readonly string[];
   switches: Switches;
   track: Track;
 }) {
@@ -92,6 +139,7 @@ function TrackRow({
             aria-label={`${track.label}, ${clip.name}`}
             clip={clip.id}
             key={clip.id}
+            selected={selection.includes(clip.id)}
             value={clip.value}
           >
             <TimelineClipHeader>{clip.name}</TimelineClipHeader>
@@ -102,6 +150,22 @@ function TrackRow({
               edge="start"
             />
             <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
+            <FadeCurve
+              clip={clip.id}
+              edge="in"
+              length={clip.value.fadeIn}
+              name={clip.name}
+              onShape={onShape}
+              shape={clip.value.fadeInShape}
+            />
+            <FadeCurve
+              clip={clip.id}
+              edge="out"
+              length={clip.value.fadeOut}
+              name={clip.name}
+              onShape={onShape}
+              shape={clip.value.fadeOutShape}
+            />
             <TimelineClipFadeHandle
               aria-label={`${clip.name} fade in`}
               edge="in"
@@ -129,11 +193,40 @@ function Views({
   switches: Record<string, Switches>;
   transport: Transport;
 }) {
-  const { timeline, tracks } = useSequence(sequence);
+  const { selection, timeline, tracks } = useSequence(sequence);
   const play = useTransport(transport);
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
   const { grid, marks } = zoom.state;
+  const onShape = useCallback(
+    (clip: string, edge: "in" | "out", shape: FadeShape, source: string) => {
+      sequence.edit(
+        [
+          {
+            fields:
+              edge === "in" ? { fadeInShape: shape } : { fadeOutShape: shape },
+            id: clip,
+            type: "set",
+          },
+        ],
+        { reason: "fade-shape", source }
+      );
+    },
+    [sequence]
+  );
+  // A press on a lane away from every clip puts the selection down.
+  const onLanePress = useCallback(
+    (event: React.PointerEvent) => {
+      const target = event.target as Element;
+      if (
+        target.closest('[data-slot="timeline-lane"]') &&
+        !target.closest('[data-slot="timeline-clip"]')
+      ) {
+        sequence.select([], { reason: "press", source: "mouse" });
+      }
+    },
+    [sequence]
+  );
   const onLoopChange = useCallback(
     (
       value: readonly [number, number],
@@ -155,7 +248,7 @@ function Views({
         className="overflow-hidden rounded-lg border"
         snapStep={axis.snapStep(sequence.spec.step)}
       >
-        <TimelineViewport>
+        <TimelineViewport onPointerDown={onLanePress}>
           <div className="flex w-max min-w-full border-b">
             <div className="sticky left-0 z-20 w-40 shrink-0 bg-background" />
             <TimelineRuler
@@ -186,6 +279,8 @@ function Views({
               <TrackRow
                 grid={grid}
                 key={track.id}
+                onShape={onShape}
+                selection={selection}
                 switches={own}
                 track={track}
               />

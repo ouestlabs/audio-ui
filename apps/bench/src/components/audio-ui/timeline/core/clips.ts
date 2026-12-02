@@ -163,11 +163,19 @@ function ramp(shape: FadeShape, edge: "in" | "out") {
   return points;
 }
 
-/** The two paths of a fade, in a 1 by 1 box: the shade under the curve, and the curve. */
+/**
+ * How far above the box a fade's drawing reaches, as a share of its height:
+ * the curve at full gain sits this far under the top, so a curve that stays
+ * near the top does not lie on the clip's header, and the shade still goes up
+ * to it.
+ */
+export const FADE_INSET = 0.06;
+
+/** The two paths of a fade, in a 1 by 1 box with `FADE_INSET` above it: the shade under the curve, and the curve. */
 export function fadePaths(shape: FadeShape, edge: "in" | "out") {
   const points = ramp(shape, edge);
   return {
-    fill: `M0 0H1L${[...points].reverse().join("L")}Z`,
+    fill: `M0 ${-FADE_INSET}H1L${[...points].reverse().join("L")}Z`,
     line: `M${points.join("L")}`,
   };
 }
@@ -559,7 +567,7 @@ export function clipSlots(slot: any) {
               ? { "inset-inline-start": "0" }
               : { "inset-inline-end": "0" }),
           }),
-          viewBox: "0 0 1 1",
+          viewBox: `0 ${-FADE_INSET} 1 ${1 + FADE_INSET}`,
         };
       },
       props: { clip: "key" },
