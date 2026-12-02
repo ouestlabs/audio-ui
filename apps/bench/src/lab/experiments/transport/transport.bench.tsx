@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Transport } from "@/components/audio-ui/transport/react";
+import { Waveform } from "@/components/audio-ui/waveform/react/styled";
 import {
   LOOP,
   mountTransportElement,
   mountTransportVue,
 } from "@/lab/experiments/transport/transport.mount";
 import {
+  type Audio,
   createSound,
   type Sound,
 } from "@/lab/experiments/transport/transport.sound";
 import type { BenchProps } from "@/lab/types";
+import { positionOf } from "@/models/player";
 
 /** Beats a minute: the sample's own tempo is not known, so the bar counts bars at a steady 120. */
 const TEMPO = 120;
@@ -45,6 +48,31 @@ function Bar({
   );
 }
 
+/** The shape of the sound, as its samples draw it, with the playhead the player moves and a press that seeks. */
+function Picture({ audio, sound }: { audio: Audio; sound: Sound }) {
+  const { player } = sound;
+  const source = useMemo(() => positionOf(player), [player]);
+  const seek = useCallback(
+    (value: number) => {
+      player.time = value;
+    },
+    [player]
+  );
+  return (
+    <div className="h-full [&>[data-slot=waveform]]:h-full">
+      <Waveform
+        aria-label="Song"
+        channels={audio.channels}
+        className="h-full rounded-none"
+        duration={audio.duration}
+        onValueChange={seek}
+        source={source}
+        variant="playhead"
+      />
+    </div>
+  );
+}
+
 /**
  * A transport bar over a real sound: audio.js's engine plays one of its
  * samples and draws its waveform, and the bar plays, pauses, loops and seeks
@@ -54,6 +82,7 @@ function Bar({
 export function TransportBench({ settings }: BenchProps) {
   const picture = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState<Sound | null>(null);
+  const [audio, setAudio] = useState<Audio | null>(null);
   useEffect(() => {
     const into = picture.current;
     if (!into) {
@@ -61,18 +90,25 @@ export function TransportBench({ settings }: BenchProps) {
     }
     let gone = false;
     let made: Sound | undefined;
-    createSound(into).then((next) => {
+    const load = async () => {
+      const next = await createSound(into);
       if (gone) {
         next.remove();
         return;
       }
       made = next;
       setSound(next);
-    });
+      const samples = await next.ready;
+      if (!gone) {
+        setAudio(samples);
+      }
+    };
+    load().catch(() => undefined);
     return () => {
       gone = true;
       made?.remove();
       setSound(null);
+      setAudio(null);
     };
   }, []);
   let framework: "react" | "vue" | "web" = "react";
@@ -83,10 +119,11 @@ export function TransportBench({ settings }: BenchProps) {
   }
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="shrink-0 border-b px-3 py-2">
+      <div className="sticky top-0 z-10 shrink-0 border-b bg-background px-3 py-2">
         {sound ? <Bar framework={framework} sound={sound} /> : null}
       </div>
       <div className="relative min-h-0 flex-1" ref={picture}>
+        {sound && audio ? <Picture audio={audio} sound={sound} /> : null}
         {sound?.source === "silent" ? (
           <p className="p-6 text-muted-foreground text-sm">
             A silent player stands in: run <code>bun run audiojs:build</code>{" "}

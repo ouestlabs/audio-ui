@@ -4,9 +4,6 @@ import { waveform } from "../core";
 
 /** Which element each part is. */
 const parts = createParts(waveform, {
-  bar: "span",
-  bars: "div",
-  canvas: "canvas",
   control: "div",
   hover: "div",
   input: "input",
@@ -19,6 +16,7 @@ const parts = createParts(waveform, {
   "region-start-input": "input",
   root: "div",
   thumb: "div",
+  wave: "canvas",
 });
 
 const NAMING = ["aria-describedby", "aria-label", "aria-labelledby"] as const;
@@ -61,31 +59,6 @@ const Control = defineComponent(
   { inheritAttrs: false, name: "WaveformControl", props: ["getAriaValueText"] }
 );
 
-/**
- * The levels as a fixed number of elements, one `Waveform.Bar` each, styled in
- * plain CSS from `--waveform-level`. Give a `default` slot taking `{ index,
- * count }` to draw a bar of your own.
- */
-const Bars = defineComponent(
-  (props: { count?: number }, { attrs, slots }) =>
-    () => {
-      const count = props.count ?? 24;
-      return h(
-        parts.Bars,
-        { ...attrs, count },
-        {
-          default: () =>
-            Array.from({ length: count }, (_, index) =>
-              slots.default
-                ? slots.default({ count, index })
-                : h(parts.Bar, { index, key: index })
-            ),
-        }
-      );
-    },
-  { inheritAttrs: false, name: "WaveformBars", props: ["count"] }
-);
-
 /** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
 const RegionHandle = defineComponent(
   (
@@ -125,9 +98,7 @@ const RegionHandle = defineComponent(
 );
 
 export const Waveform = {
-  Bar: parts.Bar,
-  Bars,
-  Canvas: parts.Canvas,
+  Wave: parts.Wave,
   Control,
   Hover: parts.Hover,
   Marker: parts.Marker,

@@ -57,17 +57,6 @@ const renderEdge = (edge: "end" | "start") => (el: HTMLElement) =>
     region: el.getAttribute("region") ?? "",
   });
 
-/** The bars hold one `audio-ui-waveform-bar` for each of `count`, 24 unless it says. */
-function renderBars(el: HTMLElement) {
-  if (el.querySelector("audio-ui-waveform-bar")) {
-    return;
-  }
-  const count = Number(el.getAttribute("count") ?? 24) || 24;
-  for (let index = 0; index < count; index += 1) {
-    el.append(make("audio-ui-waveform-bar", { index: String(index) }));
-  }
-}
-
 /** The canvas is a native element the part holds, made on first use, filling it. */
 function ownCanvas(el: HTMLElement) {
   const held = el.querySelector("canvas");
@@ -86,13 +75,6 @@ const jsonAttribute = (value: string | null) =>
 
 /** The whole web adapter of the waveform: a tag for each part, and how attributes read. */
 export const parts = createParts(waveform, {
-  bar: { display: "block", tag: "audio-ui-waveform-bar" },
-  bars: { display: "block", render: renderBars, tag: "audio-ui-waveform-bars" },
-  canvas: {
-    display: "block",
-    tag: "audio-ui-waveform-canvas",
-    target: ownCanvas,
-  },
   control: {
     display: "block",
     properties: ["getAriaValueText"],
@@ -153,7 +135,7 @@ export const parts = createParts(waveform, {
       onValueCommit: "change",
     },
     kinds: { range: jsonAttribute },
-    properties: ["levels", "peaks", "source"],
+    properties: ["channels", "source"],
     state: {
       value: {
         get: (api) => api.value(),
@@ -163,4 +145,9 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform",
   },
   thumb: { display: "block", tag: "audio-ui-waveform-thumb" },
+  wave: {
+    display: "block",
+    tag: "audio-ui-waveform-wave",
+    target: ownCanvas,
+  },
 });

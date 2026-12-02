@@ -18,11 +18,7 @@ import {
   type RangeEdge,
   type RangeValue,
 } from "./grid";
-import { isAudible } from "./levels";
-import type { WaveformIdle } from "./levels-engine";
-import { attachWaveformBars } from "./paint-bars";
-import { attachWaveformCanvas } from "./paint-canvas";
-import type { WaveformPeaks } from "./peaks";
+import { attachWaveformGl, type WaveformChannels } from "./paint-gl";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
 
@@ -162,8 +158,7 @@ const hiddenInput = {
   "white-space": "nowrap",
 };
 
-export type { WaveformIdle } from "./levels-engine";
-export type { WaveformPeaks } from "./peaks";
+export type { WaveformChannels } from "./paint-gl";
 
 /**
  * The waveform: a position to seek, a stretch of the audio shown, regions to
@@ -189,7 +184,6 @@ export type WaveformRegionValue = RangeValue;
 const noop = () => undefined;
 
 const POSITION_PROPERTY = "--waveform-position";
-const LEVEL_PROPERTY = "--waveform-level";
 
 /** A share of the track is meaningful whatever unit `duration` is in. */
 const describeAsPercent = (value: number, duration: number) =>
@@ -200,18 +194,15 @@ export type DescribeValue = (value: number, duration: number) => string;
 /** A live position, in `duration` units. */
 export type PositionSource = Source<number>;
 
-/** A live signal: the current levels, 0…1 each. */
-export type LevelsSource = Source<ArrayLike<number>>;
-
 export interface WaveformPrimitiveOptions {
+  /** The audio's samples, a channel each, drawn as the real shape of the sound by the `wave` part: the exact highest and lowest of each column, their RMS inside, a row a channel. */
+  channels?: WaveformChannels;
   defaultValue?: number;
   disabled?: boolean;
   /** Length of the audio, in the unit `value` is in. @default 1 */
   duration?: number;
   /** Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`. */
   largeStep?: number;
-  /** A live signal drawn outside any render, instead of `peaks`. */
-  levels?: LevelsSource;
   /** Whether the audio is still on its way. @default false */
   loading?: boolean;
   /** The form field's name. */
@@ -235,8 +226,6 @@ export interface WaveformPrimitiveOptions {
   ) => void;
   onValueChange?: (value: number, details: ChangeDetails) => void;
   onValueCommit?: (value: number, details: CommitDetails) => void;
-  /** The audio's shape: a level per slice, or `{ min, max }` samples per slice. */
-  peaks?: WaveformPeaks;
   /** The stretch of the audio shown, `[start, end]` in `duration` units. */
   range?: readonly [number, number];
   /** A live position followed outside any render; takes precedence over `value`. */
@@ -260,6 +249,8 @@ export interface RegionCommitDetails extends CommitDetails {
 }
 
 export interface WaveformState {
+  /** The samples the `wave` part draws. */
+  channels: WaveformChannels | undefined;
   disabled: boolean;
   /** Where a drag has taken the position, held until release so a controlled position that lags cannot pull the waveform back. */
   draft: number | null;
@@ -267,10 +258,8 @@ export interface WaveformState {
   dragging: boolean;
   duration: number;
   largeStep: number;
-  levels: LevelsSource | undefined;
   loading: boolean;
   name: string | undefined;
-  peaks: WaveformPeaks | undefined;
   /** The stretch of the audio shown, `[start, end]` in `duration` units. */
   range: readonly [number, number];
   /** Counts the changes a region made, so the parts read them again. */
@@ -308,11 +297,6 @@ export interface WaveformPublicState {
 export interface RegionPublicState extends WaveformPublicState {
   /** The region, as `[start, end]`. */
   value: WaveformRegionValue;
-}
-
-/** What a bar reads of itself. */
-export interface BarPublicState extends WaveformPublicState {
-  index: number;
 }
 
 /** The props every part takes. */
@@ -363,8 +347,6 @@ export interface RegionView {
 
 /** What a waveform's `api` gives an adapter. */
 export interface WaveformApi {
-  /** The nodes of the bars, by index, which the bars painter writes to. */
-  bars: { minLevel: number; nodes: Map<number, HTMLElement> };
   /** How the position is announced; set by the input. */
   describe: { current: DescribeValue };
   /** The position under the pointer while it hovers, in `duration` units, or null. */
@@ -401,29 +383,6 @@ export interface RegionPartProps extends PartProps {
   region: string;
 }
 
-/** The painters' props, which a part passes through. */
-export interface CanvasProps extends PartProps {
-  barGap?: number;
-  barRadius?: number;
-  barWidth?: number;
-  gain?: number;
-  idle?: WaveformIdle;
-  lineWidth?: number;
-  minBarHeight?: number;
-  mirrored?: boolean;
-  mode?: "scrolling" | "static";
-  scrollSpeed?: number;
-  variant?: "bars" | "line" | "mirror" | "scope";
-}
-
-export interface BarsProps extends PartProps {
-  count?: number;
-  gain?: number;
-  idle?: WaveformIdle;
-  minLevel?: number;
-  mirrored?: boolean;
-}
-
 type Slot<Props, Public = WaveformPublicState> = SlotDefinition<
   WaveformState,
   WaveformApi,
@@ -433,9 +392,7 @@ type Slot<Props, Public = WaveformPublicState> = SlotDefinition<
 
 /** The waveform's slots, by name, with the props and the public state of each. */
 export type WaveformSlots = {
-  bar: Slot<PartProps & { index: number }, BarPublicState>;
-  bars: Slot<BarsProps>;
-  canvas: Slot<CanvasProps>;
+  wave: Slot<PartProps>;
   control: Slot<PartProps>;
   hover: Slot<PartProps & { format?: (value: number) => string }>;
   input: Slot<PartProps & { getAriaValueText?: DescribeValue }, object>;
@@ -522,13 +479,12 @@ function stateOf(options: WaveformPrimitiveOptions) {
     ? normalizeRange(options.range, duration)
     : [0, duration];
   return {
+    channels: options.channels,
     disabled: options.disabled ?? false,
     duration,
     largeStep: options.largeStep ?? duration / 10,
-    levels: options.levels,
     loading: options.loading ?? false,
     name: options.name,
-    peaks: options.peaks,
     range: end > start ? ([start, end] as const) : ([0, duration] as const),
     source: options.source,
     step: options.step ?? duration / 100,
@@ -555,10 +511,6 @@ const trackOf = (region: Element | null): Element | null =>
   region
     ? ((region as HTMLElement).offsetParent ?? region.parentElement)
     : null;
-
-const reducedMotion = () =>
-  typeof matchMedia === "function" &&
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Runs `attach` again whenever what it draws from changes: the root's state, a
@@ -595,11 +547,6 @@ function repaint(
     last = [];
   };
 }
-
-const paintSignature = (props: object) =>
-  JSON.stringify(props, (_key, value) =>
-    typeof value === "function" ? undefined : value
-  );
 
 /** One pointer gesture on the waveform: a seek, or a Shift + drag selection. */
 interface SeekGesture {
@@ -912,7 +859,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
     };
 
     return {
-      bars: { minLevel: 0.08, nodes: new Map<number, HTMLElement>() },
       describe: { current: describeAsPercent },
       hover,
       hoverAt: (clientX: number, element: Element) => {
@@ -1049,7 +995,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
     disabled: "boolean",
     duration: "number",
     largeStep: "number",
-    levels: "value",
     loading: "boolean",
     name: "string",
     onRegionChange: "callback",
@@ -1058,7 +1003,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     onSelectionCommitted: "callback",
     onValueChange: "callback",
     onValueCommit: "callback",
-    peaks: "value",
+    channels: "value",
     range: "value",
     source: "value",
     step: "number",
@@ -1145,87 +1090,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       });
 
     return {
-      bar: slot<{ index: number }, BarPublicState>({
-        attrs: (_state: WaveformState, { api, props }) => ({
-          "data-index": String(props.index),
-          style: css({ [LEVEL_PROPERTY]: String(api.bars.minLevel) }),
-        }),
-        bind: (el, part) => {
-          const index = Number(part.props.index);
-          part.api.bars.nodes.set(index, el);
-          return () => {
-            if (part.api.bars.nodes.get(index) === el) {
-              part.api.bars.nodes.delete(index);
-            }
-          };
-        },
-        props: { index: "key" },
-        state: (state: WaveformState, { props }) => ({
-          ...publicState(state),
-          index: Number(props.index),
-        }),
-      }),
-      bars: slot<BarsProps, WaveformPublicState>({
-        attrs: (state: WaveformState, { api, props }) => {
-          api.bars.minLevel = props.minLevel ?? 0.08;
-          return {
-            ...stateAttrs(state),
-            "data-paint": paintSignature(props),
-          };
-        },
-        bind: (el, part) =>
-          repaint(
-            el,
-            part.store,
-            () => {
-              const state = part.store.get();
-              return [
-                paintSignature(part.props),
-                state.duration,
-                state.levels,
-                state.loading,
-                state.peaks,
-                state.range[0],
-                state.range[1],
-              ];
-            },
-            () => {
-              const state = part.store.get();
-              const { count = 24, gain, idle, minLevel, mirrored } = part.props;
-              return attachWaveformBars(
-                el,
-                (index) => part.api.bars.nodes.get(index),
-                {
-                  count,
-                  duration: state.duration,
-                  gain,
-                  idle,
-                  levels: state.levels,
-                  loading: state.loading,
-                  minLevel,
-                  mirrored,
-                  peaks: state.peaks,
-                  played: part.api.position,
-                  range: state.range,
-                  reducedMotion: reducedMotion(),
-                }
-              );
-            }
-          ),
-        props: {
-          count: "number",
-          gain: "number",
-          idle: "string",
-          minLevel: "number",
-          mirrored: "boolean",
-        },
-        state: (state: WaveformState) => publicState(state),
-      }),
-      canvas: slot<CanvasProps, WaveformPublicState>({
-        attrs: (state: WaveformState, { props }) => ({
+      // The real shape of the sound, drawn by gl-waveform from its samples.
+      wave: slot<PartProps, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
-          "data-paint": paintSignature(props),
         }),
         bind: (el, part) =>
           repaint(
@@ -1234,42 +1103,23 @@ export const waveform: WaveformPrimitive = definePrimitive({
             () => {
               const state = part.store.get();
               return [
-                paintSignature(part.props),
+                state.channels,
                 state.duration,
-                state.levels,
-                state.loading,
-                state.peaks,
                 state.range[0],
                 state.range[1],
               ];
             },
             () => {
-              const state = part.store.get();
-              return attachWaveformCanvas(el as HTMLCanvasElement, {
-                ...part.props,
-                duration: state.duration,
-                levels: state.levels,
-                loading: state.loading,
-                peaks: state.peaks,
-                played: part.api.position,
-                range: state.range,
-                reducedMotion: reducedMotion(),
-              });
+              const { channels, duration, range } = part.store.get();
+              return channels
+                ? attachWaveformGl(el as HTMLCanvasElement, {
+                    channels,
+                    duration,
+                    range,
+                  })
+                : noop;
             }
           ),
-        props: {
-          barGap: "number",
-          barRadius: "number",
-          barWidth: "number",
-          gain: "number",
-          idle: "string",
-          lineWidth: "number",
-          minBarHeight: "number",
-          mirrored: "boolean",
-          mode: "string",
-          scrollSpeed: "number",
-          variant: "string",
-        },
         state: (state: WaveformState) => publicState(state),
       }),
       control: slot<object, WaveformPublicState>({
@@ -1478,15 +1328,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
           };
           let followed: PositionSource | undefined;
           let unfollow: () => void = noop;
-          let heard: LevelsSource | undefined;
-          let unhear: () => void = noop;
-          const mark = () => {
-            const { levels } = part.store.get();
-            el.toggleAttribute(
-              "data-selected",
-              levels ? isAudible(levels.getSnapshot()) : false
-            );
-          };
           const watch = () => {
             const live = part.store.get().source;
             if (live !== followed) {
@@ -1494,13 +1335,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
               followed = live;
               unfollow = live ? live.subscribe(paint) : () => undefined;
             }
-            const { levels } = part.store.get();
-            if (levels !== heard) {
-              unhear();
-              heard = levels;
-              unhear = levels ? levels.subscribe(mark) : () => undefined;
-            }
-            mark();
             paint();
           };
           watch();
@@ -1508,8 +1342,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return () => {
             offStore();
             unfollow();
-            unhear();
-            el.removeAttribute("data-selected");
           };
         },
         state: (state: WaveformState) => publicState(state),

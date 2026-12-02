@@ -26,9 +26,6 @@ function quietInputs<Parts extends object>(source: Parts): Parts {
 /** Which element each part is. */
 const parts = quietInputs(
   createParts(waveform, {
-    bar: "span",
-    bars: "div",
-    canvas: "canvas",
     control: "div",
     hover: "div",
     input: "input",
@@ -41,6 +38,7 @@ const parts = quietInputs(
     "region-start-input": "input",
     root: "div",
     thumb: "div",
+    wave: "canvas",
   })
 );
 
@@ -80,27 +78,6 @@ function Control({
         getAriaValueText={getAriaValueText}
       />
     </parts.Control>
-  );
-}
-
-type BarsProps = Omit<ComponentProps<typeof parts.Bars>, "children"> & {
-  /** Called once per bar; returns its `Waveform.Bar`. Left out, plain bars are rendered. */
-  children?: (index: number, count: number) => ReactNode;
-};
-
-/** The levels as a fixed number of elements, one `Waveform.Bar` each, styled in plain CSS from `--waveform-level`. */
-function Bars({ children, count = 24, ...props }: BarsProps) {
-  const indexes = Array.from({ length: count }, (_, index) => index);
-  return (
-    <parts.Bars count={count} {...props}>
-      {indexes.map((index) =>
-        children ? (
-          children(index, count)
-        ) : (
-          <parts.Bar index={index} key={index} />
-        )
-      )}
-    </parts.Bars>
   );
 }
 
@@ -147,9 +124,7 @@ function RegionHandle({
 }
 
 export const Waveform = {
-  Bar: parts.Bar,
-  Bars,
-  Canvas: parts.Canvas,
+  Wave: parts.Wave,
   Control,
   Hover: parts.Hover,
   Marker: parts.Marker,

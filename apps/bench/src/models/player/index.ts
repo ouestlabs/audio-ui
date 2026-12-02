@@ -135,3 +135,30 @@ export function createSilentPlayer(length = 0): Player & {
     },
   };
 }
+
+/**
+ * A live position of a player, in seconds, for what draws it every frame (a
+ * playhead): it tells its listeners at each frame while the player plays, and
+ * when the player changes, so it is read where it is needed and never pushed
+ * through a render.
+ */
+export function positionOf(player: Player) {
+  return {
+    getSnapshot: () => player.time,
+    subscribe: (listener: () => void) => {
+      let frame = 0;
+      const run = () => {
+        cancelAnimationFrame(frame);
+        listener();
+        if (player.playing) {
+          frame = requestAnimationFrame(run);
+        }
+      };
+      const stop = player.subscribe(run);
+      return () => {
+        cancelAnimationFrame(frame);
+        stop();
+      };
+    },
+  };
+}

@@ -15,21 +15,21 @@ const shapeOf = (root: Element) =>
       `${element.localName}[${element.getAttribute("data-slot") ?? ""}]`
   );
 
-const peaks = Array.from({ length: 64 }, (_, index) =>
-  Math.abs(Math.sin(index / 5))
-);
+const channels = [
+  Float32Array.from({ length: 64 }, (_, index) => Math.sin(index / 5)),
+];
 
 describe("the waveform in Vue and in React, the same", () => {
   it("draws the same elements in the same order", async () => {
     const react = render(
       <ReactWaveform.Root
         aria-label="Take"
+        channels={channels}
         defaultValue={30}
         duration={100}
-        peaks={peaks}
       >
         <ReactWaveform.Control aria-label="Position">
-          <ReactWaveform.Bars count={8} />
+          <ReactWaveform.Wave />
           <ReactWaveform.Playhead />
           <ReactWaveform.Thumb />
           <ReactWaveform.Marker value={50} />
@@ -56,7 +56,7 @@ describe("the waveform in Vue and in React, the same", () => {
       render: () =>
         h(
           VueWaveform.Root,
-          { "aria-label": "Take", defaultValue: 30, duration: 100, peaks },
+          { "aria-label": "Take", channels, defaultValue: 30, duration: 100 },
           {
             default: () => [
               h(
@@ -64,7 +64,7 @@ describe("the waveform in Vue and in React, the same", () => {
                 { "aria-label": "Position" },
                 {
                   default: () => [
-                    h(VueWaveform.Bars, { count: 8 }),
+                    h(VueWaveform.Wave),
                     h(VueWaveform.Playhead),
                     h(VueWaveform.Thumb),
                     h(VueWaveform.Marker, { value: 50 }),
@@ -99,7 +99,7 @@ describe("the waveform in Vue and in React, the same", () => {
     app.unmount();
     host.remove();
     expect(drawn).toStrictEqual(expected);
-    expect(drawn.length).toBeGreaterThan(14);
+    expect(drawn.length).toBeGreaterThan(8);
   });
 
   it("names the position input and the two edges of the region", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createSilentPlayer, playerOf } from ".";
+import { createSilentPlayer, playerOf, positionOf } from ".";
 
 /** An element that plays as audio.js's `<audio-sound>` says it: `time`, `playing`. */
 class Sound extends EventTarget {
@@ -123,5 +123,23 @@ describe("a silent player", () => {
     expect(player.time).toBe(4);
     player.time = -3;
     expect(player.time).toBe(0);
+  });
+});
+
+describe("a player's live position", () => {
+  it("reads where the player is, and tells when it moves", () => {
+    const player = createSilentPlayer(10);
+    const position = positionOf(player);
+    let told = 0;
+    const stop = position.subscribe(() => {
+      told += 1;
+    });
+    player.time = 4;
+    expect(position.getSnapshot()).toBe(4);
+    expect(told).toBeGreaterThan(0);
+    const before = told;
+    stop();
+    player.time = 6;
+    expect(told).toBe(before);
   });
 });

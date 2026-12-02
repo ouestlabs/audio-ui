@@ -4,17 +4,26 @@ import { createSilentPlayer, type Player, playerOf } from "@/models/player";
 const ELEMENTS = "/audiojs/elements/index.js";
 
 /** What the experiment plays, and how to take it away. */
+export interface Audio {
+  /** The samples of each channel, as the engine made them. */
+  channels: readonly Float32Array[];
+  /** How long it is, in seconds. */
+  duration: number;
+}
+
 export interface Sound {
   /** What plays: audio.js's `<audio-sound>`, or a silent player where their build is not there. */
   player: Player;
+  /** The sound's samples, once the engine has made it: what the waveform draws. */
+  ready: Promise<Audio | null>;
   remove: () => void;
   /** Where the sound comes from, for the page to say. */
   source: "audio.js" | "silent";
 }
 
 /**
- * A sound to play, with its picture: audio.js's `<audio-sound>` running one of
- * its samples, and their `<audio-wave>` drawn in `into`. Where their build is
+ * A sound to play: audio.js's `<audio-sound>` running one of its samples,
+ * kept in `into`, and its samples for a waveform to draw. Where their build is
  * not served, a silent player of the same length stands in, so the bar still
  * has something to move.
  */
@@ -25,6 +34,7 @@ export async function createSound(into: Element): Promise<Sound> {
   } catch {
     return {
       player: createSilentPlayer(8),
+      ready: Promise.resolve(null),
       remove: () => undefined,
       source: "silent",
     };
@@ -32,13 +42,24 @@ export async function createSound(into: Element): Promise<Sound> {
   const sound = document.createElement("audio-sound");
   sound.setAttribute("script", "audio('chime.wav')");
   sound.style.display = "contents";
-  const wave = document.createElement("audio-wave");
-  wave.className = "block text-primary";
-  // Their element sizes itself to 96px by its own rule: the picture takes the room there is, so it is told.
-  Object.assign(wave.style, { height: "100%", width: "100%" });
-  sound.append(wave);
   into.append(sound);
   const player = playerOf(sound as unknown as Parameters<typeof playerOf>[0]);
-  (sound as unknown as { run: () => Promise<unknown> }).run();
-  return { player, remove: () => sound.remove(), source: "audio.js" };
+  const engine = sound as unknown as {
+    output: {
+      channels?: Float32Array[];
+      sampleRate: number;
+      length: number;
+    } | null;
+    run: () => Promise<unknown>;
+  };
+  const ready = engine.run().then((): Audio | null => {
+    const { output } = engine;
+    return output?.channels
+      ? {
+          channels: output.channels,
+          duration: output.length / output.sampleRate,
+        }
+      : null;
+  });
+  return { player, ready, remove: () => sound.remove(), source: "audio.js" };
 }

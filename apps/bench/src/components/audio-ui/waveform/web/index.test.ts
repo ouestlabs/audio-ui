@@ -5,9 +5,9 @@ let host: HTMLElement | undefined;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const peaks = Array.from({ length: 64 }, (_, index) =>
-  Math.abs(Math.sin(index / 5))
-);
+const channels = [
+  Float32Array.from({ length: 64 }, (_, index) => Math.sin(index / 5)),
+];
 
 function tag(
   name: string,
@@ -28,11 +28,7 @@ async function show() {
   const control = tag(
     "audio-ui-waveform-control",
     { "aria-label": "Position" },
-    [
-      tag("audio-ui-waveform-bars", { count: "8" }),
-      tag("audio-ui-waveform-canvas"),
-      tag("audio-ui-waveform-playhead"),
-    ]
+    [tag("audio-ui-waveform-wave"), tag("audio-ui-waveform-playhead")]
   );
   const region = tag("audio-ui-waveform-region", { region: "loop" }, [
     tag("audio-ui-waveform-region-start", {
@@ -50,7 +46,7 @@ async function show() {
     { "aria-label": "Take", duration: "100", value: "30" },
     [control, region]
   );
-  Object.assign(root, { peaks });
+  Object.assign(root, { channels });
   host.append(root);
   await wait(150);
   return { control, region, root };
@@ -61,10 +57,11 @@ afterEach(() => {
 });
 
 describe("the waveform as a custom element", () => {
-  it("draws a bar for each of count, and a canvas", async () => {
+  it("holds a canvas for the shape of the sound to be drawn on", async () => {
     const { control } = await show();
-    expect(control.querySelectorAll("audio-ui-waveform-bar")).toHaveLength(8);
-    expect(control.querySelector("canvas")).not.toBeNull();
+    expect(
+      control.querySelector("audio-ui-waveform-wave canvas")
+    ).not.toBeNull();
   });
 
   it("names the position input and the two edges of the region", async () => {

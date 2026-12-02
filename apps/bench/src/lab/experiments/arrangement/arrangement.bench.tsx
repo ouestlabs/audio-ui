@@ -669,7 +669,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         </p>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2">
+          <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-6 border-b bg-background px-3 py-2">
             <div data-agent-hidden>
               <TransportBar transport={transport} />
             </div>
