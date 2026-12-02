@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   Timeline,
   TimelineClip,
@@ -24,6 +30,7 @@ import {
   ARRANGEMENT,
   CLIPS,
   HEADER_WIDTH,
+  MARKERS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Result } from "@/lab/experiments/result";
@@ -52,6 +59,26 @@ type Track = ReturnType<typeof tracksOf>[number];
 interface Switches {
   mute: Parameter;
   solo: Parameter;
+}
+
+/** The grid as a note value, the way a ruler's menu names it: a quarter, a sixteenth, a bar. */
+const gridLabel = (beats: number) =>
+  beats >= 4 ? `${beats / 4} bar` : `1/${Math.round(4 / beats)}`;
+
+/** A row of the head: its label under the track headers' column, and its lane beside it. */
+function HeadRow({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className="flex w-max min-w-full border-foreground/20 border-b">
+      <div
+        aria-hidden="true"
+        className="sticky left-0 z-20 flex h-6 shrink-0 items-center bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+        style={{ width: HEADER_WIDTH }}
+      >
+        {label}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+    </div>
+  );
 }
 
 /** The handle on the middle of a clip's fade, while the fade has a length. */
@@ -117,7 +144,10 @@ function TrackRow({
       className="min-w-full w-max border-foreground/20 border-b last:border-b-0"
       track={track.id}
     >
-      <TimelineTrackHeader className="flex w-40 items-center gap-1 px-2">
+      <TimelineTrackHeader
+        className="flex items-center gap-1 px-2"
+        style={{ width: HEADER_WIDTH }}
+      >
         <span className="flex-1 truncate font-medium text-sm">
           {track.label}
         </span>
@@ -129,7 +159,7 @@ function TrackRow({
         </Toggle>
       </TimelineTrackHeader>
       <TimelineLane
-        className="h-14 flex-1 border-b-0"
+        className="h-16 flex-1 border-b-0"
         data-track={track.id}
         gridStep={grid}
         seekable
@@ -250,23 +280,8 @@ function Views({
         snapStep={axis.snapStep(sequence.spec.step)}
       >
         <TimelineViewport onPointerDown={onLanePress} scrollbar="hidden">
-          <div className="flex w-max min-w-full">
-            <div
-              aria-hidden="true"
-              className="sticky left-0 z-20 flex w-40 shrink-0 items-center bg-background ps-2 text-muted-foreground text-xs"
-            >
-              Loop
-            </div>
-            <TimelineRuler
-              aria-label="Position"
-              className="h-5 flex-1"
-              getAriaValueText={transport.nameOf}
-            >
-              {marks.map((mark) => (
-                <TimelineMark key={mark.at} value={mark.at}>
-                  {mark.label}
-                </TimelineMark>
-              ))}
+          <HeadRow label="Loop">
+            <TimelineLane className="h-6 border-b-0">
               <TimelineRange
                 aria-label="Loop"
                 className={loop.on ? undefined : "opacity-40"}
@@ -277,8 +292,35 @@ function Views({
                 <TimelineRangeHandle aria-label="Loop end" edge="end" />
               </TimelineRange>
               <TimelinePlayhead />
+            </TimelineLane>
+          </HeadRow>
+          <HeadRow label={gridLabel(grid)}>
+            <TimelineRuler
+              aria-label="Position"
+              className="h-6 flex-1 border-b-0"
+              getAriaValueText={transport.nameOf}
+            >
+              {marks.map((mark) => (
+                <TimelineMark key={mark.at} value={mark.at}>
+                  {mark.label}
+                </TimelineMark>
+              ))}
+              <TimelinePlayhead />
             </TimelineRuler>
-          </div>
+          </HeadRow>
+          <HeadRow label="Markers">
+            <TimelineLane className="h-6 border-b-0 text-foreground text-xs">
+              {MARKERS.map((marker) => (
+                <TimelineMark
+                  key={marker.name}
+                  mark={`marker-${marker.name}`}
+                  value={marker.at}
+                >
+                  {marker.name}
+                </TimelineMark>
+              ))}
+            </TimelineLane>
+          </HeadRow>
           {tracks.map((track) => {
             const own = switches[track.id];
             return own ? (
@@ -296,7 +338,8 @@ function Views({
         <div className="flex items-center">
           <span
             aria-hidden="true"
-            className="w-40 shrink-0 ps-2 text-[10px] text-muted-foreground leading-3"
+            className="shrink-0 ps-3 text-[10px] text-muted-foreground leading-3"
+            style={{ width: HEADER_WIDTH }}
           >
             Zoom
           </span>

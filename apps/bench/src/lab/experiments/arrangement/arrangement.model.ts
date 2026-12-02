@@ -29,4 +29,11 @@ export const CLIPS: Item[] = [
 ];
 
 /** The width of the track headers, in px: what the lanes start after. */
-export const HEADER_WIDTH = 160;
+export const HEADER_WIDTH = 220;
+
+/** The sections of the song, named on the markers row: where each begins, in beats. */
+export const MARKERS = [
+  { at: 0, name: "Intro" },
+  { at: 8, name: "Verse" },
+  { at: 16, name: "Chorus" },
+] as const;
