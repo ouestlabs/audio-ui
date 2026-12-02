@@ -765,7 +765,7 @@ function TimelineClipHeader({
   return (
     <TimelinePrimitive.ClipHeader
       className={cn(
-        "bg-primary/30 data-[selected]:bg-primary/50 flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+        "bg-primary/30 data-[selected]:bg-primary/50 flex h-5 cursor-grab border-primary/60 border-b items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
         className
       )}
       clip={clip}
