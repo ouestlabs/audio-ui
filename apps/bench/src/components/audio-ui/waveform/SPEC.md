@@ -24,7 +24,7 @@ announcements and the agent that ui-sdk gives it. No gesture is written by hand 
 | Hear the moment under the caret or an edge as it is held | `onscrub`, an option of the primitive: the engine plays it |
 
 What ui-sdk does not have, and the primitive writes: the time ruler's 1-2-5 ticks, snapping to cues and markers, the
-fragment and pause selection (double and triple click), the modifier map, the levels axis. Those are pure functions,
+fragment and pause selection (double and triple click), the modifier map, the fine drag and the distances, the levels axis. Those are pure functions,
 tested without a browser.
 
 ## Phases
@@ -47,7 +47,11 @@ tested without a browser.
 ### 3. The modifiers, the same everywhere
 - Shift sums (done): the selection, or the caret, extended to the press from where it was begun, as in a text; on the ruler, a selection's edge and a double-click too (`extendSelection` for an agent). Alt or Ctrl and the arrows step by cue, up and down by sound, Shift extending.
 - Alt adds: another caret, or another range; at a range's end, its length (trimmed, stretched, sped).
-- Ctrl or Cmd aims and measures: every cue shows where a press would snap; any drag aims finely (a quarter as far, nothing snapping); the pointer's place read out to the axes, and how far it is from the selection.
+- Ctrl or Cmd (the platform's `mod`) aims and measures (done):
+  - Over the sound or its ruler, the pointer's time is read on its line (`hover`). With `mod` held, pressed over a still pointer too, every cue shows (`cues`), the one a press takes lights (`snap`) and is the time read, and the distance to the selection, or the caret with none, is drawn with its length (`measure`): to the nearer edge, or to both from inside.
+  - A drag goes a quarter as far and onto nothing, the cues staying shown: a selection drawn, its edges, the caret's line, a Shift sum, the ruler, a region. Pressed or let go on the way, it turns from where the drag is, with no jump.
+  - An agent aims with `aim(time)` and `clearAim()`, which show the person the same thing, and reads it as `aim` (`time`, `cue`, `cues`, `distances`). What it sets (`setValue`, `setSelection`, `extendSelection`, `setRegion`) is exact, as a fine drag is.
+  - `createSpans` still draws and resizes: what its pointer reads goes through one pure function (`core/aim.ts`), as does every other drag.
 - The keys say what a press would do before the pointer moves.
 
 ### 4. Levels and lanes

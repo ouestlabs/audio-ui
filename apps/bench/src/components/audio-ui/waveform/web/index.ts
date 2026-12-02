@@ -89,6 +89,12 @@ export const parts = createParts(waveform, {
     render: renderControl,
     tag: "audio-ui-waveform-control",
   },
+  cues: { display: "block", tag: "audio-ui-waveform-cues" },
+  measure: {
+    display: "block",
+    properties: ["format"],
+    tag: "audio-ui-waveform-measure",
+  },
   grid: { display: "block", tag: "audio-ui-waveform-grid" },
   snap: { display: "block", tag: "audio-ui-waveform-snap" },
   hover: {

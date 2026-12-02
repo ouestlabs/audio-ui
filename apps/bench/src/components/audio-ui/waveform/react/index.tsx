@@ -27,6 +27,8 @@ function quietInputs<Parts extends object>(source: Parts): Parts {
 const parts = quietInputs(
   createParts(waveform, {
     control: "div",
+    cues: "div",
+    measure: "div",
     grid: "div",
     snap: "div",
     hover: "div",
@@ -201,7 +203,9 @@ function SelectionHandle({
 }
 
 export const Waveform = {
+  Cues: parts.Cues,
   Grid: parts.Grid,
+  Measure: parts.Measure,
   Snap: parts.Snap,
   Selection: parts.Selection,
   SelectionHandle,

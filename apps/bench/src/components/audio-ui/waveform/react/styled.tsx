@@ -9,6 +9,7 @@ import {
   useId,
   useRef,
 } from "react";
+import { formatTime } from "@/components/audio-ui/waveform/core";
 import { Waveform as WaveformPrimitive } from "@/components/audio-ui/waveform/react";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ const HANDLE =
 export const waveformParts = Object.freeze({
   waveform: "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed",
   "waveform-control":
-    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden py-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress",
+    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden py-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
@@ -37,6 +38,11 @@ export const waveformParts = Object.freeze({
   "waveform-grid":
     "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10",
   "waveform-selection": "bg-primary/15 inset-y-0",
+  // Its lines are its own spans, one a cue, while the pointer aims.
+  "waveform-cues": "*:inset-y-0 *:w-px *:bg-primary/40",
+  // Its lines are its own spans, closed at both ends, each with its length on it or beside it.
+  "waveform-measure":
+    "font-medium text-[0.625rem] tabular-nums *:bottom-3 *:flex *:h-2 *:items-center *:justify-center *:border-foreground *:border-x *:before:absolute *:before:inset-x-0 *:before:h-px *:before:bg-foreground [&>*>*]:relative [&>*>*]:rounded-sm [&>*>*]:bg-foreground [&>*>*]:px-1 [&>*>*]:text-background [&>[data-beside]>*]:absolute [&>[data-beside=start]>*]:right-full [&>[data-beside=start]>*]:mr-1 [&>[data-beside=end]>*]:left-full [&>[data-beside=end]>*]:ml-1",
   // A band either side of the line, so the cue shows under a caret or an edge.
   "waveform-snap":
     "inset-y-0 w-2 -translate-x-1/2 bg-primary/25 before:absolute before:inset-x-0 before:top-0 before:h-2 before:bg-primary after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-primary",
@@ -61,7 +67,7 @@ export const waveformParts = Object.freeze({
   "waveform-marker-label":
     "rounded-[min(var(--radius-sm),6px)] bg-muted px-1 font-medium text-[0.625rem] text-foreground absolute top-0 left-1 whitespace-nowrap",
   "waveform-hover":
-    "bg-foreground/40 pointer-events-none inset-y-0 z-10 w-px indent-1 whitespace-nowrap",
+    "bg-foreground/40 pointer-events-none inset-y-0 z-10 w-px whitespace-nowrap text-[0.625rem] tabular-nums *:mx-1 *:rounded-sm *:bg-background *:px-1 *:empty:hidden data-flip:[direction:rtl]",
 });
 
 type RootProps = ComponentProps<typeof WaveformPrimitive.Root>;
@@ -126,6 +132,27 @@ function WaveformSelection() {
   );
 }
 
+/** What the pointer reads in an editor: its time, the cues, the one a press takes, and the distance to the selection. */
+function WaveformAim() {
+  return (
+    <>
+      <WaveformPrimitive.Cues
+        className={waveformParts["waveform-cues"]}
+        data-slot="waveform-cues"
+      />
+      <WaveformPrimitive.Snap
+        className={waveformParts["waveform-snap"]}
+        data-slot="waveform-snap"
+      />
+      <WaveformPrimitive.Measure
+        className={waveformParts["waveform-measure"]}
+        data-slot="waveform-measure"
+      />
+      <WaveformHover format={formatTime} />
+    </>
+  );
+}
+
 function Waveform({
   "aria-describedby": ariaDescribedBy,
   "aria-label": ariaLabel,
@@ -185,12 +212,7 @@ function Waveform({
           />
           {children}
           {props.selectable ? <WaveformSelection /> : null}
-          {props.selectable ? (
-            <WaveformPrimitive.Snap
-              className={waveformParts["waveform-snap"]}
-              data-slot="waveform-snap"
-            />
-          ) : null}
+          {props.selectable ? <WaveformAim /> : null}
           {variant === "playhead" ? (
             <WaveformPrimitive.Playhead
               className={waveformParts["waveform-playhead"]}

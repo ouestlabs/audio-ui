@@ -1,4 +1,5 @@
 import { createApp, defineComponent, h, ref } from "vue";
+import { formatTime } from "@/components/audio-ui/waveform/core";
 import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
@@ -12,7 +13,10 @@ import { type Player, positionOf } from "@/models/player";
 
 /** What the picture wears: the same classes as the React one. */
 const wear = {
+  cues: waveformParts["waveform-cues"],
   grid: waveformParts["waveform-grid"],
+  hover: waveformParts["waveform-hover"],
+  measure: waveformParts["waveform-measure"],
   snap: waveformParts["waveform-snap"],
   selection: waveformParts["waveform-selection"],
   selectionStart: waveformParts["waveform-selection-start"],
@@ -21,7 +25,7 @@ const wear = {
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
   control:
-    "relative min-h-0 flex-1 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+    "relative min-h-0 flex-1 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   root: "group/waveform flex h-full w-full min-w-0 flex-col",
@@ -96,7 +100,13 @@ export function mountPictureVue(
                         ],
                       }
                     ),
+                    h(VueWaveform.Cues, { class: wear.cues }),
                     h(VueWaveform.Snap, { class: wear.snap }),
+                    h(VueWaveform.Measure, { class: wear.measure }),
+                    h(VueWaveform.Hover, {
+                      class: wear.hover,
+                      format: formatTime,
+                    }),
                     h(VueWaveform.Playhead, { class: wear.playhead }),
                     held.value.on &&
                       h(
@@ -186,11 +196,16 @@ export function mountPictureElement(
       class: wear.selectionEnd,
     })
   );
+  const hover = tag("audio-ui-waveform-hover", { class: wear.hover });
+  Object.assign(hover, { format: formatTime });
   control.append(
     tag("audio-ui-waveform-grid", { class: wear.grid }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
     selection,
+    tag("audio-ui-waveform-cues", { class: wear.cues }),
     tag("audio-ui-waveform-snap", { class: wear.snap }),
+    tag("audio-ui-waveform-measure", { class: wear.measure }),
+    hover,
     tag("audio-ui-waveform-playhead", { class: wear.playhead })
   );
   const root = tag("audio-ui-waveform", {

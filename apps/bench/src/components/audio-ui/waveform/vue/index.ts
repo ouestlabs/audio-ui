@@ -5,6 +5,8 @@ import { waveform } from "../core";
 /** Which element each part is. */
 const parts = createParts(waveform, {
   control: "div",
+  cues: "div",
+  measure: "div",
   grid: "div",
   snap: "div",
   hover: "div",
@@ -168,7 +170,9 @@ const SelectionHandle = defineComponent(
 );
 
 export const Waveform = {
+  Cues: parts.Cues,
   Grid: parts.Grid,
+  Measure: parts.Measure,
   Snap: parts.Snap,
   Selection: parts.Selection,
   SelectionHandle,
