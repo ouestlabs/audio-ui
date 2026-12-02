@@ -3,68 +3,70 @@ import "./index";
 
 let host: HTMLElement | undefined;
 
-async function show(height = 56) {
+async function show() {
   host = document.createElement("div");
   document.body.append(host);
   const roll = document.createElement("audio-ui-piano-roll");
   roll.setAttribute("aria-label", "Melody");
+  roll.setAttribute("velocity", "");
   Object.assign(roll, {
     defaultValue: [{ id: "a", length: 1, pitch: 60, start: 0 }],
     duration: 8,
   });
-  const lane = document.createElement("audio-ui-piano-roll-velocity-lane");
-  lane.setAttribute("level", "velocity");
-  lane.setAttribute("height", String(height));
-  roll.append(lane);
-  const asked: { height: number | undefined; level: string; reason: string }[] =
-    [];
-  roll.addEventListener("laneheightchange", (event: Event) => {
+  const asked: { height: number; reason: string }[] = [];
+  roll.addEventListener("laneschange", (event: Event) => {
     const { detail } = event as CustomEvent<{
-      level: string;
       reason: string;
-      value: number | undefined;
+      value: Record<string, { height: number }>;
     }>;
     asked.push({
-      height: detail.value,
-      level: detail.level,
+      height: detail.value.velocity.height,
       reason: detail.reason,
     });
   });
   host.append(roll);
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const input = lane.querySelector<HTMLInputElement>(
-    "audio-ui-piano-roll-velocity-resize-handle input"
-  );
-  return { asked, input, lane };
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const lane = roll.querySelector<HTMLElement>(
+    "audio-ui-piano-roll-velocity-lane"
+  ) as HTMLElement;
+  const handle = roll.querySelector<HTMLElement>(
+    "audio-ui-piano-roll-velocity-resize-handle"
+  ) as HTMLElement;
+  return { asked, handle, lane };
 }
+
+const press = (target: HTMLElement, key: string, init = {}) =>
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", { bubbles: true, key, ...init })
+  );
 
 afterEach(() => {
   host?.remove();
 });
 
 describe("the velocity lane's height as custom elements", () => {
-  it("draws a handle with a named input, and the lane keeps its height", async () => {
-    const { input, lane } = await show();
-    expect(input?.getAttribute("aria-label")).toBe("Velocity lane height");
-    expect(input?.getAttribute("type")).toBe("range");
-    expect(lane.style.height).toBe("56px");
+  it("draws a handle that is named and takes the focus, over a lane of its default height", async () => {
+    const { handle, lane } = await show();
+    expect(handle.getAttribute("aria-label")).toBe("Resize velocity lane");
+    expect(handle.getAttribute("tabindex")).toBe("0");
+    expect(lane.style.height).toContain("56px");
   });
 
-  it("asks for a taller lane on Up, and says which lane and why", async () => {
-    const { asked, input } = await show();
-    input?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" })
-    );
-    expect(asked).toStrictEqual([
-      { height: 64, level: "velocity", reason: "keyboard" },
-    ]);
+  it("asks for a taller lane on Up, and says why", async () => {
+    const { asked, handle, lane } = await show();
+    press(handle, "ArrowUp");
+    expect(asked).toStrictEqual([{ height: 64, reason: "resize-key" }]);
+    expect(lane.style.height).toContain("64px");
   });
 
-  it("asks for a shorter one on Down, and for none below its minimum", async () => {
-    const { asked, input } = await show(32);
-    input?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowDown" })
-    );
-    expect(asked).toStrictEqual([]);
+  it("asks for none below its minimum", async () => {
+    const { asked, handle } = await show();
+    for (let times = 0; times < 4; times += 1) {
+      press(handle, "ArrowDown", { shiftKey: true });
+    }
+    expect(asked.at(-1)?.height).toBe(32);
+    const count = asked.length;
+    press(handle, "ArrowDown", { shiftKey: true });
+    expect(asked).toHaveLength(count);
   });
 });

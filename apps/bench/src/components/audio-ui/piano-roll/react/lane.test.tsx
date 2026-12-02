@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { Timeline } from "@/components/audio-ui/timeline/react";
 import {
@@ -9,34 +9,41 @@ import {
   PianoRollViewport,
 } from ".";
 
-afterEach(cleanup);
-
-// No layout here: give the viewport the room the lane's tallest height is half of.
-const clientHeight = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  "clientHeight"
-);
-beforeAll(() => {
-  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
-    configurable: true,
-    get: () => 600,
-  });
-});
-afterAll(() => {
-  if (clientHeight) {
-    Object.defineProperty(HTMLElement.prototype, "clientHeight", clientHeight);
-  }
+afterEach(() => {
+  cleanup();
+  reasons.length = 0;
+  asked.length = 0;
 });
 
 const notes = [{ id: "a", length: 1, pitch: 60, start: 0, velocity: 0.8 }];
 
-function Roll({ onLaneHeightChange }: { onLaneHeightChange?: never }) {
+type Lanes = Record<string, { height: number }>;
+type Details = { cancel: () => void; reason: string };
+
+const reasons: string[] = [];
+const recordReason = (_: Lanes, details: Details) => {
+  reasons.push(details.reason);
+};
+
+const asked: number[] = [];
+const refuseTall = (lanes: Lanes, details: Details) => {
+  asked.push(lanes.velocity.height);
+  if (lanes.velocity.height > 60) {
+    details.cancel();
+  }
+};
+
+function Roll({
+  onLanesChange,
+}: {
+  onLanesChange?: (lanes: Lanes, details: Details) => void;
+}) {
   return (
     <Timeline.Root aria-label="Arrangement" duration={8}>
       <PianoRoll
         aria-label="Melody"
         defaultValue={notes}
-        onLaneHeightChange={onLaneHeightChange}
+        onLanesChange={onLanesChange as never}
       >
         <PianoRollViewport>
           <PianoRollStrip lead={<PianoRollKeys />}>
@@ -52,60 +59,49 @@ const lane = (view: ReturnType<typeof render>) =>
   view.container.querySelector<HTMLElement>(
     '[data-slot="piano-roll-velocity-lane"]'
   ) as HTMLElement;
-const input = (view: ReturnType<typeof render>) =>
-  view.getByLabelText("Velocity lane height");
+const handle = (view: ReturnType<typeof render>) =>
+  view.getByLabelText("Resize velocity lane");
+const height = (view: ReturnType<typeof render>) => lane(view).style.height;
 
 describe("the velocity lane's height in React", () => {
   it("starts at its default and names its handle", () => {
     const view = render(<Roll />);
-    expect(lane(view).style.height).toBe("56px");
-    expect(input(view).getAttribute("type")).toBe("range");
-    expect(input(view).getAttribute("min")).toBe("32");
+    expect(height(view)).toContain("56px");
+    expect(handle(view).tagName).toBe("BUTTON");
   });
 
-  it("grows with Up and shrinks with Down on the handle's input", () => {
-    const view = render(<Roll />);
-    fireEvent.keyDown(input(view), { key: "ArrowUp" });
-    expect(lane(view).style.height).toBe("64px");
-    fireEvent.keyDown(input(view), { key: "ArrowDown" });
-    fireEvent.keyDown(input(view), { key: "ArrowDown" });
-    expect(lane(view).style.height).toBe("48px");
-    expect(Number(input(view).getAttribute("value"))).toBe(48);
+  it("grows with Up and shrinks with Down, a step at a time, as the keyboard", () => {
+    const view = render(<Roll onLanesChange={recordReason} />);
+    fireEvent.keyDown(handle(view), { key: "ArrowUp" });
+    expect(height(view)).toContain("64px");
+    fireEvent.keyDown(handle(view), { key: "ArrowDown" });
+    fireEvent.keyDown(handle(view), { key: "ArrowDown" });
+    expect(height(view)).toContain("48px");
+    expect(reasons).toStrictEqual(["resize-key", "resize-key", "resize-key"]);
   });
 
-  it("never gets shorter than its minimum", () => {
+  it("moves four steps with Shift, and keeps within its bounds", () => {
     const view = render(<Roll />);
-    fireEvent.keyDown(input(view), { key: "Home" });
-    fireEvent.keyDown(input(view), { key: "ArrowDown" });
-    expect(lane(view).style.height).toBe("32px");
+    fireEvent.keyDown(handle(view), { key: "ArrowUp", shiftKey: true });
+    expect(height(view)).toContain("88px");
+    for (let times = 0; times < 20; times += 1) {
+      fireEvent.keyDown(handle(view), { key: "ArrowDown", shiftKey: true });
+    }
+    expect(height(view)).toContain("32px");
+    for (let times = 0; times < 20; times += 1) {
+      fireEvent.keyDown(handle(view), { key: "ArrowUp", shiftKey: true });
+    }
+    expect(height(view)).toContain("240px");
   });
 
   it("goes back to its default on a double click, and the app can refuse a resize", () => {
-    const refused: number[] = [];
-    const view = render(
-      <Roll
-        onLaneHeightChange={
-          ((
-            height: number,
-            details: { cancel: () => void; reason: string }
-          ) => {
-            refused.push(height);
-            if (details.reason === "keyboard" && height > 100) {
-              details.cancel();
-            }
-          }) as never
-        }
-      />
-    );
-    fireEvent.keyDown(input(view), { key: "End" });
-    expect(refused).toStrictEqual([240]);
-    expect(lane(view).style.height).toBe("56px");
-    fireEvent.keyDown(input(view), { key: "ArrowUp" });
-    expect(lane(view).style.height).toBe("64px");
-    const handle = view.container.querySelector(
-      '[data-slot="piano-roll-velocity-resize-handle"], [data-part="velocity-resize-handle"]'
-    ) as Element;
-    fireEvent.doubleClick(handle);
-    expect(lane(view).style.height).toBe("56px");
+    const view = render(<Roll onLanesChange={refuseTall} />);
+    fireEvent.keyDown(handle(view), { key: "ArrowUp" });
+    expect(asked).toStrictEqual([64]);
+    expect(height(view)).toContain("56px");
+    fireEvent.keyDown(handle(view), { key: "ArrowDown" });
+    expect(height(view)).toContain("48px");
+    fireEvent.doubleClick(handle(view));
+    expect(height(view)).toContain("56px");
   });
 });

@@ -1,11 +1,15 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
+  createResize,
   css,
   definePrimitive,
   dispatch,
+  live,
   type PrimitiveInstance,
   type PropSpec,
+  type ResizeBox,
+  type ResizeDraft,
   type SlotDefinition,
   type SlotFactory,
 } from "@ui-sdk/core";
@@ -23,11 +27,6 @@ import {
   selectionSpan,
   spatialOrder,
 } from "./edits";
-import {
-  createLaneController,
-  type LaneController,
-  type LaneOptions,
-} from "./lane-controller";
 import { isBlackKey, pitchName } from "./pitch";
 import type { RollScale, Rows } from "./rows";
 
@@ -107,6 +106,8 @@ export interface PianoRollPrimitiveOptions {
   /** Pitches sounding from outside: they light up their rows and keys. */
   activePitches?: readonly number[];
   createNoteId?: () => NoteId;
+  /** The lanes' heights to start from. */
+  defaultLanes?: Record<string, ResizeBox>;
   defaultSelection?: readonly NoteId[];
   defaultValue?: readonly Note[];
   disabled?: boolean;
@@ -115,21 +116,17 @@ export interface PianoRollPrimitiveOptions {
   duration?: number;
   folded?: boolean | "scale";
   getNoteLabel?: (note: Note) => string;
+  /** The heights of the velocity lanes, by `level`, as boxes (`height` is what matters): controlled when given. */
+  lanes?: Record<string, ResizeBox>;
   maxPitch?: number;
   minLength?: number;
   minPitch?: number;
   mode?: "draw" | "select";
-  /** A lane's resize handle asks for a height (`undefined` gives it up): `details.cancel()` refuses it. `details.level` names the lane. */
-  onLaneHeightChange?: (
-    height: number | undefined,
-    details: ChangeDetails & { level: NoteLevel }
+  /** A lane is resized by its handle, by a drag or a key: `details.cancel()` refuses it. */
+  onLanesChange?: (
+    lanes: Record<string, ResizeBox>,
+    details: ChangeDetails
   ) => void;
-  /** A resize of a lane ends. */
-  onLaneHeightCommitted?: (
-    height: number | undefined,
-    details: CommitDetails & { level: NoteLevel }
-  ) => void;
-  /** A pitch stops sounding, from a key, a note or a gesture on the grid. */
   onNoteOff?: (pitch: number, details: RollNoteOffDetails) => void;
   /** A pitch is about to sound, from a key, a note or a gesture on the grid: `details.cancel()` keeps it from. */
   onNoteOn?: (pitch: number, details: RollNoteOnDetails) => void;
@@ -158,6 +155,10 @@ export interface PianoRollState {
   duration: number;
   /** Names a note for assistive technology. */
   getNoteLabel: ((note: Note) => string) | undefined;
+  /** The lane being dragged by its handle, while a pointer holds it. */
+  laneDraft: ResizeDraft | null;
+  /** The velocity lanes' boxes, by level. */
+  lanes: Record<string, ResizeBox>;
   selection: readonly NoteId[];
   source: PositionSource | undefined;
   /** The notes the roll holds. */
@@ -277,20 +278,10 @@ export interface VelocityProps extends NoteRef {
 }
 
 export interface VelocityLaneProps extends PartProps {
-  /** The height in px the parent holds; the lane takes its natural height without one. */
-  height?: number;
-  /** How far Page Up and Page Down move the height, in px. @default 32 */
-  largeStep?: number;
   level?: NoteLevel;
-  /** @default 240 */
-  maxHeight?: number;
-  /** @default 32 */
-  minHeight?: number;
-  /** How far an arrow key moves the height, in px. @default 8 */
-  step?: number;
 }
 
-/** The props of the parts that resize a lane: which lane. */
+/** The props of the parts that resize a lane: which lane, and the name its handle carries. */
 export interface LaneRef extends PartProps {
   level?: NoteLevel;
 }
@@ -301,6 +292,18 @@ export interface LanePublicState extends PianoRollPublicState {
   resizing: boolean;
 }
 
+/** How far an arrow key moves a lane's edge, in px; Shift moves four times that. */
+const LANE_STEP = 8;
+
+/** How tall a lane starts, and how far it can go, in px. */
+export const LANE_HEIGHT = { default: 56, max: 240, min: 32 };
+
+/** The lanes the roll draws, at their starting height. */
+const DEFAULT_LANES: Record<string, ResizeBox> = {
+  chance: { height: LANE_HEIGHT.default, width: 1, x: 0, y: 0 },
+  velocity: { height: LANE_HEIGHT.default, width: 1, x: 0, y: 0 },
+};
+
 export interface PianoRollApi {
   controller: PianoRollController;
   /** The order the notes were in when a gesture began: they keep their places in the DOM while it lasts. */
@@ -308,17 +311,10 @@ export interface PianoRollApi {
   /** The grid element, once it binds. */
   grid: { el: HTMLElement | null };
   internal: { keyOf: (value: unknown) => string };
-  /** The lane elements, by level. */
-  laneEls: Map<string, HTMLElement>;
-  /** The controller of a lane's height: what a drag, a key, an input or a double click on its handle asks of it. `owner` is the lane itself, which sets its options. */
-  laneFor: (
-    props: LaneRef & VelocityLaneProps,
-    owner?: boolean
-  ) => LaneController;
-  /** The lane's props as its part gave them, by level. */
-  laneProps: Map<string, VelocityLaneProps>;
   /** The note elements, by id. */
   noteEls: Map<string, HTMLElement>;
+  /** Resizes the velocity lanes: their handles drag and step them, within their bounds. */
+  resize: ReturnType<typeof createResize>;
   /** Gives the focus to what a gesture asked for, once it is mounted. */
   settleFocus: () => void;
   /** Replaces the notes as typed, or as an agent sets them: reports an `"input-change"` change and commit. */
@@ -360,7 +356,6 @@ export type PianoRollSlots = {
     PianoRollPublicState & { level: NoteLevel }
   >;
   "velocity-resize-handle": Slot<LaneRef, LanePublicState>;
-  "velocity-resize-input": Slot<LaneRef, object>;
 };
 
 /** The type of `pianoRoll`, written out so a declaration can print it. */
@@ -466,9 +461,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     const options = () => context.options() as PianoRollPrimitiveOptions;
     const change = createChange(context);
     const noteEls = new Map<string, HTMLElement>();
-    const laneEls = new Map<string, HTMLElement>();
-    const laneProps = new Map<string, VelocityLaneProps>();
-    const laneControllers = new Map<string, LaneController>();
     const grid = { el: null as HTMLElement | null };
     // Focus that has to wait for the notes to render: a note just added, or where focus goes once the focused note is removed.
     let pending: { target: NoteId | null } | null = null;
@@ -581,65 +573,37 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       )
     );
 
-    const laneFor = (props: LaneRef & VelocityLaneProps, owner = false) => {
-      const level = props.level ?? "velocity";
-      const given = owner ? props : (laneProps.get(level) ?? props);
-      const laneOptions: LaneOptions = {
-        height: given.height,
-        largeStep: given.largeStep ?? 32,
-        max: given.maxHeight ?? 240,
-        measure: () => laneEls.get(level)?.getBoundingClientRect().height ?? 0,
-        min: given.minHeight ?? 32,
-        onHeightChange: (height, details) =>
-          !dispatch(context, "onLaneHeightChange", height, {
-            event: details.event,
-            level,
-            reason: details.reason,
-          }),
-        onHeightCommitted: (height, details) => {
-          dispatch(context, "onLaneHeightCommitted", height, {
-            event: details.event,
-            level,
-            reason: details.reason,
-          });
-        },
-        step: given.step ?? 8,
-      };
-      if (owner) {
-        laneProps.set(level, props);
-      }
-      let lane = laneControllers.get(level);
-      if (lane) {
-        if (owner) {
-          lane.setOptions(laneOptions);
-        }
-      } else {
-        lane = createLaneController(laneOptions);
-        lane.subscribe(() => context.store.set({}));
-        laneControllers.set(level, lane);
-      }
-      return lane;
-    };
+    // The lanes' heights: one box each, resized by a handle on its top edge, kept within bounds and on the step of a key.
+    const resize = createResize<PianoRollState>(context, {
+      boxes: (state) => state.lanes,
+      draft: "laneDraft",
+      label: (key) => (key === "chance" ? "Chance lane" : "Velocity lane"),
+      largeStep: () => LANE_STEP * 4,
+      max: () => ({ height: LANE_HEIGHT.max, width: Number.POSITIVE_INFINITY }),
+      min: () => ({ height: LANE_HEIGHT.min, width: 1 }),
+      set: (value, details) => change("lanes", value, details),
+      step: () => LANE_STEP,
+    });
 
     return {
       controller,
       grid,
       internal: { keyOf: (value: unknown) => String(value) },
       frozen: { ids: null as NoteId[] | null },
-      laneEls,
-      laneFor,
-      laneProps,
+      resize,
       noteEls,
       settleFocus,
       setValue: (value: readonly Note[], event?: Event) =>
         controller.setValue(value, event),
     };
   },
-  controlled: ["value", "selection"],
+  controlled: ["value", "selection", "lanes"],
+  live: ["laneDraft"],
   name: "piano-roll",
   options: {
     activePitches: "value",
     createNoteId: "value",
+    defaultLanes: "value",
     defaultSelection: "value",
     defaultValue: "value",
     disabled: "boolean",
@@ -647,12 +611,12 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     duration: "number",
     folded: "value",
     getNoteLabel: "value",
+    lanes: "value",
     maxPitch: "number",
     minLength: "number",
     minPitch: "number",
     mode: "string",
-    onLaneHeightChange: "callback",
-    onLaneHeightCommitted: "callback",
+    onLanesChange: "callback",
     onNoteOff: "callback",
     onNoteOn: "callback",
     onSelectionChange: "callback",
@@ -1186,26 +1150,24 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           state: PianoRollState,
           { api, props }: { api: PianoRollApi; props: VelocityLaneProps }
         ) => {
-          // The lane's props, as they are now: its controller and its handle's input read them.
-          api.laneFor(props, true);
+          const level = props.level ?? "velocity";
           return {
             ...stateAttrs(state),
-            "data-level": props.level ?? "velocity",
+            "data-level": level,
             "data-timeline-lane": "",
             role: "group",
             style: css({
               ...laneStyle(state),
-              ...(props.height === undefined
-                ? {}
-                : { height: `${props.height}px` }),
+              height: `var(--resize-height, ${api.resize.box(state, level).height}px)`,
             }),
           };
         },
-        bind: (el, part) => {
-          const level = String(part.props.level ?? "velocity");
-          part.api.laneEls.set(level, el);
-          return () => part.api.laneEls.delete(level);
-        },
+        // A drag's height, written as it moves, with no render.
+        live: live<PianoRollState, PianoRollApi, VelocityLaneProps>(
+          (state, { api, props }) => ({
+            style: api.resize.style(state, props.level ?? "velocity"),
+          })
+        ),
         on: {
           // A bar takes its own presses; one on the lane between them paints.
           pointerdown: (
@@ -1225,74 +1187,49 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }
           },
         },
-        props: {
-          height: "number",
-          largeStep: "number",
-          level: "string",
-          maxHeight: "number",
-          minHeight: "number",
-          step: "number",
-        },
+        props: { level: "string" },
         state: (
           state: PianoRollState,
           { props }: { props: VelocityLaneProps }
         ) => ({ ...publicOf(state), level: props.level ?? "velocity" }),
       }),
-      // The lane's top edge: drag it up to make the lane taller, double-click to give the height up.
+      // The lane's top edge: drag it up to make the lane taller, or use the arrows; a double-click gives the height up.
       "velocity-resize-handle": slot<LaneRef, LanePublicState>({
         attrs: (state: PianoRollState, { api, props }) => ({
           ...stateAttrs(state),
-          "data-resizing": api.laneFor(props).getSnapshot().resizing
+          ...api.resize.handleAttrs("n"),
+          "data-resizing": api.resize.dragging(state, props.level ?? "velocity")
             ? ""
             : undefined,
-          style: css({ "touch-action": "none" }),
         }),
         on: {
-          dblclick: (event, { api, props }) => api.laneFor(props).reset(event),
+          dblclick: (event, { api, props }) => {
+            const level = props.level ?? "velocity";
+            api.resize.resizeTo(
+              level,
+              DEFAULT_LANES[level] ?? DEFAULT_LANES.velocity,
+              { event, reason: "imperative" }
+            );
+          },
+          keydown: (event, { api, props }) => {
+            api.resize.keydown(event, props.level ?? "velocity", "n");
+          },
           pointerdown: (event, { api, el, props }) => {
             // The lane's own press (to paint) is not this one.
             event.stopPropagation();
-            if (!el || event.button !== 0) {
-              return;
+            if (el && event.button === 0) {
+              api.resize.pointerdown(event, props.level ?? "velocity", "n", el);
             }
-            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
-              preventScroll: true,
-            });
-            api.laneFor(props).press(event, el);
           },
         },
         props: { level: "string" },
         state: (state: PianoRollState, { api, props }) => ({
           ...publicOf(state),
           level: props.level ?? "velocity",
-          resizing: api.laneFor(props).getSnapshot().resizing,
+          resizing: Boolean(
+            api.resize.dragging(state, props.level ?? "velocity")
+          ),
         }),
-      }),
-      "velocity-resize-input": slot<LaneRef>({
-        attrs: (_state: PianoRollState, { api, props }) => {
-          const given = api.laneProps.get(String(props.level ?? "velocity"));
-          return {
-            "aria-orientation": "vertical",
-            max: String(given?.maxHeight ?? 240),
-            min: String(given?.minHeight ?? 32),
-            step: "any",
-            style: css(hiddenInput),
-            type: "range",
-            value: String(given?.height ?? given?.minHeight ?? 32),
-          };
-        },
-        on: {
-          change: (event, { api, el, props }) =>
-            api
-              .laneFor(props)
-              .typeAt(Number((el as HTMLInputElement).value), event),
-          keydown: (event, { api, props }) => {
-            if (api.laneFor(props).keyDown(event)) {
-              event.preventDefault();
-            }
-          },
-        },
-        props: { level: "string" },
       }),
     };
   },
@@ -1314,6 +1251,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     }).getSnapshot();
     return {
       duration: options.duration ?? 1,
+      laneDraft: null,
+      lanes: options.lanes ?? options.defaultLanes ?? DEFAULT_LANES,
       getNoteLabel: options.getNoteLabel,
       selection,
       source: options.source,

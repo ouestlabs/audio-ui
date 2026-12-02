@@ -4,13 +4,9 @@ import {
   type ComponentProps,
   type ComponentType,
   type CSSProperties,
-  createContext,
   Fragment,
   type ReactNode,
-  use,
-  useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -18,7 +14,7 @@ import { PianoPrimitive } from "@/components/audio-ui/piano/react";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import { useTimelineValues } from "@/components/audio-ui/timeline/react/styled";
 import { cn } from "@/lib/utils";
-import type { NoteLevel, Note as NoteValue } from "../core";
+import type { Note as NoteValue } from "../core";
 import { pianoRoll, scaleMarks } from "../core";
 
 const noop = () => undefined;
@@ -61,8 +57,7 @@ const parts = quietInputs(
     velocity: "div",
     "velocity-input": "input",
     "velocity-lane": "div",
-    "velocity-resize-handle": "div",
-    "velocity-resize-input": "input",
+    "velocity-resize-handle": "button",
   })
 );
 
@@ -175,34 +170,6 @@ function StretchHandle({ edge, ...props }: StretchHandleProps) {
   return <Handle {...props} />;
 }
 
-type VelocityResizeHandleProps = Omit<
-  ComponentProps<typeof parts.VelocityResizeHandle>,
-  "children"
-> &
-  Naming & { children?: ReactNode };
-
-/** Sets the lane's height: by dragging, or from the keyboard through its native input. A double-click gives the height up. Place it inside a `VelocityLane`. */
-function VelocityResizeHandle({
-  "aria-describedby": describedBy,
-  "aria-label": label,
-  "aria-labelledby": labelledBy,
-  children,
-  level,
-  ...props
-}: VelocityResizeHandleProps) {
-  return (
-    <parts.VelocityResizeHandle {...props} level={level}>
-      {children}
-      <parts.VelocityResizeInput
-        aria-describedby={describedBy}
-        aria-label={label}
-        aria-labelledby={labelledBy}
-        level={level}
-      />
-    </parts.VelocityResizeHandle>
-  );
-}
-
 const PianoRollPrimitive = {
   Grid: parts.Grid,
   Keys: parts.Keys,
@@ -217,7 +184,7 @@ const PianoRollPrimitive = {
   StretchHandle,
   Velocity,
   VelocityLane: parts.VelocityLane,
-  VelocityResizeHandle,
+  VelocityResizeHandle: parts.VelocityResizeHandle,
 };
 
 export const NOTE_HANDLE =
@@ -295,40 +262,6 @@ const DEVIATION_BAND = {
     "calc(max(var(--piano-roll-deviation), -1 * var(--piano-roll-deviation)) / max(var(--piano-roll-velocity), 0.01) * 100%)",
 } as const;
 
-/** How tall the velocity lane can be dragged, in px, and how far an arrow key moves it. */
-const VELOCITY_HEIGHT = { default: 56, keyStep: 8, max: 240, min: 32 };
-
-/**
- * The tallest the lane can get: half the room it shares with the notes in the
- * viewport, below a strip stuck to the top, so the notes keep the other half.
- */
-function tallestLane(element: HTMLElement): number {
-  const strip = element.closest<HTMLElement>('[data-slot="piano-roll-strip"]');
-  const viewport = element.closest<HTMLElement>(
-    '[data-slot="timeline-viewport"]'
-  );
-  if (!(strip && viewport)) {
-    return VELOCITY_HEIGHT.max;
-  }
-  const first = viewport.querySelector<HTMLElement>(
-    '[data-slot="piano-roll-strip"]'
-  );
-  const above =
-    first && first !== strip && getComputedStyle(first).position === "sticky"
-      ? first.offsetHeight
-      : 0;
-  return Math.max(
-    VELOCITY_HEIGHT.min,
-    Math.min(VELOCITY_HEIGHT.max, (viewport.clientHeight - above) / 2)
-  );
-}
-
-/** The heights of the velocity lanes the roll holds, and the tallest each can be. */
-const LaneHeights = createContext<{
-  heights: Partial<Record<NoteLevel, number>>;
-  tallest: Partial<Record<NoteLevel, number>>;
-}>({ heights: {}, tallest: {} });
-
 type PianoRollProps = Omit<
   ComponentProps<typeof PianoRollPrimitive.Root>,
   "className"
@@ -341,56 +274,18 @@ type PianoRollProps = Omit<
  * the left, the timeline's beside it. Give it a height; its viewport takes
  * what is left. Sits inside a `Timeline`.
  */
-function PianoRoll({
-  className,
-  onLaneHeightChange,
-  style,
-  ...props
-}: PianoRollProps) {
+function PianoRoll({ className, style, ...props }: PianoRollProps) {
   // The duration, the grid, the zoom and the position of the timeline it sits in, which it was given both.
   const timeline = useTimelineValues();
-  const [heights, setHeights] = useState<Partial<Record<NoteLevel, number>>>(
-    {}
-  );
-  const [tallest, setTallest] = useState<Partial<Record<NoteLevel, number>>>(
-    {}
-  );
-  const handleLaneHeightChange = useCallback<
-    NonNullable<PianoRollProps["onLaneHeightChange"]>
-  >(
-    (height, details) => {
-      onLaneHeightChange?.(height, details);
-      if (details.canceled) {
-        return;
-      }
-      const target = details.event?.target;
-      const max =
-        target instanceof HTMLElement
-          ? tallestLane(target)
-          : VELOCITY_HEIGHT.max;
-      setTallest((held) => ({ ...held, [details.level]: max }));
-      setHeights((held) => ({
-        ...held,
-        [details.level]: Math.round(
-          Math.min(max, height ?? VELOCITY_HEIGHT.default)
-        ),
-      }));
-    },
-    [onLaneHeightChange]
-  );
-  const lanes = useMemo(() => ({ heights, tallest }), [heights, tallest]);
   return (
-    <LaneHeights value={lanes}>
-      <PianoRollPrimitive.Root
-        className={cn(pianoRollParts["piano-roll"], className)}
-        data-slot="piano-roll"
-        {...timeline}
-        onLaneHeightChange={handleLaneHeightChange}
-        {...props}
-        // A copy: the part merges its own style into the one it is given, which a frozen object does not take.
-        style={style && { ...style }}
-      />
-    </LaneHeights>
+    <PianoRollPrimitive.Root
+      className={cn(pianoRollParts["piano-roll"], className)}
+      data-slot="piano-roll"
+      {...timeline}
+      {...props}
+      // A copy: the part merges its own style into the one it is given, which a frozen object does not take.
+      style={style && { ...style }}
+    />
   );
 }
 
@@ -647,24 +542,18 @@ function PianoRollVelocity({
   style,
   ...props
 }: PianoRollVelocityProps) {
-  const { heights, tallest } = use(LaneHeights);
   return (
     <PianoRollPrimitive.VelocityLane
       aria-label={level === "chance" ? "Chance" : "Velocity"}
       className={cn(pianoRollParts["piano-roll-velocity-lane"], className)}
       data-slot="piano-roll-velocity-lane"
-      height={heights[level] ?? VELOCITY_HEIGHT.default}
-      largeStep={VELOCITY_HEIGHT.keyStep * 4}
       level={level}
-      maxHeight={Math.round(tallest[level] ?? VELOCITY_HEIGHT.max)}
-      minHeight={VELOCITY_HEIGHT.min}
-      step={VELOCITY_HEIGHT.keyStep}
       style={{ ...gridLines(gridStep, accentStep), ...style }}
       {...props}
     >
       <PianoRollPrimitive.VelocityResizeHandle
         aria-label={
-          level === "chance" ? "Chance lane height" : "Velocity lane height"
+          level === "chance" ? "Resize chance lane" : "Resize velocity lane"
         }
         className={pianoRollParts["piano-roll-velocity-resize-handle"]}
         level={level}

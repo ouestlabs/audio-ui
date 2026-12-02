@@ -94,12 +94,8 @@ const parts = createParts(pianoRoll, {
   velocity: "div",
   "velocity-input": "input",
   "velocity-lane": "div",
-  "velocity-resize-handle": "div",
-  "velocity-resize-input": "input",
+  "velocity-resize-handle": "button",
 });
-
-/** How tall the velocity lane starts, how far a key moves it, and its bounds, in px. */
-const VELOCITY_HEIGHT = { default: 56, keyStep: 8, max: 240, min: 32 };
 
 /** The scale beside the velocity lane: it labels more values as the lane grows taller. */
 const VelocityScale = defineComponent(
@@ -156,10 +152,11 @@ const VelocityScale = defineComponent(
 );
 
 /** The strip under the grid: the velocity lane, with its resize handle and a bar for each note. */
-function velocityStrip(
-  height: number,
-  lines?: { accent?: number; length: number; step: number }
-) {
+function velocityStrip(lines?: {
+  accent?: number;
+  length: number;
+  step: number;
+}) {
   return h(
     "div",
     {
@@ -176,31 +173,17 @@ function velocityStrip(
           {
             class: pianoRollParts["piano-roll-velocity-lane"],
             "data-slot": "piano-roll-velocity-lane",
-            height,
-            largeStep: VELOCITY_HEIGHT.keyStep * 4,
             level: "velocity",
-            maxHeight: VELOCITY_HEIGHT.max,
-            minHeight: VELOCITY_HEIGHT.min,
-            step: VELOCITY_HEIGHT.keyStep,
             style: gridLines(lines),
           },
           {
             default: (): VNodeChild[] => [
-              h(
-                parts.VelocityResizeHandle,
-                {
-                  class: pianoRollParts["piano-roll-velocity-resize-handle"],
-                  "data-slot": "piano-roll-velocity-resize-handle",
-                  level: "velocity",
-                },
-                {
-                  default: () =>
-                    h(parts.VelocityResizeInput, {
-                      "aria-label": "Velocity lane height",
-                      level: "velocity",
-                    }),
-                }
-              ),
+              h(parts.VelocityResizeHandle, {
+                "aria-label": "Resize velocity lane",
+                class: pianoRollParts["piano-roll-velocity-resize-handle"],
+                "data-slot": "piano-roll-velocity-resize-handle",
+                level: "velocity",
+              }),
               h(
                 parts.Notes,
                 {},
@@ -277,29 +260,13 @@ export const PianoRoll = defineComponent(
       velocity?: boolean;
     },
     { attrs }
-  ) => {
-    // The lane's height, which its handle asks the roll for and the lane is given.
-    const laneHeight = ref(VELOCITY_HEIGHT.default);
-    const laneChange = (
-      height: number | undefined,
-      details: { canceled?: boolean }
-    ) => {
-      (
-        attrs.onLaneHeightChange as
-          | ((height: number | undefined, details: object) => void)
-          | undefined
-      )?.(height, details);
-      if (!details.canceled) {
-        laneHeight.value = height ?? VELOCITY_HEIGHT.default;
-      }
-    };
-    return () => {
+  ) =>
+    () => {
       const { class: extra, ...rest } = attrs;
       return h(
         parts.Root,
         {
           ...rest,
-          onLaneHeightChange: laneChange,
           class: cn(pianoRollParts["piano-roll"], extra as string),
           "data-slot": "piano-roll",
         },
@@ -477,15 +444,12 @@ export const PianoRoll = defineComponent(
                     ]),
                   ]
                 ),
-                props.velocity
-                  ? velocityStrip(laneHeight.value, props.gridLines)
-                  : null,
+                props.velocity ? velocityStrip(props.gridLines) : null,
               ]
             ),
           ],
         }
       );
-    };
-  },
+    },
   { inheritAttrs: false, name: "PianoRoll", props: ["gridLines", "velocity"] }
 );

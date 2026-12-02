@@ -61,9 +61,6 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-stretch-end": STRETCH_HANDLE,
 });
 
-/** How tall the velocity lane starts, how far a key moves it, and its bounds, in px. */
-const VELOCITY_HEIGHT = { default: 56, keyStep: 8, max: 240, min: 32 };
-
 /** The room a row takes, as the React roll's default size gives it. */
 const ROW_ROOM = "min-h-[calc(var(--piano-roll-rows)*0.75rem)]";
 /** The width of the keys' column, in the React roll's strip. */
@@ -191,13 +188,12 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
   scroller.append(strip);
   el.append(scroller);
   if (el.hasAttribute("velocity")) {
-    composeVelocity(el, scroller, lines ? JSON.parse(lines) : undefined);
+    composeVelocity(scroller, lines ? JSON.parse(lines) : undefined);
   }
 }
 
 /** The strip under the grid, made when the roll has `velocity`: the velocity lane, which draws its own handle and a bar for each note. */
 function composeVelocity(
-  el: HTMLElement,
   scroller: HTMLElement,
   lines?: { accent?: number; length: number; step: number }
 ) {
@@ -207,24 +203,9 @@ function composeVelocity(
     "piano-roll-velocity-lane"
   );
   lane.setAttribute("level", "velocity");
-  lane.setAttribute("height", String(VELOCITY_HEIGHT.default));
-  lane.setAttribute("min-height", String(VELOCITY_HEIGHT.min));
-  lane.setAttribute("max-height", String(VELOCITY_HEIGHT.max));
-  lane.setAttribute("step", String(VELOCITY_HEIGHT.keyStep));
-  lane.setAttribute("large-step", String(VELOCITY_HEIGHT.keyStep * 4));
   if (lines) {
     gridLines(lane, lines);
   }
-  // The handle asks the roll for a height; the lane is given it.
-  el.addEventListener("laneheightchange", (event) => {
-    const { detail } = event as CustomEvent<{ value?: number }>;
-    if (!event.defaultPrevented) {
-      lane.setAttribute(
-        "height",
-        String(detail.value ?? VELOCITY_HEIGHT.default)
-      );
-    }
-  });
   const lanes = piece("div", "flex flex-1 flex-col");
   lanes.append(lane);
   const strip = piece(
@@ -379,21 +360,12 @@ function drawParts(
           "level",
           level
         );
-        const holder = part(
-          "audio-ui-piano-roll-velocity-resize-input",
-          "level",
-          level
-        );
-        const input = document.createElement("input");
-        input.setAttribute(
+        handle.setAttribute("role", "button");
+        handle.setAttribute("tabindex", "0");
+        handle.setAttribute(
           "aria-label",
-          `${level === "chance" ? "Chance" : "Velocity"} lane height`
+          `Resize ${level === "chance" ? "chance" : "velocity"} lane`
         );
-        for (const type of ["input", "change"]) {
-          input.addEventListener(type, (event) => event.stopPropagation());
-        }
-        holder.appendChild(input);
-        handle.appendChild(holder);
         lane.prepend(handle);
       }
       syncChildren(
@@ -472,8 +444,7 @@ export const parts = createParts(pianoRoll, {
   root: {
     display: "block",
     events: {
-      onLaneHeightChange: "laneheightchange",
-      onLaneHeightCommitted: "laneheightcommit",
+      onLanesChange: "laneschange",
       onNoteOff: "noteoff",
       onNoteOn: "noteon",
       onSelectionChange: "selectionchange",
@@ -524,10 +495,5 @@ export const parts = createParts(pianoRoll, {
   "velocity-resize-handle": {
     display: "block",
     tag: "audio-ui-piano-roll-velocity-resize-handle",
-  },
-  "velocity-resize-input": {
-    display: "contents",
-    tag: "audio-ui-piano-roll-velocity-resize-input",
-    target: (el) => el.querySelector("input"),
   },
 });
