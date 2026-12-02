@@ -163,6 +163,15 @@ function ramp(shape: FadeShape, edge: "in" | "out") {
   return points;
 }
 
+/** The two paths of a fade, in a 1 by 1 box: the shade under the curve, and the curve. */
+export function fadePaths(shape: FadeShape, edge: "in" | "out") {
+  const points = ramp(shape, edge);
+  return {
+    fill: `M0 0H1L${[...points].reverse().join("L")}Z`,
+    line: `M${points.join("L")}`,
+  };
+}
+
 const TARGETS = {
   end: "trim-end",
   in: "fade-in",
@@ -561,12 +570,10 @@ export function clipSlots(slot: any) {
         const { value } = api.clipFor(state, props).getSnapshot();
         const shape =
           (edge === "in" ? value.fadeInShape : value.fadeOutShape) ?? "linear";
-        const points = ramp(shape, edge);
         return {
           ...stateOf(state, api, props),
           edge,
-          fill: `M0 0H1L${[...points].reverse().join("L")}Z`,
-          line: `M${points.join("L")}`,
+          ...fadePaths(shape, edge),
         };
       },
     });
