@@ -664,7 +664,8 @@ function TimelineRegionHandle({
   return (
     <TimelinePrimitive.RegionHandle
       className={cn(
-        "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
+        "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 z-15 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
+        // Over a marker's label at the same place (z-10), under the sticky track headers (z-20).
         // Punch in and out are the loop's edges: the edge that punches is the recording colour, and wider.
         "in-data-punch-in:data-[edge=start]:w-1 in-data-punch-in:data-[edge=start]:bg-destructive in-data-punch-out:data-[edge=end]:w-1 in-data-punch-out:data-[edge=end]:bg-destructive",
         // The room to aim at grows away from the other handle, never over it.
