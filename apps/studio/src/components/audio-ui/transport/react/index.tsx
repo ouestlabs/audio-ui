@@ -163,6 +163,7 @@ function More({
           className={transportParts["transport-more"]}
           data-slot="transport-more"
           ref={trigger}
+          render={<button type="button" />}
         >
           <Glyph name="more" />
         </MenuTrigger>

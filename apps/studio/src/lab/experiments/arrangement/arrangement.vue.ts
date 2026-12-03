@@ -42,7 +42,7 @@ const wear = {
   scrollThumb:
     "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
   scrollbar:
-    "h-2 w-full min-w-0 flex-1 shrink-0 cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+    "h-2 w-full min-w-0 flex-1 cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   playhead: "bg-primary pointer-events-none inset-y-0 w-px",
   region:
     "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
@@ -52,7 +52,7 @@ const wear = {
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
   root: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50 overflow-hidden h-full rounded-none border-0",
   ruler:
-    "h-5 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted cursor-pointer touch-none select-none data-disabled:pointer-events-none",
+    "h-5 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted shrink-0 cursor-pointer touch-none select-none data-disabled:pointer-events-none",
   track:
     "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b",
   trackSized: "relative min-w-full w-max border-foreground/20 border-b",

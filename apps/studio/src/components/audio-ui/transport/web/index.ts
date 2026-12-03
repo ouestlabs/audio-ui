@@ -66,7 +66,7 @@ function piece(tag: string, slot: keyof typeof transportParts) {
 /** The tooltip's classes: the same as the React `TooltipContent` and `TooltipShortcut`. */
 const tip = {
   content:
-    "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-background text-xs",
+    "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md border-0 bg-foreground px-3 py-1.5 inset-ring-0 text-background text-xs",
   shortcut:
     "-my-0.5 ms-0.5 -me-2 inline-flex h-5 rounded-sm min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden",
 };

@@ -97,8 +97,11 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   XY: { onlyReact: [], onlyWeb: [] },
 };
 
-// What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, the custom element writes it in the markup.
+// What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, and a menu's content while it is open; the custom element writes them in the markup.
 const FROM_UI_SDK = new Set([
+  "menu-checkbox-item",
+  "menu-content",
+  "menu-item-indicator",
   "number-input-hidden-input",
   "number-input-scrub-area-cursor",
 ]);
