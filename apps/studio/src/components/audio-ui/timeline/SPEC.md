@@ -72,8 +72,9 @@ band edits, cues moved (warp). A double-click on a clip goes there.
 ## Phases
 
 ### 1. Navigation
-- The ruler: bars and beats over the lanes, time under them, labels by a step that follows the zoom.
+- The ruler: bars and beats over the lanes, time under them, labels by a step that follows the zoom. Done: `bar-ticks` and `time-ticks`, over any lane, at the `signature` and `tempo` options, painted outside any render. Not yet: the time read across tempo changes (with the changes, below).
 - The playhead the transport moves, a press on the ruler that seeks, the start marker where play begins again.
+- Done: the window `range`, its agent actions (`setRange`, `showAll`, `zoomIn`, `zoomOut`, `scrollTo`), zoom through ui-sdk's `createViewport`, the waveform's scrollbar. Not yet: Shift and the wheel through the tracks, Z and X, the page turned while playing.
 - `zoomable`: the wheel scrolls through time and, with Shift, through the tracks; Ctrl or Cmd and the wheel, a pinch, `+` `-` zoom under the pointer; Z zooms to the selection, X back. A playing position that runs off the window turns the page.
 - The scrollbar is the waveform's, the same parts and the same look: a thin bar under the tracks, as the waveform's is under the sound (`scrollbar`, `scroll-thumb`) that shows where the window is in the song, its thumb dragged, a press off it bringing the window there, its keys on an input; hidden while the whole song is shown. Beside the tracks, the waveform's `track-scrollbar` when they do not fit. It takes the place of today's navigator, whose parts go.
 - The loop brace on the ruler, moved and resized, switched on and off; punch in and out at its edges.

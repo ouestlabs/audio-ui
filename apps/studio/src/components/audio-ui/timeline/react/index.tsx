@@ -26,6 +26,7 @@ function quietInputs<Parts extends object>(source: Parts): Parts {
 /** Which element each part is. */
 const parts = quietInputs(
   createParts(timeline, {
+    "bar-ticks": "div",
     clip: "div",
     "clip-fade-in": "svg",
     "clip-fade-in-curve": "div",
@@ -55,6 +56,7 @@ const parts = quietInputs(
     root: "div",
     "scroll-input": "input",
     "scroll-thumb": "div",
+    "time-ticks": "div",
     scrollbar: "div",
     ruler: "div",
     "ruler-input": "input",
@@ -433,6 +435,7 @@ function RegionHandle({
 }
 
 export const Timeline = {
+  BarTicks: parts.BarTicks,
   Clip,
   ClipFade,
   ClipFadeCurve,
@@ -448,6 +451,7 @@ export const Timeline = {
   Ruler,
   ScrollThumb: parts.ScrollThumb,
   Scrollbar,
+  TimeTicks: parts.TimeTicks,
   Track: parts.Track,
   TrackHeader: parts.TrackHeader,
   TrackResizeHandle,

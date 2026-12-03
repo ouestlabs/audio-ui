@@ -927,6 +927,29 @@ function TimelineClipFadeCurve({
   );
 }
 
+/** The ruler's ticks over a lane, in bars and beats or in time at the timeline's tempo: labelled by a step that follows the zoom. */
+function TimelineTicks({
+  className,
+  scale = "bars",
+  ...props
+}: ComponentProps<typeof TimelinePrimitive.BarTicks> & {
+  /** What the ticks count in: bars and beats, or the time at the timeline's tempo. @default "bars" */
+  scale?: "bars" | "time";
+}) {
+  const Ticks =
+    scale === "time" ? TimelinePrimitive.TimeTicks : TimelinePrimitive.BarTicks;
+  return (
+    <Ticks
+      className={cn(
+        "select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:border-foreground/30 *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
+        className
+      )}
+      data-slot="timeline-ticks"
+      {...props}
+    />
+  );
+}
+
 /** Where the window is in the whole timeline, the waveform's: drag the thumb, press off it to bring the window there; its thumb is hidden while everything is shown. */
 function TimelineScrollbar({
   className,
@@ -965,6 +988,7 @@ export {
   TimelineRegionHandle,
   TimelineRuler,
   TimelineScrollbar,
+  TimelineTicks,
   TimelineTrack,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,

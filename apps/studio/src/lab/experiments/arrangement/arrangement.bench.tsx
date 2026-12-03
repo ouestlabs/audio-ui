@@ -22,6 +22,7 @@ import {
   TimelineRegionHandle,
   TimelineRuler,
   TimelineScrollbar,
+  TimelineTicks,
   TimelineTrack,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,
@@ -417,7 +418,7 @@ function Views({
   const play = useTransport(transport);
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
-  const { grid, marks } = zoom.state;
+  const { grid } = zoom.state;
   // A press on a lane away from every clip puts the selection down.
   const onLanePress = useCallback(
     (event: React.PointerEvent) => {
@@ -451,6 +452,7 @@ function Views({
         {...zoom.timeline}
         className="h-full overflow-hidden rounded-none border-0"
         snapStep={axis.snapStep(sequence.spec.step)}
+        tempo={play.state.bpm}
       >
         <TimelineViewport
           className="flex flex-1 flex-col"
@@ -477,13 +479,15 @@ function Views({
               className="h-6 flex-1 border-b-0"
               getAriaValueText={transport.nameOf}
             >
-              {marks.map((mark) => (
-                <TimelineMark key={mark.at} value={mark.at}>
-                  {mark.label}
-                </TimelineMark>
-              ))}
+              <TimelineTicks />
               <TimelinePlayhead />
             </TimelineRuler>
+          </HeadRow>
+          <HeadRow label="Time">
+            <TimelineLane className="h-5 border-b-0">
+              <TimelineTicks scale="time" />
+              <TimelinePlayhead />
+            </TimelineLane>
           </HeadRow>
           <HeadRow
             label="Markers"

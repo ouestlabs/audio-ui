@@ -132,6 +132,7 @@ const jsonAttribute = (value: string | null) =>
 
 /** The whole web adapter of the timeline: a tag for each part, and how attributes read. */
 export const parts = createParts(timeline, {
+  "bar-ticks": { display: "block", tag: "audio-ui-timeline-bar-ticks" },
   clip: {
     display: "block",
     properties: ["getAriaValueText", "value"],
@@ -200,6 +201,7 @@ export const parts = createParts(timeline, {
   }),
   "scroll-input": inputPart("audio-ui-timeline-scroll-input"),
   "scroll-thumb": { display: "block", tag: "audio-ui-timeline-scroll-thumb" },
+  "time-ticks": { display: "block", tag: "audio-ui-timeline-time-ticks" },
   region: {
     display: "block",
     properties: ["getAriaValueText", "value"],

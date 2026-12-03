@@ -33,6 +33,8 @@ const wear = {
   mark: "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
   markMovable:
     "pointer-events-auto cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+  ticks:
+    "select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:border-foreground/30 *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
   scrollThumb:
     "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
   scrollbar:
@@ -386,6 +388,7 @@ export function mountArrangementVue(
               onZoomChange: (zoom: number) => axis.zoomTo(zoom),
               position: transport.beat(),
               snapStep: axis.snapStep(sequence.spec.step),
+              tempo: transport.state().bpm,
               source: {
                 getSnapshot: transport.beat,
                 subscribe: (listener: () => void) => {
@@ -467,17 +470,20 @@ export function mountArrangementVue(
                           },
                           {
                             default: () => [
-                              ...state.marks.map((mark) =>
-                                h(
-                                  Timeline.Mark,
-                                  {
-                                    class: wear.mark,
-                                    mark: `bar-${mark.at}`,
-                                    value: mark.at,
-                                  },
-                                  { default: () => mark.label }
-                                )
-                              ),
+                              h(Timeline.BarTicks, { class: wear.ticks }),
+                              h(Timeline.Playhead, { class: wear.playhead }),
+                            ],
+                          }
+                        )
+                      ),
+                      headRow(
+                        "Time",
+                        h(
+                          Timeline.Lane,
+                          { class: "h-5 border-b-0" },
+                          {
+                            default: () => [
+                              h(Timeline.TimeTicks, { class: wear.ticks }),
                               h(Timeline.Playhead, { class: wear.playhead }),
                             ],
                           }

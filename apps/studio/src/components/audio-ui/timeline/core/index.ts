@@ -47,6 +47,7 @@ import {
   type RegionSlots,
   regionSlots,
 } from "./regions";
+import type { TimelineSignature } from "./ruler";
 import { anchoredScroll, valueAtOffset, type ZoomAnchor } from "./scale";
 import {
   createScrollbarApi,
@@ -56,6 +57,7 @@ import {
 } from "./scrollbar";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
+import { type TicksSlots, ticksSlots } from "./ticks";
 import {
   createTrackController,
   type TrackController,
@@ -126,7 +128,9 @@ export type {
   RegionRef,
   RegionSlots,
 } from "./regions";
+export type { RulerTick, TimelineSignature } from "./ruler";
 export type { ScrollbarApi, ScrollbarSlots } from "./scrollbar";
+export type { TicksScale, TicksSlots } from "./ticks";
 
 const noop = () => undefined;
 
@@ -202,11 +206,15 @@ export interface TimelinePrimitiveOptions {
   ) => void;
   onZoomChange?: (zoom: number, details: ChangeDetails) => void;
   position?: number;
+  /** The bar the ruler counts in. @default { beatsPerBar: 4, beatUnit: 4 } */
+  signature?: TimelineSignature;
   snapOffset?: number;
   snapPoints?: readonly number[];
   snapStep?: number;
   source?: PositionSource;
   step?: number;
+  /** Beats a minute, which the ruler's time is read at. @default 120 */
+  tempo?: number;
   zoom?: number | null;
 }
 
@@ -234,8 +242,10 @@ export interface TimelineState {
   position: number;
   /** The stretch the viewport shows, in units: the whole timeline until it is laid out. */
   range: TimelineWindow;
+  signature: TimelineSignature;
   /** The live position the timeline follows, when it has one. */
   source: PositionSource | undefined;
+  tempo: number;
   view: TimelineSnapshot;
   zoom: number | null;
 }
@@ -356,6 +366,7 @@ type Slot<Props, Public = TimelinePublicState> = SlotDefinition<
 /** The timeline's slots, by name, with the props and the public state of each. */
 export type TimelineSlots = ClipSlots &
   ScrollbarSlots &
+  TicksSlots &
   RegionSlots & {
     lane: Slot<PartProps & { seekable?: boolean; selects?: boolean }>;
     mark: Slot<MarkProps, MarkPublicState>;
@@ -454,6 +465,9 @@ const inField = (target: EventTarget | null) =>
   (target instanceof HTMLElement && target.isContentEditable);
 
 export { LENGTH_PROPERTY, OFFSET_PROPERTY, UNIT_PROPERTY };
+
+const COMMON_TIME: TimelineSignature = { beatsPerBar: 4, beatUnit: 4 };
+const DEFAULT_TEMPO = 120;
 
 /** The keys ui-sdk's viewport zooms with. */
 const ZOOM_KEYS = new Set(["+", "=", "-", "_", "0"]);
@@ -905,7 +919,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     return result;
   },
   // The agent reads these keys of the state: `duration` is what a time is between.
-  controlled: ["position", "zoom", "range", "duration"],
+  controlled: ["position", "zoom", "range", "duration", "signature", "tempo"],
   name: "timeline",
   options: {
     defaultPosition: "number",
@@ -937,7 +951,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
     snapPoints: "value",
     snapStep: "number",
     source: "value",
+    signature: "value",
     step: "number",
+    tempo: "number",
     zoom: "value",
   },
   slots: (slot) => {
@@ -947,6 +963,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     return {
       ...clipSlots(slot),
       ...scrollbarSlots(slot),
+      ...ticksSlots(slot),
       ...regionSlots(slot),
       lane: slot<
         { seekable?: boolean; selects?: boolean },
@@ -1515,7 +1532,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
       position: view.position,
       camera: { x: 0, y: 0, zoom: 1 },
       range: [0, options.duration ?? 1],
+      signature: options.signature ?? COMMON_TIME,
       source: options.source,
+      tempo: options.tempo ?? DEFAULT_TEMPO,
       view,
       zoom: view.zoom,
     } as TimelineState;
@@ -1523,7 +1542,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
   sync: (options: TimelinePrimitiveOptions) => ({
     duration: options.duration ?? 1,
     ...(options.position === undefined ? {} : { position: options.position }),
+    signature: options.signature ?? COMMON_TIME,
     source: options.source,
+    tempo: options.tempo ?? DEFAULT_TEMPO,
     ...(options.zoom === undefined ? {} : { zoom: options.zoom }),
   }),
 });

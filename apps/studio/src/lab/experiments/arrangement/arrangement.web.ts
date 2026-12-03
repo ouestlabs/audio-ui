@@ -33,6 +33,8 @@ const wear = {
   mark: "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
   markMovable:
     "pointer-events-auto cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+  ticks:
+    "select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:border-foreground/30 *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
   scrollThumb:
     "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
   scrollbar:
@@ -181,8 +183,16 @@ export function mountArrangementElements(
     class: wear.ruler,
   }) as HTMLElement & Record<string, unknown>;
   ruler.getAriaValueText = transport.nameOf;
+  ruler.append(part("bar-ticks", { class: wear.ticks }));
   const gridName = label("");
   const rulerRow = headRow(gridName, ruler);
+
+  // The time row, at the transport's tempo
+  const timeLane = part("lane", { class: "h-5 border-b-0" }, [
+    part("time-ticks", { class: wear.ticks }),
+    part("playhead", { class: wear.playhead }),
+  ]);
+  const timeRow = headRow(label("Time"), timeLane);
 
   // The markers row
   const markerLane = part("lane", {
@@ -209,7 +219,7 @@ export function mountArrangementElements(
   }
   const markersRow = headRow(label("Markers"), markerLane, steps);
 
-  viewport.append(loopRow, rulerRow, markersRow);
+  viewport.append(loopRow, rulerRow, timeRow, markersRow);
 
   // The track rows
   const rows = new Map<
@@ -313,26 +323,7 @@ export function mountArrangementElements(
     region.classList.toggle("opacity-40", !loop.on);
     const state = axis.state();
     gridName.textContent = gridLabel(state.grid);
-    const marks = state.marks
-      .map((mark) => `${mark.at}:${mark.label}`)
-      .join("|");
-    if (ruler.getAttribute("data-marks") !== marks) {
-      ruler.setAttribute("data-marks", marks);
-      for (const old of ruler.querySelectorAll(
-        ":scope > audio-ui-timeline-mark"
-      )) {
-        old.remove();
-      }
-      for (const mark of state.marks) {
-        const node = part(
-          "mark",
-          { class: wear.mark, mark: `bar-${mark.at}` },
-          [mark.label]
-        );
-        Object.assign(node, { value: mark.at });
-        ruler.prepend(node);
-      }
-    }
+    Object.assign(timeline, { tempo: transport.state().bpm });
   };
 
   let naming: string | null = null;
