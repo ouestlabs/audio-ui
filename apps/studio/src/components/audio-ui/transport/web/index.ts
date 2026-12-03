@@ -4,18 +4,22 @@ import "@ui-sdk/web/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
+import { isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
 /** How each part of the transport is drawn: the same classes as `react` and `vue`. */
 export const transportParts = Object.freeze({
-  transport: "@container/transport flex w-full min-w-0 items-center gap-3",
+  transport:
+    "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-extra":
+    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit @min-sm/transport:static @min-sm/transport:block @min-sm/transport:bg-transparent @max-sm/transport:rounded-lg @max-sm/transport:bg-popover @max-sm/transport:p-2.5 @max-sm/transport:shadow-md @max-sm/transport:ring-1 @max-sm/transport:ring-foreground/10",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-lg/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-more": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@min-2xl/transport:hidden"
+    "@min-lg/transport:hidden"
   ),
   "transport-menu":
     "origin-(--transform-origin) dark isolate rounded-lg border-0 inset-ring-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-32 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
@@ -26,13 +30,13 @@ export const transportParts = Object.freeze({
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
-  "transport-position": "w-16 font-mono text-sm tabular-nums",
+  "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
     "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
@@ -137,7 +141,7 @@ const SWITCHES = [
  * punch, each item pressing its own part, which the bar hides but keeps. An
  * item reads its part's `aria-pressed` as the menu opens.
  */
-function more(el: HTMLElement, punchable: boolean) {
+function more(el: HTMLElement, punchable: boolean, extra: string | null) {
   const menu = document.createElement("ui-menu");
   menu.style.display = "contents";
   const trigger = document.createElement("ui-menu-trigger");
@@ -173,13 +177,28 @@ function more(el: HTMLElement, punchable: boolean) {
     }
   );
   content.append(...items.map(({ item }) => item));
-  opener.addEventListener("pointerdown", () => {
+  const fold = document.createElement("ui-menu-item");
+  if (extra) {
+    fold.setAttribute("class", transportParts["transport-menu-item"]);
+    fold.setAttribute("value", "extra");
+    fold.textContent = extra;
+    fold.addEventListener("select", () => openExtra(el, opener));
+  }
+  const look = () => {
+    if (extra && isExtraFolded(el)) {
+      content.append(fold);
+    } else {
+      fold.remove();
+    }
     for (const { item, slot } of items) {
       Object.assign(item, {
         checked: partOf(slot)?.getAttribute("aria-pressed") === "true",
       });
     }
-  });
+  };
+  // As the menu opens, by the pointer or the keys.
+  opener.addEventListener("pointerdown", look);
+  opener.addEventListener("keydown", look);
   menu.append(hinted(trigger, "More"), content);
   return menu;
 }
@@ -192,6 +211,15 @@ function compose(el: HTMLElement) {
   );
   if (el.querySelector("audio-ui-transport-play")) {
     return;
+  }
+  const extra = el.getAttribute("extra");
+  if (extra) {
+    const panel = document.createElement("div");
+    panel.setAttribute("class", transportParts["transport-extra"]);
+    panel.setAttribute("data-slot", "transport-extra");
+    panel.setAttribute("popover", "auto");
+    panel.append(...el.childNodes);
+    el.append(panel);
   }
   const seek = document.createElement("audio-ui-transport-seek");
   const range = document.createElement("input");
@@ -240,7 +268,7 @@ function compose(el: HTMLElement) {
     piece("audio-ui-transport-position", "transport-position"),
     seek,
     piece("audio-ui-transport-time", "transport-time"),
-    more(el, el.hasAttribute("punchable"))
+    more(el, el.hasAttribute("punchable"), extra)
   );
 }
 

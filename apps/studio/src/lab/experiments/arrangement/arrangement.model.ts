@@ -28,8 +28,12 @@ export const CLIPS: Item[] = [
   { id: "chords", lane: "keys", length: 16, name: "Chords", start: 16 },
 ];
 
-/** The width of the track headers, in px: what the lanes start after. */
-export const HEADER_WIDTH = 220;
+/** The width of the track headers in an arrangement `width` px wide, what the lanes start after: less in a narrow one. `HEADER_CLASS` draws it. */
+export const headerWidth = (width: number) =>
+  Math.min(220, Math.max(128, width * 0.3));
+
+/** The same width as CSS, in an arrangement that is a container. */
+export const HEADER_CLASS = "w-[clamp(128px,30cqw,220px)]";
 
 /** The sections of the song, named on the markers row: where each begins, in beats. */
 export const MARKERS = [

@@ -8,14 +8,16 @@ import {
   Menu,
   MenuCheckboxItem,
   MenuContent,
+  MenuItem,
   MenuItemIndicator,
   MenuTrigger,
 } from "@ui-sdk/vue/menu";
 import { createParts } from "@ui-sdk/vue/primitive";
-import { type Component, defineComponent, h } from "vue";
+import { type Component, defineComponent, h, ref } from "vue";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
+import { isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
@@ -33,14 +35,17 @@ const parts = createParts(transport, {
 
 /** How each part of the transport is drawn: the same classes as `react` and `web`. */
 export const transportParts = Object.freeze({
-  transport: "@container/transport flex w-full min-w-0 items-center gap-3",
+  transport:
+    "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-extra":
+    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit @min-sm/transport:static @min-sm/transport:block @min-sm/transport:bg-transparent @max-sm/transport:rounded-lg @max-sm/transport:bg-popover @max-sm/transport:p-2.5 @max-sm/transport:shadow-md @max-sm/transport:ring-1 @max-sm/transport:ring-foreground/10",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-lg/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-more": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@min-2xl/transport:hidden"
+    "@min-lg/transport:hidden"
   ),
   "transport-menu":
     "origin-(--transform-origin) dark isolate rounded-lg border-0 inset-ring-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-32 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
@@ -51,13 +56,13 @@ export const transportParts = Object.freeze({
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
-  "transport-position": "w-16 font-mono text-sm tabular-nums",
+  "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
     "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
@@ -146,27 +151,33 @@ type Switch = (typeof SWITCHES)[number]["slot"];
 const more = (
   on: Record<Switch, boolean>,
   punchable: boolean,
-  press: (slot: Switch) => void
+  press: (slot: Switch) => void,
+  /** What the app put in the bar: its name once it is folded, what opens it, and when to look whether it is. */
+  extra: { folded: string | undefined; look: () => void; show: () => void }
 ) =>
-  h(Menu, null, {
-    default: () => [
-      hinted(
-        MenuTrigger,
-        {
-          "aria-label": "More",
-          class: transportParts["transport-more"],
-          "data-slot": "transport-more",
-        },
-        "more",
-        "More"
-      ),
-      h(
-        MenuContent,
-        { class: transportParts["transport-menu"] },
-        {
-          default: () =>
-            SWITCHES.filter(({ slot }) => punchable || slot === "loop").map(
-              ({ label, slot }) =>
+  h(
+    Menu,
+    { onOpenChange: (open: boolean) => open && extra.look() },
+    {
+      default: () => [
+        hinted(
+          MenuTrigger,
+          {
+            "aria-label": "More",
+            class: transportParts["transport-more"],
+            "data-slot": "transport-more",
+          },
+          "more",
+          "More"
+        ),
+        h(
+          MenuContent,
+          { class: transportParts["transport-menu"] },
+          {
+            default: () => [
+              ...SWITCHES.filter(
+                ({ slot }) => punchable || slot === "loop"
+              ).map(({ label, slot }) =>
                 h(
                   MenuCheckboxItem,
                   {
@@ -187,11 +198,24 @@ const more = (
                     ],
                   }
                 )
-            ),
-        }
-      ),
-    ],
-  });
+              ),
+              extra.folded
+                ? h(
+                    MenuItem,
+                    {
+                      class: transportParts["transport-menu-item"],
+                      onSelect: extra.show,
+                      value: "extra",
+                    },
+                    { default: () => extra.folded }
+                  )
+                : null,
+            ],
+          }
+        ),
+      ],
+    }
+  );
 
 /** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons. */
 export const Transport = defineComponent(
@@ -200,8 +224,18 @@ export const Transport = defineComponent(
     const own = (made: unknown) => {
       root = elementOf(made);
     };
+    const folded = ref(false);
+    const look = () => {
+      folded.value = isExtraFolded(root);
+    };
+    const show = () => {
+      const button = root?.querySelector('[aria-haspopup="menu"]');
+      if (button) {
+        openExtra(root, button);
+      }
+    };
     return () => {
-      const { class: extra, punchable, ...rest } = attrs;
+      const { class: className, extra, punchable, ...rest } = attrs;
       const punch = punchable !== undefined && punchable !== false;
       const press = (slot: Switch) =>
         root
@@ -211,7 +245,7 @@ export const Transport = defineComponent(
         parts.Root,
         {
           ...rest,
-          class: cn(transportParts.transport, extra as string),
+          class: cn(transportParts.transport, className as string),
           "data-slot": "transport",
           ref: own,
         },
@@ -288,9 +322,26 @@ export const Transport = defineComponent(
                 "punch-out": state.punchOut,
               },
               punch,
-              press
+              press,
+              {
+                folded: folded.value
+                  ? (extra as string | undefined)
+                  : undefined,
+                look,
+                show,
+              }
             ),
-            slots.default?.(),
+            extra
+              ? h(
+                  "div",
+                  {
+                    class: transportParts["transport-extra"],
+                    "data-slot": "transport-extra",
+                    popover: "auto",
+                  },
+                  slots.default?.()
+                )
+              : slots.default?.(),
           ],
         }
       );

@@ -8,10 +8,6 @@ import { playerOfTransport, type Transport } from "@/models/transport";
 
 type Details = { cancel: () => void; reason: string; source?: string };
 
-/** The room of the tempo in a transport bar: narrow, its number and its unit stay and its label goes. */
-export const TEMPO_CLASS =
-  "w-44 shrink-0 @max-2xl/transport:w-32 @max-2xl/transport:[&_[data-slot=number-input-scrub-area]:first-child]:hidden";
-
 /**
  * The Transport primitive's options over the models: the transport as its
  * player, positions named and timed by the meter, and the loop and the punch

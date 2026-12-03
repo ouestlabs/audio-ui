@@ -33,13 +33,15 @@ import { getAgent } from "@/lab/agent/bridge";
 import {
   ARRANGEMENT,
   CLIPS,
-  HEADER_WIDTH,
+  HEADER_CLASS,
+  headerWidth,
   MARKERS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
+import { cn } from "@/lib/utils";
 import { keyOnMarker, markerOnLane } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
@@ -91,8 +93,10 @@ function HeadRow({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div className="sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background">
       <div
-        className="sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
-        style={{ width: HEADER_WIDTH }}
+        className={cn(
+          HEADER_CLASS,
+          "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+        )}
       >
         <span aria-hidden="true">{label}</span>
       </div>
@@ -237,8 +241,10 @@ function TrackRow({
       track={track.id}
     >
       <TimelineTrackHeader
-        className="flex items-center gap-1 border-foreground/20 px-2"
-        style={{ width: HEADER_WIDTH }}
+        className={cn(
+          HEADER_CLASS,
+          "flex items-center gap-1 border-foreground/20 px-2"
+        )}
       >
         <span className="flex-1 truncate font-medium text-sm">
           {track.label}
@@ -404,7 +410,7 @@ function Views({
     [axis, markers, sequence, transport]
   );
   return (
-    <div className="h-full w-full" ref={zoom.frame}>
+    <div className="@container h-full w-full" ref={zoom.frame}>
       <Timeline
         {...timeline}
         {...play.timeline}
@@ -477,8 +483,10 @@ function Views({
             })}
             <div className="sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
               <div
-                className="sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
-                style={{ width: HEADER_WIDTH }}
+                className={cn(
+                  HEADER_CLASS,
+                  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
+                )}
               />
               <TimelineLane className="h-5 flex-1 border-b-0">
                 <TimelineTicks scale="time" />
@@ -491,8 +499,7 @@ function Views({
         <div className="flex shrink-0 items-stretch">
           <span
             aria-hidden="true"
-            className="shrink-0 border-y border-e bg-muted"
-            style={{ width: HEADER_WIDTH }}
+            className={cn(HEADER_CLASS, "shrink-0 border-y border-e bg-muted")}
           />
           <TimelineScrollbar className="min-w-0 flex-1" />
         </div>
@@ -530,8 +537,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [meter, selected]
   );
   const axis = useMemo(
-    () =>
-      createTimeAxis({ duration: ARRANGEMENT.length, header: HEADER_WIDTH }),
+    () => createTimeAxis({ duration: ARRANGEMENT.length, header: headerWidth }),
     []
   );
   const switches = useMemo(
@@ -696,17 +702,19 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         </p>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-6 border-b bg-background px-3 py-2">
-            <div className="min-w-0 flex-1" data-agent-hidden>
-              {settings.vue || settings.web ? null : (
-                <TransportBar
-                  length={ARRANGEMENT.length}
-                  meter={meter}
-                  transport={transport}
-                />
-              )}
+          <div className="@container/bar sticky top-0 z-10 shrink-0 border-b bg-background px-3 py-2">
+            <div className="flex items-center justify-between gap-6 @max-2xl/bar:gap-2">
+              <div className="min-w-0 flex-1" data-agent-hidden>
+                {settings.vue || settings.web ? null : (
+                  <TransportBar
+                    length={ARRANGEMENT.length}
+                    meter={meter}
+                    transport={transport}
+                  />
+                )}
+              </div>
+              <HistoryButtons history={history} />
             </div>
-            <HistoryButtons history={history} />
           </div>
           <div className="min-h-0 flex-1" data-agent-hidden>
             {settings.vue || settings.web ? (

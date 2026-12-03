@@ -1,7 +1,23 @@
+import {
+  ArrowUUpLeftIcon,
+  ArrowUUpRightIcon,
+  ClockCounterClockwiseIcon,
+  type Icon,
+} from "@phosphor-icons/react";
 import { useCallback, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import type { ModelHistory } from "@/models/history";
 import type { Source } from "@/models/model";
+
+/** A button's name, and its glyph alone where the row around it, `@container/bar`, is narrow. */
+function Named({ glyph: Glyph, name }: { glyph: Icon; name: string }) {
+  return (
+    <>
+      <Glyph aria-hidden="true" className="hidden size-4 @max-2xl/bar:block" />
+      <span className="@max-2xl/bar:sr-only">{name}</span>
+    </>
+  );
+}
 
 /** Undo, redo, and taking back what the agent did: buttons a person and the agent can both press. */
 export function HistoryButtons({ history }: { history: ModelHistory }) {
@@ -37,12 +53,12 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
     [history]
   );
   return (
-    <div className="flex gap-2">
+    <div className="flex shrink-0 gap-2 @max-2xl/bar:gap-1">
       <Button disabled={!canUndo} onClick={undo} size="sm" variant="outline">
-        Undo
+        <Named glyph={ArrowUUpLeftIcon} name="Undo" />
       </Button>
       <Button disabled={!canRedo} onClick={redo} size="sm" variant="outline">
-        Redo
+        <Named glyph={ArrowUUpRightIcon} name="Redo" />
       </Button>
       <Button
         disabled={!fromAgent}
@@ -50,7 +66,7 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
         size="sm"
         variant="outline"
       >
-        Revert the agent
+        <Named glyph={ClockCounterClockwiseIcon} name="Revert the agent" />
       </Button>
     </div>
   );

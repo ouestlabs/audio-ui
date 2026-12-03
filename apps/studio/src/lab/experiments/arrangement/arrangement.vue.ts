@@ -6,12 +6,9 @@ import { Transport as TransportView } from "@/components/audio-ui/transport/vue"
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
-  HEADER_WIDTH,
+  HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
-import {
-  TEMPO_CLASS,
-  transportOptionsOf,
-} from "@/lab/experiments/transport/transport-options";
+import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
@@ -231,9 +228,10 @@ export function mountArrangementVue(
             h(
               "div",
               {
-                class:
-                  "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums",
-                style: { width: `${HEADER_WIDTH}px` },
+                class: cn(
+                  HEADER_CLASS,
+                  "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+                ),
               },
               [h("span", { "aria-hidden": "true" }, label)]
             ),
@@ -369,10 +367,10 @@ export function mountArrangementVue(
           },
           h(
             TransportView,
-            { ...bar.options, ...bar.held(), punchable: true },
+            { ...bar.options, ...bar.held(), extra: "Tempo", punchable: true },
             {
               default: () =>
-                h("div", { class: TEMPO_CLASS }, [
+                h("div", { class: "w-44" }, [
                   h(ParameterField, {
                     label: tempo.label,
                     locale: tempo.locale,
@@ -398,7 +396,11 @@ export function mountArrangementVue(
           transportBar,
           h(
             "div",
-            { class: "min-h-0 w-full flex-1", "data-draw": drawn, ref: watch },
+            {
+              class: "@container min-h-0 w-full flex-1",
+              "data-draw": drawn,
+              ref: watch,
+            },
             h(
               Timeline.Root,
               {
@@ -581,8 +583,7 @@ export function mountArrangementVue(
                                   h(
                                     Timeline.TrackHeader,
                                     {
-                                      class: wear.trackHeader,
-                                      style: { width: `${HEADER_WIDTH}px` },
+                                      class: cn(wear.trackHeader, HEADER_CLASS),
                                     },
                                     {
                                       default: () => [
@@ -638,9 +639,10 @@ export function mountArrangementVue(
                             },
                             [
                               h("div", {
-                                class:
-                                  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background",
-                                style: { width: `${HEADER_WIDTH}px` },
+                                class: cn(
+                                  HEADER_CLASS,
+                                  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
+                                ),
                               }),
                               h(
                                 Timeline.Lane,
@@ -666,8 +668,10 @@ export function mountArrangementVue(
                   h("div", { class: "flex shrink-0 items-stretch" }, [
                     h("span", {
                       "aria-hidden": "true",
-                      class: "shrink-0 border-y border-e bg-muted",
-                      style: { width: `${HEADER_WIDTH}px` },
+                      class: cn(
+                        HEADER_CLASS,
+                        "shrink-0 border-y border-e bg-muted"
+                      ),
                     }),
                     h(
                       Timeline.Scrollbar,

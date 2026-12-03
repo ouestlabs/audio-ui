@@ -4,7 +4,7 @@ import { Transport as TransportView } from "@/components/audio-ui/transport/reac
 import type { Meter } from "@/models/meter";
 import { useParameter, useTransport } from "@/models/react";
 import type { Transport } from "@/models/transport";
-import { TEMPO_CLASS, transportOptionsOf } from "./transport-options";
+import { transportOptionsOf } from "./transport-options";
 
 /** The Transport primitive over the models: play, the loop, the punch, the position in the meter's bars, and the tempo. */
 export function TransportBar({
@@ -23,8 +23,14 @@ export function TransportBar({
     [length, meter, transport]
   );
   return (
-    <TransportView {...options} loop={state.loop} punch={state.punch} punchable>
-      <div className={TEMPO_CLASS}>
+    <TransportView
+      extra="Tempo"
+      {...options}
+      loop={state.loop}
+      punch={state.punch}
+      punchable
+    >
+      <div className="w-44">
         <ParameterField {...field} />
       </div>
     </TransportView>

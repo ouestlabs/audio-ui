@@ -78,20 +78,27 @@ export function marksAt(
  */
 export function createTimeAxis(options: {
   duration: number;
-  /** px of track headers left of the lanes. @default 0 */
-  header?: number;
+  /** px of track headers left of the lanes, or how many for a width. @default 0 */
+  header?: number | ((width: number) => number);
   /** The closest zoom, in px per beat. @default 384, a 1/64 note keeping 24 px */
   maxZoom?: number;
   signature?: Signature;
 }): TimeAxis {
-  const { duration, header = 0, maxZoom = 384 } = options;
+  const { duration, maxZoom = 384 } = options;
   const signature = options.signature ?? { beatsPerBar: 4, beatUnit: 4 };
   let width = 0;
   let zoom: number | null = null;
   const listeners = new Set<() => void>();
 
+  const headerOf = () => {
+    const { header = 0 } = options;
+    return typeof header === "number" ? header : header(width);
+  };
   const fitOf = () =>
-    Math.min(maxZoom, Math.max(1, (width - header) / Math.max(duration, 1)));
+    Math.min(
+      maxZoom,
+      Math.max(1, (width - headerOf()) / Math.max(duration, 1))
+    );
 
   const compute = (): AxisState => {
     const fit = fitOf();
@@ -118,7 +125,9 @@ export function createTimeAxis(options: {
   };
 
   return {
-    header,
+    get header() {
+      return headerOf();
+    },
     maxZoom,
     measure: (next) => {
       width = next;

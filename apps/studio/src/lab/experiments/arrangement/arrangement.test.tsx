@@ -1029,3 +1029,59 @@ describe.each([
     });
   });
 });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)(
+  "Arrangement in %s, its transport in a narrow room",
+  (_, settings) => {
+    const open = async () => {
+      const more = screen.getByLabelText("More");
+      await act(async () => {
+        fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
+        fireEvent.pointerUp(more, { button: 0, pointerType: "mouse" });
+        fireEvent.click(more, { detail: 1 });
+        await wait(100);
+      });
+    };
+    const tempo = () =>
+      [...document.querySelectorAll('[role="menuitem"]')].find(
+        (item) => item.textContent === "Tempo"
+      );
+
+    it("folds the tempo into the menu, which opens the same field", async () => {
+      bench(settings);
+      await act(() => wait(500));
+      const panel = document.querySelector(
+        '[data-slot="transport-extra"]'
+      ) as HTMLElement;
+      expect(panel.querySelector('input[aria-label="Tempo"]')).toBeTruthy();
+      let shown = 0;
+      panel.showPopover = () => {
+        shown += 1;
+      };
+      // As the browser lays a popover out of the row, once the bar no longer puts it back.
+      panel.style.position = "fixed";
+      await open();
+      await act(async () => {
+        fireEvent.click(tempo() as Element);
+        await wait(100);
+      });
+      expect(shown).toBe(1);
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Tempo");
+    });
+
+    it("leaves the tempo out of the menu while the bar holds it", async () => {
+      bench(settings);
+      await act(() => wait(500));
+      const panel = document.querySelector(
+        '[data-slot="transport-extra"]'
+      ) as HTMLElement;
+      panel.style.position = "static";
+      await open();
+      expect(tempo()).toBeUndefined();
+    });
+  }
+);

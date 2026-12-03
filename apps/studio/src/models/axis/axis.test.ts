@@ -8,6 +8,13 @@ const axis = () => {
 };
 
 describe("the time axis, its zoom", () => {
+  it("fits beside headers that follow the width", () => {
+    const made = createTimeAxis({ duration: 32, header: (width) => width / 4 });
+    made.measure(400);
+    expect(made.header).toBe(100);
+    expect(made.state().fit).toBe(300 / 32);
+  });
+
   it("fits the whole duration beside the headers", () => {
     expect(axis().state()).toStrictEqual(
       expect.objectContaining({ drawn: 19, fit: 19, zoom: null })

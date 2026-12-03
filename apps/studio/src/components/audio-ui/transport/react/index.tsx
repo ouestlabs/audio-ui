@@ -5,12 +5,14 @@ import {
   type ReactNode,
   useCallback,
   useRef,
+  useState,
 } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Menu,
   MenuCheckboxItem,
   MenuContent,
+  MenuItem,
   MenuItemIndicator,
   MenuTrigger,
 } from "@/components/ui/menu";
@@ -22,6 +24,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
+import { isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
@@ -43,25 +46,28 @@ const parts = createParts(transport, {
  * on the root and the buttons, `aria-pressed` on the loop.
  */
 export const transportParts = Object.freeze({
-  transport: "@container/transport flex w-full min-w-0 items-center gap-3",
+  transport:
+    "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-extra":
+    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit @min-sm/transport:static @min-sm/transport:block @min-sm/transport:bg-transparent @max-sm/transport:rounded-lg @max-sm/transport:bg-popover @max-sm/transport:p-2.5 @max-sm/transport:shadow-md @max-sm/transport:ring-1 @max-sm/transport:ring-foreground/10",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-lg/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-more": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@min-2xl/transport:hidden"
+    "@min-lg/transport:hidden"
   ),
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
-  "transport-position": "w-16 font-mono text-sm tabular-nums",
+  "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
     "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
@@ -104,6 +110,8 @@ function Hint({
   );
 }
 
+const BAR = '[data-slot="transport"]';
+
 /** The switches a narrow bar has no room for, by the part each one presses. */
 const SWITCHES = [
   { label: "Loop", slot: "loop" },
@@ -137,12 +145,16 @@ function SwitchItem({
 /**
  * What a narrow bar folds into a menu: the loop and the punch, each item
  * pressing its own part, which the bar hides but keeps, so the part stays
- * what changes and what reports the change.
+ * what changes and what reports the change. Narrower still, what the app put
+ * in the bar is an item too, which opens it.
  */
 function More({
+  extra,
   on,
   punchable,
 }: {
+  /** What names the app's own controls in the menu. */
+  extra?: string;
   on: Record<(typeof SWITCHES)[number]["slot"], boolean>;
   punchable: boolean;
 }) {
@@ -150,13 +162,24 @@ function More({
   const press = useCallback(
     (slot: string) =>
       trigger.current
-        ?.closest('[data-slot="transport"]')
+        ?.closest(BAR)
         ?.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`)
         ?.click(),
     []
   );
+  const [folded, setFolded] = useState(false);
+  const look = useCallback((open: boolean) => {
+    if (open) {
+      setFolded(isExtraFolded(trigger.current?.closest(BAR)));
+    }
+  }, []);
+  const show = useCallback(() => {
+    if (trigger.current) {
+      openExtra(trigger.current.closest(BAR), trigger.current);
+    }
+  }, []);
   return (
-    <Menu>
+    <Menu onOpenChange={look}>
       <Hint label="More">
         <MenuTrigger
           aria-label="More"
@@ -180,6 +203,11 @@ function More({
             />
           )
         )}
+        {extra && folded ? (
+          <MenuItem onSelect={show} value="extra">
+            {extra}
+          </MenuItem>
+        ) : null}
       </MenuContent>
     </Menu>
   );
@@ -191,6 +219,8 @@ export type TransportProps = Omit<
 > & {
   /** What sits at the end of the bar: a tempo field, say. */
   children?: ReactNode;
+  /** Names what is at the end of the bar, "Tempo": a bar too narrow for it folds it into its menu under that name. */
+  extra?: string;
   /** Shows the punch in and punch out buttons, after the loop. */
   punchable?: boolean;
 };
@@ -204,6 +234,7 @@ export type TransportProps = Omit<
 export function Transport({
   children,
   className,
+  extra,
   punchable = false,
   ...props
 }: TransportProps) {
@@ -273,6 +304,7 @@ export function Transport({
             data-slot="transport-time"
           />
           <More
+            extra={extra}
             on={{
               loop,
               "punch-in": punchIn,
@@ -280,7 +312,17 @@ export function Transport({
             }}
             punchable={punchable}
           />
-          {children}
+          {extra ? (
+            <div
+              className={transportParts["transport-extra"]}
+              data-slot="transport-extra"
+              popover="auto"
+            >
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </>
       )}
     </parts.Root>

@@ -5,12 +5,9 @@ import { FADE_HANDLE_CLASS } from "@/components/audio-ui/timeline/core/fade-curv
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
-  HEADER_WIDTH,
+  HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
-import {
-  TEMPO_CLASS,
-  transportOptionsOf,
-} from "@/lab/experiments/transport/transport-options";
+import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
@@ -157,9 +154,10 @@ export function mountArrangementElements(
     const cell = tag(
       "div",
       {
-        class:
-          "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums",
-        style: `width:${HEADER_WIDTH}px`,
+        class: cn(
+          HEADER_CLASS,
+          "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+        ),
       },
       [title]
     );
@@ -284,17 +282,13 @@ export function mountArrangementElements(
       "track",
       { "aria-label": lane.label, class: wear.track, track: lane.id },
       [
-        part(
-          "track-header",
-          { class: wear.trackHeader, style: `width:${HEADER_WIDTH}px` },
-          [
-            tag("span", { class: "flex-1 truncate font-medium text-sm" }, [
-              lane.label,
-            ]),
-            mute,
-            solo,
-          ]
-        ),
+        part("track-header", { class: cn(wear.trackHeader, HEADER_CLASS) }, [
+          tag("span", { class: "flex-1 truncate font-medium text-sm" }, [
+            lane.label,
+          ]),
+          mute,
+          solo,
+        ]),
         clipLane,
         part("track-resize-handle", {
           "aria-label": `${lane.label} height`,
@@ -316,8 +310,7 @@ export function mountArrangementElements(
   const scrollRow = tag("div", { class: "flex shrink-0 items-stretch" }, [
     tag("span", {
       "aria-hidden": "true",
-      class: "shrink-0 border-y border-e bg-muted",
-      style: `width:${HEADER_WIDTH}px`,
+      class: cn(HEADER_CLASS, "shrink-0 border-y border-e bg-muted"),
     }),
     part("scrollbar", { "aria-label": "Scroll", class: wear.scrollbar }, [
       part("scroll-thumb", { class: wear.scrollThumb }),
@@ -333,9 +326,10 @@ export function mountArrangementElements(
     },
     [
       tag("div", {
-        class:
-          "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background",
-        style: `width:${HEADER_WIDTH}px`,
+        class: cn(
+          HEADER_CLASS,
+          "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
+        ),
       }),
       part("lane", { class: "h-5 flex-1 border-b-0" }, [
         part("time-ticks", { class: wear.ticks }),
@@ -356,6 +350,7 @@ export function mountArrangementElements(
   // The transport bar: the primitive's element over the models, its loop and punch held by the transport.
   const bar = transportOptionsOf(transport, meter, ARRANGEMENT.length);
   const transportBar = tag("audio-ui-transport", {
+    extra: "Tempo",
     punchable: "",
   }) as HTMLElement & Record<string, unknown>;
   const { onLoopChange, onPunchChange, ...barOptions } = bar.options;
@@ -363,7 +358,7 @@ export function mountArrangementElements(
   const tempoField = parameterField(transport.tempo.label, {
     unit: (transport.tempo.descriptor as { unit?: string }).unit,
   });
-  transportBar.append(tag("div", { class: TEMPO_CLASS }, [tempoField]));
+  transportBar.append(tag("div", { class: "w-44" }, [tempoField]));
   const barRow = tag(
     "div",
     {
@@ -393,7 +388,7 @@ export function mountArrangementElements(
   };
   transportBar.addEventListener("loopchange", onBarLoop);
   transportBar.addEventListener("punchchange", onBarPunch);
-  frame.setAttribute("class", "min-h-0 w-full flex-1");
+  frame.setAttribute("class", "@container min-h-0 w-full flex-1");
   const shell = tag("div", { class: "flex h-full w-full flex-col" }, [
     barRow,
     frame,
