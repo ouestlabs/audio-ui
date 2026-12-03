@@ -3,6 +3,7 @@ import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
 import {
   clipOf,
   createEdits,
+  cuesBy,
   cuesWith,
   edited,
   gainLineOf,
@@ -218,4 +219,28 @@ it("writes a level or a fade once for each range, and silence at a caret", () =>
   ).toBe(
     "a.gain(-3, { at: 1, d: 1 }).gain(-3, { at: 5, d: 1 }).fade(-1, { at: 1, curve: 'cos' }).fade(-1, { at: 5, curve: 'cos' }).insert(1, { at: 3 })"
   );
+});
+
+it("holds the cues put and taken off by hand, which go with the sound and come back with an undo", () => {
+  const edits = createEdits();
+  const cue = (time: number, on: boolean) =>
+    ({ on, range: [time, time], time, track: null, type: "cue" }) as const;
+  const now = () => cuesBy([1, 4], edits.cues(), null);
+  edits.add(cue(1, false));
+  edits.add(cue(2, true));
+  expect(now()).toEqual([2, 4]);
+  // They change no sound.
+  expect(edits.get()).toEqual([]);
+  edits.add(
+    { range: [0, 1], ranges: [[0, 1]], track: null, type: "remove" },
+    5
+  );
+  expect(edits.cues().map(({ time }) => time)).toEqual([0, 1]);
+  edits.undo();
+  expect(now()).toEqual([2, 4]);
+  // Put back where one was taken off: the one found is there again.
+  edits.add(cue(1, true));
+  edits.add(cue(2, false));
+  expect(now()).toEqual([1, 4]);
+  expect(cuesBy([1, 4], edits.cues(), "Drums")).toEqual([1, 4]);
 });

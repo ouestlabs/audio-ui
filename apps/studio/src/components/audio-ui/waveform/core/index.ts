@@ -210,6 +210,7 @@ export const waveformShortcuts = {
   previousCue: ["Alt+ArrowLeft", "Ctrl+ArrowLeft"],
   previousSound: ["Alt+ArrowUp", "Ctrl+ArrowUp"],
   copy: ["mod+C"],
+  cue: ["C"],
   crop: ["K"],
   cut: ["mod+X"],
   mark: ["M"],
@@ -219,7 +220,7 @@ export const waveformShortcuts = {
 } as const;
 
 /** The shortcuts that edit the sound: there with `editable`. */
-const EDITING = ["crop", "cut", "paste", "remove", "silence"] as const;
+const EDITING = ["crop", "cue", "cut", "paste", "remove", "silence"] as const;
 
 /** Whether a key press is one of `keys`, Shift held or not when `extending`. */
 const keyed = (
@@ -434,6 +435,8 @@ export type { WaveformWindow } from "./window";
 const SAMPLE_PIXELS = 16;
 /** How near, in pixels, a press is to take a cue or the caret. */
 const SNAP_PIXELS = 6;
+/** How long a press is held still before it takes the caret, in milliseconds: a little sooner than a system's long press. */
+const HOLD = 400;
 /** How far a press goes before it drags an edit's handle: under it, it is a click. */
 const CLICK_SLOP = 3;
 /** How many steps a selection's drag cuts the sound in: finer than a pixel at any zoom. */
@@ -915,6 +918,8 @@ export interface WaveformApi {
   addBox: (range: Stretch, band: WaveformBand) => boolean;
   /** Adds a caret beside what is selected, and makes it the active one. */
   addCaret: (time: number) => void;
+  /** Puts a cue at a time: an edge goes onto it, a double-click stops at it, and it can be moved. */
+  addCue: (time: number) => boolean;
   /** Puts a marker over the selection, or at the caret, or at the time given. */
   addMarker: (marker?: WaveformMarkerChange & { track?: string }) => boolean;
   /** Adds the next stretch like the one selected: a fragment, a sound between pauses, or a pause. With a caret, takes the fragment it is in. */
@@ -1027,6 +1032,8 @@ export interface WaveformApi {
   ) => RegionHandle;
   /** Asks the engine to take every box selected out: what is above and below its band stays. */
   removeBand: () => boolean;
+  /** Takes off the cue at a time. `aim` gives the cues. */
+  removeCue: (time: number) => boolean;
   /** Takes a point off the gain line, by its time. */
   removeGainPoint: (time: number) => boolean;
   removeMarker: (id: string) => boolean;
@@ -2967,6 +2974,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setGainLine",
       "putGainPoint",
       "removeGainPoint",
+      "addCue",
+      "removeCue",
       "moveCue",
       "insertSilence",
       "resize",
@@ -4298,6 +4307,106 @@ export const waveform: WaveformPrimitive = definePrimitive({
       });
     };
 
+    /** Drags the caret from a press: it goes there at once, and is heard as it goes. */
+    const dragCaret = (
+      event: PointerEvent,
+      element: HTMLElement,
+      gesture: SeekGesture,
+      held = false
+    ) => {
+      set({ dragging: true });
+      // A finger on a zoomable surface may be the first of a pinch: it seeks once it drags, or on lifting.
+      const { clientX } = event;
+      const steered = steer(event, element);
+      if (state().selectable && !held) {
+        heardUntilRelease(event);
+      }
+      const seek = (by: PointerEvent, reason: string) => {
+        const to = toDuration(steered(by));
+        const moved = moveTo(to, reason, by);
+        if (state().selectable) {
+          light(to);
+          scrub(to);
+        }
+        return moved;
+      };
+      let waiting = !held && event.pointerType === "touch" && state().zoomable;
+      if (!waiting) {
+        gesture.changed = seek(event, "press");
+      }
+      gestures.start(element, event, gesture, {
+        onEnd: (end, _gesture, canceled) => {
+          if (waiting && !canceled) {
+            gesture.changed = moveTo(valueAt(element, clientX), "press", end);
+          }
+          finish(gesture, end);
+        },
+        onMove: (move) => {
+          if (waiting && Math.abs(move.clientX - clientX) < TOUCH_SLOP) {
+            return;
+          }
+          waiting = false;
+          gesture.moved = true;
+          if (seek(move, "drag")) {
+            gesture.changed = true;
+          }
+        },
+      });
+    };
+    let letHoldGo: () => void = noop;
+    context.onDestroy(() => letHoldGo());
+    /** A press held still where it is takes the caret: dragged from there, it moves it, and draws nothing. */
+    const holdCaret = (
+      event: PointerEvent,
+      element: HTMLElement,
+      place: () => void
+    ) => {
+      const view = element.ownerDocument.defaultView;
+      if (!view) {
+        return;
+      }
+      const slop = event.pointerType === "touch" ? TOUCH_SLOP : CLICK_SLOP;
+      const hold = () => {
+        letHoldGo();
+        spans.cancel();
+        gestures.cancel();
+        drawnFrom = null;
+        set({ pull: null });
+        place();
+        dragCaret(
+          event,
+          element,
+          {
+            anchor: 0,
+            changed: false,
+            kind: "seek",
+            moved: false,
+            selected: null,
+          },
+          true
+        );
+      };
+      const timer = view.setTimeout(hold, HOLD);
+      const move = (by: PointerEvent) => {
+        if (
+          Math.hypot(by.clientX - event.clientX, by.clientY - event.clientY) >=
+          slop
+        ) {
+          letHoldGo();
+        }
+      };
+      const release = () => letHoldGo();
+      view.addEventListener("pointermove", move, true);
+      view.addEventListener("pointerup", release, true);
+      view.addEventListener("pointercancel", release, true);
+      letHoldGo = () => {
+        view.clearTimeout(timer);
+        view.removeEventListener("pointermove", move, true);
+        view.removeEventListener("pointerup", release, true);
+        view.removeEventListener("pointercancel", release, true);
+        letHoldGo = noop;
+      };
+    };
     /** A second finger on a zoomable surface: the seek stops where it is and both go to ui-sdk's viewport, which pinches. */
     const handedToPinch = (event: PointerEvent) => {
       const first = firstTouch;
@@ -4310,6 +4419,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (!(first && second)) {
         return false;
       }
+      letHoldGo();
       gestures.cancel();
       spans.cancel();
       dropEdit();
@@ -4534,6 +4644,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       drawnFrom = { element, event };
       spans.trackPointerdown(event, "sound");
+      holdCaret(event, element, () => place(event));
       return true;
     };
 
@@ -4723,6 +4834,43 @@ export const waveform: WaveformPrimitive = definePrimitive({
         set({ cue: cueKeyed ? state().cue : null });
       }
       return asked;
+    };
+    /** Says there is a cue at `time`, or none any longer. The app has the cues: what it gives is drawn. */
+    const askCueAt = (
+      time: number,
+      on: boolean,
+      reason: string,
+      event?: Event
+    ) => {
+      const edit: WaveformEdit = {
+        on,
+        range: [time, time],
+        time,
+        track: trackNow(),
+        type: "cue",
+      };
+      if (dispatch(context, "onEdit", edit, detailsOf(reason, event))) {
+        return false;
+      }
+      announce(editText(edit));
+      return true;
+    };
+    /** Takes off the cue within `reach` of `time`, or puts one there. */
+    const toggleCue = (
+      time: number,
+      within: number,
+      reason: string,
+      event?: Event
+    ) => {
+      const near = nearestCue(time, foundIn(state()).cues, within);
+      return askCueAt(near ?? time, near === null, reason, event);
+    };
+    /** A double-click with `mod` held puts a cue, or takes off the one there. */
+    const cueClicked = (event: MouseEvent, element: HTMLElement) => {
+      if (state().editable && state().selectable && !inert()) {
+        const time = toDuration(valueAt(element, event.clientX));
+        toggleCue(time, reach(), "double-click", event);
+      }
     };
     const settleCue = (reason: string, event: Event) => {
       const { edit, editing } = state();
@@ -5065,6 +5213,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       if (event.key === "Enter") {
         settleCue("keyboard", event);
         return true;
+      }
+      if (keyed(event, waveformShortcuts.remove) && !state().editing) {
+        const cue = cueOf(state())?.cue;
+        return cue !== undefined && askCueAt(cue, false, "keyboard", event);
       }
       if (event.altKey || event.ctrlKey || event.metaKey) {
         return selectionKey(event);
@@ -6007,6 +6159,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       const asks = {
         crop: askCrop,
+        cue: (reason: string, by: Event) =>
+          toggleCue(positionOf(state()), SAME_PLACE, reason, by),
         cut: askCut,
         paste: askPaste,
         remove: askRemove,
@@ -6154,6 +6308,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
         spans.bindTrack(element, track),
       clicks: (event: MouseEvent, element: HTMLElement) => {
         const keys = event.shiftKey || event.altKey;
+        if (event.detail === 2 && modHeld(event) && !keys) {
+          cueClicked(event, element);
+          return;
+        }
         const line = event.detail < 2 || keys ? null : lineAt(event, element);
         if (line) {
           if (event.detail === 2 && typeof line.under === "number") {
@@ -6334,6 +6492,40 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return setLengthMode(mode, reason, event);
       },
       cueKey,
+      addCue: (time: number) => {
+        need("selectable");
+        need("editable");
+        const at = Number.isFinite(time) ? toDuration(time) : null;
+        const near =
+          at === null
+            ? null
+            : nearestCue(at, foundIn(state()).cues, SAME_PLACE);
+        if (at === null || near !== null) {
+          throw new Error(
+            near === null
+              ? "A cue is at a time, in seconds."
+              : `There is a cue at ${near}.`
+          );
+        }
+        return !inert() && askCueAt(at, true, "imperative");
+      },
+      removeCue: (time: number) => {
+        need("selectable");
+        need("editable");
+        const near = nearestCue(
+          time,
+          foundIn(state()).cues,
+          Number.POSITIVE_INFINITY
+        );
+        if (near === null || !(Math.abs(near - time) <= 1e-3)) {
+          throw new Error(
+            near === null
+              ? "There is no cue to remove here."
+              : `No cue at ${time}. The nearest is at ${near}.`
+          );
+        }
+        return !inert() && askCueAt(near, false, "imperative");
+      },
       moveCue: (from: number, to: number) => {
         need("selectable");
         need("editable");
@@ -6678,44 +6870,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           });
           return;
         }
-        set({ dragging: true });
-        // A finger on a zoomable surface may be the first of a pinch: it seeks once it drags, or on lifting.
-        const { clientX } = event;
-        const steered = steer(event, element);
-        if (state().selectable) {
-          heardUntilRelease(event);
-        }
-        const seek = (by: PointerEvent, reason: string) => {
-          const to = toDuration(steered(by));
-          const moved = moveTo(to, reason, by);
-          if (state().selectable) {
-            light(to);
-            scrub(to);
-          }
-          return moved;
-        };
-        let waiting = event.pointerType === "touch" && state().zoomable;
-        if (!waiting) {
-          gesture.changed = seek(event, "press");
-        }
-        gestures.start(element, event, gesture, {
-          onEnd: (end, _gesture, canceled) => {
-            if (waiting && !canceled) {
-              gesture.changed = moveTo(valueAt(element, clientX), "press", end);
-            }
-            finish(gesture, end);
-          },
-          onMove: (move) => {
-            if (waiting && Math.abs(move.clientX - clientX) < TOUCH_SLOP) {
-              return;
-            }
-            waiting = false;
-            gesture.moved = true;
-            if (seek(move, "drag")) {
-              gesture.changed = true;
-            }
-          },
-        });
+        dragCaret(event, element, gesture);
       },
       regionFor: (props: RegionProps | RegionPartProps, owner = false) => {
         const name = String(props.region);

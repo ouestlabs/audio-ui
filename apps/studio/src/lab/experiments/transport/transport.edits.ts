@@ -39,8 +39,10 @@ export type MadeEdit = WaveformEdit & {
   sound?: string;
 };
 
-/** What was done: an edit, with where it took the markers; or other markers alone. */
+/** What was done: an edit, with where it took the markers and the cues; or other ones alone. */
 interface Step {
+  /** The cues put by hand, `on`, and those taken off, `off`: they go with the sound as markers do. */
+  cues: readonly WaveformMarker[];
   edit: MadeEdit | null;
   markers: readonly WaveformMarker[];
 }
@@ -113,6 +115,9 @@ function callOf(edit: MadeEdit) {
     return points.length
       ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
       : "";
+  }
+  if (edit.type === "cue") {
+    return "";
   }
   if (edit.type === "warp") {
     return warpOf(edit);
@@ -196,6 +201,51 @@ export function cuesWith(
   ].sort((a, b) => a - b);
 }
 
+/** The cues found in a track, with those put by hand and without those taken off. */
+export const cuesBy = (
+  found: readonly number[],
+  hand: readonly WaveformMarker[],
+  track: string | null
+) => {
+  const own = hand.filter((each) => (each.track ?? null) === track);
+  if (own.length === 0) {
+    return found;
+  }
+  const at = (label: string) =>
+    own.filter((each) => each.label === label).map(({ time: when }) => when);
+  const off = at("off");
+  return [
+    ...found.filter((cue) =>
+      off.every((each) => Math.abs(each - cue) > SAME_CUE)
+    ),
+    ...at("on"),
+  ].sort((a, b) => a - b);
+};
+
+/** The cues by hand once one is put, or taken off: one put there before goes, one taken off there comes back. */
+function handAfter(
+  hand: readonly WaveformMarker[],
+  { on, time: at, track }: Extract<WaveformEdit, { type: "cue" }>
+): readonly WaveformMarker[] {
+  const there = (each: WaveformMarker) =>
+    (each.track ?? null) === track && Math.abs(each.time - at) <= SAME_CUE;
+  const undone = hand.some(
+    (each) => there(each) && each.label === (on ? "off" : "on")
+  );
+  const rest = hand.filter((each) => !there(each));
+  return undone
+    ? rest
+    : [
+        ...rest,
+        {
+          id: `${at}`,
+          label: on ? "on" : "off",
+          time: at,
+          ...(track === null ? {} : { track }),
+        },
+      ];
+}
+
 /** The script of a sound with the edits of `track` made, in the order they were asked. */
 export const edited = (
   script: string,
@@ -239,6 +289,7 @@ export function createEdits() {
     }
   };
   const markers = () => steps.at(-1)?.markers ?? NONE;
+  const cues = () => steps.at(-1)?.cues ?? NONE;
   const add = (step: Step) => {
     const next = [...steps, step];
     stack.record(next);
@@ -247,12 +298,26 @@ export function createEdits() {
   return {
     /** Makes an edit of a sound `duration` long: the markers go with what it moves. */
     add: (edit: MadeEdit, duration = 0) =>
-      add({ edit, markers: markersAfter(markers(), edit, duration) }),
+      add(
+        edit.type === "cue"
+          ? {
+              cues: handAfter(cues(), edit),
+              edit: null,
+              markers: markers(),
+            }
+          : {
+              cues: markersAfter(cues(), edit, duration),
+              edit,
+              markers: markersAfter(markers(), edit, duration),
+            }
+      ),
     canRedo: () => stack.canRedo(),
     canUndo: () => stack.canUndo(),
     get: () => edits,
     mark: (next: readonly WaveformMarker[]) =>
-      add({ edit: null, markers: next }),
+      add({ cues: cues(), edit: null, markers: next }),
+    /** The cues put and taken off by hand. */
+    cues,
     markers,
     redo: () => put(stack.redo()),
     subscribe: (listener: () => void) => {

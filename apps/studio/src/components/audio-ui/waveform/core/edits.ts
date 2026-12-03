@@ -110,6 +110,8 @@ export type WaveformEdit = {
   | { type: "crop" }
   /** The level of each box, its band over its time; `null` takes them out. The range is from the first to the last. */
   | { boxes: readonly WaveformBox[]; db: number | null; type: "band" }
+  /** There is a cue at `time`, or the one there is none any longer. The sound stays as it is, and the range has no length. */
+  | { on: boolean; time: number; type: "cue" }
   /** Each box is rebuilt from what is around it. */
   | { boxes: readonly WaveformBox[]; type: "repair" }
 );
@@ -521,7 +523,7 @@ export function piecesOf(
       to: from,
     }));
   }
-  if (isBandEdit(edit)) {
+  if (isBandEdit(edit) || edit.type === "cue") {
     return [{ from: [0, duration], gain: 1, to: 0 }];
   }
   const [start, end] = edit.range;
@@ -630,6 +632,14 @@ export function describeWay({ copy, over }: WaveformMoveWay) {
 const inAll = ({ also }: { also?: readonly Stretch[] }) =>
   also?.length ? `, ${also.length + 1} ranges` : "";
 
+const describeBand = (
+  edit: Extract<WaveformEdit, { type: "band" | "repair" }>
+) => {
+  const level =
+    edit.type === "band" && edit.db !== null ? formatGain(edit.db) : "Removed";
+  return `${edit.type === "repair" ? "Rebuilt" : level}, ${boxesText(edit.boxes)}`;
+};
+
 /** What an edit is, in words; `seconds` writes a length, or a time. */
 export function describeEdit(
   edit: WaveformEdit,
@@ -638,11 +648,8 @@ export function describeEdit(
   if (edit.type === "gain") {
     return `${formatGain(edit.db)}${inAll(edit)}`;
   }
-  if (edit.type === "band") {
-    return `${edit.db === null ? "Removed" : formatGain(edit.db)}, ${boxesText(edit.boxes)}`;
-  }
-  if (edit.type === "repair") {
-    return `Rebuilt, ${boxesText(edit.boxes)}`;
+  if (isBandEdit(edit)) {
+    return describeBand(edit);
   }
   if (edit.type === "move") {
     return `${describeWay(edit)} at ${seconds(edit.to)}`;
@@ -664,6 +671,9 @@ export function describeEdit(
   }
   if (edit.type === "warp") {
     return `Cue to ${seconds(edit.to)}`;
+  }
+  if (edit.type === "cue") {
+    return `Cue ${edit.on ? "added" : "removed"} at ${seconds(edit.time)}`;
   }
   if (edit.type === "gain-line") {
     const { length: count } = edit.points;

@@ -555,6 +555,9 @@ export function guidesOf(
       { ...over, band, range, type: gone ? "cut" : "box" },
     ]);
   }
+  if (edit.type === "cue") {
+    return [{ ...over, label, time: edit.time, type: "time" }];
+  }
   if (edit.type === "fade") {
     const { curve, edge } = edit;
     return overOf(edit).flatMap((range): WaveformGuide[] => [

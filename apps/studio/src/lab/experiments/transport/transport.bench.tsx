@@ -27,7 +27,10 @@ import {
   WaveformRegionHandle,
 } from "@/components/audio-ui/waveform/react/styled";
 import { Button } from "@/components/ui/button";
-import type { Edits } from "@/lab/experiments/transport/transport.edits";
+import {
+  cuesBy,
+  type Edits,
+} from "@/lab/experiments/transport/transport.edits";
 import { GUIDED } from "@/lab/experiments/transport/transport.guides";
 import {
   frameSettings,
@@ -139,9 +142,19 @@ const withoutLine = (audio: Audio): Audio => ({
   tracks: audio.tracks?.map((track) => ({ ...track, gainLine: undefined })),
 });
 
+/** The sound with the cues put and taken off by hand. */
+const withCues = (audio: Audio, hand: Parameters<typeof cuesBy>[1]): Audio => ({
+  ...audio,
+  cues: cuesBy(audio.cues, hand, null),
+  tracks: audio.tracks?.map((track) => ({
+    ...track,
+    cues: cuesBy(track.cues ?? [], hand, track.name),
+  })),
+});
+
 /** The shape of the sound, as its samples draw it, with the playhead the player moves and a press that seeks: in the framework the bench is set to. */
 function Picture({
-  audio,
+  audio: engineAudio,
   framework,
   loop,
   look,
@@ -161,6 +174,8 @@ function Picture({
 }) {
   const { ask, audition, copied, edits, guides, mark, player, scrub } = sound;
   const places = useSyncExternalStore(edits.subscribe, edits.markers);
+  const hand = useSyncExternalStore(edits.subscribe, edits.cues);
+  const audio = useMemo(() => withCues(engineAudio, hand), [engineAudio, hand]);
   const marks = useSyncExternalStore(guides.subscribe, guides.get);
   const edit = useCallback<
     NonNullable<ComponentProps<typeof Waveform>["onEdit"]>

@@ -118,7 +118,7 @@ tested without a browser.
   - From the keys, `warp` has one native range input: Left and Right go from cue to cue, Up and Down move one by a step (Shift a tenth), Shift with Left or Right too, Enter asks it, Escape or the focus leaving drops it.
   - `onEdit` says `{ type: "warp", from, to, pins }` with its `range` and its `track`: `pins` are the cues that stay. An agent has `moveCue(from, to)`, and finds the cues with `aim`.
   - The transport's page writes it as `warp([[pin, pin], [from, to], [pin, pin]])`, the pitch kept, and holds the cue where it was put when it is not found there again.
-  - Not yet: a cue added or taken off by hand.
+  - By hand, a cue is put or taken off: a double-click with `mod` held, `C` at the caret, Delete on the one the keys are on. `onEdit` says `{ type: "cue", time, on }`, which changes no sound: the app has the cues, and what it gives is drawn. An agent has `addCue(time)` and `removeCue(time)`. The transport's page keeps them beside the markers, so they go with the sound and an undo takes them back.
 - A range's length (done), with `editable`: Alt at its end, any range's, and a drag makes it longer or shorter from there, what follows coming sooner or later (`core/length.ts`).
   - `lengthMode` (`defaultLengthMode`, `onLengthModeChange`) says how: `stretch`, the pitch kept; `speed`, the pitch following, as a tape's; `trim`, cut back, or silence put after it. Only clicked, Alt at the end takes the next.
   - A stretch or a speed goes from a quarter of the length to four times it, a trim no further back than its start. The end goes onto the cues, finely with `mod`, and past the end of the sound.
@@ -127,6 +127,7 @@ tested without a browser.
   - `onEdit` says `{ type: "length", mode, to }` with its `range` and its `track`: `to` is where it ends. An agent has `resize(length, mode)` and `setLengthMode(mode)`, and reads `lengthMode`.
   - The transport's page writes it as audio.js's `stretch(factor)`, `speed(rate)`, `remove` or `insert` of silence.
   - Alt on a caret's line opens silence there: dragged, what is after it comes later; only clicked, one of several goes. It is a `length` edit, trimmed, of a range of no length. The keys have it with `I`, then the arrows, Enter and Escape; an agent has `insertSilence(length)`.
+  - A press held still for 400 ms takes the caret, with a finger as with a mouse: dragged from there it moves it, the sound heard under it, and draws no selection.
   - Held at the window's edge, or past it, a drag has the window go on under it, faster the further it goes: a selection, its edges, the caret, audio carried, a fade, a length, a cue, a marker, a region. A press beside an edge waits until the pointer has gone toward it. `core/edge-scroll.ts` sends the pointer's last move again after each step, so no gesture knows of it.
 - Delete (done), with `editable`: Delete or Backspace takes out every range selected, what follows coming sooner, and leaves the caret where the active one was. Over a box it takes out its band alone; a caret has nothing to take.
   - `onEdit` says `{ type: "remove", ranges }`, in order, with its `range` from the first to the last. An agent has `removeSelection()`.
@@ -207,7 +208,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-the loupe on touch, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.
