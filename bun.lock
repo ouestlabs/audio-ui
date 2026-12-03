@@ -48,6 +48,7 @@
         "@audio/reverb-freeverb": "catalog:",
         "@audio/reverb-schroeder": "catalog:",
         "@audio/reverb-spring": "catalog:",
+        "@audio/scrub": "1.0.0",
         "@audio/stft": "^2.1.0",
         "@audio/synth-noise": "catalog:",
         "@audio/weighting-k": "catalog:",
@@ -792,6 +793,8 @@
     "@audio/reverb-schroeder": ["@audio/reverb-schroeder@1.2.1", "", {}, "sha512-bRucsvqQNr9DTmmMGB3gius8hAUh6ukV4gfUGFxOLzmqFbsFJCBd62XSc7qvJuUK9cY4h1FFLWQ4U3VGBO3PgA=="],
 
     "@audio/reverb-spring": ["@audio/reverb-spring@1.2.1", "", {}, "sha512-T332ldl3tvtgoo68BNaOp4mDtYp6a8FwOy6/CHjIv4PzLwosI1N5pm+FgDrl3SRp86qBxsy59doICnjeWHyCLw=="],
+
+    "@audio/scrub": ["@audio/scrub@1.0.0", "", {}, "sha512-0sIfvdI3LXRL1zctoEEMNqAwRreaqLNJNbewfIN1egAD2Bpt4K41RVzPmFjo1hTYcWgK9adlYAWyPjKeKDRlBw=="],
 
     "@audio/shift": ["@audio/shift@1.2.0", "", { "dependencies": { "@audio/shift-delay": "^1.1.0", "@audio/shift-formant": "^1.1.5", "@audio/shift-granular": "^1.1.0", "@audio/shift-hpss": "^1.1.0", "@audio/shift-hybrid": "^1.1.0", "@audio/shift-lpc": "^1.1.0", "@audio/shift-ola": "^1.1.0", "@audio/shift-paulstretch": "^1.1.5", "@audio/shift-psola": "^1.1.0", "@audio/shift-pvoc": "^1.1.5", "@audio/shift-pvoc-lock": "^1.0.3", "@audio/shift-sample": "^1.1.0", "@audio/shift-sms": "^1.1.0", "@audio/shift-transient": "^1.1.0", "@audio/shift-wsola": "^1.1.0" } }, "sha512-MZK+UsnziW5KlLthLsyBAgmCozvFCxuzBvwtB9p+H8VCUxXoXEk6tsu5fAVsXYndk2qGqC5TMjaAWyzt16mewg=="],
 

@@ -42,6 +42,8 @@ tested without a browser.
 - A caret's line drags the caret; a range's edge drags it, lighting when a press would take it; meeting the other edge leaves a caret.
 - The ruler: a press puts the caret alone (what is selected stays); a drag selects a range.
 - Holding or dragging the caret or an edge hears the moment under it (`onscrub`).
+  - `onScrub(time, { band, track })` at each place of it, `null` once let go: `band` is the box's as it is drawn or its edge held, `track` the one edited.
+  - The transport's page plays it (done) with `@audio/scrub` in a worklet, the voice of audio.js's editor: the moment sounds for as long as it is held and follows the caret as it moves, what was playing waits and goes on after. Its setting `sound held` has the eight methods, the vocoder with noise by default, and off.
 - Snapping: a pressed or dragged time goes onto a cue or a marker within a few pixels, which lights (`snap`).
 
 ### 3. The modifiers, the same everywhere

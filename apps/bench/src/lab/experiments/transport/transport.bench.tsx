@@ -45,6 +45,7 @@ import {
   mountPictureElement,
   mountPictureVue,
 } from "@/lab/experiments/transport/transport.picture";
+import { SCRUB_CHOICES } from "@/lab/experiments/transport/transport.scrub";
 import {
   type Audio,
   createSound,
@@ -147,7 +148,7 @@ function Picture({
   onLook: (next: Partial<Look>) => void;
   sound: Sound;
 }) {
-  const { edits, player } = sound;
+  const { edits, player, scrub } = sound;
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
   const move = useCallback(
     (value: readonly [number, number]) => {
@@ -196,12 +197,13 @@ function Picture({
       player,
       loop,
       edits.add,
-      turnNow.current
+      turnNow.current,
+      scrub
     );
     made.look(lookNow.current);
     mounted.current = made;
     return made.remove;
-  }, [edits, framework, loop, player]);
+  }, [edits, framework, loop, player, scrub]);
   useEffect(() => {
     mounted.current?.look(look);
   }, [look]);
@@ -235,6 +237,7 @@ function Picture({
         levelRuler
         onEdit={edits.add}
         onFrequencyScaleChange={turnScale}
+        onScrub={scrub}
         onSpectrogramLookChange={turnLook}
         onValueChange={seek}
         onViewChange={turnView}
@@ -285,6 +288,10 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
     [settings]
   );
   const waveLook = useMemo(() => waveSettings.read(settings), [settings]);
+  const scrubbed = chosen(settings, "scrub", SCRUB_CHOICES);
+  useEffect(() => {
+    sound?.scrubBy(scrubbed === "off" ? null : scrubbed);
+  }, [scrubbed, sound]);
   const look = useMemo(
     () => ({ frequencyScale, spectrogramLook, view, waveLook }),
     [frequencyScale, spectrogramLook, view, waveLook]

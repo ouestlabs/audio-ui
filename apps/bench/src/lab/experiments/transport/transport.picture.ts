@@ -1,6 +1,7 @@
 import { createApp, defineComponent, h, ref, shallowRef } from "vue";
 import {
   formatTime,
+  type ScrubDetails,
   type WaveformEdit,
   type WaveformFrequencyScale,
   type WaveformSpectrogramLook,
@@ -76,7 +77,8 @@ export function mountPictureVue(
   player: Player,
   loop: LoopStore,
   ask: (edit: WaveformEdit) => void,
-  turn: (next: Partial<Look>) => void
+  turn: (next: Partial<Look>) => void,
+  scrub: (time: number | null, heard: ScrubDetails) => void
 ) {
   const shown = shallowRef(first);
   const looked = shallowRef<Look>({
@@ -105,6 +107,7 @@ export function mountPictureVue(
           editable: true,
           gainLine: audio.gainLine,
           onEdit: ask,
+          onScrub: scrub,
           onFrequencyScaleChange: (frequencyScale: WaveformFrequencyScale) =>
             turn({ frequencyScale }),
           onViewChange: (view: WaveformViewKind) => turn({ view }),
@@ -286,7 +289,8 @@ export function mountPictureElement(
   player: Player,
   loop: LoopStore,
   ask: (edit: WaveformEdit) => void,
-  turn: (next: Partial<Look>) => void
+  turn: (next: Partial<Look>) => void,
+  scrub: (time: number | null, heard: ScrubDetails) => void
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -411,6 +415,12 @@ export function mountPictureElement(
   root.addEventListener("edit", (event: Event) => {
     if (event instanceof CustomEvent) {
       ask(event.detail.value as WaveformEdit);
+    }
+  });
+  root.addEventListener("scrub", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      const { band, track, value } = event.detail;
+      scrub(value, { band, track });
     }
   });
   root.addEventListener("viewchange", (event: Event) => {

@@ -44,6 +44,7 @@
     "@audio/reverb-freeverb": "catalog:",
     "@audio/reverb-schroeder": "catalog:",
     "@audio/reverb-spring": "catalog:",
+    "@audio/scrub": "1.0.0",
     "@audio/stft": "^2.1.0",
     "@audio/synth-noise": "catalog:",
     "@audio/weighting-k": "catalog:",

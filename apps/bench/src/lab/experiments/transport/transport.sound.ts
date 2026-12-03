@@ -1,4 +1,5 @@
 import type {
+  ScrubDetails,
   WaveformEdit,
   WaveformGainPoint,
   WaveformTrack,
@@ -10,6 +11,10 @@ import {
   edited,
   gainLineOf,
 } from "@/lab/experiments/transport/transport.edits";
+import {
+  createScrub,
+  type ScrubMethod,
+} from "@/lab/experiments/transport/transport.scrub";
 import { detectTransients } from "@/lib/engine/analysis/beat";
 import { detectSilences } from "@/lib/engine/analysis/silence";
 import { createSilentPlayer, type Player, playerOf } from "@/models/player";
@@ -137,6 +142,10 @@ export interface Sound {
   /** The sound's samples, once the engine has made it: what the waveform draws. */
   ready: Promise<Audio | null>;
   remove: () => void;
+  /** Plays the moment at `time` for as long as it is held, until `null`: of the track named alone, its band alone. What played waits, and goes on after. */
+  scrub: (time: number | null, heard: ScrubDetails) => void;
+  /** How a moment is heard; `null` for not at all. */
+  scrubBy: (method: ScrubMethod | null) => void;
   /** Where the sound comes from, for the page to say. */
   source: "audio.js" | "silent";
 }
@@ -162,6 +171,8 @@ export async function createSound(
       player: createSilentPlayer(8),
       ready: Promise.resolve(null),
       remove: () => undefined,
+      scrub: () => undefined,
+      scrubBy: () => undefined,
       source: "silent",
     };
   }
@@ -169,6 +180,8 @@ export async function createSound(
   const player = playerOf(sound as unknown as Parameters<typeof playerOf>[0]);
   const known = new Map<string, WaveformTrack>();
   let asked: readonly WaveformEdit[] = [];
+  /** The sound as it was last made: what a moment is heard of. */
+  let now: Audio | null = null;
   const edit = async (edits: readonly WaveformEdit[]) => {
     asked = edits;
     sound.setAttribute(
@@ -184,14 +197,52 @@ export async function createSound(
             cues: cuesWith(audio.cues, edits, null),
             gainLine: gainLineOf(edits, null),
           };
-    return asked === edits ? made : null;
+    if (asked === edits) {
+      now = made;
+      return made;
+    }
+    return null;
+  };
+  const voice = createScrub();
+  let method: ScrubMethod | null = "hybrid";
+  let resumes = false;
+  const scrub = (time: number | null, { band, track }: ScrubDetails) => {
+    if (time === null) {
+      voice.stop();
+      if (resumes) {
+        resumes = false;
+        player.play();
+      }
+      return;
+    }
+    const channels =
+      now?.tracks?.find(({ name }) => name === track)?.channels ??
+      now?.channels;
+    if (!(method && now && channels)) {
+      return;
+    }
+    if (player.playing) {
+      resumes = true;
+      player.pause();
+    }
+    const sampleRate = (now.channels[0]?.length ?? 0) / now.duration;
+    voice
+      .play({ channels, sampleRate }, time, method, band)
+      .catch(() => undefined);
   };
   return {
     edit,
     edits: createEdits(),
     player,
     ready: edit(asked),
-    remove: () => sound.remove(),
+    remove: () => {
+      voice.remove();
+      sound.remove();
+    },
+    scrub,
+    scrubBy: (next) => {
+      method = next;
+    },
     source: "audio.js",
   };
 }

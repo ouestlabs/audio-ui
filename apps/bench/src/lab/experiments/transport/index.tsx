@@ -4,6 +4,10 @@ import {
   spectrogramSettings,
   waveSettings,
 } from "@/lab/experiments/transport/transport.look";
+import {
+  SCRUB_CHOICES,
+  SCRUB_METHODS,
+} from "@/lab/experiments/transport/transport.scrub";
 import type { Experiment } from "@/lab/types";
 
 export const transport: Experiment = {
@@ -46,6 +50,16 @@ export const transport: Experiment = {
     },
     ...spectrogramSettings.controls,
     ...waveSettings.controls,
+    {
+      description:
+        "What the caret plays while it is held or dragged: audio.js's ways to hear a moment. A tape is silent held still.",
+      key: "scrub",
+      label: "sound held",
+      options: SCRUB_CHOICES.map((value) => ({
+        label: value === "off" ? "Off" : SCRUB_METHODS[value],
+        value,
+      })),
+    },
     {
       description: "The gain over time, as a line with points to drag.",
       key: "gainLine",

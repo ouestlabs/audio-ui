@@ -534,7 +534,7 @@ export interface WaveformPrimitiveOptions {
     details: RegionCommitDetails
   ) => void;
   /** The moment under the caret or an edge as it is held, and `null` on release: the engine plays it. */
-  onScrub?: (time: number | null) => void;
+  onScrub?: (time: number | null, heard: ScrubDetails) => void;
   /** A selection was made, moved or cleared (`null`). */
   onSelectionChange?: (range: Stretch | null, details: ChangeDetails) => void;
   onSelectionCommitted?: (
@@ -1007,6 +1007,14 @@ export type DescribeEdit = (
 
 /** What the rows of a waveform show: the sound's shape, or its frequencies over time. */
 export type WaveformViewKind = "spectrogram" | "wave";
+
+/** What of a moment is heard while it is held. */
+export interface ScrubDetails {
+  /** The band of the box held, its frequencies alone; `null` for all of them. */
+  band: WaveformBand | null;
+  /** The track edited, alone; `null` with none. */
+  track: string | null;
+}
 
 /** A band of frequencies, `[low, high]` in Hz: with the selection's time range, a box of a spectrogram. */
 export type WaveformBand = readonly [number, number];
@@ -3124,7 +3132,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
     };
     const scrub = (time: number | null) => {
       heldAt = time;
-      options().onScrub?.(time);
+      options().onScrub?.(time, {
+        band: boxOf(state())?.band ?? null,
+        track: trackNow(),
+      });
       look();
     };
     /** The press on the sound a range is being drawn from. */
@@ -4224,21 +4235,27 @@ export const waveform: WaveformPrimitive = definePrimitive({
           range: [Math.min(from, to), Math.max(from, to)],
         };
         set({ boxing: { ...drawn, beside }, dragging: true });
+        // A press alone has no band to hear.
+        if (drawn.range[1] > drawn.range[0] && drawn.band[1] > drawn.band[0]) {
+          scrub(to);
+        }
       };
       pulls.start(element, event, true, {
         onEnd: (end, _data, canceled) => {
           set({ boxing: null, dragging: false });
-          if (canceled) {
-            return;
-          }
-          if (!drawn) {
-            click(end);
+          if (canceled || !drawn) {
+            if (!canceled) {
+              click(end);
+            }
           } else if (
             drawn.range[1] > drawn.range[0] &&
             drawn.band[1] > drawn.band[0] &&
             chooseBoxes([...beside, drawn], "drag", end)
           ) {
             announce(`Selected ${bandText(drawn.band)}${inAll()}`);
+          }
+          if (heldAt !== null) {
+            scrub(null);
           }
         },
         onMove: draw,

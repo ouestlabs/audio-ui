@@ -365,4 +365,32 @@ describe("a box of the spectrogram", () => {
       view.unmount();
     }
   });
+
+  it("is heard as its edge is held, its band alone, until it is let go", async () => {
+    const heard: unknown[] = [];
+    const { drag, send, view } = make({
+      onScrub: (time: number | null, details: unknown) => {
+        heard.push([time, details]);
+      },
+    });
+    const plain = { ctrlKey: false, metaKey: false };
+    try {
+      const release = await drag([40, 25], [120, 75]);
+      const { boxing } = view.state;
+      expect(heard.at(-1)).toStrictEqual([
+        0.6,
+        { band: boxing?.band, track: null },
+      ]);
+      release();
+      expect(heard.at(-1)).toStrictEqual([
+        null,
+        { band: view.state.band, track: null },
+      ]);
+      send("pointerdown", 160, 50, plain);
+      expect(heard.at(-1)).toStrictEqual([0.8, { band: null, track: null }]);
+      send("pointerup", 160, 50, plain);
+    } finally {
+      view.unmount();
+    }
+  });
 });
