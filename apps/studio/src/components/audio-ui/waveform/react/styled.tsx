@@ -31,7 +31,7 @@ export const waveformParts = Object.freeze({
   waveform:
     "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed has-data-[slot=waveform-level-ruler]:grid has-data-[slot=waveform-level-ruler]:grid-cols-[minmax(0,1fr)_auto]",
   "waveform-control":
-    "relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
+    "col-start-1 relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
@@ -117,6 +117,12 @@ export const waveformParts = Object.freeze({
     "bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
   "waveform-region-start": HANDLE,
   "waveform-region-end": HANDLE,
+  // The markers' names in a strip over the sound: a range's over its stretch, its ends to drag.
+  "waveform-markers":
+    "col-start-1 h-6 w-full cursor-default select-none border-b text-xs has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 [&_[data-slot=waveform-marker-tag]]:inset-y-0.5 [&_[data-slot=waveform-marker-tag]]:flex [&_[data-slot=waveform-marker-tag]]:min-w-2 [&_[data-slot=waveform-marker-tag]]:cursor-pointer [&_[data-slot=waveform-marker-tag]]:items-center [&_[data-slot=waveform-marker-tag]]:rounded-r-sm [&_[data-slot=waveform-marker-tag]]:border-chart-3 [&_[data-slot=waveform-marker-tag]]:border-l-2 [&_[data-slot=waveform-marker-tag]]:px-1 [&_[data-slot=waveform-marker-tag]]:text-foreground [&_[data-slot=waveform-marker-tag][data-range]]:rounded-sm [&_[data-slot=waveform-marker-tag][data-range]]:border-r-2 [&_[data-slot=waveform-marker-tag][data-range]]:bg-chart-3/15 [&_[data-slot=waveform-marker-tag]:hover]:bg-chart-3/25 [&_[data-lit]]:bg-chart-3/25 [&_[data-slot=waveform-marker-tag][data-active]]:bg-chart-3/35 [&_[data-numbered]]:text-muted-foreground [&_[data-elsewhere]]:opacity-50 [&_[data-slot=waveform-marker-name]]:truncate [&_[data-naming]>[data-slot=waveform-marker-name]]:invisible [&_[data-naming]]:z-10 [&_[data-slot=waveform-marker-edge]]:inset-y-0 [&_[data-slot=waveform-marker-edge]]:hidden [&_[data-slot=waveform-marker-edge]]:w-2 [&_[data-slot=waveform-marker-edge]]:cursor-ew-resize [&_[data-range]>[data-slot=waveform-marker-edge]]:block [&_[data-edge=end]]:-right-1 [&_[data-edge=start]]:-left-1 [&_[data-slot=waveform-marker-field]]:absolute [&_[data-slot=waveform-marker-field]]:inset-y-0 [&_[data-slot=waveform-marker-field]]:left-0 [&_[data-slot=waveform-marker-field]]:w-32 [&_[data-slot=waveform-marker-field]]:rounded-sm [&_[data-slot=waveform-marker-field]]:bg-background [&_[data-slot=waveform-marker-field]]:px-1 [&_[data-slot=waveform-marker-field]]:text-foreground [&_[data-slot=waveform-marker-field]]:outline-none [&_[data-slot=waveform-marker-field]]:ring-1 [&_[data-slot=waveform-marker-field]]:ring-inset [&_[data-slot=waveform-marker-field]]:ring-ring",
+  // Their lines over the sound, and the place of those pointed at in the strip.
+  "waveform-marker-lines":
+    "[&>[data-slot=waveform-marker-line]]:w-px [&>[data-slot=waveform-marker-line]]:bg-chart-3/60 [&>[data-active]]:bg-chart-3 [&>[data-elsewhere]]:opacity-50 [&>[data-slot=waveform-marker-place]]:bg-chart-3/10",
   "waveform-marker": "bg-foreground/50 pointer-events-none inset-y-0 w-px",
   "waveform-marker-label":
     "rounded-[min(var(--radius-sm),6px)] bg-muted px-1 font-medium text-[0.625rem] text-foreground absolute top-0 left-1 whitespace-nowrap",
@@ -273,6 +279,13 @@ function Waveform({
         onRegionCommitted={commitRegion}
         {...props}
       >
+        {props.markers || props.defaultMarkers ? (
+          <WaveformPrimitive.Markers
+            aria-label="Markers"
+            className={waveformParts["waveform-markers"]}
+            data-slot="waveform-markers"
+          />
+        ) : null}
         <WaveformPrimitive.Control
           aria-describedby={ariaDescribedBy}
           aria-label={ariaLabel}
@@ -323,6 +336,12 @@ function Waveform({
             <WaveformPrimitive.Edit
               className={waveformParts["waveform-edit"]}
               data-slot="waveform-edit"
+            />
+          ) : null}
+          {props.markers || props.defaultMarkers ? (
+            <WaveformPrimitive.MarkerLines
+              className={waveformParts["waveform-marker-lines"]}
+              data-slot="waveform-marker-lines"
             />
           ) : null}
           {props.selectable && props.editable ? (

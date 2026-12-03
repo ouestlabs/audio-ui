@@ -1,7 +1,9 @@
 import { createUndoStack } from "@ui-sdk/core";
-import type {
-  WaveformClip,
-  WaveformEdit,
+import {
+  markersAfter,
+  type WaveformClip,
+  type WaveformEdit,
+  type WaveformMarker,
 } from "@/components/audio-ui/waveform/core";
 
 /** A time as a script has it: to the microsecond, finer than a sample. */
@@ -34,6 +36,12 @@ export type MadeEdit = WaveformEdit & {
   /** What is pasted, as a script. */
   sound?: string;
 };
+
+/** What was done: an edit, with where it took the markers; or other markers alone. */
+interface Step {
+  edit: MadeEdit | null;
+  markers: readonly WaveformMarker[];
+}
 
 /** What was copied of `sound`, a script, as one: its ranges one after the other. */
 export function clipOf({ ranges }: WaveformClip, sound: string) {
@@ -193,28 +201,47 @@ export const edited = (
     .map(callOf)
     .join("");
 
-/** The edits made to the sound, which an undo takes back and a redo makes again. */
+const NONE: readonly WaveformMarker[] = [];
+
+/** The edits made to the sound and the markers put over it, which an undo takes back in their turn and a redo makes again. */
 export function createEdits() {
-  const stack = createUndoStack<readonly MadeEdit[]>([]);
+  const stack = createUndoStack<readonly Step[]>([]);
+  let steps: readonly Step[] = [];
   let edits: readonly MadeEdit[] = [];
   const listeners = new Set<() => void>();
-  const put = (next: readonly MadeEdit[] | undefined) => {
-    if (next) {
-      edits = next;
-      for (const listener of listeners) {
-        listener();
-      }
+  const put = (next: readonly Step[] | undefined) => {
+    if (!next) {
+      return;
+    }
+    steps = next;
+    const made = next.flatMap(({ edit }) => (edit ? [edit] : []));
+    // The same list while the edits are: markers change no sound.
+    if (
+      made.length !== edits.length ||
+      made.some((edit, index) => edit !== edits[index])
+    ) {
+      edits = made;
+    }
+    for (const listener of listeners) {
+      listener();
     }
   };
+  const markers = () => steps.at(-1)?.markers ?? NONE;
+  const add = (step: Step) => {
+    const next = [...steps, step];
+    stack.record(next);
+    put(next);
+  };
   return {
-    add: (edit: MadeEdit) => {
-      const next = [...edits, edit];
-      stack.record(next);
-      put(next);
-    },
+    /** Makes an edit of a sound `duration` long: the markers go with what it moves. */
+    add: (edit: MadeEdit, duration = 0) =>
+      add({ edit, markers: markersAfter(markers(), edit, duration) }),
     canRedo: () => stack.canRedo(),
     canUndo: () => stack.canUndo(),
     get: () => edits,
+    mark: (next: readonly WaveformMarker[]) =>
+      add({ edit: null, markers: next }),
+    markers,
     redo: () => put(stack.redo()),
     subscribe: (listener: () => void) => {
       listeners.add(listener);

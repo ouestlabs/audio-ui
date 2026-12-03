@@ -7,6 +7,7 @@ import {
   type WaveformFrameLook,
   type WaveformFrequencyScale,
   type WaveformGuide,
+  type WaveformMarker,
   type WaveformSpectrogramLook,
   type WaveformViewKind,
   type WaveformWaveLook,
@@ -47,6 +48,8 @@ const wear = {
   gain: waveformParts["waveform-gain"],
   gainLine: waveformParts["waveform-gain-line"],
   gaps: waveformParts["waveform-gaps"],
+  markerLines: waveformParts["waveform-marker-lines"],
+  markers: waveformParts["waveform-markers"],
   guides: waveformParts["waveform-guides"],
   clipping: waveformParts["waveform-clipping"],
   edges: waveformParts["waveform-edges"],
@@ -65,10 +68,10 @@ const wear = {
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
   control:
-    "relative min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
+    "relative col-start-1 min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
-  root: "group/waveform grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto_auto]",
+  root: "group/waveform grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto_auto] has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]",
   handle:
     "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
   region:
@@ -78,6 +81,12 @@ const wear = {
   wave: waveformParts["waveform-wave"],
 };
 
+/** What the picture says, and what it shows beside the samples. */
+type Heard = Pick<
+  Sound,
+  "audition" | "copied" | "edits" | "guides" | "mark" | "scrub"
+>;
+
 /** The shape of the sound as a Vue waveform, with a playhead the player moves, a press that seeks and edits said to `ask`. Returns how to show it edited, and how to take it away. */
 export function mountPictureVue(
   into: Element,
@@ -86,12 +95,8 @@ export function mountPictureVue(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  {
-    audition,
-    copied,
-    guides,
-    scrub,
-  }: Pick<Sound, "audition" | "copied" | "guides" | "scrub">
+  { audition, copied, edits, guides, mark: marked, scrub }: Heard,
+  lined: boolean
 ) {
   const shown = shallowRef(first);
   const looked = shallowRef<Look>({
@@ -110,6 +115,10 @@ export function mountPictureVue(
   const unmark = guides.subscribe(() => {
     marks.value = guides.get();
   });
+  const places = shallowRef(edits.markers());
+  const unplace = edits.subscribe(() => {
+    places.value = edits.markers();
+  });
   const app = createApp(
     defineComponent(() => () => {
       const audio = shown.value;
@@ -125,6 +134,8 @@ export function mountPictureVue(
           editable: true,
           gainLine: audio.gainLine,
           guides: marks.value,
+          markers: lined ? places.value : undefined,
+          onMarkersChange: marked,
           onEdit: (edit: WaveformEdit, details: { source: string }) =>
             ask(edit, details.source),
           onClipChange: copied,
@@ -160,6 +171,11 @@ export function mountPictureVue(
         },
         {
           default: () => [
+            lined &&
+              h(VueWaveform.Markers, {
+                "aria-label": "Markers",
+                class: wear.markers,
+              }),
             h(
               VueWaveform.Control,
               { "aria-label": "Song", class: wear.control },
@@ -210,6 +226,8 @@ export function mountPictureVue(
                       ],
                     }
                   ),
+                  lined &&
+                    h(VueWaveform.MarkerLines, { class: wear.markerLines }),
                   h(VueWaveform.Edit, { class: wear.edit }),
                   h(VueWaveform.Warp, {
                     "aria-label": "Cues",
@@ -292,6 +310,7 @@ export function mountPictureVue(
     remove: () => {
       stop();
       unmark();
+      unplace();
       app.unmount();
     },
     show: (next: Audio) => {
@@ -320,12 +339,8 @@ export function mountPictureElement(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  {
-    audition,
-    copied,
-    guides,
-    scrub,
-  }: Pick<Sound, "audition" | "copied" | "guides" | "scrub">
+  { audition, copied, edits, guides, mark: marked, scrub }: Heard,
+  lined: boolean
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -371,6 +386,9 @@ export function mountPictureElement(
     tag("audio-ui-waveform-clipping", { class: wear.clipping }),
     tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
+    ...(lined
+      ? [tag("audio-ui-waveform-marker-lines", { class: wear.markerLines })]
+      : []),
     tag("audio-ui-waveform-edit", { class: wear.edit }),
     tag("audio-ui-waveform-warp", { "aria-label": "Cues", class: wear.warp }),
     tag("audio-ui-waveform-box", { "aria-label": "Band", class: wear.box }),
@@ -429,6 +447,14 @@ export function mountPictureElement(
   };
   place();
   control.append(region);
+  if (lined) {
+    root.append(
+      tag("audio-ui-waveform-markers", {
+        "aria-label": "Markers",
+        class: wear.markers,
+      })
+    );
+  }
   root.append(
     control,
     tag("audio-ui-waveform-level-ruler", {
@@ -458,6 +484,19 @@ export function mountPictureElement(
   const mark = () => Object.assign(root, { guides: guides.get() });
   mark();
   const unmark = guides.subscribe(mark);
+  const placed = () => {
+    if (lined) {
+      Object.assign(root, { markers: edits.markers() });
+    }
+  };
+  placed();
+  const unplace = edits.subscribe(placed);
+  root.addEventListener("markerschange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      const { reason, value } = event.detail;
+      marked(value as readonly WaveformMarker[], { reason });
+    }
+  });
   root.addEventListener("clipchange", (event: Event) => {
     if (event instanceof CustomEvent) {
       copied(event.detail.value as WaveformClip | null);
@@ -527,6 +566,7 @@ export function mountPictureElement(
     remove: () => {
       stop();
       unmark();
+      unplace();
       root.remove();
     },
     show,

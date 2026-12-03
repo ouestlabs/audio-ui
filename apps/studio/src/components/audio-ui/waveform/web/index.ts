@@ -73,6 +73,10 @@ const renderGainLine = (el: HTMLElement) =>
 const renderWarp = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-warp-input", {});
 
+/** The markers' strip holds the input that goes through them. */
+const renderMarkers = (el: HTMLElement) =>
+  addInput(el as Hosted, "audio-ui-waveform-markers-input", {});
+
 /** The box holds the input that moves its band from the keys. */
 const renderBox = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-box-input", {});
@@ -236,6 +240,19 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-level-ruler",
   },
   marker: { display: "block", tag: "audio-ui-waveform-marker" },
+  "marker-lines": { display: "block", tag: "audio-ui-waveform-marker-lines" },
+  markers: {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderMarkers,
+    tag: "audio-ui-waveform-markers",
+  },
+  "markers-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-markers-input",
+    target: wrappedChild("input"),
+  },
   playhead: { display: "block", tag: "audio-ui-waveform-playhead" },
   region: {
     display: "block",
@@ -293,6 +310,7 @@ export const parts = createParts(waveform, {
       onWaveLookChange: "wavelookchange",
       onFrameLookChange: "framelookchange",
       onGuidesChange: "guideschange",
+      onMarkersChange: "markerschange",
       onClipChange: "clipchange",
     },
     kinds: {
@@ -309,6 +327,8 @@ export const parts = createParts(waveform, {
       defaultSpectrogramLook: jsonAttribute,
       defaultWaveLook: jsonAttribute,
       defaultGuides: jsonAttribute,
+      defaultMarkers: jsonAttribute,
+      markers: jsonAttribute,
       guides: jsonAttribute,
       clip: jsonAttribute,
       defaultClip: jsonAttribute,

@@ -145,6 +145,7 @@ function Picture({
   framework,
   loop,
   look,
+  markers,
   onLook,
   sound,
 }: {
@@ -152,11 +153,14 @@ function Picture({
   framework: "react" | "vue" | "web";
   look: Look;
   loop: LoopStore;
+  /** Whether there are markers to put. */
+  markers: boolean;
   /** The waveform shows something else: an agent asked it. */
   onLook: (next: Partial<Look>) => void;
   sound: Sound;
 }) {
-  const { ask, audition, copied, guides, player, scrub } = sound;
+  const { ask, audition, copied, edits, guides, mark, player, scrub } = sound;
+  const places = useSyncExternalStore(edits.subscribe, edits.markers);
   const marks = useSyncExternalStore(guides.subscribe, guides.get);
   const edit = useCallback<
     NonNullable<ComponentProps<typeof Waveform>["onEdit"]>
@@ -214,12 +218,25 @@ function Picture({
       loop,
       ask,
       turnNow.current,
-      { audition, copied, guides, scrub }
+      { audition, copied, edits, guides, mark, scrub },
+      markers
     );
     made.look(lookNow.current);
     mounted.current = made;
     return made.remove;
-  }, [ask, audition, copied, framework, guides, loop, player, scrub]);
+  }, [
+    ask,
+    audition,
+    copied,
+    edits,
+    framework,
+    guides,
+    loop,
+    mark,
+    markers,
+    player,
+    scrub,
+  ]);
   useEffect(() => {
     mounted.current?.look(look);
   }, [look]);
@@ -239,7 +256,7 @@ function Picture({
     return <div className="h-full" ref={into} />;
   }
   return (
-    <div className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
+    <div className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
       <Waveform
         aria-label="Song"
         channels={audio.channels}
@@ -253,12 +270,14 @@ function Picture({
         grid
         guides={marks}
         levelRuler
+        markers={markers ? places : undefined}
         onAudition={audition}
         onClipChange={copied}
         onEdit={edit}
         onFrameLookChange={turnFrame}
         onFrequencyScaleChange={turnScale}
         onGuidesChange={guides.set}
+        onMarkersChange={mark}
         onScrub={scrub}
         onSpectrogramLookChange={turnLook}
         onValueChange={seek}
@@ -386,8 +405,13 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
         setAudio(samples);
       }
     };
+    let last = sound.edits.get();
     const stop = sound.edits.subscribe(() => {
-      make().catch(() => undefined);
+      // Markers change no sound.
+      if (sound.edits.get() !== last) {
+        last = sound.edits.get();
+        make().catch(() => undefined);
+      }
     });
     return () => {
       gone = true;
@@ -439,6 +463,7 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
             framework={framework}
             look={look}
             loop={loop}
+            markers={Boolean(settings.markers)}
             onLook={turn}
             sound={sound}
           />

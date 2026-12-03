@@ -4,6 +4,7 @@ import type {
   WaveformClip,
   WaveformEdit,
   WaveformGainPoint,
+  WaveformMarker,
   WaveformTrack,
 } from "@/components/audio-ui/waveform/core";
 import { createAudition } from "@/lab/experiments/transport/transport.audition";
@@ -164,6 +165,11 @@ export interface Sound {
   edits: Edits;
   /** The marks over the sound. */
   guides: Guides;
+  /** Takes other markers: those an edit took along are its own already. */
+  mark: (
+    markers: readonly WaveformMarker[],
+    details: { reason: string }
+  ) => void;
   /** What plays: audio.js's `<audio-sound>`, or a silent player where their build is not there. */
   player: Player;
   /** The sound's samples, once the engine has made it: what the waveform draws. */
@@ -190,18 +196,24 @@ export async function createSound(
 ): Promise<Sound> {
   const edits = createEdits();
   const guides = createGuides(edits);
+  const mark: Sound["mark"] = (markers, { reason }) => {
+    if (reason !== "edit") {
+      edits.mark(markers);
+    }
+  };
   try {
     // An address built at run time: Vite leaves a file of `public/` to the page, and does not bundle it.
     await import(/* @vite-ignore */ new URL(ELEMENTS, location.origin).href);
   } catch {
     return {
-      ask: edits.add,
+      ask: (next) => edits.add(next),
       audition: () => undefined,
       auditionBy: () => undefined,
       copied: () => undefined,
       edit: () => Promise.resolve(null),
       edits,
       guides,
+      mark,
       player: createSilentPlayer(8),
       ready: Promise.resolve(null),
       remove: () => undefined,
@@ -309,7 +321,8 @@ export async function createSound(
               silence: silenceTo(next.range[1], next.track),
               sound: clip,
             }
-          : next
+          : next,
+        before?.duration
       );
       guides.mark(next, source, before);
     },
@@ -323,6 +336,7 @@ export async function createSound(
     edit,
     edits,
     guides,
+    mark,
     player,
     ready: edit(asked),
     remove: () => {

@@ -5,6 +5,7 @@ import {
   type DescribeCue,
   type DescribeEdit,
   type DescribeGainPoint,
+  type DescribeMarker,
   type WaveformEditHandle,
   waveform,
 } from "../core";
@@ -64,6 +65,9 @@ const parts = quietInputs(
     "level-lines": "div",
     "level-ruler": "div",
     marker: "div",
+    "marker-lines": "div",
+    markers: "div",
+    "markers-input": "input",
     playhead: "div",
     region: "div",
     "region-end": "div",
@@ -301,6 +305,32 @@ function Warp({
   );
 }
 
+type MarkersProps = Omit<ComponentProps<typeof parts.Markers>, "children"> &
+  Naming & {
+    /** Returns how the marker the keys are on is announced. Defaults to its name, its time and its place among the others. */
+    getAriaValueText?: DescribeMarker;
+  };
+
+/** The markers' names in a strip of their own: a press selects a marker's place, a drag moves it, a double-click names it, and its native input does it from the keys. */
+function Markers({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  getAriaValueText,
+  ...props
+}: MarkersProps) {
+  return (
+    <parts.Markers {...props}>
+      <parts.MarkersInput
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </parts.Markers>
+  );
+}
+
 type BoxProps = Omit<ComponentProps<typeof parts.Box>, "children"> &
   Naming & {
     /** Returns how the band selected is announced. Defaults to its frequencies. */
@@ -405,6 +435,8 @@ export const Waveform = {
   LevelLines: parts.LevelLines,
   LevelRuler,
   Marker: parts.Marker,
+  MarkerLines: parts.MarkerLines,
+  Markers,
   Playhead: parts.Playhead,
   Region: parts.Region,
   RegionHandle,

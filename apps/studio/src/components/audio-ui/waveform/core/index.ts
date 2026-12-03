@@ -155,6 +155,18 @@ import {
   waveLookOf,
 } from "./look";
 import {
+  createMarkers,
+  followMarkerLines,
+  followMarkers,
+  type MarkersState,
+} from "./marker-gestures";
+import {
+  markersAfter,
+  timesWith,
+  type WaveformMarker,
+  type WaveformMarkerChange,
+} from "./markers";
+import {
   attachWaveformGl,
   laneRows,
   ROW_GAP,
@@ -197,6 +209,7 @@ export const waveformShortcuts = {
   copy: ["mod+C"],
   crop: ["K"],
   cut: ["mod+X"],
+  mark: ["M"],
   paste: ["mod+V"],
   remove: ["Delete", "Backspace"],
   selectAll: ["mod+A"],
@@ -404,6 +417,11 @@ export type {
   WaveformSpectrogramMethod,
   WaveformWaveLook,
 } from "./look";
+export {
+  markersAfter,
+  type WaveformMarker,
+  type WaveformMarkerChange,
+} from "./markers";
 export type { WaveformChannels } from "./paint-gl";
 export { formatTime } from "./ruler";
 export type { WaveformTrack } from "./tracks";
@@ -491,6 +509,8 @@ export interface WaveformPrimitiveOptions {
   defaultLengthMode?: WaveformLengthMode;
   /** The levels shown at first, when the waveform holds them. */
   defaultLevels?: WaveformLevels;
+  /** The markers at first, when the waveform holds them. */
+  defaultMarkers?: readonly WaveformMarker[];
   /** The stretch shown at first, when the waveform holds it. */
   defaultRange?: WaveformWindow;
   /** The selection at first, when the waveform holds it. */
@@ -533,6 +553,12 @@ export interface WaveformPrimitiveOptions {
   levelUnit?: WaveformLevelUnit;
   /** Whether the audio is still on its way. @default false */
   loading?: boolean;
+  /**
+   * Places of the sound with a name, a moment or a range each, in the order
+   * they were made: a press goes onto them, and they go with the sound an edit
+   * moves. `[]` to begin; left out, there are none to put.
+   */
+  markers?: readonly WaveformMarker[];
   /** The form field's name. */
   name?: string;
   /** The edit being made, each time it is another one, and `null` once it is let go or dropped: the engine plays it as it will sound. */
@@ -577,6 +603,15 @@ export interface WaveformPrimitiveOptions {
   ) => void;
   /** The levels shown moved: by the wheel, a drag, a pinch or a key on their axis. */
   onLevelsChange?: (levels: WaveformLevels, details: ChangeDetails) => void;
+  /**
+   * A marker was put, moved, named or taken away; or an edit moved the sound
+   * they are on, as `reason: "edit"`, right after `onEdit`: an app that undoes
+   * its edits can leave that one out, and use `markersAfter`.
+   */
+  onMarkersChange?: (
+    markers: readonly WaveformMarker[],
+    details: ChangeDetails
+  ) => void;
   /** The stretch shown moved: by the wheel, a pinch, a key, the scrollbar, or following the position. */
   onRangeChange?: (range: WaveformWindow, details: ChangeDetails) => void;
   /** A Shift + drag moved the selection: `[start, end]`, with `details.cancel()` to keep it. */
@@ -688,7 +723,7 @@ interface SelectionPull extends Pull {
   edge: "end" | "start" | null;
 }
 
-export interface WaveformState {
+export interface WaveformState extends MarkersState {
   /** What is aimed at with `mod` held, or by an agent; `null` otherwise. */
   aim: WaveformAim | null;
   /** The band selected with the selection's time range, in Hz; `null` for none. */
@@ -877,6 +912,8 @@ export interface WaveformApi {
   addBox: (range: Stretch, band: WaveformBand) => boolean;
   /** Adds a caret beside what is selected, and makes it the active one. */
   addCaret: (time: number) => void;
+  /** Puts a marker over the selection, or at the caret, or at the time given. */
+  addMarker: (marker?: WaveformMarkerChange & { track?: string }) => boolean;
   /** Adds the next stretch like the one selected: a fragment, a sound between pauses, or a pause. With a caret, takes the fragment it is in. */
   addNext: () => void;
   /** Adds a range beside what is selected, and makes it the active one. */
@@ -943,6 +980,8 @@ export interface WaveformApi {
   levelWheel: (event: WheelEvent, row: HTMLElement) => boolean;
   /** Handles a key on the gain line's input. Returns whether the line took it. */
   lineKey: (event: KeyboardEvent) => boolean;
+  /** The markers' gestures and keys. */
+  markerKit: ReturnType<typeof createMarkers<WaveformState>>;
   /** Asks the engine to move what is selected, its start at a time of the sound once it is moved: put in there, the rest closing up and making room, or `over` what is there, with silence where it was. With `copy`, it stays where it was too. */
   move: (to: number, way?: Partial<WaveformMoveWay>) => boolean;
   /** Asks the engine to move a cue to a time: what sounds there goes with it, and the sound between it and the cues either side stretches. `aim` gives the cues. */
@@ -983,6 +1022,7 @@ export interface WaveformApi {
   removeBand: () => boolean;
   /** Takes a point off the gain line, by its time. */
   removeGainPoint: (time: number) => boolean;
+  removeMarker: (id: string) => boolean;
   /** Asks the engine to take out every range selected, what follows coming sooner. */
   removeSelection: () => boolean;
   /** Asks the engine to rebuild every box selected from what is around it. */
@@ -1003,6 +1043,8 @@ export interface WaveformApi {
   selectBox: (range: Stretch, band: WaveformBand) => boolean;
   /** Selects the fragment around a time: between the cues either side. */
   selectFragment: (time: number) => void;
+  /** Selects a marker's place, and that of every other of its name. */
+  selectMarker: (id: string) => boolean;
   /** Selects the sound around a time: between the pauses either side. */
   selectPhrase: (time: number) => void;
   /** Sets the band selected with the time range, in Hz, or lets it go with `null`. */
@@ -1033,6 +1075,8 @@ export interface WaveformApi {
   ) => boolean;
   /** Shows levels, `[low, high]` in sample values: a little of them magnifies a quiet sound, more than full scale shows what clips. */
   setLevels: (levels: WaveformLevels) => boolean;
+  /** Puts these markers in place of those there are. */
+  setMarkers: (markers: readonly WaveformMarker[]) => boolean;
   /** Shows a stretch of the audio: zooms and scrolls to it. */
   setRange: (range: Stretch) => boolean;
   /** Moves a region, by its name. */
@@ -1065,6 +1109,8 @@ export interface WaveformApi {
   typeEdit: (handle: WaveformEditHandle, value: number) => void;
   /** Takes the point the keys are on to a gain, from its input: it is asked with Enter. */
   typeLine: (db: number) => void;
+  /** Changes a marker's name, its time or its length: 0 for a moment. */
+  updateMarker: (id: string, change: WaveformMarkerChange) => boolean;
   /** The position as displayed. */
   value: () => number;
   /** Takes a wheel: with Ctrl or ⌘ it zooms under the pointer, else it scrolls. Returns whether the window could move. */
@@ -1113,6 +1159,13 @@ export type DescribeCue = (
 /** Says a point of the gain line, `null` with none, by its index among `count`. */
 export type DescribeGainPoint = (
   point: WaveformGainPoint | null,
+  index: number,
+  count: number
+) => string;
+
+/** Says the marker the keys are on; `null` with none. */
+export type DescribeMarker = (
+  marker: WaveformMarker | null,
   index: number,
   count: number
 ) => string;
@@ -1174,6 +1227,12 @@ export type WaveformSlots = {
   "level-lines": Slot<PartProps>;
   "level-ruler": Slot<PartProps>;
   marker: Slot<PartProps & { value: number }>;
+  "marker-lines": Slot<PartProps>;
+  markers: Slot<PartProps>;
+  "markers-input": Slot<
+    PartProps & { getAriaValueText?: DescribeMarker },
+    object
+  >;
   measure: Slot<PartProps & { format?: TimeFormat }>;
   others: Slot<PartProps>;
   playhead: Slot<PartProps>;
@@ -1347,7 +1406,7 @@ const editedOf = ({ track, tracks }: WaveformState) =>
 const aimedOf = (state: WaveformState) => state.aim?.channel ?? editedOf(state);
 
 /** What the engine found in the track at `row`, or in the sound with no tracks; a cue asked elsewhere is there already. */
-function heardOf(state: WaveformState, row = editedOf(state)) {
+function foundIn(state: WaveformState, row = editedOf(state)) {
   const { edit, editing, tracks } = state;
   const track = tracks[row];
   const cues = track?.cues ?? state.cues;
@@ -1357,6 +1416,13 @@ function heardOf(state: WaveformState, row = editedOf(state)) {
     cues: asked ? cuesAfter(cues, edit) : cues,
     pauses: track?.pauses ?? state.pauses,
   };
+}
+
+/** The same with the markers of the row among the cues: what a time goes onto, and what a double-click stops at. */
+function heardOf(state: WaveformState, row = editedOf(state)) {
+  const { cues, pauses } = foundIn(state, row);
+  const track = state.tracks[row]?.name ?? null;
+  return { cues: timesWith(cues, state.markers, track), pauses };
 }
 
 /** Where the sound of a row ends: a track may be shorter than another. */
@@ -1370,7 +1436,7 @@ function endOf({ channels = [], duration }: WaveformState, row: number) {
 /** The cues of a row that can be moved. */
 const cuesHeld = (state: WaveformState, row = editedOf(state)) =>
   state.editable && state.selectable
-    ? movableCues(heardOf(state, row).cues, endOf(state, row))
+    ? movableCues(foundIn(state, row).cues, endOf(state, row))
     : [];
 
 /** The cue the keys are on, with where it can go: the nearest to the caret at first. `null` with none to move. */
@@ -2121,6 +2187,31 @@ function followLevels(
     }
   };
 }
+
+/** The marker an event in the strip is on, with the edge of it. */
+function markerAt(event: Event) {
+  const target = event.target as Element | null;
+  const tag = target?.closest<HTMLElement>("[data-marker]");
+  const { edge } =
+    target?.closest<HTMLElement>("[data-edge]")?.dataset ??
+    ({} as DOMStringMap);
+  return {
+    edge: edge === "start" || edge === "end" ? edge : null,
+    id: tag?.dataset.marker ?? null,
+  } as const;
+}
+
+/** What draws the markers, from the state. */
+const markersView = (state: WaveformState) => ({
+  edited: state.tracks.length ? (state.track ?? null) : null,
+  marker: state.marker,
+  markerDraft: state.markerDraft,
+  markers: state.markers,
+  markerUnder: state.markerUnder,
+  naming: state.naming,
+  share: (time: number) => shareOf(state, time),
+  window: String(shownOf(state)),
+});
 
 /** The time a pixel of `el` is of the window shown. */
 const pixelOf = (state: WaveformState, el: Element) => {
@@ -2883,6 +2974,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setWaveLook",
       "setFrameLook",
       "setGuides",
+      "addMarker",
+      "updateMarker",
+      "removeMarker",
+      "selectMarker",
+      "setMarkers",
       "setFrequencies",
       "selectBox",
       "setBand",
@@ -3173,6 +3269,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
       look();
       if (moved) {
         dispatch(context, "onSelectionCommitted", next.selection, details);
+        if (reason === "resize" || reason === "keyboard") {
+          markerKit.reshape(before, next.selection, reason, event);
+        }
       }
       // A caret holds no band.
       if (!next.selection) {
@@ -4468,6 +4567,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
       }
     };
+    /** The markers go with the sound an edit moves. */
+    const carryMarkers = (edit: WaveformEdit, event?: Event) => {
+      const { duration, markers } = state();
+      const next = markers && markersAfter(markers, edit, duration);
+      if (next && next !== markers) {
+        changeKey("markers", next, detailsOf("edit", event));
+      }
+    };
     /** Says an edit to the engine, and draws it until its samples come. */
     const askEdit = (edit: WaveformEdit, reason: string, event?: Event) => {
       const held = selectionOf(state());
@@ -4483,6 +4590,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return false;
       }
       announce(editText(edit));
+      carryMarkers(edit, event);
       const after = held && selectedAfter(held, edit);
       if (edit.type === "paste") {
         land(pastedIn(edit), reason, event);
@@ -5501,6 +5609,51 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
     };
     /** Up and down go through the tracks, when there are several. */
+    const markerKit = createMarkers<WaveformState>({
+      announce,
+      change: (markers, reason, event) =>
+        changeKey("markers", markers, detailsOf(reason, event)),
+      choose: (ranges, reason, event) => {
+        const last = ranges.at(-1);
+        if (last && state().selectable) {
+          chooseAtStart(last, ranges.slice(0, -1), reason, event);
+        } else if (last) {
+          setAtOnce(last[0], "press", event);
+        }
+      },
+      clickSlop: CLICK_SLOP,
+      context,
+      cues: () => foundIn(state()).cues,
+      drag: (element, event, { end, move }) => {
+        if (!pulls.accepts(event, () => dropEdit())) {
+          return false;
+        }
+        pulls.start(element, event, true, {
+          onEnd: (lifted, _data, canceled) => {
+            firstTouch = null;
+            end(lifted, canceled);
+          },
+          onMove: move,
+        });
+        return true;
+      },
+      duration: () => state().duration,
+      inert,
+      light,
+      modHeld,
+      reveal: (time, event) => reveal(time, event),
+      scrub,
+      selections: () =>
+        state().selections.length
+          ? state().selections
+          : [[positionOf(state()), positionOf(state())]],
+      setTrack: (name, reason, event) => setTrack(name, reason, event),
+      snap: (time, times) => nearestCue(time, times, reach()) ?? time,
+      steps: () => state(),
+      timeAt: (element, clientX) => valueAt(element, clientX),
+      track: trackNow,
+      tracks: () => state().trackNames,
+    });
     const trackKey = (event: KeyboardEvent) => {
       const { trackNames } = state();
       const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -5809,6 +5962,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return (
           zoomKey(event) ||
+          (keyed(event, waveformShortcuts.mark) && markerKit.mark(event)) ||
           trackKey(event) ||
           stepKey(event) ||
           selectionKey(event) ||
@@ -5886,6 +6040,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return !inert() && askEdit(edit, "imperative");
       },
+      ...markerKit.api,
+      markerKit,
       copySelection: () => {
         stretchesHeld();
         return !inert() && askCopy("imperative");
@@ -6684,6 +6840,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "gainLine",
     "clip",
     "guides",
+    "markers",
+    "marker",
     "selection",
     "selections",
     "regions",
@@ -6760,6 +6918,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     clip: "value",
     defaultClip: "value",
     onClipChange: "callback",
+    defaultMarkers: "value",
+    markers: "value",
+    onMarkersChange: "callback",
     defaultGuides: "value",
     guides: "value",
     onGuidesChange: "callback",
@@ -7527,7 +7688,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
               ? Object.entries(waveformShortcuts)
                   .filter(
                     ([name]) =>
-                      state.editable || !EDITING.some((edit) => edit === name)
+                      (state.editable ||
+                        !EDITING.some((edit) => edit === name)) &&
+                      (state.markers !== null || name !== "mark")
                   )
                   .flatMap(([, keys]) => keys)
                   .map((shortcut) => ariaKeyshortcuts(shortcut))
@@ -7573,6 +7736,109 @@ export const waveform: WaveformPrimitive = definePrimitive({
           }),
         }),
         props: { value: "number" },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // The markers' names, in a strip of their own over the sound or under it.
+      markers: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          dir: "ltr",
+          hidden: state.markers === null ? "" : undefined,
+          style: css({
+            overflow: "hidden",
+            position: "relative",
+            "touch-action": "none",
+          }),
+        }),
+        bind: (el, part) =>
+          followMarkers(
+            el,
+            part.store,
+            () => markersView(part.store.get()),
+            part.api.markerKit.naming
+          ),
+        on: {
+          dblclick: (event, { api, el }) => {
+            if (el) {
+              api.markerKit.double(event, el, markerAt(event).id);
+            }
+          },
+          pointerdown: (event, { api, el }) => {
+            if (!el || event.button !== 0) {
+              return;
+            }
+            const { edge, id } = markerAt(event);
+            // The field of a name takes its own presses.
+            if (id && api.markerKit.press(event, el, id, edge)) {
+              event.preventDefault();
+              el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
+                preventScroll: true,
+              });
+            }
+          },
+          pointerleave: (_event, { api }) => api.markerKit.point(null),
+          pointermove: (event, { api }) =>
+            api.markerKit.point(markerAt(event).id),
+          wheel: (event, { api }) => {
+            api.wheel(event);
+          },
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      "markers-input": slot<{ getAriaValueText?: DescribeMarker }>({
+        attrs: (state: WaveformState, { api, props }) => {
+          const marker = api.markerKit.current() ?? null;
+          const all = state.markers ?? [];
+          const index = all.findIndex(({ id }) => id === marker?.id);
+          return {
+            "aria-keyshortcuts":
+              "Enter Space Delete ArrowLeft ArrowRight ArrowUp ArrowDown Alt+ArrowUp Alt+ArrowDown",
+            "aria-valuetext": props.getAriaValueText
+              ? props.getAriaValueText(marker, index, all.length)
+              : (marker &&
+                  `${api.markerKit.words(marker)}, marker ${index + 1} of ${all.length}`) ||
+                "No markers",
+            disabled: state.disabled || !marker ? "" : undefined,
+            max: String(state.duration),
+            min: "0",
+            step: "any",
+            style: css(hiddenInput),
+            type: "range",
+            value: String(marker?.time ?? 0),
+          };
+        },
+        on: {
+          change: (event, { api, el }) =>
+            api.markerKit.type(Number((el as HTMLInputElement).value), event),
+          keydown: (event, { api }) => {
+            if (api.markerKit.key(event)) {
+              event.preventDefault();
+            }
+          },
+        },
+        props: { getAriaValueText: "value" },
+      }),
+      // Where they are over the sound.
+      "marker-lines": slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          hidden: state.markers?.length ? undefined : "",
+          style: css(overlay),
+        }),
+        bind: (el, part) =>
+          followMarkerLines(
+            el,
+            part.store,
+            () => markersView(part.store.get()),
+            (height) => {
+              const state = part.store.get();
+              return {
+                rows: rowsOf(state, height),
+                tracks: state.trackNames,
+              };
+            }
+          ),
         state: (state: WaveformState) => publicState(state),
       }),
       playhead: slot<object, WaveformPublicState>({
@@ -8153,6 +8419,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
     clip: options.clip ?? options.defaultClip ?? null,
     clipped: null,
     guides: options.guides ?? options.defaultGuides ?? [],
+    marker: null,
+    markerDraft: null,
+    markers: options.markers ?? options.defaultMarkers ?? null,
+    markerUnder: null,
+    naming: null,
     spectrogramLook: lookOf(
       options.spectrogramLook ?? options.defaultSpectrogramLook
     ),
@@ -8207,6 +8478,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       ? {}
       : { frameLook: frameLookOf(options.frameLook) }),
     ...(options.clip === undefined ? {} : { clip: options.clip }),
+    ...(options.markers === undefined ? {} : { markers: options.markers }),
     ...(options.guides === undefined ? {} : { guides: options.guides }),
     ...(options.spectrogramLook === undefined
       ? {}

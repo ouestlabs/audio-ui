@@ -140,6 +140,16 @@ tested without a browser.
   - Not yet: the system's clipboard, for audio from another page or a file.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
+- The markers (done): places of the sound with a name, a moment or a range (`core/markers.ts`, `core/marker-gestures.ts`).
+  - `markers`, `{ id, time, length, label, track }` each, in the order they were made: one with no name shows its number. `defaultMarkers`, `onMarkersChange`; `[]` to begin, left out there are none to put.
+  - The `markers` part is a strip of their names, over the sound or under it; `marker-lines` draws their lines over the sound, each in its track's row. audio.js has the names in the head of each band: a strip can be put anywhere, and leaves the sound and its handles alone.
+  - M puts one at each caret and over each range selected, and asks the name of one alone; a double-click in the strip puts one there, or writes a name anew (ui-sdk's `createInlineEdit`: Enter keeps it, Escape leaves it).
+  - A press on a name selects its place, with every other of its name in its track. A drag moves it, or an end of it; with Alt a moment is pulled apart into a range; one end on the other, it is a moment again. It goes onto the cues and the other markers, finely with `mod`. The selection made from one takes its edges along.
+  - Everything that goes onto a cue goes onto a marker, and a double-click stops at one.
+  - They go with the sound an edit moves, and go with it when it is taken out: `onMarkersChange` says so with the reason `edit`, right after `onEdit`. An app that undoes its edits leaves that one out and calls `markersAfter(markers, edit, duration)`, as the transport's page does.
+  - From the keys, the strip has one native range input: Left and Right go from one to the next, Up and Down move it (Shift a tenth), with Alt its end, Space selects its place, Enter writes its name, Delete takes it off.
+  - An agent has `addMarker`, `updateMarker`, `removeMarker`, `selectMarker` and `setMarkers`, and reads `markers` and `marker`, the one last pressed.
+
 ### 6. The spectrogram
 The same primitive, the same time, zoom, caret, selection and edits: `view` says what the lanes draw, `wave` or `spectrogram`. The registry can still serve a `<Spectrogram>` that sets it.
 - Its picture (done): the `spectrogram` part, a canvas `gl-spectrogram` draws on the GPU from the samples, for the window shown, one per channel or track. Its silence is the ground under it, its loudest the part's text colour. An edit being made is drawn as its pieces, as the wave's are.
@@ -196,7 +206,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-Markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

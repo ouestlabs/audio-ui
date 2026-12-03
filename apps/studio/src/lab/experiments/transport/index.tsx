@@ -84,6 +84,12 @@ export const transport: Experiment = {
       ],
     },
     {
+      description:
+        "Places of the sound with a name, in a strip over it. M puts one at the caret or over what is selected, a press selects its place, a drag moves it or an end of it, a double-click names it. They go with the sound an edit moves.",
+      key: "markers",
+      label: "markers",
+    },
+    {
       description: "The gain over time, as a line with points to drag.",
       key: "gainLine",
       label: "gain line",

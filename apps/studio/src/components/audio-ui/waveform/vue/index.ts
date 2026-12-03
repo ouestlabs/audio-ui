@@ -5,6 +5,7 @@ import {
   type DescribeCue,
   type DescribeEdit,
   type DescribeGainPoint,
+  type DescribeMarker,
   type WaveformEditHandle,
   waveform,
 } from "../core";
@@ -42,6 +43,9 @@ const parts = createParts(waveform, {
   "level-lines": "div",
   "level-ruler": "div",
   marker: "div",
+  "marker-lines": "div",
+  markers: "div",
+  "markers-input": "input",
   playhead: "div",
   region: "div",
   "region-end": "div",
@@ -256,6 +260,27 @@ const Warp = defineComponent(
   }
 );
 
+/** The markers' names in a strip of their own: a press selects a marker's place, a drag moves it, a double-click names it, and its native input does it from the keys. */
+const Markers = defineComponent(
+  (props: { getAriaValueText?: DescribeMarker }, { attrs }) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      return h(parts.Markers, rest, {
+        default: () => [
+          h(parts.MarkersInput, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformMarkers",
+    props: ["getAriaValueText"],
+  }
+);
+
 /** The box of a spectrogram, a time range and a band: a drag with `mod` held draws it, and its native input moves the band from the keys. */
 const Box = defineComponent(
   (props: { getAriaValueText?: DescribeBand }, { attrs }) =>
@@ -347,6 +372,8 @@ export const Waveform = {
   LevelLines: parts.LevelLines,
   LevelRuler,
   Marker: parts.Marker,
+  MarkerLines: parts.MarkerLines,
+  Markers,
   Playhead: parts.Playhead,
   Region: parts.Region,
   RegionHandle,
