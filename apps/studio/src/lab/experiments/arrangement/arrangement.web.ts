@@ -7,7 +7,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
-import { nameField } from "@/models/arrangement/gestures";
+import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
@@ -315,7 +315,7 @@ export function mountArrangementElements(
   const showHead = () => {
     const { loop, punch } = transport.state();
     Object.assign(region, { value: [loop.start, loop.end] });
-    region.classList.toggle("opacity-40", !loop.on);
+    region.className = cn(wear.region, loop.on ? "" : LOOP_OFF_CLASS);
     region.toggleAttribute("data-punch-in", punch.in);
     region.toggleAttribute("data-punch-out", punch.out);
     const state = axis.state();

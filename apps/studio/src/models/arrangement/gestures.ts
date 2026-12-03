@@ -2,6 +2,10 @@
 export const MARKER_NAME_CLASS =
   "h-full w-24 min-w-0 border-0 bg-background p-0 text-xs outline-none";
 
+/** A loop switched off is paler, never see-through: an opacity would put its edges back under the markers' labels. */
+export const LOOP_OFF_CLASS =
+  "bg-primary/10 hover:bg-primary/15 *:data-[slot=timeline-region-extent]:opacity-40";
+
 /** What a key does in the name field: keep the name (Enter), or give it up (Escape). */
 export const nameKey = (key: string) =>
   ({ Enter: "keep", Escape: "cancel" })[key as "Enter" | "Escape"];

@@ -8,7 +8,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
-import { nameField } from "@/models/arrangement/gestures";
+import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
@@ -382,7 +382,7 @@ export function mountArrangementVue(
                                   "aria-label": "Loop",
                                   class: cn(
                                     wear.region,
-                                    loop.on ? "" : "opacity-40"
+                                    loop.on ? "" : LOOP_OFF_CLASS
                                   ),
                                   "data-punch-in": punch.in ? "" : undefined,
                                   "data-punch-out": punch.out ? "" : undefined,

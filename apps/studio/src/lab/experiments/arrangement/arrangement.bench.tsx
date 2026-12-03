@@ -40,7 +40,7 @@ import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { keyOnMarker, markerOnLane } from "@/models/arrangement";
-import { nameField } from "@/models/arrangement/gestures";
+import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
@@ -387,7 +387,7 @@ function Views({
             >
               <TimelineRegion
                 aria-label="Loop"
-                className={loop.on ? undefined : "opacity-40"}
+                className={loop.on ? undefined : LOOP_OFF_CLASS}
                 data-punch-in={play.state.punch.in ? "" : undefined}
                 data-punch-out={play.state.punch.out ? "" : undefined}
                 onValueChange={onLoopChange}
