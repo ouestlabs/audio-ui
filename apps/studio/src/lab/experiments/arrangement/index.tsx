@@ -65,6 +65,13 @@ export const arrangement: Experiment = {
       ],
     },
     {
+      description:
+        "Two bars of silence before bar 3, through every track: what follows moves on, the markers and the loop too.",
+      label: "Insert time",
+      settings: working,
+      steps: [{ action: "insert", args: ["2/1", "3.1"], ref: "Time" }],
+    },
+    {
       description: "Goes to the chorus, then back to the marker before it.",
       label: "Go to a marker",
       settings: working,
@@ -98,6 +105,7 @@ export const arrangement: Experiment = {
     'The agent sees the Arrangement, the Transport and each "Mute Drums", "Solo Bass": it moves, trims, splits and adds clips in bars and track names, loops, plays and mutes, with or without the view.',
     "A clip's drag is one gesture: dragged on its title bar, trimmed by its handles, faded by its fade handles, dropped on another track's lane, or copied with Alt held; one commit, one step of undo.",
     "The markers are places to go: a press on one, or Space, Alt or Ctrl with an arrow for the previous and the next, M to put one where the position is; the agent has goTo, next and previous.",
-    "Undo, Redo and Revert the agent cover the clips and the switches.",
+    "Insert silence (Mod+I), and cut, copy, paste, duplicate and delete time (Mod+Shift+X, C, V, D, Delete), through every track: what follows moves with the time, the markers, the meter's changes and the loop too, and the arrangement grows or shrinks. Mod+X, C and V cut, copy and paste clips. One Clipboard, which the agent reads; the agent has Time.",
+    "Undo, Redo and Revert the agent cover the clips, the markers, the meter, the loop, the tracks' heights and the switches; a time command is one step.",
   ],
 };

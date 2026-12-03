@@ -57,6 +57,7 @@ import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
+import { createClipboard } from "@/models/clipboard";
 import { type Clips, createClips } from "@/models/clips";
 import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
@@ -77,6 +78,7 @@ import {
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
+import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
 import {
   createTransport,
   type LoopModel,
@@ -323,6 +325,7 @@ function Views({
   transport,
   axis,
   selected,
+  time,
   view,
 }: {
   axis: TimeAxis;
@@ -337,6 +340,8 @@ function Views({
   sequence: Sequence;
   switches: Record<string, Switches>;
   meter: Meter;
+  /** The time commands, through every track. */
+  time: TimeCommands;
   transport: Transport;
 }) {
   const { selection, timeline, tracks } = useSequence(sequence);
@@ -394,7 +399,7 @@ function Views({
       bindLocators(root, markers, transport),
       bindViewKeys(root, view),
       bindGrid(root, division, axis),
-      bindClips(root, { clips, selection: selected, sequence }),
+      bindClips(root, { clips, selection: selected, sequence, time }),
       bindSelection(
         root,
         { meter, selection: selected },
@@ -417,6 +422,7 @@ function Views({
     meter,
     selected,
     sequence,
+    time,
     transport,
     view,
     zoom.frame,
@@ -562,10 +568,20 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     () => createSelection({ places: meter, sequence, transport }),
     [meter, sequence, transport]
   );
+  const clipboard = useMemo(
+    () => createClipboard({ trackName: sequence.laneName }),
+    [sequence]
+  );
   const clips = useMemo(
     () =>
-      createClips({ confirm, places: meter, selection: selected, sequence }),
-    [confirm, meter, selected, sequence]
+      createClips({
+        clipboard,
+        confirm,
+        places: meter,
+        selection: selected,
+        sequence,
+      }),
+    [clipboard, confirm, meter, selected, sequence]
   );
   const view = useMemo(
     () =>
@@ -645,6 +661,21 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     }
     return made;
   }, [edges, layout, markers, meter, sequence, switches]);
+  // Each a step of the history: several models' commits are one.
+  const time = useMemo(
+    () =>
+      createTimeCommands({
+        batch: history.batch,
+        clipboard,
+        confirm,
+        markers,
+        meter,
+        selection: selected,
+        sequence,
+        transport,
+      }),
+    [clipboard, confirm, history, markers, meter, selected, sequence, transport]
+  );
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountArrangementElements } = await import(
@@ -661,6 +692,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         selected,
         sequence,
         switches,
+        time,
         transport,
         view,
       });
@@ -676,6 +708,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       selected,
       sequence,
       switches,
+      time,
       transport,
       view,
     ]
@@ -696,6 +729,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         selected,
         sequence,
         switches,
+        time,
         transport,
         view,
       });
@@ -711,6 +745,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       selected,
       sequence,
       switches,
+      time,
       transport,
       view,
     ]
@@ -726,6 +761,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(layout),
       agent.register(selected),
       agent.register(clips),
+      agent.register(clipboard),
+      agent.register(time),
       agent.register(division),
       agent.register(view),
       ...Object.values(switches).flatMap((own) => [
@@ -743,6 +780,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       }
     };
   }, [
+    clipboard,
     clips,
     division,
     layout,
@@ -752,6 +790,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     selected,
     sequence,
     switches,
+    time,
     transport,
     view,
   ]);
@@ -793,6 +832,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 selected={selected}
                 sequence={sequence}
                 switches={switches}
+                time={time}
                 transport={transport}
                 view={view}
               />

@@ -28,6 +28,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
+import type { TimeCommands } from "@/models/time-commands";
 import {
   type LoopModel,
   positionSourceOf,
@@ -125,6 +126,7 @@ export function mountArrangementElements(
     selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
+    time: TimeCommands;
     transport: Transport;
     view: View;
   }
@@ -140,6 +142,7 @@ export function mountArrangementElements(
     selected,
     sequence,
     switches,
+    time,
     transport,
     view,
   } = models;
@@ -627,7 +630,7 @@ export function mountArrangementElements(
     bindLocators(frame, markers, transport),
     bindViewKeys(frame, view),
     bindGrid(frame, grid, axis),
-    bindClips(frame, { clips, selection: selected, sequence }),
+    bindClips(frame, { clips, selection: selected, sequence, time }),
     bands.stop,
     bindMeterLane(
       meterLane,

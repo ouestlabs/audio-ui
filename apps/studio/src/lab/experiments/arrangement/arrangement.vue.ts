@@ -26,6 +26,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
+import type { TimeCommands } from "@/models/time-commands";
 import type { LoopModel, Transport } from "@/models/transport";
 import type { View } from "@/models/view";
 
@@ -98,6 +99,7 @@ export function mountArrangementVue(
     selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
+    time: TimeCommands;
     transport: Transport;
     view: View;
   }
@@ -113,6 +115,7 @@ export function mountArrangementVue(
     selected,
     sequence,
     switches,
+    time,
     transport,
     view,
   } = models;
@@ -174,7 +177,7 @@ export function mountArrangementVue(
             bindLocators(next, markers, transport),
             bindViewKeys(next, view),
             bindGrid(next, grid, axis),
-            bindClips(next, { clips, selection: selected, sequence }),
+            bindClips(next, { clips, selection: selected, sequence, time }),
             bindSelection(
               next,
               { meter, selection: selected },
@@ -247,6 +250,7 @@ export function mountArrangementVue(
             "aria-label": `Marker ${marker.name}, ${transport.nameOf(marker.at)}`,
             class: cn(wear.mark, wear.markMovable),
             "data-marker": marker.id,
+            key: marker.id,
             mark: `marker-${marker.id}`,
             movable: true,
             onDblclick: () => {
@@ -297,6 +301,7 @@ export function mountArrangementVue(
             "aria-label": `${track.label}, ${title}`,
             class: [wear.clip, CLIP_LOOK_CLASS],
             clip: clip.id,
+            key: clip.id,
             selected: chosen,
             value: clip.value,
           },
@@ -583,6 +588,7 @@ export function mountArrangementVue(
                                 height: layout.get()[track.id],
                                 maxHeight: DEFAULTS.maxHeight,
                                 minHeight: DEFAULTS.minHeight,
+                                key: track.id,
                                 step: DEFAULTS.step,
                                 track: track.id,
                               },

@@ -11,6 +11,7 @@ import {
 import type { Clips } from "@/models/clips";
 import type { Selection } from "@/models/selection";
 import { CLIP_COLORS, type ClipColor, type Sequence } from "@/models/sequence";
+import type { TimeCommand, TimeCommands } from "@/models/time-commands";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
@@ -25,8 +26,11 @@ const CLICK_SLOP = 3;
 type Command =
   | "activate"
   | "consolidate"
+  | "copy"
+  | "cut"
   | "duplicate"
   | "fade"
+  | "paste"
   | "remove"
   | "rename"
   | "reverse"
@@ -37,8 +41,11 @@ type Command =
 export const clipShortcuts: Record<Command, string> = {
   activate: "0",
   consolidate: "Mod+J",
+  copy: "Mod+C",
+  cut: "Mod+X",
   duplicate: "Mod+D",
   fade: "Mod+Alt+F",
+  paste: "Mod+V",
   remove: "Delete Backspace",
   rename: "F2",
   reverse: "R",
@@ -46,19 +53,41 @@ export const clipShortcuts: Record<Command, string> = {
   unfade: "Mod+Alt+Backspace",
 };
 
+/** The keys of the time commands, through every track: Shift makes a clip's command the time's. */
+export const timeShortcuts: Record<TimeCommand, string> = {
+  copy: "Mod+Shift+C",
+  cut: "Mod+Shift+X",
+  duplicate: "Mod+Shift+D",
+  insert: "Mod+I",
+  paste: "Mod+Shift+V",
+  remove: "Mod+Shift+Delete Mod+Shift+Backspace",
+};
+
+/** Glyphs a clip's command and the time's share: strokes on a 24 grid. */
+const CUT_GLYPH =
+  "M4 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M4 17.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M8.5 8 20 18M8.5 16 20 6";
+const COPY_GLYPH = "M8 4h12v12H8zM4 8v12h12";
+const PASTE_GLYPH = "M9 3h6v3H9zM9 4.5H5v16h14v-16h-4";
+const DUPLICATE_GLYPH = "M9 9h11v11H9zM15 9V4H4v11h5";
+const DELETE_GLYPH = "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13";
+
 /** The menu's items, in their order: `null` is a line between two groups. Glyphs are strokes on a 24 grid. */
 const ITEMS: readonly ({
   glyph: string;
   label: string;
   name: Command;
 } | null)[] = [
+  { glyph: CUT_GLYPH, label: "Cut", name: "cut" },
+  { glyph: COPY_GLYPH, label: "Copy", name: "copy" },
+  { glyph: PASTE_GLYPH, label: "Paste", name: "paste" },
+  null,
   {
     glyph: "M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4",
     label: "Split",
     name: "split",
   },
   {
-    glyph: "M9 9h11v11H9zM15 9V4H4v11h5",
+    glyph: DUPLICATE_GLYPH,
     label: "Duplicate",
     name: "duplicate",
   },
@@ -84,19 +113,52 @@ const ITEMS: readonly ({
     name: "rename",
   },
   null,
+  { glyph: DELETE_GLYPH, label: "Delete", name: "remove" },
+];
+/** The time commands, in the menu's Time. */
+const TIME_ITEMS: readonly {
+  glyph: string;
+  label: string;
+  name: TimeCommand;
+}[] = [
   {
-    glyph: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
-    label: "Delete",
-    name: "remove",
+    glyph: "M12 4v16M9 12H3M6 9l-3 3 3 3M15 12h6M18 9l3 3-3 3",
+    label: "Insert silence",
+    name: "insert",
   },
+  { glyph: CUT_GLYPH, label: "Cut time", name: "cut" },
+  { glyph: COPY_GLYPH, label: "Copy time", name: "copy" },
+  { glyph: PASTE_GLYPH, label: "Paste time", name: "paste" },
+  { glyph: DUPLICATE_GLYPH, label: "Duplicate time", name: "duplicate" },
+  { glyph: DELETE_GLYPH, label: "Delete time", name: "remove" },
 ];
 const COLOR_GLYPH =
   "M12 4c3.5 4 5.5 6.6 5.5 9.5a5.5 5.5 0 0 1-11 0C6.5 10.6 8.5 8 12 4z";
 
+/** An item of the menu: its glyph, its label and its keys. */
+function itemOf(
+  each: { glyph: string; label: string },
+  keys: string,
+  value: string,
+  select: () => void
+) {
+  const item = make("ui-menu-item", ITEM_CLASS, [
+    glyphOf(each.glyph),
+    make("span", "", [each.label]),
+    make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
+      formatShortcut(keys),
+    ]),
+  ]);
+  item.setAttribute("value", value);
+  item.addEventListener("select", select);
+  return item;
+}
+
 /** The clips' menu: it opens on a right-click or the menu key, at the pointer, over whatever is selected. */
 function clipMenu(
   run: (command: Command) => void,
-  color: (wanted: string) => void
+  color: (wanted: string) => void,
+  runTime: (command: TimeCommand) => void
 ) {
   const menu = make("ui-menu", "");
   const trigger = make("ui-menu-context-trigger", "fixed size-0");
@@ -112,19 +174,36 @@ function clipMenu(
       );
       continue;
     }
-    const label = make("span", "", [each.label]);
-    const item = make("ui-menu-item", ITEM_CLASS, [
-      glyphOf(each.glyph),
-      label,
-      make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
-        formatShortcut(clipShortcuts[each.name]),
-      ]),
-    ]);
-    item.setAttribute("value", each.name);
-    item.addEventListener("select", () => run(each.name));
+    const item = itemOf(each, clipShortcuts[each.name], each.name, () =>
+      run(each.name)
+    );
     items.set(each.name, item);
     content.append(item);
   }
+  // Time, after the clipboard's group: the same commands through every track.
+  const timeItems = new Map<TimeCommand, HTMLElement>();
+  const time = make("ui-menu-sub", "");
+  time.append(
+    make("ui-menu-sub-trigger", ITEM_CLASS, [
+      glyphOf("M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"),
+      "Time",
+    ]),
+    make(
+      "ui-menu-sub-content",
+      POPUP_CLASS,
+      TIME_ITEMS.map((each) => {
+        const item = itemOf(
+          each,
+          timeShortcuts[each.name],
+          `time-${each.name}`,
+          () => runTime(each.name)
+        );
+        timeItems.set(each.name, item);
+        return item;
+      })
+    )
+  );
+  items.get("paste")?.after(time);
   const sub = make("ui-menu-sub", "");
   const choices = make("ui-menu-radio-group", "");
   for (const name of ["none", ...CLIP_COLORS]) {
@@ -159,15 +238,26 @@ function clipMenu(
     element: menu,
     open: (
       event: MouseEvent,
-      now: { active: boolean; color: string | null; some: boolean }
+      now: {
+        active: boolean;
+        available: readonly TimeCommand[];
+        color: string | null;
+        copied: boolean;
+        some: boolean;
+      }
     ) => {
       const label = items.get("activate")?.querySelector("span");
       if (label) {
         label.textContent = now.active ? "Deactivate" : "Activate";
       }
       for (const [name, item] of items) {
-        // With the marker alone there is a place to cut, and nothing to change.
-        Object.assign(item, { disabled: !now.some && name !== "split" });
+        // With the marker alone there is a place to cut or to paste at, and nothing to change.
+        const can =
+          name === "paste" ? now.copied : now.some || name === "split";
+        Object.assign(item, { disabled: !can });
+      }
+      for (const [name, item] of timeItems) {
+        Object.assign(item, { disabled: !now.available.includes(name) });
       }
       Object.assign(sub.firstElementChild as Element, { disabled: !now.some });
       Object.assign(choices, { value: now.color });
@@ -189,13 +279,20 @@ function clipMenu(
  * keys (`clipShortcuts`), and the same in a menu a right-click on a lane
  * opens. They go to the clips selected or to the time selection; a clip
  * focused and not selected is the one meant. A double-click on a clip's title
- * bar, or F2, names it in place. Returns how to stop.
+ * bar, or F2, names it in place. The time commands have their keys
+ * (`timeShortcuts`) and the menu's Time, through every track. Returns how to
+ * stop.
  */
 export function bindClips(
   root: HTMLElement,
-  models: { clips: Clips; selection: Selection; sequence: Sequence }
+  models: {
+    clips: Clips;
+    selection: Selection;
+    sequence: Sequence;
+    time: TimeCommands;
+  }
 ) {
-  const { clips, selection, sequence } = models;
+  const { clips, selection, sequence, time } = models;
 
   const clipAt = (target: Element | null) => {
     const id = target?.closest(CLIP)?.getAttribute("data-clip");
@@ -285,19 +382,33 @@ export function bindClips(
       clips[command](undefined, asked, origin);
     } else if (command === "activate") {
       clips.activate(undefined, asked, origin);
+    } else if (command === "paste") {
+      clips.paste(undefined, origin);
     } else {
       clips[command](asked, origin);
     }
     keepFocus();
   };
 
+  const runTime = (command: TimeCommand, source: "keyboard" | "mouse") => {
+    const origin = { source };
+    if (command === "insert") {
+      time.insert(undefined, undefined, origin);
+    } else if (command === "paste") {
+      time.paste(undefined, origin);
+    } else {
+      time[command](undefined, undefined, origin);
+    }
+    keepFocus();
+  };
+
+  /** Once the menu has closed and given the focus back, so a name's field keeps it. */
+  const later = (then: () => void) =>
+    requestAnimationFrame(() => requestAnimationFrame(then));
   const menu = clipMenu(
-    // Once the menu has closed and given the focus back, so a name's field keeps it.
-    (command) =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => run(command, undefined, "mouse"))
-      ),
-    (wanted) => clips.color(wanted, undefined, { source: "mouse" })
+    (command) => later(() => run(command, undefined, "mouse")),
+    (wanted) => clips.color(wanted, undefined, { source: "mouse" }),
+    (command) => later(() => runTime(command, "mouse"))
   );
   // Out of the arrangement, whose keys are not the menu's.
   menu.element.addEventListener("openchangecomplete", (event) => {
@@ -313,14 +424,23 @@ export function bindClips(
     if (!target || target.closest(TYPED)) {
       return;
     }
+    if (!target.closest(LANE)) {
+      return;
+    }
+    const timed = (Object.keys(timeShortcuts) as TimeCommand[]).find((name) =>
+      matchesShortcut(event, timeShortcuts[name])
+    );
+    if (timed) {
+      event.preventDefault();
+      event.stopPropagation();
+      runTime(timed, "keyboard");
+      return;
+    }
     const command = (Object.keys(clipShortcuts) as Command[]).find((name) =>
       matchesShortcut(event, clipShortcuts[name])
     );
     // A locator, a change of the meter and a fade have their own Delete and their own names.
-    if (
-      !(command && target.closest(LANE)) ||
-      (command === "remove" && target.closest(FADE_HANDLES))
-    ) {
+    if (!command || (command === "remove" && target.closest(FADE_HANDLES))) {
       return;
     }
     event.preventDefault();
@@ -357,7 +477,9 @@ export function bindClips(
     const same = now.every((item) => item.color === first?.color);
     menu.open(event, {
       active: now.some((item) => !item.muted),
+      available: time.available(),
       color: same && first ? (first.color ?? "none") : null,
+      copied: Boolean(clips.clipboard?.get()),
       some: now.length > 0,
     });
   };
@@ -391,6 +513,7 @@ export function bindClips(
   };
 
   sayKeys(root, clipShortcuts);
+  sayKeys(root, timeShortcuts);
   root.addEventListener("keydown", key, true);
   root.addEventListener("contextmenu", open, true);
   root.addEventListener("pointerdown", pressed, true);

@@ -13,6 +13,8 @@ import type { BenchChange, Settings } from "@/lab/types";
 
 const DEACTIVATE = /Deactivate/;
 const GRID = /^Grid,/;
+const PASTE = /^Paste/;
+const INSERT_SILENCE = /^Insert silence/;
 
 setAllow((step) => step.confirm === undefined);
 
@@ -141,6 +143,8 @@ describe("Arrangement, as an agent sees it", () => {
       "Layout",
       "Selection",
       "Clips",
+      "Clipboard",
+      "Time",
       "Grid",
       "View",
       "Mute Drums",
@@ -232,6 +236,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Markers",
       "Meter",
       "Layout",
+      "Time",
       "Mute Drums",
     ];
     for (const example of arrangement.examples) {
@@ -1178,6 +1183,68 @@ describe.each([
     field.value = "Sub";
     await hit("Enter");
     expect(lanes().bass).toEqual(["Sub"]);
+  });
+
+  it("inserts and deletes time through every track with the keys, and copies and pastes clips", async () => {
+    await onMarker([
+      { action: "select", args: ["3.1.1", "5.1.1", "Keys"], ref: "Selection" },
+    ]);
+    const mod = { ctrlKey: true };
+    await hit("i", mod);
+    expect(entry("Time")).toMatchObject({
+      end: "11.1.1",
+      selected: "3.1.1 to 5.1.1",
+    });
+    expect(places()).toMatchObject({ Chorus: "7.1.1", Verse: "5.1.1" });
+    expect(lanes().drums).toEqual(["Beat", "Beat"]);
+    await hit("Delete", { ...mod, shiftKey: true });
+    expect(entry("Time")).toMatchObject({ end: "9.1.1" });
+    expect(places()).toMatchObject({ Chorus: "5.1.1", Verse: "3.1.1" });
+    await run([{ action: "selectClips", args: ["Groove"], ref: "Selection" }]);
+    await hit("c", mod);
+    expect(entry("Clipboard")).toMatchObject({
+      copied: { clips: 1, time: false, tracks: ["Bass"] },
+    });
+    await run([{ action: "place", args: ["1.1", "Keys"], ref: "Selection" }]);
+    await hit("v", mod);
+    // The copy lands on the keys, over the start of the chords.
+    expect(lanes().keys).toEqual(["Groove", "Chords"]);
+  });
+
+  it("holds the clipboard and the time commands in its menu, Paste off with nothing copied", async () => {
+    await onMarker([]);
+    await act(async () => {
+      document.querySelector('[data-track="keys"]')?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          cancelable: true,
+          clientX: 0,
+          clientY: 10,
+        })
+      );
+      await wait(80);
+    });
+    const item = (name: RegExp) => screen.getByRole("menuitem", { name });
+    expect((item(PASTE) as unknown as { disabled: boolean }).disabled).toBe(
+      true
+    );
+    const time = [
+      ...document.querySelectorAll<HTMLElement>('[aria-haspopup="menu"]'),
+    ].find((each) => each.textContent === "Time");
+    await act(async () => {
+      if (time) {
+        fireEvent.click(time);
+      }
+      await wait(80);
+    });
+    await act(async () => {
+      fireEvent.click(item(INSERT_SILENCE));
+      await wait(120);
+    });
+    // A bar at the insert marker, at the start: every bar after it a bar later.
+    expect(entry("Time")).toMatchObject({ end: "10.1.1" });
+    expect(places()).toMatchObject({ Intro: "2.1.1" });
   });
 
   it("opens a menu on the clip pressed, which does the same", async () => {

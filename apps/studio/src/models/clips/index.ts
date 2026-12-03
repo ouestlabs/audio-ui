@@ -56,6 +56,8 @@ export interface Clips {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   readonly agent: AgentFace;
+  /** Where its copies go, if it has one. */
+  readonly clipboard?: Clipboard;
   /** Draws clips in a colour, or `"none"`. */
   color: (
     color: unknown,
@@ -652,6 +654,7 @@ export function createClips(options: {
       component: "clips",
       read: () => ({ colors: [...CLIP_COLORS, "none"] }),
     },
+    clipboard,
     color,
     confirm: options.confirm,
     consolidate,
