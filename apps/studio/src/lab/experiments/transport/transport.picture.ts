@@ -87,6 +87,7 @@ const wear = {
   trackScrollbar: waveformParts["waveform-track-scrollbar"],
   trackSolo: waveformParts["waveform-track-solo"],
   spectrogram: waveformParts["waveform-spectrogram"],
+  take: waveformParts["waveform-take"],
   wave: waveformParts["waveform-wave"],
 };
 
@@ -95,7 +96,15 @@ const PADLOCK_ICON = `<svg aria-hidden="true" fill="none" stroke="currentColor" 
 /** What the picture says, and what it shows beside the samples. */
 type Heard = Pick<
   Sound,
-  "audition" | "copied" | "edits" | "guides" | "mark" | "scrub" | "settings"
+  | "audition"
+  | "copied"
+  | "editTrack"
+  | "edits"
+  | "guides"
+  | "mark"
+  | "recorder"
+  | "scrub"
+  | "settings"
 >;
 
 /** The shape of the sound as a Vue waveform, with a playhead the player moves, a press that seeks and edits said to `ask`. Returns how to show it edited, and how to take it away. */
@@ -106,7 +115,17 @@ export function mountPictureVue(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, copied, edits, guides, mark: marked, scrub, settings }: Heard,
+  {
+    audition,
+    copied,
+    editTrack,
+    edits,
+    guides,
+    mark: marked,
+    recorder,
+    scrub,
+    settings,
+  }: Heard,
   lined: boolean
 ) {
   const shown = shallowRef(first);
@@ -134,6 +153,10 @@ export function mountPictureVue(
   const unset = settings.subscribe(() => {
     set.value = settings.get();
   });
+  const take = shallowRef(recorder.get());
+  const untake = recorder.subscribe(() => {
+    take.value = recorder.get();
+  });
   const app = createApp(
     defineComponent(() => () => {
       const audio = shown.value;
@@ -151,7 +174,9 @@ export function mountPictureVue(
           guides: marks.value,
           markers: lined ? places.value : undefined,
           onMarkersChange: marked,
+          onTrackChange: editTrack,
           onTrackSettingsChange: settings.set,
+          recording: take.value,
           trackSettings: set.value,
           onEdit: (edit: WaveformEdit, details: { source: string }) =>
             ask(edit, details.source),
@@ -202,6 +227,7 @@ export function mountPictureVue(
                   h(VueWaveform.LevelLines, { class: wear.levelLines }),
                   h(VueWaveform.Wave, { class: wear.wave }),
                   h(VueWaveform.Spectrogram, { class: wear.spectrogram }),
+                  h(VueWaveform.Take, { class: wear.take }),
                   h(VueWaveform.Edges, { class: wear.edges }),
                   h(VueWaveform.Clipping, { class: wear.clipping }),
                   h(VueWaveform.Others, { class: wear.others }),
@@ -353,6 +379,7 @@ export function mountPictureVue(
       unmark();
       unplace();
       unset();
+      untake();
       app.unmount();
     },
     show: (next: Audio) => {
@@ -381,7 +408,17 @@ export function mountPictureElement(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, copied, edits, guides, mark: marked, scrub, settings }: Heard,
+  {
+    audition,
+    copied,
+    editTrack,
+    edits,
+    guides,
+    mark: marked,
+    recorder,
+    scrub,
+    settings,
+  }: Heard,
   lined: boolean
 ) {
   const control = tag("audio-ui-waveform-control", {
@@ -424,6 +461,7 @@ export function mountPictureElement(
     tag("audio-ui-waveform-level-lines", { class: wear.levelLines }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
     tag("audio-ui-waveform-spectrogram", { class: wear.spectrogram }),
+    tag("audio-ui-waveform-take", { class: wear.take }),
     tag("audio-ui-waveform-edges", { class: wear.edges }),
     tag("audio-ui-waveform-clipping", { class: wear.clipping }),
     tag("audio-ui-waveform-others", { class: wear.others }),
@@ -561,6 +599,13 @@ export function mountPictureElement(
     Object.assign(root, { trackSettings: settings.get() });
   setTracks();
   const unset = settings.subscribe(setTracks);
+  const setTake = () => Object.assign(root, { recording: recorder.get() });
+  const untake = recorder.subscribe(setTake);
+  root.addEventListener("trackchange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      editTrack(event.detail.value as string);
+    }
+  });
   root.addEventListener("tracksettingschange", (event: Event) => {
     if (event instanceof CustomEvent) {
       settings.set(event.detail.value as WaveformTracksSettings);
@@ -643,6 +688,7 @@ export function mountPictureElement(
       unmark();
       unplace();
       unset();
+      untake();
       root.remove();
     },
     show,

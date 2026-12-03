@@ -40,6 +40,9 @@ export const waveformParts = Object.freeze({
   // wave's place, which a web host keeps while the wave is hidden.
   "waveform-spectrogram":
     "pointer-events-none absolute inset-0 block size-full text-foreground",
+  // A take being recorded, over what it replaces.
+  "waveform-take":
+    "pointer-events-none absolute inset-0 block size-full text-destructive/80",
   "waveform-playhead":
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   // Its edges part the sound from the times, there or not a thumb to drag.
@@ -380,6 +383,10 @@ function Waveform({
           <WaveformPrimitive.Spectrogram
             className={waveformParts["waveform-spectrogram"]}
             data-slot="waveform-spectrogram"
+          />
+          <WaveformPrimitive.Take
+            className={waveformParts["waveform-take"]}
+            data-slot="waveform-take"
           />
           <WaveformPrimitive.Edges
             className={waveformParts["waveform-edges"]}

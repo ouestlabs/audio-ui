@@ -292,3 +292,20 @@ it("carries a stretch into another track over what is there, and into a new one 
     "c.insert(4, { at: 0 })"
   );
 });
+
+it("puts a take in over what was there, after silence when it starts past the end", () => {
+  const take = {
+    range: [2, 3],
+    silence: 0,
+    sound: "t",
+    track: null,
+    type: "record",
+    under: 0.5,
+  } as const;
+  expect(edited("a", [take], null)).toBe(
+    "a.insert(t, { at: 2 }).remove({ at: 3, d: 0.5 })"
+  );
+  expect(edited("a", [{ ...take, silence: 1, under: 0 }], null)).toBe(
+    "a.insert(1).insert(t, { at: 2 })"
+  );
+});

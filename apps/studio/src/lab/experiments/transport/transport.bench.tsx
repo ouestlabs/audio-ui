@@ -27,10 +27,7 @@ import {
   WaveformRegionHandle,
 } from "@/components/audio-ui/waveform/react/styled";
 import { Button } from "@/components/ui/button";
-import {
-  cuesBy,
-  type Edits,
-} from "@/lab/experiments/transport/transport.edits";
+import { cuesBy } from "@/lab/experiments/transport/transport.edits";
 import { GUIDED } from "@/lab/experiments/transport/transport.guides";
 import {
   frameSettings,
@@ -109,12 +106,32 @@ function Bar({
   );
 }
 
-/** Undo and redo of the edits made on the picture. */
-function EditButtons({ edits }: { edits: Edits }) {
+/** Undo and redo of the edits made on the picture, and a take recorded at the playhead. */
+function EditButtons({ sound }: { sound: Sound }) {
+  const { edits, recorder } = sound;
   const canUndo = useSyncExternalStore(edits.subscribe, edits.canUndo);
   const canRedo = useSyncExternalStore(edits.subscribe, edits.canRedo);
+  const recording = useSyncExternalStore(recorder.subscribe, recorder.get);
+  const [refused, setRefused] = useState(false);
+  const record = useCallback(() => {
+    setRefused(false);
+    sound.record().catch(() => setRefused(true));
+  }, [sound]);
   return (
-    <div className="flex gap-2">
+    <div className="flex items-center gap-2">
+      {refused ? (
+        <span className="text-muted-foreground text-xs" role="status">
+          No microphone
+        </span>
+      ) : null}
+      <Button
+        aria-pressed={recording !== null}
+        onClick={record}
+        size="sm"
+        variant={recording ? "destructive" : "outline"}
+      >
+        {recording ? "Stop" : "Record"}
+      </Button>
       <Button
         disabled={!canUndo}
         onClick={edits.undo}
@@ -182,8 +199,11 @@ function Picture({
     player,
     scrub,
     settings,
+    recorder,
+    editTrack,
   } = sound;
   const tracksSet = useSyncExternalStore(settings.subscribe, settings.get);
+  const recording = useSyncExternalStore(recorder.subscribe, recorder.get);
   const places = useSyncExternalStore(edits.subscribe, edits.markers);
   const hand = useSyncExternalStore(edits.subscribe, edits.cues);
   const audio = useMemo(() => withCues(engineAudio, hand), [engineAudio, hand]);
@@ -244,7 +264,17 @@ function Picture({
       loop,
       ask,
       turnNow.current,
-      { audition, copied, edits, guides, mark, scrub, settings },
+      {
+        audition,
+        copied,
+        editTrack,
+        edits,
+        guides,
+        mark,
+        recorder,
+        scrub,
+        settings,
+      },
       markers
     );
     made.look(lookNow.current);
@@ -263,6 +293,8 @@ function Picture({
     player,
     scrub,
     settings,
+    recorder,
+    editTrack,
   ]);
   useEffect(() => {
     mounted.current?.look(look);
@@ -307,11 +339,13 @@ function Picture({
         onMarkersChange={mark}
         onScrub={scrub}
         onSpectrogramLookChange={turnLook}
+        onTrackChange={editTrack}
         onTrackSettingsChange={settings.set}
         onValueChange={seek}
         onViewChange={turnView}
         onWaveLookChange={turnWave}
         pauses={audio.pauses}
+        recording={recording}
         ruler
         selectable
         source={source}
@@ -479,7 +513,7 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
     <div className="flex h-full w-full flex-col" onKeyDown={undoKey}>
       <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-6 border-b bg-background px-3 py-2">
         {sound ? <Bar framework={framework} loop={loop} sound={sound} /> : null}
-        {sound ? <EditButtons edits={sound.edits} /> : null}
+        {sound ? <EditButtons sound={sound} /> : null}
       </div>
       <div
         className="relative min-h-0 flex-1"

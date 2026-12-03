@@ -180,6 +180,12 @@ import {
   attachSpectrogramGl,
   type SpectrogramPainter,
 } from "./paint-spectrogram";
+import {
+  attachTake,
+  takeOf,
+  type WaveformRecording,
+  type WaveformTake,
+} from "./paint-take";
 import { formatTime, frameTicks, type RulerTick, rulerTicks } from "./ruler";
 import { heldList, isCaret, joined, sameStretch } from "./selections";
 import type { Source } from "./source";
@@ -439,6 +445,7 @@ export {
   type WaveformMarkerChange,
 } from "./markers";
 export type { WaveformChannels } from "./paint-gl";
+export type { WaveformRecording, WaveformTake } from "./paint-take";
 export { formatTime } from "./ruler";
 export type {
   WaveformTrackSettings,
@@ -682,6 +689,8 @@ export interface WaveformPrimitiveOptions {
   pauses?: readonly Stretch[];
   /** The stretch of the audio shown, `[start, end]` in `duration` units. */
   range?: WaveformWindow;
+  /** A take the app is recording: drawn over what it replaces as it comes, the window following it. Nothing is pressed or edited meanwhile. */
+  recording?: WaveformRecording | null;
   /** Whether a press puts the caret and a drag selects, as in an audio editor, in place of a drag scrubbing. @default false */
   selectable?: boolean;
   /** The selected stretch, or `null` for none: the active one among several. */
@@ -831,6 +840,7 @@ export interface WaveformState extends MarkersState {
   pull: SelectionPull | null;
   /** The stretch of the audio shown, as held: `null` shows all of it. Read it with `shownOf`. */
   range: WaveformWindow | null;
+  recording: WaveformRecording | null;
   /** The stretch each region holds, by its name: what an agent reads. */
   regions: Record<string, WaveformRegionValue>;
   /** Counts the changes a region made, so the parts read them again. */
@@ -842,11 +852,15 @@ export interface WaveformState extends MarkersState {
   selection: Stretch | null;
   /** Every range and caret, the active one last; empty for a caret alone. */
   selections: readonly Stretch[];
+  /** How long the sound is, as its samples are: `duration` is longer while a take goes past its end. */
+  soundDuration: number;
   /** The live position the waveform follows, when it has one. */
   source: PositionSource | undefined;
   /** How a spectrogram is drawn. */
   spectrogramLook: WaveformSpectrogramLook;
   step: number;
+  /** Where a take being recorded is, as an agent reads it. */
+  take: WaveformTake | null;
   /** How far a time reaches for a cue, in `duration` units: a few pixels of the window as it was last pressed. */
   tolerance: number;
   /** The name of the track edited; `null` with none. */
@@ -1256,6 +1270,7 @@ type Slot<Props, Public = WaveformPublicState> = SlotDefinition<
 /** The waveform's slots, by name, with the props and the public state of each. */
 export type WaveformSlots = {
   spectrogram: Slot<PartProps>;
+  take: Slot<PartProps>;
   wave: Slot<PartProps>;
   control: Slot<PartProps>;
   cues: Slot<PartProps>;
@@ -1502,11 +1517,11 @@ function heardOf(state: WaveformState, row = editedOf(state)) {
 }
 
 /** Where the sound of a row ends: a track may be shorter than another. */
-function endOf({ channels = [], duration }: WaveformState, row: number) {
+function endOf({ channels = [], soundDuration }: WaveformState, row: number) {
   const longest = Math.max(0, ...channels.map(({ length }) => length));
   return longest && channels[row]
-    ? (duration * channels[row].length) / longest
-    : duration;
+    ? (soundDuration * channels[row].length) / longest
+    : soundDuration;
 }
 
 /** The cues of a row that can be moved. */
@@ -1807,9 +1822,49 @@ const clipKnown = (
   sameClip(clip, state.clipped.clip) &&
   state.clipped.of === sampledIn(state, track);
 
+/** The row a take goes into: its track's, or every channel's with none. */
+function takeRow(state: WaveformState) {
+  if (!state.tracks.length) {
+    return null;
+  }
+  const name = state.take?.track ?? state.track;
+  return Math.max(0, state.trackNames.indexOf(name ?? ""));
+}
+
+/** The rows a take is drawn in, as `[channel, y, height]`: its track's, by its first channel, or each channel's. */
+function takeRows(state: WaveformState, height: number) {
+  const rows = rowsOf(state, height);
+  const row = takeRow(state);
+  if (row === null) {
+    return rows.map(([y, tall], index) => [index, y, tall] as const);
+  }
+  const at = rows[row];
+  return at ? [[0, at[0], at[1]] as const] : [];
+}
+
+/** What a take replaces, left out while it is recorded. */
+function takeDraft(state: WaveformState) {
+  const { duration, take } = state;
+  if (!take) {
+    return null;
+  }
+  return {
+    boxes: null,
+    pieces: [
+      { from: [0, take.at] as const, gain: 1, to: 0 },
+      { from: [take.at, take.end] as const, gain: 0, to: take.at },
+      { from: [take.end, duration] as const, gain: 1, to: take.end },
+    ].filter(({ from }) => from[1] > from[0]),
+    row: takeRow(state),
+  };
+}
+
 /** An edit drawn before the engine made it, in the row it is in. */
 function draftOf(state: WaveformState) {
   const { duration, edit, trackNames } = state;
+  if (!edit) {
+    return takeDraft(state);
+  }
   return edit
     ? {
         // What a box is rebuilt as is the engine's to say.
@@ -1854,15 +1909,41 @@ const rowSamples = ({
     : (channels ?? []).map((channel) => [channel]);
 
 /** The state an options object asks for, with the defaults of the waveform. */
+/** What `make` gives for an object, made once for it: a sync that gives the same options again changes nothing. */
+function keptBy<K extends object, V>(make: (key: K) => V) {
+  const kept = new WeakMap<K, V>();
+  return (key: K) => {
+    if (!kept.has(key)) {
+      kept.set(key, make(key));
+    }
+    return kept.get(key) as V;
+  };
+}
+
+const NO_NAMES: readonly string[] = [];
+const NO_TRACKS: readonly WaveformTrack[] = [];
+const namesOf = keptBy((tracks: readonly WaveformTrack[]) =>
+  tracks.map(({ name }) => name)
+);
+const keptWaveLook = keptBy(waveLookOf);
+const keptFrameLook = keptBy(frameLookOf);
+const keptSpectrogramLook = keptBy(lookOf);
+
 function stateOf(options: WaveformPrimitiveOptions) {
-  const duration = options.duration ?? 1;
+  const sound = options.duration ?? 1;
+  const recording = options.recording ?? null;
+  const take = takeOf(recording);
+  const duration = Math.max(sound, take?.end ?? 0);
   const rows = rowSamples(options);
   const longest = Math.max(1, ...rows.flat().map(({ length }) => length));
   return {
+    recording,
+    soundDuration: sound,
+    take,
     channels: options.tracks?.length
       ? options.tracks.map(({ channels }) => mixed(channels))
       : options.channels,
-    clipping: clippingIn(rows, longest / Math.max(duration, 1e-9)),
+    clipping: clippingIn(rows, longest / Math.max(sound, 1e-9)),
     cues: options.cues ?? [],
     pauses: options.pauses ?? [],
     selectable: options.selectable ?? false,
@@ -1875,8 +1956,8 @@ function stateOf(options: WaveformPrimitiveOptions) {
     name: options.name,
     source: options.source,
     step: options.step ?? duration / 100,
-    trackNames: options.tracks?.map(({ name }) => name) ?? [],
-    tracks: options.tracks ?? [],
+    trackNames: options.tracks ? namesOf(options.tracks) : NO_NAMES,
+    tracks: options.tracks ?? NO_TRACKS,
     zoomable: options.zoomable ?? false,
   };
 }
@@ -3226,7 +3307,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const gestures = createGestures<SeekGesture>(context);
     const hover = createStore<number | null>(null);
     const position = createStore(shareOf(state(), positionOf(state())));
-    const inert = () => state().disabled || state().loading;
+    const inert = () =>
+      state().disabled || state().loading || state().recording !== null;
     const lockedNow = (name: string | null) =>
       name !== null && Boolean(state().trackSettings[name]?.locked);
 
@@ -3289,6 +3371,23 @@ export const waveform: WaveformPrimitive = definePrimitive({
         event
       );
     };
+    // A take being recorded is followed, its head a tenth short of the window's end.
+    let followed: number | null = null;
+    context.onDestroy(
+      context.store.subscribe(() => {
+        const end = state().take?.end ?? null;
+        if (end === null || end === followed) {
+          followed = end;
+          return;
+        }
+        followed = end;
+        const [from, to] = shownOf(state());
+        const span = to - from;
+        if (end > from + span * 0.9 || end < from) {
+          scrollTo(end - span * 0.9, "recording");
+        }
+      })
+    );
     // ---- the levels shown, or the frequencies in a spectrogram
 
     /** Whether the vertical axis is the frequencies. */
@@ -7805,6 +7904,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "selection",
     "selections",
     "across",
+    "take",
     "regions",
     "aim",
     "edit",
@@ -7864,6 +7964,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     step: "number",
     track: "string",
     tracks: "value",
+    recording: "value",
     value: "number",
     band: "value",
     boxes: "value",
@@ -8427,19 +8528,24 @@ export const waveform: WaveformPrimitive = definePrimitive({
             el,
             part.store,
             () => {
-              const { channels, duration, tracks } = part.store.get();
+              const { channels, soundDuration, tracks } = part.store.get();
               // By sample, not by list: the rows of the tracks are listed again at each render.
               const { view } = part.store.get();
-              return [duration, tracks.length > 0, view, ...(channels ?? [])];
+              return [
+                soundDuration,
+                tracks.length > 0,
+                view,
+                ...(channels ?? []),
+              ];
             },
             () => {
-              const { channels, duration, tracks } = part.store.get();
+              const { channels, soundDuration, tracks } = part.store.get();
               painter =
                 channels && part.store.get().view === "wave"
                   ? attachWaveformGl(el as HTMLCanvasElement, {
                       channels,
                       draft: draftOf(part.store.get()),
-                      duration,
+                      duration: soundDuration,
                       ...(tracks.length
                         ? {
                             color: (row: number) => {
@@ -8466,6 +8572,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               ...shownOf(now),
               ...now.levels,
               now.edit,
+              now.take,
               now.trackSettings,
               now.trackScroll,
             ] as const;
@@ -8496,6 +8603,55 @@ export const waveform: WaveformPrimitive = definePrimitive({
         },
         state: (state: WaveformState) => publicState(state),
       }),
+      // A take being recorded, drawn as it comes over what it replaces.
+      take: slot<PartProps, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          hidden: state.take ? undefined : "",
+          style: css({
+            height: "100%",
+            inset: "0",
+            "pointer-events": "none",
+            position: "absolute",
+            width: "100%",
+          }),
+        }),
+        bind: (el, part) => {
+          const painter = attachTake(el as HTMLCanvasElement, () => {
+            const now = part.store.get();
+            return {
+              levels: now.levels,
+              range: shownOf(now),
+              recording: now.recording,
+              rows: (height: number) => takeRows(now, height),
+            };
+          });
+          const keyOf = () => {
+            const now = part.store.get();
+            return [
+              now.recording,
+              ...shownOf(now),
+              ...now.levels,
+              now.trackScroll,
+            ];
+          };
+          let drawn = keyOf();
+          const stop = part.store.subscribe(() => {
+            const next = keyOf();
+            if (next.some((each, index) => each !== drawn[index])) {
+              drawn = next;
+              painter.draw();
+            }
+          });
+          painter.draw();
+          return () => {
+            stop();
+            painter.destroy();
+          };
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
       // The sound's frequencies over time, drawn by gl-spectrogram from its samples.
       spectrogram: slot<PartProps, WaveformPublicState>({
         attrs: (state: WaveformState) => ({
@@ -8510,11 +8666,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
             el,
             part.store,
             () => {
-              const { channels, duration, tracks } = part.store.get();
+              const { channels, soundDuration, tracks } = part.store.get();
               // By sample, not by list: the rows of the tracks are listed again at each render.
               const { frequencyScale, view } = part.store.get();
               return [
-                duration,
+                soundDuration,
                 tracks.length > 0,
                 view,
                 frequencyScale,
@@ -8523,13 +8679,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
             },
             () => {
               const now = part.store.get();
-              const { channels, duration, tracks } = now;
+              const { channels, soundDuration, tracks } = now;
               painter =
                 channels && now.view === "spectrogram"
                   ? attachSpectrogramGl(el as HTMLCanvasElement, {
                       channels,
                       draft: draftOf(now),
-                      duration,
+                      duration: soundDuration,
                       frequencies: now.frequencies,
                       ...(tracks.length
                         ? {
@@ -8567,6 +8723,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               ...shownOf(now),
               ...now.frequencies,
               now.edit,
+              now.take,
               now.trackSettings,
               now.trackScroll,
             ] as const;
@@ -9591,16 +9748,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
       : { frequencyScale: options.frequencyScale }),
     ...(options.waveLook === undefined
       ? {}
-      : { waveLook: waveLookOf(options.waveLook) }),
+      : { waveLook: keptWaveLook(options.waveLook) }),
     ...(options.frameLook === undefined
       ? {}
-      : { frameLook: frameLookOf(options.frameLook) }),
+      : { frameLook: keptFrameLook(options.frameLook) }),
     ...(options.clip === undefined ? {} : { clip: options.clip }),
     ...(options.markers === undefined ? {} : { markers: options.markers }),
     ...(options.guides === undefined ? {} : { guides: options.guides }),
     ...(options.spectrogramLook === undefined
       ? {}
-      : { spectrogramLook: lookOf(options.spectrogramLook) }),
+      : { spectrogramLook: keptSpectrogramLook(options.spectrogramLook) }),
     ...(options.view === undefined ? {} : { view: options.view }),
     ...(options.band === undefined ? {} : { band: options.band }),
     ...(options.levels === undefined

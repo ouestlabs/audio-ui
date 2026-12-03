@@ -347,7 +347,7 @@ export const parts = createParts(waveform, {
       selection: jsonAttribute,
       selections: jsonAttribute,
     },
-    properties: ["channels", "source", "tracks"],
+    properties: ["channels", "recording", "source", "tracks"],
     state: {
       value: {
         get: (api) => api.value(),
@@ -426,6 +426,11 @@ export const parts = createParts(waveform, {
   spectrogram: {
     display: "block",
     tag: "audio-ui-waveform-spectrogram",
+    target: ownCanvas,
+  },
+  take: {
+    display: "block",
+    tag: "audio-ui-waveform-take",
     target: ownCanvas,
   },
   wave: {

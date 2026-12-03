@@ -112,6 +112,11 @@ tested without a browser.
   - `onEdit` says `{ type: "move", to, copy, over }` with its `range` and its `track`: `to` is where its start is once it is moved. An agent has `move(to, { copy, over })`.
   - Into another track (done): carried down or up into another's row, not a locked one, it goes there over what is there, and below the last row into a new one. The `selection` part is drawn where it lands, with `data-into`. `onEdit` says `into`, the track's name or `null` for a new one, with `over`; where it was is silence, unless Alt makes it a copy. Once asked, that track is edited, with what was carried selected in it; a new one is the app's to make. Not with a selection through several tracks, which moves in each.
     - An agent has `move(to, { copy, into })`.
+- Recording drawn as it comes (done): the app records, and gives the take as it grows, `recording`, `{ at, channels, length, rate, track }`: where it goes in, its samples so far (those past `length` have not come), how many a unit holds, and its track, the edited one's when left out.
+  - The `take` part, a canvas, draws it over what it replaces, which is left out of the wave and the spectrogram as an edit being made is; in its track's row by its first channel, or each channel in its own. `duration` is as long as the take while it runs past the end of the sound, the samples drawn at the length they have (`soundDuration`), and the window follows it, its head a tenth short of the window's end.
+  - Nothing is pressed or edited while it goes. An agent reads `take`, `{ at, end, track }`.
+  - Stopped, the app makes it an edit, `{ type: "record" }` over its range: what was there goes, and the sound is longer where it runs past its end. The studio records from the microphone in a worklet, plays the other tracks meanwhile, and puts the take in as a WAV.
+  - Not yet: takes of one stretch to choose between (audio.js's places), a punch-in that stops at the selection's end, a take into a new track.
 - The gain line (done), with `editable` and `gainLine`, the points the samples were made with, `[time, decibels]` in order: `[]` is a line at 0 dB to begin, and left out there is none. With `tracks`, each has its own.
   - It runs over each channel, or the track edited: -36 dB at the middle of the row, +12 at its edge, mirrored fainter in the other half. It is straight between its points and flat past the ends, whatever levels are shown.
   - A press on it puts a point where the line is, so nothing changes, and a drag goes on with it; on a point it drags it, in either half. It comes before the selection's own drag, and leaves the caret and the selection; Shift and Alt pressed do what they do elsewhere. A double-click takes a point off.
@@ -218,7 +223,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

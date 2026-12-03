@@ -61,12 +61,17 @@ function carriedIn(
       ? ""
       : `.remove({ at: ${at}, d: ${length} }).insert(${length}, { at: ${at} })`;
   }
-  const to = time(edit.to);
+  return overOfTake(edit, edit.to);
+}
+
+/** A sound put in at `to` over what is there: silence first to reach it, and as much as it goes over taken out after it. */
+function overOfTake(edit: MadeEdit, to: number) {
+  const length = edit.range[1] - edit.range[0];
   const padded = edit.silence ? `.insert(${time(edit.silence)})` : "";
   const over = edit.under
-    ? `.remove({ at: ${time(edit.to + length)}, d: ${time(edit.under)} })`
+    ? `.remove({ at: ${time(to + length)}, d: ${time(edit.under)} })`
     : "";
-  return `${padded}.insert(${edit.sound}, { at: ${to} })${over}`;
+  return `${padded}.insert(${edit.sound}, { at: ${time(to)} })${over}`;
 }
 
 /** The sounds of the mix by name, with the script of each: those given, then those a stretch carried under the last made. */
@@ -166,6 +171,9 @@ function callOf(edit: MadeEdit) {
   if (edit.type === "cue") {
     return "";
   }
+  if (edit.type === "record") {
+    return overOfTake(edit, edit.range[0]);
+  }
   if (edit.type === "warp") {
     return warpOf(edit);
   }
@@ -217,6 +225,7 @@ const MOVES: ReadonlySet<WaveformEdit["type"]> = new Set([
   "length",
   "move",
   "paste",
+  "record",
   "remove",
 ]);
 

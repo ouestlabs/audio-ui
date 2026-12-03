@@ -92,6 +92,7 @@ const parts = quietInputs(
     "track-scrollbar": "div",
     "track-solo": "button",
     spectrogram: "canvas",
+    take: "canvas",
     wave: "canvas",
   })
 );
@@ -434,6 +435,7 @@ export const Waveform = {
   Selection: parts.Selection,
   SelectionHandle,
   Spectrogram: parts.Spectrogram,
+  Take: parts.Take,
   Wave: parts.Wave,
   Control,
   Hover: parts.Hover,

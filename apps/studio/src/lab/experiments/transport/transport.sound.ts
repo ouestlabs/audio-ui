@@ -24,6 +24,12 @@ import {
   type Guides,
 } from "@/lab/experiments/transport/transport.guides";
 import {
+  createRecorder,
+  type Recorder,
+  type Take,
+  wavOf,
+} from "@/lab/experiments/transport/transport.record";
+import {
   createScrub,
   type ScrubMethod,
 } from "@/lab/experiments/transport/transport.scrub";
@@ -198,6 +204,8 @@ export interface Sound {
   edit: (edits: readonly MadeEdit[]) => Promise<Audio | null>;
   /** The edits asked of it, which `edit` makes. */
   edits: Edits;
+  /** The track the waveform edits, which a take goes into. */
+  editTrack: (name: string) => void;
   /** The marks over the sound. */
   guides: Guides;
   /** Takes other markers: those an edit took along are its own already. */
@@ -209,6 +217,10 @@ export interface Sound {
   player: Player;
   /** The sound's samples, once the engine has made it: what the waveform draws. */
   ready: Promise<Audio | null>;
+  /** Records a take from the microphone at the playhead, into the track edited, the others playing; again, stops it and makes it an edit. */
+  record: () => Promise<void>;
+  /** The take being recorded, for the waveform to draw. */
+  recorder: Recorder;
   remove: () => void;
   /** Plays the moment at `time` for as long as it is held, until `null`: of the track named alone, its band alone. What played waits, and goes on after. */
   scrub: (time: number | null, heard: ScrubDetails) => void;
@@ -253,6 +265,9 @@ export async function createSound(
       mark,
       player: createSilentPlayer(8),
       ready: Promise.resolve(null),
+      record: () => Promise.resolve(),
+      editTrack: () => undefined,
+      recorder: createRecorder(),
       remove: () => undefined,
       scrub: () => undefined,
       scrubBy: () => undefined,
@@ -373,6 +388,40 @@ export async function createSound(
       under: made ? 0 : Math.max(0, Math.min(length, endOf(name) - next.to)),
     };
   };
+  const recorder = createRecorder();
+  /** A take stopped, as an edit: over what was there, and past the end of a shorter track or sound. */
+  const recorded = ({ at, channels, rate, track }: Take) => {
+    const length = (channels[0]?.length ?? 0) / rate;
+    const end = track === null ? (now?.duration ?? 0) : endOf(track);
+    const url = URL.createObjectURL(wavOf(channels, rate));
+    edits.add(
+      {
+        range: [at, at + length],
+        silence: Math.max(0, at - end),
+        sound: `audio('${url}')`,
+        track,
+        type: "record",
+        under: Math.max(0, Math.min(length, end - at)),
+      },
+      now?.duration
+    );
+  };
+  let editedTrack: string | null = null;
+  const record = async () => {
+    const track = several
+      ? (editedTrack ?? Object.keys(TRACKS)[0] ?? null)
+      : null;
+    if (recorder.get()) {
+      player.pause();
+      const take = recorder.stop();
+      if (take) {
+        recorded(take);
+      }
+      return;
+    }
+    await recorder.start(player.time, track);
+    player.play();
+  };
   /** What was copied, as a script. */
   let clip = "";
   const audition = (next: WaveformAudition | null) => {
@@ -415,6 +464,11 @@ export async function createSound(
     mark,
     player,
     ready: edit(asked),
+    record,
+    recorder,
+    editTrack: (name) => {
+      editedTrack = name;
+    },
     remove: () => {
       voice.remove();
       audition(null);

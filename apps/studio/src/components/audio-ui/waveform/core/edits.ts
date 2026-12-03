@@ -121,6 +121,8 @@ export type WaveformEdit = {
   | { on: boolean; time: number; type: "cue" }
   /** Each box is rebuilt from what is around it. */
   | { boxes: readonly WaveformBox[]; type: "repair" }
+  /** A take recorded over the range: what was there goes, and the sound is longer where it runs past its end. The app has its samples. */
+  | { type: "record" }
 );
 
 /** Every stretch a level or a fade is over, in order. */
@@ -550,7 +552,7 @@ export function piecesOf(
       to: from,
     }));
   }
-  if (isBandEdit(edit) || edit.type === "cue") {
+  if (isBandEdit(edit) || edit.type === "cue" || edit.type === "record") {
     return [{ from: [0, duration], gain: 1, to: 0 }];
   }
   const [start, end] = edit.range;
@@ -715,6 +717,9 @@ function describeOne(edit: WaveformEdit, seconds: (length: number) => string) {
   }
   if (edit.type === "cue") {
     return `Cue ${edit.on ? "added" : "removed"} at ${seconds(edit.time)}`;
+  }
+  if (edit.type === "record") {
+    return `Recorded ${seconds(edit.range[1] - edit.range[0])}`;
   }
   if (edit.type === "gain-line") {
     const { length: count } = edit.points;
