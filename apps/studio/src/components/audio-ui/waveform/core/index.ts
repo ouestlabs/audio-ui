@@ -60,6 +60,7 @@ import {
   GAIN_SPAN,
   GAIN_STEP,
   gainOf,
+  intoOther,
   LEAST_GAIN,
   landedMove,
   MOST_GAIN,
@@ -754,6 +755,8 @@ interface SelectionPull extends Pull {
 }
 
 export interface WaveformState extends MarkersState {
+  /** The tracks what is selected runs through, more than one, in order; `null` for the edited one's alone. */
+  across: readonly string[] | null;
   /** What is aimed at with `mod` held, or by an agent; `null` otherwise. */
   aim: WaveformAim | null;
   /** The band selected with the selection's time range, in Hz; `null` for none. */
@@ -1024,7 +1027,13 @@ export interface WaveformApi {
   /** The markers' gestures and keys. */
   markerKit: ReturnType<typeof createMarkers<WaveformState>>;
   /** Asks the engine to move what is selected, its start at a time of the sound once it is moved: put in there, the rest closing up and making room, or `over` what is there, with silence where it was. With `copy`, it stays where it was too. */
-  move: (to: number, way?: Partial<WaveformMoveWay>) => boolean;
+  move: (
+    to: number,
+    way?: Partial<WaveformMoveWay> & {
+      /** Into this track, over what is there, or a new one under the last with `null`. */
+      into?: string | null;
+    }
+  ) => boolean;
   /** Asks the engine to move a cue to a time: what sounds there goes with it, and the sound between it and the cues either side stretches. `aim` gives the cues. */
   moveCue: (from: number, to: number) => boolean;
   /** Asks the engine to put in what was copied: at `time`, or at every caret and at the start of every range. */
@@ -1088,6 +1097,8 @@ export interface WaveformApi {
   scrollTracks: (to: number) => boolean;
   /** Selects a stretch, or clears the selection with `null`. */
   select: (range: Stretch | null, reason?: string, event?: Event) => boolean;
+  /** Has what is selected run through these tracks, the edited one among them, so an edit is made in each; `null` for the edited one's alone. */
+  selectAcross: (names: readonly string[] | null) => boolean;
   /** Selects a box of a spectrogram: a time range, `[start, end]`, and a band of frequencies, `[low, high]` in Hz. */
   selectBox: (range: Stretch, band: WaveformBand) => boolean;
   /** Selects the fragment around a time: between the cues either side. */
@@ -1566,6 +1577,55 @@ function inTrack(state: WaveformState, row: number) {
   return { bottom, top };
 }
 
+/** The edits a selection through several tracks makes in each. */
+const ACROSS: ReadonlySet<WaveformEdit["type"]> = new Set([
+  "crop",
+  "crossfade",
+  "fade",
+  "gain",
+  "length",
+  "move",
+  "remove",
+]);
+
+/** The tracks an edit is made in, as rows, when they are more than its own; `undefined` for its own alone. */
+function acrossRows(state: WaveformState, edit: WaveformEdit) {
+  const names =
+    edit.across ??
+    (ACROSS.has(edit.type) && !intoOther(edit) ? state.across : null);
+  return names?.map((name) => state.trackNames.indexOf(name));
+}
+
+/** Where the selection is drawn: the edited track's row, every row it runs through, or the one a move carries it to. */
+function selectedRows(state: WaveformState) {
+  const { across, edit, editing, trackNames, tracks } = state;
+  if (!tracks.length) {
+    return {};
+  }
+  const layout = layoutOf(state);
+  if (editing === "move" && edit?.type === "move" && edit.into !== undefined) {
+    if (edit.into === null) {
+      const { foot } = trackPlace(tracks.length - 1, layout);
+      return {
+        bottom: "auto",
+        height: `${LEAST_SHARE}px`,
+        top: `calc(${foot} + ${ROW_GAP + TRACK_HEAD}px)`,
+      };
+    }
+    return inTrack(state, trackNames.indexOf(edit.into));
+  }
+  const rows = (across ?? [])
+    .map((name) => trackNames.indexOf(name))
+    .filter((row) => row >= 0);
+  if (rows.length < 2) {
+    return inTrack(state, editedOf(state));
+  }
+  return {
+    bottom: trackPlace(Math.max(...rows), layout).bottom,
+    top: trackPlace(Math.min(...rows), layout).top,
+  };
+}
+
 const cueNear = (state: WaveformState) => (time: number) =>
   nearestCue(time, heardOf(state).cues, state.tolerance) ?? time;
 
@@ -1767,6 +1827,7 @@ function draftOf(state: WaveformState) {
           edit.type === "paste" && clipKnown(state, edit)
         ),
         row: edit.track === null ? null : trackNames.indexOf(edit.track),
+        rows: acrossRows(state, edit),
       }
     : null;
 }
@@ -3103,6 +3164,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "crossfade",
       "gain",
       "move",
+      "selectAcross",
       "setGainLine",
       "putGainPoint",
       "removeGainPoint",
@@ -3432,9 +3494,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
           markerKit.reshape(before, next.selection, reason, event);
         }
       }
-      // A caret holds no band.
+      // A caret holds no band, and is in the edited track alone.
       if (!next.selection) {
         setBandTo(null, reason, event);
+        setAcross(null);
       }
       tellBoxes(reason, event);
       return became;
@@ -3819,10 +3882,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
     /** Where the pointer last was. */
     let lastPoint: { clientX: number; clientY: number } | null = null;
     /** Hears a key pressed and let go while the pointer is still, and turns a selection's drag fine or back from where it is. */
+    /** Keeps where the pointer is: a range being drawn runs through the tracks it reaches. */
+    const notePoint = ({ clientX, clientY }: PointerEvent) => {
+      lastPoint = { clientX, clientY };
+      if (drawnFrom && dragging) {
+        spanAcross(clientY);
+      }
+    };
     const heed = (event: KeyboardEvent | PointerEvent) => {
       const was = mod;
       if ("clientX" in event) {
-        lastPoint = { clientX: event.clientX, clientY: event.clientY };
+        notePoint(event);
       }
       const { press } = state();
       readKeys(event);
@@ -4643,7 +4713,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
       let moved = false;
       const carry = (keys: KeyboardEvent | PointerEvent) => {
         const { duration, tolerance } = state();
-        const way = { copy: keys.altKey, over: modHeld(keys) };
+        const into = carriedInto(
+          "clientY" in keys ? keys.clientY : lastPoint?.clientY
+        );
+        // Into another track, it goes over what is there.
+        const way = {
+          copy: keys.altKey,
+          over: into !== undefined || modHeld(keys),
+        };
         const { cue, to } = landedMove(held, held[0] + at - pressed, way, {
           cues: heardOf(state()).cues,
           duration,
@@ -4651,7 +4728,22 @@ export const waveform: WaveformPrimitive = definePrimitive({
         });
         heldAt = to;
         set({ moving: way });
-        draftEdit("move", to);
+        if (into === undefined) {
+          draftEdit("move", to);
+        } else {
+          draftedOn = held;
+          set({
+            edit: {
+              ...way,
+              into,
+              range: held,
+              to,
+              track: trackNow(),
+              type: "move",
+            },
+            editing: "move",
+          });
+        }
         light(cue);
         look();
       };
@@ -4677,7 +4769,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
           }
         },
         onMove: (move) => {
-          if (!moved && Math.abs(move.clientX - event.clientX) < slop) {
+          // With tracks, up or down carries it too: into another.
+          const across = state().tracks.length
+            ? move.clientY - event.clientY
+            : 0;
+          if (
+            !moved &&
+            Math.hypot(move.clientX - event.clientX, across) < slop
+          ) {
             return;
           }
           if (!moved) {
@@ -4915,6 +5014,62 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
       }
     };
+    /** The same edit in every track what is selected runs through but the locked ones, when they are more than one. */
+    const acrossOf = (edit: WaveformEdit): WaveformEdit => {
+      const names = state().across?.filter((name) => !lockedNow(name));
+      return names &&
+        names.length > 1 &&
+        edit.track !== null &&
+        names.includes(edit.track) &&
+        ACROSS.has(edit.type) &&
+        !intoOther(edit) &&
+        selectionOf(state())
+        ? { ...edit, across: names }
+        : edit;
+    };
+    /** What went to another track is selected there, and that one edited; a new one is the app's to make. */
+    const landInto = (edit: WaveformEdit, reason: string, event?: Event) => {
+      if (edit.type !== "move" || typeof edit.into !== "string") {
+        select(null, reason, event);
+        return;
+      }
+      const length = edit.range[1] - edit.range[0];
+      setTrack(edit.into, reason === "imperative" ? "edit" : reason, event);
+      land([[edit.to, edit.to + length]], reason, event);
+    };
+    /** Asks for a stretch to go to another track, or a new one with `null`, over what is there. */
+    const moveInto = (
+      range: Stretch,
+      to: number,
+      copy: boolean,
+      into: string | null
+    ) => {
+      const { duration, trackNames } = state();
+      const track = trackNow();
+      if (into !== null && !trackNames.includes(into)) {
+        throw new Error(
+          `No track "${into}". Tracks: ${trackNames.join(", ") || "none"}.`
+        );
+      }
+      if (into === track) {
+        throw new Error(
+          "A move into a track is into another: leave into out to move in this one."
+        );
+      }
+      if (into !== null && lockedNow(into)) {
+        throw new Error(`${into} is locked: updateTrack unlocks it.`);
+      }
+      const edit: WaveformEdit = {
+        copy,
+        into,
+        over: true,
+        range,
+        to: clamp(to, 0, duration),
+        track,
+        type: "move",
+      };
+      return !inert() && askEdit(edit, "imperative");
+    };
     /** The markers go with the sound an edit moves. */
     const carryMarkers = (edit: WaveformEdit, event?: Event) => {
       const { duration, markers } = state();
@@ -4924,7 +5079,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
     };
     /** Says an edit to the engine, and draws it until its samples come. */
-    const askEdit = (edit: WaveformEdit, reason: string, event?: Event) => {
+    const askEdit = (wanted: WaveformEdit, reason: string, event?: Event) => {
+      const edit = acrossOf(wanted);
       if (lockedNow(edit.track)) {
         dropEdit();
         if (reason === "imperative") {
@@ -4949,7 +5105,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
       announce(editText(edit));
       carryMarkers(edit, event);
       const after = held && selectedAfter(held, edit);
-      if (edit.type === "paste") {
+      if (intoOther(edit)) {
+        landInto(edit, reason, event);
+      } else if (edit.type === "paste") {
         land(pastedIn(edit), reason, event);
       } else if (after && !sameStretch(after, held)) {
         // Where it went, or back by what was taken before it: it is the same sound.
@@ -6054,6 +6212,58 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
     });
 
+    const setAcross = (names: readonly string[] | null) => {
+      if (String(names) !== String(state().across)) {
+        set({ across: names });
+        look();
+      }
+    };
+    /** The row of the tracks at `clientY`, and the rows. */
+    const rowAtY = (clientY: number) => {
+      const control = context.element("control");
+      if (!control) {
+        return null;
+      }
+      const { height, top } = control.getBoundingClientRect();
+      const rows = rowsOf(state(), height);
+      const y = clientY - top;
+      const last = rows.at(-1);
+      return {
+        below: last !== undefined && y > last[0] + last[1] + ROW_GAP,
+        row: trackAt(y, rows),
+      };
+    };
+    /** A range drawn from the edited track's row into another's runs through the tracks between, the locked ones left out; back in its own, it is its alone. */
+    const spanAcross = (clientY: number) => {
+      const { trackNames, tracks } = state();
+      const at = tracks.length > 1 && selectionOf(state()) && rowAtY(clientY);
+      if (!at) {
+        return;
+      }
+      const edited = editedOf(state());
+      const names = trackNames
+        .slice(Math.min(at.row, edited), Math.max(at.row, edited) + 1)
+        .filter((name) => !lockedNow(name));
+      setAcross(names.length > 1 ? names : null);
+    };
+    /** The track a stretch carried to `clientY` goes to: another's row, not locked, or under the last for a new one (`null`); `undefined` in its own. */
+    const carriedInto = (clientY: number | undefined) => {
+      const { across, trackNames, tracks } = state();
+      const at =
+        clientY !== undefined && tracks.length && !across && rowAtY(clientY);
+      if (!at) {
+        return;
+      }
+      if (at.below) {
+        return null;
+      }
+      const name = trackNames[at.row];
+      return at.row === editedOf(state()) ||
+        name === undefined ||
+        lockedNow(name)
+        ? undefined
+        : name;
+    };
     const setTrack = (name: string, reason = "imperative", event?: Event) => {
       const { track, trackNames } = state();
       if (!trackNames.includes(name)) {
@@ -6075,6 +6285,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       revealTrack(name);
       // What was selected was in the other one.
       anchor = null;
+      setAcross(null);
       select(null, reason, event);
       return true;
     };
@@ -6775,10 +6986,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
         wholeStretch();
         return !inert() && askRemove("imperative");
       },
-      move: (to: number, { copy = false, over: onto = false } = {}) => {
+      move: (
+        to: number,
+        {
+          copy = false,
+          into,
+          over: onto = false,
+        }: Partial<WaveformMoveWay> & { into?: string | null } = {}
+      ) => {
         const range = wholeStretch();
         if (!Number.isFinite(to)) {
           throw new Error("A move is to a time, where the selection starts.");
+        }
+        if (into !== undefined) {
+          return moveInto(range, to, copy, into);
         }
         const way = { copy, over: onto };
         const edit = movedTo(range, to, state().duration, way, trackNow());
@@ -6786,6 +7007,33 @@ export const waveform: WaveformPrimitive = definePrimitive({
           throw new Error("The selection starts there already.");
         }
         return !inert() && askEdit(edit, "imperative");
+      },
+      selectAcross: (names: readonly string[] | null) => {
+        const { trackNames } = state();
+        const track = trackNow();
+        if (names === null) {
+          setAcross(null);
+          return true;
+        }
+        const unknown = names.find((name) => !trackNames.includes(name));
+        if (unknown !== undefined) {
+          throw new Error(
+            `No track "${unknown}". Tracks: ${trackNames.join(", ")}.`
+          );
+        }
+        if (track === null || !names.includes(track)) {
+          throw new Error(
+            `A selection across tracks runs through ${track}, the one edited.`
+          );
+        }
+        if (!selectionOf(state())) {
+          throw new Error("Select a range first: a caret is in one track.");
+        }
+        const kept = trackNames.filter(
+          (name) => names.includes(name) && !lockedNow(name)
+        );
+        setAcross(kept.length > 1 ? kept : null);
+        return kept.length > 1;
       },
       pointEdit: (handle: WaveformEditHandle, on: boolean, focus = false) => {
         const { editing, pointed } = state();
@@ -7556,6 +7804,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "marker",
     "selection",
     "selections",
+    "across",
     "regions",
     "aim",
     "edit",
@@ -8862,9 +9111,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
             "data-band": boxOf(state) ? "" : undefined,
             "data-drawing": state.drawing ? "" : undefined,
             "data-span-id": "selection",
+            "data-across": state.across ? "" : undefined,
+            "data-into":
+              intoOther(state.edit) && state.editing ? "" : undefined,
             hidden: held ? undefined : "",
             style: css({
-              ...inTrack(state, editedOf(state)),
+              ...selectedRows(state),
               left: held ? share(held[0]) : "0",
               "pointer-events": "none",
               position: "absolute",
@@ -9293,6 +9545,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     view: options.view ?? options.defaultView ?? "wave",
     lengthMode: options.lengthMode ?? options.defaultLengthMode ?? "stretch",
     trackScroll: 0,
+    across: null,
     trackSettings: options.trackSettings ?? options.defaultTrackSettings ?? {},
     gainLine: options.gainLine ?? null,
     cue: null,

@@ -74,6 +74,8 @@ export type WaveformEdit = {
   range: Stretch;
   /** The track it is in; `null` for the whole sound. */
   track: string | null;
+  /** The tracks a selection through several runs through, in order, `track` among them: the same edit is made in each. */
+  across?: readonly string[];
 } & (
   | {
       /** The same fade in each of these too, in order. */
@@ -90,8 +92,13 @@ export type WaveformEdit = {
       db: number;
       type: "gain";
     }
-  /** The stretch goes elsewhere: `to` is where its start is, once it is moved. */
-  | (WaveformMoveWay & { to: number; type: "move" })
+  /**
+   * The stretch goes elsewhere: `to` is where its start is, once it is moved.
+   * With `into` it goes to that track, over what is there, or to a new one
+   * under the last with `null`, and leaves silence where it was unless it is
+   * a copy.
+   */
+  | (WaveformMoveWay & { into?: string | null; to: number; type: "move" })
   /** The gain line has these points, in place of those it had; none takes it away. Its range is the whole sound. */
   | { points: readonly WaveformGainPoint[]; type: "gain-line" }
   /**
@@ -370,6 +377,9 @@ function timeMoved(
 
 /** Where a time of the sound is once `edit` is made: what a crossfade took is at its seam, and what is after it comes sooner. */
 export function timeAfter(time: number, edit: WaveformEdit | null) {
+  if (intoOther(edit)) {
+    return time;
+  }
   if (edit?.type === "move") {
     return timeMoved(time, edit);
   }
@@ -444,6 +454,23 @@ const carved = (pieces: readonly WaveformPiece[], [start, end]: Stretch) =>
       },
     ];
   });
+
+/** The track a stretch goes out of to another: silence where it was, or as it is for a copy. */
+const piecesLeftFor = (
+  { copy, range }: Extract<WaveformEdit, { type: "move" }>,
+  duration: number
+): WaveformPiece[] =>
+  copy
+    ? [{ from: [0, duration], gain: 1, to: 0 }]
+    : [
+        { from: [0, range[0]], gain: 1, to: 0 },
+        { from: range, gain: 0, to: range[0] },
+        { from: [range[1], duration], gain: 1, to: range[1] },
+      ];
+
+/** Whether a move takes its stretch to another track. */
+export const intoOther = (edit: WaveformEdit | null) =>
+  edit?.type === "move" && edit.into !== undefined;
 
 /** The sound with a stretch of it moved. */
 function piecesMoved(
@@ -528,6 +555,9 @@ export function piecesOf(
   }
   const [start, end] = edit.range;
   const pieces = () => {
+    if (edit.type === "move" && edit.into !== undefined) {
+      return piecesLeftFor(edit, duration);
+    }
     if (edit.type === "gain" || edit.type === "fade") {
       return piecesLeveled(edit, duration);
     }
@@ -640,11 +670,22 @@ const describeBand = (
   return `${edit.type === "repair" ? "Rebuilt" : level}, ${boxesText(edit.boxes)}`;
 };
 
+const describeMove = (
+  edit: Extract<WaveformEdit, { type: "move" }>,
+  seconds: (length: number) => string
+) =>
+  edit.into === undefined
+    ? `${describeWay(edit)} at ${seconds(edit.to)}`
+    : `${edit.copy ? "Copy" : "Move"} to ${edit.into ?? "a new track"} at ${seconds(edit.to)}`;
+
 /** What an edit is, in words; `seconds` writes a length, or a time. */
-export function describeEdit(
+export const describeEdit = (
   edit: WaveformEdit,
   seconds: (length: number) => string
-) {
+) =>
+  `${describeOne(edit, seconds)}${edit.across ? `, ${edit.across.length} tracks` : ""}`;
+
+function describeOne(edit: WaveformEdit, seconds: (length: number) => string) {
   if (edit.type === "gain") {
     return `${formatGain(edit.db)}${inAll(edit)}`;
   }
@@ -652,7 +693,7 @@ export function describeEdit(
     return describeBand(edit);
   }
   if (edit.type === "move") {
-    return `${describeWay(edit)} at ${seconds(edit.to)}`;
+    return describeMove(edit, seconds);
   }
   if (edit.type === "length") {
     return describeLength(edit, seconds);

@@ -7,6 +7,7 @@ import {
   cuesWith,
   edited,
   gainLineOf,
+  tracksIn,
 } from "@/lab/experiments/transport/transport.edits";
 
 const louder: WaveformEdit = {
@@ -243,4 +244,51 @@ it("holds the cues put and taken off by hand, which go with the sound and come b
   edits.add(cue(2, false));
   expect(now()).toEqual([1, 4]);
   expect(cuesBy([1, 4], edits.cues(), "Drums")).toEqual([1, 4]);
+});
+
+it("makes an edit through several tracks in each", () => {
+  const gone: WaveformEdit = {
+    across: ["Chime", "Pan"],
+    range: [1, 2],
+    ranges: [[1, 2]],
+    track: "Chime",
+    type: "remove",
+  };
+  for (const track of ["Chime", "Pan"]) {
+    expect(edited("a", [gone], track)).toBe(
+      "a.remove({ at: 1, d: 1, xfade: 0.01 })"
+    );
+  }
+  expect(edited("a", [gone], "Bell")).toBe("a");
+});
+
+it("carries a stretch into another track over what is there, and into a new one it makes", () => {
+  const carried = {
+    copy: false,
+    into: "Pan",
+    over: true,
+    range: [1, 2],
+    silence: 0,
+    sound: "c",
+    to: 4,
+    track: "Chime",
+    type: "move",
+    under: 0.5,
+  } as const;
+  expect(edited("a", [carried], "Chime")).toBe(
+    "a.remove({ at: 1, d: 1 }).insert(1, { at: 1 })"
+  );
+  expect(edited("b", [carried], "Pan")).toBe(
+    "b.insert(c, { at: 4 }).remove({ at: 5, d: 0.5 })"
+  );
+  expect(edited("a", [{ ...carried, copy: true }], "Chime")).toBe("a");
+  const made = { ...carried, into: "Track 3", made: true, under: 0 };
+  expect(tracksIn({ Chime: "a" }, [made])).toEqual({
+    Chime: "a",
+    "Track 3": "c.insert(4, { at: 0 })",
+  });
+  // The track it made begins with it: it is not put in again.
+  expect(edited("c.insert(4, { at: 0 })", [made], "Track 3")).toBe(
+    "c.insert(4, { at: 0 })"
+  );
 });

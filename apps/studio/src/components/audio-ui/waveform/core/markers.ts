@@ -162,6 +162,10 @@ export function markersAfter(
   edit: WaveformEdit,
   duration: number
 ): readonly WaveformMarker[] {
+  // What goes to another track leaves silence: nothing moves.
+  if (edit.type === "move" && edit.into !== undefined) {
+    return markers;
+  }
   const gone = goneWith(edit);
   const carried =
     edit.type === "move" && !edit.copy
@@ -181,7 +185,11 @@ export function markersAfter(
     return timeAfter(time, edit);
   };
   const next = markers.flatMap((marker) => {
-    if (edit.track !== null && marker.track !== edit.track) {
+    if (
+      edit.track !== null &&
+      marker.track !== edit.track &&
+      !(marker.track && edit.across?.includes(marker.track))
+    ) {
       return [marker];
     }
     const [start, end] = placeOf(marker);

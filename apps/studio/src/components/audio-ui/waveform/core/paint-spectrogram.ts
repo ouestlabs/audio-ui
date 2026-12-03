@@ -11,6 +11,7 @@ import {
 import type { WaveformSpectrogramLook } from "./look";
 import { groundOf, rgbaOf } from "./page-color";
 import {
+  draftIn,
   laneRows,
   pieceShown,
   type RowsAt,
@@ -174,7 +175,7 @@ export function attachSpectrogramGl(
     row: [number, number, number, number],
     ratio: number
   ) => {
-    if (draft && (draft.row ?? index) === index) {
+    if (draftIn(draft, index)) {
       return drawPieces(lane, draft, row, ratio);
     }
     lane.render();

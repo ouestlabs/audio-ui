@@ -33,11 +33,58 @@ function moveOf(
 
 /** An edit as it is kept: a paste with what it needs of the sound as it was then. */
 export type MadeEdit = WaveformEdit & {
+  /** A move into another track made it: it begins with what was carried. */
+  made?: boolean;
   /** The silence between the end of a track and a paste past it, in seconds. */
   silence?: number;
   /** What is pasted, as a script. */
   sound?: string;
+  /** How much of the track a stretch carried into it goes over, in seconds. */
+  under?: number;
 };
+
+/** Whether an edit is made in `track`: its own, one a selection through several runs through, or the one a stretch is carried into. */
+const isIn = (edit: MadeEdit, track: string | null) =>
+  edit.track === track ||
+  (track !== null && Boolean(edit.across?.includes(track))) ||
+  (edit.type === "move" && edit.into === track && !edit.made);
+
+/** A stretch carried into another track: silence where it was, unless a copy, and over what is there where it goes. */
+function carriedIn(
+  edit: Extract<MadeEdit, { type: "move" }>,
+  track: string | null
+) {
+  const at = time(edit.range[0]);
+  const length = time(edit.range[1] - edit.range[0]);
+  if (track === edit.track) {
+    return edit.copy
+      ? ""
+      : `.remove({ at: ${at}, d: ${length} }).insert(${length}, { at: ${at} })`;
+  }
+  const to = time(edit.to);
+  const padded = edit.silence ? `.insert(${time(edit.silence)})` : "";
+  const over = edit.under
+    ? `.remove({ at: ${time(edit.to + length)}, d: ${time(edit.under)} })`
+    : "";
+  return `${padded}.insert(${edit.sound}, { at: ${to} })${over}`;
+}
+
+/** The sounds of the mix by name, with the script of each: those given, then those a stretch carried under the last made. */
+export function tracksIn(
+  given: Readonly<Record<string, string>>,
+  edits: readonly MadeEdit[]
+): Record<string, string> {
+  const all = { ...given };
+  for (const edit of edits) {
+    if (edit.type === "move" && edit.made && edit.into && edit.sound) {
+      all[edit.into] =
+        edit.to > 0
+          ? `${edit.sound}.insert(${time(edit.to)}, { at: 0 })`
+          : edit.sound;
+    }
+  }
+  return all;
+}
 
 /** What was done: an edit, with where it took the markers and the cues; or other ones alone. */
 interface Step {
@@ -181,7 +228,7 @@ export function cuesWith(
 ) {
   let placed: number[] = [];
   for (const edit of edits) {
-    if (edit.track !== track) {
+    if (!isIn(edit, track)) {
       continue;
     }
     if (edit.type === "warp") {
@@ -254,13 +301,17 @@ export const edited = (
 ) =>
   script +
   edits
-    .filter((edit) => edit.track === track)
+    .filter((edit) => isIn(edit, track))
     // A line has all its points: the next takes its place.
     .filter(
       (edit, index, all) =>
         edit.type !== "gain-line" || all[index + 1]?.type !== "gain-line"
     )
-    .map(callOf)
+    .map((edit) =>
+      edit.type === "move" && edit.into !== undefined
+        ? carriedIn(edit, track)
+        : callOf(edit)
+    )
     .join("");
 
 const NONE: readonly WaveformMarker[] = [];

@@ -95,7 +95,17 @@ export interface WaveformDraft {
   boxes?: { gain: number; of: readonly WaveformBox[] } | null;
   pieces: readonly WaveformPiece[];
   row: number | null;
+  /** Every row it is in, for an edit through several tracks. */
+  rows?: readonly number[];
 }
+
+/** Whether an edit being made is drawn in row `index`. */
+export const draftIn = (
+  draft: WaveformDraft | null | undefined,
+  index: number
+): draft is WaveformDraft =>
+  Boolean(draft) &&
+  (draft?.rows ? draft.rows.includes(index) : (draft?.row ?? index) === index);
 
 /** The attributes a theme is switched by, on the canvas or any element around it. */
 const THEME_ATTRIBUTES = [
@@ -385,7 +395,7 @@ export function attachWaveformGl(
     color: string | Rgba,
     [width, ratio]: readonly [number, number]
   ) => {
-    if (!(draft && (draft.row ?? index) === index)) {
+    if (!draftIn(draft, index)) {
       const whole = sampleRange(range, duration, length);
       drawPart(
         lane,

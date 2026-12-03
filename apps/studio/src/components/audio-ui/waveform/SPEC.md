@@ -89,7 +89,9 @@ tested without a browser.
     - A locked track is not taken by a press, nor by the keys, and nothing edits it: the edits go on to the next one that is not. `setTrack` and an edit asked for it say why they refuse.
     - `color`, any CSS colour, draws its sound and its name, and sets `--waveform-track-color` on its parts.
     - An agent has `updateTrack(name, change)`, `soloTrack(name)` and `scrollTracks(px)`, and reads `trackSettings` and `trackScroll`.
-  - Not yet: a selection through several tracks, a new one made under the last. They come with the edits that need them.
+  - A selection through several tracks (done), `across`, their names in order, the edited one among them: a range drawn from its row down or up into another's runs through the tracks between, the locked ones left out, and back in its own row it is its alone. A caret is in the edited track alone, and takes it away.
+    - The `selection` part covers every row it runs through, with `data-across`. A level, a fade, a crossfade, a deletion, a crop, a length or a move of it is the same edit in each: `onEdit` says it once, with `across`, and the markers of each go with it.
+    - An agent has `selectAcross(names)`, `null` for the edited one's alone, and reads `across`.
 
 ### 5. Edits on the picture
 - The selection's handles (done), with `editable`:
@@ -108,7 +110,8 @@ tested without a browser.
   - It is drawn where it lands, the sound in pieces around it, with its way and its time in words, and is selected there once let go, the caret at its start. Past the end, the sound is longer, and the selection is whole once its samples come. Escape puts it back.
   - From the keys, `move` is a native range input over the selection: the arrows draw the move, Space takes the next way, Enter asks it, Escape drops it.
   - `onEdit` says `{ type: "move", to, copy, over }` with its `range` and its `track`: `to` is where its start is once it is moved. An agent has `move(to, { copy, over })`.
-  - Not yet: into another track, or a new one under the last.
+  - Into another track (done): carried down or up into another's row, not a locked one, it goes there over what is there, and below the last row into a new one. The `selection` part is drawn where it lands, with `data-into`. `onEdit` says `into`, the track's name or `null` for a new one, with `over`; where it was is silence, unless Alt makes it a copy. Once asked, that track is edited, with what was carried selected in it; a new one is the app's to make. Not with a selection through several tracks, which moves in each.
+    - An agent has `move(to, { copy, into })`.
 - The gain line (done), with `editable` and `gainLine`, the points the samples were made with, `[time, decibels]` in order: `[]` is a line at 0 dB to begin, and left out there is none. With `tracks`, each has its own.
   - It runs over each channel, or the track edited: -36 dB at the middle of the row, +12 at its edge, mirrored fainter in the other half. It is straight between its points and flat past the ends, whatever levels are shown.
   - A press on it puts a point where the line is, so nothing changes, and a drag goes on with it; on a point it drags it, in either half. It comes before the selection's own drag, and leaves the caret and the selection; Shift and Alt pressed do what they do elsewhere. A double-click takes a point off.
@@ -215,7 +218,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-selections across tracks and moves into another; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

@@ -17,6 +17,7 @@ import {
   edited,
   gainLineOf,
   type MadeEdit,
+  tracksIn,
 } from "@/lab/experiments/transport/transport.edits";
 import {
   createGuides,
@@ -57,23 +58,29 @@ const TRACKS: Record<string, string> = {
 
 /** The script of a track with its edits made, or of the sound alone. */
 const scriptOf = (edits: readonly MadeEdit[], track: string | null) =>
-  edited(TRACKS[track ?? ""] ?? ALONE, edits, track);
+  edited(tracksIn(TRACKS, edits)[track ?? ""] ?? ALONE, edits, track);
+
+/** What is not a letter or a digit of a name, which a script's names leave out. */
+const NOT_A_NAME = /[^a-z0-9]/g;
 
 /** A script of audio.js that plays each of `sounds` beside the others, but for those muted. */
 const mixOf = (edits: readonly MadeEdit[], settings: WaveformTracksSettings) =>
-  Object.entries(TRACKS)
+  Object.entries(tracksIn(TRACKS, edits))
     .map(
       ([name, code]) =>
-        `const ${name.toLowerCase()} = ${edited(code, edits, name)}${settings[name]?.muted ? ".gain(-200)" : ""}`
+        `const ${name.toLowerCase().replace(NOT_A_NAME, "")} = ${edited(code, edits, name)}${settings[name]?.muted ? ".gain(-200)" : ""}`
     )
     .join("\n");
 
 /** What is set of the tracks, as the page has it: `muted` is told when what is heard changes. */
-function createSettings(muted: () => void) {
+function createSettings(
+  muted: () => void,
+  names: () => readonly string[] = () => Object.keys(TRACKS)
+) {
   let now: WaveformTracksSettings = {};
   const listeners = new Set<() => void>();
   const heardOf = (settings: WaveformTracksSettings) =>
-    Object.keys(TRACKS).filter((name) => !settings[name]?.muted);
+    names().filter((name) => !settings[name]?.muted);
   return {
     get: () => now,
     set: (next: WaveformTracksSettings) => {
@@ -136,7 +143,7 @@ async function tracksOf(
   known: Map<string, WaveformTrack>
 ) {
   const tracks: WaveformTrack[] = [];
-  for (const [name, code] of Object.entries(TRACKS)) {
+  for (const [name, code] of Object.entries(tracksIn(TRACKS, edits))) {
     const script = edited(code, edits, name);
     const same = known.get(script);
     const gainLine = gainLineOf(edits, name);
@@ -259,9 +266,12 @@ export async function createSound(
   let asked: readonly MadeEdit[] = [];
   /** The sound as it was last made: what a moment is heard of. */
   let now: Audio | null = null;
-  const settings = createSettings(() => {
-    sound.setAttribute("script", mixOf(asked, settings.get()));
-  });
+  const settings = createSettings(
+    () => {
+      sound.setAttribute("script", mixOf(asked, settings.get()));
+    },
+    () => Object.keys(tracksIn(TRACKS, asked))
+  );
   const edit = async (all: readonly MadeEdit[]) => {
     asked = all;
     sound.setAttribute(
@@ -334,6 +344,35 @@ export async function createSound(
         )
       : 0;
   };
+  /** Where a track ends, in seconds. */
+  const endOf = (name: string) => {
+    const track = now?.tracks?.find((each) => each.name === name);
+    const whole = now?.channels[0]?.length;
+    return now && track && whole
+      ? ((track.channels[0]?.length ?? 0) * now.duration) / whole
+      : 0;
+  };
+  /** A stretch carried into another track, or a new one under the last, with what it takes of the sound as it is now. */
+  const carriedOf = (
+    next: Extract<WaveformEdit, { type: "move" }>
+  ): MadeEdit => {
+    const all = edits.get();
+    const name =
+      next.into ?? `Track ${Object.keys(tracksIn(TRACKS, all)).length + 1}`;
+    const length = next.range[1] - next.range[0];
+    const made = next.into === null;
+    return {
+      ...next,
+      into: name,
+      made,
+      silence: made ? 0 : silenceTo(next.to, name),
+      sound: clipOf(
+        { ranges: [next.range], track: next.track },
+        scriptOf(all, next.track)
+      ),
+      under: made ? 0 : Math.max(0, Math.min(length, endOf(name) - next.to)),
+    };
+  };
   /** What was copied, as a script. */
   let clip = "";
   const audition = (next: WaveformAudition | null) => {
@@ -348,14 +387,17 @@ export async function createSound(
   return {
     ask: (next, source) => {
       const before = now;
-      edits.add(
+      const carried = next.type === "move" && next.into !== undefined;
+      const pasted =
         next.type === "paste"
           ? {
               ...next,
               silence: silenceTo(next.range[1], next.track),
               sound: clip,
             }
-          : next,
+          : next;
+      edits.add(
+        carried && next.type === "move" ? carriedOf(next) : pasted,
         before?.duration
       );
       guides.mark(next, source, before);
