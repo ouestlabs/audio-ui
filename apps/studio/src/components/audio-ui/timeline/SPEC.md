@@ -18,7 +18,7 @@ touch, the announcements and the agent that ui-sdk gives it. No gesture is writt
 | The arrangement does | ui-sdk's behavior |
 |---|---|
 | Clips on a track's lane, moved, their edges resized, with a grid to snap to | `createSpans` (a lane a track, a span a clip) |
-| A time selection drawn on the lanes, through several tracks | `createSpans` on the lanes, as the waveform's selection |
+| A time selection drawn on the lanes, through several tracks | `bindDrag`, as `createSpans` draws a span on one track only |
 | The keys that move a clip or its edge, and delete it | `createSpans`'s `keydown` |
 | Scroll while a drag is near an edge | `createAutoScroll` |
 | Follow a pointer, with a threshold and Escape to cancel | `bindDrag` |
@@ -74,7 +74,7 @@ band edits, cues moved (warp). A double-click on a clip goes there.
 ### 1. Navigation
 - The ruler: bars and beats over the lanes, time under them, labels by a step that follows the zoom. Done: `bar-ticks` and `time-ticks`, over any lane, at the `signature` and `tempo` options, painted outside any render. The time is read across the tempo changes (below).
 - The playhead the transport moves, a press on the ruler that seeks, the start marker where play begins again.
-- Done: the window `range`, its agent actions (`setRange`, `showAll`, `zoomIn`, `zoomOut`, `scrollTo`), zoom through ui-sdk's `createViewport`, the waveform's scrollbar. Done: the wheel through time and, with Shift, through the tracks (`scrollWheel`); Z shows the clips selected and X the window before (`zoomToSelection`, `zoomBack`, agent actions too); the page turned when the position plays past the window's end or jumps out of it, even after a person scrolled away, never while scrubbing (pure `core/navigation.ts`). Not yet: Z over a time selection the app holds.
+- Done: the window `range`, its agent actions (`setRange`, `showAll`, `zoomIn`, `zoomOut`, `scrollTo`), zoom through ui-sdk's `createViewport`, the waveform's scrollbar. Done: the wheel through time and, with Shift, through the tracks (`scrollWheel`); Z shows the clips selected and X the window before (`zoomToSelection`, `zoomBack`, agent actions too); the page turned when the position plays past the window's end or jumps out of it, even after a person scrolled away, never while scrubbing (pure `core/navigation.ts`). Z shows a time selection too, through the View.
 - `zoomable`: the wheel scrolls through time and, with Shift, through the tracks; Ctrl or Cmd and the wheel, a pinch, `+` `-` zoom under the pointer; Z zooms to the selection, X back. A playing position that runs off the window turns the page.
 - The scrollbar is the waveform's, the same parts and the same look: a thin bar under the tracks, as the waveform's is under the sound (`scrollbar`, `scroll-thumb`) that shows where the window is in the song, its thumb dragged, a press off it bringing the window there, its keys on an input; hidden while the whole song is shown. Beside the tracks, the waveform's `track-scrollbar` when they do not fit. It takes the place of today's navigator, whose parts go.
 - The loop brace on the ruler, moved and resized, switched on and off; punch in and out at its edges. Done: the transport's `punch` (`in`, `out`, given or toggled, an agent action, read as `punch`), Punch In and Punch Out beside Loop, the edge that punches drawn in the recording colour and wider (`data-punch-in`, `data-punch-out` on the region). Not yet: recording held to the punch (phase 9).
@@ -87,6 +87,9 @@ band edits, cues moved (warp). A double-click on a clip goes there.
 - A press on a clip's title bar selects it; Shift or `mod` adds or takes one; a track's header selects its whole lane.
 - Select all, clear, and the keys that move the insert marker by grid step and by clip.
 - An agent reads `selection` (`{ range, tracks }`), `clips` selected and `marker`, and has `select`, `selectClips`, `selectAll`.
+- Done: the `Selection` model (`models/selection`): the insert marker, a time selection through the tracks, or clips (the sequence's own), one in place of the other whoever selects. The stopped transport waits at the marker; playing, it plays on. An agent reads `marker`, `selection` (`{ range, tracks }`) and `clips`, and has `place`, `extendTo`, `select`, `selectClips`, `selectTrack`, `selectAll`, `clear`, `next` and `previous` (clip edges).
+- Done: its gestures, the same for the three views (`bindSelection` in `models/arrangement/selection-gestures.ts`). A press on a lane, or on a clip under its title bar, puts the marker there; a drag selects through the tracks, scrolls at the window's edge, and Escape gives it up; Shift extends; Cmd or Ctrl leaves the grid; a track's header selects its lane. Focused, the marker moves by grid line (left, right), track (up, down), clip edge (Page Up, Page Down) and to the ends (Home, End), Shift extending; `mod+A` selects every clip, Escape puts the selection down.
+- Not yet: Alt to add a second time selection, a held press with a finger, the selection's own edges dragged.
 
 ### 3. Clips
 - A clip's title bar drags it, onto another track too; it covers what is under it, as the arrangement does. Alt or `mod` drags a copy.

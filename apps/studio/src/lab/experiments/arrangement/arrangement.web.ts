@@ -13,12 +13,14 @@ import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
+import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import { positionSourceOf, type Transport } from "@/models/transport";
 import type { View } from "@/models/view";
@@ -113,14 +115,24 @@ export function mountArrangementElements(
     layout: Layout;
     markers: Markers;
     meter: Meter;
+    selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
     transport: Transport;
     view: View;
   }
 ) {
-  const { axis, layout, markers, meter, sequence, switches, transport, view } =
-    models;
+  const {
+    axis,
+    layout,
+    markers,
+    meter,
+    selected,
+    sequence,
+    switches,
+    transport,
+    view,
+  } = models;
   const on = createArrangementHandlers({
     layout,
     markers,
@@ -259,7 +271,6 @@ export function mountArrangementElements(
     const clipLane = part("lane", {
       class: wear.lane,
       "data-track": lane.id,
-      seekable: "",
     });
     const track = part(
       "track",
@@ -565,13 +576,25 @@ export function mountArrangementElements(
     showHead();
     showMarkers();
     showTracks();
+    // The lanes are made anew when their clips change: what is selected is put back in them.
+    bands?.show();
   };
+  let bands: ReturnType<typeof bindSelection> | undefined;
   const unbind = bindTimeAxis(timeline, axis, sequence.spec.step);
   show();
+  bands = bindSelection(
+    frame,
+    { meter, selection: selected },
+    {
+      length: ARRANGEMENT.length,
+      step: () => axis.snapStep(sequence.spec.step),
+    }
+  );
   const stops = [
     bindParameter(tempoField, transport.tempo, "field"),
     bindLocators(frame, markers, transport),
     bindViewKeys(frame, view),
+    bands.stop,
     bindMeterLane(
       meterLane,
       { meter, transport },
@@ -653,9 +676,6 @@ export function mountArrangementElements(
     }),
     listen("trackheightcommit", () => on.onResized()),
   ];
-  timeline.addEventListener("pointerdown", (event) =>
-    on.onLanePress(event.target as Element)
-  );
 
   return {
     elements: { timeline },

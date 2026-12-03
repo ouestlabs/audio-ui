@@ -136,6 +136,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Markers",
       "Meter",
       "Layout",
+      "Selection",
       "View",
       "Mute Drums",
       "Solo Drums",
@@ -872,5 +873,159 @@ describe.each([
     expect(shown()).toBe("5.1.1 to 9.1.1");
     await run([{ action: "zoomBack", ref: "View" }]);
     expect(shown()).toBe("1.1.1 to 3.1.1");
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its time selection", (_, settings) => {
+  const lane = (track: string) =>
+    document.querySelector<HTMLElement>(
+      `[data-track="${track}"]`
+    ) as HTMLElement;
+  const marker = () =>
+    document.querySelector<HTMLElement>(
+      '[aria-label="Insert marker"]'
+    ) as HTMLElement;
+  const read = () =>
+    entry("Selection") as unknown as {
+      clips: string[];
+      marker: string;
+      selection: { range: string | null; tracks: string[] };
+    };
+  /** Each lane 320 px wide, ten a beat, and 100 px tall, one under the other. */
+  const layOut = () => {
+    ["drums", "bass", "keys"].forEach((track, index) => {
+      lane(track).getBoundingClientRect = () =>
+        new DOMRect(0, index * 100, 320, 100);
+    });
+  };
+  const point = async (
+    type: string,
+    target: Element,
+    at: [number, number],
+    keys: PointerEventInit = {}
+  ) => {
+    await act(async () => {
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          cancelable: true,
+          clientX: at[0],
+          clientY: at[1],
+          isPrimary: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          ...keys,
+        })
+      );
+      await wait(50);
+    });
+  };
+  const key = async (pressed: string, init: KeyboardEventInit = {}) => {
+    await act(async () => {
+      (document.activeElement as Element).dispatchEvent(
+        trusted(pressed, { cancelable: true, ...init })
+      );
+      await wait(50);
+    });
+  };
+
+  it("puts the marker where a lane or a clip's body is pressed, and drags time through the tracks", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    layOut();
+    const off = { ctrlKey: true };
+    const body = lane("drums").querySelector(
+      '[data-slot="timeline-clip"]'
+    ) as Element;
+    // On the grid, four bars at this width; off it with Ctrl.
+    await point("pointerdown", body, [150, 50]);
+    await point("pointerup", body, [150, 50]);
+    expect(read()).toMatchObject({
+      clips: [],
+      marker: "5.1.1",
+      selection: { range: null, tracks: ["Drums"] },
+    });
+    expect(entry("Transport")).toMatchObject({ position: "5.1.1" });
+    expect(document.activeElement).toBe(marker());
+    await point("pointerdown", lane("bass"), [40, 150], off);
+    await point("pointermove", lane("bass"), [160, 250], off);
+    await point("pointerup", lane("bass"), [160, 250], off);
+    expect(read().selection).toEqual({
+      range: "2.1.1 to 5.1.1",
+      tracks: ["Bass", "Keys"],
+    });
+    expect(
+      document.querySelectorAll(
+        '[data-slot="timeline-time-selection"][data-range]'
+      )
+    ).toHaveLength(2);
+    expect(marker().getAttribute("aria-valuetext")).toBe(
+      "2.1.1 to 5.1.1, Bass, Keys"
+    );
+    await point("pointerdown", lane("drums"), [240, 50], {
+      ...off,
+      shiftKey: true,
+    });
+    await point("pointerup", lane("drums"), [240, 50], {
+      ...off,
+      shiftKey: true,
+    });
+    expect(read().selection).toEqual({
+      range: "2.1.1 to 7.1.1",
+      tracks: ["Drums", "Bass"],
+    });
+  });
+
+  it("moves, extends, selects all and clears with the keys", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    await run([{ action: "place", args: ["3.1", "Bass"], ref: "Selection" }]);
+    await act(() => wait(50));
+    marker().focus();
+    await key("PageDown");
+    expect(read().marker).toBe("9.1.1");
+    await key("PageUp");
+    await key("ArrowDown");
+    expect(read()).toMatchObject({
+      marker: "3.1.1",
+      selection: { tracks: ["Keys"] },
+    });
+    await key("ArrowUp", { shiftKey: true });
+    await key("End", { shiftKey: true });
+    expect(read().selection).toEqual({
+      range: "3.1.1 to 9.1.1",
+      tracks: ["Bass", "Keys"],
+    });
+    await key("z");
+    expect(entry("View")).toMatchObject({ shown: "3.1.1 to 9.1.1" });
+    await key("a", { ctrlKey: true });
+    expect(read().clips).toEqual(["Beat", "Groove", "Chords"]);
+    await key("Escape");
+    expect(read().clips).toEqual([]);
+  });
+
+  it("selects a track's lane from its header, and leaves its switches alone", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    const header = lane("bass").parentElement?.querySelector(
+      '[data-slot="timeline-track-header"]'
+    ) as Element;
+    await point(
+      "pointerdown",
+      header.querySelector("button") as Element,
+      [0, 0]
+    );
+    expect(read().selection.range).toBeNull();
+    await point("pointerdown", header, [0, 0]);
+    expect(read().selection).toEqual({
+      range: "1.1.1 to 9.1.1",
+      tracks: ["Bass"],
+    });
   });
 });

@@ -1,0 +1,343 @@
+import { ariaKeyshortcuts, bindDrag, matchesShortcut } from "@ui-sdk/core";
+import {
+  createEdgeScroll,
+  scrollParent,
+} from "@/components/audio-ui/timeline/core/edge-scroll";
+import { bypassesGrid } from "@/components/audio-ui/timeline/core/grid";
+import {
+  LENGTH_PROPERTY,
+  OFFSET_PROPERTY,
+  UNIT_PROPERTY,
+} from "@/components/audio-ui/timeline/core/layout";
+import type { Meter } from "@/models/meter";
+import type { Selected, Selection } from "@/models/selection";
+
+const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
+const LANE = "[data-track]";
+const HEADER = '[data-slot="timeline-track-header"]';
+/** What of a clip answers its own press: its title bar, its edges and its fades' handles. The rest of it is its lane. */
+const OWN = [
+  "timeline-clip-header",
+  "timeline-clip-trim-start",
+  "timeline-clip-trim-end",
+  "timeline-clip-fade-in-handle",
+  "timeline-clip-fade-out-handle",
+]
+  .map((slot) => `[data-slot="${slot}"]`)
+  .join(", ");
+
+/** The stretch selected on one track, its left edge the insert marker. */
+const SELECTED_CLASS =
+  "pointer-events-none absolute inset-y-0 z-30 border-foreground border-s bg-foreground/15 outline-none focus-visible:border-s-2 focus-visible:border-ring";
+
+/** The keys over the whole arrangement. */
+export const selectionShortcuts = { all: "Mod+A", clear: "Escape" } as const;
+
+/** The keys of the insert marker: Shift with one takes the selection there. */
+const MARKER_KEYS = [
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+];
+const MARKER_SHORTCUTS = MARKER_KEYS.flatMap((key) => [key, `Shift+${key}`])
+  .map((each) => ariaKeyshortcuts(each))
+  .join(" ");
+
+/** The grid line after `at`, or before it: a whole step from one line to the next. */
+export function gridLineFrom(at: number, direction: -1 | 1, step: number) {
+  const lines = at / step;
+  const line =
+    direction > 0 ? Math.floor(lines + 1e-6) + 1 : Math.ceil(lines - 1e-6) - 1;
+  return line * step;
+}
+
+/**
+ * The selection over a whole arrangement, whatever draws it: a press on a
+ * lane, or on a clip under its title bar, puts the insert marker there, a drag
+ * selects time through the tracks it crosses, Shift extends what is selected
+ * and Cmd or Ctrl leaves the grid. A press on a track's header selects its
+ * lane. Focused, the marker moves by grid line (the left and right arrows), by
+ * track (up and down), by clip edge (Page Up and Page Down) and to the ends
+ * (Home and End), Shift extending. `root` holds the lanes, each with its
+ * track's id in `data-track`; the selection is drawn in them. Returns how to
+ * stop.
+ */
+export function bindSelection(
+  root: HTMLElement,
+  models: { meter: Meter; selection: Selection },
+  place: { length: number; step: () => number }
+) {
+  const { meter, selection } = models;
+  const nodes = new Map<string, HTMLElement>();
+  let stopDrag: (() => void) | undefined;
+
+  const lanes = () => [...root.querySelectorAll<HTMLElement>(LANE)];
+  const trackOf = (lane: Element) => lane.getAttribute("data-track") as string;
+  const nameOfTrack = (track: string) =>
+    lanes()
+      .find((lane) => trackOf(lane) === track)
+      ?.parentElement?.getAttribute("aria-label") ?? track;
+
+  // Drawn: a band a track, from one element kept for each
+  const nodeOf = (track: string) => {
+    const known = nodes.get(track);
+    if (known) {
+      return known;
+    }
+    const node = document.createElement("div");
+    node.className = SELECTED_CLASS;
+    node.setAttribute("data-slot", "timeline-time-selection");
+    node.style.left = `calc(var(${UNIT_PROPERTY}) * var(${OFFSET_PROPERTY}))`;
+    node.style.width = `calc(var(${UNIT_PROPERTY}) * var(${LENGTH_PROPERTY}))`;
+    nodes.set(track, node);
+    return node;
+  };
+
+  /** The band a person focuses, where the selection goes to; the others only show it. */
+  const describe = (node: HTMLElement, now: Selected) => {
+    const through = now.tracks.map(nameOfTrack).join(", ");
+    const { range } = now;
+    const when = range
+      ? `${meter.nameOf(range[0])} to ${meter.nameOf(range[1])}`
+      : meter.nameOf(now.marker);
+    const said = {
+      "aria-keyshortcuts": MARKER_SHORTCUTS,
+      "aria-label": "Insert marker",
+      "aria-valuemax": String(place.length),
+      "aria-valuemin": "0",
+      "aria-valuenow": String(now.head.at),
+      "aria-valuetext": `${when}, ${through}`,
+      role: "slider",
+      tabindex: "0",
+    };
+    for (const [name, text] of Object.entries(said)) {
+      node.setAttribute(name, text);
+    }
+    node.removeAttribute("aria-hidden");
+  };
+  const hide = (node: HTMLElement) => {
+    for (const name of node.getAttributeNames()) {
+      if (name.startsWith("aria-") || name === "role" || name === "tabindex") {
+        node.removeAttribute(name);
+      }
+    }
+    node.setAttribute("aria-hidden", "true");
+  };
+
+  const show = () => {
+    const now = selection.get();
+    const [from, to] = now.range ?? [now.marker, now.marker];
+    const focused = [...nodes.values()].includes(
+      document.activeElement as HTMLElement
+    );
+    for (const lane of lanes()) {
+      const track = trackOf(lane);
+      const node = nodeOf(track);
+      if (!now.tracks.includes(track)) {
+        node.remove();
+        continue;
+      }
+      node.style.setProperty(OFFSET_PROPERTY, String(from));
+      node.style.setProperty(LENGTH_PROPERTY, String(to - from));
+      node.toggleAttribute("data-range", now.range !== null);
+      if (track === now.head.track) {
+        describe(node, now);
+      } else {
+        hide(node);
+      }
+      if (node.parentElement !== lane) {
+        lane.append(node);
+      }
+    }
+    const head = nodes.get(now.head.track);
+    if (focused && head !== document.activeElement) {
+      head?.focus({ preventScroll: true });
+    }
+  };
+
+  // The pointer
+  const beatAt = (lane: Element, event: MouseEvent) => {
+    const rect = lane.getBoundingClientRect();
+    const beat =
+      ((event.clientX - rect.left) / Math.max(rect.width, 1)) * place.length;
+    const step = place.step();
+    const at =
+      step > 0 && !bypassesGrid(event) ? Math.round(beat / step) * step : beat;
+    return Math.min(place.length, Math.max(0, at));
+  };
+  /** The track a pointer is over, or the nearest, above the first or under the last. */
+  const trackAt = (clientY: number) => {
+    const rows = lanes();
+    const over =
+      rows.find((lane) => clientY < lane.getBoundingClientRect().bottom) ??
+      rows.at(-1);
+    return over ? trackOf(over) : undefined;
+  };
+
+  const pressLane = (lane: HTMLElement, event: PointerEvent) => {
+    const origin = { reason: "press", source: event.pointerType || "mouse" };
+    selection.begin(origin);
+    if (event.shiftKey) {
+      selection.extendTo(beatAt(lane, event), trackOf(lane), origin);
+    } else {
+      selection.place(beatAt(lane, event), trackOf(lane), origin);
+    }
+    nodes.get(selection.get().head.track)?.focus({ preventScroll: true });
+    let last = event;
+    const follow = () => {
+      selection.extendTo(beatAt(lane, last), trackAt(last.clientY), {
+        ...origin,
+        reason: "drag",
+      });
+    };
+    const x = scrollParent(lane, "x");
+    const y = scrollParent(lane, "y");
+    const edges = createEdgeScroll(
+      {
+        x: x && {
+          // The headers stay over the start of the view.
+          covered:
+            lane.getBoundingClientRect().left +
+            x.scrollLeft -
+            x.getBoundingClientRect().left,
+          element: x,
+        },
+        y: y && { element: y },
+      },
+      follow
+    );
+    stopDrag?.();
+    stopDrag = bindDrag(root, event, {
+      cancelOnEscape: true,
+      onEnd: (_, canceled) => {
+        edges.stop();
+        stopDrag = undefined;
+        if (canceled) {
+          selection.cancel();
+        } else {
+          selection.end();
+        }
+      },
+      onMove: ({ event: move }) => {
+        last = move;
+        follow();
+        edges.follow(move.clientX, move.clientY);
+      },
+      threshold: 3,
+    });
+  };
+
+  const press = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    if (event.button !== 0 || !target || target.closest(TYPED)) {
+      return;
+    }
+    const lane = target.closest<HTMLElement>(LANE);
+    if (lane && !target.closest(OWN)) {
+      event.preventDefault();
+      event.stopPropagation();
+      pressLane(lane, event);
+      return;
+    }
+    const header = target.closest(HEADER);
+    const track = header?.parentElement?.querySelector(LANE);
+    if (track && !target.closest("button, input, a")) {
+      event.preventDefault();
+      selection.selectTrack(trackOf(track), event.shiftKey, {
+        reason: "press",
+        source: event.pointerType || "mouse",
+      });
+      nodes.get(trackOf(track))?.focus({ preventScroll: true });
+    }
+  };
+
+  // The keys
+  const markerKey = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return false;
+    }
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    const { at, track } = selection.get().head;
+    const go = (to: number, on = track) => {
+      const held = Math.min(place.length, Math.max(0, to));
+      if (event.shiftKey) {
+        selection.extendTo(held, on, origin);
+      } else {
+        selection.place(held, on, origin);
+      }
+    };
+    const ids = lanes().map(trackOf);
+    const beside = (by: number) => ids[ids.indexOf(track) + by] ?? track;
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => go(at, beside(1)),
+      ArrowLeft: () => go(gridLineFrom(at, -1, place.step() || 1)),
+      ArrowRight: () => go(gridLineFrom(at, 1, place.step() || 1)),
+      ArrowUp: () => go(at, beside(-1)),
+      End: () => go(place.length),
+      Home: () => go(0),
+      PageDown: () => selection.moveToEdge(1, event.shiftKey, origin),
+      PageUp: () => selection.moveToEdge(-1, event.shiftKey, origin),
+    };
+    const move = keys[event.key];
+    move?.();
+    return move !== undefined;
+  };
+
+  const key = (event: KeyboardEvent) => {
+    const target = event.target as Element | null;
+    if (target?.closest(TYPED)) {
+      return;
+    }
+    const origin = { source: "keyboard" as const };
+    const onMarker = [...nodes.values()].includes(target as HTMLElement);
+    let taken = onMarker && markerKey(event);
+    if (!taken && matchesShortcut(event, selectionShortcuts.all)) {
+      selection.selectAll(origin);
+      taken = true;
+    } else if (!taken && matchesShortcut(event, selectionShortcuts.clear)) {
+      // With nothing to put down, Escape is whatever is around it.
+      taken = selection.clear(origin).ok;
+    }
+    if (taken) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
+  const said = root.getAttribute("aria-keyshortcuts");
+  root.setAttribute(
+    "aria-keyshortcuts",
+    [
+      said,
+      ...Object.values(selectionShortcuts).map((each) =>
+        ariaKeyshortcuts(each)
+      ),
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
+  root.addEventListener("pointerdown", press, true);
+  root.addEventListener("keydown", key, true);
+  const stops = [selection.subscribe(show), meter.subscribe(show)];
+  show();
+  return {
+    /** Draws it again, once a view has made its lanes anew. */
+    show,
+    stop: () => {
+      stopDrag?.();
+      root.removeEventListener("pointerdown", press, true);
+      root.removeEventListener("keydown", key, true);
+      for (const stop of stops) {
+        stop();
+      }
+      for (const node of nodes.values()) {
+        node.remove();
+      }
+    },
+  };
+}

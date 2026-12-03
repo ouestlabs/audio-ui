@@ -1,0 +1,151 @@
+import { describe, expect, it } from "bun:test";
+import { createSelection } from "@/models/selection";
+import { createSequence } from "@/models/sequence";
+import { placesOf } from "@/models/time";
+import { createTransport } from "@/models/transport";
+
+const places = placesOf({ beatsPerBar: 4, beatUnit: 4 });
+
+/** Eight bars on three tracks, a clip on each of the first two. */
+function song() {
+  const sequence = createSequence(
+    {
+      id: "song",
+      kind: "clips",
+      label: "Song",
+      lanes: [
+        { id: "drums", label: "Drums" },
+        { id: "bass", label: "Bass" },
+        { id: "keys", label: "Keys" },
+      ],
+      length: 32,
+      step: 1,
+    },
+    {
+      items: [
+        { id: "beat", lane: "drums", length: 16, name: "Beat", start: 0 },
+        { id: "groove", lane: "bass", length: 8, name: "Groove", start: 8 },
+      ],
+    }
+  );
+  const transport = createTransport();
+  return {
+    selection: createSelection({ places, sequence, transport }),
+    sequence,
+    transport,
+  };
+}
+
+describe("the selection", () => {
+  it("puts the insert marker on a track, where the stopped transport waits", () => {
+    const { selection, transport } = song();
+    expect(selection.place("3.1", "bass").ok).toBe(true);
+    expect(selection.agent.read()).toEqual({
+      clips: [],
+      marker: "3.1.1",
+      selection: { range: null, tracks: ["Bass"] },
+    });
+    expect(transport.beat()).toBe(8);
+  });
+
+  it("extends through the tracks from where it began, either way", () => {
+    const { selection } = song();
+    selection.place(8, "bass");
+    selection.extendTo(16, "keys");
+    expect(selection.get()).toMatchObject({
+      marker: 8,
+      range: [8, 16],
+      tracks: ["bass", "keys"],
+    });
+    selection.extendTo(4, "drums");
+    expect(selection.get()).toMatchObject({
+      marker: 4,
+      range: [4, 8],
+      tracks: ["drums", "bass"],
+    });
+  });
+
+  it("holds time or clips, whoever selects them", () => {
+    const { selection, sequence } = song();
+    selection.select("1", "3", ["Drums", "Keys"]);
+    expect(selection.get().tracks).toEqual(["drums", "keys"]);
+    sequence.select(["groove"]);
+    expect(selection.get()).toMatchObject({
+      marker: 8,
+      range: null,
+      tracks: ["bass"],
+    });
+    expect(selection.span()).toEqual([8, 16]);
+    selection.select(0, 4, "Bass");
+    expect(sequence.selection()).toEqual([]);
+    expect(selection.span()).toEqual([0, 4]);
+  });
+
+  it("selects a lane, every clip, and puts them down", () => {
+    const { selection, sequence } = song();
+    selection.selectTrack("Bass");
+    expect(selection.get().range).toEqual([0, 32]);
+    selection.selectTrack("Keys", true);
+    expect(selection.get().tracks).toEqual(["bass", "keys"]);
+    selection.selectAll();
+    expect(sequence.selection()).toEqual(["beat", "groove"]);
+    expect(selection.clear().ok).toBe(true);
+    expect(sequence.selection()).toEqual([]);
+    expect(selection.clear().ok).toBe(false);
+  });
+
+  it("goes from clip edge to clip edge on its tracks, then to the ends", () => {
+    const { selection } = song();
+    selection.place(0, "bass");
+    const marks = [1, 1, 1, -1].map((direction) => {
+      selection.moveToEdge(direction as -1 | 1);
+      return selection.get().marker;
+    });
+    expect(marks).toEqual([8, 16, 32, 16]);
+    selection.moveToEdge(-1, true);
+    expect(selection.get().range).toEqual([8, 16]);
+  });
+
+  it("commits a drag once, and puts back what a canceled one changed", () => {
+    const { selection, sequence, transport } = song();
+    const commits: unknown[] = [];
+    selection.subscribe((change) => {
+      if (change.type === "commit") {
+        commits.push(change.value);
+      }
+    });
+    selection.begin();
+    selection.place(4, "drums");
+    selection.extendTo(8);
+    selection.extendTo(12);
+    expect(transport.beat()).toBe(0);
+    selection.end();
+    expect(commits).toHaveLength(1);
+    expect(transport.beat()).toBe(4);
+    sequence.select(["beat"]);
+    selection.begin();
+    selection.place(20, "keys");
+    selection.cancel();
+    expect(sequence.selection()).toEqual(["beat"]);
+    expect(selection.get().marker).toBe(0);
+  });
+
+  it("leaves a playing transport where it plays", () => {
+    const { selection, transport } = song();
+    transport.play();
+    selection.place(16);
+    expect(transport.beat()).toBeLessThan(1);
+    transport.stop();
+  });
+
+  it("says why it refuses", () => {
+    const { selection } = song();
+    expect(selection.place(1, "Strings")).toMatchObject({
+      error: 'No track is "Strings". There are Drums, Bass, Keys.',
+      ok: false,
+    });
+    expect(selection.select(8, 4).ok).toBe(false);
+    expect(selection.place("40.1").ok).toBe(false);
+    expect(selection.selectClips(["Nope"]).ok).toBe(false);
+  });
+});

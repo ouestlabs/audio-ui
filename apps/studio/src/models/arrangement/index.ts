@@ -173,15 +173,6 @@ export function createArrangementHandlers(models: {
       }
       sequence.select(next, { reason: details.reason, source: "mouse" });
     },
-    /** A press on a lane away from every clip puts the selection down. */
-    onLanePress: (target: Element) => {
-      if (
-        target.closest('[data-slot="timeline-lane"]') &&
-        !target.closest('[data-slot="timeline-clip"]')
-      ) {
-        sequence.select([], { reason: "press", source: "mouse" });
-      }
-    },
     /** The loop dragged on the ruler: the transport's own loop. */
     onLoopChange: (
       value: readonly [number, number],

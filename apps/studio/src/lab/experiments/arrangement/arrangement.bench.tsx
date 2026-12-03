@@ -43,6 +43,7 @@ import { keyOnMarker, markerOnLane } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
@@ -57,13 +58,14 @@ import {
   useTransport,
   useView,
 } from "@/models/react";
+import { createSelection, type Selection } from "@/models/selection";
 import {
   createSequence,
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
 import { createTransport, type Transport } from "@/models/transport";
-import { createView, selectionOf, type View } from "@/models/view";
+import { createView, type View } from "@/models/view";
 
 type Track = ReturnType<typeof tracksOf>[number];
 
@@ -251,7 +253,6 @@ function TrackRow({
         className="h-auto flex-1 border-b-0"
         data-track={track.id}
         gridStep={grid}
-        seekable
       >
         <TimelinePlayhead />
         {track.clips.map((clip) => (
@@ -295,9 +296,11 @@ function Views({
   switches,
   transport,
   axis,
+  selected,
   view,
 }: {
   axis: TimeAxis;
+  selected: Selection;
   view: View;
   layout: Layout;
   markers: Markers;
@@ -364,26 +367,21 @@ function Views({
     const stops = [
       bindLocators(root, markers, transport),
       bindViewKeys(root, view),
+      bindSelection(
+        root,
+        { meter, selection: selected },
+        {
+          length: ARRANGEMENT.length,
+          step: () => axis.snapStep(sequence.spec.step),
+        }
+      ).stop,
     ];
     return () => {
       for (const stop of stops) {
         stop();
       }
     };
-  }, [markers, transport, view, zoom.frame]);
-  // A press on a lane away from every clip puts the selection down.
-  const onLanePress = useCallback(
-    (event: React.PointerEvent) => {
-      const target = event.target as Element;
-      if (
-        target.closest('[data-slot="timeline-lane"]') &&
-        !target.closest('[data-slot="timeline-clip"]')
-      ) {
-        sequence.select([], { reason: "press", source: "mouse" });
-      }
-    },
-    [sequence]
-  );
+  }, [axis, markers, meter, selected, sequence, transport, view, zoom.frame]);
   const onLoopChange = useCallback(
     (
       value: readonly [number, number],
@@ -418,11 +416,7 @@ function Views({
         tempi={changes.tempi}
         tempo={play.state.bpm}
       >
-        <TimelineViewport
-          className="flex flex-1 flex-col"
-          onPointerDown={onLanePress}
-          scrollbar="hidden"
-        >
+        <TimelineViewport className="flex flex-1 flex-col" scrollbar="hidden">
           <HeadRow label={gridLabel(grid)}>
             <TimelineLane
               aria-label="Loop and markers"
@@ -518,14 +512,18 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [confirm, meter]
   );
   const transport = useMemo(() => createTransport({ meter }), [meter]);
+  const selected = useMemo(
+    () => createSelection({ places: meter, sequence, transport }),
+    [meter, sequence, transport]
+  );
   const view = useMemo(
     () =>
       createView({
         duration: ARRANGEMENT.length,
         places: meter,
-        selection: () => selectionOf(sequence),
+        selection: selected.span,
       }),
-    [meter, sequence]
+    [meter, selected]
   );
   const axis = useMemo(
     () =>
@@ -600,13 +598,24 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         layout,
         markers,
         meter,
+        selected,
         sequence,
         switches,
         transport,
         view,
       });
     },
-    [axis, layout, markers, meter, sequence, switches, transport, view]
+    [
+      axis,
+      layout,
+      markers,
+      meter,
+      selected,
+      sequence,
+      switches,
+      transport,
+      view,
+    ]
   );
   const mountVue = useCallback(
     async (into: Element) => {
@@ -618,13 +627,24 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         layout,
         markers,
         meter,
+        selected,
         sequence,
         switches,
         transport,
         view,
       });
     },
-    [axis, layout, markers, meter, sequence, switches, transport, view]
+    [
+      axis,
+      layout,
+      markers,
+      meter,
+      selected,
+      sequence,
+      switches,
+      transport,
+      view,
+    ]
   );
 
   useEffect(() => {
@@ -635,6 +655,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(markers),
       agent.register(meter),
       agent.register(layout),
+      agent.register(selected),
       agent.register(view),
       ...Object.values(switches).flatMap((own) => [
         agent.register(own.mute),
@@ -650,7 +671,17 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         stop();
       }
     };
-  }, [layout, markers, meter, onChange, sequence, switches, transport, view]);
+  }, [
+    layout,
+    markers,
+    meter,
+    onChange,
+    selected,
+    sequence,
+    switches,
+    transport,
+    view,
+  ]);
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -685,6 +716,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 layout={layout}
                 markers={markers}
                 meter={meter}
+                selected={selected}
                 sequence={sequence}
                 switches={switches}
                 transport={transport}

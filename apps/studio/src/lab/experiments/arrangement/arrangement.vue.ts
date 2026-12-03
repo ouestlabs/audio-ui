@@ -14,12 +14,14 @@ import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
+import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import type { Transport } from "@/models/transport";
 import type { View } from "@/models/view";
@@ -93,14 +95,24 @@ export function mountArrangementVue(
     layout: Layout;
     markers: Markers;
     meter: Meter;
+    selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
     transport: Transport;
     view: View;
   }
 ) {
-  const { axis, layout, markers, meter, sequence, switches, transport, view } =
-    models;
+  const {
+    axis,
+    layout,
+    markers,
+    meter,
+    selected,
+    sequence,
+    switches,
+    transport,
+    view,
+  } = models;
   const on = createArrangementHandlers({
     layout,
     markers,
@@ -159,7 +171,15 @@ export function mountArrangementVue(
           frame.value = next;
           stops.push(
             bindLocators(next, markers, transport),
-            bindViewKeys(next, view)
+            bindViewKeys(next, view),
+            bindSelection(
+              next,
+              { meter, selection: selected },
+              {
+                length: ARRANGEMENT.length,
+                step: () => axis.snapStep(sequence.spec.step),
+              }
+            ).stop
           );
           observer.observe(next);
           axis.measure(next.clientWidth);
@@ -263,7 +283,7 @@ export function mountArrangementVue(
       const clipFor = (
         track: { label: string },
         clip: ReturnType<typeof tracksOf>[number]["clips"][number],
-        selected: boolean
+        chosen: boolean
       ) =>
         h(
           Timeline.Clip,
@@ -271,7 +291,7 @@ export function mountArrangementVue(
             "aria-label": `${track.label}, ${clip.name}`,
             class: wear.clip,
             clip: clip.id,
-            selected,
+            selected: chosen,
             value: clip.value,
           },
           {
@@ -437,8 +457,6 @@ export function mountArrangementVue(
                     Timeline.Viewport,
                     {
                       class: wear.viewport,
-                      onPointerdown: (event: PointerEvent) =>
-                        on.onLanePress(event.target as Element),
                     },
                     {
                       default: () => [
@@ -576,7 +594,6 @@ export function mountArrangementVue(
                                   {
                                     class: wear.lane,
                                     "data-track": track.id,
-                                    seekable: true,
                                     style: gridLines(state.grid),
                                   },
                                   {

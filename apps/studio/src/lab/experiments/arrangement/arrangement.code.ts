@@ -19,7 +19,7 @@ export function arrangementCode(settings: Settings) {
         {tracks.map((track) => (
           <TimelineTrack key={track.id} track={track.id}>
             <TimelineTrackHeader>{track.label}</TimelineTrackHeader>
-            <TimelineLane data-track={track.id} seekable>
+            <TimelineLane data-track={track.id}>
               <TimelinePlayhead />
               {track.clips.map((clip) => (
                 <TimelineClip clip={clip.id} key={clip.id} value={clip.value}>
