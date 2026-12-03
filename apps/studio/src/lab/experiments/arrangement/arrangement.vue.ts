@@ -8,7 +8,10 @@ import {
   ARRANGEMENT,
   HEADER_WIDTH,
 } from "@/lab/experiments/arrangement/arrangement.model";
-import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
+import {
+  TEMPO_CLASS,
+  transportOptionsOf,
+} from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
@@ -61,6 +64,8 @@ const wear = {
   trackSized: "relative min-w-full w-max border-foreground/20 border-b",
   trackHeader:
     "w-44 flex items-center gap-1 border-foreground/20 px-2 border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
+  trackScrollbar:
+    "w-2 shrink-0 cursor-pointer border-s bg-muted [&>[data-slot=timeline-track-scroll-thumb]]:min-h-2 [&>[data-slot=timeline-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=timeline-track-scroll-thumb]]:hover:bg-foreground/40 [&[hidden]]:hidden",
   viewport:
     "bg-background relative min-h-0 min-w-0 overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden flex flex-1 flex-col",
 };
@@ -220,7 +225,7 @@ export function mountArrangementVue(
           "div",
           {
             class:
-              "flex w-max min-w-full shrink-0 border-foreground/20 border-b",
+              "sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background",
           },
           [
             h(
@@ -367,7 +372,7 @@ export function mountArrangementVue(
             { ...bar.options, ...bar.held(), punchable: true },
             {
               default: () =>
-                h("div", { class: "w-44" }, [
+                h("div", { class: TEMPO_CLASS }, [
                   h(ParameterField, {
                     label: tempo.label,
                     locale: tempo.locale,
@@ -453,202 +458,211 @@ export function mountArrangementVue(
               },
               {
                 default: () => [
-                  h(
-                    Timeline.Viewport,
-                    {
-                      class: wear.viewport,
-                    },
-                    {
-                      default: () => [
-                        headRow(gridLabel(state.grid), [
-                          h(
-                            Timeline.Lane,
-                            {
-                              "aria-label": "Loop and markers",
-                              class:
-                                "h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs",
-                              onDblclick: (event: MouseEvent) =>
-                                on.onMarkerLaneDoubleClick(event, {
-                                  length: ARRANGEMENT.length,
-                                  step: axis.snapStep(sequence.spec.step),
-                                }),
-                            },
-                            {
-                              default: () => [
-                                h(
-                                  Timeline.Region,
-                                  {
-                                    "aria-label": "Loop",
-                                    class: cn(
-                                      wear.region,
-                                      loop.on ? "" : LOOP_OFF_CLASS
-                                    ),
-                                    "data-punch-in": punch.in ? "" : undefined,
-                                    "data-punch-out": punch.out
-                                      ? ""
-                                      : undefined,
-                                    region: "loop",
-                                    value: [loop.start, loop.end],
-                                  },
-                                  {
-                                    default: () => [
-                                      h("span", {
-                                        "aria-hidden": "true",
-                                        class:
-                                          "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
-                                        "data-slot": "timeline-region-extent",
-                                      }),
-                                      h(Timeline.RegionHandle, {
-                                        "aria-label": "Loop start",
-                                        class: wear.regionHandle,
-                                        edge: "start",
-                                        region: "loop",
-                                      }),
-                                      h(Timeline.RegionHandle, {
-                                        "aria-label": "Loop end",
-                                        class: wear.regionHandle,
-                                        edge: "end",
-                                        region: "loop",
-                                      }),
-                                    ],
-                                  }
-                                ),
-                                ...markers.get().map(markFor),
-                              ],
-                            }
-                          ),
-                          h(
-                            Timeline.Lane,
-                            {
-                              "aria-label": "Signatures and tempi",
-                              class: "h-5 select-none border-b-0 text-xs",
-                            },
-                            {
-                              default: () => [
-                                h("div", {
-                                  class: "absolute inset-0",
-                                  ref: meterLane,
-                                }),
-                              ],
-                            }
-                          ),
-                          h(
-                            Timeline.Ruler,
-                            {
-                              "aria-label": "Position",
-                              class: wear.ruler,
-                              getAriaValueText: transport.nameOf,
-                            },
-                            {
-                              default: () => [
-                                h(Timeline.BarTicks, { class: wear.ticks }),
-                                h(Timeline.Playhead, { class: wear.playhead }),
-                              ],
-                            }
-                          ),
-                        ]),
-                        ...tracks.map((track) => {
-                          const own = switches[track.id];
-                          if (!own) {
-                            return null;
-                          }
-                          return h(
-                            Timeline.Track,
-                            {
-                              "aria-label": track.label,
-                              class:
-                                layout.get()[track.id] === undefined
-                                  ? wear.track
-                                  : wear.trackSized,
-                              height: layout.get()[track.id],
-                              maxHeight: DEFAULTS.maxHeight,
-                              minHeight: DEFAULTS.minHeight,
-                              step: DEFAULTS.step,
-                              track: track.id,
-                            },
-                            {
-                              default: () => [
-                                h(
-                                  Timeline.TrackHeader,
-                                  {
-                                    class: wear.trackHeader,
-                                    style: { width: `${HEADER_WIDTH}px` },
-                                  },
-                                  {
-                                    default: () => [
-                                      h(
-                                        "span",
-                                        {
-                                          class:
-                                            "flex-1 truncate font-medium text-sm",
-                                        },
-                                        track.label
-                                      ),
-                                      toggle(own.mute),
-                                      toggle(own.solo),
-                                    ],
-                                  }
-                                ),
-                                h(
-                                  Timeline.Lane,
-                                  {
-                                    class: wear.lane,
-                                    "data-track": track.id,
-                                    style: gridLines(state.grid),
-                                  },
-                                  {
-                                    default: () => [
-                                      h(Timeline.Playhead, {
-                                        class: wear.playhead,
-                                      }),
-                                      ...track.clips.map((clip) =>
-                                        clipFor(
-                                          track,
-                                          clip,
-                                          selection.includes(clip.id)
-                                        )
-                                      ),
-                                    ],
-                                  }
-                                ),
-                                h(Timeline.TrackResizeHandle, {
-                                  "aria-label": `${track.label} height`,
-                                  class: wear.resize,
-                                  track: track.id,
-                                }),
-                              ],
-                            }
-                          );
-                        }),
-                        h(
-                          "div",
-                          {
-                            class:
-                              "sticky bottom-0 z-20 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background",
-                          },
-                          [
-                            h("div", {
-                              class:
-                                "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background",
-                              style: { width: `${HEADER_WIDTH}px` },
-                            }),
+                  h("div", { class: "flex min-h-0 flex-1" }, [
+                    h(
+                      Timeline.Viewport,
+                      {
+                        class: wear.viewport,
+                      },
+                      {
+                        default: () => [
+                          headRow(gridLabel(state.grid), [
                             h(
                               Timeline.Lane,
-                              { class: "h-5 flex-1 border-b-0" },
+                              {
+                                "aria-label": "Loop and markers",
+                                class:
+                                  "h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs",
+                                onDblclick: (event: MouseEvent) =>
+                                  on.onMarkerLaneDoubleClick(event, {
+                                    length: ARRANGEMENT.length,
+                                    step: axis.snapStep(sequence.spec.step),
+                                  }),
+                              },
                               {
                                 default: () => [
-                                  h(Timeline.TimeTicks, { class: wear.ticks }),
+                                  h(
+                                    Timeline.Region,
+                                    {
+                                      "aria-label": "Loop",
+                                      class: cn(
+                                        wear.region,
+                                        loop.on ? "" : LOOP_OFF_CLASS
+                                      ),
+                                      "data-punch-in": punch.in
+                                        ? ""
+                                        : undefined,
+                                      "data-punch-out": punch.out
+                                        ? ""
+                                        : undefined,
+                                      region: "loop",
+                                      value: [loop.start, loop.end],
+                                    },
+                                    {
+                                      default: () => [
+                                        h("span", {
+                                          "aria-hidden": "true",
+                                          class:
+                                            "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
+                                          "data-slot": "timeline-region-extent",
+                                        }),
+                                        h(Timeline.RegionHandle, {
+                                          "aria-label": "Loop start",
+                                          class: wear.regionHandle,
+                                          edge: "start",
+                                          region: "loop",
+                                        }),
+                                        h(Timeline.RegionHandle, {
+                                          "aria-label": "Loop end",
+                                          class: wear.regionHandle,
+                                          edge: "end",
+                                          region: "loop",
+                                        }),
+                                      ],
+                                    }
+                                  ),
+                                  ...markers.get().map(markFor),
+                                ],
+                              }
+                            ),
+                            h(
+                              Timeline.Lane,
+                              {
+                                "aria-label": "Signatures and tempi",
+                                class: "h-5 select-none border-b-0 text-xs",
+                              },
+                              {
+                                default: () => [
+                                  h("div", {
+                                    class: "absolute inset-0",
+                                    ref: meterLane,
+                                  }),
+                                ],
+                              }
+                            ),
+                            h(
+                              Timeline.Ruler,
+                              {
+                                "aria-label": "Position",
+                                class: wear.ruler,
+                                getAriaValueText: transport.nameOf,
+                              },
+                              {
+                                default: () => [
+                                  h(Timeline.BarTicks, { class: wear.ticks }),
                                   h(Timeline.Playhead, {
                                     class: wear.playhead,
                                   }),
                                 ],
                               }
                             ),
-                          ]
-                        ),
-                      ],
-                    }
-                  ),
+                          ]),
+                          ...tracks.map((track) => {
+                            const own = switches[track.id];
+                            if (!own) {
+                              return null;
+                            }
+                            return h(
+                              Timeline.Track,
+                              {
+                                "aria-label": track.label,
+                                class:
+                                  layout.get()[track.id] === undefined
+                                    ? wear.track
+                                    : wear.trackSized,
+                                height: layout.get()[track.id],
+                                maxHeight: DEFAULTS.maxHeight,
+                                minHeight: DEFAULTS.minHeight,
+                                step: DEFAULTS.step,
+                                track: track.id,
+                              },
+                              {
+                                default: () => [
+                                  h(
+                                    Timeline.TrackHeader,
+                                    {
+                                      class: wear.trackHeader,
+                                      style: { width: `${HEADER_WIDTH}px` },
+                                    },
+                                    {
+                                      default: () => [
+                                        h(
+                                          "span",
+                                          {
+                                            class:
+                                              "flex-1 truncate font-medium text-sm",
+                                          },
+                                          track.label
+                                        ),
+                                        toggle(own.mute),
+                                        toggle(own.solo),
+                                      ],
+                                    }
+                                  ),
+                                  h(
+                                    Timeline.Lane,
+                                    {
+                                      class: wear.lane,
+                                      "data-track": track.id,
+                                      style: gridLines(state.grid),
+                                    },
+                                    {
+                                      default: () => [
+                                        h(Timeline.Playhead, {
+                                          class: wear.playhead,
+                                        }),
+                                        ...track.clips.map((clip) =>
+                                          clipFor(
+                                            track,
+                                            clip,
+                                            selection.includes(clip.id)
+                                          )
+                                        ),
+                                      ],
+                                    }
+                                  ),
+                                  h(Timeline.TrackResizeHandle, {
+                                    "aria-label": `${track.label} height`,
+                                    class: wear.resize,
+                                    track: track.id,
+                                  }),
+                                ],
+                              }
+                            );
+                          }),
+                          h(
+                            "div",
+                            {
+                              class:
+                                "sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background",
+                            },
+                            [
+                              h("div", {
+                                class:
+                                  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background",
+                                style: { width: `${HEADER_WIDTH}px` },
+                              }),
+                              h(
+                                Timeline.Lane,
+                                { class: "h-5 flex-1 border-b-0" },
+                                {
+                                  default: () => [
+                                    h(Timeline.TimeTicks, {
+                                      class: wear.ticks,
+                                    }),
+                                    h(Timeline.Playhead, {
+                                      class: wear.playhead,
+                                    }),
+                                  ],
+                                }
+                              ),
+                            ]
+                          ),
+                        ],
+                      }
+                    ),
+                    h(Timeline.TrackScrollbar, { class: wear.trackScrollbar }),
+                  ]),
                   h("div", { class: "flex shrink-0 items-stretch" }, [
                     h("span", {
                       "aria-hidden": "true",

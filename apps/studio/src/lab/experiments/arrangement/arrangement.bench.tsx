@@ -25,6 +25,7 @@ import {
   TimelineTrack,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,
+  TimelineTrackScrollbar,
   TimelineViewport,
 } from "@/components/audio-ui/timeline/react/styled";
 import { Toggle } from "@/components/ui/toggle";
@@ -88,7 +89,7 @@ const gridLabel = (beats: number) =>
 /** A row of the head: its label under the track headers' column, and its lanes. */
 function HeadRow({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <div className="flex w-max min-w-full shrink-0 border-foreground/20 border-b">
+    <div className="sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background">
       <div
         className="sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
         style={{ width: HEADER_WIDTH }}
@@ -416,74 +417,77 @@ function Views({
         tempi={changes.tempi}
         tempo={play.state.bpm}
       >
-        <TimelineViewport className="flex flex-1 flex-col" scrollbar="hidden">
-          <HeadRow label={gridLabel(grid)}>
-            <TimelineLane
-              aria-label="Loop and markers"
-              className="h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs"
-              onDoubleClick={onMarkerLaneDoubleClick}
-            >
-              <TimelineRegion
-                aria-label="Loop"
-                className={loop.on ? undefined : LOOP_OFF_CLASS}
-                data-punch-in={play.state.punch.in ? "" : undefined}
-                data-punch-out={play.state.punch.out ? "" : undefined}
-                onValueChange={onLoopChange}
-                value={[loop.start, loop.end]}
+        <div className="flex min-h-0 flex-1">
+          <TimelineViewport className="flex flex-1 flex-col" scrollbar="hidden">
+            <HeadRow label={gridLabel(grid)}>
+              <TimelineLane
+                aria-label="Loop and markers"
+                className="h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs"
+                onDoubleClick={onMarkerLaneDoubleClick}
               >
-                <TimelineRegionHandle aria-label="Loop start" edge="start" />
-                <TimelineRegionHandle aria-label="Loop end" edge="end" />
-              </TimelineRegion>
-              {named.map((marker) => (
-                <MarkerMark
-                  key={marker.id}
-                  marker={marker}
-                  markers={markers}
-                  place={transport.nameOf(marker.at)}
+                <TimelineRegion
+                  aria-label="Loop"
+                  className={loop.on ? undefined : LOOP_OFF_CLASS}
+                  data-punch-in={play.state.punch.in ? "" : undefined}
+                  data-punch-out={play.state.punch.out ? "" : undefined}
+                  onValueChange={onLoopChange}
+                  value={[loop.start, loop.end]}
+                >
+                  <TimelineRegionHandle aria-label="Loop start" edge="start" />
+                  <TimelineRegionHandle aria-label="Loop end" edge="end" />
+                </TimelineRegion>
+                {named.map((marker) => (
+                  <MarkerMark
+                    key={marker.id}
+                    marker={marker}
+                    markers={markers}
+                    place={transport.nameOf(marker.at)}
+                  />
+                ))}
+              </TimelineLane>
+              <TimelineLane
+                aria-label="Signatures and tempi"
+                className="h-5 select-none border-b-0 text-xs"
+              >
+                <div className="absolute inset-0" ref={meterLane} />
+              </TimelineLane>
+              <TimelineRuler
+                aria-label="Position"
+                className="h-5 border-b-0"
+                getAriaValueText={transport.nameOf}
+              >
+                <TimelineTicks />
+                <TimelinePlayhead />
+              </TimelineRuler>
+            </HeadRow>
+            {tracks.map((track) => {
+              const own = switches[track.id];
+              return own ? (
+                <TrackRow
+                  grid={grid}
+                  height={heights[track.id]}
+                  key={track.id}
+                  onResize={onResize}
+                  onResized={onResized}
+                  selection={selection}
+                  switches={own}
+                  track={track}
                 />
-              ))}
-            </TimelineLane>
-            <TimelineLane
-              aria-label="Signatures and tempi"
-              className="h-5 select-none border-b-0 text-xs"
-            >
-              <div className="absolute inset-0" ref={meterLane} />
-            </TimelineLane>
-            <TimelineRuler
-              aria-label="Position"
-              className="h-5 border-b-0"
-              getAriaValueText={transport.nameOf}
-            >
-              <TimelineTicks />
-              <TimelinePlayhead />
-            </TimelineRuler>
-          </HeadRow>
-          {tracks.map((track) => {
-            const own = switches[track.id];
-            return own ? (
-              <TrackRow
-                grid={grid}
-                height={heights[track.id]}
-                key={track.id}
-                onResize={onResize}
-                onResized={onResized}
-                selection={selection}
-                switches={own}
-                track={track}
+              ) : null;
+            })}
+            <div className="sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
+              <div
+                className="sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
+                style={{ width: HEADER_WIDTH }}
               />
-            ) : null;
-          })}
-          <div className="sticky bottom-0 z-20 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
-            <div
-              className="sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
-              style={{ width: HEADER_WIDTH }}
-            />
-            <TimelineLane className="h-5 flex-1 border-b-0">
-              <TimelineTicks scale="time" />
-              <TimelinePlayhead />
-            </TimelineLane>
-          </div>
-        </TimelineViewport>
+              <TimelineLane className="h-5 flex-1 border-b-0">
+                <TimelineTicks scale="time" />
+                <TimelinePlayhead />
+              </TimelineLane>
+            </div>
+          </TimelineViewport>
+          <TimelineTrackScrollbar />
+        </div>
         <div className="flex shrink-0 items-stretch">
           <span
             aria-hidden="true"

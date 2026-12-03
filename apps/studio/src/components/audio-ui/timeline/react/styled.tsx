@@ -972,6 +972,23 @@ function TimelineScrollbar({
   );
 }
 
+/** How much of the tracks is seen, beside them: drag the thumb, press off it to bring the tracks there; hidden while they all fit. */
+function TimelineTrackScrollbar({
+  className,
+  ...props
+}: ComponentProps<typeof TimelinePrimitive.TrackScrollbar>) {
+  return (
+    <TimelinePrimitive.TrackScrollbar
+      className={cn(
+        "w-2 shrink-0 cursor-pointer border-s bg-muted [&>[data-slot=timeline-track-scroll-thumb]]:min-h-2 [&>[data-slot=timeline-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=timeline-track-scroll-thumb]]:hover:bg-foreground/40 [&[hidden]]:hidden",
+        className
+      )}
+      data-slot="timeline-track-scrollbar"
+      {...props}
+    />
+  );
+}
+
 export {
   Timeline,
   TimelineClip,
@@ -991,5 +1008,6 @@ export {
   TimelineTrack,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,
+  TimelineTrackScrollbar,
   TimelineViewport,
 };

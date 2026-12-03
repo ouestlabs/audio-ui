@@ -30,6 +30,8 @@ const OWN = [
 const SELECTED_CLASS =
   "pointer-events-none absolute inset-y-0 z-30 border-foreground border-s bg-foreground/15 outline-none focus-visible:border-s-2 focus-visible:border-ring";
 
+const POINTERS = new Set<string>(["mouse", "pen", "touch"]);
+
 /** The keys over the whole arrangement. */
 export const selectionShortcuts = { all: "Mod+A", clear: "Escape" } as const;
 
@@ -160,6 +162,37 @@ export function bindSelection(
     }
   };
 
+  /** Where the tracks are seen, between the rows that stay over the top and the bottom of their view. */
+  const seen = (view: HTMLElement) => {
+    const box = view.getBoundingClientRect();
+    const over = (row: Element | null, side: "bottom" | "top") =>
+      row && getComputedStyle(row).position === "sticky"
+        ? row.getBoundingClientRect()[side]
+        : box[side === "bottom" ? "top" : "bottom"];
+    return [
+      over(view.firstElementChild, "bottom"),
+      over(view.lastElementChild, "top"),
+    ] as const;
+  };
+
+  /** Scrolls the tracks to the one the selection went to, when it is out of sight. */
+  const reveal = () => {
+    const { track } = selection.get().head;
+    const row = lanes().find((lane) => trackOf(lane) === track);
+    const view = row && scrollParent(row, "y");
+    if (!view) {
+      return;
+    }
+    const [top, bottom] = seen(view);
+    const box = row.getBoundingClientRect();
+    if (box.top < top) {
+      view.scrollTop -= top - box.top;
+    } else if (box.bottom > bottom) {
+      // One taller than the view is shown from its top.
+      view.scrollTop += Math.min(box.bottom - bottom, box.top - top);
+    }
+  };
+
   // The pointer
   const beatAt = (lane: Element, event: MouseEvent) => {
     const rect = lane.getBoundingClientRect();
@@ -207,7 +240,10 @@ export function bindSelection(
             x.getBoundingClientRect().left,
           element: x,
         },
-        y: y && { element: y },
+        y: y && {
+          covered: seen(y)[0] - y.getBoundingClientRect().top,
+          element: y,
+        },
       },
       follow
     );
@@ -323,7 +359,16 @@ export function bindSelection(
   );
   root.addEventListener("pointerdown", press, true);
   root.addEventListener("keydown", key, true);
-  const stops = [selection.subscribe(show), meter.subscribe(show)];
+  const stops = [
+    selection.subscribe((change) => {
+      show();
+      // A pointer selects what it sees; a key or an agent can go out of sight.
+      if (change.type === "commit" && !POINTERS.has(change.source)) {
+        reveal();
+      }
+    }),
+    meter.subscribe(show),
+  ];
   show();
   return {
     /** Draws it again, once a view has made its lanes anew. */

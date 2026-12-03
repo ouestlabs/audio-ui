@@ -1,38 +1,25 @@
 /**
  * How the window moves on its own and under the wheel: pure, with no element.
- * The wheel scrolls through time and, with Shift, through the tracks; a
+ * The wheel scrolls through the tracks and, with Shift, through time; a
  * position that leaves the window turns the page; Z shows the selection.
  */
 
-/** What a wheel asks of the viewport, in px: `x` through time, `y` through the tracks. */
-export interface WheelScroll {
-  x: number;
-  y: number;
-}
-
 /**
- * What a wheel scrolls, or `null` for one the browser scrolls as it is (a
- * sideways swipe) or that zooms (Ctrl or Cmd). Shift scrolls the tracks: a
- * browser that turns a Shift wheel sideways gives its delta in `deltaX`.
+ * How far a wheel with Shift held scrolls through time, in px, or `null` for
+ * one the browser scrolls as it is (up and down through the tracks, sideways
+ * through time) or that zooms (Ctrl or Cmd). A browser that turns a Shift
+ * wheel sideways gives its delta in `deltaX`.
  */
-export function wheelScroll({
+export function wheelThroughTime({
   ctrlKey,
   deltaX,
   deltaY,
   metaKey,
   shiftKey,
-}: Pick<
-  WheelEvent,
-  "ctrlKey" | "deltaX" | "deltaY" | "metaKey" | "shiftKey"
->): WheelScroll | null {
-  if (ctrlKey || metaKey) {
-    return null;
-  }
-  if (shiftKey) {
-    const y = deltaY === 0 ? deltaX : deltaY;
-    return y === 0 ? null : { x: 0, y };
-  }
-  return Math.abs(deltaY) > Math.abs(deltaX) ? { x: deltaY, y: 0 } : null;
+}: Pick<WheelEvent, "ctrlKey" | "deltaX" | "deltaY" | "metaKey" | "shiftKey">):
+  | number
+  | null {
+  return shiftKey && !(ctrlKey || metaKey) ? deltaX || deltaY || null : null;
 }
 
 /**

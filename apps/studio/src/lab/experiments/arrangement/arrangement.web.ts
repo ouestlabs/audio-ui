@@ -7,7 +7,10 @@ import {
   ARRANGEMENT,
   HEADER_WIDTH,
 } from "@/lab/experiments/arrangement/arrangement.model";
-import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
+import {
+  TEMPO_CLASS,
+  transportOptionsOf,
+} from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
@@ -61,6 +64,8 @@ const wear = {
   trackSized: "relative min-w-full w-max border-foreground/20 border-b",
   trackHeader:
     "w-44 flex items-center gap-1 border-foreground/20 px-2 border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
+  trackScrollbar:
+    "w-2 shrink-0 cursor-pointer border-s bg-muted [&>[data-slot=timeline-track-scroll-thumb]]:min-h-2 [&>[data-slot=timeline-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=timeline-track-scroll-thumb]]:hover:bg-foreground/40 [&[hidden]]:hidden",
   viewport:
     "bg-background relative min-h-0 min-w-0 overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden flex flex-1 flex-col",
 };
@@ -160,7 +165,10 @@ export function mountArrangementElements(
     );
     return tag(
       "div",
-      { class: "flex w-max min-w-full shrink-0 border-foreground/20 border-b" },
+      {
+        class:
+          "sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background",
+      },
       [cell, tag("div", { class: "flex min-w-0 flex-1 flex-col" }, lanes)]
     );
   };
@@ -321,7 +329,7 @@ export function mountArrangementElements(
     "div",
     {
       class:
-        "sticky bottom-0 z-20 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background",
+        "sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background",
     },
     [
       tag("div", {
@@ -336,7 +344,13 @@ export function mountArrangementElements(
     ]
   );
   viewport.append(timeRow);
-  timeline.append(viewport, scrollRow);
+  timeline.append(
+    tag("div", { class: "flex min-h-0 flex-1" }, [
+      viewport,
+      part("track-scrollbar", { class: wear.trackScrollbar }),
+    ]),
+    scrollRow
+  );
   Object.assign(timeline, { source: positionSourceOf(transport) });
   frame.append(timeline);
   // The transport bar: the primitive's element over the models, its loop and punch held by the transport.
@@ -349,7 +363,7 @@ export function mountArrangementElements(
   const tempoField = parameterField(transport.tempo.label, {
     unit: (transport.tempo.descriptor as { unit?: string }).unit,
   });
-  transportBar.append(tag("div", { class: "w-44" }, [tempoField]));
+  transportBar.append(tag("div", { class: TEMPO_CLASS }, [tempoField]));
   const barRow = tag(
     "div",
     {

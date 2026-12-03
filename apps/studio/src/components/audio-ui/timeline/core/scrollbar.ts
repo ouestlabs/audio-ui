@@ -52,14 +52,21 @@ export type ScrollbarSlots = {
     object
   >;
   "scroll-thumb": Slot<PartProps>;
+  "track-scrollbar": Slot<PartProps>;
 };
 
-/** What the timeline's `api` gives the scrollbar. */
+/** What the timeline's `api` gives the scrollbars. */
 export interface ScrollbarApi {
+  /** Runs `paint` now and each time the tracks scroll or their room changes. Returns how to stop. */
+  followTracks: (paint: () => void) => () => void;
   /** Handles a key on the scrollbar's input. Returns whether it scrolled. */
   scrollKey: (event: KeyboardEvent) => boolean;
   /** Starts a drag of the scrollbar from `element`, its track; a press off the thumb brings the window there first. */
   scrollPress: (event: PointerEvent, element: HTMLElement) => void;
+  /** Starts a drag of the tracks' scrollbar from `element`; a press off its thumb brings the tracks there first. */
+  trackScrollPress: (event: PointerEvent, element: HTMLElement) => void;
+  /** Tells the tracks' scrollbars that the tracks scrolled, or that their room changed. */
+  tracksMoved: () => void;
 }
 
 /** The scrollbar's presses and keys, over the window as `range` reads it and `scrollTo` moves it. */
@@ -68,14 +75,23 @@ export function createScrollbarApi({
   duration,
   range,
   scrollTo,
+  viewport,
 }: {
   disabled: () => boolean;
   duration: () => number;
   range: () => readonly [number, number];
   scrollTo: (start: number) => boolean;
+  /** What scrolls, the tracks in it. */
+  viewport: () => HTMLElement | null;
 }): ScrollbarApi {
   let stop: (() => void) | undefined;
+  const painters = new Set<() => void>();
   return {
+    followTracks: (paint) => {
+      painters.add(paint);
+      paint();
+      return () => painters.delete(paint);
+    },
     scrollKey: (event) => {
       if (disabled()) {
         return false;
@@ -121,6 +137,35 @@ export function createScrollbarApi({
         },
       });
     },
+    trackScrollPress: (event, element) => {
+      const view = viewport();
+      if (disabled() || event.button !== 0 || !view) {
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      const perPixel = view.scrollHeight / Math.max(rect.height, 1);
+      const pressed = (event.clientY - rect.top) * perPixel;
+      // Off the thumb, the tracks come centred under the pointer.
+      if (
+        pressed < view.scrollTop ||
+        pressed > view.scrollTop + view.clientHeight
+      ) {
+        view.scrollTop = pressed - view.clientHeight / 2;
+      }
+      const origin = view.scrollTop;
+      stop?.();
+      stop = bindDrag(element, event, {
+        onEnd: () => undefined,
+        onMove: ({ event: move }) => {
+          view.scrollTop = origin + (move.clientY - event.clientY) * perPixel;
+        },
+      });
+    },
+    tracksMoved: () => {
+      for (const paint of painters) {
+        paint();
+      }
+    },
   };
 }
 
@@ -148,6 +193,53 @@ const follow = (
   part: { api: TimelineApi; store: { get: () => TimelineState } },
   write: (state: TimelineState) => void
 ) => part.api.viewport.subscribe(() => write(part.store.get()));
+
+/** Draws in `el` how much of the tracks is seen, and hides it while they fit. Returns what empties it. */
+function showTrackScroll(el: HTMLElement, api: TimelineApi) {
+  const thumb = el.ownerDocument.createElement("span");
+  thumb.dataset.slot = "timeline-track-scroll-thumb";
+  thumb.style.position = "absolute";
+  thumb.style.insetInline = "0";
+  el.append(thumb);
+  const off = api.followTracks(() => {
+    const view = api.viewportEl.current;
+    const all = view?.scrollHeight ?? 0;
+    const shown = view?.clientHeight ?? 0;
+    // Under a pixel of spare is the browser's rounding, not a track out of sight.
+    el.toggleAttribute("hidden", all - shown <= 1);
+    if (view && all > 0) {
+      thumb.style.height = percent(shown / all);
+      thumb.style.top = percent(view.scrollTop / all);
+    }
+  });
+  return () => {
+    off();
+    thumb.remove();
+  };
+}
+
+/** Runs `moved` when the viewport scrolls, when its size or a row's changes, and when a row comes or goes. Returns how to stop. */
+export function watchTracks(view: HTMLElement, moved: () => void) {
+  view.addEventListener("scroll", moved, { passive: true });
+  const sizes =
+    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(moved);
+  const observe = () => {
+    sizes?.disconnect();
+    sizes?.observe(view);
+    for (const row of view.children) {
+      sizes?.observe(row);
+    }
+    moved();
+  };
+  const rows = new MutationObserver(observe);
+  rows.observe(view, { childList: true });
+  observe();
+  return () => {
+    view.removeEventListener("scroll", moved);
+    sizes?.disconnect();
+    rows.disconnect();
+  };
+}
 
 export function scrollbarSlots(
   slot: SlotFactory<TimelineState, TimelineApi>
@@ -234,6 +326,24 @@ export function scrollbarSlots(
           el.style.left = percent(left);
           el.style.width = percent(width);
         }),
+      state: (state: TimelineState) => publicOf(state),
+    }),
+    // Beside the tracks, when they are more than fit: hidden from a screen reader, as the focus brings each track into view.
+    "track-scrollbar": slot<PartProps, TimelinePublicState>({
+      attrs: (state: TimelineState) => ({
+        "aria-hidden": "true",
+        "data-disabled": state.view.disabled ? "" : undefined,
+        style: css({ position: "relative", "touch-action": "none" }),
+      }),
+      bind: (el, part) => showTrackScroll(el, part.api),
+      on: {
+        pointerdown: (event, { api, el }) => {
+          if (el && event.button === 0) {
+            event.preventDefault();
+            api.trackScrollPress(event, el);
+          }
+        },
+      },
       state: (state: TimelineState) => publicOf(state),
     }),
   };

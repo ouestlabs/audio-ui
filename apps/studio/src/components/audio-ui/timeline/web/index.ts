@@ -201,6 +201,10 @@ export const parts = createParts(timeline, {
   }),
   "scroll-input": inputPart("audio-ui-timeline-scroll-input"),
   "scroll-thumb": { display: "block", tag: "audio-ui-timeline-scroll-thumb" },
+  "track-scrollbar": {
+    display: "block",
+    tag: "audio-ui-timeline-track-scrollbar",
+  },
   "time-ticks": { display: "block", tag: "audio-ui-timeline-time-ticks" },
   region: {
     display: "block",

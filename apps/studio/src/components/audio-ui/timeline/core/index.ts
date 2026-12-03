@@ -33,7 +33,7 @@ import type {
   TimelineSignatureChange,
   TimelineTempoChange,
 } from "./meter";
-import { pageTurn, selectionSpan, wheelScroll } from "./navigation";
+import { pageTurn, selectionSpan, wheelThroughTime } from "./navigation";
 import {
   createTimelineController,
   type TimelineController,
@@ -59,6 +59,7 @@ import {
   type ScrollbarApi,
   type ScrollbarSlots,
   scrollbarSlots,
+  watchTracks,
 } from "./scrollbar";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
@@ -350,7 +351,7 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   scrollerTo: { current: ((left: number) => void) | null };
   /** Scrolls the window, keeping its length, so it starts at `start`. */
   scrollTo: (start: number) => boolean;
-  /** Wheel, Shift and wheel: through time, through the tracks. Returns whether it scrolled. */
+  /** Shift and the wheel, through time; without Shift the browser scrolls the tracks. Returns whether it scrolled. */
   scrollWheel: (event: WheelEvent) => boolean;
   /** What a selection reports to the app, for a gesture that makes one. */
   selecting: () => TimelineSelectionHandlers;
@@ -775,6 +776,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         duration: () => context.store.get().duration,
         range: () => context.store.get().range,
         scrollTo: (start) => result.scrollTo(start),
+        viewport: () => result.viewportEl.current,
       }),
       anchor,
       controller,
@@ -792,12 +794,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
       showAll: () => showWindow([0, context.store.get().duration]),
       scrollWheel: (event: WheelEvent) => {
         const el = result.viewportEl.current;
-        const asked = wheelScroll(event);
-        if (!(el && asked) || context.store.get().view.disabled) {
+        const asked = wheelThroughTime(event);
+        if (!el || asked === null || context.store.get().view.disabled) {
           return false;
         }
-        el.scrollLeft += asked.x;
-        el.scrollTop += asked.y;
+        el.scrollLeft += asked;
         return true;
       },
       zoomBack: () => {
@@ -1476,6 +1477,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         bind: (el, part) => {
           const { api, store } = part;
           api.viewportEl.current = el;
+          const offTracks = watchTracks(el, api.tracksMoved);
           let previous: { scrollStart: number; zoom: number } | null = null;
 
           const measureOrigin = () => {
@@ -1638,6 +1640,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           el.addEventListener("scroll", handleScroll);
           return () => {
             offStore();
+            offTracks();
             cancelAnimationFrame(frame);
             observer?.disconnect();
             el.removeEventListener("wheel", handleWheel);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { pageTurn, selectionSpan, wheelScroll } from "./navigation";
+import { pageTurn, selectionSpan, wheelThroughTime } from "./navigation";
 
 const wheel = (
   deltaX: number,
@@ -15,25 +15,24 @@ const wheel = (
 });
 
 describe("the wheel", () => {
-  it("scrolls through time", () => {
-    expect(wheelScroll(wheel(0, 40))).toEqual({ x: 40, y: 0 });
+  it("scrolls through time with Shift, the delta where the browser put it", () => {
+    expect(wheelThroughTime(wheel(0, 40, { shiftKey: true }))).toBe(40);
+    expect(wheelThroughTime(wheel(40, 0, { shiftKey: true }))).toBe(40);
   });
 
-  it("scrolls through the tracks with Shift, the delta where the browser put it", () => {
-    expect(wheelScroll(wheel(0, 40, { shiftKey: true }))).toEqual({
-      x: 0,
-      y: 40,
-    });
-    expect(wheelScroll(wheel(40, 0, { shiftKey: true }))).toEqual({
-      x: 0,
-      y: 40,
-    });
+  it("is the browser's otherwise: up and down the tracks, sideways through time", () => {
+    expect(wheelThroughTime(wheel(0, -40))).toBeNull();
+    expect(wheelThroughTime(wheel(30, 4))).toBeNull();
   });
 
-  it("leaves a sideways swipe to the browser, and Ctrl or Cmd to the zoom", () => {
-    expect(wheelScroll(wheel(30, 4))).toBeNull();
-    expect(wheelScroll(wheel(0, 40, { ctrlKey: true }))).toBeNull();
-    expect(wheelScroll(wheel(0, 40, { metaKey: true }))).toBeNull();
+  it("leaves Ctrl or Cmd to the zoom", () => {
+    const keys = { shiftKey: true };
+    expect(wheelThroughTime(wheel(0, 40, { ...keys, ctrlKey: true }))).toBe(
+      null
+    );
+    expect(wheelThroughTime(wheel(0, 40, { ...keys, metaKey: true }))).toBe(
+      null
+    );
   });
 });
 
