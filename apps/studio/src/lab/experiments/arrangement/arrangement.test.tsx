@@ -622,13 +622,15 @@ describe.each([
     bench(settings);
     await act(() => wait(500));
     const loop = () =>
-      document.querySelector('[aria-label="Loop"]')?.closest("[data-region]");
+      document
+        .querySelector('[data-region] [aria-label="Loop"]')
+        ?.closest("[data-region]");
     expect(loop()?.hasAttribute("data-punch-in")).toBe(false);
     await run([{ action: "punch", args: ["in", true], ref: "Transport" }]);
     await act(() => wait(50));
     expect(loop()?.hasAttribute("data-punch-in")).toBe(true);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Punch Out" }));
+      fireEvent.click(screen.getByRole("button", { name: "Punch out" }));
     });
     await act(() => wait(50));
     expect(loop()?.hasAttribute("data-punch-out")).toBe(true);

@@ -1,6 +1,12 @@
 import { createParts } from "@ui-sdk/react/primitive";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipShortcut,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
 import { transportIcons } from "../core/icons";
@@ -41,7 +47,8 @@ export const transportParts = Object.freeze({
   "transport-position": "w-16 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
-  "transport-time": "font-mono text-muted-foreground text-xs tabular-nums",
+  "transport-time":
+    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums",
 });
 
 /** A glyph of the transport's buttons. */
@@ -55,6 +62,27 @@ function Glyph({ name }: { name: keyof typeof transportIcons }) {
     >
       <path d={transportIcons[name]} />
     </svg>
+  );
+}
+
+/** A button's hint: its name, and its key when it has one. */
+function Hint({
+  children,
+  label,
+  shortcut,
+}: {
+  children: ReactElement;
+  label: string;
+  shortcut?: string;
+}) {
+  return (
+    <Tooltip shortcut={shortcut}>
+      <TooltipTrigger render={children} />
+      <TooltipContent>
+        {label}
+        {shortcut ? <TooltipShortcut /> : null}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -88,39 +116,49 @@ export function Transport({
     >
       {({ playing }) => (
         <>
-          <parts.Rewind
-            className={transportParts["transport-rewind"]}
-            data-slot="transport-rewind"
-          >
-            <Glyph name="rewind" />
-          </parts.Rewind>
-          <parts.Play
-            className={transportParts["transport-play"]}
-            data-slot="transport-play"
-          >
-            <Glyph name={playing ? "pause" : "play"} />
-          </parts.Play>
-          <parts.Loop
-            aria-label="Loop"
-            className={transportParts["transport-loop"]}
-            data-slot="transport-loop"
-          >
-            <Glyph name="loop" />
-          </parts.Loop>
+          <Hint label="Back to the start" shortcut="Home">
+            <parts.Rewind
+              className={transportParts["transport-rewind"]}
+              data-slot="transport-rewind"
+            >
+              <Glyph name="rewind" />
+            </parts.Rewind>
+          </Hint>
+          <Hint label={playing ? "Pause" : "Play"} shortcut="Space">
+            <parts.Play
+              className={transportParts["transport-play"]}
+              data-slot="transport-play"
+            >
+              <Glyph name={playing ? "pause" : "play"} />
+            </parts.Play>
+          </Hint>
+          <Hint label="Loop">
+            <parts.Loop
+              aria-label="Loop"
+              className={transportParts["transport-loop"]}
+              data-slot="transport-loop"
+            >
+              <Glyph name="loop" />
+            </parts.Loop>
+          </Hint>
           {punchable ? (
             <>
-              <parts.PunchIn
-                className={transportParts["transport-punch-in"]}
-                data-slot="transport-punch-in"
-              >
-                <Glyph name="punch-in" />
-              </parts.PunchIn>
-              <parts.PunchOut
-                className={transportParts["transport-punch-out"]}
-                data-slot="transport-punch-out"
-              >
-                <Glyph name="punch-out" />
-              </parts.PunchOut>
+              <Hint label="Punch in">
+                <parts.PunchIn
+                  className={transportParts["transport-punch-in"]}
+                  data-slot="transport-punch-in"
+                >
+                  <Glyph name="punch-in" />
+                </parts.PunchIn>
+              </Hint>
+              <Hint label="Punch out">
+                <parts.PunchOut
+                  className={transportParts["transport-punch-out"]}
+                  data-slot="transport-punch-out"
+                >
+                  <Glyph name="punch-out" />
+                </parts.PunchOut>
+              </Hint>
             </>
           ) : null}
           <parts.Position

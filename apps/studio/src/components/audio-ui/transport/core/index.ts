@@ -218,6 +218,11 @@ export const transport: TransportPrimitive = definePrimitive({
       }
     };
     const run = () => {
+      // A server render has no frames: it draws once.
+      if (typeof requestAnimationFrame !== "function") {
+        refresh();
+        return;
+      }
       cancelAnimationFrame(frame);
       refresh();
       if (player()?.playing) {
@@ -263,7 +268,9 @@ export const transport: TransportPrimitive = definePrimitive({
     };
     attach();
     context.onDestroy(() => {
-      cancelAnimationFrame(frame);
+      if (frame) {
+        cancelAnimationFrame(frame);
+      }
       unsubscribe?.();
     });
 

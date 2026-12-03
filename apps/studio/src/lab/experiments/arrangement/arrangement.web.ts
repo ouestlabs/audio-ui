@@ -1,10 +1,13 @@
 import "@/components/audio-ui/timeline/web";
+import "@/components/audio-ui/transport/web";
+import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { FADE_HANDLE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
   HEADER_WIDTH,
 } from "@/lab/experiments/arrangement/arrangement.model";
+import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
@@ -17,7 +20,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import { positionSourceOf, type Transport } from "@/models/transport";
-import { bindTimeAxis } from "@/models/web";
+import { bindParameter, bindTimeAxis } from "@/models/web";
 
 /** What the arrangement wears: the same classes as the React one. */
 const wear = {
@@ -322,7 +325,52 @@ export function mountArrangementElements(
   timeline.append(viewport, scrollRow);
   Object.assign(timeline, { source: positionSourceOf(transport) });
   frame.append(timeline);
-  into.append(frame);
+  // The transport bar: the primitive's element over the models, its loop and punch held by the transport.
+  const bar = transportOptionsOf(transport, meter, ARRANGEMENT.length);
+  const transportBar = tag("audio-ui-transport", {
+    punchable: "",
+  }) as HTMLElement & Record<string, unknown>;
+  const { onLoopChange, onPunchChange, ...barOptions } = bar.options;
+  Object.assign(transportBar, barOptions, bar.held());
+  const tempoField = parameterField(transport.tempo.label, {
+    unit: (transport.tempo.descriptor as { unit?: string }).unit,
+  });
+  transportBar.append(tag("div", { class: "w-44" }, [tempoField]));
+  const barRow = tag(
+    "div",
+    {
+      class: "flex shrink-0 items-center border-b bg-background px-3 py-2",
+      "data-agent-hidden": "",
+    },
+    [transportBar]
+  );
+  const asked = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: never;
+    }>;
+    return {
+      ...detail,
+      cancel: () => event.preventDefault(),
+    };
+  };
+  const onBarLoop = (event: Event) => {
+    const details = asked(event);
+    onLoopChange(details.value, details);
+  };
+  const onBarPunch = (event: Event) => {
+    const details = asked(event);
+    onPunchChange(details.value, details);
+  };
+  transportBar.addEventListener("loopchange", onBarLoop);
+  transportBar.addEventListener("punchchange", onBarPunch);
+  frame.setAttribute("class", "min-h-0 w-full flex-1");
+  const shell = tag("div", { class: "flex h-full w-full flex-col" }, [
+    barRow,
+    frame,
+  ]);
+  into.append(shell);
 
   /** What the models say, written onto the elements: values as properties, and lanes rebuilt only when what they hold changed. */
   const showHead = () => {
@@ -506,6 +554,7 @@ export function mountArrangementElements(
   };
 
   const show = () => {
+    Object.assign(transportBar, bar.held());
     showHead();
     showMarkers();
     showTracks();
@@ -513,6 +562,7 @@ export function mountArrangementElements(
   const unbind = bindTimeAxis(timeline, axis, sequence.spec.step);
   show();
   const stops = [
+    bindParameter(tempoField, transport.tempo, "field"),
     bindLocators(frame, markers, transport),
     bindMeterLane(
       meterLane,
@@ -600,7 +650,7 @@ export function mountArrangementElements(
       for (const stop of [...stops, ...off, unbind]) {
         stop();
       }
-      frame.remove();
+      shell.remove();
     },
   };
 }

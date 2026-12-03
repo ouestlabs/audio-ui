@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { createModelAgent } from "@/models/agent";
+import { createMeter } from "@/models/meter";
 import type { ModelChange } from "@/models/model";
-import { createTransport } from "@/models/transport";
+import { createTransport, playerOfTransport } from "@/models/transport";
 
 /** A transport on a clock the test moves: at 120 BPM a beat is half a second. */
 function transport() {
@@ -160,5 +161,30 @@ describe("Transport, as an agent sees it", () => {
       ref: "transport",
       signature: "4/4",
     });
+  });
+});
+
+describe("Transport, as a player", () => {
+  it("plays, pauses and goes elsewhere in seconds, through the meter's tempi", () => {
+    let now = 0;
+    const meter = createMeter({ length: 64, tempi: [{ at: 8, bpm: 60 }] });
+    const t = createTransport({ clock: () => now, meter });
+    const player = playerOfTransport(t, { length: 16, meter });
+    // 8 beats at 120 then 8 at 60: 4 s and 8 s.
+    expect(player.duration).toBe(12);
+    let heard = 0;
+    const stop = player.subscribe(() => {
+      heard += 1;
+    });
+    player.play();
+    expect(player.playing).toBe(true);
+    now = 6;
+    expect(t.beat()).toBe(10);
+    expect(player.time).toBe(6);
+    player.pause();
+    player.time = 2;
+    expect(t.beat()).toBe(4);
+    expect(heard).toBeGreaterThan(2);
+    stop();
   });
 });

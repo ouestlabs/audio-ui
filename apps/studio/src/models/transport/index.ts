@@ -16,6 +16,7 @@ import {
   createParameter,
   type Parameter,
 } from "@/models/parameter";
+import type { Player } from "@/models/player";
 import { type Places, POSITION_TAKES, placesOf } from "@/models/time";
 
 /** Where the loop runs, in beats from the start, and whether it does. */
@@ -372,5 +373,48 @@ export function positionSourceOf(transport: Transport) {
     getSnapshot: transport.beat,
     subscribe: (listener: () => void) =>
       watchPosition(transport, () => listener()),
+  };
+}
+
+/**
+ * The transport as a `Player`, for a transport bar that drives one: its
+ * position in seconds through the tempo and the meter's tempo changes, how
+ * long `length` beats last, play and pause as its own play and stop.
+ */
+export function playerOfTransport(
+  transport: Transport,
+  {
+    length,
+    meter,
+  }: {
+    /** The song's length, in beats. */
+    length: number;
+    meter?: Pick<Meter, "beatAtSeconds" | "secondsAt">;
+  }
+): Player {
+  const bpm = () => transport.tempo.get() as number;
+  const seconds = (beat: number) =>
+    meter ? meter.secondsAt(beat, bpm()) : (beat * 60) / bpm();
+  return {
+    get duration() {
+      return seconds(length);
+    },
+    pause: () => {
+      transport.stop({ source: "user" });
+    },
+    play: () => {
+      transport.play({ source: "user" });
+    },
+    get playing() {
+      return transport.state().playing;
+    },
+    subscribe: (listener) => transport.subscribe(listener),
+    get time() {
+      return seconds(transport.beat());
+    },
+    set time(to: number) {
+      const at = meter ? meter.beatAtSeconds(to, bpm()) : (to * bpm()) / 60;
+      transport.seek(at, { source: "user" });
+    },
   };
 }

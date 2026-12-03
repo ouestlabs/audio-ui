@@ -1,4 +1,5 @@
 import { createParts, wrappedButton, wrappedChild } from "@ui-sdk/web";
+import "@ui-sdk/web/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
@@ -23,7 +24,8 @@ export const transportParts = Object.freeze({
   "transport-position": "w-16 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
-  "transport-time": "font-mono text-muted-foreground text-xs tabular-nums",
+  "transport-time":
+    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums",
 });
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -47,6 +49,48 @@ function piece(tag: string, slot: keyof typeof transportParts) {
   element.setAttribute("data-slot", slot);
   element.setAttribute("class", transportParts[slot]);
   return element;
+}
+
+/** The tooltip's classes: the same as the React `TooltipContent` and `TooltipShortcut`. */
+const tip = {
+  content:
+    "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-background text-xs",
+  shortcut:
+    "-my-0.5 ms-0.5 -me-2 inline-flex h-5 min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden",
+};
+
+/** A text of the hint, shown only while the bar's `data-playing` is as asked. */
+function says(text: string, className: string) {
+  const span = document.createElement("span");
+  span.setAttribute("class", className);
+  span.textContent = text;
+  return span;
+}
+
+/** A button part with its hint: its name, and its key when it has one. */
+function hinted(
+  part: HTMLElement,
+  label: string | HTMLElement[],
+  shortcut?: string
+) {
+  const tooltip = document.createElement("ui-tooltip");
+  tooltip.style.display = "contents";
+  if (shortcut) {
+    tooltip.setAttribute("shortcut", shortcut);
+  }
+  const trigger = document.createElement("ui-tooltip-trigger");
+  trigger.style.display = "contents";
+  trigger.append(part);
+  const content = document.createElement("ui-tooltip-content");
+  content.setAttribute("class", tip.content);
+  content.append(...(typeof label === "string" ? [label] : label));
+  if (shortcut) {
+    const key = document.createElement("ui-tooltip-shortcut");
+    key.setAttribute("class", tip.shortcut);
+    content.append(key);
+  }
+  tooltip.append(trigger, content);
+  return tooltip;
 }
 
 /** A part that holds a real button, which wears the classes: the part binds it, and it stays a button. */
@@ -85,20 +129,40 @@ function compose(el: HTMLElement) {
   range.setAttribute("type", "range");
   seek.append(range);
   el.prepend(
-    button("audio-ui-transport-rewind", "transport-rewind", "rewind"),
-    button("audio-ui-transport-play", "transport-play", "play"),
-    button("audio-ui-transport-loop", "transport-loop", "loop", "Loop"),
+    hinted(
+      button("audio-ui-transport-rewind", "transport-rewind", "rewind"),
+      "Back to the start",
+      "Home"
+    ),
+    hinted(
+      button("audio-ui-transport-play", "transport-play", "play"),
+      [
+        says("Play", "in-data-playing:hidden"),
+        says("Pause", "not-in-data-playing:hidden"),
+      ],
+      "Space"
+    ),
+    hinted(
+      button("audio-ui-transport-loop", "transport-loop", "loop", "Loop"),
+      "Loop"
+    ),
     ...(el.hasAttribute("punchable")
       ? [
-          button(
-            "audio-ui-transport-punch-in",
-            "transport-punch-in",
-            "punch-in"
+          hinted(
+            button(
+              "audio-ui-transport-punch-in",
+              "transport-punch-in",
+              "punch-in"
+            ),
+            "Punch in"
           ),
-          button(
-            "audio-ui-transport-punch-out",
-            "transport-punch-out",
-            "punch-out"
+          hinted(
+            button(
+              "audio-ui-transport-punch-out",
+              "transport-punch-out",
+              "punch-out"
+            ),
+            "Punch out"
           ),
         ]
       : []),

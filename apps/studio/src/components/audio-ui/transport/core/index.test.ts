@@ -124,6 +124,23 @@ describe("the transport primitive", () => {
   it("renders on the server", () => {
     checkServer(transport, { player: createSilentPlayer(4) }, markup);
   });
+
+  it("draws once with a player where there are no frames, as on a server", () => {
+    const held = {
+      cancel: globalThis.cancelAnimationFrame,
+      request: globalThis.requestAnimationFrame,
+    };
+    Reflect.deleteProperty(globalThis, "cancelAnimationFrame");
+    Reflect.deleteProperty(globalThis, "requestAnimationFrame");
+    try {
+      const { text, view } = make();
+      expect(text("position")).toBe("1.1.1");
+      view.unmount();
+    } finally {
+      globalThis.cancelAnimationFrame = held.cancel;
+      globalThis.requestAnimationFrame = held.request;
+    }
+  });
 });
 
 describe("the transport's time", () => {
