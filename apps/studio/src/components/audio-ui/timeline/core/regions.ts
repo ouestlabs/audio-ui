@@ -267,7 +267,7 @@ export function regionSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
       }
       event.preventDefault();
       if (side !== "both") {
-        el.querySelector<HTMLInputElement>('input[type="region"]')?.focus({
+        el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
           preventScroll: true,
         });
       }

@@ -349,7 +349,7 @@ const attrsOf = (state: ClipPublicState, clip: string) => ({
 export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
   const focusInput = (el: HTMLElement | undefined) =>
     el
-      ?.querySelector<HTMLInputElement>('input[type="region"]')
+      ?.querySelector<HTMLInputElement>('input[type="range"]')
       ?.focus({ preventScroll: true });
 
   /** A drag of `target` from a part of the clip: the press stops here, so the lane underneath takes none. */

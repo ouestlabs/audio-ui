@@ -150,6 +150,28 @@ describe("the timeline primitive's position", () => {
     }
   });
 
+  it("puts the focus on its input when the ruler is pressed", () => {
+    const { view } = make();
+    try {
+      const input = document.querySelector(
+        'input[aria-label="Position"]'
+      ) as HTMLInputElement;
+      const ruler = input.parentElement as HTMLElement;
+      ruler.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          button: 0,
+          cancelable: true,
+          clientX: 10,
+          pointerId: 1,
+        })
+      );
+      expect(document.activeElement).toBe(input);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("snaps a scrub to the grid unless asked not to", () => {
     const { view } = make({ snapStep: 1 });
     try {

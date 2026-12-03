@@ -1177,7 +1177,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
               return;
             }
             event.preventDefault();
-            el.querySelector<HTMLInputElement>('input[type="region"]')?.focus({
+            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
               preventScroll: true,
             });
             api.controller.pressRuler(event, el, el);
@@ -1298,7 +1298,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             if (!el || event.button !== 0) {
               return;
             }
-            el.querySelector<HTMLInputElement>('input[type="region"]')?.focus({
+            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
               preventScroll: true,
             });
             api.trackFor(props).press(event, el);
