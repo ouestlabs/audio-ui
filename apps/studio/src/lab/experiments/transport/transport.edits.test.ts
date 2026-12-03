@@ -335,5 +335,18 @@ it("writes a sound pasted from the system as audio.js's insert", () => {
       ],
       null
     )
-  ).toBe("a.insert(audio('blob:x'), { at: 2 })");
+  ).toBe('a.insert(audio("blob:x"), { at: 2 })');
+});
+
+it("writes no sound from an address a script may not read, and quotes the one it may", () => {
+  const insert = (source: string) =>
+    edited(
+      "a",
+      [{ name: "x", range: [2, 2], source, track: null, type: "insert" }],
+      null
+    );
+  expect(insert("javascript:alert(1)")).toBe("a");
+  expect(insert("https://x.test/a.wav')).gain(-90")).toBe(
+    'a.insert(audio("https://x.test/a.wav\')).gain(-90"), { at: 2 })'
+  );
 });

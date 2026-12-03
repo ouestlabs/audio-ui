@@ -139,6 +139,26 @@ function pasteOf({ at, silence, sound }: Extract<MadeEdit, { type: "paste" }>) {
   return silence ? `.insert(${time(silence)})${calls}` : calls;
 }
 
+/** The sounds a script may read: a file pasted (`blob:`) or a page's address; anything else is never written into it. */
+const SOUND_PROTOCOLS: ReadonlySet<string> = new Set([
+  "blob:",
+  "http:",
+  "https:",
+]);
+
+/** `source` as an address a script may read, or `null`. */
+export function soundSource(source: string) {
+  try {
+    const url = new URL(
+      source,
+      globalThis.location?.href ?? "http://localhost/"
+    );
+    return SOUND_PROTOCOLS.has(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A cue, which the script leaves to the markers; a take; a pitch. */
 function soundCallOf(
   edit: Extract<MadeEdit, { type: "cue" | "insert" | "pitch" | "record" }>,
@@ -149,7 +169,10 @@ function soundCallOf(
     return "";
   }
   if (edit.type === "insert") {
-    return `.insert(audio('${edit.source}'), { at: ${at} })`;
+    const source = soundSource(edit.source);
+    return source
+      ? `.insert(audio(${JSON.stringify(source)}), { at: ${at} })`
+      : "";
   }
   return edit.type === "record"
     ? overOfTake(edit, edit.range[0])
