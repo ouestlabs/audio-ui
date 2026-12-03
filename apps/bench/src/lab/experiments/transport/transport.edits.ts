@@ -53,6 +53,12 @@ function callOf(edit: WaveformEdit) {
   if (edit.type === "gain") {
     return `.gain(${edit.db}, { at: ${at}, d: ${length} })`;
   }
+  if (edit.type === "band" || edit.type === "repair") {
+    const band = `[${edit.band.map(Math.round).join(", ")}]`;
+    const level =
+      edit.type === "band" && edit.db !== null ? `${edit.db}, ` : "";
+    return `.${edit.type === "band" ? "spectral" : "repair"}(${band}, ${level}{ at: ${at}, d: ${length} })`;
+  }
   if (edit.type === "gain-line") {
     const { points } = edit;
     return points.length

@@ -191,3 +191,7 @@ export function describeFrequencies(
   const [low, high] = bandOf(shares, scale, top);
   return `${formatFrequency(low)} to ${formatFrequency(high)} Hz`;
 }
+
+/** A band in words: `1k to 4k Hz`. */
+export const bandText = ([low, high]: readonly [number, number]) =>
+  `${formatFrequency(low)} to ${formatFrequency(high)} Hz`;

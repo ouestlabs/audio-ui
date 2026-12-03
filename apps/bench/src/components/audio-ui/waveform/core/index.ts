@@ -61,6 +61,7 @@ import {
   type WaveformMoveWay,
 } from "./edits";
 import {
+  bandText,
   describeFrequencies,
   FREQUENCY_SCALES,
   FULL_FREQUENCIES,
@@ -128,6 +129,7 @@ import {
 import {
   attachWaveformGl,
   laneRows,
+  ROW_GAP,
   type WaveformChannels,
   type WaveformPainter,
 } from "./paint-gl";
@@ -883,8 +885,12 @@ export interface WaveformApi {
     /** Whether `props` are the region part's own, which hold what the region is given. */
     owner?: boolean
   ) => RegionHandle;
+  /** Asks the engine to take the band selected out of its time range: what is above and below it stays. */
+  removeBand: () => boolean;
   /** Takes a point off the gain line, by its time. */
   removeGainPoint: (time: number) => boolean;
+  /** Asks the engine to rebuild the band selected from what is around it. */
+  repairBand: () => boolean;
   /** Asks the engine to make the selection `length` long from its start, what follows it coming sooner or later: trimmed (back, or with silence after it), stretched with its pitch kept, or sped with its pitch changed. */
   resize: (length: number, mode?: WaveformLengthMode) => boolean;
   /** Handles a key on the scrollbar's input. Returns whether it scrolled. */
@@ -1376,7 +1382,7 @@ function selectionShown(state: WaveformState) {
 function editAt(state: WaveformState, handle: WaveformEditHandle) {
   const edit = state.editing === handle ? state.edit : null;
   if (handle === "gain") {
-    return edit?.type === "gain" ? edit.db : 0;
+    return edit?.type === "gain" || edit?.type === "band" ? (edit.db ?? 0) : 0;
   }
   if (handle === "move") {
     return edit?.type === "move" ? edit.to : (selectionOf(state)?.[0] ?? 0);
@@ -1453,6 +1459,15 @@ function draftOf(state: WaveformState) {
   const { duration, edit, trackNames } = state;
   return edit
     ? {
+        // What a band is rebuilt as is the engine's to say.
+        box:
+          edit.type === "band"
+            ? {
+                band: edit.band,
+                gain: edit.db === null ? 0 : 10 ** (edit.db / 20),
+                range: edit.range,
+              }
+            : null,
         pieces: piecesOf(
           edit,
           duration,
@@ -2178,9 +2193,25 @@ function boxOf(state: WaveformState) {
 
 /** The band in words: `1k to 4k Hz`. */
 const describeBand = (band: WaveformBand | null) =>
-  band
-    ? `${formatFrequency(band[0])} to ${formatFrequency(band[1])} Hz`
-    : "No band";
+  band ? bandText(band) : "No band";
+
+/** How far down its row a frequency is, from 0 to 1. */
+function bandDepth(state: WaveformState, hz: number) {
+  const [low, high] = state.frequencies;
+  const share = shareOfFrequency(state.frequencyScale, hz, nyquistOf(state));
+  return clampFinite((high - share) / (high - low), 0, 1);
+}
+
+/** Where the top of the box is in the selection, which is over every channel or in its track. */
+function boxTop(state: WaveformState) {
+  const box = boxOf(state);
+  if (!box) {
+    return;
+  }
+  const rows = state.tracks.length ? 1 : (state.channels?.length ?? 1);
+  const depth = bandDepth(state, box.band[1]);
+  return `calc((100% - ${(rows - 1) * ROW_GAP}px) * ${depth / rows})`;
+}
 
 /** Draws in `el` the box shown, a rectangle in each row it is in: the track edited's, or every channel's. Returns what empties it. */
 function followBox(el: HTMLElement, store: Store<WaveformState>) {
@@ -2200,14 +2231,7 @@ function followBox(el: HTMLElement, store: Store<WaveformState>) {
       return;
     }
     const [from, to] = shownOf(state);
-    const [low, high] = state.frequencies;
-    const top = nyquistOf(state);
-    const depth = (hz: number) =>
-      clampFinite(
-        (high - shareOfFrequency(state.frequencyScale, hz, top)) / (high - low),
-        0,
-        1
-      );
+    const depth = (hz: number) => bandDepth(state, hz);
     const span = Math.max(to - from, Number.EPSILON);
     const shown = state.tracks.length ? [rows[editedOf(state)]] : rows;
     el.replaceChildren(
@@ -2418,6 +2442,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "selectBox",
       "setBand",
       "clearBand",
+      "removeBand",
+      "repairBand",
       "setRegion",
     ],
   },
@@ -2847,6 +2873,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return (
         state().editable &&
         state().press !== "extend" &&
+        // A box is a band of its time: the audio it is in stays where it is.
+        !boxOf(state()) &&
         held !== null &&
         time >= held[0] &&
         time <= held[1]
@@ -3882,6 +3910,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
       draftedOn = held;
       set({ edit: editOf(held, handle, value), editing: handle });
     };
+    /** The level of what is selected, its band's alone for a box; `null` for none changed. */
+    const leveled = (range: Stretch, db: number): WaveformEdit | null => {
+      const band = boxOf(state())?.band;
+      const track = trackNow();
+      if (db === 0) {
+        return null;
+      }
+      return band
+        ? { band, db, range, track, type: "band" }
+        : { db, range, track, type: "gain" };
+    };
     const editOf = (
       held: Stretch,
       handle: WaveformEditHandle,
@@ -3890,8 +3929,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       const { duration, fadeCurve, moving } = state();
       const track = trackNow();
       if (handle === "gain") {
-        const db = gainOf(value);
-        return db === 0 ? null : { db, range: held, track, type: "gain" };
+        return leveled(held, gainOf(value));
       }
       return handle === "move"
         ? movedTo(held, value, duration, moving, track)
@@ -4090,14 +4128,53 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       return [Math.max(0, low), Math.min(high, top)] as const;
     };
-    /** Moves or resizes the band from the keys: up and down by a tenth of it, Page Up and Page Down by all of it, `+` and `-` widen and narrow it, Delete lets it go. */
+    /** Asks the engine to take the box selected out, or to rebuild it. */
+    const askBox = (
+      type: "band" | "repair",
+      reason: string,
+      event?: Event
+    ): boolean => {
+      const box = boxOf(state());
+      if (!box || inert()) {
+        return false;
+      }
+      const at = { ...box, track: trackNow() };
+      return askEdit(
+        type === "band" ? { ...at, db: null, type } : { ...at, type },
+        reason,
+        event
+      );
+    };
+    /** The keys that let a box's band go: Escape, and Delete where nothing is edited. */
+    const letBandGo = (event: KeyboardEvent) =>
+      (keyed(event, waveformShortcuts.clear) ||
+        event.key === "Delete" ||
+        event.key === "Backspace") &&
+      setBandTo(null, "keyboard", event);
+    /** The keys of a box that can be edited: Delete takes it out, R rebuilds it. */
+    const boxKey = (event: KeyboardEvent) => {
+      const modified =
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+      if (modified || state().boxing || !(state().editable && boxOf(state()))) {
+        return false;
+      }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        askBox("band", "keyboard", event);
+        return true;
+      }
+      if (event.key === "r") {
+        askBox("repair", "keyboard", event);
+        return true;
+      }
+      return false;
+    };
+    /** Moves or resizes the band from the keys: up and down by a tenth of it, Page Up and Page Down by all of it, `+` and `-` widen and narrow it, Escape lets it go. */
     const bandKey = (event: KeyboardEvent) => {
       const { band, frequencyScale } = state();
       if (!band || inert()) {
         return false;
       }
-      if (event.key === "Delete" || event.key === "Backspace") {
-        setBandTo(null, "keyboard", event);
+      if (boxKey(event) || letBandGo(event)) {
         return true;
       }
       const top = nyquistOf(state());
@@ -4403,13 +4480,30 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       return held;
     };
+    /** The selection as a stretch of the whole sound: an edit of its times would go past the box's band. */
+    const wholeStretch = () => {
+      const held = editedStretch();
+      if (boxOf(state())) {
+        throw new Error(
+          "A box is selected: set its level with gain, or use removeBand or repairBand. Clear the band to edit all of its time."
+        );
+      }
+      return held;
+    };
+    /** The box an agent or an app edits. */
+    const editedBox = () => {
+      editedStretch();
+      if (!boxOf(state())) {
+        throw new Error("No band is selected: select a box first.");
+      }
+    };
     const askFade = (
       edge: WaveformFadeEdge,
       length: number,
       outward: boolean,
       curve: WaveformFadeCurve
     ) => {
-      const held = editedStretch();
+      const held = wholeStretch();
       if (!((edge === "in" || edge === "out") && length > 0)) {
         throw new Error(
           'A fade is "in" or "out", and how long it is, more than 0.'
@@ -4721,7 +4815,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         const { cues } = heardOf(state());
         return came && nearestCue(cue ?? 0, cues, SAME_PLACE) === null;
       }
-      return came || !sameStretch(selectionOf(state()), draftedOn);
+      const { band, edit } = state();
+      return (
+        came ||
+        !sameStretch(selectionOf(state()), draftedOn) ||
+        (edit?.type === "band" && String(edit.band) !== String(band))
+      );
     };
     // The engine's samples are in: what stood for them goes. What is selected moved: what was being made of it too.
     let lastSamples = samplesOf();
@@ -4915,7 +5014,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return true;
       }
-      return extendKey(event);
+      return boxKey(event) || extendKey(event);
     };
 
     /** The arrows, the Page keys, Home and End move the position. */
@@ -4959,7 +5058,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return;
       }
       const edge = handle.dataset.spanEdge === "start" ? "start" : "end";
-      if (edge === "end" && event.altKey && state().editable) {
+      if (
+        edge === "end" &&
+        event.altKey &&
+        state().editable &&
+        !boxOf(state())
+      ) {
         pressLength(event, handle, surface, held);
         return;
       }
@@ -5073,21 +5177,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
       ) => askFade(edge, length, false, curve),
       gain: (asked: number) => {
         const range = editedStretch();
-        if (!Number.isFinite(asked) || gainOf(asked) === 0) {
+        const edit = Number.isFinite(asked)
+          ? leveled(range, gainOf(asked))
+          : null;
+        if (!edit) {
           throw new Error(
             `A gain is in decibels, from ${LEAST_GAIN} to ${MOST_GAIN}, and not 0.`
           );
         }
-        const edit: WaveformEdit = {
-          db: gainOf(asked),
-          range,
-          track: trackNow(),
-          type: "gain",
-        };
         return !inert() && askEdit(edit, "imperative");
       },
       move: (to: number, { copy = false, over: onto = false } = {}) => {
-        const range = editedStretch();
+        const range = wholeStretch();
         if (!Number.isFinite(to)) {
           throw new Error("A move is to a time, where the selection starts.");
         }
@@ -5117,7 +5218,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
       },
       resize: (length: number, mode?: WaveformLengthMode) => {
-        const range = editedStretch();
+        const range = wholeStretch();
         const way = mode ?? state().lengthMode;
         if (!(Number.isFinite(length) && length >= 0)) {
           throw new Error("A length is in seconds, 0 or more.");
@@ -5617,6 +5718,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return showLevels(shownLevels([low, high]), "imperative");
       },
       bandKey,
+      removeBand: () => {
+        editedBox();
+        return askBox("band", "imperative");
+      },
+      repairBand: () => {
+        editedBox();
+        return askBox("repair", "imperative");
+      },
       clearBand: () => {
         need("selectable");
         return !inert() && setBandTo(null, "imperative");
@@ -6005,37 +6114,44 @@ export const waveform: WaveformPrimitive = definePrimitive({
         props: { getAriaValueText: "value" },
       });
 
+    /** Where a handle is over what is selected: a level's in its middle, at the top of its band, a fade's where the fade ends, inside it whatever its width. */
+    const handlePlace = (state: WaveformState, handle: PulledHandle) => {
+      if (handle === "gain") {
+        return { left: "50%", top: boxTop(state) };
+      }
+      const [start, end] = selectionShown(state) ?? [0, 1];
+      const share = ((editAt(state, handle) - start) / (end - start)) * 100;
+      return {
+        left: `${share}%`,
+        transform: handle === "fade-out" ? "translateX(-100%)" : undefined,
+      };
+    };
     const describable = (state: WaveformState) =>
       state.editable && selectionOf(state) !== null;
-    // A box's fades and level would be the whole time range's, not its band's: it has none.
-    const handled = (state: WaveformState) =>
-      describable(state) && !boxOf(state);
+    // A box's fades would be the whole time range's, not its band's: it has its level alone.
+    const handled = (state: WaveformState, handle: WaveformEditHandle) =>
+      describable(state) &&
+      (handle === "gain" ? !state.boxing : boxOf(state) === null);
 
     /** A handle an edit of the selection is dragged from, with its curve drawn in it for a fade's. */
     const editHandle = (handle: PulledHandle) =>
       slot<object, WaveformPublicState>({
         attrs: (state: WaveformState) => {
-          const [start, end] = selectionShown(state) ?? [0, 1];
           // The pill gives way to a fade's handle, which goes through where it is, and all of them to a move.
           const covered =
             state.editing === "move" ||
             (handle === "gain" &&
               (state.editing === "fade-in" || state.editing === "fade-out"));
-          const share = ((editAt(state, handle) - start) / (end - start)) * 100;
           return {
             ...stateAttrs(state),
             "data-curve": handle === "gain" ? undefined : state.fadeCurve,
             "data-editing": state.editing === handle ? "" : undefined,
-            hidden: handled(state) && !covered ? undefined : "",
+            hidden: handled(state, handle) && !covered ? undefined : "",
             style: css({
-              left: handle === "gain" ? "50%" : `${share}%`,
+              ...handlePlace(state, handle),
               "pointer-events": "auto",
               position: "absolute",
               "touch-action": "none",
-              // Inside the selection, whatever its width.
-              ...(handle === "fade-out"
-                ? { transform: "translateX(-100%)" }
-                : {}),
             }),
           };
         },
@@ -6104,7 +6220,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
               props.getAriaValueText || state.editing === handle
                 ? handleText(state, handle, props.getAriaValueText)
                 : restText(handle, state),
-            disabled: state.disabled || !handled(state) ? "" : undefined,
+            disabled:
+              state.disabled || !handled(state, handle) ? "" : undefined,
             max: String(max),
             min: String(min),
             step: "any",
@@ -6203,7 +6320,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
           const band = boxOf(state)?.band ?? null;
           const top = nyquistOf(state);
           return {
-            "aria-keyshortcuts": "ArrowUp ArrowDown PageUp PageDown + - Delete",
+            "aria-keyshortcuts": state.editable
+              ? "ArrowUp ArrowDown PageUp PageDown + - Escape Delete R"
+              : "ArrowUp ArrowDown PageUp PageDown + - Escape Delete",
             "aria-orientation": "vertical",
             "aria-valuetext": (props.getAriaValueText ?? describeBand)(band),
             disabled: state.disabled || !band ? "" : undefined,

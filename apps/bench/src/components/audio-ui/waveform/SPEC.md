@@ -141,11 +141,16 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
   - The ruler writes them on two lines at the line aimed at, `1.25k` then `-32`, decibels bare as the levels are.
   - An agent's `aim(time, hz, row)` aims at a frequency in a spectrogram, and reads the same keys.
 - A box (done): with `mod` held, a drag over a spectrogram selects a time range and a band of frequencies, `band` `[low, high]` in hertz (`defaultBand`, `onBandChange`). A click puts the caret; a caret or a range drawn anew takes the band away.
-  - The `box` part draws it in each row it covers, the edited track's or every channel's, and the selection under it gets `data-band`. Its `box-input` says it in hertz, `1k to 4k Hz`: Up and Down move it by a tenth of its span, Page Up and Page Down by its span, `+` and `-` widen and narrow it, Delete takes it away.
-  - While a box is selected, the fade and gain handles are hidden: they edit the whole band.
+  - The `box` part draws it in each row it covers, the edited track's or every channel's, and the selection under it gets `data-band`. Its `box-input` says it in hertz, `1k to 4k Hz`: Up and Down move it by a tenth of its span, Page Up and Page Down by its span, `+` and `-` widen and narrow it, Escape lets it go, and Delete too where nothing is edited.
+  - Its edits (done), with `editable`, over its band alone; the range and the band stay selected after them.
+    - The level handle goes to the top of the box and sets its level: `{ type: "band", band, db }`. The picture shows the box at that level while it is dragged, until the engine's samples come.
+    - Delete takes it out, `db: null`; R rebuilds it from what is around it, `{ type: "repair", band }`, which shows nothing until the samples come.
+    - What edits all of the time is off: the fade handles are hidden, the audio is not carried, its length is not changed with Alt.
+    - An agent has `gain(db)`, which is the box's while there is one, `removeBand()` and `repairBand()`. `fade`, `crossfade`, `move` and `resize` are refused until `clearBand()`.
+    - The bench writes `spectral([low, high], db, { at, d })`, `spectral([low, high], { at, d })` and `repair([low, high], { at, d })`.
   - An agent has `selectBox(range, band)`, `setBand(band)` over the selection and `clearBand()`, refused outside a spectrogram or past half the sample rate; it reads `band`.
 - Next, in order:
-  - More boxes with Alt, `mod` pressed or let go mid-drag turning a range into a box and back; edits of a band.
+  - More boxes with Alt, `mod` pressed or let go mid-drag turning a range into a box and back.
   - Guides on the axis.
 
 ### 7. Looks

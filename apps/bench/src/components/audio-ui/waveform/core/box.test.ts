@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { createAgent } from "@ui-sdk/core/agent";
 import { mount } from "@ui-sdk/core/testing";
-import { type WaveformBand, waveform } from ".";
+import { type WaveformBand, type WaveformEdit, waveform } from ".";
 import { frequencyAt } from "./frequencies";
 
 const markup =
-  '<root aria-label="Take"><control><selection/><fade-in><fade-in-input aria-label="Fade in"/></fade-in><box><box-input aria-label="Band"/></box><input aria-label="Position"/></control></root>';
+  '<root aria-label="Take"><control><selection/><fade-in><fade-in-input aria-label="Fade in"/></fade-in><gain><gain-input aria-label="Gain"/></gain><box><box-input aria-label="Band"/></box><input aria-label="Position"/></control></root>';
 
 /** A pointer's moves are heard once a frame. */
 const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -58,8 +58,8 @@ function make(options: Record<string, unknown> = {}) {
     await frame();
     return () => send("pointerup", ...to);
   };
-  const key = (name: string) =>
-    part("box-input").dispatchEvent(
+  const key = (name: string, slot = "box-input") =>
+    part(slot).dispatchEvent(
       new KeyboardEvent("keydown", {
         bubbles: true,
         cancelable: true,
@@ -116,8 +116,9 @@ describe("a box of the spectrogram", () => {
     }
   });
 
-  it("is moved and resized from the keys, and let go with Delete", () => {
+  it("is moved and resized from the keys, and let go with Escape, or Delete when nothing is edited", () => {
     const { key, view } = make({
+      editable: false,
       defaultBand: [1000, 4000],
       defaultSelection: [0.2, 0.6],
     });
@@ -132,6 +133,9 @@ describe("a box of the spectrogram", () => {
       key("-");
       expect(view.state.band?.[1]).toBeLessThan(22_050);
       key("Delete");
+      expect(view.state.band).toBeNull();
+      view.api.setBand([1000, 4000]);
+      key("Escape");
       expect(view.state.band).toBeNull();
       expect(view.state.selection).toStrictEqual([0.2, 0.6]);
     } finally {
@@ -160,6 +164,75 @@ describe("a box of the spectrogram", () => {
       expect(entry()?.band).toBeNull();
       await act("setView", "wave");
       expect((await act("selectBox", [0.1, 0.3], [500, 2000])).ok).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("is edited alone: its level, taken out or rebuilt, and stays selected", async () => {
+    const asked: WaveformEdit[] = [];
+    const { key, part, send, view } = make({
+      defaultBand: [1000, 4000],
+      defaultSelection: [0.2, 0.6],
+      onEdit: (edit: WaveformEdit) => {
+        asked.push(edit);
+      },
+    });
+    const agent = createAgent();
+    const act = (action: string, ...args: unknown[]) =>
+      agent.act({ steps: [{ action, args, ref: "Take" }] });
+    const at = { band: [1000, 4000], range: [0.2, 0.6], track: null };
+    try {
+      expect(part("gain").hidden).toBe(false);
+      key("Delete");
+      key("Delete", "input");
+      key("r");
+      expect(asked as unknown[]).toStrictEqual([
+        { ...at, db: null, type: "band" },
+        { ...at, db: null, type: "band" },
+        { ...at, type: "repair" },
+      ]);
+      expect((await act("gain", -6)).ok).toBe(true);
+      expect((await act("removeBand")).ok).toBe(true);
+      expect((await act("repairBand")).ok).toBe(true);
+      expect(asked.slice(3) as unknown[]).toStrictEqual([
+        { ...at, db: -6, type: "band" },
+        { ...at, db: null, type: "band" },
+        { ...at, type: "repair" },
+      ]);
+      expect((await act("fade", "in", 0.1)).ok).toBe(false);
+      expect((await act("move", 0.5)).ok).toBe(false);
+      expect((await act("resize", 0.1)).ok).toBe(false);
+      expect(view.state.band).toStrictEqual([1000, 4000]);
+      expect(view.state.selection).toStrictEqual([0.2, 0.6]);
+
+      // The audio of its time is not carried by it.
+      const plain = { ctrlKey: false, metaKey: false };
+      send("pointerdown", 80, 50, plain);
+      send("pointermove", 100, 50, plain);
+      await frame();
+      expect(view.state.edit?.type).not.toBe("move");
+      send("pointerup", 100, 50, plain);
+      expect(asked).toHaveLength(6);
+      expect((await act("removeBand")).ok).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("is not edited when nothing is", async () => {
+    const { part, view } = make({
+      defaultBand: [1000, 4000],
+      defaultSelection: [0.2, 0.6],
+      editable: false,
+    });
+    const agent = createAgent();
+    try {
+      expect(part("gain").hidden).toBe(true);
+      const done = await agent.act({
+        steps: [{ action: "removeBand", args: [], ref: "Take" }],
+      });
+      expect(done.ok).toBe(false);
     } finally {
       view.unmount();
     }

@@ -3,6 +3,7 @@ import type { Options } from "gl-spectrogram";
 import { inked, paint } from "./colormaps";
 import {
   bandOf,
+  frequencyAt,
   shareOfFrequency,
   type WaveformFrequencyScale,
 } from "./frequencies";
@@ -97,6 +98,43 @@ export function attachSpectrogramGl(
   const top = sampleRate / 2;
   let { draft = null, frequencies, look, range } = options;
 
+  /** Draws the box of a draft again at its gain, on whole device pixels of its row. */
+  const drawBox = (
+    lane: Spectrogram,
+    box: NonNullable<WaveformDraft["box"]>,
+    [, y, width, rowHeight]: [number, number, number, number],
+    ratio: number
+  ) => {
+    const [start, end] = range;
+    const [low, high] = frequencies;
+    const place = (share: number, size: number) =>
+      Math.round(Math.min(Math.max(share, 0), 1) * size * ratio) / ratio;
+    const [left, right] = box.range.map((time) =>
+      place((time - start) / (end - start), width)
+    ) as [number, number];
+    const [bottom, above] = box.band.map((hz) =>
+      place((high - shareOfFrequency(scale, hz, top)) / (high - low), rowHeight)
+    ) as [number, number];
+    if (!(right > left && bottom > above)) {
+      return false;
+    }
+    const timeAt = (x: number) => start + (x / width) * (end - start);
+    const hzAt = (depth: number) =>
+      frequencyAt(scale, high - (depth / rowHeight) * (high - low), top);
+    lane
+      .update({
+        band: [hzAt(bottom), hzAt(above)],
+        gain: Math.max(box.gain, LEAST_GAIN),
+        range: sampleRange([timeAt(left), timeAt(right)], duration, length),
+        // The frames of the whole row: the box alone may take others.
+        size: lane.size,
+        viewport: [left, y + above, right - left, bottom - above],
+      } satisfies Options)
+      .clear()
+      .render();
+    return lane.pending;
+  };
+
   const drawPieces = (
     lane: Spectrogram,
     shown: WaveformDraft,
@@ -116,6 +154,10 @@ export function attachSpectrogramGl(
           .render();
         pending ||= lane.pending;
       }
+    }
+    if (shown.box) {
+      pending =
+        drawBox(lane, shown.box, [0, y, width, rowHeight], ratio) || pending;
     }
     return pending;
   };

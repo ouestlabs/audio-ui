@@ -1,6 +1,7 @@
 /** What is asked of a sound on its picture, how it is drawn before the engine made it, and how it is said: pure. */
 
 import type { Stretch } from "./cues";
+import { bandText } from "./frequencies";
 import { lineChange, type WaveformGainPoint } from "./gain-line";
 import { describeLength, piecesLengthened, timeLengthened } from "./length";
 import { piecesWarped } from "./warp";
@@ -80,7 +81,17 @@ export type WaveformEdit = {
   | { from: number; pins: readonly number[]; to: number; type: "warp" }
   /** The range ends at `to`, what follows it coming sooner or later: trimmed, stretched or sped. */
   | { mode: WaveformLengthMode; to: number; type: "length" }
+  /** The level of a band of frequencies, `[low, high]` in Hz, over the stretch; `null` takes it out. */
+  | { band: readonly [number, number]; db: number | null; type: "band" }
+  /** The band is rebuilt from what is around it. */
+  | { band: readonly [number, number]; type: "repair" }
 );
+
+/** Whether an edit is of a band of frequencies: the sound keeps its times. */
+export const isBandEdit = (
+  edit: WaveformEdit | null
+): edit is Extract<WaveformEdit, { type: "band" | "repair" }> =>
+  edit?.type === "band" || edit?.type === "repair";
 
 /** The levels a gain goes between, in decibels, and its step. */
 export const LEAST_GAIN = -24;
@@ -367,6 +378,9 @@ export function piecesOf(
       to: from,
     }));
   }
+  if (isBandEdit(edit)) {
+    return [{ from: [0, duration], gain: 1, to: 0 }];
+  }
   const [start, end] = edit.range;
   const before = { from: [0, start] as const, gain: 1, to: 0 };
   const after = { from: [end, duration] as const, gain: 1, to: end };
@@ -420,6 +434,7 @@ export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
     range,
   });
   if (
+    isBandEdit(edit) ||
     edit.type === "move" ||
     edit.type === "gain-line" ||
     edit.type === "warp" ||
@@ -481,6 +496,12 @@ export function describeEdit(
 ) {
   if (edit.type === "gain") {
     return formatGain(edit.db);
+  }
+  if (edit.type === "band") {
+    return `${edit.db === null ? "Removed" : formatGain(edit.db)}, ${bandText(edit.band)}`;
+  }
+  if (edit.type === "repair") {
+    return `Rebuilt, ${bandText(edit.band)}`;
   }
   if (edit.type === "move") {
     return `${describeWay(edit)} at ${seconds(edit.to)}`;
