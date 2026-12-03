@@ -504,7 +504,7 @@ export const timelineParts = Object.freeze({
     "h-7 border-b bg-background text-muted-foreground text-xs has-focus-visible:bg-muted shrink-0 cursor-pointer touch-none select-none data-disabled:pointer-events-none",
   "timeline-lane": "h-14 border-b bg-muted/30",
   "timeline-track-header":
-    "w-44 border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
+    "w-(--timeline-header-width,11rem) border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
   "timeline-track-resize-handle":
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
   "timeline-mark":
@@ -518,9 +518,12 @@ export const timelineParts = Object.freeze({
   "timeline-region-handle":
     "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 z-15 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 in-data-punch-in:data-[edge=start]:w-1 in-data-punch-in:data-[edge=start]:bg-destructive in-data-punch-out:data-[edge=end]:w-1 in-data-punch-out:data-[edge=end]:bg-destructive after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
   "timeline-clip":
-    "overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
+    "overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
   "timeline-clip-header":
-    "bg-primary/30 data-[selected]:bg-primary/50 relative z-10 flex h-5 cursor-grab border-primary/60 border-b items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+    "bg-primary/30 data-[selected]:bg-primary/50 relative z-10 flex h-5 cursor-grab border-primary/60 border-b items-center overflow-clip px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+  // In view while its clip scrolls out, as far as the clip goes: past the track headers, as wide as `--timeline-header-width`.
+  "timeline-clip-title":
+    "sticky left-2 min-w-0 truncate [[data-slot=timeline-track-header]~*_&]:left-[calc(var(--timeline-header-width,11rem)+0.5rem)]",
   "timeline-clip-handle":
     "bg-primary/0 hover:bg-primary/60 has-focus-visible:bg-primary absolute inset-y-0 z-10 w-2 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3",
   "timeline-clip-fade":
@@ -829,9 +832,6 @@ function Timeline({
   );
 }
 
-/** px of padding either side of a clip's title. */
-const TITLE_PADDING = 8;
-
 type TimelineViewportProps = ComponentProps<
   typeof TimelinePrimitive.Viewport
 > & {
@@ -844,54 +844,6 @@ function TimelineViewport({
   scrollbar = "native",
   ...props
 }: TimelineViewportProps) {
-  const own = useRef<HTMLDivElement | null>(null);
-  // A clip's title stays in view as its start scrolls out: each clip's header
-  // is shifted by what its clip has hidden to the left, written to the clip as
-  // a custom property on scroll, never through a render.
-  useEffect(() => {
-    const viewport = own.current;
-    if (!viewport) {
-      return;
-    }
-    const slide = () => {
-      const edge = viewport.getBoundingClientRect().left;
-      for (const clip of viewport.querySelectorAll<HTMLElement>(
-        '[data-slot="timeline-clip"]'
-      )) {
-        const box = clip.getBoundingClientRect();
-        const header = clip.querySelector<HTMLElement>(
-          '[data-slot="timeline-clip-header"]'
-        );
-        const title = header?.firstElementChild as HTMLElement | null;
-        if (!(header && title)) {
-          continue;
-        }
-        const row = clip.closest('[data-slot="timeline-track"]');
-        // Where the lanes start on screen: past the track header that sticks to the left.
-        const start =
-          row
-            ?.querySelector('[data-slot="timeline-track-header"]')
-            ?.getBoundingClientRect().right ?? edge;
-        const hidden = Math.max(0, start - box.left);
-        const room = Math.max(
-          0,
-          box.width - title.offsetWidth - TITLE_PADDING * 2
-        );
-        title.style.setProperty(
-          "--timeline-clip-shift",
-          `${Math.min(hidden, room)}px`
-        );
-      }
-    };
-    slide();
-    viewport.addEventListener("scroll", slide, { passive: true });
-    const watch = new MutationObserver(slide);
-    watch.observe(viewport, { childList: true, subtree: true });
-    return () => {
-      viewport.removeEventListener("scroll", slide);
-      watch.disconnect();
-    };
-  }, []);
   return (
     <TimelinePrimitive.Viewport
       className={cn(
@@ -901,7 +853,6 @@ function TimelineViewport({
         className
       )}
       data-slot="timeline-viewport"
-      ref={own}
       {...props}
     />
   );
@@ -1250,8 +1201,8 @@ function TimelineClipHeader({
     >
       {(state) => (
         <span
-          className="min-w-0 truncate will-change-transform"
-          style={{ translate: "var(--timeline-clip-shift, 0px) 0" }}
+          className={timelineParts["timeline-clip-title"]}
+          data-slot="timeline-clip-title"
         >
           {titleOf(children, state)}
         </span>

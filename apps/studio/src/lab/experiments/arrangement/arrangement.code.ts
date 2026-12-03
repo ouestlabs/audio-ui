@@ -7,7 +7,7 @@ export function arrangementCode(settings: Settings) {
     : "";
   const view = settings.offscreen
     ? "  return null;"
-    : `  const { timeline, tracks } = useSequence(arrangement);
+    : `  const { timeline, tracks: rows } = useSequence(arrangement, tracks);
   const play = useTransport(transport);
   return (
     <Timeline {...timeline} {...play.timeline}>
@@ -16,7 +16,7 @@ export function arrangementCode(settings: Settings) {
           <TimelineRegion aria-label="Loop" value={[play.state.loop.start, play.state.loop.end]} />
           <TimelinePlayhead />
         </TimelineRuler>
-        {tracks.map((track) => (
+        {rows.map((track) => (
           <TimelineTrack key={track.id} track={track.id}>
             <TimelineTrackHeader>{track.label}</TimelineTrackHeader>
             <TimelineLane data-track={track.id}>

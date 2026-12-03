@@ -104,7 +104,7 @@ export function createArrangementHandlers(models: {
 }) {
   const { loop, markers, sequence, tracks, transport } = models;
   return {
-    ...createClipHandlers(sequence),
+    ...createClipHandlers(sequence, tracks),
     /** The loop dragged on the ruler: the transport's own loop, a drag one step of undo. */
     onLoopChange: (
       value: readonly [number, number],

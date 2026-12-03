@@ -1559,6 +1559,12 @@ describe.each([
     expect(named("Fold Keys").getAttribute("aria-expanded")).toBe("false");
     await hit("u", { altKey: true, code: "KeyU" });
     expect(tracksRead().some((track) => track.folded)).toBe(false);
+    // Right to left, the two keys are swapped, as the page is.
+    headerOf("keys").style.direction = "rtl";
+    await hit("ArrowRight");
+    expect(tracksRead()[2]?.folded).toBe(true);
+    await hit("ArrowLeft");
+    expect(tracksRead()[2]?.folded).toBe(false);
   });
 
   it("makes the tracks selected taller and shorter with Alt, plus and minus, and H fits them all, then gives their heights back", async () => {
@@ -1612,6 +1618,189 @@ describe.each([
         ),
       ].map((track) => track.style.height)
     ).toStrictEqual(["96px", "96px", "96px"]);
+  });
+
+  /** Lays the tracks out 100 px each, in the order their rows are drawn. */
+  const layOut = () => {
+    const rows = [...document.querySelectorAll("[data-track]")].map(
+      (lane) => lane.parentElement as HTMLElement
+    );
+    for (const [index, row] of rows.entries()) {
+      const box = () =>
+        new DOMRect(
+          0,
+          (Number(row.style.order || index + 1) - 1) * 100,
+          9,
+          100
+        );
+      row.getBoundingClientRect = box;
+      (row.firstElementChild as HTMLElement).getBoundingClientRect = box;
+    }
+  };
+  /** The tracks' names, in the order their rows are seen while one is dragged. */
+  const seen = () =>
+    [...document.querySelectorAll("[data-track]")]
+      .map((lane) => lane.parentElement as HTMLElement)
+      .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+      .map((row) => row.getAttribute("aria-label"));
+  const point = async (target: Element, type: string, clientY: number) => {
+    await act(async () => {
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          cancelable: true,
+          clientX: 5,
+          clientY,
+          isPrimary: true,
+          pointerId: 1,
+          pointerType: "mouse",
+        })
+      );
+      await wait(40);
+    });
+  };
+  const moving = () =>
+    [...document.querySelectorAll("[data-moving]")].map((row) =>
+      row.getAttribute("aria-label")
+    );
+  const chosen = () =>
+    [
+      ...document.querySelectorAll('[data-track-label][aria-pressed="true"]'),
+    ].map((name) => name.textContent);
+
+  it("takes a track to another place by its header, the others making room, one step to undo", async () => {
+    await open();
+    layOut();
+    const header = headerOf("drums");
+    await point(header, "pointerdown", 50);
+    await point(header, "pointermove", 80);
+    await point(header, "pointermove", 160);
+    expect(seen()).toStrictEqual(["Bass", "Drums", "Keys"]);
+    expect(moving()).toStrictEqual(["Drums"]);
+    const copy = document.querySelector("[data-drag-preview]") as HTMLElement;
+    expect(copy.textContent).toContain("Drums");
+    // Nothing is moved until it is let go.
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys"]);
+    await point(header, "pointerup", 160);
+    expect(tracksRead().map((track) => track.name)).toStrictEqual([
+      "Bass",
+      "Drums",
+      "Keys",
+    ]);
+    expect(order()).toStrictEqual(["Bass", "Drums", "Keys"]);
+    expect(moving()).toStrictEqual([]);
+    expect(document.querySelector("[data-drag-preview]")).toBeNull();
+    expect(
+      document.querySelector('[data-track="drums"]')?.parentElement?.style.order
+    ).toBe("");
+    expect(document.activeElement).toBe(nameOf("drums"));
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys"]);
+  });
+
+  it("takes the tracks selected together, Escape putting them back, and a click on one selects it alone", async () => {
+    await open();
+    layOut();
+    await pressOn(headerOf("drums"));
+    await hit("ArrowDown", { shiftKey: true });
+    const header = headerOf("drums");
+    await point(header, "pointerdown", 50);
+    await point(header, "pointermove", 90);
+    await point(header, "pointermove", 260);
+    expect(seen()).toStrictEqual(["Keys", "Drums", "Bass"]);
+    expect(
+      document
+        .querySelector("[data-drag-preview]")
+        ?.getAttribute("data-drag-count")
+    ).toBe("2");
+    await hit("Escape");
+    expect(document.querySelector("[data-drag-preview]")).toBeNull();
+    expect(moving()).toStrictEqual([]);
+    await point(header, "pointerup", 260);
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys"]);
+    await point(header, "pointerdown", 50);
+    await point(header, "pointermove", 90);
+    await point(header, "pointermove", 260);
+    await point(header, "pointerup", 260);
+    expect(order()).toStrictEqual(["Keys", "Drums", "Bass"]);
+    expect(chosen()).toStrictEqual(["Drums", "Bass"]);
+    await point(headerOf("bass"), "pointerdown", 250);
+    await point(headerOf("bass"), "pointerup", 250);
+    expect(chosen()).toStrictEqual(["Drums", "Bass"]);
+    await click(headerOf("bass"));
+    expect(chosen()).toStrictEqual(["Bass"]);
+  });
+
+  it("moves a track with Ctrl, Up and Down and from its menu, the keys staying on it, and goes no further than the ends", async () => {
+    await open();
+    await pressOn(headerOf("keys"));
+    await hit("ArrowUp", { ctrlKey: true });
+    expect(order()).toStrictEqual(["Drums", "Keys", "Bass"]);
+    expect(document.activeElement).toBe(nameOf("keys"));
+    await act(() => wait(150));
+    expect(document.body.textContent).toContain("Keys, position 2 of 3.");
+    await hit("ArrowUp", { ctrlKey: true });
+    await hit("ArrowUp", { ctrlKey: true });
+    expect(order()).toStrictEqual(["Keys", "Drums", "Bass"]);
+    const item = await menuOn(headerOf("keys"));
+    expect(item("Move up").getAttribute("aria-disabled")).toBe("true");
+    await act(async () => {
+      fireEvent.click(item("Move down"));
+      await wait(120);
+    });
+    expect(order()).toStrictEqual(["Drums", "Keys", "Bass"]);
+    expect(document.activeElement).toBe(nameOf("keys"));
+  });
+
+  it("makes a track for a clip let go under the last one, one step to undo, and draws it where it would go", async () => {
+    await open();
+    (
+      document.querySelector("[data-timeline-viewport]") as HTMLElement
+    ).getBoundingClientRect = () => new DOMRect(0, 0, 320, 400);
+    const under = document.querySelector("[data-under-tracks]") as HTMLElement;
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>("[data-track]"),
+      under.querySelector("[data-timeline-lane]") as HTMLElement,
+    ];
+    // 100 px each, the last one once it has opened.
+    for (const [index, lane] of rows.entries()) {
+      lane.getBoundingClientRect = () =>
+        new DOMRect(
+          0,
+          index * 100,
+          320,
+          index < 3 || under.hasAttribute("data-drop") ? 100 : 0
+        );
+    }
+    const title = [
+      ...document.querySelectorAll('[data-slot="timeline-clip-header"]'),
+    ].find((each) => each.textContent === "Beat") as HTMLElement;
+    const beat = title.closest('[data-slot="timeline-clip"]') as HTMLElement;
+    await point(title, "pointerdown", 10);
+    await point(title, "pointermove", 130);
+    expect(beat.style.getPropertyValue("--clip-drag-y")).toBe("100px");
+    expect(under.hasAttribute("data-drop")).toBe(false);
+    await point(title, "pointermove", 330);
+    expect(beat.style.getPropertyValue("--clip-drag-y")).toBe("300px");
+    expect(under.textContent).toContain("New track");
+    await point(title, "pointerup", 330);
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Track 4"]);
+    expect(lanes().drums).toStrictEqual([]);
+    expect(Object.values(lanes()).at(-1)).toStrictEqual(["Beat"]);
+    expect(entry("Selection")).toMatchObject({ clips: ["Beat"] });
+    expect(under.hasAttribute("data-drop")).toBe(false);
+    expect(under.textContent).not.toContain("New track");
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys"]);
+    expect(lanes().drums).toStrictEqual(["Beat"]);
   });
 
   it("inserts and deletes a track from a header's menu, which says what it would do", async () => {

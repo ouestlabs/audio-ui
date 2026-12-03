@@ -1,3 +1,4 @@
+import { make } from "@/models/arrangement/menu-parts";
 import {
   clipEdits,
   type Edit,
@@ -5,6 +6,7 @@ import {
   type Item,
   type Sequence,
 } from "@/models/sequence";
+import type { Tracks } from "@/models/tracks";
 
 type Details = { cancel: () => void; reason: string; source?: string };
 
@@ -19,12 +21,67 @@ type ClipValue = {
   start: number;
 };
 
+/** The row under the last track, which opens for a clip held there. */
+const UNDER = "[data-under-tracks]";
+
+/**
+ * From a press on a clip's title bar until it is let go: the clip held lower
+ * than the last track, the row under it opens (`data-drop`), with the room the
+ * track the drop makes will take, and the timeline draws the clip there.
+ */
+export function openUnderTracks(root: HTMLElement) {
+  const row = root.querySelector(UNDER);
+  const column = row?.firstElementChild;
+  if (!(row && column)) {
+    return;
+  }
+  const show = (open: boolean) => {
+    if (open !== row.hasAttribute("data-drop")) {
+      row.toggleAttribute("data-drop", open);
+      column.replaceChildren(
+        ...(open
+          ? [
+              make(
+                "span",
+                "flex h-full items-center ps-3 text-muted-foreground text-sm",
+                ["New track"]
+              ),
+            ]
+          : [])
+      );
+    }
+  };
+  let height = 0;
+  // Before the timeline places the clip, which it draws on the lanes as they are.
+  const follow = (event: Event) => {
+    // Held still at the bottom, the tracks go by under it: a scroll says no place of its own.
+    height = (event as PointerEvent).clientY ?? height;
+    const last = [...root.querySelectorAll("[data-track]")].at(-1);
+    show(last !== undefined && height > last.getBoundingClientRect().bottom);
+  };
+  const done = new AbortController();
+  const during = { capture: true, signal: done.signal };
+  const stop = () => {
+    done.abort();
+    // Once the drop is done, and a view has drawn the track made in its place.
+    requestAnimationFrame(() => show(false));
+  };
+  window.addEventListener("pointermove", follow, during);
+  window.addEventListener("scroll", follow, during);
+  window.addEventListener("pointerup", stop, during);
+  window.addEventListener("pointercancel", stop, during);
+}
+
 /**
  * What a sequence does with what a timeline reports of its clips, with no
  * framework: a clip of several selected moves or fades them all, by as much, through as
- * many tracks, and a drop is one step of undo.
+ * many tracks, and a drop is one step of undo. With the tracks, what is dropped
+ * under the last one goes to new ones.
  */
-export function createClipHandlers(sequence: Sequence) {
+export function createClipHandlers(
+  sequence: Sequence,
+  tracks?: Pick<Tracks, "add" | "batch">
+) {
   // What each clip was when the drag began: what it moves from, and is put back to when the drop is a copy.
   let dragged: readonly Item[] = [];
 
@@ -62,9 +119,11 @@ export function createClipHandlers(sequence: Sequence) {
           fadeOutShape: value.fadeOutShape,
         };
 
+  const idsNow = () => sequence.lanes().map((each) => each.id);
+
   /** Each clip's track, `by` tracks lower, all of them staying on the tracks there are. */
   const laneFrom = (lane: string | undefined, from: string) => {
-    const ids = sequence.lanes().map((each) => each.id);
+    const ids = idsNow();
     const rows = dragged.map((item) => ids.indexOf(item.lane));
     const asked = lane ? ids.indexOf(lane) - ids.indexOf(from) : 0;
     const by = Math.min(
@@ -72,6 +131,76 @@ export function createClipHandlers(sequence: Sequence) {
       Math.max(-Math.min(...rows), asked)
     );
     return (item: Item) => ids[ids.indexOf(item.lane) + by] ?? item.lane;
+  };
+
+  /** Drops what is dragged, the clip `held` on `lane`: moved there, or as copies of where it all began. */
+  const drop = (
+    held: Item,
+    lane: string | undefined,
+    { start }: ClipValue,
+    copied = false
+  ) => {
+    const onto = laneFrom(lane, held.lane);
+    const by = within(start - held.start);
+    const edits: Edit[] = copied
+      ? dragged.flatMap((item): Edit[] => {
+          const { id, ...copy } = item;
+          return [
+            { fields: item, id, type: "set" },
+            {
+              item: { ...copy, lane: onto(item), start: item.start + by },
+              type: "add",
+            },
+          ];
+        })
+      : dragged
+          .filter((item) => onto(item) !== item.lane)
+          .map((item) => ({
+            fields: { lane: onto(item) },
+            id: item.id,
+            type: "set",
+          }));
+    if (edits.length === 0) {
+      return { ok: true };
+    }
+    const made = sequence.edit(edits);
+    if (copied && made.ok) {
+      sequence.select(made.added as string[], { source: "mouse" });
+    }
+    return made;
+  };
+
+  /** Drops it under the last track: on a new one, and the clips lower than the one held on one each, in one step. */
+  const dropUnder = (
+    held: Item,
+    value: ClipValue,
+    copied: boolean | undefined,
+    { add, batch }: Pick<Tracks, "add" | "batch">
+  ) => {
+    const origin = { reason: "drag", source: "mouse" as const };
+    const before = idsNow();
+    const rows = dragged.map((item) => before.indexOf(item.lane));
+    const lowest = Math.max(...rows);
+    const made = batch(() => {
+      for (let row = before.indexOf(held.lane); row <= lowest; row += 1) {
+        const added = add(undefined, idsNow().at(-1), origin);
+        if (!added.ok) {
+          return added;
+        }
+      }
+      const dropped = drop(held, idsNow()[before.length], value, copied);
+      if (dropped.ok) {
+        sequence.end();
+      }
+      return dropped;
+    });
+    // A new track is selected as it is made: what is dropped stays so.
+    if (!(copied && made.ok)) {
+      sequence.select(
+        dragged.map((item) => item.id),
+        origin
+      );
+    }
   };
 
   return {
@@ -103,41 +232,18 @@ export function createClipHandlers(sequence: Sequence) {
         details.cancel();
       }
     },
-    /** A clip dropped: on another track, or as a copy of where it began. */
+    /** A clip dropped: on another track, on a new one under the last, or as a copy of where it began. */
     onClipCommitted: (
       value: ClipValue,
       details: { clip: string; copy?: boolean; lane?: Element | null }
     ) => {
-      const before = begun(details.clip);
-      const track = details.lane?.getAttribute("data-track") ?? undefined;
-      const lane = sequence.lanes().find((each) => each.id === track)?.id;
-      if (before) {
-        const onto = laneFrom(lane, before.lane);
-        const by = within(value.start - before.start);
-        const edits: Edit[] = details.copy
-          ? dragged.flatMap((item): Edit[] => {
-              const { id, ...copy } = item;
-              return [
-                { fields: item, id, type: "set" },
-                {
-                  item: { ...copy, lane: onto(item), start: item.start + by },
-                  type: "add",
-                },
-              ];
-            })
-          : dragged
-              .filter((item) => onto(item) !== item.lane)
-              .map((item) => ({
-                fields: { lane: onto(item) },
-                id: item.id,
-                type: "set",
-              }));
-        if (edits.length > 0) {
-          const made = sequence.edit(edits);
-          if (details.copy && made.ok) {
-            sequence.select(made.added as string[], { source: "mouse" });
-          }
-        }
+      const held = begun(details.clip);
+      if (held && tracks && details.lane?.closest(UNDER)) {
+        dropUnder(held, value, details.copy, tracks);
+      } else if (held) {
+        const track = details.lane?.getAttribute("data-track");
+        const lane = idsNow().find((id) => id === track);
+        drop(held, lane, value, details.copy);
       }
       dragged = [];
       sequence.end();

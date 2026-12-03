@@ -1,5 +1,8 @@
 import { ariaKeyshortcuts } from "@ui-sdk/core";
-import { scrollParent } from "@/components/audio-ui/timeline/core/edge-scroll";
+import {
+  scrollParent,
+  seenRows,
+} from "@/components/audio-ui/timeline/core/edge-scroll";
 
 /** The marker name field wears the registry's input, as small as a marker. */
 export const MARKER_NAME_CLASS =
@@ -63,26 +66,13 @@ export const laneAt = (root: HTMLElement, target: Element) =>
     ? [...root.querySelectorAll<HTMLElement>("[data-track]")].at(-1)
     : target.closest<HTMLElement>("[data-track]");
 
-/** Where the tracks are seen in their view, between the rows that stay over its top and its bottom: two places on the screen. */
-export function seenTracks(view: HTMLElement) {
-  const box = view.getBoundingClientRect();
-  const over = (row: Element | null, side: "bottom" | "top") =>
-    row && getComputedStyle(row).position === "sticky"
-      ? row.getBoundingClientRect()[side]
-      : box[side === "bottom" ? "top" : "bottom"];
-  return [
-    over(view.firstElementChild, "bottom"),
-    over(view.lastElementChild, "top"),
-  ] as const;
-}
-
 /** Scrolls the tracks to the one `lane` is of, when it is out of sight. */
 export function revealTrack(lane: Element) {
   const view = scrollParent(lane, "y");
   if (!view) {
     return;
   }
-  const [top, bottom] = seenTracks(view);
+  const [top, bottom] = seenRows(view);
   const box = lane.getBoundingClientRect();
   if (box.top < top) {
     view.scrollTop -= top - box.top;

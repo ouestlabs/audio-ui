@@ -6,6 +6,7 @@ import { Transport as TransportView } from "@/components/audio-ui/transport/vue"
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   COLUMN_CLASS,
+  FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
@@ -52,6 +53,7 @@ const wear = {
   clipFadeHandle: timelineParts["timeline-clip-fade-handle"],
   clipHandle: timelineParts["timeline-clip-handle"],
   clipHeader: timelineParts["timeline-clip-header"],
+  clipTitle: timelineParts["timeline-clip-title"],
   lane: cn(timelineParts["timeline-lane"], "h-auto flex-1 border-b-0"),
   mark: timelineParts["timeline-mark"],
   markMovable:
@@ -354,7 +356,14 @@ export function mountArrangementVue(
                 { class: wear.clipHeader, clip: clip.id },
                 {
                   default: () =>
-                    h("span", { class: "min-w-0 truncate" }, title),
+                    h(
+                      "span",
+                      {
+                        class: wear.clipTitle,
+                        "data-slot": "timeline-clip-title",
+                      },
+                      title
+                    ),
                 }
               ),
               h(Timeline.ClipFade, {
@@ -427,7 +436,7 @@ export function mountArrangementVue(
               h(
                 Timeline.TrackHeader,
                 {
-                  class: cn(wear.trackHeader, HEADER_CLASS),
+                  class: wear.trackHeader,
                   style: trackLook(row),
                 },
                 { default: () => headerOf(row) }
@@ -512,7 +521,7 @@ export function mountArrangementVue(
           h(
             "div",
             {
-              class: "@container min-h-0 w-full flex-1",
+              class: cn(FRAME_CLASS, "min-h-0 w-full flex-1"),
               "data-draw": drawn,
               ref: watch,
             },

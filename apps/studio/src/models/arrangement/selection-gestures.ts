@@ -2,6 +2,7 @@ import { ariaKeyshortcuts, bindDrag, matchesShortcut } from "@ui-sdk/core";
 import {
   createEdgeScroll,
   scrollParent,
+  seenRows,
 } from "@/components/audio-ui/timeline/core/edge-scroll";
 import {
   bypassesGrid,
@@ -17,7 +18,6 @@ import {
   laneAt,
   revealTrack,
   sayKeys,
-  seenTracks,
   watchRows,
 } from "@/models/arrangement/gestures";
 import type { Meter } from "@/models/meter";
@@ -25,9 +25,6 @@ import type { Selected, Selection } from "@/models/selection";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
-const HEADER = '[data-slot="timeline-track-header"]';
-/** A track's name in its header, the button that takes its keys. */
-const NAME = "[data-track-label]";
 /** What of a clip answers its own press: its title bar, its edges and its fades' handles. The rest of it is its lane. */
 const OWN = [
   "timeline-clip-header",
@@ -76,12 +73,11 @@ export function gridLineFrom(at: number, direction: -1 | 1, step: number) {
  * lane, or on a clip under its title bar, puts the insert marker there, a drag
  * selects time through the tracks it crosses, Shift extends what is selected
  * and Cmd or Ctrl leaves the grid; under the last track, a press is on that
- * one. A press on a track's header selects its lane, Shift every lane to it and
- * Cmd or Ctrl that one too, and gives its name the keys. Focused, the marker
- * moves by grid line (the left and right arrows), by track (up and down), by
- * clip edge (Page Up and Page Down) and to the ends (Home and End), Shift
- * extending. `root` holds the lanes, each with its track's id in `data-track`;
- * the selection is drawn in them. Returns how to stop.
+ * one. Focused, the marker moves by grid line (the left and right arrows), by
+ * track (up and down), by clip edge (Page Up and Page Down) and to the ends
+ * (Home and End), Shift extending. `root` holds the lanes, each with its
+ * track's id in `data-track`; the selection is drawn in them. Returns how to
+ * stop.
  */
 export function bindSelection(
   root: HTMLElement,
@@ -247,7 +243,7 @@ export function bindSelection(
           element: x,
         },
         y: y && {
-          covered: seenTracks(y)[0] - y.getBoundingClientRect().top,
+          covered: seenRows(y)[0] - y.getBoundingClientRect().top,
           element: y,
         },
       },
@@ -284,29 +280,7 @@ export function bindSelection(
       event.preventDefault();
       event.stopPropagation();
       pressLane(lane, event);
-      return;
     }
-    const header = target.closest(HEADER);
-    const track = header?.parentElement?.querySelector(LANE);
-    const button = target.closest("button, input, a");
-    if (!(header && track) || (button && !button.matches(NAME))) {
-      return;
-    }
-    event.preventDefault();
-    if (event.ctrlKey && ariaKeyshortcuts("Mod+A").startsWith("Meta")) {
-      // A right-click, on a Mac: the header's menu.
-      return;
-    }
-    const origin = { reason: "press", source: event.pointerType || "mouse" };
-    if (event.metaKey || event.ctrlKey) {
-      selection.toggleTrack(trackOf(track), origin);
-    } else {
-      selection.selectTrack(trackOf(track), event.shiftKey, origin);
-    }
-    // Its name takes the track's keys; a header with none leaves them to the insert marker.
-    (
-      header.querySelector<HTMLElement>(NAME) ?? nodes.get(trackOf(track))
-    )?.focus({ preventScroll: true });
   };
 
   // The keys

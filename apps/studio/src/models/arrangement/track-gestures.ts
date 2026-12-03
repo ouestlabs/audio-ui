@@ -1,4 +1,10 @@
-import { matchesShortcut } from "@ui-sdk/core";
+import {
+  announce,
+  ariaKeyshortcuts,
+  isRTL,
+  matchesShortcut,
+  reorderMessage,
+} from "@ui-sdk/core";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
   nameField,
@@ -15,6 +21,7 @@ import {
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
+import { bindTrackOrder } from "@/models/arrangement/track-order";
 import type { Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { ClipColor, Sequence } from "@/models/sequence";
@@ -32,6 +39,7 @@ const LABEL = "[data-track-label]";
 type Command =
   | "add"
   | "arm"
+  | "down"
   | "duplicate"
   | "fit"
   | "fold"
@@ -39,11 +47,13 @@ type Command =
   | "remove"
   | "rename"
   | "solo"
-  | "unfoldAll";
+  | "unfoldAll"
+  | "up";
 
 /** The keys of the tracks, over a header; the lanes answer the ones of `OVER_LANES`, for the tracks selected. */
 export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
   arm: "C",
+  down: "Mod+ArrowDown",
   duplicate: "Mod+D",
   fit: "H",
   fold: "U",
@@ -52,6 +62,7 @@ export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
   rename: "F2",
   solo: "S",
   unfoldAll: "Alt+U",
+  up: "Mod+ArrowUp",
 };
 /** The track keys the lanes take too: the others there are the clips'. */
 const OVER_LANES: readonly Command[] = [
@@ -104,9 +115,10 @@ export const headerSwitches = (track: Track) =>
     },
   ] as const;
 
-/** A chevron, pointing right while the track is folded and down while it is open. */
+/** A chevron, pointing to the name while the track is folded and down while it is open. */
 export const FOLD_GLYPH = "M9 6l6 6-6 6";
-export const FOLD_CLASS = "[&[aria-expanded=true]_svg]:rotate-90";
+export const FOLD_CLASS =
+  "[&[aria-expanded=true]_svg]:rotate-90 rtl:[&[aria-expanded=false]_svg]:-scale-x-100";
 
 /** How tall a track's row is, in px: folded, its header's row and its clips' title bars; else as it was set, or its share of the room with `undefined`. */
 export const rowHeight = (track: Pick<Track, "folded" | "height">) =>
@@ -115,27 +127,29 @@ export const rowHeight = (track: Pick<Track, "folded" | "height">) =>
 /**
  * A track's row, the same in every view. One with a height keeps it; the
  * others share the room there is, and never go under `TRACK_HEIGHT.min`. One
- * that is not heard (`data-silent`) has its clips dim. A folded one
- * (`data-folded`) has its clips as their title bars alone, the whole height,
- * and in a narrow arrangement its name alone.
+ * that is not heard (`data-silent`) has its clips dim, one dragged to another
+ * place (`data-moving`) is dim itself. A folded one (`data-folded`) has its
+ * clips as their title bars alone, the whole height, and in a narrow
+ * arrangement its name alone.
  */
 export const rowClass = (track: Pick<Track, "folded" | "height">) =>
-  `${rowHeight(track) === undefined ? "min-h-12 grow basis-16" : "shrink-0"} relative min-w-full w-max border-foreground/20 border-b data-silent:[&_[data-slot=timeline-clip]]:opacity-40 data-folded:[&_[data-slot=timeline-clip-header]]:h-full data-folded:[&_[data-slot=timeline-clip-header]]:border-b-0 data-folded:[&_[data-slot^=timeline-clip-fade]]:hidden @max-2xl:data-folded:[&_[data-track-action][aria-pressed]]:hidden`;
+  `${rowHeight(track) === undefined ? "min-h-12 grow basis-16" : "shrink-0"} relative min-w-full w-max border-foreground/20 border-b transition-opacity duration-150 motion-reduce:transition-none data-moving:opacity-30 data-silent:[&_[data-slot=timeline-clip]]:opacity-40 data-folded:[&_[data-slot=timeline-clip-header]]:h-full data-folded:[&_[data-slot=timeline-clip-header]]:border-b-0 data-folded:[&_[data-slot^=timeline-clip-fade]]:hidden @max-2xl:data-folded:[&_[data-track-action][aria-pressed]]:hidden`;
 
 /**
  * The row under the last track (`data-under-tracks`), the same in every view:
  * the headers' column and a lane go on down to the time through the height the
- * tracks leave. Hidden while a track takes that height (`grow`).
+ * tracks leave. Hidden while a track takes that height (`grow`). With a clip
+ * held over it (`data-drop`), it has the height of the track the drop makes.
  */
 export const UNDER_TRACKS_CLASS =
-  "flex w-max min-w-full shrink-0 grow [.grow~&]:hidden";
+  "flex w-max min-w-full shrink-0 grow [.grow~&]:hidden data-drop:flex! data-drop:min-h-12 data-drop:basis-16";
 
 /**
  * A track's header, the same in every view: the bar of its colour at its
  * start, then its row of buttons, under its name in a narrow arrangement.
  */
 export const TRACK_HEADER_CLASS =
-  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex flex-wrap content-center items-center gap-x-1 border-foreground/20 ps-1.5 pe-2 select-none";
+  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex flex-wrap content-center items-center gap-x-1 border-foreground/20 ps-1.5 pe-2 select-none data-drag-preview:shadow-lg data-drag-preview:ring-1 data-drag-preview:ring-foreground/10";
 
 /** The name in a header, the button that takes the track's keys: its focus ring goes around the header. */
 export const TRACK_NAME_CLASS =
@@ -188,6 +202,9 @@ const ITEMS: readonly ({
   },
   { glyph: ARM_GLYPH, label: "Arm", name: "arm" },
   null,
+  { glyph: "M12 19V5M6 11l6-6 6 6", label: "Move up", name: "up" },
+  { glyph: "M12 5v14M6 13l6 6 6-6", label: "Move down", name: "down" },
+  null,
   INSERT,
   { glyph: DUPLICATE_GLYPH, label: "Duplicate", name: "duplicate" },
   { glyph: DELETE_GLYPH, label: "Delete", name: "remove" },
@@ -227,15 +244,19 @@ function trackMenu(
       now: {
         color: string | null;
         every: (flag: "armed" | "folded" | "muted" | "soloed") => boolean;
-        last: boolean;
+        /** Whether the tracks can go up, down, and be deleted: the first goes no higher, and one track stays. */
+        off: Record<"down" | "remove" | "up", boolean>;
       }
     ) => {
       say("fold", now.every("folded") ? "Unfold" : "Fold");
       say("mute", now.every("muted") ? "Unmute" : "Mute");
       say("solo", now.every("soloed") ? "Unsolo" : "Solo");
       say("arm", now.every("armed") ? "Disarm" : "Arm");
-      // The last track stays: deleting it is off.
-      Object.assign(items.get("remove") as HTMLElement, { disabled: now.last });
+      for (const name of ["down", "remove", "up"] as const) {
+        Object.assign(items.get(name) as HTMLElement, {
+          disabled: now.off[name],
+        });
+      }
       Object.assign(colors.choices, { value: now.color });
       openAt(event);
     },
@@ -243,18 +264,21 @@ function trackMenu(
 }
 
 /**
- * What is done to the tracks of an arrangement, whatever draws it: the
- * buttons of each header (`data-track-action`: fold, mute, solo, arm), the keys
- * of its name (`trackShortcuts`), a double-click on the name or F2 to name it
- * in place, and a menu a right-click on the header opens; under the last one,
- * the menu puts a new track at the end. They go to the
- * tracks selected when the header's is one of them, else to its own; solo and
- * arm with Cmd or Ctrl keep the others, a fold with Alt folds every track. Up
- * and Down go from name to name, Shift extending; Left folds and Right unfolds.
- * Alt with plus and minus makes the tracks taller and shorter, and H fits every
- * one in the height there is, then gives their heights back. The headers of the
- * tracks selected wear `data-selected`, and their names are pressed. Returns
- * how to stop.
+ * What is done to the tracks of an arrangement, whatever draws it. A press on a
+ * header selects its track, Shift every track to it and Cmd or Ctrl that one
+ * too, and gives its name the keys; dragged, it takes the tracks selected to
+ * another place (`bindTrackOrder`). The buttons of each header
+ * (`data-track-action`: fold, mute, solo, arm), the keys of its name
+ * (`trackShortcuts`), a double-click on the name or F2 to name it in place, and
+ * a menu a right-click on the header opens; under the last one, the menu puts a
+ * new track at the end. They go to the tracks selected when the header's is one
+ * of them, else to its own; solo and arm with Cmd or Ctrl keep the others, a
+ * fold with Alt folds every track. Up and Down go from name to name, Shift
+ * extending, and with Cmd or Ctrl move the tracks; Left folds and Right
+ * unfolds. Alt with plus and minus makes the tracks taller and shorter, and H
+ * fits every one in the height there is, then gives their heights back. The
+ * headers of the tracks selected wear `data-selected`, and their names are
+ * pressed. Returns how to stop.
  */
 export function bindTracks(
   root: HTMLElement,
@@ -338,6 +362,27 @@ export function bindTracks(
     );
   };
 
+  /** Moves the tracks by one, and says where they are: the order is read nowhere else. */
+  const shift = (
+    to: "down" | "up",
+    asked: string[],
+    origin: { source: Source }
+  ) => {
+    tracks.move(asked, to, origin);
+    const [first = ""] = asked;
+    const all = tracks.get();
+    announce(
+      reorderMessage({
+        count: asked.length,
+        key: first,
+        label: tracks.trackOf(first)?.name ?? "",
+        position: all.findIndex((track) => track.id === first) + 1,
+        total: all.length,
+        type: "move",
+      })
+    );
+  };
+
   const run = (
     command: Command,
     ids: readonly string[] | undefined,
@@ -346,6 +391,8 @@ export function bindTracks(
   ) => {
     const origin = { source };
     const asked = ids ? [...ids] : undefined;
+    /** The track that has the keys: they stay on it, wherever it goes. */
+    const own = trackAt(document.activeElement) ?? tracks.selected()[0];
     switch (command) {
       case "rename":
         rename(asked?.[0] ?? tracks.selected()[0]);
@@ -362,6 +409,11 @@ export function bindTracks(
       case "fold":
         tracks.fold(asked, undefined, origin);
         break;
+      case "down":
+      case "up":
+        shift(command, asked ?? [...tracks.selected()], origin);
+        keepFocus(own, true);
+        return;
       case "fit":
         tracks.fit(source === "keyboard" ? undefined : true, origin);
         break;
@@ -416,22 +468,60 @@ export function bindTracks(
   );
   document.body.append(menu.element, under.element);
 
+  const order = bindTrackOrder(root, tracks, (id) => keepFocus(id));
+
+  /** A header pressed with a pointer, off its buttons: it can be dragged from there. */
+  const hold = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    const id = trackAt(target);
+    const button = target?.closest("button, input, a");
+    if (
+      event.button !== 0 ||
+      id === undefined ||
+      !target?.closest(HEADER) ||
+      (button && !button.matches(LABEL))
+    ) {
+      return;
+    }
+    const mac = ariaKeyshortcuts("Mod+A").startsWith("Meta");
+    if (event.ctrlKey && mac) {
+      // A right-click: the menu's.
+      event.preventDefault();
+      return;
+    }
+    // Before the press is taken: one that is does not begin a drag.
+    order.press(event, id);
+    event.preventDefault();
+    const origin = { reason: "press", source: event.pointerType || "mouse" };
+    const chosen = tracks.selected();
+    if (event.metaKey || event.ctrlKey) {
+      selection.toggleTrack(id, origin);
+    } else if (event.shiftKey || !(chosen.length > 1 && chosen.includes(id))) {
+      // One of several keeps them all, for a drag: let go where it was, it is selected alone.
+      selection.selectTrack(id, event.shiftKey, origin);
+    }
+    nameOn(id)?.focus({ preventScroll: true });
+  };
+
   const press = (event: MouseEvent) => {
     const target = event.target as Element | null;
     const id = trackAt(target);
-    if (!target || id === undefined) {
+    if (!target || id === undefined || target.closest(TYPED)) {
       return;
     }
-    // With a pointer, the press on the header has selected its track already.
     const source = event.detail === 0 ? "keyboard" : "mouse";
-    if (source === "keyboard" && target.closest(LABEL)) {
-      selection.selectTrack(id, event.shiftKey, { reason: "press", source });
-      return;
-    }
     const action = target.closest(ACTION)?.getAttribute("data-track-action") as
       | TrackSwitch
       | undefined;
-    if (action === "fold" && event.altKey) {
+    if (!action && target.closest(HEADER)) {
+      // With a pointer, the press has selected its track already, unless it was one of several.
+      const { ctrlKey, metaKey, shiftKey } = event;
+      const several =
+        tracks.selected().length > 1 && !(ctrlKey || metaKey || shiftKey);
+      if (source === "keyboard" || several) {
+        selection.selectTrack(id, shiftKey, { reason: "press", source });
+      }
+    } else if (action === "fold" && event.altKey) {
       // Alt folds every track, or unfolds them when this one is folded.
       tracks.fold(
         tracks.get().map((track) => track.id),
@@ -469,11 +559,12 @@ export function bindTracks(
         nameOn(to)?.focus();
       }
     };
+    // Left folds and Right unfolds, whatever they were; right to left, Right folds.
+    const rtl = isRTL(target);
     const keys: Record<string, () => void> = {
       ArrowDown: () => beside(1),
-      // Left folds and Right unfolds, whatever they were.
-      ArrowLeft: () => tracks.fold(meant(target), true, origin),
-      ArrowRight: () => tracks.fold(meant(target), false, origin),
+      ArrowLeft: () => tracks.fold(meant(target), !rtl, origin),
+      ArrowRight: () => tracks.fold(meant(target), rtl, origin),
       ArrowUp: () => beside(-1),
     };
     const move = keys[event.key];
@@ -565,17 +656,23 @@ export function bindTracks(
     const chosen = tracks
       .get()
       .filter((track) => tracks.selected().includes(track.id));
+    const all = tracks.get();
     const [first] = chosen;
     const same = chosen.every((track) => track.color === first?.color);
     menu.open(event, {
       color: same && first ? (first.color ?? "none") : null,
       every: (flag) =>
         chosen.length > 0 && chosen.every((track) => track[flag]),
-      last: chosen.length >= tracks.get().length,
+      off: {
+        down: chosen.at(-1) === all.at(-1),
+        remove: chosen.length >= all.length,
+        up: first === all[0],
+      },
     });
   };
 
   sayKeys(root, { ...trackShortcuts, ...HEIGHT_SHORTCUTS });
+  root.addEventListener("pointerdown", hold, true);
   root.addEventListener("click", press);
   root.addEventListener("dblclick", named);
   root.addEventListener("keydown", key, true);
@@ -593,6 +690,8 @@ export function bindTracks(
     for (const stop of stops) {
       stop();
     }
+    order.stop();
+    root.removeEventListener("pointerdown", hold, true);
     root.removeEventListener("click", press);
     root.removeEventListener("dblclick", named);
     root.removeEventListener("keydown", key, true);

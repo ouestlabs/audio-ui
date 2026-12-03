@@ -6,6 +6,7 @@ import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
   COLUMN_CLASS,
+  FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
@@ -58,6 +59,7 @@ const wear = {
   clipFadeHandle: timelineParts["timeline-clip-fade-handle"],
   clipHandle: timelineParts["timeline-clip-handle"],
   clipHeader: timelineParts["timeline-clip-header"],
+  clipTitle: timelineParts["timeline-clip-title"],
   lane: cn(timelineParts["timeline-lane"], "h-auto flex-1 border-b-0"),
   mark: timelineParts["timeline-mark"],
   markMovable:
@@ -299,11 +301,11 @@ export function mountArrangementElements(
         ["glyph" in each ? glyphOf(each.glyph) : each.text]
       )
     );
-    const header = part(
-      "track-header",
-      { class: cn(wear.trackHeader, HEADER_CLASS) },
-      [fold, label, ...switches]
-    );
+    const header = part("track-header", { class: wear.trackHeader }, [
+      fold,
+      label,
+      ...switches,
+    ]);
     const lane = part("lane", { class: wear.lane, "data-track": id });
     const resize = part("track-resize-handle", {
       class: wear.resize,
@@ -408,7 +410,7 @@ export function mountArrangementElements(
   };
   transportBar.addEventListener("loopchange", onBarLoop);
   transportBar.addEventListener("punchchange", onBarPunch);
-  frame.setAttribute("class", "@container min-h-0 w-full flex-1");
+  frame.setAttribute("class", cn(FRAME_CLASS, "min-h-0 w-full flex-1"));
   const shell = tag("div", { class: "flex h-full w-full flex-col" }, [
     barRow,
     frame,
@@ -612,9 +614,14 @@ export function mountArrangementElements(
             },
             [
               part("clip-header", { class: wear.clipHeader, clip: clip.id }, [
-                tag("span", { class: "min-w-0 truncate" }, [
-                  clipLook(clip).title,
-                ]),
+                tag(
+                  "span",
+                  {
+                    class: wear.clipTitle,
+                    "data-slot": "timeline-clip-title",
+                  },
+                  [clipLook(clip).title]
+                ),
               ]),
               part("clip-fade-in", { class: wear.clipFade, clip: clip.id }),
               part("clip-fade-out", { class: wear.clipFade, clip: clip.id }),

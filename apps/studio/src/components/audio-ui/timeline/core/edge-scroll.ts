@@ -46,6 +46,19 @@ export function scrollParent(element: Element, axis: Axis): HTMLElement | null {
   return null;
 }
 
+/** Where a view's rows are seen, between the ones that stay over its top and its bottom: two places on the screen. */
+export function seenRows(view: HTMLElement) {
+  const box = view.getBoundingClientRect();
+  const over = (row: Element | null, side: "bottom" | "top") =>
+    row && getComputedStyle(row).position === "sticky"
+      ? row.getBoundingClientRect()[side]
+      : box[side === "bottom" ? "top" : "bottom"];
+  return [
+    over(view.firstElementChild, "bottom"),
+    over(view.lastElementChild, "top"),
+  ] as const;
+}
+
 /** px on screen for each px of layout, for a view drawn scaled. */
 export function screenScale(element: HTMLElement): number {
   return element.offsetWidth > 0

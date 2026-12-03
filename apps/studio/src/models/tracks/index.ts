@@ -52,6 +52,8 @@ export interface Tracks {
     add?: boolean,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Makes one step of what `change` does to the tracks and to their clips, and none of it when it answers `ok: false`. */
+  readonly batch: <T>(change: () => T) => T;
   /** Opens a gesture, a drag of a track's edge: its changes are told as they come, and it commits once, at `end`. */
   begin: (origin?: ChangeOrigin) => void;
   /** Gives the tracks a colour, one of the clips', or `"none"`. */
@@ -715,6 +717,7 @@ export function createTracks(options: {
       }),
     },
     arm,
+    batch,
     begin,
     color,
     confirm: options.confirm,

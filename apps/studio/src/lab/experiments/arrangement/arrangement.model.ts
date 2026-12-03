@@ -28,12 +28,16 @@ export const CLIPS: Item[] = [
   { id: "chords", lane: "keys", length: 16, name: "Chords", start: 16 },
 ];
 
-/** The width of the track headers in an arrangement `width` px wide, what the lanes start after: less in a narrow one. `HEADER_CLASS` draws it. */
+/** The width of the track headers in an arrangement `width` px wide, what the lanes start after: less in a narrow one. `FRAME_CLASS` is the same in CSS. */
 export const headerWidth = (width: number) =>
   Math.min(220, Math.max(128, width * 0.3));
 
-/** The same width as CSS, in an arrangement that is a container. */
-export const HEADER_CLASS = "w-[clamp(128px,30cqw,220px)]";
+/** What an arrangement is in: a container, the width of its track headers set from its own. */
+export const FRAME_CLASS =
+  "@container [--timeline-header-width:clamp(128px,30cqw,220px)]";
+
+/** As wide as the track headers. */
+export const HEADER_CLASS = "w-(--timeline-header-width)";
 
 /** The track headers' column where there is no track: under the last one, and beside the time. */
 export const COLUMN_CLASS =

@@ -26,6 +26,7 @@ import {
   stepGridOf,
   tracksOf,
 } from "@/models/sequence";
+import type { Tracks } from "@/models/tracks";
 import { positionSourceOf, type Transport } from "@/models/transport";
 import type { Trigger } from "@/models/trigger";
 import type { View } from "@/models/view";
@@ -271,7 +272,11 @@ export function useTransport(transport: Transport) {
  * it, what the agent adds shows, and the grid stays out of the page agent's
  * sight.
  */
-export function useSequence(sequence: Sequence) {
+export function useSequence(
+  sequence: Sequence,
+  /** The tracks its lanes are: a clip dropped under the last one goes to a new one. */
+  tracks?: Tracks
+) {
   const items = useSyncExternalStore(
     sequence.subscribe,
     sequence.get,
@@ -342,7 +347,10 @@ export function useSequence(sequence: Sequence) {
     },
     [sequence]
   );
-  const onClip = useMemo(() => createClipHandlers(sequence), [sequence]);
+  const onClip = useMemo(
+    () => createClipHandlers(sequence, tracks),
+    [sequence, tracks]
+  );
   const onPointsChange = useCallback(
     (
       points: EnvelopePoint[],

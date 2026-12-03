@@ -781,6 +781,9 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
             transform: view.dragging
               ? "translateY(var(--clip-drag-y))"
               : undefined,
+            ...(view.dragHeight === undefined
+              ? {}
+              : { height: `${view.dragHeight}px` }),
           }),
         };
       },

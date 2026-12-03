@@ -1,4 +1,5 @@
 import { matchesShortcut } from "@ui-sdk/core";
+import { openUnderTracks } from "@/models/arrangement/clip-drag";
 import { laneAt, nameField, sayKeys } from "@/models/arrangement/gestures";
 import {
   colorMenu,
@@ -419,7 +420,15 @@ export function bindClips(
   // A press on one of several clips keeps them all, to drag them; let go where it was, it selects that one.
   let pressedAt: [number, number] | undefined;
   const pressed = (event: PointerEvent) => {
+    const target = event.target as Element | null;
     pressedAt = [event.clientX, event.clientY];
+    if (
+      event.button === 0 &&
+      target?.closest(CLIP_HEADER) &&
+      !target.closest(TYPED)
+    ) {
+      openUnderTracks(root);
+    }
   };
   const clicked = (event: MouseEvent) => {
     const target = event.target as Element | null;

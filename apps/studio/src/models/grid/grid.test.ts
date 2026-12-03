@@ -5,7 +5,11 @@ import {
 } from "@/models/arrangement/clip-drag";
 import { createTimeAxis } from "@/models/axis";
 import { createGrid } from "@/models/grid";
+import { createModelHistory } from "@/models/history";
+import { createMeter } from "@/models/meter";
+import { createSelection } from "@/models/selection";
 import { createSequence } from "@/models/sequence";
+import { createTracks } from "@/models/tracks";
 
 /** Eight bars over 640 px: 20 px a beat, where the adaptive grid is a half note. */
 function grid() {
@@ -125,6 +129,65 @@ describe("the clips dragged", () => {
       ["b", 22],
     ]);
     expect(sequence.selection()).not.toContain("one");
+  });
+
+  it("go to new tracks, dropped under the last one, in one step", () => {
+    const sequence = song();
+    const selection = createSelection({
+      places: createMeter({ length: 32 }),
+      sequence,
+    });
+    const history = createModelHistory();
+    const tracks = createTracks({ batch: history.batch, selection, sequence });
+    history.track(tracks);
+    history.track(sequence);
+    const on = createClipHandlers(sequence, tracks);
+    const under = document.createElement("div");
+    under.setAttribute("data-under-tracks", "");
+    const lane = document.createElement("div");
+    under.append(lane);
+    sequence.select(["one", "two"]);
+    on.onClipChange(value(8), details);
+    on.onClipCommitted(value(8), { clip: "one", lane });
+    // One each, as far apart as they were.
+    expect(tracks.get().map((track) => track.name)).toEqual([
+      "A",
+      "B",
+      "C",
+      "Track 4",
+      "Track 5",
+    ]);
+    expect(places(sequence)).toEqual([
+      ["track-1", 8],
+      ["track-2", 14],
+    ]);
+    expect(sequence.selection()).toEqual(["one", "two"]);
+    history.undo();
+    expect(tracks.get()).toHaveLength(3);
+    expect(places(sequence)).toEqual([
+      ["a", 4],
+      ["b", 10],
+    ]);
+    expect(history.canUndo()).toBe(false);
+    // The one lowest held: one new track is enough.
+    sequence.select(["one", "two"]);
+    on.onClipCommitted(value(10), { clip: "two", copy: true, lane });
+    expect(tracks.get()).toHaveLength(4);
+    expect(places(sequence)).toEqual([
+      ["a", 4],
+      ["c", 4],
+      ["b", 10],
+      ["track-3", 10],
+    ]);
+    // Refused, they stay where they were, and no track is left.
+    history.undo();
+    const stop = sequence.guard((_, told) => told.cancel());
+    sequence.select(["one"]);
+    on.onClipCommitted(value(4), { clip: "one", lane });
+    stop();
+    expect(tracks.get()).toHaveLength(3);
+    expect(places(sequence)[0]).toEqual(["a", 4]);
+    expect(sequence.selection()).toEqual(["one"]);
   });
 
   it("take a fade together, one's handle dragged", () => {

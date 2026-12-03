@@ -35,6 +35,7 @@ import {
   ARRANGEMENT,
   CLIPS,
   COLUMN_CLASS,
+  FRAME_CLASS,
   HEADER_CLASS,
   headerWidth,
   MARKERS,
@@ -270,7 +271,7 @@ function TrackRow({
       track={track.id}
     >
       <TimelineTrackHeader
-        className={cn(HEADER_CLASS, TRACK_HEADER_CLASS)}
+        className={TRACK_HEADER_CLASS}
         style={trackLook(own) as CSSProperties}
       >
         <button
@@ -388,7 +389,7 @@ function Views({
   tracks: Tracks;
   transport: Transport;
 }) {
-  const { selection, timeline, tracks } = useSequence(sequence);
+  const { selection, timeline, tracks } = useSequence(sequence, own);
   const states = useSyncExternalStore(
     (listener) => own.subscribe(() => listener()),
     own.get,
@@ -478,7 +479,7 @@ function Views({
     [axis, markers, meter, sequence, transport]
   );
   return (
-    <div className="@container h-full w-full" ref={zoom.frame}>
+    <div className={cn(FRAME_CLASS, "h-full w-full")} ref={zoom.frame}>
       <Timeline
         {...timeline}
         {...play.timeline}
