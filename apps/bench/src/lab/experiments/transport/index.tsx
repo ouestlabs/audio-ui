@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { transportCode } from "@/lab/experiments/transport/transport.code";
+import { LOOK_CONTROLS } from "@/lab/experiments/transport/transport.look";
 import type { Experiment } from "@/lab/types";
 
 export const transport: Experiment = {
@@ -39,6 +40,7 @@ export const transport: Experiment = {
         { label: "Hz", value: "lin" },
       ],
     },
+    ...LOOK_CONTROLS,
     {
       description: "The gain over time, as a line with points to drag.",
       key: "gainLine",

@@ -1,10 +1,13 @@
 import type Spectrogram from "gl-spectrogram";
 import type { Options } from "gl-spectrogram";
+import { inked, paint } from "./colormaps";
 import {
   bandOf,
   shareOfFrequency,
   type WaveformFrequencyScale,
 } from "./frequencies";
+import type { WaveformSpectrogramLook } from "./look";
+import type { Rgba } from "./oklab";
 import {
   laneRows,
   pieceShown,
@@ -23,6 +26,7 @@ export interface SpectrogramGlOptions {
   frequencies: readonly [number, number];
   /** The pixels left over each row, for a name. @default 0 */
   head?: number;
+  look: WaveformSpectrogramLook;
   range: readonly [number, number];
   scale: WaveformFrequencyScale;
 }
@@ -37,9 +41,44 @@ export interface SpectrogramPainter {
     frequencies: readonly [number, number],
     draft?: WaveformDraft | null
   ) => void;
+  wear: (look: WaveformSpectrogramLook) => void;
 }
 
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;
+
+/** A CSS colour as red, green, blue and alpha from 0 to 1, as the browser paints it. */
+function rgbaOf(color: string): Rgba {
+  const pixel = document.createElement("canvas").getContext("2d", {
+    willReadFrequently: true,
+  });
+  if (!pixel) {
+    return [1, 1, 1, 1];
+  }
+  pixel.fillStyle = color;
+  pixel.fillRect(0, 0, 1, 1);
+  const [red = 255, green = 255, blue = 255, alpha = 255] = pixel.getImageData(
+    0,
+    0,
+    1,
+    1
+  ).data;
+  return [red / 255, green / 255, blue / 255, alpha / 255];
+}
+
+/** The colours of a look over `canvas`: a colormap's stops, or grey, the text colour's ramp over the ground, bent by the gamma. */
+function coloursOf(canvas: HTMLCanvasElement, look: WaveformSpectrogramLook) {
+  const background = groundOf(canvas);
+  const ink = getComputedStyle(canvas).color;
+  const stops = paint(look.map, look.gamma);
+  if (stops) {
+    return { background, color: stops };
+  }
+  // Even, grey is gl-spectrogram's own ramp of one colour; bent, it is 17 stops of the ink, as audio.js's.
+  return {
+    background,
+    color: look.gamma === 1 ? ink : inked(rgbaOf(ink), 17, look.gamma),
+  };
+}
 
 /** The colour under the canvas: the first one of it, or of what is around it, that is painted. */
 function groundOf(element: Element) {
@@ -68,8 +107,8 @@ const LEAST_GAIN = 1e-4;
 
 /**
  * Draws each row's spectrogram with `gl-spectrogram`, computed on the GPU for
- * what the view shows: its silence the ground under it, its loudest the
- * canvas's text colour. An edit being made is drawn as its pieces, each where
+ * what the view shows, in its look: grey from the ground under it to the
+ * canvas's text colour, or a colormap. An edit being made is drawn as its pieces, each where
  * it goes, at its gain. Where WebGL 2 is missing, it draws nothing.
  */
 export function attachSpectrogramGl(
@@ -81,6 +120,7 @@ export function attachSpectrogramGl(
       destroy: () => undefined,
       read: () => null,
       show: () => undefined,
+      wear: () => undefined,
     };
   }
   let gone = false;
@@ -92,7 +132,7 @@ export function attachSpectrogramGl(
   const length = Math.max(0, ...channels.map((each) => each.length));
   const sampleRate = duration > 0 ? length / duration : 44_100;
   const top = sampleRate / 2;
-  let { draft = null, frequencies, range } = options;
+  let { draft = null, frequencies, look, range } = options;
 
   const drawPieces = (
     lane: Spectrogram,
@@ -130,10 +170,7 @@ export function attachSpectrogramGl(
       [canvas.width, canvas.height] = size as [number, number];
     }
     const rows = laneRows(height, lanes.length, head);
-    const colours = {
-      background: groundOf(canvas),
-      color: getComputedStyle(canvas).color,
-    };
+    const colours = coloursOf(canvas, look);
     const band = bandOf(frequencies, scale, top);
     let pending = false;
     for (const [index, lane] of lanes.entries()) {
@@ -143,6 +180,9 @@ export function attachSpectrogramGl(
         .update({
           ...colours,
           band,
+          depth: look.depth,
+          method: look.method,
+          size: look.size,
           gain: 1,
           pixelRatio: ratio,
           range: sampleRange(range, duration, length),
@@ -232,6 +272,11 @@ export function attachSpectrogramGl(
       draft = nextDraft;
       range = nextRange;
       frequencies = nextFrequencies;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(draw);
+    },
+    wear: (next) => {
+      look = next;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(draw);
     },

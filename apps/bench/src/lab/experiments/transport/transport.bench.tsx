@@ -13,6 +13,7 @@ import { Transport } from "@/components/audio-ui/transport/react";
 import {
   VIEW_KINDS,
   type WaveformFrequencyScale,
+  type WaveformSpectrogramLook,
   type WaveformViewKind,
 } from "@/components/audio-ui/waveform/core";
 import { FREQUENCY_SCALES } from "@/components/audio-ui/waveform/core/frequencies";
@@ -23,6 +24,10 @@ import {
 } from "@/components/audio-ui/waveform/react/styled";
 import { Button } from "@/components/ui/button";
 import type { Edits } from "@/lab/experiments/transport/transport.edits";
+import {
+  lookOfSettings,
+  settingsOfLook,
+} from "@/lab/experiments/transport/transport.look";
 import {
   beatsOf,
   createLoopStore,
@@ -167,6 +172,10 @@ function Picture({
     (frequencyScale: WaveformFrequencyScale) => onLook({ frequencyScale }),
     [onLook]
   );
+  const turnLook = useCallback(
+    (spectrogramLook: WaveformSpectrogramLook) => onLook({ spectrogramLook }),
+    [onLook]
+  );
   const mounted = useRef<{
     look: (next: Look) => void;
     show: (next: Audio) => void;
@@ -221,12 +230,14 @@ function Picture({
         levelRuler
         onEdit={edits.add}
         onFrequencyScaleChange={turnScale}
+        onSpectrogramLookChange={turnLook}
         onValueChange={seek}
         onViewChange={turnView}
         pauses={audio.pauses}
         ruler
         selectable
         source={source}
+        spectrogramLook={look.spectrogramLook}
         tracks={audio.tracks}
         variant="playhead"
         view={look.view}
@@ -262,9 +273,10 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
   const lined = Boolean(settings.gainLine);
   const view = chosen(settings, "view", VIEW_KINDS);
   const frequencyScale = chosen(settings, "frequencyScale", FREQUENCY_SCALES);
+  const spectrogramLook = useMemo(() => lookOfSettings(settings), [settings]);
   const look = useMemo(
-    () => ({ frequencyScale, view }),
-    [frequencyScale, view]
+    () => ({ frequencyScale, spectrogramLook, view }),
+    [frequencyScale, spectrogramLook, view]
   );
   const turn = useCallback(
     (next: Partial<Look>) => {
@@ -273,6 +285,7 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
         ...(next.frequencyScale
           ? choose("frequencyScale", FREQUENCY_SCALES, next.frequencyScale)
           : {}),
+        ...(next.spectrogramLook ? settingsOfLook(next.spectrogramLook) : {}),
       });
     },
     [onSettingsChange]

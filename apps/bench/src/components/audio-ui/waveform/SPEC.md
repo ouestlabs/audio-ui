@@ -149,6 +149,7 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
   - Guides on the axis.
 
 ### 7. Looks
+- The spectrogram's look (done): `spectrogramLook` (`defaultSpectrogramLook`, `onSpectrogramLookChange`), audio.js's look: `map` (grey, magma, inferno, viridis, temperature), `gamma` (0.5, 0.75, 1, 1.5), `depth` in dB (60 to 120), `size` (auto, 1024, 2048, 4096) and `method` (frames, reassigned, by band), `core/look.ts`. Grey bent by a gamma is 17 stops of the ink. An agent has `setSpectrogramLook(keys)`, a key at a time, and reads it whole; the bench has a choice for each key.
 The pure parts are written, ready to wire as audio.js defines them: `core/fills.ts` (density, cloud, body, RMS, flat, as gl-waveform's options), `core/colormaps.ts` (grey, magma, inferno, viridis, temperature, over `core/oklab.ts`), `core/weighting.ts` (none, K, A), `core/spectral-color.ts` (centroid and dominant on the octaves from 100 Hz to 10 kHz, bands split at 600 Hz and 4 kHz).
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.
 

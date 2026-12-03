@@ -3,8 +3,10 @@ import {
   formatTime,
   type WaveformEdit,
   type WaveformFrequencyScale,
+  type WaveformSpectrogramLook,
   type WaveformViewKind,
 } from "@/components/audio-ui/waveform/core";
+import { SPECTROGRAM_LOOK } from "@/components/audio-ui/waveform/core/look";
 import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
@@ -16,9 +18,10 @@ import {
 import type { Audio } from "@/lab/experiments/transport/transport.sound";
 import { type Player, positionOf } from "@/models/player";
 
-/** What the rows draw, and how a spectrogram spaces its frequencies. */
+/** What the rows draw, how a spectrogram spaces its frequencies and how it is drawn. */
 export interface Look {
   frequencyScale: WaveformFrequencyScale;
+  spectrogramLook: WaveformSpectrogramLook;
   view: WaveformViewKind;
 }
 
@@ -71,7 +74,11 @@ export function mountPictureVue(
   turn: (next: Partial<Look>) => void
 ) {
   const shown = shallowRef(first);
-  const looked = shallowRef<Look>({ frequencyScale: "log", view: "wave" });
+  const looked = shallowRef<Look>({
+    frequencyScale: "log",
+    spectrogramLook: SPECTROGRAM_LOOK,
+    view: "wave",
+  });
   const source = positionOf(player);
   const held = ref(loop.get());
   const stop = loop.subscribe(() => {
@@ -95,7 +102,10 @@ export function mountPictureVue(
           onFrequencyScaleChange: (frequencyScale: WaveformFrequencyScale) =>
             turn({ frequencyScale }),
           onViewChange: (view: WaveformViewKind) => turn({ view }),
+          onSpectrogramLookChange: (spectrogramLook: WaveformSpectrogramLook) =>
+            turn({ spectrogramLook }),
           frequencyScale: looked.value.frequencyScale,
+          spectrogramLook: looked.value.spectrogramLook,
           view: looked.value.view,
           onRegionChange: (value: readonly [number, number]) => {
             loop.set({
@@ -405,6 +415,13 @@ export function mountPictureElement(
       turn({ frequencyScale: event.detail.value as WaveformFrequencyScale });
     }
   });
+  root.addEventListener("spectrogramlookchange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      turn({
+        spectrogramLook: event.detail.value as WaveformSpectrogramLook,
+      });
+    }
+  });
   root.addEventListener("regionchange", (event: Event) => {
     if (event instanceof CustomEvent) {
       const value = event.detail.value as readonly [number, number];
@@ -431,6 +448,10 @@ export function mountPictureElement(
     look: (next: Look) => {
       root.setAttribute("view", next.view);
       root.setAttribute("frequency-scale", next.frequencyScale);
+      root.setAttribute(
+        "spectrogram-look",
+        JSON.stringify(next.spectrogramLook)
+      );
     },
   };
 }
