@@ -5,7 +5,7 @@ import { createThemeCss, createThemeRule } from "@tanstack/highlight/theme";
 import { githubDarkTheme } from "@tanstack/highlight/themes/github-dark";
 import { githubLightTheme } from "@tanstack/highlight/themes/github-light";
 
-/** The bench's highlighter, for what the agent gets back (JSON) and the code to copy (TSX): synchronous, so the server renders it too. */
+/** The studio's highlighter, for what the agent gets back (JSON) and the code to copy (TSX): synchronous, so the server renders it too. */
 export const highlighter = createHighlighter({ languages: [json, tsx] });
 
 /** The colors of the `th-*` classes the highlighter writes, in both themes. */

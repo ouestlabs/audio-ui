@@ -1,10 +1,10 @@
 # Primitives are models, spaces and gestures
 
-Status: accepted, 2026-12-01; the five models are proven on the bench (`apps/bench/src/models`, one folder each with its test), in React and custom elements. Builds on [0001](0001-primitives-on-the-ui-sdk-kernel.md), which keeps the kernel and changes what a primitive is.
+Status: accepted, 2026-12-01; the five models are proven on the bench (`apps/studio/src/models`, one folder each with its test), in React and custom elements. Builds on [0001](0001-primitives-on-the-ui-sdk-kernel.md), which keeps the kernel and changes what a primitive is.
 
 ## Context
 
-The twelve primitives are cut by look. The bench (`apps/bench`) showed what that costs: Knob, Fader and Parameter field are three copies of one value; Pad and Piano two copies of one gate; an agent sees internals (`toggleCell({row, step})`), actions that are declared and missing (Waveform, Timeline), and nothing at all on the readouts. A value an agent should set lives in a view, so it can't be set while the view is closed.
+The twelve primitives are cut by look. The studio (`apps/studio`) showed what that costs: Knob, Fader and Parameter field are three copies of one value; Pad and Piano two copies of one gate; an agent sees internals (`toggleCell({row, step})`), actions that are declared and missing (Waveform, Timeline), and nothing at all on the readouts. A value an agent should set lives in a view, so it can't be set while the view is closed.
 
 ## Decision
 
@@ -63,7 +63,7 @@ A model has no framework, so nothing in it is written twice. A view binds to it 
 
 ### How an agent reaches a model: the probe
 
-`apps/bench/test/model-reach.probe.test.tsx`, on ui-sdk `0.1.0-beta.23`, a Parameter model and a view whose value the model owns:
+`apps/studio/test/model-reach.probe.test.tsx`, on ui-sdk `0.1.0-beta.23`, a Parameter model and a view whose value the model owns:
 
 - Through a mounted view, it works: `setValue` reaches the model with source `agent`, and the view follows.
 - Unmounted, the model is out of reach. A view that never changed is forgotten; one that changed stays `offPage` with no action and its last value, stale once the model moves.
@@ -99,7 +99,7 @@ What is ours to fix when a primitive moves to the registry: the Fader takes no s
 | Sequence  | Sequencer                                    | `add`, `move`, `resize`, `remove`, `set`, `select`, in bars, note values and lane names, each a batch of edits |
 | Signal    | Meter, from its source                       | reads levels, a pitch or a spectrum in its units; no action      |
 
-The first space is proven too: the time axis (`apps/bench/src/models/axis`), with no framework and no DOM. Its zoom is bounded as a workstation bounds it, from the whole duration fitting beside the track headers to a 1/64 note keeping 24 px; its grid and its ruler's numbers follow the zoom (bars, groups of bars, then `bar.beat`); a drag snaps to the drawn grid, never finer than the model's step. `useTimeAxis` and `bindTimeAxis` bind a Timeline to it; the Arrangement and the Melody's roll read one each. An arrangement plays one clip a track at a time: a clip placed over others trims or splits them, on drop. The Plane is proven next (`apps/bench/src/models/plane`): time across, and up either a pitch axis (a row per pitch, the highest on top, a row's height zoomed between 6 and 32 px, a view opened on its notes) or a value axis (on its parameter's scale, its graduations the round ones that fit: on a log cutoff 160 px tall, 20 Hz, 100 Hz, 1 kHz, 10 kHz). It reads the point under a place and places a point, in the units the models hold. The Melody's roll spans five octaves on it, the Automation's envelope is graduated by it. The XY plane is proven too: an XYPad bound to two Parameters (a cutoff across, a resonance up, each on its own scale and in its own unit) by `useXY` and `bindXY`, a drag one gesture of both. A Meter's marks are a value axis' graduations over its dB range, and a Timeline's clip title stays in view as its start scrolls out. Views are built from ui-sdk's parts (Button, Toggle, NumberInput, ContextMenu): the bench's Timeline keeps only those, with no Bare components and no built-in track controls, a track's mute and solo being parameters.
+The first space is proven too: the time axis (`apps/studio/src/models/axis`), with no framework and no DOM. Its zoom is bounded as a workstation bounds it, from the whole duration fitting beside the track headers to a 1/64 note keeping 24 px; its grid and its ruler's numbers follow the zoom (bars, groups of bars, then `bar.beat`); a drag snaps to the drawn grid, never finer than the model's step. `useTimeAxis` and `bindTimeAxis` bind a Timeline to it; the Arrangement and the Melody's roll read one each. An arrangement plays one clip a track at a time: a clip placed over others trims or splits them, on drop. The Plane is proven next (`apps/studio/src/models/plane`): time across, and up either a pitch axis (a row per pitch, the highest on top, a row's height zoomed between 6 and 32 px, a view opened on its notes) or a value axis (on its parameter's scale, its graduations the round ones that fit: on a log cutoff 160 px tall, 20 Hz, 100 Hz, 1 kHz, 10 kHz). It reads the point under a place and places a point, in the units the models hold. The Melody's roll spans five octaves on it, the Automation's envelope is graduated by it. The XY plane is proven too: an XYPad bound to two Parameters (a cutoff across, a resonance up, each on its own scale and in its own unit) by `useXY` and `bindXY`, a drag one gesture of both. A Meter's marks are a value axis' graduations over its dB range, and a Timeline's clip title stays in view as its start scrolls out. Views are built from ui-sdk's parts (Button, Toggle, NumberInput, ContextMenu): the bench's Timeline keeps only those, with no Bare components and no built-in track controls, a track's mute and solo being parameters.
 
 `createModelHistory` undoes the models by commit (a whole drag, a batch of steps) and takes back one source (`undoSource("agent")`), on `createUndoStack`.
 

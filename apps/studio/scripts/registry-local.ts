@@ -1,6 +1,6 @@
 /**
  * Installs registry items from this checkout's build of the registry instead
- * of the deployed one: what the bench needs to put a change to the registry on
+ * of the deployed one: what the studio needs to put a change to the registry on
  * its bench before it is merged. It serves `apps/www/public` (run
  * `bun run registry:build` in apps/www first), points `components.json` at it
  * for the time of one `shadcn add`, then puts it back as it was.
@@ -8,12 +8,12 @@
  *   bun run registry:local knob fader
  *
  * The registry pins the ui-sdk version its items are built with, and the
- * install writes it over the bench's, which is ahead of it: the bench's
+ * install writes it over the studio's, which is ahead of it: the studio's
  * versions are put back afterwards.
  *
  * The registry's ui components install at \`components/ui\`, where the
- * bench's own are (they come from ui-lab). Its own keep their place: the ones
- * the bench already has are put back, and the others stay.
+ * studio's own are (they come from ui-lab). Its own keep their place: the ones
+ * the studio already has are put back, and the others stay.
  *
  * Once the fix is deployed, `bunx shadcn@latest add @audio-ui/<name>` from
  * production must write the same files.
@@ -50,7 +50,7 @@ async function sdkVersions(): Promise<Record<string, string>> {
   );
 }
 
-/** The text of each of the bench's ui components, by file name. */
+/** The text of each of the studio's ui components, by file name. */
 async function ownUi(): Promise<Map<string, string>> {
   const files = await Array.fromAsync(new Bun.Glob("*.tsx").scan(UI));
   return new Map(
@@ -63,7 +63,7 @@ async function ownUi(): Promise<Map<string, string>> {
   );
 }
 
-/** Gives the bench's own ui components back their text. */
+/** Gives the studio's own ui components back their text. */
 async function keepOwnUi(kept: Map<string, string>) {
   await Promise.all(
     [...kept].map(async ([name, text]) => {

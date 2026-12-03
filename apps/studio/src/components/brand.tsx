@@ -24,7 +24,7 @@ function makeWordmark() {
   const link = document.createElement("a");
   link.href = "/";
   link.draggable = false;
-  link.setAttribute("aria-label", "audio/ui bench, home");
+  link.setAttribute("aria-label", "audio/ui studio, home");
   link.className =
     "inline-flex select-none items-center font-[650] font-wordmark text-foreground text-xl leading-none no-underline";
   const logo = document.createElement("span");
@@ -57,12 +57,12 @@ function makeWordmark() {
   tag.setAttribute("aria-hidden", "true");
   tag.className =
     "ms-3 rounded-md border px-1.5 py-0.5 font-medium font-sans text-muted-foreground text-xs tracking-normal";
-  tag.textContent = "bench";
+  tag.textContent = "studio";
   link.append(logo, word, tag);
   return link;
 }
 
-/** The audio/ui wordmark with audio.js's animated mark, and the bench's name: a link to the first experiment. */
+/** The audio/ui wordmark with audio.js's animated mark, and the studio's name: a link to the first experiment. */
 export function Brand() {
   const host = useRef<HTMLSpanElement>(null);
   const navigate = useNavigate();

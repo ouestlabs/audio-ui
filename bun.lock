@@ -13,82 +13,6 @@
         "ultracite": "8.0.0",
       },
     },
-    "apps/bench": {
-      "name": "bench",
-      "dependencies": {
-        "@audio-ui/icons": "workspace:*",
-        "@audio/beat-detect": "catalog:",
-        "@audio/biquad": "catalog:",
-        "@audio/dynamics-compand": "catalog:",
-        "@audio/dynamics-compressor": "catalog:",
-        "@audio/dynamics-deesser": "catalog:",
-        "@audio/dynamics-expander": "catalog:",
-        "@audio/dynamics-fet": "catalog:",
-        "@audio/dynamics-limiter": "catalog:",
-        "@audio/dynamics-opto": "catalog:",
-        "@audio/dynamics-unlimit": "catalog:",
-        "@audio/dynamics-varimu": "catalog:",
-        "@audio/dynamics-vca": "catalog:",
-        "@audio/effect-distortion": "catalog:",
-        "@audio/eq-crossover": "catalog:",
-        "@audio/filter-diode-ladder": "catalog:",
-        "@audio/filter-korg35": "catalog:",
-        "@audio/filter-moog-ladder": "catalog:",
-        "@audio/filter-oberheim": "catalog:",
-        "@audio/loudness-lufs": "catalog:",
-        "@audio/loudness-truepeak": "catalog:",
-        "@audio/measure-latency": "catalog:",
-        "@audio/measure-response": "catalog:",
-        "@audio/mir-chroma": "catalog:",
-        "@audio/mir-key": "catalog:",
-        "@audio/note": "catalog:",
-        "@audio/pitch-yin": "catalog:",
-        "@audio/reverb-dattorro": "catalog:",
-        "@audio/reverb-fdn": "catalog:",
-        "@audio/reverb-freeverb": "catalog:",
-        "@audio/reverb-schroeder": "catalog:",
-        "@audio/reverb-spring": "catalog:",
-        "@audio/scrub": "1.0.0",
-        "@audio/stft": "^2.1.0",
-        "@audio/synth-noise": "catalog:",
-        "@audio/weighting-k": "catalog:",
-        "@fontsource-variable/geist": "^5.3.0",
-        "@fontsource/bricolage-grotesque": "^5.3.0",
-        "@phosphor-icons/react": "catalog:",
-        "@tailwindcss/vite": "catalog:",
-        "@tanstack/highlight": "catalog:",
-        "@tanstack/react-router": "catalog:",
-        "@tanstack/react-start": "catalog:",
-        "@ui-sdk/core": "0.1.0-beta.23",
-        "@ui-sdk/react": "0.1.0-beta.23",
-        "@ui-sdk/vue": "0.1.0-beta.23",
-        "@ui-sdk/web": "0.1.0-beta.23",
-        "class-variance-authority": "catalog:",
-        "cn": "catalog:",
-        "gl-spectrogram": "2.4.0",
-        "gl-waveform": "5.3.0",
-        "periodic-function": "2.1.2",
-        "react": "catalog:",
-        "react-dom": "catalog:",
-        "tailwindcss": "catalog:",
-        "tw-animate-css": "catalog:",
-        "vue": "^3.5.45",
-        "window-function": "3.0.3",
-        "zod": "^4.3.6",
-      },
-      "devDependencies": {
-        "@happy-dom/global-registrator": "^21.0.4",
-        "@testing-library/react": "^16.3.2",
-        "@types/bun": "catalog:",
-        "@types/node": "catalog:",
-        "@types/react": "catalog:",
-        "@types/react-dom": "catalog:",
-        "@vitejs/plugin-react": "catalog:",
-        "shadcn": "catalog:",
-        "typescript": "catalog:",
-        "vite": "catalog:",
-      },
-    },
     "apps/daw": {
       "name": "daw",
       "dependencies": {
@@ -253,6 +177,82 @@
         "typescript": "catalog:",
         "vite": "catalog:",
         "wrangler": "catalog:",
+      },
+    },
+    "apps/studio": {
+      "name": "studio",
+      "dependencies": {
+        "@audio-ui/icons": "workspace:*",
+        "@audio/beat-detect": "catalog:",
+        "@audio/biquad": "catalog:",
+        "@audio/dynamics-compand": "catalog:",
+        "@audio/dynamics-compressor": "catalog:",
+        "@audio/dynamics-deesser": "catalog:",
+        "@audio/dynamics-expander": "catalog:",
+        "@audio/dynamics-fet": "catalog:",
+        "@audio/dynamics-limiter": "catalog:",
+        "@audio/dynamics-opto": "catalog:",
+        "@audio/dynamics-unlimit": "catalog:",
+        "@audio/dynamics-varimu": "catalog:",
+        "@audio/dynamics-vca": "catalog:",
+        "@audio/effect-distortion": "catalog:",
+        "@audio/eq-crossover": "catalog:",
+        "@audio/filter-diode-ladder": "catalog:",
+        "@audio/filter-korg35": "catalog:",
+        "@audio/filter-moog-ladder": "catalog:",
+        "@audio/filter-oberheim": "catalog:",
+        "@audio/loudness-lufs": "catalog:",
+        "@audio/loudness-truepeak": "catalog:",
+        "@audio/measure-latency": "catalog:",
+        "@audio/measure-response": "catalog:",
+        "@audio/mir-chroma": "catalog:",
+        "@audio/mir-key": "catalog:",
+        "@audio/note": "catalog:",
+        "@audio/pitch-yin": "catalog:",
+        "@audio/reverb-dattorro": "catalog:",
+        "@audio/reverb-fdn": "catalog:",
+        "@audio/reverb-freeverb": "catalog:",
+        "@audio/reverb-schroeder": "catalog:",
+        "@audio/reverb-spring": "catalog:",
+        "@audio/scrub": "1.0.0",
+        "@audio/stft": "^2.1.0",
+        "@audio/synth-noise": "catalog:",
+        "@audio/weighting-k": "catalog:",
+        "@fontsource-variable/geist": "^5.3.0",
+        "@fontsource/bricolage-grotesque": "^5.3.0",
+        "@phosphor-icons/react": "catalog:",
+        "@tailwindcss/vite": "catalog:",
+        "@tanstack/highlight": "catalog:",
+        "@tanstack/react-router": "catalog:",
+        "@tanstack/react-start": "catalog:",
+        "@ui-sdk/core": "0.1.0-beta.23",
+        "@ui-sdk/react": "0.1.0-beta.23",
+        "@ui-sdk/vue": "0.1.0-beta.23",
+        "@ui-sdk/web": "0.1.0-beta.23",
+        "class-variance-authority": "catalog:",
+        "cn": "catalog:",
+        "gl-spectrogram": "2.4.0",
+        "gl-waveform": "5.3.0",
+        "periodic-function": "2.1.2",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "tailwindcss": "catalog:",
+        "tw-animate-css": "catalog:",
+        "vue": "^3.5.45",
+        "window-function": "3.0.3",
+        "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "^21.0.4",
+        "@testing-library/react": "^16.3.2",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@vitejs/plugin-react": "catalog:",
+        "shadcn": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
       },
     },
     "apps/video": {
@@ -836,7 +836,7 @@
 
     "@audio/spectral-pvoc": ["@audio/spectral-pvoc@1.1.1", "", {}, "sha512-v3mHH7fLFvJSLLif3TH2YhhWxgpwG6y2YbDcazHS8JgOhcBrF44RMzHjfLlpd8j7H7FtBbQNmrcyqy3F+wNuqQ=="],
 
-    "@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+    "@audio/stft": ["@audio/stft@2.0.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-LXBAOKP01lEd4UQYWPI3/ErL367jTrUTZMFgN57QJFTmoQegRn3IRyXQz297OL0hfb4xm5UkBb9zjggWdcl4wQ=="],
 
     "@audio/stretch": ["@audio/stretch@2.3.0", "", { "dependencies": { "@audio/stretch-hybrid": "^1.2.3", "@audio/stretch-paulstretch": "^1.2.2", "@audio/stretch-pghi": "^1.3.0", "@audio/stretch-psola": "^1.2.3", "@audio/stretch-pvoc": "^1.2.3", "@audio/stretch-pvoc-lock": "^1.3.3", "@audio/stretch-pvsola": "^1.0.0", "@audio/stretch-sms": "^1.2.2", "@audio/stretch-transient": "^1.2.3", "@audio/stretch-wsola": "^2.0.0" } }, "sha512-uMiYRHexiwz2GA10XQVVD8WCT9hKBw1t4qVOlKaUxUrXMwuz15vruK7aUZo3B9g+hTDzro7Bg5RO4SnoeFGe9w=="],
 
@@ -1932,15 +1932,15 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.23", "", {}, "sha512-lf+hlu/5gijnjXsPL/VtTPTSzzoL18lSt4WJ9jfUg7xdU3QN4WH/AjXs/z6Vdp6+Ctg2gqpliAqidlJkYg8omg=="],
+    "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.17", "", {}, "sha512-wBWNqT0Qf1sE6fqD1XuBnSGBFcY6+cek1z7rKl/r4j2bsv2or9i7z44PLy0J9hmflm3IJ5MLW0P4ur2H9BCIvg=="],
 
-    "@ui-sdk/react": ["@ui-sdk/react@0.1.0-beta.23", "", { "peerDependencies": { "@types/react": ">=19.2.10", "@ui-sdk/core": "^0.1.0-beta.23", "react": ">=19", "react-dom": ">=19" }, "optionalPeers": ["@types/react"] }, "sha512-3ahRPFjaN5TgVV/lucbZ8mZ8G/vqmaEVPFS2EGAY0u5SsvvhW9BMTr5Mx5iiRcOvF5e/qd1WNmnj7wQs2o1ekQ=="],
+    "@ui-sdk/react": ["@ui-sdk/react@0.1.0-beta.17", "", { "peerDependencies": { "@types/react": ">=19.2.10", "@ui-sdk/core": "^0.1.0-beta.17", "react": ">=19", "react-dom": ">=19" }, "optionalPeers": ["@types/react"] }, "sha512-oAJu+/e8woA5gboO28nm3aiO2qZbjccGc8hukCijSz3biX71AYBw8mo14HkMAZUuPlbSnzVAuNYQMaW0z8vsrw=="],
 
     "@ui-sdk/svelte": ["@ui-sdk/svelte@0.1.0-beta.17", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.17", "svelte": ">=5.33" } }, "sha512-iqtDoSGFt3jUa/38Y2cNVm6Tbi3gtpl1FPs4+QXK5e6dkDzI8UvY68xtEADD/D8xsrZReizD9yQOsWbVZ/VLNw=="],
 
-    "@ui-sdk/vue": ["@ui-sdk/vue@0.1.0-beta.23", "", { "peerDependencies": { "@nuxt/kit": "^4.0.0 || ^5.0.0-0", "@nuxt/schema": "^4.0.0 || ^5.0.0-0", "@ui-sdk/core": "^0.1.0-beta.23", "nuxt": "^4.0.0 || ^5.0.0-0", "vue": ">=3.5" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-FhLykq3Rp/pPy6f8vhE6VhluNH1sqOI6LxBV1907eTdjVYDaa3lblBmKDzK9m4WSeDcXAS+c0Yf4pzBplbbO2g=="],
+    "@ui-sdk/vue": ["@ui-sdk/vue@0.1.0-beta.17", "", { "peerDependencies": { "@nuxt/kit": "^4.0.0 || ^5.0.0-0", "@nuxt/schema": "^4.0.0 || ^5.0.0-0", "@ui-sdk/core": "^0.1.0-beta.17", "nuxt": "^4.0.0 || ^5.0.0-0", "vue": ">=3.5" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-4wx8xdVwXLp++/XEnf0MEMeshHb0UDdotTatfIObbQ2D+QQUG3OMLD0thjQWayMFY5phdYBM9t+YlIJdzYAq5Q=="],
 
-    "@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.23", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.23" } }, "sha512-F9pBNGyn8MAxuKnGNVChDCJiqaOs3+cEeNIGEEy9edLNDGRsogJMvzp+x+zHFMc+74lAXl0XByeHJmLJ+0vf8g=="],
+    "@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.17", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.17" } }, "sha512-O9mcpOGp5Jf3QdYB8ffRF1c2fXikknwi7+5SzdgyBSL5M9xzrnpEVLctcihbKu8HcHUaZgKmMepP3Gfur/TIrg=="],
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 
@@ -2081,8 +2081,6 @@
     "base64-js": ["base64-js@0.0.8", "", {}, "sha512-3XSA2cR/h/73EzlXXdU6YNycmYI7+kicTxks4eJg2g39biHR84slg2+des+p7iHYhbRg/udIS4TD53WabcOUkw=="],
 
     "baseline-browser-mapping": ["baseline-browser-mapping@2.11.37", "", { "bin": { "baseline-browser-mapping": "dist/cli.cjs" } }, "sha512-QYph+vfurmaxhNwi9FprfmtkT5cx2Keg8FzZ0vnjO8ukscIybVyZGMFwdllKGlTI6qyU8ck43OM9UXh+IFJihQ=="],
-
-    "bench": ["bench@workspace:apps/bench"],
 
     "blake3-wasm": ["blake3-wasm@2.1.5", "", {}, "sha512-F1+K8EbfOZE49dtoPtmxUQrpXaBIl3ICvasLh+nJta0xkz+9kF/7uet9fLnwKqhDrmj6g+6K3Tw9yQPUg2ka5g=="],
 
@@ -3262,6 +3260,8 @@
 
     "strip-json-comments": ["strip-json-comments@2.0.1", "", {}, "sha512-4gB8na07fecVVkOI6Rs4e7T6NOTki5EmL7TUduTs6bu3EdnSycntVJ4re8kgZA+wx9IueI2Y11bfbgwtzuE0KQ=="],
 
+    "studio": ["studio@workspace:apps/studio"],
+
     "style-loader": ["style-loader@4.0.0", "", { "peerDependencies": { "webpack": "^5.27.0" } }, "sha512-1V4WqhhZZgjVAVJyt7TdDPZoPBPNHbekX4fWnCJL1yQukhCeZhJySUL+gL9y6sNdN95uEOS83Y55SqHcP7MzLA=="],
 
     "style-to-js": ["style-to-js@1.1.21", "", { "dependencies": { "style-to-object": "1.0.14" } }, "sha512-RjQetxJrrUJLQPHbLku6U/ocGtzyjbJMP9lCNK7Ag0CNh690nSH8woqWH9u16nMjYBAok+i7JO1NP2pOy8IsPQ=="],
@@ -3480,9 +3480,31 @@
 
     "@audio/denoise/@audio/dynamics-gate": ["@audio/dynamics-gate@0.1.7", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-NEj7l8SwpvwbdFl4quIPLnq5TTxQPfKtV2Ig901PRvjbpFc4fmv1lGLmXA575DsAqJ8Fq0anwFj/tyY2dxIT0A=="],
 
+    "@audio/denoise/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-dereverb/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-desilence/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
     "@audio/denoise-desqueak/@audio/denoise-dehum": ["@audio/denoise-dehum@0.6.0", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-NZ0iYmGa++ep84hZehT+Xq8ZCZ8V4D6GCLKGhJ5D8GAqZyNMIs/AvI9BKiMlFYUSrV9H/3NukJ9IrCubD+Hcbw=="],
 
+    "@audio/denoise-desqueak/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
     "@audio/denoise-detect/@audio/dynamics-deesser": ["@audio/dynamics-deesser@0.4.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/dynamics-compressor": "^0.2.0" } }, "sha512-QtUI7MAJ7ji7NS5+mCZ3KMvORnYuTYCcqa8jM758dCXgfHJMtoxTL45X8RepzBS0QDDS2i/GT5iKLk8qAYNnPw=="],
+
+    "@audio/denoise-detect/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-dewind/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-dewow/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-omlsa/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-repair/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-spectral/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/denoise-wiener/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
 
     "@audio/dynamics-deesser/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
@@ -3498,9 +3520,13 @@
 
     "@audio/dynamics-vca/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
+    "@audio/noise-estimate/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
     "@audio/shift-ola/@audio/stretch-wsola": ["@audio/stretch-wsola@1.2.2", "", {}, "sha512-+D+ki44y+zhIl+jvGEYq1Hek54b0zQ0A80NIIGch0ZTGBa/CYrzhg8UQRmNIJrYlInOI+ev3Zc7JPKoh69IgqQ=="],
 
     "@audio/shift-wsola/@audio/stretch-wsola": ["@audio/stretch-wsola@1.2.2", "", {}, "sha512-+D+ki44y+zhIl+jvGEYq1Hek54b0zQ0A80NIIGch0ZTGBa/CYrzhg8UQRmNIJrYlInOI+ev3Zc7JPKoh69IgqQ=="],
+
+    "@audio/vad/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
 
     "@babel/core/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
@@ -3640,12 +3666,6 @@
 
     "d3-sankey/d3-shape": ["d3-shape@1.3.7", "", { "dependencies": { "d3-path": "1" } }, "sha512-EUkvKjqPFUAZyOlhY5gzCxCeI0Aep04LwIRpsZ/mLFelJiUfnK56jo5JMDSE7yyP2kLSb6LtF+S5chMk7uqPqw=="],
 
-    "daw/@audio/stft": ["@audio/stft@2.0.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-LXBAOKP01lEd4UQYWPI3/ErL367jTrUTZMFgN57QJFTmoQegRn3IRyXQz297OL0hfb4xm5UkBb9zjggWdcl4wQ=="],
-
-    "daw/@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.17", "", {}, "sha512-wBWNqT0Qf1sE6fqD1XuBnSGBFcY6+cek1z7rKl/r4j2bsv2or9i7z44PLy0J9hmflm3IJ5MLW0P4ur2H9BCIvg=="],
-
-    "daw/@ui-sdk/react": ["@ui-sdk/react@0.1.0-beta.17", "", { "peerDependencies": { "@types/react": ">=19.2.10", "@ui-sdk/core": "^0.1.0-beta.17", "react": ">=19", "react-dom": ">=19" }, "optionalPeers": ["@types/react"] }, "sha512-oAJu+/e8woA5gboO28nm3aiO2qZbjccGc8hukCijSz3biX71AYBw8mo14HkMAZUuPlbSnzVAuNYQMaW0z8vsrw=="],
-
     "debounce-fn/mimic-fn": ["mimic-fn@3.1.0", "", {}, "sha512-Ysbi9uYW9hFyfrThdDEQuykN4Ey6BuwPD2kpI5ES/nFTDn/98yxYNLZJcgUAKPT/mcrLLKaGzJR9YVxJrIdASQ=="],
 
     "dot-prop/is-obj": ["is-obj@2.0.0", "", {}, "sha512-drqDG3cbczxxEJRoOXcOjtdp1J/lyp1mNn0xaznRs8+muBhgQcrnbspox5X5fOw0HnMnbfDzvnEMEtqDEJEo8w=="],
@@ -3671,14 +3691,6 @@
     "is-inside-container/is-docker": ["is-docker@3.0.0", "", { "bin": { "is-docker": "cli.js" } }, "sha512-eljcgEDlEns/7AXFosB5K/2nCM4P7FQPkGc/DWLy5rmFEWvZayGrik1d9/QIY5nJ4f9YsVvBkA6kJpHn9rISdQ=="],
 
     "jest-worker/supports-color": ["supports-color@8.1.1", "", { "dependencies": { "has-flag": "^4.0.0" } }, "sha512-MpUEN2OodtUzxvKQl72cUF7RQ5EiHsGvSsVG0ia9c5RbWGL2CI4C7EpPS8UTBIplnlzZiNuV56w+FuNxy3ty2Q=="],
-
-    "lab/@audio/stft": ["@audio/stft@2.0.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-LXBAOKP01lEd4UQYWPI3/ErL367jTrUTZMFgN57QJFTmoQegRn3IRyXQz297OL0hfb4xm5UkBb9zjggWdcl4wQ=="],
-
-    "lab/@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.17", "", {}, "sha512-wBWNqT0Qf1sE6fqD1XuBnSGBFcY6+cek1z7rKl/r4j2bsv2or9i7z44PLy0J9hmflm3IJ5MLW0P4ur2H9BCIvg=="],
-
-    "lab/@ui-sdk/react": ["@ui-sdk/react@0.1.0-beta.17", "", { "peerDependencies": { "@types/react": ">=19.2.10", "@ui-sdk/core": "^0.1.0-beta.17", "react": ">=19", "react-dom": ">=19" }, "optionalPeers": ["@types/react"] }, "sha512-oAJu+/e8woA5gboO28nm3aiO2qZbjccGc8hukCijSz3biX71AYBw8mo14HkMAZUuPlbSnzVAuNYQMaW0z8vsrw=="],
-
-    "lab/@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.17", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.17" } }, "sha512-O9mcpOGp5Jf3QdYB8ffRF1c2fXikknwi7+5SzdgyBSL5M9xzrnpEVLctcihbKu8HcHUaZgKmMepP3Gfur/TIrg=="],
 
     "log-symbols/is-unicode-supported": ["is-unicode-supported@1.3.0", "", {}, "sha512-43r2mRvz+8JRIKnWJ+3j8JtjRKZ6GmjzfaE/qiBJnikNnYv/6bagRJ1kUhNk8R5EX/GkobD+r+sfxCPJsiKBLQ=="],
 
@@ -3730,6 +3742,16 @@
 
     "source-map-support/source-map": ["source-map@0.6.1", "", {}, "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="],
 
+    "studio/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "studio/@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.23", "", {}, "sha512-lf+hlu/5gijnjXsPL/VtTPTSzzoL18lSt4WJ9jfUg7xdU3QN4WH/AjXs/z6Vdp6+Ctg2gqpliAqidlJkYg8omg=="],
+
+    "studio/@ui-sdk/react": ["@ui-sdk/react@0.1.0-beta.23", "", { "peerDependencies": { "@types/react": ">=19.2.10", "@ui-sdk/core": "^0.1.0-beta.23", "react": ">=19", "react-dom": ">=19" }, "optionalPeers": ["@types/react"] }, "sha512-3ahRPFjaN5TgVV/lucbZ8mZ8G/vqmaEVPFS2EGAY0u5SsvvhW9BMTr5Mx5iiRcOvF5e/qd1WNmnj7wQs2o1ekQ=="],
+
+    "studio/@ui-sdk/vue": ["@ui-sdk/vue@0.1.0-beta.23", "", { "peerDependencies": { "@nuxt/kit": "^4.0.0 || ^5.0.0-0", "@nuxt/schema": "^4.0.0 || ^5.0.0-0", "@ui-sdk/core": "^0.1.0-beta.23", "nuxt": "^4.0.0 || ^5.0.0-0", "vue": ">=3.5" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-FhLykq3Rp/pPy6f8vhE6VhluNH1sqOI6LxBV1907eTdjVYDaa3lblBmKDzK9m4WSeDcXAS+c0Yf4pzBplbbO2g=="],
+
+    "studio/@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.23", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.23" } }, "sha512-F9pBNGyn8MAxuKnGNVChDCJiqaOs3+cEeNIGEEy9edLNDGRsogJMvzp+x+zHFMc+74lAXl0XByeHJmLJ+0vf8g=="],
+
     "style-to-js/style-to-object": ["style-to-object@1.0.14", "", { "dependencies": { "inline-style-parser": "0.2.7" } }, "sha512-LIN7rULI0jBscWQYaSswptyderlarFkjQ+t79nzty8tcIAceVomEVlLzH5VP4Cmsv6MtKhs7qaAiwlcp+Mgaxw=="],
 
     "sucrase/commander": ["commander@4.1.1", "", {}, "sha512-NOKm8xhkzAjzFx8B2v5OAHT+u5pRQc2UCa2Vq9jYL/31o2wi9mxBA7LIFs3sV5VSC49z6pEhfbMULvShKj26WA=="],
@@ -3760,15 +3782,9 @@
 
     "www/@audio/shift": ["@audio/shift@1.4.0", "", { "dependencies": { "@audio/shift-delay": "^1.2.0", "@audio/shift-formant": "^1.2.0", "@audio/shift-granular": "^1.2.0", "@audio/shift-hpss": "^1.2.0", "@audio/shift-hybrid": "^1.2.0", "@audio/shift-lpc": "^1.2.0", "@audio/shift-ola": "^1.2.0", "@audio/shift-paulstretch": "^1.2.0", "@audio/shift-psola": "^1.2.0", "@audio/shift-pvoc": "^1.2.0", "@audio/shift-pvoc-lock": "^1.0.3", "@audio/shift-sample": "^1.2.0", "@audio/shift-sms": "^1.2.0", "@audio/shift-transient": "^1.2.0", "@audio/shift-wsola": "^1.2.0" } }, "sha512-yvh6i5x8U+TNr536jWqv8ZuFstG/BgLbA3qBfs/0GNDyzBWU1sJq5iKMmKyMXkZe+oTx9ExEmwlUUv9LMarqJg=="],
 
+    "www/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
     "www/@audio/stretch": ["@audio/stretch@2.6.0", "", { "dependencies": { "@audio/stretch-hybrid": "^1.2.3", "@audio/stretch-paulstretch": "^1.2.3", "@audio/stretch-pghi": "^1.3.0", "@audio/stretch-psola": "^1.2.4", "@audio/stretch-pvoc": "^1.2.3", "@audio/stretch-pvoc-lock": "^1.5.0", "@audio/stretch-pvsola": "^1.0.0", "@audio/stretch-sms": "^1.2.2", "@audio/stretch-transient": "^1.2.3", "@audio/stretch-wsola": "^2.0.0" } }, "sha512-XkZLxHhQn4w4AEJ9cG/zuv8xz5xVQHtl/46FlnfEMmrXwDJMMdk0p588rikGpE9dWWUbLIxDXLz79753cmAjKg=="],
-
-    "www/@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.17", "", {}, "sha512-wBWNqT0Qf1sE6fqD1XuBnSGBFcY6+cek1z7rKl/r4j2bsv2or9i7z44PLy0J9hmflm3IJ5MLW0P4ur2H9BCIvg=="],
-
-    "www/@ui-sdk/react": ["@ui-sdk/react@0.1.0-beta.17", "", { "peerDependencies": { "@types/react": ">=19.2.10", "@ui-sdk/core": "^0.1.0-beta.17", "react": ">=19", "react-dom": ">=19" }, "optionalPeers": ["@types/react"] }, "sha512-oAJu+/e8woA5gboO28nm3aiO2qZbjccGc8hukCijSz3biX71AYBw8mo14HkMAZUuPlbSnzVAuNYQMaW0z8vsrw=="],
-
-    "www/@ui-sdk/vue": ["@ui-sdk/vue@0.1.0-beta.17", "", { "peerDependencies": { "@nuxt/kit": "^4.0.0 || ^5.0.0-0", "@nuxt/schema": "^4.0.0 || ^5.0.0-0", "@ui-sdk/core": "^0.1.0-beta.17", "nuxt": "^4.0.0 || ^5.0.0-0", "vue": ">=3.5" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-4wx8xdVwXLp++/XEnf0MEMeshHb0UDdotTatfIObbQ2D+QQUG3OMLD0thjQWayMFY5phdYBM9t+YlIJdzYAq5Q=="],
-
-    "www/@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.17", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.17" } }, "sha512-O9mcpOGp5Jf3QdYB8ffRF1c2fXikknwi7+5SzdgyBSL5M9xzrnpEVLctcihbKu8HcHUaZgKmMepP3Gfur/TIrg=="],
 
     "youch/cookie": ["cookie@1.1.1", "", {}, "sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ=="],
 

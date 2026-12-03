@@ -1,4 +1,4 @@
-# audio/ui bench
+# audio/ui studio
 
 Each audio/ui component on a bench, for a person and for an AI agent: its settings, what an agent sees of it (`snapshot()`), what it can do (`act()`, `query()`), the journal of every change, and the code to copy. The shell comes from [ui-lab](https://github.com/lucien-loua/ui-lab); the experiments are audio/ui's. A TanStack Start app on ui-sdk `0.1.0-beta.23`.
 

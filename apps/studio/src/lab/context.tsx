@@ -97,7 +97,7 @@ export function LabProvider({
 }) {
   const { framework, mode, panel: panelTab, policy, tab } = readView(search);
   const { on } = search;
-  // The framework is a choice for the whole bench, which an experiment reads as a flag of its settings.
+  // The framework is a choice for the whole studio, which an experiment reads as a flag of its settings.
   const settings = useMemo(
     () => ({
       ...readSettings(on),
