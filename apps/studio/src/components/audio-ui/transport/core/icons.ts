@@ -1,6 +1,8 @@
 /** The glyphs of the transport's buttons, as paths on a 24 grid, the same in every framework. */
 export const transportIcons = Object.freeze({
+  check: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
   loop: "M17 1l4 4-4 4V6H5v4H3V5a2 2 0 0 1 2-2h12zM7 23l-4-4 4-4v3h12v-4h2v5a2 2 0 0 1-2 2H7z",
+  more: "M4 10.5h3v3H4zM10.5 10.5h3v3h-3zM17 10.5h3v3h-3z",
   pause: "M7 5h3v14H7zM14 5h3v14h-3z",
   play: "M8 5v14l11-7z",
   "punch-in": "M18 5h2v14h-2zM3 11h8V7l5 5-5 5v-4H3z",

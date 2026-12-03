@@ -4,6 +4,13 @@ import {
   TooltipShortcut,
   TooltipTrigger,
 } from "@ui-sdk/vue";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItemIndicator,
+  MenuTrigger,
+} from "@ui-sdk/vue/menu";
 import { createParts } from "@ui-sdk/vue/primitive";
 import { type Component, defineComponent, h } from "vue";
 import { buttonVariants } from "@/components/ui/button";
@@ -26,25 +33,36 @@ const parts = createParts(transport, {
 
 /** How each part of the transport is drawn: the same classes as `react` and `web`. */
 export const transportParts = Object.freeze({
-  transport: "flex items-center gap-3",
+  transport: "@container/transport flex w-full min-w-0 items-center gap-3",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-2xl/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
+  "transport-more": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@min-2xl/transport:hidden"
+  ),
+  "transport-menu":
+    "origin-(--transform-origin) isolate min-w-36 rounded-lg bg-popover p-1 text-popover-foreground text-sm shadow-md outline-none ring-1 ring-foreground/10",
+  "transport-menu-item":
+    "relative flex w-full cursor-default select-none items-center gap-1.5 rounded-md px-1.5 py-1 pe-8 text-sm outline-none data-highlighted:bg-foreground/10",
+  "transport-menu-indicator":
+    "absolute inset-e-2 flex size-4 items-center justify-center",
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
-  "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
+  "transport-seek":
+    "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
   "transport-time":
-    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums",
+    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });
 
 /** A glyph of the transport's buttons. */
@@ -65,7 +83,7 @@ const tip = {
   content:
     "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-background text-xs",
   shortcut:
-    "-my-0.5 ms-0.5 -me-2 inline-flex h-5 min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden",
+    "-my-0.5 ms-0.5 -me-2 inline-flex h-5 rounded-sm min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden",
 };
 
 /** A button part with its hint: its name, and its key when it has one. */
@@ -103,21 +121,111 @@ const hinted = (
     }
   );
 
+/** The element a template ref gives: the element itself, or a component's root. */
+const elementOf = (made: unknown) => {
+  const element =
+    made && typeof made === "object" && "$el" in made
+      ? (made as { $el: unknown }).$el
+      : made;
+  return element instanceof HTMLElement ? element : null;
+};
+
+/** The switches a narrow bar has no room for, by the part each one presses. */
+const SWITCHES = [
+  { label: "Loop", slot: "loop" },
+  { label: "Punch in", slot: "punch-in" },
+  { label: "Punch out", slot: "punch-out" },
+] as const;
+
+type Switch = (typeof SWITCHES)[number]["slot"];
+
+/**
+ * What a narrow bar folds into a menu, as the React one does: the loop and the
+ * punch, each item pressing its own part, which the bar hides but keeps.
+ */
+const more = (
+  on: Record<Switch, boolean>,
+  punchable: boolean,
+  press: (slot: Switch) => void
+) =>
+  h(Menu, null, {
+    default: () => [
+      hinted(
+        MenuTrigger,
+        {
+          "aria-label": "More",
+          class: transportParts["transport-more"],
+          "data-slot": "transport-more",
+        },
+        "more",
+        "More"
+      ),
+      h(
+        MenuContent,
+        { class: transportParts["transport-menu"] },
+        {
+          default: () =>
+            SWITCHES.filter(({ slot }) => punchable || slot === "loop").map(
+              ({ label, slot }) =>
+                h(
+                  MenuCheckboxItem,
+                  {
+                    checked: on[slot],
+                    class: transportParts["transport-menu-item"],
+                    key: slot,
+                    onCheckedChange: () => press(slot),
+                    value: slot,
+                  },
+                  {
+                    default: () => [
+                      label,
+                      h(
+                        MenuItemIndicator,
+                        { class: transportParts["transport-menu-indicator"] },
+                        { default: () => glyph("check") }
+                      ),
+                    ],
+                  }
+                )
+            ),
+        }
+      ),
+    ],
+  });
+
 /** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons. */
 export const Transport = defineComponent(
-  (_props, { attrs, slots }) =>
-    () => {
+  (_props, { attrs, slots }) => {
+    let root: HTMLElement | null = null;
+    const own = (made: unknown) => {
+      root = elementOf(made);
+    };
+    return () => {
       const { class: extra, punchable, ...rest } = attrs;
       const punch = punchable !== undefined && punchable !== false;
+      const press = (slot: Switch) =>
+        root
+          ?.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`)
+          ?.click();
       return h(
         parts.Root,
         {
           ...rest,
           class: cn(transportParts.transport, extra as string),
           "data-slot": "transport",
+          ref: own,
         },
         {
-          default: ({ state }: { state: { playing: boolean } }) => [
+          default: ({
+            state,
+          }: {
+            state: {
+              loop: boolean;
+              playing: boolean;
+              punchIn: boolean;
+              punchOut: boolean;
+            };
+          }) => [
             hinted(
               parts.Rewind,
               {
@@ -173,10 +281,20 @@ export const Transport = defineComponent(
               class: transportParts["transport-time"],
               "data-slot": "transport-time",
             }),
+            more(
+              {
+                loop: state.loop,
+                "punch-in": state.punchIn,
+                "punch-out": state.punchOut,
+              },
+              punch,
+              press
+            ),
             slots.default?.(),
           ],
         }
       );
-    },
+    };
+  },
   { inheritAttrs: false, name: "Transport" }
 );

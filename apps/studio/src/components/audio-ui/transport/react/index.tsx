@@ -1,6 +1,19 @@
 import { createParts } from "@ui-sdk/react/primitive";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useRef,
+} from "react";
 import { buttonVariants } from "@/components/ui/button";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItemIndicator,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -30,25 +43,30 @@ const parts = createParts(transport, {
  * on the root and the buttons, `aria-pressed` on the loop.
  */
 export const transportParts = Object.freeze({
-  transport: "flex items-center gap-3",
+  transport: "@container/transport flex w-full min-w-0 items-center gap-3",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-2xl/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-more": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@min-2xl/transport:hidden"
   ),
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
-  "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
+  "transport-seek":
+    "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
   "transport-time":
-    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums",
+    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });
 
 /** A glyph of the transport's buttons. */
@@ -86,6 +104,86 @@ function Hint({
   );
 }
 
+/** The switches a narrow bar has no room for, by the part each one presses. */
+const SWITCHES = [
+  { label: "Loop", slot: "loop" },
+  { label: "Punch in", slot: "punch-in" },
+  { label: "Punch out", slot: "punch-out" },
+] as const;
+
+/** An item of the menu: a switch, which presses its part. */
+function SwitchItem({
+  checked,
+  label,
+  press,
+  slot,
+}: {
+  checked: boolean;
+  label: string;
+  press: (slot: string) => void;
+  slot: string;
+}) {
+  const toggle = useCallback(() => press(slot), [press, slot]);
+  return (
+    <MenuCheckboxItem checked={checked} onCheckedChange={toggle} value={slot}>
+      {label}
+      <MenuItemIndicator>
+        <Glyph name="check" />
+      </MenuItemIndicator>
+    </MenuCheckboxItem>
+  );
+}
+
+/**
+ * What a narrow bar folds into a menu: the loop and the punch, each item
+ * pressing its own part, which the bar hides but keeps, so the part stays
+ * what changes and what reports the change.
+ */
+function More({
+  on,
+  punchable,
+}: {
+  on: Record<(typeof SWITCHES)[number]["slot"], boolean>;
+  punchable: boolean;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const press = useCallback(
+    (slot: string) =>
+      trigger.current
+        ?.closest('[data-slot="transport"]')
+        ?.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`)
+        ?.click(),
+    []
+  );
+  return (
+    <Menu>
+      <Hint label="More">
+        <MenuTrigger
+          aria-label="More"
+          className={transportParts["transport-more"]}
+          data-slot="transport-more"
+          ref={trigger}
+        >
+          <Glyph name="more" />
+        </MenuTrigger>
+      </Hint>
+      <MenuContent>
+        {SWITCHES.filter(({ slot }) => punchable || slot === "loop").map(
+          ({ label, slot }) => (
+            <SwitchItem
+              checked={on[slot]}
+              key={slot}
+              label={label}
+              press={press}
+              slot={slot}
+            />
+          )
+        )}
+      </MenuContent>
+    </Menu>
+  );
+}
+
 export type TransportProps = Omit<
   ComponentProps<typeof parts.Root>,
   "children"
@@ -114,7 +212,7 @@ export function Transport({
       data-slot="transport"
       {...props}
     >
-      {({ playing }) => (
+      {({ loop, playing, punchIn, punchOut }) => (
         <>
           <Hint label="Back to the start" shortcut="Home">
             <parts.Rewind
@@ -172,6 +270,14 @@ export function Transport({
           <parts.Time
             className={transportParts["transport-time"]}
             data-slot="transport-time"
+          />
+          <More
+            on={{
+              loop,
+              "punch-in": punchIn,
+              "punch-out": punchOut,
+            }}
+            punchable={punchable}
           />
           {children}
         </>

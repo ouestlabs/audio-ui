@@ -1,4 +1,5 @@
 import { createParts, wrappedButton, wrappedChild } from "@ui-sdk/web";
+import "@ui-sdk/web/menu";
 import "@ui-sdk/web/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,25 +8,36 @@ import { transportIcons } from "../core/icons";
 
 /** How each part of the transport is drawn: the same classes as `react` and `vue`. */
 export const transportParts = Object.freeze({
-  transport: "flex items-center gap-3",
+  transport: "@container/transport flex w-full min-w-0 items-center gap-3",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-2xl/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
+  "transport-more": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@min-2xl/transport:hidden"
+  ),
+  "transport-menu":
+    "origin-(--transform-origin) isolate min-w-36 rounded-lg bg-popover p-1 text-popover-foreground text-sm shadow-md outline-none ring-1 ring-foreground/10",
+  "transport-menu-item":
+    "relative flex w-full cursor-default select-none items-center gap-1.5 rounded-md px-1.5 py-1 pe-8 text-sm outline-none data-highlighted:bg-foreground/10",
+  "transport-menu-indicator":
+    "absolute inset-e-2 flex size-4 items-center justify-center",
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-2xl/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
-  "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
+  "transport-seek":
+    "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
   "transport-time":
-    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums",
+    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -56,7 +68,7 @@ const tip = {
   content:
     "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-background text-xs",
   shortcut:
-    "-my-0.5 ms-0.5 -me-2 inline-flex h-5 min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden",
+    "-my-0.5 ms-0.5 -me-2 inline-flex h-5 rounded-sm min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden",
 };
 
 /** A text of the hint, shown only while the bar's `data-playing` is as asked. */
@@ -111,6 +123,65 @@ function button(
   inner.append(glyph(glyphName));
   part.append(inner);
   return part;
+}
+
+/** The switches a narrow bar has no room for, by the part each one presses. */
+const SWITCHES = [
+  { label: "Loop", slot: "loop" },
+  { label: "Punch in", slot: "punch-in" },
+  { label: "Punch out", slot: "punch-out" },
+] as const;
+
+/**
+ * What a narrow bar folds into a menu, as the React one does: the loop and the
+ * punch, each item pressing its own part, which the bar hides but keeps. An
+ * item reads its part's `aria-pressed` as the menu opens.
+ */
+function more(el: HTMLElement, punchable: boolean) {
+  const menu = document.createElement("ui-menu");
+  menu.style.display = "contents";
+  const trigger = document.createElement("ui-menu-trigger");
+  trigger.style.display = "contents";
+  const opener = document.createElement("button");
+  opener.setAttribute("aria-label", "More");
+  opener.setAttribute("class", transportParts["transport-more"]);
+  opener.setAttribute("type", "button");
+  opener.append(glyph("more"));
+  trigger.append(opener);
+  const content = document.createElement("ui-menu-content");
+  content.setAttribute("class", transportParts["transport-menu"]);
+  const partOf = (slot: string) =>
+    el.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`);
+  const items = SWITCHES.filter(({ slot }) => punchable || slot === "loop").map(
+    ({ label, slot }) => {
+      const item = document.createElement(
+        "ui-menu-checkbox-item"
+      ) as HTMLElement & {
+        checked?: boolean;
+      };
+      item.setAttribute("class", transportParts["transport-menu-item"]);
+      item.setAttribute("value", slot);
+      const indicator = document.createElement("ui-menu-item-indicator");
+      indicator.setAttribute(
+        "class",
+        transportParts["transport-menu-indicator"]
+      );
+      indicator.append(glyph("check"));
+      item.append(label, indicator);
+      item.addEventListener("checkedchange", () => partOf(slot)?.click());
+      return { item, slot };
+    }
+  );
+  content.append(...items.map(({ item }) => item));
+  opener.addEventListener("pointerdown", () => {
+    for (const { item, slot } of items) {
+      Object.assign(item, {
+        checked: partOf(slot)?.getAttribute("aria-pressed") === "true",
+      });
+    }
+  });
+  menu.append(hinted(trigger, "More"), content);
+  return menu;
 }
 
 /** The bar's parts, for a transport written with none: back, play, loop, the punch buttons with `punchable`, the position, a seek and the time. */
@@ -168,7 +239,8 @@ function compose(el: HTMLElement) {
       : []),
     piece("audio-ui-transport-position", "transport-position"),
     seek,
-    piece("audio-ui-transport-time", "transport-time")
+    piece("audio-ui-transport-time", "transport-time"),
+    more(el, el.hasAttribute("punchable"))
   );
 }
 
