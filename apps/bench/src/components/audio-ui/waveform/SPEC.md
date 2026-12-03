@@ -140,12 +140,16 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
 - The pointer reading hertz and decibels (done): with `mod` held over a spectrogram, `aim.frequency` is the frequency under the pointer, in the row it is over, and `aim.decibels` its loudness as drawn, read off the picture (`gl-spectrogram`'s `pick`): the loudest within a few pixels, since a reassigned picture holds its sound in thin lines; -150 dB is silence. `aim.level` is `null` there.
   - The ruler writes them on two lines at the line aimed at, `1.25k` then `-32`, decibels bare as the levels are.
   - An agent's `aim(time, hz, row)` aims at a frequency in a spectrogram, and reads the same keys.
+- A box (done): with `mod` held, a drag over a spectrogram selects a time range and a band of frequencies, `band` `[low, high]` in hertz (`defaultBand`, `onBandChange`). A click puts the caret; a caret or a range drawn anew takes the band away.
+  - The `box` part draws it in each row it covers, the edited track's or every channel's, and the selection under it gets `data-band`. Its `box-input` says it in hertz, `1k to 4k Hz`: Up and Down move it by a tenth of its span, Page Up and Page Down by its span, `+` and `-` widen and narrow it, Delete takes it away.
+  - While a box is selected, the fade and gain handles are hidden: they edit the whole band.
+  - An agent has `selectBox(range, band)`, `setBand(band)` over the selection and `clearBand()`, refused outside a spectrogram or past half the sample rate; it reads `band`.
 - Next, in order:
-  - Rectangle selections, a time range and a band, drawn with `mod`, more with Alt; edits of a band.
+  - More boxes with Alt, `mod` pressed or let go mid-drag turning a range into a box and back; edits of a band.
   - Guides on the axis.
 
 ### 7. Looks
-The pure parts are written, ready to wire (`core/columns.ts` the fills from gl-waveform's curves and a measured density, `core/colormaps.ts` grey and matplotlib's maps, `core/weighting.ts` A and K, `core/spectral-color.ts` bands, centroid and dominant frequency). Left to decide: what audio.js's "layers" is, and its band edges.
+The pure parts are written, ready to wire as audio.js defines them: `core/fills.ts` (density, cloud, body, RMS, flat, as gl-waveform's options), `core/colormaps.ts` (grey, magma, inferno, viridis, temperature, over `core/oklab.ts`), `core/weighting.ts` (none, K, A), `core/spectral-color.ts` (centroid and dominant on the octaves from 100 Hz to 10 kHz, bands split at 600 Hz and 4 kHz).
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.
 
 ### Then

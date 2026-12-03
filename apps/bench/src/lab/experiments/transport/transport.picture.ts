@@ -25,6 +25,7 @@ export interface Look {
 /** What the picture wears: the same classes as the React one. */
 const wear = {
   warp: waveformParts["waveform-warp"],
+  box: waveformParts["waveform-box"],
   cues: waveformParts["waveform-cues"],
   edit: waveformParts["waveform-edit"],
   fadeIn: waveformParts["waveform-fade-in"],
@@ -165,6 +166,7 @@ export function mountPictureVue(
                     "aria-label": "Cues",
                     class: wear.warp,
                   }),
+                  h(VueWaveform.Box, { "aria-label": "Band", class: wear.box }),
                   h(VueWaveform.GainLine, {
                     "aria-label": "Gain line",
                     class: wear.gainLine,
@@ -312,6 +314,7 @@ export function mountPictureElement(
     selection,
     tag("audio-ui-waveform-edit", { class: wear.edit }),
     tag("audio-ui-waveform-warp", { "aria-label": "Cues", class: wear.warp }),
+    tag("audio-ui-waveform-box", { "aria-label": "Band", class: wear.box }),
     tag("audio-ui-waveform-gain-line", {
       "aria-label": "Gain line",
       class: wear.gainLine,

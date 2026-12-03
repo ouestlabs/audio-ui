@@ -404,10 +404,14 @@ export type DescribeValue = (value: number, duration: number) => string;
 export type PositionSource = Source<number>;
 
 export interface WaveformPrimitiveOptions {
+  /** The band of frequencies selected with the selection's time range, `[low, high]` in Hz: a box of the spectrogram, drawn with `mod` held. `null` for none. */
+  band?: WaveformBand | null;
   /** The audio's samples, a channel each, drawn as the real shape of the sound by the `wave` part: the exact highest and lowest of each column, their RMS inside, a row a channel. */
   channels?: WaveformChannels;
   /** Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at. */
   cues?: readonly number[];
+  /** The band selected at first, when the waveform holds it. */
+  defaultBand?: WaveformBand | null;
   /** The curve of the fades at first, when the waveform holds it. @default "linear" */
   defaultFadeCurve?: WaveformFadeCurve;
   /** The part of the frequency axis shown at first, when the waveform holds it. */
@@ -454,6 +458,8 @@ export interface WaveformPrimitiveOptions {
   loading?: boolean;
   /** The form field's name. */
   name?: string;
+  /** A band was selected with the time range, moved or let go (`null`). */
+  onBandChange?: (band: WaveformBand | null, details: ChangeDetails) => void;
   /** An edit to make: the engine makes it and gives its new samples back, and the waveform draws it until they come. `details.cancel()` drops it. */
   onEdit?: (edit: WaveformEdit, details: ChangeDetails) => void;
   /** Another curve for the fades, by a click on a corner. */
@@ -581,6 +587,10 @@ interface SelectionPull extends Pull {
 export interface WaveformState {
   /** What is aimed at with `mod` held, or by an agent; `null` otherwise. */
   aim: WaveformAim | null;
+  /** The band selected with the selection's time range, in Hz; `null` for none. */
+  band: WaveformBand | null;
+  /** The box a pointer is drawing on the spectrogram; `null` otherwise. */
+  boxing: { band: WaveformBand; range: Stretch } | null;
   /** The samples the `wave` part draws, a row each: the channels, or each track's averaged. */
   channels: WaveformChannels | undefined;
   /** The cue moved, or the one the keys are on; `null` otherwise. */
@@ -752,12 +762,16 @@ export interface WaveformApi {
   addSelection: (range: Stretch) => void;
   /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis, in one channel (from 0) or in all; with tracks, in one of them. In a spectrogram the level is a frequency, in Hz, and the cell's loudness is read there. */
   aim: (time: number, level?: number, channel?: number) => void;
+  /** Moves or resizes the band selected from a key; returns whether it took the key. */
+  bandKey: (event: KeyboardEvent) => boolean;
   /** Joins the element the selection is. */
   bindSpan: (element: HTMLElement) => () => void;
   /** Joins a track a selection is drawn on. */
   bindTrack: (element: HTMLElement, track: string) => () => void;
   /** Stops aiming. */
   clearAim: () => void;
+  /** Lets the band go: the time range stays, of time alone. */
+  clearBand: () => boolean;
   /** Clears the selection. */
   clearSelection: () => void;
   /** A click's count on the surface: a second takes the fragment under it, a third the sound between the pauses. */
@@ -850,10 +864,14 @@ export interface WaveformApi {
   scrollTo: (start: number, reason: string, event?: Event) => boolean;
   /** Selects a stretch, or clears the selection with `null`. */
   select: (range: Stretch | null, reason?: string, event?: Event) => boolean;
+  /** Selects a box of a spectrogram: a time range, `[start, end]`, and a band of frequencies, `[low, high]` in Hz. */
+  selectBox: (range: Stretch, band: WaveformBand) => boolean;
   /** Selects the fragment around a time: between the cues either side. */
   selectFragment: (time: number) => void;
   /** Selects the sound around a time: between the pauses either side. */
   selectPhrase: (time: number) => void;
+  /** Sets the band selected with the time range, in Hz, or lets it go with `null`. */
+  setBand: (band: WaveformBand | null) => boolean;
   /** Sets the curve of the fades made from the selection's corners. */
   setFadeCurve: (
     curve: WaveformFadeCurve,
@@ -923,10 +941,16 @@ export type DescribeEdit = (
 /** What the rows of a waveform show: the sound's shape, or its frequencies over time. */
 export type WaveformViewKind = "spectrogram" | "wave";
 
+/** A band of frequencies, `[low, high]` in Hz: with the selection's time range, a box of a spectrogram. */
+export type WaveformBand = readonly [number, number];
+
 /** The views, in the order a setting lists them. */
 export const VIEW_KINDS: readonly WaveformViewKind[] = ["wave", "spectrogram"];
 
 /** Says the cue the keys are on, its time or `null` with none, by its index among `count`. */
+/** Says the band selected, in Hz, or none. */
+export type DescribeBand = (band: WaveformBand | null) => string;
+
 export type DescribeCue = (
   time: number | null,
   index: number,
@@ -971,6 +995,8 @@ export type WaveformSlots = {
     object
   >;
   warp: Slot<PartProps>;
+  box: Slot<PartProps>;
+  "box-input": Slot<PartProps & { getAriaValueText?: DescribeBand }, object>;
   "warp-input": Slot<PartProps & { getAriaValueText?: DescribeCue }, object>;
   gain: Slot<PartProps>;
   "gain-input": Slot<PartProps & { getAriaValueText?: DescribeEdit }, object>;
@@ -2101,6 +2127,85 @@ function followCues(el: HTMLElement, store: Store<WaveformState>) {
   };
 }
 
+/** The box shown: the one being drawn, else the selection with its band; `null` with none, and in the wave. */
+function boxOf(state: WaveformState) {
+  if (state.view !== "spectrogram") {
+    return null;
+  }
+  if (state.boxing) {
+    return state.boxing;
+  }
+  const range = selectionOf(state);
+  return range && state.band ? { band: state.band, range } : null;
+}
+
+/** The band in words: `1k to 4k Hz`. */
+const describeBand = (band: WaveformBand | null) =>
+  band
+    ? `${formatFrequency(band[0])} to ${formatFrequency(band[1])} Hz`
+    : "No band";
+
+/** Draws in `el` the box shown, a rectangle in each row it is in: the track edited's, or every channel's. Returns what empties it. */
+function followBox(el: HTMLElement, store: Store<WaveformState>) {
+  let drawn = "";
+  const paint = () => {
+    const state = store.get();
+    const box = boxOf(state);
+    const height = el.clientHeight;
+    const rows = rowsOf(state, height);
+    const next = `${box?.range} ${box?.band} ${height} ${shownOf(state)} ${state.frequencies} ${state.frequencyScale} ${editedOf(state)}`;
+    if (next === drawn) {
+      return;
+    }
+    drawn = next;
+    if (!box) {
+      el.replaceChildren();
+      return;
+    }
+    const [from, to] = shownOf(state);
+    const [low, high] = state.frequencies;
+    const top = nyquistOf(state);
+    const depth = (hz: number) =>
+      clampFinite(
+        (high - shareOfFrequency(state.frequencyScale, hz, top)) / (high - low),
+        0,
+        1
+      );
+    const span = Math.max(to - from, Number.EPSILON);
+    const shown = state.tracks.length ? [rows[editedOf(state)]] : rows;
+    el.replaceChildren(
+      ...shown.flatMap((row) => {
+        if (!row) {
+          return [];
+        }
+        const [rowTop, rowHeight] = row;
+        const rect = el.ownerDocument.createElement("span");
+        rect.dataset.slot = "waveform-box-rect";
+        Object.assign(rect.style, {
+          height: `${(depth(box.band[0]) - depth(box.band[1])) * rowHeight}px`,
+          left: `${((box.range[0] - from) / span) * 100}%`,
+          position: "absolute",
+          top: `${rowTop + depth(box.band[1]) * rowHeight}px`,
+          width: `${((box.range[1] - box.range[0]) / span) * 100}%`,
+        });
+        return [rect];
+      })
+    );
+  };
+  paint();
+  const off = store.subscribe(paint);
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(paint);
+  observer?.observe(el);
+  return () => {
+    off();
+    observer?.disconnect();
+    el.replaceChildren();
+  };
+}
+
 /** Draws in `el` the cue moved, or the one the keys are on, and the cues it stays between. Returns what empties it. */
 function followCue(el: HTMLElement, store: Store<WaveformState>) {
   let drawn = "";
@@ -2271,6 +2376,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setView",
       "setFrequencyScale",
       "setFrequencies",
+      "selectBox",
+      "setBand",
+      "clearBand",
       "setRegion",
     ],
   },
@@ -2440,6 +2548,22 @@ export const waveform: WaveformPrimitive = definePrimitive({
      * it, what it meets going into it. Gives what it became, or `null` when an
      * app refused.
      */
+    // ---- a box: the selection's time range with a band of frequencies
+
+    const setBandTo = (
+      band: WaveformBand | null,
+      reason: string,
+      event?: Event
+    ) => {
+      const before = state().band;
+      if (
+        band === before ||
+        (band && before && band[0] === before[0] && band[1] === before[1])
+      ) {
+        return false;
+      }
+      return changeKey("band", band, detailsOf(reason, event));
+    };
     const choose = (
       active: Stretch,
       others: readonly Stretch[],
@@ -2475,6 +2599,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       look();
       if (moved) {
         dispatch(context, "onSelectionCommitted", next.selection, details);
+      }
+      // A caret holds no band.
+      if (!next.selection) {
+        setBandTo(null, reason, event);
       }
       return became;
     };
@@ -2515,10 +2643,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
     };
     const spans = createSpans<WaveformState, Span>(context, {
       axis: "x",
-      create: (span) =>
-        state().selectable && !inert()
-          ? { ...span, id: "selection-drawn" }
-          : null,
+      create: (span) => {
+        if (!state().selectable || inert()) {
+          return null;
+        }
+        // A range drawn anew is of time alone.
+        setBandTo(null, "drag");
+        return { ...span, id: "selection-drawn" };
+      },
       createAutoScroll: false,
       disabled: () => inert(),
       draft: "drawing",
@@ -3832,6 +3964,135 @@ export const waveform: WaveformPrimitive = definePrimitive({
           look();
         },
       });
+      return true;
+    };
+    /**
+     * A press with `mod` held on a spectrogram: a drag draws a box, a time
+     * range and a band of frequencies, in the row pressed, and a click puts the
+     * caret. Returns whether it took the press.
+     */
+    const pressBox = (event: PointerEvent, element: HTMLElement) => {
+      if (
+        !(spectral() && state().selectable && modHeld(event)) ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return false;
+      }
+      const { height, top } = element.getBoundingClientRect();
+      const rows = rowsOf(state(), height);
+      const at = levelAt(event.clientY - top, rows, state().frequencies);
+      if (!(at && pulls.accepts(event, () => dropEdit()))) {
+        return false;
+      }
+      const [rowTop, tall] = rows[at.channel] ?? [0, height];
+      const [low, high] = state().frequencies;
+      const shareAt = (clientY: number) =>
+        high -
+        clampFinite((clientY - top - rowTop) / tall, 0, 1) * (high - low);
+      const hz = (share: number) =>
+        frequencyAt(state().frequencyScale, share, nyquistOf(state()));
+      const from = valueAt(element, event.clientX);
+      let drawn: { band: WaveformBand; range: Stretch } | null = null;
+      pulls.start(element, event, true, {
+        onEnd: (end, _data, canceled) => {
+          set({ boxing: null, dragging: false });
+          if (canceled) {
+            return;
+          }
+          if (!drawn) {
+            choose([from, from], [], "press", end);
+            setAtOnce(from, "press", end);
+            return;
+          }
+          const { band, range } = drawn;
+          if (chooseAtStart(range, [], "drag", end)) {
+            setBandTo(band, "drag", end);
+          }
+        },
+        onMove: (move) => {
+          if (
+            !drawn &&
+            Math.hypot(
+              move.clientX - event.clientX,
+              move.clientY - event.clientY
+            ) < CLICK_SLOP
+          ) {
+            return;
+          }
+          const to = valueAt(element, move.clientX);
+          const shares = [at.level, shareAt(move.clientY)].sort(
+            (a, b) => a - b
+          );
+          drawn = {
+            band: [hz(shares[0] ?? 0), hz(shares[1] ?? 1)],
+            range: [Math.min(from, to), Math.max(from, to)],
+          };
+          set({ boxing: drawn, dragging: true });
+        },
+      });
+      return true;
+    };
+    /** A band an app or an agent asks for, held to the frequencies there are; a spectrogram's alone. */
+    const bandAsked = (band: WaveformBand) => {
+      const [low, high] = Array.isArray(band) ? band : [];
+      const top = nyquistOf(state());
+      if (
+        !(typeof low === "number" && typeof high === "number" && high > low)
+      ) {
+        throw new Error(
+          `A band is [low, high] in Hz, low under high, up to ${Math.round(top)} Hz.`
+        );
+      }
+      if (!spectral()) {
+        throw new Error(
+          'A band is a spectrogram\'s: set the view to "spectrogram" first.'
+        );
+      }
+      return [Math.max(0, low), Math.min(high, top)] as const;
+    };
+    /** Moves or resizes the band from the keys: up and down by a tenth of it, Page Up and Page Down by all of it, `+` and `-` widen and narrow it, Delete lets it go. */
+    const bandKey = (event: KeyboardEvent) => {
+      const { band, frequencyScale } = state();
+      if (!band || inert()) {
+        return false;
+      }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        setBandTo(null, "keyboard", event);
+        return true;
+      }
+      const top = nyquistOf(state());
+      const [low, high] = band.map((hz) =>
+        shareOfFrequency(frequencyScale, hz, top)
+      ) as [number, number];
+      const span = high - low;
+      const by = {
+        ArrowDown: [-span / 10, -span / 10],
+        ArrowUp: [span / 10, span / 10],
+        PageDown: [-span, -span],
+        PageUp: [span, span],
+        "+": [-span / 10, span / 10],
+        "=": [-span / 10, span / 10],
+        "-": [span / 10, -span / 10],
+      }[event.key];
+      if (!by || (event.key === "-" && span < 0.02)) {
+        return Boolean(by);
+      }
+      const moved = [low + (by[0] ?? 0), high + (by[1] ?? 0)];
+      const shift =
+        Math.max(0, -(moved[0] ?? 0)) - Math.max(0, (moved[1] ?? 1) - 1);
+      const kept =
+        event.key.startsWith("Arrow") || event.key.startsWith("Page")
+          ? moved.map((share) => share + shift)
+          : moved.map((share) => clampFinite(share, 0, 1));
+      setBandTo(
+        kept.map((share) => frequencyAt(frequencyScale, share, top)) as [
+          number,
+          number,
+        ],
+        "keyboard",
+        event
+      );
       return true;
     };
     /** The cue the keys move, with where it can go: as it was when they began. */
@@ -5150,7 +5411,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return;
         }
         trackPress(event, element);
-        if (pressCue(event, element) || pressLine(event, element)) {
+        if (
+          pressBox(event, element) ||
+          pressCue(event, element) ||
+          pressLine(event, element)
+        ) {
           return;
         }
         const gesture: SeekGesture = {
@@ -5312,6 +5577,33 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return showLevels(shownLevels([low, high]), "imperative");
       },
+      bandKey,
+      clearBand: () => {
+        need("selectable");
+        return !inert() && setBandTo(null, "imperative");
+      },
+      selectBox: (range: Stretch, band: WaveformBand) => {
+        need("selectable");
+        const stretch = stretchOf(range);
+        const kept = bandAsked(band);
+        if (inert() || !chooseAtStart(stretch, [], "imperative")) {
+          return false;
+        }
+        return setBandTo(kept, "imperative");
+      },
+      setBand: (band: WaveformBand | null) => {
+        need("selectable");
+        if (band === null) {
+          return setBandTo(null, "imperative");
+        }
+        const kept = bandAsked(band);
+        if (!selectionOf(state())) {
+          throw new Error(
+            "A band goes with a time range: select one first, or use selectBox."
+          );
+        }
+        return !inert() && setBandTo(kept, "imperative");
+      },
       setFrequencies: (frequencies: WaveformFrequencies) => {
         need("zoomable");
         const [low, high] = Array.isArray(frequencies) ? frequencies : [];
@@ -5430,6 +5722,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "view",
     "frequencyScale",
     "frequencies",
+    "band",
     "gainLine",
     "selection",
     "selections",
@@ -5487,7 +5780,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
     track: "string",
     tracks: "value",
     value: "number",
+    band: "value",
+    defaultBand: "value",
     defaultFrequencies: "value",
+    onBandChange: "callback",
     defaultFrequencyScale: "string",
     defaultView: "string",
     frequencies: "value",
@@ -5642,6 +5938,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
 
     const describable = (state: WaveformState) =>
       state.editable && selectionOf(state) !== null;
+    // A box's fades and level would be the whole time range's, not its band's: it has none.
+    const handled = (state: WaveformState) =>
+      describable(state) && !boxOf(state);
 
     /** A handle an edit of the selection is dragged from, with its curve drawn in it for a fade's. */
     const editHandle = (handle: PulledHandle) =>
@@ -5658,7 +5957,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
             ...stateAttrs(state),
             "data-curve": handle === "gain" ? undefined : state.fadeCurve,
             "data-editing": state.editing === handle ? "" : undefined,
-            hidden: describable(state) && !covered ? undefined : "",
+            hidden: handled(state) && !covered ? undefined : "",
             style: css({
               left: handle === "gain" ? "50%" : `${share}%`,
               "pointer-events": "auto",
@@ -5736,7 +6035,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               props.getAriaValueText || state.editing === handle
                 ? handleText(state, handle, props.getAriaValueText)
                 : restText(handle, state),
-            disabled: state.disabled || !describable(state) ? "" : undefined,
+            disabled: state.disabled || !handled(state) ? "" : undefined,
             max: String(max),
             min: String(min),
             step: "any",
@@ -5806,6 +6105,55 @@ export const waveform: WaveformPrimitive = definePrimitive({
           };
         },
         state: (state: WaveformState) => publicState(state),
+      }),
+      // The box of the spectrogram, a time range and a band: the pointer draws it on the surface, so it takes no press.
+      box: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "data-drawing": state.boxing ? "" : undefined,
+          hidden: boxOf(state) ? undefined : "",
+          style: css(overlay),
+        }),
+        bind: (el, part) => {
+          // Its own element, beside the input.
+          const layer = el.ownerDocument.createElement("div");
+          layer.setAttribute("aria-hidden", "true");
+          layer.style.position = "absolute";
+          layer.style.inset = "0";
+          el.prepend(layer);
+          const empty = followBox(layer, part.store);
+          return () => {
+            empty();
+            layer.remove();
+          };
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      "box-input": slot<{ getAriaValueText?: DescribeBand }>({
+        attrs: (state: WaveformState, { props }) => {
+          const band = boxOf(state)?.band ?? null;
+          const top = nyquistOf(state);
+          return {
+            "aria-keyshortcuts": "ArrowUp ArrowDown PageUp PageDown + - Delete",
+            "aria-orientation": "vertical",
+            "aria-valuetext": (props.getAriaValueText ?? describeBand)(band),
+            disabled: state.disabled || !band ? "" : undefined,
+            max: String(top),
+            min: "0",
+            step: "any",
+            style: css(hiddenInput),
+            type: "range",
+            value: String(band ? (band[0] + band[1]) / 2 : 0),
+          };
+        },
+        on: {
+          keydown: (event, { api }) => {
+            if (api.bandKey(event)) {
+              event.preventDefault();
+            }
+          },
+        },
+        props: { getAriaValueText: "value" },
       }),
       // The cue moved over the sound: the pointer takes it from the surface, so it takes no press.
       warp: slot<object, WaveformPublicState>({
@@ -6415,6 +6763,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
             `${((time - from) / Math.max(to - from, Number.EPSILON)) * 100}%`;
           return {
             ...stateAttrs(state),
+            "data-band": boxOf(state) ? "" : undefined,
             "data-drawing": state.drawing ? "" : undefined,
             "data-span-id": "selection",
             hidden: held ? undefined : "",
@@ -6735,6 +7084,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     edit: null,
     editing: null,
     fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
+    band: options.band ?? options.defaultBand ?? null,
+    boxing: null,
     frequencies: shownFrequencies(
       options.frequencies ?? options.defaultFrequencies
     ),
@@ -6785,6 +7136,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       ? {}
       : { frequencyScale: options.frequencyScale }),
     ...(options.view === undefined ? {} : { view: options.view }),
+    ...(options.band === undefined ? {} : { band: options.band }),
     ...(options.levels === undefined
       ? {}
       : { levels: shownLevels(options.levels) }),

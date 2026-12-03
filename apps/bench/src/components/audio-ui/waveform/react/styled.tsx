@@ -58,7 +58,11 @@ export const waveformParts = Object.freeze({
   "waveform-track-head":
     "z-30 flex max-w-full cursor-pointer items-center truncate px-2 text-left font-medium text-muted-foreground text-xs outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 data-edited:text-foreground",
   // Its width tells whether its handles fit.
-  "waveform-selection": "@container bg-primary/15 inset-y-0",
+  "waveform-selection":
+    "@container bg-primary/15 inset-y-0 data-band:bg-transparent",
+  // A box of the spectrogram: its band of the time range, in each row it is in.
+  "waveform-box":
+    "z-10 has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 [&_[data-slot=waveform-box-rect]]:bg-primary/20 [&_[data-slot=waveform-box-rect]]:outline [&_[data-slot=waveform-box-rect]]:outline-1 [&_[data-slot=waveform-box-rect]]:outline-primary",
   // A corner of the selection: the curve of its fade, against the line of the edge and never over it.
   "waveform-fade-in": `${FADE} ml-0.5`,
   "waveform-fade-out": `${FADE} -ml-0.5`,
@@ -309,6 +313,13 @@ function Waveform({
               aria-label="Cues"
               className={waveformParts["waveform-warp"]}
               data-slot="waveform-warp"
+            />
+          ) : null}
+          {props.selectable ? (
+            <WaveformPrimitive.Box
+              aria-label="Band"
+              className={waveformParts["waveform-box"]}
+              data-slot="waveform-box"
             />
           ) : null}
           {props.editable ? (

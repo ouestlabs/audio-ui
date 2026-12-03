@@ -73,6 +73,10 @@ const renderGainLine = (el: HTMLElement) =>
 const renderWarp = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-warp-input", {});
 
+/** The box holds the input that moves its band from the keys. */
+const renderBox = (el: HTMLElement) =>
+  addInput(el as Hosted, "audio-ui-waveform-box-input", {});
+
 /** The scrollbar holds the input that scrolls it. */
 const renderScrollbar = (el: HTMLElement) =>
   addInput(el as Hosted, "audio-ui-waveform-scroll-input", {});
@@ -115,6 +119,18 @@ export const parts = createParts(waveform, {
     display: "contents",
     properties: ["getAriaValueText"],
     tag: "audio-ui-waveform-warp-input",
+    target: wrappedChild("input"),
+  },
+  box: {
+    display: "block",
+    properties: ["getAriaValueText"],
+    render: renderBox,
+    tag: "audio-ui-waveform-box",
+  },
+  "box-input": {
+    display: "contents",
+    properties: ["getAriaValueText"],
+    tag: "audio-ui-waveform-box-input",
     target: wrappedChild("input"),
   },
   cues: { display: "block", tag: "audio-ui-waveform-cues" },
@@ -252,6 +268,7 @@ export const parts = createParts(waveform, {
     display: "block",
     events: {
       onEdit: "edit",
+      onBandChange: "bandchange",
       onFadeCurveChange: "fadecurvechange",
       onFrequenciesChange: "frequencieschange",
       onFrequencyScaleChange: "frequencyscalechange",
@@ -270,6 +287,8 @@ export const parts = createParts(waveform, {
     },
     kinds: {
       cues: jsonAttribute,
+      band: jsonAttribute,
+      defaultBand: jsonAttribute,
       defaultFrequencies: jsonAttribute,
       defaultLevels: jsonAttribute,
       defaultRange: jsonAttribute,

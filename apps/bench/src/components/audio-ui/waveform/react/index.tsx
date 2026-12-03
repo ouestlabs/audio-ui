@@ -1,6 +1,7 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import {
+  type DescribeBand,
   type DescribeCue,
   type DescribeEdit,
   type DescribeGainPoint,
@@ -35,6 +36,8 @@ const parts = quietInputs(
     control: "div",
     warp: "div",
     "warp-input": "input",
+    box: "div",
+    "box-input": "input",
     cues: "div",
     edit: "div",
     "fade-in": "div",
@@ -295,6 +298,32 @@ function Warp({
   );
 }
 
+type BoxProps = Omit<ComponentProps<typeof parts.Box>, "children"> &
+  Naming & {
+    /** Returns how the band selected is announced. Defaults to its frequencies. */
+    getAriaValueText?: DescribeBand;
+  };
+
+/** The box of a spectrogram, a time range and a band: a drag with `mod` held draws it, and its native input moves the band from the keys. */
+function Box({
+  "aria-describedby": describedBy,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  getAriaValueText,
+  ...props
+}: BoxProps) {
+  return (
+    <parts.Box {...props}>
+      <parts.BoxInput
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        getAriaValueText={getAriaValueText}
+      />
+    </parts.Box>
+  );
+}
+
 type GainLineProps = Omit<ComponentProps<typeof parts.GainLine>, "children"> &
   Naming & {
     /** Returns how the point the keys are on is announced, `null` with none. Defaults to its gain, its time and which it is. */
@@ -350,6 +379,7 @@ function LevelRuler({
 }
 
 export const Waveform = {
+  Box,
   Warp,
   Cues: parts.Cues,
   Edit: parts.Edit,

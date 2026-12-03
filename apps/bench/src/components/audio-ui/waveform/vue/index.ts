@@ -1,6 +1,7 @@
 import { createParts } from "@ui-sdk/vue/primitive";
 import { defineComponent, h } from "vue";
 import {
+  type DescribeBand,
   type DescribeCue,
   type DescribeEdit,
   type DescribeGainPoint,
@@ -13,6 +14,8 @@ const parts = createParts(waveform, {
   control: "div",
   warp: "div",
   "warp-input": "input",
+  box: "div",
+  "box-input": "input",
   cues: "div",
   edit: "div",
   "fade-in": "div",
@@ -250,6 +253,27 @@ const Warp = defineComponent(
   }
 );
 
+/** The box of a spectrogram, a time range and a band: a drag with `mod` held draws it, and its native input moves the band from the keys. */
+const Box = defineComponent(
+  (props: { getAriaValueText?: DescribeBand }, { attrs }) =>
+    () => {
+      const { naming, rest } = split(attrs);
+      return h(parts.Box, rest, {
+        default: () => [
+          h(parts.BoxInput, {
+            ...naming,
+            getAriaValueText: props.getAriaValueText,
+          }),
+        ],
+      });
+    },
+  {
+    inheritAttrs: false,
+    name: "WaveformBox",
+    props: ["getAriaValueText"],
+  }
+);
+
 /** The gain line over the sound: a press puts a point and a drag moves it, a double-click takes it off, and its native input does it from the keys. */
 const GainLine = defineComponent(
   (props: { getAriaValueText?: DescribeGainPoint }, { attrs }) =>
@@ -297,6 +321,7 @@ const LevelRuler = defineComponent(
 );
 
 export const Waveform = {
+  Box,
   Warp,
   Cues: parts.Cues,
   Edit: parts.Edit,
