@@ -1,4 +1,5 @@
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
+import { type Clipboard, tracksFor } from "@/models/clipboard";
 import { faded, unfaded } from "@/models/clips/fades";
 import type {
   AgentFace,
@@ -32,9 +33,11 @@ export interface ClipEdit {
     | "activate"
     | "color"
     | "consolidate"
+    | "cut"
     | "deactivate"
     | "duplicate"
     | "fade"
+    | "paste"
     | "remove"
     | "rename"
     | "reverse"
@@ -62,6 +65,10 @@ export interface Clips {
   readonly confirm?: string;
   /** Joins clips into one a track, which plays them as they were. */
   consolidate: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** Copies clips, or what the time selection holds of them, to the clipboard. */
+  copy: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** Copies clips, or what the time selection holds of them, and takes them off: a gap is left. */
+  cut: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   /** Copies clips, or the stretch of time selected, right after themselves, and selects the copies. */
   duplicate: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   /** Fades clips in and out, and crossfades the ones that meet: over a length, or as far as the time selection goes over their edges. */
@@ -72,6 +79,8 @@ export interface Clips {
   ) => ModelCallResult;
   readonly id: string;
   readonly label: string;
+  /** Puts the clips copied where the selection starts, or at a place, over what is there, and selects them. */
+  paste: (at?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   remove: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   rename: (
     name: unknown,
@@ -139,6 +148,8 @@ function around(
  * of undo, that a guard can refuse. A person's keys and an agent ask the same.
  */
 export function createClips(options: {
+  /** Where copies go: without it, the clips are not copied, cut or pasted. */
+  clipboard?: Clipboard;
   confirm?: string;
   id?: string;
   label?: string;
@@ -148,7 +159,7 @@ export function createClips(options: {
   selection: Selection;
   sequence: Sequence;
 }): Clips {
-  const { onEdit, places, selection, sequence } = options;
+  const { clipboard, onEdit, places, selection, sequence } = options;
   const { nameOf, parse } = places;
 
   /** The clips named, whole. */
@@ -416,6 +427,114 @@ export function createClips(options: {
   const remove: Clips["remove"] = (asked, origin = {}) =>
     change("remove", asked, origin, () => undefined);
 
+  /** A copy of what is asked for, each piece from where the first starts, or why not. */
+  const copied = (asked: Asked) => {
+    if (!clipboard) {
+      return refuse("These clips have no clipboard.");
+    }
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const time = timeAsked(asked);
+    const from = time?.[0] ?? Math.min(...clips.found.map((each) => each.from));
+    const to = time?.[1] ?? Math.max(...clips.found.map((each) => each.to));
+    const lanes = (sequence.spec.lanes ?? []).map((lane) => lane.id);
+    const used = clips.found.map(({ item }) => lanes.indexOf(item.lane));
+    return {
+      copy: {
+        clips: clips.found.map((each) => {
+          const piece = pieceOf(each.item, each.from, each.to);
+          return { ...piece, start: piece.start - from };
+        }),
+        length: to - from,
+        markers: [],
+        signatures: [],
+        tempi: [],
+        time: false,
+        // The tracks selected, or the ones from the first clip's to the last's.
+        tracks: time
+          ? selection.get().tracks
+          : lanes.slice(Math.min(...used), Math.max(...used) + 1),
+      },
+      found: clips.found,
+    };
+  };
+
+  const copy: Clips["copy"] = (asked, origin = {}) => {
+    const held = copied(asked);
+    if ("error" in held) {
+      return held;
+    }
+    clipboard?.put(held.copy, {
+      reason: "copy",
+      source: origin.source ?? "programmatic",
+    });
+    return { copied: held.copy.clips.length, ok: true };
+  };
+
+  const cut: Clips["cut"] = (asked, origin = {}) => {
+    const held = copied(asked);
+    if ("error" in held) {
+      return held;
+    }
+    const result = make(
+      "cut",
+      held.found.flatMap((each) => around(each, () => undefined)),
+      held.found,
+      origin
+    );
+    if (result.ok) {
+      clipboard?.put(held.copy, {
+        reason: "cut",
+        source: origin.source ?? "programmatic",
+      });
+    }
+    return result;
+  };
+
+  const paste: Clips["paste"] = (at, origin = {}) => {
+    const held = clipboard?.get();
+    if (!held) {
+      return refuse("Nothing is copied: copy clips first.");
+    }
+    const place =
+      at === undefined
+        ? (selection.span()?.[0] ?? selection.get().marker)
+        : parse(at);
+    if (place === undefined) {
+      return refuse(`${POSITION_TAKES} ${JSON.stringify(at)} is not.`);
+    }
+    const end = sequence.length();
+    const trackOf = tracksFor(
+      held,
+      (sequence.spec.lanes ?? []).map((lane) => lane.id),
+      selection.get().tracks[0]
+    );
+    const copies = held.clips.flatMap((item) => {
+      const lane = trackOf(item.lane);
+      const moved = { ...item, lane: lane ?? "", start: item.start + place };
+      return lane !== undefined && moved.start < end
+        ? [anewOf(pieceOf(moved, moved.start, end))]
+        : [];
+    });
+    if (copies.length === 0) {
+      return refuse(
+        `No room at ${nameOf(place)}: the arrangement ends at ${nameOf(end)}.`
+      );
+    }
+    const result = make(
+      "paste",
+      copies.map((item) => ({ item, type: "add" as const })),
+      [],
+      origin
+    );
+    if (result.ok) {
+      selection.selectClips(result.added, origin);
+    }
+    return result;
+  };
+
   /** Changes the fades of what is asked for, as `how` says of the clips, the time selection when that is it. */
   const refade = (
     type: "fade" | "unfade",
@@ -498,9 +617,16 @@ export function createClips(options: {
         "deactivate",
         "fade",
         "unfade",
+        ...(clipboard ? ["copy", "cut", "paste"] : []),
       ],
       call: (action, args, origin) => {
         switch (action) {
+          case "copy":
+            return copy(args[0], origin);
+          case "cut":
+            return cut(args[0], origin);
+          case "paste":
+            return paste(args[0], origin);
           case "split":
             return split(args[0], args[1], origin);
           case "duplicate":
@@ -529,10 +655,13 @@ export function createClips(options: {
     color,
     confirm: options.confirm,
     consolidate,
+    copy,
+    cut,
     duplicate,
     fade,
     id: options.id ?? "clips",
     label: options.label ?? "Clips",
+    paste,
     remove,
     rename,
     reverse,

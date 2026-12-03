@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { createClipboard } from "@/models/clipboard";
 import { type ClipEdit, createClips } from "@/models/clips";
 import { createModelHistory } from "@/models/history";
 import { createSelection } from "@/models/selection";
@@ -38,7 +39,9 @@ function song() {
   );
   const selection = createSelection({ places, sequence });
   const edits: ClipEdit[] = [];
+  const clipboard = createClipboard({ trackName: sequence.laneName });
   const clips = createClips({
+    clipboard,
     onEdit: (edit) => edits.push(edit),
     places,
     selection,
@@ -46,7 +49,7 @@ function song() {
   });
   const history = createModelHistory();
   history.track(sequence);
-  return { clips, edits, history, selection, sequence };
+  return { clipboard, clips, edits, history, selection, sequence };
 }
 
 const shapes = (items: readonly Item[], lane = "drums") =>
@@ -150,6 +153,87 @@ describe("the clips, copied and joined", () => {
       [0, 4, 0],
       [4, 16, 0],
     ]);
+  });
+});
+
+describe("the clips, through the clipboard", () => {
+  it("copies the clips selected and pastes them where the insert marker is, over what is there", () => {
+    const { clipboard, clips, selection, sequence } = song();
+    selection.selectClips(["Groove"]);
+    expect(clips.copy()).toEqual({ copied: 1, ok: true });
+    expect(clipboard.get()).toMatchObject({
+      length: 8,
+      time: false,
+      tracks: ["bass"],
+    });
+    selection.place(20, "Bass");
+    expect(clips.paste().ok).toBe(true);
+    expect(shapes(sequence.get(), "bass")).toEqual([
+      [8, 8, 0],
+      [20, 8, 0],
+    ]);
+    expect(sequence.selection()).toHaveLength(1);
+    expect(sequence.selection()).not.toContain("groove");
+    // On the drums, the copy lands over the beat, which makes room.
+    selection.place(12, "Drums");
+    clips.paste();
+    expect(shapes(sequence.get())).toEqual([
+      [0, 12, 0],
+      [12, 8, 0],
+    ]);
+  });
+
+  it("cuts what the time selection holds, leaving a gap, and an undo keeps the copy", () => {
+    const { clipboard, clips, history, selection, sequence } = song();
+    selection.select(4, 8, ["Drums"]);
+    expect(clips.cut().ok).toBe(true);
+    expect(shapes(sequence.get())).toEqual([
+      [0, 4, 0],
+      [8, 8, 8],
+    ]);
+    expect(clipboard.get()?.clips).toMatchObject([
+      { length: 4, offset: 4, start: 0 },
+    ]);
+    history.undo();
+    expect(shapes(sequence.get())).toEqual([[0, 16, 0]]);
+    expect(clipboard.get()?.length).toBe(4);
+  });
+
+  it("pastes a copy of every track on each its own, and trims what goes past the end", () => {
+    const { clips, selection, sequence } = song();
+    selection.select(8, 16, ["Drums", "Bass"]);
+    clips.copy();
+    selection.place(28, "Bass");
+    expect(clips.paste().ok).toBe(true);
+    expect(shapes(sequence.get())).toEqual([
+      [0, 16, 0],
+      [28, 4, 8],
+    ]);
+    expect(shapes(sequence.get(), "bass")).toEqual([
+      [8, 8, 0],
+      [28, 4, 0],
+    ]);
+    selection.place(32, "Bass");
+    expect(errorOf(clips.paste())).toContain("No room at 9.1.1");
+  });
+
+  it("copies, cuts and pastes for an agent, only given a clipboard", () => {
+    const { clips, sequence } = song();
+    expect(clips.agent.actions).toContain("paste");
+    clips.agent.call("copy", [["Groove"]], { reason: "call", source: "agent" });
+    clips.agent.call("paste", ["7.1"], { reason: "call", source: "agent" });
+    // The insert marker's track is the drums: the copy goes there.
+    expect(shapes(sequence.get())).toEqual([
+      [0, 16, 0],
+      [24, 8, 0],
+    ]);
+    const bare = createClips({
+      places,
+      selection: createSelection({ places, sequence }),
+      sequence,
+    });
+    expect(bare.agent.actions).not.toContain("copy");
+    expect(errorOf(bare.copy("Beat"))).toContain("no clipboard");
   });
 });
 
