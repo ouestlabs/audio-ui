@@ -143,14 +143,19 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
 - A box (done): with `mod` held, a drag over a spectrogram selects a time range and a band of frequencies, `band` `[low, high]` in hertz (`defaultBand`, `onBandChange`). A click puts the caret; a caret or a range drawn anew takes the band away.
   - The `box` part draws it in each row it covers, the edited track's or every channel's, and the selection under it gets `data-band`. Its `box-input` says it in hertz, `1k to 4k Hz`: Up and Down move it by a tenth of its span, Page Up and Page Down by its span, `+` and `-` widen and narrow it, Escape lets it go, and Delete too where nothing is edited.
   - Its edits (done), with `editable`, over its band alone; the range and the band stay selected after them.
-    - The level handle goes to the top of the box and sets its level: `{ type: "band", band, db }`. The picture shows the box at that level while it is dragged, until the engine's samples come.
-    - Delete takes it out, `db: null`; R rebuilds it from what is around it, `{ type: "repair", band }`, which shows nothing until the samples come.
+    - The level handle goes to the top of the box and sets its level: `{ type: "band", boxes, db }`. The picture shows the box at that level while it is dragged, until the engine's samples come.
+    - Delete takes it out, `db: null`; R rebuilds it from what is around it, `{ type: "repair", boxes }`, which shows nothing until the samples come.
     - What edits all of the time is off: the fade handles are hidden, the audio is not carried, its length is not changed with Alt.
     - An agent has `gain(db)`, which is the box's while there is one, `removeBand()` and `repairBand()`. `fade`, `crossfade`, `move` and `resize` are refused until `clearBand()`.
     - The bench writes `spectral([low, high], db, { at, d })`, `spectral([low, high], { at, d })` and `repair([low, high], { at, d })`.
   - An agent has `selectBox(range, band)`, `setBand(band)` over the selection and `clearBand()`, refused outside a spectrogram or past half the sample rate; it reads `band`.
 - Next, in order:
-  - More boxes with Alt, `mod` pressed or let go mid-drag turning a range into a box and back.
+  - Several boxes (done): `boxes`, each `{ range, band }`, the active one last (`defaultBoxes`, `onBoxesChange`); `selection` and `band` are the active one's.
+    - Once there is a box, Alt and a drag draws another beside it; with `mod` too, the first one as well. Alt and a click on a box takes it away. Boxes stay apart when they meet, and ranges of time alone do not stay beside them.
+    - An edit is of all of them at once: `onEdit` says `boxes`, with its `range` from the first to the last, and the bench writes a call for each, undone together.
+    - Escape leaves the active one alone, then lets its band go.
+    - An agent has `addBox(range, band)` and `setBoxes(boxes)`, and reads `boxes`.
+  - A range being drawn over a spectrogram becomes a box as `mod` goes down, from where it began; let go, it stays a box, as in audio.js.
   - Guides on the axis.
 
 ### 7. Looks

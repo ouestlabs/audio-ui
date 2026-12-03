@@ -269,6 +269,7 @@ export const parts = createParts(waveform, {
     events: {
       onEdit: "edit",
       onBandChange: "bandchange",
+      onBoxesChange: "boxeschange",
       onFadeCurveChange: "fadecurvechange",
       onFrequenciesChange: "frequencieschange",
       onFrequencyScaleChange: "frequencyscalechange",
@@ -290,6 +291,8 @@ export const parts = createParts(waveform, {
     kinds: {
       cues: jsonAttribute,
       band: jsonAttribute,
+      boxes: jsonAttribute,
+      defaultBoxes: jsonAttribute,
       defaultBand: jsonAttribute,
       defaultFrequencies: jsonAttribute,
       defaultLevels: jsonAttribute,

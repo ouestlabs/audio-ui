@@ -130,7 +130,8 @@ describe("an edit in words", () => {
   });
 
   it("leaves a sound whole and in place when a band of it is edited", () => {
-    const at = { band: [1000, 4000], range: held, track: null } as const;
+    const box = { band: [1000, 4000], range: held } as const;
+    const at = { boxes: [box], range: held, track: null };
     const lower: WaveformEdit = { ...at, db: -6, type: "band" };
     const gone: WaveformEdit = { ...at, db: null, type: "band" };
     const rebuilt: WaveformEdit = { ...at, type: "repair" };
@@ -141,6 +142,9 @@ describe("an edit in words", () => {
       "Removed, 1k to 4k Hz",
       "Rebuilt, 1k to 4k Hz",
     ]);
+    expect(describeEdit({ ...lower, boxes: [box, box] }, seconds)).toBe(
+      "-6 dB, 2 boxes"
+    );
     for (const edit of [lower, gone, rebuilt]) {
       expect(piecesOf(edit, 100)).toEqual([{ from: [0, 100], gain: 1, to: 0 }]);
       expect(rampsOf(edit, 100)).toEqual([]);

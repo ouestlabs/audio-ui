@@ -1,5 +1,6 @@
 import type Waveform from "gl-waveform";
 import type { Options } from "gl-waveform";
+import type { WaveformBox } from "./boxes";
 import { colormap, halfOf, inked, temperature } from "./colormaps";
 import type { WaveformPiece } from "./edits";
 import { FILL_OPTIONS } from "./fills";
@@ -84,12 +85,8 @@ const LEAST_GAIN = 1e-4;
 
 /** An edit drawn before the engine made it: the row it is in, or every one, as pieces of the sound. */
 export interface WaveformDraft {
-  /** A band of a stretch at another level, over the pieces: a spectrogram's alone. */
-  box?: {
-    band: readonly [number, number];
-    gain: number;
-    range: readonly [number, number];
-  } | null;
+  /** Boxes at another level, over the pieces: a spectrogram's alone. */
+  boxes?: { gain: number; of: readonly WaveformBox[] } | null;
   pieces: readonly WaveformPiece[];
   row: number | null;
 }

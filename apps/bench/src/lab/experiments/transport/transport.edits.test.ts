@@ -126,12 +126,15 @@ it("writes a length as what audio.js has for each way", () => {
   expect(length("speed", 5)).toBe(".speed(0.5, { at: 1, d: 2 })");
 });
 
-it("writes a band's level, its removal and its repair", () => {
-  const at = {
-    band: [999.6, 4000.2],
-    range: [1, 2.5],
-    track: null,
-  } as const;
+it("writes a box's level, its removal and its repair, a call for each box", () => {
+  const box = { band: [999.6, 4000.2], range: [1, 2.5] } as const;
+  const at = { boxes: [box], range: box.range, track: null };
+  const other = { band: [100, 200], range: [3, 4] } as const;
+  expect(
+    edited("", [{ ...at, boxes: [box, other], db: 3, type: "band" }], null)
+  ).toBe(
+    ".spectral([1000, 4000], 3, { at: 1, d: 1.5 }).spectral([100, 200], 3, { at: 3, d: 1 })"
+  );
   expect(
     edited(
       "",

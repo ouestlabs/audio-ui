@@ -1,7 +1,7 @@
 /** What is asked of a sound on its picture, how it is drawn before the engine made it, and how it is said: pure. */
 
+import { boxesText, type WaveformBox } from "./boxes";
 import type { Stretch } from "./cues";
-import { bandText } from "./frequencies";
 import { lineChange, type WaveformGainPoint } from "./gain-line";
 import { describeLength, piecesLengthened, timeLengthened } from "./length";
 import { piecesWarped } from "./warp";
@@ -81,13 +81,13 @@ export type WaveformEdit = {
   | { from: number; pins: readonly number[]; to: number; type: "warp" }
   /** The range ends at `to`, what follows it coming sooner or later: trimmed, stretched or sped. */
   | { mode: WaveformLengthMode; to: number; type: "length" }
-  /** The level of a band of frequencies, `[low, high]` in Hz, over the stretch; `null` takes it out. */
-  | { band: readonly [number, number]; db: number | null; type: "band" }
-  /** The band is rebuilt from what is around it. */
-  | { band: readonly [number, number]; type: "repair" }
+  /** The level of each box, its band over its time; `null` takes them out. The range is from the first to the last. */
+  | { boxes: readonly WaveformBox[]; db: number | null; type: "band" }
+  /** Each box is rebuilt from what is around it. */
+  | { boxes: readonly WaveformBox[]; type: "repair" }
 );
 
-/** Whether an edit is of a band of frequencies: the sound keeps its times. */
+/** Whether an edit is of boxes: the sound keeps its times. */
 export const isBandEdit = (
   edit: WaveformEdit | null
 ): edit is Extract<WaveformEdit, { type: "band" | "repair" }> =>
@@ -498,10 +498,10 @@ export function describeEdit(
     return formatGain(edit.db);
   }
   if (edit.type === "band") {
-    return `${edit.db === null ? "Removed" : formatGain(edit.db)}, ${bandText(edit.band)}`;
+    return `${edit.db === null ? "Removed" : formatGain(edit.db)}, ${boxesText(edit.boxes)}`;
   }
   if (edit.type === "repair") {
-    return `Rebuilt, ${bandText(edit.band)}`;
+    return `Rebuilt, ${boxesText(edit.boxes)}`;
   }
   if (edit.type === "move") {
     return `${describeWay(edit)} at ${seconds(edit.to)}`;

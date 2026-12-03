@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { createAgent } from "@ui-sdk/core/agent";
 import { mount } from "@ui-sdk/core/testing";
-import { type WaveformBand, type WaveformEdit, waveform } from ".";
+import {
+  type WaveformBand,
+  type WaveformBox,
+  type WaveformEdit,
+  waveform,
+} from ".";
 import { frequencyAt } from "./frequencies";
 
 const markup =
@@ -50,13 +55,17 @@ function make(options: Record<string, unknown> = {}) {
         ...init,
       })
     );
-  const drag = async (from: [number, number], to: [number, number]) => {
-    send("pointerdown", ...from);
-    send("pointermove", (from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+  const drag = async (
+    from: [number, number],
+    to: [number, number],
+    keys = {}
+  ) => {
+    send("pointerdown", ...from, keys);
+    send("pointermove", (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, keys);
     await frame();
-    send("pointermove", ...to);
+    send("pointermove", ...to, keys);
     await frame();
-    return () => send("pointerup", ...to);
+    return () => send("pointerup", ...to, keys);
   };
   const key = (name: string, slot = "box-input") =>
     part(slot).dispatchEvent(
@@ -181,7 +190,8 @@ describe("a box of the spectrogram", () => {
     const agent = createAgent();
     const act = (action: string, ...args: unknown[]) =>
       agent.act({ steps: [{ action, args, ref: "Take" }] });
-    const at = { band: [1000, 4000], range: [0.2, 0.6], track: null };
+    const box = { band: [1000, 4000], range: [0.2, 0.6] };
+    const at = { boxes: [box], range: [0.2, 0.6], track: null };
     try {
       expect(part("gain").hidden).toBe(false);
       key("Delete");
@@ -233,6 +243,124 @@ describe("a box of the spectrogram", () => {
         steps: [{ action: "removeBand", args: [], ref: "Take" }],
       });
       expect(done.ok).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("goes beside the others with Alt, all edited at once, and a click on one takes it away", async () => {
+    const asked: WaveformEdit[] = [];
+    const lists: (readonly WaveformBox[])[] = [];
+    const { drag, key, part, send, view } = make({
+      onBoxesChange: (boxes: readonly WaveformBox[]) => {
+        lists.push(boxes);
+      },
+      onEdit: (edit: WaveformEdit) => {
+        asked.push(edit);
+      },
+    });
+    const alt = { altKey: true, ctrlKey: false, metaKey: false };
+    const rects = () =>
+      document.querySelectorAll('[data-slot="waveform-box-rect"]');
+    try {
+      (await drag([20, 20], [60, 40]))();
+      const release = await drag([100, 50], [140, 80], alt);
+      expect(view.state.boxing?.beside).toHaveLength(1);
+      expect(rects()).toHaveLength(2);
+      release();
+      expect(lists.map((list) => list.length)).toStrictEqual([1, 2]);
+      const { boxes } = view.state;
+      expect(boxes.map(({ range }) => range)).toStrictEqual([
+        [0.1, 0.3],
+        [0.5, 0.7],
+      ]);
+      expect(view.state.selection).toStrictEqual([0.5, 0.7]);
+      expect(view.state.band).toStrictEqual(boxes[1]?.band ?? null);
+      expect(rects()[0]?.hasAttribute("data-beside")).toBe(true);
+      expect(part("box-input").getAttribute("aria-valuetext")).toEndWith(
+        ", 2 boxes in all"
+      );
+      key("Delete");
+      expect(asked as unknown[]).toStrictEqual([
+        { boxes, db: null, range: [0.1, 0.7], track: null, type: "band" },
+      ]);
+
+      key("ArrowUp");
+      expect(lists.at(-1)?.[0]).toStrictEqual(boxes[0] as WaveformBox);
+      expect(lists.at(-1)?.[1]?.band).toStrictEqual(
+        view.state.band as WaveformBand
+      );
+      send("pointerdown", 40, 30, alt);
+      send("pointerup", 40, 30, alt);
+      expect(view.state.boxes.map(({ range }) => range)).toStrictEqual([
+        [0.5, 0.7],
+      ]);
+      key("Escape");
+      expect(view.state.boxes).toStrictEqual([]);
+      expect(view.state.selection).toStrictEqual([0.5, 0.7]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("is what a range being drawn becomes as mod goes down, from where it began", async () => {
+    const { send, view } = make();
+    const plain = { ctrlKey: false, metaKey: false };
+    try {
+      send("pointerdown", 40, 25, plain);
+      send("pointermove", 80, 50, plain);
+      await frame();
+      expect(view.state.drawing).not.toBeNull();
+      send("pointermove", 100, 60);
+      await frame();
+      expect(view.state.drawing).toBeNull();
+      send("pointermove", 120, 75, plain);
+      await frame();
+      send("pointerup", 120, 75, plain);
+      await frame();
+      expect(view.state.selection).toStrictEqual([0.2, 0.6]);
+      expect(near(view.state.band)).toStrictEqual(
+        near([
+          frequencyAt("log", 0.25, 22_050),
+          frequencyAt("log", 0.75, 22_050),
+        ])
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("is one of several given at first, or set by an agent", async () => {
+    const boxes: WaveformBox[] = [
+      { band: [100, 200], range: [0.1, 0.2] },
+      { band: [1000, 4000], range: [0.4, 0.6] },
+    ];
+    const { key, view } = make({ defaultBoxes: boxes });
+    const agent = createAgent();
+    const act = (action: string, ...args: unknown[]) =>
+      agent.act({ steps: [{ action, args, ref: "Take" }] });
+    const read = () =>
+      (
+        agent.snapshot().find((found) => found.label === "Take") as
+          | Record<string, unknown>
+          | undefined
+      )?.boxes;
+    try {
+      expect(read()).toStrictEqual(boxes);
+      expect(view.state.band).toStrictEqual([1000, 4000]);
+      const added = { band: [500, 800], range: [0.7, 0.8] };
+      expect((await act("addBox", added.range, added.band)).ok).toBe(true);
+      expect(read()).toStrictEqual([...boxes, added]);
+      expect((await act("addBox", [0.1, 0.2], [800, 500])).ok).toBe(false);
+      key("Escape");
+      expect(read()).toStrictEqual([added]);
+      expect((await act("setBoxes", boxes)).ok).toBe(true);
+      expect(read()).toStrictEqual(boxes);
+      expect((await act("setSelection", [0.1, 0.5])).ok).toBe(true);
+      expect(read()).toStrictEqual([{ band: [1000, 4000], range: [0.1, 0.5] }]);
+      expect((await act("setBoxes", [])).ok).toBe(true);
+      expect(read()).toStrictEqual([]);
+      expect(view.state.selection).toBeNull();
     } finally {
       view.unmount();
     }

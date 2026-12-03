@@ -1,5 +1,6 @@
 import type Spectrogram from "gl-spectrogram";
 import type { Options } from "gl-spectrogram";
+import type { WaveformBox } from "./boxes";
 import { inked, paint } from "./colormaps";
 import {
   bandOf,
@@ -101,7 +102,8 @@ export function attachSpectrogramGl(
   /** Draws the box of a draft again at its gain, on whole device pixels of its row. */
   const drawBox = (
     lane: Spectrogram,
-    box: NonNullable<WaveformDraft["box"]>,
+    box: WaveformBox,
+    gain: number,
     [, y, width, rowHeight]: [number, number, number, number],
     ratio: number
   ) => {
@@ -124,7 +126,7 @@ export function attachSpectrogramGl(
     lane
       .update({
         band: [hzAt(bottom), hzAt(above)],
-        gain: Math.max(box.gain, LEAST_GAIN),
+        gain: Math.max(gain, LEAST_GAIN),
         range: sampleRange([timeAt(left), timeAt(right)], duration, length),
         // The frames of the whole row: the box alone may take others.
         size: lane.size,
@@ -155,9 +157,10 @@ export function attachSpectrogramGl(
         pending ||= lane.pending;
       }
     }
-    if (shown.box) {
+    const { gain, of: boxes } = shown.boxes ?? { gain: 1, of: [] };
+    for (const box of boxes) {
       pending =
-        drawBox(lane, shown.box, [0, y, width, rowHeight], ratio) || pending;
+        drawBox(lane, box, gain, [0, y, width, rowHeight], ratio) || pending;
     }
     return pending;
   };
