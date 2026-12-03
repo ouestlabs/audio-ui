@@ -15,11 +15,12 @@ import {
 } from "@/models/parameter";
 import {
   barsOf,
-  beatsAt,
   beatsLong,
   LENGTH_TAKES,
   noteValueOf,
+  type Places,
   POSITION_TAKES,
+  placesOf,
   type Signature,
 } from "@/models/time";
 
@@ -200,9 +201,15 @@ export interface Sequence {
  */
 export function createSequence(
   spec: SequenceSpec,
-  options: { confirm?: string; items?: readonly Item[] } = {}
+  options: {
+    confirm?: string;
+    items?: readonly Item[];
+    /** What names a place in bars: a meter's, through its changes. */
+    places?: Places;
+  } = {}
 ): Sequence {
   const signature = spec.signature ?? DEFAULT_TEMPO;
+  const places = options.places ?? placesOf(signature);
   let items: readonly Item[] = options.items ?? [];
   let selection: readonly string[] = [];
   let gesture:
@@ -277,11 +284,11 @@ export function createSequence(
   /** The problem with an item, or `undefined` when it fits the sequence. */
   const problemOf = (item: Omit<Item, "id">): string | undefined => {
     if (item.start < 0 || item.start + item.length > spec.length + 1e-9) {
-      return `${barsOf(item.start, signature)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${barsOf(spec.length, signature)}.`;
+      return `${places.nameOf(item.start)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${places.nameOf(spec.length)}.`;
     }
     const steps = item.start / spec.step;
     if (Math.abs(steps - Math.round(steps)) > 1e-9) {
-      return `${barsOf(item.start, signature)} is not on the grid of ${noteValueOf(spec.step, signature)}.`;
+      return `${places.nameOf(item.start)} is not on the grid of ${noteValueOf(spec.step, signature)}.`;
     }
     if (
       item.velocity !== undefined &&
@@ -403,7 +410,7 @@ export function createSequence(
     ...(spec.kind === "points"
       ? {}
       : { length: noteValueOf(item.length, signature) }),
-    start: barsOf(item.start, signature),
+    start: places.nameOf(item.start),
     ...(item.curve === undefined ? {} : { curve: item.curve }),
     ...(item.fadeIn ? { fadeIn: noteValueOf(item.fadeIn, signature) } : {}),
     ...(item.fadeOut ? { fadeOut: noteValueOf(item.fadeOut, signature) } : {}),
@@ -421,7 +428,7 @@ export function createSequence(
     }
     if (asked && typeof asked === "object") {
       const { at, lane } = asked as { at?: unknown; lane?: unknown };
-      const where = beatsAt(at, signature);
+      const where = places.parse(at);
       const row = laneOf(lane);
       return items.find(
         (item) =>
@@ -445,7 +452,7 @@ export function createSequence(
     if (lane === undefined) {
       return { error: (laneError(asked.lane) as { error: string }).error };
     }
-    const start = beatsAt(asked.at ?? asked.start, signature);
+    const start = places.parse(asked.at ?? asked.start);
     if (start === undefined) {
       return {
         error: `${POSITION_TAKES} ${JSON.stringify(asked.at ?? asked.start)} is not.`,
@@ -505,7 +512,7 @@ export function createSequence(
   ): { error: ModelCallResult } | { fields: Partial<Item> } => {
     const fields: Partial<Item> = {};
     if (to.at !== undefined) {
-      const start = beatsAt(to.at, signature);
+      const start = places.parse(to.at);
       if (start === undefined) {
         return {
           error: {
@@ -584,14 +591,14 @@ export function createSequence(
         : select(named.ids, origin);
     },
     split: onItem((item, args, origin) => {
-      const at = beatsAt(args[1], signature);
+      const at = places.parse(args[1]);
       if (
         at === undefined ||
         at <= item.start ||
         at >= item.start + item.length
       ) {
         return {
-          error: `split takes a position inside the item, between ${barsOf(item.start, signature)} and ${barsOf(item.start + item.length, signature)}. ${JSON.stringify(args[1])} is not.`,
+          error: `split takes a position inside the item, between ${places.nameOf(item.start)} and ${places.nameOf(item.start + item.length)}. ${JSON.stringify(args[1])} is not.`,
           ok: false,
         };
       }
@@ -680,7 +687,7 @@ export function createSequence(
       grid: noteValueOf(spec.step, signature),
       items: shown,
       kind: spec.kind,
-      length: barsOf(spec.length, signature),
+      length: places.nameOf(spec.length),
       ...(spec.lanes ? { lanes: spec.lanes.map((lane) => lane.label) } : {}),
       ...(items.length > AGENT_ITEMS
         ? { more: items.length - AGENT_ITEMS }

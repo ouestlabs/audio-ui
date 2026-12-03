@@ -84,3 +84,17 @@ export const POSITION_TAKES =
   'A position is bars.beats.sixteenths, such as "5.1.1", or beats from the start, such as 16.';
 export const LENGTH_TAKES =
   'A length is a note value, such as "1/16", or beats, such as 0.25.';
+
+/** What names a place in bars and finds it again: a signature's bars, or a meter's through its changes. */
+export interface Places {
+  /** A position in beats as bars, beats and sixteenths: `"3.2.1"`. */
+  nameOf: (beat: number) => string;
+  /** The beats a text in bars or a number names, or `undefined`. */
+  parse: (position: unknown) => number | undefined;
+}
+
+/** The places of one signature, from the start to the end. */
+export const placesOf = (signature: Signature): Places => ({
+  nameOf: (beat) => barsOf(beat, signature),
+  parse: (position) => beatsAt(position, signature),
+});

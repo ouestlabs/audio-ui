@@ -6,7 +6,7 @@ import type {
   Source,
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
-import { barsOf, beatsAt, POSITION_TAKES } from "@/models/time";
+import { type Places, POSITION_TAKES, placesOf } from "@/models/time";
 import type { Transport } from "@/models/transport";
 
 /** A named place in the song: where a section begins, in beats from the start. */
@@ -73,6 +73,8 @@ export function createMarkers(
     label?: string;
     /** How long the song is, in beats: a marker stays inside it. */
     length: number;
+    /** What names a place in bars: a meter's, through its changes. */
+    places?: Places;
     tempo?: Tempo;
     /** What goes to a marker: without it, the markers only name places. */
     transport?: Pick<Transport, "beat" | "seek" | "state">;
@@ -90,7 +92,7 @@ export function createMarkers(
     .map((each) => ({ ...each, id: nextId() }))
     .toSorted(byPlace);
 
-  const nameOf = (at: number) => barsOf(at, signature);
+  const { nameOf, parse } = options.places ?? placesOf(signature);
 
   const emit = (
     previous: readonly Marker[],
@@ -110,7 +112,7 @@ export function createMarkers(
   };
 
   const placeOf = (asked: unknown): { at: number } | { error: string } => {
-    const at = beatsAt(asked, signature);
+    const at = parse(asked);
     if (at === undefined) {
       return {
         error: `${POSITION_TAKES} ${JSON.stringify(asked)} is not.`,

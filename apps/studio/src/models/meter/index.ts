@@ -1,0 +1,403 @@
+import {
+  placeAt,
+  quartersAt,
+  quartersAtSeconds,
+  secondsAt,
+  sectionsOf,
+  type TimelineSignatureChange,
+  type TimelineTempoChange,
+  tempoAt,
+} from "@/components/audio-ui/timeline/core/meter";
+import type {
+  AgentFace,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
+import { type Places, POSITION_TAKES } from "@/models/time";
+
+/** The song's signatures and its tempo changes, in beats (quarter notes) from the start. */
+export interface MeterValue {
+  /** The first is the song's own, at 0. */
+  signatures: readonly TimelineSignatureChange[];
+  /** The tempo from each place on; before the first, the transport's tempo. */
+  tempi: readonly TimelineTempoChange[];
+}
+
+export type MeterKind = "signature" | "tempo";
+
+export interface Meter extends Places {
+  readonly agent: AgentFace;
+  /** The beat `seconds` from the start reach: what `secondsAt` gives, turned round. */
+  beatAtSeconds: (seconds: number, bpm: number) => number;
+  readonly confirm?: string;
+  get: () => MeterValue;
+  readonly id: string;
+  readonly label: string;
+  /** Moves the change of `kind` at a place to another: a signature to a bar line, a tempo anywhere after the start. */
+  move: (
+    kind: unknown,
+    from: unknown,
+    to: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Takes off the change of `kind` at a place. The song's own signature stays: set another at 1.1.1. */
+  remove: (
+    kind: unknown,
+    at: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The seconds from the start to a beat, at `bpm` and through the tempo changes. */
+  secondsAt: (beat: number, bpm: number) => number;
+  /** Puts a value back, as a history does. */
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Sets the signature from a bar line on: `"7/8"`. */
+  signature: (
+    at: unknown,
+    signature: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The signature at a beat, as `"7/8"`. */
+  signatureAt: (beat: number) => string;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Sets the tempo from a place after the start on, in quarter notes a minute. */
+  tempo: (at: unknown, bpm: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** The tempo at a beat, `bpm` before the first change. */
+  tempoAt: (beat: number, bpm: number) => number;
+}
+
+const SIGNATURE_TEXT = /^\s*(\d+)\s*\/\s*(\d+)\s*$/;
+const DIGITS = /^\d+$/;
+const BEAT_UNITS = [1, 2, 4, 8, 16];
+const SAME_PLACE = 1e-6;
+const MIN_BPM = 20;
+const MAX_BPM = 999;
+
+const named = ({ beatsPerBar, beatUnit }: TimelineSignatureChange) =>
+  `${beatsPerBar}/${beatUnit}`;
+
+/**
+ * A song's meter, with no framework and no DOM: its signatures and its tempo
+ * changes, in beats from the start. It names places in bars through them, so
+ * the transport, the markers and the clips are read and written in the bars a
+ * person sees; an agent sets, moves and takes them off in bars too.
+ */
+export function createMeter(
+  options: {
+    confirm?: string;
+    id?: string;
+    label?: string;
+    /** How long the song is, in beats: a change stays inside it. */
+    length: number;
+    signature?: { beatsPerBar: number; beatUnit: number };
+    signatures?: readonly TimelineSignatureChange[];
+    tempi?: readonly TimelineTempoChange[];
+  } = { length: 1 }
+): Meter {
+  const { length } = options;
+  const listeners = new Set<(change: ModelChange) => void>();
+  const first = {
+    at: 0,
+    ...(options.signature ?? { beatUnit: 4, beatsPerBar: 4 }),
+  };
+  const byPlace = <T extends { at: number }>(list: readonly T[]) =>
+    list.toSorted((a, b) => a.at - b.at);
+  let value: MeterValue = {
+    signatures: byPlace([
+      first,
+      ...(options.signatures ?? []).filter((each) => each.at > 0),
+    ]),
+    tempi: byPlace(options.tempi ?? []),
+  };
+  let sections = sectionsOf(first, value.signatures);
+
+  const nameOf = (beat: number) => {
+    const { bar, beat: inBar, sixteenth } = placeAt(sections, beat);
+    return `${bar}.${inBar}.${sixteenth}`;
+  };
+  const parse = (position: unknown): number | undefined => {
+    if (typeof position === "number") {
+      return Number.isFinite(position) && position >= 0 ? position : undefined;
+    }
+    if (typeof position !== "string") {
+      return;
+    }
+    const parts = position.trim().split(".");
+    if (parts.length > 3 || parts.some((part) => !DIGITS.test(part))) {
+      return;
+    }
+    const [bar = 1, beat = 1, sixteenth = 1] = parts.map(Number);
+    return quartersAt(sections, { bar, beat, sixteenth });
+  };
+
+  const emit = (previous: MeterValue, origin: ChangeOrigin, reason: string) => {
+    const change = {
+      previous,
+      reason: origin.reason ?? reason,
+      source: origin.source ?? ("programmatic" as Source),
+      value,
+    };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+      listener({ ...change, type: "commit" });
+    }
+  };
+  const replace = (next: MeterValue, origin: ChangeOrigin, reason: string) => {
+    const previous = value;
+    value = {
+      signatures: byPlace(next.signatures),
+      tempi: byPlace(next.tempi),
+    };
+    sections = sectionsOf(first, value.signatures);
+    emit(previous, origin, reason);
+  };
+
+  type Placed = { at: number } | { error: string };
+  const placeOf = (asked: unknown, kind: MeterKind): Placed => {
+    const at = parse(asked);
+    if (at === undefined) {
+      return { error: `${POSITION_TAKES} ${JSON.stringify(asked)} is not.` };
+    }
+    if (at > length) {
+      return {
+        error: `A change goes from ${nameOf(0)} to ${nameOf(length)}, not ${nameOf(at)}.`,
+      };
+    }
+    if (kind === "tempo" && at < SAME_PLACE) {
+      return {
+        error:
+          "The tempo at 1.1.1 is the transport's own: set it there. A tempo change comes after the start.",
+      };
+    }
+    const place = placeAt(sections, at);
+    if (kind === "signature" && (place.beat !== 1 || place.sixteenth !== 1)) {
+      return {
+        error: `A signature changes on a bar line, such as "${place.bar + 1}.1.1". ${nameOf(at)} is inside bar ${place.bar}.`,
+      };
+    }
+    return { at };
+  };
+
+  const signatureOf = (asked: unknown) => {
+    const match = typeof asked === "string" ? SIGNATURE_TEXT.exec(asked) : null;
+    const beatsPerBar = Number(match?.[1]);
+    const beatUnit = Number(match?.[2]);
+    return match &&
+      beatsPerBar >= 1 &&
+      beatsPerBar <= 99 &&
+      BEAT_UNITS.includes(beatUnit)
+      ? { beatUnit, beatsPerBar }
+      : undefined;
+  };
+  const bpmOf = (asked: unknown) => {
+    const bpm =
+      typeof asked === "string" ? Number.parseFloat(asked) : Number(asked);
+    return Number.isFinite(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM
+      ? Math.round(bpm * 100) / 100
+      : undefined;
+  };
+  const kindOf = (asked: unknown): MeterKind | undefined =>
+    asked === "signature" || asked === "tempo" ? asked : undefined;
+  const KIND_TAKES = 'A change is a "signature" or a "tempo".';
+
+  const listOf = (kind: MeterKind) =>
+    (kind === "signature" ? value.signatures : value.tempi) as readonly {
+      at: number;
+    }[];
+  const at = (kind: MeterKind, place: number) =>
+    listOf(kind).find((each) => Math.abs(each.at - place) < SAME_PLACE);
+  const without = <T extends { at: number }>(
+    list: readonly T[],
+    place: number
+  ) => list.filter((each) => Math.abs(each.at - place) >= SAME_PLACE);
+
+  const signature: Meter["signature"] = (where, asked, origin = {}) => {
+    const held = signatureOf(asked);
+    if (!held) {
+      return {
+        error: `A signature is beats over a note, such as "7/8": 1 to 99 beats of 1, 2, 4, 8 or 16. ${JSON.stringify(asked)} is not.`,
+        ok: false,
+      };
+    }
+    const place = placeOf(where, "signature");
+    if ("error" in place) {
+      return { error: place.error, ok: false };
+    }
+    const name = nameOf(place.at);
+    const signatures =
+      place.at < SAME_PLACE
+        ? value.signatures.map((each, index) =>
+            index === 0 ? { ...each, ...held } : each
+          )
+        : [...without(value.signatures, place.at), { at: place.at, ...held }];
+    if (place.at < SAME_PLACE) {
+      Object.assign(first, held);
+    }
+    replace({ ...value, signatures }, origin, "signature");
+    return { ok: true, place: name, signature: named({ at: 0, ...held }) };
+  };
+
+  const tempo: Meter["tempo"] = (where, asked, origin = {}) => {
+    const bpm = bpmOf(asked);
+    if (bpm === undefined) {
+      return {
+        error: `A tempo is ${MIN_BPM} to ${MAX_BPM} quarter notes a minute. ${JSON.stringify(asked)} is not.`,
+        ok: false,
+      };
+    }
+    const place = placeOf(where, "tempo");
+    if ("error" in place) {
+      return { error: place.error, ok: false };
+    }
+    replace(
+      {
+        ...value,
+        tempi: [...without(value.tempi, place.at), { at: place.at, bpm }],
+      },
+      origin,
+      "tempo"
+    );
+    return { bpm, ok: true, place: nameOf(place.at) };
+  };
+
+  const found = (
+    kind: unknown,
+    where: unknown
+  ): { error: string } | { change: { at: number }; kind: MeterKind } => {
+    const held = kindOf(kind);
+    if (!held) {
+      return { error: `${KIND_TAKES} ${JSON.stringify(kind)} is neither.` };
+    }
+    const place = parse(where);
+    const change = place === undefined ? undefined : at(held, place);
+    if (!change || (held === "signature" && change.at < SAME_PLACE)) {
+      const there = listOf(held)
+        .filter((each) => held === "tempo" || each.at > SAME_PLACE)
+        .map((each) => nameOf(each.at));
+      return {
+        error:
+          held === "signature" && change
+            ? "The song's own signature stays: set another at 1.1.1."
+            : `No ${held} change is at ${JSON.stringify(where)}. There are ${there.join(", ") || "none"}.`,
+      };
+    }
+    return { change, kind: held };
+  };
+
+  const remove: Meter["remove"] = (kind, where, origin = {}) => {
+    const held = found(kind, where);
+    if ("error" in held) {
+      return { error: held.error, ok: false };
+    }
+    const next =
+      held.kind === "signature"
+        ? { ...value, signatures: without(value.signatures, held.change.at) }
+        : { ...value, tempi: without(value.tempi, held.change.at) };
+    replace(next, origin, "remove");
+    return { ok: true };
+  };
+
+  const move: Meter["move"] = (kind, from, to, origin = {}) => {
+    const held = found(kind, from);
+    if ("error" in held) {
+      return { error: held.error, ok: false };
+    }
+    const place = placeOf(to, held.kind);
+    if ("error" in place) {
+      return { error: place.error, ok: false };
+    }
+    if (Math.abs(place.at - held.change.at) < SAME_PLACE) {
+      return { ok: true, place: nameOf(place.at) };
+    }
+    const name = nameOf(place.at);
+    const moved = { ...held.change, at: place.at };
+    const next =
+      held.kind === "signature"
+        ? {
+            ...value,
+            signatures: [
+              ...without(without(value.signatures, held.change.at), place.at),
+              moved as TimelineSignatureChange,
+            ],
+          }
+        : {
+            ...value,
+            tempi: [
+              ...without(without(value.tempi, held.change.at), place.at),
+              moved as TimelineTempoChange,
+            ],
+          };
+    replace(next, origin, "move");
+    return { ok: true, place: name };
+  };
+
+  const set: Meter["set"] = (asked, origin = {}) => {
+    const given = asked as Partial<MeterValue> | null;
+    if (!(Array.isArray(given?.signatures) && Array.isArray(given?.tempi))) {
+      return { error: "A meter is { signatures, tempi }.", ok: false };
+    }
+    const [own] = given.signatures;
+    if (own) {
+      Object.assign(first, {
+        beatUnit: own.beatUnit,
+        beatsPerBar: own.beatsPerBar,
+      });
+    }
+    replace(given as MeterValue, origin, "set");
+    return { ok: true };
+  };
+
+  return {
+    agent: {
+      actions: ["signature", "tempo", "move", "remove"],
+      call: (action, args, origin) => {
+        if (action === "signature") {
+          return signature(args[0], args[1], origin);
+        }
+        if (action === "tempo") {
+          return tempo(args[0], args[1], origin);
+        }
+        if (action === "move") {
+          return move(args[0], args[1], args[2], origin);
+        }
+        return remove(args[0], args[1], origin);
+      },
+      component: "meter",
+      read: () => ({
+        signatures: value.signatures.map((each) => ({
+          place: nameOf(each.at),
+          signature: named(each),
+        })),
+        tempi: value.tempi.map((each) => ({
+          bpm: each.bpm,
+          place: nameOf(each.at),
+        })),
+      }),
+    },
+    beatAtSeconds: (seconds, bpm) =>
+      quartersAtSeconds(seconds, bpm, value.tempi),
+    confirm: options.confirm,
+    get: () => value,
+    id: options.id ?? "meter",
+    label: options.label ?? "Meter",
+    move,
+    nameOf,
+    parse,
+    remove,
+    secondsAt: (beat, bpm) => secondsAt(beat, bpm, value.tempi),
+    set,
+    signature,
+    signatureAt: (beat) => {
+      const { beatsPerBar, beatUnit } =
+        sections.findLast((each) => each.at <= beat + SAME_PLACE) ?? first;
+      return `${beatsPerBar}/${beatUnit}`;
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    tempo,
+    tempoAt: (beat, bpm) => tempoAt(beat, bpm, value.tempi),
+  };
+}

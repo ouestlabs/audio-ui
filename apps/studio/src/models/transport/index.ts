@@ -1,4 +1,10 @@
+import {
+  quartersAtSeconds,
+  secondsAt,
+  type TimelineTempoChange,
+} from "@/components/audio-ui/timeline/core/meter";
 import { DEFAULT_TEMPO, secondsPerBeat, type Tempo } from "@/lib/engine/time";
+import type { Meter, MeterValue } from "@/models/meter";
 import type {
   AgentFace,
   ModelCallResult,
@@ -10,7 +16,7 @@ import {
   createParameter,
   type Parameter,
 } from "@/models/parameter";
-import { barsOf, beatsAt, POSITION_TAKES } from "@/models/time";
+import { type Places, POSITION_TAKES, placesOf } from "@/models/time";
 
 /** Where the loop runs, in beats from the start, and whether it does. */
 export interface Loop {
@@ -78,9 +84,12 @@ export function createTransport(
     confirm?: string;
     id?: string;
     label?: string;
+    /** The song's signatures and tempo changes: positions are named in its bars and run through its tempi. */
+    meter?: Pick<Meter, "get" | "signatureAt" | "subscribe"> & Places;
     tempo?: Tempo;
   } = {}
 ): Transport {
+  const { meter } = options;
   const clock = options.clock ?? (() => performance.now() / 1000);
   const signature = { ...DEFAULT_TEMPO, ...options.tempo };
   const tempo = createParameter(
@@ -107,12 +116,23 @@ export function createTransport(
     bpm,
   });
 
-  const beatAt = (now: number, bpm?: number) => {
+  const beatAt = (
+    now: number,
+    bpm?: number,
+    tempi: readonly TimelineTempoChange[] | undefined = meter?.get().tempi
+  ) => {
     if (!playing) {
       return anchor.beat;
     }
-    const run =
-      anchor.beat + (now - anchor.time) / secondsPerBeat(tempoNow(bpm));
+    const elapsed = now - anchor.time;
+    const at = bpm ?? (tempo.get() as number);
+    const run = tempi
+      ? quartersAtSeconds(
+          secondsAt(anchor.beat, at, tempi) + elapsed,
+          at,
+          tempi
+        )
+      : anchor.beat + elapsed / secondsPerBeat(tempoNow(bpm));
     const length = loop.end - loop.start;
     if (loop.on && length > 0 && anchor.beat < loop.end && run >= loop.end) {
       return loop.start + ((run - loop.start) % length);
@@ -121,8 +141,8 @@ export function createTransport(
   };
   const beat = () => beatAt(clock());
 
-  const nameOf = (at: number) => barsOf(at, signature);
-  const parse = (position: unknown) => beatsAt(position, signature);
+  const places = meter ?? placesOf(signature);
+  const { nameOf, parse } = places;
 
   const emit = (origin: ChangeOrigin, reason: string) => {
     const previous = state;
@@ -242,6 +262,15 @@ export function createTransport(
     return { ok: true, punch: punchNamed() };
   };
 
+  // A change of the tempi while playing keeps the position where it is: re-anchored there.
+  meter?.subscribe((change) => {
+    if (change.type === "change" && playing) {
+      const now = clock();
+      const before = (change.previous as MeterValue).tempi;
+      anchor = { beat: beatAt(now, undefined, before), time: now };
+    }
+  });
+
   // A new tempo keeps the position where it is: re-anchored at the old tempo.
   tempo.subscribe((change) => {
     if (change.type === "change") {
@@ -258,7 +287,9 @@ export function createTransport(
     playing,
     position: nameOf(beat()),
     punch: punchNamed(),
-    signature: `${signature.beatsPerBar}/${signature.beatUnit}`,
+    signature: meter
+      ? meter.signatureAt(beat())
+      : `${signature.beatsPerBar}/${signature.beatUnit}`,
   });
 
   return {
