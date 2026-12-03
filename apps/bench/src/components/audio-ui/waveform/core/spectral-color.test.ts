@@ -1,72 +1,117 @@
 import { describe, expect, it } from "bun:test";
+import type { Rgba } from "./oklab";
+import { decode, oklab } from "./oklab";
 import {
-  bandEnergies,
-  dominantFrequency,
+  bandsColor,
+  coloured,
+  greyed,
+  measureSpectrum,
+  octavePlace,
   SPECTRAL_COLORS,
-  spectralCentroid,
-  spectralPosition,
 } from "./spectral-color";
 
 const RATE = 48_000;
-/** 1025 bins from 0 Hz to 24 kHz, 23.4375 Hz apart. */
-const COUNT = 1025;
-const STEP = RATE / 2 / (COUNT - 1);
+/** A 1024-sample frame's 513 bins, 46.875 Hz apart. */
+const BINS = 513;
+const STEP = RATE / 1024;
 
-/** A spectrum with `level` at the bin of each frequency given, nothing elsewhere. */
-function spectrum(peaks: [number, number][]) {
-  const magnitudes = new Float32Array(COUNT);
+/** A spectrum in dB: `floor` everywhere, and each peak given at its bin. */
+function spectrum(peaks: [number, number][], floor = -200) {
+  const db = new Float32Array(BINS).fill(floor);
   for (const [hz, level] of peaks) {
-    magnitudes[Math.round(hz / STEP)] = level;
+    db[Math.round(hz / STEP)] = level;
   }
-  return magnitudes;
+  return db;
 }
 
-describe("a column coloured by its frequencies", () => {
-  it("shares its energy between the low, mid and high bands", () => {
-    const shares = bandEnergies(
+const chroma = ([r, g, b]: Rgba) => {
+  const [, a, bb] = oklab([r, g, b].map(decode));
+  return Math.hypot(a, bb);
+};
+
+describe("what a stretch holds in frequency", () => {
+  it("places frequencies on the octaves from 100 Hz to 10 kHz", () => {
+    expect(octavePlace(100)).toBe(0);
+    expect(octavePlace(1000)).toBeCloseTo(0.5);
+    expect(octavePlace(10_000)).toBe(1);
+    expect(octavePlace(20)).toBe(0);
+  });
+
+  it("finds the loudest between bins, the centroid and the bands' amplitudes", () => {
+    const tone = spectrum([[1000, 0]]);
+    const measure = measureSpectrum(tone, RATE);
+    expect(measure?.dominant).toBeCloseTo(
+      octavePlace(Math.round(1000 / STEP) * STEP),
+      3
+    );
+    expect(measure?.bands[0]).toBeCloseTo(0, 6);
+    expect(measure?.bands[1]).toBeCloseTo(1, 6);
+    expect(measure?.bands[2]).toBeCloseTo(0, 6);
+    const split = measureSpectrum(
       spectrum([
-        [100, 1],
-        [1000, 1],
+        [300, 0],
+        [8000, 0],
       ]),
       RATE
     );
-    expect(shares[0]).toBeCloseTo(0.5);
-    expect(shares[1]).toBeCloseTo(0.5);
-    expect(shares[2]).toBe(0);
-    expect(bandEnergies(new Float32Array(COUNT), RATE)).toStrictEqual([
-      0, 0, 0,
+    expect(split?.bands[0]).toBeCloseTo(Math.SQRT1_2);
+    expect(split?.bands[2]).toBeCloseTo(Math.SQRT1_2);
+    expect(split?.centroid).toBeGreaterThan(octavePlace(1000));
+    const between = spectrum([[1000, 0]]);
+    between[Math.round(1000 / STEP) + 1] = 0;
+    const shifted = measureSpectrum(between, RATE)?.dominant ?? 0;
+    expect(shifted).toBeCloseTo(
+      octavePlace((Math.round(1000 / STEP) + 0.5) * STEP),
+      3
+    );
+  });
+
+  it("calls a tone tonal and noise not, and silence nothing", () => {
+    expect(measureSpectrum(spectrum([[1000, 0]]), RATE)?.tonal).toBe(1);
+    expect(
+      measureSpectrum(new Float32Array(BINS).fill(-20), RATE)?.tonal
+    ).toBeCloseTo(0, 5);
+    expect(measureSpectrum(new Float32Array(BINS).fill(-120), RATE)).toBeNull();
+  });
+});
+
+describe("a stretch's colours", () => {
+  const ramp = (place: number): Rgba => [place, 0, 1 - place, 1];
+  const measure = {
+    bands: [1, 0.5, 0] as const,
+    centroid: 0.25,
+    dominant: 0.75,
+    tonal: 0,
+  };
+
+  it("lists the ways one colour first", () => {
+    expect(SPECTRAL_COLORS).toStrictEqual([
+      "none",
+      "bands",
+      "layers",
+      "centroid",
+      "dominant",
     ]);
   });
 
-  it("finds the centroid between two peaks and the loudest between bins", () => {
-    const centroid = spectralCentroid(
-      spectrum([
-        [1000, 1],
-        [3000, 1],
-      ]),
-      RATE
-    );
-    expect(centroid).toBeCloseTo(2000, -1);
-    const between = new Float32Array(COUNT);
-    between[40] = 1;
-    between[41] = 1;
-    expect(dominantFrequency(between, RATE)).toBeCloseTo(40.5 * STEP, 5);
-    expect(spectralCentroid(new Float32Array(COUNT), RATE)).toBeNull();
+  it("lays the bands out as layers, lows under mids under highs, as tall as their shares", () => {
+    expect(coloured("layers", measure, ramp)).toStrictEqual([
+      [ramp(0), 1],
+      [ramp(0.5), 0.5],
+      [ramp(1), 0],
+    ]);
+    expect(coloured("centroid", measure, ramp)).toStrictEqual([
+      [ramp(0.25), 1],
+    ]);
   });
 
-  it("goes low for the bass, high for the treble, and nowhere in silence", () => {
-    const bass = spectrum([[80, 1]]);
-    const treble = spectrum([[8000, 1]]);
-    expect(spectralPosition("bands", bass, RATE)).toBe(0);
-    expect(spectralPosition("bands", treble, RATE)).toBe(1);
-    expect(spectralPosition("dominant", bass, RATE) ?? 1).toBeLessThan(0.3);
-    expect(spectralPosition("centroid", treble, RATE) ?? 0).toBeGreaterThan(
-      0.7
-    );
-    expect(spectralPosition("none", bass, RATE)).toBeNull();
-    expect(
-      spectralPosition("dominant", new Float32Array(COUNT), RATE)
-    ).toBeNull();
-    expect(SPECTRAL_COLORS[0]).toBe("none");
+  it("mixes the bands as light at one lightness, and greys a noisy dominant", () => {
+    const [[mixed]] = coloured("bands", measure, ramp) as [[Rgba, number]];
+    const [L] = oklab([mixed[0], mixed[1], mixed[2]].map(decode));
+    expect(Math.abs(L - 0.78)).toBeLessThanOrEqual(0.02);
+    expect(bandsColor([0, 0, 0])[3]).toBe(1);
+    const [[grey]] = coloured("dominant", measure, ramp) as [[Rgba, number]];
+    expect(chroma(grey)).toBeCloseTo(0, 5);
+    expect(chroma(greyed(ramp(1), 1))).toBeCloseTo(chroma(ramp(1)), 3);
   });
 });
