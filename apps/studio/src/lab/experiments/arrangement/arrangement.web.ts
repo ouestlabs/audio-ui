@@ -8,6 +8,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { nameField } from "@/models/arrangement/gestures";
+import { bindLocators } from "@/models/arrangement/locators";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
@@ -330,6 +331,7 @@ export function mountArrangementElements(
   const makeMarkerNode = (marker: Marker) => {
     const node = part("mark", {
       class: cn(wear.mark, wear.markMovable),
+      "data-marker": marker.id,
       mark: `marker-${marker.id}`,
       movable: "",
       role: "button",
@@ -494,6 +496,7 @@ export function mountArrangementElements(
   const unbind = bindTimeAxis(timeline, axis, sequence.spec.step);
   show();
   const stops = [
+    bindLocators(frame, markers, transport),
     sequence.subscribe(show),
     markers.subscribe(show),
     layout.subscribe(show),

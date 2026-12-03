@@ -65,6 +65,15 @@ export const arrangement: Experiment = {
       ],
     },
     {
+      description: "Goes to the chorus, then back to the marker before it.",
+      label: "Go to a marker",
+      settings: working,
+      steps: [
+        { action: "goTo", args: ["Chorus"], ref: "Markers" },
+        { action: "previous", ref: "Markers" },
+      ],
+    },
+    {
       description: "Refused, with the tracks it has.",
       label: "A track it has not",
       settings: working,
@@ -88,6 +97,7 @@ export const arrangement: Experiment = {
     "An arrangement view: a Timeline over a Sequence of clips (one lane a track) and a Transport (the playhead, a click on the ruler, the loop on the ruler), and each track's mute and solo as parameters.",
     'The agent sees the Arrangement, the Transport and each "Mute Drums", "Solo Bass": it moves, trims, splits and adds clips in bars and track names, loops, plays and mutes, with or without the view.',
     "A clip's drag is one gesture: dragged on its title bar, trimmed by its handles, faded by its fade handles, dropped on another track's lane, or copied with Alt held; one commit, one step of undo.",
+    "The markers are places to go: a press on one, or Space, Alt or Ctrl with an arrow for the previous and the next, M to put one where the position is; the agent has goTo, next and previous.",
     "Undo, Redo and Revert the agent cover the clips and the switches.",
   ],
 };

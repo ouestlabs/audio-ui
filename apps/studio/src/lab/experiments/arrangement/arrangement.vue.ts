@@ -9,6 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { nameField } from "@/models/arrangement/gestures";
+import { bindLocators } from "@/models/arrangement/locators";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
@@ -125,6 +126,7 @@ export function mountArrangementVue(
         const next = element as HTMLElement | null;
         if (next && next !== frame.value) {
           frame.value = next;
+          stops.push(bindLocators(next, markers, transport));
           observer.observe(next);
           axis.measure(next.clientWidth);
         }
@@ -186,6 +188,7 @@ export function mountArrangementVue(
           {
             "aria-label": `Marker ${marker.name}, ${transport.nameOf(marker.at)}`,
             class: cn(wear.mark, wear.markMovable),
+            "data-marker": marker.id,
             mark: `marker-${marker.id}`,
             movable: true,
             onDblclick: () => {

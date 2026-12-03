@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { createTransport } from "@/models/transport";
 import { createMarkers } from ".";
 
 const song = () =>
@@ -124,5 +125,79 @@ describe("the markers", () => {
       "rename",
       "remove",
     ]);
+  });
+});
+
+describe("Markers, as places to go", () => {
+  const withTransport = () => {
+    let now = 0;
+    const transport = createTransport({ clock: () => now });
+    const markers = createMarkers({
+      initial: [
+        { at: 0, name: "Intro" },
+        { at: 8, name: "Verse" },
+        { at: 16, name: "Chorus" },
+      ],
+      length: 32,
+      transport,
+    });
+    return {
+      later: (seconds: number) => {
+        now += seconds;
+      },
+      markers,
+      transport,
+    };
+  };
+
+  it("goes to one by its name, to the next and to the previous", () => {
+    const { markers, transport } = withTransport();
+    expect(markers.goTo("verse")).toMatchObject({
+      marker: "Verse",
+      position: "3.1.1",
+    });
+    markers.goNext();
+    expect(transport.beat()).toBe(16);
+    markers.goPrevious();
+    expect(transport.beat()).toBe(8);
+  });
+
+  it("stays where it is past the last and before the first, saying so", () => {
+    const { markers, transport } = withTransport();
+    expect(markers.goPrevious()).toMatchObject({
+      error: "No marker comes before 1.1.1.",
+      ok: false,
+    });
+    markers.goTo("Chorus");
+    expect(markers.goNext()).toMatchObject({
+      error: "No marker comes after 5.1.1.",
+      ok: false,
+    });
+    expect(transport.beat()).toBe(16);
+  });
+
+  it("passes over a marker just passed while it plays", () => {
+    const { later, markers, transport } = withTransport();
+    markers.goTo("Chorus");
+    transport.play();
+    later(0.25);
+    markers.goPrevious();
+    expect(transport.beat()).toBe(8);
+    later(2);
+    markers.goPrevious();
+    expect(transport.beat()).toBe(8);
+  });
+
+  it("are the agent's actions only with a transport to move", () => {
+    const { markers, transport } = withTransport();
+    const origin = { reason: "call", source: "agent" as const };
+    expect(markers.agent.actions).toContain("goTo");
+    markers.agent.call("goTo", ["Chorus"], origin);
+    markers.agent.call("previous", [], origin);
+    expect(transport.beat()).toBe(8);
+    markers.agent.call("next", [], origin);
+    expect(transport.beat()).toBe(16);
+    const alone = createMarkers({ length: 4 });
+    expect(alone.agent.actions).not.toContain("goTo");
   });
 });

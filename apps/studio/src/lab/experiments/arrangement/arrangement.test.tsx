@@ -635,3 +635,57 @@ describe.each([
     );
   });
 });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, going to its markers", (_, settings) => {
+  const on = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>("[data-marker]")].find(
+      (each) => each.textContent === name
+    ) as HTMLElement;
+  const at = () => (entry("Transport") as { position?: string }).position;
+  const key = async (
+    target: Element,
+    pressed: string,
+    init: KeyboardEventInit = {}
+  ) => {
+    await act(async () => {
+      target.dispatchEvent(trusted(pressed, { cancelable: true, ...init }));
+      await wait(50);
+    });
+  };
+
+  it("goes with a press, with Space, and to the next and the previous", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    act(() => on("Chorus").click());
+    expect(at()).toBe("5.1.1");
+    await key(on("Verse"), " ");
+    expect(at()).toBe("3.1.1");
+    await key(on("Verse"), "ArrowRight", { altKey: true });
+    expect(at()).toBe("5.1.1");
+    const clip = document.querySelector(
+      '[data-track] input[type="range"]'
+    ) as Element;
+    await key(clip, "ArrowLeft", { ctrlKey: true });
+    expect(at()).toBe("3.1.1");
+    // The marker and the clip the keys were on stay where they were.
+    expect(places()).toMatchObject({ Chorus: "5.1.1", Verse: "3.1.1" });
+  });
+
+  it("puts one with M where the position is, and types an M in a name", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    await run([{ action: "seek", args: ["4.2"], ref: "Transport" }]);
+    await key(on("Verse"), "m");
+    expect(places()).toMatchObject({ "Marker 4": "4.2.1" });
+    await key(on("Verse"), "Enter");
+    const field = document.querySelector(
+      'input[aria-label="Marker name"]'
+    ) as Element;
+    await key(field, "m");
+    expect(Object.keys(places())).toHaveLength(4);
+  });
+});

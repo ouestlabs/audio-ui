@@ -41,6 +41,7 @@ import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { keyOnMarker, markerOnLane } from "@/models/arrangement";
 import { nameField } from "@/models/arrangement/gestures";
+import { bindLocators } from "@/models/arrangement/locators";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
 import { createLayout, type Layout } from "@/models/layout";
@@ -165,6 +166,7 @@ function MarkerMark({
     <TimelineMark
       aria-label={`Marker ${marker.name}, ${place}`}
       className="pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground bg-background pe-1.5 font-medium outline-none focus-visible:bg-accent"
+      data-marker={marker.id}
       mark={`marker-${marker.id}`}
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
@@ -325,6 +327,10 @@ function Views({
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
   const { grid } = zoom.state;
+  useEffect(() => {
+    const root = zoom.frame.current;
+    return root ? bindLocators(root, markers, transport) : undefined;
+  }, [markers, transport, zoom.frame]);
   // A press on a lane away from every clip puts the selection down.
   const onLanePress = useCallback(
     (event: React.PointerEvent) => {
@@ -492,8 +498,9 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         confirm,
         initial: MARKERS,
         length: ARRANGEMENT.length,
+        transport,
       }),
-    [confirm]
+    [confirm, transport]
   );
   const layout = useMemo(
     () =>

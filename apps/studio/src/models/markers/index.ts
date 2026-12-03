@@ -7,6 +7,7 @@ import type {
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
 import { barsOf, beatsAt, POSITION_TAKES } from "@/models/time";
+import type { Transport } from "@/models/transport";
 
 /** A named place in the song: where a section begins, in beats from the start. */
 export interface Marker {
@@ -22,6 +23,12 @@ export interface Markers {
   readonly confirm?: string;
   /** The markers in order, a new list after each change. */
   get: () => readonly Marker[];
+  /** Puts the transport on the next marker. */
+  goNext: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Puts the transport on the previous marker: while it plays, one just passed is passed over, so a second call goes further. */
+  goPrevious: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Puts the transport on a marker, named by its id or its name. */
+  goTo: (marker: unknown, origin?: ChangeOrigin) => ModelCallResult;
   readonly id: string;
   readonly label: string;
   /** Moves a marker, named by its id or its name, to a place in bars. */
@@ -48,6 +55,9 @@ export interface Markers {
 /** How far apart two markers must be to tell: a marker on another is a mistake. */
 const SAME_PLACE = 1e-6;
 
+/** How long after a marker, in beats, a playing position still counts as on it. */
+const JUST_PASSED = 1;
+
 const byPlace = (a: Marker, b: Marker) => a.at - b.at;
 
 /**
@@ -64,10 +74,12 @@ export function createMarkers(
     /** How long the song is, in beats: a marker stays inside it. */
     length: number;
     tempo?: Tempo;
+    /** What goes to a marker: without it, the markers only name places. */
+    transport?: Pick<Transport, "beat" | "seek" | "state">;
   } = { length: 1 }
 ): Markers {
   const signature = { ...DEFAULT_TEMPO, ...options.tempo };
-  const { length } = options;
+  const { length, transport } = options;
   const listeners = new Set<(change: ModelChange) => void>();
   let count = 0;
   const nextId = () => {
@@ -235,10 +247,59 @@ export function createMarkers(
     return { ok: true };
   };
 
+  const markerAfter: Markers["next"] = (from) =>
+    items.find((each) => each.at > from + SAME_PLACE);
+  const markerBefore: Markers["previous"] = (from) =>
+    items.findLast((each) => each.at < from - SAME_PLACE);
+
+  const go = (
+    marker: Marker | undefined,
+    origin: ChangeOrigin,
+    none: string
+  ): ModelCallResult => {
+    if (!transport) {
+      return { error: "These markers have no transport to move.", ok: false };
+    }
+    if (!marker) {
+      return { error: none, ok: false };
+    }
+    const result = transport.seek(marker.at, { reason: "marker", ...origin });
+    return result.ok ? { ...result, marker: marker.name } : result;
+  };
+  const goTo: Markers["goTo"] = (asked, origin = {}) => {
+    const found = find(asked);
+    return "error" in found
+      ? { error: found.error, ok: false }
+      : go(found.marker, origin, "");
+  };
+  const goNext: Markers["goNext"] = (origin = {}) => {
+    const from = transport?.beat() ?? 0;
+    return go(
+      markerAfter(from),
+      origin,
+      `No marker comes after ${nameOf(from)}.`
+    );
+  };
+  const goPrevious: Markers["goPrevious"] = (origin = {}) => {
+    const from = transport?.beat() ?? 0;
+    const held = transport?.state().playing ? JUST_PASSED : 0;
+    return go(
+      markerBefore(from - held),
+      origin,
+      `No marker comes before ${nameOf(from)}.`
+    );
+  };
+
   return {
     add,
     agent: {
-      actions: ["add", "move", "rename", "remove"],
+      actions: [
+        "add",
+        "move",
+        "rename",
+        "remove",
+        ...(transport ? ["goTo", "next", "previous"] : []),
+      ],
       call: (action, args, origin) => {
         if (action === "add") {
           return add(args[0], args[1], origin);
@@ -248,6 +309,15 @@ export function createMarkers(
         }
         if (action === "rename") {
           return rename(args[0], args[1], origin);
+        }
+        if (action === "goTo") {
+          return goTo(args[0], origin);
+        }
+        if (action === "next") {
+          return goNext(origin);
+        }
+        if (action === "previous") {
+          return goPrevious(origin);
         }
         return remove(args[0], origin);
       },
@@ -262,11 +332,14 @@ export function createMarkers(
     },
     confirm: options.confirm,
     get: () => items,
+    goNext,
+    goPrevious,
+    goTo,
     id: options.id ?? "markers",
     label: options.label ?? "Markers",
     move,
-    next: (from) => items.find((each) => each.at > from + SAME_PLACE),
-    previous: (from) => items.findLast((each) => each.at < from - SAME_PLACE),
+    next: markerAfter,
+    previous: markerBefore,
     remove,
     rename,
     set,
