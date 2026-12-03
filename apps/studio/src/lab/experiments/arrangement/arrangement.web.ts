@@ -9,9 +9,11 @@ import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
+import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
+import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import { positionSourceOf, type Transport } from "@/models/transport";
@@ -105,12 +107,14 @@ export function mountArrangementElements(
     axis: TimeAxis;
     layout: Layout;
     markers: Markers;
+    meter: Meter;
     sequence: Sequence;
     switches: Record<string, Switches>;
     transport: Transport;
   }
 ) {
-  const { axis, layout, markers, sequence, switches, transport } = models;
+  const { axis, layout, markers, meter, sequence, switches, transport } =
+    models;
   const on = createArrangementHandlers({
     layout,
     markers,
@@ -194,7 +198,16 @@ export function mountArrangementElements(
       step: axis.snapStep(sequence.spec.step),
     })
   );
-  viewport.append(headRow(gridName, [markerLane, ruler]));
+  const meterLane = tag("div", { class: "absolute inset-0" });
+  const meterRow = part(
+    "lane",
+    {
+      "aria-label": "Signatures and tempi",
+      class: "h-5 select-none border-b-0 text-xs",
+    },
+    [meterLane]
+  );
+  viewport.append(headRow(gridName, [markerLane, meterRow, ruler]));
 
   // The track rows
   const rows = new Map<
@@ -320,7 +333,11 @@ export function mountArrangementElements(
     region.toggleAttribute("data-punch-out", punch.out);
     const state = axis.state();
     gridName.textContent = gridLabel(state.grid);
-    Object.assign(timeline, { tempo: transport.state().bpm });
+    Object.assign(timeline, {
+      signatures: meter.get().signatures,
+      tempi: meter.get().tempi,
+      tempo: transport.state().bpm,
+    });
   };
 
   let naming: string | null = null;
@@ -497,6 +514,15 @@ export function mountArrangementElements(
   show();
   const stops = [
     bindLocators(frame, markers, transport),
+    bindMeterLane(
+      meterLane,
+      { meter, transport },
+      {
+        length: ARRANGEMENT.length,
+        step: () => axis.snapStep(sequence.spec.step),
+      }
+    ),
+    meter.subscribe(show),
     sequence.subscribe(show),
     markers.subscribe(show),
     layout.subscribe(show),

@@ -42,10 +42,12 @@ import type { BenchProps } from "@/lab/types";
 import { keyOnMarker, markerOnLane } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
+import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
 import { createLayout, type Layout } from "@/models/layout";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
+import { createMeter, type Meter } from "@/models/meter";
 import { createParameter, type Parameter } from "@/models/parameter";
 import {
   useSequence,
@@ -283,6 +285,7 @@ function TrackRow({
 
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
 function Views({
+  meter,
   sequence,
   layout,
   markers,
@@ -295,9 +298,29 @@ function Views({
   markers: Markers;
   sequence: Sequence;
   switches: Record<string, Switches>;
+  meter: Meter;
   transport: Transport;
 }) {
   const { selection, timeline, tracks } = useSequence(sequence);
+  const changes = useSyncExternalStore(
+    (listener) => meter.subscribe(() => listener()),
+    meter.get,
+    meter.get
+  );
+  const meterLane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const lane = meterLane.current;
+    return lane
+      ? bindMeterLane(
+          lane,
+          { meter, transport },
+          {
+            length: ARRANGEMENT.length,
+            step: () => axis.snapStep(sequence.spec.step),
+          }
+        )
+      : undefined;
+  }, [axis, meter, sequence, transport]);
   const named = useSyncExternalStore(
     (listener) => markers.subscribe(() => listener()),
     markers.get,
@@ -371,7 +394,9 @@ function Views({
         {...play.timeline}
         {...zoom.timeline}
         className="h-full overflow-hidden rounded-none border-0"
+        signatures={changes.signatures}
         snapStep={axis.snapStep(sequence.spec.step)}
+        tempi={changes.tempi}
         tempo={play.state.bpm}
       >
         <TimelineViewport
@@ -404,6 +429,12 @@ function Views({
                   place={transport.nameOf(marker.at)}
                 />
               ))}
+            </TimelineLane>
+            <TimelineLane
+              aria-label="Signatures and tempi"
+              className="h-5 select-none border-b-0 text-xs"
+            >
+              <div className="absolute inset-0" ref={meterLane} />
             </TimelineLane>
             <TimelineRuler
               aria-label="Position"
@@ -459,11 +490,15 @@ function Views({
  * mutes, through the models, so it does with the arrangement gone too.
  */
 export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
-  const sequence = useMemo(
-    () => createSequence(ARRANGEMENT, { confirm, items: CLIPS }),
+  const meter = useMemo(
+    () => createMeter({ confirm, length: ARRANGEMENT.length }),
     [confirm]
   );
-  const transport = useMemo(() => createTransport(), []);
+  const sequence = useMemo(
+    () => createSequence(ARRANGEMENT, { confirm, items: CLIPS, places: meter }),
+    [confirm, meter]
+  );
+  const transport = useMemo(() => createTransport({ meter }), [meter]);
   const axis = useMemo(
     () =>
       createTimeAxis({ duration: ARRANGEMENT.length, header: HEADER_WIDTH }),
@@ -498,9 +533,10 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         confirm,
         initial: MARKERS,
         length: ARRANGEMENT.length,
+        places: meter,
         transport,
       }),
-    [confirm, transport]
+    [confirm, meter, transport]
   );
   const layout = useMemo(
     () =>
@@ -518,13 +554,14 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     const made = createModelHistory();
     made.track(sequence);
     made.track(markers);
+    made.track(meter);
     made.track(layout);
     for (const own of Object.values(switches)) {
       made.track(own.mute);
       made.track(own.solo);
     }
     return made;
-  }, [layout, markers, sequence, switches]);
+  }, [layout, markers, meter, sequence, switches]);
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountArrangementElements } = await import(
@@ -534,12 +571,13 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         axis,
         layout,
         markers,
+        meter,
         sequence,
         switches,
         transport,
       });
     },
-    [axis, layout, markers, sequence, switches, transport]
+    [axis, layout, markers, meter, sequence, switches, transport]
   );
   const mountVue = useCallback(
     async (into: Element) => {
@@ -550,12 +588,13 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         axis,
         layout,
         markers,
+        meter,
         sequence,
         switches,
         transport,
       });
     },
-    [axis, layout, markers, sequence, switches, transport]
+    [axis, layout, markers, meter, sequence, switches, transport]
   );
 
   useEffect(() => {
@@ -564,6 +603,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(sequence),
       agent.register(transport),
       agent.register(markers),
+      agent.register(meter),
       agent.register(layout),
       ...Object.values(switches).flatMap((own) => [
         agent.register(own.mute),
@@ -579,7 +619,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         stop();
       }
     };
-  }, [layout, markers, onChange, sequence, switches, transport]);
+  }, [layout, markers, meter, onChange, sequence, switches, transport]);
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -607,6 +647,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 axis={axis}
                 layout={layout}
                 markers={markers}
+                meter={meter}
                 sequence={sequence}
                 switches={switches}
                 transport={transport}

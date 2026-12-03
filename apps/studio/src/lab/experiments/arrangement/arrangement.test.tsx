@@ -77,6 +77,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Arrangement",
       "Transport",
       "Markers",
+      "Meter",
       "Layout",
       "Mute Drums",
       "Solo Drums",
@@ -165,6 +166,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Arrangement",
       "Transport",
       "Markers",
+      "Meter",
       "Layout",
       "Mute Drums",
     ];
@@ -687,5 +689,95 @@ describe.each([
     ) as Element;
     await key(field, "m");
     expect(Object.keys(places())).toHaveLength(4);
+  });
+});
+
+describe("Arrangement, its signatures and tempi", () => {
+  it("are read and set by the agent in bars, the clips following", async () => {
+    bench();
+    await run([
+      { action: "signature", args: ["3", "7/8"], ref: "Meter" },
+      { action: "tempo", args: ["5", 60], ref: "Meter" },
+    ]);
+    expect(entry("Meter")).toMatchObject({
+      signatures: [
+        { place: "1.1.1", signature: "4/4" },
+        { place: "3.1.1", signature: "7/8" },
+      ],
+      tempi: [{ bpm: 60, place: "5.1.1" }],
+    });
+    // Chords start at beat 16: two bars of 4/4 and two of 7/8 make 15, an eighth note is half a beat.
+    expect(JSON.stringify(entry("Arrangement"))).toContain('"start":"5.3.1"');
+  });
+
+  it("is taken back by Undo, as a person would", async () => {
+    bench();
+    await run([{ action: "signature", args: ["3", "3/4"], ref: "Meter" }]);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    expect(entry("Meter")).toMatchObject({
+      signatures: [{ place: "1.1.1", signature: "4/4" }],
+    });
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its meter's lane", (_, settings) => {
+  const change = (label: string) =>
+    document.querySelector<HTMLElement>(
+      `[aria-label^="${label}"]`
+    ) as HTMLElement;
+  const typeKey = async (target: Element, key: string) => {
+    await act(async () => {
+      target.dispatchEvent(trusted(key, { cancelable: true }));
+      await wait(50);
+    });
+  };
+
+  it("shows each change, moves it with the arrows and takes it off with Delete", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    await run([{ action: "signature", args: ["3", "7/8"], ref: "Meter" }]);
+    await act(() => wait(50));
+    expect(change("Signature 4/4")).toBeTruthy();
+    expect(change("Tempo 120 BPM")).toBeTruthy();
+    await typeKey(change("Signature 7/8"), "ArrowRight");
+    expect(change("Signature 7/8").getAttribute("aria-label")).toBe(
+      "Signature 7/8, 4.1.1"
+    );
+    // The start's own signature stays.
+    await typeKey(change("Signature 4/4"), "Delete");
+    expect(change("Signature 4/4")).toBeTruthy();
+    await typeKey(change("Signature 7/8"), "Delete");
+    expect(change("Signature 7/8")).toBeNull();
+  });
+
+  it("names a change with Enter: a signature typed sets one, a number a tempo", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    await run([{ action: "tempo", args: ["5", 90], ref: "Meter" }]);
+    await act(() => wait(50));
+    // A beat each way, whatever the grid.
+    await typeKey(change("Tempo 90 BPM"), "ArrowLeft");
+    expect(change("Tempo 90 BPM, 4.4.1")).toBeTruthy();
+    await typeKey(change("Tempo 90 BPM"), "ArrowRight");
+    await typeKey(change("Tempo 90 BPM"), "Enter");
+    const field = document.querySelector(
+      'input[aria-label="Signature or tempo"]'
+    ) as HTMLInputElement;
+    field.value = "100";
+    await typeKey(field, "Enter");
+    expect(change("Tempo 100 BPM, 5.1.1")).toBeTruthy();
+    await typeKey(change("Signature 4/4"), "Enter");
+    const again = document.querySelector(
+      'input[aria-label="Signature or tempo"]'
+    ) as HTMLInputElement;
+    again.value = "3/4";
+    await typeKey(again, "Enter");
+    expect(change("Signature 3/4, 1.1.1")).toBeTruthy();
   });
 });

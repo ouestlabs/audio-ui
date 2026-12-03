@@ -18,10 +18,11 @@ export const nameKey = (key: string) =>
 export function nameField(
   host: HTMLElement,
   name: string,
-  done: (name: string | undefined) => void
+  done: (name: string | undefined) => void,
+  label = "Marker name"
 ) {
   const input = document.createElement("input");
-  input.setAttribute("aria-label", "Marker name");
+  input.setAttribute("aria-label", label);
   input.setAttribute("class", MARKER_NAME_CLASS);
   input.setAttribute("data-slot", "input");
   input.value = name;

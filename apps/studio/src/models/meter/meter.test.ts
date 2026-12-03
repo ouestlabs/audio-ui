@@ -61,6 +61,33 @@ describe("Meter, its signatures", () => {
   });
 });
 
+describe("Meter, a signature moved", () => {
+  it("lands on the bar lines of the song without it, never inside a bar", () => {
+    const meter = song();
+    meter.signature("3", "6/8");
+    // With the 6/8 at bar 3, bar 4 is at 11; without it, bar 4 is at 12.
+    expect(meter.barLineNear(11, 8)).toBe(12);
+    expect(meter.move("signature", "3", 11)).toMatchObject({
+      error:
+        'A signature changes on a bar line, such as "4.1.1". 3.4.1 is inside bar 3.',
+      ok: false,
+    });
+    expect(meter.move("signature", "3", 12)).toMatchObject({
+      ok: true,
+      place: "4.1.1",
+    });
+    expect(meter.nameOf(15)).toBe("5.1.1");
+  });
+
+  it("goes to the bar line after or before, among the same bars", () => {
+    const meter = song();
+    meter.signature("3", "6/8");
+    expect(meter.barLineFrom(8, 1, 8)).toBe(12);
+    expect(meter.barLineFrom(8, -1, 8)).toBe(4);
+    expect(meter.barLineFrom(0, -1)).toBeUndefined();
+  });
+});
+
 describe("Meter, its tempi", () => {
   it("sets a tempo after the start, the start's being the transport's", () => {
     const meter = song();

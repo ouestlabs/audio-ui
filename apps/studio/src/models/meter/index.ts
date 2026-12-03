@@ -1,4 +1,6 @@
 import {
+  barLines,
+  type MeterSection,
   placeAt,
   quartersAt,
   quartersAtSeconds,
@@ -29,6 +31,14 @@ export type MeterKind = "signature" | "tempo";
 
 export interface Meter extends Places {
   readonly agent: AgentFace;
+  /** The bar line after a beat (`1`) or before it (`-1`), among the same bars; `undefined` past the ends. */
+  barLineFrom: (
+    beat: number,
+    direction: -1 | 1,
+    moving?: number
+  ) => number | undefined;
+  /** The bar line nearest a beat; for a signature being moved from `moving`, among the bars of the meter without it. */
+  barLineNear: (beat: number, moving?: number) => number;
   /** The beat `seconds` from the start reach: what `secondsAt` gives, turned round. */
   beatAtSeconds: (seconds: number, bpm: number) => number;
   readonly confirm?: string;
@@ -112,11 +122,14 @@ export function createMeter(
   };
   let sections = sectionsOf(first, value.signatures);
 
-  const nameOf = (beat: number) => {
-    const { bar, beat: inBar, sixteenth } = placeAt(sections, beat);
+  const nameIn = (among: readonly MeterSection[], beat: number) => {
+    const { bar, beat: inBar, sixteenth } = placeAt(among, beat);
     return `${bar}.${inBar}.${sixteenth}`;
   };
-  const parse = (position: unknown): number | undefined => {
+  const parseIn = (
+    among: readonly MeterSection[],
+    position: unknown
+  ): number | undefined => {
     if (typeof position === "number") {
       return Number.isFinite(position) && position >= 0 ? position : undefined;
     }
@@ -128,8 +141,21 @@ export function createMeter(
       return;
     }
     const [bar = 1, beat = 1, sixteenth = 1] = parts.map(Number);
-    return quartersAt(sections, { bar, beat, sixteenth });
+    return quartersAt(among, { bar, beat, sixteenth });
   };
+  const nameOf = (beat: number) => nameIn(sections, beat);
+  const parse = (position: unknown) => parseIn(sections, position);
+  /** The bars a signature moved from `moving` lands among: the meter without it. */
+  const sectionsWithout = (moving?: number) =>
+    moving === undefined
+      ? sections
+      : sectionsOf(
+          first,
+          value.signatures.filter(
+            (each, index) =>
+              index === 0 || Math.abs(each.at - moving) >= SAME_PLACE
+          )
+        );
 
   const emit = (previous: MeterValue, origin: ChangeOrigin, reason: string) => {
     const change = {
@@ -154,8 +180,12 @@ export function createMeter(
   };
 
   type Placed = { at: number } | { error: string };
-  const placeOf = (asked: unknown, kind: MeterKind): Placed => {
-    const at = parse(asked);
+  const placeOf = (
+    asked: unknown,
+    kind: MeterKind,
+    among: readonly MeterSection[] = sections
+  ): Placed => {
+    const at = parseIn(among, asked);
     if (at === undefined) {
       return { error: `${POSITION_TAKES} ${JSON.stringify(asked)} is not.` };
     }
@@ -170,10 +200,10 @@ export function createMeter(
           "The tempo at 1.1.1 is the transport's own: set it there. A tempo change comes after the start.",
       };
     }
-    const place = placeAt(sections, at);
+    const place = placeAt(among, at);
     if (kind === "signature" && (place.beat !== 1 || place.sixteenth !== 1)) {
       return {
-        error: `A signature changes on a bar line, such as "${place.bar + 1}.1.1". ${nameOf(at)} is inside bar ${place.bar}.`,
+        error: `A signature changes on a bar line, such as "${place.bar + 1}.1.1". ${nameIn(among, at)} is inside bar ${place.bar}.`,
       };
     }
     return { at };
@@ -303,14 +333,17 @@ export function createMeter(
     if ("error" in held) {
       return { error: held.error, ok: false };
     }
-    const place = placeOf(to, held.kind);
+    const place = placeOf(
+      to,
+      held.kind,
+      held.kind === "signature" ? sectionsWithout(held.change.at) : sections
+    );
     if ("error" in place) {
       return { error: place.error, ok: false };
     }
     if (Math.abs(place.at - held.change.at) < SAME_PLACE) {
       return { ok: true, place: nameOf(place.at) };
     }
-    const name = nameOf(place.at);
     const moved = { ...held.change, at: place.at };
     const next =
       held.kind === "signature"
@@ -329,7 +362,7 @@ export function createMeter(
             ],
           };
     replace(next, origin, "move");
-    return { ok: true, place: name };
+    return { ok: true, place: nameOf(place.at) };
   };
 
   const set: Meter["set"] = (asked, origin = {}) => {
@@ -374,6 +407,28 @@ export function createMeter(
           place: nameOf(each.at),
         })),
       }),
+    },
+    barLineFrom: (beat, direction, moving) => {
+      const lines = barLines(sectionsWithout(moving), [0, length]).map(
+        (each) => each.value
+      );
+      return direction > 0
+        ? lines.find((each) => each > beat + SAME_PLACE)
+        : lines.findLast((each) => each < beat - SAME_PLACE);
+    },
+    barLineNear: (beat, moving) => {
+      const among = sectionsWithout(moving);
+      const near = barLines(among, [
+        Math.max(0, beat - (among.at(-1)?.bar ?? 4) * 2),
+        beat + (among.at(-1)?.bar ?? 4) * 2,
+      ]);
+      return near.reduce(
+        (best, each) =>
+          Math.abs(each.value - beat) < Math.abs(best - beat)
+            ? each.value
+            : best,
+        near[0]?.value ?? 0
+      );
     },
     beatAtSeconds: (seconds, bpm) =>
       quartersAtSeconds(seconds, bpm, value.tempi),
