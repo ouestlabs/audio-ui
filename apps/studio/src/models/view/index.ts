@@ -144,7 +144,10 @@ export function createView(options: {
     if (!span) {
       return { error: "Nothing is selected.", ok: false as const };
     }
-    before.push(shown);
+    // Asked twice, it goes back to the window before both.
+    if (!isNear(shown, span)) {
+      before.push(shown);
+    }
     return ask(span, origin, "zoomToSelection");
   };
   const zoomBack = (origin: ChangeOrigin = {}) => {

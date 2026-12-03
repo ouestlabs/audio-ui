@@ -13,6 +13,7 @@ import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
@@ -570,6 +571,7 @@ export function mountArrangementElements(
   const stops = [
     bindParameter(tempoField, transport.tempo, "field"),
     bindLocators(frame, markers, transport),
+    bindViewKeys(frame, view),
     bindMeterLane(
       meterLane,
       { meter, transport },

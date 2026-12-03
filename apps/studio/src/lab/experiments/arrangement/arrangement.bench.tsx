@@ -43,6 +43,7 @@ import { keyOnMarker, markerOnLane } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindViewKeys } from "@/models/arrangement/view-keys";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
 import { createLayout, type Layout } from "@/models/layout";
@@ -357,8 +358,19 @@ function Views({
   const { grid } = zoom.state;
   useEffect(() => {
     const root = zoom.frame.current;
-    return root ? bindLocators(root, markers, transport) : undefined;
-  }, [markers, transport, zoom.frame]);
+    if (!root) {
+      return;
+    }
+    const stops = [
+      bindLocators(root, markers, transport),
+      bindViewKeys(root, view),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [markers, transport, view, zoom.frame]);
   // A press on a lane away from every clip puts the selection down.
   const onLanePress = useCallback(
     (event: React.PointerEvent) => {

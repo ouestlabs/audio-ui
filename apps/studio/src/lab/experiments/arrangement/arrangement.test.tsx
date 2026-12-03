@@ -841,3 +841,36 @@ describe.each([
     expect(change("Signature 3/4, 1.1.1")).toBeTruthy();
   });
 });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its window", (_, settings) => {
+  it("has one way back for a person's keys and an agent", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    const shown = () => (entry("View") as { shown?: string }).shown;
+    const key = async (pressed: string) => {
+      const clip = document.querySelector(
+        '[data-track] input[type="range"]'
+      ) as Element;
+      await act(async () => {
+        clip.dispatchEvent(trusted(pressed, { cancelable: true }));
+        await wait(50);
+      });
+    };
+    await run([
+      { action: "select", args: [["chords"]], ref: "Arrangement" },
+      { action: "show", args: ["1.1", "3.1"], ref: "View" },
+      { action: "zoomToSelection", ref: "View" },
+    ]);
+    expect(shown()).toBe("5.1.1 to 9.1.1");
+    await key("x");
+    expect(shown()).toBe("1.1.1 to 3.1.1");
+    await key("z");
+    expect(shown()).toBe("5.1.1 to 9.1.1");
+    await run([{ action: "zoomBack", ref: "View" }]);
+    expect(shown()).toBe("1.1.1 to 3.1.1");
+  });
+});

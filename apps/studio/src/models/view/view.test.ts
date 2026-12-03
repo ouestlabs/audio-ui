@@ -59,6 +59,7 @@ describe("the view", () => {
     const v = view([8, 12]);
     v.report([0, 32]);
     v.zoomToSelection();
+    v.zoomToSelection();
     expect(v.shown()).toEqual([8, 12]);
     v.zoomBack();
     expect(v.shown()).toEqual([0, 32]);

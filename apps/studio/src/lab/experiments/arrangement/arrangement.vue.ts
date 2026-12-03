@@ -14,6 +14,7 @@ import { createArrangementHandlers } from "@/models/arrangement";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
@@ -156,7 +157,10 @@ export function mountArrangementVue(
         const next = element as HTMLElement | null;
         if (next && next !== frame.value) {
           frame.value = next;
-          stops.push(bindLocators(next, markers, transport));
+          stops.push(
+            bindLocators(next, markers, transport),
+            bindViewKeys(next, view)
+          );
           observer.observe(next);
           axis.measure(next.clientWidth);
         }
