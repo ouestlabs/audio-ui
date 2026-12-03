@@ -64,7 +64,7 @@ export function createClipHandlers(sequence: Sequence) {
 
   /** Each clip's track, `by` tracks lower, all of them staying on the tracks there are. */
   const laneFrom = (lane: string | undefined, from: string) => {
-    const ids = (sequence.spec.lanes ?? []).map((each) => each.id);
+    const ids = sequence.lanes().map((each) => each.id);
     const rows = dragged.map((item) => ids.indexOf(item.lane));
     const asked = lane ? ids.indexOf(lane) - ids.indexOf(from) : 0;
     const by = Math.min(
@@ -110,7 +110,7 @@ export function createClipHandlers(sequence: Sequence) {
     ) => {
       const before = begun(details.clip);
       const track = details.lane?.getAttribute("data-track") ?? undefined;
-      const lane = sequence.spec.lanes?.find((each) => each.id === track)?.id;
+      const lane = sequence.lanes().find((each) => each.id === track)?.id;
       if (before) {
         const onto = laneFrom(lane, before.lane);
         const by = within(value.start - before.start);

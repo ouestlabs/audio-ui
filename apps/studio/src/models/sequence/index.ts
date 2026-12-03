@@ -185,12 +185,18 @@ export interface Item {
   velocity?: number;
 }
 
+/** A row of steps or a track of clips: the id its items hold, and the name a person and an agent use. */
+export interface Lane {
+  id: string;
+  label: string;
+}
+
 export interface SequenceSpec {
   id: string;
   kind: SequenceKind;
   label: string;
-  /** Rows of steps, or tracks of clips. Notes have pitches; points one lane. */
-  lanes?: readonly { id: string; label: string }[];
+  /** Rows of steps, or tracks of clips, as they start. Notes have pitches; points one lane. */
+  lanes?: readonly Lane[];
   /** Beats the sequence lasts. */
   length: number;
   /** For notes, the lowest and highest MIDI pitch; for points, the lowest and highest value. */
@@ -233,6 +239,8 @@ export interface Sequence {
   readonly label: string;
   /** A lane as a person reads it: a row's name, `"C4"` for 60. */
   laneName: (lane: string) => string;
+  /** The rows or tracks now, in order: the spec's, until `setLanes` gives others. */
+  lanes: () => readonly Lane[];
   /** Beats it lasts, now: its places' length, a meter's, else `spec.length`. */
   length: () => number;
   select: (ids: readonly string[], origin?: ChangeOrigin) => ModelCallResult;
@@ -240,6 +248,8 @@ export interface Sequence {
   selection: () => readonly string[];
   /** Puts back a whole list of items, as undo does: they need not end before the length, which an undo puts back too. */
   set: (items: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Gives it other rows or tracks, renamed, moved, added or taken away, as the model of its tracks does: the items stay as they are, and a change is told, not committed. */
+  setLanes: (lanes: readonly Lane[], origin?: ChangeOrigin) => void;
   readonly spec: SequenceSpec;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
 }
@@ -263,6 +273,7 @@ export function createSequence(
   const places = options.places ?? placesOf(signature);
   const lengthNow = () => places.length?.() ?? spec.length;
   let items: readonly Item[] = options.items ?? [];
+  let lanes: readonly Lane[] = spec.lanes ?? [];
   let selection: readonly string[] = [];
   let gesture:
     | {
@@ -298,7 +309,7 @@ export function createSequence(
     if (spec.kind === "notes") {
       return noteName(Number(lane));
     }
-    return spec.lanes?.find((each) => each.id === lane)?.label ?? lane;
+    return lanes.find((each) => each.id === lane)?.label ?? lane;
   };
 
   /** The lane a text or a number names, as the sequence stores it. */
@@ -317,7 +328,7 @@ export function createSequence(
       return;
     }
     const wanted = fold(asked);
-    return spec.lanes?.find(
+    return lanes.find(
       (lane) => fold(lane.id) === wanted || fold(lane.label) === wanted
     )?.id;
   };
@@ -330,7 +341,7 @@ export function createSequence(
     if (spec.kind === "points") {
       return "no lane";
     }
-    return `one of ${(spec.lanes ?? []).map((lane) => lane.label).join(", ")}`;
+    return `one of ${lanes.map((lane) => lane.label).join(", ")}`;
   };
 
   /** The problem with an item, or `undefined` when it fits the sequence; `held` holds it before the end too. */
@@ -763,7 +774,7 @@ export function createSequence(
       items: shown,
       kind: spec.kind,
       length: places.nameOf(lengthNow()),
-      ...(spec.lanes ? { lanes: spec.lanes.map((lane) => lane.label) } : {}),
+      ...(spec.lanes ? { lanes: lanes.map((lane) => lane.label) } : {}),
       ...(items.length > AGENT_ITEMS
         ? { more: items.length - AGENT_ITEMS }
         : {}),
@@ -811,6 +822,7 @@ export function createSequence(
     id: spec.id,
     label: spec.label,
     laneName,
+    lanes: () => lanes,
     length: lengthNow,
     select,
     selection: () => selection,
@@ -824,6 +836,19 @@ export function createSequence(
         ...(next as Item[]).map((item) => ({ item, type: "add" as const })),
       ];
       return apply(edits, { reason: "set", ...origin }, false);
+    },
+    setLanes: (next, origin = {}) => {
+      lanes = next;
+      for (const listener of listeners) {
+        listener({
+          gesture: false,
+          previous: items,
+          reason: origin.reason ?? "lanes",
+          source: origin.source ?? "programmatic",
+          type: "change",
+          value: items,
+        });
+      }
     },
     spec,
     subscribe: (listener) => {
@@ -1059,7 +1084,7 @@ export interface TimelineClipValue {
 /** A clip sequence's tracks and their clips, as a timeline draws them. */
 export function tracksOf(sequence: Sequence) {
   const items = sequence.get();
-  return (sequence.spec.lanes ?? []).map((lane) => ({
+  return sequence.lanes().map((lane) => ({
     clips: items
       .filter((item) => item.lane === lane.id)
       .map((item) => ({

@@ -1,0 +1,567 @@
+import type {
+  AgentFace,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
+import type { Selection } from "@/models/selection";
+import {
+  CLIP_COLORS,
+  type ClipColor,
+  type Edit,
+  type Sequence,
+} from "@/models/sequence";
+
+/** A track of the arrangement: its lane in the sequence, its name, how it is drawn and whether it is heard. */
+export interface Track {
+  /** Armed: what is recorded goes into it. */
+  armed?: boolean;
+  /** Its colour, one of the clips': its clips with none of their own wear it. */
+  color?: ClipColor;
+  /** Folded to a thin row. */
+  folded?: boolean;
+  /** Its lane in the sequence: what its clips' `lane` holds. */
+  id: string;
+  muted?: boolean;
+  name: string;
+  /** While one track is soloed, only the soloed ones are heard. */
+  soloed?: boolean;
+}
+
+/** The tracks a call acts on: one named, by its name or its id, several, or the ones selected when it names none. */
+type Which = unknown;
+
+export interface Tracks {
+  /** Puts a new track after the one named, else after the tracks selected, else at the end, and selects it. */
+  add: (
+    name?: unknown,
+    after?: Which,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  readonly agent: AgentFace;
+  /** Arms the tracks, or disarms them when every one is armed; alone, unless `add` or not `exclusive`. */
+  arm: (
+    which?: Which,
+    on?: boolean,
+    add?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Gives the tracks a colour, one of the clips', or `"none"`. */
+  color: (
+    color: unknown,
+    which?: Which,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  readonly confirm?: string;
+  /** Puts a copy of each track after it, with copies of its clips, in one step. */
+  duplicate: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
+  /** Folds the tracks, or unfolds them when every one is folded; `folded` says which. */
+  fold: (
+    which?: Which,
+    folded?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  get: () => readonly Track[];
+  /** Whether a track is heard: not muted, and soloed while any is. */
+  heard: (track: string) => boolean;
+  readonly id: string;
+  readonly label: string;
+  /** Moves the tracks, in their order, to a place from 1, or to the place of a track named. */
+  move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Mutes the tracks, or unmutes them when every one is muted. */
+  mute: (which?: Which, on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
+  /** Deletes the tracks and their clips, in one step: one track at least stays. */
+  remove: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
+  rename: (
+    track: unknown,
+    name: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The tracks selected: those of the clips selected, else the ones the time selection runs through. */
+  selected: () => readonly string[];
+  /** Puts a list back, as a history does. */
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Solos the tracks, or unsolos them when every one is soloed; alone, unless `add` or not `exclusive`. */
+  solo: (
+    which?: Which,
+    on?: boolean,
+    add?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** A track, by its id or its name. */
+  trackOf: (asked: unknown) => Track | undefined;
+}
+
+const refuse = (error: string) => ({ error, ok: false as const });
+
+/** A number a copy's name ends with: "Drums 2". */
+const TRAILING_NUMBER = / \d+$/;
+
+/** The switches, each a flag of a track that a press turns on and off. */
+type Flag = "armed" | "folded" | "muted" | "soloed";
+
+/**
+ * The tracks of an arrangement, with no framework and no DOM: their order,
+ * their names, their colours, and whether each is folded, armed, muted or
+ * soloed. The sequence's lanes follow them, so a track renamed, moved, added
+ * or deleted keeps its clips, or takes them with it. A person and an agent
+ * name tracks the same way; each change is one step of undo.
+ */
+export function createTracks(options: {
+  /** Makes the commits of several models one step: a history's `batch`. */
+  batch?: <T>(run: () => T) => T;
+  confirm?: string;
+  /** Whether a press on solo or arm keeps its track alone, `add` keeping the others. @default true */
+  exclusive?: boolean;
+  id?: string;
+  /** What each track starts with beside its lane: its colour, its switches. */
+  initial?: readonly (Partial<Track> & { id: string })[];
+  label?: string;
+  /** What a call naming no track acts on, and what a new track is selected by. */
+  selection?: Pick<Selection, "get" | "place">;
+  /** The clips: its lanes are the tracks. */
+  sequence: Sequence;
+}): Tracks {
+  const { selection, sequence } = options;
+  const exclusive = options.exclusive ?? true;
+  const batch = options.batch ?? (<T>(run: () => T) => run());
+  const listeners = new Set<(change: ModelChange) => void>();
+  let tracks: readonly Track[] = sequence.lanes().map((lane) => ({
+    ...options.initial?.find((each) => each.id === lane.id),
+    id: lane.id,
+    name: lane.label,
+  }));
+  let made = 0;
+
+  const toldAs = (origin: ChangeOrigin, reason: string) => ({
+    reason: origin.reason ?? reason,
+    source: origin.source ?? ("programmatic" as Source),
+  });
+
+  const lanesOf = (list: readonly Track[]) =>
+    list.map((track) => `${track.id}\u0000${track.name}`).join("\u0001");
+
+  const replace = (
+    next: readonly Track[],
+    told: { reason: string; source: Source }
+  ) => {
+    const previous = tracks;
+    tracks = next;
+    // The clips' lanes first, so what hears the tracks finds their clips there.
+    if (lanesOf(previous) !== lanesOf(next)) {
+      sequence.setLanes(
+        next.map((track) => ({ id: track.id, label: track.name })),
+        told
+      );
+    }
+    const change = { ...told, previous, value: tracks };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+      listener({ ...change, type: "commit" });
+    }
+  };
+
+  const trackOf: Tracks["trackOf"] = (asked) => {
+    const byId = tracks.find((track) => track.id === asked);
+    if (byId || typeof asked !== "string") {
+      return byId;
+    }
+    const wanted = asked.trim().toLowerCase();
+    return tracks.find((track) => track.name.toLowerCase() === wanted);
+  };
+  const noTrack = (asked: unknown) =>
+    refuse(
+      `No track is ${JSON.stringify(asked)}. There are ${tracks.map((track) => track.name).join(", ")}.`
+    );
+
+  const selected: Tracks["selected"] = () => {
+    const chosen = new Set(sequence.selection());
+    const ofClips = new Set(
+      sequence
+        .get()
+        .filter((item) => chosen.has(item.id))
+        .map((item) => item.lane)
+    );
+    const from =
+      ofClips.size > 0 ? ofClips : new Set(selection?.get().tracks ?? []);
+    return tracks
+      .filter((track) => from.has(track.id))
+      .map((track) => track.id);
+  };
+
+  /** The ids of the tracks asked for, in their order, or why not. */
+  const which = (asked: Which): { error: string } | { ids: string[] } => {
+    if (asked === undefined || asked === null) {
+      const ids = selected();
+      return ids.length > 0
+        ? { ids: [...ids] }
+        : { error: "No track is selected: name one." };
+    }
+    const wanted = new Set<string>();
+    for (const each of [asked].flat()) {
+      const track = trackOf(each);
+      if (!track) {
+        return noTrack(each);
+      }
+      wanted.add(track.id);
+    }
+    return {
+      ids: tracks
+        .filter((track) => wanted.has(track.id))
+        .map((track) => track.id),
+    };
+  };
+
+  const namesOf = (ids: readonly string[]) =>
+    ids.map((id) => trackOf(id)?.name ?? id);
+
+  const nameTaken = (name: string, but?: string, among = tracks) =>
+    among.some(
+      (track) =>
+        track.id !== but && track.name.toLowerCase() === name.toLowerCase()
+    );
+  /** The first `base N`, from `from`, that no track of `among` has. */
+  const freeName = (base: string, from: number, among = tracks) => {
+    let n = from;
+    while (nameTaken(`${base} ${n}`, undefined, among)) {
+      n += 1;
+    }
+    return `${base} ${n}`;
+  };
+  const freeId = () => {
+    let id: string;
+    do {
+      made += 1;
+      id = `track-${made}`;
+    } while (tracks.some((track) => track.id === id));
+    return id;
+  };
+
+  /** Sets a flag on the tracks: on, or off when every one has it; `alone` turns it off on the others when it goes on. */
+  const flag = (
+    name: Flag,
+    asked: Which,
+    on: boolean | undefined,
+    alone: boolean,
+    origin: ChangeOrigin
+  ): ModelCallResult => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const ids = new Set(found.ids);
+    const now =
+      on ?? !tracks.filter((track) => ids.has(track.id)).every((t) => t[name]);
+    const next = tracks.map((track) => {
+      if (ids.has(track.id)) {
+        return { ...track, [name]: now };
+      }
+      return alone && now && track[name] ? { ...track, [name]: false } : track;
+    });
+    if (next.some((track, index) => track[name] !== tracks[index]?.[name])) {
+      replace(next, toldAs(origin, name));
+    }
+    return {
+      [name]: now,
+      ok: true,
+      tracks: namesOf(found.ids),
+    };
+  };
+
+  const rename: Tracks["rename"] = (asked, name, origin = {}) => {
+    const track = trackOf(asked);
+    if (!track) {
+      return noTrack(asked);
+    }
+    if (typeof name !== "string" || !name.trim()) {
+      return refuse(`A track's name is text. ${JSON.stringify(name)} is not.`);
+    }
+    const wanted = name.trim();
+    if (nameTaken(wanted, track.id)) {
+      return refuse(
+        `Another track is named ${wanted}: a name is a track's own.`
+      );
+    }
+    if (wanted !== track.name) {
+      replace(
+        tracks.map((each) =>
+          each.id === track.id ? { ...each, name: wanted } : each
+        ),
+        toldAs(origin, "rename")
+      );
+    }
+    return { ok: true, track: wanted };
+  };
+
+  const color: Tracks["color"] = (wanted, asked, origin = {}) => {
+    if (!(wanted === "none" || CLIP_COLORS.includes(wanted as ClipColor))) {
+      return refuse(
+        `A track's colour is one of ${CLIP_COLORS.join(", ")} or none. ${JSON.stringify(wanted)} is not.`
+      );
+    }
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const next = tracks.map((track) => {
+      if (!found.ids.includes(track.id)) {
+        return track;
+      }
+      const { color: _, ...rest } = track;
+      return wanted === "none" ? rest : { ...rest, color: wanted as ClipColor };
+    });
+    replace(next, toldAs(origin, "color"));
+    return { color: wanted, ok: true, tracks: namesOf(found.ids) };
+  };
+
+  const add: Tracks["add"] = (name, after, origin = {}) => {
+    if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+      return refuse(`A track's name is text. ${JSON.stringify(name)} is not.`);
+    }
+    const wanted =
+      typeof name === "string"
+        ? name.trim()
+        : freeName("Track", tracks.length + 1);
+    if (nameTaken(wanted)) {
+      return refuse(
+        `Another track is named ${wanted}: a name is a track's own.`
+      );
+    }
+    // After the track named, else after the tracks selected, else at the end.
+    const found = after === undefined ? { ids: [...selected()] } : which(after);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const last = found.ids.at(-1);
+    const index =
+      last === undefined
+        ? tracks.length
+        : tracks.findIndex((each) => each.id === last) + 1;
+    const fresh: Track = { id: freeId(), name: wanted };
+    replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
+    selection?.place(selection.get().marker, fresh.id, toldAs(origin, "add"));
+    return { ok: true, place: index + 1, track: wanted };
+  };
+
+  const duplicate: Tracks["duplicate"] = (asked, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const told = toldAs(origin, "duplicate");
+    return batch(() => {
+      const before = tracks;
+      const copyOf = new Map<string, string>();
+      let next = tracks;
+      for (const id of found.ids) {
+        const track = next.find((each) => each.id === id) as Track;
+        const copy: Track = {
+          ...track,
+          armed: false,
+          id: freeId(),
+          // Among the copies made already, so two get two names.
+          name: freeName(track.name.replace(TRAILING_NUMBER, ""), 2, next),
+          soloed: false,
+        };
+        next = next.toSpliced(next.indexOf(track) + 1, 0, copy);
+        copyOf.set(id, copy.id);
+      }
+      replace(next, told);
+      const edits: Edit[] = sequence.get().flatMap((item) => {
+        const lane = copyOf.get(item.lane);
+        if (lane === undefined) {
+          return [];
+        }
+        const { id: _, ...rest } = item;
+        return [{ item: { ...rest, lane }, type: "add" as const }];
+      });
+      if (edits.length > 0) {
+        const done = sequence.edit(edits, told);
+        if (!done.ok) {
+          replace(before, { reason: "cancel", source: told.source });
+          return done;
+        }
+      }
+      return { ok: true, tracks: namesOf([...copyOf.values()]) };
+    });
+  };
+
+  const remove: Tracks["remove"] = (asked, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    if (found.ids.length >= tracks.length) {
+      return refuse("An arrangement keeps one track at least.");
+    }
+    const told = toldAs(origin, "remove");
+    const removed = namesOf(found.ids);
+    return batch(() => {
+      const edits: Edit[] = sequence
+        .get()
+        .filter((item) => found.ids.includes(item.lane))
+        .map((item) => ({ id: item.id, type: "remove" as const }));
+      if (edits.length > 0) {
+        const done = sequence.edit(edits, told);
+        if (!done.ok) {
+          return done;
+        }
+      }
+      replace(
+        tracks.filter((track) => !found.ids.includes(track.id)),
+        told
+      );
+      return { ok: true, removed };
+    });
+  };
+
+  const move: Tracks["move"] = (asked, to, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const target = typeof to === "number" ? undefined : trackOf(to);
+    if (
+      !(target || (typeof to === "number" && Number.isInteger(to) && to >= 1))
+    ) {
+      return refuse(
+        `A track goes to a place from 1 to ${tracks.length}, or to a track's, not ${JSON.stringify(to)}.`
+      );
+    }
+    const place = target
+      ? tracks.indexOf(target)
+      : Math.min((to as number) - 1, tracks.length - found.ids.length);
+    const moving = tracks.filter((track) => found.ids.includes(track.id));
+    const rest = tracks.filter((track) => !found.ids.includes(track.id));
+    const next = rest.toSpliced(Math.min(place, rest.length), 0, ...moving);
+    if (next.some((track, index) => track !== tracks[index])) {
+      replace(next, toldAs(origin, "move"));
+    }
+    return {
+      ok: true,
+      order: next.map((track) => track.name),
+    };
+  };
+
+  const set: Tracks["set"] = (value, origin = {}) => {
+    if (!Array.isArray(value)) {
+      return refuse("A list of tracks is an array.");
+    }
+    const next = value.filter(
+      (each): each is Track =>
+        typeof each?.id === "string" && typeof each.name === "string"
+    );
+    replace(next, toldAs(origin, "set"));
+    return { ok: true };
+  };
+
+  const heard: Tracks["heard"] = (id) => {
+    const track = tracks.find((each) => each.id === id);
+    if (!track || track.muted) {
+      return false;
+    }
+    return track.soloed === true || !tracks.some((each) => each.soloed);
+  };
+
+  const fold: Tracks["fold"] = (asked, folded, origin = {}) =>
+    flag("folded", asked, folded, false, origin);
+  const mute: Tracks["mute"] = (asked, on, origin = {}) =>
+    flag("muted", asked, on, false, origin);
+  const solo: Tracks["solo"] = (asked, on, also = false, origin = {}) =>
+    flag("soloed", asked, on, exclusive && !also, origin);
+  const arm: Tracks["arm"] = (asked, on, also = false, origin = {}) =>
+    flag("armed", asked, on, exclusive && !also, origin);
+
+  const all = () => tracks.map((track) => track.id);
+
+  return {
+    add,
+    agent: {
+      actions: [
+        "add",
+        "duplicate",
+        "remove",
+        "rename",
+        "move",
+        "color",
+        "fold",
+        "unfold",
+        "mute",
+        "solo",
+        "arm",
+      ],
+      call: (action, args, origin) => {
+        switch (action) {
+          case "add":
+            return add(args[0], args[1], origin);
+          case "duplicate":
+            return duplicate(args[0], origin);
+          case "remove":
+            return remove(args[0], origin);
+          case "rename":
+            return rename(args[0], args[1], origin);
+          case "move":
+            return move(args[0], args[1], origin);
+          case "color":
+            return color(args[0], args[1], origin);
+          case "fold":
+            return fold(args[0] ?? all(), true, origin);
+          case "unfold":
+            return fold(args[0] ?? all(), false, origin);
+          case "mute":
+            return mute(args[0], args[1] as boolean | undefined, origin);
+          case "solo":
+            return solo(
+              args[0],
+              args[1] as boolean | undefined,
+              args[2] === true,
+              origin
+            );
+          default:
+            return arm(
+              args[0],
+              args[1] as boolean | undefined,
+              args[2] === true,
+              origin
+            );
+        }
+      },
+      component: "tracks",
+      read: () => ({
+        colors: [...CLIP_COLORS, "none"],
+        tracks: tracks.map((track) => ({
+          armed: track.armed === true,
+          color: track.color ?? "none",
+          folded: track.folded === true,
+          heard: heard(track.id),
+          muted: track.muted === true,
+          name: track.name,
+          soloed: track.soloed === true,
+        })),
+      }),
+    },
+    arm,
+    color,
+    confirm: options.confirm,
+    duplicate,
+    fold,
+    get: () => tracks,
+    heard,
+    id: options.id ?? "tracks",
+    label: options.label ?? "Tracks",
+    move,
+    mute,
+    remove,
+    rename,
+    selected,
+    set,
+    solo,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    trackOf,
+  };
+}

@@ -105,10 +105,11 @@ export function createSelection(options: {
   const { places, sequence, transport } = options;
   const { nameOf, parse } = places;
   const { length } = sequence;
-  const lanes = sequence.spec.lanes ?? [];
+  /** The tracks now: a model of tracks adds, moves and takes them away. */
+  const lanes = () => sequence.lanes();
   const listeners = new Set<(change: ModelChange) => void>();
 
-  const first: Place = { at: 0, track: lanes[0]?.id ?? "" };
+  const first: Place = { at: 0, track: lanes()[0]?.id ?? "" };
   let value: Selected = {
     anchor: first,
     head: first,
@@ -127,16 +128,18 @@ export function createSelection(options: {
   let clips = sequence.selection().join("|");
 
   const labelOf = (track: string) =>
-    lanes.find((lane) => lane.id === track)?.label ?? track;
+    lanes().find((lane) => lane.id === track)?.label ?? track;
   const trackOf = (asked: unknown) =>
-    lanes.find(
+    lanes().find(
       (lane) =>
         lane.id === asked ||
         lane.label.toLowerCase() === String(asked).trim().toLowerCase()
     )?.id;
   const noTrack = (asked: unknown) =>
     refuse(
-      `No track is ${JSON.stringify(asked)}. There are ${lanes.map((lane) => lane.label).join(", ")}.`
+      `No track is ${JSON.stringify(asked)}. There are ${lanes()
+        .map((lane) => lane.label)
+        .join(", ")}.`
     );
 
   const beatOf = (asked: unknown) => {
@@ -149,7 +152,7 @@ export function createSelection(options: {
     );
 
   const between = (from: string, to: string) => {
-    const ids = lanes.map((lane) => lane.id);
+    const ids = lanes().map((lane) => lane.id);
     const [a, b] = [ids.indexOf(from), ids.indexOf(to)];
     return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
   };
@@ -250,7 +253,9 @@ export function createSelection(options: {
       }
       wanted.add(track);
     }
-    return lanes.map((lane) => lane.id).filter((track) => wanted.has(track));
+    return lanes()
+      .map((lane) => lane.id)
+      .filter((track) => wanted.has(track));
   };
 
   const select: Selection["select"] = (from, to, asked, origin = {}) => {
@@ -325,7 +330,10 @@ export function createSelection(options: {
     if (!value.range && sequence.selection().length === 0) {
       return refuse("Nothing is selected.");
     }
-    const at = { at: value.marker, track: value.tracks[0] ?? first.track };
+    const at = {
+      at: value.marker,
+      track: value.tracks[0] ?? lanes()[0]?.id ?? first.track,
+    };
     return stretch(at, at, origin, "clear");
   };
 
@@ -347,8 +355,37 @@ export function createSelection(options: {
       : place(to, undefined, origin);
   };
 
+  /** The tracks when last heard, to find where one taken away was. */
+  let known = lanes().map((lane) => lane.id);
+  /** Tracks taken away or moved: the selection keeps the ones still there, in their new order, else goes to the one in the place of the first. */
+  const keepTracks = (change: ModelChange) => {
+    const ids = lanes().map((lane) => lane.id);
+    const before = known;
+    known = ids;
+    const kept = ids.filter((track) => value.tracks.includes(track));
+    if (kept.join("|") === value.tracks.join("|")) {
+      return;
+    }
+    const was = before.indexOf(value.tracks[0] ?? "");
+    const near = ids[Math.min(Math.max(was, 0), ids.length - 1)] ?? "";
+    const tracks = kept.length > 0 ? kept : [near];
+    const onto = (end: Place, at: string | undefined): Place =>
+      ids.includes(end.track) ? end : { ...end, track: at ?? "" };
+    put(
+      {
+        ...value,
+        anchor: onto(value.anchor, tracks[0]),
+        head: onto(value.head, tracks.at(-1)),
+        tracks,
+      },
+      change,
+      "tracks"
+    );
+  };
+
   // Clips selected, by whoever: the time selection goes, and the marker to the first of them.
   sequence.subscribe((change) => {
+    keepTracks(change);
     const now = sequence.selection();
     if (now.join("|") === clips) {
       return;

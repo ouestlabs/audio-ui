@@ -441,7 +441,7 @@ export function createClips(options: {
     const time = timeAsked(asked);
     const from = time?.[0] ?? Math.min(...clips.found.map((each) => each.from));
     const to = time?.[1] ?? Math.max(...clips.found.map((each) => each.to));
-    const lanes = (sequence.spec.lanes ?? []).map((lane) => lane.id);
+    const lanes = sequence.lanes().map((lane) => lane.id);
     const used = clips.found.map(({ item }) => lanes.indexOf(item.lane));
     return {
       copy: {
@@ -510,7 +510,7 @@ export function createClips(options: {
     const end = sequence.length();
     const trackOf = tracksFor(
       held,
-      (sequence.spec.lanes ?? []).map((lane) => lane.id),
+      sequence.lanes().map((lane) => lane.id),
       selection.get().tracks[0]
     );
     const copies = held.clips.flatMap((item) => {

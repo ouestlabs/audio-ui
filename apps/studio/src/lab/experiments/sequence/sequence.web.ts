@@ -8,7 +8,7 @@ export function mountSequenceElements(into: Element, sequence: Sequence) {
   sequencer.setAttribute("aria-label", sequence.label);
   sequencer.setAttribute(
     "row-labels",
-    JSON.stringify((sequence.spec.lanes ?? []).map((lane) => lane.label))
+    JSON.stringify(sequence.lanes().map((lane) => lane.label))
   );
   const frame = document.createElement("div");
   frame.className = "w-96";
