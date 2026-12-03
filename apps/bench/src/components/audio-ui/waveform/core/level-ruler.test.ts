@@ -309,3 +309,103 @@ describe("an agent and the levels", () => {
     }
   });
 });
+
+describe("the frequency axis of a spectrogram", () => {
+  /** A second of sound at 44.1 kHz shown as a spectrogram, that records where its frequencies go. */
+  const spectrum = (options: Record<string, unknown> = {}) => {
+    const moves: { frequencies: readonly [number, number]; reason: string }[] =
+      [];
+    const made = make({
+      channels: [new Float32Array(44_100), new Float32Array(44_100)],
+      cues: [],
+      duration: 1,
+      onFrequenciesChange: (
+        frequencies: readonly [number, number],
+        { reason }: { reason: string }
+      ) => {
+        moves.push({ frequencies, reason });
+      },
+      view: "spectrogram",
+      ...options,
+    });
+    return { ...made, moves };
+  };
+
+  it("marks hertz, and the gestures of the levels move the frequencies in their place", () => {
+    const { changes, labels, moves, rows, unmount, view } = spectrum();
+    try {
+      expect(labels()).toContain("1k");
+      expect(labels().at(-1)).toBe("20");
+      wheel(rows[0], { clientY: 50, ctrlKey: true, deltaY: -40 });
+      const [low, high] = view.state.frequencies;
+      expect(high - low).toBeLessThan(1);
+      expect((low + high) / 2).toBeCloseTo(0.5);
+      expect(moves.at(-1)?.reason).toBe("wheel");
+      expect(changes).toHaveLength(0);
+      expect(view.state.levels).toStrictEqual([-1, 1]);
+      view.api.wheel(new WheelEvent("wheel", { deltaY: 10_000 }));
+      expect(view.state.frequencies[0]).toBe(0);
+      rows[0]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      expect(view.state.frequencies).toStrictEqual([0, 1]);
+      wheel(rows[0], { ctrlKey: true, deltaY: 40 });
+      expect(view.state.frequencies).toStrictEqual([0, 1]);
+    } finally {
+      unmount();
+    }
+  });
+
+  it("is moved from the keyboard, and says what it shows in hertz", () => {
+    const { unmount, view } = spectrum({ defaultFrequencies: [0.25, 0.75] });
+    try {
+      const input = document.querySelector('[data-slot$="level-input"]');
+      const key = (name: string) =>
+        input?.dispatchEvent(
+          new KeyboardEvent("keydown", { bubbles: true, key: name })
+        );
+      expect(input?.getAttribute("aria-valuetext")).toBe("115 to 3.83k Hz");
+      expect(input?.getAttribute("min")).toBe("0.25");
+      key("ArrowUp");
+      expect(view.state.frequencies[1]).toBeCloseTo(0.8);
+      key("Home");
+      expect(view.state.frequencies).toStrictEqual([0, 0.5]);
+      key("End");
+      expect(view.state.frequencies).toStrictEqual([0.5, 1]);
+      key("0");
+      expect(view.state.frequencies).toStrictEqual([0, 1]);
+    } finally {
+      unmount();
+    }
+  });
+
+  it("is read, set and spaced by an agent, which can change the view", async () => {
+    const { labels, unmount } = make({
+      channels: [new Float32Array(44_100)],
+      cues: [],
+      duration: 1,
+    });
+    const agent = createAgent();
+    const entry = () =>
+      agent.snapshot().find((found) => found.label === "Take") as
+        | Record<string, unknown>
+        | undefined;
+    const act = (action: string, ...args: unknown[]) =>
+      agent.act({ steps: [{ action, args, ref: "Take" }] });
+    try {
+      expect(entry()?.view).toBe("wave");
+      expect((await act("setFrequencies", [0, 0.5])).ok).toBe(false);
+      expect((await act("setView", "spectrogram")).ok).toBe(true);
+      expect(entry()?.view).toBe("spectrogram");
+      expect((await act("setFrequencies", [0.5, 1])).ok).toBe(true);
+      expect(entry()?.frequencies).toStrictEqual([0.5, 1]);
+      expect((await act("setFrequencies", [1, 0])).ok).toBe(false);
+      expect(entry()?.frequencyScale).toBe("log");
+      expect((await act("setFrequencyScale", "lin")).ok).toBe(true);
+      expect(entry()?.frequencyScale).toBe("lin");
+      expect(labels()).toContain("20k");
+      expect((await act("setFrequencyScale", "bark")).ok).toBe(false);
+      expect((await act("setView", "bars")).ok).toBe(false);
+    } finally {
+      unmount();
+    }
+  });
+});

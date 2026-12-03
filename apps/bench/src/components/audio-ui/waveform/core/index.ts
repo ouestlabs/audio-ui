@@ -60,7 +60,19 @@ import {
   type WaveformLengthMode,
   type WaveformMoveWay,
 } from "./edits";
-import { frequencyMarks, type WaveformFrequencyScale } from "./frequencies";
+import {
+  describeFrequencies,
+  FREQUENCY_SCALES,
+  FULL_FREQUENCIES,
+  frequenciesAround,
+  frequenciesIn,
+  frequencyMarks,
+  frequencyViewport,
+  MOST_FREQUENCY_ZOOM,
+  shownFrequencies,
+  type WaveformFrequencies,
+  type WaveformFrequencyScale,
+} from "./frequencies";
 import {
   gainAt,
   LINE_LEAST,
@@ -326,7 +338,10 @@ export type {
   WaveformLengthMode,
   WaveformMoveWay,
 } from "./edits";
-export type { WaveformFrequencyScale } from "./frequencies";
+export type {
+  WaveformFrequencies,
+  WaveformFrequencyScale,
+} from "./frequencies";
 export type { WaveformGainPoint } from "./gain-line";
 export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type { WaveformChannels } from "./paint-gl";
@@ -392,6 +407,10 @@ export interface WaveformPrimitiveOptions {
   cues?: readonly number[];
   /** The curve of the fades at first, when the waveform holds it. @default "linear" */
   defaultFadeCurve?: WaveformFadeCurve;
+  /** The part of the frequency axis shown at first, when the waveform holds it. */
+  defaultFrequencies?: WaveformFrequencies;
+  /** How a spectrogram spaces its frequencies at first, when the waveform holds it. @default "log" */
+  defaultFrequencyScale?: WaveformFrequencyScale;
   /** How a range's length changes at first, when the waveform holds it. @default "stretch" */
   defaultLengthMode?: WaveformLengthMode;
   /** The levels shown at first, when the waveform holds them. */
@@ -405,6 +424,8 @@ export interface WaveformPrimitiveOptions {
   /** The track edited at first, when the waveform holds it. Defaults to the first. */
   defaultTrack?: string;
   defaultValue?: number;
+  /** What the rows show at first, when the waveform holds it. @default "wave" */
+  defaultView?: WaveformViewKind;
   disabled?: boolean;
   /** Length of the audio, in the unit `value` is in. @default 1 */
   duration?: number;
@@ -412,7 +433,9 @@ export interface WaveformPrimitiveOptions {
   editable?: boolean;
   /** The curve of the fades made from the selection's corners. */
   fadeCurve?: WaveformFadeCurve;
-  /** How a spectrogram spaces its frequencies: by octave, mel, auditory filter or hertz. @default "log" */
+  /** The part of a spectrogram's frequency axis shown, `[low, high]` as shares of it: 0 is its floor, 1 half the sample rate. @default [0, 1] */
+  frequencies?: WaveformFrequencies;
+  /** How a spectrogram spaces its frequencies: by octave from 20 Hz, mel, auditory filter or hertz. */
   frequencyScale?: WaveformFrequencyScale;
   /** The gain line the samples were made with, as `[time, decibels]` points in order: with `editable` it is drawn over the sound, and `onEdit` says its new points. An empty one is there to begin; left out, there is none. */
   gainLine?: readonly WaveformGainPoint[];
@@ -433,6 +456,16 @@ export interface WaveformPrimitiveOptions {
   /** Another curve for the fades, by a click on a corner. */
   onFadeCurveChange?: (
     curve: WaveformFadeCurve,
+    details: ChangeDetails
+  ) => void;
+  /** The frequencies shown moved: by the wheel, a drag, a pinch or a key on their axis. */
+  onFrequenciesChange?: (
+    frequencies: WaveformFrequencies,
+    details: ChangeDetails
+  ) => void;
+  /** Another spacing of the frequencies, asked by an agent. */
+  onFrequencyScaleChange?: (
+    scale: WaveformFrequencyScale,
     details: ChangeDetails
   ) => void;
   /** Another way of changing a range's length, by an Alt-click at its end. */
@@ -470,6 +503,8 @@ export interface WaveformPrimitiveOptions {
   onTrackChange?: (name: string, details: ChangeDetails) => void;
   onValueChange?: (value: number, details: ChangeDetails) => void;
   onValueCommit?: (value: number, details: CommitDetails) => void;
+  /** The rows show the other thing, asked by an agent. */
+  onViewChange?: (view: WaveformViewKind, details: ChangeDetails) => void;
   /** The silences the engine found: what a triple-click stops at. */
   pauses?: readonly Stretch[];
   /** The stretch of the audio shown, `[start, end]` in `duration` units. */
@@ -489,9 +524,9 @@ export interface WaveformPrimitiveOptions {
   /** Sounds side by side in time, a row each under its name, in place of `channels`. */
   tracks?: readonly WaveformTrack[];
   value?: number;
-  /** What the rows show: the sound's shape, or its frequencies over time. @default "wave" */
+  /** What the rows show: the sound's shape, or its frequencies over time. */
   view?: WaveformViewKind;
-  /** Whether the person can zoom and scroll through time, and through the levels on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
+  /** Whether the person can zoom and scroll through time, and through the levels or the frequencies on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
   zoomable?: boolean;
 }
 
@@ -562,7 +597,7 @@ export interface WaveformState {
   editing: WaveformEditHandle | "cue" | "gain-line" | "length" | null;
   fadeCurve: WaveformFadeCurve;
   /** The shares of the frequency axis a spectrogram shows, `[low, high]`, 0 at its floor and 1 at half the sample rate. */
-  frequencies: readonly [number, number];
+  frequencies: WaveformFrequencies;
   /** How a spectrogram spaces its frequencies. */
   frequencyScale: WaveformFrequencyScale;
   /** The gain line of the samples; `null` with none. */
@@ -818,6 +853,10 @@ export interface WaveformApi {
     reason?: string,
     event?: Event
   ) => boolean;
+  /** Shows a part of a spectrogram's frequency axis, `[low, high]` as shares of it, 0 at its floor and 1 at half the sample rate. */
+  setFrequencies: (frequencies: WaveformFrequencies) => boolean;
+  /** Spaces a spectrogram's frequencies by octave, mel, auditory filter or hertz. */
+  setFrequencyScale: (scale: WaveformFrequencyScale) => boolean;
   /** Asks the engine for a gain line, as `[time, decibels]` points; none takes it away. */
   setGainLine: (points: readonly WaveformGainPoint[]) => boolean;
   /** Sets how a range's length changes from its end. */
@@ -840,6 +879,8 @@ export interface WaveformApi {
   setTrack: (name: string, reason?: string, event?: Event) => boolean;
   /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
   setValue: (value: number, event?: Event) => void;
+  /** Shows the sound's shape, or its frequencies over time. */
+  setView: (view: WaveformViewKind) => boolean;
   /** Shows the whole audio. */
   showAll: () => boolean;
   /** Shows full scale, each row from -1 to 1. */
@@ -874,6 +915,9 @@ export type DescribeEdit = (
 
 /** What the rows of a waveform show: the sound's shape, or its frequencies over time. */
 export type WaveformViewKind = "spectrogram" | "wave";
+
+/** The views, in the order a setting lists them. */
+export const VIEW_KINDS: readonly WaveformViewKind[] = ["wave", "spectrogram"];
 
 /** Says the cue the keys are on, its time or `null` with none, by its index among `count`. */
 export type DescribeCue = (
@@ -1151,8 +1195,9 @@ const describeCue: DescribeCue = (time, index, count) =>
     : `${formatTime(time, 0.01)}, cue ${index + 1} of ${count}`;
 
 /** Half the sample rate the samples were taken at: the top of a spectrogram's frequencies. */
-function nyquistOf({ channels = [], duration }: WaveformState) {
-  const longest = Math.max(0, ...channels.map(({ length }) => length));
+function nyquistOf({ channels = [], duration, tracks }: WaveformState) {
+  const all = [...channels, ...tracks.flatMap((track) => track.channels)];
+  const longest = Math.max(0, ...all.map(({ length }) => length));
   return duration > 0 && longest ? longest / duration / 2 : 22_050;
 }
 
@@ -1379,8 +1424,6 @@ function stateOf(options: WaveformPrimitiveOptions) {
     step: options.step ?? duration / 100,
     trackNames: options.tracks?.map(({ name }) => name) ?? [],
     tracks: options.tracks ?? [],
-    frequencyScale: options.frequencyScale ?? "log",
-    view: options.view ?? "wave",
     zoomable: options.zoomable ?? false,
   };
 }
@@ -2187,6 +2230,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setTrack",
       "setLevels",
       "showAllLevels",
+      "setView",
+      "setFrequencyScale",
+      "setFrequencies",
       "setRegion",
     ],
   },
@@ -2263,33 +2309,50 @@ export const waveform: WaveformPrimitive = definePrimitive({
         event
       );
     };
-    // ---- the levels shown
+    // ---- the levels shown, or the frequencies in a spectrogram
 
+    /** Whether the vertical axis is the frequencies. */
+    const spectral = () => state().view === "spectrogram";
+    /** What the vertical axis shows: the levels, or the shares of the frequencies. */
+    const verticalShown = () =>
+      spectral() ? state().frequencies : state().levels;
     const showLevels = (
       next: WaveformLevels,
       reason: string,
       event?: Event
     ) => {
-      const [low, high] = state().levels;
+      const [low, high] = verticalShown();
       if (next[0] === low && next[1] === high) {
         return false;
       }
-      return changeKey("levels", next, detailsOf(reason, event));
+      return spectral()
+        ? changeKey("frequencies", next, detailsOf(reason, event))
+        : changeKey("levels", next, detailsOf(reason, event));
     };
+    /** `span` of the vertical axis around `middle`, kept to what it can show. */
+    const verticalAround = (middle: number, span: number) =>
+      spectral() ? frequenciesAround(middle, span) : levelsAround(middle, span);
     /** The row a gesture on the levels is over, which they are measured on. */
     let levelRow: HTMLElement | null = null;
     const rowHeight = () => levelRow?.getBoundingClientRect().height ?? 0;
     const syncLevels = () =>
-      set({ levelView: levelViewport(state().levels, rowHeight()) });
+      set({
+        levelView: spectral()
+          ? frequencyViewport(state().frequencies, rowHeight())
+          : levelViewport(state().levels, rowHeight()),
+      });
     // The same viewport on the other axis.
     const levelViews = createViewport(context, {
       key: "levelView",
-      maxZoom: () => MOST_LEVEL_ZOOM,
-      message: (zoom) => `Levels ${Math.round(zoom * 100)}%`,
-      minZoom: () => LEAST_LEVEL_ZOOM,
+      maxZoom: () => (spectral() ? MOST_FREQUENCY_ZOOM : MOST_LEVEL_ZOOM),
+      message: (zoom) =>
+        `${spectral() ? "Frequencies" : "Levels"} ${Math.round(zoom * 100)}%`,
+      minZoom: () => (spectral() ? 1 : LEAST_LEVEL_ZOOM),
       set: (next, { event, reason }) => {
         const moved = showLevels(
-          levelsIn(next, rowHeight(), state().levels),
+          spectral()
+            ? frequenciesIn(next, rowHeight(), state().frequencies)
+            : levelsIn(next, rowHeight(), state().levels),
           reason,
           event
         );
@@ -2299,21 +2362,30 @@ export const waveform: WaveformPrimitive = definePrimitive({
       surface: () => levelRow,
     });
     const scrollLevelsTo = (middle: number, reason: string, event?: Event) => {
-      const [low, high] = state().levels;
-      return showLevels(levelsAround(middle, high - low), reason, event);
+      const [low, high] = verticalShown();
+      return showLevels(verticalAround(middle, high - low), reason, event);
     };
     const showAllLevels = (reason = "imperative", event?: Event) => {
       need("zoomable");
-      return showLevels(shownLevels(undefined), reason, event);
+      return showLevels(
+        spectral() ? FULL_FREQUENCIES : shownLevels(undefined),
+        reason,
+        event
+      );
     };
     /** Scrolls the levels by `pixels` of a row `height` px high. */
     const scrollLevels = (pixels: number, height: number, event: Event) => {
-      const [low, high] = state().levels;
+      const [low, high] = verticalShown();
       return scrollLevelsTo(
         (low + high) / 2 - (pixels / Math.max(height, 1)) * (high - low),
         "wheel",
         event
       );
+    };
+    /** Whether the vertical axis shows less than all of it, so there is more above and below. */
+    const verticalZoomed = () => {
+      const [low, high] = verticalShown();
+      return high - low < (spectral() ? 1 : FULL_SPAN);
     };
     const scrolls = createGestures<null>(context);
     const sums = createGestures<null>(context);
@@ -4925,7 +4997,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (inert() || !state().zoomable) {
           return false;
         }
-        const [low, high] = state().levels;
+        const [low, high] = verticalShown();
         const span = high - low;
         const middle = (low + high) / 2;
         const target = {
@@ -4934,7 +5006,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           ArrowRight: middle + span / 10,
           ArrowUp: middle + span / 10,
           End: 1,
-          Home: -1,
+          Home: spectral() ? 0 : -1,
           PageDown: middle - span,
           PageUp: middle + span,
         }[event.key];
@@ -4992,9 +5064,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return true;
         }
         const across = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-        const [low, high] = state().levels;
         // With the levels zoomed in there is more above and below, which up and down go to.
-        if (!across && high - low < FULL_SPAN) {
+        if (!across && verticalZoomed()) {
           const [row] = rowsOf(
             state(),
             surfaces()?.getBoundingClientRect().height ?? 0
@@ -5188,6 +5259,51 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return showLevels(shownLevels([low, high]), "imperative");
       },
+      setFrequencies: (frequencies: WaveformFrequencies) => {
+        need("zoomable");
+        const [low, high] = Array.isArray(frequencies) ? frequencies : [];
+        if (
+          !(
+            typeof low === "number" &&
+            typeof high === "number" &&
+            low >= 0 &&
+            high <= 1 &&
+            high > low
+          )
+        ) {
+          throw new Error(
+            "Frequencies are [low, high], shares of the axis from 0 at its floor to 1 at half the sample rate, low under high."
+          );
+        }
+        if (!spectral()) {
+          throw new Error(
+            'The frequencies are a spectrogram\'s: set the view to "spectrogram" first.'
+          );
+        }
+        return showLevels(shownFrequencies([low, high]), "imperative");
+      },
+      setFrequencyScale: (scale: WaveformFrequencyScale) => {
+        if (!FREQUENCY_SCALES.includes(scale)) {
+          throw new Error(
+            `No frequency scale "${scale}". Scales: ${FREQUENCY_SCALES.join(", ")}.`
+          );
+        }
+        return (
+          scale !== state().frequencyScale &&
+          changeKey("frequencyScale", scale, detailsOf("imperative"))
+        );
+      },
+      setView: (view: WaveformViewKind) => {
+        if (!VIEW_KINDS.includes(view)) {
+          throw new Error(
+            `No view "${view}". Views: ${VIEW_KINDS.join(", ")}.`
+          );
+        }
+        return (
+          view !== state().view &&
+          changeKey("view", view, detailsOf("imperative"))
+        );
+      },
       setRange: (range: Stretch) => {
         need("zoomable");
         const { duration } = state();
@@ -5318,7 +5434,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
     track: "string",
     tracks: "value",
     value: "number",
+    defaultFrequencies: "value",
+    defaultFrequencyScale: "string",
+    defaultView: "string",
+    frequencies: "value",
     frequencyScale: "string",
+    onFrequenciesChange: "callback",
+    onFrequencyScaleChange: "callback",
+    onViewChange: "callback",
     view: "string",
     zoomable: "boolean",
   },
@@ -6176,17 +6299,22 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }),
       "level-input": slot<{ getAriaValueText?: DescribeLevels }>({
         attrs: (state: WaveformState, { props }) => {
-          const [low, high] = state.levels;
-          const room = Math.max(0, 1 - (high - low) / 2);
+          const spectrum = state.view === "spectrogram";
+          const [low, high] = spectrum ? state.frequencies : state.levels;
+          const half = (high - low) / 2;
+          const room = Math.max(0, 1 - half);
           return {
             "aria-orientation": "vertical",
-            "aria-valuetext": (props.getAriaValueText ?? describeLevels)(
-              low,
-              high
-            ),
+            "aria-valuetext": spectrum
+              ? describeFrequencies(
+                  state.frequencies,
+                  state.frequencyScale,
+                  nyquistOf(state)
+                )
+              : (props.getAriaValueText ?? describeLevels)(low, high),
             disabled: state.disabled || !state.zoomable ? "" : undefined,
-            max: String(room),
-            min: String(-room),
+            max: String(spectrum ? 1 - half : room),
+            min: String(spectrum ? half : -room),
             step: "any",
             style: css(hiddenInput),
             type: "range",
@@ -6537,7 +6665,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
     edit: null,
     editing: null,
     fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
-    frequencies: [0, 1],
+    frequencies: shownFrequencies(
+      options.frequencies ?? options.defaultFrequencies
+    ),
+    frequencyScale:
+      options.frequencyScale ?? options.defaultFrequencyScale ?? "log",
+    view: options.view ?? options.defaultView ?? "wave",
     lengthMode: options.lengthMode ?? options.defaultLengthMode ?? "stretch",
     gainLine: options.gainLine ?? null,
     cue: null,
@@ -6575,6 +6708,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...(options.lengthMode === undefined
       ? {}
       : { lengthMode: options.lengthMode }),
+    ...(options.frequencies === undefined
+      ? {}
+      : { frequencies: shownFrequencies(options.frequencies) }),
+    ...(options.frequencyScale === undefined
+      ? {}
+      : { frequencyScale: options.frequencyScale }),
+    ...(options.view === undefined ? {} : { view: options.view }),
     ...(options.levels === undefined
       ? {}
       : { levels: shownLevels(options.levels) }),

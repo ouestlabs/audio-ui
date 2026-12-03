@@ -3,6 +3,9 @@
 /** How a spectrogram spaces its rows: by octave from 20 Hz, by mel, by auditory filter (ERB) or by hertz, up to half the sample rate. */
 export type WaveformFrequencyScale = "erb" | "lin" | "log" | "mel";
 
+/** The part of the frequency axis shown, `[low, high]` as shares of it: 0 at its floor, 1 at half the sample rate. */
+export type WaveformFrequencies = readonly [number, number];
+
 /** The scales, in the order a setting lists them. */
 export const FREQUENCY_SCALES: readonly WaveformFrequencyScale[] = [
   "log",
@@ -49,7 +52,7 @@ export function shareOfFrequency(
 
 /** The frequencies shown, `[low, high]` in hertz, from the shares of the axis shown. */
 export const bandOf = (
-  [low, high]: readonly [number, number],
+  [low, high]: WaveformFrequencies,
   scale: WaveformFrequencyScale,
   top: number
 ) =>
@@ -78,7 +81,15 @@ export interface FrequencyMark {
 const MARK_ROOM = 18;
 
 /** The round values marked first, then those between them, in each decade. */
-const ROUNDS = [[1], [5], [2], [3, 4], [1.5, 2.5, 6, 7, 8, 9]];
+const ROUNDS = [
+  [1],
+  [5],
+  [2],
+  [3, 4],
+  [1.5, 2.5, 6, 7, 8, 9],
+  [1.2, 1.4, 1.6, 1.8],
+  [1.1, 1.3, 1.7, 1.9],
+];
 
 /**
  * The frequencies to mark on a row `height` px high showing `shown` of the
@@ -86,7 +97,7 @@ const ROUNDS = [[1], [5], [2], [3, 4], [1.5, 2.5, 6, 7, 8, 9]];
  * than a few pixels to another.
  */
 export function frequencyMarks(
-  shown: readonly [number, number],
+  shown: WaveformFrequencies,
   scale: WaveformFrequencyScale,
   top: number,
   height: number
@@ -97,7 +108,8 @@ export function frequencyMarks(
   }
   const depthOf = (hz: number) =>
     (high - shareOfFrequency(scale, hz, top)) / (high - low);
-  const floor = AXES[scale].low;
+  // An axis from 0 Hz marks nothing under 10 Hz: 1 Hz would sit on its floor.
+  const floor = Math.max(AXES[scale].low, 10);
   const taken: number[] = [];
   for (const tier of ROUNDS) {
     for (let decade = 1; decade <= top; decade *= 10) {
@@ -116,4 +128,66 @@ export function frequencyMarks(
   return taken
     .sort((a, b) => b - a)
     .map((hz) => ({ depth: depthOf(hz), hz, label: formatFrequency(hz) }));
+}
+
+/** The whole frequency axis, as shares of it. */
+export const FULL_FREQUENCIES: WaveformFrequencies = [0, 1];
+
+/** The least of the axis a spectrogram shows: zoomed 64 times. */
+const LEAST_FREQUENCY_SPAN = 1 / 64;
+
+/** How far the frequency axis zooms in. */
+export const MOST_FREQUENCY_ZOOM = 1 / LEAST_FREQUENCY_SPAN;
+
+/** The shares shown around `middle`, `span` of the axis, kept inside it. */
+export function frequenciesAround(
+  middle: number,
+  span: number
+): WaveformFrequencies {
+  const length = Math.min(Math.max(span, LEAST_FREQUENCY_SPAN), 1);
+  const low = Math.min(Math.max(middle - length / 2, 0), 1 - length);
+  return [low, low + length];
+}
+
+/** The shares an app asks for, as they can be shown; the whole axis when it asks for nothing usable. */
+export function shownFrequencies(
+  shares: WaveformFrequencies | undefined
+): WaveformFrequencies {
+  const [low, high] = shares ?? FULL_FREQUENCIES;
+  return Number.isFinite(low) && Number.isFinite(high) && high > low
+    ? frequenciesAround((low + high) / 2, high - low)
+    : FULL_FREQUENCIES;
+}
+
+/** The shares as ui-sdk's viewport holds them, over a row `height` px high where zoom 1 is the whole axis. */
+export function frequencyViewport(
+  [low, high]: WaveformFrequencies,
+  height: number
+) {
+  const zoom = 1 / (high - low);
+  return { x: 0, y: (high - 1) * height * zoom, zoom };
+}
+
+/** The shares a viewport shows. */
+export function frequenciesIn(
+  { y, zoom }: { y: number; zoom: number },
+  height: number,
+  before: WaveformFrequencies
+): WaveformFrequencies {
+  if (!(height > 0 && zoom > 0)) {
+    return before;
+  }
+  const span = 1 / zoom;
+  const high = 1 + y / (height * zoom);
+  return frequenciesAround(high - span / 2, span);
+}
+
+/** The frequencies shown, in words: `20 to 22.1k Hz`. */
+export function describeFrequencies(
+  shares: WaveformFrequencies,
+  scale: WaveformFrequencyScale,
+  top: number
+) {
+  const [low, high] = bandOf(shares, scale, top);
+  return `${formatFrequency(low)} to ${formatFrequency(high)} Hz`;
 }

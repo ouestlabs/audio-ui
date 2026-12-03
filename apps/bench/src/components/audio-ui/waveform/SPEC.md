@@ -131,13 +131,16 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
   - `frequencyScale` spaces its rows: `log` from 20 Hz (the default), `mel`, `erb` or `lin`, up to half the sample rate (`core/frequencies.ts`). `frequencies` is the part of that axis shown, `[low, high]` from 0 to 1.
   - The level ruler marks it in hertz, the roundest values first (`10k`, `1k`, `100`, `20`), finer ones where there is room; each mark has `data-frequency`.
   - The ramps and the gain line belong to the wave and are not drawn over it.
-  - The bench's `spectrogram` setting shows it.
+  - `view` (`defaultView`, `onViewChange`) and `frequencyScale` (`defaultFrequencyScale`, `onFrequencyScaleChange`) are held by the app or the waveform.
+- The frequency axis zoomed and scrolled (done), with `zoomable`: in a spectrogram the level ruler's gestures move `frequencies` (`defaultFrequencies`, `onFrequenciesChange`) in place of the levels.
+  - Ctrl or Cmd and the wheel, or a pinch, zooms under the pointer, down to a 64th of the axis; the wheel or a drag scrolls; a double-click shows all of it. Focused, the arrows, Page Up and Page Down scroll, Home and End go to the floor and the top, `+` `-` `0` zoom. Over the sound, up and down scrolls the frequencies while they are zoomed in.
+  - The marks follow, finer as it zooms (`1.1k`, `1.2k`...), none under 10 Hz. The ruler's input says what is shown in hertz: `20 to 22k Hz`.
+  - An agent has `setView(view)`, `setFrequencyScale(scale)` and `setFrequencies([low, high])`, refused outside a spectrogram, and `showAllLevels()` shows the whole axis there; it reads `view`, `frequencyScale` and `frequencies`.
+  - The bench has settings with choices: `view` (Wave, Spectrogram) and `frequency scale` (Log, Mel, ERB, Hz), in the link as `view.spectrogram`; an agent's change of them moves the settings too.
 - Next, in order:
-  - The frequency axis zoomed and scrolled, as the levels are, with `frequencies`.
   - The pointer reading hertz and decibels in the aim, from the cell under it.
   - Rectangle selections, a time range and a band, drawn with `mod`, more with Alt; edits of a band.
   - Guides on the axis.
-  - An agent's `setView`, `setFrequencies` and `setFrequencyScale`.
 
 ### 7. Looks
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.

@@ -17,6 +17,8 @@ import { WidthRow } from "@/lab/elements/inspector/settings/width-row";
 import { PaneHeader } from "@/lab/elements/inspector/shared/pane-header";
 import { guards } from "@/lab/lib/guards";
 import {
+  choose as chooseOf,
+  chosen,
   type Framework,
   isFramework,
   isPolicy,
@@ -44,6 +46,10 @@ const DIRECTIONS = [
 
 const OPEN = ["component", "environment", "agent"];
 
+/** The values of a choice, the default first. */
+const valuesOf = (control: Control) =>
+  control.options?.map(({ value }) => value) ?? [];
+
 /** The settings of the bench: the component's own, its direction and width, and what an agent may do. They are in the link, so someone else sees the same. */
 export function Settings() {
   const { actions, meta, state } = useLab();
@@ -52,8 +58,12 @@ export function Settings() {
   const { controls, fill } = meta.experiment;
   const { closePanel, previewWidth, setSettings, setView, setWidth } = actions;
 
-  const count = (items: { key: string }[]) =>
-    items.filter((item) => settings[item.key]).length;
+  const count = (items: Control[]) =>
+    items.filter((item) =>
+      item.options
+        ? chosen(settings, item.key, valuesOf(item)) !== valuesOf(item)[0]
+        : settings[item.key]
+    ).length;
   const environment =
     Number(settings.rtl ?? false) + Number(!fill && width !== null);
   const active = count([...controls, ...guards]) + environment;
@@ -69,6 +79,15 @@ export function Settings() {
       }
     },
     [closePanel, controls, setSettings]
+  );
+  const pick = useCallback(
+    (value: string, key?: string) => {
+      const control = controls.find((each) => each.key === key);
+      if (control) {
+        setSettings(chooseOf(control.key, valuesOf(control), value));
+      }
+    },
+    [controls, setSettings]
   );
   const turn = useCallback(
     (value: string) => {
@@ -94,14 +113,26 @@ export function Settings() {
   );
 
   const rows = (items: Control[]) =>
-    items.map((control) => (
-      <SwitchRow
-        checked={settings[control.key] ?? false}
-        control={control}
-        key={control.key}
-        onCheckedChange={set}
-      />
-    ));
+    items.map((control) =>
+      control.options ? (
+        <ChoiceRow
+          description={control.description}
+          key={control.key}
+          label={control.label}
+          name={control.key}
+          onValueChange={pick}
+          options={control.options}
+          value={chosen(settings, control.key, valuesOf(control))}
+        />
+      ) : (
+        <SwitchRow
+          checked={settings[control.key] ?? false}
+          control={control}
+          key={control.key}
+          onCheckedChange={set}
+        />
+      )
+    );
 
   return (
     <>

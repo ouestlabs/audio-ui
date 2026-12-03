@@ -10,7 +10,12 @@ import {
 } from "react";
 import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import { Transport } from "@/components/audio-ui/transport/react";
-import type { WaveformViewKind } from "@/components/audio-ui/waveform/core";
+import {
+  VIEW_KINDS,
+  type WaveformFrequencyScale,
+  type WaveformViewKind,
+} from "@/components/audio-ui/waveform/core";
+import { FREQUENCY_SCALES } from "@/components/audio-ui/waveform/core/frequencies";
 import {
   Waveform,
   WaveformRegion,
@@ -30,6 +35,7 @@ import {
   mountTransportVue,
 } from "@/lab/experiments/transport/transport.mount";
 import {
+  type Look,
   mountPictureElement,
   mountPictureVue,
 } from "@/lab/experiments/transport/transport.picture";
@@ -38,6 +44,7 @@ import {
   createSound,
   type Sound,
 } from "@/lab/experiments/transport/transport.sound";
+import { choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
 import { positionOf } from "@/models/player";
 
@@ -122,14 +129,17 @@ function Picture({
   audio,
   framework,
   loop,
+  look,
+  onLook,
   sound,
-  view,
 }: {
   audio: Audio;
   framework: "react" | "vue" | "web";
+  look: Look;
   loop: LoopStore;
+  /** The waveform shows something else: an agent asked it. */
+  onLook: (next: Partial<Look>) => void;
   sound: Sound;
-  view: WaveformViewKind;
 }) {
   const { edits, player } = sound;
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
@@ -145,25 +155,42 @@ function Picture({
   );
   const into = useRef<HTMLDivElement>(null);
   const first = useRef(audio);
-  const viewNow = useRef(view);
-  viewNow.current = view;
+  const lookNow = useRef(look);
+  lookNow.current = look;
+  const turnNow = useRef(onLook);
+  turnNow.current = onLook;
+  const turnView = useCallback(
+    (view: WaveformViewKind) => onLook({ view }),
+    [onLook]
+  );
+  const turnScale = useCallback(
+    (frequencyScale: WaveformFrequencyScale) => onLook({ frequencyScale }),
+    [onLook]
+  );
   const mounted = useRef<{
+    look: (next: Look) => void;
     show: (next: Audio) => void;
-    view: (next: WaveformViewKind) => void;
   } | null>(null);
   useEffect(() => {
     if (framework === "react" || !into.current) {
       return;
     }
     const mount = framework === "vue" ? mountPictureVue : mountPictureElement;
-    const made = mount(into.current, first.current, player, loop, edits.add);
-    made.view(viewNow.current);
+    const made = mount(
+      into.current,
+      first.current,
+      player,
+      loop,
+      edits.add,
+      turnNow.current
+    );
+    made.look(lookNow.current);
     mounted.current = made;
     return made.remove;
   }, [edits, framework, loop, player]);
   useEffect(() => {
-    mounted.current?.view(view);
-  }, [view]);
+    mounted.current?.look(look);
+  }, [look]);
   useEffect(() => {
     // Edited, it stays the one it was: its window and what is selected with it.
     first.current = audio;
@@ -180,7 +207,7 @@ function Picture({
     return <div className="h-full" ref={into} />;
   }
   return (
-    <div className="h-full [&>[data-slot=waveform]]:h-full [&>[data-slot=waveform]]:grid-rows-[minmax(0,1fr)_auto_auto]">
+    <div className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
       <Waveform
         aria-label="Song"
         channels={audio.channels}
@@ -188,18 +215,21 @@ function Picture({
         cues={audio.cues}
         duration={audio.duration}
         editable
+        frequencyScale={look.frequencyScale}
         gainLine={audio.gainLine}
         grid
         levelRuler
         onEdit={edits.add}
+        onFrequencyScaleChange={turnScale}
         onValueChange={seek}
+        onViewChange={turnView}
         pauses={audio.pauses}
         ruler
         selectable
         source={source}
         tracks={audio.tracks}
         variant="playhead"
-        view={view}
+        view={look.view}
         zoomable
       >
         {held.on ? (
@@ -223,14 +253,30 @@ function Picture({
  * it, in bars and in time. The bar knows no framework and no engine: it reads
  * a player.
  */
-export function TransportBench({ settings }: BenchProps) {
+export function TransportBench({ onSettingsChange, settings }: BenchProps) {
   const loop = useMemo(() => createLoopStore(), []);
   const picture = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState<Sound | null>(null);
   const [audio, setAudio] = useState<Audio | null>(null);
   const several = Boolean(settings.tracks);
   const lined = Boolean(settings.gainLine);
-  const view = settings.spectrogram ? "spectrogram" : "wave";
+  const view = chosen(settings, "view", VIEW_KINDS);
+  const frequencyScale = chosen(settings, "frequencyScale", FREQUENCY_SCALES);
+  const look = useMemo(
+    () => ({ frequencyScale, view }),
+    [frequencyScale, view]
+  );
+  const turn = useCallback(
+    (next: Partial<Look>) => {
+      onSettingsChange?.({
+        ...(next.view ? choose("view", VIEW_KINDS, next.view) : {}),
+        ...(next.frequencyScale
+          ? choose("frequencyScale", FREQUENCY_SCALES, next.frequencyScale)
+          : {}),
+      });
+    },
+    [onSettingsChange]
+  );
   const shown = useMemo(
     () => (audio && !lined ? withoutLine(audio) : audio),
     [audio, lined]
@@ -312,9 +358,10 @@ export function TransportBench({ settings }: BenchProps) {
           <Picture
             audio={shown}
             framework={framework}
+            look={look}
             loop={loop}
+            onLook={turn}
             sound={sound}
-            view={view}
           />
         ) : null}
         {sound?.source === "silent" ? (

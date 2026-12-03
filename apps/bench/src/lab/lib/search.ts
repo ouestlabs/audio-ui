@@ -89,6 +89,24 @@ export function readSettings(on: string | undefined): Settings {
   return Object.fromEntries((on?.split(",") ?? []).map((key) => [key, true]));
 }
 
+/** The value a choice of the settings has: the one turned on, else the first. */
+export function chosen<Value extends string>(
+  settings: Settings,
+  key: string,
+  values: readonly Value[]
+): Value {
+  return (
+    values.find((value) => settings[`${key}.${value}`]) ?? (values[0] as Value)
+  );
+}
+
+/** The settings that choose `value` for `key`, out of `values`: the first is none of them. */
+export function choose(key: string, values: readonly string[], value: string) {
+  return Object.fromEntries(
+    values.map((each, index) => [`${key}.${each}`, index > 0 && each === value])
+  ) as Settings;
+}
+
 function writeSettings(settings: Settings) {
   const enabled = Object.keys(settings).filter((key) => settings[key]);
   return enabled.length > 0 ? enabled.join(",") : undefined;

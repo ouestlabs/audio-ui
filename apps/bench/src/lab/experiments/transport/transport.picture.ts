@@ -2,6 +2,7 @@ import { createApp, defineComponent, h, ref, shallowRef } from "vue";
 import {
   formatTime,
   type WaveformEdit,
+  type WaveformFrequencyScale,
   type WaveformViewKind,
 } from "@/components/audio-ui/waveform/core";
 import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
@@ -14,6 +15,12 @@ import {
 } from "@/lab/experiments/transport/transport.loop";
 import type { Audio } from "@/lab/experiments/transport/transport.sound";
 import { type Player, positionOf } from "@/models/player";
+
+/** What the rows draw, and how a spectrogram spaces its frequencies. */
+export interface Look {
+  frequencyScale: WaveformFrequencyScale;
+  view: WaveformViewKind;
+}
 
 /** What the picture wears: the same classes as the React one. */
 const wear = {
@@ -59,10 +66,11 @@ export function mountPictureVue(
   first: Audio,
   player: Player,
   loop: LoopStore,
-  ask: (edit: WaveformEdit) => void
+  ask: (edit: WaveformEdit) => void,
+  turn: (next: Partial<Look>) => void
 ) {
   const shown = shallowRef(first);
-  const kind = ref<WaveformViewKind>("wave");
+  const looked = shallowRef<Look>({ frequencyScale: "log", view: "wave" });
   const source = positionOf(player);
   const held = ref(loop.get());
   const stop = loop.subscribe(() => {
@@ -83,7 +91,11 @@ export function mountPictureVue(
           editable: true,
           gainLine: audio.gainLine,
           onEdit: ask,
-          view: kind.value,
+          onFrequencyScaleChange: (frequencyScale: WaveformFrequencyScale) =>
+            turn({ frequencyScale }),
+          onViewChange: (view: WaveformViewKind) => turn({ view }),
+          frequencyScale: looked.value.frequencyScale,
+          view: looked.value.view,
           onRegionChange: (value: readonly [number, number]) => {
             loop.set({
               ...loop.get(),
@@ -232,8 +244,8 @@ export function mountPictureVue(
     show: (next: Audio) => {
       shown.value = next;
     },
-    view: (next: WaveformViewKind) => {
-      kind.value = next;
+    look: (next: Look) => {
+      looked.value = next;
     },
   };
 }
@@ -253,7 +265,8 @@ export function mountPictureElement(
   audio: Audio,
   player: Player,
   loop: LoopStore,
-  ask: (edit: WaveformEdit) => void
+  ask: (edit: WaveformEdit) => void,
+  turn: (next: Partial<Look>) => void
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -379,6 +392,16 @@ export function mountPictureElement(
       ask(event.detail.value as WaveformEdit);
     }
   });
+  root.addEventListener("viewchange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      turn({ view: event.detail.value as WaveformViewKind });
+    }
+  });
+  root.addEventListener("frequencyscalechange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      turn({ frequencyScale: event.detail.value as WaveformFrequencyScale });
+    }
+  });
   root.addEventListener("regionchange", (event: Event) => {
     if (event instanceof CustomEvent) {
       const value = event.detail.value as readonly [number, number];
@@ -402,8 +425,9 @@ export function mountPictureElement(
       root.remove();
     },
     show,
-    view: (next: WaveformViewKind) => {
-      root.setAttribute("view", next);
+    look: (next: Look) => {
+      root.setAttribute("view", next.view);
+      root.setAttribute("frequency-scale", next.frequencyScale);
     },
   };
 }

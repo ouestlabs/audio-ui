@@ -18,9 +18,26 @@ export const transport: Experiment = {
       label: "tracks",
     },
     {
-      description: "The sound's frequencies over time in place of its shape.",
-      key: "spectrogram",
-      label: "spectrogram",
+      description:
+        "What the rows draw: the sound's shape, or its frequencies over time. Ctrl or mod and the wheel on the ruler beside it zooms them.",
+      key: "view",
+      label: "view",
+      options: [
+        { label: "Wave", value: "wave" },
+        { label: "Spectrogram", value: "spectrogram" },
+      ],
+    },
+    {
+      description:
+        "How the spectrogram spaces its frequencies: by octave from 20 Hz, mel, auditory filter or hertz.",
+      key: "frequencyScale",
+      label: "frequency scale",
+      options: [
+        { label: "Log", value: "log" },
+        { label: "Mel", value: "mel" },
+        { label: "ERB", value: "erb" },
+        { label: "Hz", value: "lin" },
+      ],
     },
     {
       description: "The gain over time, as a line with points to drag.",

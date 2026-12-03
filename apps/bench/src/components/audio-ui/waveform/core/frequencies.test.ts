@@ -2,9 +2,13 @@ import { describe, expect, it } from "bun:test";
 import {
   bandOf,
   formatFrequency,
+  frequenciesAround,
+  frequenciesIn,
   frequencyAt,
   frequencyMarks,
+  frequencyViewport,
   shareOfFrequency,
+  shownFrequencies,
 } from "./frequencies";
 
 describe("the frequency axis", () => {
@@ -43,8 +47,34 @@ describe("the frequency axis", () => {
       }
     }
     // Zoomed in, finer ones come.
+    expect(
+      frequencyMarks([0, 1], "mel", 22_050, 200).every(({ hz }) => hz >= 10)
+    ).toBe(true);
     const close = frequencyMarks([0.5, 0.6], "log", 20_480, 200);
     expect(close.length).toBeGreaterThan(2);
+    const zoomed = frequencyMarks([0.569, 0.619], "log", 22_050, 100);
+    expect(zoomed.map(({ label }) => label)).toContain("1.2k");
     expect(frequencyMarks([0, 1], "log", 20_480, 0)).toEqual([]);
+  });
+});
+
+describe("the part of the axis shown", () => {
+  it("stays inside the axis, zoomed in no more than 64 times", () => {
+    expect(frequenciesAround(0.9, 0.5)).toStrictEqual([0.5, 1]);
+    expect(frequenciesAround(0, 0.5)).toStrictEqual([0, 0.5]);
+    expect(frequenciesAround(0.5, 4)).toStrictEqual([0, 1]);
+    expect(frequenciesAround(0.5, 0)[1] - frequenciesAround(0.5, 0)[0]).toBe(
+      1 / 64
+    );
+    expect(shownFrequencies(undefined)).toStrictEqual([0, 1]);
+    expect(shownFrequencies([0.6, 0.2])).toStrictEqual([0, 1]);
+  });
+
+  it("goes to ui-sdk's viewport and back", () => {
+    const shown = [0.25, 0.5] as const;
+    const back = frequenciesIn(frequencyViewport(shown, 100), 100, [0, 1]);
+    expect(back[0]).toBeCloseTo(0.25);
+    expect(back[1]).toBeCloseTo(0.5);
+    expect(frequenciesIn({ y: 0, zoom: 2 }, 0, shown)).toBe(shown);
   });
 });
