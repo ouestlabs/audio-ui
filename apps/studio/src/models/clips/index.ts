@@ -1,0 +1,463 @@
+import type {
+  AgentFace,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
+import type { Selection } from "@/models/selection";
+import {
+  CLIP_COLORS,
+  type ClipColor,
+  type Edit,
+  type Item,
+  pieceOf,
+  type Sequence,
+} from "@/models/sequence";
+import { type Places, POSITION_TAKES } from "@/models/time";
+
+/** What was asked of which clips: what an engine or a log hears. */
+export interface ClipEdit {
+  /** The clips it was asked of, by id, as they were. */
+  clips: readonly string[];
+  source: Source;
+  type:
+    | "activate"
+    | "color"
+    | "consolidate"
+    | "deactivate"
+    | "duplicate"
+    | "remove"
+    | "rename"
+    | "reverse"
+    | "split";
+}
+
+/** Clips by id or name; none, what is selected: the clips, or the part of them the time selection holds. */
+type Asked = unknown;
+
+export interface Clips {
+  /** Plays clips again (`true`), or keeps them silent where they are; none given, the other one. */
+  activate: (
+    on?: boolean,
+    clips?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  readonly agent: AgentFace;
+  /** Draws clips in a colour, or `"none"`. */
+  color: (
+    color: unknown,
+    clips?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  readonly confirm?: string;
+  /** Joins clips into one a track, which plays them as they were. */
+  consolidate: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** Copies clips, or the stretch of time selected, right after themselves, and selects the copies. */
+  duplicate: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  readonly id: string;
+  readonly label: string;
+  remove: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  rename: (
+    name: unknown,
+    clips?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Plays clips backwards, or forwards again. */
+  reverse: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** Cuts the clips at a place, or where the insert marker is, or at both ends of the time selection. */
+  split: (
+    at?: unknown,
+    clips?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+}
+
+/** A stretch of a clip: the whole of it, or what the time selection holds. */
+interface Stretch {
+  from: number;
+  item: Item;
+  to: number;
+}
+
+const refuse = (error: string) => ({ error, ok: false as const });
+const endOf = (item: Item) => item.start + item.length;
+const anewOf = ({ id: _, ...item }: Item) => item;
+
+/**
+ * The edits that put `pieces` in a clip's place: the first keeps its id, so
+ * what names the clip follows it.
+ */
+function replaced(item: Item, pieces: readonly Item[]): Edit[] {
+  const [first, ...others] = pieces;
+  return first
+    ? [
+        { fields: anewOf(first), id: item.id, type: "set" },
+        ...others.map((each) => ({ item: anewOf(each), type: "add" as const })),
+      ]
+    : [{ id: item.id, type: "remove" }];
+}
+
+/** A clip cut around a stretch of it, `change` saying what that stretch becomes: none, and it is taken off. */
+function around(
+  { from, item, to }: Stretch,
+  change: (piece: Item) => Item | undefined
+): Edit[] {
+  const inside = change(pieceOf(item, from, to));
+  return replaced(
+    item,
+    [
+      from > item.start ? pieceOf(item, item.start, from) : undefined,
+      inside,
+      to < endOf(item) ? pieceOf(item, to, endOf(item)) : undefined,
+    ].filter((each) => each !== undefined)
+  );
+}
+
+/**
+ * What is done to an arrangement's clips, with no framework and no DOM: each
+ * is asked of the clips named or of what is selected, a stretch of time
+ * cutting the clips at its ends, and is one change of the sequence, one step
+ * of undo, that a guard can refuse. A person's keys and an agent ask the same.
+ */
+export function createClips(options: {
+  confirm?: string;
+  id?: string;
+  label?: string;
+  /** Hears each edit made, once it is. */
+  onEdit?: (edit: ClipEdit) => void;
+  places: Places;
+  selection: Selection;
+  sequence: Sequence;
+}): Clips {
+  const { onEdit, places, selection, sequence } = options;
+  const { nameOf, parse } = places;
+  const end = sequence.spec.length;
+
+  /** The clips named, whole. */
+  const named = (
+    asked: unknown
+  ): ReturnType<typeof refuse> | { found: Item[] } => {
+    const items = sequence.get();
+    const found: Item[] = [];
+    for (const each of [asked].flat()) {
+      const item =
+        items.find((one) => one.id === each) ??
+        items.find((one) => one.name === each);
+      if (!item) {
+        return refuse(`No clip is ${JSON.stringify(each)}.`);
+      }
+      found.push(item);
+    }
+    return { found };
+  };
+  const whole = (items: readonly Item[]): Stretch[] =>
+    items.map((item) => ({ from: item.start, item, to: endOf(item) }));
+
+  /** What is asked for: the clips named, the clips selected, or what the time selection holds of each. */
+  const stretches = (
+    asked: Asked
+  ): ReturnType<typeof refuse> | { found: Stretch[] } => {
+    if (asked !== undefined) {
+      const clips = named(asked);
+      return "error" in clips ? clips : { found: whole(clips.found) };
+    }
+    const held = new Set(sequence.selection());
+    if (held.size > 0) {
+      return {
+        found: whole(sequence.get().filter((item) => held.has(item.id))),
+      };
+    }
+    const { range, tracks } = selection.get();
+    if (!range) {
+      return refuse(
+        "Nothing is selected: select clips or time, or name clips."
+      );
+    }
+    const found = sequence
+      .get()
+      .filter(
+        (item) =>
+          tracks.includes(item.lane) &&
+          item.start < range[1] &&
+          endOf(item) > range[0]
+      )
+      .map((item) => ({
+        from: Math.max(range[0], item.start),
+        item,
+        to: Math.min(range[1], endOf(item)),
+      }));
+    return found.length > 0
+      ? { found }
+      : refuse(
+          `No clip is between ${nameOf(range[0])} and ${nameOf(range[1])} on the tracks selected.`
+        );
+  };
+
+  /** Makes the edits as one change, and says it. */
+  const make = (
+    type: ClipEdit["type"],
+    edits: readonly Edit[],
+    clips: readonly Stretch[],
+    origin: ChangeOrigin
+  ) => {
+    const source = origin.source ?? ("programmatic" as Source);
+    const result = sequence.edit(edits, { reason: type, source });
+    if (result.ok) {
+      onEdit?.({ clips: clips.map(({ item }) => item.id), source, type });
+    }
+    return result;
+  };
+
+  /** Changes what is asked for, each clip cut around it. */
+  const change = (
+    type: ClipEdit["type"],
+    asked: Asked,
+    origin: ChangeOrigin,
+    how: (piece: Item) => Item | undefined
+  ) => {
+    const clips = stretches(asked);
+    return "error" in clips
+      ? clips
+      : make(
+          type,
+          clips.found.flatMap((each) => around(each, how)),
+          clips.found,
+          origin
+        );
+  };
+
+  /** Changes every clip asked for, whole: a name or a colour cuts nothing. */
+  const dress = (
+    type: ClipEdit["type"],
+    asked: Asked,
+    origin: ChangeOrigin,
+    fields: Partial<Item>
+  ) => {
+    const clips = stretches(asked);
+    return "error" in clips
+      ? clips
+      : make(
+          type,
+          clips.found.map(({ item }) => ({ fields, id: item.id, type: "set" })),
+          clips.found,
+          origin
+        );
+  };
+
+  const split: Clips["split"] = (at, asked, origin = {}) => {
+    const { marker, range, tracks } = selection.get();
+    const place = at === undefined ? marker : parse(at);
+    if (place === undefined) {
+      return refuse(`${POSITION_TAKES} ${JSON.stringify(at)} is not.`);
+    }
+    const clips =
+      asked === undefined
+        ? { found: sequence.get().filter((item) => tracks.includes(item.lane)) }
+        : named(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const cuts = at === undefined && range ? range : [place];
+    const within = (item: Item) =>
+      cuts.filter((each) => each > item.start && each < endOf(item));
+    const cut = clips.found.filter((item) => within(item).length > 0);
+    if (cut.length === 0) {
+      return refuse(`No clip to cut at ${cuts.map(nameOf).join(" or ")}.`);
+    }
+    return make(
+      "split",
+      cut.flatMap((item) => {
+        const edges = [item.start, ...within(item), endOf(item)];
+        return replaced(
+          item,
+          edges
+            .slice(1)
+            .map((to, index) => pieceOf(item, edges[index] as number, to))
+        );
+      }),
+      whole(cut),
+      origin
+    );
+  };
+
+  const duplicate: Clips["duplicate"] = (asked, origin = {}) => {
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const { range, tracks } = selection.get();
+    const time =
+      asked === undefined && sequence.selection().length === 0 ? range : null;
+    const from = time?.[0] ?? Math.min(...clips.found.map((each) => each.from));
+    const to = time?.[1] ?? Math.max(...clips.found.map((each) => each.to));
+    const copies = clips.found
+      .map((each) => {
+        const piece = pieceOf(each.item, each.from, each.to);
+        const moved = { ...piece, start: piece.start + to - from };
+        return moved.start < end ? pieceOf(moved, moved.start, end) : undefined;
+      })
+      .filter((each) => each !== undefined);
+    if (copies.length === 0) {
+      return refuse(
+        `No room after ${nameOf(to)}: the arrangement ends at ${nameOf(end)}.`
+      );
+    }
+    const result = make(
+      "duplicate",
+      copies.map((item) => ({ item: anewOf(item), type: "add" })),
+      clips.found,
+      origin
+    );
+    if (result.ok) {
+      if (time) {
+        selection.select(to, Math.min(end, to + to - from), tracks, origin);
+      } else {
+        selection.selectClips(result.added, origin);
+      }
+    }
+    return result;
+  };
+
+  const consolidate: Clips["consolidate"] = (asked, origin = {}) => {
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const { range } = selection.get();
+    const time =
+      asked === undefined && sequence.selection().length === 0 ? range : null;
+    const edits: Edit[] = [];
+    const joined: Stretch[] = [];
+    for (const lane of new Set(clips.found.map(({ item }) => item.lane))) {
+      const own = clips.found.filter(({ item }) => item.lane === lane);
+      const from = time?.[0] ?? Math.min(...own.map((each) => each.from));
+      const to = time?.[1] ?? Math.max(...own.map((each) => each.to));
+      // What lies between two clips joined is joined too: a track plays one clip at a time.
+      const under = sequence
+        .get()
+        .filter(
+          (item) => item.lane === lane && item.start < to && endOf(item) > from
+        )
+        .map((item) => ({
+          from: Math.max(from, item.start),
+          item,
+          to: Math.min(to, endOf(item)),
+        }));
+      const parts = under.map((each) => {
+        const piece = pieceOf(each.item, each.from, each.to);
+        return { ...piece, start: piece.start - from };
+      });
+      const [first] = under;
+      if (!first) {
+        continue;
+      }
+      joined.push(...under);
+      edits.push(...under.flatMap((each) => around(each, () => undefined)), {
+        item: {
+          ...(first.item.color ? { color: first.item.color } : {}),
+          lane,
+          length: to - from,
+          name: first.item.name ?? "Clip",
+          parts,
+          start: from,
+        },
+        type: "add",
+      });
+    }
+    const result = make("consolidate", edits, joined, origin);
+    if (result.ok && !time) {
+      selection.selectClips(result.added, origin);
+    }
+    return result;
+  };
+
+  const activate: Clips["activate"] = (on, asked, origin = {}) => {
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const active = on ?? clips.found.every(({ item }) => item.muted === true);
+    return change(
+      active ? "activate" : "deactivate",
+      asked,
+      origin,
+      (piece) => ({ ...piece, muted: !active })
+    );
+  };
+
+  const reverse: Clips["reverse"] = (asked, origin = {}) =>
+    change("reverse", asked, origin, (piece) => ({
+      ...piece,
+      reversed: !piece.reversed,
+    }));
+
+  const remove: Clips["remove"] = (asked, origin = {}) =>
+    change("remove", asked, origin, () => undefined);
+
+  const rename: Clips["rename"] = (name, asked, origin = {}) =>
+    typeof name === "string" && name.trim()
+      ? dress("rename", asked, origin, { name: name.trim() })
+      : refuse(`A clip's name is text. ${JSON.stringify(name)} is not.`);
+
+  const color: Clips["color"] = (wanted, asked, origin = {}) =>
+    wanted === "none" || CLIP_COLORS.includes(wanted as ClipColor)
+      ? dress("color", asked, origin, {
+          color: wanted === "none" ? undefined : (wanted as ClipColor),
+        })
+      : refuse(
+          `A clip's colour is one of ${CLIP_COLORS.join(", ")} or none. ${JSON.stringify(wanted)} is not.`
+        );
+
+  return {
+    activate,
+    agent: {
+      actions: [
+        "split",
+        "duplicate",
+        "remove",
+        "consolidate",
+        "reverse",
+        "rename",
+        "color",
+        "activate",
+        "deactivate",
+      ],
+      call: (action, args, origin) => {
+        switch (action) {
+          case "split":
+            return split(args[0], args[1], origin);
+          case "duplicate":
+            return duplicate(args[0], origin);
+          case "remove":
+            return remove(args[0], origin);
+          case "consolidate":
+            return consolidate(args[0], origin);
+          case "reverse":
+            return reverse(args[0], origin);
+          case "rename":
+            return rename(args[0], args[1], origin);
+          case "color":
+            return color(args[0], args[1], origin);
+          default:
+            return activate(action === "activate", args[0], origin);
+        }
+      },
+      component: "clips",
+      read: () => ({ colors: [...CLIP_COLORS, "none"] }),
+    },
+    color,
+    confirm: options.confirm,
+    consolidate,
+    duplicate,
+    id: options.id ?? "clips",
+    label: options.label ?? "Clips",
+    remove,
+    rename,
+    reverse,
+    split,
+    // What it changes is the sequence's.
+    subscribe: sequence.subscribe,
+  };
+}

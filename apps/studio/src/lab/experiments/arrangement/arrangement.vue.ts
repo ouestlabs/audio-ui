@@ -11,12 +11,15 @@ import {
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import { bindClips } from "@/models/arrangement/clip-gestures";
+import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
+import type { Clips } from "@/models/clips";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
@@ -97,6 +100,7 @@ export function mountArrangementVue(
     layout: Layout;
     markers: Markers;
     meter: Meter;
+    clips: Clips;
     selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
@@ -109,6 +113,7 @@ export function mountArrangementVue(
     layout,
     markers,
     meter,
+    clips,
     selected,
     sequence,
     switches,
@@ -174,6 +179,7 @@ export function mountArrangementVue(
           stops.push(
             bindLocators(next, markers, transport),
             bindViewKeys(next, view),
+            bindClips(next, { clips, selection: selected, sequence }),
             bindSelection(
               next,
               { meter, selection: selected },
@@ -287,12 +293,14 @@ export function mountArrangementVue(
         track: { label: string },
         clip: ReturnType<typeof tracksOf>[number]["clips"][number],
         chosen: boolean
-      ) =>
-        h(
+      ) => {
+        const { title, ...look } = clipLook(clip);
+        return h(
           Timeline.Clip,
           {
-            "aria-label": `${track.label}, ${clip.name}`,
-            class: wear.clip,
+            ...look,
+            "aria-label": `${track.label}, ${title}`,
+            class: [wear.clip, CLIP_LOOK_CLASS],
             clip: clip.id,
             selected: chosen,
             value: clip.value,
@@ -304,7 +312,7 @@ export function mountArrangementVue(
                 { class: wear.clipHeader, clip: clip.id },
                 {
                   default: () =>
-                    h("span", { class: "min-w-0 truncate" }, clip.name),
+                    h("span", { class: "min-w-0 truncate" }, title),
                 }
               ),
               h(Timeline.ClipFade, {
@@ -344,6 +352,7 @@ export function mountArrangementVue(
             ],
           }
         );
+      };
 
       return () => {
         // Read on every draw: the models are the source.

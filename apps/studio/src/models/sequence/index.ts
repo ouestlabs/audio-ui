@@ -46,6 +46,42 @@ function pitchOf(asked: unknown): number | undefined {
   return NOTE_NAME.test(asked.trim()) ? parseNote(asked.trim()) : undefined;
 }
 
+/** What a clip is drawn in: a hue, the screen's own ink when it has none. */
+export const CLIP_COLORS = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+] as const;
+export type ClipColor = (typeof CLIP_COLORS)[number];
+
+/**
+ * The piece of a clip from `from` to `to`, two beats of the arrangement, its
+ * source following the cut: a reversed one plays it from the other end. A fade
+ * stays with the edge it is on.
+ */
+export function pieceOf(item: Item, from: number, to: number): Item {
+  const end = item.start + item.length;
+  const start = Math.max(from, item.start);
+  const stop = Math.min(to, end);
+  const length = stop - start;
+  const played = item.reversed ? end - stop : start - item.start;
+  return {
+    ...item,
+    ...(item.fadeIn
+      ? { fadeIn: start > item.start ? 0 : Math.min(item.fadeIn, length) }
+      : {}),
+    ...(item.fadeOut
+      ? { fadeOut: stop < end ? 0 : Math.min(item.fadeOut, length) }
+      : {}),
+    length,
+    offset: (item.offset ?? 0) + played,
+    start,
+  };
+}
+
 /**
  * A track plays one clip at a time: each clip just placed (`placed`) wins,
  * and the clips it lands on are trimmed, split around it, or taken off,
@@ -75,17 +111,12 @@ export function resolveOverlaps(
       }
       const pieces: Item[] = [];
       if (item.start < top.start) {
-        pieces.push({ ...item, fadeOut: 0, length: top.start - item.start });
+        pieces.push(pieceOf(item, item.start, top.start));
       }
       if (itemEnd > end) {
-        const cut = end - item.start;
         pieces.push({
-          ...item,
-          fadeIn: 0,
+          ...pieceOf(item, end, itemEnd),
           id: pieces.length > 0 ? named() : item.id,
-          length: itemEnd - end,
-          offset: (item.offset ?? 0) + cut,
-          start: end,
         });
       }
       return pieces;
@@ -111,6 +142,8 @@ const FADE_SHAPES: readonly string[] = ["fast", "linear", "slow", "smooth"];
 
 /** One dated item. `lane` is a row's or a track's id, or a MIDI pitch for a note. */
 export interface Item {
+  /** The colour a clip is drawn in. */
+  color?: ClipColor;
   /** How an automation point bends toward the next, from -1 to 1. */
   curve?: number;
   /** A clip's fade in from its start, and fade out to its end, in beats. */
@@ -124,10 +157,16 @@ export interface Item {
   lane: string;
   /** Beats it lasts. */
   length: number;
+  /** A clip deactivated: it stays where it is and is not played. */
+  muted?: boolean;
   /** A clip's name. */
   name?: string;
   /** Where in its source a clip begins, in beats: what trimming its start moves. */
   offset?: number;
+  /** What a joined clip plays in its source's place, each from the source's start. */
+  parts?: readonly Item[];
+  /** A clip that plays its stretch of the source backwards. */
+  reversed?: boolean;
   /** Beats from the start. */
   start: number;
   /** An automation point's value. */
@@ -287,7 +326,8 @@ export function createSequence(
       return `${places.nameOf(item.start)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${places.nameOf(spec.length)}.`;
     }
     const steps = item.start / spec.step;
-    if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+    // A clip is recorded and cut anywhere: the grid pulls it, and holds nothing.
+    if (spec.kind !== "clips" && Math.abs(steps - Math.round(steps)) > 1e-9) {
       return `${places.nameOf(item.start)} is not on the grid of ${noteValueOf(spec.step, signature)}.`;
     }
     if (
@@ -403,6 +443,14 @@ export function createSequence(
       : { count: items.length, ok: true };
   };
 
+  /** What a clip says of itself when it is not as it came: its colour, that it is silent, backwards or joined. */
+  const dressOf = (item: Item) => ({
+    ...(item.color ? { color: item.color } : {}),
+    ...(item.muted ? { active: false } : {}),
+    ...(item.reversed ? { reversed: true } : {}),
+    ...(item.parts ? { joined: item.parts.length } : {}),
+  });
+
   /** An item as an agent reads it, in bars, note values and lane names. */
   const describe = (item: Item) => ({
     id: item.id,
@@ -419,6 +467,7 @@ export function createSequence(
     ...(item.velocity === undefined ? {} : { velocity: item.velocity }),
     ...(item.value === undefined ? {} : { value: item.value }),
     ...(item.name === undefined ? {} : { name: item.name }),
+    ...dressOf(item),
   });
 
   /** An item an agent names: by id, or by `{ lane, at }`. */
@@ -602,21 +651,11 @@ export function createSequence(
           ok: false,
         };
       }
-      const cut = at - item.start;
-      const { id: _, ...rest } = item;
+      const { id: _, ...rest } = pieceOf(item, at, item.start + item.length);
       return edit(
         [
-          { fields: { fadeOut: 0, length: cut }, id: item.id, type: "set" },
-          {
-            item: {
-              ...rest,
-              fadeIn: 0,
-              length: item.length - cut,
-              offset: (item.offset ?? 0) + cut,
-              start: at,
-            },
-            type: "add",
-          },
+          { fields: pieceOf(item, item.start, at), id: item.id, type: "set" },
+          { item: rest, type: "add" },
         ],
         origin
       );
@@ -987,8 +1026,11 @@ export function tracksOf(sequence: Sequence) {
     clips: items
       .filter((item) => item.lane === lane.id)
       .map((item) => ({
+        color: item.color,
         id: item.id,
+        muted: item.muted === true,
         name: item.name ?? "Clip",
+        reversed: item.reversed === true,
         value: {
           fadeIn: item.fadeIn ?? 0,
           ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
@@ -1014,6 +1056,18 @@ export function clipEdits(
   if (!item) {
     return [];
   }
+  const length = value.length ?? item.length;
+  // Reversed, its source is read from its end: the end trimmed is what moves in it, not the start.
+  const offset =
+    item.reversed && length !== item.length
+      ? Math.max(
+          0,
+          (item.offset ?? 0) +
+            (value.start === undefined || value.start === item.start
+              ? item.length - length
+              : 0)
+        )
+      : (value.offset ?? item.offset);
   return itemEdits(
     sequence,
     sequence.get().map((each) =>
@@ -1026,7 +1080,7 @@ export function clipEdits(
             fadeOutShape: value.fadeOutShape ?? each.fadeOutShape,
             lane: value.lane ?? each.lane,
             length: value.length ?? each.length,
-            offset: value.offset ?? each.offset,
+            offset,
             start: value.start ?? each.start,
           }
         : each

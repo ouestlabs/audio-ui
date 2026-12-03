@@ -11,6 +11,8 @@ import { arrangement } from "@/lab/experiments/arrangement";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import type { BenchChange, Settings } from "@/lab/types";
 
+const DEACTIVATE = /Deactivate/;
+
 setAllow((step) => step.confirm === undefined);
 
 afterEach(cleanup);
@@ -137,6 +139,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Meter",
       "Layout",
       "Selection",
+      "Clips",
       "View",
       "Mute Drums",
       "Solo Drums",
@@ -1085,3 +1088,100 @@ describe.each([
     });
   }
 );
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its clips' commands", (_, settings) => {
+  const clipOf = (name: string) =>
+    [...document.querySelectorAll('[data-slot="timeline-clip-header"]')]
+      .find((header) => header.textContent === name)
+      ?.closest<HTMLElement>('[data-slot="timeline-clip"]');
+  const hit = async (pressed: string, init: KeyboardEventInit = {}) => {
+    await act(async () => {
+      (document.activeElement as Element).dispatchEvent(
+        trusted(pressed, { cancelable: true, ...init })
+      );
+      await wait(80);
+    });
+  };
+  const onMarker = async (steps: Parameters<typeof run>[0]) => {
+    bench(settings);
+    await act(() => wait(500));
+    await run(steps);
+    await act(() => wait(50));
+    document
+      .querySelector<HTMLElement>('[aria-label="Insert marker"]')
+      ?.focus();
+  };
+
+  it("splits, duplicates, joins, deactivates, reverses and deletes with the keys", async () => {
+    await onMarker([
+      { action: "select", args: ["5.1.1", "7.1.1", "Keys"], ref: "Selection" },
+    ]);
+    const mod = { ctrlKey: true };
+    await hit("e", mod);
+    expect(lanes().keys).toHaveLength(2);
+    await hit("d", mod);
+    expect(entry("Selection")).toMatchObject({
+      selection: { range: "7.1.1 to 9.1.1" },
+    });
+    await hit("0");
+    expect(
+      document.querySelectorAll('[data-slot="timeline-clip"][data-muted]')
+    ).toHaveLength(1);
+    await hit("r");
+    expect(lanes().keys).toContain("Chords (reversed)");
+    await hit("Delete");
+    expect(lanes().keys).toEqual(["Chords"]);
+    await run([
+      { action: "select", args: ["5.1.1", "9.1.1", "Keys"], ref: "Selection" },
+    ]);
+    await hit("j", mod);
+    expect(entry("Arrangement")).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ joined: 1, length: "16 beats" }),
+      ]),
+    });
+  });
+
+  it("names a clip in place with F2, and shows its colour", async () => {
+    await onMarker([
+      { action: "selectClips", args: ["Groove"], ref: "Selection" },
+      { action: "color", args: ["blue"], ref: "Clips" },
+    ]);
+    expect(clipOf("Groove")?.style.getPropertyValue("--primary")).toContain(
+      "255"
+    );
+    await hit("F2");
+    const field = screen.getByLabelText<HTMLInputElement>("Clip name");
+    expect(field.value).toBe("Groove");
+    field.value = "Sub";
+    await hit("Enter");
+    expect(lanes().bass).toEqual(["Sub"]);
+  });
+
+  it("opens a menu on the clip pressed, which does the same", async () => {
+    await onMarker([]);
+    await act(async () => {
+      clipOf("Groove")?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          cancelable: true,
+          clientX: 10,
+          clientY: 10,
+        })
+      );
+      await wait(80);
+    });
+    expect(entry("Selection")).toMatchObject({ clips: ["Groove"] });
+    const item = screen.getByRole("menuitem", { name: DEACTIVATE });
+    await act(async () => {
+      fireEvent.click(item);
+      await wait(120);
+    });
+    expect(clipOf("Groove")?.hasAttribute("data-muted")).toBe(true);
+  });
+});

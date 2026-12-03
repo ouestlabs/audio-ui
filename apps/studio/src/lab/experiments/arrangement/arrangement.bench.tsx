@@ -43,12 +43,15 @@ import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { cn } from "@/lib/utils";
 import { keyOnMarker, markerOnLane } from "@/models/arrangement";
+import { bindClips } from "@/models/arrangement/clip-gestures";
+import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
+import { type Clips, createClips } from "@/models/clips";
 import { createModelHistory } from "@/models/history";
 import { createLayout, type Layout } from "@/models/layout";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
@@ -262,32 +265,37 @@ function TrackRow({
         gridStep={grid}
       >
         <TimelinePlayhead />
-        {track.clips.map((clip) => (
-          <TimelineClip
-            aria-label={`${track.label}, ${clip.name}`}
-            clip={clip.id}
-            key={clip.id}
-            selected={selection.includes(clip.id)}
-            value={clip.value}
-          >
-            <TimelineClipHeader>{clip.name}</TimelineClipHeader>
-            <TimelineClipFade edge="in" />
-            <TimelineClipFade edge="out" />
-            <TimelineClipHandle
-              aria-label={`${clip.name} start`}
-              edge="start"
-            />
-            <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
-            <TimelineClipFadeHandle
-              aria-label={`${clip.name} fade in`}
-              edge="in"
-            />
-            <TimelineClipFadeHandle
-              aria-label={`${clip.name} fade out`}
-              edge="out"
-            />
-          </TimelineClip>
-        ))}
+        {track.clips.map((clip) => {
+          const { title, ...look } = clipLook(clip);
+          return (
+            <TimelineClip
+              {...look}
+              aria-label={`${track.label}, ${title}`}
+              className={CLIP_LOOK_CLASS}
+              clip={clip.id}
+              key={clip.id}
+              selected={selection.includes(clip.id)}
+              value={clip.value}
+            >
+              <TimelineClipHeader>{title}</TimelineClipHeader>
+              <TimelineClipFade edge="in" />
+              <TimelineClipFade edge="out" />
+              <TimelineClipHandle
+                aria-label={`${clip.name} start`}
+                edge="start"
+              />
+              <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
+              <TimelineClipFadeHandle
+                aria-label={`${clip.name} fade in`}
+                edge="in"
+              />
+              <TimelineClipFadeHandle
+                aria-label={`${clip.name} fade out`}
+                edge="out"
+              />
+            </TimelineClip>
+          );
+        })}
       </TimelineLane>
       <TimelineTrackResizeHandle aria-label={`${track.label} height`} />
     </TimelineTrack>
@@ -296,6 +304,7 @@ function TrackRow({
 
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
 function Views({
+  clips,
   meter,
   sequence,
   layout,
@@ -307,6 +316,7 @@ function Views({
   view,
 }: {
   axis: TimeAxis;
+  clips: Clips;
   selected: Selection;
   view: View;
   layout: Layout;
@@ -374,6 +384,7 @@ function Views({
     const stops = [
       bindLocators(root, markers, transport),
       bindViewKeys(root, view),
+      bindClips(root, { clips, selection: selected, sequence }),
       bindSelection(
         root,
         { meter, selection: selected },
@@ -388,7 +399,17 @@ function Views({
         stop();
       }
     };
-  }, [axis, markers, meter, selected, sequence, transport, view, zoom.frame]);
+  }, [
+    axis,
+    clips,
+    markers,
+    meter,
+    selected,
+    sequence,
+    transport,
+    view,
+    zoom.frame,
+  ]);
   const onLoopChange = useCallback(
     (
       value: readonly [number, number],
@@ -527,6 +548,11 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     () => createSelection({ places: meter, sequence, transport }),
     [meter, sequence, transport]
   );
+  const clips = useMemo(
+    () =>
+      createClips({ confirm, places: meter, selection: selected, sequence }),
+    [confirm, meter, selected, sequence]
+  );
   const view = useMemo(
     () =>
       createView({
@@ -605,6 +631,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       );
       return mountArrangementElements(into, {
         axis,
+        clips,
         layout,
         markers,
         meter,
@@ -617,6 +644,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     },
     [
       axis,
+      clips,
       layout,
       markers,
       meter,
@@ -634,6 +662,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       );
       return mountArrangementVue(into, {
         axis,
+        clips,
         layout,
         markers,
         meter,
@@ -646,6 +675,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     },
     [
       axis,
+      clips,
       layout,
       markers,
       meter,
@@ -666,6 +696,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(meter),
       agent.register(layout),
       agent.register(selected),
+      agent.register(clips),
       agent.register(view),
       ...Object.values(switches).flatMap((own) => [
         agent.register(own.mute),
@@ -682,6 +713,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       }
     };
   }, [
+    clips,
     layout,
     markers,
     meter,
@@ -725,6 +757,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
             ) : (
               <Views
                 axis={axis}
+                clips={clips}
                 layout={layout}
                 markers={markers}
                 meter={meter}

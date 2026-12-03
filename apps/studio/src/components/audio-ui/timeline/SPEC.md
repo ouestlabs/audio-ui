@@ -98,6 +98,8 @@ band edits, cues moved (warp). A double-click on a clip goes there.
 - Split at the insert marker (`mod+E`), duplicate (`mod+D`), delete, consolidate the selection (`mod+J`), reverse, rename, colour, deactivate (`0`).
 - The grid: fixed or adaptive, narrower and wider (`mod+1`, `mod+2`), triplets (`mod+3`), off (`mod+4`); Alt or `mod` held bypasses it; snapping to clips' edges and locators.
 - `onEdit` says each as an edit, `{ type, clips, ... }`, an agent having the same as actions.
+- Done: the `Clips` model (`models/clips`): `split`, `duplicate`, `remove`, `consolidate`, `reverse`, `rename`, `color`, `activate` and `deactivate`, each asked of the clips named, of the clips selected, or of the part of them the time selection holds, the clips cut at its ends. Each is one change of the sequence, one step of undo, that a guard can refuse, and is said to `onEdit`. A cut piece keeps what it plays (`pieceOf`), a reversed clip's too; a joined clip holds its `parts`. An agent has the same as actions, and reads a clip's colour, `active: false`, `reversed` and `joined`.
+- Done: their keys and their menu, the same for the three views (`bindClips` in `models/arrangement/clip-gestures.ts`): `mod+E`, `mod+D`, `mod+J`, `R`, `0`, F2 and Delete on the lanes, a right-click on a lane or a clip opens them all with the colours, a double-click on a title bar names the clip in place. A clip focused and not selected is the one meant.
 
 ### 4. Fades and crossfades
 - A clip's corners fade it in and out, its top a fade's shape; two clips that overlap crossfade.

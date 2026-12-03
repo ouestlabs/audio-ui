@@ -10,12 +10,15 @@ import {
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import { bindClips } from "@/models/arrangement/clip-gestures";
+import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
+import type { Clips } from "@/models/clips";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
@@ -117,6 +120,7 @@ export function mountArrangementElements(
     layout: Layout;
     markers: Markers;
     meter: Meter;
+    clips: Clips;
     selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
@@ -129,6 +133,7 @@ export function mountArrangementElements(
     layout,
     markers,
     meter,
+    clips,
     selected,
     sequence,
     switches,
@@ -495,6 +500,25 @@ export function mountArrangementElements(
     });
   };
 
+  type Clip = ReturnType<typeof tracksOf>[number]["clips"][number];
+  const showClip = (lane: Element, clip: Clip, chosen: boolean) => {
+    const node = lane.querySelector<
+      HTMLElement & { selected: boolean; value: Clip["value"] }
+    >(`audio-ui-timeline-clip[clip="${clip.id}"]`);
+    if (!node) {
+      return;
+    }
+    node.value = clip.value;
+    node.selected = chosen;
+    node.toggleAttribute("data-muted", clip.muted);
+    const hue = clipLook(clip).style["--primary"];
+    if (hue) {
+      node.style.setProperty("--primary", hue);
+    } else {
+      node.style.removeProperty("--primary");
+    }
+  };
+
   const showTracks = () => {
     const selection = sequence.selection();
     for (const track of tracksOf(sequence)) {
@@ -508,7 +532,9 @@ export function mountArrangementElements(
         "class",
         sized === undefined ? wear.track : wear.trackSized
       );
-      const built = track.clips.map((clip) => clip.id).join("|");
+      const built = track.clips
+        .map((clip) => `${clip.id} ${clipLook(clip).title}`)
+        .join("|");
       if (row.clips !== built) {
         row.clips = built;
         row.lane.replaceChildren(
@@ -517,13 +543,15 @@ export function mountArrangementElements(
             const node = part(
               "clip",
               {
-                "aria-label": `${track.label}, ${clip.name}`,
-                class: wear.clip,
+                "aria-label": `${track.label}, ${clipLook(clip).title}`,
+                class: `${wear.clip} ${CLIP_LOOK_CLASS}`,
                 clip: clip.id,
               },
               [
                 part("clip-header", { class: wear.clipHeader, clip: clip.id }, [
-                  tag("span", { class: "min-w-0 truncate" }, [clip.name]),
+                  tag("span", { class: "min-w-0 truncate" }, [
+                    clipLook(clip).title,
+                  ]),
                 ]),
                 part("clip-fade-in", { class: wear.clipFade, clip: clip.id }),
                 part("clip-fade-out", { class: wear.clipFade, clip: clip.id }),
@@ -554,13 +582,7 @@ export function mountArrangementElements(
         );
       }
       for (const clip of track.clips) {
-        const node = row.lane.querySelector(
-          `audio-ui-timeline-clip[clip="${clip.id}"]`
-        ) as (HTMLElement & Record<string, unknown>) | null;
-        if (node) {
-          node.value = clip.value;
-          node.selected = selection.includes(clip.id);
-        }
+        showClip(row.lane, clip, selection.includes(clip.id));
       }
       row.lane.style.backgroundImage =
         "repeating-linear-gradient(to right, var(--timeline-grid-color) 0 1px, transparent 1px 100%)";
@@ -603,6 +625,7 @@ export function mountArrangementElements(
     bindParameter(tempoField, transport.tempo, "field"),
     bindLocators(frame, markers, transport),
     bindViewKeys(frame, view),
+    bindClips(frame, { clips, selection: selected, sequence }),
     bands.stop,
     bindMeterLane(
       meterLane,
