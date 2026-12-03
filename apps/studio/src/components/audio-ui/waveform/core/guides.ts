@@ -8,6 +8,7 @@ import {
   fadeGain,
   formatGain,
   selectedAfter,
+  timeAfter,
   type WaveformEdit,
   type WaveformFadeCurve,
   type WaveformFadeEdge,
@@ -605,6 +606,14 @@ export function guidesOf(
       { ...over, label, range: [edit.range[0], edit.to], type: "range" },
       { ...over, time: edit.to, type: "time" },
     ];
+  }
+  if (edit.type === "remove") {
+    return edit.ranges.map(([start], index) => ({
+      ...over,
+      ...(index ? {} : { label }),
+      time: timeAfter(start, edit),
+      type: "time",
+    }));
   }
   const landed = selectedAfter(edit.range, edit);
   return [

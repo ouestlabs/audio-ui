@@ -93,7 +93,7 @@ tested without a browser.
   - It is said once, to `onEdit`: `{ type: "fade", edge, curve }`, `{ type: "crossfade", edge }` or `{ type: "gain", db }`, each with its `range` and its `track`. `details.cancel()` drops it.
   - An agent has `fade(edge, duration, curve)`, `crossfade(edge, duration)`, `gain(db)` and `setFadeCurve(curve)` on the selection, and reads `edit` and `fadeCurve`.
   - The waveform keeps no history: the app has the edits. The transport's page writes them into audio.js's script, and undoes them with ui-sdk's `createUndoStack`.
-  - Not yet: an edit of several ranges at once (the active one alone is).
+  - Not yet: an edit of several ranges at once (the active one alone is, but for Delete).
 - The selection, dragged (done), with `editable`: it carries its audio, as selected text is carried.
   - From anywhere in it but its edges and its handles; only clicked, it gives way to the caret, and Shift sums as before. `data-grab` on the control says what a press would carry, `move` or `copy`.
   - It goes in where it lands, the rest closing up where it was and making room where it goes. With `mod` it goes over what is there, with silence where it was; with Alt a copy goes; with both a copy goes over. The keys are read as it is dragged, the pointer still too.
@@ -127,6 +127,9 @@ tested without a browser.
   - `onEdit` says `{ type: "length", mode, to }` with its `range` and its `track`: `to` is where it ends. An agent has `resize(length, mode)` and `setLengthMode(mode)`, and reads `lengthMode`.
   - The transport's page writes it as audio.js's `stretch(factor)`, `speed(rate)`, `remove` or `insert` of silence.
   - Not yet: the window scrolling with a drag past its edge.
+- Delete (done), with `editable`: Delete or Backspace takes out every range selected, what follows coming sooner, and leaves the caret where the active one was. Over a box it takes out its band alone; a caret has nothing to take.
+  - `onEdit` says `{ type: "remove", ranges }`, in order, with its `range` from the first to the last. An agent has `removeSelection()`.
+  - The transport's page writes a `remove` for each, undone together.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 ### 6. The spectrogram
@@ -179,7 +182,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting (all done); then the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.
 
 ### Then
-Markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+The clipboard, cut, copy and paste at each caret, and crop, as audio.js's menu has them; markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

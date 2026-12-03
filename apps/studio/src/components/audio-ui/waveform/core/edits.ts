@@ -85,6 +85,8 @@ export type WaveformEdit = {
   | { from: number; pins: readonly number[]; to: number; type: "warp" }
   /** The range ends at `to`, what follows it coming sooner or later: trimmed, stretched or sped. */
   | { mode: WaveformLengthMode; to: number; type: "length" }
+  /** Each stretch goes, what follows it coming sooner. The range is from the first to the last. */
+  | { ranges: readonly Stretch[]; type: "remove" }
   /** The level of each box, its band over its time; `null` takes them out. The range is from the first to the last. */
   | { boxes: readonly WaveformBox[]; db: number | null; type: "band" }
   /** Each box is rebuilt from what is around it. */
@@ -233,6 +235,38 @@ export function landedMove(
   );
 }
 
+/** What taking `ranges` out asks, in order; `null` with none. */
+export function removedOf(
+  ranges: readonly Stretch[],
+  track: string | null
+): WaveformEdit | null {
+  const all = ranges
+    .filter(([start, end]) => end > start)
+    .sort(([a], [b]) => a - b);
+  const [first] = all;
+  const last = all.at(-1);
+  return first && last
+    ? { range: [first[0], last[1]], ranges: all, track, type: "remove" }
+    : null;
+}
+
+/** Where a time is once `ranges` are gone: one that was in them, where they were. */
+const timeLeft = (time: number, ranges: readonly Stretch[]) =>
+  ranges.reduce(
+    (left, [start, end]) => left - Math.max(0, Math.min(time, end) - start),
+    time
+  );
+
+/** The sound with `ranges` gone. */
+function piecesLeft(ranges: readonly Stretch[], duration: number) {
+  const starts = [0, ...ranges.map(([, end]) => end)];
+  return starts.map((start, index) => ({
+    from: [start, ranges[index]?.[0] ?? duration] as const,
+    gain: 1,
+    to: timeLeft(start, ranges),
+  }));
+}
+
 /** Where what is selected is once `edit` is made: where it was moved, or back by what a crossfade took before it. */
 export function selectedAfter(
   [start, end]: Stretch,
@@ -243,6 +277,11 @@ export function selectedAfter(
   }
   if (edit?.type === "length") {
     return [start, Math.max(start, edit.to)];
+  }
+  if (edit?.type === "remove") {
+    // A caret, where it was.
+    const at = timeLeft(start, edit.ranges);
+    return [at, at];
   }
   if (edit?.type !== "crossfade" || edit.edge === "out") {
     return [start, end];
@@ -275,6 +314,9 @@ export function timeAfter(time: number, edit: WaveformEdit | null) {
   }
   if (edit?.type === "length") {
     return timeLengthened(time, edit);
+  }
+  if (edit?.type === "remove") {
+    return timeLeft(time, edit.ranges);
   }
   if (edit?.type !== "crossfade") {
     return time;
@@ -399,6 +441,9 @@ export function piecesOf(
     if (edit.type === "warp") {
       return piecesWarped(edit, duration);
     }
+    if (edit.type === "remove") {
+      return piecesLeft(edit.ranges, duration);
+    }
     if (edit.type === "length") {
       return piecesLengthened(edit, duration);
     }
@@ -442,7 +487,8 @@ export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
     edit.type === "move" ||
     edit.type === "gain-line" ||
     edit.type === "warp" ||
-    edit.type === "length"
+    edit.type === "length" ||
+    edit.type === "remove"
   ) {
     return [];
   }
@@ -512,6 +558,11 @@ export function describeEdit(
   }
   if (edit.type === "length") {
     return describeLength(edit, seconds);
+  }
+  if (edit.type === "remove") {
+    const { length: count } = edit.ranges;
+    const gone = edit.ranges.reduce((all, [from, to]) => all + to - from, 0);
+    return `Deleted ${seconds(gone)}${count > 1 ? `, ${count} ranges` : ""}`;
   }
   if (edit.type === "warp") {
     return `Cue to ${seconds(edit.to)}`;

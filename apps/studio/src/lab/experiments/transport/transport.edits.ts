@@ -73,6 +73,16 @@ function callOf(edit: WaveformEdit) {
   if (edit.type === "warp") {
     return warpOf(edit);
   }
+  if (edit.type === "remove") {
+    // From the last back: each time holds for those before it.
+    return edit.ranges
+      .map(
+        ([from, to]) =>
+          `.remove({ at: ${time(from)}, d: ${time(to - from)}, xfade: ${SPLICE} })`
+      )
+      .reverse()
+      .join("");
+  }
   if (edit.type === "length") {
     return lengthOf(edit, at, length);
   }
@@ -115,7 +125,8 @@ export function cuesWith(
     } else if (
       edit.type === "move" ||
       edit.type === "crossfade" ||
-      edit.type === "length"
+      edit.type === "length" ||
+      edit.type === "remove"
     ) {
       placed = [];
     }

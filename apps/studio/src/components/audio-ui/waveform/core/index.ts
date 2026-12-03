@@ -60,6 +60,7 @@ import {
   nextWay,
   piecesOf,
   rampsOf,
+  removedOf,
   selectedAfter,
   timeAfter,
   type WaveformEdit,
@@ -182,6 +183,8 @@ export const waveformShortcuts = {
   nextSound: ["Alt+ArrowDown", "Ctrl+ArrowDown"],
   previousCue: ["Alt+ArrowLeft", "Ctrl+ArrowLeft"],
   previousSound: ["Alt+ArrowUp", "Ctrl+ArrowUp"],
+  /** With `editable`: what is selected goes. */
+  remove: ["Delete", "Backspace"],
   selectAll: ["mod+A"],
 } as const;
 
@@ -934,6 +937,8 @@ export interface WaveformApi {
   removeBand: () => boolean;
   /** Takes a point off the gain line, by its time. */
   removeGainPoint: (time: number) => boolean;
+  /** Asks the engine to take out every range selected, what follows coming sooner. */
+  removeSelection: () => boolean;
   /** Asks the engine to rebuild every box selected from what is around it. */
   repairBand: () => boolean;
   /** Asks the engine to make the selection `length` long from its start, what follows it coming sooner or later: trimmed (back, or with silence after it), stretched with its pitch kept, or sped with its pitch changed. */
@@ -2669,6 +2674,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setBoxes",
       "clearBand",
       "removeBand",
+      "removeSelection",
       "repairBand",
       "setRegion",
     ],
@@ -5362,6 +5368,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return true;
     };
 
+    /** Asks the engine to take out every range selected. */
+    const askRemove = (reason: string, event?: Event) => {
+      const edit = removedOf(state().selections, trackNow());
+      return edit !== null && askEdit(edit, reason, event);
+    };
+    const removeKey = (event: KeyboardEvent) =>
+      state().editable &&
+      !state().dragging &&
+      keyed(event, waveformShortcuts.remove) &&
+      askRemove("keyboard", event);
+
     /** In an editor: all of it, none of it, or Shift to extend from the caret. */
     const selectionKey = (event: KeyboardEvent) => {
       if (!state().selectable) {
@@ -5385,7 +5402,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return true;
       }
-      return boxKey(event) || extendKey(event);
+      return boxKey(event) || removeKey(event) || extendKey(event);
     };
 
     /** The arrows, the Page keys, Home and End move the position. */
@@ -5557,6 +5574,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
           );
         }
         return !inert() && askEdit(edit, "imperative");
+      },
+      removeSelection: () => {
+        wholeStretch();
+        return !inert() && askRemove("imperative");
       },
       move: (to: number, { copy = false, over: onto = false } = {}) => {
         const range = wholeStretch();
@@ -7137,8 +7158,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
           api.describe.current = props.getAriaValueText ?? describeAsPercent;
           return {
             "aria-keyshortcuts": state.selectable
-              ? Object.values(waveformShortcuts)
-                  .flat()
+              ? Object.entries(waveformShortcuts)
+                  .filter(([name]) => state.editable || name !== "remove")
+                  .flatMap(([, keys]) => keys)
                   .map((shortcut) => ariaKeyshortcuts(shortcut))
                   .join(" ")
               : undefined,

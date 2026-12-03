@@ -149,3 +149,19 @@ it("writes a box's level, its removal and its repair, a call for each box", () =
     ".spectral([1000, 4000], -6, { at: 1, d: 1.5 }).spectral([1000, 4000], { at: 1, d: 1.5 }).repair([1000, 4000], { at: 1, d: 1.5 })"
   );
 });
+
+it("writes the ranges deleted from the last back, so each time holds", () => {
+  const gone: WaveformEdit = {
+    range: [1, 5],
+    ranges: [
+      [1, 2],
+      [4, 5],
+    ],
+    track: null,
+    type: "remove",
+  };
+  expect(edited("a", [gone], null)).toBe(
+    "a.remove({ at: 4, d: 1, xfade: 0.01 }).remove({ at: 1, d: 1, xfade: 0.01 })"
+  );
+  expect(cuesWith([2], [{ ...louder, ...gone }], null)).toStrictEqual([2]);
+});
