@@ -3,5 +3,7 @@ export const transportIcons = Object.freeze({
   loop: "M17 1l4 4-4 4V6H5v4H3V5a2 2 0 0 1 2-2h12zM7 23l-4-4 4-4v3h12v-4h2v5a2 2 0 0 1-2 2H7z",
   pause: "M7 5h3v14H7zM14 5h3v14h-3z",
   play: "M8 5v14l11-7z",
+  "punch-in": "M18 5h2v14h-2zM3 11h8V7l5 5-5 5v-4H3z",
+  "punch-out": "M4 5h2v14H4zM9 11h7V7l5 5-5 5v-4H9z",
   rewind: "M6 5h2v14H6zM20 5v14L9 12z",
 });

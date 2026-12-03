@@ -12,6 +12,14 @@ export const transportParts = Object.freeze({
     "aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
+  "transport-punch-in": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
+  "transport-punch-out": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
   "transport-position": "w-16 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
@@ -61,7 +69,7 @@ function button(
   return part;
 }
 
-/** The bar's parts, for a transport written with none: back, play, loop, the position, a seek and the time. */
+/** The bar's parts, for a transport written with none: back, play, loop, the punch buttons with `punchable`, the position, a seek and the time. */
 function compose(el: HTMLElement) {
   el.setAttribute(
     "class",
@@ -80,6 +88,20 @@ function compose(el: HTMLElement) {
     button("audio-ui-transport-rewind", "transport-rewind", "rewind"),
     button("audio-ui-transport-play", "transport-play", "play"),
     button("audio-ui-transport-loop", "transport-loop", "loop", "Loop"),
+    ...(el.hasAttribute("punchable")
+      ? [
+          button(
+            "audio-ui-transport-punch-in",
+            "transport-punch-in",
+            "punch-in"
+          ),
+          button(
+            "audio-ui-transport-punch-out",
+            "transport-punch-out",
+            "punch-out"
+          ),
+        ]
+      : []),
     piece("audio-ui-transport-position", "transport-position"),
     seek,
     piece("audio-ui-transport-time", "transport-time")
@@ -99,6 +121,16 @@ export const parts = createParts(transport, {
     target: wrappedButton,
   },
   position: { display: "block", tag: "audio-ui-transport-position" },
+  "punch-in": {
+    display: "contents",
+    tag: "audio-ui-transport-punch-in",
+    target: wrappedButton,
+  },
+  "punch-out": {
+    display: "contents",
+    tag: "audio-ui-transport-punch-out",
+    target: wrappedButton,
+  },
   rewind: {
     display: "contents",
     tag: "audio-ui-transport-rewind",
@@ -106,8 +138,17 @@ export const parts = createParts(transport, {
   },
   root: {
     display: "block",
-    events: { onLoopChange: "loopchange" },
-    properties: ["defaultLoop", "loop", "player"],
+    events: { onLoopChange: "loopchange", onPunchChange: "punchchange" },
+    properties: [
+      "beatsAt",
+      "defaultLoop",
+      "defaultPunch",
+      "loop",
+      "nameOf",
+      "player",
+      "punch",
+      "secondsAt",
+    ],
     render: (el) => compose(el),
     tag: "audio-ui-transport",
   },

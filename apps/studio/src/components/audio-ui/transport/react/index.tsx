@@ -10,6 +10,8 @@ const parts = createParts(transport, {
   loop: "button",
   play: "button",
   position: "output",
+  "punch-in": "button",
+  "punch-out": "button",
   rewind: "button",
   root: "div",
   seek: "input",
@@ -28,6 +30,14 @@ export const transportParts = Object.freeze({
     "aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
+  "transport-punch-in": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
+  "transport-punch-out": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
   "transport-position": "w-16 font-mono text-sm tabular-nums",
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek": "h-1 min-w-24 flex-1 cursor-pointer accent-primary",
@@ -54,6 +64,8 @@ export type TransportProps = Omit<
 > & {
   /** What sits at the end of the bar: a tempo field, say. */
   children?: ReactNode;
+  /** Shows the punch in and punch out buttons, after the loop. */
+  punchable?: boolean;
 };
 
 /**
@@ -62,7 +74,12 @@ export type TransportProps = Omit<
  * `<audio>` or audio.js's `<audio-sound>`, through `playerOf`), `tempo` and
  * `beatsPerBar`; Space plays and pauses, Home goes back to the start.
  */
-export function Transport({ children, className, ...props }: TransportProps) {
+export function Transport({
+  children,
+  className,
+  punchable = false,
+  ...props
+}: TransportProps) {
   return (
     <parts.Root
       className={cn(transportParts.transport, className)}
@@ -90,6 +107,22 @@ export function Transport({ children, className, ...props }: TransportProps) {
           >
             <Glyph name="loop" />
           </parts.Loop>
+          {punchable ? (
+            <>
+              <parts.PunchIn
+                className={transportParts["transport-punch-in"]}
+                data-slot="transport-punch-in"
+              >
+                <Glyph name="punch-in" />
+              </parts.PunchIn>
+              <parts.PunchOut
+                className={transportParts["transport-punch-out"]}
+                data-slot="transport-punch-out"
+              >
+                <Glyph name="punch-out" />
+              </parts.PunchOut>
+            </>
+          ) : null}
           <parts.Position
             className={transportParts["transport-position"]}
             data-slot="transport-position"

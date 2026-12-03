@@ -19,20 +19,41 @@ export interface TransportLoop {
   start: number;
 }
 
+/** Whether recording starts only at the loop's start (`in`) and stops at its end (`out`). */
+export interface TransportPunch {
+  in: boolean;
+  out: boolean;
+}
+
 export interface TransportPrimitiveOptions {
+  /** The beats `seconds` reach, through an app's own tempo changes. Defaults to `tempo`. */
+  beatsAt?: (seconds: number) => number;
   /** How many beats make a bar. @default 4 */
   beatsPerBar?: number;
   /** The loop to start from, when the transport holds it. */
   defaultLoop?: TransportLoop | null;
+  /** The punch to start from, when the transport holds it. */
+  defaultPunch?: TransportPunch;
   /** The loop it plays inside, held by the caller. */
   loop?: TransportLoop | null;
+  /** A position in beats as bars, beats and sixteenths, through an app's own signature changes. Defaults to `beatsPerBar`. */
+  nameOf?: (beats: number) => string;
   /** The loop changed: it was switched on or off. `details.cancel()` refuses it. */
   onLoopChange?: (
     loop: TransportLoop | null,
     details: { cancel: () => void; reason: string; source?: string }
   ) => void;
+  /** Punch in or out switched. `details.cancel()` refuses it. */
+  onPunchChange?: (
+    punch: TransportPunch,
+    details: { cancel: () => void; reason: string; source?: string }
+  ) => void;
   /** What plays: a native `<audio>`, audio.js's `<audio-sound>`, or any `Player`. */
   player?: Player;
+  /** The punch, held by the caller. */
+  punch?: TransportPunch;
+  /** The seconds from the start to `beats`: what `beatsAt` gives, turned round. Defaults to `tempo`. */
+  secondsAt?: (beats: number) => number;
   /** Beats a minute. @default 120 */
   tempo?: number;
 }
@@ -43,6 +64,7 @@ export interface TransportState {
   playing: boolean;
   /** Where the player is, in bars, beats and sixteenths: what an agent reads, at most four times a second while it plays. */
   position: string;
+  punch: TransportPunch;
   /** Where the player is, in seconds, to the hundredth: read with `position`. */
   time: number;
 }
@@ -51,6 +73,8 @@ export interface TransportState {
 export interface TransportPublicState {
   loop: boolean;
   playing: boolean;
+  punchIn: boolean;
+  punchOut: boolean;
 }
 
 interface PartProps {
@@ -84,6 +108,8 @@ export interface TransportApi {
   toggle: (event?: Event) => void;
   /** Switches the loop on or off. */
   toggleLoop: (event?: Event) => void;
+  /** Switches punch in or out. */
+  togglePunch: (edge: "in" | "out", event?: Event) => void;
   /** Calls `watcher` now and at every change of the player, and every frame while it plays. Returns how to stop. */
   watch: (watcher: () => void) => () => void;
 }
@@ -97,6 +123,8 @@ export type TransportSlots = {
     TransportPublicState
   >;
   position: SlotDefinition<TransportState, TransportApi, PartProps, object>;
+  "punch-in": SlotDefinition<TransportState, TransportApi, PartProps, object>;
+  "punch-out": SlotDefinition<TransportState, TransportApi, PartProps, object>;
   rewind: SlotDefinition<TransportState, TransportApi, PartProps, object>;
   root: SlotDefinition<
     TransportState,
@@ -132,12 +160,18 @@ const READ_EVERY = 250;
 const publicOf = (state: TransportState): TransportPublicState => ({
   loop: Boolean(state.loop?.on),
   playing: state.playing,
+  punchIn: state.punch.in,
+  punchOut: state.punch.out,
 });
 
 const stateAttrs = (state: TransportState) => ({
   "data-loop": state.loop?.on ? "" : undefined,
   "data-playing": state.playing ? "" : undefined,
+  "data-punch-in": state.punch.in ? "" : undefined,
+  "data-punch-out": state.punch.out ? "" : undefined,
 });
+
+const NO_PUNCH: TransportPunch = { in: false, out: false };
 
 /** Whether a key press is for a field, which keeps its own keys. */
 const inField = (target: EventTarget | null) =>
@@ -158,8 +192,13 @@ export const transport: TransportPrimitive = definePrimitive({
     const options = () => context.options() as TransportPrimitiveOptions;
     const change = createChange(context);
     const player = () => options().player;
-    const beat = (at: number) => (at * (options().tempo ?? 120)) / 60;
-    const seconds = (beats: number) => (beats * 60) / (options().tempo ?? 120);
+    const beat = (at: number) =>
+      options().beatsAt?.(at) ?? (at * (options().tempo ?? 120)) / 60;
+    const seconds = (beats: number) =>
+      options().secondsAt?.(beats) ?? (beats * 60) / (options().tempo ?? 120);
+    const named = (beats: number) =>
+      options().nameOf?.(beats) ??
+      barsOfBeats(beats, options().beatsPerBar ?? 4);
 
     // What each part shows of the position, written to the element: it moves every frame, so it never goes through a render.
     const watchers = new Set<() => void>();
@@ -201,7 +240,7 @@ export const transport: TransportPrimitive = definePrimitive({
       const time = Math.round((held?.time ?? 0) * 100) / 100;
       if (time !== context.store.get().time) {
         context.store.set({
-          position: barsOfBeats(beat(time), options().beatsPerBar ?? 4),
+          position: named(beat(time)),
           time,
         });
       }
@@ -231,7 +270,7 @@ export const transport: TransportPrimitive = definePrimitive({
     const api: TransportApi = {
       attach,
       beats: () => beat(player()?.time ?? 0),
-      bar: (beats: number) => barsOfBeats(beats, options().beatsPerBar ?? 4),
+      bar: named,
       clock,
       duration: () => player()?.duration ?? 0,
       pause: () => {
@@ -277,6 +316,17 @@ export const transport: TransportPrimitive = definePrimitive({
           change("loop", { ...loop, on: !loop.on }, { event, reason: "press" });
         }
       },
+      togglePunch: (edge: "in" | "out", event?: Event) => {
+        if (edge !== "in" && edge !== "out") {
+          throw new Error('Punch is "in" or "out".');
+        }
+        const { punch } = context.store.get();
+        change(
+          "punch",
+          { ...punch, [edge]: !punch[edge] },
+          { event, reason: "press" }
+        );
+      },
       watch: (watcher: () => void) => {
         watchers.add(watcher);
         watcher();
@@ -296,17 +346,24 @@ export const transport: TransportPrimitive = definePrimitive({
       "seek",
       "setLoop",
       "toggleLoop",
+      "togglePunch",
     ],
   },
   // The agent reads these keys of the state; `playing`, `position` and `time` are the player's.
-  controlled: ["loop", "playing", "position", "time"],
+  controlled: ["loop", "playing", "position", "punch", "time"],
   name: "transport",
   options: {
+    beatsAt: "value",
     beatsPerBar: "number",
     defaultLoop: "value",
+    defaultPunch: "value",
     loop: "value",
+    nameOf: "value",
     onLoopChange: "callback",
+    onPunchChange: "callback",
     player: "value",
+    punch: "value",
+    secondsAt: "value",
     tempo: "number",
   },
   slots: (slot) => ({
@@ -338,6 +395,24 @@ export const transport: TransportPrimitive = definePrimitive({
             el.textContent = text;
           }
         }),
+    }),
+    "punch-in": slot<PartProps, object>({
+      attrs: (state: TransportState) => ({
+        ...stateAttrs(state),
+        "aria-label": "Punch in",
+        "aria-pressed": state.punch.in ? "true" : "false",
+        type: "button",
+      }),
+      press: ({ api }) => api.togglePunch("in"),
+    }),
+    "punch-out": slot<PartProps, object>({
+      attrs: (state: TransportState) => ({
+        ...stateAttrs(state),
+        "aria-label": "Punch out",
+        "aria-pressed": state.punch.out ? "true" : "false",
+        type: "button",
+      }),
+      press: ({ api }) => api.togglePunch("out"),
     }),
     rewind: slot<PartProps, object>({
       attrs: () => ({ "aria-label": "Back to the start", type: "button" }),
@@ -431,10 +506,13 @@ export const transport: TransportPrimitive = definePrimitive({
   state: (options: TransportPrimitiveOptions): TransportState => ({
     loop: options.loop ?? options.defaultLoop ?? null,
     playing: options.player?.playing ?? false,
-    position: barsOfBeats(0, options.beatsPerBar ?? 4),
+    position: options.nameOf?.(0) ?? barsOfBeats(0, options.beatsPerBar ?? 4),
+    punch: options.punch ?? options.defaultPunch ?? NO_PUNCH,
     time: 0,
   }),
-  // A loop the caller holds is read again when it changes; what plays is the player's.
-  sync: (options: TransportPrimitiveOptions) =>
-    options.loop === undefined ? {} : { loop: options.loop },
+  // A loop and a punch the caller holds are read again when they change; what plays is the player's.
+  sync: (options: TransportPrimitiveOptions) => ({
+    ...(options.loop === undefined ? {} : { loop: options.loop }),
+    ...(options.punch === undefined ? {} : { punch: options.punch }),
+  }),
 });

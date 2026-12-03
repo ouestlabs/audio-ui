@@ -140,3 +140,58 @@ describe("the transport's time", () => {
     expect(clock(Number.NaN)).toBe("0:00");
   });
 });
+
+describe("the transport's punch", () => {
+  it("switches punch in and out from its buttons, and says it", () => {
+    const changes: unknown[] = [];
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      {
+        onPunchChange: (punch: unknown) => changes.push(punch),
+        player,
+      },
+      '<root aria-label="Transport"><punch-in/><punch-out/></root>'
+    );
+    try {
+      const button = (name: string) =>
+        view.root.querySelector<HTMLElement>(`[data-slot="transport-${name}"]`);
+      expect(button("punch-in")?.getAttribute("aria-pressed")).toBe("false");
+      button("punch-in")?.click();
+      button("punch-out")?.click();
+      expect(view.state.punch).toStrictEqual({ in: true, out: true });
+      expect(button("punch-out")?.getAttribute("aria-pressed")).toBe("true");
+      expect(changes).toStrictEqual([
+        { in: true, out: false },
+        { in: true, out: true },
+      ]);
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+describe("the transport over an app's own meter", () => {
+  it("names the position and reads the time as the app says", () => {
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      {
+        // A tempo of 60: a beat a second, and bars of three.
+        beatsAt: (seconds: number) => seconds,
+        nameOf: (beats: number) => barsOfBeats(beats, 3),
+        player,
+        secondsAt: (beats: number) => beats,
+      },
+      '<root aria-label="Transport"><position/></root>'
+    );
+    try {
+      player.time = 4;
+      expect(
+        view.root.querySelector('[data-slot="transport-position"]')?.textContent
+      ).toBe("2.2.1");
+    } finally {
+      view.unmount();
+    }
+  });
+});
