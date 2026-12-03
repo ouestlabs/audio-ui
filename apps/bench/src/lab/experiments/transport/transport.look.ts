@@ -59,6 +59,8 @@ export const LOOK_CONTROLS: Control[] = KEYS.map((key) => ({
   description: DESCRIPTIONS[key],
   key: settingOf(key),
   label: LABELS[key],
+  when: { key: "view", value: "spectrogram" },
+  slider: key === "gamma" || key === "depth" || key === "size",
   options: valuesOf(key).map((value) => ({
     label: labelOf(key, value) ?? value,
     value,

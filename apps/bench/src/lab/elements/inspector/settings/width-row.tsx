@@ -8,7 +8,9 @@ import {
   NumberInputScrubAreaCursor,
 } from "@/components/ui/number-input/react";
 import { ChoiceRow } from "@/lab/elements/inspector/settings/choice-row";
+import { LABEL, ROW } from "@/lab/elements/inspector/settings/row";
 import { widthLimits } from "@/lab/lib/width";
+import { cx } from "@/lib/cx";
 
 const CHOICES = [
   { label: "Auto", value: "auto" },
@@ -80,7 +82,7 @@ export function WidthRow({
       />
       {width === null ? null : (
         <NumberInput
-          className="px-3 py-1.5"
+          className={cx(ROW, "pe-1.5")}
           key={revision}
           largeStep={40}
           max={widthLimits.max}
@@ -89,9 +91,12 @@ export function WidthRow({
           onValueCommit={commit}
           value={draft}
         >
-          <NumberInputGroup className="ms-auto w-30">
+          <span aria-hidden className={LABEL}>
+            pixels
+          </span>
+          <NumberInputGroup className="ms-auto h-6.5 w-28 bg-transparent">
             <NumberInputScrubArea
-              className="flex h-full shrink-0 touch-none items-center px-2 font-normal text-muted-foreground hover:text-foreground data-scrubbing:text-foreground"
+              className="flex h-full shrink-0 cursor-ew-resize touch-none items-center px-2 font-normal text-muted-foreground hover:text-foreground data-scrubbing:text-foreground"
               pixelsPerStep={1}
             >
               <span aria-hidden>W</span>
@@ -104,7 +109,7 @@ export function WidthRow({
             </NumberInputScrubArea>
             <NumberInputControl
               aria-label="Width in pixels"
-              className="text-start"
+              className="cursor-text text-start"
               onBlur={leave}
             />
             <span

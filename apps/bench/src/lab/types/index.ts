@@ -26,6 +26,10 @@ export interface Control {
   needsHeight?: boolean;
   /** A choice in place of a switch: the first is the default, and each other one is the setting `<key>.<value>`. */
   options?: { label: string; value: string }[];
+  /** The values of the choice are in order: a slider in place of a menu. */
+  slider?: boolean;
+  /** Shown only while the choice `key` is at `value`: elsewhere it changes nothing on the bench. */
+  when?: { key: string; value: string };
 }
 
 /** What a component's change callback hands the bench: who made the change, and how to refuse it. */

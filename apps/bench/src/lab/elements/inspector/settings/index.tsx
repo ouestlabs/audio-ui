@@ -1,17 +1,16 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Hint } from "@/components/hint";
 import { Accordion } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import {
   ScrollArea,
   ScrollAreaContent,
-  ScrollAreaScrollbar,
-  ScrollAreaThumb,
   ScrollAreaViewport,
 } from "@/components/ui/scroll-area";
 import { useLab } from "@/lab/context";
 import { ChoiceRow } from "@/lab/elements/inspector/settings/choice-row";
 import { Section } from "@/lab/elements/inspector/settings/section";
+import { SliderRow } from "@/lab/elements/inspector/settings/slider-row";
 import { SwitchRow } from "@/lab/elements/inspector/settings/switch-row";
 import { WidthRow } from "@/lab/elements/inspector/settings/width-row";
 import { PaneHeader } from "@/lab/elements/inspector/shared/pane-header";
@@ -24,7 +23,7 @@ import {
   isPolicy,
   type Policy,
 } from "@/lab/lib/search";
-import type { Control } from "@/lab/types";
+import type { Control, Settings as SettingsOn } from "@/lab/types";
 
 const POLICIES: { label: string; value: Policy }[] = [
   { label: "Allow", value: "allow" },
@@ -50,14 +49,24 @@ const OPEN = ["component", "environment", "agent"];
 const valuesOf = (control: Control) =>
   control.options?.map(({ value }) => value) ?? [];
 
+/** The controls that change something as the others are set. */
+const controlsShown = (controls: Control[], settings: SettingsOn) =>
+  controls.filter(({ when }) => {
+    const on = controls.find((control) => control.key === when?.key);
+    return (
+      !(when && on) || chosen(settings, on.key, valuesOf(on)) === when.value
+    );
+  });
+
 /** The settings of the bench: the component's own, its direction and width, and what an agent may do. They are in the link, so someone else sees the same. */
 export function Settings() {
   const { actions, meta, state } = useLab();
   const { framework, policy, settings, width } = state;
   // An experiment that fills the bench has no width to choose.
-  const { controls, fill } = meta.experiment;
+  const { controls: all, fill } = meta.experiment;
   const { closePanel, previewWidth, setSettings, setView, setWidth } = actions;
 
+  const controls = useMemo(() => controlsShown(all, settings), [all, settings]);
   const count = (items: Control[]) =>
     items.filter((item) =>
       item.options
@@ -113,9 +122,20 @@ export function Settings() {
   );
 
   const rows = (items: Control[]) =>
-    items.map((control) =>
-      control.options ? (
-        <ChoiceRow
+    items.map((control) => {
+      if (!control.options) {
+        return (
+          <SwitchRow
+            checked={settings[control.key] ?? false}
+            control={control}
+            key={control.key}
+            onCheckedChange={set}
+          />
+        );
+      }
+      const Choice = control.slider ? SliderRow : ChoiceRow;
+      return (
+        <Choice
           description={control.description}
           key={control.key}
           label={control.label}
@@ -124,15 +144,8 @@ export function Settings() {
           options={control.options}
           value={chosen(settings, control.key, valuesOf(control))}
         />
-      ) : (
-        <SwitchRow
-          checked={settings[control.key] ?? false}
-          control={control}
-          key={control.key}
-          onCheckedChange={set}
-        />
-      )
-    );
+      );
+    });
 
   return (
     <>
@@ -196,9 +209,6 @@ export function Settings() {
             </Accordion>
           </ScrollAreaContent>
         </ScrollAreaViewport>
-        <ScrollAreaScrollbar orientation="vertical">
-          <ScrollAreaThumb />
-        </ScrollAreaScrollbar>
       </ScrollArea>
     </>
   );
