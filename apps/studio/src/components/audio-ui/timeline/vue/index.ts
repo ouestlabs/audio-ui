@@ -31,12 +31,12 @@ const parts = createParts(timeline, {
   "navigator-window": "div",
   "navigator-window-input": "input",
   playhead: "div",
-  range: "div",
-  "range-end": "div",
-  "range-end-input": "input",
-  "range-input": "input",
-  "range-start": "div",
-  "range-start-input": "input",
+  region: "div",
+  "region-end": "div",
+  "region-end-input": "input",
+  "region-input": "input",
+  "region-start": "div",
+  "region-start-input": "input",
   root: "div",
   ruler: "div",
   "ruler-input": "input",
@@ -62,7 +62,7 @@ function split(attrs: Record<string, unknown>) {
 type Pair = readonly [host: Component, input: Component];
 
 interface HolderOptions {
-  /** The props that name what the part belongs to, which the host and its input both take: `clip`, `range`, `track`. */
+  /** The props that name what the part belongs to, which the host and its input both take: `clip`, `region`, `track`. */
   keys?: readonly string[];
   /** Whether the input is left out when `movable` is `false`; `movable` is `true` unless given. */
   movable?: boolean;
@@ -183,19 +183,23 @@ const NavigatorHandle = holder("TimelineNavigatorHandle", (edge) =>
 );
 
 /** A stretch laid over a lane, such as a loop or a selection. */
-const Range = holder("TimelineRange", () => [parts.Range, parts.RangeInput], {
-  keys: ["range"],
-  movable: true,
-});
+const Region = holder(
+  "TimelineRegion",
+  () => [parts.Region, parts.RegionInput],
+  {
+    keys: ["region"],
+    movable: true,
+  }
+);
 
-/** Resizes one edge of a range, by dragging or from the keyboard through its native input. */
-const RangeHandle = holder(
-  "TimelineRangeHandle",
+/** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
+const RegionHandle = holder(
+  "TimelineRegionHandle",
   (edge) =>
     edge === "start"
-      ? [parts.RangeStart, parts.RangeStartInput]
-      : [parts.RangeEnd, parts.RangeEndInput],
-  { keys: ["range"] }
+      ? [parts.RegionStart, parts.RegionStartInput]
+      : [parts.RegionEnd, parts.RegionEndInput],
+  { keys: ["region"] }
 );
 
 /** A point of interest at a `value`. Its name defaults to its value, which is enough for one that does not move. */
@@ -256,8 +260,8 @@ export const Timeline = {
   NavigatorHandle,
   NavigatorWindow,
   Playhead: parts.Playhead,
-  Range,
-  RangeHandle,
+  Region,
+  RegionHandle,
   Root: parts.Root,
   Ruler,
   Track: parts.Track,

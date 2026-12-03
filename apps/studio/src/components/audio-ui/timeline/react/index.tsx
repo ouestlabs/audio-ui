@@ -52,12 +52,12 @@ const parts = quietInputs(
     "navigator-start-input": "input",
     "navigator-window": "div",
     "navigator-window-input": "input",
-    range: "div",
-    "range-end": "div",
-    "range-end-input": "input",
-    "range-input": "input",
-    "range-start": "div",
-    "range-start-input": "input",
+    region: "div",
+    "region-end": "div",
+    "region-end-input": "input",
+    "region-input": "input",
+    "region-start": "div",
+    "region-start-input": "input",
     playhead: "div",
     root: "div",
     ruler: "div",
@@ -399,7 +399,7 @@ function NavigatorHandle({
   );
 }
 
-type RangeProps = Omit<ComponentProps<typeof parts.Range>, "children"> &
+type RegionProps = Omit<ComponentProps<typeof parts.Region>, "children"> &
   Naming & {
     children?: ReactNode;
     getAriaValueText?: (value: number, duration: number) => string;
@@ -407,68 +407,69 @@ type RangeProps = Omit<ComponentProps<typeof parts.Range>, "children"> &
 
 /**
  * A stretch laid over a lane, such as a loop or a selection. Its edges take
- * the same `range` name. Its own native `<input type="range">` moves it from
+ * the same `region` name. Its own native `<input type="range">` moves it from
  * the keyboard and carries its name, unless it is not `movable`.
  */
-function Range({
+function Region({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   children,
   getAriaValueText,
   movable = true,
-  range,
+  region,
   ...props
-}: RangeProps) {
+}: RegionProps) {
   return (
-    <parts.Range {...props} movable={movable} range={range}>
+    <parts.Region {...props} movable={movable} region={region}>
       {children}
       {movable ? (
-        <parts.RangeInput
+        <parts.RegionInput
           aria-describedby={describedBy}
           aria-label={label}
           aria-labelledby={labelledBy}
           getAriaValueText={getAriaValueText}
-          range={range}
+          region={region}
         />
       ) : null}
-    </parts.Range>
+    </parts.Region>
   );
 }
 
-type RangeHandleProps = Omit<
-  ComponentProps<typeof parts.RangeStart>,
+type RegionHandleProps = Omit<
+  ComponentProps<typeof parts.RegionStart>,
   "children"
 > &
   Naming & {
     children?: ReactNode;
-    /** The edge of the range this handle resizes. */
+    /** The edge of the region this handle resizes. */
     edge: "end" | "start";
     getAriaValueText?: (value: number, duration: number) => string;
   };
 
-/** Resizes one edge of a range, by dragging or from the keyboard through its native input. */
-function RangeHandle({
+/** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
+function RegionHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   children,
   edge,
   getAriaValueText,
-  range,
+  region,
   ...props
-}: RangeHandleProps) {
-  const Handle = edge === "start" ? parts.RangeStart : parts.RangeEnd;
-  const Input = edge === "start" ? parts.RangeStartInput : parts.RangeEndInput;
+}: RegionHandleProps) {
+  const Handle = edge === "start" ? parts.RegionStart : parts.RegionEnd;
+  const Input =
+    edge === "start" ? parts.RegionStartInput : parts.RegionEndInput;
   return (
-    <Handle {...props} range={range}>
+    <Handle {...props} region={region}>
       {children}
       <Input
         aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         getAriaValueText={getAriaValueText}
-        range={range}
+        region={region}
       />
     </Handle>
   );
@@ -487,8 +488,8 @@ export const Timeline = {
   NavigatorHandle,
   NavigatorWindow,
   Playhead: parts.Playhead,
-  Range,
-  RangeHandle,
+  Region,
+  RegionHandle,
   Root: parts.Root,
   Ruler,
   Track: parts.Track,

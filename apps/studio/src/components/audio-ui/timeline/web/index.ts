@@ -18,7 +18,7 @@ type Hosted = HTMLElement & {
 };
 
 interface Pair {
-  /** The attributes that name what the part belongs to, which the input takes too: `clip`, `range`, `track`. */
+  /** The attributes that name what the part belongs to, which the input takes too: `clip`, `region`, `track`. */
   keys?: readonly string[];
   /** Whether the input is left out when `movable` is `false`; `movable` is on unless the attribute says it is not. */
   movable?: boolean;
@@ -210,27 +210,27 @@ export const parts = createParts(timeline, {
     "audio-ui-timeline-navigator-window-input"
   ),
   playhead: { display: "block", tag: "audio-ui-timeline-playhead" },
-  range: {
+  region: {
     display: "block",
     properties: ["getAriaValueText", "value"],
     render: holding({
-      ...keyed("range"),
+      ...keyed("region"),
       movable: true,
-      tag: "audio-ui-timeline-range-input",
+      tag: "audio-ui-timeline-region-input",
     }),
-    tag: "audio-ui-timeline-range",
+    tag: "audio-ui-timeline-region",
   },
-  "range-end": handle("audio-ui-timeline-range-end", {
-    ...keyed("range"),
-    tag: "audio-ui-timeline-range-end-input",
+  "region-end": handle("audio-ui-timeline-region-end", {
+    ...keyed("region"),
+    tag: "audio-ui-timeline-region-end-input",
   }),
-  "range-end-input": inputPart("audio-ui-timeline-range-end-input"),
-  "range-input": inputPart("audio-ui-timeline-range-input"),
-  "range-start": handle("audio-ui-timeline-range-start", {
-    ...keyed("range"),
-    tag: "audio-ui-timeline-range-start-input",
+  "region-end-input": inputPart("audio-ui-timeline-region-end-input"),
+  "region-input": inputPart("audio-ui-timeline-region-input"),
+  "region-start": handle("audio-ui-timeline-region-start", {
+    ...keyed("region"),
+    tag: "audio-ui-timeline-region-start-input",
   }),
-  "range-start-input": inputPart("audio-ui-timeline-range-start-input"),
+  "region-start-input": inputPart("audio-ui-timeline-region-start-input"),
   root: {
     api: ["setPosition"],
     display: "block",
@@ -244,8 +244,8 @@ export const parts = createParts(timeline, {
       onMarkCommitted: "markcommit",
       onPositionChange: "input",
       onPositionCommitted: "change",
-      onRangeChange: "rangechange",
-      onRangeCommitted: "rangecommit",
+      onRegionChange: "regionchange",
+      onRegionCommitted: "regioncommit",
       onSelectionChange: "selectionchange",
       onSelectionCommitted: "selectioncommit",
       onTrackHeightChange: "trackheightchange",

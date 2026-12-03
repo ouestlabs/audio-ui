@@ -23,18 +23,18 @@ function reactTimeline() {
       <ReactTimeline.Viewport>
         <ReactTimeline.Ruler aria-label="Position">
           <ReactTimeline.Mark value={4}>4</ReactTimeline.Mark>
-          <ReactTimeline.Range aria-label="Loop" range="loop" value={[4, 12]}>
-            <ReactTimeline.RangeHandle
+          <ReactTimeline.Region aria-label="Loop" region="loop" value={[4, 12]}>
+            <ReactTimeline.RegionHandle
               aria-label="Loop start"
               edge="start"
-              range="loop"
+              region="loop"
             />
-            <ReactTimeline.RangeHandle
+            <ReactTimeline.RegionHandle
               aria-label="Loop end"
               edge="end"
-              range="loop"
+              region="loop"
             />
-          </ReactTimeline.Range>
+          </ReactTimeline.Region>
           <ReactTimeline.Playhead />
         </ReactTimeline.Ruler>
         <ReactTimeline.Track aria-label="Drums" track="drums">
@@ -92,19 +92,19 @@ const vueTimeline = () =>
                   default: () => [
                     h(VueTimeline.Mark, { value: 4 }, { default: () => "4" }),
                     h(
-                      VueTimeline.Range,
-                      { "aria-label": "Loop", range: "loop", value: [4, 12] },
+                      VueTimeline.Region,
+                      { "aria-label": "Loop", region: "loop", value: [4, 12] },
                       {
                         default: () => [
-                          h(VueTimeline.RangeHandle, {
+                          h(VueTimeline.RegionHandle, {
                             "aria-label": "Loop start",
                             edge: "start",
-                            range: "loop",
+                            region: "loop",
                           }),
-                          h(VueTimeline.RangeHandle, {
+                          h(VueTimeline.RegionHandle, {
                             "aria-label": "Loop end",
                             edge: "end",
-                            range: "loop",
+                            region: "loop",
                           }),
                         ],
                       }

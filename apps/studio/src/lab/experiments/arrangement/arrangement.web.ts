@@ -39,9 +39,9 @@ const wear = {
   navigatorWindow:
     "bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 inset-y-0 cursor-grab active:cursor-grabbing",
   playhead: "bg-primary pointer-events-none inset-y-0 w-px",
-  range:
-    "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/range inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
-  rangeHandle:
+  region:
+    "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+  regionHandle:
     "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
   resize:
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
@@ -147,31 +147,31 @@ export function mountArrangementElements(
     tag("span", { "aria-hidden": "true", class: "me-auto" }, [text]);
 
   // The loop row
-  const range = part("range", {
+  const region = part("region", {
     "aria-label": "Loop",
-    class: wear.range,
-    range: "loop",
+    class: wear.region,
+    region: "loop",
   }) as HTMLElement & Record<string, unknown>;
-  range.append(
+  region.append(
     tag("span", {
       "aria-hidden": "true",
       class:
         "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
-      "data-slot": "timeline-range-extent",
+      "data-slot": "timeline-region-extent",
     }),
-    part("range-start", {
+    part("region-start", {
       "aria-label": "Loop start",
-      class: wear.rangeHandle,
-      range: "loop",
+      class: wear.regionHandle,
+      region: "loop",
     }),
-    part("range-end", {
+    part("region-end", {
       "aria-label": "Loop end",
-      class: wear.rangeHandle,
-      range: "loop",
+      class: wear.regionHandle,
+      region: "loop",
     })
   );
   const loopLane = part("lane", { class: "h-6 border-b-0" }, [
-    range,
+    region,
     part("playhead", { class: wear.playhead }),
   ]);
   const loopRow = headRow(label("Loop"), loopLane);
@@ -330,8 +330,8 @@ export function mountArrangementElements(
   /** What the models say, written onto the elements: values as properties, and lanes rebuilt only when what they hold changed. */
   const showHead = () => {
     const { loop } = transport.state();
-    Object.assign(range, { value: [loop.start, loop.end] });
-    range.classList.toggle("opacity-40", !loop.on);
+    Object.assign(region, { value: [loop.start, loop.end] });
+    region.classList.toggle("opacity-40", !loop.on);
     const state = axis.state();
     gridName.textContent = gridLabel(state.grid);
     const marks = state.marks
@@ -616,7 +616,7 @@ export function mountArrangementElements(
         cancel: cancelOf(event),
       });
     }),
-    listen("rangechange", (event) => {
+    listen("regionchange", (event) => {
       const { detail } = event as Detail<{ value: readonly [number, number] }>;
       on.onLoopChange(detail.value, detail);
     }),

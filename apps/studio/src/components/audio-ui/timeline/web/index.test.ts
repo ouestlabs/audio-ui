@@ -21,24 +21,24 @@ function tag(
 async function show() {
   host = document.createElement("div");
   document.body.append(host);
-  const range = tag(
-    "audio-ui-timeline-range",
-    { "aria-label": "Loop", range: "loop" },
+  const region = tag(
+    "audio-ui-timeline-region",
+    { "aria-label": "Loop", region: "loop" },
     [
-      tag("audio-ui-timeline-range-start", {
+      tag("audio-ui-timeline-region-start", {
         "aria-label": "Loop start",
-        range: "loop",
+        region: "loop",
       }),
-      tag("audio-ui-timeline-range-end", {
+      tag("audio-ui-timeline-region-end", {
         "aria-label": "Loop end",
-        range: "loop",
+        region: "loop",
       }),
     ]
   );
-  Object.assign(range, { value: [4, 12] });
+  Object.assign(region, { value: [4, 12] });
   const ruler = tag("audio-ui-timeline-ruler", { "aria-label": "Position" }, [
     tag("audio-ui-timeline-mark", { value: "4" }),
-    range,
+    region,
     tag("audio-ui-timeline-playhead"),
   ]);
   const clip = tag(
@@ -82,7 +82,7 @@ async function show() {
   );
   host.append(root);
   await wait(200);
-  return { clip, range, root, ruler };
+  return { clip, region, root, ruler };
 }
 
 afterEach(() => {
@@ -152,15 +152,15 @@ describe("the timeline as a custom element", () => {
     expect(seen).toStrictEqual([{ reason: "keyboard", value: 0.16 }]);
   });
 
-  it("reports a range's edge moved by a key", async () => {
-    const { range, root } = await show();
+  it("reports a region's edge moved by a key", async () => {
+    const { region, root } = await show();
     const seen: { reason: string }[] = [];
-    root.addEventListener("rangechange", (event: Event) => {
+    root.addEventListener("regionchange", (event: Event) => {
       const { detail } = event as CustomEvent<{ reason: string }>;
       seen.push({ reason: detail.reason });
     });
-    const input = range.querySelector(
-      "audio-ui-timeline-range-start-input input"
+    const input = region.querySelector(
+      "audio-ui-timeline-region-start-input input"
     ) as HTMLInputElement;
     input.focus();
     const key = new KeyboardEvent("keydown", {

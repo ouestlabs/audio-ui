@@ -41,9 +41,9 @@ type ClipCallbacks = {
   onValueChange?: RootProps["onClipChange"];
   onValueCommit?: RootProps["onClipCommitted"];
 };
-type RangeCallbacks = {
-  onValueChange?: RootProps["onRangeChange"];
-  onValueCommit?: RootProps["onRangeCommitted"];
+type RegionCallbacks = {
+  onValueChange?: RootProps["onRegionChange"];
+  onValueCommit?: RootProps["onRegionCommitted"];
 };
 type MarkCallbacks = {
   onValueChange?: RootProps["onMarkChange"];
@@ -62,15 +62,15 @@ type RulerCallbacks = {
 interface Registry {
   clips: Map<string, ClipCallbacks>;
   marks: Map<string, MarkCallbacks>;
-  ranges: Map<string, RangeCallbacks>;
+  ranges: Map<string, RegionCallbacks>;
   rulers: Set<RulerCallbacks>;
   tracks: Map<string, TrackCallbacks>;
 }
 const TimelineRegistry = createContext<RefObject<Registry> | null>(null);
 
-/** The name of the clip, range or track a part is in, so its parts need not be told. */
+/** The name of the clip, region or track a part is in, so its parts need not be told. */
 const ClipName = createContext("");
-const RangeName = createContext("");
+const RegionName = createContext("");
 const TrackName = createContext("");
 
 /** What a piano roll over a timeline reads of it, to take as its own options. */
@@ -135,8 +135,8 @@ function Timeline({
   onClipSelectedChange,
   onMarkChange,
   onMarkCommitted,
-  onRangeChange,
-  onRangeCommitted,
+  onRegionChange,
+  onRegionCommitted,
   onSelectionChange,
   onSelectionCommitted,
   onTrackHeightChange,
@@ -256,17 +256,17 @@ function Timeline({
           ?.onValueCommit?.(value, details);
         onMarkCommitted?.(value, details);
       },
-      onRangeChange: (value, details) => {
+      onRegionChange: (value, details) => {
         registry.current.ranges
-          .get(details.range)
+          .get(details.region)
           ?.onValueChange?.(value, details);
-        onRangeChange?.(value, details);
+        onRegionChange?.(value, details);
       },
-      onRangeCommitted: (value, details) => {
+      onRegionCommitted: (value, details) => {
         registry.current.ranges
-          .get(details.range)
+          .get(details.region)
           ?.onValueCommit?.(value, details);
-        onRangeCommitted?.(value, details);
+        onRegionCommitted?.(value, details);
       },
       onSelectionChange: (range, details) => {
         for (const ruler of registry.current.rulers) {
@@ -301,8 +301,8 @@ function Timeline({
       onClipSelectedChange,
       onMarkChange,
       onMarkCommitted,
-      onRangeChange,
-      onRangeCommitted,
+      onRegionChange,
+      onRegionCommitted,
       onSelectionChange,
       onSelectionCommitted,
       onTrackHeightChange,
@@ -607,69 +607,69 @@ function TimelinePlayhead({
   );
 }
 
-type TimelineRangeProps = Omit<
-  ComponentProps<typeof TimelinePrimitive.Range>,
-  "range"
+type TimelineRegionProps = Omit<
+  ComponentProps<typeof TimelinePrimitive.Region>,
+  "region"
 > &
-  RangeCallbacks & {
-    /** The range's name, in what the timeline reports. Defaults to one of its own. */
-    range?: string;
+  RegionCallbacks & {
+    /** The region's name, in what the timeline reports. Defaults to one of its own. */
+    region?: string;
   };
 
-function TimelineRange({
+function TimelineRegion({
   children,
   className,
   onValueChange,
   onValueCommit,
-  range,
+  region,
   ...props
-}: TimelineRangeProps) {
+}: TimelineRegionProps) {
   const own = useId();
-  const name = range ?? own;
+  const name = region ?? own;
   const callbacks = useMemo(
     () => ({ onValueChange, onValueCommit }),
     [onValueChange, onValueCommit]
   );
   useRegistered("ranges", name, callbacks);
   return (
-    <RangeName value={name}>
-      <TimelinePrimitive.Range
+    <RegionName value={name}>
+      <TimelinePrimitive.Region
         className={cn(
-          "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/range inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+          "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
           className
         )}
-        data-slot="timeline-range"
+        data-slot="timeline-region"
         minDrawnWidth={32}
-        range={name}
+        region={name}
         {...props}
       >
         {/* Its true length against the ruler, while it is drawn wider to keep its handles apart. */}
         <span
           aria-hidden="true"
           className="bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden"
-          data-slot="timeline-range-extent"
+          data-slot="timeline-region-extent"
         />
         {children}
-      </TimelinePrimitive.Range>
-    </RangeName>
+      </TimelinePrimitive.Region>
+    </RegionName>
   );
 }
 
-function TimelineRangeHandle({
+function TimelineRegionHandle({
   className,
   ...props
-}: Omit<ComponentProps<typeof TimelinePrimitive.RangeHandle>, "range">) {
-  const range = use(RangeName);
+}: Omit<ComponentProps<typeof TimelinePrimitive.RegionHandle>, "region">) {
+  const region = use(RegionName);
   return (
-    <TimelinePrimitive.RangeHandle
+    <TimelinePrimitive.RegionHandle
       className={cn(
         "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
         // The room to aim at grows away from the other handle, never over it.
         "after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
         className
       )}
-      data-slot="timeline-range-handle"
-      range={range}
+      data-slot="timeline-region-handle"
+      region={region}
       {...props}
     />
   );
@@ -976,8 +976,8 @@ export {
   TimelineMark,
   TimelineNavigator,
   TimelinePlayhead,
-  TimelineRange,
-  TimelineRangeHandle,
+  TimelineRegion,
+  TimelineRegionHandle,
   TimelineRuler,
   TimelineTrack,
   TimelineTrackHeader,

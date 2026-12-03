@@ -13,7 +13,7 @@ export function arrangementCode(settings: Settings) {
     <Timeline {...timeline} {...play.timeline}>
       <TimelineViewport>
         <TimelineRuler aria-label="Position">
-          <TimelineRange aria-label="Loop" value={[play.state.loop.start, play.state.loop.end]} />
+          <TimelineRegion aria-label="Loop" value={[play.state.loop.start, play.state.loop.end]} />
           <TimelinePlayhead />
         </TimelineRuler>
         {tracks.map((track) => (

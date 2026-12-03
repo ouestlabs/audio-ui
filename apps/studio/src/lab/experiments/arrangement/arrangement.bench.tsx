@@ -19,8 +19,8 @@ import {
   TimelineMark,
   TimelineNavigator,
   TimelinePlayhead,
-  TimelineRange,
-  TimelineRangeHandle,
+  TimelineRegion,
+  TimelineRegionHandle,
   TimelineRuler,
   TimelineTrack,
   TimelineTrackHeader,
@@ -459,15 +459,15 @@ function Views({
         >
           <HeadRow label="Loop">
             <TimelineLane className="h-6 border-b-0">
-              <TimelineRange
+              <TimelineRegion
                 aria-label="Loop"
                 className={loop.on ? undefined : "opacity-40"}
                 onValueChange={onLoopChange}
                 value={[loop.start, loop.end]}
               >
-                <TimelineRangeHandle aria-label="Loop start" edge="start" />
-                <TimelineRangeHandle aria-label="Loop end" edge="end" />
-              </TimelineRange>
+                <TimelineRegionHandle aria-label="Loop start" edge="start" />
+                <TimelineRegionHandle aria-label="Loop end" edge="end" />
+              </TimelineRegion>
               <TimelinePlayhead />
             </TimelineLane>
           </HeadRow>

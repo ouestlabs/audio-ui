@@ -40,17 +40,17 @@ import {
   type TimelineSnapshot,
 } from "./position";
 import {
-  createRangeController,
-  type RangeController,
-} from "./range-controller";
+  createRegionController,
+  type RegionController,
+} from "./region-controller";
 import {
-  createRangeApi,
-  type RangeApi,
-  type RangeChangeDetails,
-  type RangeCommitDetails,
-  type RangeSlots,
-  rangeSlots,
-} from "./ranges";
+  createRegionApi,
+  type RegionApi,
+  type RegionChangeDetails,
+  type RegionCommitDetails,
+  type RegionSlots,
+  regionSlots,
+} from "./regions";
 import { anchoredScroll, valueAtOffset, type ZoomAnchor } from "./scale";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
@@ -77,7 +77,7 @@ const hiddenInput = {
 
 /**
  * The timeline, over its controllers, beside it (`position.ts`,
- * `track-controller.ts`, `range-controller.ts`, `clip-controller.ts` and
+ * `track-controller.ts`, `region-controller.ts`, `clip-controller.ts` and
  * `navigator-controller.ts`): the position and the zoom, a track's height, a
  * mark's drag. The primitive routes the elements' events to them and reports
  * what they change through the kernel.
@@ -112,16 +112,16 @@ export type {
   NavigatorSlots,
 } from "./navigator";
 export type {
-  RangeApi,
-  RangeChangeDetails,
-  RangeCommitDetails,
-  RangeEdgeState,
-  RangeProps,
-  RangePublicState,
-  RangeRef,
-  RangeSlots,
   RangeValue,
-} from "./ranges";
+  RegionApi,
+  RegionChangeDetails,
+  RegionCommitDetails,
+  RegionEdgeState,
+  RegionProps,
+  RegionPublicState,
+  RegionRef,
+  RegionSlots,
+} from "./regions";
 
 const noop = () => undefined;
 
@@ -168,13 +168,13 @@ export interface TimelinePrimitiveOptions {
   onMarkCommitted?: (value: number, details: MarkCommitDetails) => void;
   onPositionChange?: (value: number, details: ChangeDetails) => void;
   onPositionCommitted?: (value: number, details: CommitDetails) => void;
-  onRangeChange?: (
+  onRegionChange?: (
     value: readonly [number, number],
-    details: RangeChangeDetails
+    details: RegionChangeDetails
   ) => void;
-  onRangeCommitted?: (
+  onRegionCommitted?: (
     value: readonly [number, number],
-    details: RangeCommitDetails
+    details: RegionCommitDetails
   ) => void;
   /** A Shift drag on the ruler, or on a seekable lane, selected a stretch. */
   onSelectionChange?: (
@@ -281,7 +281,7 @@ export interface MarkPublicState extends TimelinePublicState {
 }
 
 /** What a timeline's `api` gives an adapter. */
-export interface TimelineApi extends ClipApi, NavigatorApi, RangeApi {
+export interface TimelineApi extends ClipApi, NavigatorApi, RegionApi {
   /** Where the next zoom should hold still; the viewport applies it once laid out. */
   anchor: { current: ZoomAnchor | null };
   controller: TimelineController;
@@ -290,7 +290,7 @@ export interface TimelineApi extends ClipApi, NavigatorApi, RangeApi {
   lanes: Set<HTMLElement>;
   /** The latest snapshot, read when it is needed: a render's `state` keeps live keys as they were. */
   latest: () => TimelineSnapshot;
-  markFor: (state: TimelineState, props: MarkProps) => RangeController;
+  markFor: (state: TimelineState, props: MarkProps) => RegionController;
   /** Where each mark's press began, so a press that stays one still clicks. */
   markPress: Map<string, { moved: boolean; x: number }>;
   /** The position, observable outside any render. */
@@ -331,7 +331,7 @@ type Slot<Props, Public = TimelinePublicState> = SlotDefinition<
 /** The timeline's slots, by name, with the props and the public state of each. */
 export type TimelineSlots = ClipSlots &
   NavigatorSlots &
-  RangeSlots & {
+  RegionSlots & {
     lane: Slot<PartProps & { seekable?: boolean; selects?: boolean }>;
     mark: Slot<MarkProps, MarkPublicState>;
     playhead: Slot<PartProps>;
@@ -552,14 +552,14 @@ export const timeline: TimelinePrimitive = definePrimitive({
     const tracks = new Map<string, HTMLElement>();
     const trackControllers = new Map<string, TrackController>();
     const trackProps = new Map<string, TrackProps>();
-    const markControllers = new Map<string, RangeController>();
+    const markControllers = new Map<string, RegionController>();
     const markPress = new Map<string, { moved: boolean; x: number }>();
     const bump = () =>
       context.store.set({ parts: context.store.get().parts + 1 });
 
     const result: TimelineApi = {
       ...createClipApi(context, () => adjustOptions(options()), bump),
-      ...createRangeApi(context, () => adjustOptions(options()), bump),
+      ...createRegionApi(context, () => adjustOptions(options()), bump),
       ...createNavigatorApi(
         () => result,
         () => adjustOptions(options()).maxZoom
@@ -623,7 +623,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         if (mark) {
           mark.setOptions(rangeOptions);
         } else {
-          mark = createRangeController(rangeOptions);
+          mark = createRegionController(rangeOptions);
           mark.subscribe(bump);
           markControllers.set(name, mark);
         }
@@ -737,8 +737,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
     onClipRemove: "callback",
     onClipSelectedChange: "callback",
     onMarkChange: "callback",
-    onRangeChange: "callback",
-    onRangeCommitted: "callback",
+    onRegionChange: "callback",
+    onRegionCommitted: "callback",
     onMarkCommitted: "callback",
     onPositionChange: "callback",
     onPositionCommitted: "callback",
@@ -762,7 +762,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     return {
       ...clipSlots(slot),
       ...navigatorSlots(slot),
-      ...rangeSlots(slot),
+      ...regionSlots(slot),
       lane: slot<
         { seekable?: boolean; selects?: boolean },
         TimelinePublicState
@@ -992,7 +992,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
               return;
             }
             event.preventDefault();
-            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
+            el.querySelector<HTMLInputElement>('input[type="region"]')?.focus({
               preventScroll: true,
             });
             api.controller.pressRuler(event, el, el);
@@ -1113,7 +1113,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             if (!el || event.button !== 0) {
               return;
             }
-            el.querySelector<HTMLInputElement>('input[type="range"]')?.focus({
+            el.querySelector<HTMLInputElement>('input[type="region"]')?.focus({
               preventScroll: true,
             });
             api.trackFor(props).press(event, el);

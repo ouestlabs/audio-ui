@@ -39,9 +39,9 @@ const wear = {
   navigatorWindow:
     "bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 inset-y-0 cursor-grab active:cursor-grabbing",
   playhead: "bg-primary pointer-events-none inset-y-0 w-px",
-  range:
-    "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/range inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
-  rangeHandle:
+  region:
+    "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+  regionHandle:
     "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
   resize:
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
@@ -374,7 +374,7 @@ export function mountArrangementVue(
                   source: details.source,
                 });
               },
-              onRangeChange: (
+              onRegionChange: (
                 value: readonly [number, number],
                 details: { reason: string; source?: string }
               ) => on.onLoopChange(value, details),
@@ -418,14 +418,14 @@ export function mountArrangementVue(
                             {
                               default: () => [
                                 h(
-                                  Timeline.Range,
+                                  Timeline.Region,
                                   {
                                     "aria-label": "Loop",
                                     class: cn(
-                                      wear.range,
+                                      wear.region,
                                       loop.on ? "" : "opacity-40"
                                     ),
-                                    range: "loop",
+                                    region: "loop",
                                     value: [loop.start, loop.end],
                                   },
                                   {
@@ -434,19 +434,19 @@ export function mountArrangementVue(
                                         "aria-hidden": "true",
                                         class:
                                           "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
-                                        "data-slot": "timeline-range-extent",
+                                        "data-slot": "timeline-region-extent",
                                       }),
-                                      h(Timeline.RangeHandle, {
+                                      h(Timeline.RegionHandle, {
                                         "aria-label": "Loop start",
-                                        class: wear.rangeHandle,
+                                        class: wear.regionHandle,
                                         edge: "start",
-                                        range: "loop",
+                                        region: "loop",
                                       }),
-                                      h(Timeline.RangeHandle, {
+                                      h(Timeline.RegionHandle, {
                                         "aria-label": "Loop end",
-                                        class: wear.rangeHandle,
+                                        class: wear.regionHandle,
                                         edge: "end",
-                                        range: "loop",
+                                        region: "loop",
                                       }),
                                     ],
                                   }
