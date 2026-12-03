@@ -90,16 +90,12 @@ export function ChoiceRow({
     );
   }
   return (
-    <Row className="pe-1.5" description={description} label={label}>
-      <SegmentedControl
-        className="h-6.5 gap-0.5 bg-transparent p-0"
-        onValueChange={choose}
-        value={value}
-      >
-        <SegmentedControlIndicator className="bg-foreground/10 shadow-none inset-ring-0 dark:bg-foreground/10" />
+    <Row className="pe-1" description={description} label={label}>
+      <SegmentedControl onValueChange={choose} size="sm" value={value}>
+        <SegmentedControlIndicator />
         {options.map((option) => (
           <SegmentedControlItem
-            className="cursor-pointer px-2 text-[0.8125rem] text-muted-foreground data-checked:cursor-default data-checked:text-foreground"
+            className="cursor-pointer data-checked:cursor-default"
             key={option.value}
             value={option.value}
           >
