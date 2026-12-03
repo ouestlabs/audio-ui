@@ -127,6 +127,23 @@ describe("the clips dragged", () => {
     expect(sequence.selection()).not.toContain("one");
   });
 
+  it("take a fade together, one's handle dragged", () => {
+    const sequence = song();
+    const on = createClipHandlers(sequence);
+    sequence.select(["one", "two"]);
+    on.onClipChange(
+      { ...value(4), fadeIn: 2, fadeInShape: "smooth" },
+      { ...details, target: "fade-in" }
+    );
+    on.onClipCommitted(value(4), { clip: "one" });
+    expect(
+      sequence.get().map((item) => [item.fadeIn, item.fadeInShape])
+    ).toEqual([
+      [2, "smooth"],
+      [2, "smooth"],
+    ]);
+  });
+
   it("are pulled to the edges of the clips they do not move, and to the locators", () => {
     const sequence = song();
     sequence.select(["one"]);

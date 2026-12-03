@@ -107,7 +107,10 @@ band edits, cues moved (warp). A double-click on a clip goes there.
 ### 4. Fades and crossfades
 - A clip's corners fade it in and out, its top a fade's shape; two clips that overlap crossfade.
 - Create fades on the selection (`mod+Alt+F`), take them off.
-- Done: a fade's handle is the waveform's, a flat square at the clip's top corner with its curve drawn in it (`data-shape`), dragged for the length and only clicked for the next curve (`reason: "click"`); the benches no longer draw the handle on the curve's middle. Not yet: the curve part taken out of the primitive, crossfades, `mod+Alt+F`, a fade over every clip selected.
+- Done: a fade's handle is the waveform's, a flat square at the clip's top corner with its curve drawn in it (`data-shape`), dragged for the length and only clicked for the next curve (`reason: "click"`); the benches no longer draw the handle on the curve's middle.
+- Done: crossfades (`models/sequence/crossfades.ts`): two clips that meet play on under each other, as far as their sources go, the later one keeping how long in `crossfade`. A fade's handle dragged or an edge trimmed moves both clips; a clip moved away leaves plain fades; a clip dropped over another still covers it.
+- Done: `fade` and `unfade` on the `Clips` model, `mod+Alt+F` and `mod+Alt+Backspace`, in the clips' menu too: the edges the time selection goes over fade as far as it goes, the clips that meet in it crossfade, and clips selected take a sixteenth, or the `length` an agent gives. A fade's handle dragged, or clicked for the next curve, is every selected clip's.
+- Not yet: the curve part taken out of the primitive.
 
 ### 5. Time commands
 - Insert silence (`mod+I`), cut, copy, paste, duplicate and delete time over the time selection, through every track it runs through, what follows moving with it.

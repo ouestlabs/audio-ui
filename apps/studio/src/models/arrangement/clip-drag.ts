@@ -1,6 +1,7 @@
 import {
   clipEdits,
   type Edit,
+  type FadeShape,
   type Item,
   type Sequence,
 } from "@/models/sequence";
@@ -8,11 +9,19 @@ import {
 type Details = { cancel: () => void; reason: string; source?: string };
 
 /** A clip's value as a timeline reports it. */
-type ClipValue = { length: number; offset: number; start: number };
+type ClipValue = {
+  fadeIn?: number;
+  fadeInShape?: FadeShape;
+  fadeOut?: number;
+  fadeOutShape?: FadeShape;
+  length: number;
+  offset: number;
+  start: number;
+};
 
 /**
  * What a sequence does with what a timeline reports of its clips, with no
- * framework: a clip of several selected moves them all, by as much, through as
+ * framework: a clip of several selected moves or fades them all, by as much, through as
  * many tracks, and a drop is one step of undo.
  */
 export function createClipHandlers(sequence: Sequence) {
@@ -34,6 +43,24 @@ export function createClipHandlers(sequence: Sequence) {
     const last = Math.max(...dragged.map((item) => item.start + item.length));
     return Math.min(sequence.spec.length - last, Math.max(-first, by));
   };
+
+  /** The fade a handle was given, on each clip selected with it, as long as the clip has room. */
+  const fadeOf = (item: Item, into: boolean, value: ClipValue) =>
+    into
+      ? {
+          fadeIn: Math.min(
+            value.fadeIn ?? 0,
+            item.length - (item.fadeOut ?? 0)
+          ),
+          fadeInShape: value.fadeInShape,
+        }
+      : {
+          fadeOut: Math.min(
+            value.fadeOut ?? 0,
+            item.length - (item.fadeIn ?? 0)
+          ),
+          fadeOutShape: value.fadeOutShape,
+        };
 
   /** Each clip's track, `by` tracks lower, all of them staying on the tracks there are. */
   const laneFrom = (lane: string | undefined, from: string) => {
@@ -61,6 +88,13 @@ export function createClipHandlers(sequence: Sequence) {
         const by = within(value.start - before.start);
         edits = dragged.map((item) => ({
           fields: { start: item.start + by },
+          id: item.id,
+          type: "set",
+        }));
+      }
+      if (details.target === "fade-in" || details.target === "fade-out") {
+        edits = dragged.map((item) => ({
+          fields: fadeOf(item, details.target === "fade-in", value),
           id: item.id,
           type: "set",
         }));

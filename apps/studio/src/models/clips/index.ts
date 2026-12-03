@@ -1,3 +1,5 @@
+import { DEFAULT_TEMPO } from "@/lib/engine/time";
+import { faded, unfaded } from "@/models/clips/fades";
 import type {
   AgentFace,
   ModelCallResult,
@@ -14,7 +16,12 @@ import {
   pieceOf,
   type Sequence,
 } from "@/models/sequence";
-import { type Places, POSITION_TAKES } from "@/models/time";
+import {
+  beatsLong,
+  LENGTH_TAKES,
+  type Places,
+  POSITION_TAKES,
+} from "@/models/time";
 
 /** What was asked of which clips: what an engine or a log hears. */
 export interface ClipEdit {
@@ -27,10 +34,12 @@ export interface ClipEdit {
     | "consolidate"
     | "deactivate"
     | "duplicate"
+    | "fade"
     | "remove"
     | "rename"
     | "reverse"
-    | "split";
+    | "split"
+    | "unfade";
 }
 
 /** Clips by id or name; none, what is selected: the clips, or the part of them the time selection holds. */
@@ -55,6 +64,12 @@ export interface Clips {
   consolidate: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   /** Copies clips, or the stretch of time selected, right after themselves, and selects the copies. */
   duplicate: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** Fades clips in and out, and crossfades the ones that meet: over a length, or as far as the time selection goes over their edges. */
+  fade: (
+    length?: unknown,
+    clips?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   readonly id: string;
   readonly label: string;
   remove: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
@@ -72,6 +87,8 @@ export interface Clips {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Takes off clips' fades and crossfades, or the ones the time selection goes over. */
+  unfade: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
 }
 
 /** A stretch of a clip: the whole of it, or what the time selection holds. */
@@ -195,6 +212,12 @@ export function createClips(options: {
         );
   };
 
+  /** The time selection when it is what is asked for: no clip is named, and none selected. */
+  const timeAsked = (asked: Asked) =>
+    asked === undefined && sequence.selection().length === 0
+      ? selection.get().range
+      : null;
+
   /** Makes the edits as one change, and says it. */
   const make = (
     type: ClipEdit["type"],
@@ -287,9 +310,8 @@ export function createClips(options: {
     if ("error" in clips) {
       return clips;
     }
-    const { range, tracks } = selection.get();
-    const time =
-      asked === undefined && sequence.selection().length === 0 ? range : null;
+    const { tracks } = selection.get();
+    const time = timeAsked(asked);
     const from = time?.[0] ?? Math.min(...clips.found.map((each) => each.from));
     const to = time?.[1] ?? Math.max(...clips.found.map((each) => each.to));
     const copies = clips.found
@@ -325,9 +347,7 @@ export function createClips(options: {
     if ("error" in clips) {
       return clips;
     }
-    const { range } = selection.get();
-    const time =
-      asked === undefined && sequence.selection().length === 0 ? range : null;
+    const time = timeAsked(asked);
     const edits: Edit[] = [];
     const joined: Stretch[] = [];
     for (const lane of new Set(clips.found.map(({ item }) => item.lane))) {
@@ -396,6 +416,59 @@ export function createClips(options: {
   const remove: Clips["remove"] = (asked, origin = {}) =>
     change("remove", asked, origin, () => undefined);
 
+  /** Changes the fades of what is asked for, as `how` says of the clips, the time selection when that is it. */
+  const refade = (
+    type: "fade" | "unfade",
+    asked: Asked,
+    origin: ChangeOrigin,
+    how: (
+      found: readonly Item[],
+      time: readonly [number, number] | null
+    ) => Item[]
+  ) => {
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const changed = how(
+      clips.found.map(({ item }) => item).sort((a, b) => a.start - b.start),
+      timeAsked(asked)
+    );
+    return changed.length > 0
+      ? make(
+          type,
+          changed.map((item) => ({
+            fields: { crossfade: undefined, ...anewOf(item) },
+            id: item.id,
+            type: "set",
+          })),
+          clips.found,
+          origin
+        )
+      : refuse(
+          type === "fade"
+            ? "No clip's edge is in what is selected."
+            : "No fade is in what is selected."
+        );
+  };
+
+  const fade: Clips["fade"] = (asked, wanted, origin = {}) => {
+    const length =
+      asked === undefined
+        ? undefined
+        : beatsLong(asked, sequence.spec.signature ?? DEFAULT_TEMPO);
+    return asked === undefined || (length !== undefined && length > 0)
+      ? refade("fade", wanted, origin, (found, time) =>
+          faded(sequence.get(), found, time, length)
+        )
+      : refuse(`${LENGTH_TAKES} ${JSON.stringify(asked)} is not.`);
+  };
+
+  const unfade: Clips["unfade"] = (asked, origin = {}) =>
+    refade("unfade", asked, origin, (found, time) =>
+      unfaded(sequence.get(), found, time)
+    );
+
   const rename: Clips["rename"] = (name, asked, origin = {}) =>
     typeof name === "string" && name.trim()
       ? dress("rename", asked, origin, { name: name.trim() })
@@ -423,6 +496,8 @@ export function createClips(options: {
         "color",
         "activate",
         "deactivate",
+        "fade",
+        "unfade",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -436,6 +511,10 @@ export function createClips(options: {
             return consolidate(args[0], origin);
           case "reverse":
             return reverse(args[0], origin);
+          case "fade":
+            return fade(args[0], args[1], origin);
+          case "unfade":
+            return unfade(args[0], origin);
           case "rename":
             return rename(args[0], args[1], origin);
           case "color":
@@ -451,6 +530,7 @@ export function createClips(options: {
     confirm: options.confirm,
     consolidate,
     duplicate,
+    fade,
     id: options.id ?? "clips",
     label: options.label ?? "Clips",
     remove,
@@ -459,5 +539,6 @@ export function createClips(options: {
     split,
     // What it changes is the sequence's.
     subscribe: sequence.subscribe,
+    unfade,
   };
 }

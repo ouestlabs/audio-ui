@@ -1148,6 +1148,22 @@ describe.each([
     });
   });
 
+  it("crossfades the clips that meet in the time selected, and takes it off, with the keys", async () => {
+    await onMarker([
+      { action: "split", args: ["7.1.1", "Chords"], ref: "Clips" },
+      { action: "select", args: ["6.3.1", "7.3.1", "Keys"], ref: "Selection" },
+    ]);
+    const crossfades = () =>
+      (
+        entry("Arrangement") as unknown as { items: { crossfade?: string }[] }
+      ).items.flatMap((item) => item.crossfade ?? []);
+    await hit("f", { altKey: true, code: "KeyF", ctrlKey: true });
+    expect(crossfades()).toEqual(["1/1"]);
+    await hit("Backspace", { altKey: true, ctrlKey: true });
+    expect(crossfades()).toEqual([]);
+    expect(lanes().keys).toHaveLength(2);
+  });
+
   it("names a clip in place with F2, and shows its colour", async () => {
     await onMarker([
       { action: "selectClips", args: ["Groove"], ref: "Selection" },

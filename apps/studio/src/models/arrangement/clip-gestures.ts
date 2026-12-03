@@ -30,20 +30,24 @@ type Command =
   | "activate"
   | "consolidate"
   | "duplicate"
+  | "fade"
   | "remove"
   | "rename"
   | "reverse"
-  | "split";
+  | "split"
+  | "unfade";
 
 /** The keys over an arrangement's clips. */
 export const clipShortcuts: Record<Command, string> = {
   activate: "0",
   consolidate: "Mod+J",
   duplicate: "Mod+D",
+  fade: "Mod+Alt+F",
   remove: "Delete",
   rename: "F2",
   reverse: "R",
   split: "Mod+E",
+  unfade: "Mod+Alt+Backspace",
 };
 
 /** The menu's items, in their order: `null` is a line between two groups. Glyphs are strokes on a 24 grid. */
@@ -68,6 +72,9 @@ const ITEMS: readonly ({
     label: "Join",
     name: "consolidate",
   },
+  null,
+  { glyph: "M3 18 9 7h6l6 11", label: "Fade", name: "fade" },
+  { glyph: "M4 18V7h16v11", label: "Remove fades", name: "unfade" },
   null,
   { glyph: "M20 12H5M10 7l-5 5 5 5", label: "Reverse", name: "reverse" },
   {
@@ -278,8 +285,8 @@ export function bindClips(
       rename(asked);
       return;
     }
-    if (command === "split") {
-      clips.split(undefined, asked, origin);
+    if (command === "split" || command === "fade") {
+      clips[command](undefined, asked, origin);
     } else if (command === "activate") {
       clips.activate(undefined, asked, origin);
     } else {

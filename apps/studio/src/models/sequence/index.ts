@@ -24,6 +24,8 @@ import {
   type Signature,
 } from "@/models/time";
 
+import { followCrossfades, isCrossed, keptCrossfades } from "./crossfades";
+
 const ACCENTS = /\p{Diacritic}/gu;
 const DIGITS = /^\d+$/;
 /** A note name as audio.js reads one: `C4`, `c#3`, `Bb2`. */
@@ -68,8 +70,12 @@ export function pieceOf(item: Item, from: number, to: number): Item {
   const stop = Math.min(to, end);
   const length = stop - start;
   const played = item.reversed ? end - stop : start - item.start;
+  const { crossfade, ...rest } = item;
   return {
-    ...item,
+    ...rest,
+    ...(crossfade && start === item.start && length >= crossfade
+      ? { crossfade }
+      : {}),
     ...(item.fadeIn
       ? { fadeIn: start > item.start ? 0 : Math.min(item.fadeIn, length) }
       : {}),
@@ -104,6 +110,8 @@ export function resolveOverlaps(
       if (
         item.id === top.id ||
         item.lane !== top.lane ||
+        isCrossed(item, top) ||
+        isCrossed(top, item) ||
         itemEnd <= top.start ||
         item.start >= end
       ) {
@@ -144,6 +152,8 @@ const FADE_SHAPES: readonly string[] = ["fast", "linear", "slow", "smooth"];
 export interface Item {
   /** The colour a clip is drawn in. */
   color?: ClipColor;
+  /** Beats a clip shares with the one before it on its track, both fading over them. */
+  crossfade?: number;
   /** How an automation point bends toward the next, from -1 to 1. */
   curve?: number;
   /** A clip's fade in from its start, and fade out to its end, in beats. */
@@ -393,6 +403,22 @@ export function createSequence(
     }
   };
 
+  /** The clips once some were placed: crossfades follow, and what lies under is cut, at the end of a gesture when there is one. */
+  const placedOver = (
+    previous: readonly Item[],
+    next: readonly Item[],
+    placed: ReadonlySet<string>
+  ) => {
+    const followed = followCrossfades(previous, next);
+    if (gesture) {
+      for (const id of placed) {
+        gesture.touched.add(id);
+      }
+      return followed;
+    }
+    return keptCrossfades(resolveOverlaps(followed, placed, pieceId));
+  };
+
   const edit = (
     edits: readonly Edit[],
     origin: ChangeOrigin = {}
@@ -425,15 +451,9 @@ export function createSequence(
       };
     }
     const previous = items;
-    const placed = placedBy(edits, result.added);
-    if (spec.kind === "clips" && gesture) {
-      for (const id of placed) {
-        gesture.touched.add(id);
-      }
-    }
     items =
-      spec.kind === "clips" && !gesture
-        ? resolveOverlaps(result.next, placed, pieceId)
+      spec.kind === "clips"
+        ? placedOver(previous, result.next, placedBy(edits, result.added))
         : result.next;
     const known = new Set(items.map((item) => item.id));
     selection = selection.filter((id) => known.has(id));
@@ -446,6 +466,9 @@ export function createSequence(
   /** What a clip says of itself when it is not as it came: its colour, that it is silent, backwards or joined. */
   const dressOf = (item: Item) => ({
     ...(item.color ? { color: item.color } : {}),
+    ...(item.crossfade
+      ? { crossfade: noteValueOf(item.crossfade, signature) }
+      : {}),
     ...(item.muted ? { active: false } : {}),
     ...(item.reversed ? { reversed: true } : {}),
     ...(item.parts ? { joined: item.parts.length } : {}),
@@ -758,7 +781,7 @@ export function createSequence(
       const ended = gesture;
       gesture = undefined;
       if (ended && spec.kind === "clips" && ended.touched.size > 0) {
-        items = resolveOverlaps(items, ended.touched, pieceId);
+        items = keptCrossfades(resolveOverlaps(items, ended.touched, pieceId));
       }
       if (ended && ended.start !== items) {
         const change = { ...ended.origin, previous: ended.start, value: items };

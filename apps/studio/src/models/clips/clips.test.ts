@@ -220,3 +220,122 @@ describe("the clips, asked by an agent", () => {
     expect(sequence.get()).toHaveLength(2);
   });
 });
+
+describe("the clips, faded", () => {
+  const drums = (sequence: ReturnType<typeof song>["sequence"]) =>
+    sequence
+      .get()
+      .filter((item) => item.lane === "drums")
+      .map((item) => [
+        item.start,
+        item.length,
+        item.offset ?? 0,
+        item.fadeIn ?? 0,
+        item.fadeOut ?? 0,
+        item.crossfade ?? 0,
+      ]);
+  /** The beat cut at bar 3, its halves crossfading from 7 to 9. */
+  const pair = () => {
+    const made = song();
+    made.clips.unfade("Beat");
+    made.clips.split(8, "Beat");
+    made.selection.select(7, 9, ["Drums"]);
+    made.clips.fade();
+    return made;
+  };
+
+  it("fades an edge as far as the time selection goes over it", () => {
+    const { clips, selection, sequence } = song();
+    selection.select(6, 11, ["Bass"]);
+    clips.fade();
+    selection.select(12, 17, ["Bass"]);
+    clips.fade();
+    expect(sequence.get().find((item) => item.id === "groove")).toMatchObject({
+      fadeIn: 3,
+      fadeOut: 4,
+    });
+  });
+
+  it("fades whole clips over a length, or a short one", () => {
+    const { clips, sequence } = song();
+    clips.fade(undefined, "Groove");
+    expect(sequence.get()[1]).toMatchObject({ fadeIn: 0.25, fadeOut: 0.25 });
+    clips.fade("1/1", "Groove");
+    expect(sequence.get()[1]).toMatchObject({ fadeIn: 4, fadeOut: 4 });
+    clips.unfade("Groove");
+    expect(sequence.get()[1]).toMatchObject({ fadeIn: 0, fadeOut: 0 });
+    expect(errorOf(clips.unfade("Groove"))).toBe(
+      "No fade is in what is selected."
+    );
+    expect(errorOf(clips.fade("long", "Groove"))).toContain("long");
+  });
+
+  it("crossfades two clips that meet, each playing on under the other", () => {
+    const { history, sequence } = pair();
+    expect(drums(sequence)).toEqual([
+      [0, 9, 0, 0, 2, 0],
+      [7, 9, 7, 2, 0, 2],
+    ]);
+    history.undo();
+    expect(drums(sequence)).toEqual([
+      [0, 8, 0, 0, 0, 0],
+      [8, 8, 8, 0, 0, 0],
+    ]);
+  });
+
+  it("follows a fade dragged and an edge trimmed, on both clips", () => {
+    const { sequence } = pair();
+    const [left, right] = sequence.get().filter((i) => i.lane === "drums");
+    const set = (id: string | undefined, fields: Partial<Item>) =>
+      sequence.edit([{ fields, id: id as string, type: "set" }]);
+    set(right?.id, { fadeIn: 3 });
+    expect(drums(sequence)).toEqual([
+      [0, 10, 0, 0, 3, 0],
+      [7, 9, 7, 3, 0, 3],
+    ]);
+    set(left?.id, { fadeOut: 4 });
+    expect(drums(sequence)[1]).toEqual([6, 10, 6, 4, 0, 4]);
+    set(left?.id, { fadeOut: 1 });
+    expect(drums(sequence)[1]).toEqual([9, 7, 9, 1, 0, 1]);
+    set(left?.id, { length: 9.5 });
+    expect(drums(sequence)).toEqual([
+      [0, 9.5, 0, 0, 0.5, 0],
+      [9, 7, 9, 0.5, 0, 0.5],
+    ]);
+  });
+
+  it("is taken off in its middle, and goes when a clip leaves", () => {
+    const first = pair();
+    first.clips.unfade();
+    expect(drums(first.sequence)).toEqual([
+      [0, 8, 0, 0, 0, 0],
+      [8, 8, 8, 0, 0, 0],
+    ]);
+    const second = pair();
+    const right = second.sequence.get().find((item) => item.crossfade);
+    second.sequence.edit([
+      { fields: { start: 20 }, id: right?.id as string, type: "set" },
+    ]);
+    expect(drums(second.sequence)).toEqual([
+      [0, 9, 0, 0, 2, 0],
+      [20, 9, 7, 2, 0, 0],
+    ]);
+  });
+
+  it("is held by the start of the later clip's source", () => {
+    const { clips, selection, sequence } = song();
+    sequence.edit([
+      {
+        item: { id: "new", lane: "drums", length: 8, name: "New", start: 16 },
+        type: "add",
+      },
+    ]);
+    selection.select(15, 18, ["Drums"]);
+    clips.fade();
+    // Nothing of it is before its start: the crossfade is all after.
+    expect(drums(sequence)).toEqual([
+      [0, 18, 0, 2, 2, 0],
+      [16, 8, 0, 2, 0, 2],
+    ]);
+  });
+});
