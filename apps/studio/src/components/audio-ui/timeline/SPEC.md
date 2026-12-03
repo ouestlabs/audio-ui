@@ -35,14 +35,16 @@ the time commands, the take lanes. Those are pure functions, tested without a br
 
 What it keeps from today's core: the pure functions that hold (`clip.ts`, `grid.ts`, `fade-curve.ts`, `locators.ts`,
 `scale.ts`, `layout.ts`) and their tests. The controllers written by hand over `bindDrag` (`clip-controller`,
-`range-controller`, `track-controller`, `navigator-controller`, `position`) are replaced phase by phase.
+`range-controller`, `track-controller`, `navigator-controller`, `position`) are replaced phase by phase; the navigator
+(`navigator.ts`, `navigator-controller.ts`) goes for the waveform's scrollbar.
 
 ## Phases
 
 ### 1. Navigation
 - The ruler: bars and beats over the lanes, time under them, labels by a step that follows the zoom.
 - The playhead the transport moves, a press on the ruler that seeks, the start marker where play begins again.
-- `zoomable`: the wheel scrolls through time and, with Shift, through the tracks; Ctrl or Cmd and the wheel, a pinch, `+` `-` zoom under the pointer; Z zooms to the selection, X back; the overview drags the window. A playing position that runs off the window turns the page.
+- `zoomable`: the wheel scrolls through time and, with Shift, through the tracks; Ctrl or Cmd and the wheel, a pinch, `+` `-` zoom under the pointer; Z zooms to the selection, X back. A playing position that runs off the window turns the page.
+- The scrollbar is the waveform's, the same parts and the same look: a thin bar at the ruler's top (`scrollbar`, `scroll-thumb`) that shows where the window is in the song, its thumb dragged, a press off it bringing the window there, its keys on an input; hidden while the whole song is shown. Beside the tracks, the waveform's `track-scrollbar` when they do not fit. It takes the place of today's navigator, whose parts go.
 - The loop brace on the ruler, moved and resized, switched on and off; punch in and out at its edges.
 - Locators: set at the playhead, named, jumped to, the previous and the next.
 - Time signature and tempo changes, in their own strip of the ruler.
