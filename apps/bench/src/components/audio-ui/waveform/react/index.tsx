@@ -76,6 +76,7 @@ const parts = quietInputs(
     scrollbar: "div",
     thumb: "div",
     "track-head": "button",
+    spectrogram: "canvas",
     wave: "canvas",
   })
 );
@@ -361,6 +362,7 @@ export const Waveform = {
   Snap: parts.Snap,
   Selection: parts.Selection,
   SelectionHandle,
+  Spectrogram: parts.Spectrogram,
   Wave: parts.Wave,
   Control,
   Hover: parts.Hover,

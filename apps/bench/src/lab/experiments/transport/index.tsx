@@ -18,6 +18,11 @@ export const transport: Experiment = {
       label: "tracks",
     },
     {
+      description: "The sound's frequencies over time in place of its shape.",
+      key: "spectrogram",
+      label: "spectrogram",
+    },
+    {
       description: "The gain over time, as a line with points to drag.",
       key: "gainLine",
       label: "gain line",

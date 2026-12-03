@@ -125,6 +125,25 @@ tested without a browser.
   - Not yet: the sound heard while it is dragged, and the window scrolling with a drag past its edge.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
+### 6. The spectrogram
+The same primitive, the same time, zoom, caret, selection and edits: `view` says what the lanes draw, `wave` or `spectrogram`. The registry can still serve a `<Spectrogram>` that sets it.
+- Its picture (done): the `spectrogram` part, a canvas `gl-spectrogram` draws on the GPU from the samples, for the window shown, one per channel or track. Its silence is the ground under it, its loudest the part's text colour. An edit being made is drawn as its pieces, as the wave's are.
+  - `frequencyScale` spaces its rows: `log` from 20 Hz (the default), `mel`, `erb` or `lin`, up to half the sample rate (`core/frequencies.ts`). `frequencies` is the part of that axis shown, `[low, high]` from 0 to 1.
+  - The level ruler marks it in hertz, the roundest values first (`10k`, `1k`, `100`, `20`), finer ones where there is room; each mark has `data-frequency`.
+  - The ramps and the gain line belong to the wave and are not drawn over it.
+  - The bench's `spectrogram` setting shows it.
+- Next, in order:
+  - The frequency axis zoomed and scrolled, as the levels are, with `frequencies`.
+  - The pointer reading hertz and decibels in the aim, from the cell under it.
+  - Rectangle selections, a time range and a band, drawn with `mod`, more with Alt; edits of a band.
+  - Guides on the axis.
+  - An agent's `setView`, `setFrequencies` and `setFrequencyScale`.
+
+### 7. Looks
+Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.
+
+### Then
+Markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the sound heard while dragging; the notes lane and its pitch tools; a picture for an agent.
+
 ### Not here
-- The spectrogram and the pitch editing: a view of its own, with the engine's frequencies.
-- The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own.
+- The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

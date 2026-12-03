@@ -334,6 +334,11 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-track-head",
     target: wrappedButton,
   },
+  spectrogram: {
+    display: "block",
+    tag: "audio-ui-waveform-spectrogram",
+    target: ownCanvas,
+  },
   wave: {
     display: "block",
     tag: "audio-ui-waveform-wave",

@@ -2,6 +2,7 @@ import { createApp, defineComponent, h, ref, shallowRef } from "vue";
 import {
   formatTime,
   type WaveformEdit,
+  type WaveformViewKind,
 } from "@/components/audio-ui/waveform/core";
 import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
@@ -48,6 +49,7 @@ const wear = {
   region:
     "bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
   trackHead: waveformParts["waveform-track-head"],
+  spectrogram: waveformParts["waveform-spectrogram"],
   wave: waveformParts["waveform-wave"],
 };
 
@@ -60,6 +62,7 @@ export function mountPictureVue(
   ask: (edit: WaveformEdit) => void
 ) {
   const shown = shallowRef(first);
+  const kind = ref<WaveformViewKind>("wave");
   const source = positionOf(player);
   const held = ref(loop.get());
   const stop = loop.subscribe(() => {
@@ -80,6 +83,7 @@ export function mountPictureVue(
           editable: true,
           gainLine: audio.gainLine,
           onEdit: ask,
+          view: kind.value,
           onRegionChange: (value: readonly [number, number]) => {
             loop.set({
               ...loop.get(),
@@ -104,6 +108,7 @@ export function mountPictureVue(
                   h(VueWaveform.Grid, { class: wear.grid }),
                   h(VueWaveform.LevelLines, { class: wear.levelLines }),
                   h(VueWaveform.Wave, { class: wear.wave }),
+                  h(VueWaveform.Spectrogram, { class: wear.spectrogram }),
                   h(VueWaveform.Others, { class: wear.others }),
                   h(
                     VueWaveform.Selection,
@@ -227,6 +232,9 @@ export function mountPictureVue(
     show: (next: Audio) => {
       shown.value = next;
     },
+    view: (next: WaveformViewKind) => {
+      kind.value = next;
+    },
   };
 }
 
@@ -286,6 +294,7 @@ export function mountPictureElement(
     tag("audio-ui-waveform-grid", { class: wear.grid }),
     tag("audio-ui-waveform-level-lines", { class: wear.levelLines }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
+    tag("audio-ui-waveform-spectrogram", { class: wear.spectrogram }),
     tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
     tag("audio-ui-waveform-edit", { class: wear.edit }),
@@ -393,5 +402,8 @@ export function mountPictureElement(
       root.remove();
     },
     show,
+    view: (next: WaveformViewKind) => {
+      root.setAttribute("view", next);
+    },
   };
 }

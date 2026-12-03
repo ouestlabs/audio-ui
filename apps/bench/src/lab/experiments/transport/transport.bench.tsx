@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import { Transport } from "@/components/audio-ui/transport/react";
+import type { WaveformViewKind } from "@/components/audio-ui/waveform/core";
 import {
   Waveform,
   WaveformRegion,
@@ -122,11 +123,13 @@ function Picture({
   framework,
   loop,
   sound,
+  view,
 }: {
   audio: Audio;
   framework: "react" | "vue" | "web";
   loop: LoopStore;
   sound: Sound;
+  view: WaveformViewKind;
 }) {
   const { edits, player } = sound;
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
@@ -142,16 +145,25 @@ function Picture({
   );
   const into = useRef<HTMLDivElement>(null);
   const first = useRef(audio);
-  const mounted = useRef<{ show: (next: Audio) => void } | null>(null);
+  const viewNow = useRef(view);
+  viewNow.current = view;
+  const mounted = useRef<{
+    show: (next: Audio) => void;
+    view: (next: WaveformViewKind) => void;
+  } | null>(null);
   useEffect(() => {
     if (framework === "react" || !into.current) {
       return;
     }
     const mount = framework === "vue" ? mountPictureVue : mountPictureElement;
     const made = mount(into.current, first.current, player, loop, edits.add);
+    made.view(viewNow.current);
     mounted.current = made;
     return made.remove;
   }, [edits, framework, loop, player]);
+  useEffect(() => {
+    mounted.current?.view(view);
+  }, [view]);
   useEffect(() => {
     // Edited, it stays the one it was: its window and what is selected with it.
     first.current = audio;
@@ -187,6 +199,7 @@ function Picture({
         source={source}
         tracks={audio.tracks}
         variant="playhead"
+        view={view}
         zoomable
       >
         {held.on ? (
@@ -217,6 +230,7 @@ export function TransportBench({ settings }: BenchProps) {
   const [audio, setAudio] = useState<Audio | null>(null);
   const several = Boolean(settings.tracks);
   const lined = Boolean(settings.gainLine);
+  const view = settings.spectrogram ? "spectrogram" : "wave";
   const shown = useMemo(
     () => (audio && !lined ? withoutLine(audio) : audio),
     [audio, lined]
@@ -300,6 +314,7 @@ export function TransportBench({ settings }: BenchProps) {
             framework={framework}
             loop={loop}
             sound={sound}
+            view={view}
           />
         ) : null}
         {sound?.source === "silent" ? (

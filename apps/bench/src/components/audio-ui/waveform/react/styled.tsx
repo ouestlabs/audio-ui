@@ -36,6 +36,10 @@ export const waveformParts = Object.freeze({
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
     "pointer-events-none relative block size-full text-foreground/70",
+  // Its silence is the ground under it, its loudest the text colour. Over the
+  // wave's place, which a web host keeps while the wave is hidden.
+  "waveform-spectrogram":
+    "pointer-events-none absolute inset-0 block size-full text-foreground",
   "waveform-playhead":
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   // Its edges part the sound from the times, there or not a thumb to drag.
@@ -279,6 +283,10 @@ function Waveform({
           <WaveformPrimitive.Wave
             className={waveformParts["waveform-wave"]}
             data-slot="waveform-wave"
+          />
+          <WaveformPrimitive.Spectrogram
+            className={waveformParts["waveform-spectrogram"]}
+            data-slot="waveform-spectrogram"
           />
           {children}
           {props.selectable ? (

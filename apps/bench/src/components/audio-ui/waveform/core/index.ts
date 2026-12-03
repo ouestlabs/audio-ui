@@ -60,6 +60,7 @@ import {
   type WaveformLengthMode,
   type WaveformMoveWay,
 } from "./edits";
+import { frequencyMarks, type WaveformFrequencyScale } from "./frequencies";
 import {
   gainAt,
   LINE_LEAST,
@@ -106,6 +107,10 @@ import {
   type WaveformChannels,
   type WaveformPainter,
 } from "./paint-gl";
+import {
+  attachSpectrogramGl,
+  type SpectrogramPainter,
+} from "./paint-spectrogram";
 import { formatTime, type RulerTick, rulerTicks } from "./ruler";
 import { heldList, isCaret, joined, sameStretch } from "./selections";
 import type { Source } from "./source";
@@ -321,6 +326,7 @@ export type {
   WaveformLengthMode,
   WaveformMoveWay,
 } from "./edits";
+export type { WaveformFrequencyScale } from "./frequencies";
 export type { WaveformGainPoint } from "./gain-line";
 export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type { WaveformChannels } from "./paint-gl";
@@ -406,6 +412,8 @@ export interface WaveformPrimitiveOptions {
   editable?: boolean;
   /** The curve of the fades made from the selection's corners. */
   fadeCurve?: WaveformFadeCurve;
+  /** How a spectrogram spaces its frequencies: by octave, mel, auditory filter or hertz. @default "log" */
+  frequencyScale?: WaveformFrequencyScale;
   /** The gain line the samples were made with, as `[time, decibels]` points in order: with `editable` it is drawn over the sound, and `onEdit` says its new points. An empty one is there to begin; left out, there is none. */
   gainLine?: readonly WaveformGainPoint[];
   /** Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`. */
@@ -481,6 +489,8 @@ export interface WaveformPrimitiveOptions {
   /** Sounds side by side in time, a row each under its name, in place of `channels`. */
   tracks?: readonly WaveformTrack[];
   value?: number;
+  /** What the rows show: the sound's shape, or its frequencies over time. @default "wave" */
+  view?: WaveformViewKind;
   /** Whether the person can zoom and scroll through time, and through the levels on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
   zoomable?: boolean;
 }
@@ -551,6 +561,10 @@ export interface WaveformState {
   /** The handle an edit is being made from, by a drag or the keys. */
   editing: WaveformEditHandle | "cue" | "gain-line" | "length" | null;
   fadeCurve: WaveformFadeCurve;
+  /** The shares of the frequency axis a spectrogram shows, `[low, high]`, 0 at its floor and 1 at half the sample rate. */
+  frequencies: readonly [number, number];
+  /** How a spectrogram spaces its frequencies. */
+  frequencyScale: WaveformFrequencyScale;
   /** The gain line of the samples; `null` with none. */
   gainLine: readonly WaveformGainPoint[] | null;
   /** The point of the gain line under the pointer or the keys, by its index. */
@@ -605,6 +619,8 @@ export interface WaveformState {
   tracks: readonly WaveformTrack[];
   /** The position the app holds, or the waveform's own. */
   value: number;
+  /** What the rows show. */
+  view: WaveformViewKind;
   /** The window as ui-sdk's viewport reads it, written before each gesture. */
   viewport: { x: number; y: number; zoom: number };
   zoomable: boolean;
@@ -856,6 +872,9 @@ export type DescribeEdit = (
   curve: WaveformFadeCurve
 ) => string;
 
+/** What the rows of a waveform show: the sound's shape, or its frequencies over time. */
+export type WaveformViewKind = "spectrogram" | "wave";
+
 /** Says the cue the keys are on, its time or `null` with none, by its index among `count`. */
 export type DescribeCue = (
   time: number | null,
@@ -885,6 +904,7 @@ type Slot<Props, Public = WaveformPublicState> = SlotDefinition<
 
 /** The waveform's slots, by name, with the props and the public state of each. */
 export type WaveformSlots = {
+  spectrogram: Slot<PartProps>;
   wave: Slot<PartProps>;
   control: Slot<PartProps>;
   cues: Slot<PartProps>;
@@ -1130,6 +1150,12 @@ const describeCue: DescribeCue = (time, index, count) =>
     ? "No cues"
     : `${formatTime(time, 0.01)}, cue ${index + 1} of ${count}`;
 
+/** Half the sample rate the samples were taken at: the top of a spectrogram's frequencies. */
+function nyquistOf({ channels = [], duration }: WaveformState) {
+  const longest = Math.max(0, ...channels.map(({ length }) => length));
+  return duration > 0 && longest ? longest / duration / 2 : 22_050;
+}
+
 /** The rows of a surface `height` px high: the channels', or the tracks' under their names. */
 const rowsOf = (state: WaveformState, height: number) =>
   laneRows(
@@ -1353,6 +1379,8 @@ function stateOf(options: WaveformPrimitiveOptions) {
     step: options.step ?? duration / 100,
     trackNames: options.tracks?.map(({ name }) => name) ?? [],
     tracks: options.tracks ?? [],
+    frequencyScale: options.frequencyScale ?? "log",
+    view: options.view ?? "wave",
     zoomable: options.zoomable ?? false,
   };
 }
@@ -1551,6 +1579,30 @@ function followLevels(
     }
     return mark;
   };
+  const hzMark = (
+    each: { depth: number; hz: number; label: string },
+    length: number
+  ) => {
+    const mark = placed(make("waveform-level"), each.depth, length, each.label);
+    mark.dataset.frequency = String(each.hz);
+    return mark;
+  };
+  const levelsOf = (state: WaveformState, length: number, aimed: boolean) => {
+    const { aim, levels, levelUnit } = state;
+    const place = (slot: string, value: number, text: string) =>
+      placed(make(slot), depthOf(levels, value), length, text);
+    const marks = levelMarks(levels, length, levelUnit).map((each) => {
+      const mark = place("waveform-level", each.value, each.label);
+      mark.toggleAttribute("data-full", each.full);
+      mark.toggleAttribute("data-silence", each.value === 0);
+      return mark;
+    });
+    const level = aim?.level ?? null;
+    if (level !== null && aimed) {
+      marks.push(place("waveform-level-aim", level, aimedLevel(state, level)));
+    }
+    return marks;
+  };
   let rows: HTMLElement[] = [];
   let drawn = "";
   const paint = () => {
@@ -1561,7 +1613,8 @@ function followLevels(
     const count = places.length;
     const edited = state.tracks.length ? editedOf(state) : null;
     const { channel, level } = aim ?? { channel: null, level: null };
-    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel}`;
+    const { frequencies, frequencyScale, view } = state;
+    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel} ${view} ${frequencies} ${frequencyScale}`;
     if (next === drawn) {
       return;
     }
@@ -1586,20 +1639,16 @@ function followLevels(
       row.toggleAttribute("data-edited", index === edited);
       row.style.top = `${top}px`;
       row.style.height = `${length}px`;
-      const place = (slot: string, value: number, text: string) =>
-        placed(make(slot), depthOf(levels, value), length, text);
-      const marks = levelMarks(levels, length, levelUnit).map((each) => {
-        const mark = place("waveform-level", each.value, each.label);
-        mark.toggleAttribute("data-full", each.full);
-        mark.toggleAttribute("data-silence", each.value === 0);
-        return mark;
-      });
-      if (level !== null && (channel ?? index) === index) {
-        marks.push(
-          place("waveform-level-aim", level, aimedLevel(state, level))
-        );
-      }
-      row.replaceChildren(...marks);
+      row.replaceChildren(
+        ...(view === "spectrogram"
+          ? frequencyMarks(
+              frequencies,
+              frequencyScale,
+              nyquistOf(state),
+              length
+            ).map((each) => hzMark(each, length))
+          : levelsOf(state, length, (channel ?? index) === index))
+      );
     }
   };
   paint();
@@ -1778,7 +1827,9 @@ function followEdit(
     label.style.left = `${share * 100}%`;
     label.textContent = handleText(state, handle, describe());
     el.replaceChildren(
-      ...(editing && edit ? drawRamps(el, state, edit) : []),
+      ...(editing && edit && state.view === "wave"
+        ? drawRamps(el, state, edit)
+        : []),
       label
     );
     if (handle === "move" || handle === "cue" || handle === "length") {
@@ -5207,6 +5258,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "levels",
     "track",
     "trackNames",
+    "view",
+    "frequencyScale",
+    "frequencies",
     "gainLine",
     "selection",
     "selections",
@@ -5264,6 +5318,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     track: "string",
     tracks: "value",
     value: "number",
+    frequencyScale: "string",
+    view: "string",
     zoomable: "boolean",
   },
   slots: (slot) => {
@@ -5556,7 +5612,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "data-editing": state.editing === "gain-line" ? "" : undefined,
-          hidden: lineShown(state) ? undefined : "",
+          // Its gains are levels: a spectrogram has none to draw it on.
+          hidden: lineShown(state) && state.view === "wave" ? undefined : "",
           style: css({ ...overlay, ...inTrack(state, editedOf(state)) }),
         }),
         bind: (el, part) => {
@@ -5687,6 +5744,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
+          hidden: state.view === "spectrogram" ? "" : undefined,
         }),
         bind: (el, part) => {
           let painter: WaveformPainter | undefined;
@@ -5697,26 +5755,95 @@ export const waveform: WaveformPrimitive = definePrimitive({
             () => {
               const { channels, duration, tracks } = part.store.get();
               // By sample, not by list: the rows of the tracks are listed again at each render.
-              return [duration, tracks.length > 0, ...(channels ?? [])];
+              const { view } = part.store.get();
+              return [duration, tracks.length > 0, view, ...(channels ?? [])];
             },
             () => {
               const { channels, duration, tracks } = part.store.get();
-              painter = channels
-                ? attachWaveformGl(el as HTMLCanvasElement, {
-                    channels,
-                    draft: draftOf(part.store.get()),
-                    duration,
-                    head: tracks.length ? TRACK_HEAD : 0,
-                    levels: part.store.get().levels,
-                    range: shownOf(part.store.get()),
-                  })
-                : undefined;
+              painter =
+                channels && part.store.get().view === "wave"
+                  ? attachWaveformGl(el as HTMLCanvasElement, {
+                      channels,
+                      draft: draftOf(part.store.get()),
+                      duration,
+                      head: tracks.length ? TRACK_HEAD : 0,
+                      levels: part.store.get().levels,
+                      range: shownOf(part.store.get()),
+                    })
+                  : undefined;
               return () => painter?.destroy();
             }
           );
           const view = () => {
             const now = part.store.get();
             return [...shownOf(now), ...now.levels, now.edit] as const;
+          };
+          let shown = view();
+          const follow = part.store.subscribe(() => {
+            const next = view();
+            if (next.some((each, index) => each !== shown[index])) {
+              shown = next;
+              const [start, end, low, high] = next;
+              painter?.show(
+                [start, end],
+                [low, high],
+                draftOf(part.store.get())
+              );
+            }
+          });
+          return () => {
+            follow();
+            unpaint();
+          };
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // The sound's frequencies over time, drawn by gl-spectrogram from its samples.
+      spectrogram: slot<PartProps, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          hidden: state.view === "spectrogram" ? undefined : "",
+        }),
+        bind: (el, part) => {
+          let painter: SpectrogramPainter | undefined;
+          // The samples are read once; a zoom or a scroll only moves the painter's range.
+          const unpaint = repaint(
+            el,
+            part.store,
+            () => {
+              const { channels, duration, tracks } = part.store.get();
+              // By sample, not by list: the rows of the tracks are listed again at each render.
+              const { frequencyScale, view } = part.store.get();
+              return [
+                duration,
+                tracks.length > 0,
+                view,
+                frequencyScale,
+                ...(channels ?? []),
+              ];
+            },
+            () => {
+              const now = part.store.get();
+              const { channels, duration, tracks } = now;
+              painter =
+                channels && now.view === "spectrogram"
+                  ? attachSpectrogramGl(el as HTMLCanvasElement, {
+                      channels,
+                      draft: draftOf(now),
+                      duration,
+                      frequencies: now.frequencies,
+                      head: tracks.length ? TRACK_HEAD : 0,
+                      range: shownOf(now),
+                      scale: now.frequencyScale,
+                    })
+                  : undefined;
+              return () => painter?.destroy();
+            }
+          );
+          const view = () => {
+            const now = part.store.get();
+            return [...shownOf(now), ...now.frequencies, now.edit] as const;
           };
           let shown = view();
           const follow = part.store.subscribe(() => {
@@ -6410,6 +6537,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     edit: null,
     editing: null,
     fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
+    frequencies: [0, 1],
     lengthMode: options.lengthMode ?? options.defaultLengthMode ?? "stretch",
     gainLine: options.gainLine ?? null,
     cue: null,
