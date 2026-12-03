@@ -166,7 +166,7 @@ export function Settings() {
         </Hint>
       </PaneHeader>
       <ScrollArea className="min-h-0 flex-1">
-        <ScrollAreaViewport className="scroll-fade-y">
+        <ScrollAreaViewport className="scroll-fade-y scrollbar-none">
           <ScrollAreaContent>
             <Accordion aria-label="Settings" defaultValue={OPEN} multiple>
               <Section
