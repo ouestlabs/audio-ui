@@ -31,7 +31,7 @@ const wear = {
   lane: "h-auto flex-1 border-b-0 bg-muted/30",
   mark: "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
   markMovable:
-    "pointer-events-auto z-10 cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+    "pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground bg-background pe-1.5 font-medium outline-none focus-visible:bg-accent",
   ticks:
     "select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:border-foreground/30 *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
   scrollThumb:

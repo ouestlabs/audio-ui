@@ -165,7 +165,7 @@ function MarkerMark({
   return (
     <TimelineMark
       aria-label={`Marker ${marker.name}, ${place}`}
-      className="pointer-events-auto z-10 cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground bg-background pe-1.5 font-medium outline-none focus-visible:bg-accent"
       mark={`marker-${marker.id}`}
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}

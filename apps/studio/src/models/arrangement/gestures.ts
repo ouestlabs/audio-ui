@@ -1,10 +1,6 @@
-import { cn } from "@/lib/utils";
-
 /** The marker name field wears the registry's input, as small as a marker. */
-export const MARKER_NAME_CLASS = cn(
-  "h-8 w-full min-w-0 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-transparent bg-input/50 px-2.5 py-1 text-base transition-colors placeholder:text-foreground/60 md:text-sm outline-none focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:inset-ring-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-invalid:inset-ring-destructive data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50",
-  "h-5 w-24 px-1 text-xs"
-);
+export const MARKER_NAME_CLASS =
+  "h-full w-24 min-w-0 border-0 bg-background p-0 text-xs outline-none";
 
 /** What a key does in the name field: keep the name (Enter), or give it up (Escape). */
 export const nameKey = (key: string) =>
