@@ -18,7 +18,7 @@ export const transportParts = Object.freeze({
     "@min-2xl/transport:hidden"
   ),
   "transport-menu":
-    "origin-(--transform-origin) isolate min-w-36 rounded-lg bg-popover p-1 text-popover-foreground text-sm shadow-md outline-none ring-1 ring-foreground/10",
+    "origin-(--transform-origin) dark isolate rounded-lg border-0 inset-ring-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-32 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
   "transport-menu-item":
     "relative flex w-full cursor-default select-none items-center gap-1.5 rounded-md px-1.5 py-1 pe-8 text-sm outline-none data-highlighted:bg-foreground/10",
   "transport-menu-indicator":
