@@ -79,6 +79,7 @@ const tracksRead = () =>
         armed: boolean;
         color: string;
         folded: boolean;
+        height: number | "auto";
         muted: boolean;
         name: string;
         soloed: boolean;
@@ -160,7 +161,6 @@ describe("Arrangement, as an agent sees it", () => {
       "Transport",
       "Markers",
       "Meter",
-      "Layout",
       "Selection",
       "Clips",
       "Clipboard",
@@ -251,7 +251,6 @@ describe("Arrangement, as an agent sees it", () => {
       "Transport",
       "Markers",
       "Meter",
-      "Layout",
       "Time",
       "Tracks",
     ];
@@ -510,7 +509,7 @@ describe("Arrangement, a track's height", () => {
     );
 
   const setBass = async (px: number) => {
-    await run([{ action: "resize", args: ["bass", px], ref: "Layout" }]);
+    await run([{ action: "resize", args: ["Bass", px], ref: "Tracks" }]);
     // The track's parts are told of its new height a moment after.
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   };
@@ -551,10 +550,10 @@ describe("Arrangement, a track's height", () => {
   it("refuses a track that is not there, saying which are", async () => {
     bench();
     const result = await run([
-      { action: "resize", args: ["lead", 80], ref: "Layout" },
+      { action: "resize", args: ["Lead", 80], ref: "Tracks" },
     ]);
     expect(result?.ok).toBe(false);
-    expect(result?.error?.message).toContain("drums, bass, keys");
+    expect(result?.error?.message).toContain("Drums, Bass, Keys");
   });
 
   it("is moved from the keyboard and Undo gives it back", async () => {
@@ -672,7 +671,7 @@ describe.each([
 
   it("moves a track's height from the keyboard, and Undo gives it back", async () => {
     await show();
-    await run([{ action: "resize", args: ["bass", 80], ref: "Layout" }]);
+    await run([{ action: "resize", args: ["Bass", 80], ref: "Tracks" }]);
     await act(() => wait(50));
     const input = document.querySelector<HTMLInputElement>(
       '[aria-label="Bass height"] input, input[aria-label="Bass height"]'
@@ -1560,6 +1559,59 @@ describe.each([
     expect(named("Fold Keys").getAttribute("aria-expanded")).toBe("false");
     await hit("u", { altKey: true, code: "KeyU" });
     expect(tracksRead().some((track) => track.folded)).toBe(false);
+  });
+
+  it("makes the tracks selected taller and shorter with Alt, plus and minus, and H fits them all, then gives their heights back", async () => {
+    await open();
+    const heights = () => tracksRead().map((track) => track.height);
+    await run([
+      { action: "resize", args: [["Drums", "Bass"], 80], ref: "Tracks" },
+    ]);
+    await pressOn(headerOf("drums"));
+    await hit("ArrowDown", { shiftKey: true });
+    // What Alt types on a Mac, where a French keyboard has minus on the key an American one has plus on.
+    await hit("\u2260", { altKey: true, code: "Equal" });
+    expect(heights()).toStrictEqual([88, 88, "auto"]);
+    await hit("\u2014", { altKey: true, code: "Equal" });
+    await hit("-", { altKey: true, code: "Minus" });
+    expect(heights()).toStrictEqual([72, 72, "auto"]);
+    await hit("h", { code: "KeyH" });
+    expect(heights()).toStrictEqual(["auto", "auto", "auto"]);
+    await hit("h", { code: "KeyH" });
+    expect(heights()).toStrictEqual([72, 72, "auto"]);
+    // A folded track is the shortest there is: taller unfolds it.
+    await hit("ArrowLeft");
+    await hit("-", { altKey: true, code: "Minus" });
+    expect(tracksRead()[1]).toMatchObject({ folded: true, height: 72 });
+    await hit("+", { altKey: true, code: "Equal" });
+    expect(tracksRead()[1]).toMatchObject({ folded: false, height: 72 });
+  });
+
+  it("gives every track the height of the one whose edge is moved with Alt", async () => {
+    await open();
+    await run([{ action: "resize", args: ["Bass", 80], ref: "Tracks" }]);
+    await act(() => wait(50));
+    const edge = document.querySelector(
+      '[aria-label="Bass height"] input, input[aria-label="Bass height"]'
+    ) as HTMLInputElement;
+    edge.focus();
+    await hit("ArrowDown");
+    expect(tracksRead().map((track) => track.height)).toStrictEqual([
+      "auto",
+      88,
+      "auto",
+    ]);
+    await hit("ArrowDown", { altKey: true });
+    expect(tracksRead().map((track) => track.height)).toStrictEqual([
+      96, 96, 96,
+    ]);
+    expect(
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-slot="timeline-track"]'
+        ),
+      ].map((track) => track.style.height)
+    ).toStrictEqual(["96px", "96px", "96px"]);
   });
 
   it("inserts and deletes a track from a header's menu, which says what it would do", async () => {

@@ -24,9 +24,9 @@ import {
   clipColorOn,
   FOLD_CLASS,
   FOLD_GLYPH,
-  FOLDED_TRACK_HEIGHT,
   headerSwitches,
-  TRACK_CLASS,
+  rowClass,
+  rowHeight,
   TRACK_HEADER_CLASS,
   TRACK_NAME_CLASS,
   trackLook,
@@ -36,13 +36,12 @@ import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
-import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import type { TimeCommands } from "@/models/time-commands";
-import type { Track, Tracks } from "@/models/tracks";
+import { TRACK_HEIGHT, type Track, type Tracks } from "@/models/tracks";
 import type { LoopModel, Transport } from "@/models/transport";
 import type { View } from "@/models/view";
 
@@ -69,14 +68,6 @@ const wear = {
   scrollbar: cn(timelineParts["timeline-scrollbar"], "min-w-0 flex-1"),
   scrollThumb: timelineParts["timeline-scroll-thumb"],
   ticks: timelineParts["timeline-ticks"],
-  track: cn(
-    TRACK_CLASS,
-    "relative min-w-full w-max border-foreground/20 border-b shrink-0 grow basis-16"
-  ),
-  trackSized: cn(
-    TRACK_CLASS,
-    "relative min-w-full w-max border-foreground/20 border-b"
-  ),
   trackHeader: cn(timelineParts["timeline-track-header"], TRACK_HEADER_CLASS),
   trackScrollbar: timelineParts["timeline-track-scrollbar"],
   viewport: cn(
@@ -92,8 +83,6 @@ const gridLines = (step: number) => ({
   backgroundSize: `calc(var(--timeline-unit) * ${step}) 100%`,
 });
 
-const DEFAULTS = { height: 64, maxHeight: 240, minHeight: 48, step: 8 };
-
 type Details = { cancel: () => void; reason: string; source?: string };
 
 /**
@@ -106,7 +95,6 @@ export function mountArrangementVue(
   into: Element,
   models: {
     axis: TimeAxis;
-    layout: Layout;
     loop: LoopModel;
     markers: Markers;
     meter: Meter;
@@ -122,7 +110,6 @@ export function mountArrangementVue(
 ) {
   const {
     axis,
-    layout,
     loop: edges,
     markers,
     meter,
@@ -136,10 +123,10 @@ export function mountArrangementVue(
     view,
   } = models;
   const on = createArrangementHandlers({
-    layout,
     loop: edges,
     markers,
     sequence,
+    tracks: own,
     transport,
   });
   const bar = transportOptionsOf(transport, meter);
@@ -158,7 +145,6 @@ export function mountArrangementVue(
         sequence.subscribe(bump),
         markers.subscribe(bump),
         meter.subscribe(bump),
-        layout.subscribe(bump),
         transport.subscribe(bump),
         view.subscribe(bump),
         axis.subscribe(bump),
@@ -421,20 +407,19 @@ export function mountArrangementVue(
           return null;
         }
         const folded = row.folded === true;
-        const tall = folded ? FOLDED_TRACK_HEIGHT : layout.get()[track.id];
         return h(
           Timeline.Track,
           {
             "aria-label": row.name,
-            class: tall === undefined ? wear.track : wear.trackSized,
+            class: rowClass(row),
             "data-folded": folded ? "" : undefined,
             "data-silent": own.heard(track.id) ? undefined : "",
-            height: tall,
-            maxHeight: DEFAULTS.maxHeight,
-            minHeight: DEFAULTS.minHeight,
+            height: rowHeight(row),
             key: track.id,
+            maxHeight: TRACK_HEIGHT.max,
+            minHeight: TRACK_HEIGHT.min,
             role: "group",
-            step: DEFAULTS.step,
+            step: TRACK_HEIGHT.step,
             track: track.id,
           },
           {
@@ -570,9 +555,8 @@ export function mountArrangementVue(
                 onRegionCommitted: () => on.onLoopCommit(),
                 onTrackHeightChange: (
                   height: number | undefined,
-                  details: { track: string; source?: string }
-                ) =>
-                  on.onResize(details.track, height, details.source ?? "mouse"),
+                  details: { event?: Event; source?: string; track: string }
+                ) => on.onResize(details.track, height, details),
                 onTrackHeightCommitted: () => on.onResized(),
                 onZoomChange: (zoom: number) => axis.zoomTo(zoom),
                 position: transport.beat(),

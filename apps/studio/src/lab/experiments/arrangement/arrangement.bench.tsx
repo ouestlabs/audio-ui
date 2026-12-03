@@ -45,6 +45,7 @@ import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { cn } from "@/lib/utils";
 import {
+  type ArrangementHandlers,
   createArrangementHandlers,
   keyOnMarker,
   markerOnLane,
@@ -62,9 +63,9 @@ import {
   clipColorOn,
   FOLD_CLASS,
   FOLD_GLYPH,
-  FOLDED_TRACK_HEIGHT,
   headerSwitches,
-  TRACK_CLASS,
+  rowClass,
+  rowHeight,
   TRACK_HEADER_CLASS,
   TRACK_NAME_CLASS,
   trackLook,
@@ -76,7 +77,6 @@ import { createClipboard } from "@/models/clipboard";
 import { type Clips, createClips } from "@/models/clips";
 import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
-import { createLayout, type Layout } from "@/models/layout";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createMeter, type Meter } from "@/models/meter";
 import {
@@ -94,6 +94,7 @@ import {
 import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
 import {
   createTracks,
+  TRACK_HEIGHT,
   type Track as TrackState,
   type Tracks,
 } from "@/models/tracks";
@@ -106,12 +107,6 @@ import {
 import { createView, type View } from "@/models/view";
 
 type Track = ReturnType<typeof tracksOf>[number];
-
-/** How short and how tall a track goes, and by what it steps: a track is a lane of 64px unless it is told. */
-const DEFAULT_TRACK_HEIGHT = 64;
-const MIN_TRACK_HEIGHT = 48;
-const MAX_TRACK_HEIGHT = 240;
-const TRACK_HEIGHT_STEP = 8;
 
 /** A row of the head: the grid's menu over the track headers' column, which its binding draws, and its lanes. */
 function HeadRow({ children }: { children: ReactNode }) {
@@ -238,25 +233,15 @@ function Glyph({ path }: { path: string }) {
 /** One track: its header with its fold, its name, mute, solo and arm, and its lane of clips. */
 function TrackRow({
   grid,
-  height,
-  onResize,
-  onResized,
+  on,
   own,
   selection,
   silent,
   track,
 }: {
   grid: number;
-  /** A height set by hand, or none: the track keeps its own. */
-  height?: number;
-  onResize: (
-    track: string,
-    height: number | undefined,
-    source: string,
-    during: boolean
-  ) => void;
-  onResized: () => void;
-  /** What the tracks hold of it: its name, its colour and its switches, which `bindTracks` presses. */
+  on: Pick<ArrangementHandlers, "onResize" | "onResized">;
+  /** What the tracks hold of it: its name, its colour, its height and its switches, which `bindTracks` presses. */
   own: TrackState;
   selection: readonly string[];
   /** Not heard: muted, or another is soloed. */
@@ -264,30 +249,24 @@ function TrackRow({
   track: Track;
 }) {
   const onHeightChange = useCallback(
-    (next: number | undefined, details?: { source?: string }) =>
-      onResize(track.id, next, details?.source ?? "mouse", true),
-    [onResize, track.id]
+    (next: number | undefined, details: { event?: Event; source?: string }) =>
+      on.onResize(track.id, next, details),
+    [on, track.id]
   );
   const folded = own.folded === true;
-  const tall = folded ? FOLDED_TRACK_HEIGHT : height;
   return (
     <TimelineTrack
       aria-label={own.name}
-      // A height set by hand holds; the rest of the tracks share the room there is.
-      className={cn(
-        TRACK_CLASS,
-        "relative min-w-full w-max border-foreground/20 border-b",
-        tall === undefined && "shrink-0 grow basis-16"
-      )}
+      className={rowClass(own)}
       data-folded={folded ? "" : undefined}
       data-silent={silent ? "" : undefined}
-      height={tall}
-      maxHeight={MAX_TRACK_HEIGHT}
-      minHeight={MIN_TRACK_HEIGHT}
+      height={rowHeight(own)}
+      maxHeight={TRACK_HEIGHT.max}
+      minHeight={TRACK_HEIGHT.min}
       onHeightChange={onHeightChange}
-      onHeightCommitted={onResized}
+      onHeightCommitted={on.onResized}
       role="group"
-      step={TRACK_HEIGHT_STEP}
+      step={TRACK_HEIGHT.step}
       track={track.id}
     >
       <TimelineTrackHeader
@@ -384,7 +363,6 @@ function Views({
   division,
   meter,
   sequence,
-  layout,
   edges,
   markers,
   tracks: own,
@@ -399,7 +377,6 @@ function Views({
   division: GridModel;
   selected: Selection;
   view: View;
-  layout: Layout;
   /** The loop's edges, as the history keeps them. */
   edges: LoopModel;
   markers: Markers;
@@ -407,7 +384,7 @@ function Views({
   meter: Meter;
   /** The time commands, through every track. */
   time: TimeCommands;
-  /** The tracks: their names, colours and switches. */
+  /** The tracks: their names, colours, heights and switches. */
   tracks: Tracks;
   transport: Transport;
 }) {
@@ -439,26 +416,6 @@ function Views({
     markers.get,
     markers.get
   );
-  const heights = useSyncExternalStore(
-    (listener) => layout.subscribe(() => listener()),
-    layout.get,
-    layout.get
-  );
-  const onResize = useCallback(
-    (
-      track: string,
-      height: number | undefined,
-      source: string,
-      during: boolean
-    ) => {
-      if (during) {
-        layout.begin({ reason: "resize", source });
-      }
-      layout.resize(track, height, { reason: "resize", source });
-    },
-    [layout]
-  );
-  const onResized = useCallback(() => layout.end(), [layout]);
   const play = useTransport(transport);
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
@@ -504,13 +461,13 @@ function Views({
   const on = useMemo(
     () =>
       createArrangementHandlers({
-        layout,
         loop: edges,
         markers,
         sequence,
+        tracks: own,
         transport,
       }),
-    [edges, layout, markers, sequence, transport]
+    [edges, markers, own, sequence, transport]
   );
   const onMarkerLaneDoubleClick = useCallback(
     (event: React.MouseEvent) =>
@@ -585,10 +542,8 @@ function Views({
               return state ? (
                 <TrackRow
                   grid={zoom.state.lines}
-                  height={heights[track.id]}
                   key={track.id}
-                  onResize={onResize}
-                  onResized={onResized}
+                  on={on}
                   own={state}
                   selection={selection}
                   silent={!own.heard(track.id)}
@@ -692,18 +647,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       }),
     [confirm, meter, transport]
   );
-  const layout = useMemo(
-    () =>
-      createLayout({
-        confirm,
-        defaultHeight: DEFAULT_TRACK_HEIGHT,
-        maxHeight: MAX_TRACK_HEIGHT,
-        minHeight: MIN_TRACK_HEIGHT,
-        step: TRACK_HEIGHT_STEP,
-        tracks: () => sequence.lanes().map((lane) => lane.id),
-      }),
-    [confirm, sequence]
-  );
   // The tracks and the history are made together: a duplicate or a delete is one step of it.
   const { history, tracks } = useMemo(() => {
     const made = createModelHistory();
@@ -719,9 +662,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     made.track(markers);
     made.track(meter);
     made.track(edges);
-    made.track(layout);
     return { history: made, tracks: own };
-  }, [confirm, edges, layout, markers, meter, selected, sequence]);
+  }, [confirm, edges, markers, meter, selected, sequence]);
   // Each a step of the history: several models' commits are one.
   const time = useMemo(
     () =>
@@ -746,7 +688,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         axis,
         clips,
         grid: division,
-        layout,
         loop: edges,
         markers,
         meter,
@@ -763,7 +704,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       clips,
       division,
       edges,
-      layout,
       markers,
       meter,
       selected,
@@ -783,7 +723,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         axis,
         clips,
         grid: division,
-        layout,
         loop: edges,
         markers,
         meter,
@@ -800,7 +739,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       clips,
       division,
       edges,
-      layout,
       markers,
       meter,
       selected,
@@ -819,7 +757,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(transport),
       agent.register(markers),
       agent.register(meter),
-      agent.register(layout),
       agent.register(selected),
       agent.register(clips),
       agent.register(clipboard),
@@ -841,7 +778,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     clipboard,
     clips,
     division,
-    layout,
     markers,
     meter,
     onChange,
@@ -884,7 +820,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 clips={clips}
                 division={division}
                 edges={edges}
-                layout={layout}
                 markers={markers}
                 meter={meter}
                 selected={selected}

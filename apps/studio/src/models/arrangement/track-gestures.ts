@@ -1,6 +1,11 @@
 import { matchesShortcut } from "@ui-sdk/core";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
-import { nameField, sayKeys, watchRows } from "@/models/arrangement/gestures";
+import {
+  nameField,
+  revealTrack,
+  sayKeys,
+  watchRows,
+} from "@/models/arrangement/gestures";
 import {
   colorMenu,
   DELETE_GLYPH,
@@ -13,7 +18,7 @@ import {
 import type { Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { ClipColor, Sequence } from "@/models/sequence";
-import type { Track, Tracks } from "@/models/tracks";
+import { TRACK_HEIGHT, type Track, type Tracks } from "@/models/tracks";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
@@ -23,14 +28,12 @@ const ACTION = "[data-track-action]";
 /** A track's name in its header: the button that takes its keys. */
 const LABEL = "[data-track-label]";
 
-/** How tall a folded track is: its header's row, and its clips' title bars. */
-export const FOLDED_TRACK_HEIGHT = 28;
-
 /** What a header's buttons and keys do to the tracks. */
 type Command =
   | "add"
   | "arm"
   | "duplicate"
+  | "fit"
   | "fold"
   | "mute"
   | "remove"
@@ -42,6 +45,7 @@ type Command =
 export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
   arm: "C",
   duplicate: "Mod+D",
+  fit: "H",
   fold: "U",
   mute: "0",
   remove: "Delete Backspace",
@@ -50,7 +54,18 @@ export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
   unfoldAll: "Alt+U",
 };
 /** The track keys the lanes take too: the others there are the clips'. */
-const OVER_LANES: readonly Command[] = ["arm", "fold", "solo", "unfoldAll"];
+const OVER_LANES: readonly Command[] = [
+  "arm",
+  "fit",
+  "fold",
+  "solo",
+  "unfoldAll",
+];
+/** Alt with plus and with minus, a step taller and a step shorter, over the headers and the lanes. */
+const HEIGHT_SHORTCUTS = { shorter: "Alt+-", taller: "Alt+Plus" };
+/** The characters those keys type: with Alt, a Mac types others, and where a key is differs from one keyboard to the next. */
+const TALLER = new Set(["+", "=", "\u00b1", "\u2260"]);
+const SHORTER = new Set(["-", "_", "\u2013", "\u2014"]);
 
 /** The header's switches: each a button with `data-track-action`, pressed with its flag. */
 export type TrackSwitch = "arm" | "fold" | "mute" | "solo";
@@ -93,13 +108,19 @@ export const headerSwitches = (track: Track) =>
 export const FOLD_GLYPH = "M9 6l6 6-6 6";
 export const FOLD_CLASS = "[&[aria-expanded=true]_svg]:rotate-90";
 
+/** How tall a track's row is, in px: folded, its header's row and its clips' title bars; else as it was set, or its share of the room with `undefined`. */
+export const rowHeight = (track: Pick<Track, "folded" | "height">) =>
+  track.folded ? 28 : track.height;
+
 /**
- * A track's row, the same in every view. One that is not heard (`data-silent`)
- * has its clips dim. A folded one (`data-folded`) has its clips as their title
- * bars alone, the whole height, and in a narrow arrangement its name alone.
+ * A track's row, the same in every view. One with a height keeps it; the
+ * others share the room there is, and never go under `TRACK_HEIGHT.min`. One
+ * that is not heard (`data-silent`) has its clips dim. A folded one
+ * (`data-folded`) has its clips as their title bars alone, the whole height,
+ * and in a narrow arrangement its name alone.
  */
-export const TRACK_CLASS =
-  "data-silent:[&_[data-slot=timeline-clip]]:opacity-40 data-folded:[&_[data-slot=timeline-clip-header]]:h-full data-folded:[&_[data-slot=timeline-clip-header]]:border-b-0 data-folded:[&_[data-slot^=timeline-clip-fade]]:hidden @max-2xl:data-folded:[&_[data-track-action][aria-pressed]]:hidden";
+export const rowClass = (track: Pick<Track, "folded" | "height">) =>
+  `${rowHeight(track) === undefined ? "min-h-12 grow basis-16" : "shrink-0"} relative min-w-full w-max border-foreground/20 border-b data-silent:[&_[data-slot=timeline-clip]]:opacity-40 data-folded:[&_[data-slot=timeline-clip-header]]:h-full data-folded:[&_[data-slot=timeline-clip-header]]:border-b-0 data-folded:[&_[data-slot^=timeline-clip-fade]]:hidden @max-2xl:data-folded:[&_[data-track-action][aria-pressed]]:hidden`;
 
 /**
  * The row under the last track (`data-under-tracks`), the same in every view:
@@ -137,6 +158,11 @@ const INSERT = {
   label: "Insert track",
   name: "add",
 } as const;
+const FIT = {
+  glyph: "M4 4h16M4 20h16M12 8v8M9 11l3-3 3 3M9 13l3 3 3-3",
+  label: "Fit all tracks",
+  name: "fit",
+} as const;
 const ITEMS: readonly ({
   glyph: string;
   label: string;
@@ -149,6 +175,7 @@ const ITEMS: readonly ({
   },
   null,
   { glyph: FOLD_GLYPH, label: "Fold", name: "fold" },
+  FIT,
   {
     glyph: "M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6",
     label: "Mute",
@@ -224,8 +251,10 @@ function trackMenu(
  * tracks selected when the header's is one of them, else to its own; solo and
  * arm with Cmd or Ctrl keep the others, a fold with Alt folds every track. Up
  * and Down go from name to name, Shift extending; Left folds and Right unfolds.
- * The headers of the tracks selected wear `data-selected`, and their names are
- * pressed. Returns how to stop.
+ * Alt with plus and minus makes the tracks taller and shorter, and H fits every
+ * one in the height there is, then gives their heights back. The headers of the
+ * tracks selected wear `data-selected`, and their names are pressed. Returns
+ * how to stop.
  */
 export function bindTracks(
   root: HTMLElement,
@@ -256,10 +285,14 @@ export function bindTracks(
       if (!move && root.contains(document.activeElement)) {
         return;
       }
+      const name = nameOn(id);
       (
-        nameOn(id) ??
-        root.querySelector<HTMLElement>('[aria-label="Insert marker"]')
+        name ?? root.querySelector<HTMLElement>('[aria-label="Insert marker"]')
       )?.focus({ preventScroll: true });
+      const row = name?.closest(TRACK);
+      if (row) {
+        revealTrack(row);
+      }
     });
 
   /** The tracks selected when last drawn. */
@@ -329,6 +362,9 @@ export function bindTracks(
       case "fold":
         tracks.fold(asked, undefined, origin);
         break;
+      case "fit":
+        tracks.fit(source === "keyboard" ? undefined : true, origin);
+        break;
       case "unfoldAll":
         tracks.fold(
           tracks.get().map((track) => track.id),
@@ -373,6 +409,9 @@ export function bindTracks(
           "mouse"
         )
       )
+    ),
+    itemOf(FIT, trackShortcuts.fit, "under-fit", () =>
+      run("fit", undefined, "mouse")
     )
   );
   document.body.append(menu.element, under.element);
@@ -442,6 +481,43 @@ export function bindTracks(
     return move !== undefined;
   };
 
+  /** Alt with plus or minus: the tracks a step taller or shorter, each from the height it is drawn at. */
+  const heightKey = (event: KeyboardEvent, ids: readonly string[]) => {
+    const taller = TALLER.has(event.key);
+    if (
+      !(event.altKey && (taller || SHORTER.has(event.key))) ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
+      return false;
+    }
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    // Each measured first: the ones that share the room move as one is given a height.
+    const drawn = ids.map((id) => ({
+      height:
+        tracks.trackOf(id)?.height ??
+        root.querySelector<HTMLElement>(
+          `${TRACK}[data-track-name="${CSS.escape(id)}"]`
+        )?.offsetHeight ??
+        0,
+      id,
+    }));
+    tracks.begin(origin);
+    for (const { height, id } of drawn) {
+      if (!tracks.trackOf(id)?.folded) {
+        tracks.resize(
+          id,
+          height + (taller ? TRACK_HEIGHT.step : -TRACK_HEIGHT.step),
+          origin
+        );
+      } else if (taller) {
+        tracks.fold(id, false, origin);
+      }
+    }
+    tracks.end();
+    return true;
+  };
+
   const key = (event: KeyboardEvent) => {
     const target = event.target as Element | null;
     if (!target || target.closest(TYPED)) {
@@ -451,13 +527,15 @@ export function bindTracks(
     if (!(header || target.closest(LANE))) {
       return;
     }
-    let taken = arrowKey(event, target);
+    const ids = header ? meant(target) : undefined;
+    let taken =
+      arrowKey(event, target) || heightKey(event, ids ?? tracks.selected());
     if (!taken) {
       const command = (Object.keys(trackShortcuts) as Exclude<Command, "add">[])
         .filter((name) => header || OVER_LANES.includes(name))
         .find((name) => matchesShortcut(event, trackShortcuts[name]));
       if (command) {
-        run(command, header ? meant(target) : undefined, "keyboard");
+        run(command, ids, "keyboard");
         taken = true;
       }
     }
@@ -497,7 +575,7 @@ export function bindTracks(
     });
   };
 
-  sayKeys(root, trackShortcuts);
+  sayKeys(root, { ...trackShortcuts, ...HEIGHT_SHORTCUTS });
   root.addEventListener("click", press);
   root.addEventListener("dblclick", named);
   root.addEventListener("keydown", key, true);

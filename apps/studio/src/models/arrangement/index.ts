@@ -1,7 +1,7 @@
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
-import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
 import type { Sequence } from "@/models/sequence";
+import type { Tracks } from "@/models/tracks";
 import type { LoopModel, Transport } from "@/models/transport";
 
 type Details = { cancel: () => void; reason: string; source?: string };
@@ -95,14 +95,14 @@ export function keyOnMarker(
  * them the same way and the agent, Undo and the guard see one kind of change.
  */
 export function createArrangementHandlers(models: {
-  layout: Layout;
   /** The loop's edges as the history keeps them: a drag of them is one step. */
   loop?: LoopModel;
   markers: Markers;
   sequence: Sequence;
+  tracks: Tracks;
   transport: Transport;
 }) {
-  const { layout, loop, markers, sequence, transport } = models;
+  const { loop, markers, sequence, tracks, transport } = models;
   return {
     ...createClipHandlers(sequence),
     /** The loop dragged on the ruler: the transport's own loop, a drag one step of undo. */
@@ -128,12 +128,26 @@ export function createArrangementHandlers(models: {
         details.cancel();
       }
     },
-    /** A track's height as it is dragged, and its end: a drag is one gesture. */
-    onResize: (track: string, height: number | undefined, source: string) => {
-      layout.begin({ reason: "resize", source });
-      layout.resize(track, height, { reason: "resize", source });
+    /**
+     * A track's height as its edge is dragged: the tracks selected take it with
+     * the one dragged when it is one of them, and every track does with Alt.
+     */
+    onResize: (
+      track: string,
+      height: number | undefined,
+      details: { event?: Event; source?: string }
+    ) => {
+      const origin = { reason: "resize", source: details.source ?? "mouse" };
+      const chosen = tracks.selected();
+      let ids = chosen.includes(track) ? [...chosen] : [track];
+      if ((details.event as MouseEvent | undefined)?.altKey) {
+        ids = tracks.get().map((each) => each.id);
+      }
+      tracks.begin(origin);
+      tracks.resize(ids, height ?? "auto", origin);
     },
-    onResized: () => layout.end(),
+    /** The edge let go: a drag is one step of undo. */
+    onResized: () => tracks.end(),
     /** A double-click on the markers' band puts one there. */
     onMarkerLaneDoubleClick: (
       event: MarkerLaneEvent,

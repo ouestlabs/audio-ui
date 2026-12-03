@@ -25,9 +25,9 @@ import {
   clipColorOn,
   FOLD_CLASS,
   FOLD_GLYPH,
-  FOLDED_TRACK_HEIGHT,
   headerSwitches,
-  TRACK_CLASS,
+  rowClass,
+  rowHeight,
   TRACK_HEADER_CLASS,
   TRACK_NAME_CLASS,
   trackLook,
@@ -37,13 +37,12 @@ import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
-import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import type { TimeCommands } from "@/models/time-commands";
-import type { Track, Tracks } from "@/models/tracks";
+import { TRACK_HEIGHT, type Track, type Tracks } from "@/models/tracks";
 import {
   type LoopModel,
   positionSourceOf,
@@ -75,14 +74,6 @@ const wear = {
   scrollbar: cn(timelineParts["timeline-scrollbar"], "min-w-0 flex-1"),
   scrollThumb: timelineParts["timeline-scroll-thumb"],
   ticks: timelineParts["timeline-ticks"],
-  track: cn(
-    TRACK_CLASS,
-    "relative min-w-full w-max border-foreground/20 border-b shrink-0 grow basis-16"
-  ),
-  trackSized: cn(
-    TRACK_CLASS,
-    "relative min-w-full w-max border-foreground/20 border-b"
-  ),
   trackHeader: cn(timelineParts["timeline-track-header"], TRACK_HEADER_CLASS),
   trackScrollbar: timelineParts["timeline-track-scrollbar"],
   viewport: cn(
@@ -90,8 +81,6 @@ const wear = {
     "scrollbar-none flex flex-1 flex-col [&::-webkit-scrollbar]:hidden"
   ),
 };
-
-const LIMITS = { height: 64, maxHeight: 240, minHeight: 48, step: 8 };
 
 /** An element with its attributes, classes and children, as a page writes it. */
 function tag(
@@ -138,7 +127,6 @@ export function mountArrangementElements(
   into: Element,
   models: {
     axis: TimeAxis;
-    layout: Layout;
     loop: LoopModel;
     markers: Markers;
     meter: Meter;
@@ -154,7 +142,6 @@ export function mountArrangementElements(
 ) {
   const {
     axis,
-    layout,
     loop: edges,
     markers,
     meter,
@@ -168,10 +155,10 @@ export function mountArrangementElements(
     view,
   } = models;
   const on = createArrangementHandlers({
-    layout,
     loop: edges,
     markers,
     sequence,
+    tracks: own,
     transport,
   });
   const frame = tag("div", { class: "h-full w-full" });
@@ -322,15 +309,15 @@ export function mountArrangementElements(
       class: wear.resize,
       track: id,
     });
-    const track = part(
-      "track",
-      { class: wear.track, role: "group", track: id },
-      [header, lane, resize]
-    ) as HTMLElement & Record<string, unknown>;
+    const track = part("track", { role: "group", track: id }, [
+      header,
+      lane,
+      resize,
+    ]) as HTMLElement & Record<string, unknown>;
     Object.assign(track, {
-      maxHeight: LIMITS.maxHeight,
-      minHeight: LIMITS.minHeight,
-      step: LIMITS.step,
+      maxHeight: TRACK_HEIGHT.max,
+      minHeight: TRACK_HEIGHT.min,
+      step: TRACK_HEIGHT.step,
     });
     return { clips: "", fold, header, label, lane, resize, switches, track };
   };
@@ -575,12 +562,8 @@ export function mountArrangementElements(
   /** Writes a track's row from what the tracks hold: its height, its name, its colour, its fold and its switches. */
   const showRow = (row: Row, state: Track) => {
     const folded = state.folded === true;
-    const sized = folded ? FOLDED_TRACK_HEIGHT : layout.get()[state.id];
-    row.track.height = sized;
-    row.track.setAttribute(
-      "class",
-      sized === undefined ? wear.track : wear.trackSized
-    );
+    row.track.height = rowHeight(state);
+    row.track.setAttribute("class", rowClass(state));
     row.track.setAttribute("aria-label", state.name);
     row.track.toggleAttribute("data-folded", folded);
     row.track.toggleAttribute("data-silent", !own.heard(state.id));
@@ -727,7 +710,6 @@ export function mountArrangementElements(
     meter.subscribe(show),
     sequence.subscribe(show),
     markers.subscribe(show),
-    layout.subscribe(show),
     transport.subscribe(show),
     view.subscribe(show),
     axis.subscribe(show),
@@ -786,12 +768,8 @@ export function mountArrangementElements(
     }),
     listen("regioncommit", () => on.onLoopCommit()),
     listen("trackheightchange", (event) => {
-      const { detail } = event as Detail<{ track: string }>;
-      on.onResize(
-        detail.track,
-        detail.value as number | undefined,
-        detail.source ?? "mouse"
-      );
+      const { detail } = event as Detail<{ event?: Event; track: string }>;
+      on.onResize(detail.track, detail.value as number | undefined, detail);
     }),
     listen("trackheightcommit", () => on.onResized()),
   ];

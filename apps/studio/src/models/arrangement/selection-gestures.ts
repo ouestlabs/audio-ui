@@ -1,5 +1,4 @@
 import { ariaKeyshortcuts, bindDrag, matchesShortcut } from "@ui-sdk/core";
-import { isApple } from "@ui-sdk/core/renderer";
 import {
   createEdgeScroll,
   scrollParent,
@@ -14,7 +13,13 @@ import {
   OFFSET_PROPERTY,
   UNIT_PROPERTY,
 } from "@/components/audio-ui/timeline/core/layout";
-import { laneAt, sayKeys, watchRows } from "@/models/arrangement/gestures";
+import {
+  laneAt,
+  revealTrack,
+  sayKeys,
+  seenTracks,
+  watchRows,
+} from "@/models/arrangement/gestures";
 import type { Meter } from "@/models/meter";
 import type { Selected, Selection } from "@/models/selection";
 
@@ -175,34 +180,15 @@ export function bindSelection(
     }
   };
 
-  /** Where the tracks are seen, between the rows that stay over the top and the bottom of their view. */
-  const seen = (view: HTMLElement) => {
-    const box = view.getBoundingClientRect();
-    const over = (row: Element | null, side: "bottom" | "top") =>
-      row && getComputedStyle(row).position === "sticky"
-        ? row.getBoundingClientRect()[side]
-        : box[side === "bottom" ? "top" : "bottom"];
-    return [
-      over(view.firstElementChild, "bottom"),
-      over(view.lastElementChild, "top"),
-    ] as const;
-  };
-
+  /** Whether the selection went to a track just made, its row not drawn yet. */
+  let awaited = false;
   /** Scrolls the tracks to the one the selection went to, when it is out of sight. */
   const reveal = () => {
     const { track } = selection.get().head;
     const row = lanes().find((lane) => trackOf(lane) === track);
-    const view = row && scrollParent(row, "y");
-    if (!view) {
-      return;
-    }
-    const [top, bottom] = seen(view);
-    const box = row.getBoundingClientRect();
-    if (box.top < top) {
-      view.scrollTop -= top - box.top;
-    } else if (box.bottom > bottom) {
-      // One taller than the view is shown from its top.
-      view.scrollTop += Math.min(box.bottom - bottom, box.top - top);
+    awaited = row === undefined;
+    if (row) {
+      revealTrack(row);
     }
   };
 
@@ -261,7 +247,7 @@ export function bindSelection(
           element: x,
         },
         y: y && {
-          covered: seen(y)[0] - y.getBoundingClientRect().top,
+          covered: seenTracks(y)[0] - y.getBoundingClientRect().top,
           element: y,
         },
       },
@@ -307,7 +293,7 @@ export function bindSelection(
       return;
     }
     event.preventDefault();
-    if (event.ctrlKey && isApple()) {
+    if (event.ctrlKey && ariaKeyshortcuts("Mod+A").startsWith("Meta")) {
       // A right-click, on a Mac: the header's menu.
       return;
     }
@@ -389,7 +375,12 @@ export function bindSelection(
     }),
     meter.subscribe(show),
     // A track's row is new: the marker is drawn in it, and the keys follow it there.
-    watchRows(root, show),
+    watchRows(root, () => {
+      show();
+      if (awaited) {
+        reveal();
+      }
+    }),
   ];
   show();
   return {

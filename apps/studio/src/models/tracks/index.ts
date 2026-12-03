@@ -21,6 +21,8 @@ export interface Track {
   color?: ClipColor;
   /** Folded to a thin row. */
   folded?: boolean;
+  /** Its height in px, set by hand: without one, it shares the room the others leave. */
+  height?: number;
   /** Its lane in the sequence: what its clips' `lane` holds. */
   id: string;
   muted?: boolean;
@@ -28,6 +30,9 @@ export interface Track {
   /** While one track is soloed, only the soloed ones are heard. */
   soloed?: boolean;
 }
+
+/** How short and how tall a track goes, in px, and by what it steps. */
+export const TRACK_HEIGHT = { max: 240, min: 48, step: 8 } as const;
 
 /** The tracks a call acts on: one named, by its name or its id, several, or the ones selected when it names none. */
 type Which = unknown;
@@ -47,6 +52,8 @@ export interface Tracks {
     add?: boolean,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Opens a gesture, a drag of a track's edge: its changes are told as they come, and it commits once, at `end`. */
+  begin: (origin?: ChangeOrigin) => void;
   /** Gives the tracks a colour, one of the clips', or `"none"`. */
   color: (
     color: unknown,
@@ -56,6 +63,14 @@ export interface Tracks {
   readonly confirm?: string;
   /** Puts a copy of each track after it, with copies of its clips, in one step. */
   duplicate: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
+  /** Closes the gesture, committing what it changed from where it began. */
+  end: () => void;
+  /**
+   * Fits every track in the height there is: the heights set by hand are given
+   * up, and the tracks unfold when they all are folded. Asked again, it gives
+   * back what it took; `on` says which.
+   */
+  fit: (on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
   /** Folds the tracks, or unfolds them when every one is folded; `folded` says which. */
   fold: (
     which?: Which,
@@ -67,7 +82,11 @@ export interface Tracks {
   heard: (track: string) => boolean;
   readonly id: string;
   readonly label: string;
-  /** Moves the tracks, in their order, to a place from 1, or to the place of a track named. */
+  /**
+   * Moves the tracks, in their order, to a place from 1, or to the place of a
+   * track named. `"up"` and `"down"` move each of them by one, the tracks
+   * between them staying between them.
+   */
   move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Mutes the tracks, or unmutes them when every one is muted. */
   mute: (which?: Which, on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
@@ -76,6 +95,12 @@ export interface Tracks {
   rename: (
     track: unknown,
     name: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Gives the tracks a height in px, held to `TRACK_HEIGHT`, or `"auto"`: a share of the room. */
+  resize: (
+    which: Which,
+    height: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
   /** The tracks selected: those of the clips selected, else the ones the time selection runs through. */
@@ -102,12 +127,54 @@ const TRAILING_NUMBER = / \d+$/;
 /** The switches, each a flag of a track that a press turns on and off. */
 type Flag = "armed" | "folded" | "muted" | "soloed";
 
+/** A height held to the limits and the step. */
+const heightOf = (height: number) => {
+  const { max, min, step } = TRACK_HEIGHT;
+  return Math.min(
+    max,
+    Math.max(min, min + Math.round((height - min) / step) * step)
+  );
+};
+
+/** The tracks with each of `ids` moved by one, up or down: none goes past another of them, so what is between them stays there. */
+const movedByOne = (
+  tracks: readonly Track[],
+  ids: readonly string[],
+  by: -1 | 1
+) => {
+  const next = [...tracks];
+  const places = next.flatMap((track, place) =>
+    ids.includes(track.id) ? [place] : []
+  );
+  // The one in front first, so the next takes the place it leaves.
+  for (const place of by < 0 ? places : places.reverse()) {
+    const beside = next[place + by];
+    if (!beside) {
+      return tracks;
+    }
+    next[place + by] = next[place] as Track;
+    next[place] = beside;
+  }
+  return next;
+};
+
+/** Whether two lists say the same of the same tracks. */
+const sameTracks = (a: readonly Track[], b: readonly Track[]) =>
+  a.length === b.length &&
+  a.every((track, index) => {
+    const other = b[index] as Track;
+    const names = new Set([...Object.keys(track), ...Object.keys(other)]);
+    return [...names].every(
+      (name) => track[name as keyof Track] === other[name as keyof Track]
+    );
+  });
+
 /**
  * The tracks of an arrangement, with no framework and no DOM: their order,
- * their names, their colours, and whether each is folded, armed, muted or
- * soloed. The sequence's lanes follow them, so a track renamed, moved, added
- * or deleted keeps its clips, or takes them with it. A person and an agent
- * name tracks the same way; each change is one step of undo.
+ * their names, their colours, their heights, and whether each is folded,
+ * armed, muted or soloed. The sequence's lanes follow them, so a track renamed,
+ * moved, added or deleted keeps its clips, or takes them with it. A person and
+ * an agent name tracks the same way; each change is one step of undo.
  */
 export function createTracks(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
@@ -134,6 +201,11 @@ export function createTracks(options: {
     name: lane.label,
   }));
   let made = 0;
+  /** What `fit` took from each track: its height, and its fold when they all were folded. */
+  let taken: readonly Pick<Track, "folded" | "height" | "id">[] = [];
+  let gesture:
+    | { from: readonly Track[]; told: { reason: string; source: Source } }
+    | undefined;
 
   const toldAs = (origin: ChangeOrigin, reason: string) => ({
     reason: origin.reason ?? reason,
@@ -158,8 +230,28 @@ export function createTracks(options: {
     }
     const change = { ...told, previous, value: tracks };
     for (const listener of listeners) {
-      listener({ ...change, gesture: false, type: "change" });
-      listener({ ...change, type: "commit" });
+      listener({ ...change, gesture: gesture !== undefined, type: "change" });
+      if (!gesture) {
+        listener({ ...change, type: "commit" });
+      }
+    }
+  };
+
+  const begin: Tracks["begin"] = (origin = {}) => {
+    gesture ??= { from: tracks, told: toldAs(origin, "resize") };
+  };
+  const end: Tracks["end"] = () => {
+    const ended = gesture;
+    gesture = undefined;
+    if (ended && !sameTracks(ended.from, tracks)) {
+      for (const listener of listeners) {
+        listener({
+          ...ended.told,
+          previous: ended.from,
+          type: "commit",
+          value: tracks,
+        });
+      }
     }
   };
 
@@ -316,6 +408,64 @@ export function createTracks(options: {
     return { color: wanted, ok: true, tracks: namesOf(found.ids) };
   };
 
+  const resize: Tracks["resize"] = (asked, height, origin = {}) => {
+    const auto = height === "auto";
+    if (!(auto || (typeof height === "number" && Number.isFinite(height)))) {
+      return refuse(
+        `A height is a number of px from ${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max}, or "auto", not ${JSON.stringify(height)}.`
+      );
+    }
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const wanted = auto ? undefined : heightOf(height as number);
+    const next = tracks.map((track) => {
+      if (!found.ids.includes(track.id) || track.height === wanted) {
+        return track;
+      }
+      const { height: _, ...rest } = track;
+      return wanted === undefined ? rest : { ...rest, height: wanted };
+    });
+    if (next.some((track, index) => track !== tracks[index])) {
+      replace(next, toldAs(origin, "resize"));
+    }
+    return {
+      height: wanted ?? "auto",
+      ok: true,
+      tracks: namesOf(found.ids),
+    };
+  };
+
+  const fitAll: Tracks["fit"] = (on, origin = {}) => {
+    const closed = tracks.every((track) => track.folded);
+    const fitted = !(
+      closed || tracks.some((track) => track.height !== undefined)
+    );
+    const now = on ?? !fitted;
+    if (now === fitted) {
+      return { fitted, ok: true };
+    }
+    const back = taken;
+    taken = now
+      ? tracks.map(({ height, id }) => ({
+          id,
+          ...(closed ? { folded: true } : {}),
+          ...(height === undefined ? {} : { height }),
+        }))
+      : [];
+    const next = tracks.map((track): Track => {
+      const { height: _, ...rest } = track;
+      return now
+        ? { ...rest, ...(closed ? { folded: false } : {}) }
+        : { ...track, ...back.find((each) => each.id === track.id) };
+    });
+    if (!sameTracks(next, tracks)) {
+      replace(next, toldAs(origin, "fit"));
+    }
+    return { fitted: now, ok: true };
+  };
+
   const add: Tracks["add"] = (name, after, origin = {}) => {
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
       return refuse(`A track's name is text. ${JSON.stringify(name)} is not.`);
@@ -422,25 +572,34 @@ export function createTracks(options: {
     });
   };
 
+  /** The tracks with `ids` put together at a place from 1, or at a track's, or none when there is no such place. */
+  const movedTo = (ids: readonly string[], to: unknown) => {
+    const target = typeof to === "number" ? undefined : trackOf(to);
+    if (
+      !(target || (typeof to === "number" && Number.isInteger(to) && to >= 1))
+    ) {
+      return;
+    }
+    const place = target ? tracks.indexOf(target) : (to as number) - 1;
+    const moving = tracks.filter((track) => ids.includes(track.id));
+    const rest = tracks.filter((track) => !ids.includes(track.id));
+    return rest.toSpliced(Math.min(place, rest.length), 0, ...moving);
+  };
+
   const move: Tracks["move"] = (asked, to, origin = {}) => {
     const found = which(asked);
     if ("error" in found) {
       return refuse(found.error);
     }
-    const target = typeof to === "number" ? undefined : trackOf(to);
-    if (
-      !(target || (typeof to === "number" && Number.isInteger(to) && to >= 1))
-    ) {
+    const next =
+      to === "up" || to === "down"
+        ? movedByOne(tracks, found.ids, to === "up" ? -1 : 1)
+        : movedTo(found.ids, to);
+    if (!next) {
       return refuse(
-        `A track goes to a place from 1 to ${tracks.length}, or to a track's, not ${JSON.stringify(to)}.`
+        `A track goes to a place from 1 to ${tracks.length}, to a track's, "up" or "down", not ${JSON.stringify(to)}.`
       );
     }
-    const place = target
-      ? tracks.indexOf(target)
-      : Math.min((to as number) - 1, tracks.length - found.ids.length);
-    const moving = tracks.filter((track) => found.ids.includes(track.id));
-    const rest = tracks.filter((track) => !found.ids.includes(track.id));
-    const next = rest.toSpliced(Math.min(place, rest.length), 0, ...moving);
     if (next.some((track, index) => track !== tracks[index])) {
       replace(next, toldAs(origin, "move"));
     }
@@ -491,6 +650,8 @@ export function createTracks(options: {
         "rename",
         "move",
         "color",
+        "resize",
+        "fit",
         "fold",
         "unfold",
         "mute",
@@ -511,6 +672,10 @@ export function createTracks(options: {
             return move(args[0], args[1], origin);
           case "color":
             return color(args[0], args[1], origin);
+          case "resize":
+            return resize(args[0], args[1], origin);
+          case "fit":
+            return fitAll(args[0] as boolean | undefined, origin);
           case "fold":
             return fold(args[0] ?? all(), true, origin);
           case "unfold":
@@ -536,11 +701,13 @@ export function createTracks(options: {
       component: "tracks",
       read: () => ({
         colors: [...CLIP_COLORS, "none"],
+        heights: `${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max} px, by ${TRACK_HEIGHT.step}, or "auto", a share of the room`,
         tracks: tracks.map((track) => ({
           armed: track.armed === true,
           color: track.color ?? "none",
           folded: track.folded === true,
           heard: heard(track.id),
+          height: track.height ?? "auto",
           muted: track.muted === true,
           name: track.name,
           soloed: track.soloed === true,
@@ -548,9 +715,12 @@ export function createTracks(options: {
       }),
     },
     arm,
+    begin,
     color,
     confirm: options.confirm,
     duplicate,
+    end,
+    fit: fitAll,
     fold,
     get: () => tracks,
     heard,
@@ -560,6 +730,7 @@ export function createTracks(options: {
     mute,
     remove,
     rename,
+    resize,
     selected,
     set,
     solo,

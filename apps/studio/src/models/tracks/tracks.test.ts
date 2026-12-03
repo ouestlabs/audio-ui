@@ -140,6 +140,87 @@ describe("the tracks heard", () => {
   });
 });
 
+describe("the tracks' heights", () => {
+  const heights = (tracks: Tracks) =>
+    tracks.get().map((track) => track.height ?? "auto");
+
+  it("share the room until they are given one, held to the limits and the step", () => {
+    const { tracks } = song();
+    expect(heights(tracks)).toEqual(["auto", "auto", "auto"]);
+    expect(tracks.resize("Bass", 1000)).toMatchObject({ height: 240 });
+    expect(tracks.resize(["Drums", "Keys"], 1)).toMatchObject({
+      height: 48,
+      tracks: ["Drums", "Keys"],
+    });
+    tracks.resize("Keys", 101);
+    expect(heights(tracks)).toEqual([48, 240, 104]);
+    tracks.resize("Bass", "auto");
+    expect(tracks.trackOf("bass")).not.toHaveProperty("height");
+    expect(tracks.resize("Bass", "tall")).toMatchObject({ ok: false });
+    expect(tracks.resize("Bass", Number.NaN)).toMatchObject({ ok: false });
+    expect(tracks.resize("Lead", 80)).toMatchObject({
+      error: 'No track is "Lead". There are Drums, Bass, Keys.',
+    });
+  });
+
+  it("make a drag one step, and none when it ends where it began", () => {
+    const { history, tracks } = song();
+    const told: string[] = [];
+    tracks.subscribe((change) =>
+      told.push(
+        change.type === "change"
+          ? `change ${change.gesture}`
+          : `commit ${change.source}`
+      )
+    );
+    tracks.begin({ source: "mouse" });
+    tracks.resize("Bass", 80, { source: "mouse" });
+    tracks.resize("Bass", 96, { source: "mouse" });
+    tracks.end();
+    expect(told).toEqual(["change true", "change true", "commit mouse"]);
+    tracks.begin();
+    tracks.resize("Bass", 120);
+    tracks.resize("Bass", 96);
+    tracks.end();
+    expect(told.filter((each) => each.startsWith("commit"))).toHaveLength(1);
+    history.undo();
+    expect(heights(tracks)).toEqual(["auto", "auto", "auto"]);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  it("go with a copy of the track", () => {
+    const { tracks } = song();
+    tracks.resize("Bass", 96);
+    tracks.duplicate("Bass");
+    expect(tracks.trackOf("Bass 2")?.height).toBe(96);
+  });
+
+  it("are given up to fit every track, and given back when it is asked again", () => {
+    const { tracks } = song();
+    tracks.resize("Bass", 96);
+    tracks.fold("Keys");
+    expect(tracks.fit()).toEqual({ fitted: true, ok: true });
+    expect(heights(tracks)).toEqual(["auto", "auto", "auto"]);
+    expect(on(tracks, "folded")).toEqual(["Keys"]);
+    tracks.remove("Drums");
+    expect(tracks.fit()).toEqual({ fitted: false, ok: true });
+    expect(heights(tracks)).toEqual([96, "auto"]);
+    expect(tracks.fit(false)).toEqual({ fitted: false, ok: true });
+    expect(heights(tracks)).toEqual([96, "auto"]);
+  });
+
+  it("unfold to fit when every track is folded, and fold again", () => {
+    const { tracks } = song();
+    tracks.fold(["Drums", "Bass", "Keys"]);
+    tracks.agent.call("fit", [true], AGENT);
+    expect(on(tracks, "folded")).toEqual([]);
+    tracks.agent.call("fit", [true], AGENT);
+    expect(on(tracks, "folded")).toEqual([]);
+    tracks.agent.call("fit", [], AGENT);
+    expect(on(tracks, "folded")).toEqual(["Drums", "Bass", "Keys"]);
+  });
+});
+
 describe("the tracks added, duplicated, moved and deleted", () => {
   it("add a track after the ones selected, named for its place, and select it", () => {
     const { selection, sequence, tracks } = song();
@@ -216,6 +297,20 @@ describe("the tracks added, duplicated, moved and deleted", () => {
     );
   });
 
+  it("move by one, up or down, the tracks between them staying between them", () => {
+    const { tracks } = song();
+    tracks.add("Vox", "Keys");
+    tracks.move(["Bass", "Vox"], "up");
+    expect(names(tracks)).toEqual(["Bass", "Drums", "Vox", "Keys"]);
+    // One at the end holds the others.
+    tracks.move(["Bass", "Vox"], "up");
+    expect(names(tracks)).toEqual(["Bass", "Drums", "Vox", "Keys"]);
+    tracks.move(["Bass", "Drums"], "down");
+    expect(names(tracks)).toEqual(["Vox", "Bass", "Drums", "Keys"]);
+    tracks.move("Vox", "down");
+    expect(names(tracks)).toEqual(["Bass", "Vox", "Drums", "Keys"]);
+  });
+
   it("change nothing, and leave no step, when a guard refuses the clips' change", () => {
     const { history, sequence, tracks } = song();
     sequence.guard((_, details) => details.cancel());
@@ -227,8 +322,9 @@ describe("the tracks added, duplicated, moved and deleted", () => {
 });
 
 describe("the tracks, read and called by an agent", () => {
-  it("says each track's name, colour and switches, and takes the same calls", () => {
+  it("says each track's name, colour, height and switches, and takes the same calls", () => {
     const { tracks } = song();
+    expect(tracks.agent.call("resize", ["Bass", 120], AGENT).ok).toBe(true);
     expect(tracks.agent.call("solo", ["Bass"], AGENT).ok).toBe(true);
     expect(tracks.agent.call("color", ["green", "Keys"], AGENT).ok).toBe(true);
     expect(tracks.agent.call("rename", ["Keys", "Pad"], AGENT).ok).toBe(true);
@@ -239,6 +335,7 @@ describe("the tracks, read and called by an agent", () => {
         color: "green",
         folded: false,
         heard: false,
+        height: "auto",
         muted: false,
         name: "Pad",
         soloed: false,
@@ -248,6 +345,7 @@ describe("the tracks, read and called by an agent", () => {
         color: "none",
         folded: false,
         heard: false,
+        height: "auto",
         muted: false,
         name: "Drums",
         soloed: false,
@@ -257,6 +355,7 @@ describe("the tracks, read and called by an agent", () => {
         color: "blue",
         folded: false,
         heard: true,
+        height: 120,
         muted: false,
         name: "Bass",
         soloed: true,
