@@ -50,13 +50,17 @@ const valuesOf = (control: Control) =>
   control.options?.map(({ value }) => value) ?? [];
 
 /** The controls that change something as the others are set. */
-const controlsShown = (controls: Control[], settings: SettingsOn) =>
-  controls.filter(({ when }) => {
+function controlsShown(controls: Control[], settings: SettingsOn) {
+  const isShown = ({ when }: Control): boolean => {
     const on = controls.find((control) => control.key === when?.key);
     return (
-      !(when && on) || chosen(settings, on.key, valuesOf(on)) === when.value
+      !(when && on) ||
+      (isShown(on) &&
+        when.values.includes(chosen(settings, on.key, valuesOf(on))))
     );
-  });
+  };
+  return controls.filter(isShown);
+}
 
 /** The settings of the bench: the component's own, its direction and width, and what an agent may do. They are in the link, so someone else sees the same. */
 export function Settings() {

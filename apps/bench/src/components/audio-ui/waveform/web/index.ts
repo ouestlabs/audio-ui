@@ -285,6 +285,7 @@ export const parts = createParts(waveform, {
       onValueChange: "input",
       onValueCommit: "change",
       onViewChange: "viewchange",
+      onWaveLookChange: "wavelookchange",
     },
     kinds: {
       cues: jsonAttribute,
@@ -296,6 +297,8 @@ export const parts = createParts(waveform, {
       defaultSelection: jsonAttribute,
       defaultSelections: jsonAttribute,
       defaultSpectrogramLook: jsonAttribute,
+      defaultWaveLook: jsonAttribute,
+      waveLook: jsonAttribute,
       frequencies: jsonAttribute,
       gainLine: jsonAttribute,
       levels: jsonAttribute,

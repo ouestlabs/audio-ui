@@ -7,7 +7,7 @@ import {
   type WaveformFrequencyScale,
 } from "./frequencies";
 import type { WaveformSpectrogramLook } from "./look";
-import type { Rgba } from "./oklab";
+import { groundOf, rgbaOf } from "./page-color";
 import {
   laneRows,
   pieceShown,
@@ -44,27 +44,6 @@ export interface SpectrogramPainter {
   wear: (look: WaveformSpectrogramLook) => void;
 }
 
-const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;
-
-/** A CSS colour as red, green, blue and alpha from 0 to 1, as the browser paints it. */
-function rgbaOf(color: string): Rgba {
-  const pixel = document.createElement("canvas").getContext("2d", {
-    willReadFrequently: true,
-  });
-  if (!pixel) {
-    return [1, 1, 1, 1];
-  }
-  pixel.fillStyle = color;
-  pixel.fillRect(0, 0, 1, 1);
-  const [red = 255, green = 255, blue = 255, alpha = 255] = pixel.getImageData(
-    0,
-    0,
-    1,
-    1
-  ).data;
-  return [red / 255, green / 255, blue / 255, alpha / 255];
-}
-
 /** The colours of a look over `canvas`: a colormap's stops, or grey, the text colour's ramp over the ground, bent by the gamma. */
 function coloursOf(canvas: HTMLCanvasElement, look: WaveformSpectrogramLook) {
   const background = groundOf(canvas);
@@ -78,22 +57,6 @@ function coloursOf(canvas: HTMLCanvasElement, look: WaveformSpectrogramLook) {
     background,
     color: look.gamma === 1 ? ink : inked(rgbaOf(ink), 17, look.gamma),
   };
-}
-
-/** The colour under the canvas: the first one of it, or of what is around it, that is painted. */
-function groundOf(element: Element) {
-  const view = element.ownerDocument.defaultView;
-  for (
-    let node: Element | null = element;
-    node && view;
-    node = node.parentElement
-  ) {
-    const { backgroundColor } = view.getComputedStyle(node);
-    if (!CLEAR.test(backgroundColor)) {
-      return backgroundColor;
-    }
-  }
-  return "white";
 }
 
 /** How far from the pointer a reading looks for the loudest, in CSS px up and down. */

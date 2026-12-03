@@ -1,9 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { createAgent } from "@ui-sdk/core/agent";
 import { mount } from "@ui-sdk/core/testing";
-import { type WaveformSpectrogramLook, waveform } from ".";
+import {
+  type WaveformSpectrogramLook,
+  type WaveformWaveLook,
+  waveform,
+} from ".";
 import { paint } from "./colormaps";
-import { lookOf, lookRefused, SPECTROGRAM_LOOK } from "./look";
+import { lookOf, lookRefused, SPECTROGRAM_LOOK, WAVE_LOOK } from "./look";
 
 const markup =
   '<root aria-label="Take"><control><input aria-label="Position"/></control></root>';
@@ -82,6 +86,34 @@ describe("a spectrogram's look", () => {
         method: "bands",
       });
       expect((await act("setSpectrogramLook", { map: "jet" })).ok).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("is a wave's too, changed by an agent and refused out of its lists", async () => {
+    const looks: WaveformWaveLook[] = [];
+    const view = mount(
+      waveform,
+      {
+        channels: [new Float32Array(44_100)],
+        duration: 1,
+        onWaveLookChange: (look: WaveformWaveLook) => {
+          looks.push(look);
+        },
+      },
+      markup
+    );
+    const agent = createAgent();
+    const act = (asked: object) =>
+      agent.act({
+        steps: [{ action: "setWaveLook", args: [asked], ref: "Take" }],
+      });
+    try {
+      expect((await act({ color: "bands" })).ok).toBe(true);
+      expect(looks).toStrictEqual([{ ...WAVE_LOOK, color: "bands" }]);
+      expect((await act({ depth: 80 })).ok).toBe(false);
+      expect((await act({ fill: "hatched" })).ok).toBe(false);
     } finally {
       view.unmount();
     }

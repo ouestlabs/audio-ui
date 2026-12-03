@@ -230,13 +230,27 @@ export function colormap(
   map: WaveformStopColormap,
   screen: Rgba = [0, 0, 0, 1]
 ) {
-  const stops = COLORMAP_STOPS[map].map(
-    ([red, green, blue]) => [red / 255, green / 255, blue / 255, 1] as const
+  return halfOf(
+    COLORMAP_STOPS[map].map(
+      ([red, green, blue]) => [red / 255, green / 255, blue / 255, 1] as const
+    ),
+    screen
   );
+}
+
+/** The half of a ramp of `stops` that reads against `screen`, 0 its middle: each end over the screen, the farther in lightness its way. */
+export function halfOf(stops: readonly Rgba[], screen: Rgba) {
   const ground = lightness(screen);
-  const off = ([red, green, blue]: readonly number[]) =>
-    Math.abs(lightness([red ?? 0, green ?? 0, blue ?? 0]) - ground);
-  const first = stops[0] ?? [0, 0, 0, 1];
+  const off = ([red, green, blue, alpha]: Rgba) =>
+    Math.abs(
+      lightness(
+        [red, green, blue].map(
+          (channel, index) =>
+            channel * alpha + (screen[index] ?? 0) * (1 - alpha)
+        )
+      ) - ground
+    );
+  const first: Rgba = stops[0] ?? [0, 0, 0, 1];
   const way = off(stops.at(-1) ?? first) >= off(first) ? 1 : -1;
   return (u: number): Rgba => {
     const t = (0.5 + (way * u) / 2) * (stops.length - 1);

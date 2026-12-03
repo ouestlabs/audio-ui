@@ -28,8 +28,8 @@ export interface Control {
   options?: { label: string; value: string }[];
   /** The values of the choice are in order: a slider in place of a menu. */
   slider?: boolean;
-  /** Shown only while the choice `key` is at `value`: elsewhere it changes nothing on the bench. */
-  when?: { key: string; value: string };
+  /** Shown only while the choice `key` is shown and at one of `values`: elsewhere it changes nothing on the bench. */
+  when?: { key: string; values: string[] };
 }
 
 /** What a component's change callback hands the bench: who made the change, and how to refuse it. */

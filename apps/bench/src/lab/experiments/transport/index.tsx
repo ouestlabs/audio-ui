@@ -1,6 +1,9 @@
 import { lazy } from "react";
 import { transportCode } from "@/lab/experiments/transport/transport.code";
-import { LOOK_CONTROLS } from "@/lab/experiments/transport/transport.look";
+import {
+  spectrogramSettings,
+  waveSettings,
+} from "@/lab/experiments/transport/transport.look";
 import type { Experiment } from "@/lab/types";
 
 export const transport: Experiment = {
@@ -39,14 +42,15 @@ export const transport: Experiment = {
         { label: "ERB", value: "erb" },
         { label: "Hz", value: "lin" },
       ],
-      when: { key: "view", value: "spectrogram" },
+      when: { key: "view", values: ["spectrogram"] },
     },
-    ...LOOK_CONTROLS,
+    ...spectrogramSettings.controls,
+    ...waveSettings.controls,
     {
       description: "The gain over time, as a line with points to drag.",
       key: "gainLine",
       label: "gain line",
-      when: { key: "view", value: "wave" },
+      when: { key: "view", values: ["wave"] },
     },
   ],
   examples: [],

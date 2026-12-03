@@ -5,8 +5,12 @@ import {
   type WaveformFrequencyScale,
   type WaveformSpectrogramLook,
   type WaveformViewKind,
+  type WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
-import { SPECTROGRAM_LOOK } from "@/components/audio-ui/waveform/core/look";
+import {
+  SPECTROGRAM_LOOK,
+  WAVE_LOOK,
+} from "@/components/audio-ui/waveform/core/look";
 import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
@@ -23,6 +27,7 @@ export interface Look {
   frequencyScale: WaveformFrequencyScale;
   spectrogramLook: WaveformSpectrogramLook;
   view: WaveformViewKind;
+  waveLook: WaveformWaveLook;
 }
 
 /** What the picture wears: the same classes as the React one. */
@@ -78,6 +83,7 @@ export function mountPictureVue(
     frequencyScale: "log",
     spectrogramLook: SPECTROGRAM_LOOK,
     view: "wave",
+    waveLook: WAVE_LOOK,
   });
   const source = positionOf(player);
   const held = ref(loop.get());
@@ -107,6 +113,8 @@ export function mountPictureVue(
           frequencyScale: looked.value.frequencyScale,
           spectrogramLook: looked.value.spectrogramLook,
           view: looked.value.view,
+          onWaveLookChange: (waveLook: WaveformWaveLook) => turn({ waveLook }),
+          waveLook: looked.value.waveLook,
           onRegionChange: (value: readonly [number, number]) => {
             loop.set({
               ...loop.get(),
@@ -415,6 +423,11 @@ export function mountPictureElement(
       turn({ frequencyScale: event.detail.value as WaveformFrequencyScale });
     }
   });
+  root.addEventListener("wavelookchange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      turn({ waveLook: event.detail.value as WaveformWaveLook });
+    }
+  });
   root.addEventListener("spectrogramlookchange", (event: Event) => {
     if (event instanceof CustomEvent) {
       turn({
@@ -448,6 +461,7 @@ export function mountPictureElement(
     look: (next: Look) => {
       root.setAttribute("view", next.view);
       root.setAttribute("frequency-scale", next.frequencyScale);
+      root.setAttribute("wave-look", JSON.stringify(next.waveLook));
       root.setAttribute(
         "spectrogram-look",
         JSON.stringify(next.spectrogramLook)

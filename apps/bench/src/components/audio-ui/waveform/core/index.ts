@@ -120,7 +120,10 @@ import {
   lookOf,
   lookRefused,
   sameLook,
+  WAVE_LOOKS,
   type WaveformSpectrogramLook,
+  type WaveformWaveLook,
+  waveLookOf,
 } from "./look";
 import {
   attachWaveformGl,
@@ -356,6 +359,7 @@ export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type {
   WaveformSpectrogramLook,
   WaveformSpectrogramMethod,
+  WaveformWaveLook,
 } from "./look";
 export type { WaveformChannels } from "./paint-gl";
 export { formatTime } from "./ruler";
@@ -445,6 +449,8 @@ export interface WaveformPrimitiveOptions {
   defaultValue?: number;
   /** What the rows show at first, when the waveform holds it. @default "wave" */
   defaultView?: WaveformViewKind;
+  /** How the wave is drawn at first, when the waveform holds it: the keys given over audio.js's look. */
+  defaultWaveLook?: Partial<WaveformWaveLook>;
   disabled?: boolean;
   /** Length of the audio, in the unit `value` is in. @default 1 */
   duration?: number;
@@ -531,6 +537,8 @@ export interface WaveformPrimitiveOptions {
   onValueCommit?: (value: number, details: CommitDetails) => void;
   /** The rows show the other thing, asked by an agent. */
   onViewChange?: (view: WaveformViewKind, details: ChangeDetails) => void;
+  /** Another look of the wave, asked by an agent, whole. */
+  onWaveLookChange?: (look: WaveformWaveLook, details: ChangeDetails) => void;
   /** The silences the engine found: what a triple-click stops at. */
   pauses?: readonly Stretch[];
   /** The stretch of the audio shown, `[start, end]` in `duration` units. */
@@ -554,6 +562,8 @@ export interface WaveformPrimitiveOptions {
   value?: number;
   /** What the rows show: the sound's shape, or its frequencies over time. */
   view?: WaveformViewKind;
+  /** How the wave is drawn: its colour by frequency, its fill and the colormap, the keys given over audio.js's look. */
+  waveLook?: Partial<WaveformWaveLook>;
   /** Whether the person can zoom and scroll through time, and through the levels or the frequencies on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
   zoomable?: boolean;
 }
@@ -696,6 +706,8 @@ export interface WaveformState {
   view: WaveformViewKind;
   /** The window as ui-sdk's viewport reads it, written before each gesture. */
   viewport: { x: number; y: number; zoom: number };
+  /** How the wave is drawn. */
+  waveLook: WaveformWaveLook;
   zoomable: boolean;
 }
 
@@ -929,6 +941,8 @@ export interface WaveformApi {
   setValue: (value: number, event?: Event) => void;
   /** Shows the sound's shape, or its frequencies over time. */
   setView: (view: WaveformViewKind) => boolean;
+  /** Draws the wave in another look: the keys given change, the rest stay. */
+  setWaveLook: (look: Partial<WaveformWaveLook>) => boolean;
   /** Shows the whole audio. */
   showAll: () => boolean;
   /** Shows full scale, each row from -1 to 1. */
@@ -2399,6 +2413,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setView",
       "setFrequencyScale",
       "setSpectrogramLook",
+      "setWaveLook",
       "setFrequencies",
       "selectBox",
       "setBand",
@@ -5662,6 +5677,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
           changeKey("frequencyScale", scale, detailsOf("imperative"))
         );
       },
+      setWaveLook: (asked: Partial<WaveformWaveLook>) => {
+        const refused = lookRefused(asked, WAVE_LOOKS);
+        if (refused) {
+          throw new Error(refused);
+        }
+        const next = waveLookOf({ ...state().waveLook, ...asked });
+        return (
+          !sameLook(next, state().waveLook) &&
+          changeKey("waveLook", next, detailsOf("imperative"))
+        );
+      },
       setSpectrogramLook: (asked: Partial<WaveformSpectrogramLook>) => {
         const refused = lookRefused(asked);
         if (refused) {
@@ -5757,6 +5783,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "view",
     "frequencyScale",
     "spectrogramLook",
+    "waveLook",
     "frequencies",
     "band",
     "gainLine",
@@ -5829,6 +5856,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     defaultSpectrogramLook: "value",
     onSpectrogramLookChange: "callback",
     spectrogramLook: "value",
+    defaultWaveLook: "value",
+    onWaveLookChange: "callback",
+    waveLook: "value",
     onViewChange: "callback",
     view: "string",
     zoomable: "boolean",
@@ -6331,6 +6361,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
                       duration,
                       head: tracks.length ? TRACK_HEAD : 0,
                       levels: part.store.get().levels,
+                      look: part.store.get().waveLook,
                       range: shownOf(part.store.get()),
                     })
                   : undefined;
@@ -6342,6 +6373,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
             return [...shownOf(now), ...now.levels, now.edit] as const;
           };
           let shown = view();
+          let worn = part.store.get().waveLook;
           const follow = part.store.subscribe(() => {
             const next = view();
             if (next.some((each, index) => each !== shown[index])) {
@@ -6352,6 +6384,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
                 [low, high],
                 draftOf(part.store.get())
               );
+            }
+            const { waveLook } = part.store.get();
+            if (!sameLook(waveLook, worn)) {
+              worn = waveLook;
+              painter?.wear(waveLook);
             }
           });
           return () => {
@@ -6439,7 +6476,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               );
             }
             const { spectrogramLook } = part.store.get();
-            if (spectrogramLook !== worn) {
+            if (!sameLook(spectrogramLook, worn)) {
               worn = spectrogramLook;
               painter?.wear(spectrogramLook);
             }
@@ -7137,6 +7174,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ),
     frequencyScale:
       options.frequencyScale ?? options.defaultFrequencyScale ?? "log",
+    waveLook: waveLookOf(options.waveLook ?? options.defaultWaveLook),
     spectrogramLook: lookOf(
       options.spectrogramLook ?? options.defaultSpectrogramLook
     ),
@@ -7184,6 +7222,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...(options.frequencyScale === undefined
       ? {}
       : { frequencyScale: options.frequencyScale }),
+    ...(options.waveLook === undefined
+      ? {}
+      : { waveLook: waveLookOf(options.waveLook) }),
     ...(options.spectrogramLook === undefined
       ? {}
       : { spectrogramLook: lookOf(options.spectrogramLook) }),

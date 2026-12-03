@@ -1,6 +1,8 @@
-/** How a spectrogram is drawn, as audio.js's look (config.js LOOK): its colours, the gamma bending them, the dB from the loudest to the floor, the FFT size and how a column draws its frames. Pure. */
+/** How a wave and a spectrogram are drawn, as audio.js's looks (config.js WAVE and LOOK). Pure. */
 
 import { COLORMAPS, type WaveformColormap } from "./colormaps";
+import { DEFAULT_FILL, FILLS, type WaveformFill } from "./fills";
+import { SPECTRAL_COLORS, type WaveformSpectralColor } from "./spectral-color";
 
 /** How a column draws its frames: each frame's spectrum as it is, each bin's energy where its phase puts it, or long frames for the lows and short ones for the highs. */
 export type WaveformSpectrogramMethod = "bands" | "frames" | "reassigned";
@@ -43,14 +45,45 @@ export const lookOf = (
   look?: Partial<WaveformSpectrogramLook> | null
 ): WaveformSpectrogramLook => ({ ...SPECTROGRAM_LOOK, ...look });
 
-/** Why a look cannot be worn, or `null`: a key unknown or a value out of its list. */
-export function lookRefused(look: Partial<WaveformSpectrogramLook>) {
+/** A wave's look. */
+export interface WaveformWaveLook {
+  /** How it takes its colour from what it holds in frequency: `none`, the text colour. */
+  color: WaveformSpectralColor;
+  fill: WaveformFill;
+  /** The colormap `layers`, `centroid` and `dominant` colour it in, low to high. */
+  map: WaveformColormap;
+}
+
+/** audio.js's look of a wave, the default. */
+export const WAVE_LOOK: WaveformWaveLook = {
+  color: "none",
+  fill: DEFAULT_FILL,
+  map: "temperature",
+};
+
+/** The values each key of a wave's look takes, in audio.js's order. */
+export const WAVE_LOOKS = {
+  color: SPECTRAL_COLORS,
+  fill: FILLS,
+  map: COLORMAPS,
+} as const satisfies {
+  [Key in keyof WaveformWaveLook]: readonly WaveformWaveLook[Key][];
+};
+
+/** A wave's look whole: the keys given over the default. */
+export const waveLookOf = (
+  look?: Partial<WaveformWaveLook> | null
+): WaveformWaveLook => ({ ...WAVE_LOOK, ...look });
+
+/** Why a look cannot be worn, or `null`: a key unknown or a value out of its list, among `looks`. */
+export function lookRefused(
+  look: object,
+  looks: Readonly<Record<string, readonly unknown[]>> = SPECTROGRAM_LOOKS
+) {
   for (const [key, value] of Object.entries(look)) {
-    const values = SPECTROGRAM_LOOKS[key as keyof WaveformSpectrogramLook] as
-      | readonly unknown[]
-      | undefined;
+    const values = Object.hasOwn(looks, key) ? looks[key] : undefined;
     if (!values) {
-      return `No look key "${key}". Keys: ${Object.keys(SPECTROGRAM_LOOKS).join(", ")}.`;
+      return `No look key "${key}". Keys: ${Object.keys(looks).join(", ")}.`;
     }
     if (!values.includes(value)) {
       return `No ${key} ${String(value)}. Values: ${values.map(String).join(", ")}.`;
@@ -60,10 +93,5 @@ export function lookRefused(look: Partial<WaveformSpectrogramLook>) {
 }
 
 /** Two looks the same. */
-export const sameLook = (
-  a: WaveformSpectrogramLook,
-  b: WaveformSpectrogramLook
-) =>
-  (Object.keys(SPECTROGRAM_LOOK) as (keyof WaveformSpectrogramLook)[]).every(
-    (key) => a[key] === b[key]
-  );
+export const sameLook = <Look extends object>(a: Look, b: Look) =>
+  (Object.keys(a) as (keyof Look)[]).every((key) => a[key] === b[key]);

@@ -1,93 +1,171 @@
-import type { WaveformSpectrogramLook } from "@/components/audio-ui/waveform/core";
+import type {
+  WaveformSpectrogramLook,
+  WaveformWaveLook,
+} from "@/components/audio-ui/waveform/core";
 import {
   SPECTROGRAM_LOOK,
   SPECTROGRAM_LOOKS,
+  WAVE_LOOK,
+  WAVE_LOOKS,
 } from "@/components/audio-ui/waveform/core/look";
 import type { Control, Settings } from "@/lab/types";
 
-type Key = keyof WaveformSpectrogramLook;
+/** A key of a look, as the bench shows it. */
+interface Entry {
+  description: string;
+  key: string;
+  label: string;
+  /** What a value is called; left out, its own word. */
+  names?: Record<string, string>;
+  slider?: boolean;
+  /** What a number is in. */
+  unit?: string;
+  when?: Control["when"];
+}
+
+const MAPS = {
+  grey: "Grey",
+  inferno: "Inferno",
+  magma: "Magma",
+  temperature: "Temperature",
+  viridis: "Viridis",
+};
 
 /** A value as a setting writes it: a number as it reads, no FFT size as `auto`. */
 const asSetting = (value: unknown) => (value === null ? "auto" : String(value));
 
-/** Each key's values as settings, the default first, as the bench reads a choice. */
-const valuesOf = (key: Key) => {
-  const values = SPECTROGRAM_LOOKS[key] as readonly unknown[];
-  const first = SPECTROGRAM_LOOK[key];
-  return [first, ...values.filter((value) => value !== first)].map(asSetting);
-};
-
-const KEYS: readonly Key[] = ["map", "method", "gamma", "depth", "size"];
-
-/** The setting each key of the look is kept in. */
-const settingOf = (key: Key) => `spectrogram-${key}`;
-
-const LABELS: Record<Key, string> = {
-  depth: "range",
-  gamma: "gamma",
-  map: "colours",
-  method: "method",
-  size: "FFT size",
-};
-
-const DESCRIPTIONS: Record<Key, string> = {
-  depth: "From the loudest down this many dB to the floor.",
-  gamma:
-    "A level's share of the range raised to it: under 1 the quiet parts show brighter.",
-  map: "The spectrogram's colours: grey, the screen's ink, or a colormap.",
-  method: "How a column draws its frames.",
-  size: "Frames of this many samples; auto, 40 ms and more on a zoomed band.",
-};
-
-const labelOf = (key: Key, value: string) => {
-  if (key === "depth") {
-    return `${value} dB`;
-  }
-  if (key === "size" && value === "auto") {
-    return "Auto";
-  }
-  if (key === "method") {
-    return { bands: "By band", frames: "Frames", reassigned: "Reassigned" }[
-      value
-    ];
-  }
-  return key === "map" ? value[0]?.toUpperCase() + value.slice(1) : value;
-};
-
-/** The spectrogram's look as the bench's choices, in audio.js's order of its menu. */
-export const LOOK_CONTROLS: Control[] = KEYS.map((key) => ({
-  description: DESCRIPTIONS[key],
-  key: settingOf(key),
-  label: LABELS[key],
-  when: { key: "view", value: "spectrogram" },
-  slider: key === "gamma" || key === "depth" || key === "size",
-  options: valuesOf(key).map((value) => ({
-    label: labelOf(key, value) ?? value,
-    value,
-  })),
-}));
-
-/** The look the settings choose. */
-export function lookOfSettings(settings: Settings): WaveformSpectrogramLook {
-  const entries = KEYS.map((key) => {
-    const values = SPECTROGRAM_LOOKS[key] as readonly unknown[];
-    const on = valuesOf(key).find(
-      (value) => settings[`${settingOf(key)}.${value}`]
-    );
-    const picked = values.find((each) => asSetting(each) === on);
-    return [key, on === undefined ? SPECTROGRAM_LOOK[key] : picked];
-  });
-  return Object.fromEntries(entries) as WaveformSpectrogramLook;
+/** A look kept in the bench's settings, as `<name>-<key>.<value>`: its controls, and its way from them and back. */
+function settingsOf<Look extends object>(
+  name: string,
+  initial: Look,
+  looks: { [Key in keyof Look]: readonly unknown[] },
+  entries: (Entry & { key: keyof Look & string })[]
+) {
+  /** Each key's values, the default first, as the bench reads a choice. */
+  const valuesOf = (key: keyof Look) => [
+    initial[key],
+    ...looks[key].filter((value) => value !== initial[key]),
+  ];
+  const settingOf = (key: string) => `${name}-${key}`;
+  return {
+    controls: entries.map(
+      ({ description, key, label, names, slider, unit = "", when }) => ({
+        description,
+        key: settingOf(key),
+        label,
+        options: valuesOf(key).map((value) => {
+          const setting = asSetting(value);
+          return {
+            label: names?.[setting] ?? `${setting}${unit}`,
+            value: setting,
+          };
+        }),
+        slider,
+        when: when ?? { key: "view", values: [name] },
+      })
+    ) satisfies Control[],
+    read: (settings: Settings) =>
+      Object.fromEntries(
+        entries.map(({ key }) => [
+          key,
+          valuesOf(key).find(
+            (value) => settings[`${settingOf(key)}.${asSetting(value)}`]
+          ) ?? initial[key],
+        ])
+      ) as Look,
+    write: (look: Look): Settings =>
+      Object.fromEntries(
+        entries.flatMap(({ key }) =>
+          valuesOf(key).map((value, index) => [
+            `${settingOf(key)}.${asSetting(value)}`,
+            index > 0 && value === look[key],
+          ])
+        )
+      ),
+  };
 }
 
-/** The settings a look writes: each choice on, the others and the defaults off. */
-export function settingsOfLook(look: WaveformSpectrogramLook): Settings {
-  return Object.fromEntries(
-    KEYS.flatMap((key) =>
-      valuesOf(key).map((value, index) => [
-        `${settingOf(key)}.${value}`,
-        index > 0 && value === asSetting(look[key]),
-      ])
-    )
-  );
-}
+/** The wave's look in the bench's settings. */
+export const waveSettings = settingsOf<WaveformWaveLook>(
+  "wave",
+  WAVE_LOOK,
+  WAVE_LOOKS,
+  [
+    {
+      description:
+        "What colours each stretch of the wave: its bands as red, green and blue, its lows, mids and highs each a wave of its own, where its spectrum centres, or its loudest frequency.",
+      key: "color",
+      label: "colour",
+      names: {
+        bands: "RGB",
+        centroid: "Centroid",
+        dominant: "Dominant",
+        layers: "Three bands",
+        none: "One colour",
+      },
+    },
+    {
+      description: "The colours its frequencies take, from low to high.",
+      key: "map",
+      label: "colormap",
+      names: MAPS,
+      when: { key: "wave-color", values: ["layers", "centroid", "dominant"] },
+    },
+    {
+      description: "How the wave is filled between its peaks.",
+      key: "fill",
+      label: "fill",
+      names: {
+        body: "Body",
+        cloud: "Cloud",
+        density: "Density",
+        flat: "Flat",
+        rms: "RMS",
+      },
+    },
+  ]
+);
+
+/** The spectrogram's look in the bench's settings, in audio.js's order of its menu. */
+export const spectrogramSettings = settingsOf<WaveformSpectrogramLook>(
+  "spectrogram",
+  SPECTROGRAM_LOOK,
+  SPECTROGRAM_LOOKS,
+  [
+    {
+      description:
+        "The spectrogram's colours: grey, the screen's ink, or a colormap.",
+      key: "map",
+      label: "colours",
+      names: MAPS,
+    },
+    {
+      description: "How a column draws its frames.",
+      key: "method",
+      label: "method",
+      names: { bands: "By band", frames: "Frames", reassigned: "Reassigned" },
+    },
+    {
+      description:
+        "A level's share of the range raised to it: under 1 the quiet parts show brighter.",
+      key: "gamma",
+      label: "gamma",
+      slider: true,
+    },
+    {
+      description: "From the loudest down this many dB to the floor.",
+      key: "depth",
+      label: "range",
+      slider: true,
+      unit: " dB",
+    },
+    {
+      description:
+        "Frames of this many samples; auto, 40 ms and more on a zoomed band.",
+      key: "size",
+      label: "FFT size",
+      names: { auto: "Auto" },
+      slider: true,
+    },
+  ]
+);

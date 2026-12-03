@@ -1,6 +1,13 @@
 import type Waveform from "gl-waveform";
 import type { Options } from "gl-waveform";
+import { colormap, halfOf, inked, temperature } from "./colormaps";
 import type { WaveformPiece } from "./edits";
+import { FILL_OPTIONS } from "./fills";
+import type { WaveformWaveLook } from "./look";
+import { lightness, type Rgba } from "./oklab";
+import { groundOf, rgbaOf } from "./page-color";
+import { coloured } from "./spectral-color";
+import { createTints } from "./tints";
 
 /** The samples a waveform is drawn from: a channel each, as the decoder gives them. */
 export type WaveformChannels = readonly ArrayLike<number>[];
@@ -16,10 +23,9 @@ export interface WaveformGlOptions {
   head?: number;
   /** The sample values at the bottom and the top of each row. @default [-1, 1] */
   levels?: readonly [number, number];
+  look: WaveformWaveLook;
   /** The stretch shown, `[start, end]` in `duration` units. */
   range: readonly [number, number];
-  /** How far the RMS band shows inside the extremes; `false` hides it. @default true */
-  rms?: boolean;
 }
 
 /** What `gl-waveform` is told for a stretch of `duration`, in samples of a channel `length` long. */
@@ -144,32 +150,140 @@ export interface WaveformPainter {
     levels: readonly [number, number],
     draft?: WaveformDraft | null
   ) => void;
+  /** Draws in another look, on the next frame. */
+  wear: (look: WaveformWaveLook) => void;
+}
+
+/** The colours kept of a map, from its low to its high. */
+const TONES = 256;
+
+/** A band under this share of the height is none: drawn, it would be a line along the axis. */
+const LEAST_BAND = 0.01;
+
+/** The colours a wave is tinted in over the page: a map's, and the lightness they take, the text's own drawn into 0.5 to 0.8, so they read on a light page as on a dark one. */
+function tonesOf(map: WaveformWaveLook["map"], ink: Rgba, ground: Rgba) {
+  const L = Math.max(0.5, Math.min(0.8, lightness(ink)));
+  const colorOf = () => {
+    if (map === "temperature") {
+      return (place: number) => temperature(place, L);
+    }
+    return map === "grey"
+      ? halfOf(inked([ink[0], ink[1], ink[2], 1], 17).map(rgbaOf), ground)
+      : colormap(map, ground);
+  };
+  const of = colorOf();
+  const tones = Array.from({ length: TONES }, (_, index) =>
+    of(index / (TONES - 1))
+  );
+  return {
+    L,
+    tone: (place: number) => tones[Math.round(place * (TONES - 1))] ?? ink,
+  };
+}
+
+/** A part of the sound and where it is drawn: in samples, and in CSS px of its row. */
+interface Drawn {
+  amplitude: readonly [number, number];
+  left: number;
+  range: readonly [number, number];
+  row: readonly [number, number];
+  width: number;
 }
 
 /**
  * Draws a recording's real shape on a canvas with `gl-waveform`: a row for
  * each channel, and in each row, zoomed out, every column of pixels as the
- * exact lowest and highest of its samples with their RMS inside, and zoomed
- * in, the samples joined by a line. In the canvas's text colour. It draws
- * again when the canvas is resized, the range or the levels move, or the colour changes. Where WebGL 2 is
- * missing, or on a server, it draws nothing and the canvas stays empty.
+ * exact lowest and highest of its samples, filled as its look says, and
+ * zoomed in, the samples joined by a line. In the canvas's text colour, or
+ * each stretch in the colour of what it holds in frequency. It draws again
+ * when the canvas is resized, the range, the levels or the look change, or the
+ * colour does. Where WebGL 2 is missing, or on a server, it draws nothing and
+ * the canvas stays empty.
  */
 export function attachWaveformGl(
   canvas: HTMLCanvasElement,
   options: WaveformGlOptions
 ): WaveformPainter {
   if (typeof ResizeObserver === "undefined") {
-    return { destroy: () => undefined, show: () => undefined };
+    return {
+      destroy: () => undefined,
+      show: () => undefined,
+      wear: () => undefined,
+    };
   }
   let gone = false;
   let lanes: Waveform[] = [];
   let observer: ResizeObserver | undefined;
   let unwatch: (() => void) | undefined;
   let frame = 0;
-  const { channels, duration, head = 0, rms = true } = options;
+  const { channels, duration, head = 0 } = options;
   // A track shorter than another ends before it.
   const length = Math.max(0, ...channels.map((each) => each.length));
-  let { draft = null, levels = [-1, 1], range } = options;
+  let { draft = null, levels = [-1, 1], look, range } = options;
+  const stretchesOf = createTints(
+    channels,
+    duration > 0 ? length / duration : 44_100
+  );
+  let palette: { key: string; tones: ReturnType<typeof tonesOf> } | null = null;
+  // Made again as the map or the page's colours change.
+  const paletteOf = (color: string) => {
+    const ground = groundOf(canvas);
+    const key = `${look.map} ${color} ${ground}`;
+    if (palette?.key !== key) {
+      palette = {
+        key,
+        tones: tonesOf(look.map, rgbaOf(color), rgbaOf(ground)),
+      };
+    }
+    return palette.tones;
+  };
+
+  /** Draws a part of a channel in the text colour, or stretch by stretch in what each holds in frequency. */
+  const drawPart = (
+    lane: Waveform,
+    channel: number,
+    { amplitude, left, range: [from, to], row, width }: Drawn,
+    color: string
+  ) => {
+    const perPixel = (to - from) / width;
+    const at = (
+      start: number,
+      end: number,
+      ink: string | Rgba = color,
+      share = 1
+    ) => {
+      lane
+        .update({
+          amplitude: [amplitude[0] / share, amplitude[1] / share],
+          color: ink,
+          range: [start, end],
+          viewport: [
+            left + (start - from) / perPixel,
+            row[0],
+            (end - start) / perPixel,
+            row[1],
+          ],
+        } satisfies Options)
+        .render();
+    };
+    const { color: way } = look;
+    if (way === "none" || !(perPixel > 0)) {
+      at(from, to);
+      return;
+    }
+    const { L, tone } = paletteOf(color);
+    for (const stretch of stretchesOf(channel, from, to, perPixel)) {
+      // Silent, it has no colour of its own.
+      const inks: [string | Rgba, number][] = stretch.measure
+        ? coloured(way, stretch.measure, tone, L)
+        : [[color, 1]];
+      for (const [ink, share] of inks) {
+        if (share > LEAST_BAND) {
+          at(stretch.from, stretch.to, ink, share);
+        }
+      }
+    }
+  };
 
   const draw = () => {
     const width = canvas.clientWidth;
@@ -189,32 +303,40 @@ export function attachWaveformGl(
     const rows = laneRows(height, lanes.length, head);
     const { color } = getComputedStyle(canvas);
     lanes.forEach((lane, index) => {
-      const [top, rowHeight] = rows[index] ?? [0, height];
+      const row = rows[index] ?? [0, height];
       lane
         .update({
-          amplitude: [levels[0], levels[1]],
-          color,
+          ...FILL_OPTIONS[look.fill],
           pixelRatio: ratio,
-          range: sampleRange(range, duration, length),
-          rms,
-          viewport: [0, top, width, rowHeight],
+          viewport: [0, row[0], width, row[1]],
         } satisfies Options)
         .clear();
       if (!(draft && (draft.row ?? index) === index)) {
-        lane.render();
+        const whole = sampleRange(range, duration, length);
+        drawPart(
+          lane,
+          index,
+          { amplitude: levels, left: 0, range: whole, row, width },
+          color
+        );
         return;
       }
       for (const piece of draft.pieces) {
         const shown = pieceShown(piece, range, width, ratio);
         if (shown) {
           const gain = Math.max(piece.gain, LEAST_GAIN);
-          lane
-            .update({
+          drawPart(
+            lane,
+            index,
+            {
               amplitude: [levels[0] / gain, levels[1] / gain],
+              left: shown.left,
               range: sampleRange(shown.range, duration, length),
-              viewport: [shown.left, top, shown.width, rowHeight],
-            } satisfies Options)
-            .render();
+              row,
+              width: shown.width,
+            },
+            color
+          );
         }
       }
     });
@@ -253,6 +375,11 @@ export function attachWaveformGl(
       draft = nextDraft;
       range = nextRange;
       levels = nextLevels;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(draw);
+    },
+    wear: (next) => {
+      look = next;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(draw);
     },
