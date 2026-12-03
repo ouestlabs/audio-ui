@@ -267,6 +267,7 @@ export const parts = createParts(waveform, {
     api: ["setValue"],
     display: "block",
     events: {
+      onAudition: "audition",
       onEdit: "edit",
       onBandChange: "bandchange",
       onBoxesChange: "boxeschange",

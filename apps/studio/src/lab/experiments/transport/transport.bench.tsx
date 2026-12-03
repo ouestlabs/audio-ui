@@ -55,6 +55,9 @@ import { choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
 import { positionOf } from "@/models/player";
 
+/** Whether an edit is heard while it is made. */
+const AUDITIONS = ["on", "off"] as const;
+
 /** The bar in the framework the bench is set to, over a player. */
 function Bar({
   framework,
@@ -148,7 +151,7 @@ function Picture({
   onLook: (next: Partial<Look>) => void;
   sound: Sound;
 }) {
-  const { edits, player, scrub } = sound;
+  const { audition, edits, player, scrub } = sound;
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
   const move = useCallback(
     (value: readonly [number, number]) => {
@@ -198,12 +201,12 @@ function Picture({
       loop,
       edits.add,
       turnNow.current,
-      scrub
+      { audition, scrub }
     );
     made.look(lookNow.current);
     mounted.current = made;
     return made.remove;
-  }, [edits, framework, loop, player, scrub]);
+  }, [audition, edits, framework, loop, player, scrub]);
   useEffect(() => {
     mounted.current?.look(look);
   }, [look]);
@@ -235,6 +238,7 @@ function Picture({
         gainLine={audio.gainLine}
         grid
         levelRuler
+        onAudition={audition}
         onEdit={edits.add}
         onFrequencyScaleChange={turnScale}
         onScrub={scrub}
@@ -292,6 +296,10 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
   useEffect(() => {
     sound?.scrubBy(scrubbed === "off" ? null : scrubbed);
   }, [scrubbed, sound]);
+  const auditioned = chosen(settings, "audition", AUDITIONS) === "on";
+  useEffect(() => {
+    sound?.auditionBy(auditioned);
+  }, [auditioned, sound]);
   const look = useMemo(
     () => ({ frequencyScale, spectrogramLook, view, waveLook }),
     [frequencyScale, spectrogramLook, view, waveLook]

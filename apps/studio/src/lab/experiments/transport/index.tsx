@@ -61,6 +61,16 @@ export const transport: Experiment = {
       })),
     },
     {
+      description:
+        "Whether an edit is heard while it is made, as it will sound: a level, a fade, the gain line, a cue, a length, where a stretch goes.",
+      key: "audition",
+      label: "edit heard",
+      options: [
+        { label: "As it goes", value: "on" },
+        { label: "Once made", value: "off" },
+      ],
+    },
+    {
       description: "The gain over time, as a line with points to drag.",
       key: "gainLine",
       label: "gain line",

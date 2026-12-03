@@ -21,6 +21,7 @@ import {
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import { followDrag, landed, measured, type Pull, turned } from "./aim";
+import { heardIn, type WaveformAudition } from "./audition";
 import {
   boxAt,
   boxesText,
@@ -351,6 +352,7 @@ const overlay = {
   position: "absolute",
 };
 
+export type { WaveformAudition } from "./audition";
 export type { WaveformBox } from "./boxes";
 export type { Stretch as WaveformStretch } from "./cues";
 export type {
@@ -491,6 +493,8 @@ export interface WaveformPrimitiveOptions {
   loading?: boolean;
   /** The form field's name. */
   name?: string;
+  /** The edit being made, each time it is another one, and `null` once it is let go or dropped: the engine plays it as it will sound. */
+  onAudition?: (heard: WaveformAudition | null) => void;
   /** A band was selected with the time range, moved or let go (`null`). */
   onBandChange?: (band: WaveformBand | null, details: ChangeDetails) => void;
   /** The boxes selected changed: one drawn, added, moved or let go. */
@@ -4897,6 +4901,24 @@ export const waveform: WaveformPrimitive = definePrimitive({
       draftLength(lengthEnd() + by * (event.shiftKey ? largeStep : step));
       return true;
     };
+    /** What was last said of the edit being made, for the engine to play. */
+    let auditioned: WaveformAudition | null = null;
+    /** Says the edit being made each time it is another one, and `null` once it is let go or dropped. */
+    const audition = () => {
+      const { duration, edit, editing, gainPoint } = state();
+      const track = trackNow();
+      let next: WaveformAudition | null = null;
+      if (editing && edit) {
+        next = { edit, ...heardIn(edit, duration, gainPoint), track };
+      } else if (editing && auditioned) {
+        // Back where it was: the sound as it is, in the same place.
+        next = { ...auditioned, edit: null };
+      }
+      if (JSON.stringify(next) !== JSON.stringify(auditioned)) {
+        auditioned = next;
+        options().onAudition?.(next);
+      }
+    };
     /** The next way of moving, for the move being made too. */
     const takeNextWay = () => {
       const at = editAt(state(), "move");
@@ -5007,6 +5029,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     };
     // The engine's samples are in: what stood for them goes. What is selected moved: what was being made of it too.
     let lastSamples = samplesOf();
+    context.store.subscribe(audition);
     context.store.subscribe(() => {
       const samples = samplesOf();
       const came =
@@ -6133,6 +6156,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     defaultRange: "value",
     defaultSelection: "value",
     defaultSelections: "value",
+    onAudition: "callback",
     onEdit: "callback",
     onFadeCurveChange: "callback",
     onLengthModeChange: "callback",

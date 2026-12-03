@@ -1,9 +1,11 @@
 import type {
   ScrubDetails,
+  WaveformAudition,
   WaveformEdit,
   WaveformGainPoint,
   WaveformTrack,
 } from "@/components/audio-ui/waveform/core";
+import { createAudition } from "@/lab/experiments/transport/transport.audition";
 import {
   createEdits,
   cuesWith,
@@ -133,6 +135,10 @@ function listened(
 }
 
 export interface Sound {
+  /** Plays an edit as it is being made, until `null`: of the track edited alone. What played waits, and goes on after. */
+  audition: (heard: WaveformAudition | null) => void;
+  /** Whether an edit being made is heard. */
+  auditionBy: (on: boolean) => void;
   /** Makes the edits given, all of them from the sound as it was: what plays is that from then on. `null` when others were asked since. */
   edit: (edits: readonly WaveformEdit[]) => Promise<Audio | null>;
   /** The edits asked of it, which `edit` makes. */
@@ -166,6 +172,8 @@ export async function createSound(
     await import(/* @vite-ignore */ new URL(ELEMENTS, location.origin).href);
   } catch {
     return {
+      audition: () => undefined,
+      auditionBy: () => undefined,
       edit: () => Promise.resolve(null),
       edits: createEdits(),
       player: createSilentPlayer(8),
@@ -206,13 +214,23 @@ export async function createSound(
   const voice = createScrub();
   let method: ScrubMethod | null = "hybrid";
   let resumes = false;
+  /** What plays waits for what is heard by hand. */
+  const hold = () => {
+    if (player.playing) {
+      resumes = true;
+      player.pause();
+    }
+  };
+  const letGo = () => {
+    if (resumes) {
+      resumes = false;
+      player.play();
+    }
+  };
   const scrub = (time: number | null, { band, track }: ScrubDetails) => {
     if (time === null) {
       voice.stop();
-      if (resumes) {
-        resumes = false;
-        player.play();
-      }
+      letGo();
       return;
     }
     const channels =
@@ -221,22 +239,45 @@ export async function createSound(
     if (!(method && now && channels)) {
       return;
     }
-    if (player.playing) {
-      resumes = true;
-      player.pause();
-    }
+    hold();
     const sampleRate = (now.channels[0]?.length ?? 0) / now.duration;
     voice
       .play({ channels, sampleRate }, time, method, band)
       .catch(() => undefined);
   };
+  const drafted = soundOf(into, ALONE);
+  const draft = createAudition(
+    drafted as unknown as Parameters<typeof createAudition>[0],
+    (next, track) =>
+      edited(
+        TRACKS[track ?? ""] ?? ALONE,
+        next ? [...asked, next] : asked,
+        track
+      )
+  );
+  let auditions = true;
+  const audition = (next: WaveformAudition | null) => {
+    if (!next) {
+      draft.stop();
+      letGo();
+    } else if (auditions) {
+      hold();
+      draft.play(next);
+    }
+  };
   return {
+    audition,
+    auditionBy: (on) => {
+      auditions = on;
+    },
     edit,
     edits: createEdits(),
     player,
     ready: edit(asked),
     remove: () => {
       voice.remove();
+      audition(null);
+      drafted.remove();
       sound.remove();
     },
     scrub,

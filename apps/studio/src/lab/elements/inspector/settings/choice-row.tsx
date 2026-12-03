@@ -48,7 +48,7 @@ export function ChoiceRow({
           aria-label={label}
           className={cx(
             ROW,
-            "h-auto cursor-pointer justify-between border-0 inset-ring-foreground/[0.04] font-normal aria-expanded:bg-foreground/[0.1] dark:inset-ring-foreground/[0.04]"
+            "h-auto cursor-pointer justify-between border-0 inset-ring-foreground/4 font-normal aria-expanded:bg-foreground/10 dark:inset-ring-foreground/4"
           )}
           title={description}
         >

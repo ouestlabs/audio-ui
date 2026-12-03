@@ -174,7 +174,7 @@ export function OpeningRow({
         <span className="flex gap-0.5">
           {options.map((option) => (
             <span
-              className="h-3 w-1.5 rounded-[2px] bg-foreground/15 data-chosen:bg-foreground/70"
+              className="h-3 w-1.5 rounded-xs bg-foreground/15 data-chosen:bg-foreground/70"
               data-chosen={option.value === value ? "" : undefined}
               key={option.value}
             />
@@ -186,7 +186,7 @@ export function OpeningRow({
         onValueChange={onValueChange}
         value={under ?? value}
       >
-        <SegmentedControlIndicator className="absolute inset-y-0 left-(--segmented-control-indicator-left) -z-10 w-(--segmented-control-indicator-width) rounded-lg bg-foreground/[0.12] transition-[left,width] duration-200 ease-out not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none" />
+        <SegmentedControlIndicator className="absolute inset-y-0 left-(--segmented-control-indicator-left) -z-10 w-(--segmented-control-indicator-width) rounded-lg bg-foreground/12 transition-[left,width] duration-200 ease-out not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none" />
         {options.map((option) => (
           <SegmentedControlItem
             className="min-w-0 flex-1 cursor-pointer truncate px-2 font-medium text-foreground/60 outline-none transition-colors hover:text-foreground data-checked:text-foreground"

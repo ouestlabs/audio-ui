@@ -1,7 +1,7 @@
 import { createApp, defineComponent, h, ref, shallowRef } from "vue";
 import {
   formatTime,
-  type ScrubDetails,
+  type WaveformAudition,
   type WaveformEdit,
   type WaveformFrequencyScale,
   type WaveformSpectrogramLook,
@@ -20,7 +20,7 @@ import {
   type LoopStore,
   secondsOf,
 } from "@/lab/experiments/transport/transport.loop";
-import type { Audio } from "@/lab/experiments/transport/transport.sound";
+import type { Audio, Sound } from "@/lab/experiments/transport/transport.sound";
 import { type Player, positionOf } from "@/models/player";
 
 /** What the rows draw, how a spectrogram spaces its frequencies and how it is drawn. */
@@ -78,7 +78,7 @@ export function mountPictureVue(
   loop: LoopStore,
   ask: (edit: WaveformEdit) => void,
   turn: (next: Partial<Look>) => void,
-  scrub: (time: number | null, heard: ScrubDetails) => void
+  { audition, scrub }: Pick<Sound, "audition" | "scrub">
 ) {
   const shown = shallowRef(first);
   const looked = shallowRef<Look>({
@@ -107,6 +107,7 @@ export function mountPictureVue(
           editable: true,
           gainLine: audio.gainLine,
           onEdit: ask,
+          onAudition: audition,
           onScrub: scrub,
           onFrequencyScaleChange: (frequencyScale: WaveformFrequencyScale) =>
             turn({ frequencyScale }),
@@ -290,7 +291,7 @@ export function mountPictureElement(
   loop: LoopStore,
   ask: (edit: WaveformEdit) => void,
   turn: (next: Partial<Look>) => void,
-  scrub: (time: number | null, heard: ScrubDetails) => void
+  { audition, scrub }: Pick<Sound, "audition" | "scrub">
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -415,6 +416,11 @@ export function mountPictureElement(
   root.addEventListener("edit", (event: Event) => {
     if (event instanceof CustomEvent) {
       ask(event.detail.value as WaveformEdit);
+    }
+  });
+  root.addEventListener("audition", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      audition(event.detail.value as WaveformAudition | null);
     }
   });
   root.addEventListener("scrub", (event: Event) => {

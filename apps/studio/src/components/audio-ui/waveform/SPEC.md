@@ -43,7 +43,10 @@ tested without a browser.
 - The ruler: a press puts the caret alone (what is selected stays); a drag selects a range.
 - Holding or dragging the caret or an edge hears the moment under it (`onscrub`).
   - `onScrub(time, { band, track })` at each place of it, `null` once let go: `band` is the box's as it is drawn or its edge held, `track` the one edited.
-  - The transport's page plays it (done) with `@audio/scrub` in a worklet, the voice of audio.js's editor: the moment sounds for as long as it is held and follows the caret as it moves, what was playing waits and goes on after. Its setting `sound held` has the eight methods, the vocoder with noise by default, and off.
+  - An edit being made is heard as it will sound (done): `onAudition({ edit, range, time, track })` each time it is another one, by the pointer or the keys, and `null` once it is let go or dropped. `range` is the stretch it changes and `time` the moment to hear, both in the sound it makes; `edit` is `null` back where it was, the sound heard as it is.
+    - audio.js's editor plays a level this way; here it is every edit drawn: a level (a box's too), a fade, the gain line, a cue, a length, where a stretch goes.
+    - The transport's page plays 2 seconds of it at most, as audio.js does, with a second `<audio-sound>`: from half a second before the moment, in one place while the moment stays in them. One edit is made at a time, the last asked next, and takes over where the one before plays. Its setting `edit heard` turns it off.
+  - The transport's page plays the moment held (done) with `@audio/scrub` in a worklet, the voice of audio.js's editor: the moment sounds for as long as it is held and follows the caret as it moves, what was playing waits and goes on after. Its setting `sound held` has the eight methods, the vocoder with noise by default, and off.
 - Snapping: a pressed or dragged time goes onto a cue or a marker within a few pixels, which lights (`snap`).
 
 ### 3. The modifiers, the same everywhere
@@ -90,7 +93,7 @@ tested without a browser.
   - It is said once, to `onEdit`: `{ type: "fade", edge, curve }`, `{ type: "crossfade", edge }` or `{ type: "gain", db }`, each with its `range` and its `track`. `details.cancel()` drops it.
   - An agent has `fade(edge, duration, curve)`, `crossfade(edge, duration)`, `gain(db)` and `setFadeCurve(curve)` on the selection, and reads `edit` and `fadeCurve`.
   - The waveform keeps no history: the app has the edits. The transport's page writes them into audio.js's script, and undoes them with ui-sdk's `createUndoStack`.
-  - Not yet: an edit of several ranges at once (the active one alone is), and the sound heard while its level is dragged.
+  - Not yet: an edit of several ranges at once (the active one alone is).
 - The selection, dragged (done), with `editable`: it carries its audio, as selected text is carried.
   - From anywhere in it but its edges and its handles; only clicked, it gives way to the caret, and Shift sums as before. `data-grab` on the control says what a press would carry, `move` or `copy`.
   - It goes in where it lands, the rest closing up where it was and making room where it goes. With `mod` it goes over what is there, with silence where it was; with Alt a copy goes; with both a copy goes over. The keys are read as it is dragged, the pointer still too.
@@ -107,7 +110,6 @@ tested without a browser.
   - From the keys, `gain-line` has one native range input: Left and Right go from point to point, Up and Down give the gain (Shift a tenth), Shift with Left or Right moves it in time, Enter asks what was drawn, else puts a point at the caret, Delete takes one off, Escape drops.
   - `onEdit` says `{ type: "gain-line", points }`, all of them each time. An agent has `setGainLine(points)`, `putGainPoint(time, db)` and `removeGainPoint(time)`, and reads `gainLine`.
   - The transport's page writes it as one `gain({ t, v })`. An edit made after it holds its gains, and the line begins again at 0 dB, as audio.js's does.
-  - Not yet: the sound heard while it is dragged.
 - The cues (done), with `editable`: with `mod` held, one is dragged in time and the sound either side stretches to meet it (`core/warp.ts`).
   - It goes between the cues beside it, which stay, or the sound's own start and end, and follows the pointer from where it was taken, with no snapping. Only clicked, it takes the caret. Hits closer than 30 ms are one cue, and those at the sound's start and end do not move.
   - It comes before the gain line, and gives way to what is selected, which `mod` carries over what is there. `data-cue` on the control says a press would take one.
@@ -116,7 +118,7 @@ tested without a browser.
   - From the keys, `warp` has one native range input: Left and Right go from cue to cue, Up and Down move one by a step (Shift a tenth), Shift with Left or Right too, Enter asks it, Escape or the focus leaving drops it.
   - `onEdit` says `{ type: "warp", from, to, pins }` with its `range` and its `track`: `pins` are the cues that stay. An agent has `moveCue(from, to)`, and finds the cues with `aim`.
   - The transport's page writes it as `warp([[pin, pin], [from, to], [pin, pin]])`, the pitch kept, and holds the cue where it was put when it is not found there again.
-  - Not yet: a cue added or taken off by hand, and the sound heard while one is dragged.
+  - Not yet: a cue added or taken off by hand.
 - A range's length (done), with `editable`: Alt at its end, any range's, and a drag makes it longer or shorter from there, what follows coming sooner or later (`core/length.ts`).
   - `lengthMode` (`defaultLengthMode`, `onLengthModeChange`) says how: `stretch`, the pitch kept; `speed`, the pitch following, as a tape's; `trim`, cut back, or silence put after it. Only clicked, Alt at the end takes the next.
   - A stretch or a speed goes from a quarter of the length to four times it, a trim no further back than its start. The end goes onto the cues, finely with `mod`, and past the end of the sound.
@@ -124,7 +126,7 @@ tested without a browser.
   - From the keys, on the end's input: Alt and Left or Right draw it by a step (Shift a large one), Alt and Space take the next way, Enter asks it, Escape or the focus leaving drops it.
   - `onEdit` says `{ type: "length", mode, to }` with its `range` and its `track`: `to` is where it ends. An agent has `resize(length, mode)` and `setLengthMode(mode)`, and reads `lengthMode`.
   - The transport's page writes it as audio.js's `stretch(factor)`, `speed(rate)`, `remove` or `insert` of silence.
-  - Not yet: the sound heard while it is dragged, and the window scrolling with a drag past its edge.
+  - Not yet: the window scrolling with a drag past its edge.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 ### 6. The spectrogram
@@ -168,7 +170,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.
 
 ### Then
-Markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the sound heard while dragging; the notes lane and its pitch tools; a picture for an agent.
+Markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.
