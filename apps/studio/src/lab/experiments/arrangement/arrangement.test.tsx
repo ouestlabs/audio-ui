@@ -12,6 +12,7 @@ import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.benc
 import type { BenchChange, Settings } from "@/lab/types";
 
 const DEACTIVATE = /Deactivate/;
+const GRID = /^Grid,/;
 
 setAllow((step) => step.confirm === undefined);
 
@@ -140,6 +141,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Layout",
       "Selection",
       "Clips",
+      "Grid",
       "View",
       "Mute Drums",
       "Solo Drums",
@@ -1183,5 +1185,89 @@ describe.each([
       await wait(120);
     });
     expect(clipOf("Groove")?.hasAttribute("data-muted")).toBe(true);
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its grid and its drags", (_, settings) => {
+  const lane = (track: string) =>
+    document.querySelector(`[data-track="${track}"]`) as HTMLElement;
+  const header = (name: string) =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-slot="timeline-clip-header"]'
+      ),
+    ].find((each) => each.textContent === name) as HTMLElement;
+  const startOf = (id: string) =>
+    (
+      entry("Arrangement") as unknown as {
+        items: { id: string; lane: string; start: string }[];
+      }
+    ).items.find((item) => item.id === id);
+
+  it("narrows, widens, goes in triplets and off with the keys, and its button says so", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    const button = () => screen.getByRole("button", { name: GRID });
+    await run([{ action: "set", args: ["1/8"], ref: "Grid" }]);
+    expect(button().getAttribute("aria-label")).toBe("Grid, 1/8");
+    const marker = document.querySelector<HTMLElement>(
+      '[aria-label="Insert marker"]'
+    );
+    const hit = async (digit: string) => {
+      await act(async () => {
+        marker?.dispatchEvent(
+          trusted(digit, { cancelable: true, ctrlKey: true })
+        );
+        await wait(50);
+      });
+    };
+    await hit("1");
+    await hit("3");
+    expect(entry("Grid")).toMatchObject({ snap: true, step: "1/16 T" });
+    await hit("2");
+    await hit("4");
+    expect(button().getAttribute("aria-label")).toBe("Grid, 1/8 T, off");
+  });
+
+  it("moves the clips selected together, a clip's press keeping them all", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    await run([
+      {
+        action: "selectClips",
+        args: ["Groove", "Chords"],
+        ref: "Selection",
+      },
+      { action: "snap", args: [false], ref: "Grid" },
+    ]);
+    lane("bass").getBoundingClientRect = () => new DOMRect(0, 100, 320, 100);
+    const handle = header("Groove");
+    const point = (type: string, x: number) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        button: 0,
+        buttons: type === "pointerup" ? 0 : 1,
+        cancelable: true,
+        clientX: x,
+        clientY: 110,
+        isPrimary: true,
+        pointerId: 1,
+        pointerType: "mouse",
+      });
+    await act(async () => {
+      handle.dispatchEvent(point("pointerdown", 100));
+      await wait(30);
+      handle.dispatchEvent(point("pointermove", 60));
+      await wait(30);
+      handle.dispatchEvent(point("pointerup", 60));
+      await wait(50);
+    });
+    expect(startOf("groove")?.start).toBe("2.1.1");
+    expect(startOf("chords")?.start).toBe("4.1.1");
+    expect(entry("Selection")).toMatchObject({ clips: ["Groove", "Chords"] });
   });
 });

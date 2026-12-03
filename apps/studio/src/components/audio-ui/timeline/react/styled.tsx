@@ -25,12 +25,12 @@ import {
 } from "@/components/audio-ui/timeline/core/fade-curve";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuRadioGroup,
-  ContextMenuRadioItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+  Menu,
+  MenuContent,
+  MenuContextTrigger,
+  MenuRadioGroup,
+  MenuRadioItem,
+} from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 
 type RootProps = ComponentProps<typeof TimelinePrimitive.Root>;
@@ -874,12 +874,12 @@ function TimelineClipFadeHandle({
     return handle;
   }
   return (
-    <ContextMenu>
-      <ContextMenuTrigger render={handle} />
-      <ContextMenuContent className="w-auto min-w-32">
-        <ContextMenuRadioGroup onValueChange={handleShape} value={shape}>
+    <Menu>
+      <MenuContextTrigger render={handle} />
+      <MenuContent className="w-auto min-w-32">
+        <MenuRadioGroup onValueChange={handleShape} value={shape}>
           {FADE_SHAPES.map((item) => (
-            <ContextMenuRadioItem key={item} value={item}>
+            <MenuRadioItem key={item} value={item}>
               <CurveIcon
                 className="size-4 shrink-0 text-muted-foreground"
                 from={0}
@@ -889,11 +889,11 @@ function TimelineClipFadeHandle({
                 to={1}
               />
               {FADE_SHAPE_LABELS[item]}
-            </ContextMenuRadioItem>
+            </MenuRadioItem>
           ))}
-        </ContextMenuRadioGroup>
-      </ContextMenuContent>
-    </ContextMenu>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   );
 }
 

@@ -1,12 +1,10 @@
+import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
-import { clipEdits, type Item, type Sequence } from "@/models/sequence";
+import type { Sequence } from "@/models/sequence";
 import type { Transport } from "@/models/transport";
 
 type Details = { cancel: () => void; reason: string; source?: string };
-
-/** A clip's value as a timeline reports it. */
-type ClipValue = { length: number; offset: number; start: number };
 
 /** What a key on a marker needs of its event: a React one has it as well as a DOM one. */
 export interface MarkerKeyEvent {
@@ -103,76 +101,8 @@ export function createArrangementHandlers(models: {
   transport: Transport;
 }) {
   const { layout, markers, sequence, transport } = models;
-  // What a clip was when its drag began, to put it back when the drop is a copy.
-  const dragged = new Map<string, Item>();
-
   return {
-    /** A clip moved, trimmed or faded: one gesture of the sequence, which can refuse it. */
-    onClipChange: (value: ClipValue, details: Details & { clip: string }) => {
-      const origin = { reason: details.reason, source: details.source };
-      if (!dragged.has(details.clip)) {
-        const item = sequence.get().find((each) => each.id === details.clip);
-        if (item) {
-          dragged.set(details.clip, item);
-        }
-      }
-      sequence.begin(origin);
-      const result = sequence.edit(
-        clipEdits(sequence, details.clip, value),
-        origin
-      );
-      if (!result.ok) {
-        details.cancel();
-      }
-    },
-    /** A clip dropped: on another track, or as a copy of where it began. */
-    onClipCommitted: (
-      value: ClipValue,
-      details: { clip: string; copy?: boolean; lane?: Element | null }
-    ) => {
-      const before = dragged.get(details.clip);
-      dragged.delete(details.clip);
-      const track = details.lane?.getAttribute("data-track") ?? undefined;
-      const lane =
-        track && sequence.spec.lanes?.some((each) => each.id === track)
-          ? track
-          : undefined;
-      if (details.copy && before) {
-        const { id: _, ...copy } = before;
-        sequence.edit([
-          { fields: before, id: before.id, type: "set" },
-          {
-            item: { ...copy, ...value, lane: lane ?? before.lane },
-            type: "add",
-          },
-        ]);
-      } else if (lane) {
-        sequence.edit(clipEdits(sequence, details.clip, { lane }));
-      }
-      sequence.end();
-    },
-    onClipRemove: (clip: string) => {
-      sequence.edit([{ id: clip, type: "remove" }], {
-        reason: "keyboard",
-        source: "keyboard",
-      });
-    },
-    /** A press on a clip: it alone is selected; Shift, Cmd or Ctrl adds it, or takes it out. */
-    onClipSelected: (details: {
-      clip: string;
-      event: PointerEvent;
-      reason: string;
-    }) => {
-      const { clip, event } = details;
-      const held = sequence.selection();
-      let next = [clip];
-      if (event.shiftKey || event.metaKey || event.ctrlKey) {
-        next = held.includes(clip)
-          ? held.filter((id) => id !== clip)
-          : [...held, clip];
-      }
-      sequence.select(next, { reason: details.reason, source: "mouse" });
-    },
+    ...createClipHandlers(sequence),
     /** The loop dragged on the ruler: the transport's own loop. */
     onLoopChange: (
       value: readonly [number, number],

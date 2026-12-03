@@ -5,6 +5,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { TimeAxis } from "@/models/axis";
 import {
   numberScaleOf,
@@ -13,12 +14,10 @@ import {
 } from "@/models/parameter";
 import type { PitchAxis } from "@/models/plane";
 import {
-  clipEdits,
   describePoint,
   type EnvelopePoint,
   envelopeEdits,
   envelopeOf,
-  type Item,
   type RollNote,
   rollEdits,
   rollNotesOf,
@@ -337,25 +336,7 @@ export function useSequence(sequence: Sequence) {
     },
     [sequence]
   );
-  const onClipSelectedChange = useCallback(
-    (
-      _selected: boolean,
-      details: { clip: string; event: PointerEvent; reason: string }
-    ) => {
-      const { clip, event } = details;
-      const held = sequence.selection();
-      const additive = event.shiftKey || event.metaKey || event.ctrlKey;
-      // A press selects the clip alone; with Shift, Cmd or Ctrl it adds the clip, or takes it out when it is in.
-      let next = [clip];
-      if (additive) {
-        next = held.includes(clip)
-          ? held.filter((id) => id !== clip)
-          : [...held, clip];
-      }
-      sequence.select(next, { reason: details.reason, source: "mouse" });
-    },
-    [sequence]
-  );
+  const onClip = useMemo(() => createClipHandlers(sequence), [sequence]);
   const onPointsChange = useCallback(
     (
       points: EnvelopePoint[],
@@ -365,73 +346,6 @@ export function useSequence(sequence: Sequence) {
       if (!sequence.edit(envelopeEdits(sequence, points), origin).ok) {
         details.cancel();
       }
-    },
-    [sequence]
-  );
-  const onClipChange = useCallback(
-    (
-      value: { length: number; offset: number; start: number },
-      details: {
-        cancel: () => void;
-        clip: string;
-        reason: string;
-        source?: string;
-      }
-    ) => {
-      const origin = { reason: details.reason, source: details.source };
-      if (!dragged.current.has(details.clip)) {
-        const item = sequence.get().find((each) => each.id === details.clip);
-        if (item) {
-          dragged.current.set(details.clip, item);
-        }
-      }
-      sequence.begin(origin);
-      const result = sequence.edit(
-        clipEdits(sequence, details.clip, value),
-        origin
-      );
-      if (!result.ok) {
-        details.cancel();
-      }
-    },
-    [sequence]
-  );
-  // What a clip was when its drag began, to put it back when the drop is a copy.
-  const dragged = useRef(new Map<string, Item>());
-  const onClipCommitted = useCallback(
-    (
-      value: { length: number; offset: number; start: number },
-      details: { clip: string; copy?: boolean; lane?: Element | null }
-    ) => {
-      const before = dragged.current.get(details.clip);
-      dragged.current.delete(details.clip);
-      const track = details.lane?.getAttribute("data-track") ?? undefined;
-      const lane =
-        track && sequence.spec.lanes?.some((each) => each.id === track)
-          ? track
-          : undefined;
-      if (details.copy && before) {
-        const { id: _, ...copy } = before;
-        sequence.edit([
-          { fields: before, id: before.id, type: "set" },
-          {
-            item: { ...copy, ...value, lane: lane ?? before.lane },
-            type: "add",
-          },
-        ]);
-      } else if (lane) {
-        sequence.edit(clipEdits(sequence, details.clip, { lane }));
-      }
-      sequence.end();
-    },
-    [sequence]
-  );
-  const onClipRemove = useCallback(
-    (clip: string) => {
-      sequence.edit([{ id: clip, type: "remove" }], {
-        reason: "keyboard",
-        source: "keyboard",
-      });
     },
     [sequence]
   );
@@ -482,10 +396,13 @@ export function useSequence(sequence: Sequence) {
         snapStep: step,
         ...(kind === "clips"
           ? {
-              onClipChange,
-              onClipCommitted,
-              onClipRemove,
-              onClipSelectedChange,
+              onClipChange: onClip.onClipChange,
+              onClipCommitted: onClip.onClipCommitted,
+              onClipRemove: onClip.onClipRemove,
+              onClipSelectedChange: (
+                _: boolean,
+                details: { clip: string; event: PointerEvent; reason: string }
+              ) => onClip.onClipSelected(details),
             }
           : {}),
       },
@@ -496,10 +413,7 @@ export function useSequence(sequence: Sequence) {
     };
   }, [
     items,
-    onClipChange,
-    onClipSelectedChange,
-    onClipCommitted,
-    onClipRemove,
+    onClip,
     onNotesChange,
     onPointsChange,
     onSelectionChange,

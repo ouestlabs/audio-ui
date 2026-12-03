@@ -3,7 +3,11 @@ import {
   createEdgeScroll,
   scrollParent,
 } from "@/components/audio-ui/timeline/core/edge-scroll";
-import { bypassesGrid } from "@/components/audio-ui/timeline/core/grid";
+import {
+  bypassesGrid,
+  SNAP_RADIUS_PX,
+  snapToGrid,
+} from "@/components/audio-ui/timeline/core/grid";
 import {
   LENGTH_PROPERTY,
   OFFSET_PROPERTY,
@@ -72,7 +76,12 @@ export function gridLineFrom(at: number, direction: -1 | 1, step: number) {
 export function bindSelection(
   root: HTMLElement,
   models: { meter: Meter; selection: Selection },
-  place: { length: number; step: () => number }
+  place: {
+    length: number;
+    /** Places that pull harder than the grid: clips' edges, locators. */
+    points?: () => readonly number[];
+    step: () => number;
+  }
 ) {
   const { meter, selection } = models;
   const nodes = new Map<string, HTMLElement>();
@@ -196,11 +205,18 @@ export function bindSelection(
   // The pointer
   const beatAt = (lane: Element, event: MouseEvent) => {
     const rect = lane.getBoundingClientRect();
-    const beat =
-      ((event.clientX - rect.left) / Math.max(rect.width, 1)) * place.length;
+    const unit = place.length / Math.max(rect.width, 1);
+    const beat = (event.clientX - rect.left) * unit;
     const step = place.step();
     const at =
-      step > 0 && !bypassesGrid(event) ? Math.round(beat / step) * step : beat;
+      step > 0 && !bypassesGrid(event)
+        ? snapToGrid(beat, {
+            offset: 0,
+            points: place.points?.(),
+            radius: SNAP_RADIUS_PX * unit,
+            step,
+          })
+        : beat;
     return Math.min(place.length, Math.max(0, at));
   };
   /** The track a pointer is over, or the nearest, above the first or under the last. */

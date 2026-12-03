@@ -1,10 +1,12 @@
-import { gridInterval } from "@/lib/engine/time";
+import { type GridDivision, gridInterval } from "@/lib/engine/time";
 import type { Signature } from "@/models/time";
 
 /** px a ruler keeps between two numbers. */
 const MARK_SPACING = 48;
 /** A zoom within this share of the fitted one is the fitted one: a wheel never lands exactly on it. */
 const FIT_TOLERANCE = 1.001;
+/** px two grid lines keep between them. */
+const LINE_SPACING = 8;
 
 /** One number on a ruler: where it sits, in beats, and what it reads. */
 export interface AxisMark {
@@ -18,21 +20,35 @@ export interface AxisState {
   drawn: number;
   /** px per beat when the whole duration fits the room beside the headers: the farthest zoom. */
   fit: number;
-  /** Beats between two grid lines, adaptive to the zoom. */
+  /** Beats between two places a drag snaps to: following the zoom, or a fixed division. */
   grid: number;
+  /** Beats between two lines drawn: the grid, or every few of it when they would touch. */
+  lines: number;
   /** The ruler's numbers. */
   marks: readonly AxisMark[];
   /** px per beat, or `null` while the whole duration fits. */
   zoom: number | null;
 }
 
+/** How an axis divides its time. */
+export interface AxisGrid {
+  division: GridDivision;
+  /** Whether a drag is held to it. */
+  snap: boolean;
+  triplet: boolean;
+}
+
 export interface TimeAxis {
+  /** How the time is divided. */
+  grid: () => AxisGrid;
+  /** Divides the time another way, the fields given. */
+  gridTo: (next: Partial<AxisGrid>) => void;
   /** px left of the lanes, taken by the track headers. */
   readonly header: number;
   readonly maxZoom: number;
   /** Tells the axis how wide it is drawn, in px, headers included. */
   measure: (width: number) => void;
-  /** The grid a drag snaps to: the drawn grid, never finer than `step`. */
+  /** The grid a drag snaps to: the drawn grid, never finer than `step` while it follows the zoom, and 0 while it is off. */
   snapStep: (step: number) => number;
   state: () => AxisState;
   subscribe: (listener: () => void) => () => void;
@@ -100,13 +116,23 @@ export function createTimeAxis(options: {
       Math.max(1, (width - headerOf()) / Math.max(duration, 1))
     );
 
+  let division: AxisGrid = { division: "adaptive", snap: true, triplet: false };
+
   const compute = (): AxisState => {
     const fit = fitOf();
     const drawn = zoom ?? fit;
+    const grid = gridInterval(division.division, drawn, inBeats(signature), {
+      triplet: division.triplet,
+    });
+    let lines = grid;
+    while (lines * drawn < LINE_SPACING && lines < duration) {
+      lines *= 2;
+    }
     return {
       drawn,
       fit,
-      grid: gridInterval("adaptive", drawn, inBeats(signature)),
+      grid,
+      lines,
       marks: marksAt(drawn, duration, signature),
       zoom,
     };
@@ -115,9 +141,16 @@ export function createTimeAxis(options: {
 
   const update = () => {
     const next = compute();
-    if (next.drawn === state.drawn && next.fit === state.fit) {
+    if (
+      next.drawn === state.drawn &&
+      next.fit === state.fit &&
+      next.grid === state.grid
+    ) {
       return;
     }
+    tell(next);
+  };
+  const tell = (next: AxisState) => {
     state = next;
     for (const listener of listeners) {
       listener();
@@ -125,6 +158,11 @@ export function createTimeAxis(options: {
   };
 
   return {
+    grid: () => division,
+    gridTo: (next) => {
+      division = { ...division, ...next };
+      tell(compute());
+    },
     get header() {
       return headerOf();
     },
@@ -133,7 +171,14 @@ export function createTimeAxis(options: {
       width = next;
       update();
     },
-    snapStep: (step) => Math.max(step, state.grid),
+    snapStep: (step) => {
+      if (!division.snap) {
+        return 0;
+      }
+      return division.division === "adaptive" && !division.triplet
+        ? Math.max(step, state.grid)
+        : state.grid;
+    },
     state: () => state,
     subscribe: (listener) => {
       listeners.add(listener);

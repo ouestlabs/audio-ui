@@ -1,4 +1,3 @@
-import "@ui-sdk/web/menu";
 import {
   ariaKeyshortcuts,
   formatShortcut,
@@ -6,6 +5,13 @@ import {
 } from "@ui-sdk/core";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import { nameField } from "@/models/arrangement/gestures";
+import {
+  CHECK_GLYPH,
+  glyphOf,
+  ITEM_CLASS,
+  make,
+  POPUP_CLASS,
+} from "@/models/arrangement/menu-parts";
 import type { Clips } from "@/models/clips";
 import type { Selection } from "@/models/selection";
 import { CLIP_COLORS, type ClipColor, type Sequence } from "@/models/sequence";
@@ -16,7 +22,9 @@ const CLIP = '[data-slot="timeline-clip"]';
 const CLIP_HEADER = '[data-slot="timeline-clip-header"]';
 const FADE_HANDLES =
   '[data-slot="timeline-clip-fade-in-handle"], [data-slot="timeline-clip-fade-out-handle"]';
-const SVG = "http://www.w3.org/2000/svg";
+
+/** How far a pointer goes, in px, before a press is a drag. */
+const CLICK_SLOP = 3;
 
 type Command =
   | "activate"
@@ -81,45 +89,6 @@ const ITEMS: readonly ({
 ];
 const COLOR_GLYPH =
   "M12 4c3.5 4 5.5 6.6 5.5 9.5a5.5 5.5 0 0 1-11 0C6.5 10.6 8.5 8 12 4z";
-const CHECK_GLYPH = "M5 12l5 5L19 7";
-
-const POPUP_CLASS =
-  "origin-(--transform-origin) dark isolate rounded-lg border-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-44 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
-const ITEM_CLASS =
-  "relative flex! w-full cursor-default select-none items-center gap-2 rounded-md px-1.5 py-1 outline-none data-highlighted:bg-foreground/10 data-open:bg-foreground/10 data-disabled:opacity-50";
-
-function glyphOf(path: string) {
-  const svg = document.createElementNS(SVG, "svg");
-  for (const [name, value] of Object.entries({
-    "aria-hidden": "true",
-    class: "size-4 shrink-0",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-    "stroke-width": "1.75",
-    viewBox: "0 0 24 24",
-  })) {
-    svg.setAttribute(name, value);
-  }
-  const drawn = document.createElementNS(SVG, "path");
-  drawn.setAttribute("d", path);
-  svg.append(drawn);
-  return svg;
-}
-
-function make(
-  tag: string,
-  className: string,
-  children: readonly (Node | string)[] = []
-) {
-  const element = document.createElement(tag);
-  if (className) {
-    element.setAttribute("class", className);
-  }
-  element.append(...children);
-  return element;
-}
 
 /** The clips' menu: it opens on a right-click or the menu key, at the pointer, over whatever is selected. */
 function clipMenu(
@@ -392,6 +361,24 @@ export function bindClips(
     });
   };
 
+  // A press on one of several clips keeps them all, to drag them; let go where it was, it selects that one.
+  let pressedAt: [number, number] | undefined;
+  const pressed = (event: PointerEvent) => {
+    pressedAt = [event.clientX, event.clientY];
+  };
+  const clicked = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    const clip = target?.closest(CLIP_HEADER) && clipAt(target);
+    const still =
+      pressedAt &&
+      Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1]) <
+        CLICK_SLOP;
+    const plain = !(event.shiftKey || event.metaKey || event.ctrlKey);
+    if (clip && still && plain && sequence.selection().length > 1) {
+      selection.selectClips([clip.id], { source: "mouse" });
+    }
+  };
+
   const doubleClick = (event: MouseEvent) => {
     const target = event.target as Element | null;
     const clip = target?.closest(CLIP_HEADER) && clipAt(target);
@@ -414,10 +401,14 @@ export function bindClips(
   );
   root.addEventListener("keydown", key, true);
   root.addEventListener("contextmenu", open, true);
+  root.addEventListener("pointerdown", pressed, true);
+  root.addEventListener("click", clicked);
   root.addEventListener("dblclick", doubleClick, true);
   return () => {
     root.removeEventListener("keydown", key, true);
     root.removeEventListener("contextmenu", open, true);
+    root.removeEventListener("pointerdown", pressed, true);
+    root.removeEventListener("click", clicked);
     root.removeEventListener("dblclick", doubleClick, true);
     menu.element.remove();
   };

@@ -11,15 +11,18 @@ import {
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
+import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
+import type { GridModel } from "@/models/grid";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
@@ -72,10 +75,6 @@ const wear = {
 
 type Switches = { mute: Parameter; solo: Parameter };
 
-/** How a grid's step is named, the way a ruler's menu names it. */
-const gridLabel = (beats: number) =>
-  beats >= 4 ? `${beats / 4} bar` : `1/${Math.round(4 / beats)}`;
-
 /** A line every `step` units, from the lane's own unit so it follows the zoom. */
 const gridLines = (step: number) => ({
   backgroundImage:
@@ -101,6 +100,7 @@ export function mountArrangementVue(
     markers: Markers;
     meter: Meter;
     clips: Clips;
+    grid: GridModel;
     selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
@@ -114,6 +114,7 @@ export function mountArrangementVue(
     markers,
     meter,
     clips,
+    grid,
     selected,
     sequence,
     switches,
@@ -179,12 +180,14 @@ export function mountArrangementVue(
           stops.push(
             bindLocators(next, markers, transport),
             bindViewKeys(next, view),
+            bindGrid(next, grid, axis),
             bindClips(next, { clips, selection: selected, sequence }),
             bindSelection(
               next,
               { meter, selection: selected },
               {
                 length: ARRANGEMENT.length,
+                points: () => snapPointsOf(sequence, markers),
                 step: () => axis.snapStep(sequence.spec.step),
               }
             ).stop
@@ -223,7 +226,7 @@ export function mountArrangementVue(
           parameter.label.startsWith("Mute") ? "M" : "S"
         );
 
-      const headRow = (label: string, lanes: ReturnType<typeof h>[]) =>
+      const headRow = (lanes: ReturnType<typeof h>[]) =>
         h(
           "div",
           {
@@ -239,7 +242,7 @@ export function mountArrangementVue(
                   "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
                 ),
               },
-              [h("span", { "aria-hidden": "true" }, label)]
+              [h("div", { "data-grid-menu": "" })]
             ),
             h("div", { class: "flex min-w-0 flex-1 flex-col" }, lanes),
           ]
@@ -454,6 +457,9 @@ export function mountArrangementVue(
                 onTrackHeightCommitted: () => on.onResized(),
                 onZoomChange: (zoom: number) => axis.zoomTo(zoom),
                 position: transport.beat(),
+                snapPoints: axis.grid().snap
+                  ? snapPointsOf(sequence, markers)
+                  : [],
                 snapStep: axis.snapStep(sequence.spec.step),
                 signatures: meter.get().signatures,
                 tempi: meter.get().tempi,
@@ -477,7 +483,7 @@ export function mountArrangementVue(
                       },
                       {
                         default: () => [
-                          headRow(gridLabel(state.grid), [
+                          headRow([
                             h(
                               Timeline.Lane,
                               {
@@ -614,7 +620,7 @@ export function mountArrangementVue(
                                     {
                                       class: wear.lane,
                                       "data-track": track.id,
-                                      style: gridLines(state.grid),
+                                      style: gridLines(state.lines),
                                     },
                                     {
                                       default: () => [

@@ -10,15 +10,18 @@ import {
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
+import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
+import type { GridModel } from "@/models/grid";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
@@ -74,10 +77,6 @@ type Switches = { mute: Parameter; solo: Parameter };
 
 const LIMITS = { height: 64, maxHeight: 240, minHeight: 48, step: 8 };
 
-/** How a grid's step is named, the way a ruler's menu names it. */
-const gridLabel = (beats: number) =>
-  beats >= 4 ? `${beats / 4} bar` : `1/${Math.round(4 / beats)}`;
-
 /** An element with its attributes, classes and children, as a page writes it. */
 function tag(
   name: string,
@@ -121,6 +120,7 @@ export function mountArrangementElements(
     markers: Markers;
     meter: Meter;
     clips: Clips;
+    grid: GridModel;
     selected: Selection;
     sequence: Sequence;
     switches: Record<string, Switches>;
@@ -134,6 +134,7 @@ export function mountArrangementElements(
     markers,
     meter,
     clips,
+    grid,
     selected,
     sequence,
     switches,
@@ -175,9 +176,6 @@ export function mountArrangementElements(
       [cell, tag("div", { class: "flex min-w-0 flex-1 flex-col" }, lanes)]
     );
   };
-  const label = (text: string) =>
-    tag("span", { "aria-hidden": "true", class: "me-auto" }, [text]);
-
   // The loop row
   const region = part("region", {
     "aria-label": "Loop",
@@ -209,7 +207,7 @@ export function mountArrangementElements(
   }) as HTMLElement & Record<string, unknown>;
   ruler.getAriaValueText = transport.nameOf;
   ruler.append(part("bar-ticks", { class: wear.ticks }));
-  const gridName = label("");
+  const gridName = tag("div", { "data-grid-menu": "" });
 
   // The loop and the markers, in one band over the ruler: the loop last, as the markers are put in by their index
   const markerLane = part(
@@ -407,9 +405,8 @@ export function mountArrangementElements(
     region.className = cn(wear.region, loop.on ? "" : LOOP_OFF_CLASS);
     region.toggleAttribute("data-punch-in", punch.in);
     region.toggleAttribute("data-punch-out", punch.out);
-    const state = axis.state();
-    gridName.textContent = gridLabel(state.grid);
     Object.assign(timeline, {
+      snapPoints: axis.grid().snap ? snapPointsOf(sequence, markers) : [],
       signatures: meter.get().signatures,
       tempi: meter.get().tempi,
       tempo: transport.state().bpm,
@@ -586,7 +583,7 @@ export function mountArrangementElements(
       }
       row.lane.style.backgroundImage =
         "repeating-linear-gradient(to right, var(--timeline-grid-color) 0 1px, transparent 1px 100%)";
-      row.lane.style.backgroundSize = `calc(var(--timeline-unit) * ${axis.state().grid}) 100%`;
+      row.lane.style.backgroundSize = `calc(var(--timeline-unit) * ${axis.state().lines}) 100%`;
       row.mute.setAttribute(
         "aria-pressed",
         String(switches[track.id]?.mute.get() === true)
@@ -618,6 +615,7 @@ export function mountArrangementElements(
     { meter, selection: selected },
     {
       length: ARRANGEMENT.length,
+      points: () => snapPointsOf(sequence, markers),
       step: () => axis.snapStep(sequence.spec.step),
     }
   );
@@ -625,6 +623,7 @@ export function mountArrangementElements(
     bindParameter(tempoField, transport.tempo, "field"),
     bindLocators(frame, markers, transport),
     bindViewKeys(frame, view),
+    bindGrid(frame, grid, axis),
     bindClips(frame, { clips, selection: selected, sequence }),
     bands.stop,
     bindMeterLane(

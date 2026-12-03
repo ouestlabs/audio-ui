@@ -1,0 +1,137 @@
+import { describe, expect, it } from "bun:test";
+import {
+  createClipHandlers,
+  snapPointsOf,
+} from "@/models/arrangement/clip-drag";
+import { createTimeAxis } from "@/models/axis";
+import { createGrid } from "@/models/grid";
+import { createSequence } from "@/models/sequence";
+
+/** Eight bars over 640 px: 20 px a beat, where the adaptive grid is a half note. */
+function grid() {
+  const axis = createTimeAxis({ duration: 32 });
+  axis.measure(640);
+  return { axis, grid: createGrid(axis) };
+}
+
+describe("the grid", () => {
+  it("follows the zoom until it is fixed, and its neighbours fix it where it was", () => {
+    const { axis, grid: made } = grid();
+    expect(made.stepName()).toBe("1/2");
+    made.narrower();
+    expect(made.get().division).toBe("1/4");
+    axis.zoomTo(300);
+    expect(axis.snapStep(0.25)).toBe(1);
+    made.set("adaptive");
+    expect(axis.state().grid).toBe(0.125);
+    made.set("2 bars");
+    expect(axis.snapStep(0.25)).toBe(8);
+  });
+
+  it("goes in triplets and off, and draws no lines that would touch", () => {
+    const { axis, grid: made } = grid();
+    made.set("1/32");
+    expect(axis.state().lines * axis.state().drawn).toBeGreaterThanOrEqual(8);
+    made.set("1/8");
+    made.triplets();
+    expect(made.stepName()).toBe("1/8 T");
+    expect(axis.snapStep(0.25)).toBeCloseTo(1 / 3);
+    made.snap(false);
+    expect(axis.snapStep(0.25)).toBe(0);
+  });
+
+  it("says what it can be, and when it goes no further", () => {
+    const { grid: made } = grid();
+    const refused = made.agent.call("set", ["1/7"], {
+      reason: "call",
+      source: "agent",
+    });
+    expect((refused as { error: string }).error).toContain("adaptive, 4 bars");
+    made.set("1/32");
+    expect((made.narrower() as { error: string }).error).toBe(
+      "The grid is as narrow as it goes: 1/32."
+    );
+  });
+});
+
+describe("the clips dragged", () => {
+  const song = () =>
+    createSequence(
+      {
+        id: "song",
+        kind: "clips",
+        label: "Song",
+        lanes: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+          { id: "c", label: "C" },
+        ],
+        length: 32,
+        step: 1,
+      },
+      {
+        items: [
+          { id: "one", lane: "a", length: 4, start: 4 },
+          { id: "two", lane: "b", length: 4, start: 10 },
+        ],
+      }
+    );
+  const value = (start: number) => ({ length: 4, offset: 0, start });
+  const places = (sequence: ReturnType<typeof song>) =>
+    sequence.get().map((item) => [item.lane, item.start]);
+  const onto = (track: string) => {
+    const lane = document.createElement("div");
+    lane.setAttribute("data-track", track);
+    return lane;
+  };
+  const details = {
+    cancel: () => undefined,
+    clip: "one",
+    reason: "drag",
+    target: "move",
+  };
+
+  it("move together, held by the song's start and its last track, in one commit", () => {
+    const sequence = song();
+    const on = createClipHandlers(sequence);
+    let commits = 0;
+    sequence.subscribe((change) => {
+      commits += change.type === "commit" ? 1 : 0;
+    });
+    sequence.select(["one", "two"]);
+    on.onClipChange(value(0), details);
+    expect(places(sequence)).toEqual([
+      ["a", 0],
+      ["b", 6],
+    ]);
+    on.onClipCommitted(value(0), { clip: "one", lane: onto("c") });
+    expect(places(sequence)).toEqual([
+      ["b", 0],
+      ["c", 6],
+    ]);
+    expect(commits).toBe(1);
+  });
+
+  it("are copied where they are dropped, the copies selected", () => {
+    const sequence = song();
+    const on = createClipHandlers(sequence);
+    sequence.select(["one", "two"]);
+    on.onClipChange(value(16), details);
+    on.onClipCommitted(value(16), { clip: "one", copy: true });
+    expect(places(sequence)).toEqual([
+      ["a", 4],
+      ["b", 10],
+      ["a", 16],
+      ["b", 22],
+    ]);
+    expect(sequence.selection()).not.toContain("one");
+  });
+
+  it("are pulled to the edges of the clips they do not move, and to the locators", () => {
+    const sequence = song();
+    sequence.select(["one"]);
+    expect(snapPointsOf(sequence, { get: () => [{ at: 20 }] })).toEqual([
+      10, 14, 20,
+    ]);
+  });
+});

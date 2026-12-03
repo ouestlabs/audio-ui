@@ -43,15 +43,18 @@ import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { cn } from "@/lib/utils";
 import { keyOnMarker, markerOnLane } from "@/models/arrangement";
+import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
+import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { type Clips, createClips } from "@/models/clips";
+import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createLayout, type Layout } from "@/models/layout";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
@@ -87,12 +90,8 @@ const MIN_TRACK_HEIGHT = 48;
 const MAX_TRACK_HEIGHT = 240;
 const TRACK_HEIGHT_STEP = 8;
 
-/** The grid as a note value, the way a ruler's menu names it: a quarter, a sixteenth, a bar. */
-const gridLabel = (beats: number) =>
-  beats >= 4 ? `${beats / 4} bar` : `1/${Math.round(4 / beats)}`;
-
-/** A row of the head: its label under the track headers' column, and its lanes. */
-function HeadRow({ children, label }: { children: ReactNode; label: string }) {
+/** A row of the head: the grid's menu over the track headers' column, which its binding draws, and its lanes. */
+function HeadRow({ children }: { children: ReactNode }) {
   return (
     <div className="sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background">
       <div
@@ -101,7 +100,7 @@ function HeadRow({ children, label }: { children: ReactNode; label: string }) {
           "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
         )}
       >
-        <span aria-hidden="true">{label}</span>
+        <div data-grid-menu="" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
@@ -305,6 +304,7 @@ function TrackRow({
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
 function Views({
   clips,
+  division,
   meter,
   sequence,
   layout,
@@ -317,6 +317,7 @@ function Views({
 }: {
   axis: TimeAxis;
   clips: Clips;
+  division: GridModel;
   selected: Selection;
   view: View;
   layout: Layout;
@@ -375,7 +376,6 @@ function Views({
   const play = useTransport(transport);
   const { loop } = play.state;
   const zoom = useTimeAxis(axis);
-  const { grid } = zoom.state;
   useEffect(() => {
     const root = zoom.frame.current;
     if (!root) {
@@ -384,12 +384,14 @@ function Views({
     const stops = [
       bindLocators(root, markers, transport),
       bindViewKeys(root, view),
+      bindGrid(root, division, axis),
       bindClips(root, { clips, selection: selected, sequence }),
       bindSelection(
         root,
         { meter, selection: selected },
         {
           length: ARRANGEMENT.length,
+          points: () => snapPointsOf(sequence, markers),
           step: () => axis.snapStep(sequence.spec.step),
         }
       ).stop,
@@ -402,6 +404,7 @@ function Views({
   }, [
     axis,
     clips,
+    division,
     markers,
     meter,
     selected,
@@ -440,13 +443,14 @@ function Views({
         onRangeChange={shown.onRangeChange}
         reveal={shown.reveal}
         signatures={changes.signatures}
+        snapPoints={axis.grid().snap ? snapPointsOf(sequence, markers) : []}
         snapStep={axis.snapStep(sequence.spec.step)}
         tempi={changes.tempi}
         tempo={play.state.bpm}
       >
         <div className="flex min-h-0 flex-1">
           <TimelineViewport className="flex flex-1 flex-col" scrollbar="hidden">
-            <HeadRow label={gridLabel(grid)}>
+            <HeadRow>
               <TimelineLane
                 aria-label="Loop and markers"
                 className="h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs"
@@ -491,7 +495,7 @@ function Views({
               const own = switches[track.id];
               return own ? (
                 <TrackRow
-                  grid={grid}
+                  grid={zoom.state.lines}
                   height={heights[track.id]}
                   key={track.id}
                   onResize={onResize}
@@ -566,6 +570,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     () => createTimeAxis({ duration: ARRANGEMENT.length, header: headerWidth }),
     []
   );
+  const division = useMemo(() => createGrid(axis), [axis]);
   const switches = useMemo(
     () =>
       Object.fromEntries(
@@ -632,6 +637,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       return mountArrangementElements(into, {
         axis,
         clips,
+        grid: division,
         layout,
         markers,
         meter,
@@ -645,6 +651,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [
       axis,
       clips,
+      division,
       layout,
       markers,
       meter,
@@ -663,6 +670,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       return mountArrangementVue(into, {
         axis,
         clips,
+        grid: division,
         layout,
         markers,
         meter,
@@ -676,6 +684,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [
       axis,
       clips,
+      division,
       layout,
       markers,
       meter,
@@ -697,6 +706,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(layout),
       agent.register(selected),
       agent.register(clips),
+      agent.register(division),
       agent.register(view),
       ...Object.values(switches).flatMap((own) => [
         agent.register(own.mute),
@@ -714,6 +724,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     };
   }, [
     clips,
+    division,
     layout,
     markers,
     meter,
@@ -758,6 +769,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
               <Views
                 axis={axis}
                 clips={clips}
+                division={division}
                 layout={layout}
                 markers={markers}
                 meter={meter}
