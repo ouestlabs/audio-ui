@@ -216,7 +216,7 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
   - `guidesOf(edit, { duration, peak })` says what an edit did, over the sound it made.
   - An agent has `setGuides(guides)`, told why one cannot be drawn, and reads `guides`.
   - The studio marks an agent's edits, or every edit, or none (`guides`), until a press on the sound, another edit or an undo.
-  - Later: a step's own guides while it is pointed at in a script, once the studio shows one.
+  - A step's own guides while it is pointed at (done): the studio shows the script under the sound, a step each edit (`.gain(-6, { at: 1, d: 1 })`, its words as its title). Pointed at, by the pointer or the keys, its guides are over the sound as it is; pressed, they stay until it is pressed again, the sound is pressed, or the edits change. An agent reads the `Script` model's `steps` and `pointed`, and has `point(index)` and `clearPoint()`.
 
 ### 7. Looks
 - The wave's look (done): `waveLook` (`defaultWaveLook`, `onWaveLookChange`), audio.js's look of a wave: `color` (none, bands as RGB, layers as three bands, centroid, dominant), `fill` (density, cloud, body, rms, flat) and `map`, the colormap of layers, centroid and dominant, temperature by default. A colour every 4 to 8 px, on a grid of the samples so a scroll leaves them in place (`core/tints.ts`, measured once each with `@audio/stft`); silent, a stretch is in the text colour. An agent has `setWaveLook(keys)`.
@@ -233,7 +233,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-a script's step shown with its guides while it is pointed at.
+what is left in each "Not yet" above.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

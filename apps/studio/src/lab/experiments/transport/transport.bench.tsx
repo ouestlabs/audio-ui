@@ -27,6 +27,7 @@ import {
   WaveformRegionHandle,
 } from "@/components/audio-ui/waveform/react/styled";
 import { Button } from "@/components/ui/button";
+import { getAgent } from "@/lab/agent/bridge";
 import { cuesBy } from "@/lab/experiments/transport/transport.edits";
 import { GUIDED } from "@/lab/experiments/transport/transport.guides";
 import {
@@ -50,6 +51,11 @@ import {
   mountPictureElement,
   mountPictureVue,
 } from "@/lab/experiments/transport/transport.picture";
+import {
+  createScriptModel,
+  type ScriptStep,
+  stepsOf,
+} from "@/lab/experiments/transport/transport.script";
 import { SCRUB_CHOICES } from "@/lab/experiments/transport/transport.scrub";
 import {
   type Audio,
@@ -150,6 +156,85 @@ function EditButtons({ sound }: { sound: Sound }) {
         Redo
       </Button>
     </div>
+  );
+}
+
+/**
+ * The script of the edits, a step each: pointed at, by the pointer or the
+ * keys, its marks are over the sound; pressed, they stay until it is pressed
+ * again. An agent points at one through the `Script` model.
+ */
+function ScriptSteps({ sound }: { sound: Sound }) {
+  const edits = useSyncExternalStore(sound.edits.subscribe, sound.edits.get);
+  const script = useMemo(() => createScriptModel(sound), [sound]);
+  const pointed = useSyncExternalStore(
+    script.model.subscribe,
+    script.pointed,
+    script.pointed
+  );
+  useEffect(() => getAgent().register(script.model), [script]);
+  const steps = useMemo(
+    () => (edits.length ? stepsOf(sound) : []),
+    [edits, sound]
+  );
+  if (!steps.length) {
+    return null;
+  }
+  return (
+    <ol
+      aria-label="Script"
+      className="flex shrink-0 gap-1 overflow-x-auto border-t px-3 py-2"
+    >
+      {steps.map((step, index) => (
+        <li key={step.id}>
+          <StepButton
+            index={index}
+            point={script.point}
+            pointed={pointed}
+            sound={sound}
+            step={step}
+          />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A step of the script: its marks over the sound while it is pointed at, kept once it is pressed. */
+function StepButton({
+  index,
+  point,
+  pointed,
+  sound,
+  step,
+}: {
+  index: number;
+  point: (index: number | null, source?: string) => number | null;
+  pointed: number | null;
+  sound: Sound;
+  step: ScriptStep;
+}) {
+  const show = useCallback(() => sound.point(index), [index, sound]);
+  const back = useCallback(() => sound.point(pointed), [pointed, sound]);
+  const press = useCallback(
+    () => point(pointed === index ? null : index, "mouse"),
+    [index, point, pointed]
+  );
+  return (
+    <Button
+      aria-pressed={pointed === index}
+      className="font-mono text-xs"
+      onBlur={back}
+      onClick={press}
+      onFocus={show}
+      onPointerEnter={show}
+      onPointerLeave={back}
+      size="sm"
+      title={step.words}
+      variant={pointed === index ? "secondary" : "ghost"}
+    >
+      {step.call}
+    </Button>
   );
 }
 
@@ -541,6 +626,7 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
           </p>
         ) : null}
       </div>
+      {sound ? <ScriptSteps sound={sound} /> : null}
     </div>
   );
 }

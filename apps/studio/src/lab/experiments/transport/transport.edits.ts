@@ -156,6 +156,12 @@ function soundCallOf(
     : `.pitch(${edit.semitones}, { at: ${at}, d: ${length} })`;
 }
 
+/** An edit as a step of the script, as audio.js makes it: what the studio shows of it. */
+export const stepOf = (edit: MadeEdit) =>
+  edit.type === "move" && edit.into !== undefined
+    ? carriedIn(edit, edit.track)
+    : callOf(edit);
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: MadeEdit) {
   const at = time(edit.range[0]);

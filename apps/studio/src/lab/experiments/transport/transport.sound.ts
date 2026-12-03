@@ -261,6 +261,8 @@ export interface Sound {
   ) => void;
   /** What plays: audio.js's `<audio-sound>`, or a silent player where their build is not there. */
   player: Player;
+  /** Marks what the step at `index` of the edits sets, over the sound as it is; `null`, or a step not there, takes the marks off. */
+  point: (index: number | null) => boolean;
   /** The sound's samples, once the engine has made it: what the waveform draws. */
   ready: Promise<Audio | null>;
   /** Records a take from the microphone at the playhead, into the track edited, the others playing; again, stops it and makes it an edit. */
@@ -309,6 +311,7 @@ export async function createSound(
       edits,
       guides,
       mark,
+      point: () => false,
       player: createSilentPlayer(8),
       ready: Promise.resolve(null),
       record: () => Promise.resolve(),
@@ -508,6 +511,15 @@ export async function createSound(
     edits,
     guides,
     mark,
+    point: (index) => {
+      const step = index === null ? undefined : edits.get()[index];
+      if (!step) {
+        guides.clear();
+        return false;
+      }
+      guides.show(step, now);
+      return true;
+    },
     player,
     ready: edit(asked),
     record,
