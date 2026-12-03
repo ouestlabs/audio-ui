@@ -1,7 +1,6 @@
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { FADE_CURVE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
-import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
@@ -32,7 +31,7 @@ const wear = {
   lane: "h-auto flex-1 border-b-0 bg-muted/30",
   mark: "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
   markMovable:
-    "pointer-events-auto cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+    "pointer-events-auto z-10 cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
   ticks:
     "select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:border-foreground/30 *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
   scrollThumb:
@@ -48,7 +47,7 @@ const wear = {
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
   root: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50 overflow-hidden h-full rounded-none border-0",
   ruler:
-    "h-6 flex-1 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted cursor-pointer touch-none select-none data-disabled:pointer-events-none",
+    "h-5 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted cursor-pointer touch-none select-none data-disabled:pointer-events-none",
   track:
     "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b",
   trackSized: "relative min-w-full w-max border-foreground/20 border-b",
@@ -162,11 +161,7 @@ export function mountArrangementVue(
           parameter.label.startsWith("Mute") ? "M" : "S"
         );
 
-      const headRow = (
-        label: string,
-        lane: ReturnType<typeof h>,
-        trailing?: ReturnType<typeof h>
-      ) =>
+      const headRow = (label: string, lanes: ReturnType<typeof h>[]) =>
         h(
           "div",
           {
@@ -178,41 +173,13 @@ export function mountArrangementVue(
               "div",
               {
                 class:
-                  "sticky left-0 z-20 flex h-6 shrink-0 items-center border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums",
+                  "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums",
                 style: { width: `${HEADER_WIDTH}px` },
               },
-              [
-                h("span", { "aria-hidden": "true", class: "me-auto" }, label),
-                trailing,
-              ]
+              [h("span", { "aria-hidden": "true" }, label)]
             ),
-            h("div", { class: "flex min-w-0 flex-1 flex-col" }, [lane]),
+            h("div", { class: "flex min-w-0 flex-1 flex-col" }, lanes),
           ]
-        );
-
-      const markerButtons = () =>
-        h(
-          "span",
-          { class: "flex", "data-agent-hidden": "" },
-          [
-            ["Previous marker", "\u2039", () => on.jump(false)],
-            ["Next marker", "\u203a", () => on.jump(true)],
-            ["Add a marker at the playhead", "+", () => on.addMarker()],
-          ].map(([label, glyph, click]) =>
-            h(
-              "button",
-              {
-                "aria-label": label as string,
-                class: cn(
-                  buttonVariants({ size: "icon-xs", variant: "ghost" })
-                ),
-                "data-slot": "button",
-                onClick: click as () => void,
-                type: "button",
-              },
-              glyph as string
-            )
-          )
         );
 
       const markFor = (marker: { at: number; id: string; name: string }) =>
@@ -409,58 +376,59 @@ export function mountArrangementVue(
                   },
                   {
                     default: () => [
-                      headRow(
-                        "Loop",
+                      headRow(gridLabel(state.grid), [
                         h(
-                          "div",
-                          { class: "relative h-6" },
-                          h(
-                            Timeline.Lane,
-                            { class: "h-6 border-b-0" },
-                            {
-                              default: () => [
-                                h(
-                                  Timeline.Region,
-                                  {
-                                    "aria-label": "Loop",
-                                    class: cn(
-                                      wear.region,
-                                      loop.on ? "" : "opacity-40"
-                                    ),
-                                    region: "loop",
-                                    value: [loop.start, loop.end],
-                                  },
-                                  {
-                                    default: () => [
-                                      h("span", {
-                                        "aria-hidden": "true",
-                                        class:
-                                          "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
-                                        "data-slot": "timeline-region-extent",
-                                      }),
-                                      h(Timeline.RegionHandle, {
-                                        "aria-label": "Loop start",
-                                        class: wear.regionHandle,
-                                        edge: "start",
-                                        region: "loop",
-                                      }),
-                                      h(Timeline.RegionHandle, {
-                                        "aria-label": "Loop end",
-                                        class: wear.regionHandle,
-                                        edge: "end",
-                                        region: "loop",
-                                      }),
-                                    ],
-                                  }
-                                ),
-                                h(Timeline.Playhead, { class: wear.playhead }),
-                              ],
-                            }
-                          )
-                        )
-                      ),
-                      headRow(
-                        gridLabel(state.grid),
+                          Timeline.Lane,
+                          {
+                            "aria-label": "Loop and markers",
+                            class:
+                              "h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs",
+                            onDblclick: (event: MouseEvent) =>
+                              on.onMarkerLaneDoubleClick(event, {
+                                length: ARRANGEMENT.length,
+                                step: axis.snapStep(sequence.spec.step),
+                              }),
+                          },
+                          {
+                            default: () => [
+                              h(
+                                Timeline.Region,
+                                {
+                                  "aria-label": "Loop",
+                                  class: cn(
+                                    wear.region,
+                                    loop.on ? "" : "opacity-40"
+                                  ),
+                                  region: "loop",
+                                  value: [loop.start, loop.end],
+                                },
+                                {
+                                  default: () => [
+                                    h("span", {
+                                      "aria-hidden": "true",
+                                      class:
+                                        "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
+                                      "data-slot": "timeline-region-extent",
+                                    }),
+                                    h(Timeline.RegionHandle, {
+                                      "aria-label": "Loop start",
+                                      class: wear.regionHandle,
+                                      edge: "start",
+                                      region: "loop",
+                                    }),
+                                    h(Timeline.RegionHandle, {
+                                      "aria-label": "Loop end",
+                                      class: wear.regionHandle,
+                                      edge: "end",
+                                      region: "loop",
+                                    }),
+                                  ],
+                                }
+                              ),
+                              ...markers.get().map(markFor),
+                            ],
+                          }
+                        ),
                         h(
                           Timeline.Ruler,
                           {
@@ -474,30 +442,8 @@ export function mountArrangementVue(
                               h(Timeline.Playhead, { class: wear.playhead }),
                             ],
                           }
-                        )
-                      ),
-                      headRow(
-                        "Time",
-                        h(
-                          Timeline.Lane,
-                          { class: "h-5 border-b-0" },
-                          {
-                            default: () => [
-                              h(Timeline.TimeTicks, { class: wear.ticks }),
-                              h(Timeline.Playhead, { class: wear.playhead }),
-                            ],
-                          }
-                        )
-                      ),
-                      headRow(
-                        "Markers",
-                        h(
-                          Timeline.Lane,
-                          { class: "h-6 border-b-0 text-foreground text-xs" },
-                          { default: () => markers.get().map(markFor) }
                         ),
-                        markerButtons()
-                      ),
+                      ]),
                       ...tracks.map((track) => {
                         const own = switches[track.id];
                         if (!own) {
@@ -572,6 +518,30 @@ export function mountArrangementVue(
                           }
                         );
                       }),
+                      h(
+                        "div",
+                        {
+                          class:
+                            "sticky bottom-0 z-20 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background",
+                        },
+                        [
+                          h("div", {
+                            class:
+                              "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background",
+                            style: { width: `${HEADER_WIDTH}px` },
+                          }),
+                          h(
+                            Timeline.Lane,
+                            { class: "h-5 flex-1 border-b-0" },
+                            {
+                              default: () => [
+                                h(Timeline.TimeTicks, { class: wear.ticks }),
+                                h(Timeline.Playhead, { class: wear.playhead }),
+                              ],
+                            }
+                          ),
+                        ]
+                      ),
                     ],
                   }
                 ),

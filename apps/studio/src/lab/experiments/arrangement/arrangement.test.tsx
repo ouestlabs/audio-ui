@@ -312,22 +312,19 @@ describe("Arrangement, its markers", () => {
     expect(names()).toStrictEqual(["Intro", "Verse", "Chorus"]);
   });
 
-  it("puts a marker at the playhead from its button, and jumps with the arrows", () => {
+  it("puts a marker where its band is double-clicked, and none on a marker", () => {
     bench();
+    const band = document.querySelector(
+      '[aria-label="Loop and markers"]'
+    ) as HTMLElement;
     act(() => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Add a marker at the playhead" })
-      );
+      fireEvent.doubleClick(band, { clientX: 0 });
     });
     expect(names()).toContain("Marker 4");
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Next marker" }));
+      fireEvent.doubleClick(mark("Verse") as HTMLElement);
     });
-    expect(
-      document
-        .querySelector('output[aria-label="Position"]')
-        ?.textContent?.startsWith("3.1")
-    ).toBe(true);
+    expect(names()).not.toContain("Marker 5");
   });
 });
 

@@ -1,6 +1,5 @@
 import "@/components/audio-ui/timeline/web";
 import { FADE_CURVE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
-import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
@@ -32,7 +31,7 @@ const wear = {
   lane: "h-auto flex-1 border-b-0 bg-muted/30",
   mark: "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
   markMovable:
-    "pointer-events-auto cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+    "pointer-events-auto z-10 cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
   ticks:
     "select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:border-foreground/30 *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
   scrollThumb:
@@ -48,7 +47,7 @@ const wear = {
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
   root: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50 overflow-hidden h-full rounded-none border-0",
   ruler:
-    "h-6 flex-1 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted cursor-pointer touch-none select-none data-disabled:pointer-events-none",
+    "h-5 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted cursor-pointer touch-none select-none data-disabled:pointer-events-none",
   track:
     "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b",
   trackSized: "relative min-w-full w-max border-foreground/20 border-b",
@@ -127,21 +126,21 @@ export function mountArrangementElements(
   }) as HTMLElement & Record<string, unknown>;
   const viewport = part("viewport", { class: wear.viewport });
 
-  /** A row of the head: its label and what acts on it, then its lane. */
-  const headRow = (title: HTMLElement, lane: Element, trailing?: Element) => {
+  /** A row of the head: its label, then its lanes. */
+  const headRow = (title: HTMLElement, lanes: Element[]) => {
     const cell = tag(
       "div",
       {
         class:
-          "sticky left-0 z-20 flex h-6 shrink-0 items-center border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums",
+          "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums",
         style: `width:${HEADER_WIDTH}px`,
       },
-      [title, ...(trailing ? [trailing] : [])]
+      [title]
     );
     return tag(
       "div",
       { class: "flex w-max min-w-full shrink-0 border-foreground/20 border-b" },
-      [cell, tag("div", { class: "flex min-w-0 flex-1 flex-col" }, [lane])]
+      [cell, tag("div", { class: "flex min-w-0 flex-1 flex-col" }, lanes)]
     );
   };
   const label = (text: string) =>
@@ -171,12 +170,6 @@ export function mountArrangementElements(
       region: "loop",
     })
   );
-  const loopLane = part("lane", { class: "h-6 border-b-0" }, [
-    region,
-    part("playhead", { class: wear.playhead }),
-  ]);
-  const loopRow = headRow(label("Loop"), loopLane);
-
   // The ruler row: its numbers follow the zoom
   const ruler = part("ruler", {
     "aria-label": "Position",
@@ -185,41 +178,24 @@ export function mountArrangementElements(
   ruler.getAriaValueText = transport.nameOf;
   ruler.append(part("bar-ticks", { class: wear.ticks }));
   const gridName = label("");
-  const rulerRow = headRow(gridName, ruler);
 
-  // The time row, at the transport's tempo
-  const timeLane = part("lane", { class: "h-5 border-b-0" }, [
-    part("time-ticks", { class: wear.ticks }),
-    part("playhead", { class: wear.playhead }),
-  ]);
-  const timeRow = headRow(label("Time"), timeLane);
-
-  // The markers row
-  const markerLane = part("lane", {
-    class: "h-6 border-b-0 text-foreground text-xs",
-  });
-  const steps = tag("span", { class: "flex", "data-agent-hidden": "" });
-  for (const [name, glyph, act] of [
-    ["Previous marker", "\u2039", () => on.jump(false)],
-    ["Next marker", "\u203a", () => on.jump(true)],
-    ["Add a marker at the playhead", "+", () => on.addMarker()],
-  ] as const) {
-    const button = tag(
-      "button",
-      {
-        "aria-label": name,
-        class: cn(buttonVariants({ size: "icon-xs", variant: "ghost" })),
-        "data-slot": "button",
-        type: "button",
-      },
-      [glyph]
-    );
-    button.addEventListener("click", act);
-    steps.append(button);
-  }
-  const markersRow = headRow(label("Markers"), markerLane, steps);
-
-  viewport.append(loopRow, rulerRow, timeRow, markersRow);
+  // The loop and the markers, in one band over the ruler: the loop last, as the markers are put in by their index
+  const markerLane = part(
+    "lane",
+    {
+      "aria-label": "Loop and markers",
+      class:
+        "h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs",
+    },
+    [region]
+  );
+  markerLane.addEventListener("dblclick", (event) =>
+    on.onMarkerLaneDoubleClick(event, {
+      length: ARRANGEMENT.length,
+      step: axis.snapStep(sequence.spec.step),
+    })
+  );
+  viewport.append(headRow(gridName, [markerLane, ruler]));
 
   // The track rows
   const rows = new Map<
@@ -311,6 +287,26 @@ export function mountArrangementElements(
     ]),
   ]);
 
+  // The time, under the tracks, at the transport's tempo
+  const timeRow = tag(
+    "div",
+    {
+      class:
+        "sticky bottom-0 z-20 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background",
+    },
+    [
+      tag("div", {
+        class:
+          "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background",
+        style: `width:${HEADER_WIDTH}px`,
+      }),
+      part("lane", { class: "h-5 flex-1 border-b-0" }, [
+        part("time-ticks", { class: wear.ticks }),
+        part("playhead", { class: wear.playhead }),
+      ]),
+    ]
+  );
+  viewport.append(timeRow);
   timeline.append(viewport, scrollRow);
   Object.assign(timeline, { source: positionSourceOf(transport) });
   frame.append(timeline);

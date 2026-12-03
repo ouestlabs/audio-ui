@@ -18,6 +18,42 @@ export interface MarkerKeyEvent {
   target: EventTarget | null;
 }
 
+/** What a double-click on the markers' band needs of its event: a React one has it as well as a DOM one. */
+export interface MarkerLaneEvent {
+  clientX: number;
+  currentTarget: EventTarget | null;
+  target: EventTarget | null;
+}
+
+/**
+ * A double-click on the markers' band, off a marker: one is put there, on the
+ * grid. `length` is the arrangement's, in beats, as wide as the band. Says
+ * whether it put one.
+ */
+export function markerOnLane(
+  markers: Markers,
+  transport: Transport,
+  event: MarkerLaneEvent,
+  { length, step }: { length: number; step: number }
+) {
+  const lane = event.currentTarget as Element | null;
+  const target = event.target as Element | null;
+  if (!lane || target?.closest('[data-slot="timeline-mark"]')) {
+    return false;
+  }
+  const rect = lane.getBoundingClientRect();
+  const beat = ((event.clientX - rect.left) / Math.max(rect.width, 1)) * length;
+  const at = Math.min(
+    length,
+    Math.max(0, step > 0 ? Math.round(beat / step) * step : beat)
+  );
+  return markers.add(
+    `Marker ${markers.get().length + 1}`,
+    transport.nameOf(at),
+    { reason: "add", source: "mouse" }
+  ).ok;
+}
+
 /**
  * A key on a marker: arrows move it, Delete takes it away, Enter or F2 starts
  * naming it. Says whether it took the key.
@@ -172,22 +208,11 @@ export function createArrangementHandlers(models: {
       layout.resize(track, height, { reason: "resize", source });
     },
     onResized: () => layout.end(),
-    /** Jump to the marker before or after the playhead. */
-    jump: (next: boolean) => {
-      const from = transport.beat();
-      const to = next ? markers.next(from) : markers.previous(from);
-      if (to) {
-        transport.seek(to.at, { reason: "marker", source: "mouse" });
-      }
-    },
-    /** Put a marker at the playhead. */
-    addMarker: () => {
-      markers.add(
-        `Marker ${markers.get().length + 1}`,
-        transport.nameOf(transport.beat()),
-        { reason: "add", source: "mouse" }
-      );
-    },
+    /** A double-click on the markers' band puts one there. */
+    onMarkerLaneDoubleClick: (
+      event: MarkerLaneEvent,
+      place: { length: number; step: number }
+    ) => markerOnLane(markers, transport, event, place),
     /** A marker nudged by the keyboard: a beat, or a bar with `bar`. */
     nudgeMarker: (
       marker: string,

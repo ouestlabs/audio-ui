@@ -28,7 +28,6 @@ import {
   TimelineTrackResizeHandle,
   TimelineViewport,
 } from "@/components/audio-ui/timeline/react/styled";
-import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -41,7 +40,7 @@ import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
-import { keyOnMarker } from "@/models/arrangement";
+import { keyOnMarker, markerOnLane } from "@/models/arrangement";
 import { nameField } from "@/models/arrangement/gestures";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createModelHistory } from "@/models/history";
@@ -79,26 +78,15 @@ const TRACK_HEIGHT_STEP = 8;
 const gridLabel = (beats: number) =>
   beats >= 4 ? `${beats / 4} bar` : `1/${Math.round(4 / beats)}`;
 
-/** A row of the head: its label under the track headers' column, with what acts on the row beside it, and its lane. */
-function HeadRow({
-  children,
-  label,
-  trailing,
-}: {
-  children: ReactNode;
-  label: string;
-  trailing?: ReactNode;
-}) {
+/** A row of the head: its label under the track headers' column, and its lanes. */
+function HeadRow({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div className="flex w-max min-w-full shrink-0 border-foreground/20 border-b">
       <div
-        className="sticky left-0 z-20 flex h-6 shrink-0 items-center border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+        className="sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
         style={{ width: HEADER_WIDTH }}
       >
-        <span aria-hidden="true" className="me-auto">
-          {label}
-        </span>
-        {trailing}
+        <span aria-hidden="true">{label}</span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
@@ -177,7 +165,7 @@ function MarkerMark({
   return (
     <TimelineMark
       aria-label={`Marker ${marker.name}, ${place}`}
-      className="pointer-events-auto cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="pointer-events-auto z-10 cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       mark={`marker-${marker.id}`}
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
@@ -188,63 +176,6 @@ function MarkerMark({
     >
       {naming ? <MarkerName name={marker.name} onDone={onDone} /> : marker.name}
     </TimelineMark>
-  );
-}
-
-/** Jump to the marker before or after the playhead, or put one at the playhead. */
-function MarkerSteps({
-  markers,
-  transport,
-}: {
-  markers: Markers;
-  transport: Transport;
-}) {
-  const jump = useCallback(
-    (next: boolean) => {
-      const from = transport.beat();
-      const to = next ? markers.next(from) : markers.previous(from);
-      if (to) {
-        transport.seek(to.at, { reason: "marker", source: "mouse" });
-      }
-    },
-    [markers, transport]
-  );
-  const onPrevious = useCallback(() => jump(false), [jump]);
-  const onNext = useCallback(() => jump(true), [jump]);
-  const onAdd = useCallback(() => {
-    markers.add(
-      `Marker ${markers.get().length + 1}`,
-      transport.nameOf(transport.beat()),
-      { reason: "add", source: "mouse" }
-    );
-  }, [markers, transport]);
-  return (
-    <span className="flex" data-agent-hidden>
-      <Button
-        aria-label="Previous marker"
-        onClick={onPrevious}
-        size="icon-xs"
-        variant="ghost"
-      >
-        ‹
-      </Button>
-      <Button
-        aria-label="Next marker"
-        onClick={onNext}
-        size="icon-xs"
-        variant="ghost"
-      >
-        ›
-      </Button>
-      <Button
-        aria-label="Add a marker at the playhead"
-        onClick={onAdd}
-        size="icon-xs"
-        variant="ghost"
-      >
-        +
-      </Button>
-    </span>
   );
 }
 
@@ -444,6 +375,14 @@ function Views({
     },
     [transport]
   );
+  const onMarkerLaneDoubleClick = useCallback(
+    (event: React.MouseEvent) =>
+      markerOnLane(markers, transport, event, {
+        length: ARRANGEMENT.length,
+        step: axis.snapStep(sequence.spec.step),
+      }),
+    [axis, markers, sequence, transport]
+  );
   return (
     <div className="h-full w-full" ref={zoom.frame}>
       <Timeline
@@ -459,8 +398,12 @@ function Views({
           onPointerDown={onLanePress}
           scrollbar="hidden"
         >
-          <HeadRow label="Loop">
-            <TimelineLane className="h-6 border-b-0">
+          <HeadRow label={gridLabel(grid)}>
+            <TimelineLane
+              aria-label="Loop and markers"
+              className="h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs"
+              onDoubleClick={onMarkerLaneDoubleClick}
+            >
               <TimelineRegion
                 aria-label="Loop"
                 className={loop.on ? undefined : "opacity-40"}
@@ -470,30 +413,6 @@ function Views({
                 <TimelineRegionHandle aria-label="Loop start" edge="start" />
                 <TimelineRegionHandle aria-label="Loop end" edge="end" />
               </TimelineRegion>
-              <TimelinePlayhead />
-            </TimelineLane>
-          </HeadRow>
-          <HeadRow label={gridLabel(grid)}>
-            <TimelineRuler
-              aria-label="Position"
-              className="h-6 flex-1 border-b-0"
-              getAriaValueText={transport.nameOf}
-            >
-              <TimelineTicks />
-              <TimelinePlayhead />
-            </TimelineRuler>
-          </HeadRow>
-          <HeadRow label="Time">
-            <TimelineLane className="h-5 border-b-0">
-              <TimelineTicks scale="time" />
-              <TimelinePlayhead />
-            </TimelineLane>
-          </HeadRow>
-          <HeadRow
-            label="Markers"
-            trailing={<MarkerSteps markers={markers} transport={transport} />}
-          >
-            <TimelineLane className="h-6 border-b-0 text-foreground text-xs">
               {named.map((marker) => (
                 <MarkerMark
                   key={marker.id}
@@ -503,6 +422,14 @@ function Views({
                 />
               ))}
             </TimelineLane>
+            <TimelineRuler
+              aria-label="Position"
+              className="h-5 border-b-0"
+              getAriaValueText={transport.nameOf}
+            >
+              <TimelineTicks />
+              <TimelinePlayhead />
+            </TimelineRuler>
           </HeadRow>
           {tracks.map((track) => {
             const own = switches[track.id];
@@ -519,6 +446,16 @@ function Views({
               />
             ) : null;
           })}
+          <div className="sticky bottom-0 z-20 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
+            <div
+              className="sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
+              style={{ width: HEADER_WIDTH }}
+            />
+            <TimelineLane className="h-5 flex-1 border-b-0">
+              <TimelineTicks scale="time" />
+              <TimelinePlayhead />
+            </TimelineLane>
+          </div>
         </TimelineViewport>
         <div className="flex shrink-0 items-stretch">
           <span
