@@ -361,8 +361,6 @@ export interface EnvelopeApi {
   addPoint: (at: { x: number; y: number }, event?: MouseEvent) => void;
   focusPoint: (index: number) => void;
   focusSegment: (index: number) => void;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (index: unknown) => string };
   /** Handles a key on a point: arrows move it, Delete or Backspace removes it. Returns whether the point took the key. */
   keyPoint: (index: number, event: KeyboardEvent) => boolean;
   /** Handles a key on a segment's handle: Up and Down bend it, Delete or Backspace straightens it. Returns whether it took the key. */
@@ -735,7 +733,6 @@ export const envelope: EnvelopePrimitive = definePrimitive({
         const last = Math.max(0, displayed(state()).length - 2);
         segmentsRoving.focus(String(clamp(index, 0, last)));
       },
-      internal: { keyOf: (index: unknown) => String(index) },
       keyPoint: (index: number, event: KeyboardEvent) => {
         const current = state();
         const point = displayed(current)[index];

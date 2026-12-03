@@ -1,8 +1,5 @@
-import {
-  ariaKeyshortcuts,
-  formatShortcut,
-  matchesShortcut,
-} from "@ui-sdk/core";
+import { formatShortcut, matchesShortcut } from "@ui-sdk/core";
+import { sayKeys } from "@/models/arrangement/gestures";
 import {
   CHECK_GLYPH,
   glyphOf,
@@ -153,16 +150,7 @@ export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
       grid[command](origin);
     }
   };
-  const said = root.getAttribute("aria-keyshortcuts");
-  root.setAttribute(
-    "aria-keyshortcuts",
-    [
-      said,
-      ...Object.values(gridShortcuts).map((each) => ariaKeyshortcuts(each)),
-    ]
-      .filter(Boolean)
-      .join(" ")
-  );
+  sayKeys(root, gridShortcuts);
   root.addEventListener("keydown", key, true);
   // The axis says the step too: a zoom changes it.
   const stop = axis.subscribe(show);

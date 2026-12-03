@@ -13,6 +13,7 @@ import {
   OFFSET_PROPERTY,
   UNIT_PROPERTY,
 } from "@/components/audio-ui/timeline/core/layout";
+import { sayKeys } from "@/models/arrangement/gestures";
 import type { Meter } from "@/models/meter";
 import type { Selected, Selection } from "@/models/selection";
 
@@ -50,9 +51,9 @@ const MARKER_KEYS = [
   "Home",
   "End",
 ];
-const MARKER_SHORTCUTS = MARKER_KEYS.flatMap((key) => [key, `Shift+${key}`])
-  .map((each) => ariaKeyshortcuts(each))
-  .join(" ");
+const MARKER_SHORTCUTS = ariaKeyshortcuts(
+  MARKER_KEYS.flatMap((key) => [key, `Shift+${key}`]).join(" ")
+);
 
 /** The grid line after `at`, or before it: a whole step from one line to the next. */
 export function gridLineFrom(at: number, direction: -1 | 1, step: number) {
@@ -361,18 +362,7 @@ export function bindSelection(
     }
   };
 
-  const said = root.getAttribute("aria-keyshortcuts");
-  root.setAttribute(
-    "aria-keyshortcuts",
-    [
-      said,
-      ...Object.values(selectionShortcuts).map((each) =>
-        ariaKeyshortcuts(each)
-      ),
-    ]
-      .filter(Boolean)
-      .join(" ")
-  );
+  sayKeys(root, selectionShortcuts);
   root.addEventListener("pointerdown", press, true);
   root.addEventListener("keydown", key, true);
   const stops = [

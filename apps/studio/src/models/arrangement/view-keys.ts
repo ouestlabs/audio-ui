@@ -1,4 +1,5 @@
-import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
+import { matchesShortcut } from "@ui-sdk/core";
+import { sayKeys } from "@/models/arrangement/gestures";
 import type { View } from "@/models/view";
 
 /** The keys of the window: Z shows the selection, X the window before. */
@@ -28,16 +29,7 @@ export function bindViewKeys(root: HTMLElement, view: View) {
     event.preventDefault();
     event.stopPropagation();
   };
-  const said = root.getAttribute("aria-keyshortcuts");
-  root.setAttribute(
-    "aria-keyshortcuts",
-    [
-      said,
-      ...Object.values(viewShortcuts).map((each) => ariaKeyshortcuts(each)),
-    ]
-      .filter(Boolean)
-      .join(" ")
-  );
+  sayKeys(root, viewShortcuts);
   root.addEventListener("keydown", keys, true);
   return () => root.removeEventListener("keydown", keys, true);
 }

@@ -33,16 +33,9 @@ const SAME_PLACE = 1e-6;
 const SIGNATURE_TEXT = /^\s*\d+\s*\/\s*\d+\s*$/;
 const ARROWS: Record<string, -1 | 1> = { ArrowLeft: -1, ArrowRight: 1 };
 
-const SHORTCUTS = [
-  "ArrowLeft",
-  "ArrowRight",
-  "Shift+ArrowLeft",
-  "Shift+ArrowRight",
-  "Delete",
-  "Enter",
-]
-  .map((each) => ariaKeyshortcuts(each))
-  .join(" ");
+const SHORTCUTS = ariaKeyshortcuts(
+  "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Delete Enter"
+);
 
 const same = (a: number, b: number) => Math.abs(a - b) < SAME_PLACE;
 

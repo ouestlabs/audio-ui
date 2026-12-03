@@ -1,12 +1,13 @@
-import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
+import { matchesShortcut } from "@ui-sdk/core";
+import { sayKeys } from "@/models/arrangement/gestures";
 import type { Markers } from "@/models/markers";
 import type { Transport } from "@/models/transport";
 
 /** The keys of the markers, the waveform's: one name for what answers them and what says them. */
 export const locatorShortcuts = {
-  mark: ["M"],
-  next: ["Alt+ArrowRight", "Ctrl+ArrowRight"],
-  previous: ["Alt+ArrowLeft", "Ctrl+ArrowLeft"],
+  mark: "M",
+  next: "Alt+ArrowRight Ctrl+ArrowRight",
+  previous: "Alt+ArrowLeft Ctrl+ArrowLeft",
 } as const;
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
@@ -34,8 +35,7 @@ export function bindLocators(
       return;
     }
     const origin = { source: "keyboard" as const };
-    const pressed = (shortcuts: readonly string[]) =>
-      shortcuts.some((shortcut) => matchesShortcut(event, shortcut));
+    const pressed = (shortcut: string) => matchesShortcut(event, shortcut);
     const on = markerOf(event);
     if (pressed(locatorShortcuts.next)) {
       markers.goNext(origin);
@@ -64,13 +64,7 @@ export function bindLocators(
       markers.goTo(on, { source: "mouse" });
     }
   };
-  root.setAttribute(
-    "aria-keyshortcuts",
-    Object.values(locatorShortcuts)
-      .flat()
-      .map((each) => ariaKeyshortcuts(each))
-      .join(" ")
-  );
+  sayKeys(root, locatorShortcuts);
   root.addEventListener("keydown", keys, true);
   root.addEventListener("click", press);
   return () => {

@@ -1,3 +1,5 @@
+import { ariaKeyshortcuts } from "@ui-sdk/core";
+
 /** The marker name field wears the registry's input, as small as a marker. */
 export const MARKER_NAME_CLASS =
   "h-full w-24 min-w-0 border-0 bg-background p-0 text-xs outline-none";
@@ -48,4 +50,17 @@ export function nameField(
   input.focus();
   input.select();
   return input;
+}
+
+/** Says the keys something answers over the arrangement, beside the ones already said, each once. */
+export function sayKeys(
+  root: HTMLElement,
+  shortcuts: Readonly<Record<string, string>>
+) {
+  const said = root.getAttribute("aria-keyshortcuts")?.split(" ") ?? [];
+  const keys = ariaKeyshortcuts(Object.values(shortcuts).join(" ")).split(" ");
+  root.setAttribute(
+    "aria-keyshortcuts",
+    [...new Set([...said, ...keys])].join(" ")
+  );
 }

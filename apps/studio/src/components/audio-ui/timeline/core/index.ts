@@ -337,7 +337,6 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   /** Ctrl or Cmd and the wheel, or a pinch, zooming under the pointer through ui-sdk's viewport. */
   cameraWheel: (event: WheelEvent) => boolean;
   controller: TimelineController;
-  internal: { keyOf: (value: unknown) => string };
   /** The lanes mounted: the first in the document is where value 0 is measured from. */
   lanes: Set<HTMLElement>;
   /** The latest snapshot, read when it is needed: a render's `state` keeps live keys as they were. */
@@ -827,7 +826,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
         shownBefore.push(shown);
         return true;
       },
-      internal: { keyOf: (value: unknown) => String(value) },
       lanes: new Set<HTMLElement>(),
       latest: () => context.store.get().frame,
       markFor: (state: TimelineState, props: MarkProps) => {

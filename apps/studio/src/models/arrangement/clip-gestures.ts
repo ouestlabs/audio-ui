@@ -1,10 +1,6 @@
-import {
-  ariaKeyshortcuts,
-  formatShortcut,
-  matchesShortcut,
-} from "@ui-sdk/core";
+import { formatShortcut, matchesShortcut } from "@ui-sdk/core";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
-import { nameField } from "@/models/arrangement/gestures";
+import { nameField, sayKeys } from "@/models/arrangement/gestures";
 import {
   CHECK_GLYPH,
   glyphOf,
@@ -43,7 +39,7 @@ export const clipShortcuts: Record<Command, string> = {
   consolidate: "Mod+J",
   duplicate: "Mod+D",
   fade: "Mod+Alt+F",
-  remove: "Delete",
+  remove: "Delete Backspace",
   rename: "F2",
   reverse: "R",
   split: "Mod+E",
@@ -317,10 +313,8 @@ export function bindClips(
     if (!target || target.closest(TYPED)) {
       return;
     }
-    const command = (Object.keys(clipShortcuts) as Command[]).find(
-      (name) =>
-        matchesShortcut(event, clipShortcuts[name]) ||
-        (name === "remove" && matchesShortcut(event, "Backspace"))
+    const command = (Object.keys(clipShortcuts) as Command[]).find((name) =>
+      matchesShortcut(event, clipShortcuts[name])
     );
     // A locator, a change of the meter and a fade have their own Delete and their own names.
     if (
@@ -396,16 +390,7 @@ export function bindClips(
     }
   };
 
-  const said = root.getAttribute("aria-keyshortcuts");
-  root.setAttribute(
-    "aria-keyshortcuts",
-    [
-      said,
-      ...Object.values(clipShortcuts).map((each) => ariaKeyshortcuts(each)),
-    ]
-      .filter(Boolean)
-      .join(" ")
-  );
+  sayKeys(root, clipShortcuts);
   root.addEventListener("keydown", key, true);
   root.addEventListener("contextmenu", open, true);
   root.addEventListener("pointerdown", pressed, true);

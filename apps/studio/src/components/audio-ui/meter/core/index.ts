@@ -293,8 +293,6 @@ const channelAttrs = (channel: ChannelPublicState) => ({
 export interface MeterApi {
   /** The nodes of each channel a live source is painted onto. */
   channels: Map<number, ChannelNodes>;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (index: unknown) => string };
 }
 
 /** The props every part takes. */
@@ -382,7 +380,6 @@ const noop = () => undefined;
 export const meter: MeterPrimitive = definePrimitive({
   api: () => ({
     channels: new Map<number, ChannelNodes>(),
-    internal: { keyOf: (index: unknown) => String(index) },
   }),
   name: "meter",
   options: {

@@ -415,8 +415,6 @@ export interface PlotApi {
     state: PlotState,
     props: HandleProps | HandleInputProps
   ) => PlotHandleSnapshot;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (handle: unknown) => string };
   /** Handles a key on a handle's input: arrows move a hundredth of the axis, Shift or Page Up/Down a tenth, Delete or Backspace reset. Returns whether it took the key. */
   keyDown: (name: string, event: KeyboardEvent) => boolean;
   /** The plot's box in the viewport; `fresh` reads it again, for the start of a gesture. */
@@ -930,7 +928,6 @@ export const plot: PlotPrimitive = definePrimitive({
           value,
         };
       },
-      internal: { keyOf: (handle: unknown) => String(handle) },
       keyDown: (name: string, event: KeyboardEvent) => {
         const record = byName(name);
         if (disabledOf(record)) {

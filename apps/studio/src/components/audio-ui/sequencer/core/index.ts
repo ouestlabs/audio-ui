@@ -258,8 +258,6 @@ export interface SequencerApi {
   copy: (event: ClipboardEvent) => void;
   /** The keyboard's way through the cells. A cell joins it as it binds. */
   grid: GridFocus;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (cell: unknown) => string };
   /** Moves the focus and the tab stop from `from` for an arrow, Home, End or Page key: the cell it went to, or null when the key is not the grid's. */
   moveFocusFrom: (
     from: CellAddress,
@@ -697,7 +695,6 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       },
       range,
       cells,
-      internal: { keyOf: (cell: unknown) => String(cell) },
       grid,
       moveFocusFrom: (from: CellAddress, event: KeyboardEvent) => {
         set({ tabStop: from });

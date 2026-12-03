@@ -223,37 +223,31 @@ import {
 
 /** An editor's keys, one name for what answers them, what says them and what lists them. `mod` is Command on Apple platforms and Control elsewhere. */
 export const waveformShortcuts = {
-  addNext: ["mod+D"],
-  clear: ["Escape"],
-  silence: ["I"],
-  nextCue: ["Alt+ArrowRight", "Ctrl+ArrowRight"],
-  nextSound: ["Alt+ArrowDown", "Ctrl+ArrowDown"],
-  previousCue: ["Alt+ArrowLeft", "Ctrl+ArrowLeft"],
-  previousSound: ["Alt+ArrowUp", "Ctrl+ArrowUp"],
-  copy: ["mod+C"],
-  cue: ["C"],
-  crop: ["K"],
-  cut: ["mod+X"],
-  mark: ["M"],
-  paste: ["mod+V"],
-  remove: ["Delete", "Backspace"],
-  selectAll: ["mod+A"],
+  addNext: "mod+D",
+  clear: "Escape",
+  silence: "I",
+  nextCue: "Alt+ArrowRight Ctrl+ArrowRight",
+  nextSound: "Alt+ArrowDown Ctrl+ArrowDown",
+  previousCue: "Alt+ArrowLeft Ctrl+ArrowLeft",
+  previousSound: "Alt+ArrowUp Ctrl+ArrowUp",
+  copy: "mod+C",
+  cue: "C",
+  crop: "K",
+  cut: "mod+X",
+  mark: "M",
+  paste: "mod+V",
+  remove: "Delete Backspace",
+  selectAll: "mod+A",
 } as const;
 
 /** The shortcuts that edit the sound: there with `editable`. */
 const EDITING = ["crop", "cue", "cut", "paste", "remove", "silence"] as const;
 
 /** Whether a key press is one of `keys`, Shift held or not when `extending`. */
-const keyed = (
-  event: KeyboardEvent,
-  keys: readonly string[],
-  extending = false
-) =>
-  keys.some(
-    (shortcut) =>
-      matchesShortcut(event, shortcut) ||
-      (extending && matchesShortcut(event, `Shift+${shortcut}`))
-  );
+const keyed = (event: KeyboardEvent, keys: string, extending = false) =>
+  matchesShortcut(event, keys) ||
+  (extending &&
+    matchesShortcut(event, `Shift+${keys.replaceAll(" ", " Shift+")}`));
 
 /** Whether the platform's own modifier is held, `mod` in a shortcut: Command on Apple platforms, Control elsewhere. */
 const modHeld = (event: { ctrlKey: boolean; metaKey: boolean }) =>
@@ -1039,8 +1033,6 @@ export interface WaveformApi {
   insertAudio: (source: string, time?: number) => boolean;
   /** Puts silence in at the caret, what is after it coming later. */
   insertSilence: (length: number) => boolean;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (value: unknown) => string };
   /** Handles a key on the seekable surface's input. Returns whether the seek took the key. */
   keyDown: (event: KeyboardEvent) => boolean;
   /** The pointer left the surface: the hover goes. */
@@ -7169,7 +7161,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
         watch(element);
         look();
       },
-      internal: { keyOf: (value: unknown) => String(value) },
       keyDown: (event: KeyboardEvent) => {
         if (inert()) {
           return false;
@@ -9196,16 +9187,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
           api.describe.current = props.getAriaValueText ?? describeAsPercent;
           return {
             "aria-keyshortcuts": state.selectable
-              ? Object.entries(waveformShortcuts)
-                  .filter(
-                    ([name]) =>
-                      (state.editable ||
-                        !EDITING.some((edit) => edit === name)) &&
-                      (state.markers !== null || name !== "mark")
-                  )
-                  .flatMap(([, keys]) => keys)
-                  .map((shortcut) => ariaKeyshortcuts(shortcut))
-                  .join(" ")
+              ? ariaKeyshortcuts(
+                  Object.entries(waveformShortcuts)
+                    .filter(
+                      ([name]) =>
+                        (state.editable ||
+                          !EDITING.some((edit) => edit === name)) &&
+                        (state.markers !== null || name !== "mark")
+                    )
+                    .map(([, keys]) => keys)
+                    .join(" ")
+                )
               : undefined,
             "aria-valuetext": api.describe.current(
               viewOf(state).value,

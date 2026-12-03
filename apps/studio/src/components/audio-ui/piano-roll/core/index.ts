@@ -310,7 +310,6 @@ export interface PianoRollApi {
   frozen: { ids: NoteId[] | null };
   /** The grid element, once it binds. */
   grid: { el: HTMLElement | null };
-  internal: { keyOf: (value: unknown) => string };
   /** The note elements, by id. */
   noteEls: Map<string, HTMLElement>;
   /** Resizes the velocity lanes: their handles drag and step them, within their bounds. */
@@ -588,7 +587,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     return {
       controller,
       grid,
-      internal: { keyOf: (value: unknown) => String(value) },
       frozen: { ids: null as NoteId[] | null },
       resize,
       noteEls,

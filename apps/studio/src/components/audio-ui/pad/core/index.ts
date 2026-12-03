@@ -167,8 +167,6 @@ export interface PadApi {
   focus: (value: string) => void;
   /** Moves the tab stop to `value`, leaving focus where it is. */
   focusPad: (value: string) => void;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (value: unknown) => string };
   /** Releases a pad struck from the keyboard. */
   keyOff: (value: string, event: FocusEvent | KeyboardEvent) => void;
   /** Strikes a pad from the keyboard: it sounds until the key is released or the pad loses focus. */
@@ -354,7 +352,6 @@ export const pad: PadPrimitive = definePrimitive({
         items.get(value)?.el.focus({ preventScroll: true });
       },
       focusPad: (value: string) => set({ focused: value }),
-      internal: { keyOf: (value: unknown) => String(value) },
       keyOff: (value: string, event: FocusEvent | KeyboardEvent) => {
         if (!heldByKeyboard.get(value)) {
           return;

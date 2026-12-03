@@ -270,8 +270,6 @@ export interface PianoApi {
   focus: (pitch: number) => void;
   /** Moves the tab stop to `pitch`, leaving focus where it is. */
   focusKey: (pitch: number) => void;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (pitch: unknown) => string };
   /** Releases a key played from the keyboard. */
   keyOff: (pitch: number, event: FocusEvent | KeyboardEvent) => void;
   /** Plays a key from the keyboard: it sounds until the key is released or loses focus. */
@@ -447,7 +445,6 @@ export const piano: PianoPrimitive = definePrimitive({
         keys.get(pitch)?.focus({ preventScroll: true });
       },
       focusKey: (pitch: number) => set({ focused: pitch }),
-      internal: { keyOf: (pitch: unknown) => String(pitch) },
       keyOff: (pitch: number, event: FocusEvent | KeyboardEvent) => {
         if (!heldByKeyboard.get(pitch)) {
           return;
