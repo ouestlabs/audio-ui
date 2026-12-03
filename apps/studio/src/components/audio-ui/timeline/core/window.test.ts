@@ -154,6 +154,59 @@ describe("the window shown", () => {
     }
   });
 
+  it("shows the clips selected with Z, and the window before with X", () => {
+    const { lay, view } = make();
+    try {
+      lay(0, 100);
+      const clip = (start: number, selected: boolean) => ({
+        selected,
+        value: { fadeIn: 0, fadeOut: 0, length: 2, offset: 0, start },
+      });
+      view.api.clipProps.set("a", { clip: "a", ...clip(4, true) });
+      view.api.clipProps.set("b", { clip: "b", ...clip(1, false) });
+      view.api.clipProps.set("c", { clip: "c", ...clip(8, true) });
+      expect(view.api.zoomToSelection()).toBe(true);
+      // From the first selected clip's start to the last one's end.
+      expect(view.api.anchor.current?.value).toBe(4);
+      lay(400, 150);
+      expect(view.api.zoomBack()).toBe(true);
+      expect(view.api.zoomBack()).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("does nothing with Z when no clip is selected", () => {
+    const { view } = make();
+    try {
+      expect(view.api.zoomToSelection()).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("turns the page when the position leaves the window, and plays on out of it once a person scrolled away", () => {
+    const { lay, scrolls, view } = make();
+    try {
+      lay(0, 100);
+      view.api.setPosition(7.5);
+      view.api.setPosition(8.5);
+      // Played past the end: the window starts at the position, held inside the song.
+      expect(scrolls.at(-1)).toBe(800);
+      lay(0, 100);
+      const count = scrolls.length;
+      view.api.setPosition(8.5);
+      view.api.setPosition(8.75);
+      expect(scrolls.length).toBe(count);
+      view.api.setPosition(2);
+      view.api.setPosition(12);
+      // A jump out of it brings the window there.
+      expect(scrolls.at(-1)).toBe(800);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("is read and set by an agent", async () => {
     const { view, zooms } = make();
     try {

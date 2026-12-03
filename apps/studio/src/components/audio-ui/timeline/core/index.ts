@@ -33,6 +33,7 @@ import type {
   TimelineSignatureChange,
   TimelineTempoChange,
 } from "./meter";
+import { pageTurn, selectionSpan, wheelScroll } from "./navigation";
 import {
   createTimelineController,
   type TimelineController,
@@ -347,6 +348,8 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   scrollerTo: { current: ((left: number) => void) | null };
   /** Scrolls the window, keeping its length, so it starts at `start`. */
   scrollTo: (start: number) => boolean;
+  /** Wheel, Shift and wheel: through time, through the tracks. Returns whether it scrolled. */
+  scrollWheel: (event: WheelEvent) => boolean;
   /** What a selection reports to the app, for a gesture that makes one. */
   selecting: () => TimelineSelectionHandlers;
   /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
@@ -368,6 +371,8 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   viewportEl: { current: HTMLElement | null };
   /** px per unit, or null while fitted: read when needed, or followed. */
   zoom: { get: () => number | null; subscribe: (l: () => void) => () => void };
+  /** Shows the window shown before the last `zoomToSelection`. */
+  zoomBack: () => boolean;
   /** Shows half as much, around the middle of the window. */
   zoomIn: () => boolean;
   /** Shows twice as much, around the middle of the window. */
@@ -377,6 +382,8 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
     details: Parameters<TimelineController["zoomTo"]>[1],
     anchor?: ZoomAnchor
   ) => boolean;
+  /** Shows the clips selected, keeping the window shown for `zoomBack`. */
+  zoomToSelection: () => boolean;
 }
 
 type Slot<Props, Public = TimelinePublicState> = SlotDefinition<
@@ -506,6 +513,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
       "zoomIn",
       "zoomOut",
       "scrollTo",
+      "zoomToSelection",
+      "zoomBack",
     ],
   },
   live: ["frame", "range", "camera"],
@@ -675,6 +684,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
       result.scrollerTo.current?.(start * metrics.zoom);
       return true;
     };
+    // The windows `zoomToSelection` left, for `zoomBack`.
+    const shownBefore: TimelineWindow[] = [];
     const stretchOf = (range: unknown): TimelineWindow => {
       if (
         !Array.isArray(range) ||
@@ -777,8 +788,42 @@ export const timeline: TimelinePrimitive = definePrimitive({
         controller.typeAt(value, event ?? new Event("change")),
       setRange: (range: TimelineWindow) => showWindow(stretchOf(range)),
       showAll: () => showWindow([0, context.store.get().duration]),
+      scrollWheel: (event: WheelEvent) => {
+        const el = result.viewportEl.current;
+        const asked = wheelScroll(event);
+        if (!(el && asked) || context.store.get().view.disabled) {
+          return false;
+        }
+        el.scrollLeft += asked.x;
+        el.scrollTop += asked.y;
+        return true;
+      },
+      zoomBack: () => {
+        const back = shownBefore.pop();
+        return back ? showWindow(back) : false;
+      },
       zoomIn: () => zoomBy(0.5),
       zoomOut: () => zoomBy(2),
+      zoomToSelection: () => {
+        const state = context.store.get();
+        const span = selectionSpan(
+          [...result.clipProps.values()].map((props) => {
+            const { selected, value } = result
+              .clipFor(state, props)
+              .getSnapshot();
+            return { length: value.length, selected, start: value.start };
+          })
+        );
+        if (!span) {
+          return false;
+        }
+        const shown = state.range;
+        if (!showWindow(span)) {
+          return false;
+        }
+        shownBefore.push(shown);
+        return true;
+      },
       internal: { keyOf: (value: unknown) => String(value) },
       lanes: new Set<HTMLElement>(),
       latest: () => context.store.get().frame,
@@ -939,6 +984,22 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }
         context.store.set({ range: next });
         dispatch(context, "onRangeChange", next, { reason: "scroll" });
+      })
+    );
+    // A position that leaves the window turns the page: played past its end, or sent out of it. Not while a person scrubs.
+    let heldAt = result.position.get();
+    context.onDestroy(
+      result.position.subscribe(() => {
+        const now = result.position.get();
+        const before = heldAt;
+        heldAt = now;
+        if (context.store.get().view.scrubbing) {
+          return;
+        }
+        const start = pageTurn(before, now, context.store.get().range);
+        if (start !== null) {
+          result.scrollTo(start);
+        }
       })
     );
     return result;
@@ -1521,7 +1582,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
           // Attached natively: a passive listener could not stop the page from scrolling while it zooms.
           const handleWheel = (event: WheelEvent) => {
-            api.cameraWheel(event);
+            if (!api.cameraWheel(event) && api.scrollWheel(event)) {
+              event.preventDefault();
+            }
           };
           const handleKey = (event: KeyboardEvent) => {
             const target = event.target as HTMLInputElement | null;
@@ -1532,6 +1595,16 @@ export const timeline: TimelinePrimitive = definePrimitive({
               return;
             }
             if (api.cameraKey(event)) {
+              event.preventDefault();
+              return;
+            }
+            const plain = !(event.altKey || event.ctrlKey || event.metaKey);
+            const key = event.key.toLowerCase();
+            if (
+              plain &&
+              ((key === "z" && api.zoomToSelection()) ||
+                (key === "x" && api.zoomBack()))
+            ) {
               event.preventDefault();
             }
           };
