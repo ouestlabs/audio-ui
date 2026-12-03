@@ -45,13 +45,6 @@ const parts = quietInputs(
     "clip-trim-start-input": "input",
     lane: "div",
     mark: "div",
-    navigator: "div",
-    "navigator-end": "div",
-    "navigator-end-input": "input",
-    "navigator-start": "div",
-    "navigator-start-input": "input",
-    "navigator-window": "div",
-    "navigator-window-input": "input",
     region: "div",
     "region-end": "div",
     "region-end-input": "input",
@@ -60,6 +53,9 @@ const parts = quietInputs(
     "region-start-input": "input",
     playhead: "div",
     root: "div",
+    "scroll-input": "input",
+    "scroll-thumb": "div",
+    scrollbar: "div",
     ruler: "div",
     "ruler-input": "input",
     track: "div",
@@ -331,71 +327,32 @@ function ClipFade({ clip, edge, ...props }: ClipFadeProps) {
   );
 }
 
-type WindowProps = Omit<
-  ComponentProps<typeof parts.NavigatorWindow>,
-  "children"
-> &
+type ScrollbarProps = Omit<ComponentProps<typeof parts.Scrollbar>, "children"> &
   Naming & {
     children?: ReactNode;
+    /** Returns how the window's start is announced. */
     getAriaValueText?: (value: number, duration: number) => string;
   };
 
-/** The stretch the viewport shows, inside the navigator: dragging it scrolls. Its native input moves it from the keyboard. */
-function NavigatorWindow({
+/** Where the window is in the whole timeline: a drag, a press off its thumb or its native input's keys scroll it. */
+function Scrollbar({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   children,
   getAriaValueText,
   ...props
-}: WindowProps) {
+}: ScrollbarProps) {
   return (
-    <parts.NavigatorWindow {...props}>
+    <parts.Scrollbar {...props}>
       {children}
-      <parts.NavigatorWindowInput
+      <parts.ScrollInput
         aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         getAriaValueText={getAriaValueText}
       />
-    </parts.NavigatorWindow>
-  );
-}
-
-type NavigatorHandleProps = Omit<
-  ComponentProps<typeof parts.NavigatorStart>,
-  "children"
-> &
-  Naming & {
-    children?: ReactNode;
-    /** The edge of the window this handle moves: dragging it zooms. */
-    edge: "end" | "start";
-    getAriaValueText?: (value: number, duration: number) => string;
-  };
-
-/** An edge of the navigator's window: dragging it zooms, holding the other edge still. */
-function NavigatorHandle({
-  "aria-describedby": describedBy,
-  "aria-label": label,
-  "aria-labelledby": labelledBy,
-  children,
-  edge,
-  getAriaValueText,
-  ...props
-}: NavigatorHandleProps) {
-  const Handle = edge === "start" ? parts.NavigatorStart : parts.NavigatorEnd;
-  const Input =
-    edge === "start" ? parts.NavigatorStartInput : parts.NavigatorEndInput;
-  return (
-    <Handle {...props}>
-      {children}
-      <Input
-        aria-describedby={describedBy}
-        aria-label={label}
-        aria-labelledby={labelledBy}
-        getAriaValueText={getAriaValueText}
-      />
-    </Handle>
+    </parts.Scrollbar>
   );
 }
 
@@ -484,14 +441,13 @@ export const Timeline = {
   ClipHeader: parts.ClipHeader,
   Lane: parts.Lane,
   Mark,
-  Navigator: parts.Navigator,
-  NavigatorHandle,
-  NavigatorWindow,
   Playhead: parts.Playhead,
   Region,
   RegionHandle,
   Root: parts.Root,
   Ruler,
+  ScrollThumb: parts.ScrollThumb,
+  Scrollbar,
   Track: parts.Track,
   TrackHeader: parts.TrackHeader,
   TrackResizeHandle,

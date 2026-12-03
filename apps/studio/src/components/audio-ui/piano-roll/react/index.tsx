@@ -289,7 +289,7 @@ function PianoRoll({ className, style, ...props }: PianoRollProps) {
   );
 }
 
-/** Scrolls the roll both ways, without scrollbars: put a `TimelineNavigator` above it to scroll and zoom across. */
+/** Scrolls the roll both ways, without scrollbars: put a `TimelineScrollbar` above it to scroll and zoom across. */
 function PianoRollViewport({
   children,
   className,

@@ -335,7 +335,7 @@ const TITLE_PADDING = 8;
 type TimelineViewportProps = ComponentProps<
   typeof TimelinePrimitive.Viewport
 > & {
-  /** `hidden` drops the native scrollbar, for a `TimelineNavigator` to scroll with instead. */
+  /** `hidden` drops the native scrollbar, for a `TimelineScrollbar` to scroll with instead. */
   scrollbar?: "hidden" | "native";
 };
 
@@ -927,40 +927,26 @@ function TimelineClipFadeCurve({
   );
 }
 
-/** The whole timeline as one bar: drag the window to scroll, an edge to zoom, double-click to show everything. */
-function TimelineNavigator({
+/** Where the window is in the whole timeline, the waveform's: drag the thumb, press off it to bring the window there; its thumb is hidden while everything is shown. */
+function TimelineScrollbar({
   className,
-  getAriaValueText,
   ...props
-}: ComponentProps<typeof TimelinePrimitive.Navigator> & {
-  /** Announces the visible range, e.g. `"0:10 to 0:40"`. */
-  getAriaValueText?: ComponentProps<
-    typeof TimelinePrimitive.NavigatorWindow
-  >["getAriaValueText"];
-}) {
+}: ComponentProps<typeof TimelinePrimitive.Scrollbar>) {
   return (
-    <TimelinePrimitive.Navigator
-      className={cn("h-5 bg-muted/60 shrink-0 select-none", className)}
-      data-slot="timeline-navigator"
-      minWindowWidth={48}
+    <TimelinePrimitive.Scrollbar
+      aria-label="Scroll"
+      className={cn(
+        "h-2 w-full shrink-0 cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        className
+      )}
+      data-slot="timeline-scrollbar"
       {...props}
     >
-      <TimelinePrimitive.NavigatorWindow
-        aria-label="Visible range"
-        className="bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 inset-y-0 cursor-grab active:cursor-grabbing"
-        getAriaValueText={getAriaValueText}
+      <TimelinePrimitive.ScrollThumb
+        className="inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible"
+        data-slot="timeline-scroll-thumb"
       />
-      <TimelinePrimitive.NavigatorHandle
-        aria-label="Start of the visible range"
-        className="bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none inset-y-0 w-0.5 cursor-ew-resize after:absolute after:-inset-x-1.5 after:inset-y-0"
-        edge="start"
-      />
-      <TimelinePrimitive.NavigatorHandle
-        aria-label="End of the visible range"
-        className="bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none inset-y-0 w-0.5 cursor-ew-resize data-[edge=end]:-translate-x-full after:absolute after:-inset-x-1.5 after:inset-y-0"
-        edge="end"
-      />
-    </TimelinePrimitive.Navigator>
+    </TimelinePrimitive.Scrollbar>
   );
 }
 
@@ -974,11 +960,11 @@ export {
   TimelineClipHeader,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
   TimelineRegion,
   TimelineRegionHandle,
   TimelineRuler,
+  TimelineScrollbar,
   TimelineTrack,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,

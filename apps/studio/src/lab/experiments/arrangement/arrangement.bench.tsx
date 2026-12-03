@@ -17,11 +17,11 @@ import {
   TimelineClipHeader,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
   TimelineRegion,
   TimelineRegionHandle,
   TimelineRuler,
+  TimelineScrollbar,
   TimelineTrack,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,
@@ -519,14 +519,10 @@ function Views({
         <div className="flex shrink-0 items-stretch">
           <span
             aria-hidden="true"
-            className="flex shrink-0 items-center border-foreground/20 border-e ps-3 text-muted-foreground text-xs"
+            className="shrink-0 border-y border-e bg-muted"
             style={{ width: HEADER_WIDTH }}
-          >
-            Zoom
-          </span>
-          <div className="min-w-0 flex-1">
-            <TimelineNavigator />
-          </div>
+          />
+          <TimelineScrollbar className="min-w-0 flex-1" />
         </div>
       </Timeline>
     </div>

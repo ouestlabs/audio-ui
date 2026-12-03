@@ -28,12 +28,6 @@ import {
   unitLength,
 } from "./layout";
 import {
-  createNavigatorApi,
-  type NavigatorApi,
-  type NavigatorSlots,
-  navigatorSlots,
-} from "./navigator";
-import {
   createTimelineController,
   type TimelineController,
   type TimelineSelectionHandlers,
@@ -53,6 +47,12 @@ import {
   regionSlots,
 } from "./regions";
 import { anchoredScroll, valueAtOffset, type ZoomAnchor } from "./scale";
+import {
+  createScrollbarApi,
+  type ScrollbarApi,
+  type ScrollbarSlots,
+  scrollbarSlots,
+} from "./scrollbar";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
 import {
@@ -108,12 +108,6 @@ export type {
 export { fadePaths } from "./clips";
 export type { Grid } from "./grid";
 export type {
-  NavigatorApi,
-  NavigatorEdgeState,
-  NavigatorProps,
-  NavigatorSlots,
-} from "./navigator";
-export type {
   RangeValue,
   RegionApi,
   RegionChangeDetails,
@@ -124,6 +118,7 @@ export type {
   RegionRef,
   RegionSlots,
 } from "./regions";
+export type { ScrollbarApi, ScrollbarSlots } from "./scrollbar";
 
 const noop = () => undefined;
 
@@ -287,7 +282,7 @@ export interface MarkPublicState extends TimelinePublicState {
 }
 
 /** What a timeline's `api` gives an adapter. */
-export interface TimelineApi extends ClipApi, NavigatorApi, RegionApi {
+export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   /** Where the next zoom should hold still; the viewport applies it once laid out. */
   anchor: { current: ZoomAnchor | null };
   controller: TimelineController;
@@ -346,7 +341,7 @@ type Slot<Props, Public = TimelinePublicState> = SlotDefinition<
 
 /** The timeline's slots, by name, with the props and the public state of each. */
 export type TimelineSlots = ClipSlots &
-  NavigatorSlots &
+  ScrollbarSlots &
   RegionSlots & {
     lane: Slot<PartProps & { seekable?: boolean; selects?: boolean }>;
     mark: Slot<MarkProps, MarkPublicState>;
@@ -644,10 +639,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
     const result: TimelineApi = {
       ...createClipApi(context, () => adjustOptions(options()), bump),
       ...createRegionApi(context, () => adjustOptions(options()), bump),
-      ...createNavigatorApi(
-        () => result,
-        () => adjustOptions(options()).maxZoom
-      ),
+      ...createScrollbarApi({
+        disabled: () => context.store.get().view.disabled,
+        duration: () => context.store.get().duration,
+        range: () => context.store.get().range,
+        scrollTo: (start) => result.scrollTo(start),
+      }),
       anchor,
       controller,
       selecting,
@@ -870,7 +867,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
     return {
       ...clipSlots(slot),
-      ...navigatorSlots(slot),
+      ...scrollbarSlots(slot),
       ...regionSlots(slot),
       lane: slot<
         { seekable?: boolean; selects?: boolean },

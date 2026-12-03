@@ -33,11 +33,10 @@ const wear = {
   mark: "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
   markMovable:
     "pointer-events-auto cursor-ew-resize outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-  navigator: "h-5 bg-muted/60 shrink-0 select-none",
-  navigatorHandle:
-    "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none inset-y-0 w-0.5 cursor-ew-resize after:absolute after:-inset-x-1.5 after:inset-y-0",
-  navigatorWindow:
-    "bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 inset-y-0 cursor-grab active:cursor-grabbing",
+  scrollThumb:
+    "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
+  scrollbar:
+    "h-2 w-full min-w-0 flex-1 shrink-0 cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   playhead: "bg-primary pointer-events-none inset-y-0 w-px",
   region:
     "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
@@ -570,44 +569,19 @@ export function mountArrangementVue(
                     ],
                   }
                 ),
-                h("div", { class: "flex items-stretch" }, [
+                h("div", { class: "flex shrink-0 items-stretch" }, [
+                  h("span", {
+                    "aria-hidden": "true",
+                    class: "shrink-0 border-y border-e bg-muted",
+                    style: { width: `${HEADER_WIDTH}px` },
+                  }),
                   h(
-                    "span",
+                    Timeline.Scrollbar,
+                    { "aria-label": "Scroll", class: wear.scrollbar },
                     {
-                      class:
-                        "flex shrink-0 items-center border-foreground/20 border-e ps-3 text-muted-foreground text-xs",
-                      style: { width: `${HEADER_WIDTH}px` },
-                    },
-                    "Zoom"
-                  ),
-                  h(
-                    "div",
-                    { class: "min-w-0 flex-1" },
-                    h(
-                      Timeline.Navigator,
-                      { class: wear.navigator, minWindowWidth: 48 },
-                      {
-                        default: () => [
-                          h(Timeline.NavigatorWindow, {
-                            "aria-label": "Visible range",
-                            class: wear.navigatorWindow,
-                          }),
-                          h(Timeline.NavigatorHandle, {
-                            "aria-label": "Start of the visible range",
-                            class: wear.navigatorHandle,
-                            edge: "start",
-                          }),
-                          h(Timeline.NavigatorHandle, {
-                            "aria-label": "End of the visible range",
-                            class: cn(
-                              wear.navigatorHandle,
-                              "data-[edge=end]:-translate-x-full"
-                            ),
-                            edge: "end",
-                          }),
-                        ],
-                      }
-                    )
+                      default: () =>
+                        h(Timeline.ScrollThumb, { class: wear.scrollThumb }),
+                    }
                   ),
                 ]),
               ],

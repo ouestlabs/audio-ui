@@ -23,13 +23,6 @@ const parts = createParts(timeline, {
   "clip-trim-start-input": "input",
   lane: "div",
   mark: "div",
-  navigator: "div",
-  "navigator-end": "div",
-  "navigator-end-input": "input",
-  "navigator-start": "div",
-  "navigator-start-input": "input",
-  "navigator-window": "div",
-  "navigator-window-input": "input",
   playhead: "div",
   region: "div",
   "region-end": "div",
@@ -38,6 +31,9 @@ const parts = createParts(timeline, {
   "region-start": "div",
   "region-start-input": "input",
   root: "div",
+  "scroll-input": "input",
+  "scroll-thumb": "div",
+  scrollbar: "div",
   ruler: "div",
   "ruler-input": "input",
   track: "div",
@@ -169,18 +165,11 @@ const ClipFadeCurve = holder(
   { keys: ["clip"] }
 );
 
-/** The stretch the viewport shows, inside the navigator: dragging it scrolls. */
-const NavigatorWindow = holder("TimelineNavigatorWindow", () => [
-  parts.NavigatorWindow,
-  parts.NavigatorWindowInput,
+/** Where the window is in the whole timeline: a drag, a press off its thumb or its native input's keys scroll it. */
+const Scrollbar = holder("TimelineScrollbar", () => [
+  parts.Scrollbar,
+  parts.ScrollInput,
 ]);
-
-/** An edge of the navigator's window: dragging it zooms, holding the other edge still. */
-const NavigatorHandle = holder("TimelineNavigatorHandle", (edge) =>
-  edge === "start"
-    ? [parts.NavigatorStart, parts.NavigatorStartInput]
-    : [parts.NavigatorEnd, parts.NavigatorEndInput]
-);
 
 /** A stretch laid over a lane, such as a loop or a selection. */
 const Region = holder(
@@ -256,14 +245,13 @@ export const Timeline = {
   ClipHeader: parts.ClipHeader,
   Lane: parts.Lane,
   Mark,
-  Navigator: parts.Navigator,
-  NavigatorHandle,
-  NavigatorWindow,
   Playhead: parts.Playhead,
   Region,
   RegionHandle,
   Root: parts.Root,
   Ruler,
+  ScrollThumb: parts.ScrollThumb,
+  Scrollbar,
   Track: parts.Track,
   TrackHeader: parts.TrackHeader,
   TrackResizeHandle,

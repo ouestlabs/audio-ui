@@ -194,22 +194,12 @@ export const parts = createParts(timeline, {
     render: nameMark,
     tag: "audio-ui-timeline-mark",
   },
-  navigator: { display: "block", tag: "audio-ui-timeline-navigator" },
-  "navigator-end": handle("audio-ui-timeline-navigator-end", {
-    tag: "audio-ui-timeline-navigator-end-input",
-  }),
-  "navigator-end-input": inputPart("audio-ui-timeline-navigator-end-input"),
-  "navigator-start": handle("audio-ui-timeline-navigator-start", {
-    tag: "audio-ui-timeline-navigator-start-input",
-  }),
-  "navigator-start-input": inputPart("audio-ui-timeline-navigator-start-input"),
-  "navigator-window": handle("audio-ui-timeline-navigator-window", {
-    tag: "audio-ui-timeline-navigator-window-input",
-  }),
-  "navigator-window-input": inputPart(
-    "audio-ui-timeline-navigator-window-input"
-  ),
   playhead: { display: "block", tag: "audio-ui-timeline-playhead" },
+  scrollbar: handle("audio-ui-timeline-scrollbar", {
+    tag: "audio-ui-timeline-scroll-input",
+  }),
+  "scroll-input": inputPart("audio-ui-timeline-scroll-input"),
+  "scroll-thumb": { display: "block", tag: "audio-ui-timeline-scroll-thumb" },
   region: {
     display: "block",
     properties: ["getAriaValueText", "value"],
