@@ -54,6 +54,7 @@ import {
   useTimeAxis,
   useToggle,
   useTransport,
+  useView,
 } from "@/models/react";
 import {
   createSequence,
@@ -61,6 +62,7 @@ import {
   type tracksOf,
 } from "@/models/sequence";
 import { createTransport, type Transport } from "@/models/transport";
+import { createView, selectionOf, type View } from "@/models/view";
 
 type Track = ReturnType<typeof tracksOf>[number];
 
@@ -292,8 +294,10 @@ function Views({
   switches,
   transport,
   axis,
+  view,
 }: {
   axis: TimeAxis;
+  view: View;
   layout: Layout;
   markers: Markers;
   sequence: Sequence;
@@ -302,6 +306,7 @@ function Views({
   transport: Transport;
 }) {
   const { selection, timeline, tracks } = useSequence(sequence);
+  const shown = useView(view);
   const changes = useSyncExternalStore(
     (listener) => meter.subscribe(() => listener()),
     meter.get,
@@ -394,6 +399,8 @@ function Views({
         {...play.timeline}
         {...zoom.timeline}
         className="h-full overflow-hidden rounded-none border-0"
+        onRangeChange={shown.onRangeChange}
+        reveal={shown.reveal}
         signatures={changes.signatures}
         snapStep={axis.snapStep(sequence.spec.step)}
         tempi={changes.tempi}
@@ -499,6 +506,15 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [confirm, meter]
   );
   const transport = useMemo(() => createTransport({ meter }), [meter]);
+  const view = useMemo(
+    () =>
+      createView({
+        duration: ARRANGEMENT.length,
+        places: meter,
+        selection: () => selectionOf(sequence),
+      }),
+    [meter, sequence]
+  );
   const axis = useMemo(
     () =>
       createTimeAxis({ duration: ARRANGEMENT.length, header: HEADER_WIDTH }),
@@ -575,9 +591,10 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         sequence,
         switches,
         transport,
+        view,
       });
     },
-    [axis, layout, markers, meter, sequence, switches, transport]
+    [axis, layout, markers, meter, sequence, switches, transport, view]
   );
   const mountVue = useCallback(
     async (into: Element) => {
@@ -592,9 +609,10 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         sequence,
         switches,
         transport,
+        view,
       });
     },
-    [axis, layout, markers, meter, sequence, switches, transport]
+    [axis, layout, markers, meter, sequence, switches, transport, view]
   );
 
   useEffect(() => {
@@ -605,6 +623,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(markers),
       agent.register(meter),
       agent.register(layout),
+      agent.register(view),
       ...Object.values(switches).flatMap((own) => [
         agent.register(own.mute),
         agent.register(own.solo),
@@ -619,7 +638,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         stop();
       }
     };
-  }, [layout, markers, meter, onChange, sequence, switches, transport]);
+  }, [layout, markers, meter, onChange, sequence, switches, transport, view]);
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -657,6 +676,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 sequence={sequence}
                 switches={switches}
                 transport={transport}
+                view={view}
               />
             )}
           </div>

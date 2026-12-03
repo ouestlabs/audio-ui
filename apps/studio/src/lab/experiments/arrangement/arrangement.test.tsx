@@ -66,7 +66,64 @@ const entry = (label: string) =>
     .find((each) => each.offPage !== true && each.label === label);
 
 describe("Arrangement, as an agent sees it", () => {
-  it("is the arrangement, the transport, the markers and each track's switches, not the view", () => {
+  it("reads the position, the window, the loop, the punch, the locators, the signatures and the tempi", async () => {
+    bench();
+    await run([
+      { action: "seek", args: ["2.1"], ref: "Transport" },
+      { action: "loop", args: ["3.1", "5.1"], ref: "Transport" },
+      { action: "punch", args: ["in", true], ref: "Transport" },
+      { action: "show", args: ["3.1", "7.1"], ref: "View" },
+      { action: "signature", args: ["5.1", "3/4"], ref: "Meter" },
+      { action: "tempo", args: ["7.1", 90], ref: "Meter" },
+    ]);
+    expect(entry("Transport")).toEqual(
+      expect.objectContaining({
+        loop: "3.1.1 to 5.1.1",
+        position: "2.1.1",
+        punch: "in",
+      })
+    );
+    // Shown in the meter's bars: past the 3/4 at bar 5, what was 7.1.1 is 7.3.1.
+    expect(entry("View")).toEqual(
+      expect.objectContaining({ shown: "3.1.1 to 7.3.1" })
+    );
+    expect(entry("Markers")).toEqual(
+      expect.objectContaining({
+        markers: expect.arrayContaining([
+          expect.objectContaining({ name: "Verse" }),
+        ]),
+      })
+    );
+    expect(entry("Meter")).toEqual(
+      expect.objectContaining({
+        signatures: expect.arrayContaining([
+          { place: "5.1.1", signature: "3/4" },
+        ]),
+        tempi: expect.arrayContaining([{ bpm: 90, place: "7.1.1" }]),
+      })
+    );
+  });
+
+  it("moves the window: shows all, zooms, and goes to the selection and back", async () => {
+    bench();
+    await run([
+      { action: "show", args: ["1.1", "9.1"], ref: "View" },
+      { action: "zoomIn", ref: "View" },
+    ]);
+    expect(entry("View")?.shown).toBe("3.1.1 to 7.1.1");
+    await run([
+      { action: "select", args: [["chords"]], ref: "Arrangement" },
+      { action: "zoomToSelection", ref: "View" },
+    ]);
+    const selected = entry("View")?.shown;
+    await run([{ action: "zoomBack", ref: "View" }]);
+    expect(entry("View")?.shown).toBe("3.1.1 to 7.1.1");
+    expect(selected).not.toBe("3.1.1 to 7.1.1");
+    await run([{ action: "showAll", ref: "View" }]);
+    expect(entry("View")?.shown).toBe("1.1.1 to 9.1.1");
+  });
+
+  it("is the arrangement, the transport, the markers, the meter, the view and each track's switches, not the drawn timeline", () => {
     bench();
     expect(
       getAgent()
@@ -79,6 +136,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Markers",
       "Meter",
       "Layout",
+      "View",
       "Mute Drums",
       "Solo Drums",
       "Mute Bass",

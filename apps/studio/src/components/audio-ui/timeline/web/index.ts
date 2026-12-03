@@ -236,6 +236,7 @@ export const parts = createParts(timeline, {
       onMarkCommitted: "markcommit",
       onPositionChange: "input",
       onPositionCommitted: "change",
+      onRangeChange: "rangechange",
       onRegionChange: "regionchange",
       onRegionCommitted: "regioncommit",
       onSelectionChange: "selectionchange",

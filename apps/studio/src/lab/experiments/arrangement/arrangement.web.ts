@@ -20,6 +20,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import { positionSourceOf, type Transport } from "@/models/transport";
+import type { View } from "@/models/view";
 import { bindParameter, bindTimeAxis } from "@/models/web";
 
 /** What the arrangement wears: the same classes as the React one. */
@@ -114,9 +115,10 @@ export function mountArrangementElements(
     sequence: Sequence;
     switches: Record<string, Switches>;
     transport: Transport;
+    view: View;
   }
 ) {
-  const { axis, layout, markers, meter, sequence, switches, transport } =
+  const { axis, layout, markers, meter, sequence, switches, transport, view } =
     models;
   const on = createArrangementHandlers({
     layout,
@@ -555,6 +557,10 @@ export function mountArrangementElements(
 
   const show = () => {
     Object.assign(transportBar, bar.held());
+    const wanted = view.asked();
+    if (wanted && timeline.reveal !== wanted) {
+      Object.assign(timeline, { reveal: wanted });
+    }
     showHead();
     showMarkers();
     showTracks();
@@ -577,6 +583,7 @@ export function mountArrangementElements(
     markers.subscribe(show),
     layout.subscribe(show),
     transport.subscribe(show),
+    view.subscribe(show),
     axis.subscribe(show),
     ...Object.values(switches).flatMap((own) => [
       own.mute.subscribe(show),
@@ -625,6 +632,10 @@ export function mountArrangementElements(
         ...detail,
         cancel: cancelOf(event),
       });
+    }),
+    listen("rangechange", (event) => {
+      const { detail } = event as Detail<{ value: readonly [number, number] }>;
+      view.report(detail.value);
     }),
     listen("regionchange", (event) => {
       const { detail } = event as Detail<{ value: readonly [number, number] }>;

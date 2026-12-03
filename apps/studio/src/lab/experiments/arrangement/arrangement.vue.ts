@@ -21,6 +21,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import type { Transport } from "@/models/transport";
+import type { View } from "@/models/view";
 
 /** What the arrangement wears: the same classes as the React one. */
 const wear = {
@@ -94,9 +95,10 @@ export function mountArrangementVue(
     sequence: Sequence;
     switches: Record<string, Switches>;
     transport: Transport;
+    view: View;
   }
 ) {
-  const { axis, layout, markers, meter, sequence, switches, transport } =
+  const { axis, layout, markers, meter, sequence, switches, transport, view } =
     models;
   const on = createArrangementHandlers({
     layout,
@@ -122,6 +124,7 @@ export function mountArrangementVue(
         meter.subscribe(bump),
         layout.subscribe(bump),
         transport.subscribe(bump),
+        view.subscribe(bump),
         axis.subscribe(bump),
         ...Object.values(switches).flatMap((own) => [
           own.mute.subscribe(bump),
@@ -372,6 +375,9 @@ export function mountArrangementVue(
               {
                 class: wear.root,
                 duration: ARRANGEMENT.length,
+                onRangeChange: (range: readonly [number, number]) =>
+                  view.report(range),
+                reveal: view.asked(),
                 maxZoom: axis.maxZoom,
                 minZoom: state.fit,
                 onClipChange: on.onClipChange,

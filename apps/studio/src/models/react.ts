@@ -29,6 +29,7 @@ import {
 } from "@/models/sequence";
 import { positionSourceOf, type Transport } from "@/models/transport";
 import type { Trigger } from "@/models/trigger";
+import type { View } from "@/models/view";
 
 /**
  * A parameter in a React view: its value, and the props that bind a Knob, a
@@ -667,4 +668,17 @@ export function useXY(x: Parameter, y: Parameter) {
       values: { x: xValue, y: yValue },
     };
   }, [onValueChange, onValueCommit, x, xValue, y, yValue]);
+}
+
+/**
+ * A timeline's window bound to the view: `reveal` asks it for the window the
+ * view moved to, `onRangeChange` tells the view what it shows.
+ */
+export function useView(view: View) {
+  const reveal = useSyncExternalStore(view.subscribe, view.asked, view.asked);
+  const onRangeChange = useCallback(
+    (range: readonly [number, number]) => view.report(range),
+    [view]
+  );
+  return { onRangeChange, reveal };
 }

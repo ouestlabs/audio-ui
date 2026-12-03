@@ -224,6 +224,8 @@ export interface TimelinePrimitiveOptions {
   ) => void;
   onZoomChange?: (zoom: number, details: ChangeDetails) => void;
   position?: number;
+  /** A window to bring into view: each new array is shown, the same window too, then the window moves with the person and the page, as `onRangeChange` reports. */
+  reveal?: TimelineWindow;
   /** The bar the ruler counts in from the start. @default { beatsPerBar: 4, beatUnit: 4 } */
   signature?: TimelineSignature;
   /** Where the signature changes, in quarter notes: the bars are counted through them. */
@@ -1002,6 +1004,18 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }
       })
     );
+    // A window the app asks for, shown once laid out: each new array, so the same window can be asked for again.
+    let revealed: TimelineWindow | undefined;
+    const reveal = () => {
+      const asked = options().reveal;
+      if (!asked || asked === revealed || !(result.viewport.get().width > 0)) {
+        return;
+      }
+      revealed = asked;
+      showWindow(stretchOf(asked));
+    };
+    context.onOptions(reveal);
+    context.onDestroy(result.viewport.subscribe(reveal));
     return result;
   },
   // The agent reads these keys of the state: `duration` is what a time is between.
@@ -1042,6 +1056,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     onTrackHeightCommitted: "callback",
     onZoomChange: "callback",
     position: "number",
+    reveal: "value",
     snapOffset: "number",
     snapPoints: "value",
     snapStep: "number",
@@ -1500,6 +1515,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
               width: el.clientWidth,
               zoom: drawnZoom(),
             };
+            // Bound before it was laid out, as Vue does: the first zoom is measured from the layout it got since.
+            if (previous?.zoom === 0) {
+              previous.zoom = next.zoom;
+            }
             const current = api.viewport.get();
             if (
               current.origin !== next.origin ||

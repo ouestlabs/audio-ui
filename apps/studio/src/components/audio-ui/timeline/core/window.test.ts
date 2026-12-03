@@ -207,6 +207,47 @@ describe("the window shown", () => {
     }
   });
 
+  it("shows the window it is asked to reveal, once laid out, and once", () => {
+    const { lay, view, zooms } = make({ reveal: [4, 8] });
+    try {
+      // Laid out by `make`: the first window shown is the one asked for.
+      expect(zooms).toEqual([{ reason: "imperative", value: 200 }]);
+      lay(0, 100);
+      expect(zooms.length).toBe(1);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("scrolls to the first window shown when it was bound before it was laid out", async () => {
+    // Nothing has a width while it mounts, not even the box `mount` gives each element.
+    Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+      configurable: true,
+      get: () => () => new DOMRect(0, 0, 0, 0),
+      set: () => undefined,
+    });
+    const view = mount(
+      timeline,
+      { duration: 16 },
+      '<root aria-label="Arrangement"><viewport><lane/></viewport></root>'
+    );
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    try {
+      const el = view.part("viewport") as HTMLElement;
+      const lane = view.part("lane") as HTMLElement;
+      // Then the page gives it 800 px.
+      Object.defineProperty(el, "clientWidth", { value: 800 });
+      lane.getBoundingClientRect = () => new DOMRect(0, 0, 800, 40);
+      el.dispatchEvent(new Event("scroll"));
+      view.api.setRange([8, 12]);
+      await Promise.resolve();
+      await view.settle();
+      expect(el.scrollLeft).toBe(1600);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("is read and set by an agent", async () => {
     const { view, zooms } = make();
     try {
