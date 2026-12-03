@@ -1,0 +1,142 @@
+import { describe, expect, it } from "bun:test";
+import { createAgent } from "@ui-sdk/core/agent";
+import { mount } from "@ui-sdk/core/testing";
+import { timeline } from ".";
+import { visibleRange, windowAt, zoomFor } from "./window";
+
+/** A timeline of 16 units, laid out as a viewport 900 px wide past 100 px of headers. */
+function make(options: Record<string, unknown> = {}) {
+  const ranges: { range: readonly [number, number]; reason: string }[] = [];
+  const zooms: { reason: string; value: number }[] = [];
+  const scrolls: number[] = [];
+  const view = mount(
+    timeline,
+    {
+      defaultZoom: 50,
+      duration: 16,
+      onRangeChange: (
+        range: readonly [number, number],
+        details: { reason: string }
+      ) => {
+        ranges.push({ range, reason: details.reason });
+      },
+      onZoomChange: (value: number, details: { reason: string }) => {
+        zooms.push({ reason: details.reason, value });
+      },
+      ...options,
+    },
+    '<root aria-label="Arrangement"><ruler><ruler-input aria-label="Position"/></ruler></root>'
+  );
+  const lay = (scrollStart: number, zoom = 50) =>
+    view.api.viewport.set({ origin: 100, scrollStart, width: 900, zoom });
+  view.api.scrollerTo.current = (left: number) => {
+    scrolls.push(left);
+    lay(left, view.api.viewport.get().zoom);
+  };
+  lay(0);
+  return { lay, ranges, scrolls, view, zooms };
+}
+
+describe("the window's arithmetic", () => {
+  it("reads the stretch the lanes show, past the headers", () => {
+    const metrics = { origin: 100, scrollStart: 200, width: 900, zoom: 100 };
+    expect(visibleRange(metrics, 16)).toEqual([2, 10]);
+    expect(visibleRange({ ...metrics, width: 0 }, 16)).toEqual([0, 16]);
+    expect(zoomFor(metrics, 4)).toBe(200);
+  });
+
+  it("holds a window inside the timeline at its own length", () => {
+    expect(windowAt(14, 4, 16)).toEqual([12, 16]);
+    expect(windowAt(-2, 4, 16)).toEqual([0, 4]);
+    expect(windowAt(0, 40, 16)).toEqual([0, 16]);
+  });
+});
+
+describe("the window shown", () => {
+  it("is read as the viewport scrolls, and the app is told", () => {
+    const { lay, ranges, view } = make();
+    try {
+      expect(view.state.range).toEqual([0, 16]);
+      lay(100);
+      expect(view.state.range).toEqual([2, 16]);
+      expect(ranges.at(-1)).toEqual({ range: [2, 16], reason: "scroll" });
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("is set by zooming so it fills the lanes, its start at theirs", () => {
+    const { view, zooms } = make();
+    try {
+      expect(view.api.setRange([4, 8])).toBe(true);
+      expect(zooms.at(-1)).toEqual({ reason: "imperative", value: 200 });
+      expect(view.api.anchor.current).toEqual({ offset: 100, value: 4 });
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("scrolls when its length is the one shown", () => {
+    const { lay, scrolls, view, zooms } = make();
+    try {
+      lay(0, 100);
+      expect(view.api.scrollTo(3)).toBe(true);
+      expect(zooms).toEqual([]);
+      expect(scrolls.at(-1)).toBe(300);
+      expect(view.state.range).toEqual([3, 11]);
+      expect(view.api.scrollTo(3)).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("zooms in and out around its middle, and shows everything", () => {
+    const { lay, view, zooms } = make();
+    try {
+      lay(0, 100);
+      expect(view.state.range).toEqual([0, 8]);
+      view.api.zoomIn();
+      expect(zooms.at(-1)?.value).toBe(200);
+      expect(view.api.anchor.current?.value).toBe(2);
+      view.api.zoomOut();
+      expect(zooms.at(-1)?.value).toBe(50);
+      expect(view.api.showAll()).toBe(true);
+      expect(zooms.at(-1)?.value).toBe(50);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("refuses a range that is not a stretch, and does nothing while disabled", () => {
+    const { view } = make();
+    try {
+      expect(() => view.api.setRange([8, 4])).toThrow("from before to");
+      expect(() => view.api.scrollTo(Number.NaN)).toThrow();
+    } finally {
+      view.unmount();
+    }
+    const disabled = make({ disabled: true });
+    try {
+      expect(disabled.view.api.setRange([4, 8])).toBe(false);
+    } finally {
+      disabled.view.unmount();
+    }
+  });
+
+  it("is read and set by an agent", async () => {
+    const { view, zooms } = make();
+    try {
+      const agent = createAgent();
+      const entry = agent
+        .snapshot()
+        .find(({ label }) => label === "Arrangement");
+      expect(entry).toMatchObject({ duration: 16, range: [0, 16] });
+      await agent.act({
+        steps: [{ action: "setRange", args: [[4, 8]], ref: "Arrangement" }],
+      });
+      expect(zooms.at(-1)?.value).toBe(200);
+    } finally {
+      view.unmount();
+    }
+  });
+});

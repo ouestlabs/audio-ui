@@ -38,6 +38,7 @@ import {
   type TimelineController,
   type TimelineSelectionHandlers,
   type TimelineSnapshot,
+  type TimelineZoomChangeEventDetails,
 } from "./position";
 import {
   createRegionController,
@@ -59,6 +60,7 @@ import {
   type TrackController,
 } from "./track-controller";
 import { createWheelZoom } from "./wheel-zoom";
+import { type TimelineWindow, visibleRange, windowAt, zoomFor } from "./window";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -168,6 +170,8 @@ export interface TimelinePrimitiveOptions {
   onMarkCommitted?: (value: number, details: MarkCommitDetails) => void;
   onPositionChange?: (value: number, details: ChangeDetails) => void;
   onPositionCommitted?: (value: number, details: CommitDetails) => void;
+  /** The window shown moved: scrolled, zoomed, or set by an agent. */
+  onRangeChange?: (range: TimelineWindow, details: { reason: string }) => void;
   onRegionChange?: (
     value: readonly [number, number],
     details: RegionChangeDetails
@@ -223,6 +227,8 @@ export interface TimelineState {
   /** Counts the changes a track's or mark's controller made, so the parts read them again. */
   parts: number;
   position: number;
+  /** The stretch the viewport shows, in units: the whole timeline until it is laid out. */
+  range: TimelineWindow;
   /** The live position the timeline follows, when it has one. */
   source: PositionSource | undefined;
   view: TimelineSnapshot;
@@ -297,10 +303,16 @@ export interface TimelineApi extends ClipApi, NavigatorApi, RegionApi {
   position: Store<number>;
   /** Scrolls the viewport to `left` px and reports where it landed. */
   scrollerTo: { current: ((left: number) => void) | null };
+  /** Scrolls the window, keeping its length, so it starts at `start`. */
+  scrollTo: (start: number) => boolean;
   /** What a selection reports to the app, for a gesture that makes one. */
   selecting: () => TimelineSelectionHandlers;
   /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
   setPosition: (value: number, event?: Event) => void;
+  /** Shows `[from, to]`: zooms so it fills the lanes, and scrolls to it. */
+  setRange: (range: TimelineWindow) => boolean;
+  /** Shows the whole timeline. */
+  showAll: () => boolean;
   trackFor: (
     props: TrackProps,
     /** Whether `props` are the track part's own, which hold what the track is given. */
@@ -314,6 +326,10 @@ export interface TimelineApi extends ClipApi, NavigatorApi, RegionApi {
   viewportEl: { current: HTMLElement | null };
   /** px per unit, or null while fitted: read when needed, or followed. */
   zoom: { get: () => number | null; subscribe: (l: () => void) => () => void };
+  /** Shows half as much, around the middle of the window. */
+  zoomIn: () => boolean;
+  /** Shows twice as much, around the middle of the window. */
+  zoomOut: () => boolean;
   zoomTo: (
     next: number,
     details: Parameters<TimelineController["zoomTo"]>[1],
@@ -431,8 +447,17 @@ const inField = (target: EventTarget | null) =>
 export { LENGTH_PROPERTY, OFFSET_PROPERTY, UNIT_PROPERTY };
 
 export const timeline: TimelinePrimitive = definePrimitive({
-  agent: { actions: ["setPosition"] },
-  live: ["frame"],
+  agent: {
+    actions: [
+      "setPosition",
+      "setRange",
+      "showAll",
+      "zoomIn",
+      "zoomOut",
+      "scrollTo",
+    ],
+  },
+  live: ["frame", "range"],
   api: (context) => {
     const options = () => context.options() as TimelinePrimitiveOptions;
     const controller: TimelineController = createTimelineController({
@@ -557,6 +582,65 @@ export const timeline: TimelinePrimitive = definePrimitive({
     const bump = () =>
       context.store.set({ parts: context.store.get().parts + 1 });
 
+    // ---- the window shown
+
+    const imperative = () =>
+      ({
+        event: new Event("change"),
+        reason: "imperative",
+      }) as unknown as TimelineZoomChangeEventDetails;
+    /** Shows `[from, to]` held inside the timeline: zoomed to fill the lanes, its start at theirs. */
+    const showWindow = ([from, to]: TimelineWindow) => {
+      const metrics = result.viewport.get();
+      const { duration } = context.store.get();
+      if (
+        !(metrics.width > 0 && duration > 0) ||
+        context.store.get().view.disabled
+      ) {
+        return false;
+      }
+      const [start, end] = windowAt(from, to - from, duration);
+      if (!(end > start)) {
+        return false;
+      }
+      const [shownFrom, shownTo] = context.store.get().range;
+      if (start === shownFrom && end === shownTo) {
+        return false;
+      }
+      const zoom = zoomFor(metrics, end - start);
+      if (
+        Math.abs(zoom - metrics.zoom) > 1e-9 &&
+        result.zoomTo(zoom, imperative(), {
+          offset: metrics.origin,
+          value: start,
+        })
+      ) {
+        return true;
+      }
+      result.scrollerTo.current?.(start * metrics.zoom);
+      return true;
+    };
+    const stretchOf = (range: unknown): TimelineWindow => {
+      if (
+        !Array.isArray(range) ||
+        range.length !== 2 ||
+        !range.every(Number.isFinite) ||
+        !(range[1] > range[0])
+      ) {
+        throw new Error(
+          "A range is [from, to] in the timeline's units, from before to."
+        );
+      }
+      return [range[0], range[1]];
+    };
+    /** The window `factor` times as long, around its middle. */
+    const zoomBy = (factor: number) => {
+      const [from, to] = context.store.get().range;
+      const middle = (from + to) / 2;
+      const half = ((to - from) * factor) / 2;
+      return showWindow([middle - half, middle + half]);
+    };
+
     const result: TimelineApi = {
       ...createClipApi(context, () => adjustOptions(options()), bump),
       ...createRegionApi(context, () => adjustOptions(options()), bump),
@@ -567,8 +651,19 @@ export const timeline: TimelinePrimitive = definePrimitive({
       anchor,
       controller,
       selecting,
+      scrollTo: (start: number) => {
+        if (!Number.isFinite(start)) {
+          throw new Error("A start is a number in the timeline's units.");
+        }
+        const [from, to] = context.store.get().range;
+        return showWindow([start, start + (to - from)]);
+      },
       setPosition: (value: number, event?: Event) =>
         controller.typeAt(value, event ?? new Event("change")),
+      setRange: (range: TimelineWindow) => showWindow(stretchOf(range)),
+      showAll: () => showWindow([0, context.store.get().duration]),
+      zoomIn: () => zoomBy(0.5),
+      zoomOut: () => zoomBy(2),
       internal: { keyOf: (value: unknown) => String(value) },
       lanes: new Set<HTMLElement>(),
       latest: () => context.store.get().frame,
@@ -719,9 +814,22 @@ export const timeline: TimelinePrimitive = definePrimitive({
         return true;
       },
     };
+    // The window follows the viewport, and the app is told.
+    context.onDestroy(
+      result.viewport.subscribe(() => {
+        const { duration, range } = context.store.get();
+        const next = visibleRange(result.viewport.get(), duration);
+        if (next[0] === range[0] && next[1] === range[1]) {
+          return;
+        }
+        context.store.set({ range: next });
+        dispatch(context, "onRangeChange", next, { reason: "scroll" });
+      })
+    );
     return result;
   },
-  controlled: ["position", "zoom"],
+  // The agent reads these keys of the state: `duration` is what a time is between.
+  controlled: ["position", "zoom", "range", "duration"],
   name: "timeline",
   options: {
     defaultPosition: "number",
@@ -742,6 +850,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     onMarkCommitted: "callback",
     onPositionChange: "callback",
     onPositionCommitted: "callback",
+    onRangeChange: "callback",
     onSelectionChange: "callback",
     onSelectionCommitted: "callback",
     onTrackHeightChange: "callback",
@@ -1324,6 +1433,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
       frame: view,
       parts: 0,
       position: view.position,
+      range: [0, options.duration ?? 1],
       source: options.source,
       view,
       zoom: view.zoom,

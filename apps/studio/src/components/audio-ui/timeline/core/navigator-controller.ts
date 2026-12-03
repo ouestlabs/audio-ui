@@ -1,36 +1,12 @@
 import { bindDrag } from "@ui-sdk/core";
 import type { TimelineZoomChangeEventDetails } from "./position";
 import type { ZoomAnchor } from "./scale";
+import { type WindowMetrics as NavigatorMetrics, visibleRange } from "./window";
 
-/** How the viewport is scrolled and zoomed, as last laid out. */
-export interface NavigatorMetrics {
-  /** Where value 0 sits in the scrolled content, in px: past a column of headers, for instance. */
-  origin: number;
-  scrollStart: number;
-  /** Visible width, in px. */
-  width: number;
-  /** px per unit as drawn: the zoom, or what fitting the width gives. */
-  zoom: number;
-}
+export { visibleRange };
 
 /** The part of the navigator a gesture moves: one of its edges, or the window between them. */
 export type NavigatorPart = "end" | "start" | "window";
-
-/** The stretch of the timeline the viewport shows, in units. */
-export function visibleRange(
-  metrics: NavigatorMetrics,
-  duration: number
-): readonly [start: number, end: number] {
-  if (!(metrics.zoom > 0 && metrics.width > 0)) {
-    return [0, duration];
-  }
-  const start = Math.min(
-    duration,
-    Math.max(0, metrics.scrollStart / metrics.zoom)
-  );
-  const span = Math.max(0, metrics.width - metrics.origin) / metrics.zoom;
-  return [start, Math.min(duration, start + span)];
-}
 
 /** Where `part` lands when moved by `delta` units from `from`, within the timeline. */
 export function movedRange(
