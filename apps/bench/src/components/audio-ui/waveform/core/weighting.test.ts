@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   aWeighting,
+  heardFades,
+  heardShare,
   kWeightingAt,
   WEIGHTINGS,
   weightingGain,
@@ -30,10 +32,22 @@ describe("the weightings", () => {
   });
 
   it("says nothing of no weighting, and nothing below 0 Hz", () => {
-    expect(WEIGHTINGS).toStrictEqual(["none", "a", "k"]);
+    expect(WEIGHTINGS).toStrictEqual(["none", "k", "a"]);
     expect(weightingGain("none", 50)).toBe(0);
     expect(weightingGain("a", 1000)).toBeCloseTo(0, 2);
     expect(weightingGain("k", 1000)).toBeCloseTo(0.7, 1);
     expect(aWeighting(0)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it("gives way to the samples as the view zooms in, as audio.js fades them", () => {
+    expect(heardShare(256)).toBe(1);
+    expect(heardShare(1024)).toBe(1);
+    expect(heardShare(128)).toBeCloseTo(0.5);
+    expect(heardShare(64)).toBe(0);
+    expect(heardFades(1)).toStrictEqual([1, 0]);
+    expect(heardFades(0)).toStrictEqual([0, 1]);
+    const [weighted, samples] = heardFades(0.5);
+    expect(weighted).toBe(0.75);
+    expect(samples).toBe(0.75);
   });
 });
