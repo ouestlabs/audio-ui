@@ -130,6 +130,14 @@ tested without a browser.
 - Delete (done), with `editable`: Delete or Backspace takes out every range selected, what follows coming sooner, and leaves the caret where the active one was. Over a box it takes out its band alone; a caret has nothing to take.
   - `onEdit` says `{ type: "remove", ranges }`, in order, with its `range` from the first to the last. An agent has `removeSelection()`.
   - The transport's page writes a `remove` for each, undone together.
+- The clipboard and the crop (done): `mod+C`, `mod+X` and `mod+V`, and K (`core/clip.ts`).
+  - A copy is of every range selected, one after the other: `clip`, `{ ranges, track }` (`defaultClip`, `onClipChange`). The engine keeps its audio when it hears of it, so it can be pasted once the sound has changed, in another track too. An app that holds `clip` shares it between waveforms.
+  - A cut copies, then takes out: `onClipChange`, then `onEdit` with a `remove`.
+  - A paste goes in at every caret, and at the start of every range, as audio.js's does: nothing is replaced. `{ type: "paste", at, clip }`; what was pasted is selected. It is drawn at once where the row still has what was copied, else as silence until the samples come.
+  - K keeps the range selected alone, `{ type: "crop" }`; not several, as audio.js.
+  - A box's time is not theirs. A sound not `editable` can be copied from. An agent has `copySelection()`, `cutSelection()`, `paste(time)` and `cropSelection()`, and reads `clip`.
+  - The transport's page keeps a copy as a script, the sound as it was cropped to it, and puts silence before a paste past the end of a shorter track.
+  - Not yet: the system's clipboard, for audio from another page or a file.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 ### 6. The spectrogram
@@ -182,7 +190,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting (all done); then the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.
 
 ### Then
-The clipboard, cut, copy and paste at each caret, and crop, as audio.js's menu has them; markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+Markers with names and lengths; Alt on the caret opening silence, the loupe on touch, the window scrolling under a drag, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

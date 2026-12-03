@@ -1,5 +1,8 @@
 import { createUndoStack } from "@ui-sdk/core";
-import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
+import type {
+  WaveformClip,
+  WaveformEdit,
+} from "@/components/audio-ui/waveform/core";
 
 /** A time as a script has it: to the microsecond, finer than a sample. */
 const time = (seconds: number) => Number(seconds.toFixed(6));
@@ -24,6 +27,23 @@ function moveOf(
     : `.cut({ at: ${at}, d: ${length}, xfade: ${SPLICE} }).paste(${to}, ${SPLICE})`;
 }
 
+/** An edit as it is kept: a paste with what it needs of the sound as it was then. */
+export type MadeEdit = WaveformEdit & {
+  /** The silence between the end of a track and a paste past it, in seconds. */
+  silence?: number;
+  /** What is pasted, as a script. */
+  sound?: string;
+};
+
+/** What was copied of `sound`, a script, as one: its ranges one after the other. */
+export function clipOf({ ranges }: WaveformClip, sound: string) {
+  const [first, ...others] = ranges.map(
+    ([start, end]) =>
+      `${sound}.crop({ at: ${time(start)}, d: ${time(end - start)} })`
+  );
+  return `${first}${others.map((each) => `.insert(${each}, { xfade: ${SPLICE} })`).join("")}`;
+}
+
 /** A cue moved between the ones beside it: a marker for each, the start and the end holding by themselves. */
 const warpOf = ({ from, pins, to }: Extract<WaveformEdit, { type: "warp" }>) =>
   `.warp([${[...pins.map((pin) => [pin, pin]), [from, to]]
@@ -46,8 +66,17 @@ function lengthOf(
   return `.${mode}(${time(mode === "speed" ? 1 / ratio : ratio)}, { at: ${at}, d: ${length} })`;
 }
 
+/** What was copied put in at each time, from the last back: each holds for those before it. */
+function pasteOf({ at, silence, sound }: Extract<MadeEdit, { type: "paste" }>) {
+  const calls = [...at]
+    .reverse()
+    .map((to) => `.insert(${sound}, { at: ${time(to)}, xfade: ${SPLICE} })`)
+    .join("");
+  return silence ? `.insert(${time(silence)})${calls}` : calls;
+}
+
 /** An edit asked on the picture, as audio.js makes it. */
-function callOf(edit: WaveformEdit) {
+function callOf(edit: MadeEdit) {
   const at = time(edit.range[0]);
   const length = time(edit.range[1] - edit.range[0]);
   if (edit.type === "gain") {
@@ -73,6 +102,12 @@ function callOf(edit: WaveformEdit) {
   if (edit.type === "warp") {
     return warpOf(edit);
   }
+  if (edit.type === "paste") {
+    return pasteOf(edit);
+  }
+  if (edit.type === "crop") {
+    return `.crop({ at: ${at}, d: ${length} })`;
+  }
   if (edit.type === "remove") {
     // From the last back: each time holds for those before it.
     return edit.ranges
@@ -95,10 +130,7 @@ function callOf(edit: WaveformEdit) {
 }
 
 /** The gain line a track has, while nothing was made over it since: an edit after it holds its gains, and a line begins again. */
-export function gainLineOf(
-  edits: readonly WaveformEdit[],
-  track: string | null
-) {
+export function gainLineOf(edits: readonly MadeEdit[], track: string | null) {
   const last = edits.findLast((edit) => edit.track === track);
   return last?.type === "gain-line" ? last.points : [];
 }
@@ -106,10 +138,20 @@ export function gainLineOf(
 /** How near two cues are to be the same one, in seconds. */
 const SAME_CUE = 0.03;
 
+/** The edits that put what follows elsewhere. */
+const MOVES: ReadonlySet<WaveformEdit["type"]> = new Set([
+  "crop",
+  "crossfade",
+  "length",
+  "move",
+  "paste",
+  "remove",
+]);
+
 /** The cues found in a track, with each one moved where it was put: a stretched sound may not be found there again. An edit that moves the sound leaves those found alone. */
 export function cuesWith(
   found: readonly number[],
-  edits: readonly WaveformEdit[],
+  edits: readonly MadeEdit[],
   track: string | null
 ) {
   let placed: number[] = [];
@@ -122,12 +164,7 @@ export function cuesWith(
         (cue) => Math.abs(cue - edit.from) > SAME_CUE
       );
       placed = [...others, edit.to];
-    } else if (
-      edit.type === "move" ||
-      edit.type === "crossfade" ||
-      edit.type === "length" ||
-      edit.type === "remove"
-    ) {
+    } else if (MOVES.has(edit.type)) {
       placed = [];
     }
   }
@@ -142,7 +179,7 @@ export function cuesWith(
 /** The script of a sound with the edits of `track` made, in the order they were asked. */
 export const edited = (
   script: string,
-  edits: readonly WaveformEdit[],
+  edits: readonly MadeEdit[],
   track: string | null
 ) =>
   script +
@@ -158,10 +195,10 @@ export const edited = (
 
 /** The edits made to the sound, which an undo takes back and a redo makes again. */
 export function createEdits() {
-  const stack = createUndoStack<readonly WaveformEdit[]>([]);
-  let edits: readonly WaveformEdit[] = [];
+  const stack = createUndoStack<readonly MadeEdit[]>([]);
+  let edits: readonly MadeEdit[] = [];
   const listeners = new Set<() => void>();
-  const put = (next: readonly WaveformEdit[] | undefined) => {
+  const put = (next: readonly MadeEdit[] | undefined) => {
     if (next) {
       edits = next;
       for (const listener of listeners) {
@@ -170,7 +207,7 @@ export function createEdits() {
     }
   };
   return {
-    add: (edit: WaveformEdit) => {
+    add: (edit: MadeEdit) => {
       const next = [...edits, edit];
       stack.record(next);
       put(next);

@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
 import {
+  clipOf,
   createEdits,
   cuesWith,
   edited,
@@ -164,4 +165,33 @@ it("writes the ranges deleted from the last back, so each time holds", () => {
     "a.remove({ at: 4, d: 1, xfade: 0.01 }).remove({ at: 1, d: 1, xfade: 0.01 })"
   );
   expect(cuesWith([2], [{ ...louder, ...gone }], null)).toStrictEqual([2]);
+});
+
+it("writes a paste as the sound copied, put in from the last back, and a crop", () => {
+  const ranges = [
+    [1, 2],
+    [4, 5],
+  ] as const;
+  const sound = clipOf({ ranges, track: null }, "b");
+  expect(sound).toBe(
+    "b.crop({ at: 1, d: 1 }).insert(b.crop({ at: 4, d: 1 }), { xfade: 0.01 })"
+  );
+  const clip = { ranges: [ranges[0]], track: null };
+  const paste = {
+    at: [0, 3],
+    clip,
+    range: [0, 3],
+    sound: clipOf(clip, "b"),
+    track: null,
+    type: "paste",
+  } as const;
+  expect(edited("a", [paste], null)).toBe(
+    "a.insert(b.crop({ at: 1, d: 1 }), { at: 3, xfade: 0.01 }).insert(b.crop({ at: 1, d: 1 }), { at: 0, xfade: 0.01 })"
+  );
+  expect(edited("a", [{ ...paste, at: [3], silence: 0.5 }], null)).toBe(
+    "a.insert(0.5).insert(b.crop({ at: 1, d: 1 }), { at: 3, xfade: 0.01 })"
+  );
+  expect(
+    edited("a", [{ range: [1, 3], track: null, type: "crop" }], null)
+  ).toBe("a.crop({ at: 1, d: 2 })");
 });

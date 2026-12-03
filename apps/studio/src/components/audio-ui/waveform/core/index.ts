@@ -31,6 +31,13 @@ import {
   withActive,
 } from "./boxes";
 import {
+  clipLength,
+  pastedAt,
+  pastedIn,
+  sameClip,
+  type WaveformClip,
+} from "./clip";
+import {
   fragmentAt,
   nearestCue,
   phraseAt,
@@ -183,10 +190,16 @@ export const waveformShortcuts = {
   nextSound: ["Alt+ArrowDown", "Ctrl+ArrowDown"],
   previousCue: ["Alt+ArrowLeft", "Ctrl+ArrowLeft"],
   previousSound: ["Alt+ArrowUp", "Ctrl+ArrowUp"],
-  /** With `editable`: what is selected goes. */
+  copy: ["mod+C"],
+  crop: ["K"],
+  cut: ["mod+X"],
+  paste: ["mod+V"],
   remove: ["Delete", "Backspace"],
   selectAll: ["mod+A"],
 } as const;
+
+/** The shortcuts that edit the sound: there with `editable`. */
+const EDITING = ["crop", "cut", "paste", "remove"] as const;
 
 /** Whether a key press is one of `keys`, Shift held or not when `extending`. */
 const keyed = (
@@ -364,6 +377,7 @@ const overlay = {
 
 export type { WaveformAudition } from "./audition";
 export type { WaveformBox } from "./boxes";
+export type { WaveformClip } from "./clip";
 export type { Stretch as WaveformStretch } from "./cues";
 export type {
   WaveformEdit,
@@ -448,12 +462,16 @@ export interface WaveformPrimitiveOptions {
   boxes?: readonly WaveformBox[];
   /** The audio's samples, a channel each, drawn as the real shape of the sound by the `wave` part: the exact highest and lowest of each column, their RMS inside, a row a channel. */
   channels?: WaveformChannels;
+  /** What was copied, for a paste; `null` for nothing. Held by the app, waveforms can share it. */
+  clip?: WaveformClip | null;
   /** Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at. */
   cues?: readonly number[];
   /** The band selected at first, when the waveform holds it. */
   defaultBand?: WaveformBand | null;
   /** The boxes selected at first, when the waveform holds them. */
   defaultBoxes?: readonly WaveformBox[];
+  /** What was copied at first, when the waveform holds it. */
+  defaultClip?: WaveformClip | null;
   /** The curve of the fades at first, when the waveform holds it. @default "linear" */
   defaultFadeCurve?: WaveformFadeCurve;
   /** The part of the frequency axis shown at first, when the waveform holds it. */
@@ -517,6 +535,8 @@ export interface WaveformPrimitiveOptions {
     boxes: readonly WaveformBox[],
     details: ChangeDetails
   ) => void;
+  /** Something was copied, or cut: the engine keeps its audio, which the sound may not have by the time it is pasted. */
+  onClipChange?: (clip: WaveformClip | null, details: ChangeDetails) => void;
   /** An edit to make: the engine makes it and gives its new samples back, and the waveform draws it until they come. `details.cancel()` drops it. */
   onEdit?: (edit: WaveformEdit, details: ChangeDetails) => void;
   /** Another curve for the fades, by a click on a corner. */
@@ -668,6 +688,10 @@ export interface WaveformState {
   boxing: (WaveformBox & { beside: readonly WaveformBox[] }) | null;
   /** The samples the `wave` part draws, a row each: the channels, or each track's averaged. */
   channels: WaveformChannels | undefined;
+  /** What was copied. */
+  clip: WaveformClip | null;
+  /** What the clip was copied from here, and the samples it was of: until others come, a paste is drawn from them. */
+  clipped: { clip: WaveformClip; of: ArrayLike<number> | undefined } | null;
   /** The cue moved, or the one the keys are on; `null` otherwise. */
   cue: number | null;
   /** The times a selection snaps to. */
@@ -859,10 +883,16 @@ export interface WaveformApi {
   clearSelection: () => void;
   /** A click's count on the surface: a second takes the fragment under it, a third the sound between the pauses. */
   clicks: (event: MouseEvent, element: HTMLElement) => void;
+  /** Copies every range selected, for a paste. */
+  copySelection: () => boolean;
+  /** Asks the engine to keep the selection alone. */
+  cropSelection: () => boolean;
   /** Asks the engine for a crossfade: the `duration` before the selection (`"in"`) or after it (`"out"`) goes, and what is either side crossfades over its length. */
   crossfade: (edge: WaveformFadeEdge, duration: number) => boolean;
   /** Handles a key on the input of the cues. Returns whether they took it. */
   cueKey: (event: KeyboardEvent) => boolean;
+  /** Copies every range selected and asks the engine to take them out. */
+  cutSelection: () => boolean;
   /** How the position is announced; set by the input. */
   describe: { current: DescribeValue };
   /** Handles a key on a selection's edge input. Returns whether the edge took it. */
@@ -903,6 +933,8 @@ export interface WaveformApi {
   move: (to: number, way?: Partial<WaveformMoveWay>) => boolean;
   /** Asks the engine to move a cue to a time: what sounds there goes with it, and the sound between it and the cues either side stretches. `aim` gives the cues. */
   moveCue: (from: number, to: number) => boolean;
+  /** Asks the engine to put in what was copied: at `time`, or at every caret and at the start of every range. */
+  paste: (time?: number) => boolean;
   /** The focus came to the cues from the keys, or left them: left, a move not asked yet is dropped. */
   pointCue: (on: boolean) => void;
   /** The pointer or the focus came to an edit's handle, or left it: left by the focus, an edit not asked yet is dropped. */
@@ -1518,9 +1550,9 @@ const lineHeld = ({ gainLine, tracks }: WaveformState, track: string | null) =>
 
 /** The gain line as shown: the one being made, or asked, else the one held. */
 function lineShown(state: WaveformState) {
-  const { edit, editable } = state;
+  const { edit } = state;
   const track = state.tracks.length ? state.track : null;
-  const held = editable ? lineHeld(state, track) : null;
+  const held = state.editable ? lineHeld(state, track) : null;
   return held && edit?.type === "gain-line" && edit.track === track
     ? edit.points
     : held;
@@ -1534,6 +1566,22 @@ const describeGainPoint: DescribeGainPoint = (point, index, count) =>
   point
     ? `${formatGain(point[1])} at ${formatTime(point[0], 0.01)}, point ${index + 1} of ${count}`
     : "No points";
+
+/** The first channel of a track, or of the sound: other samples are another. */
+const sampledIn = ({ channels, tracks }: WaveformState, track: string | null) =>
+  (track === null
+    ? channels
+    : tracks.find(({ name }) => name === track)?.channels)?.[0];
+
+/** Whether the row a clip is pasted in still has what was copied. */
+const clipKnown = (
+  state: WaveformState,
+  { clip, track }: Extract<WaveformEdit, { type: "paste" }>
+) =>
+  state.clipped !== null &&
+  clip.track === track &&
+  sameClip(clip, state.clipped.clip) &&
+  state.clipped.of === sampledIn(state, track);
 
 /** An edit drawn before the engine made it, in the row it is in. */
 function draftOf(state: WaveformState) {
@@ -1551,7 +1599,8 @@ function draftOf(state: WaveformState) {
         pieces: piecesOf(
           edit,
           duration,
-          lineHeld(state, edit.track) ?? undefined
+          lineHeld(state, edit.track) ?? undefined,
+          edit.type === "paste" && clipKnown(state, edit)
         ),
         row: edit.track === null ? null : trackNames.indexOf(edit.track),
       }
@@ -2675,6 +2724,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "clearBand",
       "removeBand",
       "removeSelection",
+      "copySelection",
+      "cutSelection",
+      "paste",
+      "cropSelection",
       "repairBand",
       "setRegion",
     ],
@@ -4178,7 +4231,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     /** The selection as a draft started from it: one that moved under it drops it. */
     let draftedOn: Stretch | null = null;
     /** Where what was moved past the end is, once the longer sound comes: until then it is held as far as there is. */
-    let landing: { held: string; to: Stretch } | null = null;
+    let landing: { held: string; to: readonly Stretch[] } | null = null;
     /** What was asked and is not in the samples yet: drawn again when a draft over it is dropped. */
     let pending: WaveformEdit | null = null;
     /** The keys are no longer followed: what was carried is let go, or dropped. */
@@ -4238,6 +4291,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
         ? movedTo(held, value, duration, moving, track)
         : fadedTo(held, fadeEdge(handle), toDuration(value), fadeCurve, track);
     };
+    /** Selects where an edit puts its sound, the last one active: again once the longer sound it is in comes. */
+    const land = (to: readonly Stretch[], reason: string, event?: Event) => {
+      const last = to.at(-1);
+      if (last) {
+        chooseAtStart(last, to.slice(0, -1), reason, event);
+        if (last[1] > state().duration) {
+          landing = { held: String(state().selections), to };
+        }
+      }
+    };
     /** Says an edit to the engine, and draws it until its samples come. */
     const askEdit = (edit: WaveformEdit, reason: string, event?: Event) => {
       const held = selectionOf(state());
@@ -4254,12 +4317,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       announce(editText(edit));
       const after = held && selectedAfter(held, edit);
-      if (after && !sameStretch(after, held)) {
+      if (edit.type === "paste") {
+        land(pastedIn(edit), reason, event);
+      } else if (after && !sameStretch(after, held)) {
         // Where it went, or back by what was taken before it: it is the same sound.
-        chooseAtStart(after, [], reason, event);
-        if (after[1] > state().duration) {
-          landing = { held: String(state().selections), to: after };
-        }
+        land([after], reason, event);
       }
       look();
       return true;
@@ -4838,6 +4900,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       return held;
     };
+    /** What a copy is of, which changes nothing: a sound not to edit has it too. */
+    const stretchesHeld = () => {
+      need("selectable");
+      if (boxOf(state())) {
+        throw new Error(
+          "A box is selected: use clearBand first to copy all of its time."
+        );
+      }
+      if (!state().selection) {
+        throw new Error("Nothing is selected: select a stretch to copy first.");
+      }
+    };
     /** The selection as a stretch of the whole sound: an edit of its times would go past the box's band. */
     const wholeStretch = () => {
       const held = editedStretch();
@@ -5222,7 +5296,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         landing = null;
         queueMicrotask(() => {
           if (String(state().selections) === past.held) {
-            chooseAtStart(past.to, [], "imperative");
+            land(past.to, "imperative");
           }
         });
       }
@@ -5373,11 +5447,81 @@ export const waveform: WaveformPrimitive = definePrimitive({
       const edit = removedOf(state().selections, trackNow());
       return edit !== null && askEdit(edit, reason, event);
     };
-    const removeKey = (event: KeyboardEvent) =>
-      state().editable &&
-      !state().dragging &&
-      keyed(event, waveformShortcuts.remove) &&
-      askRemove("keyboard", event);
+    const inWords = (verb: string, ranges: readonly Stretch[]) =>
+      announce(
+        `${verb} ${formatTime(clipLength({ ranges, track: null }), 0.01)}`
+      );
+    /** Keeps every range selected for a paste: the app hears of it each time, the sound it is of may be another. */
+    const askCopy = (reason: string, event?: Event) => {
+      const track = trackNow();
+      const edit = removedOf(state().selections, track);
+      if (edit?.type !== "remove") {
+        return false;
+      }
+      const clip = { ranges: edit.ranges, track };
+      if (!changeKey("clip", clip, detailsOf(reason, event))) {
+        return false;
+      }
+      set({ clipped: { clip, of: sampledIn(state(), track) } });
+      inWords("Copied", clip.ranges);
+      return true;
+    };
+    const askCut = (reason: string, event?: Event) => {
+      const { selections } = state();
+      if (!(askCopy(reason, event) && askRemove(reason, event))) {
+        return false;
+      }
+      inWords("Cut", selections);
+      return true;
+    };
+    /** Asks the engine to put the clip in at `times`: every caret, and the start of every range, when left out. */
+    const askPaste = (
+      reason: string,
+      event?: Event,
+      times: readonly number[] = state().selections.length
+        ? state().selections.map(([start]) => start)
+        : [positionOf(state())]
+    ) => {
+      const { clip } = state();
+      const edit = clip && pastedAt(clip, times, trackNow());
+      return edit !== null && askEdit(edit, reason, event);
+    };
+    /** Asks the engine to keep the range selected, alone. */
+    const askCrop = (reason: string, event?: Event) => {
+      const { selection, selections } = state();
+      return (
+        selection !== null &&
+        selections.length === 1 &&
+        askEdit(
+          { range: selection, track: trackNow(), type: "crop" },
+          reason,
+          event
+        )
+      );
+    };
+    /** The keys that take what is selected out, copy it, put it elsewhere or keep it alone: a box's time is not theirs. */
+    const clipKey = (event: KeyboardEvent) => {
+      if (state().dragging || boxOf(state())) {
+        return false;
+      }
+      if (keyed(event, waveformShortcuts.copy)) {
+        return askCopy("keyboard", event);
+      }
+      const asks = {
+        crop: askCrop,
+        cut: askCut,
+        paste: askPaste,
+        remove: askRemove,
+      };
+      const asked = EDITING.find((name) =>
+        keyed(event, waveformShortcuts[name])
+      );
+      return (
+        asked !== undefined &&
+        state().editable &&
+        asks[asked]("keyboard", event)
+      );
+    };
 
     /** In an editor: all of it, none of it, or Shift to extend from the caret. */
     const selectionKey = (event: KeyboardEvent) => {
@@ -5402,7 +5546,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }
         return true;
       }
-      return boxKey(event) || removeKey(event) || extendKey(event);
+      return boxKey(event) || clipKey(event) || extendKey(event);
     };
 
     /** The arrows, the Page keys, Home and End move the position. */
@@ -5574,6 +5718,41 @@ export const waveform: WaveformPrimitive = definePrimitive({
           );
         }
         return !inert() && askEdit(edit, "imperative");
+      },
+      copySelection: () => {
+        stretchesHeld();
+        return !inert() && askCopy("imperative");
+      },
+      cropSelection: () => {
+        wholeStretch();
+        if (state().selections.length > 1) {
+          throw new Error(
+            "Several ranges are selected: select the one to keep."
+          );
+        }
+        return !inert() && askCrop("imperative");
+      },
+      cutSelection: () => {
+        wholeStretch();
+        return !inert() && askCut("imperative");
+      },
+      paste: (time?: number) => {
+        need("editable");
+        need("selectable");
+        if (!state().clip) {
+          throw new Error("Nothing was copied: use copySelection first.");
+        }
+        if (!(time === undefined || Number.isFinite(time))) {
+          throw new Error("A paste is at a time, in the duration's units.");
+        }
+        return (
+          !inert() &&
+          askPaste(
+            "imperative",
+            undefined,
+            time === undefined ? undefined : [toDuration(time)]
+          )
+        );
       },
       removeSelection: () => {
         wholeStretch();
@@ -6323,6 +6502,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "band",
     "boxes",
     "gainLine",
+    "clip",
     "guides",
     "selection",
     "selections",
@@ -6397,6 +6577,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     defaultSpectrogramLook: "value",
     onSpectrogramLookChange: "callback",
     spectrogramLook: "value",
+    clip: "value",
+    defaultClip: "value",
+    onClipChange: "callback",
     defaultGuides: "value",
     guides: "value",
     onGuidesChange: "callback",
@@ -7159,7 +7342,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return {
             "aria-keyshortcuts": state.selectable
               ? Object.entries(waveformShortcuts)
-                  .filter(([name]) => state.editable || name !== "remove")
+                  .filter(
+                    ([name]) =>
+                      state.editable || !EDITING.some((edit) => edit === name)
+                  )
                   .flatMap(([, keys]) => keys)
                   .map((shortcut) => ariaKeyshortcuts(shortcut))
                   .join(" ")
@@ -7743,6 +7929,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     frequencyScale:
       options.frequencyScale ?? options.defaultFrequencyScale ?? "log",
     waveLook: waveLookOf(options.waveLook ?? options.defaultWaveLook),
+    clip: options.clip ?? options.defaultClip ?? null,
+    clipped: null,
     guides: options.guides ?? options.defaultGuides ?? [],
     spectrogramLook: lookOf(
       options.spectrogramLook ?? options.defaultSpectrogramLook
@@ -7794,6 +7982,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...(options.waveLook === undefined
       ? {}
       : { waveLook: waveLookOf(options.waveLook) }),
+    ...(options.clip === undefined ? {} : { clip: options.clip }),
     ...(options.guides === undefined ? {} : { guides: options.guides }),
     ...(options.spectrogramLook === undefined
       ? {}

@@ -1,17 +1,20 @@
 import type {
   ScrubDetails,
   WaveformAudition,
+  WaveformClip,
   WaveformEdit,
   WaveformGainPoint,
   WaveformTrack,
 } from "@/components/audio-ui/waveform/core";
 import { createAudition } from "@/lab/experiments/transport/transport.audition";
 import {
+  clipOf,
   createEdits,
   cuesWith,
   type Edits,
   edited,
   gainLineOf,
+  type MadeEdit,
 } from "@/lab/experiments/transport/transport.edits";
 import {
   createGuides,
@@ -50,8 +53,12 @@ const TRACKS: Record<string, string> = {
   Handpan: "audio('handpan.wav')",
 };
 
+/** The script of a track with its edits made, or of the sound alone. */
+const scriptOf = (edits: readonly MadeEdit[], track: string | null) =>
+  edited(TRACKS[track ?? ""] ?? ALONE, edits, track);
+
 /** A script of audio.js that plays each of `sounds` beside the others. */
-const mixOf = (edits: readonly WaveformEdit[]) =>
+const mixOf = (edits: readonly MadeEdit[]) =>
   Object.entries(TRACKS)
     .map(
       ([name, code]) =>
@@ -90,25 +97,29 @@ async function heard(sound: Engine) {
     : null;
 }
 
+/** A track with nothing left in it: it keeps its row. */
+const EMPTY = { channels: [new Float32Array(0)], cues: [], pauses: [] };
+
 /** Each sound of the mix as a track: run alone, since the mix gives one sound; one whose script is in `known` is not run again. */
 async function tracksOf(
   into: Element,
-  edits: readonly WaveformEdit[],
+  edits: readonly MadeEdit[],
   known: Map<string, WaveformTrack>
 ) {
   const tracks: WaveformTrack[] = [];
   for (const [name, code] of Object.entries(TRACKS)) {
     const script = edited(code, edits, name);
-    const made = known.get(script);
+    const same = known.get(script);
     const gainLine = gainLineOf(edits, name);
-    if (made) {
-      tracks.push({ ...made, gainLine });
+    if (same) {
+      tracks.push({ ...same, gainLine });
       continue;
     }
     const sound = soundOf(into, script);
     // One at a time: the engine drops a run for a newer one.
     // biome-ignore lint/performance/noAwaitInLoops: see above
-    const audio = await heard(sound).finally(() => sound.remove());
+    const made = await heard(sound).finally(() => sound.remove());
+    const audio = made ?? (sound.output?.length === 0 ? EMPTY : null);
     if (audio) {
       const cues = cuesWith(audio.cues, edits, name);
       const track = { ...audio, cues, name };
@@ -145,8 +156,10 @@ export interface Sound {
   audition: (heard: WaveformAudition | null) => void;
   /** Whether an edit being made is heard. */
   auditionBy: (on: boolean) => void;
+  /** Keeps what was copied as it sounds now, for the pastes to come. */
+  copied: (clip: WaveformClip | null) => void;
   /** Makes the edits given, all of them from the sound as it was: what plays is that from then on. `null` when others were asked since. */
-  edit: (edits: readonly WaveformEdit[]) => Promise<Audio | null>;
+  edit: (edits: readonly MadeEdit[]) => Promise<Audio | null>;
   /** The edits asked of it, which `edit` makes. */
   edits: Edits;
   /** The marks over the sound. */
@@ -185,6 +198,7 @@ export async function createSound(
       ask: edits.add,
       audition: () => undefined,
       auditionBy: () => undefined,
+      copied: () => undefined,
       edit: () => Promise.resolve(null),
       edits,
       guides,
@@ -199,10 +213,10 @@ export async function createSound(
   const sound = soundOf(into, several ? mixOf([]) : ALONE);
   const player = playerOf(sound as unknown as Parameters<typeof playerOf>[0]);
   const known = new Map<string, WaveformTrack>();
-  let asked: readonly WaveformEdit[] = [];
+  let asked: readonly MadeEdit[] = [];
   /** The sound as it was last made: what a moment is heard of. */
   let now: Audio | null = null;
-  const edit = async (all: readonly WaveformEdit[]) => {
+  const edit = async (all: readonly MadeEdit[]) => {
     asked = all;
     sound.setAttribute(
       "script",
@@ -260,14 +274,22 @@ export async function createSound(
   const drafted = soundOf(into, ALONE);
   const draft = createAudition(
     drafted as unknown as Parameters<typeof createAudition>[0],
-    (next, track) =>
-      edited(
-        TRACKS[track ?? ""] ?? ALONE,
-        next ? [...asked, next] : asked,
-        track
-      )
+    (next, track) => scriptOf(next ? [...asked, next] : asked, track)
   );
   let auditions = true;
+  /** How far `time` is past the end of a track shorter than the others. */
+  const silenceTo = (time: number, name: string | null) => {
+    const track = now?.tracks?.find((each) => each.name === name);
+    const whole = now?.channels[0]?.length;
+    return now && track && whole
+      ? Math.max(
+          0,
+          time - ((track.channels[0]?.length ?? 0) * now.duration) / whole
+        )
+      : 0;
+  };
+  /** What was copied, as a script. */
+  let clip = "";
   const audition = (next: WaveformAudition | null) => {
     if (!next) {
       draft.stop();
@@ -280,10 +302,21 @@ export async function createSound(
   return {
     ask: (next, source) => {
       const before = now;
-      edits.add(next);
+      edits.add(
+        next.type === "paste"
+          ? {
+              ...next,
+              silence: silenceTo(next.range[1], next.track),
+              sound: clip,
+            }
+          : next
+      );
       guides.mark(next, source, before);
     },
     audition,
+    copied: (next) => {
+      clip = next ? clipOf(next, scriptOf(edits.get(), next.track)) : "";
+    },
     auditionBy: (on) => {
       auditions = on;
     },

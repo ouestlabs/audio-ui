@@ -1,5 +1,6 @@
 /** Guides: what a step or an edit sets, as marks over the sound, never the sound itself. Pure: an element draws them. */
 
+import { pastedIn } from "./clip";
 import type { Stretch } from "./cues";
 import {
   crossedHalf,
@@ -606,6 +607,18 @@ export function guidesOf(
       { ...over, label, range: [edit.range[0], edit.to], type: "range" },
       { ...over, time: edit.to, type: "time" },
     ];
+  }
+  if (edit.type === "paste") {
+    return pastedIn(edit).map((range, index) => ({
+      ...over,
+      ...(index ? {} : { label }),
+      range,
+      type: "range",
+    }));
+  }
+  if (edit.type === "crop") {
+    const [start, end] = edit.range;
+    return [{ ...over, label, range: [0, end - start], type: "range" }];
   }
   if (edit.type === "remove") {
     return edit.ranges.map(([start], index) => ({

@@ -154,7 +154,7 @@ function Picture({
   onLook: (next: Partial<Look>) => void;
   sound: Sound;
 }) {
-  const { ask, audition, guides, player, scrub } = sound;
+  const { ask, audition, copied, guides, player, scrub } = sound;
   const marks = useSyncExternalStore(guides.subscribe, guides.get);
   const edit = useCallback<
     NonNullable<ComponentProps<typeof Waveform>["onEdit"]>
@@ -208,12 +208,12 @@ function Picture({
       loop,
       ask,
       turnNow.current,
-      { audition, guides, scrub }
+      { audition, copied, guides, scrub }
     );
     made.look(lookNow.current);
     mounted.current = made;
     return made.remove;
-  }, [ask, audition, framework, guides, loop, player, scrub]);
+  }, [ask, audition, copied, framework, guides, loop, player, scrub]);
   useEffect(() => {
     mounted.current?.look(look);
   }, [look]);
@@ -247,6 +247,7 @@ function Picture({
         guides={marks}
         levelRuler
         onAudition={audition}
+        onClipChange={copied}
         onEdit={edit}
         onFrequencyScaleChange={turnScale}
         onGuidesChange={guides.set}

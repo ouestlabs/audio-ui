@@ -290,6 +290,7 @@ export const parts = createParts(waveform, {
       onViewChange: "viewchange",
       onWaveLookChange: "wavelookchange",
       onGuidesChange: "guideschange",
+      onClipChange: "clipchange",
     },
     kinds: {
       cues: jsonAttribute,
@@ -306,6 +307,8 @@ export const parts = createParts(waveform, {
       defaultWaveLook: jsonAttribute,
       defaultGuides: jsonAttribute,
       guides: jsonAttribute,
+      clip: jsonAttribute,
+      defaultClip: jsonAttribute,
       waveLook: jsonAttribute,
       frequencies: jsonAttribute,
       gainLine: jsonAttribute,

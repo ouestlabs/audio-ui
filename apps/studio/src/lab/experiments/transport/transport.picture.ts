@@ -2,6 +2,7 @@ import { createApp, defineComponent, h, ref, shallowRef } from "vue";
 import {
   formatTime,
   type WaveformAudition,
+  type WaveformClip,
   type WaveformEdit,
   type WaveformFrequencyScale,
   type WaveformGuide,
@@ -80,7 +81,12 @@ export function mountPictureVue(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, guides, scrub }: Pick<Sound, "audition" | "guides" | "scrub">
+  {
+    audition,
+    copied,
+    guides,
+    scrub,
+  }: Pick<Sound, "audition" | "copied" | "guides" | "scrub">
 ) {
   const shown = shallowRef(first);
   const looked = shallowRef<Look>({
@@ -115,6 +121,7 @@ export function mountPictureVue(
           guides: marks.value,
           onEdit: (edit: WaveformEdit, details: { source: string }) =>
             ask(edit, details.source),
+          onClipChange: copied,
           onGuidesChange: guides.set,
           onAudition: audition,
           onScrub: scrub,
@@ -302,7 +309,12 @@ export function mountPictureElement(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, guides, scrub }: Pick<Sound, "audition" | "guides" | "scrub">
+  {
+    audition,
+    copied,
+    guides,
+    scrub,
+  }: Pick<Sound, "audition" | "copied" | "guides" | "scrub">
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -433,6 +445,11 @@ export function mountPictureElement(
   const mark = () => Object.assign(root, { guides: guides.get() });
   mark();
   const unmark = guides.subscribe(mark);
+  root.addEventListener("clipchange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      copied(event.detail.value as WaveformClip | null);
+    }
+  });
   root.addEventListener("guideschange", (event: Event) => {
     if (event instanceof CustomEvent) {
       guides.set(event.detail.value as readonly WaveformGuide[]);

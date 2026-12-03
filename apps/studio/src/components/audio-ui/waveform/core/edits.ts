@@ -1,6 +1,13 @@
 /** What is asked of a sound on its picture, how it is drawn before the engine made it, and how it is said: pure. */
 
 import { boxesText, type WaveformBox } from "./boxes";
+import {
+  clipLength,
+  pastedIn,
+  piecesPasted,
+  timePasted,
+  type WaveformClip,
+} from "./clip";
 import type { Stretch } from "./cues";
 import { lineChange, type WaveformGainPoint } from "./gain-line";
 import { describeLength, piecesLengthened, timeLengthened } from "./length";
@@ -87,6 +94,10 @@ export type WaveformEdit = {
   | { mode: WaveformLengthMode; to: number; type: "length" }
   /** Each stretch goes, what follows it coming sooner. The range is from the first to the last. */
   | { ranges: readonly Stretch[]; type: "remove" }
+  /** What was copied goes in at each time of `at`, in order, what follows coming later. */
+  | { at: readonly number[]; clip: WaveformClip; type: "paste" }
+  /** The range alone stays, from the start of the sound. */
+  | { type: "crop" }
   /** The level of each box, its band over its time; `null` takes them out. The range is from the first to the last. */
   | { boxes: readonly WaveformBox[]; db: number | null; type: "band" }
   /** Each box is rebuilt from what is around it. */
@@ -283,6 +294,12 @@ export function selectedAfter(
     const at = timeLeft(start, edit.ranges);
     return [at, at];
   }
+  if (edit?.type === "paste") {
+    return pastedIn(edit).at(-1) ?? [start, end];
+  }
+  if (edit?.type === "crop") {
+    return [0, 0];
+  }
   if (edit?.type !== "crossfade" || edit.edge === "out") {
     return [start, end];
   }
@@ -317,6 +334,13 @@ export function timeAfter(time: number, edit: WaveformEdit | null) {
   }
   if (edit?.type === "remove") {
     return timeLeft(time, edit.ranges);
+  }
+  if (edit?.type === "paste") {
+    return timePasted(time, edit);
+  }
+  if (edit?.type === "crop") {
+    const [from, to] = edit.range;
+    return Math.min(Math.max(time, from), to) - from;
   }
   if (edit?.type !== "crossfade") {
     return time;
@@ -411,11 +435,12 @@ function piecesMoved(
   });
 }
 
-/** The sound with `edit` made, as pieces of the one it is made of: what is drawn until the engine's comes. `line` is the gain line that one has. */
+/** The sound with `edit` made, as pieces of the one it is made of: what is drawn until the engine's comes. `line` is the gain line that one has, `known` whether it still has what is pasted. */
 export function piecesOf(
   edit: WaveformEdit,
   duration: number,
-  line: readonly WaveformGainPoint[] = []
+  line: readonly WaveformGainPoint[] = [],
+  known = false
 ): WaveformPiece[] {
   if (edit.type === "gain-line") {
     return lineChange(line, edit.points, duration).map(({ db, from, to }) => ({
@@ -443,6 +468,12 @@ export function piecesOf(
     }
     if (edit.type === "remove") {
       return piecesLeft(edit.ranges, duration);
+    }
+    if (edit.type === "paste") {
+      return piecesPasted(edit, duration, known);
+    }
+    if (edit.type === "crop") {
+      return [{ from: edit.range, gain: 1, to: 0 }];
     }
     if (edit.type === "length") {
       return piecesLengthened(edit, duration);
@@ -476,22 +507,17 @@ const LINE_STEPS = 32;
 
 /** The lines drawn over `edit` while it is made: a fade's curve, both of a crossfade's, a gain's level; none for the others. */
 export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
+  if (
+    !(edit.type === "gain" || edit.type === "fade" || edit.type === "crossfade")
+  ) {
+    return [];
+  }
   const line = (range: Stretch, gainAt: (share: number) => number) => ({
     gains: Array.from({ length: LINE_STEPS + 1 }, (_, index) =>
       gainAt(index / LINE_STEPS)
     ),
     range,
   });
-  if (
-    isBandEdit(edit) ||
-    edit.type === "move" ||
-    edit.type === "gain-line" ||
-    edit.type === "warp" ||
-    edit.type === "length" ||
-    edit.type === "remove"
-  ) {
-    return [];
-  }
   if (edit.type === "gain") {
     const gain = 10 ** (edit.db / 20);
     return [line(edit.range, () => gain)];
@@ -558,6 +584,13 @@ export function describeEdit(
   }
   if (edit.type === "length") {
     return describeLength(edit, seconds);
+  }
+  if (edit.type === "paste") {
+    const { length: count } = edit.at;
+    return `Pasted ${seconds(clipLength(edit.clip))}${count > 1 ? `, ${count} places` : ""}`;
+  }
+  if (edit.type === "crop") {
+    return `Cropped to ${seconds(edit.range[1] - edit.range[0])}`;
   }
   if (edit.type === "remove") {
     const { length: count } = edit.ranges;
