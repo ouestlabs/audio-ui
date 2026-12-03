@@ -9,7 +9,12 @@ import {
   SCRUB_CHOICES,
   SCRUB_METHODS,
 } from "@/lab/experiments/transport/transport.scrub";
+import { choose } from "@/lab/lib/search";
 import type { Experiment } from "@/lab/types";
+
+/** The sound alone, with no tracks. */
+const alone = { tracks: false };
+const VIEWS = ["wave", "spectrogram", "notes"] as const;
 
 export const transport: Experiment = {
   Bench: lazy(async () => {
@@ -97,7 +102,99 @@ export const transport: Experiment = {
       when: { key: "view", values: ["wave"] },
     },
   ],
-  examples: [],
+  examples: [
+    {
+      description: "The first second and a half fades in, its curve a cosine.",
+      label: "Fade in the start",
+      settings: alone,
+      steps: [
+        { action: "setSelection", args: [[0, 1.5]], ref: "Song" },
+        { action: "fade", args: ["in", 1.5, "cos"], ref: "Song" },
+      ],
+    },
+    {
+      description: "Two seconds 6 dB quieter, its guides over the sound.",
+      label: "Quieter by 6 dB",
+      settings: alone,
+      steps: [
+        { action: "setSelection", args: [[2, 4]], ref: "Song" },
+        { action: "gain", args: [-6], ref: "Song" },
+      ],
+    },
+    {
+      description:
+        "A second of the chime carried into the handpan's track, over what is there.",
+      label: "Carry into another track",
+      settings: { tracks: true },
+      steps: [
+        { action: "setTrack", args: ["Chime"], ref: "Song" },
+        { action: "setSelection", args: [[1, 2]], ref: "Song" },
+        { action: "move", args: [4, { into: "Handpan" }], ref: "Song" },
+      ],
+    },
+    {
+      description: "A second taken out of both tracks at once.",
+      label: "Delete through both tracks",
+      settings: { tracks: true },
+      steps: [
+        { action: "setSelection", args: [[3, 4]], ref: "Song" },
+        { action: "selectAcross", args: [["Chime", "Handpan"]], ref: "Song" },
+        { action: "removeSelection", ref: "Song" },
+      ],
+    },
+    {
+      description: "The notes view, and the first two seconds a fifth higher.",
+      label: "Up a fifth",
+      settings: { tracks: false, ...choose("view", VIEWS, "notes") },
+      steps: [
+        { action: "setSelection", args: [[0, 2]], ref: "Song" },
+        { action: "pitch", args: [7], ref: "Song" },
+      ],
+    },
+    {
+      description:
+        "An edit, then the script's first step pointed at: its guides show over the sound.",
+      label: "Point at a step",
+      settings: alone,
+      steps: [
+        { action: "setSelection", args: [[5, 6]], ref: "Song" },
+        { action: "gain", args: [3], ref: "Song" },
+        { action: "point", args: [0], ref: "Script" },
+      ],
+    },
+    {
+      description: "Plays from two seconds in.",
+      label: "Play from 2 s",
+      settings: alone,
+      steps: [
+        { action: "seek", args: [2], ref: "Transport" },
+        { action: "play", ref: "Transport" },
+      ],
+    },
+    {
+      description: "The studio in its dark theme, the components drawn in Vue.",
+      label: "Dark, in Vue",
+      steps: [
+        { action: "setTheme", args: ["dark"], ref: "Studio" },
+        { action: "setFramework", args: ["vue"], ref: "Studio" },
+      ],
+    },
+    {
+      description: "Refused: a pitch is so many semitones, and not 0.",
+      label: "A pitch of nothing",
+      settings: alone,
+      steps: [
+        { action: "setSelection", args: [[0, 1]], ref: "Song" },
+        { action: "pitch", args: [0], ref: "Song" },
+      ],
+    },
+    {
+      description:
+        "Reads the waveform: its picture in digits, the selection, the edits.",
+      label: "Read the waveform",
+      query: { text: "Song" },
+    },
+  ],
   id: "transport",
   name: "Transport",
   notes: [
