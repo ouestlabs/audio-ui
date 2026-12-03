@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
-import { Plot } from ".";
+import { PlotPrimitive as Plot } from ".";
 
 const agent = createAgent();
 

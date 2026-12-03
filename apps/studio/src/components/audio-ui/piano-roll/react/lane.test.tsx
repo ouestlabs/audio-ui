@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { Timeline } from "@/components/audio-ui/timeline/react";
+import { TimelinePrimitive as Timeline } from "@/components/audio-ui/timeline/react";
 import {
   PianoRoll,
   PianoRollKeys,

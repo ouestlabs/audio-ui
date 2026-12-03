@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/core/agent";
 import type { WaveformEdit } from "../core";
-import { Waveform } from "./styled";
+import { Waveform } from ".";
 
 afterEach(cleanup);
 

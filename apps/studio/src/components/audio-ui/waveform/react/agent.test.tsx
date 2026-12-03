@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
-import { Waveform } from ".";
+import { WaveformPrimitive as Waveform } from ".";
 
 const agent = createAgent();
 

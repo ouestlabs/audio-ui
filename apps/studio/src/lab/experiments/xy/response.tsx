@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { Plot } from "@/components/audio-ui/plot/react";
+import { PlotPrimitive } from "@/components/audio-ui/plot/react";
 import {
   AXES,
   endFilter,
@@ -60,7 +60,7 @@ export function Response({
     [cutoff, resonance]
   );
   return (
-    <Plot.Root
+    <PlotPrimitive.Root
       {...AXES}
       aria-label="Filter response"
       className={plotClasses.root}
@@ -69,26 +69,30 @@ export function Response({
       onValueCommit={onValueCommit}
       scaleX="log"
     >
-      <Plot.Grid
+      <PlotPrimitive.Grid
         className={plotClasses.grid}
         x={{ format: hz, ticks: [100, 1000, 10_000] }}
         y={{ ticks: [-12, 0, 12, 24] }}
       />
-      <Plot.Curve
+      <PlotPrimitive.Curve
         className={plotClasses.area}
         fillTo={AXES.minY}
         fn={response}
         samples={192}
       />
-      <Plot.Curve className={plotClasses.curve} fn={response} samples={192} />
-      <Plot.Handle
+      <PlotPrimitive.Curve
+        className={plotClasses.curve}
+        fn={response}
+        samples={192}
+      />
+      <PlotPrimitive.Handle
         aria-label={`${cutoff.label} and ${resonance.label}`}
         className={plotClasses.handle}
         handle={HANDLE}
         value={pointOf(Number(frequency), Number(quality))}
       >
         <span className={plotClasses.handleDot} />
-      </Plot.Handle>
-    </Plot.Root>
+      </PlotPrimitive.Handle>
+    </PlotPrimitive.Root>
   );
 }

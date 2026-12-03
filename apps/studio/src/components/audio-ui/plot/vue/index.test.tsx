@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { createApp, h } from "vue";
-import { Plot as ReactPlot } from "../react";
+import { PlotPrimitive as ReactPlot } from "../react";
 import { Plot as VuePlot } from ".";
 
 afterEach(cleanup);

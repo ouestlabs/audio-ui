@@ -62,7 +62,8 @@ function differences(react: Anatomy, web: Anatomy) {
   const out: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {};
   for (const [slot, classes] of react) {
     const other = web.get(slot);
-    if (!other) {
+    // A menu's parts are known apart: one side may have written only some of the menus.
+    if (!other || FROM_UI_SDK.has(slot)) {
       continue;
     }
     const onlyReact = [...classes].filter((name) => !other.has(name));

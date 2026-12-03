@@ -1,6 +1,6 @@
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
-import { FADE_HANDLE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
+import { timelineParts } from "@/components/audio-ui/timeline/react";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { Transport as TransportView } from "@/components/audio-ui/transport/vue";
 import { toggleVariants } from "@/components/ui/toggle";
@@ -32,45 +32,41 @@ import { type Sequence, tracksOf } from "@/models/sequence";
 import type { Transport } from "@/models/transport";
 import type { View } from "@/models/view";
 
-/** What the arrangement wears: the same classes as the React one. */
+/** What the arrangement wears: the timeline's parts, and what the arrangement sets over them, as the React one. */
 const wear = {
-  clip: "overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
-  clipFade:
-    "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)]",
-  clipFadeHandle: FADE_HANDLE_CLASS,
-  clipHandle:
-    "bg-primary/0 hover:bg-primary/60 has-focus-visible:bg-primary absolute inset-y-0 z-10 w-2 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3",
-  clipHeader:
-    "bg-primary/30 data-[selected]:bg-primary/50 relative z-10 flex h-5 cursor-grab border-primary/60 border-b items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
-  lane: "h-auto flex-1 border-b-0 bg-muted/30",
-  mark: "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
+  clip: timelineParts["timeline-clip"],
+  clipFade: timelineParts["timeline-clip-fade"],
+  clipFadeHandle: timelineParts["timeline-clip-fade-handle"],
+  clipHandle: timelineParts["timeline-clip-handle"],
+  clipHeader: timelineParts["timeline-clip-header"],
+  lane: cn(timelineParts["timeline-lane"], "h-auto flex-1 border-b-0"),
+  mark: timelineParts["timeline-mark"],
   markMovable:
     "pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground bg-background pe-1.5 font-medium outline-none focus-visible:bg-accent",
-  ticks:
-    "select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:border-foreground/30 *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
-  scrollThumb:
-    "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
-  scrollbar:
-    "h-2 w-full min-w-0 flex-1 cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-  playhead: "bg-primary pointer-events-none inset-y-0 w-px",
-  region:
-    "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
-  regionHandle:
-    "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none absolute inset-y-0 z-15 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3 in-data-punch-in:data-[edge=start]:w-1 in-data-punch-in:data-[edge=start]:bg-destructive in-data-punch-out:data-[edge=end]:w-1 in-data-punch-out:data-[edge=end]:bg-destructive",
-  resize:
-    "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
-  root: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50 overflow-hidden h-full rounded-none border-0",
-  ruler:
-    "h-5 border-b-0 bg-background text-muted-foreground text-xs has-focus-visible:bg-muted shrink-0 cursor-pointer touch-none select-none data-disabled:pointer-events-none",
+  playhead: timelineParts["timeline-playhead"],
+  region: timelineParts["timeline-region"],
+  regionHandle: timelineParts["timeline-region-handle"],
+  resize: timelineParts["timeline-track-resize-handle"],
+  root: cn(
+    timelineParts.timeline,
+    "h-full overflow-hidden rounded-none border-0"
+  ),
+  ruler: cn(timelineParts["timeline-ruler"], "h-5 border-b-0"),
+  scrollbar: cn(timelineParts["timeline-scrollbar"], "min-w-0 flex-1"),
+  scrollThumb: timelineParts["timeline-scroll-thumb"],
+  ticks: timelineParts["timeline-ticks"],
   track:
     "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b",
   trackSized: "relative min-w-full w-max border-foreground/20 border-b",
-  trackHeader:
-    "w-44 flex items-center gap-1 border-foreground/20 px-2 border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
-  trackScrollbar:
-    "w-2 shrink-0 cursor-pointer border-s bg-muted [&>[data-slot=timeline-track-scroll-thumb]]:min-h-2 [&>[data-slot=timeline-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=timeline-track-scroll-thumb]]:hover:bg-foreground/40 [&[hidden]]:hidden",
-  viewport:
-    "bg-background relative min-h-0 min-w-0 overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden flex flex-1 flex-col",
+  trackHeader: cn(
+    timelineParts["timeline-track-header"],
+    "flex items-center gap-1 border-foreground/20 px-2"
+  ),
+  trackScrollbar: timelineParts["timeline-track-scrollbar"],
+  viewport: cn(
+    timelineParts["timeline-viewport"],
+    "scrollbar-none flex flex-1 flex-col [&::-webkit-scrollbar]:hidden"
+  ),
 };
 
 type Switches = { mute: Parameter; solo: Parameter };

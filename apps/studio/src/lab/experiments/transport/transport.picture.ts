@@ -18,10 +18,7 @@ import {
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
 } from "@/components/audio-ui/waveform/core/look";
-import {
-  PADLOCK,
-  waveformParts,
-} from "@/components/audio-ui/waveform/react/styled";
+import { PADLOCK, waveformParts } from "@/components/audio-ui/waveform/react";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
 import {

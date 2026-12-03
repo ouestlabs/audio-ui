@@ -25,7 +25,7 @@ import {
   Waveform,
   WaveformRegion,
   WaveformRegionHandle,
-} from "@/components/audio-ui/waveform/react/styled";
+} from "@/components/audio-ui/waveform/react";
 import { Button } from "@/components/ui/button";
 import { getAgent } from "@/lab/agent/bridge";
 import { cuesBy } from "@/lab/experiments/transport/transport.edits";

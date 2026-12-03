@@ -59,7 +59,7 @@ import {
   PianoRollStrip,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll/react";
-import { Timeline } from "@/components/audio-ui/timeline/react/styled";
+import { Timeline } from "@/components/audio-ui/timeline/react";
 import { createModelAgent } from "@/models/agent";
 import { useSequence } from "@/models/react";
 import { createSequence } from "@/models/sequence";

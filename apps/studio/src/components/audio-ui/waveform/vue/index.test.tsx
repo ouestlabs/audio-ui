@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { createApp, h, ref } from "vue";
-import { Waveform as ReactWaveform } from "../react";
+import { WaveformPrimitive as ReactWaveform } from "../react";
 import { Waveform as VueWaveform } from ".";
 
 afterEach(cleanup);

@@ -8,7 +8,7 @@ import {
   PianoRollVelocityScale,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll/react";
-import { Timeline } from "@/components/audio-ui/timeline/react/styled";
+import { Timeline } from "@/components/audio-ui/timeline/react";
 import { getAgent } from "@/lab/agent/bridge";
 import { MELODY, PHRASE } from "@/lab/experiments/melody/melody.model";
 import { Mounted } from "@/lab/experiments/mounted";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { createApp, h } from "vue";
-import { Timeline as ReactTimeline } from "../react";
+import { TimelinePrimitive as ReactTimeline } from "../react";
 import { Timeline as VueTimeline } from ".";
 
 afterEach(cleanup);
