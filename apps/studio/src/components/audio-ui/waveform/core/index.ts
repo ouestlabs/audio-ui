@@ -45,6 +45,7 @@ import {
   SAME_PLACE,
   type Stretch,
 } from "./cues";
+import { createEdgeScroll } from "./edge-scroll";
 import {
   CURVE_WORDS,
   curvePath,
@@ -958,6 +959,9 @@ export interface WaveformApi {
     duration: number,
     curve?: WaveformFadeCurve
   ) => boolean;
+  /** Starts a drag, or a pinch, of the levels from a row of their ruler. */
+  /** Has the window go on under a drag at its edge, for the presses inside an element. */
+  followEdges: (element: HTMLElement) => () => void;
   /** Asks the engine for the selection's level, up or down by decibels. */
   gain: (db: number) => boolean;
   /** The position under the pointer while it hovers, in `duration` units, or null. */
@@ -974,7 +978,6 @@ export interface WaveformApi {
   leaveEdge: () => void;
   /** Handles a key on the level ruler's input. Returns whether it moved the levels. */
   levelKey: (event: KeyboardEvent) => boolean;
-  /** Starts a drag, or a pinch, of the levels from a row of their ruler. */
   levelPress: (event: PointerEvent, row: HTMLElement) => void;
   /** Takes a wheel over a row of the level ruler: with Ctrl or ⌘ it zooms the levels under the pointer, else it scrolls them. Returns whether they could move. */
   levelWheel: (event: WheelEvent, row: HTMLElement) => boolean;
@@ -3147,7 +3150,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       return high - low < (spectral() ? 1 : FULL_SPAN);
     };
     const scrolls = createGestures<null>(context);
-    const sums = createGestures<null>(context);
+    const sums = createGestures<true>(context);
 
     // ---- the selection
 
@@ -3331,6 +3334,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       key: "selected",
       label: () => "Selection",
       max: () => shownOf(state())[1],
+      // Longer than what is shown: the window goes on under a drag.
+      maxSize: () => state().duration,
       message: ({ span, type }) => {
         const [start, end] = drawnStretch(span, state());
         return type === "cancel"
@@ -4211,6 +4216,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           };
           record.dragging = true;
           bump();
+          const [began] = shownOf(state());
           // Pixels become `duration` units by the stretch shown, over the track it sits on.
           const unitsPerPixel = () => {
             const width = track?.getBoundingClientRect().width ?? 0;
@@ -4229,7 +4235,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
             onEnd: (end) => finishRegion(gesture, end),
             onMove: (move) => {
               const x = steered(move.clientX, modHeld(move));
-              const delta = (x - gesture.startX) * unitsPerPixel();
+              const gone = shownOf(state())[0] - began;
+              const delta = (x - gesture.startX) * unitsPerPixel() + gone;
               const applied = change(
                 moveRange(gesture.origin, edge, delta, limits()),
                 edge,
@@ -4297,7 +4304,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         scrub(to);
       };
       reachTo(event);
-      sums.start(element, event, null, { onEnd: noop, onMove: reachTo });
+      sums.start(element, event, true, { onEnd: noop, onMove: reachTo });
     };
 
     /** Makes one of the others the active one; the one there was goes among them. */
@@ -4477,6 +4484,30 @@ export const waveform: WaveformPrimitive = definePrimitive({
     // ---- the edits, said to the engine
 
     const pulls = createGestures<true>(context);
+    const edgeScroll = createEdgeScroll({
+      onDestroy: context.onDestroy,
+      scroll: (pixels, event) => {
+        const [start, end] = shownOf(state());
+        const moved = pixels / Math.max(surfaceWidth(), 1);
+        return scrollTo(start + moved * (end - start), "drag", event);
+      },
+      scrolls: () => {
+        const { boxing, dragging: held, drawing, editing } = state();
+        const pulled =
+          pulls.active() !== null &&
+          editing !== "gain" &&
+          (held || state().markerDraft !== null || boxing !== null);
+        return (
+          state().zoomable &&
+          (drawing !== null ||
+            pulled ||
+            sums.active() !== null ||
+            (gestures.active() !== null && held) ||
+            [...records.values()].some((record) => record.dragging))
+        );
+      },
+      surface: surfaces,
+    });
     const samplesOf = () => [...(state().channels ?? [])];
     const trackNow = () => (state().tracks.length ? state().track : null);
     const setFadeCurve = (
@@ -6366,6 +6397,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         syncLevels();
         return levelViews.keydown(event);
       },
+      followEdges: edgeScroll.bind,
       levelPress: (event: PointerEvent, row: HTMLElement) => {
         if (inert() || !state().zoomable) {
           return;
@@ -8345,7 +8377,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
           };
           watch();
           const offStore = part.store.subscribe(watch);
+          const offEdges = part.api.followEdges(el);
           return () => {
+            offEdges();
             offStore();
             unfollow();
           };
