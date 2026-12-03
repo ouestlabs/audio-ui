@@ -2,7 +2,13 @@ import { describe, expect, it } from "bun:test";
 import { createAgent } from "@ui-sdk/core/agent";
 import { mount } from "@ui-sdk/core/testing";
 import { timeline } from ".";
-import { visibleRange, windowAt, zoomFor } from "./window";
+import {
+  cameraOf,
+  visibleRange,
+  windowAt,
+  windowOfCamera,
+  zoomFor,
+} from "./window";
 
 /** A timeline of 16 units, laid out as a viewport 900 px wide past 100 px of headers. */
 function make(options: Record<string, unknown> = {}) {
@@ -43,6 +49,14 @@ describe("the window's arithmetic", () => {
     expect(visibleRange(metrics, 16)).toEqual([2, 10]);
     expect(visibleRange({ ...metrics, width: 0 }, 16)).toEqual([0, 16]);
     expect(zoomFor(metrics, 4)).toBe(200);
+  });
+
+  it("turns a window into ui-sdk's camera and back, past the headers", () => {
+    const metrics = { origin: 100, scrollStart: 0, width: 900, zoom: 50 };
+    const camera = cameraOf([4, 8], 16, metrics);
+    expect(camera).toEqual({ x: -700, y: 0, zoom: 4 });
+    expect(windowOfCamera(camera, 16, metrics)).toEqual([4, 8]);
+    expect(windowOfCamera({ x: 100, zoom: 1 }, 16, metrics)).toEqual([0, 16]);
   });
 
   it("holds a window inside the timeline at its own length", () => {
@@ -120,6 +134,23 @@ describe("the window shown", () => {
       expect(disabled.view.api.setRange([4, 8])).toBe(false);
     } finally {
       disabled.view.unmount();
+    }
+  });
+
+  it("zooms from ui-sdk's keys around its middle, and shows all with 0", () => {
+    const { lay, view, zooms } = make();
+    const key = (name: string) =>
+      view.api.cameraKey(new KeyboardEvent("keydown", { key: name }));
+    try {
+      lay(0, 100);
+      expect(key("+")).toBe(true);
+      expect(zooms.at(-1)?.reason).toBe("zoom-key");
+      expect(zooms.at(-1)?.value).toBeGreaterThan(100);
+      expect(key("0")).toBe(true);
+      expect(zooms.at(-1)?.value).toBe(50);
+      expect(key("a")).toBe(false);
+    } finally {
+      view.unmount();
     }
   });
 

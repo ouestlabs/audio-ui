@@ -44,3 +44,44 @@ export function visibleRange(
 /** The zoom, in px per unit, at which the lanes the viewport shows hold `length` units. */
 export const zoomFor = (metrics: WindowMetrics, length: number) =>
   Math.max(1, metrics.width - metrics.origin) / length;
+
+/** A camera as ui-sdk's viewport holds it: `x` where value 0 sits on the surface, in px, and zoom 1 the whole timeline over the lanes. */
+export interface WindowCamera {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+const laneOf = (metrics: WindowMetrics) =>
+  Math.max(1, metrics.width - metrics.origin);
+
+/** The camera that shows `[start, end]` on a surface laid out as `metrics`. */
+export function cameraOf(
+  [start, end]: TimelineWindow,
+  duration: number,
+  metrics: WindowMetrics
+): WindowCamera {
+  const zoom = end > start ? duration / (end - start) : 1;
+  const lane = laneOf(metrics);
+  return {
+    x: metrics.origin - (duration > 0 ? (start / duration) * lane * zoom : 0),
+    y: 0,
+    zoom,
+  };
+}
+
+/** The window a camera shows, held inside the timeline. */
+export function windowOfCamera(
+  { x, zoom }: Pick<WindowCamera, "x" | "zoom">,
+  duration: number,
+  metrics: WindowMetrics
+): TimelineWindow {
+  const scale = laneOf(metrics) * zoom;
+  return scale > 0 && zoom > 0
+    ? windowAt(
+        ((metrics.origin - x) / scale) * duration,
+        duration / zoom,
+        duration
+      )
+    : [0, duration];
+}

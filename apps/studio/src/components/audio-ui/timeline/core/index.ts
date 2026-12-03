@@ -1,6 +1,7 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
+  createViewport,
   css,
   definePrimitive,
   dispatch,
@@ -59,8 +60,15 @@ import {
   createTrackController,
   type TrackController,
 } from "./track-controller";
-import { createWheelZoom } from "./wheel-zoom";
-import { type TimelineWindow, visibleRange, windowAt, zoomFor } from "./window";
+import {
+  cameraOf,
+  type TimelineWindow,
+  visibleRange,
+  type WindowCamera,
+  windowAt,
+  windowOfCamera,
+  zoomFor,
+} from "./window";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -216,6 +224,8 @@ export interface TrackCommitDetails extends CommitDetails {
 }
 
 export interface TimelineState {
+  /** ui-sdk's viewport over the window: what its wheel, pinch and keys ask for becomes a window shown. */
+  camera: WindowCamera;
   duration: number;
   /** The latest snapshot on every step. Live: a zoom writes the lanes' scale straight to them, and no part renders for it. */
   frame: TimelineSnapshot;
@@ -285,6 +295,10 @@ export interface MarkPublicState extends TimelinePublicState {
 export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   /** Where the next zoom should hold still; the viewport applies it once laid out. */
   anchor: { current: ZoomAnchor | null };
+  /** `+`, `-` and `0` on the viewport, which ui-sdk's viewport reads. Returns whether it zoomed. */
+  cameraKey: (event: KeyboardEvent) => boolean;
+  /** Ctrl or Cmd and the wheel, or a pinch, zooming under the pointer through ui-sdk's viewport. */
+  cameraWheel: (event: WheelEvent) => boolean;
   controller: TimelineController;
   internal: { keyOf: (value: unknown) => string };
   /** The lanes mounted: the first in the document is where value 0 is measured from. */
@@ -441,6 +455,9 @@ const inField = (target: EventTarget | null) =>
 
 export { LENGTH_PROPERTY, OFFSET_PROPERTY, UNIT_PROPERTY };
 
+/** The keys ui-sdk's viewport zooms with. */
+const ZOOM_KEYS = new Set(["+", "=", "-", "_", "0"]);
+
 export const timeline: TimelinePrimitive = definePrimitive({
   agent: {
     actions: [
@@ -452,7 +469,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
       "scrollTo",
     ],
   },
-  live: ["frame", "range"],
+  live: ["frame", "range", "camera"],
   api: (context) => {
     const options = () => context.options() as TimelinePrimitiveOptions;
     const controller: TimelineController = createTimelineController({
@@ -579,13 +596,17 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
     // ---- the window shown
 
-    const imperative = () =>
+    const detailsOf = (reason: string, event?: Event) =>
       ({
-        event: new Event("change"),
-        reason: "imperative",
+        event: event ?? new Event("change"),
+        reason,
       }) as unknown as TimelineZoomChangeEventDetails;
     /** Shows `[from, to]` held inside the timeline: zoomed to fill the lanes, its start at theirs. */
-    const showWindow = ([from, to]: TimelineWindow) => {
+    const showWindow = (
+      [from, to]: TimelineWindow,
+      reason = "imperative",
+      event?: Event
+    ) => {
       const metrics = result.viewport.get();
       const { duration } = context.store.get();
       if (
@@ -605,7 +626,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
       const zoom = zoomFor(metrics, end - start);
       if (
         Math.abs(zoom - metrics.zoom) > 1e-9 &&
-        result.zoomTo(zoom, imperative(), {
+        result.zoomTo(zoom, detailsOf(reason, event), {
           offset: metrics.origin,
           value: start,
         })
@@ -628,6 +649,41 @@ export const timeline: TimelinePrimitive = definePrimitive({
       }
       return [range[0], range[1]];
     };
+    // ui-sdk's viewport does the gestures; the timeline keeps what it asks for inside the song, on one axis.
+    const lane = () => {
+      const metrics = result.viewport.get();
+      return Math.max(1, metrics.width - metrics.origin);
+    };
+    const camera = createViewport(context, {
+      key: "camera",
+      maxZoom: () =>
+        Math.max(
+          1,
+          (adjustOptions(options()).maxZoom * context.store.get().duration) /
+            lane()
+        ),
+      message: (zoom) => `Zoom ${Math.round(zoom * 100)}%`,
+      minZoom: () => 1,
+      set: (next, { event, reason }) => {
+        const { duration } = context.store.get();
+        const metrics = result.viewport.get();
+        const moved = showWindow(
+          windowOfCamera(next, duration, metrics),
+          reason,
+          event
+        );
+        syncCamera();
+        return moved;
+      },
+      surface: () => result.viewportEl.current,
+    });
+    /** Tells the viewport where the window is, which a scroll or an app may have moved since. */
+    const syncCamera = () => {
+      const { duration, range } = context.store.get();
+      context.store.set({
+        camera: cameraOf(range, duration, result.viewport.get()),
+      });
+    };
     /** The window `factor` times as long, around its middle. */
     const zoomBy = (factor: number) => {
       const [from, to] = context.store.get().range;
@@ -637,6 +693,29 @@ export const timeline: TimelinePrimitive = definePrimitive({
     };
 
     const result: TimelineApi = {
+      cameraKey: (event: KeyboardEvent) => {
+        if (
+          context.store.get().view.disabled ||
+          event.ctrlKey ||
+          event.metaKey ||
+          !ZOOM_KEYS.has(event.key)
+        ) {
+          return false;
+        }
+        syncCamera();
+        return camera.keydown(event);
+      },
+      cameraWheel: (event: WheelEvent) => {
+        if (
+          context.store.get().view.disabled ||
+          !(event.ctrlKey || event.metaKey)
+        ) {
+          return false;
+        }
+        syncCamera();
+        camera.wheel(event);
+        return true;
+      },
       ...createClipApi(context, () => adjustOptions(options()), bump),
       ...createRegionApi(context, () => adjustOptions(options()), bump),
       ...createScrollbarApi({
@@ -1299,14 +1378,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
                 ?.getBoundingClientRect().width ?? 0) / layoutScale(el);
             return width / Math.max(duration, Number.MIN_VALUE);
           };
-          const wheelOptions = () => ({
-            disabled: store.get().view.disabled,
-            drawnZoom,
-            duration: store.get().duration,
-            origin,
-            zoomTo: api.zoomTo,
-          });
-          const wheelZoom = createWheelZoom(wheelOptions());
 
           const report = () => {
             const next = {
@@ -1381,7 +1452,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
           settle();
           let lastZoom = store.get().frame.zoom;
           const offStore = store.subscribe(() => {
-            wheelZoom.setOptions(wheelOptions());
             const { zoom } = store.get().frame;
             if (zoom !== lastZoom) {
               lastZoom = zoom;
@@ -1398,8 +1468,21 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
           // Attached natively: a passive listener could not stop the page from scrolling while it zooms.
           const handleWheel = (event: WheelEvent) => {
-            wheelZoom.wheel(event, el);
+            api.cameraWheel(event);
           };
+          const handleKey = (event: KeyboardEvent) => {
+            const target = event.target as HTMLInputElement | null;
+            if (
+              target?.isContentEditable ||
+              (target?.tagName === "INPUT" && target.type !== "range")
+            ) {
+              return;
+            }
+            if (api.cameraKey(event)) {
+              event.preventDefault();
+            }
+          };
+          el.addEventListener("keydown", handleKey);
           el.addEventListener("wheel", handleWheel, { passive: false });
           const handleScroll = () => {
             if (previous) {
@@ -1413,8 +1496,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
             cancelAnimationFrame(frame);
             observer?.disconnect();
             el.removeEventListener("wheel", handleWheel);
+            el.removeEventListener("keydown", handleKey);
             el.removeEventListener("scroll", handleScroll);
-            wheelZoom.dispose();
             api.viewportEl.current = null;
             api.scrollerTo.current = null;
           };
@@ -1430,6 +1513,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
       frame: view,
       parts: 0,
       position: view.position,
+      camera: { x: 0, y: 0, zoom: 1 },
       range: [0, options.duration ?? 1],
       source: options.source,
       view,

@@ -62,7 +62,8 @@ describe("the scrollbar", () => {
 
   it("brings the window under a press off its thumb, and drags on from there", async () => {
     const { pointer, view } = make();
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const frame = () =>
+      new Promise((resolve) => requestAnimationFrame(resolve));
     try {
       pointer("pointerdown", 100);
       expect(view.state.range).toEqual([8, 12]);
