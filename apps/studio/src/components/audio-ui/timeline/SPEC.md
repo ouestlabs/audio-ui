@@ -1,0 +1,89 @@
+# The timeline, as an arrangement
+
+The spec is a DAW's arrangement view, as its manual describes it (the arrangement view, editing in it, its clips, its
+fades, its time commands, its take lanes and its automation): what a timeline does when a song is laid out and edited
+on it. The primitive is the interface (the tracks, the clips, the gestures, the keys, the ARIA, the agent) in React,
+Vue and as custom elements; an audio clip is drawn by the waveform's painters, with its looks; what plays and what an
+edit does to the sound are the engine's (`onEdit`): the timeline never changes a song, it says what was asked.
+
+It follows the waveform's rules ([the waveform's SPEC](../waveform/SPEC.md)): every gesture has its keys and its agent
+action, every state a person sees an agent reads, each piece is tested without a browser and looked at in React, Vue
+and web on `/lab/arrangement`.
+
+## Built on ui-sdk
+
+The arrangement's gestures are the spec; the behaviors are ui-sdk's, so each one keeps the keyboard, the focus, the
+touch, the announcements and the agent that ui-sdk gives it. No gesture is written by hand when ui-sdk has it:
+
+| The arrangement does | ui-sdk's behavior |
+|---|---|
+| Clips on a track's lane, moved, their edges resized, with a grid to snap to | `createSpans` (a lane a track, a span a clip) |
+| A time selection drawn on the lanes, through several tracks | `createSpans` on the lanes, as the waveform's selection |
+| The keys that move a clip or its edge, and delete it | `createSpans`'s `keydown` |
+| Scroll while a drag is near an edge | `createAutoScroll` |
+| Follow a pointer, with a threshold and Escape to cancel | `bindDrag` |
+| Zoom under the pointer, pinch, `+` `-`, zoom to the selection | `createViewport`, held to the time axis |
+| Reorder the tracks | `createReorder` |
+| Undo and redo | `createUndoStack`, in the app |
+| Name a clip, a track or a locator in place | `createInlineEdit` |
+| The keys, named once and said by `aria-keyshortcuts` | `matchesShortcut` |
+| Say what a gesture did, to a screen reader and an agent | `spansMessage`, and the primitive's `agent` surface |
+
+What ui-sdk does not have, and the primitive writes: the ruler in bars and beats and in time, the adaptive grid and
+its triplets, the time signature and tempo changes, snapping to clips' edges and to locators, fades and crossfades,
+the time commands, the take lanes. Those are pure functions, tested without a browser.
+
+What it keeps from today's core: the pure functions that hold (`clip.ts`, `grid.ts`, `fade-curve.ts`, `locators.ts`,
+`scale.ts`, `layout.ts`) and their tests. The controllers written by hand over `bindDrag` (`clip-controller`,
+`range-controller`, `track-controller`, `navigator-controller`, `position`) are replaced phase by phase.
+
+## Phases
+
+### 1. Navigation
+- The ruler: bars and beats over the lanes, time under them, labels by a step that follows the zoom.
+- The playhead the transport moves, a press on the ruler that seeks, the start marker where play begins again.
+- `zoomable`: the wheel scrolls through time and, with Shift, through the tracks; Ctrl or Cmd and the wheel, a pinch, `+` `-` zoom under the pointer; Z zooms to the selection, X back; the overview drags the window. A playing position that runs off the window turns the page.
+- The loop brace on the ruler, moved and resized, switched on and off; punch in and out at its edges.
+- Locators: set at the playhead, named, jumped to, the previous and the next.
+- Time signature and tempo changes, in their own strip of the ruler.
+- An agent reads `position`, `range`, `loop`, `locators`, `signatures` and `tempi`, and has their actions.
+
+### 2. Selection
+- A press on a lane puts the insert marker there; a drag draws a time selection, through several tracks; Shift extends it.
+- A press on a clip's title bar selects it; Shift or `mod` adds or takes one; a track's header selects its whole lane.
+- Select all, clear, and the keys that move the insert marker by grid step and by clip.
+- An agent reads `selection` (`{ range, tracks }`), `clips` selected and `marker`, and has `select`, `selectClips`, `selectAll`.
+
+### 3. Clips
+- A clip's title bar drags it, onto another track too; it covers what is under it, as the arrangement does. Alt or `mod` drags a copy.
+- Its edges trim it; a looped clip's end draws its loops further.
+- Split at the insert marker (`mod+E`), duplicate (`mod+D`), delete, consolidate the selection (`mod+J`), reverse, rename, colour, deactivate (`0`).
+- The grid: fixed or adaptive, narrower and wider (`mod+1`, `mod+2`), triplets (`mod+3`), off (`mod+4`); Alt or `mod` held bypasses it; snapping to clips' edges and locators.
+- `onEdit` says each as an edit, `{ type, clips, ... }`, an agent having the same as actions.
+
+### 4. Fades and crossfades
+- A clip's corners fade it in and out, its top a fade's shape; two clips that overlap crossfade.
+- Create fades on the selection (`mod+Alt+F`), take them off.
+
+### 5. Time commands
+- Insert silence (`mod+I`), cut, copy, paste, duplicate and delete time over the time selection, through every track it runs through, what follows moving with it.
+
+### 6. Tracks
+- Heights dragged from a track's foot, folded and unfolded; reordered; mute, solo, arm and colour in its header.
+- Take lanes: a track's takes under it, a range of one chosen into the track, as a comp.
+
+### 7. Automation
+- A lane per parameter under its track: breakpoints put, dragged and taken off, a line drawn, curves; the waveform's gain line's gestures.
+
+### 8. Clip content
+- An audio clip drawn by the waveform's painters, with its looks; a MIDI clip's notes in small.
+- A double-click opens a clip in its editor: the waveform for audio, the piano roll for MIDI.
+
+### 9. Recording
+- Recording into the armed tracks from the playhead, or between punch in and out; the take drawn as it comes, the waveform's take painter.
+
+### 10. The agent
+- A picture of the arrangement an agent reads, as the waveform's: each track's clips and loudness over the window.
+
+### Not here
+- The session's clip launcher, warping (the clip's editor, the waveform's), the mixer and devices.
