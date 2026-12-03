@@ -148,3 +148,59 @@ describe("the fade curve's handle", () => {
     expect(commits.at(-1)).toStrictEqual({ reason: "drag", target: "fade-in" });
   });
 });
+
+describe("a fade's handle", () => {
+  const pointer = (el: HTMLElement, type: string, clientX: number) => {
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      button: 0,
+      buttons: type === "pointerup" ? 0 : 1,
+      clientX,
+      pointerId: 1,
+    });
+    el.dispatchEvent(event);
+    return event;
+  };
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const make = () => {
+    const made = clip();
+    const lane = document.createElement("div");
+    const handle = document.createElement("div");
+    lane.append(handle);
+    document.body.append(lane);
+    return { ...made, handle, lane };
+  };
+
+  it("takes the next curve when only clicked, and says it was a click", () => {
+    const { changes, commits, controller, handle, lane } = make();
+    controller.press(
+      "fade-in",
+      pointer(handle, "pointerdown", 10),
+      handle,
+      lane
+    );
+    pointer(handle, "pointerup", 11);
+    expect(changes).toStrictEqual([
+      { reason: "click", shape: "fast", target: "fade-in" },
+    ]);
+    expect(commits).toStrictEqual([{ reason: "click", target: "fade-in" }]);
+    lane.remove();
+  });
+
+  it("keeps its curve when dragged, its length moving instead", async () => {
+    const { changes, controller, handle, lane } = make();
+    controller.press(
+      "fade-in",
+      pointer(handle, "pointerdown", 10),
+      handle,
+      lane
+    );
+    pointer(handle, "pointermove", 40);
+    await frame();
+    pointer(handle, "pointerup", 40);
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.every((each) => each.reason === "drag")).toBe(true);
+    expect(changes.every((each) => each.shape === "linear")).toBe(true);
+    lane.remove();
+  });
+});

@@ -1,5 +1,5 @@
 import "@/components/audio-ui/timeline/web";
-import { FADE_CURVE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
+import { FADE_HANDLE_CLASS } from "@/components/audio-ui/timeline/core/fade-curve";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
@@ -21,9 +21,7 @@ const wear = {
   clip: "overflow-hidden bg-primary/25 data-[selected]:bg-primary/40 after:pointer-events-none after:absolute after:inset-0 after:z-40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] data-dragging:z-10 data-disabled:cursor-not-allowed",
   clipFade:
     "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)]",
-  clipFadeCurve: FADE_CURVE_CLASS,
-  clipFadeHandle:
-    "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100 after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
+  clipFadeHandle: FADE_HANDLE_CLASS,
   clipHandle:
     "bg-primary/0 hover:bg-primary/60 has-focus-visible:bg-primary absolute inset-y-0 z-10 w-2 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3",
   clipHeader:
@@ -405,40 +403,6 @@ export function mountArrangementElements(
     });
   };
 
-  /** One fade's handle: made or taken away as the fade gains or loses its length. */
-  const showCurve = (
-    node: HTMLElement,
-    clip: ReturnType<typeof tracksOf>[number]["clips"][number],
-    edge: "in" | "out"
-  ) => {
-    const length = edge === "in" ? clip.value.fadeIn : clip.value.fadeOut;
-    const held = node.querySelector(
-      `:scope > audio-ui-timeline-clip-fade-${edge}-curve`
-    );
-    if (!(length > 0)) {
-      held?.remove();
-      return;
-    }
-    if (!held) {
-      node.append(
-        part(`clip-fade-${edge}-curve`, {
-          "aria-label": `${clip.name} fade ${edge} curve`,
-          class: wear.clipFadeCurve,
-          clip: clip.id,
-          "data-slot": "timeline-clip-fade-curve",
-        })
-      );
-    }
-  };
-
-  const showCurves = (
-    node: HTMLElement,
-    clip: ReturnType<typeof tracksOf>[number]["clips"][number]
-  ) => {
-    showCurve(node, clip, "in");
-    showCurve(node, clip, "out");
-  };
-
   const showTracks = () => {
     const selection = sequence.selection();
     for (const track of tracksOf(sequence)) {
@@ -504,7 +468,6 @@ export function mountArrangementElements(
         if (node) {
           node.value = clip.value;
           node.selected = selection.includes(clip.id);
-          showCurves(node, clip);
         }
       }
       row.lane.style.backgroundImage =

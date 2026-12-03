@@ -11,7 +11,6 @@ import {
   Timeline,
   TimelineClip,
   TimelineClipFade,
-  TimelineClipFadeCurve,
   TimelineClipFadeHandle,
   TimelineClipHandle,
   TimelineClipHeader,
@@ -179,24 +178,6 @@ function MarkerMark({
   );
 }
 
-/** The handle on the middle of a clip's fade, while the fade has a length. */
-function FadeCurve({
-  edge,
-  length,
-  name,
-}: {
-  edge: "in" | "out";
-  length: number;
-  name: string;
-}) {
-  return length > 0 ? (
-    <TimelineClipFadeCurve
-      aria-label={`${name} fade ${edge} curve`}
-      edge={edge}
-    />
-  ) : null;
-}
-
 /** One track: its header with its name, mute and solo, and its lane of clips. */
 function TrackRow({
   grid,
@@ -282,12 +263,6 @@ function TrackRow({
               edge="start"
             />
             <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
-            <FadeCurve edge="in" length={clip.value.fadeIn} name={clip.name} />
-            <FadeCurve
-              edge="out"
-              length={clip.value.fadeOut}
-              name={clip.name}
-            />
             <TimelineClipFadeHandle
               aria-label={`${clip.name} fade in`}
               edge="in"

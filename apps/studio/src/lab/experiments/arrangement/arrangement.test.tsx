@@ -218,8 +218,15 @@ describe("Arrangement, its selection", () => {
   });
 });
 
+/** The shape a fade's handle draws, read from the handle around its input. */
+const shapeOn = (label: string) =>
+  document
+    .querySelector(`input[aria-label="${label}"]`)
+    ?.closest("[data-shape]")
+    ?.getAttribute("data-shape");
+
 describe("Arrangement, a fade's curve", () => {
-  it("is set by the agent as the clip's fade shape, and the curve handle follows", async () => {
+  it("is set by the agent as the clip's fade shape, and its handle draws it", async () => {
     bench();
     const result = await run([
       {
@@ -229,8 +236,7 @@ describe("Arrangement, a fade's curve", () => {
       },
     ]);
     expect(result?.ok).toBe(true);
-    const handle = document.querySelector('input[aria-label$="curve"]');
-    expect(handle?.getAttribute("aria-valuetext")).toBe("Fast");
+    expect(shapeOn("Groove fade in")).toBe("fast");
   });
 
   it("refuses a shape that is not one", async () => {
@@ -242,24 +248,24 @@ describe("Arrangement, a fade's curve", () => {
         ref: "Arrangement",
       },
     ]);
-    const handle = document.querySelector('input[aria-label$="curve"]');
-    expect(handle?.getAttribute("aria-valuetext")).toBe("Linear");
+    expect(shapeOn("Groove fade in")).toBe("linear");
   });
 
-  it("changes with the arrows on its handle, as the keyboard", () => {
+  it("takes the next curve with Enter on its handle, and with a click on it", () => {
     bench();
-    const handle = document.querySelector<HTMLElement>(
-      'input[aria-label$="curve"]'
+    const input = document.querySelector<HTMLElement>(
+      'input[aria-label="Groove fade in"]'
     );
-    handle?.focus();
     act(() => {
-      fireEvent.keyDown(handle as HTMLElement, { key: "ArrowUp" });
+      fireEvent.keyDown(input as HTMLElement, { key: "Enter" });
     });
-    expect(
-      document
-        .querySelector('input[aria-label$="curve"]')
-        ?.getAttribute("aria-valuetext")
-    ).toBe("Fast");
+    expect(shapeOn("Groove fade in")).toBe("fast");
+    const handle = input?.closest("[data-shape]") as HTMLElement;
+    act(() => {
+      fireEvent.pointerDown(handle, { button: 0, clientX: 10, pointerId: 1 });
+      fireEvent.pointerUp(handle, { button: 0, clientX: 10, pointerId: 1 });
+    });
+    expect(shapeOn("Groove fade in")).toBe("slow");
   });
 });
 
@@ -483,7 +489,6 @@ describe("Arrangement, a track's height", () => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const MARKS = '[data-slot="timeline-mark"], audio-ui-timeline-mark';
-const CURVE = 'input[aria-label$="curve"]';
 
 describe.each([
   ["Vue", { vue: true }],
@@ -503,40 +508,28 @@ describe.each([
       (each) => each.textContent === name
     );
 
-  it("draws the three markers and a handle on the fade that has a length", async () => {
+  it("draws the three markers and the curve in each fade's handle", async () => {
     await show();
     expect(marks()).toStrictEqual(["Intro", "Verse", "Chorus"]);
-    expect(document.querySelectorAll(CURVE)).toHaveLength(1);
-    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
-      "Linear"
-    );
+    expect(shapeOn("Groove fade in")).toBe("linear");
+    expect(
+      document
+        .querySelector('input[aria-label="Groove fade in"]')
+        ?.closest("[data-shape]")
+        ?.querySelector("svg path")
+        ?.getAttribute("d")
+    ).toBeTruthy();
   });
 
-  it("steps a fade's shape with the arrows on its handle, and the sequence keeps it", async () => {
+  it("steps a fade's shape with Enter on its handle, and the sequence keeps it", async () => {
     await show();
-    const handle = document.querySelector<HTMLElement>(CURVE);
-    handle?.focus();
     act(() => {
-      handle?.dispatchEvent(trusted("ArrowUp"));
+      document
+        .querySelector('input[aria-label="Groove fade in"]')
+        ?.dispatchEvent(trusted("Enter"));
     });
     await act(() => wait(50));
-    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
-      "Fast"
-    );
-    act(() => {
-      document.querySelector(CURVE)?.dispatchEvent(trusted("End"));
-    });
-    await act(() => wait(50));
-    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
-      "Fast"
-    );
-    act(() => {
-      document.querySelector(CURVE)?.dispatchEvent(trusted("Home"));
-    });
-    await act(() => wait(50));
-    expect(document.querySelector(CURVE)?.getAttribute("aria-valuetext")).toBe(
-      "Slow"
-    );
+    expect(shapeOn("Groove fade in")).toBe("fast");
   });
 
   it("names a marker with Enter, Enter keeps and Escape gives up", async () => {

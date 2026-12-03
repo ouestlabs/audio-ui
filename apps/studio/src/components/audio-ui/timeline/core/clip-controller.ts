@@ -25,6 +25,8 @@ import {
 } from "./grid";
 import type { ChangeEventDetails, CommitEventDetails } from "./position";
 
+/** How far a pointer goes, in px, before a press on a handle is a drag rather than a click. */
+const CLICK_SLOP = 3;
 /** What a change to the clip moves. */
 export type ClipTarget =
   | "fade-in"
@@ -44,19 +46,19 @@ type WithTarget<Details> = Details & {
   target: ClipTarget;
 };
 
-/** What `onValueChange` receives with each change to a clip: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason (`"drag"`, `"keyboard"`, `"input-change"` or `"double-click"`), the event, and `cancel()` to refuse the change. */
+/** What `onValueChange` receives with each change to a clip: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason (`"drag"`, `"keyboard"`, `"input-change"` or `"click"`, a fade's handle only clicked), the event, and `cancel()` to refuse the change. */
 export type ClipChangeEventDetails = WithTarget<
   | ChangeEventDetails<"drag", PointerEvent>
   | ChangeEventDetails<"keyboard", KeyboardEvent>
   | ChangeEventDetails<"input-change", Event>
-  | ChangeEventDetails<"double-click", MouseEvent>
+  | ChangeEventDetails<"click", MouseEvent>
 >;
 /** What `onValueCommit` receives once a gesture on a clip ends: what moved, the reason and the event behind it. */
 export type ClipCommitEventDetails = WithTarget<
   | CommitEventDetails<"drag", PointerEvent>
   | CommitEventDetails<"keyboard", KeyboardEvent>
   | CommitEventDetails<"input-change", Event>
-  | CommitEventDetails<"double-click", MouseEvent>
+  | CommitEventDetails<"click", MouseEvent>
 >;
 
 /** How far an edge is searched, in the timeline's units: far enough to reach any limit. */
@@ -343,10 +345,10 @@ type EdgeTarget = "fade-in" | "fade-out" | "trim-start" | "trim-end";
 
 /** What `createClipController` returns: the snapshot to draw from, and the presses, keys, typed values and fade shapes that move, trim and fade the clip, and select it. */
 export interface ClipController {
-  /** Steps a fade to its next shape, from a double click or the keys. */
+  /** Steps a fade to its next shape, from a click on its handle or the keys. */
   cycleFadeShape: (
     edge: "in" | "out",
-    reason: "double-click" | "keyboard",
+    reason: "click" | "keyboard",
     event: Event
   ) => void;
   /** Keys on a fade or trim handle: arrows and Page keys move the edge, Home and End go to its limits, and Delete takes a fade away. Returns `true` when the handle takes the key. */
@@ -535,6 +537,14 @@ export function createClipController(initial: ClipOptions): ClipController {
     // The timeline's own view holds every lane of it: where a clip moved off them finds the nearest.
     const view = handle.closest<HTMLElement>("[data-timeline-viewport]");
     let last = event;
+    let travelled = false;
+    // The fade a press on its handle is on: only clicked, it takes the next curve.
+    let fade: "in" | "out" | undefined;
+    if (target === "fade-in") {
+      fade = "in";
+    } else if (target === "fade-out") {
+      fade = "out";
+    }
     /** Puts the clip where the pointer is, the views' scroll since the press counted in: it stays under the pointer while they scroll. */
     const place = (move: PointerEvent) => {
       const units = unitsPerPixel(lane);
@@ -576,7 +586,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     );
     stop?.();
     stop = bindDrag(handle, event, {
-      onEnd: (end) => {
+      onEnd: (end, canceled) => {
         edges.stop();
         const finished = gesture;
         gesture = null;
@@ -585,6 +595,10 @@ export function createClipController(initial: ClipOptions): ClipController {
         const dropLane = target === "move" ? laneAt(end, view) : undefined;
         setDragging(false);
         const didChange = finished?.changed ?? false;
+        if (fade && !(travelled || canceled)) {
+          cycleFadeShape(fade, "click", end);
+          return;
+        }
         if (didChange || (dropLane && dropLane !== started.originLane)) {
           commit(committed, {
             copy: started.copy,
@@ -601,6 +615,13 @@ export function createClipController(initial: ClipOptions): ClipController {
       },
       onMove: ({ event: move }) => {
         last = move;
+        travelled ||=
+          Math.abs(move.clientX - started.startX) > CLICK_SLOP ||
+          Math.abs(move.clientY - started.startY) > CLICK_SLOP;
+        // A fade's handle waits to know a click from a drag, so a click leaves its length as it was.
+        if (fade && !travelled) {
+          return;
+        }
         edges.follow(move.clientX, move.clientY);
         place(move);
       },

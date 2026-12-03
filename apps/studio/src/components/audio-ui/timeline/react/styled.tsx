@@ -20,6 +20,7 @@ import {
 } from "@/components/audio-ui/timeline/core/clip";
 import {
   FADE_CURVE_CLASS,
+  FADE_HANDLE_CLASS,
   FADE_SHAPE_LABELS,
 } from "@/components/audio-ui/timeline/core/fade-curve";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
@@ -860,12 +861,7 @@ function TimelineClipFadeHandle({
   );
   const handle = (
     <TimelinePrimitive.ClipFadeHandle
-      className={cn(
-        "rounded-[min(var(--radius-sm),6px)] border-ring border bg-card transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:ring-3 active:ring-ring/50 motion-reduce:transition-none top-(--clip-fade-top) z-20 size-2.5 cursor-ew-resize opacity-0 transition-opacity",
-        "group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100",
-        "after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
-        className
-      )}
+      className={cn(FADE_HANDLE_CLASS, className)}
       clip={clip}
       data-slot="timeline-clip-fade-handle"
       {...props}

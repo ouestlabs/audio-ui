@@ -181,6 +181,14 @@ export function fadePaths(shape: FadeShape, edge: "in" | "out") {
   };
 }
 
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A fade's shape, linear when it has none. */
+const shapeOf = (
+  value: { fadeInShape?: FadeShape; fadeOutShape?: FadeShape },
+  edge: "in" | "out"
+) => (edge === "in" ? value.fadeInShape : value.fadeOutShape) ?? "linear";
+
 const TARGETS = {
   end: "trim-end",
   in: "fade-in",
@@ -459,7 +467,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
             return;
           }
           if ((edge === "in" || edge === "out") && event.key === "Enter") {
-            // Enter steps the shape, as it does on the handle's double click.
+            // Enter steps the shape, as a click on the handle does.
             event.preventDefault();
             controller.cycleFadeShape(edge, "keyboard", event);
             return;
@@ -505,6 +513,9 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         return {
           ...attrsOf(view, String(props.clip)),
           "data-edge": edge,
+          "data-shape": fade
+            ? shapeOf(api.clipFor(state, props).getSnapshot().value, edge)
+            : undefined,
           style: css({
             ...place,
             ...(fade ? { position: "absolute" } : {}),
@@ -512,24 +523,38 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
           }),
         };
       },
+      // A fade's handle draws its curve, as the waveform's does.
+      bind: fade
+        ? (el, part) => {
+            const svg = el.ownerDocument.createElementNS(SVG, "svg");
+            svg.setAttribute("aria-hidden", "true");
+            svg.setAttribute("viewBox", "-0.25 -0.25 1.5 1.5");
+            const path = el.ownerDocument.createElementNS(SVG, "path");
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", "currentColor");
+            path.setAttribute("stroke-linecap", "round");
+            path.setAttribute("stroke-width", "1.5");
+            path.setAttribute("vector-effect", "non-scaling-stroke");
+            svg.append(path);
+            el.append(svg);
+            const paint = () => {
+              const { value } = part.api
+                .clipFor(part.store.get(), part.props)
+                .getSnapshot();
+              const { line } = fadePaths(shapeOf(value, edge), edge);
+              if (path.getAttribute("d") !== line) {
+                path.setAttribute("d", line);
+              }
+            };
+            paint();
+            const off = part.store.subscribe(paint);
+            return () => {
+              off();
+              svg.remove();
+            };
+          }
+        : undefined,
       on: {
-        dblclick: (
-          event: MouseEvent,
-          {
-            api,
-            props,
-            store,
-          }: {
-            api: TimelineApi;
-            props: ClipRef;
-            store: { get: () => TimelineState };
-          }
-        ) => {
-          const controller = api.clipFor(store.get(), props);
-          if (fade && !controller.getSnapshot().disabled) {
-            controller.cycleFadeShape(edge, "double-click", event);
-          }
-        },
         pointerdown: press(TARGETS[edge], "own"),
       },
       props: { clip: "key" },

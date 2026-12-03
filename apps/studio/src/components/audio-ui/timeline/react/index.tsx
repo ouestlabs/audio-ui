@@ -233,7 +233,7 @@ type ClipFadeHandleProps = Omit<
     getAriaValueText?: (value: number, duration: number) => string;
   };
 
-/** Sets one fade of the clip, by dragging or from the keyboard through its native input. A double click, or Enter, steps its shape. */
+/** Sets one fade of the clip, by dragging or from the keyboard through its native input. A click, or Enter, steps its shape. */
 function ClipFadeHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
