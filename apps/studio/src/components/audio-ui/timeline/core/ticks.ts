@@ -35,8 +35,8 @@ function ticksOf(state: TimelineState, api: TimelineApi, scale: TicksScale) {
   ];
   const width = (lane * (span[1] - span[0])) / Math.max(to - from, 1e-9);
   return scale === "time"
-    ? timeTicks(span, width, state.tempo)
-    : barTicks(span, width, state.signature);
+    ? timeTicks(span, width, state.tempo, state.tempi)
+    : barTicks(span, width, state.signature, state.signatures);
 }
 
 /** Writes `ticks` as the element's own spans, kept from one paint to the next. */
@@ -88,6 +88,8 @@ const ticksSlot = (
         const now = part.store.get();
         if (
           now.signature !== last.signature ||
+          now.signatures !== last.signatures ||
+          now.tempi !== last.tempi ||
           now.tempo !== last.tempo ||
           now.duration !== last.duration ||
           now.range !== last.range

@@ -1,10 +1,17 @@
 /** Where the ruler puts its ticks, in bars and beats and in time: pure, with no element to measure. */
 
-/** A bar's count of beats, and the note a beat is (4 a quarter, 8 an eighth). */
-export interface TimelineSignature {
-  beatsPerBar: number;
-  beatUnit: number;
-}
+import {
+  type MeterSection,
+  placeAt,
+  quartersAtSeconds,
+  secondsAt,
+  sectionsOf,
+  type TimelineSignature,
+  type TimelineSignatureChange,
+  type TimelineTempoChange,
+} from "./meter";
+
+export type { TimelineSignature } from "./meter";
 
 export interface RulerTick {
   /** The label of a major tick; null for a minor one. */
@@ -20,9 +27,9 @@ const TICK_ROOM = 8;
 /** A beat cut in four, the finest the ruler counts in. */
 const SUB = 0.25;
 
-/** The steps the bars and beats are counted by, in beats, finest first: a quarter of a beat, a beat, a bar, then bars doubling. */
-function barSteps(beatsPerBar: number, span: number) {
-  const steps = [SUB, 1, beatsPerBar];
+/** The steps the bars and beats are counted by, in quarter notes, finest first: a quarter of a beat, a beat, a bar, then bars doubling. */
+function barSteps(section: MeterSection, span: number) {
+  const steps = [section.beat * SUB, section.beat, section.bar];
   while ((steps.at(-1) as number) < span) {
     steps.push((steps.at(-1) as number) * 2);
   }
@@ -61,26 +68,71 @@ const ticksBy = (
   return ticks;
 };
 
-/** The bars and beats of the window `[start, end]`, in beats, drawn over `width` px: labelled by a step that follows the zoom. */
+/** A place's label in its section, as fine as the step: `3`, `3.2`, or `3.2.4`. */
+function labelIn(
+  section: MeterSection,
+  sections: MeterSection[],
+  value: number,
+  step: number
+) {
+  const { bar, beat, sixteenth } = placeAt(sections, value);
+  const sub = Math.round((value - section.at) / (section.beat * SUB)) % 4;
+  if (step >= section.bar || (beat === 1 && (sixteenth === 1 || sub === 0))) {
+    return String(bar);
+  }
+  return step >= section.beat || sub === 0
+    ? `${bar}.${beat}`
+    : `${bar}.${beat}.${sub + 1}`;
+}
+
+/**
+ * The bars and beats of the window `[start, end]`, in quarter notes, drawn
+ * over `width` px, through the signature `changes`: labelled by a step that
+ * follows the zoom, each signature counted from its own first bar.
+ */
 export function barTicks(
   [start, end]: readonly [number, number],
   width: number,
-  { beatsPerBar }: TimelineSignature
+  signature: TimelineSignature,
+  changes: readonly TimelineSignatureChange[] = []
 ): RulerTick[] {
   const span = end - start;
-  if (!(span > 0 && width > 0 && beatsPerBar > 0)) {
+  if (!(span > 0 && width > 0 && signature.beatsPerBar > 0)) {
     return [];
   }
-  const perBeat = width / span;
-  const steps = barSteps(beatsPerBar, span);
-  const major =
-    steps.find((step) => step * perBeat >= LABEL_ROOM) ??
-    (steps.at(-1) as number);
-  const minor =
-    steps.find((step) => step * perBeat >= TICK_ROOM && step <= major) ?? major;
-  return ticksBy([start, end], minor, major, (value) =>
-    placeOf(value, major, beatsPerBar)
-  );
+  const perQuarter = width / span;
+  const sections = sectionsOf(signature, changes);
+  const ticks: RulerTick[] = [];
+  sections.forEach((section, index) => {
+    const until = sections[index + 1]?.at ?? Number.POSITIVE_INFINITY;
+    const from = Math.max(start, section.at);
+    const to = Math.min(end, until);
+    if (to < from || (to === from && to === until)) {
+      return;
+    }
+    const steps = barSteps(section, span);
+    const major =
+      steps.find((step) => step * perQuarter >= LABEL_ROOM) ??
+      (steps.at(-1) as number);
+    const minor =
+      steps.find((step) => step * perQuarter >= TICK_ROOM && step <= major) ??
+      major;
+    const every = Math.round(major / minor);
+    for (
+      let count = Math.ceil((from - section.at) / minor - 1e-6);
+      section.at + count * minor <= to + minor * 1e-6 &&
+      section.at + count * minor < until - 1e-6;
+      count += 1
+    ) {
+      const value = section.at + count * minor || 0;
+      ticks.push({
+        label:
+          count % every === 0 ? labelIn(section, sections, value, major) : null,
+        value,
+      });
+    }
+  });
+  return ticks;
 }
 
 /** Steps of a minute and more, in seconds: past a minute a clock does not count in 1-2-5. */
@@ -112,21 +164,27 @@ export function formatTime(seconds: number, step: number) {
   return `${minutes}:${rest.padStart(pad, "0")}`;
 }
 
-/** The time of the window `[start, end]`, in beats at `tempo` beats a minute, drawn over `width` px: the ticks in seconds, placed in beats. */
+/**
+ * The time of the window `[start, end]`, in quarter notes at `tempo` quarter
+ * notes a minute and through the tempo `changes`, drawn over `width` px: the
+ * ticks in seconds, placed where they fall in quarter notes.
+ */
 export function timeTicks(
   [start, end]: readonly [number, number],
   width: number,
-  tempo: number
+  tempo: number,
+  changes: readonly TimelineTempoChange[] = []
 ): RulerTick[] {
   if (!(tempo > 0 && end > start && width > 0)) {
     return [];
   }
-  const perBeat = 60 / tempo;
-  const { parts, step } = timeStep((end - start) * perBeat, width);
-  return ticksBy(
-    [start * perBeat, end * perBeat],
-    step / parts,
-    step,
-    (seconds) => formatTime(seconds, step)
-  ).map(({ label, value }) => ({ label, value: value / perBeat }));
+  const from = secondsAt(start, tempo, changes);
+  const to = secondsAt(end, tempo, changes);
+  const { parts, step } = timeStep(to - from, width);
+  return ticksBy([from, to], step / parts, step, (seconds) =>
+    formatTime(seconds, step)
+  ).map(({ label, value }) => ({
+    label,
+    value: quartersAtSeconds(value, tempo, changes),
+  }));
 }

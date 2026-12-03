@@ -70,3 +70,38 @@ describe("the ruler in time", () => {
     expect(timeTicks([0, 32], 800, 0)).toEqual([]);
   });
 });
+
+describe("the ruler through signature and tempo changes", () => {
+  it("counts each signature's bars from where it starts", () => {
+    // 4/4 for two bars, then 6/8: a bar of three quarter notes.
+    const ticks = barTicks([0, 14], 1400, common, [
+      { at: 8, beatUnit: 8, beatsPerBar: 6 },
+    ]);
+    expect(
+      ticks.filter(({ label }) => label !== null && !label.includes("."))
+    ).toEqual([
+      { label: "1", value: 0 },
+      { label: "2", value: 4 },
+      { label: "3", value: 8 },
+      { label: "4", value: 11 },
+      { label: "5", value: 14 },
+    ]);
+    // Zoomed in, its beats are eighth notes: 3.2 is half a quarter note in.
+    const close = barTicks([8, 11], 1200, common, [
+      { at: 8, beatUnit: 8, beatsPerBar: 6 },
+    ]);
+    expect(close.find(({ label }) => label === "3.2")?.value).toBe(8.5);
+  });
+
+  it("reads the time through a change of tempo", () => {
+    // 120 for 8 quarter notes (4 s), then 60: each quarter note a second.
+    const ticks = timeTicks([0, 16], 800, 120, [{ at: 8, bpm: 60 }]);
+    const labelled = ticks.filter(({ label }) => label !== null);
+    expect(labelled.slice(3, 7)).toEqual([
+      { label: "0:03", value: 6 },
+      { label: "0:04", value: 8 },
+      { label: "0:05", value: 9 },
+      { label: "0:06", value: 10 },
+    ]);
+  });
+});

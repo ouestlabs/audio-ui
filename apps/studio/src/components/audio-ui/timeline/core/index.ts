@@ -28,6 +28,11 @@ import {
   UNIT_PROPERTY,
   unitLength,
 } from "./layout";
+import type {
+  TimelineSignature,
+  TimelineSignatureChange,
+  TimelineTempoChange,
+} from "./meter";
 import {
   createTimelineController,
   type TimelineController,
@@ -47,7 +52,6 @@ import {
   type RegionSlots,
   regionSlots,
 } from "./regions";
-import type { TimelineSignature } from "./ruler";
 import { anchoredScroll, valueAtOffset, type ZoomAnchor } from "./scale";
 import {
   createScrollbarApi,
@@ -117,6 +121,19 @@ export type {
 } from "./clips";
 export { fadePaths } from "./clips";
 export type { Grid } from "./grid";
+export {
+  type MeterPlace,
+  type MeterSection,
+  placeAt,
+  quartersAt,
+  quartersAtSeconds,
+  secondsAt,
+  sectionsOf,
+  type TimelineSignature,
+  type TimelineSignatureChange,
+  type TimelineTempoChange,
+  tempoAt,
+} from "./meter";
 export type {
   RangeValue,
   RegionApi,
@@ -128,7 +145,7 @@ export type {
   RegionRef,
   RegionSlots,
 } from "./regions";
-export type { RulerTick, TimelineSignature } from "./ruler";
+export type { RulerTick } from "./ruler";
 export type { ScrollbarApi, ScrollbarSlots } from "./scrollbar";
 export type { TicksScale, TicksSlots } from "./ticks";
 
@@ -206,14 +223,18 @@ export interface TimelinePrimitiveOptions {
   ) => void;
   onZoomChange?: (zoom: number, details: ChangeDetails) => void;
   position?: number;
-  /** The bar the ruler counts in. @default { beatsPerBar: 4, beatUnit: 4 } */
+  /** The bar the ruler counts in from the start. @default { beatsPerBar: 4, beatUnit: 4 } */
   signature?: TimelineSignature;
+  /** Where the signature changes, in quarter notes: the bars are counted through them. */
+  signatures?: readonly TimelineSignatureChange[];
   snapOffset?: number;
   snapPoints?: readonly number[];
   snapStep?: number;
   source?: PositionSource;
   step?: number;
-  /** Beats a minute, which the ruler's time is read at. @default 120 */
+  /** Where the tempo changes, in quarter notes: the ruler's time is read through them. */
+  tempi?: readonly TimelineTempoChange[];
+  /** Quarter notes a minute from the start, which the ruler's time is read at. @default 120 */
   tempo?: number;
   zoom?: number | null;
 }
@@ -243,8 +264,10 @@ export interface TimelineState {
   /** The stretch the viewport shows, in units: the whole timeline until it is laid out. */
   range: TimelineWindow;
   signature: TimelineSignature;
+  signatures: readonly TimelineSignatureChange[];
   /** The live position the timeline follows, when it has one. */
   source: PositionSource | undefined;
+  tempi: readonly TimelineTempoChange[];
   tempo: number;
   view: TimelineSnapshot;
   zoom: number | null;
@@ -468,6 +491,8 @@ export { LENGTH_PROPERTY, OFFSET_PROPERTY, UNIT_PROPERTY };
 
 const COMMON_TIME: TimelineSignature = { beatsPerBar: 4, beatUnit: 4 };
 const DEFAULT_TEMPO = 120;
+/** No change of signature or tempo: one list, so the ruler sees no change from it. */
+const NO_CHANGES: readonly never[] = [];
 
 /** The keys ui-sdk's viewport zooms with. */
 const ZOOM_KEYS = new Set(["+", "=", "-", "_", "0"]);
@@ -919,7 +944,16 @@ export const timeline: TimelinePrimitive = definePrimitive({
     return result;
   },
   // The agent reads these keys of the state: `duration` is what a time is between.
-  controlled: ["position", "zoom", "range", "duration", "signature", "tempo"],
+  controlled: [
+    "position",
+    "zoom",
+    "range",
+    "duration",
+    "signature",
+    "signatures",
+    "tempo",
+    "tempi",
+  ],
   name: "timeline",
   options: {
     defaultPosition: "number",
@@ -952,8 +986,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
     snapStep: "number",
     source: "value",
     signature: "value",
+    signatures: "value",
     step: "number",
     tempo: "number",
+    tempi: "value",
     zoom: "value",
   },
   slots: (slot) => {
@@ -1533,7 +1569,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
       camera: { x: 0, y: 0, zoom: 1 },
       range: [0, options.duration ?? 1],
       signature: options.signature ?? COMMON_TIME,
+      signatures: options.signatures ?? NO_CHANGES,
       source: options.source,
+      tempi: options.tempi ?? NO_CHANGES,
       tempo: options.tempo ?? DEFAULT_TEMPO,
       view,
       zoom: view.zoom,
@@ -1543,7 +1581,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
     duration: options.duration ?? 1,
     ...(options.position === undefined ? {} : { position: options.position }),
     signature: options.signature ?? COMMON_TIME,
+    signatures: options.signatures ?? NO_CHANGES,
     source: options.source,
+    tempi: options.tempi ?? NO_CHANGES,
     tempo: options.tempo ?? DEFAULT_TEMPO,
     ...(options.zoom === undefined ? {} : { zoom: options.zoom }),
   }),

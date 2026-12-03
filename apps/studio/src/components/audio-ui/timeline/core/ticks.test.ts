@@ -73,4 +73,28 @@ describe("the ruler's ticks", () => {
       view.unmount();
     }
   });
+
+  it("counts the bars and reads the time through the changes it is given", () => {
+    const { bars, labels, time, view } = make({
+      signatures: [{ at: 8, beatUnit: 4, beatsPerBar: 3 }],
+      tempi: [{ at: 8, bpm: 60 }],
+    });
+    try {
+      // 25 px a quarter note: bars 1 and 2 of 4/4, then bars of three.
+      const bar = (label: string) =>
+        [...bars.children]
+          .find((span) => span.textContent === label)
+          ?.getAttribute("style");
+      expect(bar("3")).toContain("--timeline-offset: 8");
+      expect(bar("4")).toContain("--timeline-offset: 11");
+      // 4 s to bar 3, then a second a quarter note.
+      expect(labels(time)).toContain("0:08");
+      const at = [...time.children]
+        .find((span) => span.textContent === "0:08")
+        ?.getAttribute("style");
+      expect(at).toContain("--timeline-offset: 12");
+    } finally {
+      view.unmount();
+    }
+  });
 });
