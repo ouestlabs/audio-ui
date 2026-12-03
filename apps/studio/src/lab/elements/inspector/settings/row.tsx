@@ -4,7 +4,7 @@ import { cx } from "@/lib/cx";
 
 /** A setting's pill: a wash of the text colour, a hairline of a little more, a little more again under the pointer or the keys. The row is the control, as settings-panel's studio has it. */
 export const ROW =
-  "relative flex min-h-9 w-full flex-row min-w-0 items-center gap-3 rounded-lg bg-foreground/[0.04] px-3 text-[0.8125rem] inset-ring inset-ring-foreground/[0.04] transition-colors hover:bg-foreground/[0.08] focus-within:bg-foreground/[0.08]";
+  "relative flex min-h-9 w-full flex-row min-w-0 items-center gap-3 rounded-lg bg-foreground/4 px-3 text-[0.8125rem] inset-ring inset-ring-foreground/4 transition-colors hover:bg-foreground/8 focus-within:bg-foreground/8";
 
 /** A setting's name: a step back from its value. */
 export const LABEL =

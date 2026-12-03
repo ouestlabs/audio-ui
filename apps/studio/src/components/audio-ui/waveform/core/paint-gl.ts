@@ -1,7 +1,7 @@
 import type Waveform from "gl-waveform";
 import type { Options } from "gl-waveform";
 import type { WaveformBox } from "./boxes";
-import { colormap, halfOf, inked, temperature } from "./colormaps";
+import { colormap, halfOf, hue, inked, temperature } from "./colormaps";
 import type { WaveformPiece } from "./edits";
 import { FILL_OPTIONS } from "./fills";
 import type { WaveformWaveLook } from "./look";
@@ -9,6 +9,7 @@ import { lightness, type Rgba } from "./oklab";
 import { groundOf, rgbaOf } from "./page-color";
 import { coloured } from "./spectral-color";
 import { createTints } from "./tints";
+import { heardFades, heardShare, weighedLeaves } from "./weighting";
 
 /** The samples a waveform is drawn from: a channel each, as the decoder gives them. */
 export type WaveformChannels = readonly ArrayLike<number>[];
@@ -163,9 +164,30 @@ const TONES = 256;
 /** A band under this share of the height is none: drawn, it would be a line along the axis. */
 const LEAST_BAND = 0.01;
 
-/** The colours a wave is tinted in over the page: a map's, and the lightness they take, the text's own drawn into 0.5 to 0.8, so they read on a light page as on a dark one. */
+/** The text's own lightness drawn into 0.5 to 0.8, so a colour at it reads on a light page as on a dark one. */
+const lightOf = (ink: Rgba) => Math.max(0.5, Math.min(0.8, lightness(ink)));
+
+/** How clear a channel is in one lane, so where two cross both show. */
+const CROSSED = 0.75;
+
+/** The colours of `count` channels in one lane: the page's own, `--waveform-channel-1` and on, where it has one for each, or a hue each evenly round. */
+function channelInks(canvas: Element, count: number, ink: Rgba): Rgba[] {
+  const style = getComputedStyle(canvas);
+  const own = Array.from({ length: count }, (_, index) =>
+    style.getPropertyValue(`--waveform-channel-${index + 1}`).trim()
+  );
+  return own.map((color, index) => {
+    if (!own.every(Boolean)) {
+      return hue(index, count, lightOf(ink));
+    }
+    const [red, green, blue] = rgbaOf(color);
+    return [red, green, blue, CROSSED];
+  });
+}
+
+/** The colours a wave is tinted in over the page: a map's, and the lightness they take. */
 function tonesOf(map: WaveformWaveLook["map"], ink: Rgba, ground: Rgba) {
-  const L = Math.max(0.5, Math.min(0.8, lightness(ink)));
+  const L = lightOf(ink);
   const colorOf = () => {
     if (map === "temperature") {
       return (place: number) => temperature(place, L);
@@ -184,6 +206,13 @@ function tonesOf(map: WaveformWaveLook["map"], ink: Rgba, ground: Rgba) {
   };
 }
 
+/** A colour at a share of its opacity. */
+function faded(ink: string | Rgba, opacity: number): Rgba {
+  const [red, green, blue, alpha = 1] =
+    typeof ink === "string" ? rgbaOf(ink) : ink;
+  return [red, green, blue, alpha * opacity];
+}
+
 /** A part of the sound and where it is drawn: in samples, and in CSS px of its row. */
 interface Drawn {
   amplitude: readonly [number, number];
@@ -198,7 +227,9 @@ interface Drawn {
  * each channel, and in each row, zoomed out, every column of pixels as the
  * exact lowest and highest of its samples, filled as its look says, and
  * zoomed in, the samples joined by a line. In the canvas's text colour, or
- * each stretch in the colour of what it holds in frequency. It draws again
+ * each stretch in the colour of what it holds in frequency. With its channels
+ * in one lane each has a hue of its own; weighted, its levels zoomed out are
+ * as they are heard. It draws again
  * when the canvas is resized, the range, the levels or the look change, or the
  * colour does. Where WebGL 2 is missing, or on a server, it draws nothing and
  * the canvas stays empty.
@@ -216,6 +247,9 @@ export function attachWaveformGl(
   }
   let gone = false;
   let lanes: Waveform[] = [];
+  /** Each lane's levels as they are heard, once they are weighed. */
+  let heard: Waveform[] = [];
+  let weighed = "none";
   let observer: ResizeObserver | undefined;
   let unwatch: (() => void) | undefined;
   let frame = 0;
@@ -223,10 +257,8 @@ export function attachWaveformGl(
   // A track shorter than another ends before it.
   const length = Math.max(0, ...channels.map((each) => each.length));
   let { draft = null, levels = [-1, 1], look, range } = options;
-  const stretchesOf = createTints(
-    channels,
-    duration > 0 ? length / duration : 44_100
-  );
+  const rate = duration > 0 ? length / duration : 44_100;
+  const stretchesOf = createTints(channels, rate);
   let palette: { key: string; tones: ReturnType<typeof tonesOf> } | null = null;
   // Made again as the map or the page's colours change.
   const paletteOf = (color: string) => {
@@ -241,40 +273,53 @@ export function attachWaveformGl(
     return palette.tones;
   };
 
-  /** Draws a part of a channel in the text colour, or stretch by stretch in what each holds in frequency. */
+  /** Draws a part of a channel in `color`, or stretch by stretch in what each holds in frequency. */
   const drawPart = (
     lane: Waveform,
     channel: number,
     { amplitude, left, range: [from, to], row, width }: Drawn,
-    color: string
+    color: string | Rgba
   ) => {
     const perPixel = (to - from) / width;
+    const twin = heard[channel];
+    // Zoomed out it is as it is heard, zoomed in its samples, one fading into the other.
+    const [asHeard, asIs] = heardFades(
+      twin && perPixel > 0 ? heardShare(perPixel) : 0
+    );
+    const drawn: [Waveform | undefined, number][] = [
+      [lane, asIs],
+      [twin, asHeard],
+    ];
     const at = (
       start: number,
       end: number,
       ink: string | Rgba = color,
       share = 1
     ) => {
-      lane
-        .update({
-          amplitude: [amplitude[0] / share, amplitude[1] / share],
-          color: ink,
-          range: [start, end],
-          viewport: [
-            left + (start - from) / perPixel,
-            row[0],
-            (end - start) / perPixel,
-            row[1],
-          ],
-        } satisfies Options)
-        .render();
+      for (const [wave, opacity] of drawn) {
+        if (wave && opacity > 0) {
+          wave
+            .update({
+              amplitude: [amplitude[0] / share, amplitude[1] / share],
+              color: opacity < 1 ? faded(ink, opacity) : ink,
+              range: [start, end],
+              viewport: [
+                left + (start - from) / perPixel,
+                row[0],
+                (end - start) / perPixel,
+                row[1],
+              ],
+            } satisfies Options)
+            .render();
+        }
+      }
     };
     const { color: way } = look;
     if (way === "none" || !(perPixel > 0)) {
       at(from, to);
       return;
     }
-    const { L, tone } = paletteOf(color);
+    const { L, tone } = paletteOf(getComputedStyle(canvas).color);
     for (const stretch of stretchesOf(channel, from, to, perPixel)) {
       // Silent, it has no colour of its own.
       const inks: [string | Rgba, number][] = stretch.measure
@@ -284,6 +329,44 @@ export function attachWaveformGl(
         if (share > LEAST_BAND) {
           at(stretch.from, stretch.to, ink, share);
         }
+      }
+    }
+  };
+
+  /** Draws a channel in its row: all of it, or the pieces an edit being made leaves of it. */
+  const drawLane = (
+    lane: Waveform,
+    index: number,
+    row: readonly [number, number],
+    color: string | Rgba,
+    [width, ratio]: readonly [number, number]
+  ) => {
+    if (!(draft && (draft.row ?? index) === index)) {
+      const whole = sampleRange(range, duration, length);
+      drawPart(
+        lane,
+        index,
+        { amplitude: levels, left: 0, range: whole, row, width },
+        color
+      );
+      return;
+    }
+    for (const piece of draft.pieces) {
+      const shown = pieceShown(piece, range, width, ratio);
+      if (shown) {
+        const gain = Math.max(piece.gain, LEAST_GAIN);
+        drawPart(
+          lane,
+          index,
+          {
+            amplitude: [levels[0] / gain, levels[1] / gain],
+            left: shown.left,
+            range: sampleRange(shown.range, duration, length),
+            row,
+            width: shown.width,
+          },
+          color
+        );
       }
     }
   };
@@ -303,46 +386,55 @@ export function attachWaveformGl(
       canvas.width = size[0];
       canvas.height = size[1];
     }
-    const rows = laneRows(height, lanes.length, head);
-    const { color } = getComputedStyle(canvas);
+    // Tracks, which have names over their rows, keep a row each.
+    const merged = look.lanes === "one" && !head && lanes.length > 1;
+    const rows = laneRows(height, merged ? 1 : lanes.length, head);
+    const text = getComputedStyle(canvas).color;
+    const inks = merged ? channelInks(canvas, lanes.length, rgbaOf(text)) : [];
     lanes.forEach((lane, index) => {
-      const row = rows[index] ?? [0, height];
-      lane
-        .update({
-          ...FILL_OPTIONS[look.fill],
-          pixelRatio: ratio,
-          viewport: [0, row[0], width, row[1]],
-        } satisfies Options)
-        .clear();
-      if (!(draft && (draft.row ?? index) === index)) {
-        const whole = sampleRange(range, duration, length);
-        drawPart(
-          lane,
-          index,
-          { amplitude: levels, left: 0, range: whole, row, width },
-          color
-        );
-        return;
+      const row = rows[merged ? 0 : index] ?? [0, height];
+      const color = inks[index] ?? text;
+      const drawnAs = {
+        ...FILL_OPTIONS[look.fill],
+        pixelRatio: ratio,
+        viewport: [0, row[0], width, row[1]],
+      } satisfies Options;
+      heard[index]?.update(drawnAs);
+      lane.update(drawnAs);
+      if (!(merged && index > 0)) {
+        lane.clear();
       }
-      for (const piece of draft.pieces) {
-        const shown = pieceShown(piece, range, width, ratio);
-        if (shown) {
-          const gain = Math.max(piece.gain, LEAST_GAIN);
-          drawPart(
-            lane,
-            index,
-            {
-              amplitude: [levels[0] / gain, levels[1] / gain],
-              left: shown.left,
-              range: sampleRange(shown.range, duration, length),
-              row,
-              width: shown.width,
-            },
-            color
-          );
-        }
-      }
+      drawLane(lane, index, row, color, [width, ratio]);
     });
+  };
+
+  const unheard = () => {
+    for (const twin of heard) {
+      twin.destroy();
+    }
+    heard = [];
+  };
+  /** Weighs the levels as the look has them. What was heard stays drawn until the new comes. */
+  const weigh = async () => {
+    const { weighting } = look;
+    if (!lanes.length || weighting === weighed) {
+      return;
+    }
+    weighed = weighting;
+    if (weighting === "none") {
+      unheard();
+      return;
+    }
+    const [leaves, { default: Lane }] = await Promise.all([
+      Promise.all(channels.map((each) => weighedLeaves(each, weighting, rate))),
+      import("gl-waveform"),
+    ]);
+    const [first] = lanes;
+    if (first && weighed === weighting) {
+      unheard();
+      heard = leaves.map((each) => new Lane(first.gl).peaks(each));
+      draw();
+    }
   };
 
   import("gl-waveform")
@@ -360,6 +452,7 @@ export function attachWaveformGl(
       observer.observe(canvas);
       unwatch = watchColor(canvas, draw);
       draw();
+      return weigh();
     })
     .catch(() => undefined);
 
@@ -369,6 +462,7 @@ export function attachWaveformGl(
       cancelAnimationFrame(frame);
       observer?.disconnect();
       unwatch?.();
+      unheard();
       for (const lane of lanes) {
         lane.destroy();
       }
@@ -383,6 +477,7 @@ export function attachWaveformGl(
     },
     wear: (next) => {
       look = next;
+      weigh().catch(() => undefined);
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(draw);
     },

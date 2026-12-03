@@ -90,7 +90,7 @@ export function SliderRow({
       >
         <SliderControl className="absolute inset-0 cursor-ew-resize touch-none select-none">
           <SliderTrack className="mx-1.5 h-full">
-            <SliderIndicator className="-ms-1.5 box-content h-full rounded-lg bg-foreground/[0.12] pe-3" />
+            <SliderIndicator className="-ms-1.5 box-content h-full rounded-lg bg-foreground/12 pe-3" />
             {steps.map((step, index) =>
               index / last > CLEAR[0] && index / last < CLEAR[1] ? (
                 <span

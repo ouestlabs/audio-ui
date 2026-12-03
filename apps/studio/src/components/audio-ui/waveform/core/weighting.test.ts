@@ -1,42 +1,54 @@
 import { describe, expect, it } from "bun:test";
 import {
-  aWeighting,
   heardFades,
   heardShare,
-  kWeightingAt,
-  WEIGHTINGS,
-  weightingGain,
+  WEIGHED_LEAF,
+  weighedLeaves,
 } from "./weighting";
 
+/** Two seconds of a full-scale tone at 48 kHz. */
+const tone = (hz: number) =>
+  Float32Array.from({ length: 96_000 }, (_, index) =>
+    Math.sin((2 * Math.PI * hz * index) / 48_000)
+  );
+
+/** How loud a tone comes out, in decibels of what went in, once the filter has settled. */
+async function gain(hz: number, weighting: "a" | "k") {
+  const leaves = await weighedLeaves(tone(hz), weighting, 48_000);
+  let sum = 0;
+  let count = 0;
+  for (let leaf = 100; leaf < leaves.length / 4; leaf += 1) {
+    sum += leaves[leaf * 4 + 2] ?? 0;
+    count += leaves[leaf * 4 + 3] ?? 0;
+  }
+  return 10 * Math.log10((2 * sum) / count);
+}
+
 describe("the weightings", () => {
-  it("weighs A as IEC 61672-1's table does, within a tenth of a decibel or so", () => {
-    const table: [number, number][] = [
-      [31.5, -39.4],
-      [100, -19.1],
-      [1000, 0],
-      [2000, 1.2],
-      [4000, 1],
-      [10_000, -2.5],
-      [16_000, -6.6],
-    ];
-    for (const [hz, db] of table) {
-      expect(Math.abs(aWeighting(hz) - db)).toBeLessThan(0.15);
-    }
+  it("weigh a tone as IEC 61672-1's A and BS.1770's K do", async () => {
+    expect(await gain(1000, "a")).toBeCloseTo(0, 1);
+    expect(await gain(100, "a")).toBeCloseTo(-19.1, 0);
+    expect(await gain(1000, "k")).toBeCloseTo(0.7, 1);
+    expect(await gain(10_000, "k")).toBeCloseTo(4, 0);
+    expect(await gain(20, "k")).toBeLessThan(-12);
   });
 
-  it("weighs K by the BS.1770 shelf and high-pass, at the sample rate given", () => {
-    expect(kWeightingAt(1000)).toBeCloseTo(0.7, 1);
-    expect(kWeightingAt(10_000)).toBeCloseTo(4, 0);
-    expect(kWeightingAt(20)).toBeLessThan(-12);
-    expect(kWeightingAt(30_000, 44_100)).toBe(Number.NEGATIVE_INFINITY);
+  it("give a leaf each 256 samples, the last one short, with no seam between two blocks", async () => {
+    const samples = tone(1000).subarray(0, WEIGHED_LEAF * 2 + 10);
+    const leaves = await weighedLeaves(samples, "k", 48_000);
+    expect(leaves).toHaveLength(12);
+    expect([leaves[3], leaves[7], leaves[11]]).toEqual([256, 256, 10]);
+    const long = new Float32Array(512 * WEIGHED_LEAF + 1000).fill(1);
+    const settled = await weighedLeaves(long, "k", 48_000);
+    // The high-pass takes a steady level away: one begun again would let it through.
+    expect(Math.abs(settled.at(-3) ?? 1)).toBeLessThan(0.01);
   });
 
-  it("says nothing of no weighting, and nothing below 0 Hz", () => {
-    expect(WEIGHTINGS).toStrictEqual(["none", "k", "a"]);
-    expect(weightingGain("none", 50)).toBe(0);
-    expect(weightingGain("a", 1000)).toBeCloseTo(0, 2);
-    expect(weightingGain("k", 1000)).toBeCloseTo(0.7, 1);
-    expect(aWeighting(0)).toBe(Number.NEGATIVE_INFINITY);
+  it("weigh the same samples once", () => {
+    const samples = tone(440);
+    const first = weighedLeaves(samples, "a", 48_000);
+    expect(weighedLeaves(samples, "a", 48_000)).toBe(first);
+    expect(weighedLeaves(samples, "k", 48_000)).not.toBe(first);
   });
 
   it("gives way to the samples as the view zooms in, as audio.js fades them", () => {

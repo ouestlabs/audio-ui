@@ -1,5 +1,6 @@
-/** The weightings of a waveform's levels, as audio.js weighs them zoomed out: what a level is worth to the ear at a frequency, and how the weighted levels give way to the samples as the view zooms in. Pure. */
+/** The weightings of a waveform's levels, as audio.js weighs them zoomed out: the sound as each hears it, and how the weighted levels give way to the samples as the view zooms in. */
 
+import aWeighting from "@audio/weighting-a";
 import kWeighting from "@audio/weighting-k";
 
 /** No weighting, A-weighting (IEC 61672-1) or K-weighting (ITU-R BS.1770). */
@@ -35,44 +36,65 @@ export const heardShare = (samplesPerPixel: number) =>
 export const heardFades = (t: number) =>
   [1 - (1 - t) ** 2, 1 - t ** 2] as const;
 
-const A_POLES = [20.6, 107.7, 737.9, 12_194] as const;
-/** What puts the A curve at 0 dB at 1 kHz. */
-const A_AT_1K = 2;
+/** The samples weighed at once: the page has its turn between two. */
+const AT_ONCE = 512 * WEIGHED_LEAF;
 
-/** The A-weighting at `hz`, in decibels: IEC 61672-1's analytic curve, 0 dB at 1 kHz. */
-export function aWeighting(hz: number) {
-  if (!(hz > 0)) {
-    return Number.NEGATIVE_INFINITY;
-  }
-  const [p1, p2, p3, p4] = A_POLES;
-  const f2 = hz * hz;
-  const gain =
-    (p4 * p4 * f2 * f2) /
-    ((f2 + p1 * p1) *
-      Math.sqrt((f2 + p2 * p2) * (f2 + p3 * p3)) *
-      (f2 + p4 * p4));
-  return 20 * Math.log10(gain) + A_AT_1K;
-}
+const WEIGH = { a: aWeighting, k: kWeighting };
 
-/** The K-weighting at `hz`, in decibels: the magnitude of `@audio/weighting-k`'s shelf and high-pass at `sampleRate`. */
-export function kWeightingAt(hz: number, sampleRate = 48_000) {
-  if (!(hz > 0 && hz < sampleRate / 2)) {
-    return Number.NEGATIVE_INFINITY;
-  }
-  return 20 * Math.log10(kWeighting.response(hz, sampleRate));
-}
+const known = new WeakMap<
+  ArrayLike<number>,
+  Map<string, Promise<Float32Array>>
+>();
 
-/** The gain of `weighting` at `hz`, in decibels; none is 0 dB everywhere. */
-export function weightingGain(
-  weighting: WaveformWeighting,
-  hz: number,
-  sampleRate = 48_000
+/** Lowest, highest, sum of squares and count of each leaf of `samples` weighted, as `gl-waveform` takes its peaks. */
+async function weigh(
+  samples: ArrayLike<number>,
+  weighting: "a" | "k",
+  rate: number
 ) {
-  if (weighting === "a") {
-    return aWeighting(hz);
+  const leaves = new Float32Array(Math.ceil(samples.length / WEIGHED_LEAF) * 4);
+  // The filter's state goes from one block to the next.
+  const filter = { fs: rate };
+  for (let from = 0; from < samples.length; from += AT_ONCE) {
+    if (from > 0) {
+      // biome-ignore lint/performance/noAwaitInLoops: the page's turn
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    const to = Math.min(from + AT_ONCE, samples.length);
+    const block = Float32Array.from(
+      { length: to - from },
+      (_, index) => samples[from + index] ?? 0
+    );
+    WEIGH[weighting](block, filter);
+    for (let start = 0; start < block.length; start += WEIGHED_LEAF) {
+      const leaf = block.subarray(start, start + WEIGHED_LEAF);
+      let low = Number.POSITIVE_INFINITY;
+      let high = Number.NEGATIVE_INFINITY;
+      let sum = 0;
+      for (const sample of leaf) {
+        low = Math.min(low, sample);
+        high = Math.max(high, sample);
+        sum += sample * sample;
+      }
+      leaves.set(
+        [low, high, sum, leaf.length],
+        ((from + start) / WEIGHED_LEAF) * 4
+      );
+    }
   }
-  if (weighting === "k") {
-    return kWeightingAt(hz, sampleRate);
-  }
-  return 0;
+  return leaves;
+}
+
+/** The levels of a channel as `weighting` hears them, weighed once for the samples given. */
+export function weighedLeaves(
+  samples: ArrayLike<number>,
+  weighting: "a" | "k",
+  rate: number
+) {
+  const kept = known.get(samples) ?? new Map<string, Promise<Float32Array>>();
+  known.set(samples, kept);
+  const key = `${weighting} ${rate}`;
+  const leaves = kept.get(key) ?? weigh(samples, weighting, rate);
+  kept.set(key, leaves);
+  return leaves;
 }

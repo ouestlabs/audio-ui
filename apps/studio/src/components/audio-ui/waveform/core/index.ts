@@ -586,7 +586,7 @@ export interface WaveformPrimitiveOptions {
   value?: number;
   /** What the rows show: the sound's shape, or its frequencies over time. */
   view?: WaveformViewKind;
-  /** How the wave is drawn: its colour by frequency, its fill and the colormap, the keys given over audio.js's look. */
+  /** How the wave is drawn: its colour by frequency, its fill, the colormap, its channels in a row each or in one, and the weighting of its levels, the keys given over audio.js's look. */
   waveLook?: Partial<WaveformWaveLook>;
   /** Whether the person can zoom and scroll through time, and through the levels or the frequencies on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar. @default false */
   zoomable?: boolean;
@@ -1329,13 +1329,15 @@ function nyquistOf({ channels = [], duration, tracks }: WaveformState) {
   return duration > 0 && longest ? longest / duration / 2 : 22_050;
 }
 
+/** How many rows there are: a track each, a channel each, or one for every channel of a wave. */
+const rowCount = ({ channels, tracks, view, waveLook }: WaveformState) =>
+  !tracks.length && view === "wave" && waveLook.lanes === "one"
+    ? 1
+    : channels?.length || 1;
+
 /** The rows of a surface `height` px high: the channels', or the tracks' under their names. */
 const rowsOf = (state: WaveformState, height: number) =>
-  laneRows(
-    height,
-    state.channels?.length || 1,
-    state.tracks.length ? TRACK_HEAD : 0
-  );
+  laneRows(height, rowCount(state), state.tracks.length ? TRACK_HEAD : 0);
 
 /** Holds a part to the track at `row`: what is selected is in one track. Nothing to hold it to with none. */
 function inTrack(state: WaveformState, row: number) {
@@ -2140,8 +2142,8 @@ function followGainLine(el: HTMLElement, store: Store<WaveformState>) {
   const paint = () => {
     const state = store.get();
     const points = lineShown(state);
-    const { channels, duration, gainPoint } = state;
-    const size = [el.clientHeight, el.clientWidth, channels?.length];
+    const { duration, gainPoint } = state;
+    const size = [el.clientHeight, el.clientWidth, rowCount(state)];
     const next = [points, duration, gainPoint, ...shownOf(state), ...size];
     if (
       next.length === drawn.length &&
@@ -2269,7 +2271,7 @@ function boxTop(state: WaveformState) {
   if (!box) {
     return;
   }
-  const rows = state.tracks.length ? 1 : (state.channels?.length ?? 1);
+  const rows = state.tracks.length ? 1 : rowCount(state);
   const depth = bandDepth(state, box.band[1]);
   return `calc((100% - ${(rows - 1) * ROW_GAP}px) * ${depth / rows})`;
 }

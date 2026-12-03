@@ -47,6 +47,7 @@
     "@audio/scrub": "1.0.0",
     "@audio/stft": "^2.1.0",
     "@audio/synth-noise": "catalog:",
+    "@audio/weighting-a": "catalog:",
     "@audio/weighting-k": "catalog:",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource/bricolage-grotesque": "^5.3.0",

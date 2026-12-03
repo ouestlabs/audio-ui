@@ -3,6 +3,7 @@
 import { COLORMAPS, type WaveformColormap } from "./colormaps";
 import { DEFAULT_FILL, FILLS, type WaveformFill } from "./fills";
 import { SPECTRAL_COLORS, type WaveformSpectralColor } from "./spectral-color";
+import { type WaveformWeighting, WEIGHTINGS } from "./weighting";
 
 /** How a column draws its frames: each frame's spectrum as it is, each bin's energy where its phase puts it, or long frames for the lows and short ones for the highs. */
 export type WaveformSpectrogramMethod = "bands" | "frames" | "reassigned";
@@ -45,27 +46,38 @@ export const lookOf = (
   look?: Partial<WaveformSpectrogramLook> | null
 ): WaveformSpectrogramLook => ({ ...SPECTROGRAM_LOOK, ...look });
 
+/** Where a sound's channels are: a row each, or all in one, each in its own hue. */
+export type WaveformLanes = "one" | "split";
+
 /** A wave's look. */
 export interface WaveformWaveLook {
   /** How it takes its colour from what it holds in frequency: `none`, the text colour. */
   color: WaveformSpectralColor;
   fill: WaveformFill;
+  /** A row for each channel, or all of them in one, over each other; tracks keep a row each. */
+  lanes: WaveformLanes;
   /** The colormap `layers`, `centroid` and `dominant` colour it in, low to high. */
   map: WaveformColormap;
+  /** Zoomed out, its levels as they are heard: `k` as loud as it sounds, `a` as a sound level meter weighs it; zoomed in, its samples. */
+  weighting: WaveformWeighting;
 }
 
 /** audio.js's look of a wave, the default. */
 export const WAVE_LOOK: WaveformWaveLook = {
   color: "none",
   fill: DEFAULT_FILL,
+  lanes: "split",
   map: "temperature",
+  weighting: "none",
 };
 
 /** The values each key of a wave's look takes, in audio.js's order. */
 export const WAVE_LOOKS = {
   color: SPECTRAL_COLORS,
   fill: FILLS,
+  lanes: ["split", "one"],
   map: COLORMAPS,
+  weighting: WEIGHTINGS,
 } as const satisfies {
   [Key in keyof WaveformWaveLook]: readonly WaveformWaveLook[Key][];
 };

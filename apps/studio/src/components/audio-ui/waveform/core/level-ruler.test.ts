@@ -97,6 +97,29 @@ const press = (type: string, clientY: number) =>
   });
 
 describe("the level ruler", () => {
+  it("has one row for every channel of a wave in one lane, and one each in a spectrogram or with tracks", () => {
+    const counted = (options: Record<string, unknown>) => {
+      const { rows, unmount } = make({
+        waveLook: { lanes: "one" },
+        ...options,
+      });
+      const gaps = document.querySelectorAll(
+        '[data-slot="waveform-gaps"] > [data-slot="waveform-gap"]'
+      );
+      const found = [rows.length, gaps.length];
+      unmount();
+      return found;
+    };
+    expect(counted({})).toEqual([1, 0]);
+    expect(counted({ waveLook: { lanes: "split" } })).toEqual([2, 1]);
+    expect(counted({ view: "spectrogram" })).toEqual([2, 1]);
+    const tracks = ["Kick", "Snare"].map((name) => ({
+      channels: [new Float32Array(8)],
+      name,
+    }));
+    expect(counted({ channels: undefined, tracks })[0]).toBe(2);
+  });
+
   it("marks the levels of each channel, and the lines behind the sound the same", () => {
     const { labels, rows, unmount } = make();
     try {

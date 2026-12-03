@@ -4,8 +4,14 @@ import type { Rgba } from "./oklab";
 
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;
 
+const read = new Map<string, Rgba>();
+
 /** A CSS colour as red, green, blue and alpha from 0 to 1, as the browser paints it. */
 export function rgbaOf(color: string): Rgba {
+  const known = read.get(color);
+  if (known) {
+    return known;
+  }
   const pixel = document.createElement("canvas").getContext("2d", {
     willReadFrequently: true,
   });
@@ -20,7 +26,9 @@ export function rgbaOf(color: string): Rgba {
     1,
     1
   ).data;
-  return [red / 255, green / 255, blue / 255, alpha / 255];
+  const rgba: Rgba = [red / 255, green / 255, blue / 255, alpha / 255];
+  read.set(color, rgba);
+  return rgba;
 }
 
 /** The colour under the canvas: the first one of it, or of what is around it, that is painted. */

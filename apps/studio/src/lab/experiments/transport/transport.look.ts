@@ -123,6 +123,20 @@ export const waveSettings = settingsOf<WaveformWaveLook>(
         rms: "RMS",
       },
     },
+    {
+      description:
+        "The sound's channels in a row each, or all in one, over each other, each in its own hue. Tracks keep a row each.",
+      key: "lanes",
+      label: "channels",
+      names: { one: "One lane", split: "A lane each" },
+    },
+    {
+      description:
+        "Zoomed out, the levels as they are heard: K as loud as it sounds (ITU-R BS.1770), A as a sound level meter weighs it (IEC 61672). Zoomed in, its samples.",
+      key: "weighting",
+      label: "weighting",
+      names: { a: "A", k: "K", none: "None" },
+    },
   ]
 );
 
