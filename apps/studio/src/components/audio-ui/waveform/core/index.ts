@@ -1035,6 +1035,8 @@ export interface WaveformApi {
   hover: Store<number | null>;
   /** Sets the hover from a pointer over `element`, and with `mod` held what it aims at. */
   hoverAt: (event: PointerEvent, element: Element) => void;
+  /** Asks the engine to put the sound at `source`, a URL, in at `time`, the caret's when left out: what a file pasted from the system does. */
+  insertAudio: (source: string, time?: number) => boolean;
   /** Puts silence in at the caret, what is after it coming later. */
   insertSilence: (length: number) => boolean;
   /** Which key a `"key"` prop is keyed by. */
@@ -1066,6 +1068,8 @@ export interface WaveformApi {
   moveCue: (from: number, to: number) => boolean;
   /** Asks the engine to put in what was copied: at `time`, or at every caret and at the start of every range. */
   paste: (time?: number) => boolean;
+  /** Takes a paste from the system that holds an audio file: put in at the first caret or range. False when it holds none. */
+  pasteFiles: (event: ClipboardEvent) => boolean;
   /** Asks the engine to make the selection higher or lower by so many semitones, as long as it was. */
   pitch: (semitones: number) => boolean;
   /** The focus came to the cues from the keys, or left them: left, a move not asked yet is dropped. */
@@ -3347,6 +3351,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "move",
       "selectAcross",
       "pitch",
+      "insertAudio",
       "setGainLine",
       "putGainPoint",
       "removeGainPoint",
@@ -6989,6 +6994,34 @@ export const waveform: WaveformPrimitive = definePrimitive({
       const edit = clip && pastedAt(clip, times, trackNow());
       return edit !== null && askEdit(edit, reason, event);
     };
+    /** Asks the engine to put a sound from outside in at `at`: a file pasted from the system. */
+    const askInsert = (
+      sound: { name: string; source: string },
+      at: number,
+      reason: string,
+      event?: Event
+    ) =>
+      askEdit(
+        { ...sound, range: [at, at], track: trackNow(), type: "insert" },
+        reason,
+        event
+      );
+    /** A paste from the system with an audio file in it, put in at the first caret or range: the app reads it from its URL. */
+    const pasteFiles = (event: ClipboardEvent) => {
+      const file = [...(event.clipboardData?.files ?? [])].find(({ type }) =>
+        type.startsWith("audio/")
+      );
+      if (!(file && state().editable) || inert()) {
+        return false;
+      }
+      const [first] = state().selections;
+      return askInsert(
+        { name: file.name, source: URL.createObjectURL(file) },
+        first?.[0] ?? positionOf(state()),
+        "paste",
+        event
+      );
+    };
     /** Asks the engine to keep the range selected, alone. */
     const askCrop = (reason: string, event?: Event) => {
       const { selection, selections } = state();
@@ -7280,6 +7313,27 @@ export const waveform: WaveformPrimitive = definePrimitive({
         wholeStretch();
         return !inert() && askCut("imperative");
       },
+      insertAudio: (source: string, time?: number) => {
+        need("editable");
+        if (typeof source !== "string" || !source) {
+          throw new Error("A sound to put in is its URL.");
+        }
+        if (!(time === undefined || Number.isFinite(time))) {
+          throw new Error(
+            "A sound is put in at a time, in the duration's units."
+          );
+        }
+        const name = source.split("/").at(-1) ?? source;
+        return (
+          !inert() &&
+          askInsert(
+            { name, source },
+            time === undefined ? positionOf(state()) : toDuration(time),
+            "imperative"
+          )
+        );
+      },
+      pasteFiles,
       paste: (time?: number) => {
         need("editable");
         need("selectable");
@@ -9807,7 +9861,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
           watch();
           const offStore = part.store.subscribe(watch);
           const offEdges = part.api.followEdges(el);
+          // A file from the system: the clip of the sound itself goes by `mod+V`'s keys, before it.
+          const paste = (event: ClipboardEvent) => {
+            if (part.api.pasteFiles(event)) {
+              event.preventDefault();
+            }
+          };
+          el.addEventListener("paste", paste);
           return () => {
+            el.removeEventListener("paste", paste);
             offEdges();
             offStore();
             unfollow();

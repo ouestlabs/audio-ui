@@ -124,6 +124,8 @@ export type WaveformEdit = {
   | { boxes: readonly WaveformBox[]; type: "repair" }
   /** A take recorded over the range: what was there goes, and the sound is longer where it runs past its end. The app has its samples. */
   | { type: "record" }
+  /** A sound from outside put in at the range's start, a file pasted from the system: `source` is its URL, `name` what it is called. */
+  | { name: string; source: string; type: "insert" }
   /** The range higher or lower by so many semitones, as long as it was. */
   | { semitones: number; type: "pitch" }
 );
@@ -559,6 +561,7 @@ export function piecesOf(
     isBandEdit(edit) ||
     edit.type === "cue" ||
     edit.type === "record" ||
+    edit.type === "insert" ||
     edit.type === "pitch"
   ) {
     return [{ from: [0, duration], gain: 1, to: 0 }];
@@ -722,6 +725,9 @@ function describeOne(edit: WaveformEdit, seconds: (length: number) => string) {
   }
   if (edit.type === "warp" || edit.type === "cue") {
     return describeCue(edit, seconds);
+  }
+  if (edit.type === "insert") {
+    return `Pasted ${edit.name}`;
   }
   if (edit.type === "record") {
     return `Recorded ${seconds(edit.range[1] - edit.range[0])}`;

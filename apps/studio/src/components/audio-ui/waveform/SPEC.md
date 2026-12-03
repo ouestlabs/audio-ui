@@ -163,7 +163,8 @@ tested without a browser.
   - K keeps the range selected alone, `{ type: "crop" }`; not several, as audio.js.
   - A box's time is not theirs. A sound not `editable` can be copied from. An agent has `copySelection()`, `cutSelection()`, `paste(time)` and `cropSelection()`, and reads `clip`.
   - The transport's page keeps a copy as a script, the sound as it was cropped to it, and puts silence before a paste past the end of a shorter track.
-  - Not yet: the system's clipboard, for audio from another page or a file.
+  - The system's clipboard (done): a paste that holds an audio file (copied in the system's files, or from another page) puts it in at the first caret or range, what follows coming later, while the sound has no clip of its own for `mod+V`. `onEdit` says `{ type: "insert", source, name }` at its `range`'s start: `source` is the file's URL, which the app reads. An agent has `insertAudio(source, time)`. The transport's page writes it as audio.js's `insert`.
+  - Not yet: a copy put on the system's clipboard for other apps, which the browser only takes as text or an image.
 - All of it goes to the engine as `onEdit`, with the agent able to say the same things.
 
 - The markers (done): places of the sound with a name, a moment or a range (`core/markers.ts`, `core/marker-gestures.ts`).
@@ -232,7 +233,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-the system's clipboard; a script's step shown with its guides while it is pointed at.
+a script's step shown with its guides while it is pointed at.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

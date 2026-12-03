@@ -141,12 +141,15 @@ function pasteOf({ at, silence, sound }: Extract<MadeEdit, { type: "paste" }>) {
 
 /** A cue, which the script leaves to the markers; a take; a pitch. */
 function soundCallOf(
-  edit: Extract<MadeEdit, { type: "cue" | "pitch" | "record" }>,
+  edit: Extract<MadeEdit, { type: "cue" | "insert" | "pitch" | "record" }>,
   at: string | number,
   length: string | number
 ) {
   if (edit.type === "cue") {
     return "";
+  }
+  if (edit.type === "insert") {
+    return `.insert(audio('${edit.source}'), { at: ${at} })`;
   }
   return edit.type === "record"
     ? overOfTake(edit, edit.range[0])
@@ -182,7 +185,12 @@ function callOf(edit: MadeEdit) {
       ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
       : "";
   }
-  if (edit.type === "cue" || edit.type === "record" || edit.type === "pitch") {
+  if (
+    edit.type === "cue" ||
+    edit.type === "insert" ||
+    edit.type === "record" ||
+    edit.type === "pitch"
+  ) {
     return soundCallOf(edit, at, length);
   }
   if (edit.type === "warp") {
@@ -235,6 +243,7 @@ const MOVES: ReadonlySet<WaveformEdit["type"]> = new Set([
   "crossfade",
   "length",
   "move",
+  "insert",
   "paste",
   "record",
   "remove",

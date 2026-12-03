@@ -319,3 +319,21 @@ it("writes a pitch as audio.js's, over the range", () => {
     )
   ).toBe("a.pitch(-3, { at: 1, d: 1.5 })");
 });
+
+it("writes a sound pasted from the system as audio.js's insert", () => {
+  expect(
+    edited(
+      "a",
+      [
+        {
+          name: "kick.wav",
+          range: [2, 2],
+          source: "blob:x",
+          track: null,
+          type: "insert",
+        },
+      ],
+      null
+    )
+  ).toBe("a.insert(audio('blob:x'), { at: 2 })");
+});
