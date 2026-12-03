@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { transportCode } from "@/lab/experiments/transport/transport.code";
 import {
+  frameSettings,
   spectrogramSettings,
   waveSettings,
 } from "@/lab/experiments/transport/transport.look";
@@ -50,6 +51,7 @@ export const transport: Experiment = {
     },
     ...spectrogramSettings.controls,
     ...waveSettings.controls,
+    ...frameSettings.controls,
     {
       description:
         "What the caret plays while it is held or dragged: audio.js's ways to hear a moment. A tape is silent held still.",

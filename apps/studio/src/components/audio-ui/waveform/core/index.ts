@@ -37,6 +37,7 @@ import {
   sameClip,
   type WaveformClip,
 } from "./clip";
+import { clippedRows, clippingIn, type WaveformClipping } from "./clipping";
 import {
   fragmentAt,
   nearestCue,
@@ -142,10 +143,13 @@ import {
   type WaveformLevelUnit,
 } from "./levels";
 import {
+  FRAME_LOOKS,
+  frameLookOf,
   lookOf,
   lookRefused,
   sameLook,
   WAVE_LOOKS,
+  type WaveformFrameLook,
   type WaveformSpectrogramLook,
   type WaveformWaveLook,
   waveLookOf,
@@ -161,7 +165,7 @@ import {
   attachSpectrogramGl,
   type SpectrogramPainter,
 } from "./paint-spectrogram";
-import { formatTime, type RulerTick, rulerTicks } from "./ruler";
+import { formatTime, frameTicks, type RulerTick, rulerTicks } from "./ruler";
 import { heldList, isCaret, joined, sameStretch } from "./selections";
 import type { Source } from "./source";
 import { createStore, type Store } from "./store";
@@ -395,6 +399,7 @@ export type { WaveformGainPoint } from "./gain-line";
 export type { WaveformGuide, WaveformPitch } from "./guides";
 export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type {
+  WaveformFrameLook,
   WaveformSpectrogramLook,
   WaveformSpectrogramMethod,
   WaveformWaveLook,
@@ -474,6 +479,8 @@ export interface WaveformPrimitiveOptions {
   defaultClip?: WaveformClip | null;
   /** The curve of the fades at first, when the waveform holds it. @default "linear" */
   defaultFadeCurve?: WaveformFadeCurve;
+  /** The frame at first, when the waveform holds it. */
+  defaultFrameLook?: Partial<WaveformFrameLook>;
   /** The part of the frequency axis shown at first, when the waveform holds it. */
   defaultFrequencies?: WaveformFrequencies;
   /** How a spectrogram spaces its frequencies at first, when the waveform holds it. @default "log" */
@@ -506,6 +513,8 @@ export interface WaveformPrimitiveOptions {
   editable?: boolean;
   /** The curve of the fades made from the selection's corners. */
   fadeCurve?: WaveformFadeCurve;
+  /** What stands around the sound: how its ruler and its grid mark it, its edges, where it clips. A key left out is audio.js's. */
+  frameLook?: Partial<WaveformFrameLook>;
   /** The part of a spectrogram's frequency axis shown, `[low, high]` as shares of it: 0 is its floor, 1 half the sample rate. @default [0, 1] */
   frequencies?: WaveformFrequencies;
   /** How a spectrogram spaces its frequencies: by octave from 20 Hz, mel, auditory filter or hertz. */
@@ -544,6 +553,8 @@ export interface WaveformPrimitiveOptions {
     curve: WaveformFadeCurve,
     details: ChangeDetails
   ) => void;
+  /** An agent asked for another frame. */
+  onFrameLookChange?: (look: WaveformFrameLook, details: ChangeDetails) => void;
   /** The frequencies shown moved: by the wheel, a drag, a pinch or a key on their axis. */
   onFrequenciesChange?: (
     frequencies: WaveformFrequencies,
@@ -692,6 +703,8 @@ export interface WaveformState {
   clip: WaveformClip | null;
   /** What the clip was copied from here, and the samples it was of: until others come, a paste is drawn from them. */
   clipped: { clip: WaveformClip; of: ArrayLike<number> | undefined } | null;
+  /** Where the sound is at full scale or past it, a channel or a track at a time. */
+  clipping: readonly WaveformClipping[];
   /** The cue moved, or the one the keys are on; `null` otherwise. */
   cue: number | null;
   /** The times a selection snaps to. */
@@ -712,6 +725,7 @@ export interface WaveformState {
   /** The handle an edit is being made from, by a drag or the keys. */
   editing: WaveformEditHandle | "cue" | "gain-line" | "length" | null;
   fadeCurve: WaveformFadeCurve;
+  frameLook: WaveformFrameLook;
   /** The shares of the frequency axis a spectrogram shows, `[low, high]`, 0 at its floor and 1 at half the sample rate. */
   frequencies: WaveformFrequencies;
   /** How a spectrogram spaces its frequencies. */
@@ -1001,6 +1015,8 @@ export interface WaveformApi {
     reason?: string,
     event?: Event
   ) => boolean;
+  /** Changes what stands around the sound, the keys left out staying as they are. */
+  setFrameLook: (look: Partial<WaveformFrameLook>) => boolean;
   /** Shows a part of a spectrogram's frequency axis, `[low, high]` as shares of it, 0 at its floor and 1 at half the sample rate. */
   setFrequencies: (frequencies: WaveformFrequencies) => boolean;
   /** Spaces a spectrogram's frequencies by octave, mel, auditory filter or hertz. */
@@ -1145,6 +1161,8 @@ export type WaveformSlots = {
   move: Slot<PartProps>;
   "move-input": Slot<PartProps & { getAriaValueText?: DescribeEdit }, object>;
   gaps: Slot<PartProps>;
+  clipping: Slot<PartProps>;
+  edges: Slot<PartProps>;
   grid: Slot<PartProps>;
   guides: Slot<PartProps>;
   hover: Slot<PartProps & { format?: TimeFormat }>;
@@ -1619,13 +1637,25 @@ function atShare(state: WaveformState, share: number) {
   return start + share * (end - start);
 }
 
+/** The samples of each row: a channel's, or all of a track's. */
+const rowSamples = ({
+  channels,
+  tracks,
+}: Pick<WaveformPrimitiveOptions, "channels" | "tracks">) =>
+  tracks?.length
+    ? tracks.map((track) => track.channels)
+    : (channels ?? []).map((channel) => [channel]);
+
 /** The state an options object asks for, with the defaults of the waveform. */
 function stateOf(options: WaveformPrimitiveOptions) {
   const duration = options.duration ?? 1;
+  const rows = rowSamples(options);
+  const longest = Math.max(1, ...rows.flat().map(({ length }) => length));
   return {
     channels: options.tracks?.length
       ? options.tracks.map(({ channels }) => mixed(channels))
       : options.channels,
+    clipping: clippingIn(rows, longest / Math.max(duration, 1e-9)),
     cues: options.cues ?? [],
     pauses: options.pauses ?? [],
     selectable: options.selectable ?? false,
@@ -1711,26 +1741,31 @@ function followTicks(
   el: HTMLElement,
   store: Store<WaveformState>,
   slot: string,
-  format: () => ((value: number, step: number) => string) | undefined,
-  dress: (mark: HTMLElement, tick: RulerTick) => void
+  ticksOf: (state: WaveformState, width: number) => RulerTick[],
+  dress: (mark: HTMLElement, tick: RulerTick) => void = noop
 ) {
   let drawn = "";
   const paint = () => {
-    const [start, end] = shownOf(store.get());
+    const state = store.get();
+    const [start, end] = shownOf(state);
     const width = el.clientWidth;
-    const next = `${start} ${end} ${width}`;
+    const { grid, ruler } = state.frameLook;
+    const next = `${start} ${end} ${width} ${grid} ${ruler}`;
     if (next === drawn) {
       return;
     }
     drawn = next;
     el.replaceChildren(
-      ...rulerTicks([start, end], width, format()).map((tick) => {
+      ...ticksOf(state, width).map((tick) => {
         const mark = el.ownerDocument.createElement("span");
         mark.dataset.slot = slot;
         mark.style.position = "absolute";
         mark.style.left = `${((tick.value - start) / (end - start)) * 100}%`;
         if (tick.label !== null) {
           mark.dataset.major = "";
+        }
+        if (tick.fine) {
+          mark.dataset.fine = "";
         }
         dress(mark, tick);
         return mark;
@@ -1791,6 +1826,133 @@ function drawGaps(el: HTMLElement, rows: ReturnType<typeof laneRows>) {
       el.append(gap);
     }
   }
+}
+
+/** A mark a part draws for itself, placed in its surface. */
+function markIn(el: HTMLElement, slot: string, style: Record<string, string>) {
+  const mark = el.ownerDocument.createElement("span");
+  mark.dataset.slot = slot;
+  Object.assign(mark.style, { position: "absolute", ...style });
+  return mark;
+}
+
+const px = (value: number) => `${value}px`;
+
+/** What is past full scale in each row of a wave, when its levels show it. */
+function oversOf(
+  el: HTMLElement,
+  rows: ReturnType<typeof laneRows>,
+  levels: WaveformLevels
+) {
+  return rows.flatMap(([top, length]) => {
+    const above = depthOf(levels, 1) * length;
+    const below = depthOf(levels, -1) * length;
+    return [
+      { height: above, top },
+      { height: length - below, top: top + below },
+    ]
+      .filter(({ height }) => height > 0)
+      .map((place) =>
+        markIn(el, "waveform-clipping-over", {
+          height: px(place.height),
+          insetInline: "0",
+          top: px(place.top),
+        })
+      );
+  });
+}
+
+/**
+ * Draws where the sound clips in `el`: a line at the foot of its row along each
+ * stretch, a cross where it goes past full scale, and a tint on what is past it
+ * when the levels show it. Returns what empties it.
+ */
+function followClipping(el: HTMLElement, store: Store<WaveformState>) {
+  let drawn: unknown[] = [];
+  const stretches = (
+    state: WaveformState,
+    rows: ReturnType<typeof laneRows>
+  ) => {
+    const [start, end] = shownOf(state);
+    const width = el.clientWidth;
+    const across = (time: number) => ((time - start) / (end - start)) * width;
+    const marks: HTMLElement[] = [];
+    const taken = new Set<string>();
+    const put = (slot: string, style: Record<string, string>) => {
+      // Zoomed out, the stretches of a pixel are one mark.
+      const key = `${slot} ${Object.values(style)}`;
+      if (!taken.has(key)) {
+        taken.add(key);
+        marks.push(markIn(el, slot, style));
+      }
+    };
+    for (const stretch of clippedRows(
+      rowSamples(state),
+      nyquistOf(state) * 2
+    )) {
+      const [from, to] = [across(stretch.range[0]), across(stretch.range[1])];
+      // Channels in one lane are in its row.
+      const [top, length] = rows[stretch.channel] ?? rows.at(-1) ?? [0, 0];
+      if (to < 0 || from > width) {
+        continue;
+      }
+      const left = Math.round(Math.max(from, 0));
+      put("waveform-clipping-stretch", {
+        left: px(left),
+        top: px(top + length - 2),
+        width: px(Math.max(Math.round(Math.min(to, width)) - left, 1)),
+      });
+      for (const [time, level] of [
+        [stretch.over, 1],
+        [stretch.under, -1],
+      ] as const) {
+        const depth = depthOf(state.levels, level);
+        if (
+          time !== null &&
+          state.view === "wave" &&
+          depth >= 0 &&
+          depth <= 1
+        ) {
+          put("waveform-clipping-cross", {
+            left: px(Math.round(across(time))),
+            top: px(Math.round(top + depth * length)),
+          });
+        }
+      }
+    }
+    return marks;
+  };
+  const paint = () => {
+    const state = store.get();
+    const { channels, clipping, edit, frameLook, levels, view } = state;
+    const marked = frameLook.clipping === "marked" && clipping.length > 0;
+    const rows = rowsOf(state, el.clientHeight);
+    const all = [
+      ...[clipping, channels?.length, marked, edit, levels, view],
+      ...[String(shownOf(state)), el.clientWidth, String(rows)],
+    ];
+    if (all.every((each, index) => each === drawn[index])) {
+      return;
+    }
+    drawn = all;
+    // An edit being made moves the sound: its marks come with its samples.
+    el.replaceChildren(
+      ...(marked && view === "wave" ? oversOf(el, rows, levels) : []),
+      ...(marked && !edit ? stretches(state, rows) : [])
+    );
+  };
+  paint();
+  const off = store.subscribe(paint);
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(paint);
+  observer?.observe(el);
+  return () => {
+    off();
+    observer?.disconnect();
+    el.replaceChildren();
+  };
 }
 
 /** Keeps a strip over each gap between two channels. Returns what empties `el`. */
@@ -1865,12 +2027,15 @@ function followLevels(
     const { aim, levels, levelUnit } = state;
     const place = (slot: string, value: number, text: string) =>
       placed(make(slot), depthOf(levels, value), length, text);
-    const marks = levelMarks(levels, length, levelUnit).map((each) => {
-      const mark = place("waveform-level", each.value, each.label);
-      mark.toggleAttribute("data-full", each.full);
-      mark.toggleAttribute("data-silence", each.value === 0);
-      return mark;
-    });
+    const ruled = labelled || state.frameLook.grid !== "none";
+    const marks = (ruled ? levelMarks(levels, length, levelUnit) : []).map(
+      (each) => {
+        const mark = place("waveform-level", each.value, each.label);
+        mark.toggleAttribute("data-full", each.full);
+        mark.toggleAttribute("data-silence", each.value === 0);
+        return mark;
+      }
+    );
     const level = aim?.level ?? null;
     if (level !== null && aimed) {
       marks.push(place("waveform-level-aim", level, aimedLevel(state, level)));
@@ -1880,9 +2045,10 @@ function followLevels(
   const hzMarksOf = (state: WaveformState, length: number, aimed: boolean) => {
     const { aim, frequencies, frequencyScale } = state;
     const top = nyquistOf(state);
-    const marks = frequencyMarks(frequencies, frequencyScale, top, length).map(
-      (each) => hzMark(each, length)
-    );
+    const ruled = labelled || state.frameLook.grid !== "none";
+    const marks = (
+      ruled ? frequencyMarks(frequencies, frequencyScale, top, length) : []
+    ).map((each) => hzMark(each, length));
     const hz = aim?.frequency ?? null;
     if (hz !== null && aimed) {
       const [low, high] = frequencies;
@@ -1907,7 +2073,7 @@ function followLevels(
     const edited = state.tracks.length ? editedOf(state) : null;
     const { channel, level } = aim ?? { channel: null, level: null };
     const { frequencies, frequencyScale, view } = state;
-    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel} ${view} ${frequencies} ${frequencyScale} ${aimedHz(aim)}`;
+    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel} ${view} ${frequencies} ${frequencyScale} ${aimedHz(aim)} ${state.frameLook.grid}`;
     if (next === drawn) {
       return;
     }
@@ -2715,6 +2881,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setFrequencyScale",
       "setSpectrogramLook",
       "setWaveLook",
+      "setFrameLook",
       "setGuides",
       "setFrequencies",
       "selectBox",
@@ -6385,6 +6552,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
           changeKey("waveLook", next, detailsOf("imperative"))
         );
       },
+      setFrameLook: (asked: Partial<WaveformFrameLook>) => {
+        const refused = lookRefused(asked, FRAME_LOOKS);
+        if (refused) {
+          throw new Error(refused);
+        }
+        const next = frameLookOf({ ...state().frameLook, ...asked });
+        return (
+          !sameLook(next, state().frameLook) &&
+          changeKey("frameLook", next, detailsOf("imperative"))
+        );
+      },
       setGuides: (guides: readonly WaveformGuide[]) => {
         const { duration, guides: before, trackNames } = state();
         const room = { duration, top: nyquistOf(state()), tracks: trackNames };
@@ -6498,6 +6676,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "frequencyScale",
     "spectrogramLook",
     "waveLook",
+    "frameLook",
+    "clipping",
     "frequencies",
     "band",
     "boxes",
@@ -6586,6 +6766,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     defaultWaveLook: "value",
     onWaveLookChange: "callback",
     waveLook: "value",
+    defaultFrameLook: "value",
+    frameLook: "value",
+    onFrameLookChange: "callback",
     onViewChange: "callback",
     view: "string",
     zoomable: "boolean",
@@ -7490,20 +7673,51 @@ export const waveform: WaveformPrimitive = definePrimitive({
         bind: (el, part) => followGaps(el, part.store),
         state: (state: WaveformState) => publicState(state),
       }),
+      // The sound fades out where it runs on past the window, over it and under what is drawn over it.
+      edges: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => {
+          const [start, end] = shownOf(state);
+          return {
+            ...stateAttrs(state),
+            "aria-hidden": "true",
+            "data-end": end < state.duration - 1e-9 ? "" : undefined,
+            "data-start": start > 1e-9 ? "" : undefined,
+            hidden: state.frameLook.edges === "faded" ? undefined : "",
+            style: css(overlay),
+          };
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // Where the sound is at full scale or past it.
+      clipping: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          hidden:
+            state.frameLook.clipping === "marked" && state.clipping.length
+              ? undefined
+              : "",
+          style: css(overlay),
+        }),
+        bind: (el, part) => followClipping(el, part.store),
+        state: (state: WaveformState) => publicState(state),
+      }),
       // Lines behind the sound at the ruler's times.
       grid: slot<object, WaveformPublicState>({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
+          "data-grid": state.frameLook.grid,
           style: css(overlay),
         }),
         bind: (el, part) =>
-          followTicks(
-            el,
-            part.store,
-            "waveform-grid-line",
-            () => undefined,
-            noop
+          followTicks(el, part.store, "waveform-grid-line", (state, width) =>
+            frameTicks(
+              shownOf(state),
+              width,
+              state.frameLook.grid,
+              nyquistOf(state) * 2
+            )
           ),
         state: (state: WaveformState) => publicState(state),
       }),
@@ -7512,6 +7726,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
+          "data-grid": state.frameLook.grid,
           style: css(overlay),
         }),
         bind: (el, part) => followLevels(el, part.store, false),
@@ -7636,9 +7851,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
             el,
             part.store,
             "waveform-tick",
-            () => part.props.format,
+            (state, width) =>
+              state.frameLook.ruler === "none"
+                ? []
+                : rulerTicks(shownOf(state), width, part.props.format),
             (mark, tick) => {
-              mark.textContent = tick.label;
+              if (part.store.get().frameLook.ruler === "labels") {
+                mark.textContent = tick.label;
+              }
             }
           );
           return () => {
@@ -7929,6 +8149,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     frequencyScale:
       options.frequencyScale ?? options.defaultFrequencyScale ?? "log",
     waveLook: waveLookOf(options.waveLook ?? options.defaultWaveLook),
+    frameLook: frameLookOf(options.frameLook ?? options.defaultFrameLook),
     clip: options.clip ?? options.defaultClip ?? null,
     clipped: null,
     guides: options.guides ?? options.defaultGuides ?? [],
@@ -7982,6 +8203,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...(options.waveLook === undefined
       ? {}
       : { waveLook: waveLookOf(options.waveLook) }),
+    ...(options.frameLook === undefined
+      ? {}
+      : { frameLook: frameLookOf(options.frameLook) }),
     ...(options.clip === undefined ? {} : { clip: options.clip }),
     ...(options.guides === undefined ? {} : { guides: options.guides }),
     ...(options.spectrogramLook === undefined

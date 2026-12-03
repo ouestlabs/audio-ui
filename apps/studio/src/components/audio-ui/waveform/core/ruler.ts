@@ -7,6 +7,8 @@ const LONG_STEPS = [60, 120, 300, 600, 900, 1800, 3600];
 const LABEL_ROOM = 64;
 
 export interface RulerTick {
+  /** Whether it is between two ticks, as a square of paper is. */
+  fine?: boolean;
   /** The label of a major tick; null for a minor one. */
   label: string | null;
   /** The time, in seconds. */
@@ -62,4 +64,45 @@ export function rulerTicks(
     });
   }
   return ticks;
+}
+
+/** The fewest pixels a square of paper is wide. */
+const SQUARE = 12;
+
+/** How the sound is ruled behind: not, at the ruler's times, or as squared paper. */
+export type WaveformGrid = "lines" | "none" | "paper";
+
+/** The grid's lines in the window shown: the ruler's, and those of the paper's squares between them, never finer than a sample at `rate`. */
+export function frameTicks(
+  [start, end]: readonly [number, number],
+  width: number,
+  grid: WaveformGrid,
+  rate: number
+): RulerTick[] {
+  const ticks = grid === "none" ? [] : rulerTicks([start, end], width);
+  if (grid !== "paper" || !ticks.length) {
+    return ticks;
+  }
+  const { parts, step } = rulerStep(end - start, width);
+  const minor = step / parts;
+  const pixels = width / (end - start);
+  const cut = [10, 5, 4, 2].find(
+    (count) =>
+      (minor / count) * pixels >= SQUARE && minor / count >= 1 / rate - 1e-12
+  );
+  if (!cut) {
+    return ticks;
+  }
+  const square = minor / cut;
+  const fine: RulerTick[] = [];
+  for (
+    let index = Math.ceil(start / square - 1e-6);
+    index * square <= end + square * 1e-6;
+    index += 1
+  ) {
+    if (index % cut) {
+      fine.push({ fine: true, label: null, value: index * square });
+    }
+  }
+  return [...fine, ...ticks];
 }

@@ -14,6 +14,7 @@ import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import { Transport } from "@/components/audio-ui/transport/react";
 import {
   VIEW_KINDS,
+  type WaveformFrameLook,
   type WaveformFrequencyScale,
   type WaveformSpectrogramLook,
   type WaveformViewKind,
@@ -29,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import type { Edits } from "@/lab/experiments/transport/transport.edits";
 import { GUIDED } from "@/lab/experiments/transport/transport.guides";
 import {
+  frameSettings,
   spectrogramSettings,
   waveSettings,
 } from "@/lab/experiments/transport/transport.look";
@@ -192,6 +194,10 @@ function Picture({
     (waveLook: WaveformWaveLook) => onLook({ waveLook }),
     [onLook]
   );
+  const turnFrame = useCallback(
+    (frameLook: WaveformFrameLook) => onLook({ frameLook }),
+    [onLook]
+  );
   const mounted = useRef<{
     look: (next: Look) => void;
     show: (next: Audio) => void;
@@ -241,6 +247,7 @@ function Picture({
         cues={audio.cues}
         duration={audio.duration}
         editable
+        frameLook={look.frameLook}
         frequencyScale={look.frequencyScale}
         gainLine={audio.gainLine}
         grid
@@ -249,6 +256,7 @@ function Picture({
         onAudition={audition}
         onClipChange={copied}
         onEdit={edit}
+        onFrameLookChange={turnFrame}
         onFrequencyScaleChange={turnScale}
         onGuidesChange={guides.set}
         onScrub={scrub}
@@ -302,6 +310,7 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
     [settings]
   );
   const waveLook = useMemo(() => waveSettings.read(settings), [settings]);
+  const frameLook = useMemo(() => frameSettings.read(settings), [settings]);
   const scrubbed = chosen(settings, "scrub", SCRUB_CHOICES);
   useEffect(() => {
     sound?.scrubBy(scrubbed === "off" ? null : scrubbed);
@@ -315,8 +324,8 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
     sound?.guides.by(guided);
   }, [guided, sound]);
   const look = useMemo(
-    () => ({ frequencyScale, spectrogramLook, view, waveLook }),
-    [frequencyScale, spectrogramLook, view, waveLook]
+    () => ({ frameLook, frequencyScale, spectrogramLook, view, waveLook }),
+    [frameLook, frequencyScale, spectrogramLook, view, waveLook]
   );
   const turn = useCallback(
     (next: Partial<Look>) => {
@@ -329,6 +338,7 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
           ? spectrogramSettings.write(next.spectrogramLook)
           : {}),
         ...(next.waveLook ? waveSettings.write(next.waveLook) : {}),
+        ...(next.frameLook ? frameSettings.write(next.frameLook) : {}),
       });
     },
     [onSettingsChange]

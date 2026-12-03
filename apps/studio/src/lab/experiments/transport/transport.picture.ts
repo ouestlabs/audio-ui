@@ -4,6 +4,7 @@ import {
   type WaveformAudition,
   type WaveformClip,
   type WaveformEdit,
+  type WaveformFrameLook,
   type WaveformFrequencyScale,
   type WaveformGuide,
   type WaveformSpectrogramLook,
@@ -11,6 +12,7 @@ import {
   type WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
 import {
+  FRAME_LOOK,
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
 } from "@/components/audio-ui/waveform/core/look";
@@ -27,6 +29,7 @@ import { type Player, positionOf } from "@/models/player";
 
 /** What the rows draw, how a spectrogram spaces its frequencies and how it is drawn. */
 export interface Look {
+  frameLook: WaveformFrameLook;
   frequencyScale: WaveformFrequencyScale;
   spectrogramLook: WaveformSpectrogramLook;
   view: WaveformViewKind;
@@ -45,6 +48,8 @@ const wear = {
   gainLine: waveformParts["waveform-gain-line"],
   gaps: waveformParts["waveform-gaps"],
   guides: waveformParts["waveform-guides"],
+  clipping: waveformParts["waveform-clipping"],
+  edges: waveformParts["waveform-edges"],
   grid: waveformParts["waveform-grid"],
   hover: waveformParts["waveform-hover"],
   levelLines: waveformParts["waveform-level-lines"],
@@ -90,6 +95,7 @@ export function mountPictureVue(
 ) {
   const shown = shallowRef(first);
   const looked = shallowRef<Look>({
+    frameLook: FRAME_LOOK,
     frequencyScale: "log",
     spectrogramLook: SPECTROGRAM_LOOK,
     view: "wave",
@@ -130,6 +136,9 @@ export function mountPictureVue(
           onViewChange: (view: WaveformViewKind) => turn({ view }),
           onSpectrogramLookChange: (spectrogramLook: WaveformSpectrogramLook) =>
             turn({ spectrogramLook }),
+          onFrameLookChange: (frameLook: WaveformFrameLook) =>
+            turn({ frameLook }),
+          frameLook: looked.value.frameLook,
           frequencyScale: looked.value.frequencyScale,
           spectrogramLook: looked.value.spectrogramLook,
           view: looked.value.view,
@@ -160,6 +169,8 @@ export function mountPictureVue(
                   h(VueWaveform.LevelLines, { class: wear.levelLines }),
                   h(VueWaveform.Wave, { class: wear.wave }),
                   h(VueWaveform.Spectrogram, { class: wear.spectrogram }),
+                  h(VueWaveform.Edges, { class: wear.edges }),
+                  h(VueWaveform.Clipping, { class: wear.clipping }),
                   h(VueWaveform.Others, { class: wear.others }),
                   h(
                     VueWaveform.Selection,
@@ -356,6 +367,8 @@ export function mountPictureElement(
     tag("audio-ui-waveform-level-lines", { class: wear.levelLines }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
     tag("audio-ui-waveform-spectrogram", { class: wear.spectrogram }),
+    tag("audio-ui-waveform-edges", { class: wear.edges }),
+    tag("audio-ui-waveform-clipping", { class: wear.clipping }),
     tag("audio-ui-waveform-others", { class: wear.others }),
     selection,
     tag("audio-ui-waveform-edit", { class: wear.edit }),
@@ -481,6 +494,11 @@ export function mountPictureElement(
       turn({ waveLook: event.detail.value as WaveformWaveLook });
     }
   });
+  root.addEventListener("framelookchange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      turn({ frameLook: event.detail.value as WaveformFrameLook });
+    }
+  });
   root.addEventListener("spectrogramlookchange", (event: Event) => {
     if (event instanceof CustomEvent) {
       turn({
@@ -515,6 +533,7 @@ export function mountPictureElement(
     look: (next: Look) => {
       root.setAttribute("view", next.view);
       root.setAttribute("frequency-scale", next.frequencyScale);
+      root.setAttribute("frame-look", JSON.stringify(next.frameLook));
       root.setAttribute("wave-look", JSON.stringify(next.waveLook));
       root.setAttribute(
         "spectrogram-look",

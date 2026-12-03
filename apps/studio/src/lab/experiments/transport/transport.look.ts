@@ -1,8 +1,11 @@
 import type {
+  WaveformFrameLook,
   WaveformSpectrogramLook,
   WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
 import {
+  FRAME_LOOK,
+  FRAME_LOOKS,
   SPECTROGRAM_LOOK,
   SPECTROGRAM_LOOKS,
   WAVE_LOOK,
@@ -39,7 +42,9 @@ function settingsOf<Look extends object>(
   name: string,
   initial: Look,
   looks: { [Key in keyof Look]: readonly unknown[] },
-  entries: (Entry & { key: keyof Look & string })[]
+  entries: (Entry & { key: keyof Look & string })[],
+  /** When its controls show: its own view alone, left out. */
+  shown: Control["when"] = { key: "view", values: [name] }
 ) {
   /** Each key's values, the default first, as the bench reads a choice. */
   const valuesOf = (key: keyof Look) => [
@@ -61,7 +66,7 @@ function settingsOf<Look extends object>(
           };
         }),
         slider,
-        when: when ?? { key: "view", values: [name] },
+        when: when ?? shown,
       })
     ) satisfies Control[],
     read: (settings: Settings) =>
@@ -138,6 +143,44 @@ export const waveSettings = settingsOf<WaveformWaveLook>(
       names: { a: "A", k: "K", none: "None" },
     },
   ]
+);
+
+/** What stands around the sound, in the bench's settings. */
+export const frameSettings = settingsOf<WaveformFrameLook>(
+  "frame",
+  FRAME_LOOK,
+  FRAME_LOOKS,
+  [
+    {
+      description:
+        "How the time ruler marks time: ticks with their times, ticks alone, or nothing. It is pressed and dragged all the same.",
+      key: "ruler",
+      label: "time ruler",
+      names: { labels: "Times", none: "None", ticks: "Ticks" },
+    },
+    {
+      description:
+        "The lines behind the sound, at the rulers' marks: faint, or as squared paper, twice as strong with squares between.",
+      key: "grid",
+      label: "grid",
+      names: { lines: "Lines", none: "None", paper: "Paper" },
+    },
+    {
+      description:
+        "Zoomed in, an edge the sound runs on past: it fades out there, or stops.",
+      key: "edges",
+      label: "edges",
+      names: { cut: "Cut", faded: "Faded" },
+    },
+    {
+      description:
+        "Where the sound is at full scale or past it: a red line under the stretch, a cross where it crosses, and a tint past full scale once the levels show it.",
+      key: "clipping",
+      label: "clipping",
+      names: { marked: "Marked", none: "Not marked" },
+    },
+  ],
+  { key: "view", values: ["wave", "spectrogram"] }
 );
 
 /** The spectrogram's look in the bench's settings, in audio.js's order of its menu. */

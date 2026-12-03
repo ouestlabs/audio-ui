@@ -2,6 +2,7 @@
 
 import { COLORMAPS, type WaveformColormap } from "./colormaps";
 import { DEFAULT_FILL, FILLS, type WaveformFill } from "./fills";
+import type { WaveformGrid } from "./ruler";
 import { SPECTRAL_COLORS, type WaveformSpectralColor } from "./spectral-color";
 import { type WaveformWeighting, WEIGHTINGS } from "./weighting";
 
@@ -86,6 +87,41 @@ export const WAVE_LOOKS = {
 export const waveLookOf = (
   look?: Partial<WaveformWaveLook> | null
 ): WaveformWaveLook => ({ ...WAVE_LOOK, ...look });
+
+/** What stands around the sound: its ruler, its grid, its edges, its clipping. */
+export interface WaveformFrameLook {
+  /** Whether what is at full scale or past it is marked. */
+  clipping: "marked" | "none";
+  /** An edge of the window the sound runs on past: the sound fades out there, or stops. */
+  edges: "cut" | "faded";
+  /** The lines behind the sound: at the rulers' marks, as squared paper, or none. */
+  grid: WaveformGrid;
+  /** How the time ruler marks time: ticks and their times, ticks alone, or nothing; it is pressed and dragged all the same. */
+  ruler: "labels" | "none" | "ticks";
+}
+
+/** audio.js's frame, the default. */
+export const FRAME_LOOK: WaveformFrameLook = {
+  clipping: "marked",
+  edges: "faded",
+  grid: "lines",
+  ruler: "labels",
+};
+
+/** The values each key of a frame takes, in audio.js's order. */
+export const FRAME_LOOKS = {
+  clipping: ["marked", "none"],
+  edges: ["faded", "cut"],
+  grid: ["lines", "paper", "none"],
+  ruler: ["labels", "ticks", "none"],
+} as const satisfies {
+  [Key in keyof WaveformFrameLook]: readonly WaveformFrameLook[Key][];
+};
+
+/** A frame whole: the keys given over the default. */
+export const frameLookOf = (
+  look?: Partial<WaveformFrameLook> | null
+): WaveformFrameLook => ({ ...FRAME_LOOK, ...look });
 
 /** Why a look cannot be worn, or `null`: a key unknown or a value out of its list, among `looks`. */
 export function lookRefused(

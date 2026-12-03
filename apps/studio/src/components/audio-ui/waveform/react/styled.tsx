@@ -45,10 +45,16 @@ export const waveformParts = Object.freeze({
   // Its edges part the sound from the times, there or not a thumb to drag.
   // The grid's lines are its own spans, at the ruler's times.
   "waveform-grid":
-    "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10",
+    "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10 data-[grid=paper]:*:bg-foreground/10 data-[grid=paper]:[&>[data-fine]]:bg-foreground/5 data-[grid=paper]:[&>[data-major]]:bg-foreground/20",
+  // The sound fading into the page where it runs on: a waveform on another ground gives it its own.
+  "waveform-edges":
+    "before:absolute before:inset-y-0 before:left-0 before:w-6 before:bg-linear-to-r before:from-background before:to-transparent not-data-start:before:hidden after:absolute after:inset-y-0 after:right-0 after:w-6 after:bg-linear-to-l after:from-background after:to-transparent not-data-end:after:hidden",
+  // Its marks are its own: the stretch that clips, where it crosses full scale, and what is past it.
+  "waveform-clipping":
+    "[&>[data-slot=waveform-clipping-stretch]]:h-0.5 [&>[data-slot=waveform-clipping-stretch]]:bg-destructive [&>[data-slot=waveform-clipping-over]]:bg-destructive/10 [&>[data-slot=waveform-clipping-cross]]:size-1.75 [&>[data-slot=waveform-clipping-cross]]:-translate-1/2 [&>[data-slot=waveform-clipping-cross]]:before:absolute [&>[data-slot=waveform-clipping-cross]]:before:inset-y-0 [&>[data-slot=waveform-clipping-cross]]:before:left-1/2 [&>[data-slot=waveform-clipping-cross]]:before:w-px [&>[data-slot=waveform-clipping-cross]]:before:-translate-x-1/2 [&>[data-slot=waveform-clipping-cross]]:before:bg-destructive [&>[data-slot=waveform-clipping-cross]]:after:absolute [&>[data-slot=waveform-clipping-cross]]:after:inset-x-0 [&>[data-slot=waveform-clipping-cross]]:after:top-1/2 [&>[data-slot=waveform-clipping-cross]]:after:h-px [&>[data-slot=waveform-clipping-cross]]:after:-translate-y-1/2 [&>[data-slot=waveform-clipping-cross]]:after:bg-destructive",
   // Its rows are its own spans, one a channel, and their lines, at the level ruler's levels: full scale and silence stronger.
   "waveform-level-lines":
-    "[&>[data-edited]]:bg-foreground/[0.03] [&>*>*]:inset-x-0 [&>*>*]:h-px [&>*>*]:bg-foreground/5 [&>*>[data-full]]:bg-foreground/25 [&>*>[data-silence]]:bg-foreground/10 [&>*>[data-slot=waveform-level-aim]]:bg-foreground/40",
+    "[&>[data-edited]]:bg-foreground/[0.03] [&>*>*]:inset-x-0 [&>*>*]:h-px [&>*>*]:bg-foreground/5 [&>*>[data-full]]:bg-foreground/25 [&>*>[data-silence]]:bg-foreground/10 [&>*>[data-slot=waveform-level-aim]]:bg-foreground/40 data-[grid=paper]:[&>*]:border-foreground/20 data-[grid=paper]:[&>*]:border-y data-[grid=paper]:[&>*>*]:bg-foreground/10",
   // As its lines, with a label each: at an edge of its row, it stays inside. What is aimed at is a band as wide as the ruler, the line's end.
   "waveform-level-ruler":
     "w-9 select-none border-l text-[0.625rem] text-muted-foreground leading-none tabular-nums has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 data-zoomable:cursor-ns-resize [&>[data-slot=waveform-gap]]:border-y [&>[data-slot=waveform-gap]]:bg-background [&>*>*]:right-1 [&>*>*]:-translate-y-1/2 [&>*>*]:whitespace-nowrap [&>*>[data-edge=top]]:translate-y-0.5 [&>*>[data-edge=bottom]]:-translate-y-[calc(100%+2px)] [&>*>[data-full]]:text-foreground [&>*>[data-slot=waveform-level-aim]]:inset-x-0 [&>*>[data-slot=waveform-level-aim]]:bg-foreground [&>*>[data-slot=waveform-level-aim]]:px-1 [&>*>[data-slot=waveform-level-aim]]:py-0.5 [&>*>[data-slot=waveform-level-aim]]:text-background [&>*>[data-slot=waveform-level-aim]]:whitespace-pre [&>*>[data-slot=waveform-level-aim]]:text-right",
@@ -294,6 +300,14 @@ function Waveform({
           <WaveformPrimitive.Spectrogram
             className={waveformParts["waveform-spectrogram"]}
             data-slot="waveform-spectrogram"
+          />
+          <WaveformPrimitive.Edges
+            className={waveformParts["waveform-edges"]}
+            data-slot="waveform-edges"
+          />
+          <WaveformPrimitive.Clipping
+            className={waveformParts["waveform-clipping"]}
+            data-slot="waveform-clipping"
           />
           {children}
           {props.selectable ? (
