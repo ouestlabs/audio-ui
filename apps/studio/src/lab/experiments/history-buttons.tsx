@@ -19,6 +19,9 @@ function Named({ glyph: Glyph, name }: { glyph: Icon; name: string }) {
   );
 }
 
+/** As wide as it is tall, as an icon button, while its glyph is alone. */
+const SQUARE_CLASS = "@max-2xl/bar:size-7 @max-2xl/bar:px-0";
+
 /** Undo, redo, and taking back what the agent did: buttons a person and the agent can both press. */
 export function HistoryButtons({ history }: { history: ModelHistory }) {
   const canUndo = useSyncExternalStore(
@@ -54,13 +57,26 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
   );
   return (
     <div className="flex shrink-0 gap-2 @max-2xl/bar:gap-1">
-      <Button disabled={!canUndo} onClick={undo} size="sm" variant="outline">
+      <Button
+        className={SQUARE_CLASS}
+        disabled={!canUndo}
+        onClick={undo}
+        size="sm"
+        variant="outline"
+      >
         <Named glyph={ArrowUUpLeftIcon} name="Undo" />
       </Button>
-      <Button disabled={!canRedo} onClick={redo} size="sm" variant="outline">
+      <Button
+        className={SQUARE_CLASS}
+        disabled={!canRedo}
+        onClick={redo}
+        size="sm"
+        variant="outline"
+      >
         <Named glyph={ArrowUUpRightIcon} name="Redo" />
       </Button>
       <Button
+        className={SQUARE_CLASS}
         disabled={!fromAgent}
         onClick={revert}
         size="sm"

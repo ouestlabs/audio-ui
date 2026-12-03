@@ -129,11 +129,12 @@ function SwitchItem({
   checked: boolean;
   label: string;
   press: (slot: string) => void;
-  slot: string;
+  slot: (typeof SWITCHES)[number]["slot"];
 }) {
   const toggle = useCallback(() => press(slot), [press, slot]);
   return (
     <MenuCheckboxItem checked={checked} onCheckedChange={toggle} value={slot}>
+      <Glyph name={slot} />
       {label}
       <MenuItemIndicator>
         <Glyph name="check" />
@@ -205,6 +206,7 @@ function More({
         )}
         {extra && folded ? (
           <MenuItem onSelect={show} value="extra">
+            <Glyph name="tempo" />
             {extra}
           </MenuItem>
         ) : null}

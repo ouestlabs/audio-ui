@@ -189,6 +189,7 @@ const more = (
                   },
                   {
                     default: () => [
+                      glyph(slot),
                       label,
                       h(
                         MenuItemIndicator,
@@ -207,7 +208,7 @@ const more = (
                       onSelect: extra.show,
                       value: "extra",
                     },
-                    { default: () => extra.folded }
+                    { default: () => [glyph("tempo"), extra.folded] }
                   )
                 : null,
             ],

@@ -171,7 +171,7 @@ function more(el: HTMLElement, punchable: boolean, extra: string | null) {
         transportParts["transport-menu-indicator"]
       );
       indicator.append(glyph("check"));
-      item.append(label, indicator);
+      item.append(glyph(slot), label, indicator);
       item.addEventListener("checkedchange", () => partOf(slot)?.click());
       return { item, slot };
     }
@@ -181,7 +181,7 @@ function more(el: HTMLElement, punchable: boolean, extra: string | null) {
   if (extra) {
     fold.setAttribute("class", transportParts["transport-menu-item"]);
     fold.setAttribute("value", "extra");
-    fold.textContent = extra;
+    fold.append(glyph("tempo"), extra);
     fold.addEventListener("select", () => openExtra(el, opener));
   }
   const look = () => {
