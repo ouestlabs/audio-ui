@@ -19,11 +19,18 @@ export interface Loop {
   start: number;
 }
 
+/** Whether recording starts only at the loop's start (`in`) and stops at its end (`out`). */
+export interface Punch {
+  in: boolean;
+  out: boolean;
+}
+
 /** What the transport is doing, as its listeners and an agent read it. */
 export interface TransportState {
   bpm: number;
   loop: Loop;
   playing: boolean;
+  punch: Punch;
 }
 
 export interface Transport {
@@ -44,6 +51,12 @@ export interface Transport {
   /** The beats a text or a number names, or `undefined`. */
   parse: (position: unknown) => number | undefined;
   play: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Switches punch in or out, at the loop's edges: `on` given, or the other way round. */
+  punch: (
+    edge: unknown,
+    on?: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   seek: (position: unknown, origin?: ChangeOrigin) => ModelCallResult;
   state: () => TransportState;
   stop: (origin?: ChangeOrigin) => ModelCallResult;
@@ -85,7 +98,8 @@ export function createTransport(
   let playing = false;
   let anchor = { beat: 0, time: clock() };
   let loop: Loop = { end: signature.beatsPerBar * 4, on: false, start: 0 };
-  let state: TransportState = { bpm: signature.bpm, loop, playing };
+  let punch: Punch = { in: false, out: false };
+  let state: TransportState = { bpm: signature.bpm, loop, playing, punch };
   const listeners = new Set<(change: ModelChange) => void>();
 
   const tempoNow = (bpm = tempo.get() as number): Tempo => ({
@@ -112,7 +126,7 @@ export function createTransport(
 
   const emit = (origin: ChangeOrigin, reason: string) => {
     const previous = state;
-    state = { bpm: tempo.get() as number, loop, playing };
+    state = { bpm: tempo.get() as number, loop, playing, punch };
     const change = {
       previous,
       reason: origin.reason ?? reason,
@@ -193,6 +207,41 @@ export function createTransport(
     return { loop: `${nameOf(from)} to ${nameOf(to)}`, ok: true };
   };
 
+  const punchNamed = () => {
+    if (punch.in && punch.out) {
+      return "in and out";
+    }
+    if (punch.in) {
+      return "in";
+    }
+    return punch.out ? "out" : "off";
+  };
+
+  const setPunch = (
+    edge: unknown,
+    on?: unknown,
+    origin: ChangeOrigin = {}
+  ): ModelCallResult => {
+    if (edge !== "in" && edge !== "out") {
+      return {
+        error: `punch takes "in" or "out", then true or false. ${JSON.stringify(edge)} is neither.`,
+        ok: false,
+      };
+    }
+    if (on !== undefined && typeof on !== "boolean") {
+      return {
+        error: `punch ${edge} is switched with true or false, or the other way round with nothing. ${JSON.stringify(on)} is not.`,
+        ok: false,
+      };
+    }
+    const next = on ?? !punch[edge];
+    if (next !== punch[edge]) {
+      punch = { ...punch, [edge]: next };
+      emit(origin, "punch");
+    }
+    return { ok: true, punch: punchNamed() };
+  };
+
   // A new tempo keeps the position where it is: re-anchored at the old tempo.
   tempo.subscribe((change) => {
     if (change.type === "change") {
@@ -208,12 +257,13 @@ export function createTransport(
     loop: loop.on ? `${nameOf(loop.start)} to ${nameOf(loop.end)}` : "off",
     playing,
     position: nameOf(beat()),
+    punch: punchNamed(),
     signature: `${signature.beatsPerBar}/${signature.beatUnit}`,
   });
 
   return {
     agent: {
-      actions: ["play", "stop", "seek", "loop", "tempo"],
+      actions: ["play", "stop", "seek", "loop", "punch", "tempo"],
       call: (action, args, origin) => {
         if (action === "play") {
           return play(origin);
@@ -226,6 +276,9 @@ export function createTransport(
         }
         if (action === "loop") {
           return setLoop(args[0], args[1], origin);
+        }
+        if (action === "punch") {
+          return setPunch(args[0], args[1], origin);
         }
         const result = tempo.set(args[0], origin);
         return result.ok
@@ -243,6 +296,7 @@ export function createTransport(
     nameOf,
     parse,
     play,
+    punch: setPunch,
     seek,
     state: () => state,
     stop,

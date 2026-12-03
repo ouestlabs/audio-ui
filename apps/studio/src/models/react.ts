@@ -235,6 +235,16 @@ export function useTransport(transport: Transport) {
     },
     [transport]
   );
+  const togglePunchIn = useCallback(
+    (pressed: boolean, details: { source?: string } = {}) =>
+      transport.punch("in", pressed, { source: details.source ?? "mouse" }),
+    [transport]
+  );
+  const togglePunchOut = useCallback(
+    (pressed: boolean, details: { source?: string } = {}) =>
+      transport.punch("out", pressed, { source: details.source ?? "mouse" }),
+    [transport]
+  );
   const seek = useCallback(
     (beat: number, details: { reason: string; source?: string }) => {
       transport.seek(beat, { reason: details.reason, source: details.source });
@@ -245,7 +255,14 @@ export function useTransport(transport: Transport) {
     () => ({ onPositionChange: seek, source: positionSourceOf(transport) }),
     [seek, transport]
   );
-  return { state, timeline, toggleLoop, togglePlay };
+  return {
+    state,
+    timeline,
+    toggleLoop,
+    togglePlay,
+    togglePunchIn,
+    togglePunchOut,
+  };
 }
 
 /**

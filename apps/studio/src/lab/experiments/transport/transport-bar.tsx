@@ -28,7 +28,8 @@ function Position({ transport }: { transport: Transport }) {
 
 /** A transport bar: play, loop, the position and the tempo. */
 export function TransportBar({ transport }: { transport: Transport }) {
-  const { state, toggleLoop, togglePlay } = useTransport(transport);
+  const { state, toggleLoop, togglePlay, togglePunchIn, togglePunchOut } =
+    useTransport(transport);
   const { field } = useParameter(transport.tempo);
   return (
     <div className="flex items-center gap-3">
@@ -43,6 +44,24 @@ export function TransportBar({ transport }: { transport: Transport }) {
         variant="outline"
       >
         Loop
+      </Toggle>
+      <Toggle
+        data-agent-hidden
+        onPressedChange={togglePunchIn}
+        pressed={state.punch.in}
+        size="sm"
+        variant="outline"
+      >
+        Punch In
+      </Toggle>
+      <Toggle
+        data-agent-hidden
+        onPressedChange={togglePunchOut}
+        pressed={state.punch.out}
+        size="sm"
+        variant="outline"
+      >
+        Punch Out
       </Toggle>
       <Position transport={transport} />
       <div className="w-44" data-agent-hidden>

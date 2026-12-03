@@ -610,3 +610,28 @@ describe.each([
     expect(bass()).toBe("80px");
   });
 });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, punch in and out", (_, settings) => {
+  it("marks the loop's edges that punch, from the agent and from the buttons", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    const loop = () =>
+      document.querySelector('[aria-label="Loop"]')?.closest("[data-region]");
+    expect(loop()?.hasAttribute("data-punch-in")).toBe(false);
+    await run([{ action: "punch", args: ["in", true], ref: "Transport" }]);
+    await act(() => wait(50));
+    expect(loop()?.hasAttribute("data-punch-in")).toBe(true);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Punch Out" }));
+    });
+    await act(() => wait(50));
+    expect(loop()?.hasAttribute("data-punch-out")).toBe(true);
+    expect(entry("Transport")).toEqual(
+      expect.objectContaining({ punch: "in and out" })
+    );
+  });
+});

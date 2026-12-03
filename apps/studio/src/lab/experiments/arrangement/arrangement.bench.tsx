@@ -382,6 +382,8 @@ function Views({
               <TimelineRegion
                 aria-label="Loop"
                 className={loop.on ? undefined : "opacity-40"}
+                data-punch-in={play.state.punch.in ? "" : undefined}
+                data-punch-out={play.state.punch.out ? "" : undefined}
                 onValueChange={onLoopChange}
                 value={[loop.start, loop.end]}
               >

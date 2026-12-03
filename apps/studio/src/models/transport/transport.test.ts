@@ -88,7 +88,47 @@ describe("Transport, its changes", () => {
       bpm: 128,
       loop: { end: 16, on: false, start: 0 },
       playing: false,
+      punch: { in: false, out: false },
     });
+  });
+});
+
+describe("Transport, its punch", () => {
+  it("switches punch in and out, given or the other way round", () => {
+    const { transport: t } = transport();
+    const commits: ModelChange[] = [];
+    t.subscribe((change) => change.type === "commit" && commits.push(change));
+    expect(t.punch("in", undefined, { source: "mouse" })).toStrictEqual({
+      ok: true,
+      punch: "in",
+    });
+    expect(t.punch("out", true)).toStrictEqual({
+      ok: true,
+      punch: "in and out",
+    });
+    t.punch("out", true);
+    expect(t.punch("in", false)).toStrictEqual({ ok: true, punch: "out" });
+    expect(t.state().punch).toStrictEqual({ in: false, out: true });
+    // The same value twice is no change.
+    expect(
+      commits.map((change) => [change.reason, change.source])
+    ).toStrictEqual([
+      ["punch", "mouse"],
+      ["punch", "programmatic"],
+      ["punch", "programmatic"],
+    ]);
+  });
+
+  it("refuses an edge that is neither in nor out", () => {
+    const { transport: t } = transport();
+    const result = t.punch("start");
+    expect(result.ok ? "" : result.error).toBe(
+      'punch takes "in" or "out", then true or false. "start" is neither.'
+    );
+    const wrong = t.punch("in", "yes");
+    expect(wrong.ok ? "" : wrong.error).toBe(
+      'punch in is switched with true or false, or the other way round with nothing. "yes" is not.'
+    );
   });
 });
 
@@ -102,19 +142,21 @@ describe("Transport, as an agent sees it", () => {
         { action: "seek", args: ["5.1"], ref: "Transport" },
         { action: "tempo", args: ["90 BPM"], ref: "Transport" },
         { action: "loop", args: ["5.1", "9.1"], ref: "Transport" },
+        { action: "punch", args: ["in", true], ref: "Transport" },
         { action: "play", ref: "Transport" },
       ],
     });
     expect(result.ok).toBe(true);
     later(2);
     expect(agent.snapshot()[0]).toStrictEqual({
-      actions: ["play", "stop", "seek", "loop", "tempo"],
+      actions: ["play", "stop", "seek", "loop", "punch", "tempo"],
       bpm: 90,
       component: "transport",
       label: "Transport",
       loop: "5.1.1 to 9.1.1",
       playing: true,
       position: "5.4.1",
+      punch: "in",
       ref: "transport",
       signature: "4/4",
     });
