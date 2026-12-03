@@ -117,6 +117,12 @@ tested without a browser.
   - Nothing is pressed or edited while it goes. An agent reads `take`, `{ at, end, track }`.
   - Stopped, the app makes it an edit, `{ type: "record" }` over its range: what was there goes, and the sound is longer where it runs past its end. The studio records from the microphone in a worklet, plays the other tracks meanwhile, and puts the take in as a WAV.
   - Not yet: takes of one stretch to choose between (audio.js's places), a punch-in that stops at the selection's end, a take into a new track.
+- The notes view (done): `view: "notes"` draws a voice's notes on a piano's keys, `notes`, `{ time, duration, freq, f0?, hop?, level?, t0? }`, which the app finds; with `tracks`, each has its own, and the sound's are drawn in each channel's row.
+  - The `notes` part, a canvas, draws the black keys' rows faint, each note a shape as thick as it is loud frame by frame (`level`), and its pitch as it goes (`f0`) as a line in `--waveform-pitch`. A row shows its notes' keys with two either side, two octaves at least, a voice's range with none. The notes in the selection are drawn bright, another track's softer.
+  - The levels ruler names each C of a row's keys.
+  - A pitch (done): in the notes view a press on the selection dragged up or down makes it higher or lower, a semitone a key, in cents with `mod` held; the notes in it move as it goes. `onEdit` says `{ type: "pitch", semitones }` with its range, through every track of a selection across them; the sound is as long. An agent has `pitch(semitones)`, from -24 to 24.
+  - The studio finds the notes with pYIN (`@audio/pitch-pyin`: its notes, its pitch track and an RMS level every 10 ms), once the notes view is shown, and writes a pitch as `.pitch(st, { at, d })`.
+  - Not yet: a note dragged alone, its pitch corrected toward a scale, a note's name read where the pointer is.
 - The gain line (done), with `editable` and `gainLine`, the points the samples were made with, `[time, decibels]` in order: `[]` is a line at 0 dB to begin, and left out there is none. With `tracks`, each has its own.
   - It runs over each channel, or the track edited: -36 dB at the middle of the row, +12 at its edge, mirrored fainter in the other half. It is straight between its points and flat past the ends, whatever levels are shown.
   - A press on it puts a point where the line is, so nothing changes, and a drag goes on with it; on a point it drags it, in either half. It comes before the selection's own drag, and leaves the caret and the selection; Shift and Alt pressed do what they do elsewhere. A double-click takes a point off.
@@ -223,7 +229,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-the notes lane and its pitch tools; a picture for an agent.
+a picture for an agent; the playing position read; the studio's theme, framework and pages driven by an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

@@ -309,3 +309,13 @@ it("puts a take in over what was there, after silence when it starts past the en
     "a.insert(1).insert(t, { at: 2 })"
   );
 });
+
+it("writes a pitch as audio.js's, over the range", () => {
+  expect(
+    edited(
+      "a",
+      [{ range: [1, 2.5], semitones: -3, track: null, type: "pitch" }],
+      null
+    )
+  ).toBe("a.pitch(-3, { at: 1, d: 1.5 })");
+});

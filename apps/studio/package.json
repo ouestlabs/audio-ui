@@ -38,6 +38,7 @@
     "@audio/mir-chroma": "catalog:",
     "@audio/mir-key": "catalog:",
     "@audio/note": "catalog:",
+    "@audio/pitch-pyin": "2.1.0",
     "@audio/pitch-yin": "catalog:",
     "@audio/reverb-dattorro": "catalog:",
     "@audio/reverb-fdn": "catalog:",

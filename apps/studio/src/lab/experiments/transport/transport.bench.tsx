@@ -54,6 +54,7 @@ import { SCRUB_CHOICES } from "@/lab/experiments/transport/transport.scrub";
 import {
   type Audio,
   createSound,
+  notesIn,
   type Sound,
 } from "@/lab/experiments/transport/transport.sound";
 import { choose, chosen } from "@/lab/lib/search";
@@ -207,6 +208,7 @@ function Picture({
   const places = useSyncExternalStore(edits.subscribe, edits.markers);
   const hand = useSyncExternalStore(edits.subscribe, edits.cues);
   const audio = useMemo(() => withCues(engineAudio, hand), [engineAudio, hand]);
+  const found = notesIn(audio, look.view);
   const marks = useSyncExternalStore(guides.subscribe, guides.get);
   const edit = useCallback<
     NonNullable<ComponentProps<typeof Waveform>["onEdit"]>
@@ -330,6 +332,7 @@ function Picture({
         guides={marks}
         levelRuler
         markers={markers ? places : undefined}
+        notes={found.notes}
         onAudition={audition}
         onClipChange={copied}
         onEdit={edit}
@@ -351,7 +354,7 @@ function Picture({
         source={source}
         spectrogramLook={look.spectrogramLook}
         trackSettings={tracksSet}
-        tracks={audio.tracks}
+        tracks={found.tracks}
         variant="playhead"
         view={look.view}
         waveLook={look.waveLook}

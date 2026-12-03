@@ -29,7 +29,11 @@ import {
   type LoopStore,
   secondsOf,
 } from "@/lab/experiments/transport/transport.loop";
-import type { Audio, Sound } from "@/lab/experiments/transport/transport.sound";
+import {
+  type Audio,
+  notesIn,
+  type Sound,
+} from "@/lab/experiments/transport/transport.sound";
 import { type Player, positionOf } from "@/models/player";
 
 /** What the rows draw, how a spectrogram spaces its frequencies and how it is drawn. */
@@ -87,6 +91,7 @@ const wear = {
   trackScrollbar: waveformParts["waveform-track-scrollbar"],
   trackSolo: waveformParts["waveform-track-solo"],
   spectrogram: waveformParts["waveform-spectrogram"],
+  notes: waveformParts["waveform-notes"],
   take: waveformParts["waveform-take"],
   wave: waveformParts["waveform-wave"],
 };
@@ -208,7 +213,7 @@ export function mountPictureVue(
             player.time = value;
           },
           source,
-          tracks: audio.tracks,
+          ...notesIn(audio, looked.value.view),
           zoomable: true,
         },
         {
@@ -227,6 +232,7 @@ export function mountPictureVue(
                   h(VueWaveform.LevelLines, { class: wear.levelLines }),
                   h(VueWaveform.Wave, { class: wear.wave }),
                   h(VueWaveform.Spectrogram, { class: wear.spectrogram }),
+                  h(VueWaveform.Notes, { class: wear.notes }),
                   h(VueWaveform.Take, { class: wear.take }),
                   h(VueWaveform.Edges, { class: wear.edges }),
                   h(VueWaveform.Clipping, { class: wear.clipping }),
@@ -461,6 +467,7 @@ export function mountPictureElement(
     tag("audio-ui-waveform-level-lines", { class: wear.levelLines }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
     tag("audio-ui-waveform-spectrogram", { class: wear.spectrogram }),
+    tag("audio-ui-waveform-notes", { class: wear.notes }),
     tag("audio-ui-waveform-take", { class: wear.take }),
     tag("audio-ui-waveform-edges", { class: wear.edges }),
     tag("audio-ui-waveform-clipping", { class: wear.clipping }),
@@ -568,14 +575,17 @@ export function mountPictureElement(
     scrollbar,
     tag("audio-ui-waveform-ruler", { class: wear.ruler })
   );
+  let heardNow = audio;
+  let viewed: WaveformViewKind = "wave";
   const show = (next: Audio) => {
+    heardNow = next;
     Object.assign(root, {
       channels: next.channels,
       cues: next.cues,
       duration: next.duration,
       gainLine: next.gainLine,
       pauses: next.pauses,
-      tracks: next.tracks,
+      ...notesIn(next, viewed),
     });
   };
   show(audio);
@@ -693,6 +703,8 @@ export function mountPictureElement(
     },
     show,
     look: (next: Look) => {
+      viewed = next.view;
+      Object.assign(root, notesIn(heardNow, viewed));
       root.setAttribute("view", next.view);
       root.setAttribute("frequency-scale", next.frequencyScale);
       root.setAttribute("frame-look", JSON.stringify(next.frameLook));

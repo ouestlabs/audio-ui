@@ -139,6 +139,20 @@ function pasteOf({ at, silence, sound }: Extract<MadeEdit, { type: "paste" }>) {
   return silence ? `.insert(${time(silence)})${calls}` : calls;
 }
 
+/** A cue, which the script leaves to the markers; a take; a pitch. */
+function soundCallOf(
+  edit: Extract<MadeEdit, { type: "cue" | "pitch" | "record" }>,
+  at: string | number,
+  length: string | number
+) {
+  if (edit.type === "cue") {
+    return "";
+  }
+  return edit.type === "record"
+    ? overOfTake(edit, edit.range[0])
+    : `.pitch(${edit.semitones}, { at: ${at}, d: ${length} })`;
+}
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: MadeEdit) {
   const at = time(edit.range[0]);
@@ -168,11 +182,8 @@ function callOf(edit: MadeEdit) {
       ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
       : "";
   }
-  if (edit.type === "cue") {
-    return "";
-  }
-  if (edit.type === "record") {
-    return overOfTake(edit, edit.range[0]);
+  if (edit.type === "cue" || edit.type === "record" || edit.type === "pitch") {
+    return soundCallOf(edit, at, length);
   }
   if (edit.type === "warp") {
     return warpOf(edit);

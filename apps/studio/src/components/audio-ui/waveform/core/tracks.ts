@@ -2,6 +2,7 @@
 
 import type { Stretch } from "./cues";
 import type { WaveformGainPoint } from "./gain-line";
+import type { WaveformNote } from "./notes";
 import type { WaveformChannels } from "./paint-gl";
 
 /** A sound among others, in a row of its own. */
@@ -14,6 +15,8 @@ export interface WaveformTrack {
   gainLine?: readonly WaveformGainPoint[];
   /** What it is called, which no other is. */
   name: string;
+  /** The notes the app found in it, for a notes lane. */
+  notes?: readonly WaveformNote[];
   /** The silences the engine found in it, in place of the waveform's. */
   pauses?: readonly Stretch[];
 }

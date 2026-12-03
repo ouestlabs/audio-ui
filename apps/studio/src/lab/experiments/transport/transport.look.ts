@@ -180,7 +180,7 @@ export const frameSettings = settingsOf<WaveformFrameLook>(
       names: { marked: "Marked", none: "Not marked" },
     },
   ],
-  { key: "view", values: ["wave", "spectrogram"] }
+  { key: "view", values: ["wave", "spectrogram", "notes"] }
 );
 
 /** The spectrogram's look in the bench's settings, in audio.js's order of its menu. */

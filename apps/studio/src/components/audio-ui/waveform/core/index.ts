@@ -169,6 +169,7 @@ import {
   type WaveformMarker,
   type WaveformMarkerChange,
 } from "./markers";
+import { keyHeight, keysOf, keyY, type WaveformNote } from "./notes";
 import {
   attachWaveformGl,
   laneRows,
@@ -176,6 +177,7 @@ import {
   type WaveformChannels,
   type WaveformPainter,
 } from "./paint-gl";
+import { attachNotes, type NotesLane } from "./paint-notes";
 import {
   attachSpectrogramGl,
   type SpectrogramPainter,
@@ -444,8 +446,13 @@ export {
   type WaveformMarker,
   type WaveformMarkerChange,
 } from "./markers";
+export type { WaveformNote } from "./notes";
 export type { WaveformChannels } from "./paint-gl";
 export type { WaveformRecording, WaveformTake } from "./paint-take";
+
+/** How far a pitch goes at most, in semitones either way. */
+const MOST_PITCH = 24;
+
 export { formatTime } from "./ruler";
 export type {
   WaveformTrackSettings,
@@ -592,6 +599,8 @@ export interface WaveformPrimitiveOptions {
   markers?: readonly WaveformMarker[];
   /** The form field's name. */
   name?: string;
+  /** The notes the app found in the sound, which the notes view draws; with tracks, each has its own. */
+  notes?: readonly WaveformNote[];
   /** The edit being made, each time it is another one, and `null` once it is let go or dropped: the engine plays it as it will sound. */
   onAudition?: (heard: WaveformAudition | null) => void;
   /** A band was selected with the time range, moved or let go (`null`). */
@@ -800,7 +809,7 @@ export interface WaveformState extends MarkersState {
   edit: WaveformEdit | null;
   editable: boolean;
   /** The handle an edit is being made from, by a drag or the keys. */
-  editing: WaveformEditHandle | "cue" | "gain-line" | "length" | null;
+  editing: WaveformEditHandle | "cue" | "gain-line" | "length" | "pitch" | null;
   fadeCurve: WaveformFadeCurve;
   frameLook: WaveformFrameLook;
   /** The shares of the frequency axis a spectrogram shows, `[low, high]`, 0 at its floor and 1 at half the sample rate. */
@@ -831,6 +840,7 @@ export interface WaveformState extends MarkersState {
   /** How what is selected is being moved. */
   moving: WaveformMoveWay;
   name: string | undefined;
+  notes: readonly WaveformNote[];
   pauses: readonly Stretch[];
   /** The handle the pointer is on, or the focus: what it does is written beside it. */
   pointed: WaveformEditHandle | null;
@@ -1052,6 +1062,8 @@ export interface WaveformApi {
   moveCue: (from: number, to: number) => boolean;
   /** Asks the engine to put in what was copied: at `time`, or at every caret and at the start of every range. */
   paste: (time?: number) => boolean;
+  /** Asks the engine to make the selection higher or lower by so many semitones, as long as it was. */
+  pitch: (semitones: number) => boolean;
   /** The focus came to the cues from the keys, or left them: left, a move not asked yet is dropped. */
   pointCue: (on: boolean) => void;
   /** The pointer or the focus came to an edit's handle, or left it: left by the focus, an edit not asked yet is dropped. */
@@ -1213,8 +1225,8 @@ export type DescribeEdit = (
   curve: WaveformFadeCurve
 ) => string;
 
-/** What the rows of a waveform show: the sound's shape, or its frequencies over time. */
-export type WaveformViewKind = "spectrogram" | "wave";
+/** What the rows of a waveform show: the sound's shape, its frequencies over time, or a voice's notes on a piano's keys. */
+export type WaveformViewKind = "notes" | "spectrogram" | "wave";
 
 /** What of a moment is heard while it is held. */
 export interface ScrubDetails {
@@ -1228,7 +1240,11 @@ export interface ScrubDetails {
 export type WaveformBand = readonly [number, number];
 
 /** The views, in the order a setting lists them. */
-export const VIEW_KINDS: readonly WaveformViewKind[] = ["wave", "spectrogram"];
+export const VIEW_KINDS: readonly WaveformViewKind[] = [
+  "wave",
+  "spectrogram",
+  "notes",
+];
 
 /** Says the cue the keys are on, its time or `null` with none, by its index among `count`. */
 /** Says the band selected, in Hz, or none. */
@@ -1270,6 +1286,7 @@ type Slot<Props, Public = WaveformPublicState> = SlotDefinition<
 /** The waveform's slots, by name, with the props and the public state of each. */
 export type WaveformSlots = {
   spectrogram: Slot<PartProps>;
+  notes: Slot<PartProps>;
   take: Slot<PartProps>;
   wave: Slot<PartProps>;
   control: Slot<PartProps>;
@@ -1763,7 +1780,7 @@ function restText(
 /** What an edit's handle says, its own words for one being made. */
 function handleText(
   state: WaveformState,
-  handle: WaveformEditHandle | "cue" | "length",
+  handle: WaveformEditHandle | "cue" | "length" | "pitch",
   describe?: DescribeEdit
 ) {
   const edit = state.editing === handle ? state.edit : null;
@@ -1775,6 +1792,9 @@ function handleText(
   }
   if (handle === "length") {
     return edit ? editText(edit) : LENGTH_WORDS[state.lengthMode];
+  }
+  if (handle === "pitch") {
+    return edit ? editText(edit) : "Pitch";
   }
   return edit
     ? editText(edit)
@@ -1821,6 +1841,27 @@ const clipKnown = (
   clip.track === track &&
   sameClip(clip, state.clipped.clip) &&
   state.clipped.of === sampledIn(state, track);
+
+/** The notes a row shows: its track's, or the sound's in each channel's row. */
+const notesOfRow = (state: WaveformState, index: number) =>
+  state.tracks.length ? (state.tracks[index]?.notes ?? NO_NOTES) : state.notes;
+
+/** The notes lanes, a row each: a track's notes, or the sound's in every channel's row; a pitch being dragged moves those in its range. */
+function notesLanes(state: WaveformState, height: number): NotesLane[] {
+  const { edit, tracks } = state;
+  return rowsOf(state, height).map((row, index) => {
+    const track = tracks.length ? (tracks[index]?.name ?? null) : null;
+    return {
+      edited: track === null || track === state.track,
+      notes: notesOfRow(state, index),
+      pitch:
+        edit?.type === "pitch" && edit.track === track
+          ? { range: edit.range, semitones: edit.semitones }
+          : null,
+      row,
+    };
+  });
+}
 
 /** The row a take goes into: its track's, or every channel's with none. */
 function takeRow(state: WaveformState) {
@@ -1921,6 +1962,7 @@ function keptBy<K extends object, V>(make: (key: K) => V) {
 }
 
 const NO_NAMES: readonly string[] = [];
+const NO_NOTES: readonly WaveformNote[] = [];
 const NO_TRACKS: readonly WaveformTrack[] = [];
 const namesOf = keptBy((tracks: readonly WaveformTrack[]) =>
   tracks.map(({ name }) => name)
@@ -1937,6 +1979,7 @@ function stateOf(options: WaveformPrimitiveOptions) {
   const rows = rowSamples(options);
   const longest = Math.max(1, ...rows.flat().map(({ length }) => length));
   return {
+    notes: options.notes ?? NO_NOTES,
     recording,
     soundDuration: sound,
     take,
@@ -2418,6 +2461,37 @@ function followLevels(
     }
     return marks;
   };
+  /** Each C of the keys a notes lane shows, named. */
+  const noteMarksOf = (state: WaveformState, length: number, index: number) => {
+    const keys = keysOf(notesOfRow(state, index));
+    const ruled = labelled || state.frameLook.grid !== "none";
+    const marks: HTMLElement[] = [];
+    for (
+      let midi = Math.ceil(keys[0] / 12) * 12;
+      ruled && midi <= keys[1];
+      midi += 12
+    ) {
+      const depth = keyY(midi, [0, 1], keys);
+      const mark = placed(
+        make("waveform-level"),
+        depth,
+        length,
+        `C${midi / 12 - 1}`
+      );
+      mark.dataset.note = String(midi);
+      marks.push(mark);
+    }
+    return marks;
+  };
+  const rowMarks = (state: WaveformState, length: number, index: number) => {
+    const aimed = (state.aim?.channel ?? index) === index;
+    if (state.view === "notes") {
+      return noteMarksOf(state, length, index);
+    }
+    return state.view === "spectrogram"
+      ? hzMarksOf(state, length, aimed)
+      : levelsOf(state, length, aimed);
+  };
   let rows: HTMLElement[] = [];
   let drawn = "";
   const paint = () => {
@@ -2429,7 +2503,7 @@ function followLevels(
     const edited = state.tracks.length ? editedOf(state) : null;
     const { channel, level } = aim ?? { channel: null, level: null };
     const { frequencies, frequencyScale, view } = state;
-    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel} ${view} ${frequencies} ${frequencyScale} ${aimedHz(aim)} ${state.frameLook.grid}`;
+    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel} ${view} ${frequencies} ${frequencyScale} ${aimedHz(aim)} ${state.frameLook.grid} ${view === "notes" ? places.map((_, index) => keysOf(notesOfRow(state, index))).join(" ") : ""}`;
     if (next === drawn) {
       return;
     }
@@ -2454,11 +2528,7 @@ function followLevels(
       row.toggleAttribute("data-edited", index === edited);
       row.style.top = `${top}px`;
       row.style.height = `${length}px`;
-      row.replaceChildren(
-        ...(view === "spectrogram"
-          ? hzMarksOf(state, length, (channel ?? index) === index)
-          : levelsOf(state, length, (channel ?? index) === index))
-      );
+      row.replaceChildren(...rowMarks(state, length, index));
     }
   };
   paint();
@@ -2607,13 +2677,13 @@ function drawRamps(el: HTMLElement, state: WaveformState, edit: WaveformEdit) {
 /** The time the words of an edit are written at: its handle's, or the middle of what its level changes. `null` with nothing to write. */
 function labelledAt(
   state: WaveformState,
-  handle: WaveformEditHandle | "cue" | "length" | null
+  handle: WaveformEditHandle | "cue" | "length" | "pitch" | null
 ) {
   if (handle === "cue") {
     return cueShown(state);
   }
   const held = selectionShown(state);
-  if (handle === "length") {
+  if (handle === "length" || handle === "pitch") {
     return held?.[1] ?? null;
   }
   if (!(handle && held && state.editable)) {
@@ -3246,6 +3316,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "gain",
       "move",
       "selectAcross",
+      "pitch",
       "setGainLine",
       "putGainPoint",
       "removeGainPoint",
@@ -4889,6 +4960,79 @@ export const waveform: WaveformPrimitive = definePrimitive({
       });
     };
 
+    /**
+     * A press on what is selected in the notes view: up or down makes it
+     * higher or lower, a semitone a key, in cents with `mod` held; a click
+     * puts the caret there.
+     */
+    const pitchPress = (
+      event: PointerEvent,
+      element: HTMLElement,
+      held: Stretch
+    ) => {
+      if (!pulls.accepts(event, () => dropEdit())) {
+        return;
+      }
+      const pressed = valueAt(element, event.clientX);
+      const slop = event.pointerType === "touch" ? TOUCH_SLOP : CLICK_SLOP;
+      const key = keyOfLane(element);
+      let moved = false;
+      dragging = true;
+      watch(element);
+      pulls.start(element, event, true, {
+        onEnd: (end, _data, canceled) => {
+          firstTouch = null;
+          putDown();
+          if (canceled) {
+            dropEdit();
+          } else if (moved) {
+            settleEdit("drag", end);
+          } else {
+            const time = toDuration(snapped(pressed));
+            anchor = time;
+            choose([time, time], [], "press", end);
+            setAtOnce(time, "press", end);
+          }
+        },
+        onMove: (move) => {
+          const dy = event.clientY - move.clientY;
+          if (!moved && Math.abs(dy) < slop) {
+            return;
+          }
+          if (!moved) {
+            moved = true;
+            set({ dragging: true });
+          }
+          const exact = dy / key;
+          const semitones = clamp(
+            modHeld(move) ? Math.round(exact * 100) / 100 : Math.round(exact),
+            -MOST_PITCH,
+            MOST_PITCH
+          );
+          draftedOn = held;
+          set({
+            edit: semitones
+              ? acrossOf({
+                  range: held,
+                  semitones,
+                  track: trackNow(),
+                  type: "pitch",
+                })
+              : null,
+            editing: "pitch",
+          });
+          look();
+        },
+      });
+    };
+    /** How high a key is in the edited track's notes lane, in CSS px. */
+    const keyOfLane = (element: HTMLElement) => {
+      const now = state();
+      const lanes = notesLanes(now, element.getBoundingClientRect().height);
+      const lane = lanes.find((each) => each.edited) ?? lanes[0] ?? null;
+      return lane ? Math.max(1, keyHeight(lane.row, keysOf(lane.notes))) : 8;
+    };
+
     /** An Alt press opens silence from a caret's line, and adds a caret elsewhere. */
     const altPress = (
       event: PointerEvent,
@@ -4943,7 +5087,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       const pressed = valueAt(element, event.clientX);
       const held = selectionOf(state());
       if (held && carries(pressed)) {
-        carryPress(event, element, held);
+        if (state().view === "notes" && state().editable) {
+          pitchPress(event, element, held);
+        } else {
+          carryPress(event, element, held);
+        }
         return true;
       }
       const near = (time: number) =>
@@ -7017,6 +7165,21 @@ export const waveform: WaveformPrimitive = definePrimitive({
         length: number,
         curve: WaveformFadeCurve = state().fadeCurve
       ) => askFade(edge, length, false, curve),
+      pitch: (semitones: number) => {
+        const range = editedStretch();
+        if (!(Number.isFinite(semitones) && semitones !== 0)) {
+          throw new Error(
+            `A pitch is so many semitones, from -${MOST_PITCH} to ${MOST_PITCH}, and not 0.`
+          );
+        }
+        const edit: WaveformEdit = {
+          range,
+          semitones: clamp(semitones, -MOST_PITCH, MOST_PITCH),
+          track: trackNow(),
+          type: "pitch",
+        };
+        return !inert() && askEdit(acrossOf(edit), "imperative");
+      },
       gain: (asked: number) => {
         const range = editedStretch();
         const edit = Number.isFinite(asked)
@@ -7965,6 +8128,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     track: "string",
     tracks: "value",
     recording: "value",
+    notes: "value",
     value: "number",
     band: "value",
     boxes: "value",
@@ -8519,7 +8683,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         attrs: (state: WaveformState) => ({
           ...stateAttrs(state),
           "aria-hidden": "true",
-          hidden: state.view === "spectrogram" ? "" : undefined,
+          hidden: state.view === "wave" ? undefined : "",
         }),
         bind: (el, part) => {
           let painter: WaveformPainter | undefined;
@@ -8599,6 +8763,59 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return () => {
             follow();
             unpaint();
+          };
+        },
+        state: (state: WaveformState) => publicState(state),
+      }),
+      // A voice's notes, in the notes view: each row a piano's keys, each note a shape at its pitch.
+      notes: slot<PartProps, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          hidden: state.view === "notes" ? undefined : "",
+          style: css({
+            height: "100%",
+            inset: "0",
+            "pointer-events": "none",
+            position: "absolute",
+            width: "100%",
+          }),
+        }),
+        bind: (el, part) => {
+          const painter = attachNotes(el as HTMLCanvasElement, () => {
+            const now = part.store.get();
+            return {
+              lanes: (height: number) => notesLanes(now, height),
+              range: shownOf(now),
+              selection: selectionShown(now),
+            };
+          });
+          const keyOf = () => {
+            const now = part.store.get();
+            return [
+              now.view,
+              now.notes,
+              now.tracks,
+              now.edit,
+              now.track,
+              now.selection,
+              ...shownOf(now),
+              now.trackScroll,
+              now.trackSettings,
+            ];
+          };
+          let drawn = keyOf();
+          const stop = part.store.subscribe(() => {
+            const next = keyOf();
+            if (next.some((each, index) => each !== drawn[index])) {
+              drawn = next;
+              painter.draw();
+            }
+          });
+          painter.draw();
+          return () => {
+            stop();
+            painter.destroy();
           };
         },
         state: (state: WaveformState) => publicState(state),

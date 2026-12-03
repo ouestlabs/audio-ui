@@ -34,6 +34,7 @@ export const transport: Experiment = {
       options: [
         { label: "Wave", value: "wave" },
         { label: "Spectrogram", value: "spectrogram" },
+        { label: "Notes", value: "notes" },
       ],
     },
     {

@@ -11,6 +11,7 @@ import {
 import type { Stretch } from "./cues";
 import { lineChange, type WaveformGainPoint } from "./gain-line";
 import { describeLength, piecesLengthened, timeLengthened } from "./length";
+import { describeSemitones } from "./notes";
 import { piecesWarped } from "./warp";
 
 /** The gain along a fade, over 0 to 1: the names are audio.js's. */
@@ -123,6 +124,8 @@ export type WaveformEdit = {
   | { boxes: readonly WaveformBox[]; type: "repair" }
   /** A take recorded over the range: what was there goes, and the sound is longer where it runs past its end. The app has its samples. */
   | { type: "record" }
+  /** The range higher or lower by so many semitones, as long as it was. */
+  | { semitones: number; type: "pitch" }
 );
 
 /** Every stretch a level or a fade is over, in order. */
@@ -552,7 +555,12 @@ export function piecesOf(
       to: from,
     }));
   }
-  if (isBandEdit(edit) || edit.type === "cue" || edit.type === "record") {
+  if (
+    isBandEdit(edit) ||
+    edit.type === "cue" ||
+    edit.type === "record" ||
+    edit.type === "pitch"
+  ) {
     return [{ from: [0, duration], gain: 1, to: 0 }];
   }
   const [start, end] = edit.range;
@@ -712,14 +720,14 @@ function describeOne(edit: WaveformEdit, seconds: (length: number) => string) {
     const gone = edit.ranges.reduce((all, [from, to]) => all + to - from, 0);
     return `Deleted ${seconds(gone)}${count > 1 ? `, ${count} ranges` : ""}`;
   }
-  if (edit.type === "warp") {
-    return `Cue to ${seconds(edit.to)}`;
-  }
-  if (edit.type === "cue") {
-    return `Cue ${edit.on ? "added" : "removed"} at ${seconds(edit.time)}`;
+  if (edit.type === "warp" || edit.type === "cue") {
+    return describeCue(edit, seconds);
   }
   if (edit.type === "record") {
     return `Recorded ${seconds(edit.range[1] - edit.range[0])}`;
+  }
+  if (edit.type === "pitch") {
+    return `Pitch ${describeSemitones(edit.semitones)}`;
   }
   if (edit.type === "gain-line") {
     const { length: count } = edit.points;
@@ -730,6 +738,15 @@ function describeOne(edit: WaveformEdit, seconds: (length: number) => string) {
     ? `Crossfade ${length}`
     : `Fade ${edit.edge} ${length}, ${CURVE_WORDS[edit.curve]}${inAll(edit)}`;
 }
+
+/** A cue moved, or put or taken off, in words. */
+const describeCue = (
+  edit: Extract<WaveformEdit, { type: "cue" | "warp" }>,
+  seconds: (length: number) => string
+) =>
+  edit.type === "warp"
+    ? `Cue to ${seconds(edit.to)}`
+    : `Cue ${edit.on ? "added" : "removed"} at ${seconds(edit.time)}`;
 
 /** What a handle does, in words, before it is dragged. */
 export function describeHandle(

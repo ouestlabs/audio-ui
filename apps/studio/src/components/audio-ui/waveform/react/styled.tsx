@@ -40,6 +40,9 @@ export const waveformParts = Object.freeze({
   // wave's place, which a web host keeps while the wave is hidden.
   "waveform-spectrogram":
     "pointer-events-none absolute inset-0 block size-full text-foreground",
+  // A voice's notes on a piano's keys, its pitch line in the primary colour.
+  "waveform-notes":
+    "pointer-events-none absolute inset-0 block size-full text-foreground [--waveform-pitch:var(--primary)]",
   // A take being recorded, over what it replaces.
   "waveform-take":
     "pointer-events-none absolute inset-0 block size-full text-destructive/80",
@@ -383,6 +386,10 @@ function Waveform({
           <WaveformPrimitive.Spectrogram
             className={waveformParts["waveform-spectrogram"]}
             data-slot="waveform-spectrogram"
+          />
+          <WaveformPrimitive.Notes
+            className={waveformParts["waveform-notes"]}
+            data-slot="waveform-notes"
           />
           <WaveformPrimitive.Take
             className={waveformParts["waveform-take"]}

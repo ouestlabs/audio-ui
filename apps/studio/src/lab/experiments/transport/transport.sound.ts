@@ -5,8 +5,10 @@ import type {
   WaveformEdit,
   WaveformGainPoint,
   WaveformMarker,
+  WaveformNote,
   WaveformTrack,
   WaveformTracksSettings,
+  WaveformViewKind,
 } from "@/components/audio-ui/waveform/core";
 import { createAudition } from "@/lab/experiments/transport/transport.audition";
 import {
@@ -34,6 +36,7 @@ import {
   type ScrubMethod,
 } from "@/lab/experiments/transport/transport.scrub";
 import { detectTransients } from "@/lib/engine/analysis/beat";
+import { findNotes } from "@/lib/engine/analysis/notes";
 import { detectSilences } from "@/lib/engine/analysis/silence";
 import { createSilentPlayer, type Player, playerOf } from "@/models/player";
 
@@ -170,6 +173,49 @@ async function tracksOf(
     }
   }
   return tracks;
+}
+
+/** The notes of a sound and of each of its tracks, the same while it is. */
+const noted = new WeakMap<
+  Audio,
+  { notes: readonly WaveformNote[]; tracks?: WaveformTrack[] }
+>();
+/** The notes found in samples, once: a cue put down keeps the samples. */
+const heardNotes = new WeakMap<object, readonly WaveformNote[]>();
+const notesOfSamples = (
+  channels: readonly ArrayLike<number>[],
+  rate: number
+) => {
+  const known = heardNotes.get(channels);
+  if (known) {
+    return known;
+  }
+  const found = findNotes(channels, rate);
+  heardNotes.set(channels, found);
+  return found;
+};
+
+/** The notes of a sound, the notes view's alone: they are found only once it is shown, a pYIN pass a track. */
+export function notesIn(audio: Audio, view: WaveformViewKind) {
+  if (view !== "notes") {
+    return { notes: undefined, tracks: audio.tracks };
+  }
+  const known = noted.get(audio);
+  if (known) {
+    return known;
+  }
+  // Every track is at the sound's rate.
+  const rate =
+    (audio.channels[0]?.length ?? 0) / Math.max(audio.duration, 1e-9);
+  const found = {
+    notes: notesOfSamples(audio.channels, rate),
+    tracks: audio.tracks?.map((track) => ({
+      ...track,
+      notes: notesOfSamples(track.channels, rate),
+    })),
+  };
+  noted.set(audio, found);
+  return found;
 }
 
 /** The samples with what the engine finds in them. */

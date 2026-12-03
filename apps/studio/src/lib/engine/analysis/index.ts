@@ -32,6 +32,7 @@ export {
   loudnessGain,
   measureLoudness,
 } from "./loudness";
+export { type FoundNote, findNotes } from "./notes";
 export {
   type AudioPeaks,
   computePeaks,
