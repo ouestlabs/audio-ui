@@ -1,9 +1,12 @@
 import { describe, expect, it } from "bun:test";
+import { createModelHistory } from "@/models/history";
 import { createMarkers } from "@/models/markers";
 import { createMeter } from "@/models/meter";
 import type { ModelChange } from "@/models/model";
+import { createSelection } from "@/models/selection";
 import { createSequence } from "@/models/sequence";
 import { createTransport } from "@/models/transport";
+import { createView } from "@/models/view";
 
 /** A song of 16 bars of 4/4. */
 const song = () => createMeter({ length: 64 });
@@ -194,5 +197,85 @@ describe("Meter, under the other models", () => {
     );
     expect(added.ok).toBe(true);
     expect(sequence.get()[0]?.start).toBe(7);
+  });
+});
+
+describe("Meter, the arrangement's length", () => {
+  const clipsOver = (meter: ReturnType<typeof createMeter>) =>
+    createSequence(
+      {
+        id: "arrangement",
+        kind: "clips",
+        label: "Arrangement",
+        lanes: [{ id: "keys", label: "Keys" }],
+        length: 32,
+        step: 0.25,
+      },
+      { places: meter }
+    );
+  const asAgent = { reason: "call", source: "agent" } as const;
+
+  it("is the length every model given it as its places reads", () => {
+    const meter = createMeter({ length: 32 });
+    const sequence = clipsOver(meter);
+    const markers = createMarkers({ length: 32, places: meter });
+    const selection = createSelection({ places: meter, sequence });
+    const view = createView({
+      duration: 32,
+      places: meter,
+      selection: () => null,
+    });
+    const keys = [{ at: "9.1", lane: "Keys", length: 4, name: "Keys" }];
+    expect(sequence.agent.call("add", keys, asAgent).ok).toBe(false);
+    expect(markers.add("Outro", "10.1").ok).toBe(false);
+    expect(meter.tempo("10.1", 90).ok).toBe(false);
+
+    expect(meter.set({ ...meter.get(), length: 40 }).ok).toBe(true);
+    expect(meter.length()).toBe(40);
+    expect(sequence.length()).toBe(40);
+    expect(sequence.agent.call("add", keys, asAgent).ok).toBe(true);
+    expect(sequence.agent.read()).toMatchObject({ length: "11.1.1" });
+    expect(markers.add("Outro", "10.1").ok).toBe(true);
+    expect(meter.tempo("10.1", 90).ok).toBe(true);
+    expect(selection.select("9.1", "11.1", ["Keys"]).ok).toBe(true);
+    expect(view.showAll()).toMatchObject({ shown: "1.1.1 to 11.1.1" });
+  });
+
+  it("is put back with the rest of its value, as an undo does", () => {
+    const meter = createMeter({ length: 32 });
+    const history = createModelHistory();
+    history.track(meter);
+    meter.set({ ...meter.get(), length: 48 }, { reason: "insert" });
+    expect(meter.length()).toBe(48);
+    history.undo();
+    expect(meter.length()).toBe(32);
+    expect(meter.set({ ...meter.get(), length: 0 })).toMatchObject({
+      error: "A length is beats above 0. 0 is not.",
+      ok: false,
+    });
+  });
+
+  it("lets an undo put back clips that run past the length it has not put back yet", () => {
+    const meter = createMeter({ length: 40 });
+    const sequence = clipsOver(meter);
+    sequence.edit([
+      {
+        item: { lane: "keys", length: 8, name: "Keys", start: 32 },
+        type: "add",
+      },
+    ]);
+    const longer = sequence.get();
+    meter.set({ ...meter.get(), length: 32 });
+    sequence.set([]);
+    // The history puts the clips back first, then the meter's length.
+    expect(sequence.set(longer).ok).toBe(true);
+    expect(sequence.get()).toHaveLength(1);
+  });
+
+  it("says how long a bar is at a beat", () => {
+    const meter = song();
+    meter.signature("3", "7/8");
+    expect(meter.barLengthAt(0)).toBe(4);
+    expect(meter.barLengthAt(9)).toBe(3.5);
   });
 });

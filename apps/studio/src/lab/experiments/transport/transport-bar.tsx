@@ -8,19 +8,17 @@ import { transportOptionsOf } from "./transport-options";
 
 /** The Transport primitive over the models: play, the loop, the punch, the position in the meter's bars, and the tempo. */
 export function TransportBar({
-  length,
   meter,
   transport,
 }: {
-  length: number;
   meter: Meter;
   transport: Transport;
 }) {
   const { state } = useTransport(transport);
   const { field } = useParameter(transport.tempo);
   const { options } = useMemo(
-    () => transportOptionsOf(transport, meter, length),
-    [length, meter, transport]
+    () => transportOptionsOf(transport, meter),
+    [meter, transport]
   );
   return (
     <TransportView

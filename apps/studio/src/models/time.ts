@@ -85,8 +85,10 @@ export const POSITION_TAKES =
 export const LENGTH_TAKES =
   'A length is a note value, such as "1/16", or beats, such as 0.25.';
 
-/** What names a place in bars and finds it again: a signature's bars, or a meter's through its changes. */
+/** What names a place in bars and finds it again: a signature's bars, or a meter's through its changes, up to the arrangement's length. */
 export interface Places {
+  /** The arrangement's length in beats, now: a meter's, which a time command changes. Without it, the places go on. */
+  length?: () => number;
   /** A position in beats as bars, beats and sixteenths: `"3.2.1"`. */
   nameOf: (beat: number) => string;
   /** The beats a text in bars or a number names, or `undefined`. */

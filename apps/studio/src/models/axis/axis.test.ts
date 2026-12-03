@@ -21,6 +21,17 @@ describe("the time axis, its zoom", () => {
     );
   });
 
+  it("fits a duration that changes, and tells its listeners", () => {
+    const made = axis();
+    let heard = 0;
+    made.subscribe(() => {
+      heard += 1;
+    });
+    made.setDuration(38);
+    expect(made.state().fit).toBe(16);
+    expect(heard).toBe(1);
+  });
+
   it("never zooms out past the fit, nor in past its closest zoom", () => {
     const made = axis();
     made.zoomTo(5);

@@ -4,10 +4,7 @@ import { timelineParts } from "@/components/audio-ui/timeline/react";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { Transport as TransportView } from "@/components/audio-ui/transport/vue";
 import { toggleVariants } from "@/components/ui/toggle";
-import {
-  ARRANGEMENT,
-  HEADER_CLASS,
-} from "@/lab/experiments/arrangement/arrangement.model";
+import { HEADER_CLASS } from "@/lab/experiments/arrangement/arrangement.model";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
@@ -29,7 +26,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
-import type { Transport } from "@/models/transport";
+import type { LoopModel, Transport } from "@/models/transport";
 import type { View } from "@/models/view";
 
 /** What the arrangement wears: the timeline's parts, and what the arrangement sets over them, as the React one. */
@@ -93,6 +90,7 @@ export function mountArrangementVue(
   models: {
     axis: TimeAxis;
     layout: Layout;
+    loop: LoopModel;
     markers: Markers;
     meter: Meter;
     clips: Clips;
@@ -107,6 +105,7 @@ export function mountArrangementVue(
   const {
     axis,
     layout,
+    loop: edges,
     markers,
     meter,
     clips,
@@ -119,11 +118,12 @@ export function mountArrangementVue(
   } = models;
   const on = createArrangementHandlers({
     layout,
+    loop: edges,
     markers,
     sequence,
     transport,
   });
-  const bar = transportOptionsOf(transport, meter, ARRANGEMENT.length);
+  const bar = transportOptionsOf(transport, meter);
   const { tempo } = transport;
   const tempoOrigin = ({ reason, source }: Details) => ({ reason, source });
   const app = createApp(
@@ -161,10 +161,7 @@ export function mountArrangementVue(
           unbindMeter = bindMeterLane(
             lane,
             { meter, transport },
-            {
-              length: ARRANGEMENT.length,
-              step: () => axis.snapStep(sequence.spec.step),
-            }
+            { step: () => axis.snapStep(sequence.spec.step) }
           );
           stops.push(unbindMeter);
         }
@@ -182,7 +179,6 @@ export function mountArrangementVue(
               next,
               { meter, selection: selected },
               {
-                length: ARRANGEMENT.length,
                 points: () => snapPointsOf(sequence, markers),
                 step: () => axis.snapStep(sequence.spec.step),
               }
@@ -413,7 +409,7 @@ export function mountArrangementVue(
               Timeline.Root,
               {
                 class: wear.root,
-                duration: ARRANGEMENT.length,
+                duration: meter.length(),
                 onRangeChange: (range: readonly [number, number]) =>
                   view.report(range),
                 reveal: view.asked(),
@@ -445,6 +441,7 @@ export function mountArrangementVue(
                   value: readonly [number, number],
                   details: { reason: string; source?: string }
                 ) => on.onLoopChange(value, details),
+                onRegionCommitted: () => on.onLoopCommit(),
                 onTrackHeightChange: (
                   height: number | undefined,
                   details: { track: string; source?: string }
@@ -488,7 +485,7 @@ export function mountArrangementVue(
                                   "h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs",
                                 onDblclick: (event: MouseEvent) =>
                                   on.onMarkerLaneDoubleClick(event, {
-                                    length: ARRANGEMENT.length,
+                                    length: meter.length(),
                                     step: axis.snapStep(sequence.spec.step),
                                   }),
                               },

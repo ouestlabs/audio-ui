@@ -28,7 +28,11 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
-import { positionSourceOf, type Transport } from "@/models/transport";
+import {
+  type LoopModel,
+  positionSourceOf,
+  type Transport,
+} from "@/models/transport";
 import type { View } from "@/models/view";
 import { bindParameter, bindTimeAxis } from "@/models/web";
 
@@ -113,6 +117,7 @@ export function mountArrangementElements(
   models: {
     axis: TimeAxis;
     layout: Layout;
+    loop: LoopModel;
     markers: Markers;
     meter: Meter;
     clips: Clips;
@@ -127,6 +132,7 @@ export function mountArrangementElements(
   const {
     axis,
     layout,
+    loop: edges,
     markers,
     meter,
     clips,
@@ -139,6 +145,7 @@ export function mountArrangementElements(
   } = models;
   const on = createArrangementHandlers({
     layout,
+    loop: edges,
     markers,
     sequence,
     transport,
@@ -217,7 +224,7 @@ export function mountArrangementElements(
   );
   markerLane.addEventListener("dblclick", (event) =>
     on.onMarkerLaneDoubleClick(event, {
-      length: ARRANGEMENT.length,
+      length: meter.length(),
       step: axis.snapStep(sequence.spec.step),
     })
   );
@@ -347,7 +354,7 @@ export function mountArrangementElements(
   Object.assign(timeline, { source: positionSourceOf(transport) });
   frame.append(timeline);
   // The transport bar: the primitive's element over the models, its loop and punch held by the transport.
-  const bar = transportOptionsOf(transport, meter, ARRANGEMENT.length);
+  const bar = transportOptionsOf(transport, meter);
   const transportBar = tag("audio-ui-transport", {
     extra: "Tempo",
     punchable: "",
@@ -402,6 +409,7 @@ export function mountArrangementElements(
     region.toggleAttribute("data-punch-in", punch.in);
     region.toggleAttribute("data-punch-out", punch.out);
     Object.assign(timeline, {
+      duration: meter.length(),
       snapPoints: axis.grid().snap ? snapPointsOf(sequence, markers) : [],
       signatures: meter.get().signatures,
       tempi: meter.get().tempi,
@@ -610,7 +618,6 @@ export function mountArrangementElements(
     frame,
     { meter, selection: selected },
     {
-      length: ARRANGEMENT.length,
       points: () => snapPointsOf(sequence, markers),
       step: () => axis.snapStep(sequence.spec.step),
     }
@@ -625,10 +632,7 @@ export function mountArrangementElements(
     bindMeterLane(
       meterLane,
       { meter, transport },
-      {
-        length: ARRANGEMENT.length,
-        step: () => axis.snapStep(sequence.spec.step),
-      }
+      { step: () => axis.snapStep(sequence.spec.step) }
     ),
     meter.subscribe(show),
     sequence.subscribe(show),
@@ -693,6 +697,7 @@ export function mountArrangementElements(
       const { detail } = event as Detail<{ value: readonly [number, number] }>;
       on.onLoopChange(detail.value, detail);
     }),
+    listen("regioncommit", () => on.onLoopCommit()),
     listen("trackheightchange", (event) => {
       const { detail } = event as Detail<{ track: string }>;
       on.onResize(

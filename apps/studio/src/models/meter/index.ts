@@ -19,9 +19,11 @@ import type {
 import type { ChangeOrigin } from "@/models/parameter";
 import { type Places, POSITION_TAKES } from "@/models/time";
 
-/** The song's signatures and its tempo changes, in beats (quarter notes) from the start. */
+/** The arrangement's signatures, its tempo changes and its length, in beats (quarter notes) from the start. */
 export interface MeterValue {
-  /** The first is the song's own, at 0. */
+  /** How long the arrangement is: a time command changes it, and an undo puts it back. */
+  length: number;
+  /** The first is the arrangement's own, at 0. */
   signatures: readonly TimelineSignatureChange[];
   /** The tempo from each place on; before the first, the transport's tempo. */
   tempi: readonly TimelineTempoChange[];
@@ -31,6 +33,8 @@ export type MeterKind = "signature" | "tempo";
 
 export interface Meter extends Places {
   readonly agent: AgentFace;
+  /** How long a bar is at a beat, in beats (quarter notes): 3.5 in 7/8. */
+  barLengthAt: (beat: number) => number;
   /** The bar line after a beat (`1`) or before it (`-1`), among the same bars; `undefined` past the ends. */
   barLineFrom: (
     beat: number,
@@ -45,6 +49,8 @@ export interface Meter extends Places {
   get: () => MeterValue;
   readonly id: string;
   readonly label: string;
+  /** The arrangement's length, in beats, now. */
+  length: () => number;
   /** Moves the change of `kind` at a place to another: a signature to a bar line, a tempo anywhere after the start. */
   move: (
     kind: unknown,
@@ -60,7 +66,7 @@ export interface Meter extends Places {
   ) => ModelCallResult;
   /** The seconds from the start to a beat, at `bpm` and through the tempo changes. */
   secondsAt: (beat: number, bpm: number) => number;
-  /** Puts a value back, as a history does. */
+  /** Puts a value back, as a history does: a time command gives its length too. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Sets the signature from a bar line on: `"7/8"`. */
   signature: (
@@ -70,6 +76,7 @@ export interface Meter extends Places {
   ) => ModelCallResult;
   /** The signature at a beat, as `"7/8"`. */
   signatureAt: (beat: number) => string;
+
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** Sets the tempo from a place after the start on, in quarter notes a minute. */
   tempo: (at: unknown, bpm: unknown, origin?: ChangeOrigin) => ModelCallResult;
@@ -88,24 +95,25 @@ const named = ({ beatsPerBar, beatUnit }: TimelineSignatureChange) =>
   `${beatsPerBar}/${beatUnit}`;
 
 /**
- * A song's meter, with no framework and no DOM: its signatures and its tempo
- * changes, in beats from the start. It names places in bars through them, so
- * the transport, the markers and the clips are read and written in the bars a
- * person sees; an agent sets, moves and takes them off in bars too.
+ * An arrangement's meter, with no framework and no DOM: its signatures, its
+ * tempo changes and its length, in beats from the start. It names places in
+ * bars through them, so the transport, the markers and the clips are read and
+ * written in the bars a person sees; an agent sets, moves and takes them off
+ * in bars too. The places go from the start to the length, which every model
+ * given the meter as its places reads.
  */
 export function createMeter(
   options: {
     confirm?: string;
     id?: string;
     label?: string;
-    /** How long the song is, in beats: a change stays inside it. */
+    /** How long the arrangement is at first, in beats: a change stays inside it. */
     length: number;
     signature?: { beatsPerBar: number; beatUnit: number };
     signatures?: readonly TimelineSignatureChange[];
     tempi?: readonly TimelineTempoChange[];
   } = { length: 1 }
 ): Meter {
-  const { length } = options;
   const listeners = new Set<(change: ModelChange) => void>();
   const first = {
     at: 0,
@@ -114,6 +122,7 @@ export function createMeter(
   const byPlace = <T extends { at: number }>(list: readonly T[]) =>
     list.toSorted((a, b) => a.at - b.at);
   let value: MeterValue = {
+    length: options.length,
     signatures: byPlace([
       first,
       ...(options.signatures ?? []).filter((each) => each.at > 0),
@@ -144,6 +153,12 @@ export function createMeter(
     return quartersAt(among, { bar, beat, sixteenth });
   };
   const nameOf = (beat: number) => nameIn(sections, beat);
+  /** The signature a beat is in. */
+  const sectionAt = (beat: number) => {
+    const { beatsPerBar, beatUnit } =
+      sections.findLast((each) => each.at <= beat + SAME_PLACE) ?? first;
+    return { at: 0, beatUnit, beatsPerBar };
+  };
   const parse = (position: unknown) => parseIn(sections, position);
   /** The bars a signature moved from `moving` lands among: the meter without it. */
   const sectionsWithout = (moving?: number) =>
@@ -172,6 +187,7 @@ export function createMeter(
   const replace = (next: MeterValue, origin: ChangeOrigin, reason: string) => {
     const previous = value;
     value = {
+      length: next.length,
       signatures: byPlace(next.signatures),
       tempi: byPlace(next.tempi),
     };
@@ -189,9 +205,9 @@ export function createMeter(
     if (at === undefined) {
       return { error: `${POSITION_TAKES} ${JSON.stringify(asked)} is not.` };
     }
-    if (at > length) {
+    if (at > value.length) {
       return {
-        error: `A change goes from ${nameOf(0)} to ${nameOf(length)}, not ${nameOf(at)}.`,
+        error: `A change goes from ${nameOf(0)} to ${nameOf(value.length)}, not ${nameOf(at)}.`,
       };
     }
     if (kind === "tempo" && at < SAME_PLACE) {
@@ -368,7 +384,14 @@ export function createMeter(
   const set: Meter["set"] = (asked, origin = {}) => {
     const given = asked as Partial<MeterValue> | null;
     if (!(Array.isArray(given?.signatures) && Array.isArray(given?.tempi))) {
-      return { error: "A meter is { signatures, tempi }.", ok: false };
+      return { error: "A meter is { signatures, tempi, length }.", ok: false };
+    }
+    const length = given.length ?? value.length;
+    if (!(Number.isFinite(length) && length > 0)) {
+      return {
+        error: `A length is beats above 0. ${JSON.stringify(given.length)} is not.`,
+        ok: false,
+      };
     }
     const [own] = given.signatures;
     if (own) {
@@ -377,7 +400,7 @@ export function createMeter(
         beatsPerBar: own.beatsPerBar,
       });
     }
-    replace(given as MeterValue, origin, "set");
+    replace({ ...(given as MeterValue), length }, origin, "set");
     return { ok: true };
   };
 
@@ -409,7 +432,7 @@ export function createMeter(
       }),
     },
     barLineFrom: (beat, direction, moving) => {
-      const lines = barLines(sectionsWithout(moving), [0, length]).map(
+      const lines = barLines(sectionsWithout(moving), [0, value.length]).map(
         (each) => each.value
       );
       return direction > 0
@@ -430,12 +453,17 @@ export function createMeter(
         near[0]?.value ?? 0
       );
     },
+    barLengthAt: (beat) => {
+      const { beatsPerBar, beatUnit } = sectionAt(beat);
+      return (beatsPerBar * 4) / beatUnit;
+    },
     beatAtSeconds: (seconds, bpm) =>
       quartersAtSeconds(seconds, bpm, value.tempi),
     confirm: options.confirm,
     get: () => value,
     id: options.id ?? "meter",
     label: options.label ?? "Meter",
+    length: () => value.length,
     move,
     nameOf,
     parse,
@@ -443,11 +471,7 @@ export function createMeter(
     secondsAt: (beat, bpm) => secondsAt(beat, bpm, value.tempi),
     set,
     signature,
-    signatureAt: (beat) => {
-      const { beatsPerBar, beatUnit } =
-        sections.findLast((each) => each.at <= beat + SAME_PLACE) ?? first;
-      return `${beatsPerBar}/${beatUnit}`;
-    },
+    signatureAt: (beat) => named(sectionAt(beat)),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

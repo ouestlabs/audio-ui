@@ -48,6 +48,8 @@ export interface TimeAxis {
   readonly maxZoom: number;
   /** Tells the axis how wide it is drawn, in px, headers included. */
   measure: (width: number) => void;
+  /** Tells the axis how long the time it spreads is, in beats: an arrangement whose length changes. */
+  setDuration: (duration: number) => void;
   /** The grid a drag snaps to: the drawn grid, never finer than `step` while it follows the zoom, and 0 while it is off. */
   snapStep: (step: number) => number;
   state: () => AxisState;
@@ -100,7 +102,8 @@ export function createTimeAxis(options: {
   maxZoom?: number;
   signature?: Signature;
 }): TimeAxis {
-  const { duration, maxZoom = 384 } = options;
+  const { maxZoom = 384 } = options;
+  let { duration } = options;
   const signature = options.signature ?? { beatsPerBar: 4, beatUnit: 4 };
   let width = 0;
   let zoom: number | null = null;
@@ -144,7 +147,8 @@ export function createTimeAxis(options: {
     if (
       next.drawn === state.drawn &&
       next.fit === state.fit &&
-      next.grid === state.grid
+      next.grid === state.grid &&
+      next.marks.length === state.marks.length
     ) {
       return;
     }
@@ -169,6 +173,10 @@ export function createTimeAxis(options: {
     maxZoom,
     measure: (next) => {
       width = next;
+      update();
+    },
+    setDuration: (next) => {
+      duration = next;
       update();
     },
     snapStep: (step) => {

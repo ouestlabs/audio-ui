@@ -187,4 +187,22 @@ describe("Transport, as a player", () => {
     expect(heard).toBeGreaterThan(2);
     stop();
   });
+
+  it("lasts as long as the meter's length, heard as it changes", () => {
+    const meter = createMeter({ length: 16 });
+    const player = playerOfTransport(createTransport({ meter }), {
+      length: meter.length,
+      meter,
+    });
+    // 16 beats at 120.
+    expect(player.duration).toBe(8);
+    let heard = 0;
+    const stop = player.subscribe(() => {
+      heard += 1;
+    });
+    meter.set({ ...meter.get(), length: 32 });
+    expect(player.duration).toBe(16);
+    expect(heard).toBe(2);
+    stop();
+  });
 });

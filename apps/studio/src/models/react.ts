@@ -350,7 +350,8 @@ export function useSequence(sequence: Sequence) {
     [sequence]
   );
   return useMemo(() => {
-    const { kind, length, range, step } = sequence.spec;
+    const { kind, range, step } = sequence.spec;
+    const length = sequence.length();
     const grid = stepGridOf(sequence);
     return {
       /** For an Envelope: the points in 0 to 1, on the sequence's grid. */

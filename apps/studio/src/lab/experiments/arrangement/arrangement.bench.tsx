@@ -42,7 +42,11 @@ import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { cn } from "@/lib/utils";
-import { keyOnMarker, markerOnLane } from "@/models/arrangement";
+import {
+  createArrangementHandlers,
+  keyOnMarker,
+  markerOnLane,
+} from "@/models/arrangement";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
@@ -73,7 +77,12 @@ import {
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
-import { createTransport, type Transport } from "@/models/transport";
+import {
+  createTransport,
+  type LoopModel,
+  loopOf,
+  type Transport,
+} from "@/models/transport";
 import { createView, type View } from "@/models/view";
 
 type Track = ReturnType<typeof tracksOf>[number];
@@ -308,6 +317,7 @@ function Views({
   meter,
   sequence,
   layout,
+  edges,
   markers,
   switches,
   transport,
@@ -321,6 +331,8 @@ function Views({
   selected: Selection;
   view: View;
   layout: Layout;
+  /** The loop's edges, as the history keeps them. */
+  edges: LoopModel;
   markers: Markers;
   sequence: Sequence;
   switches: Record<string, Switches>;
@@ -341,10 +353,7 @@ function Views({
       ? bindMeterLane(
           lane,
           { meter, transport },
-          {
-            length: ARRANGEMENT.length,
-            step: () => axis.snapStep(sequence.spec.step),
-          }
+          { step: () => axis.snapStep(sequence.spec.step) }
         )
       : undefined;
   }, [axis, meter, sequence, transport]);
@@ -390,7 +399,6 @@ function Views({
         root,
         { meter, selection: selected },
         {
-          length: ARRANGEMENT.length,
           points: () => snapPointsOf(sequence, markers),
           step: () => axis.snapStep(sequence.spec.step),
         }
@@ -413,25 +421,24 @@ function Views({
     view,
     zoom.frame,
   ]);
-  const onLoopChange = useCallback(
-    (
-      value: readonly [number, number],
-      details: { reason: string; source?: string }
-    ) => {
-      transport.loop(value[0], value[1], {
-        reason: details.reason,
-        source: details.source,
-      });
-    },
-    [transport]
+  const on = useMemo(
+    () =>
+      createArrangementHandlers({
+        layout,
+        loop: edges,
+        markers,
+        sequence,
+        transport,
+      }),
+    [edges, layout, markers, sequence, transport]
   );
   const onMarkerLaneDoubleClick = useCallback(
     (event: React.MouseEvent) =>
       markerOnLane(markers, transport, event, {
-        length: ARRANGEMENT.length,
+        length: meter.length(),
         step: axis.snapStep(sequence.spec.step),
       }),
-    [axis, markers, sequence, transport]
+    [axis, markers, meter, sequence, transport]
   );
   return (
     <div className="@container h-full w-full" ref={zoom.frame}>
@@ -440,6 +447,7 @@ function Views({
         {...play.timeline}
         {...zoom.timeline}
         className="h-full overflow-hidden rounded-none border-0"
+        duration={changes.length}
         onRangeChange={shown.onRangeChange}
         reveal={shown.reveal}
         signatures={changes.signatures}
@@ -461,7 +469,8 @@ function Views({
                   className={loop.on ? undefined : LOOP_OFF_CLASS}
                   data-punch-in={play.state.punch.in ? "" : undefined}
                   data-punch-out={play.state.punch.out ? "" : undefined}
-                  onValueChange={onLoopChange}
+                  onValueChange={on.onLoopChange}
+                  onValueCommit={on.onLoopCommit}
                   value={[loop.start, loop.end]}
                 >
                   <TimelineRegionHandle aria-label="Loop start" edge="start" />
@@ -548,6 +557,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [confirm, meter]
   );
   const transport = useMemo(() => createTransport({ meter }), [meter]);
+  const edges = useMemo(() => loopOf(transport), [transport]);
   const selected = useMemo(
     () => createSelection({ places: meter, sequence, transport }),
     [meter, sequence, transport]
@@ -569,6 +579,11 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
   const axis = useMemo(
     () => createTimeAxis({ duration: ARRANGEMENT.length, header: headerWidth }),
     []
+  );
+  // The arrangement's length is the meter's: a time command changes it, and the axis spreads it.
+  useEffect(
+    () => meter.subscribe(() => axis.setDuration(meter.length())),
+    [axis, meter]
   );
   const division = useMemo(() => createGrid(axis), [axis]);
   const switches = useMemo(
@@ -622,13 +637,14 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     made.track(sequence);
     made.track(markers);
     made.track(meter);
+    made.track(edges);
     made.track(layout);
     for (const own of Object.values(switches)) {
       made.track(own.mute);
       made.track(own.solo);
     }
     return made;
-  }, [layout, markers, meter, sequence, switches]);
+  }, [edges, layout, markers, meter, sequence, switches]);
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountArrangementElements } = await import(
@@ -639,6 +655,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         clips,
         grid: division,
         layout,
+        loop: edges,
         markers,
         meter,
         selected,
@@ -652,6 +669,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       axis,
       clips,
       division,
+      edges,
       layout,
       markers,
       meter,
@@ -672,6 +690,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         clips,
         grid: division,
         layout,
+        loop: edges,
         markers,
         meter,
         selected,
@@ -685,6 +704,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       axis,
       clips,
       division,
+      edges,
       layout,
       markers,
       meter,
@@ -749,11 +769,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
             <div className="flex items-center justify-between gap-6 @max-2xl/bar:gap-2">
               <div className="min-w-0 flex-1" data-agent-hidden>
                 {settings.vue || settings.web ? null : (
-                  <TransportBar
-                    length={ARRANGEMENT.length}
-                    meter={meter}
-                    transport={transport}
-                  />
+                  <TransportBar meter={meter} transport={transport} />
                 )}
               </div>
               <HistoryButtons history={history} />
@@ -770,6 +786,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 axis={axis}
                 clips={clips}
                 division={division}
+                edges={edges}
                 layout={layout}
                 markers={markers}
                 meter={meter}

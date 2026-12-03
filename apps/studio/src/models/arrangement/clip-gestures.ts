@@ -341,14 +341,14 @@ export function bindClips(
     const rect = lane.getBoundingClientRect();
     const at =
       ((event.clientX - rect.left) / Math.max(rect.width, 1)) *
-      sequence.spec.length;
+      sequence.length();
     const { range, tracks } = selection.get();
     const inRange =
       range && tracks.includes(track) && at >= range[0] && at <= range[1];
     if (clip && !inRange && !sequence.selection().includes(clip.id)) {
       selection.selectClips([clip.id], { source: "mouse" });
     } else if (!(clip || inRange)) {
-      selection.place(Math.min(sequence.spec.length, Math.max(0, at)), track, {
+      selection.place(Math.min(sequence.length(), Math.max(0, at)), track, {
         source: "mouse",
       });
     }

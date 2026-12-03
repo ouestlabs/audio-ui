@@ -71,9 +71,9 @@ export function createMarkers(
     id?: string;
     initial?: readonly { at: number; name: string }[];
     label?: string;
-    /** How long the song is, in beats: a marker stays inside it. */
+    /** How long the arrangement is, in beats: a marker stays inside it. Its places' length, when they have one, is read in its place. */
     length: number;
-    /** What names a place in bars: a meter's, through its changes. */
+    /** What names a place in bars: a meter's, through its changes and up to its length. */
     places?: Places;
     tempo?: Tempo;
     /** What goes to a marker: without it, the markers only name places. */
@@ -81,7 +81,7 @@ export function createMarkers(
   } = { length: 1 }
 ): Markers {
   const signature = { ...DEFAULT_TEMPO, ...options.tempo };
-  const { length, transport } = options;
+  const { transport } = options;
   const listeners = new Set<(change: ModelChange) => void>();
   let count = 0;
   const nextId = () => {
@@ -92,7 +92,9 @@ export function createMarkers(
     .map((each) => ({ ...each, id: nextId() }))
     .toSorted(byPlace);
 
-  const { nameOf, parse } = options.places ?? placesOf(signature);
+  const places = options.places ?? placesOf(signature);
+  const { nameOf, parse } = places;
+  const length = () => places.length?.() ?? options.length;
 
   const emit = (
     previous: readonly Marker[],
@@ -118,9 +120,9 @@ export function createMarkers(
         error: `${POSITION_TAKES} ${JSON.stringify(asked)} is not.`,
       };
     }
-    if (at < 0 || at > length) {
+    if (at < 0 || at > length()) {
       return {
-        error: `A marker goes from ${nameOf(0)} to ${nameOf(length)}, not ${nameOf(at)}.`,
+        error: `A marker goes from ${nameOf(0)} to ${nameOf(length())}, not ${nameOf(at)}.`,
       };
     }
     return { at };

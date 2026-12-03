@@ -78,7 +78,6 @@ export function bindSelection(
   root: HTMLElement,
   models: { meter: Meter; selection: Selection },
   place: {
-    length: number;
     /** Places that pull harder than the grid: clips' edges, locators. */
     points?: () => readonly number[];
     step: () => number;
@@ -120,7 +119,7 @@ export function bindSelection(
     const said = {
       "aria-keyshortcuts": MARKER_SHORTCUTS,
       "aria-label": "Insert marker",
-      "aria-valuemax": String(place.length),
+      "aria-valuemax": String(meter.length()),
       "aria-valuemin": "0",
       "aria-valuenow": String(now.head.at),
       "aria-valuetext": `${when}, ${through}`,
@@ -206,7 +205,7 @@ export function bindSelection(
   // The pointer
   const beatAt = (lane: Element, event: MouseEvent) => {
     const rect = lane.getBoundingClientRect();
-    const unit = place.length / Math.max(rect.width, 1);
+    const unit = meter.length() / Math.max(rect.width, 1);
     const beat = (event.clientX - rect.left) * unit;
     const step = place.step();
     const at =
@@ -218,7 +217,7 @@ export function bindSelection(
             step,
           })
         : beat;
-    return Math.min(place.length, Math.max(0, at));
+    return Math.min(meter.length(), Math.max(0, at));
   };
   /** The track a pointer is over, or the nearest, above the first or under the last. */
   const trackAt = (clientY: number) => {
@@ -317,7 +316,7 @@ export function bindSelection(
     const origin = { reason: "keyboard", source: "keyboard" as const };
     const { at, track } = selection.get().head;
     const go = (to: number, on = track) => {
-      const held = Math.min(place.length, Math.max(0, to));
+      const held = Math.min(meter.length(), Math.max(0, to));
       if (event.shiftKey) {
         selection.extendTo(held, on, origin);
       } else {
@@ -331,7 +330,7 @@ export function bindSelection(
       ArrowLeft: () => go(gridLineFrom(at, -1, place.step() || 1)),
       ArrowRight: () => go(gridLineFrom(at, 1, place.step() || 1)),
       ArrowUp: () => go(at, beside(-1)),
-      End: () => go(place.length),
+      End: () => go(meter.length()),
       Home: () => go(0),
       PageDown: () => selection.moveToEdge(1, event.shiftKey, origin),
       PageUp: () => selection.moveToEdge(-1, event.shiftKey, origin),

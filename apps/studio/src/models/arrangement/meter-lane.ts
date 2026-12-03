@@ -52,7 +52,7 @@ const same = (a: number, b: number) => Math.abs(a - b) < SAME_PLACE;
 export function bindMeterLane(
   lane: HTMLElement,
   models: { meter: Meter; transport: Transport },
-  place: { length: number; step: () => number }
+  place: { step: () => number }
 ) {
   const { meter, transport } = models;
   const nodes = new Map<string, HTMLElement>();
@@ -92,8 +92,8 @@ export function bindMeterLane(
   const beatOf = (clientX: number) => {
     const rect = lane.getBoundingClientRect();
     const beat =
-      ((clientX - rect.left) / Math.max(rect.width, 1)) * place.length;
-    return Math.min(place.length, Math.max(0, beat));
+      ((clientX - rect.left) / Math.max(rect.width, 1)) * meter.length();
+    return Math.min(meter.length(), Math.max(0, beat));
   };
   const barOf = (beat: number) => Number(meter.nameOf(beat).split(".")[0]);
   /** Where a change lands: a signature on the bar line nearest, among the bars without it when it is the one moved. */

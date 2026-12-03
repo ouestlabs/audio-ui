@@ -104,7 +104,7 @@ export function createSelection(options: {
 }): Selection {
   const { places, sequence, transport } = options;
   const { nameOf, parse } = places;
-  const { length } = sequence.spec;
+  const { length } = sequence;
   const lanes = sequence.spec.lanes ?? [];
   const listeners = new Set<(change: ModelChange) => void>();
 
@@ -141,11 +141,11 @@ export function createSelection(options: {
 
   const beatOf = (asked: unknown) => {
     const at = parse(asked);
-    return at !== undefined && at >= 0 && at <= length ? at : undefined;
+    return at !== undefined && at >= 0 && at <= length() ? at : undefined;
   };
   const noPlace = (asked: unknown) =>
     refuse(
-      `${POSITION_TAKES} ${JSON.stringify(asked)} is not one from ${nameOf(0)} to ${nameOf(length)}.`
+      `${POSITION_TAKES} ${JSON.stringify(asked)} is not one from ${nameOf(0)} to ${nameOf(length())}.`
     );
 
   const between = (from: string, to: string) => {
@@ -292,7 +292,7 @@ export function createSelection(options: {
       ? noTrack(asked)
       : stretch(
           { at: 0, track: extend ? value.anchor.track : track },
-          { at: length, track },
+          { at: length(), track },
           origin,
           "selectTrack"
         );
@@ -341,7 +341,7 @@ export function createSelection(options: {
       .flatMap((item) => [item.start, item.start + item.length])
       .filter((edge) => (edge - at) * direction > SAME_PLACE)
       .sort((a, b) => (a - b) * direction);
-    const to = edges[0] ?? (direction > 0 ? length : 0);
+    const to = edges[0] ?? (direction > 0 ? length() : 0);
     return extend
       ? extendTo(to, undefined, origin)
       : place(to, undefined, origin);

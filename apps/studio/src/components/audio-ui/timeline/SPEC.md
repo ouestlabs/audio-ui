@@ -113,7 +113,10 @@ band edits, cues moved (warp). A double-click on a clip goes there.
 - Not yet: the curve part taken out of the primitive.
 
 ### 5. Time commands
-- Insert silence (`mod+I`), cut, copy, paste, duplicate and delete time over the time selection, through every track it runs through, what follows moving with it.
+- Insert silence (`mod+I`), cut, copy, paste, duplicate and delete time (`mod+Shift+X`, `mod+Shift+C`, `mod+Shift+V`, `mod+Shift+D`, `mod+Shift+Delete`) over the time selection, through every track, as the arrangement's own time: the selection says where and how long. What follows moves with it, the clips, the markers, the signature and tempo changes and the loop, in one step of undo, and the arrangement is as much longer or shorter.
+- The clipboard is one: `mod+C`, `mod+X` and `mod+V` copy, cut and paste clips (a cut leaves a gap, a paste goes over what is there at the insert marker), the time commands copy and paste time through it.
+- Done: the arrangement's length is the meter's (`MeterValue.length`, `meter.length()`), which a time command changes and an undo puts back. Every model given the meter as its places reads it (`Places.length`): the sequence (`sequence.length()`, which `set` does not hold to, as an undo puts the clips back before the length), the markers, the selection, the view, the clips; the axis is told it (`setDuration`), and the three views and the transport bar read it from the meter.
+- Done: the history makes the commits of several models one step (`history.batch`), and puts every model back, keeping no step, when the change answers `ok: false`. The loop's edges are in it (`loopOf(transport)`, moved back by `transport.moveLoop`, on or off as it is): a drag of them is one step, at its end (`onLoopCommit`, from the region's `onValueCommit`, `onRegionCommitted` in Vue, `regioncommit` on the web); switching the loop is none.
 
 ### 6. Tracks
 - Heights dragged from a track's foot, folded and unfolded; reordered; mute, solo, arm and colour in its header.

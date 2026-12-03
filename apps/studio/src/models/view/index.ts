@@ -57,7 +57,7 @@ export interface View {
  * `asked`, its `reveal`.
  */
 export function createView(options: {
-  /** The song's length, in beats. */
+  /** The arrangement's length, in beats: its places' length, when they have one, is read in its place. */
   duration: number;
   id?: string;
   label?: string;
@@ -65,9 +65,10 @@ export function createView(options: {
   /** What is selected, `[from, to]` in beats, or `null`. */
   selection: () => TimelineWindow | null;
 }): View {
-  const { duration, places, selection } = options;
+  const { places, selection } = options;
   const { nameOf, parse } = places;
-  let shown: TimelineWindow = [0, duration];
+  const duration = () => places.length?.() ?? options.duration;
+  let shown: TimelineWindow = [0, duration()];
   let asked: TimelineWindow | undefined;
   const before: TimelineWindow[] = [];
   const listeners = new Set<(change: ModelChange) => void>();
@@ -94,7 +95,7 @@ export function createView(options: {
     reason: string
   ): ModelCallResult => {
     const length = Math.max(SHORTEST, to - from);
-    const next = windowAt(from, length, duration);
+    const next = windowAt(from, length, duration());
     const previous = shown;
     asked = next;
     shown = next;
@@ -124,7 +125,7 @@ export function createView(options: {
   };
 
   const showAll = (origin: ChangeOrigin = {}) =>
-    ask([0, duration], origin, "showAll");
+    ask([0, duration()], origin, "showAll");
   const zoomIn = (origin: ChangeOrigin = {}) =>
     ask([middle() - length() / 4, middle() + length() / 4], origin, "zoomIn");
   const zoomOut = (origin: ChangeOrigin = {}) =>

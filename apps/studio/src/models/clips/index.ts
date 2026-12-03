@@ -150,7 +150,6 @@ export function createClips(options: {
 }): Clips {
   const { onEdit, places, selection, sequence } = options;
   const { nameOf, parse } = places;
-  const end = sequence.spec.length;
 
   /** The clips named, whole. */
   const named = (
@@ -311,6 +310,7 @@ export function createClips(options: {
       return clips;
     }
     const { tracks } = selection.get();
+    const end = sequence.length();
     const time = timeAsked(asked);
     const from = time?.[0] ?? Math.min(...clips.found.map((each) => each.from));
     const to = time?.[1] ?? Math.max(...clips.found.map((each) => each.to));

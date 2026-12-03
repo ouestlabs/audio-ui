@@ -53,6 +53,12 @@ export interface Transport {
     end?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Moves the loop's edges, in beats, on or off as it is: what a time command and an undo do. */
+  moveLoop: (
+    start: number,
+    end: number,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** A position in beats as bars, beats and sixteenths: `"3.2.1"`. */
   nameOf: (beat: number) => string;
   /** The beats a text or a number names, or `undefined`. */
@@ -228,6 +234,25 @@ export function createTransport(
     return { loop: `${nameOf(from)} to ${nameOf(to)}`, ok: true };
   };
 
+  const moveLoop = (
+    start: number,
+    end: number,
+    origin: ChangeOrigin = {}
+  ): ModelCallResult => {
+    if (!(start >= 0 && end > start)) {
+      return {
+        error: `The loop's end, ${nameOf(end)}, must come after its start, ${nameOf(start)}.`,
+        ok: false,
+      };
+    }
+    if (start !== loop.start || end !== loop.end) {
+      anchor = { beat: beat(), time: clock() };
+      loop = { ...loop, end, start };
+      emit(origin, "loop");
+    }
+    return { loop: `${nameOf(start)} to ${nameOf(end)}`, ok: true };
+  };
+
   const punchNamed = () => {
     if (punch.in && punch.out) {
       return "in and out";
@@ -325,6 +350,7 @@ export function createTransport(
     id: options.id ?? "transport",
     label: options.label ?? "Transport",
     loop: setLoop,
+    moveLoop,
     nameOf,
     parse,
     play,
@@ -337,6 +363,101 @@ export function createTransport(
       return () => listeners.delete(listener);
     },
     tempo,
+  };
+}
+
+/** The loop's edges, in beats. */
+export interface LoopEdges {
+  end: number;
+  start: number;
+}
+
+/** The loop's edges as a history keeps them: a move of them is a step of undo, a drag of them one at its end. */
+export interface LoopModel {
+  /** Opens a drag of the edges: it commits once, at `end`. */
+  begin: (origin?: ChangeOrigin) => void;
+  /** Closes the drag, and commits it when the edges moved. */
+  end: () => void;
+  get: () => LoopEdges;
+  readonly id: string;
+  readonly label: string;
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+}
+
+/**
+ * The transport's loop as a model a history tracks: each move of its edges,
+ * by a person, an agent or a time command, is a step of undo, a drag of them
+ * one at its end. Switched on or off it is none, and an undo puts the edges
+ * back with the loop on or off as it is.
+ */
+export function loopOf(transport: Transport): LoopModel {
+  const listeners = new Set<(change: ModelChange) => void>();
+  const edgesOf = ({ end, start }: Loop): LoopEdges => ({ end, start });
+  let edges = edgesOf(transport.state().loop);
+  let gesture:
+    | { origin: { reason: string; source: Source }; start: LoopEdges }
+    | undefined;
+  transport.subscribe((change) => {
+    const { loop } = transport.state();
+    if (
+      change.type !== "commit" ||
+      (loop.start === edges.start && loop.end === edges.end)
+    ) {
+      return;
+    }
+    const previous = edges;
+    edges = edgesOf(loop);
+    const told = { previous, reason: change.reason, source: change.source };
+    for (const listener of listeners) {
+      listener({
+        ...told,
+        gesture: gesture !== undefined,
+        type: "change",
+        value: edges,
+      });
+      if (!gesture) {
+        listener({ ...told, type: "commit", value: edges });
+      }
+    }
+  });
+  return {
+    begin: (origin = {}) => {
+      gesture ??= {
+        origin: {
+          reason: origin.reason ?? "drag",
+          source: origin.source ?? "programmatic",
+        },
+        start: edges,
+      };
+    },
+    end: () => {
+      const ended = gesture;
+      gesture = undefined;
+      if (ended && ended.start !== edges) {
+        for (const listener of listeners) {
+          listener({
+            ...ended.origin,
+            previous: ended.start,
+            type: "commit",
+            value: edges,
+          });
+        }
+      }
+    },
+    get: () => edges,
+    id: `${transport.id}-loop`,
+    label: "Loop",
+    set: (value, origin = {}) => {
+      const { end, start } = (value ?? {}) as Partial<LoopEdges>;
+      return typeof start === "number" && typeof end === "number"
+        ? transport.moveLoop(start, end, origin)
+        : { error: "A loop's edges are { start, end }, in beats.", ok: false };
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
 }
 
@@ -379,7 +500,9 @@ export function positionSourceOf(transport: Transport) {
 /**
  * The transport as a `Player`, for a transport bar that drives one: its
  * position in seconds through the tempo and the meter's tempo changes, how
- * long `length` beats last, play and pause as its own play and stop.
+ * long `length` beats last, play and pause as its own play and stop. A
+ * change of the meter is heard as one of the player: its length and its
+ * tempi change how long it lasts.
  */
 export function playerOfTransport(
   transport: Transport,
@@ -387,9 +510,10 @@ export function playerOfTransport(
     length,
     meter,
   }: {
-    /** The song's length, in beats. */
-    length: number;
-    meter?: Pick<Meter, "beatAtSeconds" | "secondsAt">;
+    /** The arrangement's length, in beats: a meter's `length`, read each time. */
+    length: number | (() => number);
+    meter?: Pick<Meter, "beatAtSeconds" | "secondsAt"> &
+      Partial<Pick<Meter, "subscribe">>;
   }
 ): Player {
   const bpm = () => transport.tempo.get() as number;
@@ -397,7 +521,7 @@ export function playerOfTransport(
     meter ? meter.secondsAt(beat, bpm()) : (beat * 60) / bpm();
   return {
     get duration() {
-      return seconds(length);
+      return seconds(typeof length === "number" ? length : length());
     },
     pause: () => {
       transport.stop({ source: "user" });
@@ -408,7 +532,17 @@ export function playerOfTransport(
     get playing() {
       return transport.state().playing;
     },
-    subscribe: (listener) => transport.subscribe(listener),
+    subscribe: (listener) => {
+      const stops = [
+        transport.subscribe(listener),
+        meter?.subscribe?.(listener),
+      ];
+      return () => {
+        for (const stop of stops) {
+          stop?.();
+        }
+      };
+    },
     get time() {
       return seconds(transport.beat());
     },

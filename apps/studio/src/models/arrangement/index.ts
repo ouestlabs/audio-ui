@@ -2,7 +2,7 @@ import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
 import type { Sequence } from "@/models/sequence";
-import type { Transport } from "@/models/transport";
+import type { LoopModel, Transport } from "@/models/transport";
 
 type Details = { cancel: () => void; reason: string; source?: string };
 
@@ -96,23 +96,28 @@ export function keyOnMarker(
  */
 export function createArrangementHandlers(models: {
   layout: Layout;
+  /** The loop's edges as the history keeps them: a drag of them is one step. */
+  loop?: LoopModel;
   markers: Markers;
   sequence: Sequence;
   transport: Transport;
 }) {
-  const { layout, markers, sequence, transport } = models;
+  const { layout, loop, markers, sequence, transport } = models;
   return {
     ...createClipHandlers(sequence),
-    /** The loop dragged on the ruler: the transport's own loop. */
+    /** The loop dragged on the ruler: the transport's own loop, a drag one step of undo. */
     onLoopChange: (
       value: readonly [number, number],
       details: { reason: string; source?: string }
     ) => {
-      transport.loop(value[0], value[1], {
-        reason: details.reason,
-        source: details.source,
-      });
+      const origin = { reason: details.reason, source: details.source };
+      if (details.reason === "drag" || details.reason === "draw") {
+        loop?.begin(origin);
+      }
+      transport.loop(value[0], value[1], origin);
     },
+    /** The loop's drag let go: its one step of undo. */
+    onLoopCommit: () => loop?.end(),
     /** A marker moved: the markers can refuse it. */
     onMarkMove: (marker: string, at: number, details: Details) => {
       const moved = markers.move(marker, at, {

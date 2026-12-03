@@ -41,7 +41,7 @@ export function createClipHandlers(sequence: Sequence) {
   const within = (by: number) => {
     const first = Math.min(...dragged.map((item) => item.start));
     const last = Math.max(...dragged.map((item) => item.start + item.length));
-    return Math.min(sequence.spec.length - last, Math.max(-first, by));
+    return Math.min(sequence.length() - last, Math.max(-first, by));
   };
 
   /** The fade a handle was given, on each clip selected with it, as long as the clip has room. */

@@ -233,10 +233,12 @@ export interface Sequence {
   readonly label: string;
   /** A lane as a person reads it: a row's name, `"C4"` for 60. */
   laneName: (lane: string) => string;
+  /** Beats it lasts, now: its places' length, a meter's, else `spec.length`. */
+  length: () => number;
   select: (ids: readonly string[], origin?: ChangeOrigin) => ModelCallResult;
   /** The ids selected now. */
   selection: () => readonly string[];
-  /** Puts back a whole list of items, as undo does. */
+  /** Puts back a whole list of items, as undo does: they need not end before the length, which an undo puts back too. */
   set: (items: unknown, origin?: ChangeOrigin) => ModelCallResult;
   readonly spec: SequenceSpec;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
@@ -259,6 +261,7 @@ export function createSequence(
 ): Sequence {
   const signature = spec.signature ?? DEFAULT_TEMPO;
   const places = options.places ?? placesOf(signature);
+  const lengthNow = () => places.length?.() ?? spec.length;
   let items: readonly Item[] = options.items ?? [];
   let selection: readonly string[] = [];
   let gesture:
@@ -330,10 +333,16 @@ export function createSequence(
     return `one of ${(spec.lanes ?? []).map((lane) => lane.label).join(", ")}`;
   };
 
-  /** The problem with an item, or `undefined` when it fits the sequence. */
-  const problemOf = (item: Omit<Item, "id">): string | undefined => {
-    if (item.start < 0 || item.start + item.length > spec.length + 1e-9) {
-      return `${places.nameOf(item.start)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${places.nameOf(spec.length)}.`;
+  /** The problem with an item, or `undefined` when it fits the sequence; `held` holds it before the end too. */
+  const problemOf = (
+    item: Omit<Item, "id">,
+    held = true
+  ): string | undefined => {
+    if (
+      item.start < 0 ||
+      (held && item.start + item.length > lengthNow() + 1e-9)
+    ) {
+      return `${places.nameOf(item.start)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${places.nameOf(lengthNow())}.`;
     }
     const steps = item.start / spec.step;
     // A clip is recorded and cut anywhere: the grid pulls it, and holds nothing.
@@ -354,9 +363,10 @@ export function createSequence(
     }
   };
 
-  /** The items after `edits`, or why they can't be applied. */
+  /** The items after `edits`, or why they can't be applied; `held` holds them before the end. */
   const after = (
-    edits: readonly Edit[]
+    edits: readonly Edit[],
+    held = true
   ): { error: string } | { added: string[]; next: Item[] } => {
     const next = [...items];
     const added: string[] = [];
@@ -364,7 +374,7 @@ export function createSequence(
       if (edit.type === "add") {
         made += 1;
         const item = { ...edit.item, id: edit.item.id ?? `n${made}` };
-        const problem = problemOf(item);
+        const problem = problemOf(item, held);
         if (problem) {
           return { error: problem };
         }
@@ -383,7 +393,7 @@ export function createSequence(
         continue;
       }
       const item = { ...(next[index] as Item), ...edit.fields };
-      const problem = problemOf(item);
+      const problem = problemOf(item, held);
       if (problem) {
         return { error: problem };
       }
@@ -419,15 +429,16 @@ export function createSequence(
     return keptCrossfades(resolveOverlaps(followed, placed, pieceId));
   };
 
-  const edit = (
+  const apply = (
     edits: readonly Edit[],
-    origin: ChangeOrigin = {}
+    origin: ChangeOrigin,
+    held: boolean
   ): ModelCallResult => {
     const full = {
       reason: origin.reason ?? "edit",
       source: origin.source ?? ("programmatic" as Source),
     };
-    const result = after(edits);
+    const result = after(edits, held);
     if ("error" in result) {
       return { error: result.error, ok: false };
     }
@@ -462,6 +473,8 @@ export function createSequence(
       ? { added: result.added, count: items.length, ok: true }
       : { count: items.length, ok: true };
   };
+  const edit = (edits: readonly Edit[], origin: ChangeOrigin = {}) =>
+    apply(edits, origin, true);
 
   /** What a clip says of itself when it is not as it came: its colour, that it is silent, backwards or joined. */
   const dressOf = (item: Item) => ({
@@ -749,7 +762,7 @@ export function createSequence(
       grid: noteValueOf(spec.step, signature),
       items: shown,
       kind: spec.kind,
-      length: places.nameOf(spec.length),
+      length: places.nameOf(lengthNow()),
       ...(spec.lanes ? { lanes: spec.lanes.map((lane) => lane.label) } : {}),
       ...(items.length > AGENT_ITEMS
         ? { more: items.length - AGENT_ITEMS }
@@ -798,6 +811,7 @@ export function createSequence(
     id: spec.id,
     label: spec.label,
     laneName,
+    length: lengthNow,
     select,
     selection: () => selection,
     set: (next, origin = {}) => {
@@ -809,7 +823,7 @@ export function createSequence(
         ...previous.map((item) => ({ id: item.id, type: "remove" as const })),
         ...(next as Item[]).map((item) => ({ item, type: "add" as const })),
       ];
-      return edit(edits, { reason: "set", ...origin });
+      return apply(edits, { reason: "set", ...origin }, false);
     },
     spec,
     subscribe: (listener) => {

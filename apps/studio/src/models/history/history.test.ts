@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createModelHistory } from "@/models/history";
 import { createParameter } from "@/models/parameter";
+import { createTransport, loopOf } from "@/models/transport";
 
 const cutoff = () =>
   createParameter({
@@ -102,5 +103,76 @@ describe("the models' history", () => {
     untrack();
     parameter.set(2000);
     expect(history.entries()).toStrictEqual([]);
+  });
+});
+
+describe("the models' history, a batch", () => {
+  it("makes the commits of several models one step", () => {
+    const history = createModelHistory();
+    const a = cutoff();
+    const b = resonance();
+    history.track(a);
+    history.track(b);
+    const result = history.batch(() => {
+      a.set(2000);
+      b.set(0.5);
+      return { ok: true as const };
+    });
+    expect(result).toEqual({ ok: true });
+    expect(history.entries()).toHaveLength(2);
+    expect(history.undo()).toBe(true);
+    expect([a.get(), b.get()]).toEqual([1000, 0.2]);
+    expect(history.canUndo()).toBe(false);
+    expect(history.redo()).toBe(true);
+    expect([a.get(), b.get()]).toEqual([2000, 0.5]);
+  });
+
+  it("puts every model back and keeps no step when the change is refused", () => {
+    const history = createModelHistory();
+    const a = cutoff();
+    const b = resonance();
+    history.track(a);
+    history.track(b);
+    history.batch(() => {
+      a.set(2000);
+      return { error: "refused", ok: false as const };
+    });
+    expect(a.get()).toBe(1000);
+    expect(history.canUndo()).toBe(false);
+    expect(history.entries()).toHaveLength(0);
+  });
+
+  it("records once, at the outer batch's end", () => {
+    const history = createModelHistory();
+    const a = cutoff();
+    history.track(a);
+    history.batch(() => {
+      a.set(2000);
+      history.batch(() => a.set(4000));
+      expect(history.canUndo()).toBe(false);
+    });
+    expect(history.undo()).toBe(true);
+    expect(a.get()).toBe(1000);
+  });
+});
+
+describe("the models' history, over the loop", () => {
+  it("makes a drag of the loop's edges one step, and none of switching it", () => {
+    const history = createModelHistory();
+    const transport = createTransport();
+    const loop = loopOf(transport);
+    history.track(loop);
+    transport.loop("2.1", "3.1");
+    loop.begin({ source: "mouse" });
+    transport.loop("2.1", "4.1", { reason: "drag", source: "mouse" });
+    transport.loop("2.1", "5.1", { reason: "drag", source: "mouse" });
+    loop.end();
+    transport.loop(false);
+    expect(history.entries()).toHaveLength(2);
+    expect(history.undo()).toBe(true);
+    // The edges go back, the loop still off.
+    expect(transport.state().loop).toEqual({ end: 8, on: false, start: 4 });
+    expect(history.undo()).toBe(true);
+    expect(transport.state().loop).toEqual({ end: 16, on: false, start: 0 });
   });
 });

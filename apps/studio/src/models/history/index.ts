@@ -15,8 +15,8 @@ export interface HistoryEntry {
   value: unknown;
 }
 
-/** A model the history can put a value back on. */
-type Restorable = Model & {
+/** A model the history can put a value back on: an agent need not reach it. */
+type Restorable = Pick<Model, "id" | "label" | "subscribe"> & {
   get: () => unknown;
   set: (value: unknown, origin: { reason: string; source: Source }) => unknown;
 };
@@ -25,7 +25,9 @@ type Restorable = Model & {
  * Undo and redo over models, as `createHistory` does over a page's
  * components: each commit is one step (a whole drag, an agent's set), on
  * ui-sdk's `createUndoStack`, and `undoSource("agent")` takes back what one
- * source did and keeps what the others did after it.
+ * source did and keeps what the others did after it. `batch` makes the
+ * commits of several models one step: a time command's clips, markers, meter
+ * and loop.
  */
 export function createModelHistory(options: { limit?: number } = {}) {
   const models = new Map<string, Restorable>();
@@ -34,6 +36,9 @@ export function createModelHistory(options: { limit?: number } = {}) {
   const log: HistoryEntry[] = [];
   const stack = createUndoStack<Snapshot>({}, { limit: options.limit });
   let restoring = false;
+  /** How many batches are open, and whether one heard a commit. */
+  let batching = 0;
+  let held = false;
 
   const snapshot = (): Snapshot =>
     Object.fromEntries([...models].map(([id, model]) => [id, model.get()]));
@@ -79,11 +84,44 @@ export function createModelHistory(options: { limit?: number } = {}) {
       source: change.source,
       value: change.value,
     });
+    if (batching > 0) {
+      held = true;
+      return;
+    }
     stack.record(snapshot());
     notify();
   };
 
   return {
+    /**
+     * Runs `change`, every commit it makes, whatever the model, one step of
+     * undo. When it answers `ok: false`, every model is put back as it was
+     * and no step is left: a change refused halfway leaves nothing behind.
+     */
+    batch: <T>(change: () => T): T => {
+      const before = batching === 0 ? snapshot() : undefined;
+      const logged = log.length;
+      batching += 1;
+      let result: T;
+      try {
+        result = change();
+      } finally {
+        batching -= 1;
+      }
+      if (batching > 0) {
+        return result;
+      }
+      const recorded = held;
+      held = false;
+      if ((result as { ok?: unknown } | undefined)?.ok === false) {
+        log.splice(logged);
+        restore(before, { reason: "cancel", source: "programmatic" });
+      } else if (recorded) {
+        stack.record(snapshot());
+        notify();
+      }
+      return result;
+    },
     canRedo: () => stack.canRedo(),
     canUndo: () => stack.canUndo(),
     /** Every commit, oldest first. */
