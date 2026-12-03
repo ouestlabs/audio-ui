@@ -71,6 +71,17 @@ export const transport: Experiment = {
       ],
     },
     {
+      description:
+        "Marks over the sound of what an edit did, once made: its range, a level before and after, a fade's curve, what went. They stay until a press on the sound or another edit.",
+      key: "guides",
+      label: "guides",
+      options: [
+        { label: "An agent's", value: "agent" },
+        { label: "Every edit's", value: "every" },
+        { label: "Off", value: "off" },
+      ],
+    },
+    {
       description: "The gain over time, as a line with points to drag.",
       key: "gainLine",
       label: "gain line",

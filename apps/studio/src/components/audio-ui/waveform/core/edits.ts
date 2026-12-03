@@ -16,6 +16,10 @@ const CURVES = {
 
 export type WaveformFadeCurve = keyof typeof CURVES;
 
+/** The gain `share` of the way up a fade. */
+export const fadeGain = (curve: WaveformFadeCurve, share: number) =>
+  CURVES[curve](share);
+
 /** The curves in the order a click goes through them. */
 export const FADE_CURVES: readonly WaveformFadeCurve[] = [
   "linear",

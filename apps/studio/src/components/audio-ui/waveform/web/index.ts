@@ -207,6 +207,7 @@ export const parts = createParts(waveform, {
   others: { display: "block", tag: "audio-ui-waveform-others" },
   gaps: { display: "block", tag: "audio-ui-waveform-gaps" },
   grid: { display: "block", tag: "audio-ui-waveform-grid" },
+  guides: { display: "block", tag: "audio-ui-waveform-guides" },
   snap: { display: "block", tag: "audio-ui-waveform-snap" },
   hover: {
     display: "block",
@@ -288,6 +289,7 @@ export const parts = createParts(waveform, {
       onValueCommit: "change",
       onViewChange: "viewchange",
       onWaveLookChange: "wavelookchange",
+      onGuidesChange: "guideschange",
     },
     kinds: {
       cues: jsonAttribute,
@@ -302,6 +304,8 @@ export const parts = createParts(waveform, {
       defaultSelections: jsonAttribute,
       defaultSpectrogramLook: jsonAttribute,
       defaultWaveLook: jsonAttribute,
+      defaultGuides: jsonAttribute,
+      guides: jsonAttribute,
       waveLook: jsonAttribute,
       frequencies: jsonAttribute,
       gainLine: jsonAttribute,

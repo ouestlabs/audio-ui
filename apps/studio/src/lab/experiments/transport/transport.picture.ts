@@ -4,6 +4,7 @@ import {
   type WaveformAudition,
   type WaveformEdit,
   type WaveformFrequencyScale,
+  type WaveformGuide,
   type WaveformSpectrogramLook,
   type WaveformViewKind,
   type WaveformWaveLook,
@@ -42,6 +43,7 @@ const wear = {
   gain: waveformParts["waveform-gain"],
   gainLine: waveformParts["waveform-gain-line"],
   gaps: waveformParts["waveform-gaps"],
+  guides: waveformParts["waveform-guides"],
   grid: waveformParts["waveform-grid"],
   hover: waveformParts["waveform-hover"],
   levelLines: waveformParts["waveform-level-lines"],
@@ -76,9 +78,9 @@ export function mountPictureVue(
   first: Audio,
   player: Player,
   loop: LoopStore,
-  ask: (edit: WaveformEdit) => void,
+  ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, scrub }: Pick<Sound, "audition" | "scrub">
+  { audition, guides, scrub }: Pick<Sound, "audition" | "guides" | "scrub">
 ) {
   const shown = shallowRef(first);
   const looked = shallowRef<Look>({
@@ -91,6 +93,10 @@ export function mountPictureVue(
   const held = ref(loop.get());
   const stop = loop.subscribe(() => {
     held.value = loop.get();
+  });
+  const marks = shallowRef(guides.get());
+  const unmark = guides.subscribe(() => {
+    marks.value = guides.get();
   });
   const app = createApp(
     defineComponent(() => () => {
@@ -106,7 +112,10 @@ export function mountPictureVue(
           duration: audio.duration,
           editable: true,
           gainLine: audio.gainLine,
-          onEdit: ask,
+          guides: marks.value,
+          onEdit: (edit: WaveformEdit, details: { source: string }) =>
+            ask(edit, details.source),
+          onGuidesChange: guides.set,
           onAudition: audition,
           onScrub: scrub,
           onFrequencyScaleChange: (frequencyScale: WaveformFrequencyScale) =>
@@ -193,6 +202,7 @@ export function mountPictureVue(
                     "aria-label": "Gain line",
                     class: wear.gainLine,
                   }),
+                  h(VueWaveform.Guides, { class: wear.guides }),
                   h(VueWaveform.Cues, { class: wear.cues }),
                   h(VueWaveform.Snap, { class: wear.snap }),
                   h(VueWaveform.Measure, { class: wear.measure }),
@@ -263,6 +273,7 @@ export function mountPictureVue(
   return {
     remove: () => {
       stop();
+      unmark();
       app.unmount();
     },
     show: (next: Audio) => {
@@ -289,9 +300,9 @@ export function mountPictureElement(
   audio: Audio,
   player: Player,
   loop: LoopStore,
-  ask: (edit: WaveformEdit) => void,
+  ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, scrub }: Pick<Sound, "audition" | "scrub">
+  { audition, guides, scrub }: Pick<Sound, "audition" | "guides" | "scrub">
 ) {
   const control = tag("audio-ui-waveform-control", {
     "aria-label": "Song",
@@ -342,6 +353,7 @@ export function mountPictureElement(
       "aria-label": "Gain line",
       class: wear.gainLine,
     }),
+    tag("audio-ui-waveform-guides", { class: wear.guides }),
     tag("audio-ui-waveform-cues", { class: wear.cues }),
     tag("audio-ui-waveform-snap", { class: wear.snap }),
     tag("audio-ui-waveform-measure", { class: wear.measure }),
@@ -415,7 +427,15 @@ export function mountPictureElement(
   Object.assign(root, { source: positionOf(player) });
   root.addEventListener("edit", (event: Event) => {
     if (event instanceof CustomEvent) {
-      ask(event.detail.value as WaveformEdit);
+      ask(event.detail.value as WaveformEdit, event.detail.source);
+    }
+  });
+  const mark = () => Object.assign(root, { guides: guides.get() });
+  mark();
+  const unmark = guides.subscribe(mark);
+  root.addEventListener("guideschange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      guides.set(event.detail.value as readonly WaveformGuide[]);
     }
   });
   root.addEventListener("audition", (event: Event) => {
@@ -471,6 +491,7 @@ export function mountPictureElement(
   return {
     remove: () => {
       stop();
+      unmark();
       root.remove();
     },
     show,

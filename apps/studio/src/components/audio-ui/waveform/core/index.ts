@@ -105,6 +105,13 @@ import {
   type RangeValue,
 } from "./grid";
 import {
+  type GuideKind,
+  type GuideMarks,
+  guideRefused,
+  marksOf,
+  type WaveformGuide,
+} from "./guides";
+import {
   LENGTH_MODES,
   LENGTH_WORDS,
   lengthenedTo,
@@ -368,6 +375,7 @@ export type {
   WaveformFrequencyScale,
 } from "./frequencies";
 export type { WaveformGainPoint } from "./gain-line";
+export type { WaveformGuide, WaveformPitch } from "./guides";
 export type { WaveformLevels, WaveformLevelUnit } from "./levels";
 export type {
   WaveformSpectrogramLook,
@@ -449,6 +457,8 @@ export interface WaveformPrimitiveOptions {
   defaultFrequencies?: WaveformFrequencies;
   /** How a spectrogram spaces its frequencies at first, when the waveform holds it. @default "log" */
   defaultFrequencyScale?: WaveformFrequencyScale;
+  /** The guides shown at first, when the waveform holds them. */
+  defaultGuides?: readonly WaveformGuide[];
   /** How a range's length changes at first, when the waveform holds it. @default "stretch" */
   defaultLengthMode?: WaveformLengthMode;
   /** The levels shown at first, when the waveform holds them. */
@@ -481,6 +491,8 @@ export interface WaveformPrimitiveOptions {
   frequencyScale?: WaveformFrequencyScale;
   /** The gain line the samples were made with, as `[time, decibels]` points in order: with `editable` it is drawn over the sound, and `onEdit` says its new points. An empty one is there to begin; left out, there is none. */
   gainLine?: readonly WaveformGainPoint[];
+  /** Marks over the sound of what a step or an edit sets, drawn in the guides part. */
+  guides?: readonly WaveformGuide[];
   /** Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`. */
   largeStep?: number;
   /** How a range's length changes, by Alt at its end. */
@@ -517,6 +529,11 @@ export interface WaveformPrimitiveOptions {
   /** Another spacing of the frequencies, asked by an agent. */
   onFrequencyScaleChange?: (
     scale: WaveformFrequencyScale,
+    details: ChangeDetails
+  ) => void;
+  /** An agent asked for other guides, or for none. */
+  onGuidesChange?: (
+    guides: readonly WaveformGuide[],
     details: ChangeDetails
   ) => void;
   /** Another way of changing a range's length, by an Alt-click at its end. */
@@ -680,6 +697,8 @@ export interface WaveformState {
   gainUnder: "line" | "point" | null;
   /** What a drag from under the pointer carries: what is selected, or a copy of it; `null` off it. */
   grab: "copy" | "move" | null;
+  /** The marks over the sound of what something sets. */
+  guides: readonly WaveformGuide[];
   largeStep: number;
   /** How a range's length changes, by Alt at its end. */
   lengthMode: WaveformLengthMode;
@@ -951,6 +970,8 @@ export interface WaveformApi {
   setFrequencyScale: (scale: WaveformFrequencyScale) => boolean;
   /** Asks the engine for a gain line, as `[time, decibels]` points; none takes it away. */
   setGainLine: (points: readonly WaveformGainPoint[]) => boolean;
+  /** Shows these marks over the sound in place of those there; none with `[]`. */
+  setGuides: (guides: readonly WaveformGuide[]) => boolean;
   /** Sets how a range's length changes from its end. */
   setLengthMode: (
     mode: WaveformLengthMode,
@@ -1088,6 +1109,7 @@ export type WaveformSlots = {
   "move-input": Slot<PartProps & { getAriaValueText?: DescribeEdit }, object>;
   gaps: Slot<PartProps>;
   grid: Slot<PartProps>;
+  guides: Slot<PartProps>;
   hover: Slot<PartProps & { format?: TimeFormat }>;
   input: Slot<PartProps & { getAriaValueText?: DescribeValue }, object>;
   "level-input": Slot<
@@ -2063,6 +2085,146 @@ function followEdit(
   };
 }
 
+/** How each of a guide's paths is drawn: a style can say otherwise. */
+const GUIDE_PATHS: Record<GuideKind, Record<string, string>> = {
+  bar: { fill: "currentColor" },
+  before: { fill: "none", stroke: "currentColor", "stroke-dasharray": "4 3" },
+  faint: { fill: "none", stroke: "currentColor", "stroke-opacity": "0.4" },
+  line: { fill: "none", stroke: "currentColor" },
+  veil: { fill: "currentColor", "fill-opacity": "0.25" },
+};
+
+/** The rows a guide is over: its track's, the one edited, or all of them. */
+function guidedRows(state: WaveformState, { every, track }: WaveformGuide) {
+  const rows = [...new Array(rowCount(state)).keys()];
+  if (every || !state.tracks.length) {
+    return rows;
+  }
+  return [
+    track === undefined
+      ? editedOf(state)
+      : state.tracks.findIndex(({ name }) => name === track),
+  ];
+}
+
+/** Draws the guides in `el`, each in its rows, its words once. Returns what empties it. */
+function followGuides(el: HTMLElement, store: Store<WaveformState>) {
+  const page = el.ownerDocument;
+  const pathsIn = (
+    [top, height]: readonly [number, number],
+    { paths }: GuideMarks
+  ) => {
+    const svg = page.createElementNS(SVG, "svg");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("viewBox", "0 0 1 1");
+    Object.assign(svg.style, {
+      height: `${height}px`,
+      left: "0",
+      position: "absolute",
+      top: `${top}px`,
+      width: "100%",
+    });
+    for (const { d, kind } of paths) {
+      const path = page.createElementNS(SVG, "path");
+      path.dataset.kind = kind;
+      path.setAttribute("d", d);
+      path.setAttribute("vector-effect", "non-scaling-stroke");
+      for (const [name, value] of Object.entries(GUIDE_PATHS[kind])) {
+        path.setAttribute(name, value);
+      }
+      svg.append(path);
+    }
+    return svg;
+  };
+  /** Words by their place, kept inside the window and their row. */
+  const write = (
+    into: HTMLElement,
+    [top, height]: readonly [number, number],
+    { side, text, x, y }: GuideMarks["tags"][number]
+  ) => {
+    const tag = page.createElement("span");
+    tag.dataset.slot = "waveform-guide-label";
+    tag.style.position = "absolute";
+    // Over every guide's lines.
+    tag.style.zIndex = "1";
+    tag.textContent = text;
+    into.append(tag);
+    const { offsetHeight: tall, offsetWidth: wide } = tag;
+    const at = x * el.clientWidth;
+    const left = side === "after" ? at + LABEL_GAP : at - LABEL_GAP - wide;
+    const most = el.clientWidth - wide - LABEL_GAP;
+    tag.style.left = `${Math.max(Math.min(left, most), LABEL_GAP)}px`;
+    const over = Math.min(Math.max(y * height - tall / 2, 0), height - tall);
+    tag.style.top = `${top + over}px`;
+  };
+  const draw = (
+    state: WaveformState,
+    rows: ReturnType<typeof rowsOf>,
+    guide: WaveformGuide
+  ) => {
+    const group = page.createElement("div");
+    group.dataset.slot = "waveform-guide";
+    group.dataset.type = guide.type;
+    group.toggleAttribute("data-quiet", guide.quiet === true);
+    el.append(group);
+    const [low, high] = state.frequencies;
+    const top = nyquistOf(state);
+    for (const [index, row] of guidedRows(state, guide).entries()) {
+      const place = rows[row];
+      if (!place || place[1] <= 0) {
+        continue;
+      }
+      const marks = marksOf(guide, {
+        across: (time) => shareOf(state, time),
+        deep: (hz) =>
+          (high - shareOfFrequency(state.frequencyScale, hz, top)) /
+          (high - low),
+        down: (level) => depthOf(state.levels, level),
+        height: place[1],
+        spectral: state.view === "spectrogram",
+      });
+      group.append(pathsIn(place, marks));
+      for (const tag of index ? [] : marks.tags) {
+        write(group, place, tag);
+      }
+    }
+  };
+  let drawn: unknown[] = [];
+  const paint = () => {
+    const state = store.get();
+    const { channels, duration, frequencies, frequencyScale } = state;
+    const { guides, levels, track, tracks, view } = state;
+    const size = [el.clientHeight, el.clientWidth, rowCount(state)];
+    const next = [
+      ...[channels, duration, frequencies, frequencyScale, guides, levels],
+      ...[track, tracks, view, ...shownOf(state), ...size],
+    ];
+    if (
+      next.length === drawn.length &&
+      next.every((each, index) => each === drawn[index])
+    ) {
+      return;
+    }
+    drawn = next;
+    el.replaceChildren();
+    const rows = rowsOf(state, el.clientHeight);
+    for (const guide of guides) {
+      draw(state, rows, guide);
+    }
+  };
+  paint();
+  const off = store.subscribe(paint);
+  // Their words are placed in pixels: they are placed again with the surface.
+  const view = page.defaultView;
+  const sizes = view?.ResizeObserver ? new view.ResizeObserver(paint) : null;
+  sizes?.observe(el);
+  return () => {
+    off();
+    sizes?.disconnect();
+    el.replaceChildren();
+  };
+}
+
 /** Draws the gain line in `el`, over each channel or in the track edited, with its points, and the gain of the one under the pointer or the keys. Returns what empties it. */
 function followGainLine(el: HTMLElement, store: Store<WaveformState>) {
   const { ownerDocument: page } = el;
@@ -2499,6 +2661,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "setFrequencyScale",
       "setSpectrogramLook",
       "setWaveLook",
+      "setGuides",
       "setFrequencies",
       "selectBox",
       "setBand",
@@ -6022,6 +6185,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
           changeKey("waveLook", next, detailsOf("imperative"))
         );
       },
+      setGuides: (guides: readonly WaveformGuide[]) => {
+        const { duration, guides: before, trackNames } = state();
+        const room = { duration, top: nyquistOf(state()), tracks: trackNames };
+        for (const guide of guides) {
+          const refused = guideRefused(guide, room);
+          if (refused) {
+            throw new Error(refused);
+          }
+        }
+        return (
+          Boolean(guides.length || before.length) &&
+          changeKey("guides", guides, detailsOf("imperative"))
+        );
+      },
       setSpectrogramLook: (asked: Partial<WaveformSpectrogramLook>) => {
         const refused = lookRefused(asked);
         if (refused) {
@@ -6125,6 +6302,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "band",
     "boxes",
     "gainLine",
+    "guides",
     "selection",
     "selections",
     "regions",
@@ -6198,6 +6376,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
     defaultSpectrogramLook: "value",
     onSpectrogramLookChange: "callback",
     spectrogramLook: "value",
+    defaultGuides: "value",
+    guides: "value",
+    onGuidesChange: "callback",
     defaultWaveLook: "value",
     onWaveLookChange: "callback",
     waveLook: "value",
@@ -7080,6 +7261,17 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }),
         state: (state: WaveformState) => publicState(state),
       }),
+      // Over the sound and what is selected, under the pointer's own marks.
+      guides: slot<object, WaveformPublicState>({
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          hidden: state.guides.length ? undefined : "",
+          style: css(overlay),
+        }),
+        bind: (el, part) => followGuides(el, part.store),
+        state: (state: WaveformState) => publicState(state),
+      }),
       // Over all that runs through time, between two channels: it is drawn in each, never across.
       gaps: slot<object, WaveformPublicState>({
         attrs: (state: WaveformState) => ({
@@ -7529,6 +7721,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     frequencyScale:
       options.frequencyScale ?? options.defaultFrequencyScale ?? "log",
     waveLook: waveLookOf(options.waveLook ?? options.defaultWaveLook),
+    guides: options.guides ?? options.defaultGuides ?? [],
     spectrogramLook: lookOf(
       options.spectrogramLook ?? options.defaultSpectrogramLook
     ),
@@ -7579,6 +7772,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ...(options.waveLook === undefined
       ? {}
       : { waveLook: waveLookOf(options.waveLook) }),
+    ...(options.guides === undefined ? {} : { guides: options.guides }),
     ...(options.spectrogramLook === undefined
       ? {}
       : { spectrogramLook: lookOf(options.spectrogramLook) }),

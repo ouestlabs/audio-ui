@@ -14,6 +14,10 @@ import {
   gainLineOf,
 } from "@/lab/experiments/transport/transport.edits";
 import {
+  createGuides,
+  type Guides,
+} from "@/lab/experiments/transport/transport.guides";
+import {
   createScrub,
   type ScrubMethod,
 } from "@/lab/experiments/transport/transport.scrub";
@@ -135,6 +139,8 @@ function listened(
 }
 
 export interface Sound {
+  /** Takes an edit made by `source`, an agent or a hand: it is made, and marked over the sound. */
+  ask: (edit: WaveformEdit, source: string) => void;
   /** Plays an edit as it is being made, until `null`: of the track edited alone. What played waits, and goes on after. */
   audition: (heard: WaveformAudition | null) => void;
   /** Whether an edit being made is heard. */
@@ -143,6 +149,8 @@ export interface Sound {
   edit: (edits: readonly WaveformEdit[]) => Promise<Audio | null>;
   /** The edits asked of it, which `edit` makes. */
   edits: Edits;
+  /** The marks over the sound. */
+  guides: Guides;
   /** What plays: audio.js's `<audio-sound>`, or a silent player where their build is not there. */
   player: Player;
   /** The sound's samples, once the engine has made it: what the waveform draws. */
@@ -167,15 +175,19 @@ export async function createSound(
   into: Element,
   several = false
 ): Promise<Sound> {
+  const edits = createEdits();
+  const guides = createGuides(edits);
   try {
     // An address built at run time: Vite leaves a file of `public/` to the page, and does not bundle it.
     await import(/* @vite-ignore */ new URL(ELEMENTS, location.origin).href);
   } catch {
     return {
+      ask: edits.add,
       audition: () => undefined,
       auditionBy: () => undefined,
       edit: () => Promise.resolve(null),
-      edits: createEdits(),
+      edits,
+      guides,
       player: createSilentPlayer(8),
       ready: Promise.resolve(null),
       remove: () => undefined,
@@ -190,22 +202,22 @@ export async function createSound(
   let asked: readonly WaveformEdit[] = [];
   /** The sound as it was last made: what a moment is heard of. */
   let now: Audio | null = null;
-  const edit = async (edits: readonly WaveformEdit[]) => {
-    asked = edits;
+  const edit = async (all: readonly WaveformEdit[]) => {
+    asked = all;
     sound.setAttribute(
       "script",
-      several ? mixOf(edits) : edited(ALONE, edits, null)
+      several ? mixOf(all) : edited(ALONE, all, null)
     );
     const audio = await heard(sound);
     const made =
       audio && several
-        ? { ...audio, tracks: await tracksOf(into, edits, known) }
+        ? { ...audio, tracks: await tracksOf(into, all, known) }
         : audio && {
             ...audio,
-            cues: cuesWith(audio.cues, edits, null),
-            gainLine: gainLineOf(edits, null),
+            cues: cuesWith(audio.cues, all, null),
+            gainLine: gainLineOf(all, null),
           };
-    if (asked === edits) {
+    if (asked === all) {
       now = made;
       return made;
     }
@@ -266,12 +278,18 @@ export async function createSound(
     }
   };
   return {
+    ask: (next, source) => {
+      const before = now;
+      edits.add(next);
+      guides.mark(next, source, before);
+    },
     audition,
     auditionBy: (on) => {
       auditions = on;
     },
     edit,
-    edits: createEdits(),
+    edits,
+    guides,
     player,
     ready: edit(asked),
     remove: () => {

@@ -88,6 +88,9 @@ export const waveformParts = Object.freeze({
   // Its lines are its own spans, closed at both ends, each with its length on it or beside it.
   "waveform-measure":
     "font-medium text-[0.625rem] tabular-nums *:bottom-3 *:flex *:h-2 *:items-center *:justify-center *:border-foreground *:border-x *:before:absolute *:before:inset-x-0 *:before:h-px *:before:bg-foreground [&>*>*]:relative [&>*>*]:rounded-sm [&>*>*]:bg-foreground [&>*>*]:px-1 [&>*>*]:text-background [&>[data-beside]>*]:absolute [&>[data-beside=start]>*]:right-full [&>[data-beside=start]>*]:mr-1 [&>[data-beside=end]>*]:left-full [&>[data-beside=end]>*]:ml-1",
+  // One colour for what is set, apart from the sound's ink and the selection's.
+  "waveform-guides":
+    "z-10 text-chart-4 [&>[data-quiet]]:opacity-35 [&_[data-slot=waveform-guide-label]]:whitespace-nowrap [&_[data-slot=waveform-guide-label]]:rounded-sm [&_[data-slot=waveform-guide-label]]:bg-chart-4 [&_[data-slot=waveform-guide-label]]:px-1 [&_[data-slot=waveform-guide-label]]:py-0.5 [&_[data-slot=waveform-guide-label]]:font-medium [&_[data-slot=waveform-guide-label]]:text-[0.625rem] [&_[data-slot=waveform-guide-label]]:text-background [&_[data-slot=waveform-guide-label]]:leading-none [&_[data-slot=waveform-guide-label]]:tabular-nums",
   // A band either side of the line, so the cue shows under a caret or an edge.
   "waveform-snap":
     "inset-y-0 w-2 -translate-x-1/2 bg-primary/25 before:absolute before:inset-x-0 before:top-0 before:h-2 before:bg-primary after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-primary",
@@ -329,6 +332,10 @@ function Waveform({
               data-slot="waveform-gain-line"
             />
           ) : null}
+          <WaveformPrimitive.Guides
+            className={waveformParts["waveform-guides"]}
+            data-slot="waveform-guides"
+          />
           {props.selectable ? <WaveformAim /> : null}
           {variant === "playhead" ? (
             <WaveformPrimitive.Playhead

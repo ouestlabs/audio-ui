@@ -160,13 +160,20 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
     - Escape leaves the active one alone, then lets its band go.
     - An agent has `addBox(range, band)` and `setBoxes(boxes)`, and reads `boxes`.
   - A range being drawn over a spectrogram becomes a box as `mod` goes down, from where it began; let go, it stays a box, as in audio.js.
-  - Guides on the axis.
+
+### The guides
+- Marks over the sound of what a step or an edit sets (done), audio.js's `guides`: `guides` (`defaultGuides`, `onGuidesChange`), drawn by the `guides` part in one colour, never the sound itself (`core/guides.ts`).
+  - A line for what is set or kept, a veil for what goes, words once: `range`, `cut` (a stretch, a band, or both), `level` (with `from`, where the peak was), `fade` (its curve, what it takes off), `time`, `frequency`, `box`, `notes` (a tune's) and `pitch` (before and after).
+  - Levels and fades show over the wave; frequencies, notes and pitches over a spectrogram. Each is over the track edited, the one named by `track`, or all of them with `every`; `quiet` is fainter, `label` takes the place of its words.
+  - `guidesOf(edit, { duration, peak })` says what an edit did, over the sound it made.
+  - An agent has `setGuides(guides)`, told why one cannot be drawn, and reads `guides`.
+  - The studio marks an agent's edits, or every edit, or none (`guides`), until a press on the sound, another edit or an undo.
+  - Later: a step's own guides while it is pointed at in a script, once the studio shows one.
 
 ### 7. Looks
 - The wave's look (done): `waveLook` (`defaultWaveLook`, `onWaveLookChange`), audio.js's look of a wave: `color` (none, bands as RGB, layers as three bands, centroid, dominant), `fill` (density, cloud, body, rms, flat) and `map`, the colormap of layers, centroid and dominant, temperature by default. A colour every 4 to 8 px, on a grid of the samples so a scroll leaves them in place (`core/tints.ts`, measured once each with `@audio/stft`); silent, a stretch is in the text colour. An agent has `setWaveLook(keys)`.
   - `lanes` (done): a row for each channel (`split`), or all of them in one (`one`), over each other, each in a hue of its own, or in `--waveform-channel-1` and on where the page has one for each. The level ruler, the gain line and the handles have one row with them. Tracks and a spectrogram keep a row each.
   - `weighting` (done): zoomed out, the levels as they are heard, `k` as loud as it sounds (ITU-R BS.1770) or `a` as a sound level meter weighs it (IEC 61672), with `@audio/weighting-k` and `-a`; zoomed in, the samples, one fading into the other from 256 samples a pixel to 64. Weighed once for the samples given, 130,000 at a time so the page keeps its turn (`core/weighting.ts`).
-  - Next: every channel in one lane, and the weighting.
 - The spectrogram's look (done): `spectrogramLook` (`defaultSpectrogramLook`, `onSpectrogramLookChange`), audio.js's look: `map` (grey, magma, inferno, viridis, temperature), `gamma` (0.5, 0.75, 1, 1.5), `depth` in dB (60 to 120), `size` (auto, 1024, 2048, 4096) and `method` (frames, reassigned, by band), `core/look.ts`. Grey bent by a gamma is 17 stops of the ink. An agent has `setSpectrogramLook(keys)`, a key at a time, and reads it whole; the bench has a choice for each key.
 The pure parts are written, ready to wire as audio.js defines them: `core/fills.ts` (density, cloud, body, RMS, flat, as gl-waveform's options), `core/colormaps.ts` (grey, magma, inferno, viridis, temperature, over `core/oklab.ts`), `core/weighting.ts` (none, K, A), `core/spectral-color.ts` (centroid and dominant on the octaves from 100 Hz to 10 kHz, bands split at 600 Hz and 4 kHz).
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting (all done); then the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.

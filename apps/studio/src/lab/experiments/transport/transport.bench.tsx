@@ -1,6 +1,8 @@
 import { matchesShortcut } from "@ui-sdk/core";
 import {
+  type ComponentProps,
   type KeyboardEvent,
+  type PointerEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -25,6 +27,7 @@ import {
 } from "@/components/audio-ui/waveform/react/styled";
 import { Button } from "@/components/ui/button";
 import type { Edits } from "@/lab/experiments/transport/transport.edits";
+import { GUIDED } from "@/lab/experiments/transport/transport.guides";
 import {
   spectrogramSettings,
   waveSettings,
@@ -151,7 +154,11 @@ function Picture({
   onLook: (next: Partial<Look>) => void;
   sound: Sound;
 }) {
-  const { audition, edits, player, scrub } = sound;
+  const { ask, audition, guides, player, scrub } = sound;
+  const marks = useSyncExternalStore(guides.subscribe, guides.get);
+  const edit = useCallback<
+    NonNullable<ComponentProps<typeof Waveform>["onEdit"]>
+  >((next, details) => ask(next, details.source), [ask]);
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
   const move = useCallback(
     (value: readonly [number, number]) => {
@@ -199,14 +206,14 @@ function Picture({
       first.current,
       player,
       loop,
-      edits.add,
+      ask,
       turnNow.current,
-      { audition, scrub }
+      { audition, guides, scrub }
     );
     made.look(lookNow.current);
     mounted.current = made;
     return made.remove;
-  }, [audition, edits, framework, loop, player, scrub]);
+  }, [ask, audition, framework, guides, loop, player, scrub]);
   useEffect(() => {
     mounted.current?.look(look);
   }, [look]);
@@ -237,10 +244,12 @@ function Picture({
         frequencyScale={look.frequencyScale}
         gainLine={audio.gainLine}
         grid
+        guides={marks}
         levelRuler
         onAudition={audition}
-        onEdit={edits.add}
+        onEdit={edit}
         onFrequencyScaleChange={turnScale}
+        onGuidesChange={guides.set}
         onScrub={scrub}
         onSpectrogramLookChange={turnLook}
         onValueChange={seek}
@@ -300,6 +309,10 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
   useEffect(() => {
     sound?.auditionBy(auditioned);
   }, [auditioned, sound]);
+  const guided = chosen(settings, "guides", GUIDED);
+  useEffect(() => {
+    sound?.guides.by(guided);
+  }, [guided, sound]);
   const look = useMemo(
     () => ({ frequencyScale, spectrogramLook, view, waveLook }),
     [frequencyScale, spectrogramLook, view, waveLook]
@@ -382,6 +395,15 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
     },
     [sound]
   );
+  /** A press on the sound goes on to something else: what is marked was seen. */
+  const seen = useCallback(
+    ({ target }: PointerEvent) => {
+      if ((target as Element).closest('[data-slot="waveform-control"]')) {
+        sound?.guides.clear();
+      }
+    },
+    [sound]
+  );
   let framework: "react" | "vue" | "web" = "react";
   if (settings.vue) {
     framework = "vue";
@@ -395,7 +417,11 @@ export function TransportBench({ onSettingsChange, settings }: BenchProps) {
         {sound ? <Bar framework={framework} loop={loop} sound={sound} /> : null}
         {sound ? <EditButtons edits={sound.edits} /> : null}
       </div>
-      <div className="relative min-h-0 flex-1" ref={picture}>
+      <div
+        className="relative min-h-0 flex-1"
+        onPointerDownCapture={seen}
+        ref={picture}
+      >
         {sound && shown ? (
           <Picture
             audio={shown}
