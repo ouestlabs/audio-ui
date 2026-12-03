@@ -38,6 +38,37 @@ What it keeps from today's core: the pure functions that hold (`clip.ts`, `grid.
 `range-controller`, `track-controller`, `navigator-controller`, `position`) are replaced phase by phase; the navigator
 (`navigator.ts`, `navigator-controller.ts`) goes for the waveform's scrollbar.
 
+## What comes from the waveform
+
+The waveform is finished and production ready: what the timeline shares with it is taken from it, not written again.
+
+| From the waveform | In the timeline |
+|---|---|
+| The time ruler, its ticks and labels, the `grid` lines or paper | The time strip under the bars, the grid behind the lanes (phase 1) |
+| `scrollbar`, `track-scrollbar` | The same parts, in place of the navigator (phase 1) |
+| `edge-scroll` | A drag held at the window's edge scrolls it, faster further out (phases 2, 3) |
+| `aim`: `mod` held for the fine drag, the distances, the snap points shown | The same over clips and selections (phases 2, 3) |
+| A held press takes the caret, with a finger too | The insert marker (phase 2) |
+| `selections`: Alt adds a range or a caret | Alt adds a clip or a time selection (phase 2) |
+| `across`: a selection drawn from one track's row into another's | The time selection through several tracks (phase 2) |
+| The edit model: a draft while it is made, `onEdit` when asked, the app making it and holding the undo | Every clip and time edit (phase 3 on) |
+| `move`: Alt a copy, `mod` over, into another track, under the last into a new one | A clip dragged by its title bar (phase 3) |
+| The clipboard: copy, cut, paste, crop, an audio file pasted from the system | Clips and time (phases 3, 5) |
+| `length` modes, stretch, speed and trim | A clip's edge, stretch left to its editor (phase 3) |
+| Fade handles and curves, a fade over every range selected | A clip's fades and crossfades (phase 4) |
+| Alt on a caret opens silence, `I` with the keys | Insert time (phase 5) |
+| `track-settings`: heights from the foot, mute, solo, lock, colour, rows that scroll | The tracks' headers and heights (phase 6) |
+| The gain line: points put, dragged, taken off | An automation lane's breakpoints (phase 7) |
+| `markers`: named places, an `M`, a strip over the rows | Locators, signature and tempo changes (phase 1) |
+| `gl-waveform`, its looks, the spectrogram | An audio clip's content (phase 8) |
+| The take painter (`paint-take`) | A take drawn as it comes (phase 9) |
+| `audition` and `onScrub` | A clip heard as it is dragged, the moment under the marker as it is held (phase 3) |
+| `guides`, the studio's script and its steps | An agent's edit marked, a step pointed at (phase 10) |
+| `picture`, the readable position, the `Studio` and `Script` models | The arrangement's picture and models (phase 10) |
+
+What stays the waveform's, the clip's editor: the levels ruler, the notes view and its pitch, the spectral boxes and
+band edits, cues moved (warp). A double-click on a clip goes there.
+
 ## Phases
 
 ### 1. Navigation
