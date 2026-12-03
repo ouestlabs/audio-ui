@@ -38,6 +38,7 @@ export function arrangementCode(settings: Settings) {
 import { createModelAgent } from "@/models/agent";
 import { useSequence, useTransport } from "@/models/react";
 import { createSequence } from "@/models/sequence";
+import { createTracks } from "@/models/tracks";
 import { createTransport } from "@/models/transport";
 
 const arrangement = createSequence(
@@ -54,10 +55,12 @@ const arrangement = createSequence(
     step: 1,
   }${confirm}
 );
+const tracks = createTracks({ sequence: arrangement });
 const transport = createTransport({ clock: () => context.currentTime });
 
 const agent = createModelAgent({ page: createAgent() });
 agent.register(arrangement);
+agent.register(tracks);
 agent.register(transport);
 
 export function Arrangement() {

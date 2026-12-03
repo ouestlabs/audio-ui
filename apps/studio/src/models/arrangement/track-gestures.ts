@@ -1,0 +1,525 @@
+import { matchesShortcut } from "@ui-sdk/core";
+import { CLIP_HUES } from "@/models/arrangement/clip-look";
+import { nameField, sayKeys, watchRows } from "@/models/arrangement/gestures";
+import {
+  colorMenu,
+  DELETE_GLYPH,
+  DUPLICATE_GLYPH,
+  itemOf,
+  make,
+  pointerMenu,
+  separator,
+} from "@/models/arrangement/menu-parts";
+import type { Source } from "@/models/model";
+import type { Selection } from "@/models/selection";
+import type { ClipColor, Sequence } from "@/models/sequence";
+import type { Track, Tracks } from "@/models/tracks";
+
+const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
+const LANE = "[data-track]";
+const HEADER = '[data-slot="timeline-track-header"]';
+const TRACK = "[data-track-name]";
+const ACTION = "[data-track-action]";
+/** A track's name in its header: the button that takes its keys. */
+const LABEL = "[data-track-label]";
+
+/** How tall a folded track is: its header's row, and its clips' title bars. */
+export const FOLDED_TRACK_HEIGHT = 28;
+
+/** What a header's buttons and keys do to the tracks. */
+type Command =
+  | "add"
+  | "arm"
+  | "duplicate"
+  | "fold"
+  | "mute"
+  | "remove"
+  | "rename"
+  | "solo"
+  | "unfoldAll";
+
+/** The keys of the tracks, over a header; the lanes answer the ones of `OVER_LANES`, for the tracks selected. */
+export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
+  arm: "C",
+  duplicate: "Mod+D",
+  fold: "U",
+  mute: "0",
+  remove: "Delete Backspace",
+  rename: "F2",
+  solo: "S",
+  unfoldAll: "Alt+U",
+};
+/** The track keys the lanes take too: the others there are the clips'. */
+const OVER_LANES: readonly Command[] = ["arm", "fold", "solo", "unfoldAll"];
+
+/** The header's switches: each a button with `data-track-action`, pressed with its flag. */
+export type TrackSwitch = "arm" | "fold" | "mute" | "solo";
+
+/** A ring: the arm button's glyph, filled once armed. */
+const ARM_GLYPH = "M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z";
+
+/**
+ * The switches of a track's header after its name, the same in every view.
+ * Mute and solo by their letter, a tint each once pressed, read at a glance
+ * across the tracks: a theme sets `--mute` and `--solo`; without them, an amber
+ * and a blue. Arm by its ring, in the recording colour once armed.
+ */
+export const headerSwitches = (track: Track) =>
+  [
+    {
+      action: "mute",
+      label: `Mute ${track.name}`,
+      pressed: track.muted === true,
+      text: "M",
+      tone: "data-pressed:border-[color-mix(in_oklab,var(--mute,oklch(0.8_0.16_75))_55%,transparent)] data-pressed:bg-[color-mix(in_oklab,var(--mute,oklch(0.8_0.16_75))_22%,transparent)]",
+    },
+    {
+      action: "solo",
+      label: `Solo ${track.name}`,
+      pressed: track.soloed === true,
+      text: "S",
+      tone: "data-pressed:border-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_55%,transparent)] data-pressed:bg-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_22%,transparent)]",
+    },
+    {
+      action: "arm",
+      glyph: ARM_GLYPH,
+      label: `Arm ${track.name}`,
+      pressed: track.armed === true,
+      tone: "data-pressed:text-destructive data-pressed:[&_path]:fill-current",
+    },
+  ] as const;
+
+/** A chevron, pointing right while the track is folded and down while it is open. */
+export const FOLD_GLYPH = "M9 6l6 6-6 6";
+export const FOLD_CLASS = "[&[aria-expanded=true]_svg]:rotate-90";
+
+/**
+ * A track's row, the same in every view. One that is not heard (`data-silent`)
+ * has its clips dim. A folded one (`data-folded`) has its clips as their title
+ * bars alone, the whole height, and in a narrow arrangement its name alone.
+ */
+export const TRACK_CLASS =
+  "data-silent:[&_[data-slot=timeline-clip]]:opacity-40 data-folded:[&_[data-slot=timeline-clip-header]]:h-full data-folded:[&_[data-slot=timeline-clip-header]]:border-b-0 data-folded:[&_[data-slot^=timeline-clip-fade]]:hidden @max-2xl:data-folded:[&_[data-track-action][aria-pressed]]:hidden";
+
+/**
+ * The row under the last track (`data-under-tracks`), the same in every view:
+ * the headers' column and a lane go on down to the time through the height the
+ * tracks leave. Hidden while a track takes that height (`grow`).
+ */
+export const UNDER_TRACKS_CLASS =
+  "flex w-max min-w-full shrink-0 grow [.grow~&]:hidden";
+
+/**
+ * A track's header, the same in every view: the bar of its colour at its
+ * start, then its row of buttons, under its name in a narrow arrangement.
+ */
+export const TRACK_HEADER_CLASS =
+  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex flex-wrap content-center items-center gap-x-1 border-foreground/20 ps-1.5 pe-2 select-none";
+
+/** The name in a header, the button that takes the track's keys: its focus ring goes around the header. */
+export const TRACK_NAME_CLASS =
+  "min-w-0 flex-1 cursor-default truncate text-start font-medium text-sm outline-none after:pointer-events-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset @max-2xl:basis-[calc(100%-2rem)]";
+
+/** How a track's header shows its colour: what `TRACK_HEADER_CLASS` draws its bar in. */
+export const trackLook = (
+  track: Pick<Track, "color">
+): Record<string, string> =>
+  track.color ? { "--track-color": CLIP_HUES[track.color] } : {};
+
+/** The colour a clip wears: its own, else its track's. */
+export const clipColorOn = (
+  clip: { color?: ClipColor },
+  track: Pick<Track, "color">
+): ClipColor | undefined => clip.color ?? track.color;
+
+const INSERT = {
+  glyph: "M12 5v14M5 12h14",
+  label: "Insert track",
+  name: "add",
+} as const;
+const ITEMS: readonly ({
+  glyph: string;
+  label: string;
+  name: Command;
+} | null)[] = [
+  {
+    glyph: "M4 20h4L18.5 9.5l-4-4L4 16zM13.5 6.5l4 4",
+    label: "Rename",
+    name: "rename",
+  },
+  null,
+  { glyph: FOLD_GLYPH, label: "Fold", name: "fold" },
+  {
+    glyph: "M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6",
+    label: "Mute",
+    name: "mute",
+  },
+  {
+    glyph: "M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H4zM17 15h3v5h-3z",
+    label: "Solo",
+    name: "solo",
+  },
+  { glyph: ARM_GLYPH, label: "Arm", name: "arm" },
+  null,
+  INSERT,
+  { glyph: DUPLICATE_GLYPH, label: "Duplicate", name: "duplicate" },
+  { glyph: DELETE_GLYPH, label: "Delete", name: "remove" },
+];
+
+/** The tracks' menu: it opens on a right-click on a header, or its menu key, over the tracks selected. */
+function trackMenu(
+  run: (command: Command) => void,
+  color: (wanted: string) => void,
+  closed: () => void
+) {
+  const { content, element, openAt } = pointerMenu("Track", closed);
+  const items = new Map<Command, HTMLElement>();
+  for (const each of ITEMS) {
+    if (!each) {
+      content.append(separator());
+      continue;
+    }
+    const keys = each.name === "add" ? "" : trackShortcuts[each.name];
+    const item = itemOf(each, keys, `track-${each.name}`, () => run(each.name));
+    items.set(each.name, item);
+    content.append(item);
+  }
+  const colors = colorMenu(color);
+  items.get("rename")?.after(colors.sub);
+  /** An item's label, as what it would do now. */
+  const say = (name: Command, label: string) => {
+    const span = items.get(name)?.querySelector("span");
+    if (span) {
+      span.textContent = label;
+    }
+  };
+  return {
+    element,
+    open: (
+      event: MouseEvent,
+      now: {
+        color: string | null;
+        every: (flag: "armed" | "folded" | "muted" | "soloed") => boolean;
+        last: boolean;
+      }
+    ) => {
+      say("fold", now.every("folded") ? "Unfold" : "Fold");
+      say("mute", now.every("muted") ? "Unmute" : "Mute");
+      say("solo", now.every("soloed") ? "Unsolo" : "Solo");
+      say("arm", now.every("armed") ? "Disarm" : "Arm");
+      // The last track stays: deleting it is off.
+      Object.assign(items.get("remove") as HTMLElement, { disabled: now.last });
+      Object.assign(colors.choices, { value: now.color });
+      openAt(event);
+    },
+  };
+}
+
+/**
+ * What is done to the tracks of an arrangement, whatever draws it: the
+ * buttons of each header (`data-track-action`: fold, mute, solo, arm), the keys
+ * of its name (`trackShortcuts`), a double-click on the name or F2 to name it
+ * in place, and a menu a right-click on the header opens; under the last one,
+ * the menu puts a new track at the end. They go to the
+ * tracks selected when the header's is one of them, else to its own; solo and
+ * arm with Cmd or Ctrl keep the others, a fold with Alt folds every track. Up
+ * and Down go from name to name, Shift extending; Left folds and Right unfolds.
+ * The headers of the tracks selected wear `data-selected`, and their names are
+ * pressed. Returns how to stop.
+ */
+export function bindTracks(
+  root: HTMLElement,
+  models: { selection: Selection; sequence: Sequence; tracks: Tracks }
+) {
+  const { selection, sequence, tracks } = models;
+
+  const trackAt = (target: Element | null) =>
+    target?.closest(TRACK)?.getAttribute("data-track-name") ?? undefined;
+  /** The tracks meant: the selected ones when the header's is one of them, else its own. */
+  const meant = (target: Element | null): string[] => {
+    const own = trackAt(target);
+    const chosen = tracks.selected();
+    if (own === undefined || chosen.includes(own)) {
+      return [...chosen];
+    }
+    return [own];
+  };
+  const nameOn = (id: string | undefined) =>
+    id === undefined
+      ? null
+      : root.querySelector<HTMLElement>(
+          `${TRACK}[data-track-name="${CSS.escape(id)}"] ${LABEL}`
+        );
+  /** The keys stay where they are, or go to a track's name when its header is gone or `move` says so, else to the insert marker. */
+  const keepFocus = (id?: string, move = false) =>
+    requestAnimationFrame(() => {
+      if (!move && root.contains(document.activeElement)) {
+        return;
+      }
+      (
+        nameOn(id) ??
+        root.querySelector<HTMLElement>('[aria-label="Insert marker"]')
+      )?.focus({ preventScroll: true });
+    });
+
+  /** The tracks selected when last drawn. */
+  let marked: string | undefined;
+  const mark = () => {
+    const chosen = tracks.selected();
+    if (chosen.join("|") === marked) {
+      return;
+    }
+    marked = chosen.join("|");
+    // By what the views write themselves: on the web, a part names itself only once it is drawn.
+    for (const lane of root.querySelectorAll(LANE)) {
+      const on = chosen.includes(lane.getAttribute("data-track") ?? "");
+      const name = lane.parentElement?.querySelector(LABEL);
+      name?.setAttribute("aria-pressed", String(on));
+      name?.parentElement?.toggleAttribute("data-selected", on);
+    }
+  };
+
+  const rename = (id: string | undefined) => {
+    const name = nameOn(id);
+    const track = tracks.trackOf(id);
+    if (!(name && track)) {
+      return;
+    }
+    // The field stands where the name was, as large.
+    const host = make("span", "contents");
+    name.after(host);
+    name.hidden = true;
+    nameField(
+      host,
+      track.name,
+      (wanted) => {
+        host.remove();
+        name.hidden = false;
+        if (wanted?.trim() && wanted.trim() !== track.name) {
+          tracks.rename(track.id, wanted, { source: "keyboard" });
+        }
+        keepFocus(track.id);
+      },
+      "Track name",
+      "min-w-0 flex-1 border-0 bg-transparent p-0 font-medium text-sm outline-none @max-2xl:basis-[calc(100%-2rem)]"
+    );
+  };
+
+  const run = (
+    command: Command,
+    ids: readonly string[] | undefined,
+    source: Source,
+    also = false
+  ) => {
+    const origin = { source };
+    const asked = ids ? [...ids] : undefined;
+    switch (command) {
+      case "rename":
+        rename(asked?.[0] ?? tracks.selected()[0]);
+        return;
+      case "add":
+        tracks.add(undefined, asked?.at(-1), origin);
+        break;
+      case "duplicate":
+        tracks.duplicate(asked, origin);
+        break;
+      case "remove":
+        tracks.remove(asked, origin);
+        break;
+      case "fold":
+        tracks.fold(asked, undefined, origin);
+        break;
+      case "unfoldAll":
+        tracks.fold(
+          tracks.get().map((track) => track.id),
+          false,
+          origin
+        );
+        break;
+      case "mute":
+        tracks.mute(asked, undefined, origin);
+        break;
+      case "solo":
+        tracks.solo(asked, undefined, also, origin);
+        break;
+      default:
+        tracks.arm(asked, undefined, also, origin);
+    }
+    // A track deleted gives the keys to the one in its place, a track added or copied takes them.
+    keepFocus(
+      tracks.selected()[0],
+      command === "add" || command === "duplicate"
+    );
+  };
+
+  /** Once the menu has closed and given the focus back, so a name's field keeps it. */
+  const later = (then: () => void) =>
+    requestAnimationFrame(() => requestAnimationFrame(then));
+  /** The track its menu was opened on last, which has the keys once the menu has closed. */
+  let opened: string | undefined;
+  const menu = trackMenu(
+    (command) => later(() => run(command, tracks.selected(), "mouse")),
+    (wanted) => tracks.color(wanted, undefined, { source: "mouse" }),
+    () => keepFocus(tracks.trackOf(opened)?.id ?? tracks.selected()[0])
+  );
+  /** The one of the column under the last track. */
+  const under = pointerMenu("Tracks", () => keepFocus(tracks.selected()[0]));
+  under.content.append(
+    itemOf(INSERT, "", "under-add", () =>
+      later(() =>
+        run(
+          "add",
+          tracks.get().map((track) => track.id),
+          "mouse"
+        )
+      )
+    )
+  );
+  document.body.append(menu.element, under.element);
+
+  const press = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    const id = trackAt(target);
+    if (!target || id === undefined) {
+      return;
+    }
+    // With a pointer, the press on the header has selected its track already.
+    const source = event.detail === 0 ? "keyboard" : "mouse";
+    if (source === "keyboard" && target.closest(LABEL)) {
+      selection.selectTrack(id, event.shiftKey, { reason: "press", source });
+      return;
+    }
+    const action = target.closest(ACTION)?.getAttribute("data-track-action") as
+      | TrackSwitch
+      | undefined;
+    if (action === "fold" && event.altKey) {
+      // Alt folds every track, or unfolds them when this one is folded.
+      tracks.fold(
+        tracks.get().map((track) => track.id),
+        !tracks.trackOf(id)?.folded,
+        { source }
+      );
+    } else if (action) {
+      run(action, meant(target), source, event.metaKey || event.ctrlKey);
+    }
+  };
+
+  const named = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    if (target?.closest(LABEL)) {
+      rename(trackAt(target));
+    }
+  };
+
+  /** The arrows on a track's name: to the name beside, selecting its track, and its fold. */
+  const arrowKey = (event: KeyboardEvent, target: Element) => {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !target.closest(LABEL)
+    ) {
+      return false;
+    }
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    const ids = tracks.get().map((track) => track.id);
+    const beside = (by: -1 | 1) => {
+      const to = ids[ids.indexOf(trackAt(target) ?? "") + by];
+      if (to !== undefined) {
+        selection.selectTrack(to, event.shiftKey, origin);
+        nameOn(to)?.focus();
+      }
+    };
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => beside(1),
+      // Left folds and Right unfolds, whatever they were.
+      ArrowLeft: () => tracks.fold(meant(target), true, origin),
+      ArrowRight: () => tracks.fold(meant(target), false, origin),
+      ArrowUp: () => beside(-1),
+    };
+    const move = keys[event.key];
+    move?.();
+    return move !== undefined;
+  };
+
+  const key = (event: KeyboardEvent) => {
+    const target = event.target as Element | null;
+    if (!target || target.closest(TYPED)) {
+      return;
+    }
+    const header = target.closest(HEADER);
+    if (!(header || target.closest(LANE))) {
+      return;
+    }
+    let taken = arrowKey(event, target);
+    if (!taken) {
+      const command = (Object.keys(trackShortcuts) as Exclude<Command, "add">[])
+        .filter((name) => header || OVER_LANES.includes(name))
+        .find((name) => matchesShortcut(event, trackShortcuts[name]));
+      if (command) {
+        run(command, header ? meant(target) : undefined, "keyboard");
+        taken = true;
+      }
+    }
+    if (taken) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
+  const open = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    if (target?.closest("[data-under-tracks]")) {
+      event.preventDefault();
+      under.openAt(event);
+      return;
+    }
+    if (!target?.closest(HEADER) || target.closest(TYPED)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const id = trackAt(target);
+    opened = id;
+    if (id !== undefined && !tracks.selected().includes(id)) {
+      selection.selectTrack(id, false, { reason: "press", source: "mouse" });
+    }
+    const chosen = tracks
+      .get()
+      .filter((track) => tracks.selected().includes(track.id));
+    const [first] = chosen;
+    const same = chosen.every((track) => track.color === first?.color);
+    menu.open(event, {
+      color: same && first ? (first.color ?? "none") : null,
+      every: (flag) =>
+        chosen.length > 0 && chosen.every((track) => track[flag]),
+      last: chosen.length >= tracks.get().length,
+    });
+  };
+
+  sayKeys(root, trackShortcuts);
+  root.addEventListener("click", press);
+  root.addEventListener("dblclick", named);
+  root.addEventListener("keydown", key, true);
+  root.addEventListener("contextmenu", open);
+  mark();
+  const stops = [
+    selection.subscribe(mark),
+    sequence.subscribe(mark),
+    watchRows(root, () => {
+      marked = undefined;
+      mark();
+    }),
+  ];
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+    root.removeEventListener("click", press);
+    root.removeEventListener("dblclick", named);
+    root.removeEventListener("keydown", key, true);
+    root.removeEventListener("contextmenu", open);
+    menu.element.remove();
+    under.element.remove();
+  };
+}

@@ -59,9 +59,19 @@ export const arrangement: Experiment = {
       settings: working,
       steps: [
         { action: "loop", args: ["3.1", "5.1"], ref: "Transport" },
-        { action: "set", args: [true], ref: "Mute Drums" },
+        { action: "mute", args: ["Drums", true], ref: "Tracks" },
         { action: "seek", args: ["3.1"], ref: "Transport" },
         { action: "play", ref: "Transport" },
+      ],
+    },
+    {
+      description:
+        "A copy of the drums under them, with its clips, soloed alone.",
+      label: "Duplicate a track",
+      settings: working,
+      steps: [
+        { action: "duplicate", args: ["Drums"], ref: "Tracks" },
+        { action: "solo", args: ["Drums 2", true], ref: "Tracks" },
       ],
     },
     {
@@ -101,11 +111,13 @@ export const arrangement: Experiment = {
   id: "arrangement",
   name: "Arrangement",
   notes: [
-    "An arrangement view: a Timeline over a Sequence of clips (one lane a track) and a Transport (the playhead, a click on the ruler, the loop on the ruler), and each track's mute and solo as parameters.",
-    'The agent sees the Arrangement, the Transport and each "Mute Drums", "Solo Bass": it moves, trims, splits and adds clips in bars and track names, loops, plays and mutes, with or without the view.',
+    "An arrangement view: a Timeline over a Sequence of clips (one lane a track), a Transport (the playhead, a click on the ruler, the loop on the ruler) and the Tracks, which hold each track's name, colour, fold, mute, solo and arm.",
+    "The agent sees the Arrangement, the Transport and the Tracks: it moves, trims, splits and adds clips in bars and track names, adds, duplicates, renames, moves, colours and deletes tracks, loops, plays and mutes, with or without the view.",
+    "A track's header: a press selects its track, Shift every track to it and Cmd or Ctrl that one too, and takes the keys (F2 renames, 0 mutes, S solos, C arms, U folds, Mod+D duplicates, Delete deletes, Up and Down go to the track beside, Left and Right fold and unfold); a double-click on its name renames it, and a right-click opens its menu. Solo and arm keep a track alone, Cmd or Ctrl adding one; Alt with a fold folds or unfolds them all, Alt+U unfolds them.",
+    "A clip with no colour of its own wears its track's, and the clips of a track that is not heard are dim. Under the last track the grid goes on: a press there is on that track, and a right-click beside it, in the headers' column, inserts one at the end.",
     "A clip's drag is one gesture: dragged on its title bar, trimmed by its handles, faded by its fade handles, dropped on another track's lane, or copied with Alt held; one commit, one step of undo.",
     "The markers are places to go: a press on one, or Space, Alt or Ctrl with an arrow for the previous and the next, M to put one where the position is; the agent has goTo, next and previous.",
     "Insert silence (Mod+I), and cut, copy, paste, duplicate and delete time (Mod+Shift+X, C, V, D, Delete), through every track: what follows moves with the time, the markers, the meter's changes and the loop too, and the arrangement grows or shrinks. Mod+X, C and V cut, copy and paste clips. One Clipboard, which the agent reads; the agent has Time.",
-    "Undo, Redo and Revert the agent cover the clips, the markers, the meter, the loop, the tracks' heights and the switches; a time command is one step.",
+    "Undo, Redo and Revert the agent cover the clips, the markers, the meter, the loop, the tracks and their heights; a time command, or a track deleted with its clips, is one step.",
   ],
 };

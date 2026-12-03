@@ -21,11 +21,12 @@ export function nameField(
   host: HTMLElement,
   name: string,
   done: (name: string | undefined) => void,
-  label = "Marker name"
+  label = "Marker name",
+  className = MARKER_NAME_CLASS
 ) {
   const input = document.createElement("input");
   input.setAttribute("aria-label", label);
-  input.setAttribute("class", MARKER_NAME_CLASS);
+  input.setAttribute("class", className);
   input.setAttribute("data-slot", "input");
   input.value = name;
   let finished = false;
@@ -52,6 +53,15 @@ export function nameField(
   return input;
 }
 
+/**
+ * The lane a pointer is on. Under the last track the grid goes on
+ * (`data-under-tracks`), and what is pressed there is on the last one.
+ */
+export const laneAt = (root: HTMLElement, target: Element) =>
+  target.closest("[data-under-tracks] [data-timeline-lane]")
+    ? [...root.querySelectorAll<HTMLElement>("[data-track]")].at(-1)
+    : target.closest<HTMLElement>("[data-track]");
+
 /** Says the keys something answers over the arrangement, beside the ones already said, each once. */
 export function sayKeys(
   root: HTMLElement,
@@ -63,4 +73,18 @@ export function sayKeys(
     "aria-keyshortcuts",
     [...new Set([...said, ...keys])].join(" ")
   );
+}
+
+/**
+ * Calls `then` when a view adds, moves or takes away a track's row, before the
+ * screen is painted: what a binding draws in the rows, it draws in the new
+ * ones. Returns how to stop.
+ */
+export function watchRows(root: HTMLElement, then: () => void) {
+  const observer = new MutationObserver(then);
+  const rows = root.querySelector("[data-track]")?.parentElement?.parentElement;
+  if (rows) {
+    observer.observe(rows, { childList: true });
+  }
+  return () => observer.disconnect();
 }

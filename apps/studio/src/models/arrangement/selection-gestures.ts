@@ -1,4 +1,5 @@
 import { ariaKeyshortcuts, bindDrag, matchesShortcut } from "@ui-sdk/core";
+import { isApple } from "@ui-sdk/core/renderer";
 import {
   createEdgeScroll,
   scrollParent,
@@ -13,13 +14,15 @@ import {
   OFFSET_PROPERTY,
   UNIT_PROPERTY,
 } from "@/components/audio-ui/timeline/core/layout";
-import { sayKeys } from "@/models/arrangement/gestures";
+import { laneAt, sayKeys, watchRows } from "@/models/arrangement/gestures";
 import type { Meter } from "@/models/meter";
 import type { Selected, Selection } from "@/models/selection";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
 const HEADER = '[data-slot="timeline-track-header"]';
+/** A track's name in its header, the button that takes its keys. */
+const NAME = "[data-track-label]";
 /** What of a clip answers its own press: its title bar, its edges and its fades' handles. The rest of it is its lane. */
 const OWN = [
   "timeline-clip-header",
@@ -67,12 +70,13 @@ export function gridLineFrom(at: number, direction: -1 | 1, step: number) {
  * The selection over a whole arrangement, whatever draws it: a press on a
  * lane, or on a clip under its title bar, puts the insert marker there, a drag
  * selects time through the tracks it crosses, Shift extends what is selected
- * and Cmd or Ctrl leaves the grid. A press on a track's header selects its
- * lane. Focused, the marker moves by grid line (the left and right arrows), by
- * track (up and down), by clip edge (Page Up and Page Down) and to the ends
- * (Home and End), Shift extending. `root` holds the lanes, each with its
- * track's id in `data-track`; the selection is drawn in them. Returns how to
- * stop.
+ * and Cmd or Ctrl leaves the grid; under the last track, a press is on that
+ * one. A press on a track's header selects its lane, Shift every lane to it and
+ * Cmd or Ctrl that one too, and gives its name the keys. Focused, the marker
+ * moves by grid line (the left and right arrows), by track (up and down), by
+ * clip edge (Page Up and Page Down) and to the ends (Home and End), Shift
+ * extending. `root` holds the lanes, each with its track's id in `data-track`;
+ * the selection is drawn in them. Returns how to stop.
  */
 export function bindSelection(
   root: HTMLElement,
@@ -289,7 +293,7 @@ export function bindSelection(
     if (event.button !== 0 || !target || target.closest(TYPED)) {
       return;
     }
-    const lane = target.closest<HTMLElement>(LANE);
+    const lane = laneAt(root, target);
     if (lane && !target.closest(OWN)) {
       event.preventDefault();
       event.stopPropagation();
@@ -298,14 +302,25 @@ export function bindSelection(
     }
     const header = target.closest(HEADER);
     const track = header?.parentElement?.querySelector(LANE);
-    if (track && !target.closest("button, input, a")) {
-      event.preventDefault();
-      selection.selectTrack(trackOf(track), event.shiftKey, {
-        reason: "press",
-        source: event.pointerType || "mouse",
-      });
-      nodes.get(trackOf(track))?.focus({ preventScroll: true });
+    const button = target.closest("button, input, a");
+    if (!(header && track) || (button && !button.matches(NAME))) {
+      return;
     }
+    event.preventDefault();
+    if (event.ctrlKey && isApple()) {
+      // A right-click, on a Mac: the header's menu.
+      return;
+    }
+    const origin = { reason: "press", source: event.pointerType || "mouse" };
+    if (event.metaKey || event.ctrlKey) {
+      selection.toggleTrack(trackOf(track), origin);
+    } else {
+      selection.selectTrack(trackOf(track), event.shiftKey, origin);
+    }
+    // Its name takes the track's keys; a header with none leaves them to the insert marker.
+    (
+      header.querySelector<HTMLElement>(NAME) ?? nodes.get(trackOf(track))
+    )?.focus({ preventScroll: true });
   };
 
   // The keys
@@ -373,6 +388,8 @@ export function bindSelection(
       }
     }),
     meter.subscribe(show),
+    // A track's row is new: the marker is drawn in it, and the keys follow it there.
+    watchRows(root, show),
   ];
   show();
   return {

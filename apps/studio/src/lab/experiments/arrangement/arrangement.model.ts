@@ -35,6 +35,10 @@ export const headerWidth = (width: number) =>
 /** The same width as CSS, in an arrangement that is a container. */
 export const HEADER_CLASS = "w-[clamp(128px,30cqw,220px)]";
 
+/** The track headers' column where there is no track: under the last one, and beside the time. */
+export const COLUMN_CLASS =
+  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background";
+
 /** The sections of the song, named on the markers row: where each begins, in beats. */
 export const MARKERS = [
   { at: 0, name: "Intro" },

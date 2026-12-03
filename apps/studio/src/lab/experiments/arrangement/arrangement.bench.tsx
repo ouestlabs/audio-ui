@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useEffect,
@@ -28,11 +29,12 @@ import {
   TimelineTrackScrollbar,
   TimelineViewport,
 } from "@/components/audio-ui/timeline/react";
-import { Toggle } from "@/components/ui/toggle";
+import { toggleVariants } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
   ARRANGEMENT,
   CLIPS,
+  COLUMN_CLASS,
   HEADER_CLASS,
   headerWidth,
   MARKERS,
@@ -55,6 +57,19 @@ import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
+import {
+  bindTracks,
+  clipColorOn,
+  FOLD_CLASS,
+  FOLD_GLYPH,
+  FOLDED_TRACK_HEIGHT,
+  headerSwitches,
+  TRACK_CLASS,
+  TRACK_HEADER_CLASS,
+  TRACK_NAME_CLASS,
+  trackLook,
+  UNDER_TRACKS_CLASS,
+} from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createClipboard } from "@/models/clipboard";
@@ -64,11 +79,9 @@ import { createModelHistory } from "@/models/history";
 import { createLayout, type Layout } from "@/models/layout";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createMeter, type Meter } from "@/models/meter";
-import { createParameter, type Parameter } from "@/models/parameter";
 import {
   useSequence,
   useTimeAxis,
-  useToggle,
   useTransport,
   useView,
 } from "@/models/react";
@@ -80,6 +93,11 @@ import {
 } from "@/models/sequence";
 import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
 import {
+  createTracks,
+  type Track as TrackState,
+  type Tracks,
+} from "@/models/tracks";
+import {
   createTransport,
   type LoopModel,
   loopOf,
@@ -88,12 +106,6 @@ import {
 import { createView, type View } from "@/models/view";
 
 type Track = ReturnType<typeof tracksOf>[number];
-
-/** A track's switches: its mute and its solo, each a parameter the agent sees. */
-interface Switches {
-  mute: Parameter;
-  solo: Parameter;
-}
 
 /** How short and how tall a track goes, and by what it steps: a track is a lane of 64px unless it is told. */
 const DEFAULT_TRACK_HEIGHT = 64;
@@ -205,14 +217,33 @@ function MarkerMark({
   );
 }
 
-/** One track: its header with its name, mute and solo, and its lane of clips. */
+/** A glyph of the headers: a stroke on a 24 grid. */
+function Glyph({ path }: { path: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.75}
+      viewBox="0 0 24 24"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+/** One track: its header with its fold, its name, mute, solo and arm, and its lane of clips. */
 function TrackRow({
   grid,
   height,
   onResize,
   onResized,
+  own,
   selection,
-  switches,
+  silent,
   track,
 }: {
   grid: number;
@@ -225,49 +256,79 @@ function TrackRow({
     during: boolean
   ) => void;
   onResized: () => void;
+  /** What the tracks hold of it: its name, its colour and its switches, which `bindTracks` presses. */
+  own: TrackState;
   selection: readonly string[];
-  switches: Switches;
+  /** Not heard: muted, or another is soloed. */
+  silent: boolean;
   track: Track;
 }) {
-  const mute = useToggle(switches.mute);
-  const solo = useToggle(switches.solo);
   const onHeightChange = useCallback(
     (next: number | undefined, details?: { source?: string }) =>
       onResize(track.id, next, details?.source ?? "mouse", true),
     [onResize, track.id]
   );
+  const folded = own.folded === true;
+  const tall = folded ? FOLDED_TRACK_HEIGHT : height;
   return (
     <TimelineTrack
-      aria-label={track.label}
+      aria-label={own.name}
       // A height set by hand holds; the rest of the tracks share the room there is.
-      className={
-        height === undefined
-          ? "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b"
-          : "relative min-w-full w-max border-foreground/20 border-b"
-      }
-      height={height}
+      className={cn(
+        TRACK_CLASS,
+        "relative min-w-full w-max border-foreground/20 border-b",
+        tall === undefined && "shrink-0 grow basis-16"
+      )}
+      data-folded={folded ? "" : undefined}
+      data-silent={silent ? "" : undefined}
+      height={tall}
       maxHeight={MAX_TRACK_HEIGHT}
       minHeight={MIN_TRACK_HEIGHT}
       onHeightChange={onHeightChange}
       onHeightCommitted={onResized}
+      role="group"
       step={TRACK_HEIGHT_STEP}
       track={track.id}
     >
       <TimelineTrackHeader
-        className={cn(
-          HEADER_CLASS,
-          "flex items-center gap-1 border-foreground/20 px-2"
-        )}
+        className={cn(HEADER_CLASS, TRACK_HEADER_CLASS)}
+        style={trackLook(own) as CSSProperties}
       >
-        <span className="flex-1 truncate font-medium text-sm">
-          {track.label}
-        </span>
-        <Toggle {...mute} className="size-6 px-0" size="sm" variant="outline">
-          M
-        </Toggle>
-        <Toggle {...solo} className="size-6 px-0" size="sm" variant="outline">
-          S
-        </Toggle>
+        <button
+          aria-expanded={!folded}
+          aria-label={`Fold ${own.name}`}
+          className={cn(
+            toggleVariants({ size: "sm", variant: "ghost" }),
+            FOLD_CLASS,
+            "size-6 min-w-6 px-0"
+          )}
+          data-slot="toggle"
+          data-track-action="fold"
+          type="button"
+        >
+          <Glyph path={FOLD_GLYPH} />
+        </button>
+        <button className={TRACK_NAME_CLASS} data-track-label="" type="button">
+          {own.name}
+        </button>
+        {headerSwitches(own).map((each) => (
+          <button
+            aria-label={each.label}
+            aria-pressed={each.pressed}
+            className={cn(
+              toggleVariants({ size: "sm", variant: "outline" }),
+              "size-6 min-w-6 px-0",
+              each.tone
+            )}
+            data-pressed={each.pressed ? "" : undefined}
+            data-slot="toggle"
+            data-track-action={each.action}
+            key={each.action}
+            type="button"
+          >
+            {"glyph" in each ? <Glyph path={each.glyph} /> : each.text}
+          </button>
+        ))}
       </TimelineTrackHeader>
       <TimelineLane
         className="h-auto flex-1 border-b-0"
@@ -276,11 +337,14 @@ function TrackRow({
       >
         <TimelinePlayhead />
         {track.clips.map((clip) => {
-          const { title, ...look } = clipLook(clip);
+          const { title, ...look } = clipLook({
+            ...clip,
+            color: clipColorOn(clip, own),
+          });
           return (
             <TimelineClip
               {...look}
-              aria-label={`${track.label}, ${title}`}
+              aria-label={`${own.name}, ${title}`}
               className={CLIP_LOOK_CLASS}
               clip={clip.id}
               key={clip.id}
@@ -307,7 +371,9 @@ function TrackRow({
           );
         })}
       </TimelineLane>
-      <TimelineTrackResizeHandle aria-label={`${track.label} height`} />
+      {folded ? null : (
+        <TimelineTrackResizeHandle aria-label={`${own.name} height`} />
+      )}
     </TimelineTrack>
   );
 }
@@ -321,7 +387,7 @@ function Views({
   layout,
   edges,
   markers,
-  switches,
+  tracks: own,
   transport,
   axis,
   selected,
@@ -338,13 +404,19 @@ function Views({
   edges: LoopModel;
   markers: Markers;
   sequence: Sequence;
-  switches: Record<string, Switches>;
   meter: Meter;
   /** The time commands, through every track. */
   time: TimeCommands;
+  /** The tracks: their names, colours and switches. */
+  tracks: Tracks;
   transport: Transport;
 }) {
   const { selection, timeline, tracks } = useSequence(sequence);
+  const states = useSyncExternalStore(
+    (listener) => own.subscribe(() => listener()),
+    own.get,
+    own.get
+  );
   const shown = useView(view);
   const changes = useSyncExternalStore(
     (listener) => meter.subscribe(() => listener()),
@@ -400,6 +472,7 @@ function Views({
       bindViewKeys(root, view),
       bindGrid(root, division, axis),
       bindClips(root, { clips, selection: selected, sequence, time }),
+      bindTracks(root, { selection: selected, sequence, tracks: own }),
       bindSelection(
         root,
         { meter, selection: selected },
@@ -420,6 +493,7 @@ function Views({
     division,
     markers,
     meter,
+    own,
     selected,
     sequence,
     time,
@@ -507,27 +581,32 @@ function Views({
               </TimelineRuler>
             </HeadRow>
             {tracks.map((track) => {
-              const own = switches[track.id];
-              return own ? (
+              const state = states.find((each) => each.id === track.id);
+              return state ? (
                 <TrackRow
                   grid={zoom.state.lines}
                   height={heights[track.id]}
                   key={track.id}
                   onResize={onResize}
                   onResized={onResized}
+                  own={state}
                   selection={selection}
-                  switches={own}
+                  silent={!own.heard(track.id)}
                   track={track}
                 />
               ) : null;
             })}
+            <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
+              <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
+              <TimelineLane
+                className="h-auto flex-1 border-b-0"
+                gridStep={zoom.state.lines}
+              >
+                <TimelinePlayhead />
+              </TimelineLane>
+            </div>
             <div className="sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
-              <div
-                className={cn(
-                  HEADER_CLASS,
-                  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
-                )}
-              />
+              <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
               <TimelineLane className="h-5 flex-1 border-b-0">
                 <TimelineTicks scale="time" />
                 <TimelinePlayhead />
@@ -602,29 +681,6 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [axis, meter]
   );
   const division = useMemo(() => createGrid(axis), [axis]);
-  const switches = useMemo(
-    () =>
-      Object.fromEntries(
-        (ARRANGEMENT.lanes ?? []).map((lane) => [
-          lane.id,
-          {
-            mute: createParameter({
-              default: false,
-              id: `${lane.id}-mute`,
-              kind: "toggle",
-              label: `Mute ${lane.label}`,
-            }),
-            solo: createParameter({
-              default: false,
-              id: `${lane.id}-solo`,
-              kind: "toggle",
-              label: `Solo ${lane.label}`,
-            }),
-          },
-        ])
-      ) as Record<string, Switches>,
-    []
-  );
   const markers = useMemo(
     () =>
       createMarkers({
@@ -644,23 +700,28 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         maxHeight: MAX_TRACK_HEIGHT,
         minHeight: MIN_TRACK_HEIGHT,
         step: TRACK_HEIGHT_STEP,
-        tracks: (ARRANGEMENT.lanes ?? []).map((lane) => lane.id),
+        tracks: () => sequence.lanes().map((lane) => lane.id),
       }),
-    [confirm]
+    [confirm, sequence]
   );
-  const history = useMemo(() => {
+  // The tracks and the history are made together: a duplicate or a delete is one step of it.
+  const { history, tracks } = useMemo(() => {
     const made = createModelHistory();
+    const own = createTracks({
+      batch: made.batch,
+      confirm,
+      selection: selected,
+      sequence,
+    });
+    // The tracks before the clips: an undo puts a track back before its clips.
+    made.track(own);
     made.track(sequence);
     made.track(markers);
     made.track(meter);
     made.track(edges);
     made.track(layout);
-    for (const own of Object.values(switches)) {
-      made.track(own.mute);
-      made.track(own.solo);
-    }
-    return made;
-  }, [edges, layout, markers, meter, sequence, switches]);
+    return { history: made, tracks: own };
+  }, [confirm, edges, layout, markers, meter, selected, sequence]);
   // Each a step of the history: several models' commits are one.
   const time = useMemo(
     () =>
@@ -691,8 +752,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         meter,
         selected,
         sequence,
-        switches,
         time,
+        tracks,
         transport,
         view,
       });
@@ -707,8 +768,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       meter,
       selected,
       sequence,
-      switches,
       time,
+      tracks,
       transport,
       view,
     ]
@@ -728,8 +789,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         meter,
         selected,
         sequence,
-        switches,
         time,
+        tracks,
         transport,
         view,
       });
@@ -744,8 +805,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       meter,
       selected,
       sequence,
-      switches,
       time,
+      tracks,
       transport,
       view,
     ]
@@ -765,10 +826,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(time),
       agent.register(division),
       agent.register(view),
-      ...Object.values(switches).flatMap((own) => [
-        agent.register(own.mute),
-        agent.register(own.solo),
-      ]),
+      agent.register(tracks),
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
       }),
@@ -789,8 +847,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     onChange,
     selected,
     sequence,
-    switches,
     time,
+    tracks,
     transport,
     view,
   ]);
@@ -831,8 +889,8 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 meter={meter}
                 selected={selected}
                 sequence={sequence}
-                switches={switches}
                 time={time}
+                tracks={tracks}
                 transport={transport}
                 view={view}
               />

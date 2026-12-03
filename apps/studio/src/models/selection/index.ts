@@ -81,6 +81,8 @@ export interface Selection {
   /** What is selected, `[from, to]` in beats: the time selection, else from the first clip selected to the last. */
   span: () => readonly [number, number] | null;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Adds a track's whole lane to the tracks selected, or takes it out of them; the last one stays. */
+  toggleTrack: (track: unknown, origin?: ChangeOrigin) => ModelCallResult;
 }
 
 const refuse = (error: string) => ({ error, ok: false as const });
@@ -303,6 +305,27 @@ export function createSelection(options: {
         );
   };
 
+  const toggleTrack: Selection["toggleTrack"] = (asked, origin = {}) => {
+    const track = trackOf(asked);
+    if (track === undefined) {
+      return noTrack(asked);
+    }
+    const others = value.tracks.filter((each) => each !== track);
+    const out = others.length > 0 && others.length < value.tracks.length;
+    const wanted = out ? others : [...others, track];
+    const tracks = lanes()
+      .map((lane) => lane.id)
+      .filter((each) => wanted.includes(each));
+    const on = (out ? tracks.at(-1) : track) as string;
+    return stretch(
+      { at: 0, track: on },
+      { at: length(), track: on },
+      origin,
+      "toggleTrack",
+      tracks
+    );
+  };
+
   const selectClips: Selection["selectClips"] = (asked, origin = {}) => {
     const items = sequence.get();
     const ids: string[] = [];
@@ -499,5 +522,6 @@ export function createSelection(options: {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    toggleTrack,
   };
 }

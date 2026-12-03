@@ -5,6 +5,7 @@ import { timelineParts } from "@/components/audio-ui/timeline/react";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
+  COLUMN_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
@@ -16,8 +17,22 @@ import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
+import { glyphOf } from "@/models/arrangement/menu-parts";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
+import {
+  bindTracks,
+  clipColorOn,
+  FOLD_CLASS,
+  FOLD_GLYPH,
+  FOLDED_TRACK_HEIGHT,
+  headerSwitches,
+  TRACK_CLASS,
+  TRACK_HEADER_CLASS,
+  TRACK_NAME_CLASS,
+  trackLook,
+  UNDER_TRACKS_CLASS,
+} from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
@@ -25,10 +40,10 @@ import type { GridModel } from "@/models/grid";
 import type { Layout } from "@/models/layout";
 import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
-import type { Parameter } from "@/models/parameter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import type { TimeCommands } from "@/models/time-commands";
+import type { Track, Tracks } from "@/models/tracks";
 import {
   type LoopModel,
   positionSourceOf,
@@ -60,21 +75,21 @@ const wear = {
   scrollbar: cn(timelineParts["timeline-scrollbar"], "min-w-0 flex-1"),
   scrollThumb: timelineParts["timeline-scroll-thumb"],
   ticks: timelineParts["timeline-ticks"],
-  track:
-    "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b",
-  trackSized: "relative min-w-full w-max border-foreground/20 border-b",
-  trackHeader: cn(
-    timelineParts["timeline-track-header"],
-    "flex items-center gap-1 border-foreground/20 px-2"
+  track: cn(
+    TRACK_CLASS,
+    "relative min-w-full w-max border-foreground/20 border-b shrink-0 grow basis-16"
   ),
+  trackSized: cn(
+    TRACK_CLASS,
+    "relative min-w-full w-max border-foreground/20 border-b"
+  ),
+  trackHeader: cn(timelineParts["timeline-track-header"], TRACK_HEADER_CLASS),
   trackScrollbar: timelineParts["timeline-track-scrollbar"],
   viewport: cn(
     timelineParts["timeline-viewport"],
     "scrollbar-none flex flex-1 flex-col [&::-webkit-scrollbar]:hidden"
   ),
 };
-
-type Switches = { mute: Parameter; solo: Parameter };
 
 const LIMITS = { height: 64, maxHeight: 240, minHeight: 48, step: 8 };
 
@@ -99,6 +114,12 @@ const part = (
   attributes: Record<string, string | undefined> = {},
   children: (Element | string)[] = []
 ) => tag(`audio-ui-timeline-${name}`, attributes, children);
+
+/** Sets a colour an element is drawn in, or takes it off, beside the styles its part writes. */
+const paint = (node: HTMLElement, property: string, hue: string | undefined) =>
+  hue
+    ? node.style.setProperty(property, hue)
+    : node.style.removeProperty(property);
 
 type Detail<Extra = object> = CustomEvent<
   { reason: string; source?: string; value: number } & Extra
@@ -125,8 +146,8 @@ export function mountArrangementElements(
     grid: GridModel;
     selected: Selection;
     sequence: Sequence;
-    switches: Record<string, Switches>;
     time: TimeCommands;
+    tracks: Tracks;
     transport: Transport;
     view: View;
   }
@@ -141,8 +162,8 @@ export function mountArrangementElements(
     grid,
     selected,
     sequence,
-    switches,
     time,
+    tracks: own,
     transport,
     view,
   } = models;
@@ -242,78 +263,77 @@ export function mountArrangementElements(
   );
   viewport.append(headRow(gridName, [markerLane, meterRow, ruler]));
 
-  // The track rows
-  const rows = new Map<
-    string,
-    {
-      lane: HTMLElement;
-      mute: HTMLElement;
-      solo: HTMLElement;
-      track: HTMLElement & Record<string, unknown>;
-      clips: string;
-    }
-  >();
-  const toggle = (parameter: Parameter) => {
-    const button = tag(
+  // The track rows: one made when its track comes, kept while it stays, put in the tracks' order by `showTracks`
+  type Row = {
+    clips: string;
+    fold: HTMLElement;
+    header: HTMLElement;
+    label: HTMLElement;
+    lane: HTMLElement;
+    resize: HTMLElement;
+    switches: HTMLElement[];
+    track: HTMLElement & Record<string, unknown>;
+  };
+  const rows = new Map<string, Row>();
+  /** A track's row, its header written as the React one: its fold, its name, and mute, solo and arm, which `bindTracks` presses. */
+  const makeRow = (id: string): Row => {
+    const fold = tag(
       "button",
       {
-        "aria-label": parameter.label,
         class: cn(
-          toggleVariants({ size: "sm", variant: "outline" }),
-          "size-6 px-0"
+          toggleVariants({ size: "sm", variant: "ghost" }),
+          FOLD_CLASS,
+          "size-6 min-w-6 px-0"
         ),
-        "data-agent-hidden": "",
         "data-slot": "toggle",
+        "data-track-action": "fold",
         type: "button",
       },
-      [parameter.label.startsWith("Mute") ? "M" : "S"]
+      [glyphOf(FOLD_GLYPH)]
     );
-    button.addEventListener("click", (event) => {
-      parameter.set(parameter.get() !== true, {
-        reason: "press",
-        source: event.detail === 0 ? "keyboard" : "mouse",
-      });
+    const label = tag("button", {
+      class: TRACK_NAME_CLASS,
+      "data-track-label": "",
+      type: "button",
     });
-    return button;
-  };
-  for (const lane of ARRANGEMENT.lanes ?? []) {
-    const own = switches[lane.id];
-    if (!own) {
-      continue;
-    }
-    const mute = toggle(own.mute);
-    const solo = toggle(own.solo);
-    const clipLane = part("lane", {
-      class: wear.lane,
-      "data-track": lane.id,
+    const switches = headerSwitches({ id, name: "" }).map((each) =>
+      tag(
+        "button",
+        {
+          class: cn(
+            toggleVariants({ size: "sm", variant: "outline" }),
+            "size-6 min-w-6 px-0",
+            each.tone
+          ),
+          "data-slot": "toggle",
+          "data-track-action": each.action,
+          type: "button",
+        },
+        ["glyph" in each ? glyphOf(each.glyph) : each.text]
+      )
+    );
+    const header = part(
+      "track-header",
+      { class: cn(wear.trackHeader, HEADER_CLASS) },
+      [fold, label, ...switches]
+    );
+    const lane = part("lane", { class: wear.lane, "data-track": id });
+    const resize = part("track-resize-handle", {
+      class: wear.resize,
+      track: id,
     });
     const track = part(
       "track",
-      { "aria-label": lane.label, class: wear.track, track: lane.id },
-      [
-        part("track-header", { class: cn(wear.trackHeader, HEADER_CLASS) }, [
-          tag("span", { class: "flex-1 truncate font-medium text-sm" }, [
-            lane.label,
-          ]),
-          mute,
-          solo,
-        ]),
-        clipLane,
-        part("track-resize-handle", {
-          "aria-label": `${lane.label} height`,
-          class: wear.resize,
-          track: lane.id,
-        }),
-      ]
+      { class: wear.track, role: "group", track: id },
+      [header, lane, resize]
     ) as HTMLElement & Record<string, unknown>;
     Object.assign(track, {
       maxHeight: LIMITS.maxHeight,
       minHeight: LIMITS.minHeight,
       step: LIMITS.step,
     });
-    rows.set(lane.id, { clips: "", lane: clipLane, mute, solo, track });
-    viewport.append(track);
-  }
+    return { clips: "", fold, header, label, lane, resize, switches, track };
+  };
 
   // The scrollbar, under the rows
   const scrollRow = tag("div", { class: "flex shrink-0 items-stretch" }, [
@@ -326,6 +346,15 @@ export function mountArrangementElements(
     ]),
   ]);
 
+  // Under the last track, the headers' column and the grid go on down to the time
+  const underLane = part("lane", { class: wear.lane }, [
+    part("playhead", { class: wear.playhead }),
+  ]);
+  const underRow = tag(
+    "div",
+    { class: UNDER_TRACKS_CLASS, "data-under-tracks": "" },
+    [tag("div", { class: cn(HEADER_CLASS, COLUMN_CLASS) }), underLane]
+  );
   // The time, under the tracks, at the transport's tempo
   const timeRow = tag(
     "div",
@@ -334,19 +363,14 @@ export function mountArrangementElements(
         "sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background",
     },
     [
-      tag("div", {
-        class: cn(
-          HEADER_CLASS,
-          "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
-        ),
-      }),
+      tag("div", { class: cn(HEADER_CLASS, COLUMN_CLASS) }),
       part("lane", { class: "h-5 flex-1 border-b-0" }, [
         part("time-ticks", { class: wear.ticks }),
         part("playhead", { class: wear.playhead }),
       ]),
     ]
   );
-  viewport.append(timeRow);
+  viewport.append(underRow, timeRow);
   timeline.append(
     tag("div", { class: "flex min-h-0 flex-1" }, [
       viewport,
@@ -505,7 +529,12 @@ export function mountArrangementElements(
   };
 
   type Clip = ReturnType<typeof tracksOf>[number]["clips"][number];
-  const showClip = (lane: Element, clip: Clip, chosen: boolean) => {
+  const showClip = (
+    lane: Element,
+    clip: Clip,
+    chosen: boolean,
+    state: Track
+  ) => {
     const node = lane.querySelector<
       HTMLElement & { selected: boolean; value: Clip["value"] }
     >(`audio-ui-timeline-clip[clip="${clip.id}"]`);
@@ -515,91 +544,148 @@ export function mountArrangementElements(
     node.value = clip.value;
     node.selected = chosen;
     node.toggleAttribute("data-muted", clip.muted);
-    const hue = clipLook(clip).style["--primary"];
-    if (hue) {
-      node.style.setProperty("--primary", hue);
-    } else {
-      node.style.removeProperty("--primary");
+    paint(
+      node,
+      "--primary",
+      clipLook({ ...clip, color: clipColorOn(clip, state) }).style["--primary"]
+    );
+  };
+
+  /** A track's row, made when its track comes, put after the head's row at its place: moved only when the order changed, as a row taken out and put back loses the focus. */
+  const rowAt = (id: string, index: number) => {
+    let row = rows.get(id);
+    if (!row) {
+      row = makeRow(id);
+      rows.set(id, row);
+    }
+    const at = viewport.children[index + 1] ?? underRow;
+    if (at !== row.track) {
+      viewport.insertBefore(row.track, at);
+    }
+    return row;
+  };
+
+  /** A line every step of the grid, from the lane's own unit so it follows the zoom. */
+  const showGrid = (lane: HTMLElement) => {
+    lane.style.backgroundImage =
+      "repeating-linear-gradient(to right, var(--timeline-grid-color) 0 1px, transparent 1px 100%)";
+    lane.style.backgroundSize = `calc(var(--timeline-unit) * ${axis.state().lines}) 100%`;
+  };
+
+  /** Writes a track's row from what the tracks hold: its height, its name, its colour, its fold and its switches. */
+  const showRow = (row: Row, state: Track) => {
+    const folded = state.folded === true;
+    const sized = folded ? FOLDED_TRACK_HEIGHT : layout.get()[state.id];
+    row.track.height = sized;
+    row.track.setAttribute(
+      "class",
+      sized === undefined ? wear.track : wear.trackSized
+    );
+    row.track.setAttribute("aria-label", state.name);
+    row.track.toggleAttribute("data-folded", folded);
+    row.track.toggleAttribute("data-silent", !own.heard(state.id));
+    paint(row.header, "--track-color", trackLook(state)["--track-color"]);
+    if (row.label.textContent !== state.name) {
+      row.label.textContent = state.name;
+    }
+    row.fold.setAttribute("aria-expanded", String(!folded));
+    row.fold.setAttribute("aria-label", `Fold ${state.name}`);
+    headerSwitches(state).forEach((each, index) => {
+      const button = row.switches[index];
+      button?.setAttribute("aria-label", each.label);
+      button?.setAttribute("aria-pressed", String(each.pressed));
+      button?.toggleAttribute("data-pressed", each.pressed);
+    });
+    row.resize.setAttribute("aria-label", `${state.name} height`);
+    // A folded track has no edge to drag.
+    if (folded) {
+      row.resize.remove();
+    } else if (!row.resize.isConnected) {
+      row.track.append(row.resize);
+    }
+  };
+
+  /** A lane's clips, made anew only when what they hold changed: their names, or their track's. */
+  const showClips = (
+    row: Row,
+    track: ReturnType<typeof tracksOf>[number],
+    state: Track
+  ) => {
+    const built = [
+      state.name,
+      ...track.clips.map((clip) => `${clip.id} ${clipLook(clip).title}`),
+    ].join("|");
+    if (row.clips !== built) {
+      row.clips = built;
+      row.lane.replaceChildren(
+        part("playhead", { class: wear.playhead }),
+        ...track.clips.map((clip) => {
+          const node = part(
+            "clip",
+            {
+              "aria-label": `${state.name}, ${clipLook(clip).title}`,
+              class: `${wear.clip} ${CLIP_LOOK_CLASS}`,
+              clip: clip.id,
+            },
+            [
+              part("clip-header", { class: wear.clipHeader, clip: clip.id }, [
+                tag("span", { class: "min-w-0 truncate" }, [
+                  clipLook(clip).title,
+                ]),
+              ]),
+              part("clip-fade-in", { class: wear.clipFade, clip: clip.id }),
+              part("clip-fade-out", { class: wear.clipFade, clip: clip.id }),
+              part("clip-trim-start", {
+                "aria-label": `${clip.name} start`,
+                class: wear.clipHandle,
+                clip: clip.id,
+              }),
+              part("clip-trim-end", {
+                "aria-label": `${clip.name} end`,
+                class: wear.clipHandle,
+                clip: clip.id,
+              }),
+              part("clip-fade-in-handle", {
+                "aria-label": `${clip.name} fade in`,
+                class: wear.clipFadeHandle,
+                clip: clip.id,
+              }),
+              part("clip-fade-out-handle", {
+                "aria-label": `${clip.name} fade out`,
+                class: wear.clipFadeHandle,
+                clip: clip.id,
+              }),
+            ]
+          );
+          return node;
+        })
+      );
     }
   };
 
   const showTracks = () => {
     const selection = sequence.selection();
-    for (const track of tracksOf(sequence)) {
-      const row = rows.get(track.id);
-      if (!row) {
-        continue;
+    const shown = tracksOf(sequence).flatMap((track) => {
+      const state = own.trackOf(track.id);
+      return state ? [{ state, track }] : [];
+    });
+    const ids = new Set(shown.map(({ track }) => track.id));
+    for (const [id, row] of rows) {
+      if (!ids.has(id)) {
+        row.track.remove();
+        rows.delete(id);
       }
-      const sized = layout.get()[track.id];
-      row.track.height = sized;
-      row.track.setAttribute(
-        "class",
-        sized === undefined ? wear.track : wear.trackSized
-      );
-      const built = track.clips
-        .map((clip) => `${clip.id} ${clipLook(clip).title}`)
-        .join("|");
-      if (row.clips !== built) {
-        row.clips = built;
-        row.lane.replaceChildren(
-          part("playhead", { class: wear.playhead }),
-          ...track.clips.map((clip) => {
-            const node = part(
-              "clip",
-              {
-                "aria-label": `${track.label}, ${clipLook(clip).title}`,
-                class: `${wear.clip} ${CLIP_LOOK_CLASS}`,
-                clip: clip.id,
-              },
-              [
-                part("clip-header", { class: wear.clipHeader, clip: clip.id }, [
-                  tag("span", { class: "min-w-0 truncate" }, [
-                    clipLook(clip).title,
-                  ]),
-                ]),
-                part("clip-fade-in", { class: wear.clipFade, clip: clip.id }),
-                part("clip-fade-out", { class: wear.clipFade, clip: clip.id }),
-                part("clip-trim-start", {
-                  "aria-label": `${clip.name} start`,
-                  class: wear.clipHandle,
-                  clip: clip.id,
-                }),
-                part("clip-trim-end", {
-                  "aria-label": `${clip.name} end`,
-                  class: wear.clipHandle,
-                  clip: clip.id,
-                }),
-                part("clip-fade-in-handle", {
-                  "aria-label": `${clip.name} fade in`,
-                  class: wear.clipFadeHandle,
-                  clip: clip.id,
-                }),
-                part("clip-fade-out-handle", {
-                  "aria-label": `${clip.name} fade out`,
-                  class: wear.clipFadeHandle,
-                  clip: clip.id,
-                }),
-              ]
-            );
-            return node;
-          })
-        );
-      }
-      for (const clip of track.clips) {
-        showClip(row.lane, clip, selection.includes(clip.id));
-      }
-      row.lane.style.backgroundImage =
-        "repeating-linear-gradient(to right, var(--timeline-grid-color) 0 1px, transparent 1px 100%)";
-      row.lane.style.backgroundSize = `calc(var(--timeline-unit) * ${axis.state().lines}) 100%`;
-      row.mute.setAttribute(
-        "aria-pressed",
-        String(switches[track.id]?.mute.get() === true)
-      );
-      row.solo.setAttribute(
-        "aria-pressed",
-        String(switches[track.id]?.solo.get() === true)
-      );
     }
+    shown.forEach(({ state, track }, index) => {
+      const row = rowAt(track.id, index);
+      showRow(row, state);
+      showClips(row, track, state);
+      for (const clip of track.clips) {
+        showClip(row.lane, clip, selection.includes(clip.id), state);
+      }
+      showGrid(row.lane);
+    });
+    showGrid(underLane);
   };
 
   const show = () => {
@@ -631,6 +717,7 @@ export function mountArrangementElements(
     bindViewKeys(frame, view),
     bindGrid(frame, grid, axis),
     bindClips(frame, { clips, selection: selected, sequence, time }),
+    bindTracks(frame, { selection: selected, sequence, tracks: own }),
     bands.stop,
     bindMeterLane(
       meterLane,
@@ -644,10 +731,7 @@ export function mountArrangementElements(
     transport.subscribe(show),
     view.subscribe(show),
     axis.subscribe(show),
-    ...Object.values(switches).flatMap((own) => [
-      own.mute.subscribe(show),
-      own.solo.subscribe(show),
-    ]),
+    own.subscribe(show),
   ];
 
   const listen = (name: string, handler: (event: Event) => void) => {

@@ -45,10 +45,12 @@ export function createLayout(options: {
   maxHeight: number;
   minHeight: number;
   step: number;
-  /** The tracks that can be resized. */
-  tracks: readonly string[];
+  /** The tracks that can be resized: a list, or what gives the tracks there are now. */
+  tracks: readonly string[] | (() => readonly string[]);
 }): Layout {
   const { defaultHeight, maxHeight, minHeight, step } = options;
+  const tracksNow = () =>
+    typeof options.tracks === "function" ? options.tracks() : options.tracks;
   const listeners = new Set<(change: ModelChange) => void>();
   let heights: Heights = {};
   let gesture:
@@ -82,9 +84,9 @@ export function createLayout(options: {
   };
 
   const resize: Layout["resize"] = (track, height, origin = {}) => {
-    if (typeof track !== "string" || !options.tracks.includes(track)) {
+    if (typeof track !== "string" || !tracksNow().includes(track)) {
       return {
-        error: `No track is ${JSON.stringify(track)}. There are ${options.tracks.join(", ")}.`,
+        error: `No track is ${JSON.stringify(track)}. There are ${tracksNow().join(", ")}.`,
         ok: false,
       };
     }
@@ -118,7 +120,7 @@ export function createLayout(options: {
       Object.fromEntries(
         Object.entries(value).filter(
           ([track, height]) =>
-            options.tracks.includes(track) && typeof height === "number"
+            tracksNow().includes(track) && typeof height === "number"
         )
       ) as Heights,
       origin,
@@ -165,10 +167,7 @@ export function createLayout(options: {
       component: "layout",
       read: () => ({
         heights: Object.fromEntries(
-          options.tracks.map((track) => [
-            track,
-            heights[track] ?? defaultHeight,
-          ])
+          tracksNow().map((track) => [track, heights[track] ?? defaultHeight])
         ),
         limits: `${minHeight} to ${maxHeight} px, by ${step}`,
       }),

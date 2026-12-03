@@ -156,8 +156,8 @@ describe("the tracks added, duplicated, moved and deleted", () => {
     expect(tracks.add("vox")).toMatchObject({ ok: false });
   });
 
-  it("duplicate a track with copies of its clips, in one step", () => {
-    const { history, sequence, tracks } = song();
+  it("duplicate a track with copies of its clips, in one step, the copy selected", () => {
+    const { history, selection, sequence, tracks } = song();
     expect(tracks.duplicate(["Drums", "Bass"])).toMatchObject({
       ok: true,
       tracks: ["Drums 2", "Bass 2"],
@@ -173,6 +173,7 @@ describe("the tracks added, duplicated, moved and deleted", () => {
     expect(sequence.get().filter((item) => item.lane === copied)).toMatchObject(
       [{ length: 16, name: "Beat", start: 0 }]
     );
+    expect(selection.get().tracks).toEqual([copied]);
     expect(tracks.get()[3]?.color).toBe("blue");
     expect(tracks.duplicate("Drums 2")).toMatchObject({ tracks: ["Drums 3"] });
 

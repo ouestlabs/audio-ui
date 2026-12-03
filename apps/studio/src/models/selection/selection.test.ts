@@ -94,6 +94,23 @@ describe("the selection", () => {
     expect(selection.clear().ok).toBe(false);
   });
 
+  it("adds a track that is not beside the ones selected, and takes one out, the last one staying", () => {
+    const { selection } = song();
+    selection.selectTrack("Drums");
+    selection.toggleTrack("Keys");
+    expect(selection.get()).toMatchObject({
+      range: [0, 32],
+      tracks: ["drums", "keys"],
+    });
+    selection.toggleTrack("Drums");
+    selection.toggleTrack("Keys");
+    expect(selection.get().tracks).toEqual(["keys"]);
+    // Shift goes from the track pressed last.
+    selection.selectTrack("Drums", true);
+    expect(selection.get().tracks).toEqual(["drums", "bass", "keys"]);
+    expect(selection.toggleTrack("Strings")).toMatchObject({ ok: false });
+  });
+
   it("goes from clip edge to clip edge on its tracks, then to the ends", () => {
     const { selection } = song();
     selection.place(0, "bass");

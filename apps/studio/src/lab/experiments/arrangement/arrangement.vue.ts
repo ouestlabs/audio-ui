@@ -4,7 +4,10 @@ import { timelineParts } from "@/components/audio-ui/timeline/react";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { Transport as TransportView } from "@/components/audio-ui/transport/vue";
 import { toggleVariants } from "@/components/ui/toggle";
-import { HEADER_CLASS } from "@/lab/experiments/arrangement/arrangement.model";
+import {
+  COLUMN_CLASS,
+  HEADER_CLASS,
+} from "@/lab/experiments/arrangement/arrangement.model";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
@@ -16,6 +19,19 @@ import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
+import {
+  bindTracks,
+  clipColorOn,
+  FOLD_CLASS,
+  FOLD_GLYPH,
+  FOLDED_TRACK_HEIGHT,
+  headerSwitches,
+  TRACK_CLASS,
+  TRACK_HEADER_CLASS,
+  TRACK_NAME_CLASS,
+  trackLook,
+  UNDER_TRACKS_CLASS,
+} from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
@@ -23,10 +39,10 @@ import type { GridModel } from "@/models/grid";
 import type { Layout } from "@/models/layout";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
-import type { Parameter } from "@/models/parameter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import type { TimeCommands } from "@/models/time-commands";
+import type { Track, Tracks } from "@/models/tracks";
 import type { LoopModel, Transport } from "@/models/transport";
 import type { View } from "@/models/view";
 
@@ -53,21 +69,21 @@ const wear = {
   scrollbar: cn(timelineParts["timeline-scrollbar"], "min-w-0 flex-1"),
   scrollThumb: timelineParts["timeline-scroll-thumb"],
   ticks: timelineParts["timeline-ticks"],
-  track:
-    "relative min-w-full w-max shrink-0 grow basis-16 border-foreground/20 border-b",
-  trackSized: "relative min-w-full w-max border-foreground/20 border-b",
-  trackHeader: cn(
-    timelineParts["timeline-track-header"],
-    "flex items-center gap-1 border-foreground/20 px-2"
+  track: cn(
+    TRACK_CLASS,
+    "relative min-w-full w-max border-foreground/20 border-b shrink-0 grow basis-16"
   ),
+  trackSized: cn(
+    TRACK_CLASS,
+    "relative min-w-full w-max border-foreground/20 border-b"
+  ),
+  trackHeader: cn(timelineParts["timeline-track-header"], TRACK_HEADER_CLASS),
   trackScrollbar: timelineParts["timeline-track-scrollbar"],
   viewport: cn(
     timelineParts["timeline-viewport"],
     "scrollbar-none flex flex-1 flex-col [&::-webkit-scrollbar]:hidden"
   ),
 };
-
-type Switches = { mute: Parameter; solo: Parameter };
 
 /** A line every `step` units, from the lane's own unit so it follows the zoom. */
 const gridLines = (step: number) => ({
@@ -98,8 +114,8 @@ export function mountArrangementVue(
     grid: GridModel;
     selected: Selection;
     sequence: Sequence;
-    switches: Record<string, Switches>;
     time: TimeCommands;
+    tracks: Tracks;
     transport: Transport;
     view: View;
   }
@@ -114,8 +130,8 @@ export function mountArrangementVue(
     grid,
     selected,
     sequence,
-    switches,
     time,
+    tracks: own,
     transport,
     view,
   } = models;
@@ -146,10 +162,7 @@ export function mountArrangementVue(
         transport.subscribe(bump),
         view.subscribe(bump),
         axis.subscribe(bump),
-        ...Object.values(switches).flatMap((own) => [
-          own.mute.subscribe(bump),
-          own.solo.subscribe(bump),
-        ]),
+        own.subscribe(bump),
       ];
       const observer = new ResizeObserver(() => {
         if (frame.value) {
@@ -178,6 +191,7 @@ export function mountArrangementVue(
             bindViewKeys(next, view),
             bindGrid(next, grid, axis),
             bindClips(next, { clips, selection: selected, sequence, time }),
+            bindTracks(next, { selection: selected, sequence, tracks: own }),
             bindSelection(
               next,
               { meter, selection: selected },
@@ -198,28 +212,67 @@ export function mountArrangementVue(
         }
       });
 
-      const toggle = (parameter: Parameter) =>
+      /** A glyph of the headers: a stroke on a 24 grid. */
+      const glyph = (path: string) =>
+        h(
+          "svg",
+          {
+            "aria-hidden": "true",
+            class: "size-4 shrink-0",
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "stroke-width": "1.75",
+            viewBox: "0 0 24 24",
+          },
+          [h("path", { d: path })]
+        );
+
+      /** A track's header: its fold, its name, and mute, solo and arm, which `bindTracks` presses. */
+      const headerOf = (state: Track) => [
         h(
           "button",
           {
-            "aria-label": parameter.label,
-            "aria-pressed": String(parameter.get() === true),
+            "aria-expanded": String(state.folded !== true),
+            "aria-label": `Fold ${state.name}`,
             class: cn(
-              toggleVariants({ size: "sm", variant: "outline" }),
-              "size-6 px-0"
+              toggleVariants({ size: "sm", variant: "ghost" }),
+              FOLD_CLASS,
+              "size-6 min-w-6 px-0"
             ),
-            "data-agent-hidden": "",
             "data-slot": "toggle",
-            "data-pressed": parameter.get() === true ? "" : undefined,
-            onClick: (event: MouseEvent) =>
-              parameter.set(parameter.get() !== true, {
-                reason: "press",
-                source: event.detail === 0 ? "keyboard" : "mouse",
-              }),
+            "data-track-action": "fold",
             type: "button",
           },
-          parameter.label.startsWith("Mute") ? "M" : "S"
-        );
+          [glyph(FOLD_GLYPH)]
+        ),
+        h(
+          "button",
+          { class: TRACK_NAME_CLASS, "data-track-label": "", type: "button" },
+          state.name
+        ),
+        ...headerSwitches(state).map((each) =>
+          h(
+            "button",
+            {
+              "aria-label": each.label,
+              "aria-pressed": String(each.pressed),
+              class: cn(
+                toggleVariants({ size: "sm", variant: "outline" }),
+                "size-6 min-w-6 px-0",
+                each.tone
+              ),
+              "data-pressed": each.pressed ? "" : undefined,
+              "data-slot": "toggle",
+              "data-track-action": each.action,
+              key: each.action,
+              type: "button",
+            },
+            "glyph" in each ? [glyph(each.glyph)] : each.text
+          )
+        ),
+      ];
 
       const headRow = (lanes: ReturnType<typeof h>[]) =>
         h(
@@ -289,16 +342,19 @@ export function mountArrangementVue(
         );
 
       const clipFor = (
-        track: { label: string },
+        track: Track,
         clip: ReturnType<typeof tracksOf>[number]["clips"][number],
         chosen: boolean
       ) => {
-        const { title, ...look } = clipLook(clip);
+        const { title, ...look } = clipLook({
+          ...clip,
+          color: clipColorOn(clip, track),
+        });
         return h(
           Timeline.Clip,
           {
             ...look,
-            "aria-label": `${track.label}, ${title}`,
+            "aria-label": `${track.name}, ${title}`,
             class: [wear.clip, CLIP_LOOK_CLASS],
             clip: clip.id,
             key: clip.id,
@@ -349,6 +405,71 @@ export function mountArrangementVue(
                 clip: clip.id,
                 edge: "out",
               }),
+            ],
+          }
+        );
+      };
+
+      /** A track's row: its header, its lane of clips, and its edge, which a folded track has none of. */
+      const rowFor = (
+        track: ReturnType<typeof tracksOf>[number],
+        lines: number,
+        selection: readonly string[]
+      ) => {
+        const row = own.trackOf(track.id);
+        if (!row) {
+          return null;
+        }
+        const folded = row.folded === true;
+        const tall = folded ? FOLDED_TRACK_HEIGHT : layout.get()[track.id];
+        return h(
+          Timeline.Track,
+          {
+            "aria-label": row.name,
+            class: tall === undefined ? wear.track : wear.trackSized,
+            "data-folded": folded ? "" : undefined,
+            "data-silent": own.heard(track.id) ? undefined : "",
+            height: tall,
+            maxHeight: DEFAULTS.maxHeight,
+            minHeight: DEFAULTS.minHeight,
+            key: track.id,
+            role: "group",
+            step: DEFAULTS.step,
+            track: track.id,
+          },
+          {
+            default: () => [
+              h(
+                Timeline.TrackHeader,
+                {
+                  class: cn(wear.trackHeader, HEADER_CLASS),
+                  style: trackLook(row),
+                },
+                { default: () => headerOf(row) }
+              ),
+              h(
+                Timeline.Lane,
+                {
+                  class: wear.lane,
+                  "data-track": track.id,
+                  style: gridLines(lines),
+                },
+                {
+                  default: () => [
+                    h(Timeline.Playhead, { class: wear.playhead }),
+                    ...track.clips.map((clip) =>
+                      clipFor(row, clip, selection.includes(clip.id))
+                    ),
+                  ],
+                }
+              ),
+              folded
+                ? null
+                : h(Timeline.TrackResizeHandle, {
+                    "aria-label": `${row.name} height`,
+                    class: wear.resize,
+                    track: track.id,
+                  }),
             ],
           }
         );
@@ -572,79 +693,34 @@ export function mountArrangementVue(
                               }
                             ),
                           ]),
-                          ...tracks.map((track) => {
-                            const own = switches[track.id];
-                            if (!own) {
-                              return null;
-                            }
-                            return h(
-                              Timeline.Track,
-                              {
-                                "aria-label": track.label,
-                                class:
-                                  layout.get()[track.id] === undefined
-                                    ? wear.track
-                                    : wear.trackSized,
-                                height: layout.get()[track.id],
-                                maxHeight: DEFAULTS.maxHeight,
-                                minHeight: DEFAULTS.minHeight,
-                                key: track.id,
-                                step: DEFAULTS.step,
-                                track: track.id,
-                              },
-                              {
-                                default: () => [
-                                  h(
-                                    Timeline.TrackHeader,
-                                    {
-                                      class: cn(wear.trackHeader, HEADER_CLASS),
-                                    },
-                                    {
-                                      default: () => [
-                                        h(
-                                          "span",
-                                          {
-                                            class:
-                                              "flex-1 truncate font-medium text-sm",
-                                          },
-                                          track.label
-                                        ),
-                                        toggle(own.mute),
-                                        toggle(own.solo),
-                                      ],
-                                    }
-                                  ),
-                                  h(
-                                    Timeline.Lane,
-                                    {
-                                      class: wear.lane,
-                                      "data-track": track.id,
-                                      style: gridLines(state.lines),
-                                    },
-                                    {
-                                      default: () => [
-                                        h(Timeline.Playhead, {
-                                          class: wear.playhead,
-                                        }),
-                                        ...track.clips.map((clip) =>
-                                          clipFor(
-                                            track,
-                                            clip,
-                                            selection.includes(clip.id)
-                                          )
-                                        ),
-                                      ],
-                                    }
-                                  ),
-                                  h(Timeline.TrackResizeHandle, {
-                                    "aria-label": `${track.label} height`,
-                                    class: wear.resize,
-                                    track: track.id,
-                                  }),
-                                ],
-                              }
-                            );
-                          }),
+                          ...tracks.map((track) =>
+                            rowFor(track, state.lines, selection)
+                          ),
+                          h(
+                            "div",
+                            {
+                              class: UNDER_TRACKS_CLASS,
+                              "data-under-tracks": "",
+                            },
+                            [
+                              h("div", {
+                                class: cn(HEADER_CLASS, COLUMN_CLASS),
+                              }),
+                              h(
+                                Timeline.Lane,
+                                {
+                                  class: wear.lane,
+                                  style: gridLines(state.lines),
+                                },
+                                {
+                                  default: () =>
+                                    h(Timeline.Playhead, {
+                                      class: wear.playhead,
+                                    }),
+                                }
+                              ),
+                            ]
+                          ),
                           h(
                             "div",
                             {
@@ -653,10 +729,7 @@ export function mountArrangementVue(
                             },
                             [
                               h("div", {
-                                class: cn(
-                                  HEADER_CLASS,
-                                  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background"
-                                ),
+                                class: cn(HEADER_CLASS, COLUMN_CLASS),
                               }),
                               h(
                                 Timeline.Lane,

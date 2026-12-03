@@ -1,16 +1,20 @@
-import { formatShortcut, matchesShortcut } from "@ui-sdk/core";
-import { CLIP_HUES } from "@/models/arrangement/clip-look";
-import { nameField, sayKeys } from "@/models/arrangement/gestures";
+import { matchesShortcut } from "@ui-sdk/core";
+import { laneAt, nameField, sayKeys } from "@/models/arrangement/gestures";
 import {
-  CHECK_GLYPH,
+  colorMenu,
+  DELETE_GLYPH,
+  DUPLICATE_GLYPH,
   glyphOf,
   ITEM_CLASS,
+  itemOf,
   make,
   POPUP_CLASS,
+  pointerMenu,
+  separator,
 } from "@/models/arrangement/menu-parts";
 import type { Clips } from "@/models/clips";
 import type { Selection } from "@/models/selection";
-import { CLIP_COLORS, type ClipColor, type Sequence } from "@/models/sequence";
+import type { Sequence } from "@/models/sequence";
 import type { TimeCommand, TimeCommands } from "@/models/time-commands";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
@@ -68,8 +72,6 @@ const CUT_GLYPH =
   "M4 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M4 17.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M8.5 8 20 18M8.5 16 20 6";
 const COPY_GLYPH = "M8 4h12v12H8zM4 8v12h12";
 const PASTE_GLYPH = "M9 3h6v3H9zM9 4.5H5v16h14v-16h-4";
-const DUPLICATE_GLYPH = "M9 9h11v11H9zM15 9V4H4v11h5";
-const DELETE_GLYPH = "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13";
 
 /** The menu's items, in their order: `null` is a line between two groups. Glyphs are strokes on a 24 grid. */
 const ITEMS: readonly ({
@@ -132,46 +134,18 @@ const TIME_ITEMS: readonly {
   { glyph: DUPLICATE_GLYPH, label: "Duplicate time", name: "duplicate" },
   { glyph: DELETE_GLYPH, label: "Delete time", name: "remove" },
 ];
-const COLOR_GLYPH =
-  "M12 4c3.5 4 5.5 6.6 5.5 9.5a5.5 5.5 0 0 1-11 0C6.5 10.6 8.5 8 12 4z";
-
-/** An item of the menu: its glyph, its label and its keys. */
-function itemOf(
-  each: { glyph: string; label: string },
-  keys: string,
-  value: string,
-  select: () => void
-) {
-  const item = make("ui-menu-item", ITEM_CLASS, [
-    glyphOf(each.glyph),
-    make("span", "", [each.label]),
-    make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
-      formatShortcut(keys),
-    ]),
-  ]);
-  item.setAttribute("value", value);
-  item.addEventListener("select", select);
-  return item;
-}
-
 /** The clips' menu: it opens on a right-click or the menu key, at the pointer, over whatever is selected. */
 function clipMenu(
   run: (command: Command) => void,
   color: (wanted: string) => void,
-  runTime: (command: TimeCommand) => void
+  runTime: (command: TimeCommand) => void,
+  closed: () => void
 ) {
-  const menu = make("ui-menu", "");
-  const trigger = make("ui-menu-context-trigger", "fixed size-0");
-  trigger.setAttribute("aria-hidden", "true");
-  trigger.setAttribute("tabindex", "-1");
-  const content = make("ui-menu-content", POPUP_CLASS);
-  content.setAttribute("aria-label", "Clip");
+  const { content, element, openAt } = pointerMenu("Clip", closed);
   const items = new Map<Command, HTMLElement>();
   for (const each of ITEMS) {
     if (!each) {
-      content.append(
-        make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border")
-      );
+      content.append(separator());
       continue;
     }
     const item = itemOf(each, clipShortcuts[each.name], each.name, () =>
@@ -204,38 +178,10 @@ function clipMenu(
     )
   );
   items.get("paste")?.after(time);
-  const sub = make("ui-menu-sub", "");
-  const choices = make("ui-menu-radio-group", "");
-  for (const name of ["none", ...CLIP_COLORS]) {
-    const swatch = make("span", "size-3 shrink-0 bg-foreground");
-    if (name !== "none") {
-      swatch.style.backgroundColor = CLIP_HUES[name as ClipColor];
-    }
-    const choice = make("ui-menu-radio-item", `${ITEM_CLASS} pe-8 capitalize`, [
-      swatch,
-      name,
-      make(
-        "ui-menu-item-indicator",
-        "absolute inset-e-2 flex size-4 items-center justify-center",
-        [glyphOf(CHECK_GLYPH)]
-      ),
-    ]);
-    choice.setAttribute("value", name);
-    choice.setAttribute("close-on-select", "");
-    choices.append(choice);
-  }
-  choices.addEventListener("valuechange", (event) => {
-    event.stopPropagation();
-    color(String((event as CustomEvent<{ value: unknown }>).detail.value));
-  });
-  sub.append(
-    make("ui-menu-sub-trigger", ITEM_CLASS, [glyphOf(COLOR_GLYPH), "Colour"]),
-    make("ui-menu-sub-content", POPUP_CLASS, [choices])
-  );
-  items.get("rename")?.after(sub);
-  menu.append(trigger, content);
+  const colors = colorMenu(color);
+  items.get("rename")?.after(colors.sub);
   return {
-    element: menu,
+    element,
     open: (
       event: MouseEvent,
       now: {
@@ -259,17 +205,9 @@ function clipMenu(
       for (const [name, item] of timeItems) {
         Object.assign(item, { disabled: !now.available.includes(name) });
       }
-      Object.assign(sub.firstElementChild as Element, { disabled: !now.some });
-      Object.assign(choices, { value: now.color });
-      trigger.dispatchEvent(
-        new MouseEvent("contextmenu", {
-          bubbles: false,
-          button: 2,
-          cancelable: true,
-          clientX: event.clientX,
-          clientY: event.clientY,
-        })
-      );
+      Object.assign(colors.trigger, { disabled: !now.some });
+      Object.assign(colors.choices, { value: now.color });
+      openAt(event);
     },
   };
 }
@@ -408,15 +346,9 @@ export function bindClips(
   const menu = clipMenu(
     (command) => later(() => run(command, undefined, "mouse")),
     (wanted) => clips.color(wanted, undefined, { source: "mouse" }),
-    (command) => later(() => runTime(command, "mouse"))
+    (command) => later(() => runTime(command, "mouse")),
+    keepFocus
   );
-  // Out of the arrangement, whose keys are not the menu's.
-  menu.element.addEventListener("openchangecomplete", (event) => {
-    if (!(event as CustomEvent<{ value: boolean }>).detail.value) {
-      keepFocus();
-    }
-  });
-  menu.element.setAttribute("data-agent-hidden", "");
   document.body.append(menu.element);
 
   const key = (event: KeyboardEvent) => {
@@ -450,7 +382,7 @@ export function bindClips(
 
   const open = (event: MouseEvent) => {
     const target = event.target as Element | null;
-    const lane = target?.closest(LANE);
+    const lane = target && laneAt(root, target);
     if (!(target && lane) || target.closest(TYPED)) {
       return;
     }

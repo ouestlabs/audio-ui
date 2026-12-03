@@ -277,6 +277,12 @@ export function useSequence(sequence: Sequence) {
     sequence.get,
     sequence.get
   );
+  // Apart from the clips: a track added, moved or renamed changes none.
+  const lanes = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.lanes,
+    sequence.lanes
+  );
   const onValueChange = useCallback(
     (
       pattern: boolean[][],
@@ -367,6 +373,8 @@ export function useSequence(sequence: Sequence) {
             }
           : undefined,
       items,
+      /** The lanes, a timeline's tracks: their ids and names, in their order. */
+      lanes,
       /** For a PianoRoll, inside a Timeline of `timeline`: the notes and the selection. */
       pianoRoll:
         kind === "notes"
@@ -414,6 +422,7 @@ export function useSequence(sequence: Sequence) {
     };
   }, [
     items,
+    lanes,
     onClip,
     onNotesChange,
     onPointsChange,

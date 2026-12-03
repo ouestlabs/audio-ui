@@ -384,6 +384,11 @@ export function createTracks(options: {
           return done;
         }
       }
+      // The copy is the track selected, so another duplicate copies it.
+      const [first] = copyOf.values();
+      if (first !== undefined) {
+        selection?.place(selection.get().marker, first, told);
+      }
       return { ok: true, tracks: namesOf([...copyOf.values()]) };
     });
   };

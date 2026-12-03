@@ -10,6 +10,7 @@ import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { arrangement } from "@/lab/experiments/arrangement";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import type { BenchChange, Settings } from "@/lab/types";
+import { CLIP_HUES } from "@/models/arrangement/clip-look";
 
 const DEACTIVATE = /Deactivate/;
 const GRID = /^Grid,/;
@@ -70,6 +71,25 @@ const entry = (label: string) =>
     .snapshot()
     .find((each) => each.offPage !== true && each.label === label);
 
+/** The tracks as the agent reads them. */
+const tracksRead = () =>
+  (
+    entry("Tracks") as unknown as {
+      tracks: {
+        armed: boolean;
+        color: string;
+        folded: boolean;
+        muted: boolean;
+        name: string;
+        soloed: boolean;
+      }[];
+    }
+  ).tracks;
+const soloed = () =>
+  tracksRead()
+    .filter((track) => track.soloed)
+    .map((track) => track.name);
+
 describe("Arrangement, as an agent sees it", () => {
   it("reads the position, the window, the loop, the punch, the locators, the signatures and the tempi", async () => {
     bench();
@@ -128,7 +148,7 @@ describe("Arrangement, as an agent sees it", () => {
     expect(entry("View")?.shown).toBe("1.1.1 to 9.1.1");
   });
 
-  it("is the arrangement, the transport, the markers, the meter, the view and each track's switches, not the drawn timeline", () => {
+  it("is the arrangement, the transport, the markers, the meter, the view and the tracks, not the drawn timeline", () => {
     bench();
     expect(
       getAgent()
@@ -147,12 +167,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Time",
       "Grid",
       "View",
-      "Mute Drums",
-      "Solo Drums",
-      "Mute Bass",
-      "Solo Bass",
-      "Mute Keys",
-      "Solo Keys",
+      "Tracks",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -188,7 +203,7 @@ describe("Arrangement, as an agent sees it", () => {
     const result = await run([
       { action: "split", args: ["groove", "5.1"], ref: "Arrangement" },
       { action: "loop", args: ["3.1", "5.1"], ref: "Transport" },
-      { action: "set", args: [true], ref: "Mute Drums" },
+      { action: "mute", args: ["Drums", true], ref: "Tracks" },
       { action: "play", ref: "Transport" },
     ]);
     expect(result?.ok).toBe(true);
@@ -207,13 +222,14 @@ describe("Arrangement, as an agent sees it", () => {
     bench();
     await run([
       { action: "remove", args: ["beat"], ref: "Arrangement" },
-      { action: "set", args: [true], ref: "Solo Keys" },
+      { action: "solo", args: ["Keys", true], ref: "Tracks" },
     ]);
+    expect(soloed()).toStrictEqual(["Keys"]);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Revert the agent" }));
     });
     expect(lanes().drums).toStrictEqual(["Beat"]);
-    expect(entry("Solo Keys")?.value).toBe(false);
+    expect(soloed()).toStrictEqual([]);
   });
 
   it("arranges with the view gone, and the view shows it when it comes back", async () => {
@@ -237,7 +253,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Meter",
       "Layout",
       "Time",
-      "Mute Drums",
+      "Tracks",
     ];
     for (const example of arrangement.examples) {
       if ("steps" in example) {
@@ -1037,6 +1053,25 @@ describe.each([
       range: "1.1.1 to 9.1.1",
       tracks: ["Bass"],
     });
+    // Its name takes the track's keys.
+    expect(document.activeElement).toBe(
+      header.querySelector("[data-track-label]")
+    );
+    expect(header.hasAttribute("data-selected")).toBe(true);
+    // Ctrl, or Cmd, adds a track that is not beside it, or takes it out.
+    const drums = lane("drums").parentElement?.querySelector(
+      '[data-slot="timeline-track-header"]'
+    ) as Element;
+    const keys = lane("keys").parentElement?.querySelector(
+      '[data-slot="timeline-track-header"]'
+    ) as Element;
+    await point("pointerdown", drums, [0, 0]);
+    await point("pointerdown", keys, [0, 0], { ctrlKey: true });
+    expect(read().selection.tracks).toEqual(["Drums", "Keys"]);
+    expect(header.hasAttribute("data-selected")).toBe(false);
+    expect(keys.hasAttribute("data-selected")).toBe(true);
+    await point("pointerdown", drums, [0, 0], { ctrlKey: true });
+    expect(read().selection.tracks).toEqual(["Keys"]);
   });
 });
 
@@ -1352,5 +1387,246 @@ describe.each([
     expect(startOf("groove")?.start).toBe("2.1.1");
     expect(startOf("chords")?.start).toBe("4.1.1");
     expect(entry("Selection")).toMatchObject({ clips: ["Groove", "Chords"] });
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its tracks", (_, settings) => {
+  const headerOf = (track: string) =>
+    document
+      .querySelector(`[data-track="${track}"]`)
+      ?.parentElement?.querySelector<HTMLElement>(
+        '[data-slot="timeline-track-header"]'
+      ) as HTMLElement;
+  const nameOf = (track: string) =>
+    headerOf(track).querySelector<HTMLElement>(
+      "[data-track-label]"
+    ) as HTMLElement;
+  const named = (label: string) =>
+    document.querySelector<HTMLElement>(
+      `button[aria-label="${label}"]`
+    ) as HTMLElement;
+  /** The tracks' names, in the order their rows are drawn. */
+  const order = () =>
+    [...document.querySelectorAll("[data-track]")].map((lane) =>
+      lane.parentElement?.getAttribute("aria-label")
+    );
+  const click = async (target: Element, init: MouseEventInit = {}) => {
+    await act(async () => {
+      target.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          detail: 1,
+          ...init,
+        })
+      );
+      await wait(50);
+    });
+  };
+  const hit = async (pressed: string, init: KeyboardEventInit = {}) => {
+    await act(async () => {
+      (document.activeElement as Element).dispatchEvent(
+        trusted(pressed, { cancelable: true, ...init })
+      );
+      await wait(80);
+    });
+  };
+  const pressOn = async (target: Element, clientX = 0) => {
+    await act(async () => {
+      target.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          button: 0,
+          cancelable: true,
+          clientX,
+          isPrimary: true,
+          pointerId: 1,
+          pointerType: "mouse",
+        })
+      );
+      await wait(50);
+    });
+  };
+  /** A right-click on `target`, and the item of the menu it opens, `Track` unless told, that says `label`. */
+  const menuOn = async (target: Element, menu = "Track") => {
+    await act(async () => {
+      target.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          cancelable: true,
+          clientX: 10,
+          clientY: 10,
+        })
+      );
+      await wait(80);
+    });
+    return (label: string) =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          `[aria-label="${menu}"] [role="menuitem"]`
+        ),
+      ].find(
+        (each) => each.querySelector("span")?.textContent === label
+      ) as HTMLElement;
+  };
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(500));
+  };
+
+  it("mutes, solos and arms from a header, solo and arm keeping one track alone unless Ctrl is held", async () => {
+    await open();
+    await click(named("Solo Drums"));
+    await click(named("Solo Bass"));
+    expect(soloed()).toStrictEqual(["Bass"]);
+    await click(named("Solo Keys"), { ctrlKey: true });
+    expect(soloed()).toStrictEqual(["Bass", "Keys"]);
+    expect(named("Solo Drums").getAttribute("aria-pressed")).toBe("false");
+    expect(named("Solo Keys").getAttribute("aria-pressed")).toBe("true");
+    await click(named("Mute Drums"));
+    await click(named("Arm Keys"));
+    expect(
+      tracksRead().map((track) => [track.name, track.muted, track.armed])
+    ).toStrictEqual([
+      ["Drums", true, false],
+      ["Bass", false, false],
+      ["Keys", false, true],
+    ]);
+    expect(named("Arm Keys").hasAttribute("data-pressed")).toBe(true);
+    // What is not heard is dim: muted, or not soloed while another is.
+    expect(
+      [...document.querySelectorAll("[data-silent]")].map((track) =>
+        track.getAttribute("aria-label")
+      )
+    ).toStrictEqual(["Drums"]);
+  });
+
+  it("renames a track with a double-click on its name, its clips following", async () => {
+    await open();
+    await act(async () => {
+      fireEvent.doubleClick(nameOf("drums"));
+      await wait(50);
+    });
+    const field = document.activeElement as HTMLInputElement;
+    expect(field.getAttribute("aria-label")).toBe("Track name");
+    await act(async () => {
+      field.value = "Kit";
+      field.dispatchEvent(trusted("Enter", { cancelable: true }));
+      await wait(80);
+    });
+    expect(tracksRead()[0]?.name).toBe("Kit");
+    expect(nameOf("drums").textContent).toBe("Kit");
+    expect(document.querySelector('[aria-label="Kit, Beat"]')).not.toBeNull();
+  });
+
+  it("takes the keys on the header pressed: mute, solo, the track beside, duplicate, delete and fold", async () => {
+    await open();
+    // The insert marker's track is marked from the start.
+    expect(headerOf("drums").hasAttribute("data-selected")).toBe(true);
+    expect(nameOf("drums").getAttribute("aria-pressed")).toBe("true");
+    await pressOn(headerOf("bass"));
+    expect(document.activeElement).toBe(nameOf("bass"));
+    await hit("0", { code: "Digit0" });
+    await hit("s", { code: "KeyS" });
+    expect(tracksRead()[1]).toMatchObject({
+      muted: true,
+      name: "Bass",
+      soloed: true,
+    });
+    await hit("ArrowDown");
+    expect(document.activeElement).toBe(nameOf("keys"));
+    expect(nameOf("keys").getAttribute("aria-pressed")).toBe("true");
+    expect(nameOf("bass").getAttribute("aria-pressed")).toBe("false");
+    await hit("d", { code: "KeyD", ctrlKey: true });
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Keys 2"]);
+    // The copy takes the keys, and the insert marker is drawn in its lane: Delete deletes it, and gives them back.
+    expect(document.activeElement?.textContent).toBe("Keys 2");
+    expect(
+      document
+        .querySelector('[data-slot="timeline-time-selection"]')
+        ?.closest('[role="group"]')
+        ?.getAttribute("aria-label")
+    ).toBe("Keys 2");
+    await hit("Delete");
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys"]);
+    expect(document.activeElement).toBe(nameOf("keys"));
+    await hit("ArrowLeft");
+    expect(tracksRead()[2]?.folded).toBe(true);
+    expect(named("Fold Keys").getAttribute("aria-expanded")).toBe("false");
+    await hit("u", { altKey: true, code: "KeyU" });
+    expect(tracksRead().some((track) => track.folded)).toBe(false);
+  });
+
+  it("inserts and deletes a track from a header's menu, which says what it would do", async () => {
+    await open();
+    await run([{ action: "mute", args: ["Bass", true], ref: "Tracks" }]);
+    let item = await menuOn(headerOf("bass"));
+    expect(item("Unmute")).toBeDefined();
+    await act(async () => {
+      fireEvent.click(item("Insert track"));
+      await wait(120);
+    });
+    expect(order()).toStrictEqual(["Drums", "Bass", "Track 4", "Keys"]);
+    const added = document
+      .querySelectorAll("[data-track]")[2]
+      ?.getAttribute("data-track") as string;
+    item = await menuOn(headerOf(added));
+    await act(async () => {
+      fireEvent.click(item("Delete"));
+      await wait(120);
+    });
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys"]);
+  });
+
+  it("goes on under the last track: a press on its grid is on that one, and its column's menu adds a track at the end", async () => {
+    await open();
+    const [column, grid] = document.querySelectorAll(
+      "[data-under-tracks] > *"
+    ) as unknown as [HTMLElement, HTMLElement];
+    (
+      document.querySelector('[data-track="keys"]') as HTMLElement
+    ).getBoundingClientRect = () => new DOMRect(0, 0, 320, 64);
+    await pressOn(grid, 80);
+    expect(entry("Selection")).toMatchObject({ marker: "3.1.1" });
+    expect(nameOf("keys").getAttribute("aria-pressed")).toBe("true");
+    const item = await menuOn(column, "Tracks");
+    await act(async () => {
+      fireEvent.click(item("Insert track"));
+      await wait(120);
+    });
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Track 4"]);
+  });
+
+  it("dresses the clips with no colour of their own in their track's", async () => {
+    await open();
+    await run([{ action: "color", args: ["red", "Bass"], ref: "Tracks" }]);
+    const groove = headerOf("bass").parentElement?.querySelector<HTMLElement>(
+      '[data-slot="timeline-clip"]'
+    ) as HTMLElement;
+    expect(groove.style.getPropertyValue("--primary")).toBe(CLIP_HUES.red);
+    expect(headerOf("bass").style.getPropertyValue("--track-color")).toBe(
+      CLIP_HUES.red
+    );
+  });
+
+  it("adds, moves and deletes tracks for an agent, a deleted track's clips coming back with it on Undo", async () => {
+    await open();
+    await run([
+      { action: "add", args: ["Vox", "Keys"], ref: "Tracks" },
+      { action: "move", args: ["Vox", 1], ref: "Tracks" },
+      { action: "remove", args: [["Drums"]], ref: "Tracks" },
+    ]);
+    expect(order()).toStrictEqual(["Vox", "Bass", "Keys"]);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
+    expect(order()).toStrictEqual(["Vox", "Drums", "Bass", "Keys"]);
+    expect(lanes().drums).toStrictEqual(["Beat"]);
   });
 });
