@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { createAgent } from "@ui-sdk/core/agent";
 import { mount } from "@ui-sdk/core/testing";
 import { waveform } from ".";
+import { formatFrequency, frequencyAt } from "./frequencies";
 
 const markup =
   '<root aria-label="Take"><control><level-lines/><gaps/><input aria-label="Position"/></control><level-ruler><level-input aria-label="Levels"/></level-ruler></root>';
@@ -372,6 +373,62 @@ describe("the frequency axis of a spectrogram", () => {
       expect(view.state.frequencies).toStrictEqual([0.5, 1]);
       key("0");
       expect(view.state.frequencies).toStrictEqual([0, 1]);
+    } finally {
+      unmount();
+    }
+  });
+
+  it("reads the pointer's frequency in the row it is over, written on the ruler", () => {
+    const { rows, unmount, view } = spectrum();
+    const control = document.querySelector("[data-slot$=control]");
+    const aimAt = (clientY: number) => {
+      control?.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          clientX: 100,
+          clientY,
+          ctrlKey: true,
+          metaKey: true,
+        })
+      );
+      return view.state.aim;
+    };
+    const read = () =>
+      rows.map(
+        (row) => row.querySelector('[data-slot$="level-aim"]')?.textContent
+      );
+    try {
+      const hz = frequencyAt("log", 0.75, 22_050);
+      const aim = aimAt(129);
+      expect(aim).toMatchObject({ channel: 1, decibels: null, level: null });
+      expect(aim?.frequency).toBeCloseTo(hz);
+      expect(read()).toStrictEqual([undefined, formatFrequency(hz)]);
+      expect(aimAt(102)).toMatchObject({ channel: null, frequency: null });
+    } finally {
+      unmount();
+    }
+  });
+
+  it("is aimed at by an agent in hertz", async () => {
+    const { rows, unmount } = spectrum();
+    const agent = createAgent();
+    try {
+      const done = await agent.act({
+        steps: [{ action: "aim", args: [0.5, 1000, 0], ref: "Take" }],
+      });
+      expect(done.ok).toBe(true);
+      const entry = agent
+        .snapshot()
+        .find((found) => found.label === "Take") as Record<string, unknown>;
+      expect(entry.aim).toMatchObject({
+        channel: 0,
+        frequency: 1000,
+        level: null,
+        time: 0.5,
+      });
+      expect(
+        rows[0]?.querySelector('[data-slot$="level-aim"]')?.textContent
+      ).toBe("1k");
     } finally {
       unmount();
     }

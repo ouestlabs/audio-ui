@@ -137,12 +137,15 @@ The same primitive, the same time, zoom, caret, selection and edits: `view` says
   - The marks follow, finer as it zooms (`1.1k`, `1.2k`...), none under 10 Hz. The ruler's input says what is shown in hertz: `20 to 22k Hz`.
   - An agent has `setView(view)`, `setFrequencyScale(scale)` and `setFrequencies([low, high])`, refused outside a spectrogram, and `showAllLevels()` shows the whole axis there; it reads `view`, `frequencyScale` and `frequencies`.
   - The bench has settings with choices: `view` (Wave, Spectrogram) and `frequency scale` (Log, Mel, ERB, Hz), in the link as `view.spectrogram`; an agent's change of them moves the settings too.
+- The pointer reading hertz and decibels (done): with `mod` held over a spectrogram, `aim.frequency` is the frequency under the pointer, in the row it is over, and `aim.decibels` its loudness as drawn, read off the picture (`gl-spectrogram`'s `pick`): the loudest within a few pixels, since a reassigned picture holds its sound in thin lines; -150 dB is silence. `aim.level` is `null` there.
+  - The ruler writes them on two lines at the line aimed at, `1.25k` then `-32`, decibels bare as the levels are.
+  - An agent's `aim(time, hz, row)` aims at a frequency in a spectrogram, and reads the same keys.
 - Next, in order:
-  - The pointer reading hertz and decibels in the aim, from the cell under it.
   - Rectangle selections, a time range and a band, drawn with `mod`, more with Alt; edits of a band.
   - Guides on the axis.
 
 ### 7. Looks
+The pure parts are written, ready to wire (`core/columns.ts` the fills from gl-waveform's curves and a measured density, `core/colormaps.ts` grey and matplotlib's maps, `core/weighting.ts` A and K, `core/spectral-color.ts` bands, centroid and dominant frequency). Left to decide: what audio.js's "layers" is, and its band edges.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, the ruler's labels and ticks, the grid's lines or paper, fades at the window's edges, clipping marked. The bench gains settings with choices.
 
 ### Then

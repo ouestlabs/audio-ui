@@ -1,6 +1,10 @@
 import type Spectrogram from "gl-spectrogram";
 import type { Options } from "gl-spectrogram";
-import { bandOf, type WaveformFrequencyScale } from "./frequencies";
+import {
+  bandOf,
+  shareOfFrequency,
+  type WaveformFrequencyScale,
+} from "./frequencies";
 import {
   laneRows,
   pieceShown,
@@ -26,6 +30,8 @@ export interface SpectrogramGlOptions {
 /** A spectrogram being painted: told what to show, and stopped. */
 export interface SpectrogramPainter {
   destroy: () => void;
+  /** The loudness drawn at `time` and `hz` in row `row`, in dB; `null` off the picture, before it is drawn, or while an edit is drawn. */
+  read: (time: number, hz: number, row: number) => number | null;
   show: (
     range: readonly [number, number],
     frequencies: readonly [number, number],
@@ -51,6 +57,12 @@ function groundOf(element: Element) {
   return "white";
 }
 
+/** How far from the pointer a reading looks for the loudest, in CSS px up and down. */
+const READ_REACH = 4;
+
+/** The quietest a cell holds: gl-spectrogram's floor. */
+const FLOOR_DB = -150;
+
 /** A gain of nothing draws nothing. */
 const LEAST_GAIN = 1e-4;
 
@@ -65,7 +77,11 @@ export function attachSpectrogramGl(
   options: SpectrogramGlOptions
 ): SpectrogramPainter {
   if (typeof ResizeObserver === "undefined") {
-    return { destroy: () => undefined, show: () => undefined };
+    return {
+      destroy: () => undefined,
+      read: () => null,
+      show: () => undefined,
+    };
   }
   let gone = false;
   let lanes: Spectrogram[] = [];
@@ -176,6 +192,41 @@ export function attachSpectrogramGl(
         lane.destroy();
       }
       lanes = [];
+    },
+    read: (time, hz, row) => {
+      const lane = lanes[row];
+      const width = canvas.clientWidth;
+      const [start, end] = range;
+      const [low, high] = frequencies;
+      if (!lane || draft || !(width && end > start)) {
+        return null;
+      }
+      const [, rowHeight] = laneRows(canvas.clientHeight, lanes.length, head)[
+        row
+      ] ?? [0, 0];
+      const ratio = window.devicePixelRatio || 1;
+      const x = ((time - start) / (end - start)) * width;
+      const depth = (high - shareOfFrequency(scale, hz, top)) / (high - low);
+      // Counted from the bottom, as a column's levels are.
+      const at = Math.floor((1 - depth) * rowHeight * ratio);
+      const reach = Math.ceil(READ_REACH * ratio);
+      // The picture is reassigned, its sound in thin lines: the loudest near the pointer is read, not its one cell.
+      // The last render left the lane's viewport on its row: the columns are read there.
+      let loudest: number | null = null;
+      for (const step of [-1, 0, 1]) {
+        const column = lane.pick(x + step);
+        for (
+          let index = at - reach;
+          column && index <= at + reach;
+          index += 1
+        ) {
+          loudest = Math.max(
+            loudest ?? FLOOR_DB,
+            column.levels[index] ?? FLOOR_DB
+          );
+        }
+      }
+      return loudest;
     },
     show: (nextRange, nextFrequencies, nextDraft = null) => {
       draft = nextDraft;

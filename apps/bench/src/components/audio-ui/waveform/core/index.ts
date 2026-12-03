@@ -64,11 +64,14 @@ import {
   describeFrequencies,
   FREQUENCY_SCALES,
   FULL_FREQUENCIES,
+  formatFrequency,
   frequenciesAround,
   frequenciesIn,
+  frequencyAt,
   frequencyMarks,
   frequencyViewport,
   MOST_FREQUENCY_ZOOM,
+  shareOfFrequency,
   shownFrequencies,
   type WaveformFrequencies,
   type WaveformFrequencyScale,
@@ -551,9 +554,13 @@ export interface WaveformAim {
   cue: number | null;
   /** The cues in the window shown. */
   cues: readonly number[];
+  /** The loudness of the spectrogram's cell pointed at, in dB, as it is drawn; `null` until it is read, and in the wave. */
+  decibels: number | null;
   /** What lies between here and the selection, or the caret with none: one stretch, or two inside the selection. None during a drag. */
   distances: readonly Stretch[];
-  /** The level pointed at, as a sample value; `null` with none, as on the ruler or between two channels. */
+  /** The frequency pointed at in a spectrogram, in Hz; `null` with none, and in the wave. */
+  frequency: number | null;
+  /** The level pointed at, as a sample value; `null` with none, as on the ruler or between two channels, and in a spectrogram. */
   level: number | null;
   /** The time pointed at: the cue, when there is one. */
   time: number;
@@ -743,7 +750,7 @@ export interface WaveformApi {
   addNext: () => void;
   /** Adds a range beside what is selected, and makes it the active one. */
   addSelection: (range: Stretch) => void;
-  /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis, in one channel (from 0) or in all; with tracks, in one of them. */
+  /** Aims at a time, and a level, as the pointer does with `mod` held: shows the cues, the one a press would take, the distance, and the level on its axis, in one channel (from 0) or in all; with tracks, in one of them. In a spectrogram the level is a frequency, in Hz, and the cell's loudness is read there. */
   aim: (time: number, level?: number, channel?: number) => void;
   /** Joins the element the selection is. */
   bindSpan: (element: HTMLElement) => () => void;
@@ -1279,6 +1286,8 @@ const sameAim = (a: WaveformAim | null, b: WaveformAim) =>
   a.cues === b.cues &&
   a.channel === b.channel &&
   a.level === b.level &&
+  a.frequency === b.frequency &&
+  a.decibels === b.decibels &&
   String(a.distances) === String(b.distances);
 
 /** The selection as shown: the one being drawn, else the one held. `null` with none. */
@@ -1536,11 +1545,26 @@ function followTicks(
 }
 
 /** The level pointed at, and the channel it is read in. */
-type Pointed = Pick<WaveformAim, "channel" | "level">;
+type Pointed = Pick<WaveformAim, "channel" | "frequency" | "level">;
 
 /** The level the pointer aims at, as it is written beside its line. */
 const aimedLevel = (state: WaveformState, level: number) =>
   formatLevel(level, state.levelUnit, state.levelUnit === "db" ? 1 : 3);
+
+/** The frequency the pointer aims at, as it is written beside its line, with the loudness there once read under it in decibels, as the levels are written: `1.25k`, then `-32`. */
+const aimedHz = (aim: WaveformAim | null) => {
+  if (!aim || aim.frequency === null) {
+    return "";
+  }
+  const hz = formatFrequency(aim.frequency);
+  if (aim.decibels === null) {
+    return hz;
+  }
+  return `${hz}\n${aim.decibels < SILENT_CELL ? "-∞" : Math.round(aim.decibels)}`;
+};
+
+/** Under this a cell of the spectrogram holds nothing. */
+const SILENT_CELL = -140;
 
 /** Puts a strip over each gap between two channels, and behind each track's name, in `el`, in place of those before: nothing that runs through time is drawn there. */
 function drawGaps(el: HTMLElement, rows: ReturnType<typeof laneRows>) {
@@ -1646,6 +1670,25 @@ function followLevels(
     }
     return marks;
   };
+  const hzMarksOf = (state: WaveformState, length: number, aimed: boolean) => {
+    const { aim, frequencies, frequencyScale } = state;
+    const top = nyquistOf(state);
+    const marks = frequencyMarks(frequencies, frequencyScale, top, length).map(
+      (each) => hzMark(each, length)
+    );
+    const hz = aim?.frequency ?? null;
+    if (hz !== null && aimed) {
+      const [low, high] = frequencies;
+      const depth =
+        (high - shareOfFrequency(frequencyScale, hz, top)) / (high - low);
+      if (depth >= 0 && depth <= 1) {
+        marks.push(
+          placed(make("waveform-level-aim"), depth, length, aimedHz(aim))
+        );
+      }
+    }
+    return marks;
+  };
   let rows: HTMLElement[] = [];
   let drawn = "";
   const paint = () => {
@@ -1657,7 +1700,7 @@ function followLevels(
     const edited = state.tracks.length ? editedOf(state) : null;
     const { channel, level } = aim ?? { channel: null, level: null };
     const { frequencies, frequencyScale, view } = state;
-    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel} ${view} ${frequencies} ${frequencyScale}`;
+    const next = `${levels} ${levelUnit} ${height} ${places} ${edited} ${level} ${channel} ${view} ${frequencies} ${frequencyScale} ${aimedHz(aim)}`;
     if (next === drawn) {
       return;
     }
@@ -1684,12 +1727,7 @@ function followLevels(
       row.style.height = `${length}px`;
       row.replaceChildren(
         ...(view === "spectrogram"
-          ? frequencyMarks(
-              frequencies,
-              frequencyScale,
-              nyquistOf(state),
-              length
-            ).map((each) => hzMark(each, length))
+          ? hzMarksOf(state, length, (channel ?? index) === index)
           : levelsOf(state, length, (channel ?? index) === index))
       );
     }
@@ -2549,11 +2587,23 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return null;
       }
       const { height, top } = over.element.getBoundingClientRect();
-      return levelAt(
-        over.clientY - top,
-        rowsOf(state(), height),
-        state().levels
-      );
+      const rows = rowsOf(state(), height);
+      if (spectral()) {
+        const at = levelAt(over.clientY - top, rows, state().frequencies);
+        return (
+          at && {
+            channel: at.channel,
+            frequency: frequencyAt(
+              state().frequencyScale,
+              at.level,
+              nyquistOf(state())
+            ),
+            level: null,
+          }
+        );
+      }
+      const at = levelAt(over.clientY - top, rows, state().levels);
+      return at && { ...at, frequency: null };
     };
     let mod = false;
     /** Reads the keys held off an event: what a press would do is said before the pointer moves. */
@@ -2608,7 +2658,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
           heldAt === null ? measured(cue ?? time, measuredFrom(state())) : [],
         channel: null,
         level: null,
+        frequency: null,
         ...pointed,
+        decibels: null,
         time: cue ?? time,
       };
       if (!sameAim(state().aim, aim)) {
@@ -5203,7 +5255,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (!inert()) {
           askedAim = {
             channel: level === undefined ? null : (channel ?? null),
-            level: level ?? null,
+            frequency: spectral() ? (level ?? null) : null,
+            level: spectral() ? null : (level ?? null),
             time: toDuration(time),
           };
           look();
@@ -5964,6 +6017,22 @@ export const waveform: WaveformPrimitive = definePrimitive({
               return () => painter?.destroy();
             }
           );
+          // The loudness under the aim is read off the picture, once it is there.
+          const hear = () => {
+            const now = part.store.get();
+            const { aim } = now;
+            if (!(painter && aim) || aim.frequency === null) {
+              return;
+            }
+            const decibels = painter.read(
+              aim.time,
+              aim.frequency,
+              aimedOf(now)
+            );
+            if (decibels !== aim.decibels) {
+              part.store.set({ aim: { ...aim, decibels } });
+            }
+          };
           const view = () => {
             const now = part.store.get();
             return [...shownOf(now), ...now.frequencies, now.edit] as const;
@@ -5980,6 +6049,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
                 draftOf(part.store.get())
               );
             }
+            hear();
           });
           return () => {
             follow();
