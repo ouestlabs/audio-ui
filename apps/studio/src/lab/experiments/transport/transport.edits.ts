@@ -6,6 +6,8 @@ import {
   type WaveformMarker,
 } from "@/components/audio-ui/waveform/core";
 
+import { overOf } from "@/components/audio-ui/waveform/core/edits";
+
 /** A time as a script has it: to the microsecond, finer than a sample. */
 const time = (seconds: number) => Number(seconds.toFixed(6));
 
@@ -88,7 +90,12 @@ function callOf(edit: MadeEdit) {
   const at = time(edit.range[0]);
   const length = time(edit.range[1] - edit.range[0]);
   if (edit.type === "gain") {
-    return `.gain(${edit.db}, { at: ${at}, d: ${length} })`;
+    return overOf(edit)
+      .map(
+        ([from, to]) =>
+          `.gain(${edit.db}, { at: ${time(from)}, d: ${time(to - from)} })`
+      )
+      .join("");
   }
   if (edit.type === "band" || edit.type === "repair") {
     const name = edit.type === "band" ? "spectral" : "repair";
@@ -134,7 +141,12 @@ function callOf(edit: MadeEdit) {
   }
   return edit.type === "crossfade"
     ? `.crossfade({ at: ${at}, d: ${length} })`
-    : `.fade(${edit.edge === "in" ? length : -length}, { at: ${at}, curve: '${edit.curve}' })`;
+    : overOf(edit)
+        .map(([from, to]) => {
+          const faded = time(to - from);
+          return `.fade(${edit.edge === "in" ? faded : -faded}, { at: ${time(from)}, curve: '${edit.curve}' })`;
+        })
+        .join("");
 }
 
 /** The gain line a track has, while nothing was made over it since: an edit after it holds its gains, and a line begins again. */

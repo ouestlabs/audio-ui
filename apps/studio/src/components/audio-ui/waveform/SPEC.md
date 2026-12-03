@@ -93,7 +93,7 @@ tested without a browser.
   - It is said once, to `onEdit`: `{ type: "fade", edge, curve }`, `{ type: "crossfade", edge }` or `{ type: "gain", db }`, each with its `range` and its `track`. `details.cancel()` drops it.
   - An agent has `fade(edge, duration, curve)`, `crossfade(edge, duration)`, `gain(db)` and `setFadeCurve(curve)` on the selection, and reads `edit` and `fadeCurve`.
   - The waveform keeps no history: the app has the edits. The transport's page writes them into audio.js's script, and undoes them with ui-sdk's `createUndoStack`.
-  - Not yet: an edit of several ranges at once (the active one alone is, but for Delete).
+  - With several ranges selected, a level or a fade is over each of them, alike: `also` has the others, each fading over as long, or all of it when it is shorter. A crossfade, a length and a move are of the active one.
 - The selection, dragged (done), with `editable`: it carries its audio, as selected text is carried.
   - From anywhere in it but its edges and its handles; only clicked, it gives way to the caret, and Shift sums as before. `data-grab` on the control says what a press would carry, `move` or `copy`.
   - It goes in where it lands, the rest closing up where it was and making room where it goes. With `mod` it goes over what is there, with silence where it was; with Alt a copy goes; with both a copy goes over. The keys are read as it is dragged, the pointer still too.
@@ -126,6 +126,7 @@ tested without a browser.
   - From the keys, on the end's input: Alt and Left or Right draw it by a step (Shift a large one), Alt and Space take the next way, Enter asks it, Escape or the focus leaving drops it.
   - `onEdit` says `{ type: "length", mode, to }` with its `range` and its `track`: `to` is where it ends. An agent has `resize(length, mode)` and `setLengthMode(mode)`, and reads `lengthMode`.
   - The transport's page writes it as audio.js's `stretch(factor)`, `speed(rate)`, `remove` or `insert` of silence.
+  - Alt on a caret's line opens silence there: dragged, what is after it comes later; only clicked, one of several goes. It is a `length` edit, trimmed, of a range of no length. The keys have it with `I`, then the arrows, Enter and Escape; an agent has `insertSilence(length)`.
   - Held at the window's edge, or past it, a drag has the window go on under it, faster the further it goes: a selection, its edges, the caret, audio carried, a fade, a length, a cue, a marker, a region. A press beside an edge waits until the pointer has gone toward it. `core/edge-scroll.ts` sends the pointer's last move again after each step, so no gesture knows of it.
 - Delete (done), with `editable`: Delete or Backspace takes out every range selected, what follows coming sooner, and leaves the caret where the active one was. Over a box it takes out its band alone; a caret has nothing to take.
   - `onEdit` says `{ type: "remove", ranges }`, in order, with its `range` from the first to the last. An agent has `removeSelection()`.
@@ -206,7 +207,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-Alt on the caret opening silence, the loupe on touch, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+the loupe on touch, selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

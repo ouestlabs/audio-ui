@@ -67,6 +67,7 @@ import {
   movedTo,
   nextCurve,
   nextWay,
+  overAll,
   piecesOf,
   rampsOf,
   removedOf,
@@ -203,6 +204,7 @@ import {
 export const waveformShortcuts = {
   addNext: ["mod+D"],
   clear: ["Escape"],
+  silence: ["I"],
   nextCue: ["Alt+ArrowRight", "Ctrl+ArrowRight"],
   nextSound: ["Alt+ArrowDown", "Ctrl+ArrowDown"],
   previousCue: ["Alt+ArrowLeft", "Ctrl+ArrowLeft"],
@@ -217,7 +219,7 @@ export const waveformShortcuts = {
 } as const;
 
 /** The shortcuts that edit the sound: there with `editable`. */
-const EDITING = ["crop", "cut", "paste", "remove"] as const;
+const EDITING = ["crop", "cut", "paste", "remove", "silence"] as const;
 
 /** Whether a key press is one of `keys`, Shift held or not when `extending`. */
 const keyed = (
@@ -773,7 +775,7 @@ export interface WaveformState extends MarkersState {
   /** What of the gain line a press would take. */
   gainUnder: "line" | "point" | null;
   /** What a drag from under the pointer carries: what is selected, or a copy of it; `null` off it. */
-  grab: "copy" | "move" | null;
+  grab: "copy" | "move" | "open" | null;
   /** The marks over the sound of what something sets. */
   guides: readonly WaveformGuide[];
   largeStep: number;
@@ -968,6 +970,8 @@ export interface WaveformApi {
   hover: Store<number | null>;
   /** Sets the hover from a pointer over `element`, and with `mod` held what it aims at. */
   hoverAt: (event: PointerEvent, element: Element) => void;
+  /** Puts silence in at the caret, what is after it coming later. */
+  insertSilence: (length: number) => boolean;
   /** Which key a `"key"` prop is keyed by. */
   internal: { keyOf: (value: unknown) => string };
   /** Handles a key on the seekable surface's input. Returns whether the seek took the key. */
@@ -1573,9 +1577,14 @@ export function selectionOf(state: WaveformState): Stretch | null {
 }
 
 /** The selection as drawn: while a crossfade takes what is before it, it goes back by as much. */
-function selectionShown(state: WaveformState) {
+function selectionShown(state: WaveformState): Stretch | null {
   const held = selectionOf(state);
-  return held && state.editing ? selectedAfter(held, state.edit) : held;
+  const { edit, editing } = state;
+  if (!held && editing === "length" && edit?.type === "length") {
+    // Silence opening at the caret.
+    return [edit.range[0], edit.to];
+  }
+  return held && editing ? selectedAfter(held, edit) : held;
 }
 
 /** Where an edit's handle is: a time for a fade's, decibels for the gain's. */
@@ -2959,6 +2968,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "putGainPoint",
       "removeGainPoint",
       "moveCue",
+      "insertSilence",
       "resize",
       "setLengthMode",
       "setFadeCurve",
@@ -3588,6 +3598,18 @@ export const waveform: WaveformPrimitive = definePrimitive({
         set({ gainPoint: active, gainUnder: next });
       }
     };
+    /** The caret whose line is within reach of `time`: the active one, or one of the others. */
+    const caretAt = (time: number) => {
+      const near = (each: number) => Math.abs(time - each) <= reach();
+      const active = positionOf(state());
+      if (near(active) && !selectionOf(state())) {
+        return active;
+      }
+      return (
+        othersOf(state()).find((each) => isCaret(each) && near(each[0]))?.[0] ??
+        null
+      );
+    };
     /** Says what a drag from under the pointer would carry. */
     const lookGrab = () => {
       const { grab, press } = state();
@@ -3598,7 +3620,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
         !(overHandle || inert()) &&
         carries(valueAt(over.element, over.clientX));
       const carried = press === "add" ? "copy" : "move";
-      const next = on ? carried : null;
+      const opens =
+        !on &&
+        press === "add" &&
+        over !== null &&
+        state().editable &&
+        overEdited(over) &&
+        !(overHandle || inert()) &&
+        caretAt(valueAt(over.element, over.clientX)) !== null;
+      const opened = opens ? "open" : null;
+      const next = on ? carried : opened;
       if (next !== grab) {
         set({ grab: next });
       }
@@ -4314,6 +4345,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
       chooseAtStart(other, rest, "press", event);
     };
 
+    const removeCaret = (other: Stretch, event: Event) => {
+      const rest = othersOf(state()).filter((each) => each !== other);
+      choose(activeOf(), rest, "press", event);
+      announce(`Caret removed at ${formatTime(other[0], 0.01)}`);
+    };
     /** An Alt press adds a caret at once, and a drag from it a range; on a caret there already, it takes it away. */
     const addPress = (
       event: PointerEvent,
@@ -4323,9 +4359,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     ) => {
       set({ tolerance: reach() });
       if (other) {
-        const rest = othersOf(state()).filter((each) => each !== other);
-        choose(activeOf(), rest, "press", event);
-        announce(`Caret removed at ${formatTime(other[0], 0.01)}`);
+        removeCaret(other, event);
         return;
       }
       const pressed = valueAt(element, event.clientX);
@@ -4408,6 +4442,41 @@ export const waveform: WaveformPrimitive = definePrimitive({
       });
     };
 
+    /** An Alt press opens silence from a caret's line, and adds a caret elsewhere. */
+    const altPress = (
+      event: PointerEvent,
+      element: HTMLElement,
+      onCaret: boolean,
+      other?: Stretch
+    ) => {
+      const at = onCaret ? positionOf(state()) : other?.[0];
+      if (at === undefined || !state().editable) {
+        addPress(event, element, other, onCaret);
+      } else {
+        pressGap(event, element, at, other);
+      }
+    };
+    /** The first finger may be of a pinch: the caret goes there on lifting, unless it dragged. */
+    const placeOnLift = (
+      event: PointerEvent,
+      element: HTMLElement,
+      gesture: SeekGesture,
+      place: (by: PointerEvent) => void
+    ) =>
+      gestures.start(element, event, gesture, {
+        onEnd: (end, _gesture, canceled) => {
+          if (!(canceled || gesture.moved)) {
+            place(end);
+            scrub(null);
+          }
+          firstTouch = null;
+        },
+        onMove: (move) => {
+          gesture.moved ||=
+            Math.abs(move.clientX - event.clientX) >= TOUCH_SLOP;
+        },
+      });
+
     /**
      * A press in an editor: the caret goes there, the selection goes, and a
      * drag draws another. False on the caret's own line, where the press is
@@ -4437,7 +4506,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         (each) => isCaret(each) && near(each[0])
       );
       if (event.altKey) {
-        addPress(event, element, onCaret ? undefined : other, onCaret);
+        altPress(event, element, onCaret, onCaret ? undefined : other);
         return true;
       }
       if (onCaret) {
@@ -4459,20 +4528,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         scrub(at);
       };
       if (event.pointerType === "touch" && state().zoomable) {
-        // The first finger may be of a pinch: the caret goes there on lifting, unless it dragged.
-        gestures.start(element, event, gesture, {
-          onEnd: (end, _gesture, canceled) => {
-            if (!(canceled || gesture.moved)) {
-              place(end);
-              scrub(null);
-            }
-            firstTouch = null;
-          },
-          onMove: (move) => {
-            gesture.moved ||=
-              Math.abs(move.clientX - event.clientX) >= TOUCH_SLOP;
-          },
-        });
+        placeOnLift(event, element, gesture, place);
       } else {
         place(event);
       }
@@ -4525,6 +4581,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         changeKey("fadeCurve", curve, detailsOf(reason, event))
       );
     };
+    /** Where silence is being opened, at a caret. */
+    let gapAt: number | null = null;
     /** The selection as a draft started from it: one that moved under it drops it. */
     let draftedOn: Stretch | null = null;
     /** Where what was moved past the end is, once the longer sound comes: until then it is held as far as there is. */
@@ -4547,6 +4605,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         putDown();
       }
       heldAt = null;
+      gapAt = null;
       light(null);
       if (state().editing) {
         set({ dragging: false, edit: pending, editing: null });
@@ -4561,8 +4620,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return;
       }
       draftedOn = held;
-      set({ edit: editOf(held, handle, value), editing: handle });
+      set({
+        edit: overAll(editOf(held, handle, value), otherRanges()),
+        editing: handle,
+      });
     };
+    /** The other ranges selected, in order: a level or a fade is over them too. */
+    const otherRanges = () =>
+      othersOf(state())
+        .filter((each) => !isCaret(each))
+        .toSorted(([a], [b]) => a - b);
     /** The level of what is selected, its band's alone for a box; `null` for none changed. */
     const leveled = (range: Stretch, db: number): WaveformEdit | null => {
       const boxes = boxesOf(state());
@@ -4610,6 +4677,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     const askEdit = (edit: WaveformEdit, reason: string, event?: Event) => {
       const held = selectionOf(state());
       heldAt = null;
+      gapAt = null;
       light(null);
       landing = null;
       set({ dragging: false, edit, editing: null, moving: MOVE_WAYS[0] });
@@ -5254,7 +5322,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }
       const to =
         edgeOf(held, edge) + ((edge === "in") === outward ? -length : length);
-      const edit = fadedTo(held, edge, toDuration(to), curve, trackNow());
+      const edit = overAll(
+        fadedTo(held, edge, toDuration(to), curve, trackNow()),
+        otherRanges()
+      );
       return edit !== null && !inert() && askEdit(edit, "imperative");
     };
     /** Follows a drag of a handle: gives what it asks for each place of the pointer. */
@@ -5351,12 +5422,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
     };
     /** Draws the selection ending at `to`, before the engine hears of it. */
     const draftLength = (to: number) => {
-      const held = selectionOf(state());
+      draftedOn = selectionOf(state());
+      const held = gapAt === null ? draftedOn : ([gapAt, gapAt] as const);
       if (!held) {
         return;
       }
-      draftedOn = held;
-      const edit = lengthenedTo(held, to, state().lengthMode, trackNow());
+      const mode = gapAt === null ? state().lengthMode : "trim";
+      const edit = lengthenedTo(held, to, mode, trackNow());
       set({ edit, editing: "length" });
     };
     /** Where the end is drawn: where the length being made takes it, or where it is. */
@@ -5364,7 +5436,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       const { edit } = state();
       return edit?.type === "length"
         ? edit.to
-        : (selectionOf(state())?.[1] ?? 0);
+        : (gapAt ?? selectionOf(state())?.[1] ?? 0);
     };
     /** The next way of changing the length, for the one being made too. */
     const takeNextLength = (reason: string, event: Event) => {
@@ -5395,17 +5467,30 @@ export const waveform: WaveformPrimitive = definePrimitive({
         return;
       }
       set({ tolerance: reach() });
+      followLength(event, handle, surface, held[1], () =>
+        takeNextLength("press", event)
+      );
+    };
+    /** Follows a drag of the end of a range, or of the silence after a caret. */
+    const followLength = (
+      event: PointerEvent,
+      handle: HTMLElement,
+      surface: Element,
+      end: number,
+      click: () => void,
+      begin: () => void = noop
+    ) => {
       const at = timeAt(surface, event.clientX);
-      const go = followDrag({ at, fine: modHeld(event), to: held[1] }, snapped);
+      const go = followDrag({ at, fine: modHeld(event), to: end }, snapped);
       let moved = false;
       pulls.start(handle, event, true, {
-        onEnd: (end, _data, canceled) => {
+        onEnd: (lifted, _data, canceled) => {
           if (canceled) {
             dropEdit();
           } else if (moved) {
-            settleEdit("drag", end);
+            settleEdit("drag", lifted);
           } else {
-            takeNextLength("press", end);
+            click();
           }
         },
         onMove: (move) => {
@@ -5414,6 +5499,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           }
           if (!moved) {
             moved = true;
+            begin();
             set({ dragging: true });
           }
           draftLength(go(timeAt(surface, move.clientX), modHeld(move)));
@@ -5422,6 +5508,67 @@ export const waveform: WaveformPrimitive = definePrimitive({
           look();
         },
       });
+    };
+    /**
+     * An Alt press on a caret's line: a drag opens silence there, what is after
+     * it coming later, and a click takes the caret away, when there are others.
+     */
+    const pressGap = (
+      event: PointerEvent,
+      element: HTMLElement,
+      at: number,
+      other?: Stretch
+    ) => {
+      if (!pulls.accepts(event, () => dropEdit())) {
+        return;
+      }
+      set({ tolerance: reach() });
+      followLength(
+        event,
+        element,
+        element,
+        at,
+        () => {
+          if (other) {
+            removeCaret(other, event);
+          }
+        },
+        () => {
+          if (other) {
+            activate(other, event);
+          }
+          gapAt = at;
+        }
+      );
+    };
+    /** Opens silence at the caret by the keys: the arrows make it longer or shorter, Enter asks it. */
+    const openSilence = () => {
+      if (selectionOf(state())) {
+        return false;
+      }
+      gapAt = positionOf(state());
+      draftLength(gapAt + state().largeStep);
+      return true;
+    };
+    const silenceKey = (event: KeyboardEvent) => {
+      if (gapAt === null || pulls.active()) {
+        return false;
+      }
+      if (keyed(event, waveformShortcuts.clear)) {
+        dropEdit();
+        announce("Edit dropped");
+        return true;
+      }
+      if (event.key === "Enter") {
+        settleEdit("keyboard", event);
+        return true;
+      }
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (by !== undefined) {
+        const { largeStep, step } = state();
+        draftLength(lengthEnd() + by * (event.shiftKey ? largeStep : step));
+      }
+      return by !== undefined;
     };
     /** The keys at the end of the selection: Alt and the arrows draw its length, Alt and Space take the next way, Enter asks it. Returns whether they took the key. */
     const lengthKey = (event: KeyboardEvent) => {
@@ -5863,6 +6010,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         cut: askCut,
         paste: askPaste,
         remove: askRemove,
+        silence: openSilence,
       };
       const asked = EDITING.find((name) =>
         keyed(event, waveformShortcuts[name])
@@ -5992,6 +6140,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           return true;
         }
         return (
+          silenceKey(event) ||
           zoomKey(event) ||
           (keyed(event, waveformShortcuts.mark) && markerKit.mark(event)) ||
           trackKey(event) ||
@@ -6062,7 +6211,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
       gain: (asked: number) => {
         const range = editedStretch();
         const edit = Number.isFinite(asked)
-          ? leveled(range, gainOf(asked))
+          ? overAll(leveled(range, gainOf(asked)), otherRanges())
           : null;
         if (!edit) {
           throw new Error(
@@ -6141,6 +6290,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (state().editing === "length" && !pulls.active()) {
           dropEdit();
         }
+      },
+      insertSilence: (length: number) => {
+        need("selectable");
+        need("editable");
+        if (!(Number.isFinite(length) && length > 0)) {
+          throw new Error("A silence is in seconds, more than 0.");
+        }
+        const at = positionOf(state());
+        const edit = lengthenedTo([at, at], at + length, "trim", trackNow());
+        return edit !== null && !inert() && askEdit(edit, "imperative");
       },
       resize: (length: number, mode?: WaveformLengthMode) => {
         const range = wholeStretch();
@@ -7743,6 +7902,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
           };
         },
         on: {
+          blur: (_event, { api }) => api.leaveEdge(),
           change: (event, { api, el }) =>
             api.typeAt(Number((el as HTMLInputElement).value), event),
           keydown: (event, { api }) => {

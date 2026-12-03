@@ -31,7 +31,7 @@ export const waveformParts = Object.freeze({
   waveform:
     "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed has-data-[slot=waveform-level-ruler]:grid has-data-[slot=waveform-level-ruler]:grid-cols-[minmax(0,1fr)_auto]",
   "waveform-control":
-    "col-start-1 relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
+    "col-start-1 relative h-20 rounded-lg relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-[grab=open]:cursor-col-resize data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
   // The shape of the sound, in the text colour: drawn by the lane's own renderer.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":

@@ -195,3 +195,27 @@ it("writes a paste as the sound copied, put in from the last back, and a crop", 
     edited("a", [{ range: [1, 3], track: null, type: "crop" }], null)
   ).toBe("a.crop({ at: 1, d: 2 })");
 });
+
+it("writes a level or a fade once for each range, and silence at a caret", () => {
+  const also = [[5, 6]] as const;
+  expect(
+    edited(
+      "a",
+      [
+        { also, db: -3, range: [1, 2], track: null, type: "gain" },
+        {
+          also,
+          curve: "cos",
+          edge: "out",
+          range: [1, 2],
+          track: null,
+          type: "fade",
+        },
+        { mode: "trim", range: [3, 3], to: 4, track: null, type: "length" },
+      ],
+      null
+    )
+  ).toBe(
+    "a.gain(-3, { at: 1, d: 1 }).gain(-3, { at: 5, d: 1 }).fade(-1, { at: 1, curve: 'cos' }).fade(-1, { at: 5, curve: 'cos' }).insert(1, { at: 3 })"
+  );
+});

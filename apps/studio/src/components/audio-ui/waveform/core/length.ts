@@ -59,8 +59,13 @@ export function piecesLengthened(
       ? [{ from: [0, to], gain: 1, to: 0 }, after]
       : [
           { from: [0, end], gain: 1, to: 0 },
-          // Silence put in.
-          { from: [start, end], gain: 0, length: to - end, to: end },
+          // Silence put in: any of the sound, with no level.
+          {
+            from: end > start ? [start, end] : [0, duration],
+            gain: 0,
+            length: to - end,
+            to: end,
+          },
           after,
         ];
   }
@@ -76,7 +81,8 @@ export function timeLengthened(
   time: number,
   { mode, range: [start, end], to }: Length
 ) {
-  if (time >= end) {
+  // Silence opens after what is where it does.
+  if (time > end || (time === end && end > start)) {
     return time + to - end;
   }
   if (mode === "trim" || time <= start) {

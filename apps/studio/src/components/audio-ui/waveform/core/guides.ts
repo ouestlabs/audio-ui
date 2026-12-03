@@ -8,6 +8,7 @@ import {
   FADE_CURVES,
   fadeGain,
   formatGain,
+  overOf,
   selectedAfter,
   timeAfter,
   type WaveformEdit,
@@ -555,19 +556,23 @@ export function guidesOf(
     ]);
   }
   if (edit.type === "fade") {
-    const { curve, edge, range } = edit;
-    return [
+    const { curve, edge } = edit;
+    return overOf(edit).flatMap((range): WaveformGuide[] => [
       { ...over, range, type: "range" },
       { ...over, curve, edge, range, taken: true, type: "fade" },
-    ];
+    ]);
   }
   if (edit.type === "gain") {
     const { db, range } = edit;
+    const others = (edit.also ?? []).map(
+      (each): WaveformGuide => ({ ...over, range: each, type: "range" })
+    );
     return peak === null
-      ? [{ ...over, label, range, type: "range" }]
+      ? [{ ...over, label, range, type: "range" }, ...others]
       : [
           { ...over, range, type: "range" },
           { ...over, db: peak + db, from: peak, range, type: "level" },
+          ...others,
         ];
   }
   if (edit.type === "crossfade") {

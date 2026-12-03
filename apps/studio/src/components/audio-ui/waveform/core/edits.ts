@@ -75,11 +75,21 @@ export type WaveformEdit = {
   /** The track it is in; `null` for the whole sound. */
   track: string | null;
 } & (
-  | { curve: WaveformFadeCurve; edge: WaveformFadeEdge; type: "fade" }
+  | {
+      /** The same fade in each of these too, in order. */
+      also?: readonly Stretch[];
+      curve: WaveformFadeCurve;
+      edge: WaveformFadeEdge;
+      type: "fade";
+    }
   /** The stretch goes, and what is before it crossfades into what is after it, over its length. */
   | { edge: WaveformFadeEdge; type: "crossfade" }
   /** The level, up or down, in decibels. */
-  | { db: number; type: "gain" }
+  | {
+      /** Over each of these too, in order. */ also?: readonly Stretch[];
+      db: number;
+      type: "gain";
+    }
   /** The stretch goes elsewhere: `to` is where its start is, once it is moved. */
   | (WaveformMoveWay & { to: number; type: "move" })
   /** The gain line has these points, in place of those it had; none takes it away. Its range is the whole sound. */
@@ -90,7 +100,7 @@ export type WaveformEdit = {
    * stretch; where there is none, it goes to the start or the end of the sound.
    */
   | { from: number; pins: readonly number[]; to: number; type: "warp" }
-  /** The range ends at `to`, what follows it coming sooner or later: trimmed, stretched or sped. */
+  /** The range ends at `to`, what follows it coming sooner or later: trimmed, stretched or sped. Of no length and trimmed, silence opens there. */
   | { mode: WaveformLengthMode; to: number; type: "length" }
   /** Each stretch goes, what follows it coming sooner. The range is from the first to the last. */
   | { ranges: readonly Stretch[]; type: "remove" }
@@ -103,6 +113,38 @@ export type WaveformEdit = {
   /** Each box is rebuilt from what is around it. */
   | { boxes: readonly WaveformBox[]; type: "repair" }
 );
+
+/** Every stretch a level or a fade is over, in order. */
+export const overOf = (edit: {
+  also?: readonly Stretch[];
+  range: Stretch;
+}): readonly Stretch[] =>
+  edit.also?.length
+    ? [edit.range, ...edit.also].toSorted(([a], [b]) => a - b)
+    : [edit.range];
+
+/** A level or a fade over the other ranges selected too: each fades over as long, or all of it when it is shorter. */
+export function overAll(
+  edit: WaveformEdit | null,
+  others: readonly Stretch[]
+): WaveformEdit | null {
+  if (!(others.length && (edit?.type === "gain" || edit?.type === "fade"))) {
+    return edit;
+  }
+  if (edit.type === "gain") {
+    return { ...edit, also: others };
+  }
+  const length = edit.range[1] - edit.range[0];
+  return {
+    ...edit,
+    also: others.map(
+      ([start, end]): Stretch =>
+        edit.edge === "in"
+          ? [start, Math.min(start + length, end)]
+          : [Math.max(end - length, start), end]
+    ),
+  };
+}
 
 /** Whether an edit is of boxes: the sound keeps its times. */
 export const isBandEdit = (
@@ -358,6 +400,12 @@ export interface WaveformPiece {
   to: number;
 }
 
+/** The gain of a fade `share` of the way through its stretch. */
+const fadeAt = (
+  { curve, edge }: Extract<WaveformEdit, { type: "fade" }>,
+  share: number
+) => CURVES[curve](edge === "in" ? share : 1 - share);
+
 /** Half the crossfade over a stretch: shorter at the sound's ends. */
 export const crossedHalf = ([start, end]: Stretch, duration: number) =>
   Math.max(0, Math.min((end - start) / 2, start, duration - end));
@@ -435,6 +483,30 @@ function piecesMoved(
   });
 }
 
+/** The sound with a level or a fade over each of its stretches, and as it was between them. */
+function piecesLeveled(
+  edit: Extract<WaveformEdit, { type: "fade" | "gain" }>,
+  duration: number
+): WaveformPiece[] {
+  const over = overOf(edit);
+  const gain = edit.type === "gain" ? 10 ** (edit.db / 20) : 1;
+  const starts = [0, ...over.map(([, end]) => end)];
+  return starts.flatMap((from, index) => {
+    const stretch = over[index];
+    const between = {
+      from: [from, stretch?.[0] ?? duration] as const,
+      gain: 1,
+      to: from,
+    };
+    if (!stretch) {
+      return [between];
+    }
+    return edit.type === "gain"
+      ? [between, { from: stretch, gain, to: stretch[0] }]
+      : [between, ...ramp(stretch, stretch[0], (share) => fadeAt(edit, share))];
+  });
+}
+
 /** The sound with `edit` made, as pieces of the one it is made of: what is drawn until the engine's comes. `line` is the gain line that one has, `known` whether it still has what is pasted. */
 export function piecesOf(
   edit: WaveformEdit,
@@ -453,12 +525,9 @@ export function piecesOf(
     return [{ from: [0, duration], gain: 1, to: 0 }];
   }
   const [start, end] = edit.range;
-  const before = { from: [0, start] as const, gain: 1, to: 0 };
-  const after = { from: [end, duration] as const, gain: 1, to: end };
   const pieces = () => {
-    if (edit.type === "gain") {
-      const gain = 10 ** (edit.db / 20);
-      return [before, { from: edit.range, gain, to: start }, after];
+    if (edit.type === "gain" || edit.type === "fade") {
+      return piecesLeveled(edit, duration);
     }
     if (edit.type === "move") {
       return piecesMoved(edit, duration);
@@ -477,11 +546,6 @@ export function piecesOf(
     }
     if (edit.type === "length") {
       return piecesLengthened(edit, duration);
-    }
-    if (edit.type === "fade") {
-      const gainAt = (share: number) =>
-        CURVES[edit.curve](edit.edge === "in" ? share : 1 - share);
-      return [before, ...ramp(edit.range, start, gainAt), after];
     }
     const half = crossedHalf(edit.range, duration);
     const seam = start - half;
@@ -520,14 +584,12 @@ export function rampsOf(edit: WaveformEdit, duration: number): WaveformRamp[] {
   });
   if (edit.type === "gain") {
     const gain = 10 ** (edit.db / 20);
-    return [line(edit.range, () => gain)];
+    return overOf(edit).map((range) => line(range, () => gain));
   }
   if (edit.type === "fade") {
-    return [
-      line(edit.range, (share) =>
-        CURVES[edit.curve](edit.edge === "in" ? share : 1 - share)
-      ),
-    ];
+    return overOf(edit).map((range) =>
+      line(range, (share) => fadeAt(edit, share))
+    );
   }
   const [start] = edit.range;
   const half = crossedHalf(edit.range, duration);
@@ -565,13 +627,16 @@ export function describeWay({ copy, over }: WaveformMoveWay) {
   return over ? "Overwrite" : "Insert";
 }
 
+const inAll = ({ also }: { also?: readonly Stretch[] }) =>
+  also?.length ? `, ${also.length + 1} ranges` : "";
+
 /** What an edit is, in words; `seconds` writes a length, or a time. */
 export function describeEdit(
   edit: WaveformEdit,
   seconds: (length: number) => string
 ) {
   if (edit.type === "gain") {
-    return formatGain(edit.db);
+    return `${formatGain(edit.db)}${inAll(edit)}`;
   }
   if (edit.type === "band") {
     return `${edit.db === null ? "Removed" : formatGain(edit.db)}, ${boxesText(edit.boxes)}`;
@@ -607,7 +672,7 @@ export function describeEdit(
   const length = seconds(edit.range[1] - edit.range[0]);
   return edit.type === "crossfade"
     ? `Crossfade ${length}`
-    : `Fade ${edit.edge} ${length}, ${CURVE_WORDS[edit.curve]}`;
+    : `Fade ${edit.edge} ${length}, ${CURVE_WORDS[edit.curve]}${inAll(edit)}`;
 }
 
 /** What a handle does, in words, before it is dragged. */
