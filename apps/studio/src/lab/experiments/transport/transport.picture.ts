@@ -9,6 +9,7 @@ import {
   type WaveformGuide,
   type WaveformMarker,
   type WaveformSpectrogramLook,
+  type WaveformTracksSettings,
   type WaveformViewKind,
   type WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
@@ -17,7 +18,10 @@ import {
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
 } from "@/components/audio-ui/waveform/core/look";
-import { waveformParts } from "@/components/audio-ui/waveform/react/styled";
+import {
+  PADLOCK,
+  waveformParts,
+} from "@/components/audio-ui/waveform/react/styled";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
 import {
@@ -76,15 +80,22 @@ const wear = {
     "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
   region:
     "bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
+  trackFoot: waveformParts["waveform-track-foot"],
   trackHead: waveformParts["waveform-track-head"],
+  trackLock: waveformParts["waveform-track-lock"],
+  trackMute: waveformParts["waveform-track-mute"],
+  trackScrollbar: waveformParts["waveform-track-scrollbar"],
+  trackSolo: waveformParts["waveform-track-solo"],
   spectrogram: waveformParts["waveform-spectrogram"],
   wave: waveformParts["waveform-wave"],
 };
 
+const PADLOCK_ICON = `<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 16 16"><path d="${PADLOCK}"/></svg>`;
+
 /** What the picture says, and what it shows beside the samples. */
 type Heard = Pick<
   Sound,
-  "audition" | "copied" | "edits" | "guides" | "mark" | "scrub"
+  "audition" | "copied" | "edits" | "guides" | "mark" | "scrub" | "settings"
 >;
 
 /** The shape of the sound as a Vue waveform, with a playhead the player moves, a press that seeks and edits said to `ask`. Returns how to show it edited, and how to take it away. */
@@ -95,7 +106,7 @@ export function mountPictureVue(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, copied, edits, guides, mark: marked, scrub }: Heard,
+  { audition, copied, edits, guides, mark: marked, scrub, settings }: Heard,
   lined: boolean
 ) {
   const shown = shallowRef(first);
@@ -119,6 +130,10 @@ export function mountPictureVue(
   const unplace = edits.subscribe(() => {
     places.value = edits.markers();
   });
+  const set = shallowRef(settings.get());
+  const unset = settings.subscribe(() => {
+    set.value = settings.get();
+  });
   const app = createApp(
     defineComponent(() => () => {
       const audio = shown.value;
@@ -136,6 +151,8 @@ export function mountPictureVue(
           guides: marks.value,
           markers: lined ? places.value : undefined,
           onMarkersChange: marked,
+          onTrackSettingsChange: settings.set,
+          trackSettings: set.value,
           onEdit: (edit: WaveformEdit, details: { source: string }) =>
             ask(edit, details.source),
           onClipChange: copied,
@@ -248,13 +265,37 @@ export function mountPictureVue(
                   }),
                   h(VueWaveform.Playhead, { class: wear.playhead }),
                   h(VueWaveform.Gaps, { class: wear.gaps }),
-                  audio.tracks?.map(({ name }) =>
+                  audio.tracks?.flatMap(({ name }) => [
                     h(
                       VueWaveform.TrackHead,
                       { class: wear.trackHead, key: name, value: name },
                       { default: () => name }
-                    )
-                  ),
+                    ),
+                    h(
+                      VueWaveform.TrackMute,
+                      { class: wear.trackMute, key: `${name} M`, value: name },
+                      { default: () => "M" }
+                    ),
+                    h(
+                      VueWaveform.TrackSolo,
+                      { class: wear.trackSolo, key: `${name} S`, value: name },
+                      { default: () => "S" }
+                    ),
+                    h(
+                      VueWaveform.TrackLock,
+                      { class: wear.trackLock, key: `${name} L`, value: name },
+                      { default: () => h("span", { innerHTML: PADLOCK_ICON }) }
+                    ),
+                    h(VueWaveform.TrackFoot, {
+                      class: wear.trackFoot,
+                      key: `${name} foot`,
+                      value: name,
+                    }),
+                  ]),
+                  audio.tracks &&
+                    h(VueWaveform.TrackScrollbar, {
+                      class: wear.trackScrollbar,
+                    }),
                   held.value.on &&
                     h(
                       VueWaveform.Region,
@@ -311,6 +352,7 @@ export function mountPictureVue(
       stop();
       unmark();
       unplace();
+      unset();
       app.unmount();
     },
     show: (next: Audio) => {
@@ -339,7 +381,7 @@ export function mountPictureElement(
   loop: LoopStore,
   ask: Sound["ask"],
   turn: (next: Partial<Look>) => void,
-  { audition, copied, edits, guides, mark: marked, scrub }: Heard,
+  { audition, copied, edits, guides, mark: marked, scrub, settings }: Heard,
   lined: boolean
 ) {
   const control = tag("audio-ui-waveform-control", {
@@ -403,13 +445,37 @@ export function mountPictureElement(
     hover,
     tag("audio-ui-waveform-playhead", { class: wear.playhead }),
     tag("audio-ui-waveform-gaps", { class: wear.gaps }),
-    ...(audio.tracks ?? []).map(({ name }) => {
-      const head = tag("audio-ui-waveform-track-head", { value: name });
-      const button = tag("button", { class: wear.trackHead });
-      button.textContent = name;
-      head.append(button);
-      return head;
-    })
+    ...(audio.tracks ?? []).flatMap(({ name }) => [
+      ...(
+        [
+          ["head", wear.trackHead, name],
+          ["mute", wear.trackMute, "M"],
+          ["solo", wear.trackSolo, "S"],
+          ["lock", wear.trackLock, PADLOCK_ICON],
+        ] as const
+      ).map(([part, worn, content]) => {
+        const host = tag(`audio-ui-waveform-track-${part}`, { value: name });
+        const button = tag("button", { class: worn });
+        if (part === "lock") {
+          button.innerHTML = content;
+        } else {
+          button.textContent = content;
+        }
+        host.append(button);
+        return host;
+      }),
+      tag("audio-ui-waveform-track-foot", {
+        class: wear.trackFoot,
+        value: name,
+      }),
+    ]),
+    ...(audio.tracks
+      ? [
+          tag("audio-ui-waveform-track-scrollbar", {
+            class: wear.trackScrollbar,
+          }),
+        ]
+      : [])
   );
   const root = tag("audio-ui-waveform", {
     class: wear.root,
@@ -491,6 +557,15 @@ export function mountPictureElement(
   };
   placed();
   const unplace = edits.subscribe(placed);
+  const setTracks = () =>
+    Object.assign(root, { trackSettings: settings.get() });
+  setTracks();
+  const unset = settings.subscribe(setTracks);
+  root.addEventListener("tracksettingschange", (event: Event) => {
+    if (event instanceof CustomEvent) {
+      settings.set(event.detail.value as WaveformTracksSettings);
+    }
+  });
   root.addEventListener("markerschange", (event: Event) => {
     if (event instanceof CustomEvent) {
       const { reason, value } = event.detail;
@@ -567,6 +642,7 @@ export function mountPictureElement(
       stop();
       unmark();
       unplace();
+      unset();
       root.remove();
     },
     show,

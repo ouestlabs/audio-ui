@@ -85,7 +85,12 @@ const parts = quietInputs(
     "scroll-thumb": "div",
     scrollbar: "div",
     thumb: "div",
+    "track-foot": "div",
     "track-head": "button",
+    "track-lock": "button",
+    "track-mute": "button",
+    "track-scrollbar": "div",
+    "track-solo": "button",
     spectrogram: "canvas",
     wave: "canvas",
   })
@@ -445,5 +450,10 @@ export const Waveform = {
   ScrollThumb: parts.ScrollThumb,
   Scrollbar,
   Thumb: parts.Thumb,
+  TrackFoot: parts.TrackFoot,
   TrackHead: parts.TrackHead,
+  TrackLock: parts.TrackLock,
+  TrackMute: parts.TrackMute,
+  TrackScrollbar: parts.TrackScrollbar,
+  TrackSolo: parts.TrackSolo,
 };

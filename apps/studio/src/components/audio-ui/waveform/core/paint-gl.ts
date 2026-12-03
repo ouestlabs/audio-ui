@@ -17,17 +17,19 @@ export type WaveformChannels = readonly ArrayLike<number>[];
 export interface WaveformGlOptions {
   /** The samples, one array for each channel. */
   channels: WaveformChannels;
+  /** The colour of a row's sound, any CSS one, in place of the text's. */
+  color?: (row: number) => string | undefined;
   /** An edit being made, drawn in place of the sound it is made of. */
   draft?: WaveformDraft | null;
   /** How long the audio is, in the unit `range` is in. */
   duration: number;
-  /** The pixels left over each row, for a name. @default 0 */
-  head?: number;
   /** The sample values at the bottom and the top of each row. @default [-1, 1] */
   levels?: readonly [number, number];
   look: WaveformWaveLook;
   /** The stretch shown, `[start, end]` in `duration` units. */
   range: readonly [number, number];
+  /** The rows of tracks, as `[y, height]`, when they are not channels of one sound. */
+  rows?: RowsAt;
 }
 
 /** What `gl-waveform` is told for a stretch of `duration`, in samples of a channel `length` long. */
@@ -42,6 +44,9 @@ export function sampleRange(
 
 /** The pixels between two channels, which hold no sound. */
 export const ROW_GAP = 4;
+
+/** The rows in a canvas so many pixels high. */
+export type RowsAt = (height: number) => readonly (readonly [number, number])[];
 
 /** The rows a canvas of `height` px is divided into, one for each of `count` channels, as `[y, height]` in CSS px, apart by a gap and each with `head` px over it: the rounding gives each row the pixel its neighbour does not. */
 export function laneRows(height: number, count: number, head = 0) {
@@ -143,6 +148,45 @@ export function watchColor(element: Element, changed: () => void) {
     observer.disconnect();
     system?.removeEventListener("change", check);
   };
+}
+
+const known = new Map<string, string>();
+
+/** A colour of the page's as it is where `canvas` is, a custom property's too; `text` with none. */
+function inkOf(
+  canvas: HTMLCanvasElement,
+  color: string | undefined,
+  text: string
+) {
+  if (!color) {
+    return text;
+  }
+  // The text's colour goes with the theme, and what a custom property is with it.
+  const key = `${color} ${text}`;
+  const there = known.get(key);
+  if (there) {
+    return there;
+  }
+  const was = canvas.style.color;
+  canvas.style.color = color;
+  const ink = getComputedStyle(canvas).color;
+  canvas.style.color = was;
+  known.set(key, ink);
+  return ink;
+}
+
+/** Empties a canvas. */
+export function wipe(gl: WebGL2RenderingContext | undefined) {
+  if (!gl) {
+    return;
+  }
+  const cut = gl.isEnabled(gl.SCISSOR_TEST);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  if (cut) {
+    gl.enable(gl.SCISSOR_TEST);
+  }
 }
 
 /** A canvas being painted: told what to show, and stopped. */
@@ -253,7 +297,7 @@ export function attachWaveformGl(
   let observer: ResizeObserver | undefined;
   let unwatch: (() => void) | undefined;
   let frame = 0;
-  const { channels, duration, head = 0 } = options;
+  const { channels, duration, rows: rowsAt } = options;
   // A track shorter than another ends before it.
   const length = Math.max(0, ...channels.map((each) => each.length));
   let { draft = null, levels = [-1, 1], look, range } = options;
@@ -387,13 +431,21 @@ export function attachWaveformGl(
       canvas.height = size[1];
     }
     // Tracks, which have names over their rows, keep a row each.
-    const merged = look.lanes === "one" && !head && lanes.length > 1;
-    const rows = laneRows(height, merged ? 1 : lanes.length, head);
+    const merged = look.lanes === "one" && !rowsAt && lanes.length > 1;
+    const rows =
+      rowsAt?.(height) ?? laneRows(height, merged ? 1 : lanes.length);
     const text = getComputedStyle(canvas).color;
+    if (rowsAt) {
+      // Their rows move, and may leave room under them.
+      wipe(lanes[0]?.gl);
+    }
     const inks = merged ? channelInks(canvas, lanes.length, rgbaOf(text)) : [];
     lanes.forEach((lane, index) => {
       const row = rows[merged ? 0 : index] ?? [0, height];
-      const color = inks[index] ?? text;
+      if (row[0] >= height || row[0] + row[1] <= 0) {
+        return;
+      }
+      const color = inks[index] ?? inkOf(canvas, options.color?.(index), text);
       const drawnAs = {
         ...FILL_OPTIONS[look.fill],
         pixelRatio: ratio,

@@ -82,7 +82,14 @@ tested without a browser.
   - A press in a track's band, its name's included, edits it before it does anything else, with nothing left selected in the other. Its name over its row is a button (`track-head`), and on the position up and down go to the track above and below, in place of stepping through time.
   - With `mod` held, the cues, the one a press takes, the distance and the level are those of the track pointed at.
   - An agent has `setTrack(name)`, and `aim`'s third argument is a track; it reads `track` and `trackNames`.
-  - Not yet: a selection through several tracks, each track's own height, more of them than fit, a locked or muted one, a new one made under the last. They come with the edits that need them.
+  - Each track's settings (done), `trackSettings` by its name (`defaultTrackSettings`, `onTrackSettingsChange`), what is left out as it comes: `{ color, height, locked, muted }`.
+    - `height` in pixels, 24 to 800, the others sharing what is left, 40 px each at least. The `track-foot` part under each row is a separator: dragged it sets the height, with Alt every track's; Up and Down by 8 px, Page Up and Page Down by 48; a double-click gives back its share.
+    - More rows than fit scroll, `trackScroll`: the wheel scrolls them, the `track-scrollbar` part beside them is dragged or pressed, and the track the keys go to is scrolled into view. The level ruler and every part in a row go with it.
+    - `track-mute`, `track-solo` and `track-lock` are buttons in each name's row, `aria-pressed`. A muted track is drawn under a veil, `waveform-muted`; the app leaves it out of what plays. Solo mutes the others, and pressed again every track is heard; Alt on mute is solo.
+    - A locked track is not taken by a press, nor by the keys, and nothing edits it: the edits go on to the next one that is not. `setTrack` and an edit asked for it say why they refuse.
+    - `color`, any CSS colour, draws its sound and its name, and sets `--waveform-track-color` on its parts.
+    - An agent has `updateTrack(name, change)`, `soloTrack(name)` and `scrollTracks(px)`, and reads `trackSettings` and `trackScroll`.
+  - Not yet: a selection through several tracks, a new one made under the last. They come with the edits that need them.
 
 ### 5. Edits on the picture
 - The selection's handles (done), with `editable`:
@@ -208,7 +215,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-selections across tracks and moves into another; tracks with heights, scrolling, mute, lock and colours; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
+selections across tracks and moves into another; recording drawn as it comes; the notes lane and its pitch tools; a picture for an agent.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

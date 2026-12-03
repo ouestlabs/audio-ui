@@ -13,10 +13,12 @@ import { groundOf, rgbaOf } from "./page-color";
 import {
   laneRows,
   pieceShown,
+  type RowsAt,
   sampleRange,
   type WaveformChannels,
   type WaveformDraft,
   watchColor,
+  wipe,
 } from "./paint-gl";
 
 export interface SpectrogramGlOptions {
@@ -26,10 +28,10 @@ export interface SpectrogramGlOptions {
   duration: number;
   /** The shares of the frequency axis shown, `[low, high]`, 0 at its floor and 1 at half the sample rate. */
   frequencies: readonly [number, number];
-  /** The pixels left over each row, for a name. @default 0 */
-  head?: number;
   look: WaveformSpectrogramLook;
   range: readonly [number, number];
+  /** The rows of tracks, as `[y, height]`, when they are not channels of one sound. */
+  rows?: RowsAt;
   scale: WaveformFrequencyScale;
 }
 
@@ -93,7 +95,7 @@ export function attachSpectrogramGl(
   let observer: ResizeObserver | undefined;
   let unwatch: (() => void) | undefined;
   let frame = 0;
-  const { channels, duration, head = 0, scale } = options;
+  const { channels, duration, rows: rowsAt, scale } = options;
   const length = Math.max(0, ...channels.map((each) => each.length));
   const sampleRate = duration > 0 ? length / duration : 44_100;
   const top = sampleRate / 2;
@@ -165,6 +167,20 @@ export function attachSpectrogramGl(
     return pending;
   };
 
+  /** Draws a track or a channel in its row. Returns whether it is to be drawn again. */
+  const drawLane = (
+    lane: Spectrogram,
+    index: number,
+    row: [number, number, number, number],
+    ratio: number
+  ) => {
+    if (draft && (draft.row ?? index) === index) {
+      return drawPieces(lane, draft, row, ratio);
+    }
+    lane.render();
+    return lane.pending;
+  };
+
   const draw = () => {
     cancelAnimationFrame(frame);
     const width = canvas.clientWidth;
@@ -177,32 +193,28 @@ export function attachSpectrogramGl(
     if (canvas.width !== size[0] || canvas.height !== size[1]) {
       [canvas.width, canvas.height] = size as [number, number];
     }
-    const rows = laneRows(height, lanes.length, head);
-    const colours = coloursOf(canvas, look);
-    const band = bandOf(frequencies, scale, top);
+    const rows = rowsAt?.(height) ?? laneRows(height, lanes.length);
+    if (rowsAt) {
+      wipe(lanes[0]?.gl);
+    }
+    const worn = {
+      ...coloursOf(canvas, look),
+      band: bandOf(frequencies, scale, top),
+      depth: look.depth,
+      method: look.method,
+      size: look.size,
+      gain: 1,
+      pixelRatio: ratio,
+      range: sampleRange(range, duration, length),
+      scale,
+    } satisfies Options;
     let pending = false;
     for (const [index, lane] of lanes.entries()) {
       const [y, rowHeight] = rows[index] ?? [0, height];
-      const row: [number, number, number, number] = [0, y, width, rowHeight];
-      lane
-        .update({
-          ...colours,
-          band,
-          depth: look.depth,
-          method: look.method,
-          size: look.size,
-          gain: 1,
-          pixelRatio: ratio,
-          range: sampleRange(range, duration, length),
-          scale,
-          viewport: row,
-        } satisfies Options)
-        .clear();
-      if (draft && (draft.row ?? index) === index) {
-        pending = drawPieces(lane, draft, row, ratio) || pending;
-      } else {
-        lane.render();
-        pending ||= lane.pending;
+      if (y < height && y + rowHeight > 0) {
+        const row: [number, number, number, number] = [0, y, width, rowHeight];
+        lane.update({ ...worn, viewport: row } satisfies Options).clear();
+        pending = drawLane(lane, index, row, ratio) || pending;
       }
     }
     // Zoomed out, a render leaves columns short of frames: it draws again until they are whole.
@@ -249,9 +261,9 @@ export function attachSpectrogramGl(
       if (!lane || draft || !(width && end > start)) {
         return null;
       }
-      const [, rowHeight] = laneRows(canvas.clientHeight, lanes.length, head)[
-        row
-      ] ?? [0, 0];
+      const height = canvas.clientHeight;
+      const rows = rowsAt?.(height) ?? laneRows(height, lanes.length);
+      const [, rowHeight] = rows[row] ?? [0, 0];
       const ratio = window.devicePixelRatio || 1;
       const x = ((time - start) / (end - start)) * width;
       const depth = (high - shareOfFrequency(scale, hz, top)) / (high - low);

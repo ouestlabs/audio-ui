@@ -2,7 +2,7 @@
 
 import type { Stretch } from "./cues";
 import type { WaveformGainPoint } from "./gain-line";
-import { ROW_GAP, type WaveformChannels } from "./paint-gl";
+import type { WaveformChannels } from "./paint-gl";
 
 /** A sound among others, in a row of its own. */
 export interface WaveformTrack {
@@ -52,18 +52,4 @@ export function trackAt(
 ) {
   const found = rows.findLastIndex(([top]) => y >= top - TRACK_HEAD);
   return Math.max(found, 0);
-}
-
-/** Where track `index` of `count` is down the surface, in CSS, as `laneRows` cuts it: its name's top, its row's, and what is left under it. */
-export function trackPlace(index: number, count: number) {
-  const fixed = ROW_GAP * (count - 1) + TRACK_HEAD * count;
-  const place = (rows: number, pixels: number) =>
-    `calc((100% - ${fixed}px) * ${rows / count} + ${pixels}px)`;
-  const before = index * (ROW_GAP + TRACK_HEAD);
-  const after = count - 1 - index;
-  return {
-    bottom: place(after, after * (ROW_GAP + TRACK_HEAD)),
-    head: place(index, before),
-    top: place(index, before + TRACK_HEAD),
-  };
 }

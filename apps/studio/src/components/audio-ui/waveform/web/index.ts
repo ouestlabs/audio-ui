@@ -311,6 +311,7 @@ export const parts = createParts(waveform, {
       onFrameLookChange: "framelookchange",
       onGuidesChange: "guideschange",
       onMarkersChange: "markerschange",
+      onTrackSettingsChange: "tracksettingschange",
       onClipChange: "clipchange",
     },
     kinds: {
@@ -329,6 +330,8 @@ export const parts = createParts(waveform, {
       defaultGuides: jsonAttribute,
       defaultMarkers: jsonAttribute,
       markers: jsonAttribute,
+      defaultTrackSettings: jsonAttribute,
+      trackSettings: jsonAttribute,
       guides: jsonAttribute,
       clip: jsonAttribute,
       defaultClip: jsonAttribute,
@@ -395,6 +398,26 @@ export const parts = createParts(waveform, {
     tag: "audio-ui-waveform-scrollbar",
   },
   thumb: { display: "block", tag: "audio-ui-waveform-thumb" },
+  "track-foot": { display: "block", tag: "audio-ui-waveform-track-foot" },
+  "track-lock": {
+    display: "contents",
+    tag: "audio-ui-waveform-track-lock",
+    target: wrappedButton,
+  },
+  "track-mute": {
+    display: "contents",
+    tag: "audio-ui-waveform-track-mute",
+    target: wrappedButton,
+  },
+  "track-solo": {
+    display: "contents",
+    tag: "audio-ui-waveform-track-solo",
+    target: wrappedButton,
+  },
+  "track-scrollbar": {
+    display: "block",
+    tag: "audio-ui-waveform-track-scrollbar",
+  },
   "track-head": {
     display: "contents",
     tag: "audio-ui-waveform-track-head",

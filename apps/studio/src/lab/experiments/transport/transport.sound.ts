@@ -6,6 +6,7 @@ import type {
   WaveformGainPoint,
   WaveformMarker,
   WaveformTrack,
+  WaveformTracksSettings,
 } from "@/components/audio-ui/waveform/core";
 import { createAudition } from "@/lab/experiments/transport/transport.audition";
 import {
@@ -58,14 +59,41 @@ const TRACKS: Record<string, string> = {
 const scriptOf = (edits: readonly MadeEdit[], track: string | null) =>
   edited(TRACKS[track ?? ""] ?? ALONE, edits, track);
 
-/** A script of audio.js that plays each of `sounds` beside the others. */
-const mixOf = (edits: readonly MadeEdit[]) =>
+/** A script of audio.js that plays each of `sounds` beside the others, but for those muted. */
+const mixOf = (edits: readonly MadeEdit[], settings: WaveformTracksSettings) =>
   Object.entries(TRACKS)
     .map(
       ([name, code]) =>
-        `const ${name.toLowerCase()} = ${edited(code, edits, name)}`
+        `const ${name.toLowerCase()} = ${edited(code, edits, name)}${settings[name]?.muted ? ".gain(-200)" : ""}`
     )
     .join("\n");
+
+/** What is set of the tracks, as the page has it: `muted` is told when what is heard changes. */
+function createSettings(muted: () => void) {
+  let now: WaveformTracksSettings = {};
+  const listeners = new Set<() => void>();
+  const heardOf = (settings: WaveformTracksSettings) =>
+    Object.keys(TRACKS).filter((name) => !settings[name]?.muted);
+  return {
+    get: () => now,
+    set: (next: WaveformTracksSettings) => {
+      const other = String(heardOf(next)) !== String(heardOf(now));
+      now = next;
+      for (const listener of listeners) {
+        listener();
+      }
+      if (other) {
+        muted();
+      }
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
 
 /** The one sound of the experiment with no tracks. */
 const ALONE = "audio('chime.wav')";
@@ -179,6 +207,8 @@ export interface Sound {
   scrub: (time: number | null, heard: ScrubDetails) => void;
   /** How a moment is heard; `null` for not at all. */
   scrubBy: (method: ScrubMethod | null) => void;
+  /** What is set of each track: its height, its colour, whether it is heard. */
+  settings: ReturnType<typeof createSettings>;
   /** Where the sound comes from, for the page to say. */
   source: "audio.js" | "silent";
 }
@@ -219,20 +249,24 @@ export async function createSound(
       remove: () => undefined,
       scrub: () => undefined,
       scrubBy: () => undefined,
+      settings: createSettings(() => undefined),
       source: "silent",
     };
   }
-  const sound = soundOf(into, several ? mixOf([]) : ALONE);
+  const sound = soundOf(into, several ? mixOf([], {}) : ALONE);
   const player = playerOf(sound as unknown as Parameters<typeof playerOf>[0]);
   const known = new Map<string, WaveformTrack>();
   let asked: readonly MadeEdit[] = [];
   /** The sound as it was last made: what a moment is heard of. */
   let now: Audio | null = null;
+  const settings = createSettings(() => {
+    sound.setAttribute("script", mixOf(asked, settings.get()));
+  });
   const edit = async (all: readonly MadeEdit[]) => {
     asked = all;
     sound.setAttribute(
       "script",
-      several ? mixOf(all) : edited(ALONE, all, null)
+      several ? mixOf(all, settings.get()) : edited(ALONE, all, null)
     );
     const audio = await heard(sound);
     const made =
@@ -349,6 +383,7 @@ export async function createSound(
     scrubBy: (next) => {
       method = next;
     },
+    settings,
     source: "audio.js",
   };
 }

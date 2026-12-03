@@ -172,7 +172,18 @@ function Picture({
   onLook: (next: Partial<Look>) => void;
   sound: Sound;
 }) {
-  const { ask, audition, copied, edits, guides, mark, player, scrub } = sound;
+  const {
+    ask,
+    audition,
+    copied,
+    edits,
+    guides,
+    mark,
+    player,
+    scrub,
+    settings,
+  } = sound;
+  const tracksSet = useSyncExternalStore(settings.subscribe, settings.get);
   const places = useSyncExternalStore(edits.subscribe, edits.markers);
   const hand = useSyncExternalStore(edits.subscribe, edits.cues);
   const audio = useMemo(() => withCues(engineAudio, hand), [engineAudio, hand]);
@@ -233,7 +244,7 @@ function Picture({
       loop,
       ask,
       turnNow.current,
-      { audition, copied, edits, guides, mark, scrub },
+      { audition, copied, edits, guides, mark, scrub, settings },
       markers
     );
     made.look(lookNow.current);
@@ -251,6 +262,7 @@ function Picture({
     markers,
     player,
     scrub,
+    settings,
   ]);
   useEffect(() => {
     mounted.current?.look(look);
@@ -295,6 +307,7 @@ function Picture({
         onMarkersChange={mark}
         onScrub={scrub}
         onSpectrogramLookChange={turnLook}
+        onTrackSettingsChange={settings.set}
         onValueChange={seek}
         onViewChange={turnView}
         onWaveLookChange={turnWave}
@@ -303,6 +316,7 @@ function Picture({
         selectable
         source={source}
         spectrogramLook={look.spectrogramLook}
+        trackSettings={tracksSet}
         tracks={audio.tracks}
         variant="playhead"
         view={look.view}

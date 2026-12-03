@@ -59,10 +59,24 @@ export const waveformParts = Object.freeze({
   "waveform-level-ruler":
     "w-9 select-none border-l text-[0.625rem] text-muted-foreground leading-none tabular-nums has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 data-zoomable:cursor-ns-resize [&>[data-slot=waveform-gap]]:border-y [&>[data-slot=waveform-gap]]:bg-background [&>*>*]:right-1 [&>*>*]:-translate-y-1/2 [&>*>*]:whitespace-nowrap [&>*>[data-edge=top]]:translate-y-0.5 [&>*>[data-edge=bottom]]:-translate-y-[calc(100%+2px)] [&>*>[data-full]]:text-foreground [&>*>[data-slot=waveform-level-aim]]:inset-x-0 [&>*>[data-slot=waveform-level-aim]]:bg-foreground [&>*>[data-slot=waveform-level-aim]]:px-1 [&>*>[data-slot=waveform-level-aim]]:py-0.5 [&>*>[data-slot=waveform-level-aim]]:text-background [&>*>[data-slot=waveform-level-aim]]:whitespace-pre [&>*>[data-slot=waveform-level-aim]]:text-right",
   // Its strips are its own spans, over everything: each channel stands alone.
-  "waveform-gaps": "z-20 *:border-y *:bg-background",
+  "waveform-gaps":
+    "z-20 [&>[data-slot=waveform-gap]]:border-y [&>[data-slot=waveform-gap]]:bg-background [&>[data-slot=waveform-muted]]:bg-background/70",
   // A track's name over its row, the edited one's stronger: on the strip behind it.
   "waveform-track-head":
-    "z-30 flex max-w-full cursor-pointer items-center truncate px-2 text-left font-medium text-muted-foreground text-xs outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 data-edited:text-foreground",
+    "z-30 flex max-w-full cursor-pointer items-center truncate px-2 text-left font-medium text-muted-foreground text-xs outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 data-edited:text-foreground data-colored:before:mr-1.5 data-colored:before:size-2 data-colored:before:rounded-full data-colored:before:bg-(--waveform-track-color) data-colored:before:content-[''] data-locked:cursor-not-allowed",
+  // Beside its name, at the end of the strip: whether it is heard, heard alone, and left as it is.
+  "waveform-track-mute":
+    "z-30 flex w-5 cursor-pointer items-center justify-center font-medium text-[0.625rem] text-muted-foreground/60 leading-none outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&_svg]:size-3 right-11 aria-pressed:text-destructive",
+  "waveform-track-solo":
+    "z-30 flex w-5 cursor-pointer items-center justify-center font-medium text-[0.625rem] text-muted-foreground/60 leading-none outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&_svg]:size-3 right-6 aria-pressed:text-foreground",
+  "waveform-track-lock":
+    "z-30 flex w-5 cursor-pointer items-center justify-center font-medium text-[0.625rem] text-muted-foreground/60 leading-none outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&_svg]:size-3 right-1 aria-pressed:text-foreground",
+  // The line under its row, dragged for its height.
+  "waveform-track-foot":
+    "z-30 cursor-row-resize outline-none hover:bg-border focus-visible:bg-ring",
+  // How much of the tracks is seen, when they are more than fit.
+  "waveform-track-scrollbar":
+    "z-30 w-2 [&>[data-slot=waveform-track-scroll-thumb]]:rounded-full [&>[data-slot=waveform-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=waveform-track-scroll-thumb]]:hover:bg-foreground/40",
   // Its width tells whether its handles fit.
   "waveform-selection":
     "@container bg-primary/15 inset-y-0 data-band:bg-transparent",
@@ -239,6 +253,59 @@ function WaveformAim() {
   );
 }
 
+/** The outline of a padlock, over 16. */
+export const PADLOCK =
+  "M4 7.5h8a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1ZM5 7.5V5a3 3 0 0 1 6 0v2.5";
+
+/** What is over a track's row, and the line under it. */
+function WaveformTrackParts({ name }: { name: string }) {
+  return (
+    <>
+      <WaveformPrimitive.TrackHead
+        className={waveformParts["waveform-track-head"]}
+        data-slot="waveform-track-head"
+        value={name}
+      >
+        {name}
+      </WaveformPrimitive.TrackHead>
+      <WaveformPrimitive.TrackMute
+        className={waveformParts["waveform-track-mute"]}
+        data-slot="waveform-track-mute"
+        value={name}
+      >
+        M
+      </WaveformPrimitive.TrackMute>
+      <WaveformPrimitive.TrackSolo
+        className={waveformParts["waveform-track-solo"]}
+        data-slot="waveform-track-solo"
+        value={name}
+      >
+        S
+      </WaveformPrimitive.TrackSolo>
+      <WaveformPrimitive.TrackLock
+        className={waveformParts["waveform-track-lock"]}
+        data-slot="waveform-track-lock"
+        value={name}
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          viewBox="0 0 16 16"
+        >
+          <path d={PADLOCK} />
+        </svg>
+      </WaveformPrimitive.TrackLock>
+      <WaveformPrimitive.TrackFoot
+        className={waveformParts["waveform-track-foot"]}
+        data-slot="waveform-track-foot"
+        value={name}
+      />
+    </>
+  );
+}
+
 function Waveform({
   "aria-describedby": ariaDescribedBy,
   "aria-label": ariaLabel,
@@ -380,15 +447,14 @@ function Waveform({
             data-slot="waveform-gaps"
           />
           {props.tracks?.map(({ name }) => (
-            <WaveformPrimitive.TrackHead
-              className={waveformParts["waveform-track-head"]}
-              data-slot="waveform-track-head"
-              key={name}
-              value={name}
-            >
-              {name}
-            </WaveformPrimitive.TrackHead>
+            <WaveformTrackParts key={name} name={name} />
           ))}
+          {props.tracks?.length ? (
+            <WaveformPrimitive.TrackScrollbar
+              className={waveformParts["waveform-track-scrollbar"]}
+              data-slot="waveform-track-scrollbar"
+            />
+          ) : null}
         </WaveformPrimitive.Control>
         {levelRuler ? (
           <WaveformPrimitive.LevelRuler
