@@ -1,11 +1,5 @@
 import { CaretUpDownIcon } from "@phosphor-icons/react";
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/react/segmented-control";
 import { useCallback } from "react";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -15,13 +9,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { OpeningRow } from "@/lab/elements/inspector/settings/opening-row";
 import { LABEL, ROW } from "@/lab/elements/inspector/settings/row";
 import { cx } from "@/lib/cx";
 
-/** Up to this many values are parts of the row; more open a menu from the whole row. */
+/** Up to this many values fit in the row, which opens on them; more come in a menu. */
 const MOST_WORDS = 3;
 
-/** A setting with a few values: its name, and the value it has, chosen among the parts of the row, filled as a slider's row is, or from a menu the row opens. */
+/** A setting with a few values: its name and the value it has. Pressed, the row opens on its values, or opens a menu where they do not fit. */
 export function ChoiceRow({
   description,
   label,
@@ -91,33 +86,12 @@ export function ChoiceRow({
     );
   }
   return (
-    <Field
-      className={cx(
-        ROW,
-        "justify-between gap-2 overflow-hidden pe-0 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-      )}
-      title={description}
-    >
-      <FieldLabel className={cx(LABEL, "leading-none")}>{label}</FieldLabel>
-      <SegmentedControl
-        className="relative isolate flex shrink-0 self-stretch"
-        onValueChange={choose}
-        value={value}
-      >
-        <SegmentedControlIndicator className="absolute inset-y-0 left-(--segmented-control-indicator-left) -z-10 w-(--segmented-control-indicator-width) rounded-lg bg-foreground/[0.12] transition-[left,width] duration-200 ease-out not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none" />
-        {options.map((option) => (
-          <SegmentedControlItem
-            className="cursor-pointer px-3 font-medium text-foreground/60 outline-none transition-colors hover:text-foreground data-checked:cursor-default data-checked:text-foreground"
-            key={option.value}
-            value={option.value}
-          >
-            {option.label}
-          </SegmentedControlItem>
-        ))}
-      </SegmentedControl>
-      {description ? (
-        <FieldDescription className="sr-only">{description}</FieldDescription>
-      ) : null}
-    </Field>
+    <OpeningRow
+      description={description}
+      label={label}
+      onValueChange={choose}
+      options={options}
+      value={value}
+    />
   );
 }
