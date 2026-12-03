@@ -188,6 +188,7 @@ import {
   type WaveformRecording,
   type WaveformTake,
 } from "./paint-take";
+import { pictureOf, type WaveformPicture } from "./picture";
 import { formatTime, frameTicks, type RulerTick, rulerTicks } from "./ruler";
 import { heldList, isCaret, joined, sameStretch } from "./selections";
 import type { Source } from "./source";
@@ -449,6 +450,7 @@ export {
 export type { WaveformNote } from "./notes";
 export type { WaveformChannels } from "./paint-gl";
 export type { WaveformRecording, WaveformTake } from "./paint-take";
+export type { WaveformPicture, WaveformPictureRow } from "./picture";
 
 /** How far a pitch goes at most, in semitones either way. */
 const MOST_PITCH = 24;
@@ -842,6 +844,8 @@ export interface WaveformState extends MarkersState {
   name: string | undefined;
   notes: readonly WaveformNote[];
   pauses: readonly Stretch[];
+  /** The window as an agent reads it: each row's loudness across it, and its notes in the notes view. */
+  picture: WaveformPicture | null;
   /** The handle the pointer is on, or the focus: what it does is written beside it. */
   pointed: WaveformEditHandle | null;
   /** What a press here does with the key held: Alt adds, Shift extends. */
@@ -1841,6 +1845,32 @@ const clipKnown = (
   clip.track === track &&
   sameClip(clip, state.clipped.clip) &&
   state.clipped.of === sampledIn(state, track);
+
+/** How long the window or the sound is still before an agent's picture is drawn again, in milliseconds. */
+const PICTURE_PAUSE = 150;
+
+/** The window as an agent reads it, a row a track or a channel. */
+function pictureNow(state: WaveformState): WaveformPicture {
+  const channels = state.channels ?? [];
+  const longest = Math.max(0, ...channels.map(({ length }) => length));
+  return pictureOf({
+    channels,
+    names: state.tracks.length
+      ? state.trackNames
+      : channels.map((_, index) => `Channel ${index + 1}`),
+    notes:
+      state.view === "notes"
+        ? (index: number) => notesOfRow(state, index)
+        : undefined,
+    range: shownOf(state),
+    rate: longest / Math.max(state.soundDuration, 1e-9),
+  });
+}
+
+const withPicture = (state: WaveformState): WaveformState => ({
+  ...state,
+  picture: pictureNow(state),
+});
 
 /** The notes a row shows: its track's, or the sound's in each channel's row. */
 const notesOfRow = (state: WaveformState, index: number) =>
@@ -3457,6 +3487,30 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (end > from + span * 0.9 || end < from) {
           scrollTo(end - span * 0.9, "recording");
         }
+      })
+    );
+    // The picture an agent reads, drawn again a little after the window or the sound stops changing.
+    let pictured: unknown[] = [];
+    let picturing: ReturnType<typeof setTimeout> | undefined;
+    context.onDestroy(() => clearTimeout(picturing));
+    context.onDestroy(
+      context.store.subscribe(() => {
+        const now = state();
+        const next = [
+          now.channels,
+          ...shownOf(now),
+          now.view,
+          now.notes,
+          now.tracks,
+        ];
+        if (next.every((each, index) => each === pictured[index])) {
+          return;
+        }
+        pictured = next;
+        clearTimeout(picturing);
+        picturing = setTimeout(() => {
+          context.store.set({ picture: pictureNow(state()) });
+        }, PICTURE_PAUSE);
       })
     );
     // ---- the levels shown, or the frequencies in a spectrogram
@@ -8075,6 +8129,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
     "lengthMode",
     "trackSettings",
     "trackScroll",
+    "picture",
   ],
   live: ["viewport", "levelView"],
   name: "waveform",
@@ -9885,68 +9940,71 @@ export const waveform: WaveformPrimitive = definePrimitive({
       }),
     };
   },
-  state: (options: WaveformPrimitiveOptions): WaveformState => ({
-    ...stateOf(options),
-    levels: shownLevels(options.levels ?? options.defaultLevels),
-    range: options.range ?? options.defaultRange ?? null,
-    drawing: null,
-    ...initialSelection(options),
-    edit: null,
-    editing: null,
-    fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
-    band: options.band ?? options.defaultBand ?? null,
-    boxes: [],
-    ...boxesAsked(options.boxes ?? options.defaultBoxes, options.duration),
-    boxing: null,
-    frequencies: shownFrequencies(
-      options.frequencies ?? options.defaultFrequencies
-    ),
-    frequencyScale:
-      options.frequencyScale ?? options.defaultFrequencyScale ?? "log",
-    waveLook: waveLookOf(options.waveLook ?? options.defaultWaveLook),
-    frameLook: frameLookOf(options.frameLook ?? options.defaultFrameLook),
-    clip: options.clip ?? options.defaultClip ?? null,
-    clipped: null,
-    guides: options.guides ?? options.defaultGuides ?? [],
-    marker: null,
-    markerDraft: null,
-    markers: options.markers ?? options.defaultMarkers ?? null,
-    markerUnder: null,
-    naming: null,
-    spectrogramLook: lookOf(
-      options.spectrogramLook ?? options.defaultSpectrogramLook
-    ),
-    view: options.view ?? options.defaultView ?? "wave",
-    lengthMode: options.lengthMode ?? options.defaultLengthMode ?? "stretch",
-    trackScroll: 0,
-    across: null,
-    trackSettings: options.trackSettings ?? options.defaultTrackSettings ?? {},
-    gainLine: options.gainLine ?? null,
-    cue: null,
-    cueUnder: null,
-    gainPoint: null,
-    gainUnder: null,
-    grab: null,
-    moving: MOVE_WAYS[0],
-    pointed: null,
-    aim: null,
-    lit: null,
-    press: null,
-    pull: null,
-    regions: {},
-    tolerance: 0,
-    track: options.track ?? options.defaultTrack ?? null,
-    levelView: { x: 0, y: 0, zoom: 1 },
-    viewport: { x: 0, y: 0, zoom: 1 },
-    draft: null,
-    dragging: false,
-    revision: 0,
-    value:
-      options.value ??
-      options.defaultValue ??
-      options.defaultSelections?.at(-1)?.[0] ??
-      0,
-  }),
+  state: (options: WaveformPrimitiveOptions): WaveformState =>
+    withPicture({
+      picture: null,
+      ...stateOf(options),
+      levels: shownLevels(options.levels ?? options.defaultLevels),
+      range: options.range ?? options.defaultRange ?? null,
+      drawing: null,
+      ...initialSelection(options),
+      edit: null,
+      editing: null,
+      fadeCurve: options.fadeCurve ?? options.defaultFadeCurve ?? "linear",
+      band: options.band ?? options.defaultBand ?? null,
+      boxes: [],
+      ...boxesAsked(options.boxes ?? options.defaultBoxes, options.duration),
+      boxing: null,
+      frequencies: shownFrequencies(
+        options.frequencies ?? options.defaultFrequencies
+      ),
+      frequencyScale:
+        options.frequencyScale ?? options.defaultFrequencyScale ?? "log",
+      waveLook: waveLookOf(options.waveLook ?? options.defaultWaveLook),
+      frameLook: frameLookOf(options.frameLook ?? options.defaultFrameLook),
+      clip: options.clip ?? options.defaultClip ?? null,
+      clipped: null,
+      guides: options.guides ?? options.defaultGuides ?? [],
+      marker: null,
+      markerDraft: null,
+      markers: options.markers ?? options.defaultMarkers ?? null,
+      markerUnder: null,
+      naming: null,
+      spectrogramLook: lookOf(
+        options.spectrogramLook ?? options.defaultSpectrogramLook
+      ),
+      view: options.view ?? options.defaultView ?? "wave",
+      lengthMode: options.lengthMode ?? options.defaultLengthMode ?? "stretch",
+      trackScroll: 0,
+      across: null,
+      trackSettings:
+        options.trackSettings ?? options.defaultTrackSettings ?? {},
+      gainLine: options.gainLine ?? null,
+      cue: null,
+      cueUnder: null,
+      gainPoint: null,
+      gainUnder: null,
+      grab: null,
+      moving: MOVE_WAYS[0],
+      pointed: null,
+      aim: null,
+      lit: null,
+      press: null,
+      pull: null,
+      regions: {},
+      tolerance: 0,
+      track: options.track ?? options.defaultTrack ?? null,
+      levelView: { x: 0, y: 0, zoom: 1 },
+      viewport: { x: 0, y: 0, zoom: 1 },
+      draft: null,
+      dragging: false,
+      revision: 0,
+      value:
+        options.value ??
+        options.defaultValue ??
+        options.defaultSelections?.at(-1)?.[0] ??
+        0,
+    }),
   sync: (options: WaveformPrimitiveOptions) => ({
     ...stateOf(options),
     // The one of the track edited, with tracks.

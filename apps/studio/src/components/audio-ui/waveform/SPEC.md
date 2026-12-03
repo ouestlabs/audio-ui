@@ -123,6 +123,9 @@ tested without a browser.
   - A pitch (done): in the notes view a press on the selection dragged up or down makes it higher or lower, a semitone a key, in cents with `mod` held; the notes in it move as it goes. `onEdit` says `{ type: "pitch", semitones }` with its range, through every track of a selection across them; the sound is as long. An agent has `pitch(semitones)`, from -24 to 24.
   - The studio finds the notes with pYIN (`@audio/pitch-pyin`: its notes, its pitch track and an RMS level every 10 ms), once the notes view is shown, and writes a pitch as `.pitch(st, { at, d })`.
   - Not yet: a note dragged alone, its pitch corrected toward a scale, a note's name read where the pointer is.
+- The picture an agent reads (done): `picture`, `{ columns, range, rows }`, the window shown cut in 64 columns, each row (a track, or a channel) its `name` and `peaks`, the loudest of each column as a digit from 0 (silence) to 9 (full scale), and in the notes view its `notes` there, `C4 1.20-1.70`. It is drawn again 150 ms after the window or the sound stops changing.
+  - The playing position is the transport's: it reads `time`, in seconds, and `position`, in bars, beats and sixteenths, from the player's own news, four times a second at most while it plays.
+  - The studio around the bench is a model of the same agent, `Studio`: it reads `page`, `pages`, `framework`, `theme`, `themeShown` and `panelOpen`, and has `open(page)`, `setFramework(framework)`, `setTheme(theme)` and `togglePanel()`.
 - The gain line (done), with `editable` and `gainLine`, the points the samples were made with, `[time, decibels]` in order: `[]` is a line at 0 dB to begin, and left out there is none. With `tracks`, each has its own.
   - It runs over each channel, or the track edited: -36 dB at the middle of the row, +12 at its edge, mirrored fainter in the other half. It is straight between its points and flat past the ends, whatever levels are shown.
   - A press on it puts a point where the line is, so nothing changes, and a drag goes on with it; on a point it drags it, in either half. It comes before the selection's own drag, and leaves the caret and the selection; Shift and Alt pressed do what they do elsewhere. A double-click takes a point off.
@@ -229,7 +232,7 @@ The pure parts are written, ready to wire as audio.js defines them: `core/fills.
 Every way audio.js draws a sound, each a setting of the bench: the fill (density, cloud, body, RMS, flat), colour by frequency with a colormap, every channel in one lane, weighting, and what stands around it (below).
 
 ### Then
-a picture for an agent; the playing position read; the studio's theme, framework and pages driven by an agent.
+the system's clipboard; a script's step shown with its guides while it is pointed at.
 
 ### Not here
 - The bar visualizer of levels: it is not a waveform, and comes back as an element with a name of its own, if ever.

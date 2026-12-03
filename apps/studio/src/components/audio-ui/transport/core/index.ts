@@ -41,6 +41,10 @@ export interface TransportState {
   loop: TransportLoop | null;
   /** Whether the player plays: it changes with play and pause, not with the position. */
   playing: boolean;
+  /** Where the player is, in bars, beats and sixteenths: what an agent reads, at most four times a second while it plays. */
+  position: string;
+  /** Where the player is, in seconds, to the hundredth: read with `position`. */
+  time: number;
 }
 
 /** What every part reads of the transport. */
@@ -122,6 +126,9 @@ export interface TransportPrimitive {
   };
 }
 
+/** How often an agent's position is read while the player plays, in milliseconds. */
+const READ_EVERY = 250;
+
 const publicOf = (state: TransportState): TransportPublicState => ({
   loop: Boolean(state.loop?.on),
   playing: state.playing,
@@ -178,6 +185,31 @@ export const transport: TransportPrimitive = definePrimitive({
         frame = requestAnimationFrame(run);
       }
     };
+    // The position an agent reads: from the player's own news, never a frame's, and at a slower pace while it plays.
+    let readAt = Number.NEGATIVE_INFINITY;
+    const read = () => {
+      const held = player();
+      if (held?.playing) {
+        const now = performance.now();
+        if (now - readAt < READ_EVERY) {
+          return;
+        }
+        readAt = now;
+      } else {
+        readAt = Number.NEGATIVE_INFINITY;
+      }
+      const time = Math.round((held?.time ?? 0) * 100) / 100;
+      if (time !== context.store.get().time) {
+        context.store.set({
+          position: barsOfBeats(beat(time), options().beatsPerBar ?? 4),
+          time,
+        });
+      }
+    };
+    const heard = () => {
+      read();
+      run();
+    };
     let unsubscribe: (() => void) | undefined;
     let attached: Player | undefined;
     const attach = () => {
@@ -187,8 +219,8 @@ export const transport: TransportPrimitive = definePrimitive({
       }
       unsubscribe?.();
       attached = held;
-      unsubscribe = held?.subscribe(run);
-      run();
+      unsubscribe = held?.subscribe(heard);
+      heard();
     };
     attach();
     context.onDestroy(() => {
@@ -266,8 +298,8 @@ export const transport: TransportPrimitive = definePrimitive({
       "toggleLoop",
     ],
   },
-  // The agent reads these keys of the state; `playing` is the player's.
-  controlled: ["loop", "playing"],
+  // The agent reads these keys of the state; `playing`, `position` and `time` are the player's.
+  controlled: ["loop", "playing", "position", "time"],
   name: "transport",
   options: {
     beatsPerBar: "number",
@@ -399,6 +431,8 @@ export const transport: TransportPrimitive = definePrimitive({
   state: (options: TransportPrimitiveOptions): TransportState => ({
     loop: options.loop ?? options.defaultLoop ?? null,
     playing: options.player?.playing ?? false,
+    position: barsOfBeats(0, options.beatsPerBar ?? 4),
+    time: 0,
   }),
   // A loop the caller holds is read again when it changes; what plays is the player's.
   sync: (options: TransportPrimitiveOptions) =>

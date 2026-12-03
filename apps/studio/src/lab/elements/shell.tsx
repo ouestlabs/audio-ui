@@ -5,6 +5,7 @@ import {
   ResizableHandle,
   ResizablePanel,
 } from "@/components/ui/resizable";
+import { useStudioModel } from "@/lab/agent/use-studio-model";
 import { useLab } from "@/lab/context";
 import { BenchView } from "@/lab/elements/bench";
 import { Console } from "@/lab/elements/console";
@@ -23,6 +24,7 @@ const SNAP_POINTS = [25, 50, 75];
 /** The lab around one experiment: the experiments on the left, the bench above the bottom panel, the inspector on the right. */
 export function LabShell() {
   const { actions, meta } = useLab();
+  useStudioModel();
   const savedPanel = useMemo(
     () => readSavedLayout("lab-rows", ["lab-main", "lab-panel"])?.[1],
     []

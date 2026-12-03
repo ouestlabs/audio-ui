@@ -43,6 +43,25 @@ describe("an agent on the transport", () => {
     }
   });
 
+  it("reads where it is, in seconds and in bars, a few times a second while it plays", async () => {
+    const { act, entry, player, view } = make();
+    try {
+      expect(entry()).toMatchObject({ position: "1.1.1", time: 0 });
+      await act("seek", 3.25);
+      // 120 beats a minute: 3.25 s is beat 6.5, bar 2, beat 3, its third sixteenth.
+      expect(entry()).toMatchObject({ position: "2.3.3", time: 3.25 });
+      await act("play");
+      player.advance(1);
+      player.advance(1);
+      // Read once a quarter of a second at most while it plays.
+      expect(entry()?.time).toBe(3.25);
+      await act("pause");
+      expect(entry()?.time).toBe(5.25);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("sets its loop, in beats, and switches it on", async () => {
     const { act, entry, view } = make();
     try {
