@@ -300,6 +300,7 @@ export function mountArrangementVue(
               tracks: own,
             }),
             bindTakes(next, {
+              automation,
               selection: selected,
               sequence,
               takes,

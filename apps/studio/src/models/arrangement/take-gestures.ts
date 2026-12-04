@@ -20,7 +20,8 @@ import {
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
-import type { Source } from "@/models/model";
+import type { Automation } from "@/models/automation";
+import type { ModelChange, Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { Sequence } from "@/models/sequence";
 import type { Takes } from "@/models/takes";
@@ -38,6 +39,8 @@ const LABELS = "[data-track-label], [data-take-label]";
 /** What of a clip has keys of its own: its edges and its fades' handles. */
 const HANDLES =
   '[data-slot^="timeline-clip-trim"], [data-slot^="timeline-clip-fade"]';
+/** What of a clip moves it or has keys of its own: a press there comps nothing, in the draw mode too. */
+const CLIP_OWN = `[data-slot="timeline-clip-header"], ${HANDLES}`;
 
 /** Lanes stacked: the button that shows and hides a track's take lanes, and the menus' item. */
 export const TAKES_GLYPH = "M4 5h16v5H4zM4 14h16M4 19h16";
@@ -180,19 +183,24 @@ const KEYS: Partial<Record<Command, string>> = {
  * hides the take lanes) and a double-click names it; a right-click opens its
  * menu. Over the lanes, Enter copies what is selected on take lanes into their
  * tracks, Mod with Up and Down puts the take lane before or after in place
- * (`compShortcuts`). What each track plays from a take is drawn in it. Returns
- * how to stop.
+ * (`compShortcuts`). What each track plays from a take is drawn in it. In
+ * the automation's draw mode (`B`), a take lane is a pencil: a drag on it
+ * selects time as it does elsewhere and comps it into its track on release,
+ * a press with no drag comps the clip under it whole; a clip's title bar and
+ * handles keep their own presses. Returns how to stop.
  */
 export function bindTakes(
   root: HTMLElement,
   models: {
+    /** Whose draw mode makes a drag on a take lane a comp. */
+    automation?: Pick<Automation, "drawing" | "subscribe">;
     selection: Selection;
     sequence: Sequence;
     takes: Takes;
     tracks: Tracks;
   }
 ) {
-  const { selection, sequence, takes, tracks } = models;
+  const { automation, selection, sequence, takes, tracks } = models;
 
   const laneIn = (row: Element | null | undefined) =>
     row?.querySelector(LANE)?.getAttribute("data-track") ?? undefined;
@@ -399,6 +407,62 @@ export function bindTakes(
   }
   document.body.append(element);
 
+  /** The take lanes' lanes marked while the draw mode is on, their pointer a crosshair. */
+  const markDrawing = () => {
+    const on = automation?.drawing() === true;
+    for (const lane of root.querySelectorAll<HTMLElement>(
+      `${TAKE_ROW} ${LANE}`
+    )) {
+      lane.toggleAttribute("data-drawing", on);
+      lane.style.cursor = on ? "crosshair" : "";
+    }
+  };
+
+  /** A press on a take lane in the draw mode, until the selection it makes is committed: the lane, and the clip under it. */
+  let drawn: { clip?: string; lane: string; source: string } | undefined;
+  const pressToComp = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    const lane = target?.closest(LANE);
+    drawn =
+      event.button === 0 &&
+      automation?.drawing() &&
+      lane?.closest(TAKE_ROW) &&
+      !target?.closest(HEADER) &&
+      !target?.closest(CLIP_OWN)
+        ? {
+            clip:
+              target
+                ?.closest('[data-slot="timeline-clip"]')
+                ?.querySelector("[data-clip-content]")
+                ?.getAttribute("data-clip-content") ?? undefined,
+            lane: lane.getAttribute("data-track") ?? "",
+            source: event.pointerType || "mouse",
+          }
+        : undefined;
+  };
+  /** The selection the press made, committed: the time it holds on take lanes comped, else the clip pressed. */
+  const compDrawn = (change: ModelChange) => {
+    if (!drawn || change.type !== "commit") {
+      if (change.reason === "cancel") {
+        drawn = undefined;
+      }
+      return;
+    }
+    const { clip, lane, source } = drawn;
+    drawn = undefined;
+    const origin = { reason: "draw", source };
+    if (selection.get().range) {
+      takes.comp(undefined, undefined, undefined, origin);
+      return;
+    }
+    const item = sequence
+      .get()
+      .find((each) => each.id === clip && each.lane === lane);
+    if (item) {
+      takes.comp(lane, item.start, item.start + item.length, origin);
+    }
+  };
+
   /** A take lane's header pressed with a pointer: it selects that lane. */
   const hold = (event: PointerEvent) => {
     const target = event.target as Element | null;
@@ -601,14 +665,18 @@ export function bindTakes(
 
   sayKeys(root, { ...takeShortcuts, ...compShortcuts });
   root.addEventListener("pointerdown", hold, true);
+  root.addEventListener("pointerdown", pressToComp, true);
   root.addEventListener("click", press);
   root.addEventListener("dblclick", named);
   root.addEventListener("keydown", key, true);
   root.addEventListener("contextmenu", open, true);
   mark();
   paint();
+  markDrawing();
   const stops = [
     selection.subscribe(mark),
+    selection.subscribe(compDrawn),
+    automation?.subscribe(markDrawing) ?? (() => undefined),
     sequence.subscribe(() => {
       mark();
       paintSoon();
@@ -618,6 +686,7 @@ export function bindTakes(
       marked = undefined;
       mark();
       paint();
+      markDrawing();
     }),
   ];
   return () => {
@@ -626,6 +695,7 @@ export function bindTakes(
     }
     cancelAnimationFrame(painting);
     root.removeEventListener("pointerdown", hold, true);
+    root.removeEventListener("pointerdown", pressToComp, true);
     root.removeEventListener("click", press);
     root.removeEventListener("dblclick", named);
     root.removeEventListener("keydown", key, true);

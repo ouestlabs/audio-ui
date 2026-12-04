@@ -90,7 +90,7 @@ export interface Automation {
   copy: (origin?: ChangeOrigin) => ModelCallResult;
   /** Copies the stretch selected on automation lanes and erases it, in one step. */
   cut: (origin?: ChangeOrigin) => ModelCallResult;
-  /** Turns the draw mode on or off, the other way when it says neither: a drag on a lane draws then. */
+  /** Turns the draw mode on or off, the other way when it says neither: a drag on a lane draws then, and one on a take lane comps it (the take lanes' binding). */
   draw: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Whether a drag on a lane draws, steps as wide as the grid or freehand, in place of what it does else. */
   drawing: () => boolean;

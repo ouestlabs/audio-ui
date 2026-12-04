@@ -26,7 +26,7 @@ export const gridShortcuts: Record<Command, string> = {
   wider: "Mod+2",
 };
 
-/** The key of the draw mode, where a drag on an automation lane draws. */
+/** The key of the draw mode, where a drag on an automation lane draws and one on a take lane comps it. */
 export const drawShortcuts = { draw: "B" } as const;
 /** A pencil, one stroke. */
 const DRAW_GLYPH = "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
@@ -55,7 +55,8 @@ const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
  * (`gridShortcuts`), and a button that says its step and opens a menu of all
  * of it, put in the element of `root` with `data-grid-menu`, which it fills.
  * Given the automation, the menu turns the draw mode on and off too, as `B`
- * does: a drag on a lane draws steps as wide as the grid. Returns how to stop.
+ * does: a drag on an automation lane draws steps as wide as the grid, one on
+ * a take lane comps it. Returns how to stop.
  */
 export function bindGrid(
   root: HTMLElement,

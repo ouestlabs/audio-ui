@@ -2334,6 +2334,57 @@ describe.each([
     expect(rowOf("keys-take-1").hasAttribute("data-auditioned")).toBe(false);
   });
 
+  it("comps a take by a drag on it in the draw mode, and a clip pressed on one whole", async () => {
+    await open();
+    await showTakes();
+    await run([{ action: "draw", args: [true], ref: "Automation" }]);
+    expect(laneOf("keys-take-1").hasAttribute("data-drawing")).toBe(true);
+    /** Ten px a beat, as the selection's tests lay the lanes out. */
+    for (const id of ["keys-take-1", "keys-take-3"]) {
+      laneOf(id).getBoundingClientRect = () => new DOMRect(0, 400, 320, 48);
+    }
+    const point = async (type: string, target: Element, x: number) => {
+      await act(async () => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            buttons: type === "pointerup" ? 0 : 1,
+            cancelable: true,
+            clientX: x,
+            clientY: 420,
+            // Off the grid.
+            ctrlKey: true,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          })
+        );
+        await wait(50);
+      });
+    };
+    // Bars 6 and 7 of the first take, in the track on release.
+    await point("pointerdown", laneOf("keys-take-1"), 200);
+    await point("pointermove", laneOf("keys-take-1"), 240);
+    await point("pointerup", laneOf("keys-take-1"), 240);
+    expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 1", "Chords"]);
+    expect(played("keys-take-1")).toStrictEqual([["20", "4"]]);
+    // A press with no drag on the third take's clip: the whole of it.
+    const third = laneOf("keys-take-3").querySelector(
+      '[data-slot="timeline-clip"]'
+    ) as Element;
+    await point("pointerdown", third, 250);
+    await point("pointerup", third, 250);
+    expect(played("keys-take-3")).toStrictEqual([["20", "12"]]);
+    expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 3"]);
+    // Out of the draw mode, a drag only selects.
+    await run([{ action: "draw", args: [false], ref: "Automation" }]);
+    await point("pointerdown", laneOf("keys-take-1"), 200);
+    await point("pointermove", laneOf("keys-take-1"), 240);
+    await point("pointerup", laneOf("keys-take-1"), 240);
+    expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 3"]);
+  });
+
   it("copies the time selected on a take into its track with Enter, and puts the take after in place with Ctrl and Down", async () => {
     await open();
     await showTakes();
