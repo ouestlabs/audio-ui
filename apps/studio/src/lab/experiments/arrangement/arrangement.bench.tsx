@@ -10,6 +10,15 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  PianoRoll,
+  PianoRollGrid,
+  PianoRollKeys,
+  PianoRollStrip,
+  PianoRollVelocity,
+  PianoRollVelocityScale,
+  PianoRollViewport,
+} from "@/components/audio-ui/piano-roll/react";
+import {
   Timeline,
   TimelineClip,
   TimelineClipFade,
@@ -82,6 +91,15 @@ import {
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
+import {
+  bindClipView,
+  CLIP_PANEL_BAR_CLASS,
+  CLIP_PANEL_BODY_CLASS,
+  CLIP_PANEL_BODY_ID,
+  CLIP_PANEL_CLASS,
+  CLIP_PANEL_MESSAGE_CLASS,
+  clipPanelOf,
+} from "@/models/arrangement/clip-panel";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
@@ -117,13 +135,16 @@ import {
   createAutomation,
 } from "@/models/automation";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
+import { type ClipView, createClipView } from "@/models/clip-view";
 import { createClipboard } from "@/models/clipboard";
 import { type Clips, createClips } from "@/models/clips";
 import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createMeter, type Meter } from "@/models/meter";
+import { createPitchAxis } from "@/models/plane";
 import {
+  usePitchAxis,
   useSequence,
   useTimeAxis,
   useTransport,
@@ -537,8 +558,128 @@ function AutomationRow({ grid, lane }: { grid: number; lane: AutomationLane }) {
 }
 
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
+/** The width of the clip view's keys, in px: what its lanes start after. */
+const NOTE_KEYS_WIDTH = 56;
+
+/** A MIDI clip's notes in a piano roll, over the span of its source, the grid's beats firmer each bar. */
+function ClipNotes({ notes }: { notes: Sequence }) {
+  const { pianoRoll, timeline } = useSequence(notes);
+  const axis = useMemo(
+    () => createTimeAxis({ duration: notes.length(), header: NOTE_KEYS_WIDTH }),
+    [notes]
+  );
+  const length = notes.length();
+  useEffect(() => axis.setDuration(length), [axis, length]);
+  const zoom = useTimeAxis(axis);
+  const pitches = useMemo(
+    () =>
+      createPitchAxis({
+        max: notes.spec.range?.max ?? 108,
+        min: notes.spec.range?.min ?? 21,
+      }),
+    [notes]
+  );
+  const rows = usePitchAxis(
+    pitches,
+    notes.get().map((note) => Number(note.lane))
+  );
+  const { frame: across } = zoom;
+  const { scroller } = rows;
+  const frame = useCallback(
+    (element: HTMLDivElement | null) => {
+      across.current = element;
+    },
+    [across]
+  );
+  const viewport = useCallback(
+    (element: HTMLDivElement | null) => {
+      scroller.current = element;
+    },
+    [scroller]
+  );
+  return (
+    <div className="h-full w-full overflow-hidden" ref={frame}>
+      <Timeline
+        className="h-full rounded-none border-0"
+        {...timeline}
+        {...zoom.timeline}
+        snapStep={axis.snapStep(notes.spec.step)}
+      >
+        <PianoRoll {...pianoRoll} className="h-full rounded-none border-0">
+          <PianoRollViewport ref={viewport}>
+            <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
+              <PianoRollGrid
+                accentStep={4}
+                aria-label="Notes"
+                gridStep={zoom.state.grid}
+              />
+            </PianoRollStrip>
+            <PianoRollStrip
+              className="border-t"
+              lead={<PianoRollVelocityScale />}
+              sticky="bottom"
+            >
+              <PianoRollVelocity accentStep={4} gridStep={zoom.state.grid} />
+            </PianoRollStrip>
+          </PianoRollViewport>
+        </PianoRoll>
+      </Timeline>
+    </div>
+  );
+}
+
+/** The clip view under the arrangement: its bar, which opens and closes it, and the clip shown's notes once open. */
+function ClipPanel({
+  clipView,
+  sources,
+}: {
+  clipView: ClipView;
+  sources: Sources;
+}) {
+  const state = useSyncExternalStore(
+    clipView.subscribe,
+    clipView.get,
+    clipView.get
+  );
+  // What the bar says follows the clip's name and source too, which the arrangement draws again for.
+  const said = clipPanelOf(clipView, sources);
+  let body: ReactNode = null;
+  if (state.open) {
+    body = said.notes ? (
+      <ClipNotes notes={clipView.notes} />
+    ) : (
+      <p className={CLIP_PANEL_MESSAGE_CLASS}>{said.message}</p>
+    );
+  }
+  return (
+    <div
+      className={CLIP_PANEL_CLASS}
+      data-clip-view=""
+      data-open={state.open ? "" : undefined}
+    >
+      <button
+        aria-controls={state.open ? CLIP_PANEL_BODY_ID : undefined}
+        aria-expanded={state.open}
+        className={CLIP_PANEL_BAR_CLASS}
+        data-clip-view-action="toggle"
+        type="button"
+      >
+        <Glyph path={FOLD_GLYPH} />
+        <span className="font-medium">{said.title}</span>
+        <span className="text-muted-foreground">{said.detail}</span>
+      </button>
+      {state.open ? (
+        <div className={CLIP_PANEL_BODY_CLASS} id={CLIP_PANEL_BODY_ID}>
+          {body}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Views({
   automation,
+  clipView,
   clips,
   division,
   meter,
@@ -557,6 +698,8 @@ function Views({
   /** The tracks' automation lanes. */
   automation: Automation;
   axis: TimeAxis;
+  /** What shows the clip selected, under the arrangement. */
+  clipView: ClipView;
   clips: Clips;
   division: GridModel;
   selected: Selection;
@@ -636,6 +779,8 @@ function Views({
       }),
       bindTakes(root, { selection: selected, sequence, takes, tracks: own }),
       bindClipContent(root, { sequence, sources, tracks: own, view }),
+      // Over the arrangement and the clip view beside it.
+      bindClipView(root.parentElement ?? root, clipView),
       bindAutomation(
         root,
         { automation, selection: selected, tracks: own, transport },
@@ -661,6 +806,7 @@ function Views({
   }, [
     automation,
     axis,
+    clipView,
     clips,
     division,
     markers,
@@ -696,134 +842,146 @@ function Views({
     [axis, markers, meter, sequence, transport]
   );
   return (
-    <div className={cn(FRAME_CLASS, "h-full w-full")} ref={zoom.frame}>
-      <Timeline
-        {...timeline}
-        {...play.timeline}
-        {...zoom.timeline}
-        className="h-full overflow-hidden rounded-none border-0"
-        duration={changes.length}
-        onRangeChange={shown.onRangeChange}
-        reveal={shown.reveal}
-        signatures={changes.signatures}
-        snapPoints={axis.grid().snap ? snapPointsOf(sequence, markers) : []}
-        snapStep={axis.snapStep(sequence.spec.step)}
-        tempi={changes.tempi}
-        tempo={play.state.bpm}
+    <div className="flex h-full w-full flex-col">
+      <div
+        className={cn(FRAME_CLASS, "min-h-0 w-full flex-1")}
+        ref={zoom.frame}
       >
-        <div className="flex min-h-0 flex-1">
-          <TimelineViewport className="flex flex-1 flex-col" scrollbar="hidden">
-            <HeadRow>
-              <TimelineLane
-                aria-label="Loop and markers"
-                className="h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs"
-                onDoubleClick={onMarkerLaneDoubleClick}
-              >
-                <TimelineRegion
-                  aria-label="Loop"
-                  className={loop.on ? undefined : LOOP_OFF_CLASS}
-                  data-punch-in={play.state.punch.in ? "" : undefined}
-                  data-punch-out={play.state.punch.out ? "" : undefined}
-                  onValueChange={on.onLoopChange}
-                  onValueCommit={on.onLoopCommit}
-                  value={[loop.start, loop.end]}
+        <Timeline
+          {...timeline}
+          {...play.timeline}
+          {...zoom.timeline}
+          className="h-full overflow-hidden rounded-none border-0"
+          duration={changes.length}
+          onRangeChange={shown.onRangeChange}
+          reveal={shown.reveal}
+          signatures={changes.signatures}
+          snapPoints={axis.grid().snap ? snapPointsOf(sequence, markers) : []}
+          snapStep={axis.snapStep(sequence.spec.step)}
+          tempi={changes.tempi}
+          tempo={play.state.bpm}
+        >
+          <div className="flex min-h-0 flex-1">
+            <TimelineViewport
+              className="flex flex-1 flex-col"
+              scrollbar="hidden"
+            >
+              <HeadRow>
+                <TimelineLane
+                  aria-label="Loop and markers"
+                  className="h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs"
+                  onDoubleClick={onMarkerLaneDoubleClick}
                 >
-                  <TimelineRegionHandle aria-label="Loop start" edge="start" />
-                  <TimelineRegionHandle aria-label="Loop end" edge="end" />
-                </TimelineRegion>
-                {named.map((marker) => (
-                  <MarkerMark
-                    key={marker.id}
-                    marker={marker}
-                    markers={markers}
-                    place={transport.nameOf(marker.at)}
-                  />
-                ))}
-              </TimelineLane>
-              <TimelineLane
-                aria-label="Signatures and tempi"
-                className="h-5 select-none border-b-0 text-xs"
-              >
-                <div className="absolute inset-0" ref={meterLane} />
-              </TimelineLane>
-              <TimelineRuler
-                aria-label="Position"
-                className="h-5 border-b-0"
-                getAriaValueText={transport.nameOf}
-              >
-                <TimelineTicks />
-                <TimelinePlayhead />
-              </TimelineRuler>
-            </HeadRow>
-            {tracks.map((track, index) => {
-              const owned =
-                states.length > 0 ? own.laneOf(track.id) : undefined;
-              if (!owned) {
-                return null;
-              }
-              const row = owned.take ? (
-                <TakeRow
-                  grid={zoom.state.lines}
-                  lane={track}
-                  owner={owned.track}
-                  selection={selection}
-                  take={owned.take}
-                />
-              ) : (
-                <TrackRow
-                  grid={zoom.state.lines}
-                  on={on}
-                  own={owned.track}
-                  selection={selection}
-                  silent={!own.heard(track.id)}
-                  track={track}
-                />
-              );
-              return (
-                <Fragment key={track.id}>
-                  {row}
-                  {automationAfter(
-                    tracks.map((each) => each.id),
-                    index,
-                    own,
-                    automation
-                  ).map((lane) => (
-                    <AutomationRow
-                      grid={zoom.state.lines}
-                      key={lane.id}
-                      lane={lane}
+                  <TimelineRegion
+                    aria-label="Loop"
+                    className={loop.on ? undefined : LOOP_OFF_CLASS}
+                    data-punch-in={play.state.punch.in ? "" : undefined}
+                    data-punch-out={play.state.punch.out ? "" : undefined}
+                    onValueChange={on.onLoopChange}
+                    onValueCommit={on.onLoopCommit}
+                    value={[loop.start, loop.end]}
+                  >
+                    <TimelineRegionHandle
+                      aria-label="Loop start"
+                      edge="start"
+                    />
+                    <TimelineRegionHandle aria-label="Loop end" edge="end" />
+                  </TimelineRegion>
+                  {named.map((marker) => (
+                    <MarkerMark
+                      key={marker.id}
+                      marker={marker}
+                      markers={markers}
+                      place={transport.nameOf(marker.at)}
                     />
                   ))}
-                </Fragment>
-              );
-            })}
-            <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
-              <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
-              <TimelineLane
-                className="h-auto flex-1 border-b-0"
-                gridStep={zoom.state.lines}
-              >
-                <TimelinePlayhead />
-              </TimelineLane>
-            </div>
-            <div className="sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
-              <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
-              <TimelineLane className="h-5 flex-1 border-b-0">
-                <TimelineTicks scale="time" />
-                <TimelinePlayhead />
-              </TimelineLane>
-            </div>
-          </TimelineViewport>
-          <TimelineTrackScrollbar />
-        </div>
-        <div className="flex shrink-0 items-stretch">
-          <div
-            className={cn(HEADER_CLASS, "relative shrink-0")}
-            data-add-track=""
-          />
-          <TimelineScrollbar className="min-w-0 flex-1" />
-        </div>
-      </Timeline>
+                </TimelineLane>
+                <TimelineLane
+                  aria-label="Signatures and tempi"
+                  className="h-5 select-none border-b-0 text-xs"
+                >
+                  <div className="absolute inset-0" ref={meterLane} />
+                </TimelineLane>
+                <TimelineRuler
+                  aria-label="Position"
+                  className="h-5 border-b-0"
+                  getAriaValueText={transport.nameOf}
+                >
+                  <TimelineTicks />
+                  <TimelinePlayhead />
+                </TimelineRuler>
+              </HeadRow>
+              {tracks.map((track, index) => {
+                const owned =
+                  states.length > 0 ? own.laneOf(track.id) : undefined;
+                if (!owned) {
+                  return null;
+                }
+                const row = owned.take ? (
+                  <TakeRow
+                    grid={zoom.state.lines}
+                    lane={track}
+                    owner={owned.track}
+                    selection={selection}
+                    take={owned.take}
+                  />
+                ) : (
+                  <TrackRow
+                    grid={zoom.state.lines}
+                    on={on}
+                    own={owned.track}
+                    selection={selection}
+                    silent={!own.heard(track.id)}
+                    track={track}
+                  />
+                );
+                return (
+                  <Fragment key={track.id}>
+                    {row}
+                    {automationAfter(
+                      tracks.map((each) => each.id),
+                      index,
+                      own,
+                      automation
+                    ).map((lane) => (
+                      <AutomationRow
+                        grid={zoom.state.lines}
+                        key={lane.id}
+                        lane={lane}
+                      />
+                    ))}
+                  </Fragment>
+                );
+              })}
+              <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
+                <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
+                <TimelineLane
+                  className="h-auto flex-1 border-b-0"
+                  gridStep={zoom.state.lines}
+                >
+                  <TimelinePlayhead />
+                </TimelineLane>
+              </div>
+              <div className="sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
+                <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
+                <TimelineLane className="h-5 flex-1 border-b-0">
+                  <TimelineTicks scale="time" />
+                  <TimelinePlayhead />
+                </TimelineLane>
+              </div>
+            </TimelineViewport>
+            <TimelineTrackScrollbar />
+          </div>
+          <div className="flex shrink-0 items-stretch">
+            <div
+              className={cn(HEADER_CLASS, "relative shrink-0")}
+              data-add-track=""
+            />
+            <TimelineScrollbar className="min-w-0 flex-1" />
+          </div>
+        </Timeline>
+      </div>
+      <ClipPanel clipView={clipView} sources={sources} />
     </div>
   );
 }
@@ -910,7 +1068,7 @@ export function ArrangementBench({
     [confirm, meter, transport]
   );
   // The tracks, the sources and the history are made together: a duplicate, a delete or a clip's own notes is one step of it.
-  const { history, sources, tracks } = useMemo(() => {
+  const { clipView, history, sources, tracks } = useMemo(() => {
     const made = createModelHistory();
     const heard = createSources({
       batch: made.batch,
@@ -946,7 +1104,13 @@ export function ArrangementBench({
     made.track(markers);
     made.track(meter);
     made.track(edges);
-    return { history: made, sources: heard, tracks: own };
+    // What shows the clip selected: its edits to the notes are steps of the same history.
+    const shows = createClipView({
+      batch: made.batch,
+      sequence,
+      sources: heard,
+    });
+    return { clipView: shows, history: made, sources: heard, tracks: own };
   }, [confirm, edges, markers, meter, points, selected, sequence]);
   const automation = useMemo(
     () =>
@@ -1006,6 +1170,7 @@ export function ArrangementBench({
       return mountArrangementElements(into, {
         automation,
         axis,
+        clipView,
         clips,
         grid: division,
         loop: edges,
@@ -1024,6 +1189,7 @@ export function ArrangementBench({
     [
       automation,
       axis,
+      clipView,
       clips,
       division,
       edges,
@@ -1047,6 +1213,7 @@ export function ArrangementBench({
       return mountArrangementVue(into, {
         automation,
         axis,
+        clipView,
         clips,
         grid: division,
         loop: edges,
@@ -1065,6 +1232,7 @@ export function ArrangementBench({
     [
       automation,
       axis,
+      clipView,
       clips,
       division,
       edges,
@@ -1098,6 +1266,8 @@ export function ArrangementBench({
       agent.register(takes),
       agent.register(automation),
       agent.register(sources),
+      agent.register(clipView),
+      agent.register(clipView.notes),
       // A sound stays on an audio track, notes on a MIDI one.
       holdKinds(sequence, { clip: sources.kindOf, lane: tracks.kindOf }),
       sequence.guard((_, details) => {
@@ -1112,6 +1282,7 @@ export function ArrangementBench({
     };
   }, [
     automation,
+    clipView,
     clipboard,
     clips,
     division,
@@ -1173,6 +1344,7 @@ export function ArrangementBench({
                 automation={automation}
                 axis={axis}
                 clips={clips}
+                clipView={clipView}
                 division={division}
                 edges={edges}
                 markers={markers}

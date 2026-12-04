@@ -173,6 +173,8 @@ describe("Arrangement, as an agent sees it", () => {
       "Takes",
       "Automation",
       "Sources",
+      "Clip view",
+      "Clip notes",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -296,6 +298,8 @@ describe("Arrangement, as an agent sees it", () => {
       "Tracks",
       "Takes",
       "Automation",
+      "Clip view",
+      "Clip notes",
     ];
     for (const example of arrangement.examples) {
       if ("steps" in example) {
@@ -2920,5 +2924,109 @@ describe.each([
     expect(entry("View")).toMatchObject({
       look: { color: "centroid", fill: "density" },
     });
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its clip view", (_, settings) => {
+  const panel = () =>
+    document.querySelector<HTMLElement>("[data-clip-view]") as HTMLElement;
+  const bar = () =>
+    panel().querySelector<HTMLElement>(
+      '[data-clip-view-action="toggle"]'
+    ) as HTMLElement;
+  const clipInput = (clip: string) =>
+    document.querySelector<HTMLElement>(
+      `[data-slot="timeline-clip"][data-clip="${clip}"] [data-slot="timeline-clip-input"]`
+    ) as HTMLElement;
+  const notesShown = () =>
+    panel().querySelectorAll('[data-slot="piano-roll-note"]').length;
+  const key = async (pressed: string) => {
+    await act(async () => {
+      (document.activeElement as Element).dispatchEvent(
+        trusted(pressed, { cancelable: true })
+      );
+      await wait(120);
+    });
+  };
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(500));
+  };
+
+  it("opens on a double-click on a clip's body, its notes in a piano roll, and gives the keys there and back with Escape", async () => {
+    await open();
+    expect(bar().getAttribute("aria-expanded")).toBe("false");
+    expect(bar().textContent).toBe("Clip");
+    await act(async () => {
+      document
+        .querySelector('[data-slot="timeline-clip"][data-clip="chords"]')
+        ?.dispatchEvent(
+          new MouseEvent("dblclick", { bubbles: true, cancelable: true })
+        );
+      await wait(150);
+    });
+    expect(panel().hasAttribute("data-open")).toBe(true);
+    expect(bar().getAttribute("aria-expanded")).toBe("true");
+    expect(bar().textContent).toBe("ChordsMIDI");
+    expect(notesShown()).toBe(36);
+    expect(entry("Clip view")).toMatchObject({
+      clip: "Chords",
+      kind: "midi",
+      open: true,
+    });
+    expect(document.activeElement?.getAttribute("data-slot")).toBe(
+      "piano-roll-grid"
+    );
+    await key("Escape");
+    expect(document.activeElement).toBe(clipInput("chords"));
+  });
+
+  it("follows the clip selected while open, opens with Enter on a clip and closes from its bar", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await run([{ action: "selectClips", args: ["Beat"], ref: "Selection" }]);
+    await act(() => wait(50));
+    expect(bar().textContent).toBe("BeatAudio");
+    expect(panel().textContent).toContain("Beat plays a sound.");
+    expect(notesShown()).toBe(0);
+    await act(async () => {
+      fireEvent.click(bar());
+      await wait(50);
+    });
+    expect(entry("Clip view")).toMatchObject({ open: false });
+    expect(panel().hasAttribute("data-open")).toBe(false);
+    act(() => clipInput("chords").focus());
+    await key("Enter");
+    expect(entry("Clip view")).toMatchObject({ clip: "Chords", open: true });
+    expect(notesShown()).toBe(36);
+  });
+
+  it("writes the notes an agent edits to the clip's own copy of its source, one step to undo", async () => {
+    await open();
+    const sourcesNow = () =>
+      (entry("Sources") as unknown as { sources: { id: string }[] }).sources;
+    const before = sourcesNow().length;
+    await run([
+      { action: "open", args: ["Chords"], ref: "Clip view" },
+      {
+        action: "add",
+        args: [[{ at: "1.1", lane: "C6", length: "1/4" }]],
+        ref: "Clip notes",
+      },
+    ]);
+    await act(() => wait(50));
+    expect(notesShown()).toBe(37);
+    // The take that plays the same notes keeps them: the clip has its own now.
+    expect(sourcesNow()).toHaveLength(before + 1);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
+    expect(notesShown()).toBe(36);
+    expect(sourcesNow()).toHaveLength(before);
   });
 });

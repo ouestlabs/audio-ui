@@ -1,0 +1,194 @@
+import { matchesShortcut } from "@ui-sdk/core";
+import { sayKeys } from "@/models/arrangement/gestures";
+import type { ClipView } from "@/models/clip-view";
+import { createPitchAxis } from "@/models/plane";
+import type { Sequence } from "@/models/sequence";
+import type { Sources } from "@/models/sources";
+
+/** The clip view under an arrangement: its bar always, what it shows under it once open. */
+export const CLIP_PANEL_CLASS =
+  "flex shrink-0 flex-col border-foreground/20 border-t bg-background data-open:h-[min(18rem,50%)]";
+/** The bar, a button its whole width that opens and closes it. */
+export const CLIP_PANEL_BAR_CLASS =
+  "flex h-8 w-full shrink-0 cursor-default items-center gap-2 ps-3 pe-3 text-start text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:border-foreground/20 aria-expanded:border-b [&[aria-expanded=true]>svg]:rotate-90";
+/** What it shows of the clip, under the bar. */
+export const CLIP_PANEL_BODY_CLASS = "relative min-h-0 flex-1";
+/** What it says when it has nothing to show. */
+export const CLIP_PANEL_MESSAGE_CLASS = "p-4 text-muted-foreground text-sm";
+/** The id of what it shows, which its bar controls. */
+export const CLIP_PANEL_BODY_ID = "clip-view-body";
+
+/** Enter on a clip opens its clip view; Escape in the clip view, with no note selected, gives the keys back to the clip. */
+export const clipViewShortcuts = { back: "Escape", open: "Enter" } as const;
+
+const PANEL = "[data-clip-view]";
+const TOGGLE = '[data-clip-view-action="toggle"]';
+const CLIP = '[data-slot="timeline-clip"]';
+/** The parts of a clip that are not its body: a double-click there is theirs. */
+const NOT_BODY =
+  '[data-slot="timeline-clip-header"], [data-slot="timeline-clip-fade-in-handle"], [data-slot="timeline-clip-fade-out-handle"], [data-slot="timeline-clip-trim-start"], [data-slot="timeline-clip-trim-end"]';
+
+/** How many frames a roll waits for its rows before it gives up opening on its notes. */
+const OPEN_FRAMES = 60;
+
+/**
+ * Scrolls a piano roll in `frame` to its notes, as the React roll opens on
+ * them, once its rows are drawn, a frame or more after it is made. Returns
+ * how to stop waiting.
+ */
+export function openOnNotes(frame: HTMLElement, notes: Sequence) {
+  const { max = 127, min = 0 } = notes.spec.range ?? {};
+  const rows = createPitchAxis({ max, min });
+  let waited = 0;
+  let frameId = 0;
+  const open = () => {
+    const scroller =
+      frame.querySelector<HTMLElement>('[data-slot="piano-roll-scroller"]') ??
+      frame;
+    if (scroller.scrollHeight > scroller.clientHeight) {
+      scroller.scrollTop = rows.scrollToShow(
+        notes.get().map((item) => Number(item.lane)),
+        scroller.clientHeight
+      );
+    } else if (waited < OPEN_FRAMES) {
+      waited += 1;
+      frameId = requestAnimationFrame(open);
+    }
+  };
+  open();
+  return () => cancelAnimationFrame(frameId);
+}
+
+/** What the clip view's bar says and what it shows, the same in every view. */
+export function clipPanelOf(
+  clipView: Pick<ClipView, "get" | "shown">,
+  sources: Pick<Sources, "kindOf">
+) {
+  const clip = clipView.shown();
+  const kind = clip ? sources.kindOf(clip) : undefined;
+  let message: string | undefined;
+  if (!clip) {
+    message = "Select a clip to see what it plays.";
+  } else if (clip.parts) {
+    message = `${clip.name ?? "The clip"} is joined: split it to edit its parts.`;
+  } else if (kind !== "midi") {
+    message = `${clip.name ?? "The clip"} plays a sound.`;
+  }
+  let detail = "";
+  if (kind === "midi") {
+    detail = "MIDI";
+  } else if (kind === "audio") {
+    detail = "Audio";
+  }
+  return {
+    detail,
+    /** Whether it shows the clip's notes, in a piano roll. */
+    notes: message === undefined,
+    message,
+    open: clipView.get().open,
+    title: clip ? (clip.name ?? "Clip") : "Clip",
+  };
+}
+
+/**
+ * What opens and closes the clip view, the same for every view: `root` holds
+ * the arrangement and, beside it, the clip view's panel (`data-clip-view`),
+ * which a view draws under it, out of the arrangement, so its keys are its
+ * own. A double-click on a clip's body or Enter on a clip opens it on that
+ * clip and gives it the keys; its bar (`data-clip-view-action="toggle"`)
+ * opens and closes it; Escape there, with no note selected, gives the keys
+ * back to the clip. Returns how to stop.
+ */
+export function bindClipView(root: HTMLElement, clipView: ClipView) {
+  /** Once the view has drawn what it shows: the keys to its notes. */
+  const focusIn = () =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        (
+          root.querySelector<HTMLElement>(
+            `${PANEL} [data-slot="piano-roll-grid"]`
+          ) ?? root.querySelector<HTMLElement>(`${PANEL} ${TOGGLE}`)
+        )?.focus({ preventScroll: true })
+      )
+    );
+  const clipOf = (target: Element | null) =>
+    target?.closest(CLIP)?.getAttribute("data-clip") ?? undefined;
+
+  const doubleClick = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    const clip = clipOf(target);
+    if (!clip || target?.closest(PANEL) || target?.closest(NOT_BODY)) {
+      return;
+    }
+    if (clipView.open(clip, { reason: "double-click", source: "mouse" }).ok) {
+      focusIn();
+    }
+  };
+
+  /** Escape in the clip view, before its notes take it: with none selected, the keys go back to the clip. */
+  const back = (event: KeyboardEvent) => {
+    const target = event.target as Element | null;
+    if (
+      !(
+        target?.closest(PANEL) && matchesShortcut(event, clipViewShortcuts.back)
+      ) ||
+      clipView.notes.selection().length > 0
+    ) {
+      return;
+    }
+    const clip = clipView.shown()?.id;
+    const input =
+      clip &&
+      root.querySelector<HTMLElement>(
+        `${CLIP}[data-clip="${CSS.escape(clip)}"] [data-slot="timeline-clip-input"]`
+      );
+    if (input) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.focus({ preventScroll: true });
+    }
+  };
+
+  /** Enter on a clip, when nothing over the lanes took it. */
+  const open = (event: KeyboardEvent) => {
+    const target = event.target as Element | null;
+    const clip = clipOf(target);
+    if (
+      event.defaultPrevented ||
+      !clip ||
+      !target?.matches('[data-slot="timeline-clip-input"]') ||
+      !matchesShortcut(event, clipViewShortcuts.open)
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (clipView.open(clip, { reason: "keyboard", source: "keyboard" }).ok) {
+      focusIn();
+    }
+  };
+
+  const toggle = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    if (!target?.closest(TOGGLE)) {
+      return;
+    }
+    const source = event.detail === 0 ? "keyboard" : "mouse";
+    if (clipView.get().open) {
+      clipView.close({ reason: "toggle", source });
+    } else {
+      clipView.open(undefined, { reason: "toggle", source });
+    }
+  };
+
+  sayKeys(root, clipViewShortcuts);
+  root.addEventListener("dblclick", doubleClick);
+  root.addEventListener("keydown", back, true);
+  root.addEventListener("keydown", open);
+  root.addEventListener("click", toggle);
+  return () => {
+    root.removeEventListener("dblclick", doubleClick);
+    root.removeEventListener("keydown", back, true);
+    root.removeEventListener("keydown", open);
+    root.removeEventListener("click", toggle);
+  };
+}

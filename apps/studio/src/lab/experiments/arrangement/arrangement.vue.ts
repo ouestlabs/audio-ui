@@ -9,6 +9,7 @@ import {
   FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
+import { useClipPanel } from "@/lab/experiments/arrangement/clip-panel.vue";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
@@ -31,6 +32,7 @@ import {
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
+import { bindClipView } from "@/models/arrangement/clip-panel";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
@@ -62,6 +64,7 @@ import {
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
+import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
 import type { Markers } from "@/models/markers";
@@ -134,6 +137,7 @@ export function mountArrangementVue(
   models: {
     automation: Automation;
     axis: TimeAxis;
+    clipView: ClipView;
     loop: LoopModel;
     markers: Markers;
     meter: Meter;
@@ -152,6 +156,7 @@ export function mountArrangementVue(
   const {
     automation,
     axis,
+    clipView,
     loop: edges,
     markers,
     meter,
@@ -186,6 +191,7 @@ export function mountArrangementVue(
       };
       const frame = ref<HTMLElement | null>(null);
       const naming = ref<string | null>(null);
+      const clipPanel = useClipPanel({ clipView, sequence, sources });
       const stops = [
         sequence.subscribe(bump),
         markers.subscribe(bump),
@@ -247,6 +253,8 @@ export function mountArrangementVue(
               tracks: own,
               view,
             }),
+            // Over the arrangement and the clip view beside it.
+            bindClipView(next.parentElement ?? next, clipView),
             bindAutomation(
               next,
               { automation, selection: selected, tracks: own, transport },
@@ -1026,6 +1034,7 @@ export function mountArrangementVue(
               }
             )
           ),
+          clipPanel(),
         ]);
       };
     })

@@ -9,6 +9,7 @@ import {
   FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
+import { mountClipPanel } from "@/lab/experiments/arrangement/clip-panel.web";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
@@ -31,6 +32,7 @@ import {
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
+import { bindClipView } from "@/models/arrangement/clip-panel";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
@@ -63,6 +65,7 @@ import {
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
+import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
 import type { Marker, Markers } from "@/models/markers";
@@ -165,6 +168,7 @@ export function mountArrangementElements(
   models: {
     automation: Automation;
     axis: TimeAxis;
+    clipView: ClipView;
     loop: LoopModel;
     markers: Markers;
     meter: Meter;
@@ -183,6 +187,7 @@ export function mountArrangementElements(
   const {
     automation,
     axis,
+    clipView,
     loop: edges,
     markers,
     meter,
@@ -551,9 +556,12 @@ export function mountArrangementElements(
   transportBar.addEventListener("loopchange", onBarLoop);
   transportBar.addEventListener("punchchange", onBarPunch);
   frame.setAttribute("class", cn(FRAME_CLASS, "min-h-0 w-full flex-1"));
+  // The clip view under the arrangement, out of it: its keys are its own.
+  const panel = mountClipPanel({ clipView, sequence, sources });
   const shell = tag("div", { class: "flex h-full w-full flex-col" }, [
     barRow,
     frame,
+    panel.element,
   ]);
   into.append(shell);
 
@@ -939,6 +947,8 @@ export function mountArrangementElements(
     }),
     bindTakes(frame, { selection: selected, sequence, takes, tracks: own }),
     bindClipContent(frame, { sequence, sources, tracks: own, view }),
+    bindClipView(shell, clipView),
+    panel.stop,
     bindAutomation(
       frame,
       { automation, selection: selected, tracks: own, transport },
