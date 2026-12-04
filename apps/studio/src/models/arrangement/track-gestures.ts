@@ -22,10 +22,12 @@ import {
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
+import { TAKES_GLYPH } from "@/models/arrangement/take-gestures";
 import { bindTrackOrder } from "@/models/arrangement/track-order";
 import type { Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { ClipColor, Sequence } from "@/models/sequence";
+import type { Takes } from "@/models/takes";
 import { TRACK_HEIGHT, type Track, type Tracks } from "@/models/tracks";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
@@ -35,6 +37,9 @@ const TRACK = "[data-track-name]";
 const ACTION = "[data-track-action]";
 /** A track's name in its header: the button that takes its keys. */
 const LABEL = "[data-track-label]";
+/** A take lane's row, and the button that shows a track's take lanes: the take lanes' own (`bindTakes`). */
+const TAKE_ROW = "[data-take-of]";
+const TAKES = `${TAKE_ROW}, [data-take-action]`;
 
 /** What a header's buttons and keys do to the tracks. */
 type Command =
@@ -44,10 +49,12 @@ type Command =
   | "duplicate"
   | "fit"
   | "fold"
+  | "insertTake"
   | "mute"
   | "remove"
   | "rename"
   | "solo"
+  | "takes"
   | "unfoldAll"
   | "up";
 
@@ -58,10 +65,12 @@ export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
   duplicate: "Mod+D",
   fit: "H",
   fold: "U",
+  insertTake: "Shift+Alt+T",
   mute: "0",
   remove: "Delete Backspace",
   rename: "F2",
   solo: "S",
+  takes: "Mod+Alt+U",
   unfoldAll: "Alt+U",
   up: "Mod+ArrowUp",
 };
@@ -70,7 +79,9 @@ const OVER_LANES: readonly Command[] = [
   "arm",
   "fit",
   "fold",
+  "insertTake",
   "solo",
+  "takes",
   "unfoldAll",
 ];
 /** Alt with plus and with minus, a step taller and a step shorter, over the headers and the lanes. */
@@ -204,6 +215,13 @@ const ITEMS: readonly ({
   },
   { glyph: ARM_GLYPH, label: "Arm", name: "arm" },
   null,
+  { glyph: TAKES_GLYPH, label: "Show take lanes", name: "takes" },
+  {
+    glyph: "M4 6h16M4 12h9M4 18h9M17 13v6M14 16h6",
+    label: "Insert take lane",
+    name: "insertTake",
+  },
+  null,
   { glyph: "M12 19V5M6 11l6-6 6 6", label: "Move up", name: "up" },
   { glyph: "M12 5v14M6 13l6 6 6-6", label: "Move down", name: "down" },
   null,
@@ -246,15 +264,24 @@ function trackMenu(
       now: {
         color: string | null;
         every: (flag: "armed" | "folded" | "muted" | "soloed") => boolean;
-        /** Whether the tracks can go up, down, and be deleted: the first goes no higher, and one track stays. */
-        off: Record<"down" | "remove" | "up", boolean>;
+        /** Whether the tracks can go up, down, and be deleted (the first goes no higher, and one track stays), and have take lanes to show, or take them at all. */
+        off: Record<"down" | "insertTake" | "remove" | "takes" | "up", boolean>;
+        /** Whether their take lanes are all shown. */
+        shown: boolean;
       }
     ) => {
       say("fold", now.every("folded") ? "Unfold" : "Fold");
       say("mute", now.every("muted") ? "Unmute" : "Mute");
       say("solo", now.every("soloed") ? "Unsolo" : "Solo");
       say("arm", now.every("armed") ? "Disarm" : "Arm");
-      for (const name of ["down", "remove", "up"] as const) {
+      say("takes", now.shown ? "Hide take lanes" : "Show take lanes");
+      for (const name of [
+        "down",
+        "insertTake",
+        "remove",
+        "takes",
+        "up",
+      ] as const) {
         Object.assign(items.get(name) as HTMLElement, {
           disabled: now.off[name],
         });
@@ -285,27 +312,45 @@ function trackMenu(
  */
 export function bindTracks(
   root: HTMLElement,
-  models: { selection: Selection; sequence: Sequence; tracks: Tracks }
+  models: {
+    selection: Selection;
+    sequence: Sequence;
+    /** The take lanes, which the keys and the menu show, hide and insert. */
+    takes?: Takes;
+    tracks: Tracks;
+  }
 ) {
-  const { selection, sequence, tracks } = models;
+  const { selection, sequence, takes, tracks } = models;
 
-  const trackAt = (target: Element | null) =>
-    target?.closest(TRACK)?.getAttribute("data-track-name") ?? undefined;
+  /** The track a target is in, its own row's: a take lane's row is the take lanes'. */
+  const trackAt = (target: Element | null) => {
+    const row = target?.closest(TRACK);
+    return row && !row.matches(TAKE_ROW)
+      ? (row.getAttribute("data-track-name") ?? undefined)
+      : undefined;
+  };
   /** The tracks meant: the selected ones when the header's is one of them, else its own. */
   const meant = (target: Element | null): string[] => {
-    const own = trackAt(target);
+    // A take lane's header means its track.
+    const own =
+      trackAt(target) ??
+      target?.closest(TAKE_ROW)?.getAttribute("data-take-of") ??
+      undefined;
     const chosen = tracks.selected();
     if (own === undefined || chosen.includes(own)) {
       return [...chosen];
     }
     return [own];
   };
+  /** A lane's name in its header, a track's or a take lane's: what takes its keys. */
   const nameOn = (id: string | undefined) =>
     id === undefined
       ? null
-      : root.querySelector<HTMLElement>(
-          `${TRACK}[data-track-name="${CSS.escape(id)}"] ${LABEL}`
-        );
+      : (root
+          .querySelector(`${LANE}[data-track="${CSS.escape(id)}"]`)
+          ?.parentElement?.querySelector<HTMLElement>(
+            "[data-track-label], [data-take-label]"
+          ) ?? null);
   /** The keys stay where they are, or go to a track's name when its header is gone or `move` says so, else to the insert marker. */
   const keepFocus = (id?: string, move = false) =>
     requestAnimationFrame(() => {
@@ -420,6 +465,14 @@ export function bindTracks(
       case "fit":
         tracks.fit(source === "keyboard" ? undefined : true, origin);
         break;
+      case "takes":
+        takes?.show(asked, undefined, origin);
+        break;
+      case "insertTake":
+        takes?.insert(asked, origin);
+        // The take lane made takes the keys, as a track made does.
+        keepFocus(selection.get().head.track, true);
+        return;
       case "unfoldAll":
         tracks.fold(
           tracks.get().map((track) => track.id),
@@ -491,6 +544,9 @@ export function bindTracks(
   /** A header pressed with a pointer, off its buttons: it can be dragged from there. */
   const hold = (event: PointerEvent) => {
     const target = event.target as Element | null;
+    if (target?.closest(TAKES)) {
+      return;
+    }
     const id = trackAt(target);
     const button = target?.closest("button, input, a");
     if (
@@ -524,7 +580,12 @@ export function bindTracks(
   const press = (event: MouseEvent) => {
     const target = event.target as Element | null;
     const id = trackAt(target);
-    if (!target || id === undefined || target.closest(TYPED)) {
+    if (
+      !target ||
+      id === undefined ||
+      target.closest(TYPED) ||
+      target.closest(TAKES)
+    ) {
       return;
     }
     const source = event.detail === 0 ? "keyboard" : "mouse";
@@ -569,12 +630,18 @@ export function bindTracks(
       return false;
     }
     const origin = { reason: "keyboard", source: "keyboard" as const };
-    const ids = tracks.get().map((track) => track.id);
+    // Through every lane shown: a track's take lanes are under it.
+    const ids = sequence.lanes().map((lane) => lane.id);
     const beside = (by: -1 | 1) => {
       const to = ids[ids.indexOf(trackAt(target) ?? "") + by];
       if (to !== undefined) {
         selection.selectTrack(to, event.shiftKey, origin);
-        nameOn(to)?.focus();
+        root
+          .querySelector(`${LANE}[data-track="${CSS.escape(to)}"]`)
+          ?.parentElement?.querySelector<HTMLElement>(
+            "[data-track-label], [data-take-label]"
+          )
+          ?.focus();
       }
     };
     // Left folds and Right unfolds, whatever they were; right to left, Right folds.
@@ -632,11 +699,13 @@ export function bindTracks(
     if (!target || target.closest(TYPED)) {
       return;
     }
-    const header = target.closest(HEADER);
-    if (!(header || target.closest(LANE))) {
+    // A take lane's header is as a lane here: its own keys are the take lanes'.
+    const take = target.closest(TAKE_ROW);
+    const header = take ? null : target.closest(HEADER);
+    if (!(header || take || target.closest(LANE))) {
       return;
     }
-    const ids = header ? meant(target) : undefined;
+    const ids = header || take ? meant(target) : undefined;
     let taken =
       arrowKey(event, target) || heightKey(event, ids ?? tracks.selected());
     if (!taken) {
@@ -661,7 +730,11 @@ export function bindTracks(
       under.openAt(event);
       return;
     }
-    if (!target?.closest(HEADER) || target.closest(TYPED)) {
+    if (
+      !target?.closest(HEADER) ||
+      target.closest(TYPED) ||
+      target.closest(TAKE_ROW)
+    ) {
       return;
     }
     event.preventDefault();
@@ -677,15 +750,21 @@ export function bindTracks(
     const all = tracks.get();
     const [first] = chosen;
     const same = chosen.every((track) => track.color === first?.color);
+    const withTakes = chosen.filter((track) => (track.takes?.length ?? 0) > 0);
     menu.open(event, {
       color: same && first ? (first.color ?? "none") : null,
       every: (flag) =>
         chosen.length > 0 && chosen.every((track) => track[flag]),
       off: {
         down: chosen.at(-1) === all.at(-1),
+        insertTake: !takes,
         remove: chosen.length >= all.length,
+        takes: !takes || withTakes.length === 0,
         up: first === all[0],
       },
+      shown:
+        withTakes.length > 0 &&
+        withTakes.every((track) => track.takesShown && !track.folded),
     });
   };
 

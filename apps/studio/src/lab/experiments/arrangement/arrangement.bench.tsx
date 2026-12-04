@@ -39,6 +39,7 @@ import {
   HEADER_CLASS,
   headerWidth,
   MARKERS,
+  TAKES,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
@@ -59,6 +60,15 @@ import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
+import {
+  bindTakes,
+  TAKE_HEADER_CLASS,
+  TAKE_NAME_CLASS,
+  TAKE_ROW_CLASS,
+  TAKES_GLYPH,
+  TAKES_TOGGLE_CLASS,
+  takesToggle,
+} from "@/models/arrangement/take-gestures";
 import {
   bindTracks,
   clipColorOn,
@@ -92,12 +102,15 @@ import {
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
+import { createTakes, type Takes } from "@/models/takes";
 import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
 import {
   createTracks,
+  type Take,
   TRACK_HEIGHT,
   type Track as TrackState,
   type Tracks,
+  takeLabel,
 } from "@/models/tracks";
 import {
   createTransport,
@@ -255,6 +268,7 @@ function TrackRow({
     [on, track.id]
   );
   const folded = own.folded === true;
+  const toggle = takesToggle(own);
   return (
     <TimelineTrack
       aria-label={own.name}
@@ -291,6 +305,21 @@ function TrackRow({
         <button className={TRACK_NAME_CLASS} data-track-label="" type="button">
           {own.name}
         </button>
+        {toggle ? (
+          <button
+            aria-expanded={toggle.expanded}
+            aria-label={toggle.label}
+            className={cn(
+              toggleVariants({ size: "sm", variant: "ghost" }),
+              TAKES_TOGGLE_CLASS
+            )}
+            data-slot="toggle"
+            data-take-action="toggle"
+            type="button"
+          >
+            <Glyph path={TAKES_GLYPH} />
+          </button>
+        ) : null}
         {headerSwitches(own).map((each) => (
           <button
             aria-label={each.label}
@@ -316,44 +345,107 @@ function TrackRow({
         gridStep={grid}
       >
         <TimelinePlayhead />
-        {track.clips.map((clip) => {
-          const { title, ...look } = clipLook({
-            ...clip,
-            color: clipColorOn(clip, own),
-          });
-          return (
-            <TimelineClip
-              {...look}
-              aria-label={`${own.name}, ${title}`}
-              className={CLIP_LOOK_CLASS}
-              clip={clip.id}
-              key={clip.id}
-              selected={selection.includes(clip.id)}
-              value={clip.value}
-            >
-              <TimelineClipHeader>{title}</TimelineClipHeader>
-              <TimelineClipFade edge="in" />
-              <TimelineClipFade edge="out" />
-              <TimelineClipHandle
-                aria-label={`${clip.name} start`}
-                edge="start"
-              />
-              <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
-              <TimelineClipFadeHandle
-                aria-label={`${clip.name} fade in`}
-                edge="in"
-              />
-              <TimelineClipFadeHandle
-                aria-label={`${clip.name} fade out`}
-                edge="out"
-              />
-            </TimelineClip>
-          );
-        })}
+        <LaneClips
+          clips={track.clips}
+          label={own.name}
+          own={own}
+          selection={selection}
+        />
       </TimelineLane>
       {folded ? null : (
         <TimelineTrackResizeHandle aria-label={`${own.name} height`} />
       )}
+    </TimelineTrack>
+  );
+}
+
+/** A lane's clips, named after it: a clip with no colour of its own wears its track's. */
+function LaneClips({
+  clips,
+  label,
+  own,
+  selection,
+}: {
+  clips: Track["clips"];
+  /** The lane's name: its track's, or its take lane's. */
+  label: string;
+  own: TrackState;
+  selection: readonly string[];
+}) {
+  return clips.map((clip) => {
+    const { title, ...look } = clipLook({
+      ...clip,
+      color: clipColorOn(clip, own),
+    });
+    return (
+      <TimelineClip
+        {...look}
+        aria-label={`${label}, ${title}`}
+        className={CLIP_LOOK_CLASS}
+        clip={clip.id}
+        key={clip.id}
+        selected={selection.includes(clip.id)}
+        value={clip.value}
+      >
+        <TimelineClipHeader>{title}</TimelineClipHeader>
+        <TimelineClipFade edge="in" />
+        <TimelineClipFade edge="out" />
+        <TimelineClipHandle aria-label={`${clip.name} start`} edge="start" />
+        <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
+        <TimelineClipFadeHandle aria-label={`${clip.name} fade in`} edge="in" />
+        <TimelineClipFadeHandle
+          aria-label={`${clip.name} fade out`}
+          edge="out"
+        />
+      </TimelineClip>
+    );
+  });
+}
+
+/** A take lane of a track: its header with its name, and its lane of clips, which `bindTakes` draws what the track plays from in. */
+function TakeRow({
+  grid,
+  lane,
+  owner,
+  selection,
+  take,
+}: {
+  grid: number;
+  lane: Track;
+  owner: TrackState;
+  selection: readonly string[];
+  take: Take;
+}) {
+  const label = takeLabel(owner, take);
+  return (
+    <TimelineTrack
+      aria-label={label}
+      className={TAKE_ROW_CLASS}
+      data-take-of={owner.id}
+      role="group"
+      track={take.id}
+    >
+      <TimelineTrackHeader
+        className={TAKE_HEADER_CLASS}
+        style={trackLook(owner) as CSSProperties}
+      >
+        <button className={TAKE_NAME_CLASS} data-take-label="" type="button">
+          {take.name}
+        </button>
+      </TimelineTrackHeader>
+      <TimelineLane
+        className="h-auto flex-1 border-b-0"
+        data-track={take.id}
+        gridStep={grid}
+      >
+        <TimelinePlayhead />
+        <LaneClips
+          clips={lane.clips}
+          label={label}
+          own={owner}
+          selection={selection}
+        />
+      </TimelineLane>
     </TimelineTrack>
   );
 }
@@ -370,6 +462,7 @@ function Views({
   transport,
   axis,
   selected,
+  takes,
   time,
   view,
 }: {
@@ -383,6 +476,8 @@ function Views({
   markers: Markers;
   sequence: Sequence;
   meter: Meter;
+  /** The take lanes of the tracks. */
+  takes: Takes;
   /** The time commands, through every track. */
   time: TimeCommands;
   /** The tracks: their names, colours, heights and switches. */
@@ -430,7 +525,8 @@ function Views({
       bindViewKeys(root, view),
       bindGrid(root, division, axis),
       bindClips(root, { clips, selection: selected, sequence, time }),
-      bindTracks(root, { selection: selected, sequence, tracks: own }),
+      bindTracks(root, { selection: selected, sequence, takes, tracks: own }),
+      bindTakes(root, { selection: selected, sequence, takes, tracks: own }),
       bindSelection(
         root,
         { meter, selection: selected },
@@ -454,6 +550,7 @@ function Views({
     own,
     selected,
     sequence,
+    takes,
     time,
     transport,
     view,
@@ -539,13 +636,26 @@ function Views({
               </TimelineRuler>
             </HeadRow>
             {tracks.map((track) => {
-              const state = states.find((each) => each.id === track.id);
-              return state ? (
+              const owned =
+                states.length > 0 ? own.laneOf(track.id) : undefined;
+              if (owned?.take) {
+                return (
+                  <TakeRow
+                    grid={zoom.state.lines}
+                    key={track.id}
+                    lane={track}
+                    owner={owned.track}
+                    selection={selection}
+                    take={owned.take}
+                  />
+                );
+              }
+              return owned ? (
                 <TrackRow
                   grid={zoom.state.lines}
                   key={track.id}
                   on={on}
-                  own={state}
+                  own={owned.track}
                   selection={selection}
                   silent={!own.heard(track.id)}
                   track={track}
@@ -654,6 +764,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     const own = createTracks({
       batch: made.batch,
       confirm,
+      initial: [{ id: "keys", takes: TAKES }],
       selection: selected,
       sequence,
     });
@@ -680,6 +791,17 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       }),
     [clipboard, confirm, history, markers, meter, selected, sequence, transport]
   );
+  const takes = useMemo(
+    () =>
+      createTakes({
+        confirm,
+        places: meter,
+        selection: selected,
+        sequence,
+        tracks,
+      }),
+    [confirm, meter, selected, sequence, tracks]
+  );
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountArrangementElements } = await import(
@@ -694,6 +816,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         meter,
         selected,
         sequence,
+        takes,
         time,
         tracks,
         transport,
@@ -709,6 +832,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       meter,
       selected,
       sequence,
+      takes,
       time,
       tracks,
       transport,
@@ -729,6 +853,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         meter,
         selected,
         sequence,
+        takes,
         time,
         tracks,
         transport,
@@ -744,6 +869,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       meter,
       selected,
       sequence,
+      takes,
       time,
       tracks,
       transport,
@@ -765,6 +891,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(division),
       agent.register(view),
       agent.register(tracks),
+      agent.register(takes),
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
       }),
@@ -784,6 +911,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     onChange,
     selected,
     sequence,
+    takes,
     time,
     tracks,
     transport,
@@ -825,6 +953,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 meter={meter}
                 selected={selected}
                 sequence={sequence}
+                takes={takes}
                 time={time}
                 tracks={tracks}
                 transport={transport}

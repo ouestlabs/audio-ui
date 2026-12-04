@@ -21,6 +21,15 @@ import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
+  bindTakes,
+  TAKE_HEADER_CLASS,
+  TAKE_NAME_CLASS,
+  TAKE_ROW_CLASS,
+  TAKES_GLYPH,
+  TAKES_TOGGLE_CLASS,
+  takesToggle,
+} from "@/models/arrangement/take-gestures";
+import {
   bindTracks,
   clipColorOn,
   FOLD_CLASS,
@@ -41,8 +50,15 @@ import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
+import type { Takes } from "@/models/takes";
 import type { TimeCommands } from "@/models/time-commands";
-import { TRACK_HEIGHT, type Track, type Tracks } from "@/models/tracks";
+import {
+  type Take,
+  TRACK_HEIGHT,
+  type Track,
+  type Tracks,
+  takeLabel,
+} from "@/models/tracks";
 import type { LoopModel, Transport } from "@/models/transport";
 import type { View } from "@/models/view";
 
@@ -71,6 +87,7 @@ const wear = {
   scrollThumb: timelineParts["timeline-scroll-thumb"],
   ticks: timelineParts["timeline-ticks"],
   trackHeader: cn(timelineParts["timeline-track-header"], TRACK_HEADER_CLASS),
+  trackHeaderBase: timelineParts["timeline-track-header"],
   trackScrollbar: timelineParts["timeline-track-scrollbar"],
   viewport: cn(
     timelineParts["timeline-viewport"],
@@ -104,6 +121,7 @@ export function mountArrangementVue(
     grid: GridModel;
     selected: Selection;
     sequence: Sequence;
+    takes: Takes;
     time: TimeCommands;
     tracks: Tracks;
     transport: Transport;
@@ -119,6 +137,7 @@ export function mountArrangementVue(
     grid,
     selected,
     sequence,
+    takes,
     time,
     tracks: own,
     transport,
@@ -179,7 +198,18 @@ export function mountArrangementVue(
             bindViewKeys(next, view),
             bindGrid(next, grid, axis),
             bindClips(next, { clips, selection: selected, sequence, time }),
-            bindTracks(next, { selection: selected, sequence, tracks: own }),
+            bindTracks(next, {
+              selection: selected,
+              sequence,
+              takes,
+              tracks: own,
+            }),
+            bindTakes(next, {
+              selection: selected,
+              sequence,
+              takes,
+              tracks: own,
+            }),
             bindSelection(
               next,
               { meter, selection: selected },
@@ -217,6 +247,31 @@ export function mountArrangementVue(
           [h("path", { d: path })]
         );
 
+      /** The button that shows and hides a track's take lanes, while it has some: `bindTakes` presses it. */
+      const takesButton = (state: Track) => {
+        const toggle = takesToggle(state);
+        return toggle
+          ? [
+              h(
+                "button",
+                {
+                  "aria-expanded": String(toggle.expanded),
+                  "aria-label": toggle.label,
+                  class: cn(
+                    toggleVariants({ size: "sm", variant: "ghost" }),
+                    TAKES_TOGGLE_CLASS
+                  ),
+                  "data-slot": "toggle",
+                  "data-take-action": "toggle",
+                  key: "takes",
+                  type: "button",
+                },
+                [glyph(TAKES_GLYPH)]
+              ),
+            ]
+          : [];
+      };
+
       /** A track's header: its fold, its name, and mute, solo and arm, which `bindTracks` presses. */
       const headerOf = (state: Track) => [
         h(
@@ -240,6 +295,7 @@ export function mountArrangementVue(
           { class: TRACK_NAME_CLASS, "data-track-label": "", type: "button" },
           state.name
         ),
+        ...takesButton(state),
         ...headerSwitches(state).map((each) =>
           h(
             "button",
@@ -332,7 +388,9 @@ export function mountArrangementVue(
       const clipFor = (
         track: Track,
         clip: ReturnType<typeof tracksOf>[number]["clips"][number],
-        chosen: boolean
+        chosen: boolean,
+        /** The lane's name: its track's, or its take lane's. */
+        label = track.name
       ) => {
         const { title, ...look } = clipLook({
           ...clip,
@@ -342,7 +400,7 @@ export function mountArrangementVue(
           Timeline.Clip,
           {
             ...look,
-            "aria-label": `${track.name}, ${title}`,
+            "aria-label": `${label}, ${title}`,
             class: [wear.clip, CLIP_LOOK_CLASS],
             clip: clip.id,
             key: clip.id,
@@ -405,13 +463,78 @@ export function mountArrangementVue(
         );
       };
 
+      /** A take lane's row: its header with its name, and its lane of clips, which `bindTakes` draws what the track plays from in. */
+      const takeRowFor = (
+        lane: ReturnType<typeof tracksOf>[number],
+        owner: Track,
+        take: Take,
+        lines: number,
+        selection: readonly string[]
+      ) => {
+        const label = takeLabel(owner, take);
+        return h(
+          Timeline.Track,
+          {
+            "aria-label": label,
+            class: TAKE_ROW_CLASS,
+            "data-take-of": owner.id,
+            key: take.id,
+            role: "group",
+            track: take.id,
+          },
+          {
+            default: () => [
+              h(
+                Timeline.TrackHeader,
+                {
+                  class: cn(wear.trackHeaderBase, TAKE_HEADER_CLASS),
+                  style: trackLook(owner),
+                },
+                {
+                  default: () =>
+                    h(
+                      "button",
+                      {
+                        class: TAKE_NAME_CLASS,
+                        "data-take-label": "",
+                        type: "button",
+                      },
+                      take.name
+                    ),
+                }
+              ),
+              h(
+                Timeline.Lane,
+                {
+                  class: wear.lane,
+                  "data-track": take.id,
+                  style: gridLines(lines),
+                },
+                {
+                  default: () => [
+                    h(Timeline.Playhead, { class: wear.playhead }),
+                    ...lane.clips.map((clip) =>
+                      clipFor(owner, clip, selection.includes(clip.id), label)
+                    ),
+                  ],
+                }
+              ),
+            ],
+          }
+        );
+      };
+
       /** A track's row: its header, its lane of clips, and its edge, which a folded track has none of. */
       const rowFor = (
         track: ReturnType<typeof tracksOf>[number],
         lines: number,
         selection: readonly string[]
       ) => {
-        const row = own.trackOf(track.id);
+        const owned = own.laneOf(track.id);
+        if (owned?.take) {
+          return takeRowFor(track, owned.track, owned.take, lines, selection);
+        }
+        const row = owned?.track;
         if (!row) {
           return null;
         }

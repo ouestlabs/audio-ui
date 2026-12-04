@@ -22,6 +22,15 @@ import { glyphOf } from "@/models/arrangement/menu-parts";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
+  bindTakes,
+  TAKE_HEADER_CLASS,
+  TAKE_NAME_CLASS,
+  TAKE_ROW_CLASS,
+  TAKES_GLYPH,
+  TAKES_TOGGLE_CLASS,
+  takesToggle,
+} from "@/models/arrangement/take-gestures";
+import {
   bindTracks,
   clipColorOn,
   FOLD_CLASS,
@@ -42,8 +51,15 @@ import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
+import type { Takes } from "@/models/takes";
 import type { TimeCommands } from "@/models/time-commands";
-import { TRACK_HEIGHT, type Track, type Tracks } from "@/models/tracks";
+import {
+  type Take,
+  TRACK_HEIGHT,
+  type Track,
+  type Tracks,
+  takeLabel,
+} from "@/models/tracks";
 import {
   type LoopModel,
   positionSourceOf,
@@ -136,6 +152,7 @@ export function mountArrangementElements(
     grid: GridModel;
     selected: Selection;
     sequence: Sequence;
+    takes: Takes;
     time: TimeCommands;
     tracks: Tracks;
     transport: Transport;
@@ -151,6 +168,7 @@ export function mountArrangementElements(
     grid,
     selected,
     sequence,
+    takes,
     time,
     tracks: own,
     transport,
@@ -255,12 +273,16 @@ export function mountArrangementElements(
   // The track rows: one made when its track comes, kept while it stays, put in the tracks' order by `showTracks`
   type Row = {
     clips: string;
-    fold: HTMLElement;
     header: HTMLElement;
     label: HTMLElement;
     lane: HTMLElement;
-    resize: HTMLElement;
-    switches: HTMLElement[];
+    /** A track's own, which a take lane has none of: its fold, its edge, its switches and its take lanes' button. */
+    own?: {
+      fold: HTMLElement;
+      resize: HTMLElement;
+      switches: HTMLElement[];
+      takes: HTMLElement;
+    };
     track: HTMLElement & Record<string, unknown>;
   };
   const rows = new Map<string, Row>();
@@ -301,9 +323,25 @@ export function mountArrangementElements(
         ["glyph" in each ? glyphOf(each.glyph) : each.text]
       )
     );
+    // Shown while the track has take lanes.
+    const toggle = tag(
+      "button",
+      {
+        class: cn(
+          toggleVariants({ size: "sm", variant: "ghost" }),
+          TAKES_TOGGLE_CLASS
+        ),
+        "data-slot": "toggle",
+        "data-take-action": "toggle",
+        hidden: "",
+        type: "button",
+      },
+      [glyphOf(TAKES_GLYPH)]
+    );
     const header = part("track-header", { class: wear.trackHeader }, [
       fold,
       label,
+      toggle,
       ...switches,
     ]);
     const lane = part("lane", { class: wear.lane, "data-track": id });
@@ -321,7 +359,34 @@ export function mountArrangementElements(
       minHeight: TRACK_HEIGHT.min,
       step: TRACK_HEIGHT.step,
     });
-    return { clips: "", fold, header, label, lane, resize, switches, track };
+    return {
+      clips: "",
+      header,
+      label,
+      lane,
+      own: { fold, resize, switches, takes: toggle },
+      track,
+    };
+  };
+  /** A take lane's row, as the React one: its header with its name, which `bindTakes` presses, and its lane. */
+  const makeTakeRow = (id: string): Row => {
+    const label = tag("button", {
+      class: TAKE_NAME_CLASS,
+      "data-take-label": "",
+      type: "button",
+    });
+    const header = part(
+      "track-header",
+      { class: cn(timelineParts["timeline-track-header"], TAKE_HEADER_CLASS) },
+      [label]
+    );
+    const lane = part("lane", { class: wear.lane, "data-track": id });
+    const track = part(
+      "track",
+      { class: TAKE_ROW_CLASS, role: "group", track: id },
+      [header, lane]
+    ) as HTMLElement & Record<string, unknown>;
+    return { clips: "", header, label, lane, track };
   };
 
   // The scrollbar, under the rows
@@ -540,11 +605,11 @@ export function mountArrangementElements(
     );
   };
 
-  /** A track's row, made when its track comes, put after the head's row at its place: moved only when the order changed, as a row taken out and put back loses the focus. */
-  const rowAt = (id: string, index: number) => {
+  /** A lane's row, a track's or a take lane's, made when it comes, put after the head's row at its place: moved only when the order changed, as a row taken out and put back loses the focus. */
+  const rowAt = (id: string, index: number, take: boolean) => {
     let row = rows.get(id);
     if (!row) {
-      row = makeRow(id);
+      row = take ? makeTakeRow(id) : makeRow(id);
       rows.set(id, row);
     }
     const at = viewport.children[index + 1] ?? underRow;
@@ -561,8 +626,22 @@ export function mountArrangementElements(
     lane.style.backgroundSize = `calc(var(--timeline-unit) * ${axis.state().lines}) 100%`;
   };
 
+  /** Writes a take lane's row: its name, and its track's colour. */
+  const showTake = (row: Row, take: Take, owner: Track) => {
+    row.track.setAttribute("aria-label", takeLabel(owner, take));
+    row.track.setAttribute("data-take-of", owner.id);
+    paint(row.header, "--track-color", trackLook(owner)["--track-color"]);
+    if (row.label.textContent !== take.name) {
+      row.label.textContent = take.name;
+    }
+  };
+
   /** Writes a track's row from what the tracks hold: its height, its name, its colour, its fold and its switches. */
   const showRow = (row: Row, state: Track) => {
+    if (!row.own) {
+      return;
+    }
+    const { fold, resize, switches, takes: toggle } = row.own;
     const folded = state.folded === true;
     row.track.height = rowHeight(state);
     row.track.setAttribute("class", rowClass(state));
@@ -573,31 +652,36 @@ export function mountArrangementElements(
     if (row.label.textContent !== state.name) {
       row.label.textContent = state.name;
     }
-    row.fold.setAttribute("aria-expanded", String(!folded));
-    row.fold.setAttribute("aria-label", `Fold ${state.name}`);
+    fold.setAttribute("aria-expanded", String(!folded));
+    fold.setAttribute("aria-label", `Fold ${state.name}`);
+    const shown = takesToggle(state);
+    toggle.hidden = !shown;
+    toggle.setAttribute("aria-expanded", String(shown?.expanded === true));
+    toggle.setAttribute("aria-label", shown?.label ?? "");
     headerSwitches(state).forEach((each, index) => {
-      const button = row.switches[index];
+      const button = switches[index];
       button?.setAttribute("aria-label", each.label);
       button?.setAttribute("aria-pressed", String(each.pressed));
       button?.toggleAttribute("data-pressed", each.pressed);
     });
-    row.resize.setAttribute("aria-label", `${state.name} height`);
+    resize.setAttribute("aria-label", `${state.name} height`);
     // A folded track has no edge to drag.
     if (folded) {
-      row.resize.remove();
-    } else if (!row.resize.isConnected) {
-      row.track.append(row.resize);
+      resize.remove();
+    } else if (!resize.isConnected) {
+      row.track.append(resize);
     }
   };
 
-  /** A lane's clips, made anew only when what they hold changed: their names, or their track's. */
+  /** A lane's clips, made anew only when what they hold changed: their names, or their lane's. */
   const showClips = (
     row: Row,
     track: ReturnType<typeof tracksOf>[number],
-    state: Track
+    /** The lane's name: its track's, or its take lane's. */
+    label: string
   ) => {
     const built = [
-      state.name,
+      label,
       ...track.clips.map((clip) => `${clip.id} ${clipLook(clip).title}`),
     ].join("|");
     if (row.clips !== built) {
@@ -608,7 +692,7 @@ export function mountArrangementElements(
           const node = part(
             "clip",
             {
-              "aria-label": `${state.name}, ${clipLook(clip).title}`,
+              "aria-label": `${label}, ${clipLook(clip).title}`,
               class: `${wear.clip} ${CLIP_LOOK_CLASS}`,
               clip: clip.id,
             },
@@ -655,9 +739,10 @@ export function mountArrangementElements(
 
   const showTracks = () => {
     const selection = sequence.selection();
+    // Each lane shown, a track's or one of its take lanes'.
     const shown = tracksOf(sequence).flatMap((track) => {
-      const state = own.trackOf(track.id);
-      return state ? [{ state, track }] : [];
+      const owned = own.laneOf(track.id);
+      return owned ? [{ owned, track }] : [];
     });
     const ids = new Set(shown.map(({ track }) => track.id));
     for (const [id, row] of rows) {
@@ -666,10 +751,15 @@ export function mountArrangementElements(
         rows.delete(id);
       }
     }
-    shown.forEach(({ state, track }, index) => {
-      const row = rowAt(track.id, index);
-      showRow(row, state);
-      showClips(row, track, state);
+    shown.forEach(({ owned, track }, index) => {
+      const { take, track: state } = owned;
+      const row = rowAt(track.id, index, take !== undefined);
+      if (take) {
+        showTake(row, take, state);
+      } else {
+        showRow(row, state);
+      }
+      showClips(row, track, take ? takeLabel(state, take) : state.name);
       for (const clip of track.clips) {
         showClip(row.lane, clip, selection.includes(clip.id), state);
       }
@@ -707,7 +797,8 @@ export function mountArrangementElements(
     bindViewKeys(frame, view),
     bindGrid(frame, grid, axis),
     bindClips(frame, { clips, selection: selected, sequence, time }),
-    bindTracks(frame, { selection: selected, sequence, tracks: own }),
+    bindTracks(frame, { selection: selected, sequence, takes, tracks: own }),
+    bindTakes(frame, { selection: selected, sequence, takes, tracks: own }),
     bands.stop,
     bindMeterLane(
       meterLane,

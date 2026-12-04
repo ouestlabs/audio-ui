@@ -14,7 +14,14 @@ export const ARRANGEMENT: SequenceSpec = {
   step: 0.25,
 };
 
-/** A song's start: drums all along, the bass from bar 3, chords from bar 5. */
+/** The keys' take lanes: three passes at its chords, which its own lane plays the second of. */
+export const TAKES = [
+  { id: "keys-take-1", name: "Take 1" },
+  { id: "keys-take-2", name: "Take 2" },
+  { id: "keys-take-3", name: "Take 3" },
+];
+
+/** A song's start: drums all along, the bass from bar 3, chords from bar 5, from the second of three takes, the third begun a bar late. */
 export const CLIPS: Item[] = [
   { id: "beat", lane: "drums", length: 32, name: "Beat", start: 0 },
   {
@@ -25,7 +32,22 @@ export const CLIPS: Item[] = [
     name: "Groove",
     start: 8,
   },
-  { id: "chords", lane: "keys", length: 16, name: "Chords", start: 16 },
+  {
+    id: "chords",
+    lane: "keys",
+    length: 16,
+    name: "Chords",
+    source: "chords-2",
+    start: 16,
+  },
+  ...[16, 16, 12].map((length, index) => ({
+    id: `chords-${index + 1}`,
+    lane: `keys-take-${index + 1}`,
+    length,
+    name: `Chords ${index + 1}`,
+    source: `chords-${index + 1}`,
+    start: 32 - length,
+  })),
 ];
 
 /** The width of the track headers in an arrangement `width` px wide, what the lanes start after: less in a narrow one. `FRAME_CLASS` is the same in CSS. */

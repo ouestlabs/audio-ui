@@ -149,7 +149,7 @@ describe("Arrangement, as an agent sees it", () => {
     expect(entry("View")?.shown).toBe("1.1.1 to 9.1.1");
   });
 
-  it("is the arrangement, the transport, the markers, the meter, the view and the tracks, not the drawn timeline", () => {
+  it("is the arrangement, the transport, the markers, the meter, the view, the tracks and their takes, not the drawn timeline", () => {
     bench();
     expect(
       getAgent()
@@ -168,6 +168,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Grid",
       "View",
       "Tracks",
+      "Takes",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -251,8 +252,10 @@ describe("Arrangement, as an agent sees it", () => {
       "Transport",
       "Markers",
       "Meter",
+      "Selection",
       "Time",
       "Tracks",
+      "Takes",
     ];
     for (const example of arrangement.examples) {
       if ("steps" in example) {
@@ -1879,5 +1882,207 @@ describe.each([
     await act(() => wait(50));
     expect(order()).toStrictEqual(["Vox", "Drums", "Bass", "Keys"]);
     expect(lanes().drums).toStrictEqual(["Beat"]);
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its take lanes", (_, settings) => {
+  /** The lanes drawn, by name: the tracks' and their take lanes'. */
+  const rows = () =>
+    [...document.querySelectorAll("[data-track]")].map((lane) =>
+      lane.parentElement?.getAttribute("aria-label")
+    );
+  const laneOf = (id: string) =>
+    document.querySelector(`[data-track="${id}"]`) as HTMLElement;
+  const clipsOn = (id: string) =>
+    [...laneOf(id).querySelectorAll('[data-slot="timeline-clip-header"]')].map(
+      (header) => header.textContent
+    );
+  /** What the track plays from a take lane, as it is drawn in it: where, and how long. */
+  const played = (id: string) =>
+    [...laneOf(id).children]
+      .filter((each) => each.hasAttribute("data-take-played"))
+      .map((band) => [
+        (band as HTMLElement).style.getPropertyValue("--timeline-offset"),
+        (band as HTMLElement).style.getPropertyValue("--timeline-length"),
+      ]);
+  const takeName = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>("[data-take-label]")].find(
+      (label) => label.textContent === name
+    ) as HTMLElement;
+  const hit = async (pressed: string, init: KeyboardEventInit = {}) => {
+    await act(async () => {
+      (document.activeElement as Element).dispatchEvent(
+        trusted(pressed, { cancelable: true, ...init })
+      );
+      await wait(80);
+    });
+  };
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(500));
+  };
+  const showTakes = async () => {
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Take lanes of Keys" })
+      );
+      await wait(80);
+    });
+  };
+
+  it("shows the keys' take lanes from the button in its header, draws the take its track plays, and hides them with Mod+Alt+U", async () => {
+    await open();
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys"]);
+    await showTakes();
+    expect(rows()).toStrictEqual([
+      "Drums",
+      "Bass",
+      "Keys",
+      "Keys, Take 1",
+      "Keys, Take 2",
+      "Keys, Take 3",
+    ]);
+    expect(
+      screen
+        .getByRole("button", { name: "Take lanes of Keys" })
+        .getAttribute("aria-expanded")
+    ).toBe("true");
+    expect(clipsOn("keys-take-3")).toStrictEqual(["Chords 3"]);
+    expect(played("keys-take-2")).toStrictEqual([["16", "16"]]);
+    expect(played("keys-take-1")).toStrictEqual([]);
+    takeName("Take 2").focus();
+    await hit("u", { altKey: true, code: "KeyU", ctrlKey: true });
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys"]);
+  });
+
+  it("copies the time selected on a take into its track with Enter, and puts the take after in place with Ctrl and Down", async () => {
+    await open();
+    await showTakes();
+    await run([
+      {
+        action: "select",
+        args: ["6.1", "7.1", "Keys, Take 1"],
+        ref: "Selection",
+      },
+    ]);
+    (
+      document.querySelector('[aria-label="Insert marker"]') as HTMLElement
+    ).focus();
+    await hit("Enter");
+    expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 1", "Chords"]);
+    expect(played("keys-take-1")).toStrictEqual([["20", "4"]]);
+    expect(played("keys-take-2")).toStrictEqual([
+      ["16", "4"],
+      ["24", "8"],
+    ]);
+    await hit("ArrowDown", { ctrlKey: true });
+    expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 2", "Chords"]);
+    expect(entry("Selection")).toMatchObject({
+      selection: { tracks: ["Keys, Take 2"] },
+    });
+    expect(played("keys-take-2")).toStrictEqual([["16", "16"]]);
+  });
+
+  it("takes the keys on a take lane's name: duplicate, rename, move, delete, insert, and Left hides them", async () => {
+    await open();
+    await showTakes();
+    takeName("Take 1").focus();
+    await hit("d", { code: "KeyD", ctrlKey: true });
+    expect(rows().slice(3)).toStrictEqual([
+      "Keys, Take 1",
+      "Keys, Take 4",
+      "Keys, Take 2",
+      "Keys, Take 3",
+    ]);
+    // The copy takes the keys, and has the take's clips.
+    expect(document.activeElement?.textContent).toBe("Take 4");
+    await hit("F2");
+    await act(async () => {
+      const field = document.activeElement as HTMLInputElement;
+      field.value = "Best";
+      field.dispatchEvent(trusted("Enter", { cancelable: true }));
+      await wait(80);
+    });
+    await hit("ArrowUp", { ctrlKey: true });
+    expect(rows().slice(3)).toStrictEqual([
+      "Keys, Best",
+      "Keys, Take 1",
+      "Keys, Take 2",
+      "Keys, Take 3",
+    ]);
+    expect(document.activeElement?.textContent).toBe("Best");
+    await hit("Delete");
+    expect(rows().slice(3)).toStrictEqual([
+      "Keys, Take 1",
+      "Keys, Take 2",
+      "Keys, Take 3",
+    ]);
+    await hit("T", { altKey: true, code: "KeyT", shiftKey: true });
+    expect(rows().at(-1)).toBe("Keys, Take 4");
+    expect(document.activeElement?.textContent).toBe("Take 4");
+    await hit("ArrowLeft");
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys"]);
+    expect(document.activeElement?.textContent).toBe("Keys");
+  });
+
+  it("opens a take lane's menu on a right-click on its header, which deletes the ones its track plays nothing from", async () => {
+    await open();
+    await showTakes();
+    await act(async () => {
+      takeName("Take 3").dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          cancelable: true,
+          clientX: 10,
+          clientY: 10,
+        })
+      );
+      await wait(80);
+    });
+    const item = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[aria-label="Take lane"] [role="menuitem"]'
+      ),
+    ].find(
+      (each) =>
+        each.querySelector("span")?.textContent === "Delete unused take lanes"
+    ) as HTMLElement;
+    await act(async () => {
+      fireEvent.click(item);
+      await wait(120);
+    });
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys", "Keys, Take 2"]);
+  });
+
+  it("is read and comped by an agent, and Undo takes the comp back", async () => {
+    await open();
+    expect(entry("Takes")).toMatchObject({
+      tracks: [
+        {
+          shown: false,
+          takes: [
+            { name: "Take 1", played: [] },
+            { name: "Take 2", played: ["5.1.1 to 9.1.1"] },
+            { name: "Take 3", played: [] },
+          ],
+          track: "Keys",
+        },
+      ],
+    });
+    await run([
+      { action: "show", args: ["Keys"], ref: "Takes" },
+      { action: "comp", args: ["Keys, Take 3", "7.1", "9.1"], ref: "Takes" },
+    ]);
+    expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 3"]);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(80));
+    expect(clipsOn("keys")).toStrictEqual(["Chords"]);
   });
 });

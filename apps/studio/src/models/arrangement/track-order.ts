@@ -70,15 +70,25 @@ export function bindTrackOrder(
   })({ id: "track-order" });
   const { store } = api;
 
+  /** The tracks' rows: a take lane's row goes where its track's goes. */
   const rowsNow = () =>
     [...root.querySelectorAll<HTMLElement>("[data-track]")].flatMap((lane) => {
       const id = lane.getAttribute("data-track");
       const row = lane.parentElement;
       const header = row?.firstElementChild;
-      return id && row && header instanceof HTMLElement
+      return id &&
+        row &&
+        header instanceof HTMLElement &&
+        !row.hasAttribute("data-take-of")
         ? [{ header, id, row }]
         : [];
     });
+  /** The take lanes' rows, each with its track's id. */
+  const takeRowsNow = () =>
+    [...root.querySelectorAll<HTMLElement>("[data-take-of]")].map((row) => ({
+      row,
+      track: row.getAttribute("data-take-of") ?? "",
+    }));
 
   /** The headers the drag goes through, each with how to let it go once its row is gone. */
   const joined = new Map<HTMLElement, () => void>();
@@ -110,12 +120,17 @@ export function bindTrackOrder(
     const ids = api.order(store.get());
     const rows = rowsNow();
     arranged = rows.some(({ id }, index) => ids[index] !== id);
-    for (const { id, row } of rows) {
+    // A take lane's row has its track's place: the same order keeps it under its track, as the page has it.
+    for (const { id, row } of [
+      ...rows,
+      ...takeRowsNow().map((take) => ({ id: take.track, row: take.row })),
+    ]) {
       row.style.order = arranged ? String(ids.indexOf(id) + 1) : "";
       row.toggleAttribute("data-moving", moving?.keys.includes(id) === true);
     }
-    // What is under the tracks stays under them.
-    let under = rows.at(-1)?.row.nextElementSibling;
+    // What is under the tracks, and their take lanes, stays under them.
+    let under = [...root.querySelectorAll("[data-track]")].at(-1)?.parentElement
+      ?.nextElementSibling;
     while (under instanceof HTMLElement) {
       under.style.order = arranged ? String(ids.length + 1) : "";
       under = under.nextElementSibling;
@@ -124,7 +139,10 @@ export function bindTrackOrder(
 
   /** The same, each row going to its place from where it is seen. */
   const slide = () => {
-    const rows = rowsNow().map(({ row }) => row);
+    const rows = [
+      ...rowsNow().map(({ row }) => row),
+      ...takeRowsNow().map(({ row }) => row),
+    ];
     const before = rows.map((row) => row.getBoundingClientRect().top);
     for (const each of slides) {
       each.finish();

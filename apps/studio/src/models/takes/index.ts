@@ -48,7 +48,7 @@ export interface Takes {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   readonly confirm?: string;
-  /** Puts a copy of each take lane, with copies of its clips, under it. */
+  /** Puts a copy of each take lane, with copies of its clips, under it, and selects the first copy. */
   duplicate: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
   readonly id: string;
   /** Puts a new take lane under the take lanes of each track named or selected, shows them, and selects the first one made. */
@@ -382,6 +382,11 @@ export function createTakes(options: {
         }
       }
       tracks.set(next, told);
+      // The copy is the take lane selected, as a track's copy is.
+      const [first] = copyOf.values();
+      if (first) {
+        selection.place(selection.get().marker, first.take.id, told);
+      }
       return { ok: true, takes: [...copyOf.values()].map(labelOf) };
     });
   };
