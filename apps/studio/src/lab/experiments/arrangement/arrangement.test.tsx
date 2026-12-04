@@ -435,6 +435,8 @@ describe("Arrangement, a fade's curve", () => {
 });
 
 const LETTERS = /[A-Za-z]/;
+const UNDO_KEYS = /^(Meta|Control)\+Z$/;
+const REDO_KEYS = /^(Meta|Control)\+Shift\+Z/;
 
 describe("Arrangement, its markers", () => {
   const names = () =>
@@ -921,6 +923,53 @@ describe.each([
     expect(said("Record")).toBe("F9");
     expect(said("Loop")).toBe("L");
     expect(said("Metronome")).toBe("N");
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, undo and redo by key", (_, settings) => {
+  const marks = () =>
+    [...document.querySelectorAll('[data-slot="timeline-mark"]')]
+      .map((each) => each.textContent ?? "")
+      .filter((text) => LETTERS.test(text));
+  const undoButton = () =>
+    screen.getByRole("button", { name: "Undo" }) as HTMLElement;
+  /** Command on Apple platforms and Control elsewhere, as the Undo button says its keys. */
+  const mod = (init: KeyboardEventInit = {}) =>
+    undoButton().getAttribute("aria-keyshortcuts")?.startsWith("Meta")
+      ? { metaKey: true, ...init }
+      : { ctrlKey: true, ...init };
+  const press = async (
+    key: string,
+    init: KeyboardEventInit,
+    on: EventTarget = document.body
+  ) => {
+    await act(async () => {
+      on.dispatchEvent(trusted(key, { cancelable: true, ...init }));
+      await wait(60);
+    });
+  };
+
+  it("undoes with Mod+Z and redoes with Mod+Shift+Z anywhere but in a text field, the buttons' hints saying the keys", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    expect(undoButton().getAttribute("aria-keyshortcuts")).toMatch(UNDO_KEYS);
+    expect(
+      screen
+        .getByRole("button", { name: "Redo" })
+        .getAttribute("aria-keyshortcuts")
+    ).toMatch(REDO_KEYS);
+    await run([{ action: "add", args: ["Bridge", "6.1"], ref: "Markers" }]);
+    expect(marks()).toContain("Bridge");
+    await press("z", mod(), screen.getByRole("textbox", { name: "Tempo" }));
+    expect(marks()).toContain("Bridge");
+    await press("z", mod());
+    expect(marks()).not.toContain("Bridge");
+    await press("Z", mod({ shiftKey: true }));
+    expect(marks()).toContain("Bridge");
   });
 });
 

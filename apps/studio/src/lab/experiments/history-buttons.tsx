@@ -4,7 +4,9 @@ import {
   ClockCounterClockwiseIcon,
   type Icon,
 } from "@phosphor-icons/react";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
 import { useCallback, useSyncExternalStore } from "react";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import type { ModelHistory } from "@/models/history";
 import type { Source } from "@/models/model";
@@ -22,7 +24,13 @@ function Named({ glyph: Glyph, name }: { glyph: Icon; name: string }) {
 /** As wide as it is tall, as an icon button, while its glyph is alone. */
 const SQUARE_CLASS = "@max-2xl/bar:size-7 @max-2xl/bar:px-0";
 
-/** Undo, redo, and taking back what the agent did: buttons a person and the agent can both press. */
+/** The keys of undo and redo over the whole page, held down to go on; a text field keeps its own. */
+export const historyShortcuts = {
+  redo: "mod+shift+z mod+y",
+  undo: "mod+z",
+} as const;
+
+/** Undo, redo, and taking back what the agent did: buttons a person and the agent can both press, undo and redo by their keys too. */
 export function HistoryButtons({ history }: { history: ModelHistory }) {
   const canUndo = useSyncExternalStore(
     history.subscribe,
@@ -50,6 +58,18 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
     (_: unknown, { source }: { source: Source }) => history.redo(source),
     [history]
   );
+  useShortcut(historyShortcuts.undo, () => history.undo("keyboard"), {
+    allowInInput: false,
+    description: "Undo",
+    repeat: true,
+    when: history.canUndo,
+  });
+  useShortcut(historyShortcuts.redo, () => history.redo("keyboard"), {
+    allowInInput: false,
+    description: "Redo",
+    repeat: true,
+    when: history.canRedo,
+  });
   const revert = useCallback(
     (_: unknown, { source }: { source: Source }) =>
       history.undoSource("agent", source),
@@ -57,24 +77,30 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
   );
   return (
     <div className="flex shrink-0 gap-2 @max-2xl/bar:gap-1">
-      <Button
-        className={SQUARE_CLASS}
-        disabled={!canUndo}
-        onClick={undo}
-        size="sm"
-        variant="outline"
-      >
-        <Named glyph={ArrowUUpLeftIcon} name="Undo" />
-      </Button>
-      <Button
-        className={SQUARE_CLASS}
-        disabled={!canRedo}
-        onClick={redo}
-        size="sm"
-        variant="outline"
-      >
-        <Named glyph={ArrowUUpRightIcon} name="Redo" />
-      </Button>
+      <Hint label="Undo" shortcut={historyShortcuts.undo}>
+        <Button
+          className={SQUARE_CLASS}
+          disabled={!canUndo}
+          focusableWhenDisabled
+          onClick={undo}
+          size="sm"
+          variant="outline"
+        >
+          <Named glyph={ArrowUUpLeftIcon} name="Undo" />
+        </Button>
+      </Hint>
+      <Hint label="Redo" shortcut={historyShortcuts.redo}>
+        <Button
+          className={SQUARE_CLASS}
+          disabled={!canRedo}
+          focusableWhenDisabled
+          onClick={redo}
+          size="sm"
+          variant="outline"
+        >
+          <Named glyph={ArrowUUpRightIcon} name="Redo" />
+        </Button>
+      </Hint>
       <Button
         className={SQUARE_CLASS}
         disabled={!fromAgent}
