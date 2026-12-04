@@ -595,7 +595,7 @@ function Views({
     const stops = [
       bindLocators(root, markers, transport),
       bindViewKeys(root, view),
-      bindGrid(root, division, axis),
+      bindGrid(root, division, axis, automation),
       bindClips(root, { clips, selection: selected, sequence, time }),
       bindTracks(root, {
         automation,

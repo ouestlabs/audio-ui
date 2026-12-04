@@ -117,13 +117,13 @@ const LINE_CLASS =
 const FILL_CLASS = "fill-(--automation-color) stroke-none opacity-10";
 /** The line's wide stroke, which a press on the line takes: wider for a finger. */
 const HIT_CLASS =
-  "cursor-pointer stroke-transparent [pointer-events:stroke] [stroke-width:12] pointer-coarse:[stroke-width:24]";
+  "cursor-pointer stroke-transparent [pointer-events:stroke] [stroke-width:12] pointer-coarse:[stroke-width:24] in-data-drawing:cursor-crosshair";
 /** A point: the waveform's flat square, filled while the keys are on it, its reach wider than it. */
 const POINT_CLASS =
-  "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-active:bg-(--automation-color) in-data-[dragging]:cursor-grabbing";
+  "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-active:bg-(--automation-color) in-data-[dragging]:cursor-grabbing in-data-drawing:cursor-crosshair";
 /** The handle at the middle of a segment that rises or falls, which bends it: round, as the envelope's, ringed while it is dragged. */
 const CURVE_CLASS =
-  "pointer-events-auto absolute size-2.5 -translate-1/2 cursor-ns-resize rounded-full border border-(--automation-color) bg-background after:absolute after:-inset-1.5 hover:ring-4 hover:ring-ring/30 data-dragging:ring-4 data-dragging:ring-ring/30 pointer-coarse:after:-inset-3";
+  "pointer-events-auto absolute size-2.5 -translate-1/2 cursor-ns-resize rounded-full border border-(--automation-color) bg-background after:absolute after:-inset-1.5 hover:ring-4 hover:ring-ring/30 data-dragging:ring-4 data-dragging:ring-ring/30 pointer-coarse:after:-inset-3 in-data-drawing:cursor-crosshair";
 /** The value written beside a point as it goes: over it, under it near the top, before it near the end. */
 const READOUT_CLASS =
   "pointer-events-none absolute z-10 -mt-5 ml-2 whitespace-nowrap rounded-sm bg-foreground px-1 py-0.5 font-medium text-[0.625rem] text-background leading-none tabular-nums data-before:-ml-2 data-before:-translate-x-full data-under:mt-2";

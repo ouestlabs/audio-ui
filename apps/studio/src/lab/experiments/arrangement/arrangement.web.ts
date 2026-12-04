@@ -908,7 +908,7 @@ export function mountArrangementElements(
     bindParameter(tempoField, transport.tempo, "field"),
     bindLocators(frame, markers, transport),
     bindViewKeys(frame, view),
-    bindGrid(frame, grid, axis),
+    bindGrid(frame, grid, axis, automation),
     bindClips(frame, { clips, selection: selected, sequence, time }),
     bindTracks(frame, {
       automation,

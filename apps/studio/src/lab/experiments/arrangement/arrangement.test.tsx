@@ -2698,5 +2698,56 @@ describe.each([
       });
       expect(entry("Clipboard")).toMatchObject({ copied: { points: 3 } });
     });
+
+    it("draws steps with B on, a quarter of the grid wide with Shift, freehand with Mod, the mode in the grid's menu", async () => {
+      await open();
+      const lane = laneOf();
+      await act(async () => {
+        inputOf("keys/cutoff").focus();
+        await wait(50);
+      });
+      await hit("b", { code: "KeyB" });
+      expect(entry("Automation")).toMatchObject({ drawing: true });
+      expect(lane.hasAttribute("data-drawing")).toBe(true);
+      const item = document.querySelector(
+        '[aria-label="Grid"] ui-menu-checkbox-item[value="draw"]'
+      ) as HTMLElement & { checked: boolean };
+      expect(item.checked).toBe(true);
+      // Here the grid is four bars wide: a quarter of it is a bar.
+      const shift = { shiftKey: true };
+      await point("pointerdown", lane, [40, 330], shift);
+      await point("pointermove", lane, [80, 330], shift);
+      await point("pointermove", lane, [120, 330], shift);
+      expect(readout().hidden).toBe(false);
+      await point("pointerup", lane, [120, 330], shift);
+      expect(cutoff().map((each) => each.at)).toStrictEqual([
+        "2.1.1",
+        "2.1.1",
+        "5.1.1",
+        "5.1.1",
+        "8.1.1",
+        "9.1.1",
+      ]);
+      await undo();
+      expect(cutoff()).toHaveLength(3);
+      // Freehand, then dropped with Escape; the keys go to the lane drawn on.
+      (document.activeElement as HTMLElement).blur();
+      const free = { ctrlKey: true };
+      await point("pointerdown", lane, [40, 330], free);
+      expect(document.activeElement).toBe(inputOf("keys/cutoff"));
+      await point("pointermove", lane, [60, 340], free);
+      await point("pointermove", lane, [80, 320], free);
+      expect(cutoff().length).toBeGreaterThan(5);
+      await hit("Escape");
+      await point("pointerup", lane, [80, 320], free);
+      expect(cutoff().map((each) => each.id)).toStrictEqual([
+        "cutoff-1",
+        "cutoff-2",
+        "cutoff-3",
+      ]);
+      await hit("b", { code: "KeyB" });
+      expect(entry("Automation")).not.toHaveProperty("drawing");
+      expect(lane.hasAttribute("data-drawing")).toBe(false);
+    });
   }
 );

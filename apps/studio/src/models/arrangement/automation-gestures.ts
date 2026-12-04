@@ -37,6 +37,10 @@ const CURVE = "[data-automation-curve]";
 const LINE = "[data-automation-line]";
 const INPUT = "[data-automation-input]";
 const READOUT = "[data-automation-readout]";
+/** An automation lane's row's lane: in the draw mode, a press anywhere on it draws. */
+const ROW_LANE = "[data-automation-of] [data-timeline-lane]";
+/** Steps drawn with Shift are this much of the grid. */
+const FINER = 0.25;
 /** The selection's band on an automation lane, which takes a stretch's keys. */
 const BAND = '[data-automation-of] [data-slot="timeline-time-selection"]';
 
@@ -92,6 +96,65 @@ const held = (share: number) => Math.min(1, Math.max(0, share));
 /** A segment's bend as a signed percentage, as the envelope says it: positive holds its start, negative its end. */
 export const curveText = (curve = 0) =>
   `Curve ${curve > 0 ? "+" : ""}${Math.round(curve * 100)}%`;
+
+/**
+ * What a drag in the draw mode has drawn, as places and heights: steps
+ * `width` beats wide, each at the height the pointer had over it, those it
+ * went past between at the heights between; with no width, freehand, the
+ * pointer's places, what it went back over drawn anew.
+ */
+export function strokeOf(width: number | undefined, length: number) {
+  const cells = new Map<number, number>();
+  let samples: { at: number; height: number }[] = [];
+  let was: { at: number; height: number } | undefined;
+  const size = Math.max(width ?? 1, 1e-6);
+  const last = Math.max(0, Math.ceil(length / size - 1e-9) - 1);
+  const cellOf = (at: number) => Math.min(last, Math.floor(at / size));
+
+  const freehand = (at: number, height: number) => {
+    const low = Math.min(was?.at ?? at, at);
+    const high = Math.max(was?.at ?? at, at);
+    samples = [
+      ...samples.filter((each) => each.at < low || each.at > high),
+      ...(was && Math.abs(was.at - at) > 1e-9 ? [was] : []),
+      { at, height },
+    ].sort((a, b) => a.at - b.at);
+  };
+  const steps = (at: number, height: number) => {
+    const to = cellOf(at);
+    const from = was ? cellOf(was.at) : to;
+    const count = Math.abs(to - from);
+    for (let step = 0; step <= count; step += 1) {
+      const t = count === 0 ? 1 : step / count;
+      cells.set(
+        from + Math.sign(to - from) * step,
+        was ? was.height + (height - was.height) * t : height
+      );
+    }
+  };
+
+  return {
+    /** The places and heights the line goes through, in order. */
+    path: () =>
+      width === undefined
+        ? samples
+        : [...cells.entries()]
+            .sort(([a], [b]) => a - b)
+            .flatMap(([cell, height]) => [
+              { at: cell * size, height },
+              { at: Math.min(length, (cell + 1) * size), height },
+            ]),
+    /** The pointer gone to a place, at a height. */
+    to: (at: number, height: number) => {
+      if (width === undefined) {
+        freehand(at, height);
+      } else {
+        steps(at, height);
+      }
+      was = { at, height };
+    },
+  };
+}
 
 /**
  * The gestures of the automation lanes' lines, the waveform's gain line's: a
@@ -282,6 +345,50 @@ export function bindAutomationGestures(
     );
   };
 
+  /** A drag in the draw mode: steps as wide as the grid under the pointer, a quarter as wide with Shift, freehand with `mod` (`strokeOf`). The line is kept on either side; one step, or none when Escape drops it. */
+  const drawOn = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    event: PointerEvent,
+    origin: Required<ChangeOrigin>
+  ) => {
+    const { beatAt, shareAt } = measure(drawn);
+    const stroke = strokeOf(
+      bypassesGrid(event)
+        ? undefined
+        : (place.step() || 1) * (event.shiftKey ? FINER : 1),
+      automation.length()
+    );
+    const valueOf = (height: number) =>
+      numberAtPosition(lane.parameter, held(height));
+    const add = (moved: PointerEvent) => {
+      const at = beatAt(moved.clientX);
+      const height = shareAt(moved.clientY);
+      stroke.to(at, height);
+      automation.drawLine(
+        lane.id,
+        stroke.path().map((each) => ({
+          at: each.at,
+          value: valueOf(each.height),
+        })),
+        origin
+      );
+      readOut(drawn, {
+        at,
+        height,
+        text: textOfNumber(lane.parameter, valueOf(height)),
+      });
+    };
+    keysTo(drawn, lane, undefined, origin.source);
+    automation.begin(origin);
+    drawn.setAttribute("data-dragging", "");
+    add(event);
+    follow(event, add, () => {
+      drawn.removeAttribute("data-dragging");
+      readOut(drawn);
+    });
+  };
+
   /** Whether a place of a lane is in the stretch selected on it. */
   const inStretch = (lane: AutomationLane, at: number) => {
     const { range, tracks } = selection.get();
@@ -460,7 +567,27 @@ export function bindAutomationGestures(
     }
   };
 
+  /** A press in the draw mode, anywhere on a lane: it draws. */
+  const pressToDraw = (event: PointerEvent) => {
+    const row = (event.target as Element | null)?.closest(ROW_LANE);
+    const drawn = row?.querySelector<HTMLElement>(DRAWN);
+    const lane = drawn && laneIn(drawn);
+    if (!(drawn && lane)) {
+      return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    drawOn(drawn, lane, event, {
+      reason: "draw",
+      source: (event.pointerType || "mouse") as Source,
+    });
+    return true;
+  };
+
   const press = (event: PointerEvent) => {
+    if (event.button === 0 && automation.drawing() && pressToDraw(event)) {
+      return;
+    }
     const target = event.target as Element | null;
     const drawn = target?.closest<HTMLElement>(DRAWN);
     const lane = drawn && laneIn(drawn);
@@ -740,8 +867,17 @@ export function bindAutomationGestures(
     }
   };
 
-  /** The range input's name, its value and its keys, as the point the keys are on says them. */
+  /** A lane's row marked while the draw mode is on, its pointer a crosshair. */
+  const markDrawing = (drawn: Element) => {
+    const row = drawn.closest<HTMLElement>(ROW_LANE);
+    if (row) {
+      row.toggleAttribute("data-drawing", automation.drawing());
+      row.style.cursor = automation.drawing() ? "crosshair" : "";
+    }
+  };
+  /** The range input's name, its value and its keys, as the point the keys are on says them; the row marked while drawing. */
   const say = (drawn: Element) => {
+    markDrawing(drawn);
     const input = drawn.querySelector<HTMLInputElement>(INPUT);
     const lane = laneIn(drawn);
     if (!(input && lane)) {

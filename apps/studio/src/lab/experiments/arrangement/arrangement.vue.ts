@@ -211,7 +211,7 @@ export function mountArrangementVue(
           stops.push(
             bindLocators(next, markers, transport),
             bindViewKeys(next, view),
-            bindGrid(next, grid, axis),
+            bindGrid(next, grid, axis, automation),
             bindClips(next, { clips, selection: selected, sequence, time }),
             bindTracks(next, {
               automation,

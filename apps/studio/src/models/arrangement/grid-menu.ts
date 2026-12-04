@@ -7,6 +7,7 @@ import {
   make,
   POPUP_CLASS,
 } from "@/models/arrangement/menu-parts";
+import type { Automation } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
 import { DIVISIONS, divisionName, type GridModel } from "@/models/grid";
 
@@ -24,6 +25,11 @@ export const gridShortcuts: Record<Command, string> = {
   triplets: "Mod+3",
   wider: "Mod+2",
 };
+
+/** The key of the draw mode, where a drag on an automation lane draws. */
+export const drawShortcuts = { draw: "B" } as const;
+/** A pencil, one stroke. */
+const DRAW_GLYPH = "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
 
 const GLYPHS: Record<Command, string> = {
   narrower: "M4 4v16M8 4v16M12 4v16M16 4v16M20 4v16",
@@ -48,9 +54,15 @@ const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
  * The grid over a whole arrangement, whatever draws it: its keys
  * (`gridShortcuts`), and a button that says its step and opens a menu of all
  * of it, put in the element of `root` with `data-grid-menu`, which it fills.
- * Returns how to stop.
+ * Given the automation, the menu turns the draw mode on and off too, as `B`
+ * does: a drag on a lane draws steps as wide as the grid. Returns how to stop.
  */
-export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
+export function bindGrid(
+  root: HTMLElement,
+  grid: GridModel,
+  axis: TimeAxis,
+  automation?: Pick<Automation, "draw" | "drawing" | "subscribe">
+) {
   const pick = { source: "mouse" as const };
   // The whole corner over the headers is the button.
   const button = make(
@@ -103,6 +115,19 @@ export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
   };
   const triplets = toggle("triplets", "Triplets");
   const snap = toggle("snap", "Snap to grid");
+  const draw = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
+    glyphOf(DRAW_GLYPH),
+    "Draw mode",
+    make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
+      formatShortcut(drawShortcuts.draw),
+    ]),
+    indicator(),
+  ]);
+  draw.setAttribute("value", "draw");
+  draw.addEventListener("checkedchange", (event) => {
+    event.stopPropagation();
+    automation?.draw(undefined, pick);
+  });
   const content = make("ui-menu-content", POPUP_CLASS, [
     divisions,
     line(),
@@ -111,6 +136,7 @@ export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
     line(),
     triplets,
     snap,
+    ...(automation ? [line(), draw] : []),
   ]);
   content.setAttribute("aria-label", "Grid");
   const menu = make("ui-menu", "flex grow", [trigger, content]);
@@ -129,11 +155,18 @@ export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
     Object.assign(divisions, { value: now.division });
     Object.assign(triplets, { checked: now.triplet });
     Object.assign(snap, { checked: now.snap });
+    Object.assign(draw, { checked: automation?.drawing() ?? false });
   };
   show();
 
   const key = (event: KeyboardEvent) => {
     if ((event.target as Element | null)?.closest(TYPED)) {
+      return;
+    }
+    if (automation && matchesShortcut(event, drawShortcuts.draw)) {
+      event.preventDefault();
+      event.stopPropagation();
+      automation.draw(undefined, { source: "keyboard" });
       return;
     }
     const command = (Object.keys(gridShortcuts) as Command[]).find((each) =>
@@ -152,11 +185,16 @@ export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
     }
   };
   sayKeys(root, gridShortcuts);
+  if (automation) {
+    sayKeys(root, drawShortcuts);
+  }
   root.addEventListener("keydown", key, true);
-  // The axis says the step too: a zoom changes it.
-  const stop = axis.subscribe(show);
+  // The axis says the step too: a zoom changes it; the automation, the draw mode.
+  const stops = [axis.subscribe(show), automation?.subscribe(show)];
   return () => {
-    stop();
+    for (const stop of stops) {
+      stop?.();
+    }
     root.removeEventListener("keydown", key, true);
     menu.remove();
   };

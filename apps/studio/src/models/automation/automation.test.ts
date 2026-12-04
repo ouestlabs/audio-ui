@@ -546,3 +546,63 @@ describe("a stretch selected on automation lanes", () => {
     expect(high?.value).toBe(20_000);
   });
 });
+
+describe("the draw mode", () => {
+  it("is turned on and off, which an agent reads", () => {
+    const { automation } = song();
+    const heard: unknown[] = [];
+    automation.subscribe((change) => heard.push(change.value));
+    expect(automation.agent.call("draw", [], AGENT)).toEqual({
+      drawing: true,
+      ok: true,
+    });
+    expect(automation.drawing()).toBe(true);
+    expect(automation.agent.read()).toMatchObject({ drawing: true });
+    automation.draw(false);
+    expect(automation.agent.read()).not.toHaveProperty("drawing");
+    expect(heard).toEqual([true, false]);
+    expect(automation.draw("yes").ok).toBe(false);
+  });
+
+  it("draws a line through places and values over the stretch they span, the line kept on either side, a drag one step", () => {
+    const { automation, history } = song();
+    automation.begin({ source: "mouse" });
+    automation.drawLine("Keys, Cutoff", [
+      { at: 18, value: 1000 },
+      { at: 20, value: 1000 },
+    ]);
+    // The drag goes on: drawn again from where it began.
+    expect(
+      automation.agent.call(
+        "drawLine",
+        [
+          "Keys, Cutoff",
+          [
+            { at: "5.3", value: 1000 },
+            { at: "6.1", value: 1000 },
+            { at: "6.1", value: "2 kHz" },
+            { at: "6.3", value: "2 kHz" },
+          ],
+        ],
+        AGENT
+      )
+    ).toEqual({ drawn: "5.3.1 to 6.3.1", lane: "Keys, Cutoff", ok: true });
+    automation.end();
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [18, 632],
+      [18, 1000],
+      [20, 1000],
+      [20, 2000],
+      [22, 2000],
+      [22, 6325],
+      [24, 20_000],
+    ]);
+    history.undo();
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    expect(automation.drawLine("Keys, Cutoff", []).ok).toBe(false);
+  });
+});

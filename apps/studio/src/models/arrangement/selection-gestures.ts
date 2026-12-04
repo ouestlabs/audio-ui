@@ -40,6 +40,8 @@ const OWN = [
   "[data-automation-curve]",
   "[data-automation-line]",
   "[data-automation-point]",
+  // In the draw mode, the whole of an automation lane draws.
+  "[data-automation-of] [data-timeline-lane][data-drawing]",
 ].join(", ");
 
 /** The stretch selected on one track, its left edge the insert marker. */

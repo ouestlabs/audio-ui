@@ -90,6 +90,16 @@ export interface Automation {
   copy: (origin?: ChangeOrigin) => ModelCallResult;
   /** Copies the stretch selected on automation lanes and erases it, in one step. */
   cut: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Turns the draw mode on or off, the other way when it says neither: a drag on a lane draws then. */
+  draw: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Whether a drag on a lane draws, steps as wide as the grid or freehand, in place of what it does else. */
+  drawing: () => boolean;
+  /** Draws a lane's line through places and values, `{ at, value }` each, over the stretch they span: the line kept on either side, jumping there. What a drag in the draw mode makes; in a gesture, from where it began. */
+  drawLine: (
+    lane: Which,
+    points: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Puts a copy of the stretch selected on automation lanes right after it, over what is there, and selects the copy. */
   duplicate: (origin?: ChangeOrigin) => ModelCallResult;
   /** Says the lane the keys are on, and which of its points (by id, or by its place on the lane): what an agent reads as `editing`. No step; nothing named, the keys have left the lanes. */
@@ -981,9 +991,100 @@ export function createAutomation(options: {
     ];
   };
 
+  /** Who hears what is told, not kept: the lane the keys are on, the draw mode. */
+  const hearing = new Set<(change: ModelChange) => void>();
+  /** Says a change of what is told. */
+  const tell = (
+    told: { reason: string; source: Source },
+    previous: unknown,
+    value: unknown
+  ) => {
+    const change = {
+      ...told,
+      gesture: false,
+      previous,
+      type: "change" as const,
+      value,
+    };
+    for (const listener of hearing) {
+      listener(change);
+    }
+  };
+
+  let drawingNow = false;
+  const draw: Automation["draw"] = (on, origin = {}) => {
+    if (on !== undefined && typeof on !== "boolean") {
+      return refuse(
+        `draw takes true or false, or nothing to turn it the other way: ${JSON.stringify(on)} is not.`
+      );
+    }
+    const next = on ?? !drawingNow;
+    if (next !== drawingNow) {
+      drawingNow = next;
+      tell(toldAs(origin, "draw"), !next, next);
+    }
+    return { drawing: drawingNow, ok: true };
+  };
+
+  const drawLine: Automation["drawLine"] = (asked, path, origin = {}) => {
+    const lane = laneOf(asked);
+    if (!lane) {
+      return noLane(asked);
+    }
+    if (!Array.isArray(path) || path.length === 0) {
+      return refuse(
+        "drawLine takes a list of { at, value }: the places the line goes through, and its values there."
+      );
+    }
+    const drawn: { at: number; value: number }[] = [];
+    for (const each of path) {
+      const { at, value } = (each ?? {}) as { at?: unknown; value?: unknown };
+      const place = parse(at);
+      const number = numberOfAsked(lane.parameter, value);
+      if (
+        place === undefined ||
+        place < 0 ||
+        place > sequence.length() + NEAR
+      ) {
+        return refuse(
+          `${POSITION_TAKES} ${JSON.stringify(at)} is not one inside the arrangement.`
+        );
+      }
+      if (number === undefined) {
+        return refuse(
+          `${takesOf(lane.parameter)} ${JSON.stringify(value)} is not.`
+        );
+      }
+      drawn.push({ at: place, value: number });
+    }
+    drawn.sort((a, b) => a.at - b.at);
+    const from = drawn[0]?.at ?? 0;
+    const to = drawn.at(-1)?.at ?? from;
+    const done = relined(
+      [lane],
+      (line) =>
+        pastedOver(
+          line,
+          from,
+          to - from,
+          drawn.map((each) => ({
+            lane: lane.id,
+            length: 0,
+            start: each.at - from,
+            value: each.value,
+          })),
+          lane.parameter,
+          lane.id
+        ),
+      toldAs(origin, "draw")
+    );
+    return done.ok
+      ? { drawn: span(from, to), lane: labelOf(lane), ok: true }
+      : done;
+  };
+
   /** The lane the keys are on and their point: a view tells it, an agent reads it. */
   let editing: { lane: string; point?: string } | undefined;
-  const hearing = new Set<(change: ModelChange) => void>();
   /** What `edit` names: a lane and one of its points, nothing, or why not. */
   const editingOf = (
     asked: unknown,
@@ -1020,16 +1121,7 @@ export function createAutomation(options: {
       previous?.lane !== editing?.lane ||
       previous?.point !== editing?.point
     ) {
-      const change = {
-        ...toldAs(origin, "edit"),
-        gesture: false,
-        previous,
-        type: "change" as const,
-        value: editing,
-      };
-      for (const listener of hearing) {
-        listener(change);
-      }
+      tell(toldAs(origin, "edit"), previous, editing);
     }
     return { ok: true };
   };
@@ -1065,6 +1157,7 @@ export function createAutomation(options: {
     const can = available();
     return {
       ...(can.length > 0 ? { available: can } : {}),
+      ...(drawingNow ? { drawing: true } : {}),
       ...(edited ? { editing: edited } : {}),
       tracks: tracks.get().map((track) => {
         const automated = tracks.parameters(track).flatMap((parameter) => {
@@ -1119,6 +1212,8 @@ export function createAutomation(options: {
         "duplicate",
         "raise",
         "shift",
+        "draw",
+        "drawLine",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -1155,6 +1250,10 @@ export function createAutomation(options: {
             return raise(args[0], origin);
           case "shift":
             return shift(args[0], args[1], origin);
+          case "draw":
+            return draw(args[0], origin);
+          case "drawLine":
+            return drawLine(args[0], args[1], origin);
           default:
             return bend(args[0], args[1], origin);
         }
@@ -1179,6 +1278,9 @@ export function createAutomation(options: {
     confirm: options.confirm,
     copy,
     cut,
+    draw,
+    drawing: () => drawingNow,
+    drawLine,
     duplicate,
     edit,
     editing: () => editing,
