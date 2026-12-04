@@ -27,7 +27,7 @@ type Restorable = Pick<Model, "id" | "label" | "subscribe"> & {
  * ui-sdk's `createUndoStack`, and `undoSource("agent")` takes back what one
  * source did and keeps what the others did after it. `batch` makes the
  * commits of several models one step: a time command's clips, markers, meter
- * and loop.
+ * and loop; `join` folds what follows a commit into the step it made.
  */
 export function createModelHistory(options: { limit?: number } = {}) {
   const models = new Map<string, Restorable>();
@@ -117,6 +117,33 @@ export function createModelHistory(options: { limit?: number } = {}) {
         log.splice(logged);
         restore(before, { reason: "cancel", source: "programmatic" });
       } else if (recorded) {
+        stack.record(snapshot());
+        notify();
+      }
+      return result;
+    },
+    /**
+     * Runs `change` as what follows the commit just recorded, whatever the
+     * model: its commits join that step, so one undo takes back both, as
+     * the points a clip's move takes with it. Inside a batch, it is part of
+     * the batch's step.
+     */
+    join: <T>(change: () => T): T => {
+      batching += 1;
+      let result: T;
+      try {
+        result = change();
+      } finally {
+        batching -= 1;
+      }
+      if (batching > 0) {
+        return result;
+      }
+      const recorded = held;
+      held = false;
+      if (recorded) {
+        // The step just recorded, recorded again with what followed it.
+        stack.undo();
         stack.record(snapshot());
         notify();
       }

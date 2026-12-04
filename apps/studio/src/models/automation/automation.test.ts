@@ -4,6 +4,7 @@ import type { ParameterDescriptor } from "@/lib/engine/device";
 import {
   createAutomation,
   curveThrough,
+  movedClips,
   positionAt,
   positionOfNumber,
 } from "@/models/automation";
@@ -53,7 +54,11 @@ const REVERB: ParameterDescriptor = {
 
 /** Two tracks of eight bars: drums, with a reverb switch, and keys, with a cutoff, which sweeps up through the chorus; a control held writes where `position` says while `writes` does. */
 function song(
-  writing: { position?: () => number; writes?: () => boolean } = {}
+  writing: {
+    follows?: boolean;
+    position?: () => number;
+    writes?: () => boolean;
+  } = {}
 ) {
   const meter = createMeter({ length: 32 });
   const sequence = createSequence(
@@ -120,15 +125,25 @@ function song(
   history.track(tracks);
   history.track(sequence);
   history.track(points);
+  const { follows, ...rest } = writing;
   const automation = createAutomation({
     clipboard,
     places: meter,
     selection,
     sequence: points,
     tracks,
-    ...writing,
+    ...(follows ? { clips: sequence, join: history.join } : {}),
+    ...rest,
   });
-  return { automation, clipboard, history, points, selection, tracks };
+  return {
+    automation,
+    clipboard,
+    history,
+    points,
+    selection,
+    sequence,
+    tracks,
+  };
 }
 
 /** A lane's height at a place, from 0 to 1 of its parameter's travel. */
@@ -785,5 +800,113 @@ describe("a control moved by hand", () => {
       { at: 3, value: 6 },
       { at: 4, value: 0 },
     ]);
+  });
+});
+
+describe("the points following the clips", () => {
+  const DRAG = { reason: "drag", source: "mouse" } as const;
+  /** Moves a clip, as a drag does. */
+  const moveClip = (
+    made: ReturnType<typeof song>,
+    fields: { lane?: string; start?: number },
+    origin: { reason: string; source: string } = DRAG
+  ) => made.sequence.edit([{ fields, id: "chords", type: "set" }], origin);
+
+  it("takes the points of a clip's track over its length where it goes, the line kept at the place it left, one step with the move", () => {
+    const made = song({ follows: true });
+    const { automation, history } = made;
+    moveClip(made, { start: 0 });
+    // Where it left, the line goes from its value at one edge to the other's.
+    expect(placesOf(automation)).toEqual([
+      [0, 200],
+      [8, 20_000],
+      [16, 20_000],
+      [16, 200],
+      [32, 20_000],
+    ]);
+    history.undo();
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    expect(
+      made.sequence.get().find((clip) => clip.id === "chords")?.start
+    ).toBe(16);
+    history.redo();
+    expect(placesOf(automation)[1]).toEqual([8, 20_000]);
+  });
+
+  it("goes to the same parameter's lane on another track, shown, and leaves those it has not", () => {
+    const made = song({ follows: true });
+    const { automation, history, tracks } = made;
+    automation.put("Keys, Volume", 20, -6);
+    moveClip(made, { lane: "drums" });
+    // -6 dB over the clip's length, the drums' own line on either side.
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [16, 0],
+      [16, -6],
+      [32, -6],
+      [32, 0],
+    ]);
+    // The keys' line keeps its value where the clip was: -6 dB still.
+    expect(placesOf(automation, "keys/volume")).toEqual([[32, -6]]);
+    // The drums have no cutoff: the keys' stays.
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    const drums = tracks.get().find((track) => track.id === "drums");
+    expect(drums?.automation).toContain("volume");
+    expect(drums?.automationShown).toBe(true);
+    history.undo();
+    expect(placesOf(automation, "drums/volume")).toEqual([]);
+    expect(
+      tracks.get().find((track) => track.id === "drums")?.automation ?? []
+    ).not.toContain("volume");
+  });
+
+  it("stays where it is while locked, which is no step of undo, and as an agent asks and reads", () => {
+    const made = song({ follows: true });
+    const { automation, history } = made;
+    expect(automation.agent.read()).toMatchObject({ locked: "off" });
+    expect(automation.agent.call("lock", [true], AGENT)).toEqual({
+      locked: true,
+      ok: true,
+    });
+    expect(history.canUndo()).toBe(false);
+    moveClip(made, { start: 0 });
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    expect(automation.agent.read()).toMatchObject({ locked: "on" });
+    expect(automation.lock().locked).toBe(false);
+    expect(automation.lock("loud").ok).toBe(false);
+  });
+
+  it("is left by what is not a move: an undo, a time command, a clip trimmed", () => {
+    const made = song({ follows: true });
+    const { automation } = made;
+    moveClip(made, { start: 0 }, { reason: "insert", source: "keyboard" });
+    made.sequence.edit(
+      [{ fields: { length: 8 }, id: "chords", type: "set" }],
+      DRAG
+    );
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+  });
+
+  it("knows a move: the same clip elsewhere, as long and from the same place in its source", () => {
+    const clip = { id: "a", lane: "keys", length: 4, offset: 0, start: 8 };
+    expect(movedClips([clip], [{ ...clip, start: 12 }])).toHaveLength(1);
+    expect(movedClips([clip], [{ ...clip, lane: "drums" }])).toHaveLength(1);
+    // Trimmed at its start or its end.
+    expect(
+      movedClips([clip], [{ ...clip, length: 2, offset: 2, start: 10 }])
+    ).toEqual([]);
+    expect(movedClips([clip], [{ ...clip, length: 2 }])).toEqual([]);
+    expect(movedClips([clip], [clip])).toEqual([]);
   });
 });

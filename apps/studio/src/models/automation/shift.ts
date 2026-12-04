@@ -51,7 +51,7 @@ const same = (a: number | undefined, b: number | undefined) =>
  * finite is open, with no point.
  */
 export function partOfLine(
-  line: readonly Item[],
+  line: readonly Wanted[],
   from: number,
   to: number,
   parameter: ParameterDescriptor,
@@ -290,7 +290,7 @@ const after = Number.POSITIVE_INFINITY;
 
 /** A lane's line with the points from `from` to `to` taken out: a point at each edge with the value the line had there, a straight line between. */
 export const erasedLine = (
-  line: readonly Item[],
+  line: readonly Wanted[],
   from: number,
   to: number,
   parameter: ParameterDescriptor,
@@ -306,7 +306,7 @@ export const erasedLine = (
 
 /** A lane's line with a copy's points put over the `length` beats from `at`: the line kept on either side, a point at each edge with its value there. */
 export const pastedOver = (
-  line: readonly Item[],
+  line: readonly Wanted[],
   at: number,
   length: number,
   copy: readonly Wanted[],
@@ -321,6 +321,24 @@ export const pastedOver = (
     ],
     parameter
   );
+
+/** A lane's line with stretches carried elsewhere, as clips moved take theirs: each taken `away` as an erase does, then each copy put `down` as a paste does, the copies made from the line before. */
+export const carriedLine = (
+  line: readonly Item[],
+  away: readonly { from: number; to: number }[],
+  down: readonly { at: number; copy: readonly Wanted[]; length: number }[],
+  parameter: ParameterDescriptor,
+  lane: string
+) => {
+  let next: Wanted[] = [...line];
+  for (const { from, to } of away) {
+    next = erasedLine(next, from, to, parameter, lane);
+  }
+  for (const { at, copy, length } of down) {
+    next = pastedOver(next, at, length, copy, parameter, lane);
+  }
+  return next;
+};
 
 /** A point's number moved by `by` of the parameter's travel, held to it: at its ends, its range's own. */
 function raisedBy(parameter: ParameterDescriptor, number: number, by: number) {

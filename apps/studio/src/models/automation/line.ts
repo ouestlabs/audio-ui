@@ -9,7 +9,7 @@ import {
   positionOf,
   valueAtPosition,
 } from "@/models/parameter";
-import { type Item, rangeOfParameter } from "@/models/sequence";
+import { type Item, rangeOfParameter, type Wanted } from "@/models/sequence";
 
 /**
  * An automation lane's line, pure: its points are values of a parameter at
@@ -106,11 +106,11 @@ export const lineOf = (items: readonly Item[], lane: string) =>
 
 /** Where the line is at a place, from 0 to 1 of the parameter's travel: flat past its ends, at the default with no points. */
 export function positionAt(
-  points: readonly Item[],
+  points: readonly Wanted[],
   at: number,
   parameter: ParameterDescriptor
 ) {
-  const heightOf = (item: Item) =>
+  const heightOf = (item: Wanted) =>
     positionOfNumber(parameter, item.value ?? defaultNumber(parameter));
   const next = points.findIndex((point) => point.start > at);
   const before = points[next < 0 ? points.length - 1 : next - 1];
@@ -133,7 +133,7 @@ export function positionAt(
 
 /** The number the line has at a place, off the parameter's grid: what a point put there holds, so nothing changes. */
 export function numberAt(
-  points: readonly Item[],
+  points: readonly Wanted[],
   at: number,
   parameter: ParameterDescriptor
 ) {

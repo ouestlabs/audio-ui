@@ -39,6 +39,34 @@ describe("the models' history", () => {
     expect(parameter.get()).toBe(3000);
   });
 
+  it("joins what follows a commit to its step: one undo takes back both, one redo puts both back", () => {
+    const history = createModelHistory();
+    const first = cutoff();
+    const second = resonance();
+    history.track(first);
+    history.track(second);
+    first.set(1500);
+    // What hears the first's commit follows it in the same step.
+    const stop = first.subscribe((change) => {
+      if (change.type === "commit" && change.reason !== "undo") {
+        history.join(() => second.set(0.5));
+      }
+    });
+    first.set(3000);
+    stop();
+    expect(second.get()).toBe(0.5);
+    expect(history.undo()).toBe(true);
+    expect(first.get()).toBe(1500);
+    expect(second.get()).toBe(0.2);
+    expect(history.redo()).toBe(true);
+    expect(first.get()).toBe(3000);
+    expect(second.get()).toBe(0.5);
+    expect(history.undo()).toBe(true);
+    expect(history.undo()).toBe(true);
+    expect(first.get()).toBe(1000);
+    expect(history.canUndo()).toBe(false);
+  });
+
   it("steps back across models in the order they changed", () => {
     const history = createModelHistory();
     const first = cutoff();

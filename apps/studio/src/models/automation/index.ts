@@ -26,6 +26,7 @@ import {
   thinned,
 } from "./line";
 import {
+  carriedLine,
   copiedLine,
   erasedLine,
   lineEdits,
@@ -127,6 +128,10 @@ export interface Automation {
   lanes: (track: string) => readonly AutomationLane[];
   /** Beats the arrangement lasts, now: what a lane's line goes across. */
   length: () => number;
+  /** Locks the points where they are, or lets them follow the clips again: on, off, or the other way with nothing. A setting, not a step of undo. */
+  lock: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Whether the points stay where they are as clips move: unlocked, a clip moved takes its track's points over its length with it. */
+  locked: () => boolean;
   /** Moves a point in time, no further than the points beside it, and to a value: `{ at, value }`, either. */
   move: (point: unknown, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Whether a lane plays a value by hand in place of its line without writing it: its line not heard, until `reenable`. */
@@ -183,6 +188,36 @@ const NEAR = 1e-6;
 /** How often a control held writes where the transport is, in milliseconds, though it does not move. */
 const WRITE_EVERY = 20;
 
+/** The reasons of a change of the clips that is not a move a person or an agent made: undo and redo put the points back themselves, a time command moves them itself. */
+const KEEPS_POINTS = new Set([
+  "cancel",
+  "copy",
+  "cut",
+  "duplicate",
+  "insert",
+  "paste",
+  "redo",
+  "remove",
+  "undo",
+]);
+
+/** The clips a change moved: each from where it was to where it is now, as long as it was and from the same place in its source. */
+export function movedClips(
+  previous: readonly Item[],
+  value: readonly Item[]
+): { from: Item; to: Item }[] {
+  const before = new Map(previous.map((item) => [item.id, item]));
+  return value.flatMap((to) => {
+    const from = before.get(to.id);
+    const moved =
+      from &&
+      Math.abs(from.length - to.length) < NEAR &&
+      Math.abs((from.offset ?? 0) - (to.offset ?? 0)) < NEAR &&
+      (Math.abs(from.start - to.start) >= NEAR || from.lane !== to.lane);
+    return moved ? [{ from, to }] : [];
+  });
+}
+
 const fold = (text: string) => text.trim().toLowerCase();
 
 /**
@@ -196,9 +231,13 @@ const fold = (text: string) => text.trim().toLowerCase();
  * same, in bars and in each parameter's unit.
  */
 export function createAutomation(options: {
+  /** The clips: one moved takes its track's points over its length with it, to its parameter's lane on the track it went to, unless the points are locked. */
+  clips?: Pick<Sequence, "subscribe">;
   confirm?: string;
   id?: string;
   label?: string;
+  /** Folds the points a clip's move takes into the step the move made: the history's `join`. It must hear the clips before this. */
+  join?: <T>(change: () => T) => T;
   /** What names a place in bars: a meter's, through its changes. */
   places: Places;
   /** What a copy of a stretch of automation goes to, and a paste comes from. */
@@ -1299,6 +1338,118 @@ export function createAutomation(options: {
     return { lanes: back.map(labelOf), ok: true };
   };
 
+  // The points follow the clips, unless they are locked.
+  let locked = false;
+  const lock: Automation["lock"] = (on, origin = {}) => {
+    const now = on === undefined ? !locked : on === true || on === "on";
+    if (
+      on !== undefined &&
+      typeof on !== "boolean" &&
+      on !== "on" &&
+      on !== "off"
+    ) {
+      return refuse(
+        'lock takes true or false, "on" or "off", or nothing to switch it.'
+      );
+    }
+    if (now !== locked) {
+      locked = now;
+      tell(toldAs(origin, "lock"), !now, now);
+    }
+    return { locked: now, ok: true };
+  };
+  const trackOfLane = (lane: string) =>
+    tracks.get().find((track) => track.id === lane);
+  /** What each clip moved takes: the points of each lane of its track over its length, where the clip was, and where they go, its parameter's lane on the clip's track now. */
+  const carriedBy = (moves: readonly { from: Item; to: Item }[]) => {
+    const items = sequence.get();
+    return moves.flatMap(({ from, to }) => {
+      const source = trackOfLane(from.lane);
+      const target = trackOfLane(to.lane);
+      if (!(source && target)) {
+        return [];
+      }
+      const end = from.start + from.length;
+      return tracks.parameters(source).flatMap((parameter) => {
+        const id = automationLaneId(source.id, parameter.id);
+        const line = lineOf(items, id);
+        const landing = tracks
+          .parameters(target)
+          .find((each) => each.id === parameter.id);
+        const inside = line.some(
+          (point) => point.start > from.start - NEAR && point.start < end + NEAR
+        );
+        if (!(landing && inside)) {
+          return [];
+        }
+        const onto = automationLaneId(target.id, landing.id);
+        return [
+          {
+            across: source.id !== target.id,
+            at: to.start,
+            copy: pointsAs(
+              copiedLine(line, from.start, end, parameter, id),
+              parameter,
+              landing,
+              onto
+            ),
+            from: from.start,
+            length: from.length,
+            onto,
+            source: id,
+            target,
+            to: end,
+          },
+        ];
+      });
+    });
+  };
+  /** Carries the points the clips a change moved hold over their lengths to where they went, in the step of the move: taken away as an erase does, put down as a paste does. */
+  const followClips = (change: ModelChange) => {
+    if (locked || change.type !== "commit" || KEEPS_POINTS.has(change.reason)) {
+      return;
+    }
+    const carried = carriedBy(
+      movedClips(
+        change.previous as readonly Item[],
+        change.value as readonly Item[]
+      )
+    );
+    if (carried.length === 0) {
+      return;
+    }
+    const told = { reason: "follow", source: change.source };
+    const touched = [
+      ...new Set(carried.flatMap((each) => [each.source, each.onto])),
+    ].flatMap((id) => laneOf(id) ?? []);
+    (options.join ?? ((run) => run()))(() => {
+      // On another track, they land on a lane of its, shown.
+      for (const each of carried) {
+        // The track as it is now: a lane added for another clip is in it.
+        const track = trackOfLane(each.target.id);
+        const listed = lanes(each.target.id).some(
+          (lane) => lane.id === each.onto
+        );
+        if (each.across && track && !(listed && shows(track))) {
+          add(laneOf(each.onto)?.parameter.id, track.id, told);
+        }
+      }
+      return relined(
+        touched,
+        (line, lane) =>
+          carriedLine(
+            line,
+            carried.filter((each) => each.source === lane.id),
+            carried.filter((each) => each.onto === lane.id),
+            lane.parameter,
+            lane.id
+          ),
+        told
+      );
+    });
+  };
+  options.clips?.subscribe(followClips);
+
   /** The lane the keys are on and their point: a view tells it, an agent reads it. */
   let editing: { lane: string; point?: string } | undefined;
   /** What `edit` names: a lane and one of its points, nothing, or why not. */
@@ -1388,6 +1539,7 @@ export function createAutomation(options: {
       ...(drawingNow ? { drawing: true } : {}),
       ...(edited ? { editing: edited } : {}),
       ...(byHand.length > 0 ? { held: byHand } : {}),
+      ...(options.clips ? { locked: locked ? "on" : "off" } : {}),
       tracks: tracks.get().map((track) => {
         const automated = tracks.parameters(track).flatMap((parameter) => {
           const id = automationLaneId(track.id, parameter.id);
@@ -1446,6 +1598,7 @@ export function createAutomation(options: {
         "touch",
         "release",
         "reenable",
+        ...(options.clips ? ["lock"] : []),
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -1492,6 +1645,8 @@ export function createAutomation(options: {
             return release(args[0], origin);
           case "reenable":
             return reenable(args[0], origin);
+          case "lock":
+            return lock(args[0], origin);
           default:
             return bend(args[0], args[1], origin);
         }
@@ -1533,6 +1688,8 @@ export function createAutomation(options: {
     laneOf,
     lanes,
     length: () => sequence.length(),
+    lock,
+    locked: () => locked,
     move,
     paste,
     held: (lane) => handPlayed.get(lane),
