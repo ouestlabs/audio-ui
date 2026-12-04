@@ -51,8 +51,12 @@ export interface Takes {
   /** Puts a copy of each take lane, with copies of its clips, under it, and selects the first copy. */
   duplicate: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
   readonly id: string;
-  /** Puts a new take lane under the take lanes of each track named or selected, shows them, and selects the first one made. */
-  insert: (tracks?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Puts a new take lane under the take lanes of each track named or selected, shows them, and selects the first one made, unless `select` is false. Says the ids made, in `ids`. */
+  insert: (
+    tracks?: unknown,
+    origin?: ChangeOrigin,
+    select?: boolean
+  ) => ModelCallResult;
   readonly label: string;
   /** Moves take lanes among their track's: `"up"` and `"down"` by one, or to a place from 1. */
   move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
@@ -314,7 +318,7 @@ export function createTakes(options: {
     return { ok: true, shown: now, tracks: own.map((track) => track.name) };
   };
 
-  const insert: Takes["insert"] = (asked, origin = {}) => {
+  const insert: Takes["insert"] = (asked, origin = {}, select = true) => {
     const found = whichTracks(asked);
     if ("error" in found) {
       return refuse(found.error);
@@ -344,10 +348,14 @@ export function createTakes(options: {
       told
     );
     const [first] = added;
-    if (first) {
+    if (first && select) {
       selection.place(selection.get().marker, first.take.id, told);
     }
-    return { ok: true, takes: added.map(labelOf) };
+    return {
+      ids: added.map(({ take }) => take.id),
+      ok: true,
+      takes: added.map(labelOf),
+    };
   };
 
   const duplicate: Takes["duplicate"] = (asked, origin = {}) => {
