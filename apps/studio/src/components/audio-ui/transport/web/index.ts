@@ -50,11 +50,11 @@ export const transportParts = Object.freeze({
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** A glyph of the transport's buttons. */
-function glyph(name: keyof typeof transportIcons) {
+/** A glyph of the transport's buttons, with the classes `className` adds. */
+function glyph(name: keyof typeof transportIcons, className?: string) {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "size-4");
+  svg.setAttribute("class", cn("size-4", className));
   svg.setAttribute("fill", "currentColor");
   svg.setAttribute("viewBox", "0 0 24 24");
   const path = document.createElementNS(SVG, "path");
@@ -225,6 +225,10 @@ function compose(el: HTMLElement) {
     panel.append(...el.childNodes);
     el.append(panel);
   }
+  // The play button draws play while it is paused and pause while it plays, by its `data-playing`.
+  const play = button("audio-ui-transport-play", "transport-play", "play");
+  play.querySelector("svg")?.classList.add("in-data-playing:hidden");
+  play.firstElementChild?.append(glyph("pause", "not-in-data-playing:hidden"));
   const seek = document.createElement("audio-ui-transport-seek");
   const range = document.createElement("input");
   range.setAttribute("class", transportParts["transport-seek"]);
@@ -238,7 +242,7 @@ function compose(el: HTMLElement) {
       "Home"
     ),
     hinted(
-      button("audio-ui-transport-play", "transport-play", "play"),
+      play,
       [
         says("Play", "in-data-playing:hidden"),
         says("Pause", "not-in-data-playing:hidden"),
