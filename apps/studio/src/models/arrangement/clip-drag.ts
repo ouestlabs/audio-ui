@@ -80,7 +80,7 @@ export function openUnderTracks(root: HTMLElement) {
  */
 export function createClipHandlers(
   sequence: Sequence,
-  tracks?: Pick<Tracks, "add" | "batch">
+  tracks?: Pick<Tracks, "add" | "batch" | "get">
 ) {
   // What each clip was when the drag began: what it moves from, and is put back to when the drop is a copy.
   let dragged: readonly Item[] = [];
@@ -175,7 +175,7 @@ export function createClipHandlers(
     held: Item,
     value: ClipValue,
     copied: boolean | undefined,
-    { add, batch }: Pick<Tracks, "add" | "batch">
+    { add, batch, get }: Pick<Tracks, "add" | "batch" | "get">
   ) => {
     const origin = { reason: "drag", source: "mouse" as const };
     const before = idsNow();
@@ -183,7 +183,8 @@ export function createClipHandlers(
     const lowest = Math.max(...rows);
     const made = batch(() => {
       for (let row = before.indexOf(held.lane); row <= lowest; row += 1) {
-        const added = add(undefined, idsNow().at(-1), origin);
+        // After the last track, and its take lanes.
+        const added = add(undefined, get().at(-1)?.id, origin);
         if (!added.ok) {
           return added;
         }

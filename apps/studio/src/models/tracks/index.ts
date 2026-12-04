@@ -10,8 +10,15 @@ import {
   CLIP_COLORS,
   type ClipColor,
   type Edit,
+  type Lane,
   type Sequence,
 } from "@/models/sequence";
+
+/** A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own. */
+export interface Take {
+  id: string;
+  name: string;
+}
 
 /** A track of the arrangement: its lane in the sequence, its name, how it is drawn and whether it is heard. */
 export interface Track {
@@ -29,7 +36,37 @@ export interface Track {
   name: string;
   /** While one track is soloed, only the soloed ones are heard. */
   soloed?: boolean;
+  /** Its take lanes, in their order: what is copied from them into its lane is what it plays. */
+  takes?: readonly Take[];
+  /** Its take lanes shown under it: hidden lanes of the sequence otherwise, and while it is folded. */
+  takesShown?: boolean;
 }
+
+/** How a take lane is named in the sequence, where every lane's name is its own: `"Keys, Take 2"`. */
+export const takeLabel = (
+  track: Pick<Track, "name">,
+  take: Pick<Take, "name">
+) => `${track.name}, ${take.name}`;
+
+/** The lanes of the sequence the tracks make: each track's, then its take lanes, hidden unless shown. */
+export const lanesFor = (list: readonly Track[]): Lane[] =>
+  list.flatMap((track) => [
+    { id: track.id, label: track.name },
+    ...(track.takes ?? []).map((take) => ({
+      ...(track.takesShown && !track.folded ? {} : { hidden: true }),
+      id: take.id,
+      label: takeLabel(track, take),
+    })),
+  ]);
+
+/** Every lane the tracks have: their own and their take lanes'. */
+export const laneIdsOf = (list: readonly Track[]) =>
+  new Set(
+    list.flatMap((track) => [
+      track.id,
+      ...(track.takes ?? []).map((take) => take.id),
+    ])
+  );
 
 /** How short and how tall a track goes, in px, and by what it steps. */
 export const TRACK_HEIGHT = { max: 240, min: 48, step: 8 } as const;
@@ -84,6 +121,8 @@ export interface Tracks {
   heard: (track: string) => boolean;
   readonly id: string;
   readonly label: string;
+  /** The track a lane of the sequence is of, its own or one of its take lanes, and that take. */
+  laneOf: (lane: string) => { take?: Take; track: Track } | undefined;
   /**
    * Moves the tracks, in their order, to a place from 1, or to the place of a
    * track named. `"up"` and `"down"` move each of them by one, the tracks
@@ -105,9 +144,9 @@ export interface Tracks {
     height: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** The tracks selected: those of the clips selected, else the ones the time selection runs through. */
+  /** The tracks selected: those of the clips selected, else the ones the time selection runs through, a take lane's being its track's. */
   selected: () => readonly string[];
-  /** Puts a list back, as a history does. */
+  /** Puts a list in place of the one there is: what a history does, and the takes. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Solos the tracks, or unsolos them when every one is soloed; alone, unless `add` or not `exclusive`. */
   solo: (
@@ -197,11 +236,21 @@ export function createTracks(options: {
   const exclusive = options.exclusive ?? true;
   const batch = options.batch ?? (<T>(run: () => T) => run());
   const listeners = new Set<(change: ModelChange) => void>();
-  let tracks: readonly Track[] = sequence.lanes().map((lane) => ({
-    ...options.initial?.find((each) => each.id === lane.id),
-    id: lane.id,
-    name: lane.label,
-  }));
+  const given = new Set(
+    options.initial?.flatMap((each) => each.takes?.map((take) => take.id) ?? [])
+  );
+  let tracks: readonly Track[] = sequence
+    .lanes()
+    .filter((lane) => !given.has(lane.id))
+    .map((lane) => ({
+      ...options.initial?.find((each) => each.id === lane.id),
+      id: lane.id,
+      name: lane.label,
+    }));
+  // Tracks with take lanes from the start: the sequence has them too.
+  if (tracks.some((track) => track.takes?.length)) {
+    sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
+  }
   let made = 0;
   /** What `fit` took from each track: its height, and its fold when they all were folded. */
   let taken: readonly Pick<Track, "folded" | "height" | "id">[] = [];
@@ -215,7 +264,11 @@ export function createTracks(options: {
   });
 
   const lanesOf = (list: readonly Track[]) =>
-    list.map((track) => `${track.id}\u0000${track.name}`).join("\u0001");
+    lanesFor(list)
+      .map(
+        (lane) => `${lane.id}\u0000${lane.label}\u0000${lane.hidden === true}`
+      )
+      .join("\u0001");
 
   const replace = (
     next: readonly Track[],
@@ -225,10 +278,7 @@ export function createTracks(options: {
     tracks = next;
     // The clips' lanes first, so what hears the tracks finds their clips there.
     if (lanesOf(previous) !== lanesOf(next)) {
-      sequence.setLanes(
-        next.map((track) => ({ id: track.id, label: track.name })),
-        told
-      );
+      sequence.setLanes(lanesFor(next), told);
     }
     const change = { ...told, previous, value: tracks };
     for (const listener of listeners) {
@@ -270,6 +320,18 @@ export function createTracks(options: {
       `No track is ${JSON.stringify(asked)}. There are ${tracks.map((track) => track.name).join(", ")}.`
     );
 
+  const laneOf: Tracks["laneOf"] = (lane) => {
+    for (const track of tracks) {
+      if (track.id === lane) {
+        return { track };
+      }
+      const take = track.takes?.find((each) => each.id === lane);
+      if (take) {
+        return { take, track };
+      }
+    }
+  };
+
   const selected: Tracks["selected"] = () => {
     const chosen = new Set(sequence.selection());
     const ofClips = new Set(
@@ -280,8 +342,9 @@ export function createTracks(options: {
     );
     const from =
       ofClips.size > 0 ? ofClips : new Set(selection?.get().tracks ?? []);
+    const owners = new Set([...from].map((lane) => laneOf(lane)?.track.id));
     return tracks
-      .filter((track) => from.has(track.id))
+      .filter((track) => owners.has(track.id))
       .map((track) => track.id);
   };
 
@@ -324,12 +387,14 @@ export function createTracks(options: {
     }
     return `${base} ${n}`;
   };
-  const freeId = () => {
+  /** A lane id no track and no take lane of `among` has. */
+  const freeId = (prefix = "track", among = tracks) => {
+    const used = laneIdsOf(among);
     let id: string;
     do {
       made += 1;
-      id = `track-${made}`;
-    } while (tracks.some((track) => track.id === id));
+      id = `${prefix}-${made}`;
+    } while (used.has(id));
     return id;
   };
 
@@ -497,6 +562,33 @@ export function createTracks(options: {
     return { ok: true, place: index + 1, track: wanted };
   };
 
+  /**
+   * A copy of `track` among `among`, named and with lane ids none of them has,
+   * its take lanes' too; `copyOf` hears each lane copied, to its copy's.
+   */
+  const copyTrack = (
+    track: Track,
+    among: readonly Track[],
+    copyOf: Map<string, string>
+  ): Track => {
+    const id = freeId("track", among);
+    copyOf.set(track.id, id);
+    const takes = track.takes?.map((take) => {
+      const copy = { ...take, id: freeId("take", among) };
+      copyOf.set(take.id, copy.id);
+      return copy;
+    });
+    return {
+      ...track,
+      armed: false,
+      id,
+      // Among the copies made already, so two get two names.
+      name: freeName(track.name.replace(TRAILING_NUMBER, ""), 2, among),
+      soloed: false,
+      ...(takes ? { takes } : {}),
+    };
+  };
+
   const duplicate: Tracks["duplicate"] = (asked, origin = {}) => {
     const found = which(asked);
     if ("error" in found) {
@@ -505,20 +597,15 @@ export function createTracks(options: {
     const told = toldAs(origin, "duplicate");
     return batch(() => {
       const before = tracks;
+      /** Each lane copied, the track's and its take lanes', to its copy's. */
       const copyOf = new Map<string, string>();
+      const copies: string[] = [];
       let next = tracks;
       for (const id of found.ids) {
         const track = next.find((each) => each.id === id) as Track;
-        const copy: Track = {
-          ...track,
-          armed: false,
-          id: freeId(),
-          // Among the copies made already, so two get two names.
-          name: freeName(track.name.replace(TRAILING_NUMBER, ""), 2, next),
-          soloed: false,
-        };
+        const copy = copyTrack(track, next, copyOf);
         next = next.toSpliced(next.indexOf(track) + 1, 0, copy);
-        copyOf.set(id, copy.id);
+        copies.push(copy.id);
       }
       replace(next, told);
       const edits: Edit[] = sequence.get().flatMap((item) => {
@@ -537,11 +624,11 @@ export function createTracks(options: {
         }
       }
       // The copy is the track selected, so another duplicate copies it.
-      const [first] = copyOf.values();
+      const [first] = copies;
       if (first !== undefined) {
         selection?.place(selection.get().marker, first, told);
       }
-      return { ok: true, tracks: namesOf([...copyOf.values()]) };
+      return { ok: true, tracks: namesOf(copies) };
     });
   };
 
@@ -555,10 +642,14 @@ export function createTracks(options: {
     }
     const told = toldAs(origin, "remove");
     const removed = namesOf(found.ids);
+    // Their take lanes' clips go with them.
+    const gone = laneIdsOf(
+      tracks.filter((track) => found.ids.includes(track.id))
+    );
     return batch(() => {
       const edits: Edit[] = sequence
         .get()
-        .filter((item) => found.ids.includes(item.lane))
+        .filter((item) => gone.has(item.lane))
         .map((item) => ({ id: item.id, type: "remove" as const }));
       if (edits.length > 0) {
         const done = sequence.edit(edits, told);
@@ -729,6 +820,7 @@ export function createTracks(options: {
     heard,
     id: options.id ?? "tracks",
     label: options.label ?? "Tracks",
+    laneOf,
     move,
     mute,
     remove,

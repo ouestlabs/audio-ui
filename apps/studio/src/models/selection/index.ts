@@ -68,7 +68,7 @@ export interface Selection {
     tracks?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** Selects every clip. */
+  /** Selects every clip shown. */
   selectAll: (origin?: ChangeOrigin) => ModelCallResult;
   /** Selects clips by id or name, in place of a time selection. */
   selectClips: (clips: unknown, origin?: ChangeOrigin) => ModelCallResult;
@@ -343,11 +343,19 @@ export function createSelection(options: {
       : refuse("selectClips takes at least one clip.");
   };
 
-  const selectAll: Selection["selectAll"] = (origin = {}) =>
-    selectClips(
-      sequence.get().map((item) => item.id),
+  const selectAll: Selection["selectAll"] = (origin = {}) => {
+    // The clips shown: a hidden take lane's stay as they are.
+    const shown = new Set(lanes().map((lane) => lane.id));
+    return selectClips(
+      sequence
+        .get()
+        .filter(
+          (item) => sequence.spec.kind !== "clips" || shown.has(item.lane)
+        )
+        .map((item) => item.id),
       toldAs(origin, "selectAll")
     );
+  };
 
   const clear: Selection["clear"] = (origin = {}) => {
     if (!value.range && sequence.selection().length === 0) {

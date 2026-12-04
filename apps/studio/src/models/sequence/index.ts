@@ -177,6 +177,8 @@ export interface Item {
   parts?: readonly Item[];
   /** A clip that plays its stretch of the source backwards. */
   reversed?: boolean;
+  /** What a clip plays, a recording or a file, which its pieces and copies keep: without one, its name says it. */
+  source?: string;
   /** Beats from the start. */
   start: number;
   /** An automation point's value. */
@@ -187,6 +189,8 @@ export interface Item {
 
 /** A row of steps or a track of clips: the id its items hold, and the name a person and an agent use. */
 export interface Lane {
+  /** Not shown, as a track's take lanes are while they are hidden: its items stay, and it is named still. */
+  hidden?: boolean;
   id: string;
   label: string;
 }
@@ -239,8 +243,8 @@ export interface Sequence {
   readonly label: string;
   /** A lane as a person reads it: a row's name, `"C4"` for 60. */
   laneName: (lane: string) => string;
-  /** The rows or tracks now, in order: the spec's, until `setLanes` gives others. */
-  lanes: () => readonly Lane[];
+  /** The rows or tracks shown now, in order: the spec's, until `setLanes` gives others; with `hidden`, the hidden ones too, in their places. */
+  lanes: (options?: { hidden?: boolean }) => readonly Lane[];
   /** Beats it lasts, now: its places' length, a meter's, else `spec.length`. */
   length: () => number;
   select: (ids: readonly string[], origin?: ChangeOrigin) => ModelCallResult;
@@ -248,7 +252,7 @@ export interface Sequence {
   selection: () => readonly string[];
   /** Puts back a whole list of items, as undo does: they need not end before the length, which an undo puts back too. */
   set: (items: unknown, origin?: ChangeOrigin) => ModelCallResult;
-  /** Gives it other rows or tracks, renamed, moved, added or taken away, as the model of its tracks does: the items stay as they are, and a change is told, not committed. */
+  /** Gives it other rows or tracks, renamed, moved, added, hidden or taken away, as the model of its tracks does: the items stay as they are, and a change is told, not committed. */
   setLanes: (lanes: readonly Lane[], origin?: ChangeOrigin) => void;
   readonly spec: SequenceSpec;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
@@ -273,7 +277,9 @@ export function createSequence(
   const places = options.places ?? placesOf(signature);
   const lengthNow = () => places.length?.() ?? spec.length;
   let items: readonly Item[] = options.items ?? [];
+  /** Every lane, the hidden ones in their places, and the ones shown. */
   let lanes: readonly Lane[] = spec.lanes ?? [];
+  let lanesShown = lanes.filter((lane) => !lane.hidden);
   let selection: readonly string[] = [];
   let gesture:
     | {
@@ -822,7 +828,7 @@ export function createSequence(
     id: spec.id,
     label: spec.label,
     laneName,
-    lanes: () => lanes,
+    lanes: (asked) => (asked?.hidden ? lanes : lanesShown),
     length: lengthNow,
     select,
     selection: () => selection,
@@ -839,6 +845,7 @@ export function createSequence(
     },
     setLanes: (next, origin = {}) => {
       lanes = next;
+      lanesShown = next.filter((lane) => !lane.hidden);
       for (const listener of listeners) {
         listener({
           gesture: false,

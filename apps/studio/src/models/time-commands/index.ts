@@ -151,7 +151,8 @@ export function createTimeCommands(options: {
   const { clipboard, markers, meter, selection, sequence, transport } = options;
   const { nameOf } = meter;
   const batch = options.batch ?? (<T>(change: () => T) => change());
-  const lanes = () => sequence.lanes().map((lane) => lane.id);
+  // Every lane, a hidden take lane's too: its clips move with the time, and are copied with it.
+  const lanes = () => sequence.lanes({ hidden: true }).map((lane) => lane.id);
   const bpm = () => transport.state().bpm;
   const loopEdges = (): LoopEdges => {
     const { end, start } = transport.state().loop;
