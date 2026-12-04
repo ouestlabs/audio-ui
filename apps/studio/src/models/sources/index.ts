@@ -78,6 +78,12 @@ export interface Sources {
     clip: string,
     origin?: ChangeOrigin
   ) => ModelCallResult & { source?: string };
+  /**
+   * The notes a clip draws for now, in place of its source's, while they are
+   * edited; none gives it its source's back. Told as a change of a gesture,
+   * never committed, so no step of undo.
+   */
+  preview: (clip: string, notes: readonly Item[] | undefined) => void;
   /** Puts back a whole list of sources, as undo does. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** A MIDI source's notes, in place of the ones it had: one step. */
@@ -115,6 +121,8 @@ export function createSources(options: {
   const places = options.places ?? placesOf(DEFAULT_TEMPO);
   const listeners = new Set<(change: ModelChange) => void>();
   let sources: readonly ClipSource[] = options.initial ?? [];
+  /** The notes clips draw while they are edited, by clip. */
+  const previews = new Map<string, readonly Item[]>();
 
   const replace = (
     next: readonly ClipSource[],
@@ -146,11 +154,35 @@ export function createSources(options: {
     return kinds.size === 1 ? [...kinds][0] : undefined;
   };
 
-  const notesOf: Sources["notesOf"] = (clip) =>
-    playedIn(clip).flatMap((each) => {
+  const notesOf: Sources["notesOf"] = (clip) => {
+    // A joined clip's parts play sources of their own: none is edited through it.
+    const previewed = clip.parts ? undefined : previews.get(clip.id);
+    return playedIn(clip).flatMap((each) => {
       const own = source(each.source);
-      return own?.kind === "midi" ? notesIn(own.notes, each) : [];
+      return own?.kind === "midi" ? notesIn(previewed ?? own.notes, each) : [];
     });
+  };
+
+  const preview: Sources["preview"] = (clip, notes) => {
+    if (notes === previews.get(clip)) {
+      return;
+    }
+    if (notes) {
+      previews.set(clip, notes);
+    } else {
+      previews.delete(clip);
+    }
+    for (const listener of listeners) {
+      listener({
+        gesture: true,
+        previous: sources,
+        reason: "preview",
+        source: "programmatic",
+        type: "change",
+        value: sources,
+      });
+    }
+  };
 
   const add: Sources["add"] = (made, origin = {}) => {
     if (source(made.id)) {
@@ -325,6 +357,7 @@ export function createSources(options: {
     label: options.label ?? "Sources",
     notesOf,
     own,
+    preview,
     set,
     setNotes,
     source,

@@ -20,7 +20,7 @@ import {
   envelopeOf,
   type Item,
   type RollNote,
-  rollEdits,
+  rollChange,
   rollNotesOf,
   type Sequence,
   stepEdits,
@@ -333,7 +333,7 @@ export function useSequence(
       details: { cancel: () => void; reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      if (!sequence.edit(rollEdits(sequence, notes), origin).ok) {
+      if (!rollChange(sequence, notes, origin).ok) {
         details.cancel();
       }
     },
@@ -395,6 +395,7 @@ export function useSequence(
               minPitch: range?.min,
               onSelectionChange,
               onValueChange: onNotesChange,
+              onValueCommit: sequence.end,
               selection,
               value: rollNotesOf(sequence),
             }

@@ -8,6 +8,7 @@ import {
   envelopeEdits,
   envelopeOf,
   type RollNote,
+  rollChange,
   rollEdits,
   rollNotesOf,
   tracksOf,
@@ -216,6 +217,31 @@ describe("Sequence, as an agent sees it", () => {
 });
 
 describe("Sequence, as a piano roll and an envelope take it", () => {
+  it("takes a roll's drag as one gesture, one commit when the roll commits it", () => {
+    const sequence = melody();
+    act(sequence, "add", [{ at: "1.1", lane: "C4", length: "1/4" }]);
+    const commits: ModelChange[] = [];
+    sequence.subscribe((change) => {
+      if (change.type === "commit") {
+        commits.push(change);
+      }
+    });
+    const [note] = rollNotesOf(sequence) as [RollNote];
+    const origin = { reason: "drag", source: "mouse" };
+    rollChange(sequence, [{ ...note, pitch: 61 }], origin);
+    rollChange(sequence, [{ ...note, pitch: 62 }], origin);
+    expect(commits).toHaveLength(0);
+    sequence.end();
+    expect(commits).toHaveLength(1);
+    expect(rollNotesOf(sequence)[0]?.pitch).toBe(62);
+    // A key's change is one at once.
+    rollChange(sequence, [{ ...note, pitch: 64 }], {
+      reason: "keyboard",
+      source: "keyboard",
+    });
+    expect(commits).toHaveLength(2);
+  });
+
   it("gives a piano roll its notes, and takes its edits as one batch", () => {
     const sequence = melody();
     act(sequence, "add", [

@@ -1,6 +1,7 @@
 import { decimalsOf } from "@ui-sdk/core/number";
 import type { TimeAxis } from "@/models/axis";
 import {
+  type ChangeOrigin,
   numberScaleOf,
   type Parameter,
   valueAtPosition,
@@ -10,7 +11,7 @@ import {
   envelopeEdits,
   envelopeOf,
   type RollNote,
-  rollEdits,
+  rollChange,
   rollNotesOf,
   type Sequence,
   stepEdits,
@@ -182,14 +183,15 @@ function sequenceViewOf(element: Element, sequence: Sequence) {
   const { length, range, step } = sequence.spec;
   if (element.localName === "audio-ui-piano-roll") {
     return {
-      edits: (value: unknown) => rollEdits(sequence, value as RollNote[]),
+      change: (value: unknown, origin: ChangeOrigin) =>
+        rollChange(sequence, value as RollNote[], origin),
       fixed: {
-        duration: length,
         maxPitch: range?.max,
         minPitch: range?.min,
         snapStep: step,
       },
       show: () => ({
+        duration: sequence.length(),
         selection: sequence.selection(),
         value: rollNotesOf(sequence),
       }),
@@ -197,14 +199,18 @@ function sequenceViewOf(element: Element, sequence: Sequence) {
   }
   if (element.localName === "audio-ui-envelope") {
     return {
-      edits: (value: unknown) =>
-        envelopeEdits(sequence, value as EnvelopePoint[]),
+      change: (value: unknown, origin: ChangeOrigin) =>
+        sequence.edit(
+          envelopeEdits(sequence, value as EnvelopePoint[]),
+          origin
+        ),
       fixed: { snap: { x: step / length, y: 0 } },
       show: () => ({ value: envelopeOf(sequence) }),
     };
   }
   return {
-    edits: (value: unknown) => stepEdits(sequence, value as boolean[][]),
+    change: (value: unknown, origin: ChangeOrigin) =>
+      sequence.edit(stepEdits(sequence, value as boolean[][]), origin),
     fixed: {},
     show: () => {
       const grid = stepGridOf(sequence);
@@ -236,7 +242,7 @@ export function bindSequence(element: HTMLElement, sequence: Sequence) {
       source?: string;
       value: unknown;
     }>;
-    const result = sequence.edit(view.edits(detail.value), {
+    const result = view.change(detail.value, {
       reason: detail.reason,
       source: detail.source,
     });
@@ -256,11 +262,15 @@ export function bindSequence(element: HTMLElement, sequence: Sequence) {
       source: detail.source,
     });
   };
+  // A drag's commit ends the gesture its changes began: one step of undo.
+  const onCommit = () => sequence.end();
   element.addEventListener("input", onChange);
+  element.addEventListener("change", onCommit);
   element.addEventListener("selectionchange", onSelect);
   return () => {
     stop();
     element.removeEventListener("input", onChange);
+    element.removeEventListener("change", onCommit);
     element.removeEventListener("selectionchange", onSelect);
   };
 }

@@ -1069,6 +1069,22 @@ export function rollNotesOf(sequence: Sequence): RollNote[] {
   }));
 }
 
+/**
+ * What a piano roll's change does to a note sequence: a drag or a draw goes on
+ * as one gesture, which the roll's commit ends (`sequence.end()`), so it is one
+ * commit and one step of undo; any other change is one at once.
+ */
+export function rollChange(
+  sequence: Sequence,
+  notes: readonly RollNote[],
+  origin: ChangeOrigin
+) {
+  if (origin.reason === "drag" || origin.reason === "draw") {
+    sequence.begin(origin);
+  }
+  return sequence.edit(rollEdits(sequence, notes), origin);
+}
+
 /** The edits that take a note sequence to the notes a piano roll reports. */
 export function rollEdits(
   sequence: Sequence,

@@ -5,7 +5,7 @@ import {
   envelopeEdits,
   envelopeOf,
   type RollNote,
-  rollEdits,
+  rollChange,
   rollNotesOf,
   type Sequence,
   stepEdits,
@@ -55,7 +55,7 @@ export function useSequence(sequence: Sequence) {
       pianoRoll:
         kind === "notes"
           ? {
-              duration: length,
+              duration: sequence.length(),
               maxPitch: range?.max,
               minPitch: range?.min,
               onSelectionChange: (
@@ -65,13 +65,11 @@ export function useSequence(sequence: Sequence) {
                 sequence.select(ids.map(String), originOf(details));
               },
               onValueChange: (notes: RollNote[], details: Details) => {
-                if (
-                  !sequence.edit(rollEdits(sequence, notes), originOf(details))
-                    .ok
-                ) {
+                if (!rollChange(sequence, notes, originOf(details)).ok) {
                   details.cancel();
                 }
               },
+              onValueCommit: sequence.end,
               selection: sequence.selection(),
               snapStep: step,
               value: rollNotesOf(sequence),
