@@ -7,7 +7,7 @@ import {
   type RecordStream,
 } from "@/models/recording";
 import { createSelection } from "@/models/selection";
-import { createSequence } from "@/models/sequence";
+import { createSequence, type Item } from "@/models/sequence";
 import { type AudioSource, createSources } from "@/models/sources";
 import { createTakes } from "@/models/takes";
 import { createTracks } from "@/models/tracks";
@@ -47,7 +47,9 @@ function fakeInput(refuse?: string) {
 }
 
 /** Eight bars: the drums an audio track, armed, the keys a MIDI one. */
-function song(options: { armed?: string[]; refuse?: string } = {}) {
+function song(
+  options: { armed?: string[]; items?: Item[]; refuse?: string } = {}
+) {
   const meter = createMeter({ length: 32 });
   const sequence = createSequence(
     {
@@ -61,7 +63,7 @@ function song(options: { armed?: string[]; refuse?: string } = {}) {
       length: 32,
       step: 0.25,
     },
-    { items: [], places: meter }
+    { items: options.items ?? [], places: meter }
   );
   const selection = createSelection({ places: meter, sequence });
   const history = createModelHistory();
@@ -80,7 +82,7 @@ function song(options: { armed?: string[]; refuse?: string } = {}) {
   history.track(sequence);
   history.track(sources);
   const takes = createTakes({ places: meter, selection, sequence, tracks });
-  const now = 0;
+  let now = 0;
   const transport = createTransport({ clock: () => now, meter });
   const fed = fakeInput(options.refuse);
   const recording = createRecording({
@@ -106,6 +108,10 @@ function song(options: { armed?: string[]; refuse?: string } = {}) {
     fed,
     history,
     lane,
+    /** Moves the transport's clock on by so many seconds. */
+    later: (seconds: number) => {
+      now += seconds;
+    },
     recording,
     sequence,
     sources,
@@ -160,6 +166,65 @@ describe("recording", () => {
     expect(sources.get()).toHaveLength(0);
     expect(takeLanes()).toHaveLength(0);
     expect(lane("drums")).toEqual([]);
+  });
+
+  it("starts the take where it was asked, the moment the input took to start silent, so no sliver of what was there is left before it", async () => {
+    const beat: Item = {
+      id: "beat",
+      lane: "drums",
+      length: 8,
+      name: "Beat",
+      source: "loop",
+      start: 4,
+    };
+    const { fed, later, lane, recording, sources, transport } = song({
+      items: [beat],
+    });
+    transport.seek(4);
+    recording.record();
+    // The input starts 20 ms after: a twenty-fifth of a beat, less than a step.
+    later(0.02);
+    await started();
+    fed.push(2 * BEAT);
+    expect(recording.take()).toMatchObject({ at: 4, length: 2 * BEAT + 20 });
+    recording.stop();
+    const take = sources.get()[0] as AudioSource;
+    expect(take.channels[0]?.slice(18, 22)).toEqual(
+      Float32Array.from([0, 0, 0, 1])
+    );
+    expect(lane("drums")).toEqual([
+      [4, 2.04, take.id],
+      [6.04, 5.96, "loop"],
+    ]);
+  });
+
+  it("starts the take where it was asked however long the input took, and where the transport is when it was already playing", async () => {
+    const { fed, later, lane, recording, transport } = song({
+      items: [
+        {
+          id: "beat",
+          lane: "drums",
+          length: 8,
+          name: "Beat",
+          source: "loop",
+          start: 4,
+        },
+      ],
+    });
+    transport.seek(2);
+    transport.play();
+    // Playing from beat 2, a second later it is at beat 4.
+    later(1);
+    recording.record();
+    // Half a second, a beat, before the input starts: silent in the take.
+    later(0.5);
+    await started();
+    fed.push(2 * BEAT);
+    recording.stop();
+    expect(lane("drums").map(([start, length]) => [start, length])).toEqual([
+      [4, 3],
+      [7, 5],
+    ]);
   });
 
   it("makes a take of each turn of the loop, the track's lane playing the last, a step each", async () => {

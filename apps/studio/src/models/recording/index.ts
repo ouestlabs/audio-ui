@@ -118,8 +118,9 @@ export function placeOf(
 /**
  * Recording into an arrangement's audio tracks, with no framework and no DOM:
  * an input's sound written as takes. A take is placed by its samples, not by
- * the clock: its start is the position when the input started, and a turn
- * of the loop comes when as many samples came as the loop lasts. Each take
+ * the clock: its start is where the recording was asked, the moment the
+ * input took to start silent, and a turn of the loop comes when as many
+ * samples came as the loop lasts. Each take
  * is an audio source of its own, at the transport's tempo, a take lane of
  * each track armed holding a clip of it, comped onto the track's lane, in
  * one step of undo. A person's button and key and an agent ask the same.
@@ -316,11 +317,16 @@ export function createRecording(options: {
     emit({}, "take", true);
   };
 
-  /** Starts the input, and places the take where the transport is then. */
+  /**
+   * Starts the input, and places the take: from `from`, where the recording
+   * was asked, the moment the input took to start silent, so nothing of what
+   * was there is left before the take; with punch in, at the loop's start.
+   */
   const begin = async (
     which: number,
     recorded: readonly Track[],
-    origin: ChangeOrigin
+    origin: ChangeOrigin,
+    from: number
   ) => {
     let stream: RecordStream;
     try {
@@ -343,19 +349,18 @@ export function createRecording(options: {
       return;
     }
     const beat = transport.state().bpm / 60 / stream.rate;
-    const { end, loops, passAt, skip } = placeOf(
-      transport.beat(),
-      transport.state(),
-      beat
-    );
+    const now = transport.beat();
+    const { end, loops, passAt, skip } = placeOf(now, transport.state(), beat);
+    const late = now - from;
+    const held = passAt === now && late > 0;
     going = {
       beat,
       buffers: [],
       end,
-      length: 0,
+      length: held ? Math.round(late / beat) : 0,
       loops,
       origin,
-      passAt,
+      passAt: held ? from : passAt,
       rate: stream.rate,
       skip,
       stream,
@@ -395,9 +400,11 @@ export function createRecording(options: {
     asked += 1;
     state = { passes: 0, recording: true };
     emit(origin, "record");
+    // Where it was asked: what hears the transport play may take a while.
+    const from = transport.beat();
     // It records on past the arrangement's end.
     transport.play(origin, { endless: true });
-    begin(asked, recorded, origin).catch(() => undefined);
+    begin(asked, recorded, origin, from).catch(() => undefined);
     return {
       ok: true,
       recording: true,
