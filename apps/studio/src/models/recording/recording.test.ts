@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, jest } from "bun:test";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import {
@@ -174,6 +174,75 @@ function song(
 
 /** Lets the input start. */
 const started = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Lets the input start under fake timers: its promises only. */
+const settled = async () => {
+  for (let turn = 0; turn < 5; turn += 1) {
+    await Promise.resolve();
+  }
+};
+
+describe("recording after a count-in", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("waits for it: the inputs heard by no one until the transport plays, the take from where it was asked", async () => {
+    jest.useFakeTimers();
+    const { fed, later, lane, notesOf, played, recording, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.seek(4);
+    transport.countIn(true);
+    expect(recording.record(AGENT)).toMatchObject({ ok: true });
+    expect(transport.state()).toMatchObject({ counting: true, playing: false });
+    await settled();
+    // During the count-in: nothing is taken.
+    fed.push(BEAT);
+    played.press(60);
+    played.release(60);
+    expect(recording.take()).toBeNull();
+    expect(recording.get().recording).toBe(true);
+    // Its bar, two seconds at 120 BPM: then the transport plays from the position.
+    later(2);
+    jest.advanceTimersByTime(2000);
+    expect(transport.state()).toMatchObject({ counting: false, playing: true });
+    fed.push(2 * BEAT);
+    played.press(64);
+    later(0.5);
+    played.release(64);
+    expect(recording.take()).toMatchObject({ at: 4, length: 2 * BEAT });
+    later(0.5);
+    recording.stop(AGENT);
+    expect(lane("drums")).toEqual([[4, 2, expect.any(String)]]);
+    expect(notesOf("keys")).toEqual([[64, 0, 1, 0.8]]);
+    transport.stop();
+    jest.useRealTimers();
+  });
+
+  it("stops during the count-in, the transport playing nothing, and stops when the transport does", async () => {
+    jest.useFakeTimers();
+    const { fed, later, recording, transport } = song();
+    transport.countIn(true);
+    recording.record();
+    await settled();
+    recording.stop();
+    expect(transport.state()).toMatchObject({
+      counting: false,
+      playing: false,
+    });
+    expect(fed.stopped()).toBe(1);
+    later(3);
+    jest.advanceTimersByTime(3000);
+    expect(transport.state().playing).toBe(false);
+    recording.record();
+    await settled();
+    transport.stop();
+    expect(recording.get().recording).toBe(false);
+    expect(fed.stopped()).toBe(2);
+    jest.useRealTimers();
+  });
+});
 
 describe("recording", () => {
   it("refuses with no track armed, saying why, and a MIDI track with no note input", () => {

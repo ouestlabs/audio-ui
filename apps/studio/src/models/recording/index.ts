@@ -597,9 +597,42 @@ export function createRecording(options: {
   };
 
   /**
-   * Starts the input, and places the take: from `from`, where the recording
-   * was asked, the moment the input took to start silent, so nothing of what
-   * was there is left before the take; with punch in, at the loop's start.
+   * Runs `then` once the transport plays: at once, or when its count-in ends;
+   * `dropped` instead when the recording stops first.
+   */
+  const whenPlaying = (
+    which: number,
+    then: () => void,
+    dropped: () => void
+  ) => {
+    if (!transport.state().counting) {
+      then();
+      return;
+    }
+    // Once: the transport tells each change twice, made and committed.
+    let done = false;
+    const off = transport.subscribe(() => {
+      if (done) {
+        return;
+      }
+      if (asked !== which || !state.recording) {
+        done = true;
+        off();
+        dropped();
+      } else if (transport.state().playing) {
+        done = true;
+        off();
+        then();
+      }
+    });
+  };
+
+  /**
+   * Starts the input, and places the take once the transport plays (after a
+   * count-in, what came during it heard by no one): from `from`, where the
+   * recording was asked, the moment the input took to start silent, so
+   * nothing of what was there is left before the take; with punch in, at the
+   * loop's start.
    */
   const begin = async (
     which: number,
@@ -628,6 +661,20 @@ export function createRecording(options: {
       stream.stop();
       return;
     }
+    whenPlaying(
+      which,
+      () => place(stream, recorded, origin, from),
+      () => stream.stop()
+    );
+  };
+
+  /** Places the take of a stream as the transport plays, and hears it. */
+  const place = (
+    stream: RecordStream,
+    recorded: readonly Track[],
+    origin: ChangeOrigin,
+    from: number
+  ) => {
     const beat = transport.state().bpm / 60 / stream.rate;
     const now = transport.beat();
     const { end, loops, passAt, skip } = placeOf(now, transport.state(), beat);
@@ -651,7 +698,7 @@ export function createRecording(options: {
     emit(origin, "take", true);
   };
 
-  /** Starts the note input, and takes its notes from `from`, where the recording was asked, or the punch in. */
+  /** Starts the note input, and takes its notes from `from`, where the recording was asked, or the punch in, once the transport plays: a key played during a count-in is not taken. */
   const beginNotes = async (
     which: number,
     recorded: readonly Track[],
@@ -678,6 +725,20 @@ export function createRecording(options: {
       stream.stop();
       return;
     }
+    whenPlaying(
+      which,
+      () => placeNotes(stream, recorded, origin, from),
+      () => stream.stop()
+    );
+  };
+
+  /** Takes the notes of a stream as the transport plays. */
+  const placeNotes = (
+    stream: NoteStream,
+    recorded: readonly Track[],
+    origin: ChangeOrigin,
+    from: number
+  ) => {
     const { end, loops, passAt } = placeOf(from, transport.state(), 1);
     playing = {
       at: passAt,
@@ -717,6 +778,10 @@ export function createRecording(options: {
       state = { ...state, recording: false };
       emit(origin, "stop");
     }
+    // Stopped during its count-in: the transport plays nothing.
+    if (transport.state().counting) {
+      transport.stop(origin);
+    }
     return { ok: true, passes: state.passes };
   };
 
@@ -739,8 +804,8 @@ export function createRecording(options: {
     emit(origin, "record");
     // Where it was asked: what hears the transport play may take a while.
     const from = transport.beat();
-    // It records on past the arrangement's end.
-    transport.play(origin, { endless: true });
+    // It records on past the arrangement's end, after the count-in when it is on.
+    transport.play(origin, { countIn: true, endless: true });
     if (recorded.length > 0) {
       begin(asked, recorded, origin, from).catch(() => undefined);
     }
@@ -757,10 +822,11 @@ export function createRecording(options: {
     };
   };
 
-  // The transport stopped, the recording stops with it.
+  // The transport stopped, the recording stops with it; during a count-in it waits.
   const stops = [
     transport.subscribe(() => {
-      if (state.recording && !transport.state().playing) {
+      const now = transport.state();
+      if (state.recording && !(now.playing || now.counting)) {
         stop({ reason: "transport", source: "programmatic" });
       }
     }),

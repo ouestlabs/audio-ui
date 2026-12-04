@@ -35,9 +35,28 @@ export interface Punch {
   out: boolean;
 }
 
+/** The count-in a recording plays first: its clicks alone for `bars` bars, the transport waiting, when it is on. */
+export interface CountIn {
+  bars: number;
+  on: boolean;
+}
+
+/** A count-in going on, read per frame: the beats it counts, in quarter notes, a bar's, and those left now. */
+export interface Countdown {
+  bar: number;
+  beats: number;
+  left: number;
+}
+
+/** The lengths a count-in has, in bars. */
+export const COUNT_IN_BARS = [1, 2, 4] as const;
+
 /** What the transport is doing, as its listeners and an agent read it. */
 export interface TransportState {
   bpm: number;
+  countIn: CountIn;
+  /** Whether a count-in goes on: the transport plays once it ends. */
+  counting: boolean;
   loop: Loop;
   /** Whether the metronome clicks the beats while it plays. */
   metronome: boolean;
@@ -50,6 +69,10 @@ export interface Transport {
   /** The position in beats from the start, now: read it per frame, it is never pushed. */
   beat: () => number;
   readonly confirm?: string;
+  /** The count-in going on, now, `undefined` when none is: read it per frame. */
+  countdown: () => Countdown | undefined;
+  /** Switches the count-in a recording plays first: `true` or `false`, a length in bars (1, 2 or 4) that switches it on, or the other way round with nothing. */
+  countIn: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   readonly id: string;
   readonly label: string;
   /** Loops between two positions, or stops looping with `false`. */
@@ -70,10 +93,15 @@ export interface Transport {
   nameOf: (beat: number) => string;
   /** The beats a text or a number names, or `undefined`. */
   parse: (position: unknown) => number | undefined;
-  /** Plays from the position, or from the start at the arrangement's end; `endless` plays on past the end, as a recording does, until it stops. */
+  /**
+   * Plays from the position, or from the start at the arrangement's end;
+   * `endless` plays on past the end, as a recording does, until it stops.
+   * With `countIn`, the count-in first when it is on: the transport waits,
+   * `counting`, and plays when it ends, from the moment it was due.
+   */
   play: (
     origin?: ChangeOrigin,
-    options?: { endless?: boolean }
+    options?: { countIn?: boolean; endless?: boolean }
   ) => ModelCallResult;
   /** Switches punch in or out, at the loop's edges: `on` given, or the other way round. */
   punch: (
@@ -103,7 +131,9 @@ export function createTransport(
     id?: string;
     label?: string;
     /** The song's signatures and tempo changes: positions are named in its bars and run through its tempi. */
-    meter?: Pick<Meter, "get" | "signatureAt" | "subscribe"> & Places;
+    meter?: Pick<Meter, "get" | "signatureAt" | "subscribe"> &
+      Partial<Pick<Meter, "barLengthAt">> &
+      Places;
     tempo?: Tempo;
   } = {}
 ): Transport {
@@ -127,13 +157,27 @@ export function createTransport(
   let loop: Loop = { end: signature.beatsPerBar * 4, on: false, start: 0 };
   let punch: Punch = { in: false, out: false };
   let metronome = false;
-  let state: TransportState = {
-    bpm: signature.bpm,
+  let countIn: CountIn = { bars: 1, on: false };
+  /** The count-in going on: what it counts, when it began and how long it lasts, on the clock, and the timer that plays at its end. */
+  let counting:
+    | {
+        bar: number;
+        beats: number;
+        seconds: number;
+        start: number;
+        timer: ReturnType<typeof setTimeout>;
+      }
+    | undefined;
+  const stateNow = (): TransportState => ({
+    bpm: tempo.get() as number,
+    countIn,
+    counting: counting !== undefined,
     loop,
     metronome,
     playing,
     punch,
-  };
+  });
+  let state: TransportState = stateNow();
   const listeners = new Set<(change: ModelChange) => void>();
 
   const tempoNow = (bpm = tempo.get() as number): Tempo => ({
@@ -208,7 +252,7 @@ export function createTransport(
 
   const emit = (origin: ChangeOrigin, reason: string) => {
     const previous = state;
-    state = { bpm: tempo.get() as number, loop, metronome, playing, punch };
+    state = stateNow();
     const change = {
       previous,
       reason: origin.reason ?? reason,
@@ -226,21 +270,61 @@ export function createTransport(
     `${POSITION_TAKES} ${JSON.stringify(asked)} is not.`;
 
   const where = () => ({
+    ...(counting ? { counting: true } : {}),
     ok: true as const,
     playing,
     position: nameOf(beat()),
   });
 
-  const play = (origin: ChangeOrigin = {}, how: { endless?: boolean } = {}) => {
+  /** The count-in ended: it plays from the moment it was due, a page's timer coming late or not. */
+  const counted = (origin: ChangeOrigin) => {
+    const ended = counting;
+    counting = undefined;
+    if (ended) {
+      anchor = { beat: anchor.beat, time: ended.start + ended.seconds };
+      playing = true;
+      emit(origin, "play");
+    }
+  };
+  /** Counts the count-in in before playing from `from`: its bars at the bar and the tempo there. */
+  const countFrom = (from: number, origin: ChangeOrigin) => {
+    const bar =
+      meter?.barLengthAt?.(from) ??
+      (signature.beatsPerBar * 4) / signature.beatUnit;
+    const beats = countIn.bars * bar;
+    const at = tempo.get() as number;
+    const tempi = meter?.get().tempi ?? [];
+    const seconds =
+      secondsAt(from + beats, at, tempi) - secondsAt(from, at, tempi);
+    const start = clock();
+    anchor = { beat: from, time: start };
+    counting = {
+      bar,
+      beats,
+      seconds,
+      start,
+      timer: setTimeout(() => counted(origin), seconds * 1000),
+    };
+    emit(origin, "countIn");
+  };
+
+  const play = (
+    origin: ChangeOrigin = {},
+    how: { countIn?: boolean; endless?: boolean } = {}
+  ) => {
     if (how.endless && !endless) {
       endless = true;
       watchEnd();
     }
-    if (!playing) {
+    if (!(playing || counting)) {
       // Played from the end, it starts again from the start.
       const end = endOf();
       const from =
         end !== undefined && anchor.beat >= end - AT_END ? 0 : anchor.beat;
+      if (how.countIn && countIn.on) {
+        countFrom(from, origin);
+        return where();
+      }
       anchor = { beat: from, time: clock() };
       playing = true;
       emit(origin, "play");
@@ -249,13 +333,54 @@ export function createTransport(
   };
 
   const stop = (origin: ChangeOrigin = {}) => {
-    if (playing) {
+    if (counting) {
+      // The count-in stopped: it plays nothing.
+      clearTimeout(counting.timer);
+      counting = undefined;
+      endless = false;
+      emit(origin, "stop");
+    } else if (playing) {
       anchor = { beat: beat(), time: clock() };
       playing = false;
       endless = false;
       emit(origin, "stop");
     }
     return where();
+  };
+
+  const countdown = (): Countdown | undefined =>
+    counting && {
+      bar: counting.bar,
+      beats: counting.beats,
+      left: Math.max(
+        0,
+        counting.beats * (1 - (clock() - counting.start) / counting.seconds)
+      ),
+    };
+
+  const countInNamed = () =>
+    countIn.on
+      ? `${countIn.bars} ${countIn.bars === 1 ? "bar" : "bars"}`
+      : "off";
+  const setCountIn = (
+    on?: unknown,
+    origin: ChangeOrigin = {}
+  ): ModelCallResult => {
+    const bars = COUNT_IN_BARS.find((each) => each === on);
+    if (!(on === undefined || typeof on === "boolean" || bars)) {
+      return {
+        error: `The count-in is switched with true or false, given a length of ${COUNT_IN_BARS.join(", ")} bars, or the other way round with nothing. ${JSON.stringify(on)} is not.`,
+        ok: false,
+      };
+    }
+    const next = bars
+      ? { bars, on: true }
+      : { ...countIn, on: typeof on === "boolean" ? on : !countIn.on };
+    if (next.on !== countIn.on || next.bars !== countIn.bars) {
+      countIn = next;
+      emit(origin, "countIn");
+    }
+    return { countIn: countInNamed(), ok: true };
   };
 
   const seek = (position: unknown, origin: ChangeOrigin = {}) => {
@@ -393,6 +518,10 @@ export function createTransport(
 
   const read = () => ({
     bpm: tempo.get(),
+    countIn: countInNamed(),
+    ...(counting
+      ? { counting: `${Math.ceil(countdown()?.left ?? 0)} beats left` }
+      : {}),
     loop: loop.on ? `${nameOf(loop.start)} to ${nameOf(loop.end)}` : "off",
     metronome: metronome ? "on" : "off",
     playing,
@@ -405,7 +534,16 @@ export function createTransport(
 
   return {
     agent: {
-      actions: ["play", "stop", "seek", "loop", "punch", "metronome", "tempo"],
+      actions: [
+        "play",
+        "stop",
+        "seek",
+        "loop",
+        "punch",
+        "metronome",
+        "countIn",
+        "tempo",
+      ],
       call: (action, args, origin) => {
         if (action === "play") {
           return play(origin);
@@ -425,6 +563,9 @@ export function createTransport(
         if (action === "metronome") {
           return setMetronome(args[0], origin);
         }
+        if (action === "countIn") {
+          return setCountIn(args[0], origin);
+        }
         const result = tempo.set(args[0], origin);
         return result.ok
           ? { ...result, ok: true }
@@ -435,6 +576,8 @@ export function createTransport(
     },
     beat,
     confirm: options.confirm,
+    countdown,
+    countIn: setCountIn,
     id: options.id ?? "transport",
     label: options.label ?? "Transport",
     loop: setLoop,

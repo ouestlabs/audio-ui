@@ -2478,7 +2478,9 @@ describe.each([
       )?.style.height;
     const takeHeights = () =>
       (
-        entry("Takes") as { tracks: { takes: { height?: number }[] }[] }
+        entry("Takes") as unknown as {
+          tracks: { takes: { height?: number }[] }[];
+        }
       ).tracks[0]?.takes.map((take) => take.height);
     await run([{ action: "resize", args: ["Keys, Take 2", 96], ref: "Takes" }]);
     await act(() => wait(50));

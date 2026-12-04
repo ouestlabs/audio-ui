@@ -170,6 +170,96 @@ describe("Transport, its metronome", () => {
   });
 });
 
+describe("Transport, its count-in", () => {
+  /** In 3/4 from bar 3 at 120 BPM, on a clock the test moves with the page's timers. */
+  function counted() {
+    jest.useFakeTimers();
+    let now = 0;
+    const meter = createMeter({ length: 32 });
+    meter.signature("1.1", "3/4");
+    const made = createTransport({ clock: () => now, meter });
+    made.seek(6);
+    const reasons: string[] = [];
+    made.subscribe((change) => {
+      if (change.type === "commit") {
+        reasons.push(change.reason);
+      }
+    });
+    return {
+      later: (seconds: number, timers = seconds) => {
+        now += seconds;
+        jest.advanceTimersByTime(timers * 1000);
+      },
+      reasons,
+      transport: made,
+    };
+  }
+
+  it("is switched on and off, given a length that switches it on, and refuses another", () => {
+    const { transport: t } = counted();
+    expect(t.state().countIn).toStrictEqual({ bars: 1, on: false });
+    expect(t.countIn()).toStrictEqual({ countIn: "1 bar", ok: true });
+    expect(t.countIn(false)).toStrictEqual({ countIn: "off", ok: true });
+    expect(t.agent.call("countIn", [2], {})).toStrictEqual({
+      countIn: "2 bars",
+      ok: true,
+    });
+    expect(t.countIn(3)).toStrictEqual({
+      error:
+        "The count-in is switched with true or false, given a length of 1, 2, 4 bars, or the other way round with nothing. 3 is not.",
+      ok: false,
+    });
+    jest.useRealTimers();
+  });
+
+  it("counts its bars before a play that asks for it, the transport waiting, then plays from when it was due", () => {
+    const { later, reasons, transport: t } = counted();
+    t.countIn(2);
+    // A plain play does not count.
+    t.play();
+    expect(t.state().counting).toBe(false);
+    t.stop();
+    expect(t.play({}, { countIn: true })).toMatchObject({
+      counting: true,
+      playing: false,
+    });
+    // Two bars of 3/4: six beats, three seconds.
+    expect(t.countdown()).toStrictEqual({ bar: 3, beats: 6, left: 6 });
+    later(1);
+    expect(t.countdown()?.left).toBe(4);
+    expect(t.beat()).toBe(6);
+    expect(t.agent.read()).toMatchObject({ counting: "4 beats left" });
+    // The page's timer comes a quarter of a second late: the position runs from when the count ended.
+    later(2.25, 2.25);
+    expect(t.state()).toMatchObject({ counting: false, playing: true });
+    expect(t.countdown()).toBeUndefined();
+    expect(t.beat()).toBe(6.5);
+    // The length set, a plain play and its stop, then the count-in and the play at its end.
+    expect(reasons).toStrictEqual([
+      "countIn",
+      "play",
+      "stop",
+      "countIn",
+      "play",
+    ]);
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("stops during its count-in, playing nothing", () => {
+    const { later, transport: t } = counted();
+    t.countIn(true);
+    t.play({}, { countIn: true });
+    later(0.5);
+    t.stop();
+    expect(t.state()).toMatchObject({ counting: false, playing: false });
+    later(5);
+    expect(t.state().playing).toBe(false);
+    expect(t.beat()).toBe(6);
+    jest.useRealTimers();
+  });
+});
+
 describe("Transport, its changes", () => {
   it("says who played, stopped and changed the tempo", () => {
     const { transport: t } = transport();
@@ -187,6 +277,8 @@ describe("Transport, its changes", () => {
     ]);
     expect(t.state()).toStrictEqual({
       bpm: 128,
+      countIn: { bars: 1, on: false },
+      counting: false,
       loop: { end: 16, on: false, start: 0 },
       metronome: false,
       playing: false,
@@ -251,9 +343,19 @@ describe("Transport, as an agent sees it", () => {
     expect(result.ok).toBe(true);
     later(2);
     expect(agent.snapshot()[0]).toStrictEqual({
-      actions: ["play", "stop", "seek", "loop", "punch", "metronome", "tempo"],
+      actions: [
+        "play",
+        "stop",
+        "seek",
+        "loop",
+        "punch",
+        "metronome",
+        "countIn",
+        "tempo",
+      ],
       bpm: 90,
       component: "transport",
+      countIn: "off",
       label: "Transport",
       loop: "5.1.1 to 9.1.1",
       metronome: "off",
