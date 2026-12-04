@@ -1,8 +1,10 @@
+import { sectionsOf } from "@/components/audio-ui/timeline/core/meter";
 import type {
   TransportLoop,
   TransportPrimitiveOptions,
   TransportPunch,
 } from "@/components/audio-ui/transport/core";
+import { clicksBefore } from "@/models/arrangement/playback";
 import type { Meter } from "@/models/meter";
 import type { Recording } from "@/models/recording";
 import { playerOfTransport, type Transport } from "@/models/transport";
@@ -29,6 +31,12 @@ export function transportOptionsOf(
   });
   const options = {
     beatsAt: (seconds: number) => meter.beatAtSeconds(seconds, bpm()),
+    // The metronome's needle swings on its clicks: the eighths in 6/8.
+    metronomeBeats: (beats: number) => {
+      const { signatures } = meter.get();
+      const first = signatures[0] ?? { beatUnit: 4, beatsPerBar: 4 };
+      return clicksBefore(sectionsOf(first, signatures), beats);
+    },
     nameOf: meter.nameOf,
     onLoopChange: (loop: TransportLoop | null, details: Details) => {
       const done = loop?.on

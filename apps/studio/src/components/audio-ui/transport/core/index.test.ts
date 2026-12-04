@@ -273,6 +273,33 @@ describe("the transport's metronome switch", () => {
       view.unmount();
     }
   });
+
+  it("swings on the metronome's beats an app counts: the eighths in 6/8", () => {
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      {
+        defaultMetronome: true,
+        metronomeBeats: (beats: number) => beats * 2,
+        player,
+        tempo: 120,
+      },
+      '<root aria-label="Transport"><metronome/></root>'
+    );
+    try {
+      const metronome = view.root.querySelector<HTMLElement>(
+        '[data-slot="transport-metronome"]'
+      );
+      player.play();
+      // An eighth at 120 BPM is a quarter of a second: at its end, the needle is at the other end.
+      player.advance(0.25);
+      expect(metronome?.style.getPropertyValue("--transport-swing")).toBe(
+        "-74.0deg"
+      );
+    } finally {
+      view.unmount();
+    }
+  });
 });
 
 describe("the transport over an app's own meter", () => {

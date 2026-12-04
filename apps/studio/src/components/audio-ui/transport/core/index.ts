@@ -43,6 +43,8 @@ export interface TransportPrimitiveOptions {
   loop?: TransportLoop | null;
   /** Whether the metronome clicks, held by the caller: what the metronome button shows. */
   metronome?: boolean;
+  /** The metronome's beats from the start to `beats`, through an app's own signatures: an eighth a beat in 6/8. Its needle swings on them. Defaults to the beats. */
+  metronomeBeats?: (beats: number) => number;
   /** A position in beats as bars, beats and sixteenths, through an app's own signature changes. Defaults to `beatsPerBar`. */
   nameOf?: (beats: number) => string;
   /** The loop changed: it was switched on or off. `details.cancel()` refuses it. */
@@ -111,6 +113,8 @@ export interface TransportApi {
   bar: (beats: number) => string;
   /** Where the player is, in beats. */
   beats: () => number;
+  /** Where the player is, in the metronome's beats: `metronomeBeats`, or the beats. */
+  clicks: () => number;
   /** Seconds as a player's clock says them. */
   clock: (seconds: number) => string;
   /** How long the player is, in seconds. */
@@ -310,6 +314,10 @@ export const transport: TransportPrimitive = definePrimitive({
     const api: TransportApi = {
       attach,
       beats: () => beat(player()?.time ?? 0),
+      clicks: () => {
+        const beats = beat(player()?.time ?? 0);
+        return options().metronomeBeats?.(beats) ?? beats;
+      },
       bar: named,
       clock,
       duration: () => player()?.duration ?? 0,
@@ -431,6 +439,7 @@ export const transport: TransportPrimitive = definePrimitive({
     player: "value",
     punch: "value",
     recording: "boolean",
+    metronomeBeats: "value",
     secondsAt: "value",
     tempo: "number",
   },
@@ -458,7 +467,7 @@ export const transport: TransportPrimitive = definePrimitive({
             return;
           }
           const swing =
-            NEEDLE_LEAN * Math.cos(Math.PI * part.api.beats()) - NEEDLE_LEAN;
+            NEEDLE_LEAN * Math.cos(Math.PI * part.api.clicks()) - NEEDLE_LEAN;
           el.style.setProperty("--transport-swing", `${swing.toFixed(1)}deg`);
         }),
       press: ({ api }) => api.toggleMetronome(),

@@ -367,6 +367,7 @@ export const parts = createParts(transport, {
       "defaultPunch",
       "loop",
       "metronome",
+      "metronomeBeats",
       "nameOf",
       "player",
       "punch",

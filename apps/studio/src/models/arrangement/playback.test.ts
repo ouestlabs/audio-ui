@@ -7,6 +7,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import {
   audioClipsOf,
+  clicksBefore,
   clicksInRun,
   mixAt,
   notesInRun,
@@ -228,5 +229,14 @@ describe("the clock's schedule", () => {
     expect(
       clicksInRun(sections, { at: 0, length: 0.5, when: 0 }, at120)
     ).toEqual([{ accent: true, at: 0 }]);
+  });
+
+  it("counts the metronome's beats through each signature, where its needle stands", () => {
+    const sections = sectionsOf({ beatUnit: 4, beatsPerBar: 4 }, [
+      { at: 8, beatUnit: 8, beatsPerBar: 6 },
+    ]);
+    expect(clicksBefore(sections, 3)).toBe(3);
+    // Eight quarters, then eighths: beat 9.25 is eight and two and a half eighths.
+    expect(clicksBefore(sections, 9.25)).toBe(10.5);
   });
 });
