@@ -968,13 +968,20 @@ function Views({
         takes,
         tracks: own,
       }),
-      bindTakes(root, {
-        automation,
-        selection: selected,
-        sequence,
-        takes,
-        tracks: own,
-      }),
+      bindTakes(
+        root,
+        {
+          automation,
+          selection: selected,
+          sequence,
+          takes,
+          tracks: own,
+        },
+        {
+          nameOf: meter.nameOf,
+          step: () => axis.snapStep(sequence.spec.step),
+        }
+      ),
       bindClipContent(root, { sequence, sources, tracks: own, view }),
       bindRecordingTake(root, recording),
       bindTransportKeys(root, { meter, recording, transport }),

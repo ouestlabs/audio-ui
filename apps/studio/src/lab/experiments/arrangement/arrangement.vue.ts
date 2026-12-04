@@ -299,13 +299,20 @@ export function mountArrangementVue(
               takes,
               tracks: own,
             }),
-            bindTakes(next, {
-              automation,
-              selection: selected,
-              sequence,
-              takes,
-              tracks: own,
-            }),
+            bindTakes(
+              next,
+              {
+                automation,
+                selection: selected,
+                sequence,
+                takes,
+                tracks: own,
+              },
+              {
+                nameOf: meter.nameOf,
+                step: () => axis.snapStep(sequence.spec.step),
+              }
+            ),
             bindClipContent(next, {
               sequence,
               sources,

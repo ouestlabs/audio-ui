@@ -1,4 +1,13 @@
-import { announce, ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
+import {
+  announce,
+  ariaKeyshortcuts,
+  bindDrag,
+  matchesShortcut,
+} from "@ui-sdk/core";
+import {
+  bypassesGrid,
+  snapMove,
+} from "@/components/audio-ui/timeline/core/grid";
 import {
   LENGTH_PROPERTY,
   OFFSET_PROPERTY,
@@ -20,14 +29,17 @@ import {
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
+import { gridLineFrom } from "@/models/arrangement/selection-gestures";
 import type { Automation } from "@/models/automation";
 import type { ModelChange, Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { Sequence } from "@/models/sequence";
-import type { Takes } from "@/models/takes";
+import type { CompEdge, Takes } from "@/models/takes";
 import type { Take, Track, Tracks } from "@/models/tracks";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
+/** Two places closer than this are one, in beats. */
+const NEAR = 1e-6;
 const LANE = "[data-track]";
 const HEADER = '[data-slot="timeline-track-header"]';
 /** A take lane's row, its track's id in `data-take-of`. */
@@ -39,8 +51,10 @@ const LABELS = "[data-track-label], [data-take-label]";
 /** What of a clip has keys of its own: its edges and its fades' handles. */
 const HANDLES =
   '[data-slot^="timeline-clip-trim"], [data-slot^="timeline-clip-fade"]';
-/** What of a clip moves it or has keys of its own: a press there comps nothing, in the draw mode too. */
-const CLIP_OWN = `[data-slot="timeline-clip-header"], ${HANDLES}`;
+/** The edge between two pieces of a comp, on the take lanes they play from. */
+const EDGE = "[data-take-edge]";
+/** What of a clip moves it or has keys of its own, and an edge of a comp: a press there comps nothing, in the draw mode too. */
+const CLIP_OWN = `[data-slot="timeline-clip-header"], ${HANDLES}, ${EDGE}`;
 
 /** Lanes stacked: the button that shows and hides a track's take lanes, and the menus' item. */
 export const TAKES_GLYPH = "M4 5h16v5H4zM4 14h16M4 19h16";
@@ -99,6 +113,19 @@ export const TAKE_NAME_CLASS =
 /** What a track plays from a take, over the take's clips, in the track's colour. */
 const PLAYED_CLASS =
   "pointer-events-none absolute inset-y-0 z-20 border-(--take-color) border-t-2 bg-(--take-color)/30";
+
+/**
+ * An edge between two pieces of a comp, on the band of each take lane it
+ * ends or starts: a line in the track's colour, a step wide to the pointer.
+ */
+const EDGE_CLASS =
+  "absolute inset-y-0 z-30 w-2 -translate-x-1/2 cursor-ew-resize touch-none outline-none after:absolute after:inset-y-0 after:start-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-(--take-color) focus-visible:after:w-1 focus-visible:after:bg-ring";
+
+/** The keys of an edge of a comp: a grid step earlier or later. */
+export const edgeShortcuts = {
+  earlier: "ArrowLeft",
+  later: "ArrowRight",
+} as const;
 
 /** The button of a track's header that shows and hides its take lanes, a ghost toggle as its fold is, marked while they are shown. */
 export const TAKES_TOGGLE_CLASS = "size-6 min-w-6 px-0 aria-expanded:bg-muted";
@@ -187,7 +214,11 @@ const KEYS: Partial<Record<Command, string>> = {
  * the automation's draw mode (`B`), a take lane is a pencil: a drag on it
  * selects time as it does elsewhere and comps it into its track on release,
  * a press with no drag comps the clip under it whole; a clip's title bar and
- * handles keep their own presses. Returns how to stop.
+ * handles keep their own presses. Where two pieces of a comp meet, the bands
+ * of their takes have an edge (`data-take-edge`): a drag moves it, on the
+ * grid unless Cmd or Ctrl is held, one step of undo, and focused, the left
+ * and right arrows move it by a grid step (`edgeShortcuts`). Returns how to
+ * stop.
  */
 export function bindTakes(
   root: HTMLElement,
@@ -198,7 +229,13 @@ export function bindTakes(
     sequence: Sequence;
     takes: Takes;
     tracks: Tracks;
-  }
+  },
+  place: {
+    /** What an edge says of its place: bars and beats. */
+    nameOf?: (beat: number) => string;
+    /** The grid an edge goes by, in beats. */
+    step: () => number;
+  } = { step: () => models.sequence.spec.step }
 ) {
   const { automation, selection, sequence, takes, tracks } = models;
 
@@ -264,50 +301,119 @@ export function bindTakes(
     }
   };
 
-  /** The bands drawn in a take lane, as many as `count` at least. */
-  const bandsIn = (lane: HTMLElement, count: number) => {
-    const bands = [...lane.children].filter((each) =>
-      each.hasAttribute("data-take-played")
+  /** What is drawn in a take lane with `attribute`, as many as `count` at least, each made by `made`. */
+  const drawnIn = (
+    lane: HTMLElement,
+    attribute: string,
+    count: number,
+    made: () => HTMLElement
+  ) => {
+    const drawn = [...lane.children].filter((each) =>
+      each.hasAttribute(attribute)
     ) as HTMLElement[];
-    while (bands.length < count) {
-      const band = make("div", PLAYED_CLASS);
-      band.setAttribute("aria-hidden", "true");
-      band.setAttribute("data-take-played", "");
-      band.style.left = `calc(var(${UNIT_PROPERTY}) * var(${OFFSET_PROPERTY}))`;
-      band.style.width = `calc(var(${UNIT_PROPERTY}) * var(${LENGTH_PROPERTY}))`;
-      lane.append(band);
-      bands.push(band);
+    while (drawn.length < count) {
+      const each = made();
+      each.setAttribute(attribute, "");
+      each.style.left = `calc(var(${UNIT_PROPERTY}) * var(${OFFSET_PROPERTY}))`;
+      lane.append(each);
+      drawn.push(each);
     }
-    return bands;
+    return drawn;
+  };
+  const band = () => {
+    const each = make("div", PLAYED_CLASS);
+    each.setAttribute("aria-hidden", "true");
+    each.style.width = `calc(var(${UNIT_PROPERTY}) * var(${LENGTH_PROPERTY}))`;
+    return each;
+  };
+  const edgeHandle = () => {
+    const each = make("div", EDGE_CLASS);
+    each.setAttribute("role", "slider");
+    each.setAttribute("tabindex", "0");
+    each.setAttribute(
+      "aria-keyshortcuts",
+      ariaKeyshortcuts(Object.values(edgeShortcuts).join(" "))
+    );
+    return each;
   };
 
-  /** Draws what each track plays from its take lanes in them, in its colour. */
+  /** The edges of a track's comp a take lane has: where a piece from it ends, and where one starts. */
+  const edgesOn = (track: Track, take: string) =>
+    takes
+      .edges(track.id)
+      .flatMap((edge) => [
+        ...(edge.before === take ? [{ edge, side: "end" as const }] : []),
+        ...(edge.after === take ? [{ edge, side: "start" as const }] : []),
+      ]);
+  const takeName = (track: Track, id: string) =>
+    track.takes?.find((take) => take.id === id)?.name ?? id;
+
+  /** Draws an edge of a comp on a handle. */
+  const showEdge = (
+    handle: HTMLElement,
+    track: Track,
+    { edge, side }: ReturnType<typeof edgesOn>[number]
+  ) => {
+    handle.setAttribute("data-take-edge", side);
+    handle.setAttribute("data-at", String(edge.at));
+    handle.style.setProperty(
+      OFFSET_PROPERTY,
+      String(side === "end" ? edge.end : edge.at)
+    );
+    handle.setAttribute(
+      "aria-label",
+      `Edge between ${takeName(track, edge.before)} and ${takeName(track, edge.after)}`
+    );
+    handle.setAttribute("aria-valuemin", String(edge.earliest));
+    handle.setAttribute("aria-valuemax", String(edge.latest));
+    handle.setAttribute("aria-valuenow", String(edge.at));
+    const said = place.nameOf?.(edge.at);
+    if (said) {
+      handle.setAttribute("aria-valuetext", said);
+    }
+  };
+
+  /** Draws in a take lane what its track plays from it, and the edges of its comp there, in the track's colour. */
+  const paintLane = (lane: HTMLElement) => {
+    const owned = tracks.laneOf(lane.getAttribute("data-track") ?? "");
+    const take = owned?.take;
+    const color = owned?.track.color;
+    const hue = color ? CLIP_HUES[color] : "var(--primary)";
+    const stretches = take
+      ? (takes.played(owned.track.id).get(take.id) ?? [])
+      : [];
+    const bands = drawnIn(lane, "data-take-played", stretches.length, band);
+    for (const [index, each] of bands.entries()) {
+      const stretch = stretches[index];
+      if (stretch) {
+        each.style.setProperty(OFFSET_PROPERTY, String(stretch[0]));
+        each.style.setProperty(
+          LENGTH_PROPERTY,
+          String(stretch[1] - stretch[0])
+        );
+        each.style.setProperty("--take-color", hue);
+      } else {
+        each.remove();
+      }
+    }
+    const met = take ? edgesOn(owned.track, take.id) : [];
+    const handles = drawnIn(lane, "data-take-edge", met.length, edgeHandle);
+    for (const [index, handle] of handles.entries()) {
+      const each = met[index];
+      if (each && owned) {
+        showEdge(handle, owned.track, each);
+        handle.style.setProperty("--take-color", hue);
+      } else {
+        handle.remove();
+      }
+    }
+  };
+  /** Draws what each track plays from its take lanes in them. */
   const paint = () => {
     for (const lane of root.querySelectorAll<HTMLElement>(
       `${TAKE_ROW} ${LANE}`
     )) {
-      const owned = tracks.laneOf(lane.getAttribute("data-track") ?? "");
-      const stretches =
-        owned?.take === undefined
-          ? []
-          : (takes.played(owned.track.id).get(owned.take.id) ?? []);
-      const color = owned?.track.color;
-      for (const [index, band] of bandsIn(lane, stretches.length).entries()) {
-        const stretch = stretches[index];
-        if (stretch) {
-          band.style.setProperty(OFFSET_PROPERTY, String(stretch[0]));
-          band.style.setProperty(
-            LENGTH_PROPERTY,
-            String(stretch[1] - stretch[0])
-          );
-          band.style.setProperty(
-            "--take-color",
-            color ? CLIP_HUES[color] : "var(--primary)"
-          );
-        } else {
-          band.remove();
-        }
-      }
+      paintLane(lane);
     }
   };
   /** Once a view has drawn what changed: a view may make a lane's clips anew, and what was drawn in it with them. */
@@ -463,6 +569,100 @@ export function bindTakes(
     }
   };
 
+  /** The edge of a comp a handle stands for, as it is now, with its track. */
+  const edgeOf = (handle: Element) => {
+    const track = trackOfTake(takeAt(handle));
+    const at = Number(handle.getAttribute("data-at"));
+    const edge = track && nearEdge(track, at);
+    return track && edge ? { edge, track } : undefined;
+  };
+  const nearEdge = (track: Track, at: number) =>
+    takes.edges(track.id).find((each) => Math.abs(each.at - at) < NEAR);
+  /** Moves an edge toward `to`, as far as its takes hold it: where it went. */
+  const moveEdge = (
+    track: Track,
+    edge: CompEdge,
+    to: number,
+    origin: { reason: string; source: string }
+  ) => {
+    const goes = Math.min(edge.latest, Math.max(edge.earliest, to));
+    if (Math.abs(goes - edge.at) > NEAR) {
+      takes.moveEdge(track.id, edge.at, goes, origin);
+    }
+    return goes;
+  };
+
+  /** An edge of a comp dragged: the pieces follow the pointer, on the grid unless Cmd or Ctrl is held, one step of undo. */
+  let stopDrag: (() => void) | undefined;
+  const dragEdge = (event: PointerEvent) => {
+    const handle = (event.target as Element | null)?.closest<HTMLElement>(EDGE);
+    const lane = handle?.closest<HTMLElement>(LANE);
+    const found = handle && event.button === 0 ? edgeOf(handle) : undefined;
+    if (!(found && lane)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    handle?.focus({ preventScroll: true });
+    const { track } = found;
+    const from = found.edge.at;
+    let at = from;
+    const unit =
+      sequence.length() / Math.max(lane.getBoundingClientRect().width, 1);
+    const origin = { reason: "drag", source: event.pointerType || "mouse" };
+    sequence.begin(origin);
+    stopDrag = bindDrag(root, event, {
+      cancelOnEscape: true,
+      onEnd: (_, canceled) => {
+        stopDrag = undefined;
+        if (canceled) {
+          sequence.cancel();
+        } else {
+          sequence.end();
+        }
+      },
+      onMove: ({ event: move }) => {
+        const edge = nearEdge(track, at);
+        const wanted = from + (move.clientX - event.clientX) * unit;
+        const step = place.step();
+        if (edge) {
+          at = moveEdge(
+            track,
+            edge,
+            step > 0 && !bypassesGrid(move)
+              ? snapMove(wanted, from, { offset: 0, step })
+              : wanted,
+            origin
+          );
+        }
+      },
+      threshold: 3,
+    });
+  };
+
+  /** The arrows on an edge of a comp: a grid step earlier or later, a step of undo each. */
+  const edgeKey = (event: KeyboardEvent, handle: Element) => {
+    let by: -1 | 1 | undefined;
+    if (matchesShortcut(event, edgeShortcuts.later)) {
+      by = 1;
+    } else if (matchesShortcut(event, edgeShortcuts.earlier)) {
+      by = -1;
+    }
+    const found = by === undefined ? undefined : edgeOf(handle);
+    if (!(found && by)) {
+      return false;
+    }
+    moveEdge(
+      found.track,
+      found.edge,
+      gridLineFrom(found.edge.at, by, place.step() || 1),
+      { reason: "keyboard", source: "keyboard" }
+    );
+    // Drawn now, so the next key finds it where it went.
+    paint();
+    return true;
+  };
+
   /** A take lane's header pressed with a pointer: it selects that lane. */
   const hold = (event: PointerEvent) => {
     const target = event.target as Element | null;
@@ -609,7 +809,10 @@ export function bindTakes(
       return;
     }
     let taken = false;
-    if (target.closest(TAKE_ROW) && target.closest(HEADER)) {
+    const edge = target.closest(EDGE);
+    if (edge) {
+      taken = edgeKey(event, edge);
+    } else if (target.closest(TAKE_ROW) && target.closest(HEADER)) {
       taken = headerKey(event, target);
     } else if (
       target.closest(LANE) &&
@@ -664,6 +867,7 @@ export function bindTakes(
   };
 
   sayKeys(root, { ...takeShortcuts, ...compShortcuts });
+  root.addEventListener("pointerdown", dragEdge, true);
   root.addEventListener("pointerdown", hold, true);
   root.addEventListener("pointerdown", pressToComp, true);
   root.addEventListener("click", press);
@@ -694,6 +898,11 @@ export function bindTakes(
       stop();
     }
     cancelAnimationFrame(painting);
+    if (stopDrag) {
+      stopDrag();
+      sequence.end();
+    }
+    root.removeEventListener("pointerdown", dragEdge, true);
     root.removeEventListener("pointerdown", hold, true);
     root.removeEventListener("pointerdown", pressToComp, true);
     root.removeEventListener("click", press);
@@ -701,8 +910,8 @@ export function bindTakes(
     root.removeEventListener("keydown", key, true);
     root.removeEventListener("contextmenu", open, true);
     element.remove();
-    for (const band of root.querySelectorAll("[data-take-played]")) {
-      band.remove();
+    for (const each of root.querySelectorAll(`[data-take-played], ${EDGE}`)) {
+      each.remove();
     }
   };
 }

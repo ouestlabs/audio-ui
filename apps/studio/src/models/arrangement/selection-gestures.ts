@@ -40,6 +40,8 @@ const OWN = [
   "[data-automation-curve]",
   "[data-automation-line]",
   "[data-automation-point]",
+  // An edge of a comp, on a take lane.
+  "[data-take-edge]",
   // In the draw mode, the whole of an automation lane draws.
   "[data-automation-of] [data-timeline-lane][data-drawing]",
 ].join(", ");

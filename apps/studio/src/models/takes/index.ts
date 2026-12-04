@@ -16,7 +16,17 @@ import {
   takeLabel,
 } from "@/models/tracks";
 
-import { compEdits, playedFrom, type Stretch, stretchesOn } from "./comp";
+import {
+  type CompEdge,
+  compEdges,
+  compEdits,
+  edgeEdits,
+  playedFrom,
+  type Stretch,
+  stretchesOn,
+} from "./comp";
+
+export type { CompEdge } from "./comp";
 
 /** A take lane, with the track it is of. */
 interface Owned {
@@ -61,6 +71,8 @@ export interface Takes {
   readonly confirm?: string;
   /** Puts a copy of each take lane, with copies of its clips, under it, and selects the first copy. */
   duplicate: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
+  /** Where the pieces of a track's comp meet, each played from a clip of another take, and how far each edge goes. */
+  edges: (track: string) => readonly CompEdge[];
   readonly id: string;
   /** Puts a new take lane under the take lanes of each track named or selected, shows them, and selects the first one made, unless `select` is false. Says the ids made, in `ids`. */
   insert: (
@@ -71,6 +83,18 @@ export interface Takes {
   readonly label: string;
   /** Moves take lanes among their track's: `"up"` and `"down"` by one, or to a place from 1. */
   move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /**
+   * Moves the edge between two pieces of a track's comp, the one at `at`, to
+   * `to`: the piece before it ends there and the one after starts there, their
+   * sound where it was in time, as far as each take holds, one step. Says
+   * where it went, in `edge`.
+   */
+  moveEdge: (
+    track: unknown,
+    at: unknown,
+    to: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** What a track's lane plays from each of its take lanes, by take: stretches in beats. */
   played: (
     track: string
@@ -813,6 +837,70 @@ export function createTakes(options: {
     return track ? playedOf(track) : new Map();
   };
 
+  const edgesOf = (track: Track) =>
+    compEdges(
+      sequence.get(),
+      track.id,
+      (track.takes ?? []).map((take) => take.id),
+      sequence.spec.step
+    );
+  const edges: Takes["edges"] = (id) => {
+    const track = tracks.trackOf(id);
+    return track ? edgesOf(track) : [];
+  };
+
+  /** The edge of a track's comp at `at`, anywhere two pieces share when they crossfade, or why there is none. */
+  const edgeAt = (track: Track, at: number): { error: string } | CompEdge => {
+    const list = edgesOf(track);
+    const edge = list.find(
+      (each) => at > each.at - NEAR && at < each.end + NEAR
+    );
+    if (edge) {
+      return edge;
+    }
+    return {
+      error:
+        list.length > 0
+          ? `No two pieces of the comp on ${track.name} meet at ${nameOf(at)}. They meet at ${list.map((each) => nameOf(each.at)).join(", ")}.`
+          : `No two pieces of the comp on ${track.name}, from two takes, meet.`,
+    };
+  };
+
+  const moveEdge: Takes["moveEdge"] = (asked, at, to, origin = {}) => {
+    const found = whichTracks(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const [track] = found.found;
+    if (!track) {
+      return refuse("No track is selected: name one.");
+    }
+    const from = parse(at);
+    const wanted = parse(to);
+    if (from === undefined || wanted === undefined) {
+      return refuse(
+        `${POSITION_TAKES} ${JSON.stringify(from === undefined ? at : to)} is not.`
+      );
+    }
+    const edge = edgeAt(track, from);
+    if ("error" in edge) {
+      return refuse(edge.error);
+    }
+    const goes = Math.min(edge.latest, Math.max(edge.earliest, wanted));
+    if (Math.abs(goes - edge.at) < NEAR) {
+      return Math.abs(wanted - edge.at) < NEAR
+        ? { edge: nameOf(edge.at), ok: true }
+        : refuse(
+            `The edge at ${nameOf(edge.at)} goes from ${nameOf(edge.earliest)} to ${nameOf(edge.latest)}: as far as each take holds, each piece a step long at least.`
+          );
+    }
+    const done = sequence.edit(
+      edgeEdits(edge, goes),
+      toldAs(origin, "moveEdge")
+    );
+    return done.ok ? { edge: nameOf(goes), ok: true } : done;
+  };
+
   return {
     agent: {
       actions: [
@@ -829,6 +917,7 @@ export function createTakes(options: {
         "previous",
         "next",
         "audition",
+        "moveEdge",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -856,6 +945,8 @@ export function createTakes(options: {
             return removeAll(args[0], action === "removeUnused", origin);
           case "comp":
             return comp(args[0], args[1], args[2], origin);
+          case "moveEdge":
+            return moveEdge(args[0], args[1], args[2], origin);
           default:
             return swap(action === "previous" ? -1 : 1, origin);
         }
@@ -870,8 +961,16 @@ export function createTakes(options: {
             const alone = track.takes?.find(
               (take) => take.id === track.audition
             );
+            const nameOfTake = (id: string) =>
+              track.takes?.find((take) => take.id === id)?.name ?? id;
+            const met = edgesOf(track).map((edge) => ({
+              after: nameOfTake(edge.after),
+              at: nameOf(edge.at),
+              before: nameOfTake(edge.before),
+            }));
             return {
               ...(alone ? { audition: alone.name } : {}),
+              ...(met.length > 0 ? { edges: met } : {}),
               shown: track.takesShown === true && !track.folded,
               takes: (track.takes ?? []).map((take) => ({
                 lane: takeLabel(track, take),
@@ -889,10 +988,12 @@ export function createTakes(options: {
     comp,
     confirm: options.confirm,
     duplicate,
+    edges,
     id: options.id ?? "takes",
     insert,
     label: options.label ?? "Takes",
     move,
+    moveEdge,
     played,
     remove,
     removeAll,

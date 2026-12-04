@@ -363,6 +363,98 @@ describe("the take lanes", () => {
     expect(takes.agent.call("audition", ["Strings"], AGENT).ok).toBe(false);
   });
 
+  it("moves the edge between two pieces of a comp, their sound in time, as far as each take holds, one step to undo", () => {
+    const { history, keys, sequence, takes } = song();
+    takes.comp("Keys, Take 1", "6.1", "7.1");
+    expect(
+      takes.edges("Keys").map(({ after, at, before, earliest, latest }) => ({
+        after,
+        at,
+        before,
+        earliest,
+        latest,
+      }))
+    ).toEqual([
+      { after: "take-a", at: 20, before: "take-b", earliest: 17, latest: 23 },
+      { after: "take-b", at: 24, before: "take-a", earliest: 21, latest: 31 },
+    ]);
+    expect(
+      (takes.agent.read() as { tracks: { edges?: unknown }[] }).tracks[0]?.edges
+    ).toEqual([
+      { after: "Take 1", at: "6.1.1", before: "Take 2" },
+      { after: "Take 2", at: "7.1.1", before: "Take 1" },
+    ]);
+    expect(takes.agent.call("moveEdge", ["Keys", "6.1", "5.3"], AGENT)).toEqual(
+      { edge: "5.3.1", ok: true }
+    );
+    expect(keys()).toEqual([
+      [16, 2, "keys-2"],
+      [18, 6, "keys-1"],
+      [24, 8, "keys-2"],
+    ]);
+    // Take 1 from its start: the piece plays it where it was in time.
+    expect(sequence.get().find((item) => item.start === 18)?.offset).toBe(2);
+    expect(takes.played("Keys").get("take-a")).toEqual([[18, 24]]);
+    history.undo();
+    expect(keys()).toEqual([
+      [16, 4, "keys-2"],
+      [20, 4, "keys-1"],
+      [24, 8, "keys-2"],
+    ]);
+    // Held: each piece a step long at least.
+    expect(takes.moveEdge("Keys", 20, 0)).toEqual({ edge: "5.2.1", ok: true });
+    expect(takes.moveEdge("Keys", "5.2", "5.1")).toEqual({
+      error:
+        "The edge at 5.2.1 goes from 5.2.1 to 6.4.1: as far as each take holds, each piece a step long at least.",
+      ok: false,
+    });
+    expect(takes.moveEdge("Keys", "8.1", "8.2")).toEqual({
+      error:
+        "No two pieces of the comp on Keys meet at 8.1.1. They meet at 5.2.1, 7.1.1.",
+      ok: false,
+    });
+  });
+
+  it("moves an edge as a drag does, one step, and two pieces that crossfade together", () => {
+    const { history, keys, sequence, takes } = song();
+    takes.comp("Keys, Take 1", "6.1", "7.1");
+    sequence.begin({ reason: "drag", source: "mouse" });
+    takes.moveEdge("Keys", 20, 21);
+    takes.moveEdge("Keys", 21, 22);
+    sequence.end();
+    expect(keys()).toEqual([
+      [16, 6, "keys-2"],
+      [22, 2, "keys-1"],
+      [24, 8, "keys-2"],
+    ]);
+    history.undo();
+    expect(keys()[1]).toEqual([20, 4, "keys-1"]);
+    // Take 2 crossfades into Take 1 over a beat.
+    const [left, right] = sequence.get().filter((item) => item.lane === "keys");
+    sequence.edit([
+      { fields: { fadeOut: 1, length: 5 }, id: left?.id ?? "", type: "set" },
+      {
+        fields: { crossfade: 1, fadeIn: 1 },
+        id: right?.id ?? "",
+        type: "set",
+      },
+    ]);
+    expect(takes.edges("Keys")[0]).toMatchObject({ at: 20, end: 21 });
+    expect(takes.moveEdge("Keys", "6.1.3", "6.3")).toEqual({
+      edge: "6.3.1",
+      ok: true,
+    });
+    const [grown, cut] = sequence.get().filter((item) => item.lane === "keys");
+    expect(grown).toMatchObject({ fadeOut: 1, length: 7, start: 16 });
+    expect(cut).toMatchObject({
+      crossfade: 1,
+      fadeIn: 1,
+      length: 2,
+      offset: 6,
+      start: 22,
+    });
+  });
+
   it("reads for an agent, and says why it refuses", () => {
     const { takes } = song();
     expect(takes.agent.read()).toEqual({

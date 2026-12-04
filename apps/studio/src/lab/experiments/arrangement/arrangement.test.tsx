@@ -2385,6 +2385,90 @@ describe.each([
     expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 3"]);
   });
 
+  it("moves the edge between two pieces of a comp by a drag on its band's edge, one step to undo, and by the arrows", async () => {
+    await open();
+    await showTakes();
+    await run([
+      { action: "comp", args: ["Keys, Take 1", "6.1", "7.1"], ref: "Takes" },
+    ]);
+    /** The edges of the comp drawn in a take lane: which end of its band, and where. */
+    const edges = (id: string) =>
+      [...laneOf(id).querySelectorAll<HTMLElement>("[data-take-edge]")].map(
+        (edge) => [
+          edge.getAttribute("data-take-edge"),
+          edge.style.getPropertyValue("--timeline-offset"),
+        ]
+      );
+    await act(() => wait(50));
+    expect(edges("keys-take-1")).toStrictEqual([
+      ["start", "20"],
+      ["end", "24"],
+    ]);
+    expect(edges("keys-take-2")).toStrictEqual([
+      ["end", "20"],
+      ["start", "24"],
+    ]);
+    const [start] = laneOf("keys-take-1").querySelectorAll("[data-take-edge]");
+    expect(start?.getAttribute("role")).toBe("slider");
+    expect(start?.getAttribute("aria-label")).toBe(
+      "Edge between Take 2 and Take 1"
+    );
+    expect(start?.getAttribute("aria-valuetext")).toBe("6.1.1");
+    /** Ten px a beat, as the selection's tests lay the lanes out. */
+    laneOf("keys-take-1").getBoundingClientRect = () =>
+      new DOMRect(0, 400, 320, 48);
+    const point = async (type: string, x: number) => {
+      await act(async () => {
+        (start as Element).dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            buttons: type === "pointerup" ? 0 : 1,
+            cancelable: true,
+            clientX: x,
+            clientY: 420,
+            // Off the grid.
+            ctrlKey: true,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          })
+        );
+        await wait(50);
+      });
+    };
+    // Two beats earlier: Take 1 from bar 5, beat 3.
+    await point("pointerdown", 200);
+    await point("pointermove", 190);
+    await point("pointermove", 180);
+    await point("pointerup", 180);
+    expect(played("keys-take-1")).toStrictEqual([["18", "6"]]);
+    expect(played("keys-take-2")).toStrictEqual([
+      ["16", "2"],
+      ["24", "8"],
+    ]);
+    expect(clipsOn("keys")).toStrictEqual(["Chords", "Chords 1", "Chords"]);
+    expect(entry("Takes")).toMatchObject({
+      tracks: [{ edges: [{ at: "5.3.1" }, { at: "7.1.1" }], track: "Keys" }],
+    });
+    // The drag is one step.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(80);
+    });
+    expect(played("keys-take-1")).toStrictEqual([["20", "4"]]);
+    // Focused, the arrows move it by a grid step.
+    (start as HTMLElement).focus();
+    // To the grid line after, held where Take 1 keeps a step.
+    await hit("ArrowRight");
+    expect(played("keys-take-1")).toStrictEqual([["23.75", "0.25"]]);
+    expect(document.activeElement).toBe(start);
+    expect(start?.getAttribute("aria-valuetext")).toBe("6.4.4");
+    // And back past where it was, to the grid line before, held where Take 2 keeps one.
+    await hit("ArrowLeft");
+    expect(played("keys-take-1")).toStrictEqual([["16.25", "7.75"]]);
+  });
+
   it("copies the time selected on a take into its track with Enter, and puts the take after in place with Ctrl and Down", async () => {
     await open();
     await showTakes();

@@ -1,4 +1,5 @@
 import { type Edit, type Item, pieceOf } from "@/models/sequence";
+import { isCrossed } from "@/models/sequence/crossfades";
 
 /**
  * What a track plays from its take lanes, and what a comp copies, pure: a
@@ -118,4 +119,127 @@ export function compEdits(
     const { crossfade: _, id: __, ...piece } = pieceOf(item, from, to);
     return [{ item: { ...piece, lane }, type: "add" }];
   });
+}
+
+/** Where two pieces of a track's comp meet, played from two take clips. */
+export interface CompEdge {
+  /** The take lane the later piece plays from. */
+  after: string;
+  /** Where the later piece starts: the edge's place. */
+  at: number;
+  /** The take lane the earlier piece plays from. */
+  before: string;
+  /** How early the edge goes: as far as the later piece's take holds, the earlier piece kept a step long. */
+  earliest: number;
+  /** Where the earlier piece ends: `at`, or later when the two crossfade. */
+  end: number;
+  /** How late the edge goes: as far as the earlier piece's take holds, the later piece kept a step long. */
+  latest: number;
+  /** The two pieces, the earlier first. */
+  pieces: readonly [Item, Item];
+}
+
+/**
+ * Where the pieces of `track`'s lane meet, or crossfade, each played from a
+ * clip of one of `takes` (a clip of a take on each side, not the same one),
+ * and how far each edge goes: as far as each take holds the piece that grows,
+ * the one that shrinks kept `step` long.
+ */
+export function compEdges(
+  items: readonly Item[],
+  track: string,
+  takes: readonly string[],
+  step: number
+): CompEdge[] {
+  const lanes = new Set(takes);
+  const own = items
+    .filter((item) => item.lane === track && !item.muted)
+    .toSorted((a, b) => a.start - b.start);
+  /** The clip of a take that `piece` plays from on either side of `at`: before it, the one that goes furthest, after it, the one from earliest. */
+  const holder = (piece: Item, at: number, side: -1 | 1) => {
+    let found: Item | undefined;
+    for (const item of items) {
+      const holds =
+        lanes.has(item.lane) &&
+        (side < 0
+          ? item.start < at - NEAR && endOf(item) > at - NEAR
+          : item.start < at + NEAR && endOf(item) > at + NEAR) &&
+        playsFrom(piece, item);
+      const better =
+        !found ||
+        (side < 0 ? endOf(item) > endOf(found) : item.start < found.start);
+      if (holds && better) {
+        found = item;
+      }
+    }
+    return found;
+  };
+  return own.flatMap((left, index): CompEdge[] => {
+    const right = own[index + 1];
+    if (
+      !(
+        right &&
+        (Math.abs(endOf(left) - right.start) < NEAR || isCrossed(left, right))
+      )
+    ) {
+      return [];
+    }
+    const from = holder(left, endOf(left), -1);
+    const to = holder(right, right.start, 1);
+    if (!(from && to) || from === to) {
+      return [];
+    }
+    const shared = Math.max(0, endOf(left) - right.start);
+    const at = right.start;
+    return [
+      {
+        after: to.lane,
+        at,
+        before: from.lane,
+        earliest: Math.min(
+          at,
+          at + Math.max(to.start - at, shared + step - left.length)
+        ),
+        end: endOf(left),
+        latest: Math.max(
+          at,
+          at + Math.min(endOf(from) - endOf(left), right.length - shared - step)
+        ),
+        pieces: [left, right],
+      },
+    ];
+  });
+}
+
+/** A clip made to run from `from` to `to`, its sound where it was in time, its fades kept inside it. */
+function spanned(item: Item, from: number, to: number): Partial<Item> {
+  const length = to - from;
+  const fadeOut = Math.min(item.fadeOut ?? 0, length);
+  return {
+    ...(item.fadeIn ? { fadeIn: Math.min(item.fadeIn, length - fadeOut) } : {}),
+    ...(item.fadeOut ? { fadeOut } : {}),
+    length,
+    offset:
+      (item.offset ?? 0) +
+      (item.reversed ? endOf(item) - to : from - item.start),
+    start: from,
+  };
+}
+
+/** The edits that move `edge` to `to`: the earlier piece ends that much later, the later one starts that much later, a crossfade between them kept. */
+export function edgeEdits(edge: CompEdge, to: number): Edit[] {
+  const [left, right] = edge.pieces;
+  const by = to - edge.at;
+  return [
+    {
+      fields: spanned(left, left.start, endOf(left) + by),
+      id: left.id,
+      type: "set",
+    },
+    {
+      fields: spanned(right, right.start + by, endOf(right)),
+      id: right.id,
+      type: "set",
+    },
+  ];
 }

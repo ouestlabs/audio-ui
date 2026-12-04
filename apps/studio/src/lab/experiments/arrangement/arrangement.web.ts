@@ -1032,13 +1032,20 @@ export function mountArrangementElements(
       takes,
       tracks: own,
     }),
-    bindTakes(frame, {
-      automation,
-      selection: selected,
-      sequence,
-      takes,
-      tracks: own,
-    }),
+    bindTakes(
+      frame,
+      {
+        automation,
+        selection: selected,
+        sequence,
+        takes,
+        tracks: own,
+      },
+      {
+        nameOf: meter.nameOf,
+        step: () => axis.snapStep(sequence.spec.step),
+      }
+    ),
     bindClipContent(frame, { sequence, sources, tracks: own, view }),
     bindRecordingTake(frame, recording),
     bindTransportKeys(frame, { meter, recording, transport }),
