@@ -1,11 +1,18 @@
 import { h, onScopeDispose, ref, type VNode } from "vue";
 import { PianoRoll } from "@/components/audio-ui/piano-roll/vue";
 import { Waveform } from "@/components/audio-ui/waveform/vue";
+import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import {
   CLIP_EDGE_LABELS,
-  CLIP_SOUND_LARGE_STEP,
   clipSoundWear,
+  editorPropsOf,
+  placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
+import {
+  editorControlVue,
+  editorFootVue,
+  wear,
+} from "@/lab/experiments/transport/transport.picture";
 import {
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
@@ -15,7 +22,6 @@ import {
   CLIP_REGION,
   clipPanelOf,
   clipPositionOf,
-  clipSoundOf,
   openOnNotes,
   seekInClip,
   trimFromRegion,
@@ -30,45 +36,57 @@ import { useSequence } from "@/models/vue";
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;
 
-/** An audio clip's sound: its source's waveform, the transport's playhead in it, and the stretch the clip plays, whose edges trim it. */
-function soundOf(
-  models: {
-    clipView: ClipView;
-    sequence: Sequence;
-    sources: Sources;
-    transport: Transport;
-  },
-  position: ReturnType<typeof clipPositionOf>
-) {
-  const { clipView, sequence, sources, transport } = models;
-  const sound = clipSoundOf(clipView, sources);
+/** What the clip view is made of. */
+interface Models {
+  clipView: ClipView;
+  editor: ClipEditor;
+  sequence: Sequence;
+  sources: Sources;
+  transport: Transport;
+}
+
+/**
+ * An audio clip's sound, edited as the transport's is: its source's waveform
+ * with every tool but the markers and the take, the transport's playhead in
+ * it, and the stretch the clip plays, whose edges trim it.
+ */
+function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
+  const { clipView, editor, sequence, sources, transport } = models;
+  const sound = editor.sound();
   if (!sound) {
     return null;
   }
+  const place = placeIn(clipView, editor);
   const edge = (side: "end" | "start") =>
     h(Waveform.RegionHandle, {
       "aria-label": CLIP_EDGE_LABELS[side],
       class: clipSoundWear.handle,
       edge: side,
-      getAriaValueText: clipView.nameOf,
+      getAriaValueText: place,
       region: CLIP_REGION,
     });
   return h(
     Waveform.Root,
     {
+      ...editorPropsOf(editor),
       channels: sound.channels,
-      class: clipSoundWear.root,
+      class: wear.root,
+      cues: sound.cues,
       duration: sound.duration,
-      largeStep: CLIP_SOUND_LARGE_STEP,
+      gainLine: sound.gainLine,
+      guides: editor.guides.get(),
+      largeStep: sound.steps.large,
+      notes: editor.notes(),
       onRegionChange: (
         value: readonly [number, number],
         details: { reason?: string }
-      ) => trimFromRegion(clipView, value, details),
+      ) => trimFromRegion(clipView, sources, value, details),
       onRegionCommitted: sequence.end,
       onValueChange: (value: number, details: { reason?: string }) =>
-        seekInClip(clipView, transport, value, details),
+        seekInClip(clipView, transport, sources, value, details),
+      pauses: sound.pauses,
       source: position,
-      step: sequence.spec.step,
+      step: sound.steps.small,
     },
     {
       default: () => [
@@ -76,13 +94,12 @@ function soundOf(
           Waveform.Control,
           {
             "aria-label": sound.label,
-            class: clipSoundWear.control,
-            getAriaValueText: clipView.nameOf,
+            class: wear.control,
+            getAriaValueText: place,
           },
           {
             default: () => [
-              h(Waveform.Wave, { class: clipSoundWear.wave }),
-              h(Waveform.Playhead, { class: clipSoundWear.playhead }),
+              ...editorControlVue(false),
               h(
                 Waveform.Region,
                 {
@@ -95,6 +112,7 @@ function soundOf(
             ],
           }
         ),
+        ...editorFootVue(),
       ],
     }
   );
@@ -103,17 +121,12 @@ function soundOf(
 /**
  * The clip view under the arrangement, in Vue: its bar, which opens and
  * closes it, and once open the clip shown's notes in the Vue piano roll,
- * made anew for each clip, or its sound. Call it in a component's setup; it
+ * made anew for each clip, or its sound, edited. Call it in a component's setup; it
  * returns what to draw.
  */
-export function useClipPanel(models: {
-  clipView: ClipView;
-  sequence: Sequence;
-  sources: Sources;
-  transport: Transport;
-}) {
-  const { clipView, sequence, sources, transport } = models;
-  const position = clipPositionOf(clipView, transport);
+export function useClipPanel(models: Models) {
+  const { clipView, editor, sequence, sources, transport } = models;
+  const position = clipPositionOf(clipView, transport, sources);
   // A change of the clip, its name or its source draws it again.
   const version = ref(0);
   const bump = () => {
@@ -133,6 +146,8 @@ export function useClipPanel(models: {
   };
   const stops = [
     clipView.subscribe(bump),
+    editor.subscribe(bump),
+    editor.guides.subscribe(bump),
     sequence.subscribe(bump),
     sources.subscribe(bump),
   ];
@@ -167,6 +182,7 @@ export function useClipPanel(models: {
                 "div",
                 {
                   class: "h-full w-full overflow-hidden",
+                  "data-agent-hidden": "",
                   key: clip,
                   ref: opened,
                 },
@@ -202,6 +218,7 @@ export function useClipPanel(models: {
             "aria-controls": said.open ? CLIP_PANEL_BODY_ID : undefined,
             "aria-expanded": String(said.open),
             class: CLIP_PANEL_BAR_CLASS,
+            "data-agent-hidden": "",
             "data-clip-view-action": "toggle",
             type: "button",
           },

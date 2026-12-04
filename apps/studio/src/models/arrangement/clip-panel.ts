@@ -3,8 +3,8 @@ import { sayKeys } from "@/models/arrangement/gestures";
 import { beatOfSource, type ClipView, sourceBeatOf } from "@/models/clip-view";
 import type { ChangeOrigin } from "@/models/parameter";
 import { createPitchAxis } from "@/models/plane";
-import type { Sequence } from "@/models/sequence";
-import { lengthOf, type Sources, sourceIdOf } from "@/models/sources";
+import type { Item, Sequence } from "@/models/sequence";
+import { type Sources, sourceIdOf } from "@/models/sources";
 import { positionSourceOf, type Transport } from "@/models/transport";
 
 /** The clip view under an arrangement: its bar always, what it shows under it once open. */
@@ -97,41 +97,29 @@ export function clipPanelOf(
   };
 }
 
-/**
- * What the clip view draws of an audio clip, the same in every view: its
- * source's samples over the source's beats, which a waveform takes as its
- * `duration`, and the stretch the clip plays, which a region marks. None
- * for another clip.
- */
-export function clipSoundOf(
-  clipView: Pick<ClipView, "shown" | "window">,
+/** The beats a second of the sound a clip plays lasts: its tempo over sixty. */
+function beatsPerSecond(
+  clip: Item | undefined,
   sources: Pick<Sources, "source">
 ) {
-  const clip = clipView.shown();
   const source =
     clip && !clip.parts ? sources.source(sourceIdOf(clip)) : undefined;
-  const window = clipView.window();
-  if (!(clip && window) || source?.kind !== "audio") {
-    return;
-  }
-  return {
-    channels: source.channels,
-    duration: lengthOf(source),
-    label: `${clip.name ?? "Clip"}'s sound`,
-    window,
-  };
+  return source?.kind === "audio" ? source.tempo / 60 : 1;
 }
 
-/** The transport's position in the source of the clip shown, for its waveform's playhead: held to the stretch the clip plays. */
+/** The transport's position in the sound of the clip shown, in its seconds, for its waveform's playhead: held to the stretch the clip plays. */
 export function clipPositionOf(
   clipView: Pick<ClipView, "shown">,
-  transport: Transport
+  transport: Transport,
+  sources: Pick<Sources, "source">
 ) {
   const live = positionSourceOf(transport);
   return {
     getSnapshot: () => {
       const clip = clipView.shown();
-      return clip ? sourceBeatOf(clip, transport.beat()) : 0;
+      return clip
+        ? sourceBeatOf(clip, transport.beat()) / beatsPerSecond(clip, sources)
+        : 0;
     },
     subscribe: live.subscribe,
   };
@@ -143,25 +131,33 @@ const originOf = ({ reason }: { reason?: string }): ChangeOrigin => ({
   source: reason === "keyboard" ? "keyboard" : "mouse",
 });
 
-/** A press or a key on the clip's waveform: the transport goes to the beat that plays that place of its source. */
+/** A press or a key on the clip's waveform, at `time` in its sound: the transport goes to the beat that plays it. */
 export function seekInClip(
   clipView: Pick<ClipView, "shown">,
   transport: Transport,
-  place: number,
+  sources: Pick<Sources, "source">,
+  time: number,
   details: { reason?: string }
 ) {
   const clip = clipView.shown();
   return clip
-    ? transport.seek(beatOfSource(clip, place), originOf(details))
+    ? transport.seek(
+        beatOfSource(clip, time * beatsPerSecond(clip, sources)),
+        originOf(details)
+      )
     : { error: "The clip view shows no clip.", ok: false };
 }
 
-/** A change of the clip's region, from its handles: a trim, a drag one gesture, which the region's commit ends. */
-export const trimFromRegion = (
-  clipView: Pick<ClipView, "trim">,
-  value: readonly [number, number],
+/** A change of the clip's region, in seconds of its sound, from its handles: a trim, a drag one gesture, which the region's commit ends. */
+export function trimFromRegion(
+  clipView: Pick<ClipView, "shown" | "trim">,
+  sources: Pick<Sources, "source">,
+  [from, to]: readonly [number, number],
   details: { reason?: string }
-) => clipView.trim(value, originOf(details));
+) {
+  const rate = beatsPerSecond(clipView.shown(), sources);
+  return clipView.trim([from * rate, to * rate], originOf(details));
+}
 
 /**
  * What opens and closes the clip view, the same for every view: `root` holds

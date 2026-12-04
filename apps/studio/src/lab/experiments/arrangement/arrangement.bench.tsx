@@ -39,7 +39,11 @@ import {
   TimelineTrackScrollbar,
   TimelineViewport,
 } from "@/components/audio-ui/timeline/react";
-import { WaveformPrimitive } from "@/components/audio-ui/waveform/react";
+import {
+  Waveform,
+  WaveformRegion,
+  WaveformRegionHandle,
+} from "@/components/audio-ui/waveform/react";
 import { toggleVariants } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -63,9 +67,15 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
 import {
+  type ClipEditor,
+  createAudioJsEngine,
+  createClipEditor,
+} from "@/lab/experiments/arrangement/clip-editor";
+import {
   CLIP_EDGE_LABELS,
-  CLIP_SOUND_LARGE_STEP,
   clipSoundWear,
+  editorPropsOf,
+  placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
@@ -107,7 +117,6 @@ import {
   CLIP_REGION,
   clipPanelOf,
   clipPositionOf,
-  clipSoundOf,
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
@@ -609,7 +618,11 @@ function ClipNotes({ notes }: { notes: Sequence }) {
     [scroller]
   );
   return (
-    <div className="h-full w-full overflow-hidden" ref={frame}>
+    <div
+      className="h-full w-full overflow-hidden"
+      data-agent-hidden
+      ref={frame}
+    >
       <Timeline
         className="h-full rounded-none border-0"
         {...timeline}
@@ -639,90 +652,114 @@ function ClipNotes({ notes }: { notes: Sequence }) {
   );
 }
 
-/** An audio clip's sound: its source's waveform, the transport's playhead in it, and the stretch the clip plays, whose edges trim it. */
+/**
+ * An audio clip's sound, edited as the transport's is: its source's waveform
+ * with every tool but the markers and the take, the transport's playhead in
+ * it, and the stretch the clip plays, whose edges trim it.
+ */
 function ClipSound({
   clipView,
+  editor,
   sequence,
   sources,
   transport,
 }: {
   clipView: ClipView;
+  editor: ClipEditor;
   sequence: Sequence;
   sources: Sources;
   transport: Transport;
 }) {
-  const position = useMemo(
-    () => clipPositionOf(clipView, transport),
-    [clipView, transport]
+  const sound = useSyncExternalStore(
+    editor.subscribe,
+    editor.sound,
+    editor.sound
   );
+  // Its look is the editor's: a change of view draws it again.
+  useSyncExternalStore(editor.subscribe, editor.look, editor.look);
+  const guides = useSyncExternalStore(
+    editor.guides.subscribe,
+    editor.guides.get,
+    editor.guides.get
+  );
+  const position = useMemo(
+    () => clipPositionOf(clipView, transport, sources),
+    [clipView, sources, transport]
+  );
+  const place = useMemo(() => placeIn(clipView, editor), [clipView, editor]);
   const trim = useCallback(
     (value: readonly [number, number], details: { reason?: string }) => {
-      trimFromRegion(clipView, value, details);
+      trimFromRegion(clipView, sources, value, details);
     },
-    [clipView]
+    [clipView, sources]
   );
   const seek = useCallback(
     (value: number, details: { reason?: string }) => {
-      seekInClip(clipView, transport, value, details);
+      seekInClip(clipView, transport, sources, value, details);
     },
-    [clipView, transport]
+    [clipView, sources, transport]
   );
-  const sound = clipSoundOf(clipView, sources);
   if (!sound) {
     return null;
   }
   return (
-    <WaveformPrimitive.Root
-      channels={sound.channels}
-      className={clipSoundWear.root}
-      duration={sound.duration}
-      largeStep={CLIP_SOUND_LARGE_STEP}
-      onRegionChange={trim}
-      onRegionCommitted={sequence.end}
-      onValueChange={seek}
-      source={position}
-      step={sequence.spec.step}
-    >
-      <WaveformPrimitive.Control
+    <div className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
+      <Waveform
+        {...editorPropsOf(editor)}
         aria-label={sound.label}
-        className={clipSoundWear.control}
-        getAriaValueText={clipView.nameOf}
+        channels={sound.channels}
+        className="h-auto min-h-0 rounded-none"
+        cues={sound.cues}
+        duration={sound.duration}
+        gainLine={sound.gainLine}
+        getAriaValueText={place}
+        grid
+        guides={guides}
+        largeStep={sound.steps.large}
+        levelRuler
+        notes={editor.notes()}
+        onValueChange={seek}
+        pauses={sound.pauses}
+        ruler
+        source={position}
+        step={sound.steps.small}
+        variant="playhead"
       >
-        <WaveformPrimitive.Wave className={clipSoundWear.wave} />
-        <WaveformPrimitive.Playhead className={clipSoundWear.playhead} />
-        <WaveformPrimitive.Region
+        <WaveformRegion
           className={clipSoundWear.region}
+          onValueChange={trim}
+          onValueCommit={sequence.end}
           region={CLIP_REGION}
           value={sound.window}
         >
-          <WaveformPrimitive.RegionHandle
+          <WaveformRegionHandle
             aria-label={CLIP_EDGE_LABELS.start}
             className={clipSoundWear.handle}
             edge="start"
-            getAriaValueText={clipView.nameOf}
-            region={CLIP_REGION}
+            getAriaValueText={place}
           />
-          <WaveformPrimitive.RegionHandle
+          <WaveformRegionHandle
             aria-label={CLIP_EDGE_LABELS.end}
             className={clipSoundWear.handle}
             edge="end"
-            getAriaValueText={clipView.nameOf}
-            region={CLIP_REGION}
+            getAriaValueText={place}
           />
-        </WaveformPrimitive.Region>
-      </WaveformPrimitive.Control>
-    </WaveformPrimitive.Root>
+        </WaveformRegion>
+      </Waveform>
+    </div>
   );
 }
 
 /** The clip view under the arrangement: its bar, which opens and closes it, and once open the clip shown's notes or its sound. */
 function ClipPanel({
   clipView,
+  editor,
   sequence,
   sources,
   transport,
 }: {
   clipView: ClipView;
+  editor: ClipEditor;
   sequence: Sequence;
   sources: Sources;
   transport: Transport;
@@ -741,6 +778,7 @@ function ClipPanel({
     body = (
       <ClipSound
         clipView={clipView}
+        editor={editor}
         sequence={sequence}
         sources={sources}
         transport={transport}
@@ -759,6 +797,7 @@ function ClipPanel({
         aria-controls={state.open ? CLIP_PANEL_BODY_ID : undefined}
         aria-expanded={state.open}
         className={CLIP_PANEL_BAR_CLASS}
+        data-agent-hidden
         data-clip-view-action="toggle"
         type="button"
       >
@@ -778,6 +817,7 @@ function ClipPanel({
 function Views({
   automation,
   clipView,
+  editor,
   clips,
   division,
   meter,
@@ -798,6 +838,7 @@ function Views({
   axis: TimeAxis;
   /** What shows the clip selected, under the arrangement. */
   clipView: ClipView;
+  editor: ClipEditor;
   clips: Clips;
   division: GridModel;
   selected: Selection;
@@ -943,6 +984,7 @@ function Views({
     <div className="flex h-full w-full flex-col">
       <div
         className={cn(FRAME_CLASS, "min-h-0 w-full flex-1")}
+        data-agent-hidden
         ref={zoom.frame}
       >
         <Timeline
@@ -1081,6 +1123,7 @@ function Views({
       </div>
       <ClipPanel
         clipView={clipView}
+        editor={editor}
         sequence={sequence}
         sources={sources}
         transport={transport}
@@ -1171,7 +1214,7 @@ export function ArrangementBench({
     [confirm, meter, transport]
   );
   // The tracks, the sources and the history are made together: a duplicate, a delete or a clip's own notes is one step of it.
-  const { clipView, history, sources, tracks } = useMemo(() => {
+  const { clipView, editor, history, sources, tracks } = useMemo(() => {
     const made = createModelHistory();
     const heard = createSources({
       batch: made.batch,
@@ -1213,8 +1256,42 @@ export function ArrangementBench({
       sequence,
       sources: heard,
     });
-    return { clipView: shows, history: made, sources: heard, tracks: own };
+    // What edits the sound of the audio clip shown: an edit is a step of the same history.
+    const edits = createClipEditor({
+      batch: made.batch,
+      clipView: shows,
+      sequence,
+      sources: heard,
+    });
+    return {
+      clipView: shows,
+      editor: edits,
+      history: made,
+      sources: heard,
+      tracks: own,
+    };
   }, [confirm, edges, markers, meter, points, selected, sequence]);
+  // audio.js's engine makes and plays the clip's edits, its elements out of sight.
+  useEffect(() => {
+    const host = document.createElement("div");
+    host.hidden = true;
+    document.body.append(host);
+    let live = true;
+    createAudioJsEngine(host)
+      .then((engine) => {
+        if (live) {
+          editor.connect(engine);
+        } else {
+          engine?.remove();
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      editor.connect(null);
+      host.remove();
+    };
+  }, [editor]);
   const automation = useMemo(
     () =>
       createAutomation({
@@ -1274,6 +1351,7 @@ export function ArrangementBench({
         automation,
         axis,
         clipView,
+        editor,
         clips,
         grid: division,
         loop: edges,
@@ -1293,6 +1371,7 @@ export function ArrangementBench({
       automation,
       axis,
       clipView,
+      editor,
       clips,
       division,
       edges,
@@ -1317,6 +1396,7 @@ export function ArrangementBench({
         automation,
         axis,
         clipView,
+        editor,
         clips,
         grid: division,
         loop: edges,
@@ -1336,6 +1416,7 @@ export function ArrangementBench({
       automation,
       axis,
       clipView,
+      editor,
       clips,
       division,
       edges,
@@ -1436,7 +1517,8 @@ export function ArrangementBench({
               <HistoryButtons history={history} />
             </div>
           </div>
-          <div className="min-h-0 flex-1" data-agent-hidden>
+          {/* The arrangement is the models' to the agent; the clip view's sound is its waveform's. */}
+          <div className="min-h-0 flex-1">
             {settings.vue || settings.web ? (
               <Mounted
                 className="h-full [&>div]:h-full"
@@ -1450,6 +1532,7 @@ export function ArrangementBench({
                 clipView={clipView}
                 division={division}
                 edges={edges}
+                editor={editor}
                 markers={markers}
                 meter={meter}
                 selected={selected}

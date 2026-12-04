@@ -9,6 +9,7 @@ import {
   FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
+import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import { mountClipPanel } from "@/lab/experiments/arrangement/clip-panel.web";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
@@ -169,6 +170,7 @@ export function mountArrangementElements(
     automation: Automation;
     axis: TimeAxis;
     clipView: ClipView;
+    editor: ClipEditor;
     loop: LoopModel;
     markers: Markers;
     meter: Meter;
@@ -188,6 +190,7 @@ export function mountArrangementElements(
     automation,
     axis,
     clipView,
+    editor,
     loop: edges,
     markers,
     meter,
@@ -556,8 +559,16 @@ export function mountArrangementElements(
   transportBar.addEventListener("loopchange", onBarLoop);
   transportBar.addEventListener("punchchange", onBarPunch);
   frame.setAttribute("class", cn(FRAME_CLASS, "min-h-0 w-full flex-1"));
+  // The arrangement is the models' to the agent; the clip view's sound is its waveform's.
+  frame.setAttribute("data-agent-hidden", "");
   // The clip view under the arrangement, out of it: its keys are its own.
-  const panel = mountClipPanel({ clipView, sequence, sources, transport });
+  const panel = mountClipPanel({
+    clipView,
+    editor,
+    sequence,
+    sources,
+    transport,
+  });
   const shell = tag("div", { class: "flex h-full w-full flex-col" }, [
     barRow,
     frame,

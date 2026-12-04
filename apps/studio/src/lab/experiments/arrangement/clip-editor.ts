@@ -6,6 +6,11 @@ import {
   type WaveformEdit,
 } from "@/components/audio-ui/waveform/core";
 import { timeAfter } from "@/components/audio-ui/waveform/core/edits";
+import {
+  FRAME_LOOK,
+  SPECTROGRAM_LOOK,
+  WAVE_LOOK,
+} from "@/components/audio-ui/waveform/core/look";
 import { createAudition } from "@/lab/experiments/transport/transport.audition";
 import {
   clipOf,
@@ -17,11 +22,13 @@ import {
   type MadeEdit,
 } from "@/lab/experiments/transport/transport.edits";
 import { createGuides } from "@/lab/experiments/transport/transport.guides";
+import type { Look } from "@/lab/experiments/transport/transport.picture";
 import { wavOf } from "@/lab/experiments/transport/transport.record";
 import { createScrub } from "@/lab/experiments/transport/transport.scrub";
 import {
   listened,
   loadEngine,
+  notesIn,
   render,
   soundOf,
 } from "@/lab/experiments/transport/transport.sound";
@@ -120,11 +127,25 @@ export interface ClipSound extends Samples {
   label: string;
   /** Its silences. */
   pauses: readonly (readonly [number, number])[];
+  /** A step of the arrangement and a bar, in seconds: what the keys move by. */
+  steps: { large: number; small: number };
   /** The tempo its beats are counted at. */
   tempo: number;
   /** The stretch the clip plays. */
   window: readonly [number, number];
 }
+
+/** How the editor's waveform draws the sound at first: its wave, as the transport's does. */
+const FIRST_LOOK: Look = {
+  frameLook: FRAME_LOOK,
+  frequencyScale: "log",
+  spectrogramLook: SPECTROGRAM_LOOK,
+  view: "wave",
+  waveLook: WAVE_LOOK,
+};
+
+/** Beats in a bar of the arrangement's meter. */
+const BAR = 4;
 
 /** A sound as a script of the engine, the same for the same samples: a WAV of them at an address of the page. */
 const scripts = new WeakMap<readonly Float32Array[], string>();
@@ -357,13 +378,21 @@ export function createClipEditor(options: {
   };
 
   /** Sounds worked out for a source, the same object while it is. */
-  const drawn = new WeakMap<AudioSource, Omit<ClipSound, "label" | "window">>();
+  const drawn = new WeakMap<
+    AudioSource,
+    Omit<ClipSound, "label" | "steps" | "window">
+  >();
+  /** The sound last drawn, the same object while its clip and its source are. */
+  let last: { clip: Item; source: AudioSource; value: ClipSound } | undefined;
   const sound = (): ClipSound | undefined => {
     const now = shown();
     if (!now) {
       return;
     }
     const { clip, source } = now;
+    if (last?.clip === clip && last.source === source) {
+      return last.value;
+    }
     let known = drawn.get(source);
     if (!known) {
       const heard = listenedTo(source);
@@ -384,12 +413,20 @@ export function createClipEditor(options: {
       drawn.set(source, known);
     }
     const from = secondsOf(source, clip.offset ?? 0);
-    return {
+    const value: ClipSound = {
       ...known,
       label: `${clip.name ?? "Clip"}'s sound`,
+      steps: {
+        large: secondsOf(source, BAR),
+        small: secondsOf(source, sequence.spec.step),
+      },
       window: [from, from + secondsOf(source, clip.length)],
     };
+    last = { clip, source, value };
+    return value;
   };
+
+  let look = FIRST_LOOK;
 
   const stops = [
     clipView.subscribe(() => {
@@ -437,6 +474,24 @@ export function createClipEditor(options: {
     },
     /** Whether an engine edits the sound here. */
     editable: () => engine !== null,
+    /** How the waveform draws the sound: its view, and the look of each. */
+    look: () => look,
+    /** The notes heard in the sound, found once it is shown in the notes view. */
+    notes: () => {
+      const now = shown();
+      if (!now || look.view !== "notes") {
+        return;
+      }
+      // Worked out with the sound, once for each source.
+      sound();
+      const known = drawn.get(now.source);
+      return known ? notesIn(known, "notes").notes : undefined;
+    },
+    /** Draws the sound another way: a view, or a look, as the waveform's menu or an agent asks. */
+    turn: (next: Partial<Look>) => {
+      look = { ...look, ...next };
+      tell();
+    },
     /** The marks of the last edit an agent made, over the sound. */
     guides,
     /** Whether an edit is being made. */

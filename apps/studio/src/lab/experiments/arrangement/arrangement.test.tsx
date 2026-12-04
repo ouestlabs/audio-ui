@@ -3054,6 +3054,28 @@ describe.each([
     expect(document.activeElement).toBe(clipInput("beat"));
   });
 
+  it("edits an audio clip's sound with the transport's waveform: a cue an agent puts is written to the clip's source, one step", async () => {
+    await open();
+    await run([{ action: "open", args: ["Beat"], ref: "Clip view" }]);
+    await act(() => wait(100));
+    const cued = () =>
+      (
+        entry("Sources") as unknown as { sources: { cues?: number }[] }
+      ).sources.filter((each) => each.cues).length;
+    // Between two of the cues found in the beat, a sixteenth apart.
+    const result = await run([
+      { action: "addCue", args: [0.44], ref: "Beat's sound" },
+    ]);
+    expect(result?.ok).toBe(true);
+    await act(() => wait(50));
+    expect(cued()).toBe(1);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
+    expect(cued()).toBe(0);
+  });
+
   it("writes the notes an agent edits to the clip's own copy of its source, one step to undo", async () => {
     await open();
     const sourcesNow = () =>

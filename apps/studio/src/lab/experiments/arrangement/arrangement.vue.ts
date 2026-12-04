@@ -9,6 +9,7 @@ import {
   FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
+import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import { useClipPanel } from "@/lab/experiments/arrangement/clip-panel.vue";
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
@@ -138,6 +139,7 @@ export function mountArrangementVue(
     automation: Automation;
     axis: TimeAxis;
     clipView: ClipView;
+    editor: ClipEditor;
     loop: LoopModel;
     markers: Markers;
     meter: Meter;
@@ -157,6 +159,7 @@ export function mountArrangementVue(
     automation,
     axis,
     clipView,
+    editor,
     loop: edges,
     markers,
     meter,
@@ -193,6 +196,7 @@ export function mountArrangementVue(
       const naming = ref<string | null>(null);
       const clipPanel = useClipPanel({
         clipView,
+        editor,
         sequence,
         sources,
         transport,
@@ -790,6 +794,7 @@ export function mountArrangementVue(
             "div",
             {
               class: cn(FRAME_CLASS, "min-h-0 w-full flex-1"),
+              "data-agent-hidden": "",
               "data-draw": drawn,
               ref: watch,
             },

@@ -1,10 +1,17 @@
 import "@/components/audio-ui/piano-roll/web";
 import "@/components/audio-ui/waveform/web";
+import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import {
+  bindEditorElement,
   CLIP_EDGE_LABELS,
-  CLIP_SOUND_LARGE_STEP,
   clipSoundWear,
+  placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
+import {
+  editorControlWeb,
+  editorFootWeb,
+  wear,
+} from "@/lab/experiments/transport/transport.picture";
 import {
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
@@ -14,7 +21,6 @@ import {
   CLIP_REGION,
   clipPanelOf,
   clipPositionOf,
-  clipSoundOf,
   openOnNotes,
   seekInClip,
   trimFromRegion,
@@ -41,6 +47,7 @@ function notesRoll(notes: Sequence) {
   );
   const frame = document.createElement("div");
   frame.className = "h-full w-full overflow-hidden";
+  frame.setAttribute("data-agent-hidden", "");
   frame.append(roll);
   const unbind = bindSequence(roll, notes);
   const waiting = openOnNotes(frame, notes);
@@ -63,22 +70,28 @@ function tag(name: string, attributes: Record<string, string>) {
   return element;
 }
 
-/**
- * An audio clip's sound as `audio-ui-waveform`: its source's waveform, the
- * transport's playhead in it, and the stretch the clip plays, whose edges
- * trim it. Returns it, how to show the clip as it is now, and how to take
- * it away.
- */
-function soundWaveform(models: {
+/** What the clip view is made of. */
+interface Models {
   clipView: ClipView;
+  editor: ClipEditor;
   sequence: Sequence;
   sources: Sources;
   transport: Transport;
-}) {
-  const { clipView, sequence, sources, transport } = models;
+}
+
+/**
+ * An audio clip's sound as `audio-ui-waveform`, edited as the transport's
+ * is: its source's waveform with every tool but the markers and the take,
+ * the transport's playhead in it, and the stretch the clip plays, whose
+ * edges trim it. Returns it, how to show the clip as it is now, and how to
+ * take it away.
+ */
+function soundWaveform(models: Models) {
+  const { clipView, editor, sequence, sources, transport } = models;
+  const place = placeIn(clipView, editor);
   const control = tag("audio-ui-waveform-control", {
-    "aria-label": clipSoundOf(clipView, sources)?.label ?? "",
-    class: clipSoundWear.control,
+    "aria-label": editor.sound()?.label ?? "",
+    class: wear.control,
   });
   const region = tag("audio-ui-waveform-region", {
     class: clipSoundWear.region,
@@ -90,22 +103,15 @@ function soundWaveform(models: {
       class: clipSoundWear.handle,
       region: CLIP_REGION,
     });
-    Object.assign(edge, { getAriaValueText: clipView.nameOf });
+    Object.assign(edge, { getAriaValueText: place });
     region.append(edge);
   }
-  control.append(
-    tag("audio-ui-waveform-wave", { class: clipSoundWear.wave }),
-    tag("audio-ui-waveform-playhead", { class: clipSoundWear.playhead }),
-    region
-  );
-  Object.assign(control, { getAriaValueText: clipView.nameOf });
-  const root = tag("audio-ui-waveform", { class: clipSoundWear.root });
-  root.append(control);
-  Object.assign(root, {
-    largeStep: CLIP_SOUND_LARGE_STEP,
-    source: clipPositionOf(clipView, transport),
-    step: sequence.spec.step,
-  });
+  control.append(...editorControlWeb(false), region);
+  Object.assign(control, { getAriaValueText: place });
+  const root = tag("audio-ui-waveform", { class: wear.root });
+  root.append(control, ...editorFootWeb());
+  Object.assign(root, { source: clipPositionOf(clipView, transport, sources) });
+  const unbind = bindEditorElement(root, editor);
   /** What the details of an event of the waveform hold. */
   const detailOf = (event: Event) =>
     event instanceof CustomEvent
@@ -116,6 +122,7 @@ function soundWaveform(models: {
     if (detail) {
       trimFromRegion(
         clipView,
+        sources,
         detail.value as readonly [number, number],
         detail
       );
@@ -125,11 +132,11 @@ function soundWaveform(models: {
   root.addEventListener("input", (event) => {
     const detail = detailOf(event);
     if (detail) {
-      seekInClip(clipView, transport, detail.value as number, detail);
+      seekInClip(clipView, transport, sources, detail.value as number, detail);
     }
   });
   const show = () => {
-    const sound = clipSoundOf(clipView, sources);
+    const sound = editor.sound();
     if (!sound) {
       return;
     }
@@ -139,25 +146,32 @@ function soundWaveform(models: {
     ).setAttribute("aria-label", sound.label);
     Object.assign(root, {
       channels: sound.channels,
+      cues: sound.cues,
       duration: sound.duration,
+      gainLine: sound.gainLine,
+      largeStep: sound.steps.large,
+      pauses: sound.pauses,
+      step: sound.steps.small,
     });
     Object.assign(region, { value: sound.window });
   };
   show();
-  return { element: root, show };
+  return {
+    element: root,
+    remove: () => {
+      unbind();
+      root.remove();
+    },
+    show,
+  };
 }
 
 /**
  * The clip view under the arrangement, as elements: its bar, which opens and
  * closes it, and once open the clip shown's notes, drawn anew for each clip,
- * or its sound. Returns it, and how to stop.
+ * or its sound, edited. Returns it, and how to stop.
  */
-export function mountClipPanel(models: {
-  clipView: ClipView;
-  sequence: Sequence;
-  sources: Sources;
-  transport: Transport;
-}) {
+export function mountClipPanel(models: Models) {
   const { clipView, sequence, sources } = models;
   const title = document.createElement("span");
   title.className = "font-medium";
@@ -165,6 +179,7 @@ export function mountClipPanel(models: {
   detail.className = "text-muted-foreground";
   const bar = document.createElement("button");
   bar.className = CLIP_PANEL_BAR_CLASS;
+  bar.setAttribute("data-agent-hidden", "");
   bar.setAttribute("data-clip-view-action", "toggle");
   bar.setAttribute("type", "button");
   bar.append(glyphOf(FOLD_GLYPH), title, detail);
@@ -184,7 +199,7 @@ export function mountClipPanel(models: {
   let rolled: string | undefined;
   const drop = () => {
     roll?.remove();
-    sound?.element.remove();
+    sound?.remove();
     roll = undefined;
     sound = undefined;
     rolled = undefined;

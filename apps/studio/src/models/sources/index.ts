@@ -319,6 +319,7 @@ export function createSources(options: {
           channels: each.channels.length,
           seconds: seconds((each.channels[0]?.length ?? 0) / each.rate),
           ...(each.edits?.length ? { edits: each.edits.length } : {}),
+          ...(each.cues?.length ? { cues: each.cues.length } : {}),
         }),
   });
 
