@@ -1,0 +1,163 @@
+import { levelAt } from "@/components/audio-ui/envelope/core/geometry";
+import type { ParameterDescriptor } from "@/lib/engine/device";
+import {
+  formatOf,
+  parseOf,
+  positionOf,
+  valueAtPosition,
+} from "@/models/parameter";
+import { type Item, rangeOfParameter } from "@/models/sequence";
+
+/**
+ * An automation lane's line, pure: its points are values of a parameter at
+ * places in beats, joined in the parameter's own travel (a cutoff's on its log
+ * scale), each segment bent by the curve of the point it leaves, flat past
+ * the ends, by steps for a switch or a choice. A point holds a number: a
+ * number parameter's value, a switch's 0 or 1, a choice's index.
+ */
+
+/** Whether the line goes by steps, from a point's value to the next's: a switch's, a choice's. */
+export const stepped = (parameter: ParameterDescriptor) =>
+  parameter.kind === "toggle" || parameter.kind === "choice";
+
+/** What a point holds for a parameter's value: a switch's 0 or 1, a choice's index. */
+function numberOfValue(parameter: ParameterDescriptor, value: unknown) {
+  if (parameter.kind === "toggle") {
+    return value ? 1 : 0;
+  }
+  if (parameter.kind === "choice") {
+    return Math.max(
+      0,
+      parameter.options.findIndex((option) => option.value === value)
+    );
+  }
+  return value as number;
+}
+
+/** The parameter's value a point's number is: a switch's boolean, a choice's value. */
+export function valueOfNumber(parameter: ParameterDescriptor, number: number) {
+  if (parameter.kind === "toggle") {
+    return number >= 0.5;
+  }
+  if (parameter.kind === "choice") {
+    return parameter.options[Math.round(number)]?.value ?? parameter.default;
+  }
+  return number;
+}
+
+/** Where a point's number sits along the parameter's travel, from 0 to 1: the height a lane draws it at. */
+export const positionOfNumber = (
+  parameter: ParameterDescriptor,
+  number: number
+) => positionOf(parameter, valueOfNumber(parameter, number));
+
+/** The number a point holds at a height of the lane, from 0 to 1: on the parameter's grid. */
+export const numberAtPosition = (
+  parameter: ParameterDescriptor,
+  position: number
+) => numberOfValue(parameter, valueAtPosition(parameter, position));
+
+/** A point's number as a person reads it: `"2 kHz"`, `"-6 dB"`, `"On"`. */
+export const textOfNumber = (parameter: ParameterDescriptor, number: number) =>
+  formatOf(parameter, valueOfNumber(parameter, number));
+
+/** The parameter's default, as a point holds it: where a lane with no points is. */
+export const defaultNumber = (parameter: ParameterDescriptor) =>
+  numberOfValue(parameter, parameter.default);
+
+/** A value asked for, a number or text (`"2 kHz"`, `"on"`, an option), as a point holds it, held to the range; `undefined` when it names none. */
+export function numberOfAsked(
+  parameter: ParameterDescriptor,
+  asked: unknown
+): number | undefined {
+  let value: unknown = asked;
+  if (typeof asked === "string") {
+    value = parseOf(parameter, asked);
+  } else if (typeof asked === "boolean" && parameter.kind === "toggle") {
+    value = asked;
+  } else if (
+    typeof asked === "number" &&
+    (parameter.kind === "toggle" || parameter.kind === "choice")
+  ) {
+    // A switch's or a choice's number, as a point holds it.
+    const { max, min } = rangeOfParameter(parameter) ?? { max: 1, min: 0 };
+    return Number.isFinite(asked)
+      ? Math.min(max, Math.max(min, Math.round(asked)))
+      : undefined;
+  }
+  if (value === undefined) {
+    return;
+  }
+  if (typeof value === "number") {
+    const { max, min } = rangeOfParameter(parameter) ?? { max: 1, min: 0 };
+    return Number.isFinite(value)
+      ? Math.min(max, Math.max(min, value))
+      : undefined;
+  }
+  return numberOfValue(parameter, value);
+}
+
+/** The points of a lane, as the line reads them: in order of place, ties in the order they came. */
+export const lineOf = (items: readonly Item[], lane: string) =>
+  items.filter((item) => item.lane === lane).sort((a, b) => a.start - b.start);
+
+/** Where the line is at a place, from 0 to 1 of the parameter's travel: flat past its ends, at the default with no points. */
+export function positionAt(
+  points: readonly Item[],
+  at: number,
+  parameter: ParameterDescriptor
+) {
+  const heightOf = (item: Item) =>
+    positionOfNumber(parameter, item.value ?? defaultNumber(parameter));
+  const next = points.findIndex((point) => point.start > at);
+  const before = points[next < 0 ? points.length - 1 : next - 1];
+  const after = next < 0 ? undefined : points[next];
+  if (!(before && after)) {
+    const only = before ?? after;
+    return only
+      ? heightOf(only)
+      : positionOfNumber(parameter, defaultNumber(parameter));
+  }
+  if (stepped(parameter)) {
+    return heightOf(before);
+  }
+  return levelAt(
+    { curve: before.curve, x: before.start, y: heightOf(before) },
+    { x: after.start, y: heightOf(after) },
+    (at - before.start) / (after.start - before.start || 1)
+  );
+}
+
+/** The number the line has at a place, off the parameter's grid: what a point put there holds, so nothing changes. */
+export function numberAt(
+  points: readonly Item[],
+  at: number,
+  parameter: ParameterDescriptor
+) {
+  // Two points at one place make a step: the later one is what plays from there.
+  const there = points
+    .filter((point) => Math.abs(point.start - at) < 1e-9)
+    .at(-1);
+  if (there?.value !== undefined) {
+    return there.value;
+  }
+  const position = positionAt(points, at, parameter);
+  if (parameter.kind === "toggle" || parameter.kind === "choice") {
+    return numberAtPosition(parameter, position);
+  }
+  const { step: _, ...free } = parameter;
+  return Number((valueAtPosition(free, position) as number).toPrecision(6));
+}
+
+/** The place a point can go, held between the points beside it in its lane and the arrangement's ends. */
+export function heldBetween(
+  points: readonly Item[],
+  id: string,
+  at: number,
+  length: number
+) {
+  const index = points.findIndex((point) => point.id === id);
+  const low = points[index - 1]?.start ?? 0;
+  const high = points[index + 1]?.start ?? length;
+  return Math.min(high, Math.max(low, at));
+}

@@ -1,3 +1,4 @@
+import type { ParameterDescriptor } from "@/lib/engine/device";
 import type {
   AgentFace,
   ModelCallResult,
@@ -10,6 +11,7 @@ import {
   CLIP_COLORS,
   type ClipColor,
   type Edit,
+  type Item,
   type Lane,
   type Sequence,
 } from "@/models/sequence";
@@ -24,6 +26,10 @@ export interface Take {
 export interface Track {
   /** Armed: what is recorded goes into it. */
   armed?: boolean;
+  /** The parameters its automation lanes show, by id, in their order: each one's points are a lane of the automation's sequence. */
+  automation?: readonly string[];
+  /** Its automation lanes shown under it: hidden otherwise, and while it is folded. */
+  automationShown?: boolean;
   /** Its colour, one of the clips': its clips with none of their own wear it. */
   color?: ClipColor;
   /** Folded to a thin row. */
@@ -34,6 +40,8 @@ export interface Track {
   id: string;
   muted?: boolean;
   name: string;
+  /** Parameters of its own, beside the ones every track has: what its device gives, which a copy keeps. */
+  parameters?: readonly ParameterDescriptor[];
   /** While one track is soloed, only the soloed ones are heard. */
   soloed?: boolean;
   /** Its take lanes, in their order: what is copied from them into its lane is what it plays. */
@@ -58,6 +66,52 @@ export const lanesFor = (list: readonly Track[]): Lane[] =>
       label: takeLabel(track, take),
     })),
   ]);
+
+/** What a track's automation can be of: the parameters every track has, then its own. */
+export const parametersOf = (
+  track: Pick<Track, "parameters">,
+  common: readonly ParameterDescriptor[]
+): readonly ParameterDescriptor[] => [
+  ...common,
+  ...(track.parameters ?? []).filter(
+    (own) => !common.some((each) => each.id === own.id)
+  ),
+];
+
+/** The lane of the automation's sequence that holds a track's points for a parameter, shown as a lane or not. */
+export const automationLaneId = (track: string, parameter: string) =>
+  `${track}/${parameter}`;
+
+/** How an automation lane is named, as every lane's name is its own: `"Keys, Cutoff"`. */
+export const automationLabel = (
+  track: Pick<Track, "name">,
+  parameter: Pick<ParameterDescriptor, "label">
+) => `${track.name}, ${parameter.label}`;
+
+/**
+ * The lanes of the automation's sequence the tracks make: one per parameter
+ * of each track, the ones its lanes show first and in their order, hidden
+ * unless shown, so the points of a parameter no lane shows are named still.
+ */
+export const automationLanesFor = (
+  list: readonly Track[],
+  common: readonly ParameterDescriptor[]
+): Lane[] =>
+  list.flatMap((track) => {
+    const own = parametersOf(track, common);
+    const listed = (track.automation ?? []).flatMap((id) =>
+      own.filter((each) => each.id === id)
+    );
+    const shown = track.automationShown === true && !track.folded;
+    return [...listed, ...own.filter((each) => !listed.includes(each))].map(
+      (parameter) => ({
+        ...(shown && listed.includes(parameter) ? {} : { hidden: true }),
+        id: automationLaneId(track.id, parameter.id),
+        label: automationLabel(track, parameter),
+        parameter,
+      })
+    );
+  });
 
 /** Every lane the tracks have: their own and their take lanes'. */
 export const laneIdsOf = (list: readonly Track[]) =>
@@ -121,8 +175,12 @@ export interface Tracks {
   heard: (track: string) => boolean;
   readonly id: string;
   readonly label: string;
-  /** The track a lane of the sequence is of, its own or one of its take lanes, and that take. */
-  laneOf: (lane: string) => { take?: Take; track: Track } | undefined;
+  /** The track a lane is of, its own, one of its take lanes and that take, or one of its automation lanes and that parameter. */
+  laneOf: (
+    lane: string
+  ) =>
+    | { parameter?: ParameterDescriptor; take?: Take; track: Track }
+    | undefined;
   /**
    * Moves the tracks, in their order, to a place from 1, or to the place of a
    * track named. `"up"` and `"down"` move each of them by one, the tracks
@@ -131,6 +189,10 @@ export interface Tracks {
   move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Mutes the tracks, or unmutes them when every one is muted. */
   mute: (which?: Which, on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
+  /** What a track's automation can be of: the parameters every track has, then its own. */
+  parameters: (
+    track: Pick<Track, "parameters">
+  ) => readonly ParameterDescriptor[];
   /** Deletes the tracks and their clips, in one step: one track at least stays. */
   remove: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
   rename: (
@@ -218,6 +280,8 @@ const sameTracks = (a: readonly Track[], b: readonly Track[]) =>
  * an agent name tracks the same way; each change is one step of undo.
  */
 export function createTracks(options: {
+  /** The automation's points: a lane per parameter of each track, which a track deleted or copied takes with it. */
+  automation?: Sequence;
   /** Makes the commits of several models one step: a history's `batch`. */
   batch?: <T>(run: () => T) => T;
   confirm?: string;
@@ -227,12 +291,15 @@ export function createTracks(options: {
   /** What each track starts with beside its lane: its colour, its switches. */
   initial?: readonly (Partial<Track> & { id: string })[];
   label?: string;
+  /** The parameters every track's automation can be of: a track's own `parameters` come after. */
+  parameters?: readonly ParameterDescriptor[];
   /** What a call naming no track acts on, and what a new track is selected by. */
   selection?: Pick<Selection, "get" | "place">;
   /** The clips: its lanes are the tracks. */
   sequence: Sequence;
 }): Tracks {
-  const { selection, sequence } = options;
+  const { automation, selection, sequence } = options;
+  const common = options.parameters ?? [];
   const exclusive = options.exclusive ?? true;
   const batch = options.batch ?? (<T>(run: () => T) => run());
   const listeners = new Set<(change: ModelChange) => void>();
@@ -251,6 +318,9 @@ export function createTracks(options: {
   if (tracks.some((track) => track.takes?.length)) {
     sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
   }
+  automation?.setLanes(automationLanesFor(tracks, common), {
+    reason: "lanes",
+  });
   let made = 0;
   /** What `fit` took from each track: its height, and its fold when they all were folded. */
   let taken: readonly Pick<Track, "folded" | "height" | "id">[] = [];
@@ -263,12 +333,13 @@ export function createTracks(options: {
     source: origin.source ?? ("programmatic" as Source),
   });
 
-  const lanesOf = (list: readonly Track[]) =>
-    lanesFor(list)
+  const signatureOf = (lanes: readonly Lane[]) =>
+    lanes
       .map(
         (lane) => `${lane.id}\u0000${lane.label}\u0000${lane.hidden === true}`
       )
       .join("\u0001");
+  const lanesOf = (list: readonly Track[]) => signatureOf(lanesFor(list));
 
   const replace = (
     next: readonly Track[],
@@ -279,6 +350,14 @@ export function createTracks(options: {
     // The clips' lanes first, so what hears the tracks finds their clips there.
     if (lanesOf(previous) !== lanesOf(next)) {
       sequence.setLanes(lanesFor(next), told);
+    }
+    if (automation) {
+      const lanes = automationLanesFor(next, common);
+      if (
+        signatureOf(lanes) !== signatureOf(automation.lanes({ hidden: true }))
+      ) {
+        automation.setLanes(lanes, told);
+      }
     }
     const change = { ...told, previous, value: tracks };
     for (const listener of listeners) {
@@ -328,6 +407,12 @@ export function createTracks(options: {
       const take = track.takes?.find((each) => each.id === lane);
       if (take) {
         return { take, track };
+      }
+      const parameter = parametersOf(track, common).find(
+        (each) => automationLaneId(track.id, each.id) === lane
+      );
+      if (parameter) {
+        return { parameter, track };
       }
     }
   };
@@ -562,6 +647,23 @@ export function createTracks(options: {
     return { ok: true, place: index + 1, track: wanted };
   };
 
+  /** Edits the clips, then the automation's points, each item asking for its edits: the first refused stops there. */
+  const editEach = (
+    editsOf: (item: Item) => Edit[],
+    told: { reason: string; source: Source }
+  ): ModelCallResult => {
+    for (const each of automation ? [sequence, automation] : [sequence]) {
+      const edits = each.get().flatMap(editsOf);
+      if (edits.length > 0) {
+        const done = each.edit(edits, told);
+        if (!done.ok) {
+          return done;
+        }
+      }
+    }
+    return { ok: true };
+  };
+
   /**
    * A copy of `track` among `among`, named and with lane ids none of them has,
    * its take lanes' too; `copyOf` hears each lane copied, to its copy's.
@@ -578,6 +680,12 @@ export function createTracks(options: {
       copyOf.set(take.id, copy.id);
       return copy;
     });
+    for (const parameter of parametersOf(track, common)) {
+      copyOf.set(
+        automationLaneId(track.id, parameter.id),
+        automationLaneId(id, parameter.id)
+      );
+    }
     return {
       ...track,
       armed: false,
@@ -608,20 +716,18 @@ export function createTracks(options: {
         copies.push(copy.id);
       }
       replace(next, told);
-      const edits: Edit[] = sequence.get().flatMap((item) => {
+      // The clips and the automation's points of each lane copied, on the copy's.
+      const done = editEach((item) => {
         const lane = copyOf.get(item.lane);
         if (lane === undefined) {
           return [];
         }
         const { id: _, ...rest } = item;
         return [{ item: { ...rest, lane }, type: "add" as const }];
-      });
-      if (edits.length > 0) {
-        const done = sequence.edit(edits, told);
-        if (!done.ok) {
-          replace(before, { reason: "cancel", source: told.source });
-          return done;
-        }
+      }, told);
+      if (!done.ok) {
+        replace(before, { reason: "cancel", source: told.source });
+        return done;
       }
       // The copy is the track selected, so another duplicate copies it.
       const [first] = copies;
@@ -642,20 +748,24 @@ export function createTracks(options: {
     }
     const told = toldAs(origin, "remove");
     const removed = namesOf(found.ids);
-    // Their take lanes' clips go with them.
-    const gone = laneIdsOf(
-      tracks.filter((track) => found.ids.includes(track.id))
-    );
+    // Their take lanes' clips and their automation go with them.
+    const removing = tracks.filter((track) => found.ids.includes(track.id));
+    const gone = new Set([
+      ...laneIdsOf(removing),
+      ...removing.flatMap((track) =>
+        parametersOf(track, common).map((each) =>
+          automationLaneId(track.id, each.id)
+        )
+      ),
+    ]);
     return batch(() => {
-      const edits: Edit[] = sequence
-        .get()
-        .filter((item) => gone.has(item.lane))
-        .map((item) => ({ id: item.id, type: "remove" as const }));
-      if (edits.length > 0) {
-        const done = sequence.edit(edits, told);
-        if (!done.ok) {
-          return done;
-        }
+      const done = editEach(
+        (item) =>
+          gone.has(item.lane) ? [{ id: item.id, type: "remove" as const }] : [],
+        told
+      );
+      if (!done.ok) {
+        return done;
       }
       replace(
         tracks.filter((track) => !found.ids.includes(track.id)),
@@ -823,6 +933,7 @@ export function createTracks(options: {
     laneOf,
     move,
     mute,
+    parameters: (track) => parametersOf(track, common),
     remove,
     rename,
     resize,

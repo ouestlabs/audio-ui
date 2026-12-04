@@ -149,7 +149,7 @@ describe("Arrangement, as an agent sees it", () => {
     expect(entry("View")?.shown).toBe("1.1.1 to 9.1.1");
   });
 
-  it("is the arrangement, the transport, the markers, the meter, the view, the tracks and their takes, not the drawn timeline", () => {
+  it("is the arrangement, the transport, the markers, the meter, the view, the tracks, their takes and their automation, not the drawn timeline", () => {
     bench();
     expect(
       getAgent()
@@ -169,6 +169,7 @@ describe("Arrangement, as an agent sees it", () => {
       "View",
       "Tracks",
       "Takes",
+      "Automation",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -256,6 +257,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Time",
       "Tracks",
       "Takes",
+      "Automation",
     ];
     for (const example of arrangement.examples) {
       if ("steps" in example) {
@@ -2084,5 +2086,57 @@ describe.each([
     });
     await act(() => wait(80));
     expect(clipsOn("keys")).toStrictEqual(["Chords"]);
+  });
+});
+
+describe("Arrangement, its automation", () => {
+  const automationRead = () =>
+    entry("Automation") as unknown as {
+      tracks: {
+        automation?: {
+          lane: string;
+          points: { at: string; value: string }[];
+        }[];
+        lanes: string[];
+        shown: boolean;
+        track: string;
+      }[];
+    };
+
+  it("is read by an agent: Volume and Pan on every track, the keys' cutoff and the drums' room their own", () => {
+    bench();
+    const { tracks } = automationRead();
+    expect(
+      tracks.map(({ lanes, shown, track }) => ({ lanes, shown, track }))
+    ).toStrictEqual([
+      { lanes: [], shown: false, track: "Drums" },
+      { lanes: [], shown: false, track: "Bass" },
+      { lanes: ["Keys, Cutoff"], shown: true, track: "Keys" },
+    ]);
+    expect(tracks[2]?.automation?.[0]?.points).toStrictEqual([
+      { at: "5.1.1", id: "cutoff-1", value: "400 Hz" },
+      { at: "8.1.1", curve: 0.4, id: "cutoff-2", value: "12 kHz" },
+      { at: "9.1.1", id: "cutoff-3", value: "12 kHz" },
+    ]);
+  });
+
+  it("puts points for an agent in bars and in the parameter's unit, and Undo takes them back", async () => {
+    bench();
+    await run([
+      { action: "add", args: ["Pan", "Bass"], ref: "Automation" },
+      { action: "put", args: ["Bass, Pan", "3.1", -30], ref: "Automation" },
+    ]);
+    const bass = () => automationRead().tracks[1];
+    expect(bass()?.lanes).toStrictEqual(["Bass, Pan"]);
+    expect(
+      bass()?.automation?.find((each) => each.lane === "Bass, Pan")
+    ).toMatchObject({ points: [{ at: "3.1.1", value: "30L" }] });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    expect(
+      bass()?.automation?.find((each) => each.lane === "Bass, Pan")
+    ).toBeUndefined();
+    expect(bass()?.lanes).toStrictEqual(["Bass, Pan"]);
   });
 });

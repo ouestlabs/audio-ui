@@ -33,12 +33,17 @@ import { toggleVariants } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
   ARRANGEMENT,
+  AUTOMATION,
   CLIPS,
   COLUMN_CLASS,
+  CUTOFF,
   FRAME_CLASS,
   HEADER_CLASS,
   headerWidth,
   MARKERS,
+  PARAMETERS,
+  POINTS,
+  ROOM,
   TAKES,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
@@ -83,6 +88,7 @@ import {
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
+import { createAutomation } from "@/models/automation";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createClipboard } from "@/models/clipboard";
 import { type Clips, createClips } from "@/models/clips";
@@ -708,6 +714,10 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     [confirm, meter]
   );
   const transport = useMemo(() => createTransport({ meter }), [meter]);
+  const points = useMemo(
+    () => createSequence(AUTOMATION, { confirm, items: POINTS, places: meter }),
+    [confirm, meter]
+  );
   const edges = useMemo(() => loopOf(transport), [transport]);
   const selected = useMemo(
     () => createSelection({ places: meter, sequence, transport }),
@@ -762,20 +772,43 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
   const { history, tracks } = useMemo(() => {
     const made = createModelHistory();
     const own = createTracks({
+      automation: points,
       batch: made.batch,
       confirm,
-      initial: [{ id: "keys", takes: TAKES }],
+      initial: [
+        { id: "drums", parameters: [ROOM] },
+        {
+          automation: ["cutoff"],
+          automationShown: true,
+          id: "keys",
+          parameters: [CUTOFF],
+          takes: TAKES,
+        },
+      ],
+      parameters: PARAMETERS,
       selection: selected,
       sequence,
     });
-    // The tracks before the clips: an undo puts a track back before its clips.
+    // The tracks before the clips and the points: an undo puts a track back before them.
     made.track(own);
     made.track(sequence);
+    made.track(points);
     made.track(markers);
     made.track(meter);
     made.track(edges);
     return { history: made, tracks: own };
-  }, [confirm, edges, markers, meter, selected, sequence]);
+  }, [confirm, edges, markers, meter, points, selected, sequence]);
+  const automation = useMemo(
+    () =>
+      createAutomation({
+        confirm,
+        places: meter,
+        position: transport.beat,
+        sequence: points,
+        tracks,
+      }),
+    [confirm, meter, points, tracks, transport]
+  );
   // Each a step of the history: several models' commits are one.
   const time = useMemo(
     () =>
@@ -892,6 +925,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(view),
       agent.register(tracks),
       agent.register(takes),
+      agent.register(automation),
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
       }),
@@ -903,6 +937,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       }
     };
   }, [
+    automation,
     clipboard,
     clips,
     division,

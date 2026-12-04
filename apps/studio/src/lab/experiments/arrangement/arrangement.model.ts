@@ -1,3 +1,4 @@
+import type { ParameterDescriptor } from "@/lib/engine/device";
 import type { Item, SequenceSpec } from "@/models/sequence";
 
 /** Eight bars of 4/4 on three tracks, on a grid of beats. */
@@ -48,6 +49,79 @@ export const CLIPS: Item[] = [
     source: `chords-${index + 1}`,
     start: 32 - length,
   })),
+];
+
+/** What every track's automation can be of: its volume and its pan. */
+export const PARAMETERS: readonly ParameterDescriptor[] = [
+  {
+    default: 0,
+    id: "volume",
+    label: "Volume",
+    max: 6,
+    min: -70,
+    step: 0.1,
+    unit: "dB",
+  },
+  {
+    anchor: 0,
+    default: 0,
+    format: (value) => {
+      if (value === 0) {
+        return "C";
+      }
+      return value < 0 ? `${-value}L` : `${value}R`;
+    },
+    id: "pan",
+    label: "Pan",
+    max: 50,
+    min: -50,
+    step: 1,
+  },
+];
+
+/** The keys' cutoff, on a log scale, and a switch of the drums': a track's own parameters, beside every track's. */
+export const CUTOFF: ParameterDescriptor = {
+  default: 20_000,
+  id: "cutoff",
+  label: "Cutoff",
+  max: 20_000,
+  min: 20,
+  scale: "log",
+  unit: "Hz",
+};
+export const ROOM: ParameterDescriptor = {
+  default: false,
+  id: "room",
+  kind: "toggle",
+  label: "Room",
+};
+
+/** The automation's points: a lane per parameter of each track, which the tracks name. */
+export const AUTOMATION: SequenceSpec = {
+  id: "automation",
+  kind: "points",
+  label: "Automation",
+  length: 32,
+  step: 0.25,
+};
+
+/** The keys' cutoff opening through the chorus, the bass coming up as it enters, the drums' room on for the chorus. */
+export const POINTS: Item[] = [
+  { id: "cutoff-1", lane: "keys/cutoff", length: 0, start: 16, value: 400 },
+  {
+    curve: 0.4,
+    id: "cutoff-2",
+    lane: "keys/cutoff",
+    length: 0,
+    start: 28,
+    value: 12_000,
+  },
+  { id: "cutoff-3", lane: "keys/cutoff", length: 0, start: 32, value: 12_000 },
+  { id: "volume-1", lane: "bass/volume", length: 0, start: 8, value: -24 },
+  { id: "volume-2", lane: "bass/volume", length: 0, start: 12, value: 0 },
+  { id: "room-1", lane: "drums/room", length: 0, start: 0, value: 0 },
+  { id: "room-2", lane: "drums/room", length: 0, start: 16, value: 1 },
+  { id: "room-3", lane: "drums/room", length: 0, start: 24, value: 0 },
 ];
 
 /** The width of the track headers in an arrangement `width` px wide, what the lanes start after: less in a narrow one. `FRAME_CLASS` is the same in CSS. */

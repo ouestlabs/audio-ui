@@ -1,4 +1,4 @@
-import type { NumberParameter } from "@/lib/engine/device";
+import type { NumberParameter, ParameterDescriptor } from "@/lib/engine/device";
 import { noteName, parseNote } from "@/lib/engine/pitch";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import type {
@@ -193,13 +193,31 @@ export interface Lane {
   hidden?: boolean;
   id: string;
   label: string;
+  /** What an automation lane's points are values of: they hold to its range, a switch's 0 and 1, a choice's indexes. */
+  parameter?: ParameterDescriptor;
+}
+
+/** The values a lane's points take, from its parameter: a switch's 0 and 1, a choice's indexes; `undefined` without one. */
+export function rangeOfParameter(
+  parameter: ParameterDescriptor | undefined
+): { max: number; min: number } | undefined {
+  if (!parameter) {
+    return;
+  }
+  if (parameter.kind === "toggle") {
+    return { max: 1, min: 0 };
+  }
+  if (parameter.kind === "choice") {
+    return { max: parameter.options.length - 1, min: 0 };
+  }
+  return { max: parameter.max, min: parameter.min };
 }
 
 export interface SequenceSpec {
   id: string;
   kind: SequenceKind;
   label: string;
-  /** Rows of steps, or tracks of clips, as they start. Notes have pitches; points one lane. */
+  /** Rows of steps, tracks of clips or automation lanes, as they start. Notes have pitches; points without lanes one lane. */
   lanes?: readonly Lane[];
   /** Beats the sequence lasts. */
   length: number;
@@ -320,7 +338,7 @@ export function createSequence(
 
   /** The lane a text or a number names, as the sequence stores it. */
   const laneOf = (asked: unknown): string | undefined => {
-    if (spec.kind === "points") {
+    if (spec.kind === "points" && lanes.length === 0) {
       return asked === undefined || asked === "" ? "" : undefined;
     }
     if (spec.kind === "notes") {
@@ -344,7 +362,7 @@ export function createSequence(
       const { max = 127, min = 0 } = spec.range ?? {};
       return `a note from ${noteName(min)} to ${noteName(max)}, such as "C4"`;
     }
-    if (spec.kind === "points") {
+    if (spec.kind === "points" && lanes.length === 0) {
       return "no lane";
     }
     return `one of ${lanes.map((lane) => lane.label).join(", ")}`;
@@ -362,8 +380,10 @@ export function createSequence(
       return `${places.nameOf(item.start)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${places.nameOf(lengthNow())}.`;
     }
     const steps = item.start / spec.step;
-    // A clip is recorded and cut anywhere: the grid pulls it, and holds nothing.
-    if (spec.kind !== "clips" && Math.abs(steps - Math.round(steps)) > 1e-9) {
+    // A clip is recorded and cut anywhere, a point of automation put anywhere: the grid pulls them, and holds nothing.
+    const anywhere =
+      spec.kind === "clips" || (spec.kind === "points" && lanes.length > 0);
+    if (!anywhere && Math.abs(steps - Math.round(steps)) > 1e-9) {
       return `${places.nameOf(item.start)} is not on the grid of ${noteValueOf(spec.step, signature)}.`;
     }
     if (
@@ -372,11 +392,23 @@ export function createSequence(
     ) {
       return `Velocity is how hard, above 0 and up to 1. ${item.velocity} is not.`;
     }
-    if (spec.kind === "points" && spec.range && item.value !== undefined) {
-      const { max, min } = spec.range;
-      if (item.value < min || item.value > max) {
-        return `A point's value goes from ${min} to ${max}. ${item.value} is not.`;
-      }
+    return valueProblem(item);
+  };
+
+  /** The problem with a point's value: out of its lane's range, or the spec's. */
+  const valueProblem = (item: Omit<Item, "id">): string | undefined => {
+    const range =
+      spec.kind === "points"
+        ? (rangeOfParameter(
+            lanes.find((each) => each.id === item.lane)?.parameter
+          ) ?? spec.range)
+        : undefined;
+    if (
+      range &&
+      item.value !== undefined &&
+      (item.value < range.min - 1e-9 || item.value > range.max + 1e-9)
+    ) {
+      return `A point's value goes from ${range.min} to ${range.max}. ${item.value} is not.`;
     }
   };
 
@@ -504,13 +536,21 @@ export function createSequence(
     ...(item.parts ? { joined: item.parts.length } : {}),
   });
 
+  /** Where an item is, as an agent reads it: its lane, but for points on one lane, and its length, but for points. */
+  const placeOf = (item: Item) => {
+    if (spec.kind !== "points") {
+      return {
+        lane: laneName(item.lane),
+        length: noteValueOf(item.length, signature),
+      };
+    }
+    return lanes.length > 0 ? { lane: laneName(item.lane) } : {};
+  };
+
   /** An item as an agent reads it, in bars, note values and lane names. */
   const describe = (item: Item) => ({
     id: item.id,
-    ...(spec.kind === "points" ? {} : { lane: laneName(item.lane) }),
-    ...(spec.kind === "points"
-      ? {}
-      : { length: noteValueOf(item.length, signature) }),
+    ...placeOf(item),
     start: places.nameOf(item.start),
     ...(item.curve === undefined ? {} : { curve: item.curve }),
     ...(item.fadeIn ? { fadeIn: noteValueOf(item.fadeIn, signature) } : {}),
