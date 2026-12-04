@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  Fragment,
   type ReactNode,
   useCallback,
   useEffect,
@@ -57,6 +58,18 @@ import {
   keyOnMarker,
   markerOnLane,
 } from "@/models/arrangement";
+import {
+  AUTOMATION_GLYPH,
+  AUTOMATION_HEADER_CLASS,
+  AUTOMATION_LANE_CLASS,
+  AUTOMATION_NAME_CLASS,
+  AUTOMATION_ROW_CLASS,
+  AUTOMATION_TOGGLE_CLASS,
+  AUTOMATION_VALUE_CLASS,
+  automationAfter,
+  automationToggle,
+  bindAutomation,
+} from "@/models/arrangement/automation-lane";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
@@ -88,7 +101,11 @@ import {
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
-import { createAutomation } from "@/models/automation";
+import {
+  type Automation,
+  type AutomationLane,
+  createAutomation,
+} from "@/models/automation";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { createClipboard } from "@/models/clipboard";
 import { type Clips, createClips } from "@/models/clips";
@@ -275,6 +292,7 @@ function TrackRow({
   );
   const folded = own.folded === true;
   const toggle = takesToggle(own);
+  const shown = automationToggle(own);
   return (
     <TimelineTrack
       aria-label={own.name}
@@ -326,6 +344,19 @@ function TrackRow({
             <Glyph path={TAKES_GLYPH} />
           </button>
         ) : null}
+        <button
+          aria-expanded={shown.expanded}
+          aria-label={shown.label}
+          className={cn(
+            toggleVariants({ size: "sm", variant: "ghost" }),
+            AUTOMATION_TOGGLE_CLASS
+          )}
+          data-automation-action="toggle"
+          data-slot="toggle"
+          type="button"
+        >
+          <Glyph path={AUTOMATION_GLYPH} />
+        </button>
         {headerSwitches(own).map((each) => (
           <button
             aria-label={each.label}
@@ -456,8 +487,41 @@ function TakeRow({
   );
 }
 
+/** An automation lane of a track: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
+function AutomationRow({ grid, lane }: { grid: number; lane: AutomationLane }) {
+  return (
+    <TimelineTrack
+      aria-label={`${lane.track.name}, ${lane.parameter.label}`}
+      className={AUTOMATION_ROW_CLASS}
+      data-automation-of={lane.track.id}
+      role="group"
+      track={lane.id}
+    >
+      <TimelineTrackHeader
+        className={AUTOMATION_HEADER_CLASS}
+        style={trackLook(lane.track) as CSSProperties}
+      >
+        <button
+          aria-haspopup="menu"
+          className={AUTOMATION_NAME_CLASS}
+          data-automation-label=""
+          type="button"
+        >
+          {lane.parameter.label}
+        </button>
+        <span className={AUTOMATION_VALUE_CLASS} data-automation-value="" />
+      </TimelineTrackHeader>
+      <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
+        <TimelinePlayhead />
+        <div className={AUTOMATION_LANE_CLASS} data-automation-lane={lane.id} />
+      </TimelineLane>
+    </TimelineTrack>
+  );
+}
+
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
 function Views({
+  automation,
   clips,
   division,
   meter,
@@ -472,6 +536,8 @@ function Views({
   time,
   view,
 }: {
+  /** The tracks' automation lanes. */
+  automation: Automation;
   axis: TimeAxis;
   clips: Clips;
   division: GridModel;
@@ -531,8 +597,20 @@ function Views({
       bindViewKeys(root, view),
       bindGrid(root, division, axis),
       bindClips(root, { clips, selection: selected, sequence, time }),
-      bindTracks(root, { selection: selected, sequence, takes, tracks: own }),
+      bindTracks(root, {
+        automation,
+        selection: selected,
+        sequence,
+        takes,
+        tracks: own,
+      }),
       bindTakes(root, { selection: selected, sequence, takes, tracks: own }),
+      bindAutomation(root, {
+        automation,
+        selection: selected,
+        tracks: own,
+        transport,
+      }),
       bindSelection(
         root,
         { meter, selection: selected },
@@ -548,6 +626,7 @@ function Views({
       }
     };
   }, [
+    automation,
     axis,
     clips,
     division,
@@ -641,32 +720,47 @@ function Views({
                 <TimelinePlayhead />
               </TimelineRuler>
             </HeadRow>
-            {tracks.map((track) => {
+            {tracks.map((track, index) => {
               const owned =
                 states.length > 0 ? own.laneOf(track.id) : undefined;
-              if (owned?.take) {
-                return (
-                  <TakeRow
-                    grid={zoom.state.lines}
-                    key={track.id}
-                    lane={track}
-                    owner={owned.track}
-                    selection={selection}
-                    take={owned.take}
-                  />
-                );
+              if (!owned) {
+                return null;
               }
-              return owned ? (
+              const row = owned.take ? (
+                <TakeRow
+                  grid={zoom.state.lines}
+                  lane={track}
+                  owner={owned.track}
+                  selection={selection}
+                  take={owned.take}
+                />
+              ) : (
                 <TrackRow
                   grid={zoom.state.lines}
-                  key={track.id}
                   on={on}
                   own={owned.track}
                   selection={selection}
                   silent={!own.heard(track.id)}
                   track={track}
                 />
-              ) : null;
+              );
+              return (
+                <Fragment key={track.id}>
+                  {row}
+                  {automationAfter(
+                    tracks.map((each) => each.id),
+                    index,
+                    own,
+                    automation
+                  ).map((lane) => (
+                    <AutomationRow
+                      grid={zoom.state.lines}
+                      key={lane.id}
+                      lane={lane}
+                    />
+                  ))}
+                </Fragment>
+              );
             })}
             <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
               <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
@@ -841,6 +935,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         "@/lab/experiments/arrangement/arrangement.web"
       );
       return mountArrangementElements(into, {
+        automation,
         axis,
         clips,
         grid: division,
@@ -857,6 +952,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       });
     },
     [
+      automation,
       axis,
       clips,
       division,
@@ -878,6 +974,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         "@/lab/experiments/arrangement/arrangement.vue"
       );
       return mountArrangementVue(into, {
+        automation,
         axis,
         clips,
         grid: division,
@@ -894,6 +991,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       });
     },
     [
+      automation,
       axis,
       clips,
       division,
@@ -980,6 +1078,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
               />
             ) : (
               <Views
+                automation={automation}
                 axis={axis}
                 clips={clips}
                 division={division}

@@ -66,6 +66,28 @@ export const laneAt = (root: HTMLElement, target: Element) =>
     ? [...root.querySelectorAll<HTMLElement>("[data-track]")].at(-1)
     : target.closest<HTMLElement>("[data-track]");
 
+/** The names that take the keys, in the rows' order: a track's, a take lane's, an automation lane's. */
+const NAMES = "[data-track-label], [data-take-label], [data-automation-label]";
+
+/**
+ * The name above or below `from` among every row's, and the lane it selects:
+ * a track's or a take lane's, none for an automation lane's.
+ */
+export function nameBeside(root: HTMLElement, from: Element, by: -1 | 1) {
+  const names = [...root.querySelectorAll<HTMLElement>(NAMES)];
+  const name = names[names.indexOf(from.closest(NAMES) as HTMLElement) + by];
+  if (!name) {
+    return;
+  }
+  const lane = name.matches("[data-automation-label]")
+    ? undefined
+    : (name
+        .closest("[data-track-name]")
+        ?.querySelector("[data-track]")
+        ?.getAttribute("data-track") ?? undefined);
+  return { lane, name };
+}
+
 /** Scrolls the tracks to the one `lane` is of, when it is out of sight. */
 export function revealTrack(lane: Element) {
   const view = scrollParent(lane, "y");

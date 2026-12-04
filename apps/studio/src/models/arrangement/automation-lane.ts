@@ -1,0 +1,598 @@
+import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
+import { polylinePoints } from "@/components/audio-ui/envelope/core/geometry";
+import { UNIT_PROPERTY } from "@/components/audio-ui/timeline/core/layout";
+import { CLIP_HUES } from "@/models/arrangement/clip-look";
+import {
+  nameBeside,
+  revealTrack,
+  sayKeys,
+  watchRows,
+} from "@/models/arrangement/gestures";
+import {
+  CHECK_GLYPH,
+  DELETE_GLYPH,
+  glyphOf,
+  ITEM_CLASS,
+  itemOf,
+  make,
+  pointerMenu,
+  separator,
+} from "@/models/arrangement/menu-parts";
+import {
+  type Automation,
+  type AutomationLane,
+  positionOfNumber,
+  stepped,
+  textOfNumber,
+} from "@/models/automation";
+import type { Source } from "@/models/model";
+import type { Selection } from "@/models/selection";
+import type { Item } from "@/models/sequence";
+import { automationLaneId, type Track, type Tracks } from "@/models/tracks";
+import type { Transport } from "@/models/transport";
+
+const SVG = "http://www.w3.org/2000/svg";
+const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
+const HEADER = '[data-slot="timeline-track-header"]';
+/** An automation lane's row, its track's id in `data-automation-of`. */
+const AUTOMATION_ROW = "[data-automation-of]";
+/** Where a lane's line is drawn: an element the view leaves empty, the lane's id in it. */
+const DRAWN = "[data-automation-lane]";
+/** An automation lane's parameter in its header: the button that opens its menu and takes its keys. */
+const AUTOMATION_LABEL = "[data-automation-label]";
+
+/** A line through points, the button that shows and hides a track's automation lanes, and the menus' items. */
+export const AUTOMATION_GLYPH = "M3 17h4l4-10 4 7 3-3h3";
+export const ADD_LANE_GLYPH = "M3 9h4l3-5 3 5M14 15h6M17 12v6";
+const HIDE_LANE_GLYPH = "M4 12h16";
+
+/** The keys of an automation lane's header. */
+export const automationShortcuts = {
+  clear: "Mod+Delete Mod+Backspace",
+  hide: "Delete Backspace",
+} as const;
+
+/**
+ * An automation lane's row, the same in every view: as tall as a track can be
+ * short, its line drawn by `bindAutomation` in the track's colour.
+ */
+export const AUTOMATION_ROW_CLASS =
+  "relative h-16 w-max min-w-full shrink-0 border-foreground/20 border-b transition-opacity duration-150 motion-reduce:transition-none data-moving:opacity-30";
+
+/** An automation lane's header: its track's colour bar, its parameter and its value at the position, under the track's name. */
+export const AUTOMATION_HEADER_CLASS =
+  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex items-center gap-2 border-foreground/20 ps-8.5 pe-2 select-none";
+
+/** An automation lane's parameter, the button that opens its menu: its focus ring goes around the header. */
+export const AUTOMATION_NAME_CLASS =
+  "min-w-0 flex-1 cursor-default truncate text-start text-muted-foreground text-xs outline-none after:pointer-events-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset hover:text-foreground aria-expanded:text-foreground";
+
+/** The parameter's value at the position, which `bindAutomation` writes. */
+export const AUTOMATION_VALUE_CLASS =
+  "shrink-0 text-muted-foreground text-xs tabular-nums";
+
+/** Where the line is drawn, inside its lane: a little in from its top and its bottom, so a point at either end shows whole. */
+export const AUTOMATION_LANE_CLASS =
+  "pointer-events-none absolute inset-x-0 inset-y-2";
+
+/** The button of a track's header that shows and hides its automation lanes, a ghost toggle as its fold is, marked while they are shown. */
+export const AUTOMATION_TOGGLE_CLASS =
+  "size-6 min-w-6 px-0 aria-expanded:bg-muted";
+
+/** What a lane's line and points are drawn in: its track's colour, else the ink. */
+const LINE_CLASS =
+  "absolute inset-0 size-full overflow-visible fill-none stroke-(--automation-color) [stroke-width:1.5]";
+const FILL_CLASS = "fill-(--automation-color) stroke-none opacity-10";
+const POINT_CLASS =
+  "absolute size-2 -translate-1/2 border border-(--automation-color) bg-background";
+
+/** Whether a track's automation lanes are shown under it now. */
+export const showsAutomation = (
+  track: Pick<Track, "automation" | "automationShown" | "folded">
+) =>
+  track.automationShown === true &&
+  !track.folded &&
+  (track.automation?.length ?? 0) > 0;
+
+/** The button in a track's header that shows and hides its automation lanes: `data-automation-action`. */
+export const automationToggle = (
+  track: Pick<Track, "automation" | "automationShown" | "folded" | "name">
+) => ({
+  expanded: showsAutomation(track),
+  label: `Automation of ${track.name}`,
+});
+
+/**
+ * The automation lanes to draw after a lane of the rows, `lanes` the ids of
+ * the lanes drawn in their order: a track's, once its own and its take lanes'
+ * rows are drawn, while it shows them.
+ */
+export function automationAfter(
+  lanes: readonly string[],
+  index: number,
+  tracks: Tracks,
+  automation: Automation
+): readonly AutomationLane[] {
+  const id = lanes[index];
+  const owner = id === undefined ? undefined : tracks.laneOf(id)?.track;
+  const next = lanes[index + 1];
+  if (
+    !(owner && showsAutomation(owner)) ||
+    (next !== undefined && tracks.laneOf(next)?.track.id === owner.id)
+  ) {
+    return [];
+  }
+  return automation.lanes(owner.id);
+}
+
+/** Polyline coordinates by steps, in a 100 by 100 view box: a switch's line, from each point's value to the next's. */
+function steppedPoints(value: readonly { x: number; y: number }[]) {
+  const [first] = value;
+  if (!first) {
+    return "";
+  }
+  const coordinate = (x: number, y: number) =>
+    `${Math.round(x * 1e6) / 1e4},${Math.round((1 - y) * 1000) / 10}`;
+  const coordinates = [coordinate(0, first.y)];
+  let height = first.y;
+  for (const point of value) {
+    coordinates.push(coordinate(point.x, height), coordinate(point.x, point.y));
+    height = point.y;
+  }
+  coordinates.push(coordinate(1, height));
+  return coordinates.join(" ");
+}
+
+/** What a lane draws, made once and kept: its fill, its line and its points' layer. */
+interface Drawn {
+  fill: SVGPolygonElement;
+  line: SVGPolylineElement;
+  points: HTMLElement;
+}
+
+/**
+ * The automation lanes of an arrangement, whatever draws it: a row each under
+ * its track (`data-automation-of`), its header's button naming its parameter
+ * (`data-automation-label`) and its value at the position
+ * (`data-automation-value`), and an element left empty (`data-automation-lane`,
+ * the lane's id) where its line is drawn: joined through the parameter's
+ * travel, bent, by steps for a switch, its points the waveform's flat squares,
+ * in the track's colour. The button of a track's header with
+ * `data-automation-action` shows and hides them. The parameter's button, or a
+ * right-click on the header, opens the lane's menu: the track's parameters to
+ * choose from, those with points marked, a lane added, hidden or cleared, the
+ * lanes hidden. On the button, Delete hides the lane, Mod with Delete clears
+ * it, Up and Down go to the name beside, Left hides the lanes and goes back to
+ * the track. Returns how to stop.
+ */
+export function bindAutomation(
+  root: HTMLElement,
+  models: {
+    automation: Automation;
+    selection: Selection;
+    tracks: Tracks;
+    transport: Transport;
+  }
+) {
+  const { automation, selection, tracks, transport } = models;
+  const drawn = new WeakMap<HTMLElement, Drawn>();
+
+  const laneIdOf = (target: Element | null | undefined) =>
+    target
+      ?.closest(AUTOMATION_ROW)
+      ?.querySelector(DRAWN)
+      ?.getAttribute("data-automation-lane") ?? undefined;
+  const labelOf = (id: string | undefined) =>
+    id === undefined
+      ? null
+      : (root
+          .querySelector(`${DRAWN}[data-automation-lane="${CSS.escape(id)}"]`)
+          ?.closest(AUTOMATION_ROW)
+          ?.querySelector<HTMLElement>(AUTOMATION_LABEL) ?? null);
+  /** The name of a track, by its id, to give it the keys. */
+  const trackLabelOf = (id: string) =>
+    root
+      .querySelector(`[data-track="${CSS.escape(id)}"]`)
+      ?.parentElement?.querySelector<HTMLElement>("[data-track-label]") ?? null;
+  /** The keys go to a lane's parameter, or to its track's name when the lane is gone. */
+  const keepFocus = (lane: string | undefined, track?: string) =>
+    requestAnimationFrame(() => {
+      const label =
+        labelOf(lane) ?? (track === undefined ? null : trackLabelOf(track));
+      if (label) {
+        label.focus({ preventScroll: true });
+        revealTrack(label);
+      }
+    });
+
+  const drawnIn = (element: HTMLElement): Drawn => {
+    const made = drawn.get(element);
+    if (made?.line.isConnected) {
+      return made;
+    }
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", LINE_CLASS);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    const fill = document.createElementNS(SVG, "polygon");
+    fill.setAttribute("class", FILL_CLASS);
+    const line = document.createElementNS(SVG, "polyline");
+    line.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(fill, line);
+    const points = make("div", "absolute inset-0");
+    points.setAttribute("aria-hidden", "true");
+    element.replaceChildren(svg, points);
+    const next = { fill, line, points };
+    drawn.set(element, next);
+    return next;
+  };
+
+  /** A point's square at its place and its height. */
+  const square = (layer: HTMLElement, index: number) => {
+    const existing = layer.children[index] as HTMLElement | undefined;
+    if (existing) {
+      return existing;
+    }
+    const made = make("span", POINT_CLASS);
+    layer.append(made);
+    return made;
+  };
+
+  const paintLane = (element: HTMLElement) => {
+    const lane = automation.laneOf(
+      element.getAttribute("data-automation-lane") ?? ""
+    );
+    if (!lane) {
+      return;
+    }
+    const { color } = lane.track;
+    element.style.setProperty(
+      "--automation-color",
+      color ? CLIP_HUES[color] : "var(--foreground)"
+    );
+    const { fill, line, points } = drawnIn(element);
+    const length = Math.max(automation.length(), 1e-9);
+    const list: readonly Item[] = automation.points(lane.id);
+    const value = list.map((point) => ({
+      ...(point.curve ? { curve: point.curve } : {}),
+      x: point.start / length,
+      y: positionOfNumber(lane.parameter, point.value ?? 0),
+    }));
+    const flat = [
+      {
+        x: 0,
+        y: positionOfNumber(lane.parameter, automation.valueAt(lane.id, 0)),
+      },
+    ];
+    const coordinates = stepped(lane.parameter)
+      ? steppedPoints(value.length > 0 ? value : flat)
+      : polylinePoints(value.length > 0 ? value : flat);
+    line.setAttribute("points", coordinates);
+    fill.setAttribute("points", `0,100 ${coordinates} 100,100`);
+    for (const [index, point] of list.entries()) {
+      const each = square(points, index);
+      each.setAttribute("data-automation-point", point.id);
+      each.style.left = `calc(var(${UNIT_PROPERTY}) * ${point.start})`;
+      each.style.top = `${(1 - (value[index]?.y ?? 0)) * 100}%`;
+    }
+    while (points.children.length > list.length) {
+      points.lastElementChild?.remove();
+    }
+  };
+
+  /** Writes each lane's value at the position into its header, a text node's data alone. */
+  const readOut = () => {
+    const at = transport.beat();
+    for (const element of root.querySelectorAll<HTMLElement>(DRAWN)) {
+      const lane = automation.laneOf(
+        element.getAttribute("data-automation-lane") ?? ""
+      );
+      const out = element
+        .closest(AUTOMATION_ROW)
+        ?.querySelector("[data-automation-value]");
+      if (!(lane && out)) {
+        continue;
+      }
+      const text = textOfNumber(
+        lane.parameter,
+        automation.valueAt(lane.id, at)
+      );
+      const node = out.firstChild;
+      if (node instanceof Text) {
+        if (node.data !== text) {
+          node.data = text;
+        }
+      } else {
+        out.replaceChildren(text);
+      }
+    }
+  };
+
+  const keys = ariaKeyshortcuts(Object.values(automationShortcuts).join(" "));
+  const paint = () => {
+    for (const element of root.querySelectorAll<HTMLElement>(DRAWN)) {
+      paintLane(element);
+    }
+    for (const label of root.querySelectorAll(AUTOMATION_LABEL)) {
+      label.setAttribute("aria-keyshortcuts", keys);
+    }
+    readOut();
+  };
+  /** Once a view has drawn what changed: a view may make a row anew, and what was drawn in it with it. */
+  let painting = 0;
+  const paintSoon = () => {
+    cancelAnimationFrame(painting);
+    painting = requestAnimationFrame(paint);
+  };
+
+  /** While the transport plays, the values at the position follow it, a frame at a time. */
+  let following = 0;
+  const follow = () => {
+    readOut();
+    following = transport.state().playing ? requestAnimationFrame(follow) : 0;
+  };
+  const heard = () => {
+    if (transport.state().playing && following === 0) {
+      following = requestAnimationFrame(follow);
+    } else {
+      readOut();
+    }
+  };
+
+  const run = (
+    command: "add" | "clear" | "hide" | "hideAll",
+    lane: AutomationLane,
+    source: Source
+  ) => {
+    const origin = { source };
+    switch (command) {
+      case "add": {
+        const done = automation.add(undefined, lane.track.id, origin);
+        const made = (done.lanes as string[] | undefined)?.[0];
+        keepFocus(made ? automation.laneOf(made)?.id : lane.id);
+        return;
+      }
+      case "clear":
+        automation.clear(lane.id, origin);
+        keepFocus(lane.id);
+        return;
+      case "hide": {
+        const list = automation.lanes(lane.track.id);
+        const at = list.findIndex((each) => each.id === lane.id);
+        automation.hideLane(lane.id, origin);
+        const beside = list[at + 1] ?? list[at - 1];
+        keepFocus(
+          beside && beside.id !== lane.id ? beside.id : undefined,
+          lane.track.id
+        );
+        return;
+      }
+      default:
+        automation.show(lane.track.id, false, origin);
+        keepFocus(undefined, lane.track.id);
+    }
+  };
+
+  // The lane's menu: its track's parameters to choose from, then what is done to the lane.
+  let opened: AutomationLane | undefined;
+  /** Once the menu has closed and given the focus back. */
+  const later = (then: () => void) =>
+    requestAnimationFrame(() => requestAnimationFrame(then));
+  const {
+    content,
+    element: menu,
+    openAt,
+  } = pointerMenu("Automation lane", () => {
+    const label = labelOf(opened?.id);
+    label?.setAttribute("aria-expanded", "false");
+    keepFocus(opened?.id, opened?.track.id);
+  });
+  const choices = make("ui-menu-radio-group", "");
+  choices.addEventListener("valuechange", (event) => {
+    event.stopPropagation();
+    const lane = opened;
+    const wanted = String(
+      (event as CustomEvent<{ value: unknown }>).detail.value
+    );
+    if (lane && wanted !== lane.parameter.id) {
+      automation.choose(lane.id, wanted, { source: "mouse" });
+      opened = automation.laneOf({ parameter: wanted, track: lane.track.id });
+    }
+  });
+  const items = {
+    add: itemOf(
+      { glyph: ADD_LANE_GLYPH, label: "Add automation lane" },
+      "",
+      "automation-add",
+      () => later(() => opened && run("add", opened, "mouse"))
+    ),
+    clear: itemOf(
+      { glyph: DELETE_GLYPH, label: "Clear automation" },
+      automationShortcuts.clear.split(" ")[0] ?? "",
+      "automation-clear",
+      () => later(() => opened && run("clear", opened, "mouse"))
+    ),
+    hide: itemOf(
+      { glyph: HIDE_LANE_GLYPH, label: "Hide lane" },
+      automationShortcuts.hide.split(" ")[0] ?? "",
+      "automation-hide",
+      () => later(() => opened && run("hide", opened, "mouse"))
+    ),
+    hideAll: itemOf(
+      { glyph: AUTOMATION_GLYPH, label: "Hide automation" },
+      "A",
+      "automation-hide-all",
+      () => later(() => opened && run("hideAll", opened, "mouse"))
+    ),
+  };
+  content.append(
+    choices,
+    separator(),
+    items.add,
+    items.hide,
+    items.clear,
+    separator(),
+    items.hideAll
+  );
+  document.body.append(menu);
+
+  /** The parameters' items, the lane's own checked, those with points marked. */
+  const fillChoices = (lane: AutomationLane) => {
+    const listed = new Set(lane.track.automation ?? []);
+    choices.replaceChildren(
+      ...tracks.parameters(lane.track).map((parameter) => {
+        const points = automation.points(
+          automationLaneId(lane.track.id, parameter.id)
+        );
+        const choice = make("ui-menu-radio-item", `${ITEM_CLASS} pe-8`, [
+          make("span", "", [parameter.label]),
+          ...(points.length > 0
+            ? [
+                make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
+                  "Automated",
+                ]),
+              ]
+            : []),
+          make(
+            "ui-menu-item-indicator",
+            "absolute inset-e-2 flex size-4 items-center justify-center",
+            [glyphOf(CHECK_GLYPH)]
+          ),
+        ]);
+        choice.setAttribute("value", parameter.id);
+        choice.setAttribute("close-on-select", "");
+        return choice;
+      })
+    );
+    Object.assign(choices, { value: lane.parameter.id });
+    Object.assign(items.add, {
+      disabled: tracks
+        .parameters(lane.track)
+        .every((parameter) => listed.has(parameter.id)),
+    });
+    Object.assign(items.clear, {
+      disabled: automation.points(lane.id).length === 0,
+    });
+  };
+
+  const openMenu = (lane: AutomationLane, at: MouseEvent) => {
+    opened = lane;
+    fillChoices(lane);
+    labelOf(lane.id)?.setAttribute("aria-expanded", "true");
+    openAt(at);
+  };
+  /** The menu under the parameter's button, as a press on it opens it. */
+  const openUnder = (label: HTMLElement, lane: AutomationLane) => {
+    const box = label.getBoundingClientRect();
+    openMenu(
+      lane,
+      new MouseEvent("contextmenu", { clientX: box.left, clientY: box.bottom })
+    );
+  };
+
+  const press = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    const toggle = target?.closest("[data-automation-action]");
+    if (toggle) {
+      const track = toggle
+        .closest(HEADER)
+        ?.parentElement?.querySelector("[data-track]")
+        ?.getAttribute("data-track");
+      automation.show(track ?? undefined, undefined, {
+        source: event.detail === 0 ? "keyboard" : "mouse",
+      });
+      return;
+    }
+    const label = target?.closest<HTMLElement>(AUTOMATION_LABEL);
+    const lane = automation.laneOf(laneIdOf(label));
+    if (label && lane) {
+      openUnder(label, lane);
+    }
+  };
+
+  const open = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    const lane = automation.laneOf(laneIdOf(target));
+    if (!(lane && target?.closest(HEADER)) || target.closest(TYPED)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    openMenu(lane, event);
+  };
+
+  /** The arrows on a lane's parameter: to the name beside, a track's, a take lane's or another lane's, and Left back to its track, the lanes hidden. */
+  const arrowKey = (event: KeyboardEvent, lane: AutomationLane) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return false;
+    }
+    if (event.key === "ArrowLeft") {
+      run("hideAll", lane, "keyboard");
+      return true;
+    }
+    const by = ({ ArrowDown: 1, ArrowUp: -1 } as const)[
+      event.key as "ArrowDown" | "ArrowUp"
+    ];
+    if (by === undefined) {
+      return false;
+    }
+    const to = nameBeside(root, event.target as Element, by);
+    if (to?.lane !== undefined) {
+      selection.selectTrack(to.lane, event.shiftKey, {
+        reason: "keyboard",
+        source: "keyboard",
+      });
+    }
+    to?.name.focus();
+    return true;
+  };
+
+  const key = (event: KeyboardEvent) => {
+    const target = event.target as Element | null;
+    if (!target?.closest(AUTOMATION_LABEL) || target.closest(TYPED)) {
+      return;
+    }
+    const lane = automation.laneOf(laneIdOf(target));
+    if (!lane) {
+      return;
+    }
+    let taken = arrowKey(event, lane);
+    if (!taken && matchesShortcut(event, automationShortcuts.clear)) {
+      run("clear", lane, "keyboard");
+      taken = true;
+    } else if (!taken && matchesShortcut(event, automationShortcuts.hide)) {
+      run("hide", lane, "keyboard");
+      taken = true;
+    }
+    if (taken) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
+  sayKeys(root, automationShortcuts);
+  root.addEventListener("click", press);
+  root.addEventListener("keydown", key, true);
+  root.addEventListener("contextmenu", open, true);
+  paint();
+  const stops = [
+    automation.subscribe(paintSoon),
+    transport.subscribe(heard),
+    watchRows(root, paint),
+  ];
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+    cancelAnimationFrame(painting);
+    cancelAnimationFrame(following);
+    root.removeEventListener("click", press);
+    root.removeEventListener("keydown", key, true);
+    root.removeEventListener("contextmenu", open, true);
+    menu.remove();
+    for (const lane of root.querySelectorAll(DRAWN)) {
+      lane.replaceChildren();
+    }
+  };
+}

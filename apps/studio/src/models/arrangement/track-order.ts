@@ -79,15 +79,23 @@ export function bindTrackOrder(
       return id &&
         row &&
         header instanceof HTMLElement &&
-        !row.hasAttribute("data-take-of")
+        !row.hasAttribute("data-take-of") &&
+        !row.hasAttribute("data-automation-of")
         ? [{ header, id, row }]
         : [];
     });
   /** The take lanes' rows, each with its track's id. */
   const takeRowsNow = () =>
-    [...root.querySelectorAll<HTMLElement>("[data-take-of]")].map((row) => ({
+    [
+      ...root.querySelectorAll<HTMLElement>(
+        "[data-take-of], [data-automation-of]"
+      ),
+    ].map((row) => ({
       row,
-      track: row.getAttribute("data-take-of") ?? "",
+      track:
+        row.getAttribute("data-take-of") ??
+        row.getAttribute("data-automation-of") ??
+        "",
     }));
 
   /** The headers the drag goes through, each with how to let it go once its row is gone. */

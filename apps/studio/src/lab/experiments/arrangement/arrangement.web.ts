@@ -12,6 +12,18 @@ import {
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import {
+  AUTOMATION_GLYPH,
+  AUTOMATION_HEADER_CLASS,
+  AUTOMATION_LANE_CLASS,
+  AUTOMATION_NAME_CLASS,
+  AUTOMATION_ROW_CLASS,
+  AUTOMATION_TOGGLE_CLASS,
+  AUTOMATION_VALUE_CLASS,
+  automationAfter,
+  automationToggle,
+  bindAutomation,
+} from "@/models/arrangement/automation-lane";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
@@ -44,6 +56,7 @@ import {
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
+import type { Automation, AutomationLane } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
@@ -144,6 +157,7 @@ const cancelOf = (event: Event) => () => event.preventDefault();
 export function mountArrangementElements(
   into: Element,
   models: {
+    automation: Automation;
     axis: TimeAxis;
     loop: LoopModel;
     markers: Markers;
@@ -160,6 +174,7 @@ export function mountArrangementElements(
   }
 ) {
   const {
+    automation,
     axis,
     loop: edges,
     markers,
@@ -276,8 +291,9 @@ export function mountArrangementElements(
     header: HTMLElement;
     label: HTMLElement;
     lane: HTMLElement;
-    /** A track's own, which a take lane has none of: its fold, its edge, its switches and its take lanes' button. */
+    /** A track's own, which a take lane has none of: its fold, its edge, its switches, and its take lanes' and automation lanes' buttons. */
     own?: {
+      automation: HTMLElement;
       fold: HTMLElement;
       resize: HTMLElement;
       switches: HTMLElement[];
@@ -338,10 +354,24 @@ export function mountArrangementElements(
       },
       [glyphOf(TAKES_GLYPH)]
     );
+    const shows = tag(
+      "button",
+      {
+        class: cn(
+          toggleVariants({ size: "sm", variant: "ghost" }),
+          AUTOMATION_TOGGLE_CLASS
+        ),
+        "data-automation-action": "toggle",
+        "data-slot": "toggle",
+        type: "button",
+      },
+      [glyphOf(AUTOMATION_GLYPH)]
+    );
     const header = part("track-header", { class: wear.trackHeader }, [
       fold,
       label,
       toggle,
+      shows,
       ...switches,
     ]);
     const lane = part("lane", { class: wear.lane, "data-track": id });
@@ -364,7 +394,7 @@ export function mountArrangementElements(
       header,
       label,
       lane,
-      own: { fold, resize, switches, takes: toggle },
+      own: { automation: shows, fold, resize, switches, takes: toggle },
       track,
     };
   };
@@ -384,6 +414,42 @@ export function mountArrangementElements(
     const track = part(
       "track",
       { class: TAKE_ROW_CLASS, role: "group", track: id },
+      [header, lane]
+    ) as HTMLElement & Record<string, unknown>;
+    return { clips: "", header, label, lane, track };
+  };
+
+  /** An automation lane's row, as the React one: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
+  const makeAutomationRow = (id: string): Row => {
+    const label = tag("button", {
+      "aria-haspopup": "menu",
+      class: AUTOMATION_NAME_CLASS,
+      "data-automation-label": "",
+      type: "button",
+    });
+    const header = part(
+      "track-header",
+      {
+        class: cn(
+          timelineParts["timeline-track-header"],
+          AUTOMATION_HEADER_CLASS
+        ),
+      },
+      [
+        label,
+        tag("span", {
+          class: AUTOMATION_VALUE_CLASS,
+          "data-automation-value": "",
+        }),
+      ]
+    );
+    const lane = part("lane", { class: wear.lane }, [
+      part("playhead", { class: wear.playhead }),
+      tag("div", { class: AUTOMATION_LANE_CLASS, "data-automation-lane": id }),
+    ]);
+    const track = part(
+      "track",
+      { class: AUTOMATION_ROW_CLASS, role: "group", track: id },
       [header, lane]
     ) as HTMLElement & Record<string, unknown>;
     return { clips: "", header, label, lane, track };
@@ -605,11 +671,20 @@ export function mountArrangementElements(
     );
   };
 
-  /** A lane's row, a track's or a take lane's, made when it comes, put after the head's row at its place: moved only when the order changed, as a row taken out and put back loses the focus. */
-  const rowAt = (id: string, index: number, take: boolean) => {
+  /** A row, a track's, a take lane's or an automation lane's, made when it comes, put after the head's row at its place: moved only when the order changed, as a row taken out and put back loses the focus. */
+  const rowAt = (
+    id: string,
+    index: number,
+    kind: "automation" | "take" | "track"
+  ) => {
     let row = rows.get(id);
     if (!row) {
-      row = take ? makeTakeRow(id) : makeRow(id);
+      const make = {
+        automation: makeAutomationRow,
+        take: makeTakeRow,
+        track: makeRow,
+      }[kind];
+      row = make(id);
       rows.set(id, row);
     }
     const at = viewport.children[index + 1] ?? underRow;
@@ -636,12 +711,31 @@ export function mountArrangementElements(
     }
   };
 
+  /** Writes an automation lane's row: its parameter, and its track's colour. */
+  const showAutomation = (row: Row, lane: AutomationLane) => {
+    row.track.setAttribute(
+      "aria-label",
+      `${lane.track.name}, ${lane.parameter.label}`
+    );
+    row.track.setAttribute("data-automation-of", lane.track.id);
+    paint(row.header, "--track-color", trackLook(lane.track)["--track-color"]);
+    if (row.label.textContent !== lane.parameter.label) {
+      row.label.textContent = lane.parameter.label;
+    }
+  };
+
   /** Writes a track's row from what the tracks hold: its height, its name, its colour, its fold and its switches. */
   const showRow = (row: Row, state: Track) => {
     if (!row.own) {
       return;
     }
-    const { fold, resize, switches, takes: toggle } = row.own;
+    const {
+      automation: shows,
+      fold,
+      resize,
+      switches,
+      takes: toggle,
+    } = row.own;
     const folded = state.folded === true;
     row.track.height = rowHeight(state);
     row.track.setAttribute("class", rowClass(state));
@@ -658,6 +752,9 @@ export function mountArrangementElements(
     toggle.hidden = !shown;
     toggle.setAttribute("aria-expanded", String(shown?.expanded === true));
     toggle.setAttribute("aria-label", shown?.label ?? "");
+    const showing = automationToggle(state);
+    shows.setAttribute("aria-expanded", String(showing.expanded));
+    shows.setAttribute("aria-label", showing.label);
     headerSwitches(state).forEach((each, index) => {
       const button = switches[index];
       button?.setAttribute("aria-label", each.label);
@@ -744,16 +841,26 @@ export function mountArrangementElements(
       const owned = own.laneOf(track.id);
       return owned ? [{ owned, track }] : [];
     });
-    const ids = new Set(shown.map(({ track }) => track.id));
+    // A track's automation lanes after its own row and its take lanes'.
+    const laneIds = shown.map(({ track }) => track.id);
+    const lanes = shown.flatMap((_, index) =>
+      automationAfter(laneIds, index, own, automation).map((lane) => ({
+        after: index,
+        lane,
+      }))
+    );
+    const ids = new Set([...laneIds, ...lanes.map(({ lane }) => lane.id)]);
     for (const [id, row] of rows) {
       if (!ids.has(id)) {
         row.track.remove();
         rows.delete(id);
       }
     }
+    let place = 0;
     shown.forEach(({ owned, track }, index) => {
       const { take, track: state } = owned;
-      const row = rowAt(track.id, index, take !== undefined);
+      const row = rowAt(track.id, place, take ? "take" : "track");
+      place += 1;
       if (take) {
         showTake(row, take, state);
       } else {
@@ -764,6 +871,12 @@ export function mountArrangementElements(
         showClip(row.lane, clip, selection.includes(clip.id), state);
       }
       showGrid(row.lane);
+      for (const { lane } of lanes.filter((each) => each.after === index)) {
+        const drawn = rowAt(lane.id, place, "automation");
+        place += 1;
+        showAutomation(drawn, lane);
+        showGrid(drawn.lane);
+      }
     });
     showGrid(underLane);
   };
@@ -797,8 +910,20 @@ export function mountArrangementElements(
     bindViewKeys(frame, view),
     bindGrid(frame, grid, axis),
     bindClips(frame, { clips, selection: selected, sequence, time }),
-    bindTracks(frame, { selection: selected, sequence, takes, tracks: own }),
+    bindTracks(frame, {
+      automation,
+      selection: selected,
+      sequence,
+      takes,
+      tracks: own,
+    }),
     bindTakes(frame, { selection: selected, sequence, takes, tracks: own }),
+    bindAutomation(frame, {
+      automation,
+      selection: selected,
+      tracks: own,
+      transport,
+    }),
     bands.stop,
     bindMeterLane(
       meterLane,

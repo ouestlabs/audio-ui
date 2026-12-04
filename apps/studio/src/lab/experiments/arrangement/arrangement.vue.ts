@@ -12,6 +12,18 @@ import {
 import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
+import {
+  AUTOMATION_GLYPH,
+  AUTOMATION_HEADER_CLASS,
+  AUTOMATION_LANE_CLASS,
+  AUTOMATION_NAME_CLASS,
+  AUTOMATION_ROW_CLASS,
+  AUTOMATION_TOGGLE_CLASS,
+  AUTOMATION_VALUE_CLASS,
+  automationAfter,
+  automationToggle,
+  bindAutomation,
+} from "@/models/arrangement/automation-lane";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
@@ -43,6 +55,7 @@ import {
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
+import type { Automation, AutomationLane } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
 import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
@@ -113,6 +126,7 @@ type Details = { cancel: () => void; reason: string; source?: string };
 export function mountArrangementVue(
   into: Element,
   models: {
+    automation: Automation;
     axis: TimeAxis;
     loop: LoopModel;
     markers: Markers;
@@ -129,6 +143,7 @@ export function mountArrangementVue(
   }
 ) {
   const {
+    automation,
     axis,
     loop: edges,
     markers,
@@ -199,6 +214,7 @@ export function mountArrangementVue(
             bindGrid(next, grid, axis),
             bindClips(next, { clips, selection: selected, sequence, time }),
             bindTracks(next, {
+              automation,
               selection: selected,
               sequence,
               takes,
@@ -209,6 +225,12 @@ export function mountArrangementVue(
               sequence,
               takes,
               tracks: own,
+            }),
+            bindAutomation(next, {
+              automation,
+              selection: selected,
+              tracks: own,
+              transport,
             }),
             bindSelection(
               next,
@@ -272,6 +294,27 @@ export function mountArrangementVue(
           : [];
       };
 
+      /** The button that shows and hides a track's automation lanes: `bindAutomation` presses it. */
+      const automationButton = (state: Track) => {
+        const toggle = automationToggle(state);
+        return h(
+          "button",
+          {
+            "aria-expanded": String(toggle.expanded),
+            "aria-label": toggle.label,
+            class: cn(
+              toggleVariants({ size: "sm", variant: "ghost" }),
+              AUTOMATION_TOGGLE_CLASS
+            ),
+            "data-automation-action": "toggle",
+            "data-slot": "toggle",
+            key: "automation",
+            type: "button",
+          },
+          [glyph(AUTOMATION_GLYPH)]
+        );
+      };
+
       /** A track's header: its fold, its name, and mute, solo and arm, which `bindTracks` presses. */
       const headerOf = (state: Track) => [
         h(
@@ -296,6 +339,7 @@ export function mountArrangementVue(
           state.name
         ),
         ...takesButton(state),
+        automationButton(state),
         ...headerSwitches(state).map((each) =>
           h(
             "button",
@@ -523,6 +567,62 @@ export function mountArrangementVue(
           }
         );
       };
+
+      /** An automation lane's row: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
+      const automationRowFor = (lane: AutomationLane, lines: number) =>
+        h(
+          Timeline.Track,
+          {
+            "aria-label": `${lane.track.name}, ${lane.parameter.label}`,
+            class: AUTOMATION_ROW_CLASS,
+            "data-automation-of": lane.track.id,
+            key: lane.id,
+            role: "group",
+            track: lane.id,
+          },
+          {
+            default: () => [
+              h(
+                Timeline.TrackHeader,
+                {
+                  class: cn(wear.trackHeaderBase, AUTOMATION_HEADER_CLASS),
+                  style: trackLook(lane.track),
+                },
+                {
+                  default: () => [
+                    h(
+                      "button",
+                      {
+                        "aria-haspopup": "menu",
+                        class: AUTOMATION_NAME_CLASS,
+                        "data-automation-label": "",
+                        type: "button",
+                      },
+                      lane.parameter.label
+                    ),
+                    h("span", {
+                      class: AUTOMATION_VALUE_CLASS,
+                      "data-automation-value": "",
+                    }),
+                  ],
+                }
+              ),
+              h(
+                Timeline.Lane,
+                { class: wear.lane, style: gridLines(lines) },
+                {
+                  default: () => [
+                    h(Timeline.Playhead, { class: wear.playhead }),
+                    h("div", {
+                      class: AUTOMATION_LANE_CLASS,
+                      "data-automation-lane": lane.id,
+                    }),
+                  ],
+                }
+              ),
+            ],
+          }
+        );
 
       /** A track's row: its header, its lane of clips, and its edge, which a folded track has none of. */
       const rowFor = (
@@ -809,9 +909,17 @@ export function mountArrangementVue(
                               }
                             ),
                           ]),
-                          ...tracks.map((track) =>
-                            rowFor(track, state.lines, selection)
-                          ),
+                          ...tracks.flatMap((track, index) => [
+                            rowFor(track, state.lines, selection),
+                            ...automationAfter(
+                              tracks.map((each) => each.id),
+                              index,
+                              own,
+                              automation
+                            ).map((lane) =>
+                              automationRowFor(lane, state.lines)
+                            ),
+                          ]),
                           h(
                             "div",
                             {

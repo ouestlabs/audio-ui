@@ -76,6 +76,8 @@ export interface Automation {
   laneOf: (asked: Which) => AutomationLane | undefined;
   /** The lanes a track shows, in their order, whether its lanes are shown now or not. */
   lanes: (track: string) => readonly AutomationLane[];
+  /** Beats the arrangement lasts, now: what a lane's line goes across. */
+  length: () => number;
   /** Moves a point in time, no further than the points beside it, and to a value: `{ at, value }`, either. */
   move: (point: unknown, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** A lane's points, in order of place. */
@@ -675,6 +677,7 @@ export function createAutomation(options: {
     label: options.label ?? "Automation",
     laneOf,
     lanes,
+    length: () => sequence.length(),
     move,
     points,
     put: putPoint,

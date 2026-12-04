@@ -1619,7 +1619,7 @@ describe.each([
     expect(
       [
         ...document.querySelectorAll<HTMLElement>(
-          '[data-slot="timeline-track"]'
+          '[data-slot="timeline-track"]:not([data-automation-of])'
         ),
       ].map((track) => track.style.height)
     ).toStrictEqual(["96px", "96px", "96px"]);
@@ -2095,7 +2095,7 @@ describe("Arrangement, its automation", () => {
       tracks: {
         automation?: {
           lane: string;
-          points: { at: string; value: string }[];
+          points: { at: string; curve?: number; id: string; value: string }[];
         }[];
         lanes: string[];
         shown: boolean;
@@ -2107,7 +2107,11 @@ describe("Arrangement, its automation", () => {
     bench();
     const { tracks } = automationRead();
     expect(
-      tracks.map(({ lanes, shown, track }) => ({ lanes, shown, track }))
+      tracks.map((one) => ({
+        lanes: one.lanes,
+        shown: one.shown,
+        track: one.track,
+      }))
     ).toStrictEqual([
       { lanes: [], shown: false, track: "Drums" },
       { lanes: [], shown: false, track: "Bass" },
@@ -2138,5 +2142,158 @@ describe("Arrangement, its automation", () => {
       bass()?.automation?.find((each) => each.lane === "Bass, Pan")
     ).toBeUndefined();
     expect(bass()?.lanes).toStrictEqual(["Bass, Pan"]);
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, its automation lanes", (_, settings) => {
+  /** The rows drawn, by name: the tracks' and their automation lanes'. */
+  const rows = () =>
+    [...document.querySelectorAll("[data-track], [data-automation-lane]")].map(
+      (lane) =>
+        (
+          lane.closest("[data-automation-of]") ?? lane.parentElement
+        )?.getAttribute("aria-label")
+    );
+  const drawnIn = (id: string) =>
+    document.querySelector(`[data-automation-lane="${id}"]`) as HTMLElement;
+  const pointsOf = (id: string) =>
+    [
+      ...drawnIn(id).querySelectorAll<HTMLElement>("[data-automation-point]"),
+    ].map((point) => point.getAttribute("data-automation-point"));
+  const label = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>("[data-automation-label]")].find(
+      (each) => each.textContent === name
+    ) as HTMLElement;
+  const hit = async (pressed: string, init: KeyboardEventInit = {}) => {
+    await act(async () => {
+      (document.activeElement as Element).dispatchEvent(
+        trusted(pressed, { cancelable: true, ...init })
+      );
+      await wait(80);
+    });
+  };
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(500));
+  };
+  const toggle = async (track: string) => {
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: `Automation of ${track}` })
+      );
+      await wait(80);
+    });
+  };
+
+  it("draws the keys' cutoff under its track, its line and its points, and its value at the position", async () => {
+    await open();
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys", "Keys, Cutoff"]);
+    expect(pointsOf("keys/cutoff")).toStrictEqual([
+      "cutoff-1",
+      "cutoff-2",
+      "cutoff-3",
+    ]);
+    expect(
+      drawnIn("keys/cutoff").querySelector("polyline")?.getAttribute("points")
+    ).toBeTruthy();
+    expect(
+      drawnIn("keys/cutoff")
+        .closest("[data-automation-of]")
+        ?.querySelector("[data-automation-value]")?.textContent
+    ).toBe("400 Hz");
+    expect(
+      screen
+        .getByRole("button", { name: "Automation of Keys" })
+        .getAttribute("aria-expanded")
+    ).toBe("true");
+  });
+
+  it("shows a track's lanes from the button in its header, a parameter with points first on one with none, and hides them", async () => {
+    await open();
+    await toggle("Drums");
+    expect(rows()).toStrictEqual([
+      "Drums",
+      "Drums, Room",
+      "Bass",
+      "Keys",
+      "Keys, Cutoff",
+    ]);
+    expect(pointsOf("drums/room")).toStrictEqual([
+      "room-1",
+      "room-2",
+      "room-3",
+    ]);
+    await toggle("Keys");
+    expect(rows()).toStrictEqual(["Drums", "Drums, Room", "Bass", "Keys"]);
+  });
+
+  it("chooses the lane's parameter from its menu, those with points marked", async () => {
+    await open();
+    await toggle("Drums");
+    await act(async () => {
+      fireEvent.click(label("Room"));
+      await wait(80);
+    });
+    const choices = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[aria-label="Automation lane"] ui-menu-radio-item'
+      ),
+    ];
+    expect(choices.map((each) => each.textContent)).toStrictEqual([
+      "Volume",
+      "Pan",
+      "RoomAutomated",
+    ]);
+    await act(async () => {
+      fireEvent.click(choices[2] as HTMLElement);
+      await wait(120);
+    });
+    expect(rows()).toContain("Drums, Room");
+    expect(pointsOf("drums/room")).toStrictEqual([
+      "room-1",
+      "room-2",
+      "room-3",
+    ]);
+  });
+
+  it("hides a lane with Delete and clears it with Mod+Delete on its parameter, and Left hides the lanes", async () => {
+    await open();
+    label("Cutoff").focus();
+    await hit("Delete", { ctrlKey: true });
+    expect(pointsOf("keys/cutoff")).toStrictEqual([]);
+    expect(rows()).toContain("Keys, Cutoff");
+    await run([{ action: "add", args: ["Pan", "Keys"], ref: "Automation" }]);
+    await act(() => wait(80));
+    label("Pan").focus();
+    await hit("Delete");
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys", "Keys, Cutoff"]);
+    expect(document.activeElement?.textContent).toBe("Cutoff");
+    await hit("ArrowLeft");
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys"]);
+    expect(document.activeElement?.textContent).toBe("Keys");
+  });
+
+  it("shows and hides a track's lanes with A on its name", async () => {
+    await open();
+    (
+      [...document.querySelectorAll<HTMLElement>("[data-track-label]")].find(
+        (each) => each.textContent === "Bass"
+      ) as HTMLElement
+    ).focus();
+    await hit("a", { code: "KeyA" });
+    expect(rows()).toStrictEqual([
+      "Drums",
+      "Bass",
+      "Bass, Volume",
+      "Keys",
+      "Keys, Cutoff",
+    ]);
+    expect(pointsOf("bass/volume")).toStrictEqual(["volume-1", "volume-2"]);
+    await hit("a", { code: "KeyA" });
+    expect(rows()).toStrictEqual(["Drums", "Bass", "Keys", "Keys, Cutoff"]);
   });
 });

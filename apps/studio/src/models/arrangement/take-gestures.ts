@@ -6,6 +6,7 @@ import {
 } from "@/components/audio-ui/timeline/core/layout";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
+  nameBeside,
   nameField,
   revealTrack,
   sayKeys,
@@ -445,16 +446,18 @@ export function bindTakes(
       keepFocus(track);
       return true;
     }
-    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    const by = ({ ArrowDown: 1, ArrowUp: -1 } as const)[
+      event.key as "ArrowDown" | "ArrowUp"
+    ];
     if (by === undefined) {
       return false;
     }
-    const ids = sequence.lanes().map((each) => each.id);
-    const to = ids[ids.indexOf(lane) + by];
-    if (to !== undefined) {
-      selection.selectTrack(to, event.shiftKey, origin);
-      labelOf(to)?.focus();
+    // Through every row's name: an automation lane's too.
+    const to = nameBeside(root, event.target as Element, by);
+    if (to?.lane !== undefined) {
+      selection.selectTrack(to.lane, event.shiftKey, origin);
     }
+    to?.name.focus();
     return true;
   };
 

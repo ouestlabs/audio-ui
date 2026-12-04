@@ -5,8 +5,14 @@ import {
   matchesShortcut,
   reorderMessage,
 } from "@ui-sdk/core";
+import {
+  ADD_LANE_GLYPH,
+  AUTOMATION_GLYPH,
+  showsAutomation,
+} from "@/models/arrangement/automation-lane";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
+  nameBeside,
   nameField,
   revealTrack,
   sayKeys,
@@ -24,6 +30,7 @@ import {
 } from "@/models/arrangement/menu-parts";
 import { TAKES_GLYPH } from "@/models/arrangement/take-gestures";
 import { bindTrackOrder } from "@/models/arrangement/track-order";
+import type { Automation } from "@/models/automation";
 import type { Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { ClipColor, Sequence } from "@/models/sequence";
@@ -37,14 +44,16 @@ const TRACK = "[data-track-name]";
 const ACTION = "[data-track-action]";
 /** A track's name in its header: the button that takes its keys. */
 const LABEL = "[data-track-label]";
-/** A take lane's row, and the button that shows a track's take lanes: the take lanes' own (`bindTakes`). */
-const TAKE_ROW = "[data-take-of]";
-const TAKES = `${TAKE_ROW}, [data-take-action]`;
+/** A take lane's row or an automation lane's, and the buttons that show a track's: their own (`bindTakes`, `bindAutomation`). */
+const TAKE_ROW = "[data-take-of], [data-automation-of]";
+const TAKES = `${TAKE_ROW}, [data-take-action], [data-automation-action]`;
 
 /** What a header's buttons and keys do to the tracks. */
 type Command =
   | "add"
+  | "addAutomation"
   | "arm"
+  | "automation"
   | "down"
   | "duplicate"
   | "fit"
@@ -59,8 +68,12 @@ type Command =
   | "up";
 
 /** The keys of the tracks, over a header; the lanes answer the ones of `OVER_LANES`, for the tracks selected. */
-export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
+export const trackShortcuts: Record<
+  Exclude<Command, "add" | "addAutomation">,
+  string
+> = {
   arm: "C",
+  automation: "A",
   down: "Mod+ArrowDown",
   duplicate: "Mod+D",
   fit: "H",
@@ -77,6 +90,7 @@ export const trackShortcuts: Record<Exclude<Command, "add">, string> = {
 /** The track keys the lanes take too: the others there are the clips'. */
 const OVER_LANES: readonly Command[] = [
   "arm",
+  "automation",
   "fit",
   "fold",
   "insertTake",
@@ -221,6 +235,12 @@ const ITEMS: readonly ({
     label: "Insert take lane",
     name: "insertTake",
   },
+  { glyph: AUTOMATION_GLYPH, label: "Show automation", name: "automation" },
+  {
+    glyph: ADD_LANE_GLYPH,
+    label: "Add automation lane",
+    name: "addAutomation",
+  },
   null,
   { glyph: "M12 19V5M6 11l6-6 6 6", label: "Move up", name: "up" },
   { glyph: "M12 5v14M6 13l6 6 6-6", label: "Move down", name: "down" },
@@ -243,7 +263,10 @@ function trackMenu(
       content.append(separator());
       continue;
     }
-    const keys = each.name === "add" ? "" : trackShortcuts[each.name];
+    const keys =
+      each.name === "add" || each.name === "addAutomation"
+        ? ""
+        : trackShortcuts[each.name];
     const item = itemOf(each, keys, `track-${each.name}`, () => run(each.name));
     items.set(each.name, item);
     content.append(item);
@@ -264,10 +287,21 @@ function trackMenu(
       now: {
         color: string | null;
         every: (flag: "armed" | "folded" | "muted" | "soloed") => boolean;
-        /** Whether the tracks can go up, down, and be deleted (the first goes no higher, and one track stays), and have take lanes to show, or take them at all. */
-        off: Record<"down" | "insertTake" | "remove" | "takes" | "up", boolean>;
+        /** Whether the tracks can go up, down, and be deleted (the first goes no higher, and one track stays), have take lanes to show, or take them or automation at all. */
+        off: Record<
+          | "addAutomation"
+          | "automation"
+          | "down"
+          | "insertTake"
+          | "remove"
+          | "takes"
+          | "up",
+          boolean
+        >;
         /** Whether their take lanes are all shown. */
         shown: boolean;
+        /** Whether their automation lanes are all shown. */
+        showsAutomation: boolean;
       }
     ) => {
       say("fold", now.every("folded") ? "Unfold" : "Fold");
@@ -275,7 +309,13 @@ function trackMenu(
       say("solo", now.every("soloed") ? "Unsolo" : "Solo");
       say("arm", now.every("armed") ? "Disarm" : "Arm");
       say("takes", now.shown ? "Hide take lanes" : "Show take lanes");
+      say(
+        "automation",
+        now.showsAutomation ? "Hide automation" : "Show automation"
+      );
       for (const name of [
+        "addAutomation",
+        "automation",
         "down",
         "insertTake",
         "remove",
@@ -317,12 +357,14 @@ export function bindTracks(
     sequence: Sequence;
     /** The take lanes, which the keys and the menu show, hide and insert. */
     takes?: Takes;
+    /** The automation lanes, which the keys and the menu show, hide and add. */
+    automation?: Automation;
     tracks: Tracks;
   }
 ) {
-  const { selection, sequence, takes, tracks } = models;
+  const { automation, selection, sequence, takes, tracks } = models;
 
-  /** The track a target is in, its own row's: a take lane's row is the take lanes'. */
+  /** The track a target is in, its own row's: a take lane's row is the take lanes', an automation lane's the automation's. */
   const trackAt = (target: Element | null) => {
     const row = target?.closest(TRACK);
     return row && !row.matches(TAKE_ROW)
@@ -331,10 +373,12 @@ export function bindTracks(
   };
   /** The tracks meant: the selected ones when the header's is one of them, else its own. */
   const meant = (target: Element | null): string[] => {
-    // A take lane's header means its track.
+    // A take lane's header, or an automation lane's, means its track.
+    const row = target?.closest(TAKE_ROW);
     const own =
       trackAt(target) ??
-      target?.closest(TAKE_ROW)?.getAttribute("data-take-of") ??
+      row?.getAttribute("data-take-of") ??
+      row?.getAttribute("data-automation-of") ??
       undefined;
     const chosen = tracks.selected();
     if (own === undefined || chosen.includes(own)) {
@@ -467,6 +511,12 @@ export function bindTracks(
         break;
       case "takes":
         takes?.show(asked, undefined, origin);
+        break;
+      case "automation":
+        automation?.show(asked, undefined, origin);
+        break;
+      case "addAutomation":
+        automation?.add(undefined, asked, origin);
         break;
       case "insertTake":
         takes?.insert(asked, origin);
@@ -630,19 +680,13 @@ export function bindTracks(
       return false;
     }
     const origin = { reason: "keyboard", source: "keyboard" as const };
-    // Through every lane shown: a track's take lanes are under it.
-    const ids = sequence.lanes().map((lane) => lane.id);
+    // Through every row's name: a track's take lanes and automation lanes are under it.
     const beside = (by: -1 | 1) => {
-      const to = ids[ids.indexOf(trackAt(target) ?? "") + by];
-      if (to !== undefined) {
-        selection.selectTrack(to, event.shiftKey, origin);
-        root
-          .querySelector(`${LANE}[data-track="${CSS.escape(to)}"]`)
-          ?.parentElement?.querySelector<HTMLElement>(
-            "[data-track-label], [data-take-label]"
-          )
-          ?.focus();
+      const to = nameBeside(root, target, by);
+      if (to?.lane !== undefined) {
+        selection.selectTrack(to.lane, event.shiftKey, origin);
       }
+      to?.name.focus();
     };
     // Left folds and Right unfolds, whatever they were; right to left, Right folds.
     const rtl = isRTL(target);
@@ -709,7 +753,9 @@ export function bindTracks(
     let taken =
       arrowKey(event, target) || heightKey(event, ids ?? tracks.selected());
     if (!taken) {
-      const command = (Object.keys(trackShortcuts) as Exclude<Command, "add">[])
+      const command = (
+        Object.keys(trackShortcuts) as (keyof typeof trackShortcuts)[]
+      )
         .filter((name) => header || OVER_LANES.includes(name))
         .find((name) => matchesShortcut(event, trackShortcuts[name]));
       if (command) {
@@ -757,6 +803,8 @@ export function bindTracks(
         chosen.length > 0 && chosen.every((track) => track[flag]),
       off: {
         down: chosen.at(-1) === all.at(-1),
+        addAutomation: !automation,
+        automation: !automation,
         insertTake: !takes,
         remove: chosen.length >= all.length,
         takes: !takes || withTakes.length === 0,
@@ -765,6 +813,8 @@ export function bindTracks(
       shown:
         withTakes.length > 0 &&
         withTakes.every((track) => track.takesShown && !track.folded),
+      showsAutomation:
+        chosen.length > 0 && chosen.every((track) => showsAutomation(track)),
     });
   };
 
