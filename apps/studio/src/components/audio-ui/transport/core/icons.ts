@@ -1,5 +1,8 @@
 /** The glyphs of the transport's buttons, as paths on a 24 grid, the same in every framework. */
 export const transportIcons = Object.freeze({
+  /** A line of automation, and the dot that writes it. */
+  "automation-arm":
+    "M3 16 8 10l4 3 5-6 1.5 1.3-6.3 7.2-4-3-3.7 4.5zM19.5 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
   check: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
   controls: "M3 7h18v2H3zM13 5h3v6h-3zM3 15h18v2H3zM7 13h3v6H7z",
   /** The beats counted before the bar: the first accented. */

@@ -288,6 +288,35 @@ export const arrangement: Experiment = {
     },
     {
       description:
+        "The keys' cutoff played by hand at 1 kHz in place of its line, read as held, then its line given back.",
+      label: "Play a lane by hand",
+      settings: working,
+      steps: [
+        { action: "show", args: ["Keys"], ref: "Automation" },
+        { action: "touch", args: ["Keys, Cutoff", "1 kHz"], ref: "Automation" },
+        { action: "release", args: ["Keys, Cutoff"], ref: "Automation" },
+        { action: "reenable", args: ["Keys, Cutoff"], ref: "Automation" },
+      ],
+    },
+    {
+      description:
+        "The automation arm on and the drums recorded from bar 9 with the drums' volume held at -12 dB: its line written where the transport goes until the recording stops, then played by hand until its line is given back.",
+      label: "Write automation",
+      settings: working,
+      steps: [
+        { action: "automationArm", args: [true], ref: "Transport" },
+        { action: "arm", args: ["Drums", true], ref: "Tracks" },
+        { action: "seek", args: ["9.1"], ref: "Transport" },
+        { action: "record", ref: "Recording" },
+        {
+          action: "touch",
+          args: ["Drums, Volume", "-12 dB"],
+          ref: "Automation",
+        },
+      ],
+    },
+    {
+      description:
         "Stops recording: the take so far is written, the transport plays on.",
       label: "Stop recording",
       settings: working,
@@ -321,12 +350,12 @@ export const arrangement: Experiment = {
     "A track's place: its header dragged by anywhere but its buttons, the tracks selected with it, Escape to put them back; Mod+Up and Mod+Down over a header, or its menu, for one place. A clip dropped under the last track makes one, and several clips as many as they need, one step with the clips.",
     "A clip with no colour of its own wears its track's, and the clips of a track that is not heard are dim. Under the last track the grid goes on: a press there is on that track, and a right-click beside it, in the headers' column, inserts an audio or a MIDI track at the end; so does Add track, the corner under the headers. A clip held passes over the tracks of the other kind, and let go under the last track it makes one of its kind.",
     "Take lanes: the keys have three takes of their chords, which the button by its name, Mod+Alt+U or its menu shows, and Shift+Alt+T inserts one. A time selection or clips on a take and Enter put them into the track over what is there, Mod with Up and Down the take before or after; what the track plays from each is drawn in its colour. In the draw mode (B), a drag on a take lane comps it into the track on release, and a press on one of its clips comps that clip whole. The headphones of a take lane, or T on it, audition it: the track plays that take alone in place of its lane, whose clips go dim, until pressed again. On a take lane's name: F2, Delete, Mod+D, Mod with Up and Down, Left back to the track, and a menu on a right-click.",
-    'Automation: a lane per parameter under its track, Volume and Pan on every track, the keys\' Cutoff and the drums\' Room switch their own. The agent shows and hides them, adds a lane, gives it another parameter, and puts, moves, bends and takes off points in bars and in each parameter\'s unit ("2 kHz", "-6 dB", -30 for a pan to the left, "on"); it reads each lane\'s points and its value at the position, and the lane and the point the keys are on (`editing`), which `edit` names.',
+    "Automation: a lane per parameter under its track, Volume and Pan on every track, the keys' Cutoff and the drums' Room switch their own. The agent shows and hides them, adds a lane, gives it another parameter, and puts, moves, bends and takes off points in bars and in each parameter's unit (\"2 kHz\", \"-6 dB\", -30 for a pan to the left, \"on\"); it reads each lane's points and its value at the position, and the lane and the point the keys are on (`editing`), which `edit` names. The value in a lane's header is a control: dragged up and down, or moved with the arrows, it plays its value by hand in place of the line, which goes grey until the button beside it, or the lane's menu, gives it back; while the transport records with the automation arm on (its button beside the metronome, Shift+A), it writes the line where the transport goes while held, and the line is what it was after it. The agent has touch, release and reenable, and reads what is held.",
     "The clip view, under the arrangement: a double-click on a clip's body, or Enter on a clip, opens it on that clip and gives it the keys; its bar opens and closes it, and while open it shows the clip selected. A MIDI clip's notes are edited there in a piano roll, drawn on the clip while a drag goes on, and written to the clip's own copy of its source, one step. An audio clip's sound is edited there as the transport's is, with every tool but the markers and the take: selection, cuts and pastes, silence, fades, gain and the gain line, cues, zoom, the wave, spectrogram and notes views, and the marks of an agent's edit. audio.js's engine makes each edit over the sound as it was first, with every edit so far, written to the clip's own copy of its source with its edges on the same moments of the sound, one step; an edit is heard while it is made and a press scrubs. The transport's playhead is in it (a press there seeks), and the stretch the clip plays, whose edges, dragged or moved with the arrows a sixteenth and Page Up and Down a bar, trim the clip with its sound in place, one step. Escape with no note selected gives the keys back to the clip. The agent opens, closes and trims it in bars of the source (Clip view), edits the notes (Clip notes), and edits the sound through its waveform (Beat's sound, for the beat), as the transport's.",
     "Recording: the record button in the transport bar, or F9 anywhere but in a field, records the input (a sound made in code or the microphone, the input setting) into the armed audio tracks and the notes played (an arpeggio made in code or the MIDI devices, the notes setting) into the armed MIDI tracks, from the position, or from the loop's start with punch in, to the loop's end with punch out. The take is drawn over each armed lane as it comes, its sound or its notes; each pass, its end or a turn of the loop, is a take in a take lane of each track, comped onto its lane, one step of undo. An armed MIDI track plays the notes coming in on its instrument, recording or not. The agent records and stops, and reads what is armed, the take and the notes (Recording).",
     "Heard as the transport plays, the same in every framework: the drums and the bass through the clip player, their fades, reversed clips and joined clips as drawn, the keys' notes on an instrument of the registry (the instrument setting), each track through its volume, pan, mute and solo, the keys' cutoff and the drums' room as automated, all at the main volume (beside the tempo); the metronome switch clicks each beat, the first of a bar higher. The page's audio starts on the first play.",
     "A clip's drag is one gesture: dragged on its title bar, trimmed by its handles, faded by its fade handles, dropped on another track's lane, or copied with Alt held; one commit, one step of undo.",
-    "The transport's keys answer anywhere in the page, the same in every framework: Space plays and pauses, Home goes to the start and End to the arrangement's end, F9 records, L switches the loop and N the metronome; the bar's hints say them. A field keeps its keys, a slider its Home and End, and a button its Space when the keys brought the focus there, not when the pointer pressed it. The agent plays, stops, seeks, loops and switches the metronome (Transport).",
+    "The transport's keys answer anywhere in the page, the same in every framework: Space plays and pauses, Home goes to the start and End to the arrangement's end, F9 records, L switches the loop, N the metronome, Shift+N the count-in and Shift+A the automation arm; the bar's hints say them. A field keeps its keys, a slider its Home and End, and a button its Space when the keys brought the focus there, not when the pointer pressed it. The agent plays, stops, seeks, loops and switches the metronome (Transport).",
     "The markers are places to go: a press on one, or Space, Alt or Ctrl with an arrow for the previous and the next, M to put one where the position is; the agent has goTo, next and previous.",
     "Insert silence (Mod+I), and cut, copy, paste, duplicate and delete time (Mod+Shift+X, C, V, D, Delete), through every track: what follows moves with the time, the markers, the meter's changes and the loop too, and the arrangement grows or shrinks. Mod+X, C and V cut, copy and paste clips. One Clipboard, which the agent reads; the agent has Time.",
     "Undo, Redo and Revert the agent cover the clips, the markers, the meter, the loop and the tracks, their heights too; a time command, or a track deleted with its clips, is one step.",

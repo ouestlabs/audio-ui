@@ -5,6 +5,10 @@ import {
 } from "@/components/audio-ui/envelope/core/geometry";
 import { UNIT_PROPERTY } from "@/components/audio-ui/timeline/core/layout";
 import {
+  automationValueShortcuts,
+  bindAutomationControls,
+} from "@/models/arrangement/automation-control";
+import {
   bindAutomationGestures,
   runStretch,
   stretchShortcuts,
@@ -77,6 +81,8 @@ const AUTOMATION_LABEL = "[data-automation-label]";
 export const AUTOMATION_GLYPH = "M3 17h4l4-10 4 7 3-3h3";
 export const ADD_LANE_GLYPH = "M3 9h4l3-5 3 5M14 15h6M17 12v6";
 const HIDE_LANE_GLYPH = "M4 12h16";
+/** An arrow coming round to where it began: the line given back to a lane played by hand. */
+export const REENABLE_GLYPH = "M5 12a7 7 0 1 0 2.05-4.95M5 4v3.5h3.5";
 
 /** The keys of an automation lane's header. */
 export const automationShortcuts = {
@@ -99,13 +105,17 @@ export const AUTOMATION_HEADER_CLASS =
 export const AUTOMATION_NAME_CLASS =
   "min-w-0 flex-1 cursor-default truncate text-start text-muted-foreground text-xs outline-none after:pointer-events-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset hover:text-foreground aria-expanded:text-foreground";
 
-/** The parameter's value at the position, which `bindAutomation` writes. */
+/** The parameter's value at the position, which `bindAutomation` writes: a control dragged up and down, the value played by hand in the ink while the line is not heard (`data-overridden` on the row). */
 export const AUTOMATION_VALUE_CLASS =
-  "shrink-0 text-muted-foreground text-xs tabular-nums";
+  "relative shrink-0 cursor-ns-resize touch-none rounded-xs px-0.5 text-muted-foreground text-xs tabular-nums outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring in-data-overridden:text-foreground";
 
-/** Where the line is drawn, inside its lane: a little in from its top and its bottom, so a point at either end shows whole; ringed while the keyboard's keys are on it (`data-keys`). */
+/** The button of an automation lane's header that gives its line back, there only while a value played by hand is heard in its place. */
+export const AUTOMATION_REENABLE_CLASS =
+  "relative hidden size-6 min-w-6 px-0 in-data-overridden:inline-flex";
+
+/** Where the line is drawn, inside its lane: a little in from its top and its bottom, so a point at either end shows whole; ringed while the keyboard's keys are on it (`data-keys`); grey while a value played by hand is heard in its place. */
 export const AUTOMATION_LANE_CLASS =
-  "pointer-events-none absolute inset-x-0 inset-y-2 data-keys:ring-3 data-keys:ring-ring/50";
+  "pointer-events-none absolute inset-x-0 inset-y-2 data-keys:ring-3 data-keys:ring-ring/50 in-data-overridden:opacity-40 in-data-overridden:grayscale";
 
 /** The button of a track's header that shows and hides its automation lanes, a ghost toggle as its fold is, marked while they are shown. */
 export const AUTOMATION_TOGGLE_CLASS =
@@ -195,6 +205,20 @@ interface Drawn {
   points: HTMLElement;
 }
 
+/** Writes the attributes that changed, `null` taking one away: what does not change touches nothing, a frame at a time. */
+function written(element: Element, attributes: Record<string, string | null>) {
+  for (const [name, value] of Object.entries(attributes)) {
+    if (element.getAttribute(name) === value) {
+      continue;
+    }
+    if (value === null) {
+      element.removeAttribute(name);
+    } else {
+      element.setAttribute(name, value);
+    }
+  }
+}
+
 /**
  * The automation lanes of an arrangement, whatever draws it: a row each under
  * its track (`data-automation-of`), its header's button naming its parameter
@@ -225,6 +249,9 @@ export function bindAutomation(
     root,
     { automation, selection },
     place
+  );
+  const stopControls = bindAutomationControls(root, automation, () =>
+    transport.beat()
   );
   const drawn = new WeakMap<HTMLElement, Drawn>();
 
@@ -382,23 +409,30 @@ export function bindAutomation(
     trim(curves, bends.length);
   };
 
-  /** Writes each lane's value at the position into its header, a text node's data alone. */
+  /** Writes each lane's value at the position into its header, a text node's data and what changed of its control alone, and marks a row whose value played by hand is heard in place of its line. */
   const readOut = () => {
     const at = transport.beat();
     for (const element of root.querySelectorAll<HTMLElement>(DRAWN)) {
       const lane = automation.laneOf(
         element.getAttribute("data-automation-lane") ?? ""
       );
-      const out = element
-        .closest(AUTOMATION_ROW)
-        ?.querySelector("[data-automation-value]");
-      if (!(lane && out)) {
+      const row = element.closest(AUTOMATION_ROW);
+      const out = row?.querySelector("[data-automation-value]");
+      if (!(lane && row && out)) {
         continue;
       }
-      const text = textOfNumber(
-        lane.parameter,
-        automation.valueAt(lane.id, at)
-      );
+      const number =
+        automation.held(lane.id) ?? automation.valueAt(lane.id, at);
+      const text = textOfNumber(lane.parameter, number);
+      written(row, {
+        "data-overridden": automation.overridden(lane.id) ? "" : null,
+      });
+      written(out, {
+        "aria-valuenow": String(
+          Math.round(positionOfNumber(lane.parameter, number) * 100)
+        ),
+        "aria-valuetext": text,
+      });
       const node = out.firstChild;
       if (node instanceof Text) {
         if (node.data !== text) {
@@ -411,9 +445,32 @@ export function bindAutomation(
   };
 
   const keys = ariaKeyshortcuts(Object.values(automationShortcuts).join(" "));
+  const valueKeys = ariaKeyshortcuts(automationValueShortcuts.value);
+  /** A lane's value as a slider over its travel, named by its lane. */
+  const sayValue = (element: HTMLElement) => {
+    const lane = automation.laneOf(
+      element.getAttribute("data-automation-lane") ?? ""
+    );
+    const out = element
+      .closest(AUTOMATION_ROW)
+      ?.querySelector("[data-automation-value]");
+    if (!(lane && out)) {
+      return;
+    }
+    written(out, {
+      "aria-keyshortcuts": valueKeys,
+      "aria-label": `${automationLabel(lane.track, lane.parameter)} value`,
+      "aria-orientation": "vertical",
+      "aria-valuemax": "100",
+      "aria-valuemin": "0",
+      role: "slider",
+      tabindex: "0",
+    });
+  };
   const paint = () => {
     for (const element of root.querySelectorAll<HTMLElement>(DRAWN)) {
       paintLane(element);
+      sayValue(element);
     }
     for (const label of root.querySelectorAll(AUTOMATION_LABEL)) {
       label.setAttribute("aria-keyshortcuts", keys);
@@ -443,7 +500,7 @@ export function bindAutomation(
   };
 
   const run = (
-    command: "add" | "clear" | "hide" | "hideAll",
+    command: "add" | "clear" | "hide" | "hideAll" | "reenable",
     lane: AutomationLane,
     source: Source
   ) => {
@@ -457,6 +514,10 @@ export function bindAutomation(
       }
       case "clear":
         automation.clear(lane.id, origin);
+        keepFocus(lane.id);
+        return;
+      case "reenable":
+        automation.reenable(lane.id, origin);
         keepFocus(lane.id);
         return;
       case "hide": {
@@ -521,6 +582,12 @@ export function bindAutomation(
       "automation-hide",
       () => later(() => opened && run("hide", opened, "mouse"))
     ),
+    reenable: itemOf(
+      { glyph: REENABLE_GLYPH, label: "Re-enable automation" },
+      "",
+      "automation-reenable",
+      () => later(() => opened && run("reenable", opened, "mouse"))
+    ),
     hideAll: itemOf(
       { glyph: AUTOMATION_GLYPH, label: "Hide automation" },
       "A",
@@ -556,6 +623,7 @@ export function bindAutomation(
     items.add,
     items.hide,
     items.clear,
+    items.reenable,
     separator(),
     items.hideAll
   );
@@ -597,6 +665,9 @@ export function bindAutomation(
     });
     Object.assign(items.clear, {
       disabled: automation.points(lane.id).length === 0,
+    });
+    Object.assign(items.reenable, {
+      disabled: !automation.overridden(lane.id),
     });
     // What is done to a stretch, when the selection is on this lane.
     const can = selection.get().tracks.includes(lane.id)
@@ -744,6 +815,7 @@ export function bindAutomation(
       stop();
     }
     gestures.stop();
+    stopControls();
     cancelAnimationFrame(painting);
     cancelAnimationFrame(following);
     root.removeEventListener("click", press);

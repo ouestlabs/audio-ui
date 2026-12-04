@@ -19,12 +19,14 @@ import {
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
   AUTOMATION_NAME_CLASS,
+  AUTOMATION_REENABLE_CLASS,
   AUTOMATION_ROW_CLASS,
   AUTOMATION_TOGGLE_CLASS,
   AUTOMATION_VALUE_CLASS,
   automationAfter,
   automationToggle,
   bindAutomation,
+  REENABLE_GLYPH,
 } from "@/models/arrangement/automation-lane";
 import {
   bindClipContent,
@@ -743,6 +745,19 @@ export function mountArrangementVue(
                       class: AUTOMATION_VALUE_CLASS,
                       "data-automation-value": "",
                     }),
+                    h(
+                      "button",
+                      {
+                        "aria-label": "Re-enable automation",
+                        class: cn(
+                          toggleVariants({ size: "sm", variant: "ghost" }),
+                          AUTOMATION_REENABLE_CLASS
+                        ),
+                        "data-automation-reenable": "",
+                        type: "button",
+                      },
+                      [glyph(REENABLE_GLYPH)]
+                    ),
                   ],
                 }
               ),
@@ -854,6 +869,7 @@ export function mountArrangementVue(
             {
               ...bar.options,
               ...bar.held(),
+              automatable: true,
               countable: true,
               extra: "Tempo and volume",
               metronomable: true,

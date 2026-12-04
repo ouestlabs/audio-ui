@@ -129,6 +129,8 @@ export interface Automation {
   length: () => number;
   /** Moves a point in time, no further than the points beside it, and to a value: `{ at, value }`, either. */
   move: (point: unknown, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Whether a lane plays a value by hand in place of its line without writing it: its line not heard, until `reenable`. */
+  overridden: (lane: string) => boolean;
   /** Puts the copy's points over the automation lane selected, and the lanes after it, from the selection's start or a place, as long as the copy: the line kept on either side, another parameter's points at the same heights of the travel. Selects what it put. */
   paste: (at?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** A lane's points, in order of place. */
@@ -1534,6 +1536,7 @@ export function createAutomation(options: {
     move,
     paste,
     held: (lane) => handPlayed.get(lane),
+    overridden: (lane) => handPlayed.has(lane) && !holds.has(lane),
     points,
     put: putPoint,
     raise,

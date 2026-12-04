@@ -30,6 +30,7 @@ import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
 const parts = createParts(transport, {
+  "automation-arm": "button",
   "count-in": "button",
   loop: "button",
   metronome: "button",
@@ -52,6 +53,10 @@ const parts = createParts(transport, {
 export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-automation-arm": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
   "transport-count-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
@@ -145,6 +150,7 @@ const SWITCHES = [
   { label: "Punch out", slot: "punch-out" },
   { label: "Metronome", slot: "metronome" },
   { label: "Count-in", slot: "count-in" },
+  { label: "Automation arm", slot: "automation-arm" },
 ] as const;
 
 /** An item of the menu: a switch, which presses its part. */
@@ -173,6 +179,7 @@ function SwitchItem({
 
 /** Which switches the bar shows besides the loop, which it always shows. */
 interface Shown {
+  automatable: boolean;
   countable: boolean;
   metronomable: boolean;
   punchable: boolean;
@@ -180,19 +187,19 @@ interface Shown {
 
 /** Whether the bar shows a switch: the loop always, the others when asked. */
 const shown =
-  ({ countable, metronomable, punchable }: Shown) =>
-  ({ slot }: (typeof SWITCHES)[number]) => {
-    if (slot === "loop") {
-      return true;
-    }
-    if (slot === "metronome") {
-      return metronomable;
-    }
-    return slot === "count-in" ? countable : punchable;
-  };
+  ({ automatable, countable, metronomable, punchable }: Shown) =>
+  ({ slot }: (typeof SWITCHES)[number]) =>
+    ({
+      "automation-arm": automatable,
+      "count-in": countable,
+      loop: true,
+      metronome: metronomable,
+      "punch-in": punchable,
+      "punch-out": punchable,
+    })[slot];
 
 /**
- * What a narrow bar folds into a menu: the loop, the punch, the metronome and the count-in, each item
+ * What a narrow bar folds into a menu: the loop, the punch, the metronome, the count-in and the automation arm, each item
  * pressing its own part, which the bar hides but keeps, so the part stays
  * what changes and what reports the change. Narrower still, what the app put
  * in the bar is an item too, which opens it.
@@ -270,6 +277,8 @@ export type TransportProps = Omit<
   ComponentProps<typeof parts.Root>,
   "children"
 > & {
+  /** Shows the automation arm, after the count-in: `automationArm` and `onAutomationArmChange` hold what it shows. */
+  automatable?: boolean;
   /** What sits at the end of the bar: a tempo field, say. */
   children?: ReactNode;
   /** Shows the count-in switch, after the metronome: `countIn` and `onCountInChange` hold what it shows, `countdown` the count going on. */
@@ -293,6 +302,7 @@ export type TransportProps = Omit<
  * `beatsPerBar`; Space plays and pauses, Home goes back to the start.
  */
 export function Transport({
+  automatable = false,
   children,
   className,
   countable = false,
@@ -309,7 +319,15 @@ export function Transport({
       data-slot="transport"
       {...props}
     >
-      {({ countIn, loop, metronome, playing, punchIn, punchOut }) => (
+      {({
+        automationArm,
+        countIn,
+        loop,
+        metronome,
+        playing,
+        punchIn,
+        punchOut,
+      }) => (
         <>
           <Hint label="Back to the start" shortcut="Home">
             <parts.Rewind
@@ -386,6 +404,19 @@ export function Transport({
               </parts.CountIn>
             </Hint>
           ) : null}
+          {automatable ? (
+            <Hint
+              label="Automation arm"
+              shortcut={shortcuts?.["automation-arm"]}
+            >
+              <parts.AutomationArm
+                className={transportParts["transport-automation-arm"]}
+                data-slot="transport-automation-arm"
+              >
+                <Glyph name="automation-arm" />
+              </parts.AutomationArm>
+            </Hint>
+          ) : null}
           <parts.Position
             className={transportParts["transport-position"]}
             data-slot="transport-position"
@@ -401,13 +432,14 @@ export function Transport({
           <More
             extra={extra}
             on={{
+              "automation-arm": automationArm,
               "count-in": countIn,
               loop,
               metronome,
               "punch-in": punchIn,
               "punch-out": punchOut,
             }}
-            showing={{ countable, metronomable, punchable }}
+            showing={{ automatable, countable, metronomable, punchable }}
           />
           {extra ? (
             <div

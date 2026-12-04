@@ -19,12 +19,14 @@ import {
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
   AUTOMATION_NAME_CLASS,
+  AUTOMATION_REENABLE_CLASS,
   AUTOMATION_ROW_CLASS,
   AUTOMATION_TOGGLE_CLASS,
   AUTOMATION_VALUE_CLASS,
   automationAfter,
   automationToggle,
   bindAutomation,
+  REENABLE_GLYPH,
 } from "@/models/arrangement/automation-lane";
 import {
   bindClipContent,
@@ -504,6 +506,19 @@ export function mountArrangementElements(
           class: AUTOMATION_VALUE_CLASS,
           "data-automation-value": "",
         }),
+        tag(
+          "button",
+          {
+            "aria-label": "Re-enable automation",
+            class: cn(
+              toggleVariants({ size: "sm", variant: "ghost" }),
+              AUTOMATION_REENABLE_CLASS
+            ),
+            "data-automation-reenable": "",
+            type: "button",
+          },
+          [glyphOf(REENABLE_GLYPH)]
+        ),
       ]
     );
     const lane = part("lane", { class: wear.lane }, [
@@ -566,6 +581,7 @@ export function mountArrangementElements(
   // The transport bar: the primitive's element over the models, its loop and punch held by the transport.
   const bar = transportOptionsOf(transport, meter, recording);
   const transportBar = tag("audio-ui-transport", {
+    automatable: "",
     countable: "",
     extra: "Tempo and volume",
     metronomable: "",
@@ -576,6 +592,7 @@ export function mountArrangementElements(
       .join("; "),
   }) as HTMLElement & Record<string, unknown>;
   const {
+    onAutomationArmChange,
     onCountInChange,
     onLoopChange,
     onMetronomeChange,
@@ -641,6 +658,10 @@ export function mountArrangementElements(
   transportBar.addEventListener("countinchange", (event) => {
     const details = asked(event);
     onCountInChange(details.value, details);
+  });
+  transportBar.addEventListener("automationarmchange", (event) => {
+    const details = asked(event);
+    onAutomationArmChange(details.value, details);
   });
   frame.setAttribute("class", cn(FRAME_CLASS, "min-h-0 w-full flex-1"));
   // The arrangement is the models' to the agent; the clip view's sound is its waveform's.

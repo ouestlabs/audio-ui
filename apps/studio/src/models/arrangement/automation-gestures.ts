@@ -93,6 +93,30 @@ const LATE = 0.85;
 
 const held = (share: number) => Math.min(1, Math.max(0, share));
 
+/** A value the arrows give: a share of the travel up or down, a switch's or a choice's next, a step of its own at least. */
+export function nudgedNumber(
+  parameter: AutomationLane["parameter"],
+  now: number,
+  event: KeyboardEvent
+) {
+  const by = { ArrowDown: -1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[
+    event.key as "ArrowDown"
+  ];
+  if (stepped(parameter)) {
+    return now + Math.sign(by);
+  }
+  const share = by * NUDGE * (event.shiftKey ? 0.1 : 1);
+  const next = numberAtPosition(
+    parameter,
+    held(positionOfNumber(parameter, now) + share)
+  );
+  const own =
+    parameter.kind === "number" || parameter.kind === undefined
+      ? parameter.step
+      : undefined;
+  return next === now && own ? now + Math.sign(by) * own : next;
+}
+
 /** A segment's bend as a signed percentage, as the envelope says it: positive holds its start, negative its end. */
 export const curveText = (curve = 0) =>
   `Curve ${curve > 0 ? "+" : ""}${Math.round(curve * 100)}%`;
@@ -692,27 +716,8 @@ export function bindAutomationGestures(
     );
   };
 
-  /** A value the arrows give: a share of the travel up or down, a switch's or a choice's next, a step of its own at least. */
-  const nudged = (lane: AutomationLane, point: Item, event: KeyboardEvent) => {
-    const { parameter } = lane;
-    const by = { ArrowDown: -1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[
-      event.key as "ArrowDown"
-    ];
-    const now = point.value ?? 0;
-    if (stepped(parameter)) {
-      return now + Math.sign(by);
-    }
-    const share = by * NUDGE * (event.shiftKey ? 0.1 : 1);
-    const next = numberAtPosition(
-      parameter,
-      held(heightOf(lane, point) + share)
-    );
-    const own =
-      parameter.kind === "number" || parameter.kind === undefined
-        ? parameter.step
-        : undefined;
-    return next === now && own ? now + Math.sign(by) * own : next;
-  };
+  const nudged = (lane: AutomationLane, point: Item, event: KeyboardEvent) =>
+    nudgedNumber(lane.parameter, point.value ?? 0, event);
 
   const BY_KEY: Record<string, -1 | 1> = { ArrowLeft: -1, ArrowRight: 1 };
 

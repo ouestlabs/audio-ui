@@ -14,11 +14,12 @@ type Details = { cancel: () => void; reason: string; source?: string };
 /**
  * The Transport primitive's options over the models: the transport as its
  * player, positions named and timed by the meter, and the loop and the punch
- * held by the transport, which a press asks to change, its metronome and its
- * count-in, the count going on in the position; the arrangement's length is
+ * held by the transport, which a press asks to change, its metronome, its
+ * count-in and its automation arm, the count going on in the position; the arrangement's length is
  * the meter's. With a `recording`, the record button starts and stops it. The
  * same in React, Vue and the web; `held` reads the loop, the punch, the
- * metronome, the count-in and whether it records, to show on each draw.
+ * metronome, the count-in, the automation arm and whether it records, to show
+ * on each draw.
  */
 export function transportOptionsOf(
   transport: Transport,
@@ -41,6 +42,11 @@ export function transportOptionsOf(
       return clicksBefore(sectionsOf(first, signatures), beats);
     },
     nameOf: meter.nameOf,
+    onAutomationArmChange: (on: boolean, details: Details) => {
+      if (!transport.automationArm(on, origin(details)).ok) {
+        details.cancel();
+      }
+    },
     onCountInChange: (on: boolean, details: Details) => {
       if (!transport.countIn(on, origin(details)).ok) {
         details.cancel();
@@ -80,8 +86,10 @@ export function transportOptionsOf(
   } satisfies TransportPrimitiveOptions;
   return {
     held: () => {
-      const { countIn, loop, metronome, punch } = transport.state();
+      const { automationArm, countIn, loop, metronome, punch } =
+        transport.state();
       return {
+        automationArm,
         countIn: countIn.on,
         loop,
         metronome,

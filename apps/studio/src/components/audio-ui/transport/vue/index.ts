@@ -29,6 +29,7 @@ import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
 const parts = createParts(transport, {
+  "automation-arm": "button",
   "count-in": "button",
   loop: "button",
   metronome: "button",
@@ -47,6 +48,10 @@ const parts = createParts(transport, {
 export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-automation-arm": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
   "transport-count-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
@@ -176,32 +181,37 @@ const SWITCHES = [
   { label: "Punch out", slot: "punch-out" },
   { label: "Metronome", slot: "metronome" },
   { label: "Count-in", slot: "count-in" },
+  { label: "Automation arm", slot: "automation-arm" },
 ] as const;
 
 type Switch = (typeof SWITCHES)[number]["slot"];
 
 /** Which switches the bar shows besides the loop, which it always shows. */
 interface Shown {
+  automatable: boolean;
   countable: boolean;
   metronomable: boolean;
   punchable: boolean;
 }
 
 /** Whether the bar shows a switch: the loop always, the others when asked. */
-const shown = (slot: Switch, { countable, metronomable, punchable }: Shown) => {
-  if (slot === "loop") {
-    return true;
-  }
-  if (slot === "metronome") {
-    return metronomable;
-  }
-  return slot === "count-in" ? countable : punchable;
-};
+const shown = (
+  slot: Switch,
+  { automatable, countable, metronomable, punchable }: Shown
+) =>
+  ({
+    "automation-arm": automatable,
+    "count-in": countable,
+    loop: true,
+    metronome: metronomable,
+    "punch-in": punchable,
+    "punch-out": punchable,
+  })[slot];
 
 /**
  * What a narrow bar folds into a menu, as the React one does: the loop, the
- * punch, the metronome and the count-in, each item pressing its own part,
- * which the bar hides but keeps.
+ * punch, the metronome, the count-in and the automation arm, each item
+ * pressing its own part, which the bar hides but keeps.
  */
 const more = (
   on: Record<Switch, boolean>,
@@ -272,7 +282,7 @@ const more = (
     }
   );
 
-/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button, `metronomable` the metronome switch, `countable` the count-in switch, `shortcuts` the keys the app answers for them, said in their hints. */
+/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button, `metronomable` the metronome switch, `countable` the count-in switch, `automatable` the automation arm, `shortcuts` the keys the app answers for them, said in their hints. */
 export const Transport = defineComponent(
   (_props, { attrs, slots }) => {
     let root: HTMLElement | null = null;
@@ -297,6 +307,7 @@ export const Transport = defineComponent(
     onBeforeUnmount(() => unfold?.());
     return () => {
       const {
+        automatable,
         class: className,
         countable,
         extra,
@@ -311,6 +322,7 @@ export const Transport = defineComponent(
       const metronome = metronomable !== undefined && metronomable !== false;
       const record = recordable !== undefined && recordable !== false;
       const count = countable !== undefined && countable !== false;
+      const automate = automatable !== undefined && automatable !== false;
       const press = (slot: Switch) =>
         root
           ?.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`)
@@ -328,6 +340,7 @@ export const Transport = defineComponent(
             state,
           }: {
             state: {
+              automationArm: boolean;
               countIn: boolean;
               loop: boolean;
               metronome: boolean;
@@ -414,6 +427,17 @@ export const Transport = defineComponent(
                 "Count-in",
                 keys["count-in"]
               ),
+            automate &&
+              hinted(
+                parts.AutomationArm,
+                {
+                  class: transportParts["transport-automation-arm"],
+                  "data-slot": "transport-automation-arm",
+                },
+                "automation-arm",
+                "Automation arm",
+                keys["automation-arm"]
+              ),
             h(parts.Position, {
               class: transportParts["transport-position"],
               "data-slot": "transport-position",
@@ -428,13 +452,19 @@ export const Transport = defineComponent(
             }),
             more(
               {
+                "automation-arm": state.automationArm,
                 "count-in": state.countIn,
                 loop: state.loop,
                 metronome: state.metronome,
                 "punch-in": state.punchIn,
                 "punch-out": state.punchOut,
               },
-              { countable: count, metronomable: metronome, punchable: punch },
+              {
+                automatable: automate,
+                countable: count,
+                metronomable: metronome,
+                punchable: punch,
+              },
               press,
               {
                 folded: folded.value

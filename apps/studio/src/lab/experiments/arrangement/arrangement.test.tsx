@@ -2846,6 +2846,97 @@ describe.each([
     expect(rows()).toStrictEqual(["Drums", "Bass", "Keys", "Keys, Cutoff"]);
   });
 
+  it("plays a lane's value by hand from its control, with the arrows or a drag, its line grey until the button beside it, the menu or the agent gives it back", async () => {
+    await open();
+    const row = () =>
+      drawnIn("keys/cutoff").closest("[data-automation-of]") as HTMLElement;
+    const value = () =>
+      row().querySelector("[data-automation-value]") as HTMLElement;
+    const held = () =>
+      (entry("Automation") as unknown as { held?: { lane: string }[] }).held;
+    const overridden = () => row().hasAttribute("data-overridden");
+    expect(value().getAttribute("role")).toBe("slider");
+    expect(value().getAttribute("aria-label")).toBe("Keys, Cutoff value");
+    expect(value().getAttribute("aria-valuetext")).toBe("400 Hz");
+    expect(value().getAttribute("aria-keyshortcuts")).toContain("ArrowUp");
+    // The arrows: held while pressed, played by hand once let go.
+    value().focus();
+    await hit("ArrowUp");
+    await act(async () => {
+      value().dispatchEvent(
+        new KeyboardEvent("keyup", { bubbles: true, key: "ArrowUp" })
+      );
+      await wait(80);
+    });
+    expect(overridden()).toBe(true);
+    expect(held()).toMatchObject([{ lane: "Keys, Cutoff" }]);
+    expect(value().textContent).not.toBe("400 Hz");
+    expect(value().getAttribute("aria-valuetext")).toBe(value().textContent);
+    // Its points stay.
+    expect(pointsOf("keys/cutoff")).toHaveLength(3);
+    await act(async () => {
+      fireEvent.click(
+        row().querySelector("[data-automation-reenable]") as HTMLElement
+      );
+      await wait(80);
+    });
+    expect(overridden()).toBe(false);
+    expect(held()).toBeUndefined();
+    expect(value().textContent).toBe("400 Hz");
+    expect(document.activeElement).toBe(value());
+    // A drag up: higher.
+    const pointer = async (type: string, y: number) => {
+      await act(async () => {
+        value().dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            buttons: type === "pointerup" ? 0 : 1,
+            cancelable: true,
+            clientX: 10,
+            clientY: y,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          })
+        );
+        await wait(40);
+      });
+    };
+    const before = Number(value().getAttribute("aria-valuenow"));
+    await pointer("pointerdown", 200);
+    await pointer("pointermove", 150);
+    await pointer("pointerup", 150);
+    expect(overridden()).toBe(true);
+    expect(Number(value().getAttribute("aria-valuenow"))).toBeGreaterThan(
+      before
+    );
+    // The lane's menu gives it back too.
+    await act(async () => {
+      fireEvent.click(label("Cutoff"));
+      await wait(80);
+    });
+    const item = document.querySelector<HTMLElement & { disabled?: boolean }>(
+      '[aria-label="Automation lane"] ui-menu-item[value="automation-reenable"]'
+    );
+    expect(item?.textContent).toContain("Re-enable automation");
+    expect(item?.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(item as HTMLElement);
+      await wait(120);
+    });
+    expect(overridden()).toBe(false);
+    // An agent's.
+    await run([
+      { action: "touch", args: ["Keys, Cutoff", "2 kHz"], ref: "Automation" },
+    ]);
+    await act(() => wait(80));
+    expect(overridden()).toBe(true);
+    await run([{ action: "reenable", ref: "Automation" }]);
+    await act(() => wait(80));
+    expect(overridden()).toBe(false);
+  });
+
   it("moves every lane's points with the time, the line kept, in the clips' step", async () => {
     await open();
     const cutoff = () =>
@@ -3639,13 +3730,12 @@ describe.each([
 
   it("offsets the takes as the settings and the agent say, each moving the other", async () => {
     const asked: Settings[] = [];
-    const view = render(
-      <ArrangementBench
-        onChange={() => true}
-        onSettingsChange={(changes: Settings) => asked.push(changes)}
-        settings={{ ...settings, "offset.-10": true }}
-      />
-    );
+    const props = {
+      onChange: () => true,
+      onSettingsChange: (changes: Settings) => asked.push(changes),
+      settings: { ...settings, "offset.-10": true },
+    };
+    const view = render(<ArrangementBench {...props} />);
     await act(() => wait(500));
     expect(entry("Recording")).toMatchObject({ offset: "-10 ms" });
     await run([{ action: "offset", args: [12], ref: "Recording" }]);
@@ -3684,6 +3774,71 @@ describe.each([
     await act(() => wait(50));
     expect(countIn()).toBe("2 bars");
     expect(button().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("switches the automation arm from its button, Shift+A and the agent, which reads it, its key said in its hint", async () => {
+    await open();
+    const button = () =>
+      screen.getByRole("button", { name: "Automation arm" }) as HTMLElement;
+    const arm = () =>
+      (entry("Transport") as unknown as { automationArm: string })
+        .automationArm;
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    expect(button().getAttribute("aria-keyshortcuts")).toBe("Shift+A");
+    act(() => {
+      fireEvent.click(button());
+    });
+    await act(() => wait(50));
+    expect(arm()).toBe("on");
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    await act(async () => {
+      document.body.dispatchEvent(
+        trusted("A", { cancelable: true, shiftKey: true })
+      );
+      await wait(60);
+    });
+    expect(arm()).toBe("off");
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    await run([{ action: "automationArm", args: [true], ref: "Transport" }]);
+    await act(() => wait(50));
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("writes a lane's line while it records with the automation arm on, a control held, and plays it by hand once the recording stops", async () => {
+    await open();
+    await run([
+      { action: "automationArm", args: [true], ref: "Transport" },
+      { action: "arm", args: ["Drums", true], ref: "Tracks" },
+      { action: "seek", args: ["3.1"], ref: "Transport" },
+      { action: "record", ref: "Recording" },
+    ]);
+    await act(() => wait(200));
+    await run([
+      {
+        action: "touch",
+        args: ["Keys, Cutoff", "2 kHz"],
+        ref: "Automation",
+      },
+    ]);
+    const read = () =>
+      entry("Automation") as unknown as {
+        held?: { lane: string; writes?: boolean }[];
+        tracks: {
+          automation?: { lane: string; points: { at: string }[] }[];
+        }[];
+      };
+    expect(read().held).toMatchObject([{ lane: "Keys, Cutoff", writes: true }]);
+    await act(() => wait(300));
+    await run([{ action: "stop", ref: "Recording" }]);
+    await act(() => wait(80));
+    const cutoff = read()
+      .tracks.flatMap((track) => track.automation ?? [])
+      .find((lane) => lane.lane === "Keys, Cutoff");
+    // Written in bar 3, before the line's first point: 400 Hz on either side of it.
+    expect(cutoff?.points.length).toBe(7);
+    expect(cutoff?.points[0]?.at.startsWith("3.1")).toBe(true);
+    expect(read().held).toMatchObject([{ lane: "Keys, Cutoff" }]);
+    expect(read().held?.[0]?.writes).toBeUndefined();
   });
 
   it("counts a recording in: the position counts the beats left and the record button waits, then it plays and records from where it was asked", async () => {

@@ -7,6 +7,7 @@ import type { Transport } from "@/models/transport";
 
 /** The transport's keys over the whole page: one name for what answers them, what says them and the bar's hints. */
 export const transportShortcuts = {
+  automationArm: "Shift+A",
   countIn: "Shift+N",
   end: "End",
   loop: "L",
@@ -18,6 +19,7 @@ export const transportShortcuts = {
 
 /** The keys of the bar's switches, said in their hints. */
 export const transportSwitchKeys: TransportShortcuts = {
+  "automation-arm": transportShortcuts.automationArm,
   "count-in": transportShortcuts.countIn,
   loop: transportShortcuts.loop,
   metronome: transportShortcuts.metronome,
@@ -45,7 +47,8 @@ const inField = (target: EventTarget | null) =>
  * The transport's keys anywhere in the page `root` is in, as a desk of sound
  * answers them: Space plays and pauses, Home goes to the start and End to the
  * arrangement's end, F9 records and stops (with a `recording`), L switches the
- * loop, N the metronome and Shift+N the count-in; Space stops a count-in as it
+ * loop, N the metronome, Shift+N the count-in and Shift+A the automation arm;
+ * Space stops a count-in as it
  * stops a play. A field keeps every key and a control of a value
  * its Home and End; a button keeps Space when the keys brought the focus to it,
  * not when a pointer pressed it, and a menu, a list or a dialog keep it always.
@@ -136,6 +139,10 @@ export function bindTransportKeys(
     {
       keys: transportShortcuts.countIn,
       run: () => transport.countIn(undefined, origin),
+    },
+    {
+      keys: transportShortcuts.automationArm,
+      run: () => transport.automationArm(undefined, origin),
     },
   ];
   const down = (event: KeyboardEvent) => {

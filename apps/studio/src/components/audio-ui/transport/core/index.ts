@@ -29,7 +29,13 @@ export interface TransportPunch {
 /** The keys an app answers for the bar's switches, said in their hints as Play says Space: `{ record: "F9" }`. */
 export type TransportShortcuts = Partial<
   Record<
-    "count-in" | "loop" | "metronome" | "punch-in" | "punch-out" | "record",
+    | "automation-arm"
+    | "count-in"
+    | "loop"
+    | "metronome"
+    | "punch-in"
+    | "punch-out"
+    | "record",
     string
   >
 >;
@@ -42,6 +48,8 @@ export interface TransportCountdown {
 }
 
 export interface TransportPrimitiveOptions {
+  /** Whether a control moved while it records writes its automation, held by the caller: what the automation arm shows. */
+  automationArm?: boolean;
   /** The beats `seconds` reach, through an app's own tempo changes. Defaults to `tempo`. */
   beatsAt?: (seconds: number) => number;
   /** How many beats make a bar. @default 4 */
@@ -50,6 +58,8 @@ export interface TransportPrimitiveOptions {
   countdown?: () => TransportCountdown | undefined;
   /** Whether a recording is counted in, held by the caller: what the count-in button shows. */
   countIn?: boolean;
+  /** Whether a control moved while it records writes its automation at first, when the transport holds it. */
+  defaultAutomationArm?: boolean;
   /** Whether a recording is counted in at first, when the transport holds it. */
   defaultCountIn?: boolean;
   /** The loop to start from, when the transport holds it. */
@@ -68,6 +78,11 @@ export interface TransportPrimitiveOptions {
   metronomeBeats?: (beats: number) => number;
   /** A position in beats as bars, beats and sixteenths, through an app's own signature changes. Defaults to `beatsPerBar`. */
   nameOf?: (beats: number) => string;
+  /** The automation arm switched on or off. `details.cancel()` refuses it. */
+  onAutomationArmChange?: (
+    automationArm: boolean,
+    details: { cancel: () => void; reason: string; source?: string }
+  ) => void;
   /** The count-in switched on or off. `details.cancel()` refuses it. */
   onCountInChange?: (
     countIn: boolean,
@@ -106,6 +121,7 @@ export interface TransportPrimitiveOptions {
 }
 
 export interface TransportState {
+  automationArm: boolean;
   countIn: boolean;
   /** Whether a count-in goes on: the `countdown` gives one. */
   counting: boolean;
@@ -123,6 +139,7 @@ export interface TransportState {
 
 /** What every part reads of the transport. */
 export interface TransportPublicState {
+  automationArm: boolean;
   countIn: boolean;
   counting: boolean;
   loop: boolean;
@@ -166,6 +183,8 @@ export interface TransportApi {
   time: () => number;
   /** Plays, or pauses. */
   toggle: (event?: Event) => void;
+  /** Switches the automation arm on or off. */
+  toggleAutomationArm: (event?: Event) => void;
   /** Switches the count-in on or off. */
   toggleCountIn: (event?: Event) => void;
   /** Switches the loop on or off. */
@@ -181,6 +200,12 @@ export interface TransportApi {
 }
 
 export type TransportSlots = {
+  "automation-arm": SlotDefinition<
+    TransportState,
+    TransportApi,
+    PartProps,
+    object
+  >;
   "count-in": SlotDefinition<TransportState, TransportApi, PartProps, object>;
   loop: SlotDefinition<TransportState, TransportApi, PartProps, object>;
   metronome: SlotDefinition<TransportState, TransportApi, PartProps, object>;
@@ -227,6 +252,7 @@ export interface TransportPrimitive {
 const READ_EVERY = 250;
 
 const publicOf = (state: TransportState): TransportPublicState => ({
+  automationArm: state.automationArm,
   countIn: state.countIn,
   counting: state.counting,
   loop: Boolean(state.loop?.on),
@@ -238,6 +264,7 @@ const publicOf = (state: TransportState): TransportPublicState => ({
 });
 
 const stateAttrs = (state: TransportState) => ({
+  "data-automation-arm": state.automationArm ? "" : undefined,
   "data-count-in": state.countIn ? "" : undefined,
   "data-counting": state.counting ? "" : undefined,
   "data-loop": state.loop?.on ? "" : undefined,
@@ -413,6 +440,12 @@ export const transport: TransportPrimitive = definePrimitive({
           held?.play();
         }
       },
+      toggleAutomationArm: (event?: Event) => {
+        change("automationArm", !context.store.get().automationArm, {
+          event,
+          reason: "press",
+        });
+      },
       toggleCountIn: (event?: Event) => {
         change("countIn", !context.store.get().countIn, {
           event,
@@ -466,6 +499,7 @@ export const transport: TransportPrimitive = definePrimitive({
       "rewind",
       "seek",
       "setLoop",
+      "toggleAutomationArm",
       "toggleCountIn",
       "toggleLoop",
       "toggleMetronome",
@@ -475,6 +509,7 @@ export const transport: TransportPrimitive = definePrimitive({
   },
   // The agent reads these keys of the state; `playing`, `position` and `time` are the player's.
   controlled: [
+    "automationArm",
     "countIn",
     "counting",
     "loop",
@@ -487,10 +522,12 @@ export const transport: TransportPrimitive = definePrimitive({
   ],
   name: "transport",
   options: {
+    automationArm: "boolean",
     beatsAt: "value",
     beatsPerBar: "number",
     countdown: "value",
     countIn: "boolean",
+    defaultAutomationArm: "boolean",
     defaultCountIn: "boolean",
     defaultLoop: "value",
     defaultMetronome: "boolean",
@@ -499,6 +536,7 @@ export const transport: TransportPrimitive = definePrimitive({
     loop: "value",
     metronome: "boolean",
     nameOf: "value",
+    onAutomationArmChange: "callback",
     onCountInChange: "callback",
     onLoopChange: "callback",
     onMetronomeChange: "callback",
@@ -512,6 +550,15 @@ export const transport: TransportPrimitive = definePrimitive({
     tempo: "number",
   },
   slots: (slot) => ({
+    "automation-arm": slot<PartProps, object>({
+      attrs: (state: TransportState) => ({
+        ...stateAttrs(state),
+        "aria-label": "Automation arm",
+        "aria-pressed": state.automationArm ? "true" : "false",
+        type: "button",
+      }),
+      press: ({ api }) => api.toggleAutomationArm(),
+    }),
     "count-in": slot<PartProps, object>({
       attrs: (state: TransportState) => ({
         ...stateAttrs(state),
@@ -686,6 +733,8 @@ export const transport: TransportPrimitive = definePrimitive({
     }),
   }),
   state: (options: TransportPrimitiveOptions): TransportState => ({
+    automationArm:
+      options.automationArm ?? options.defaultAutomationArm ?? false,
     countIn: options.countIn ?? options.defaultCountIn ?? false,
     counting: options.countdown?.() !== undefined,
     loop: options.loop ?? options.defaultLoop ?? null,
@@ -696,8 +745,11 @@ export const transport: TransportPrimitive = definePrimitive({
     recording: options.recording ?? options.defaultRecording ?? false,
     time: 0,
   }),
-  // A loop, a punch, a metronome, a count-in and a recording the caller holds are read again when they change; what plays is the player's.
+  // A loop, a punch, a metronome, a count-in, the automation arm and a recording the caller holds are read again when they change; what plays is the player's.
   sync: (options: TransportPrimitiveOptions) => ({
+    ...(options.automationArm === undefined
+      ? {}
+      : { automationArm: options.automationArm }),
     ...(options.countIn === undefined ? {} : { countIn: options.countIn }),
     ...(options.loop === undefined ? {} : { loop: options.loop }),
     ...(options.metronome === undefined

@@ -11,6 +11,10 @@ import { transportIcons } from "../core/icons";
 export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-automation-arm": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
   "transport-count-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
@@ -158,11 +162,13 @@ const SWITCHES = [
   { label: "Punch out", slot: "punch-out" },
   { label: "Metronome", slot: "metronome" },
   { label: "Count-in", slot: "count-in" },
+  { label: "Automation arm", slot: "automation-arm" },
 ] as const;
 
 /** The attribute that shows each switch besides the loop, which the bar always shows. */
 const SHOWN_BY: Record<(typeof SWITCHES)[number]["slot"], string | undefined> =
   {
+    "automation-arm": "automatable",
     "count-in": "countable",
     loop: undefined,
     metronome: "metronomable",
@@ -172,8 +178,8 @@ const SHOWN_BY: Record<(typeof SWITCHES)[number]["slot"], string | undefined> =
 
 /**
  * What a narrow bar folds into a menu, as the React one does: the loop, the
- * punch, the metronome and the count-in, each item pressing its own part,
- * which the bar hides but keeps. An item reads its part's `aria-pressed` as the menu opens.
+ * punch, the metronome, the count-in and the automation arm, each item
+ * pressing its own part, which the bar hides but keeps. An item reads its part's `aria-pressed` as the menu opens.
  */
 function more(el: HTMLElement, extra: string | null) {
   const menu = document.createElement("ui-menu");
@@ -244,7 +250,7 @@ const shortcutsOf = (el: HTMLElement): TransportShortcuts =>
       .filter(([slot, key]) => slot && key)
   );
 
-/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the metronome switch with `metronomable`, the count-in switch with `countable`, the position, a seek and the time; `shortcuts` says the keys the app answers for the switches in their hints. */
+/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the metronome switch with `metronomable`, the count-in switch with `countable`, the automation arm with `automatable`, the position, a seek and the time; `shortcuts` says the keys the app answers for the switches in their hints. */
 function compose(el: HTMLElement) {
   el.setAttribute(
     "class",
@@ -351,6 +357,19 @@ function compose(el: HTMLElement) {
           ),
         ]
       : []),
+    ...(el.hasAttribute("automatable")
+      ? [
+          hinted(
+            button(
+              "audio-ui-transport-automation-arm",
+              "transport-automation-arm",
+              "automation-arm"
+            ),
+            "Automation arm",
+            keys["automation-arm"]
+          ),
+        ]
+      : []),
     piece("audio-ui-transport-position", "transport-position"),
     seek,
     piece("audio-ui-transport-time", "transport-time"),
@@ -360,6 +379,11 @@ function compose(el: HTMLElement) {
 
 /** The whole web adapter of the transport: a tag for each part. */
 export const parts = createParts(transport, {
+  "automation-arm": {
+    display: "contents",
+    tag: "audio-ui-transport-automation-arm",
+    target: wrappedButton,
+  },
   "count-in": {
     display: "contents",
     tag: "audio-ui-transport-count-in",
@@ -404,6 +428,7 @@ export const parts = createParts(transport, {
   root: {
     display: "block",
     events: {
+      onAutomationArmChange: "automationarmchange",
       onCountInChange: "countinchange",
       onLoopChange: "loopchange",
       onMetronomeChange: "metronomechange",
@@ -411,6 +436,7 @@ export const parts = createParts(transport, {
       onRecordingChange: "recordingchange",
     },
     properties: [
+      "automationArm",
       "beatsAt",
       "countdown",
       "countIn",

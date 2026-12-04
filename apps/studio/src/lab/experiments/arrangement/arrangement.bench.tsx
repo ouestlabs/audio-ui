@@ -115,12 +115,14 @@ import {
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
   AUTOMATION_NAME_CLASS,
+  AUTOMATION_REENABLE_CLASS,
   AUTOMATION_ROW_CLASS,
   AUTOMATION_TOGGLE_CLASS,
   AUTOMATION_VALUE_CLASS,
   automationAfter,
   automationToggle,
   bindAutomation,
+  REENABLE_GLYPH,
 } from "@/models/arrangement/automation-lane";
 import {
   bindClipContent,
@@ -634,6 +636,17 @@ function AutomationRow({ grid, lane }: { grid: number; lane: AutomationLane }) {
           {lane.parameter.label}
         </button>
         <span className={AUTOMATION_VALUE_CLASS} data-automation-value="" />
+        <button
+          aria-label="Re-enable automation"
+          className={cn(
+            toggleVariants({ size: "sm", variant: "ghost" }),
+            AUTOMATION_REENABLE_CLASS
+          )}
+          data-automation-reenable=""
+          type="button"
+        >
+          <Glyph path={REENABLE_GLYPH} />
+        </button>
       </TimelineTrackHeader>
       <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
         <TimelinePlayhead />
@@ -1395,6 +1408,8 @@ export function ArrangementBench({
       host.remove();
     };
   }, [editor]);
+  // A control moved writes while the transport records with the automation arm on: the recording is made later, a ref reads it.
+  const recorded = useRef<Recording | null>(null);
   const automation = useMemo(
     () =>
       createAutomation({
@@ -1405,6 +1420,14 @@ export function ArrangementBench({
         selection: selected,
         sequence: points,
         tracks,
+        writes: () => {
+          const { automationArm, playing } = transport.state();
+          return (
+            automationArm &&
+            playing &&
+            (recorded.current?.get().recording ?? false)
+          );
+        },
       }),
     [clipboard, confirm, meter, points, selected, tracks, transport]
   );
@@ -1483,6 +1506,7 @@ export function ArrangementBench({
       }),
     [history, sequence, sources, takes, tracks, transport]
   );
+  recorded.current = recording;
   // The recording's offset is the settings', and the agent's moves them, to the nearest they offer.
   const offset =
     RECORD_OFFSETS.find((ms) => settings[`offset.${ms}`]) ?? RECORD_OFFSETS[0];
@@ -1751,6 +1775,7 @@ export function ArrangementBench({
               <div className="min-w-0 flex-1" data-agent-hidden>
                 {settings.vue || settings.web ? null : (
                   <TransportBar
+                    automatable
                     countable
                     meter={meter}
                     metronomable

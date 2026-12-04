@@ -302,6 +302,35 @@ describe("the transport's metronome switch", () => {
   });
 });
 
+describe("the transport's automation arm", () => {
+  it("switches the automation arm on and off, says it, and shows what the app holds", () => {
+    const changes: unknown[] = [];
+    const view = mount(
+      transport,
+      {
+        onAutomationArmChange: (on: unknown) => changes.push(on),
+        player: createSilentPlayer(16),
+      },
+      '<root aria-label="Transport"><automation-arm/></root>'
+    );
+    try {
+      const arm = view.root.querySelector<HTMLElement>(
+        '[data-slot="transport-automation-arm"]'
+      );
+      expect(arm?.getAttribute("aria-label")).toBe("Automation arm");
+      expect(arm?.getAttribute("aria-pressed")).toBe("false");
+      arm?.click();
+      expect(view.state.automationArm).toBe(true);
+      expect(arm?.getAttribute("aria-pressed")).toBe("true");
+      expect(view.root.hasAttribute("data-automation-arm")).toBe(true);
+      arm?.click();
+      expect(changes).toStrictEqual([true, false]);
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
 describe("the transport's count-in", () => {
   it("switches the count-in on and off, says it, and shows what the app holds", () => {
     const changes: unknown[] = [];
