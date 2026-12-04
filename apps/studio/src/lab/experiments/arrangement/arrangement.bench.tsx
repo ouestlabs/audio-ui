@@ -150,6 +150,9 @@ import { timeMapOf } from "@/models/arrangement/playback";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
+  AUDITION_CLASS,
+  AUDITION_GLYPH,
+  auditionToggle,
   bindTakes,
   TAKE_HEADER_CLASS,
   TAKE_NAME_CLASS,
@@ -211,6 +214,7 @@ import { createTakes, type Takes } from "@/models/takes";
 import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
 import {
   createTracks,
+  playedLane,
   type Take,
   TRACK_HEIGHT,
   type Track as TrackState,
@@ -542,10 +546,12 @@ function TakeRow({
   take: Take;
 }) {
   const label = takeLabel(owner, take);
+  const alone = auditionToggle(owner, take);
   return (
     <TimelineTrack
       aria-label={label}
       className={TAKE_ROW_CLASS}
+      data-auditioned={alone.pressed ? "" : undefined}
       data-take-of={owner.id}
       role="group"
       track={take.id}
@@ -556,6 +562,20 @@ function TakeRow({
       >
         <button className={TAKE_NAME_CLASS} data-take-label="" type="button">
           {take.name}
+        </button>
+        <button
+          aria-label={alone.label}
+          aria-pressed={alone.pressed}
+          className={cn(
+            toggleVariants({ size: "sm", variant: "outline" }),
+            AUDITION_CLASS
+          )}
+          data-pressed={alone.pressed ? "" : undefined}
+          data-slot="toggle"
+          data-take-action="audition"
+          type="button"
+        >
+          <Glyph path={AUDITION_GLYPH} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane
@@ -1106,7 +1126,11 @@ function Views({
                     on={on}
                     own={owned.track}
                     selection={selection}
-                    silent={!own.heard(track.id)}
+                    // Not heard, or a take of it heard alone.
+                    silent={
+                      !own.heard(track.id) ||
+                      playedLane(owned.track) !== track.id
+                    }
                     track={track}
                   />
                 );

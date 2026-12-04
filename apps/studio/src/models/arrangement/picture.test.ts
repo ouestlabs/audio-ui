@@ -83,6 +83,33 @@ describe("the arrangement's picture", () => {
     });
   });
 
+  it("reads the take a track auditions in place of its lane, by name", () => {
+    const read = arrangementPictureOf({
+      heard: () => true,
+      items: [
+        clip({}),
+        clip({ id: "take", lane: "take-1", length: 16, name: "Drums take" }),
+      ],
+      nameOf: (beats) => String(beats),
+      sources,
+      time: timeMapOf(120),
+      tracks: [
+        {
+          audition: "take-1",
+          id: "drums",
+          kind: "audio",
+          name: "Drums",
+          takes: [{ id: "take-1", name: "Take 1" }],
+        },
+      ],
+      window: [0, 32],
+    });
+    expect(read.rows[0]).toMatchObject({
+      audition: "Take 1",
+      clips: ["Drums take 0 to 16"],
+    });
+  });
+
   it("reads a MIDI track's notes and their velocities", () => {
     const read = picture([clip({ id: "chords", lane: "keys", start: 4 })]);
     expect(read.rows[1]).toEqual({

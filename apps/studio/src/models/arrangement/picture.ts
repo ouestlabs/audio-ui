@@ -9,10 +9,12 @@ import {
 } from "@/models/arrangement/playback";
 import type { Item } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
-import type { Track } from "@/models/tracks";
+import { playedLane, type Track } from "@/models/tracks";
 
 /** A track as an agent reads it in the window: its name and kind, whether it is heard, its clips there and how loud it is across it. */
 export interface ArrangementPictureRow {
+  /** The take lane it plays in place of its own, by name, when one is auditioned: what its clips, notes and peaks are of. */
+  audition?: string;
   /** The clips in the window, by name and span: `Beat 1.1.1 to 9.1.1`, `(off)` after a deactivated one. */
   clips: readonly string[];
   /** Whether it sounds: not muted, and no other track soloed. */
@@ -123,7 +125,7 @@ export function arrangementPictureOf({
   nameOf: (beats: number) => string;
   sources: Pick<Sources, "notesOf" | "source">;
   time: TimeMap;
-  tracks: readonly Pick<Track, "id" | "kind" | "name">[];
+  tracks: readonly Pick<Track, "audition" | "id" | "kind" | "name" | "takes">[];
   window: TimelineWindow;
 }): ArrangementPicture {
   const width = (to - from) / PICTURE_COLUMNS;
@@ -134,10 +136,13 @@ export function arrangementPictureOf({
   const span = (start: number, end: number) =>
     `${nameOf(start)} to ${nameOf(end)}`;
   const rows = tracks.map((track): ArrangementPictureRow => {
+    // What it plays: a take auditioned, else its own lane.
+    const lane = playedLane(track);
+    const alone = track.takes?.find((take) => take.id === lane);
     const clips = items
       .filter(
         (item) =>
-          item.lane === track.id &&
+          item.lane === lane &&
           item.start < to &&
           item.start + item.length > from
       )
@@ -147,13 +152,14 @@ export function arrangementPictureOf({
           `${item.name ?? "Clip"} ${span(item.start, item.start + item.length)}${item.muted ? " (off)" : ""}`
       );
     const base = {
+      ...(alone ? { audition: alone.name } : {}),
       clips,
       heard: heard(track.id),
       kind: track.kind ?? "audio",
       name: track.name,
     };
     if (track.kind === "midi") {
-      const notes = notesOfTrack(items, track.id, sources);
+      const notes = notesOfTrack(items, lane, sources);
       return {
         ...base,
         notes: notes
@@ -176,7 +182,7 @@ export function arrangementPictureOf({
           .join(""),
       };
     }
-    const played = audioClipsOf(items, track.id, sources.source, time);
+    const played = audioClipsOf(items, lane, sources.source, time);
     return {
       ...base,
       peaks: columns

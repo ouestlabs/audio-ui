@@ -44,6 +44,9 @@ import {
 } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
+  AUDITION_CLASS,
+  AUDITION_GLYPH,
+  auditionToggle,
   bindTakes,
   TAKE_HEADER_CLASS,
   TAKE_NAME_CLASS,
@@ -86,6 +89,7 @@ import type { Sources } from "@/models/sources";
 import type { Takes } from "@/models/takes";
 import type { TimeCommands } from "@/models/time-commands";
 import {
+  playedLane,
   type Take,
   TRACK_HEIGHT,
   type Track,
@@ -617,6 +621,7 @@ export function mountArrangementVue(
           {
             "aria-label": label,
             class: TAKE_ROW_CLASS,
+            "data-auditioned": owner.audition === take.id ? "" : undefined,
             "data-take-of": owner.id,
             key: take.id,
             role: "group",
@@ -631,16 +636,36 @@ export function mountArrangementVue(
                   style: trackLook(owner),
                 },
                 {
-                  default: () =>
-                    h(
-                      "button",
-                      {
-                        class: TAKE_NAME_CLASS,
-                        "data-take-label": "",
-                        type: "button",
-                      },
-                      take.name
-                    ),
+                  default: () => {
+                    const alone = auditionToggle(owner, take);
+                    return [
+                      h(
+                        "button",
+                        {
+                          class: TAKE_NAME_CLASS,
+                          "data-take-label": "",
+                          type: "button",
+                        },
+                        take.name
+                      ),
+                      h(
+                        "button",
+                        {
+                          "aria-label": alone.label,
+                          "aria-pressed": String(alone.pressed),
+                          class: cn(
+                            toggleVariants({ size: "sm", variant: "outline" }),
+                            AUDITION_CLASS
+                          ),
+                          "data-pressed": alone.pressed ? "" : undefined,
+                          "data-slot": "toggle",
+                          "data-take-action": "audition",
+                          type: "button",
+                        },
+                        [glyph(AUDITION_GLYPH)]
+                      ),
+                    ];
+                  },
                 }
               ),
               h(
@@ -741,7 +766,11 @@ export function mountArrangementVue(
             "aria-label": row.name,
             class: rowClass(row),
             "data-folded": folded ? "" : undefined,
-            "data-silent": own.heard(track.id) ? undefined : "",
+            // Not heard, or a take of it heard alone.
+            "data-silent":
+              own.heard(track.id) && playedLane(row) === track.id
+                ? undefined
+                : "",
             height: rowHeight(row),
             key: track.id,
             maxHeight: TRACK_HEIGHT.max,

@@ -27,6 +27,8 @@ export interface Take {
 export interface Track {
   /** Armed: what is recorded goes into it. */
   armed?: boolean;
+  /** The take lane it plays in place of its own lane, by id: that take heard alone. */
+  audition?: string;
   /** The parameters its automation lanes show, by id, in their order: each one's points are a lane of the automation's sequence. */
   automation?: readonly string[];
   /** Its automation lanes shown under it: hidden otherwise, and while it is folded. */
@@ -52,6 +54,13 @@ export interface Track {
   /** Its take lanes shown under it: hidden lanes of the sequence otherwise, and while it is folded. */
   takesShown?: boolean;
 }
+
+/** The lane a track plays: the take lane it auditions, else its own. */
+export const playedLane = (track: Pick<Track, "audition" | "id" | "takes">) =>
+  track.audition !== undefined &&
+  track.takes?.some((take) => take.id === track.audition)
+    ? track.audition
+    : track.id;
 
 /** How a take lane is named in the sequence, where every lane's name is its own: `"Keys, Take 2"`. */
 export const takeLabel = (
@@ -711,6 +720,10 @@ export function createTracks(options: {
       name: freeName(track.name.replace(TRAILING_NUMBER, ""), 2, among),
       soloed: false,
       ...(takes ? { takes } : {}),
+      // The copy auditions its copy of the take.
+      ...(track.audition === undefined
+        ? {}
+        : { audition: copyOf.get(track.audition) }),
     };
   };
 

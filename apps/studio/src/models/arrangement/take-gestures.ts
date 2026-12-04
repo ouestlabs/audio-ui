@@ -24,7 +24,7 @@ import type { Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { Sequence } from "@/models/sequence";
 import type { Takes } from "@/models/takes";
-import type { Track, Tracks } from "@/models/tracks";
+import type { Take, Track, Tracks } from "@/models/tracks";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
@@ -42,9 +42,13 @@ const HANDLES =
 /** Lanes stacked: the button that shows and hides a track's take lanes, and the menus' item. */
 export const TAKES_GLYPH = "M4 5h16v5H4zM4 14h16M4 19h16";
 const INSERT_TAKE_GLYPH = "M4 6h16M4 12h9M4 18h9M17 13v6M14 16h6";
+/** Headphones: a take heard alone. */
+export const AUDITION_GLYPH =
+  "M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H4zM17 15h3v5h-3z";
 
 /** What a take lane's header and its menu do. */
 type Command =
+  | "audition"
   | "comp"
   | "down"
   | "duplicate"
@@ -58,6 +62,7 @@ type Command =
 
 /** The keys of a take lane's header. */
 export const takeShortcuts = {
+  audition: "T",
   down: "Mod+ArrowDown",
   duplicate: "Mod+D",
   remove: "Delete Backspace",
@@ -78,7 +83,7 @@ export const compShortcuts = {
  * the track's colour (`data-take-played`).
  */
 export const TAKE_ROW_CLASS =
-  "relative h-12 w-max min-w-full shrink-0 border-foreground/20 border-b transition-opacity duration-150 motion-reduce:transition-none data-moving:opacity-30 [&_[data-slot=timeline-clip]]:opacity-55";
+  "relative h-12 w-max min-w-full shrink-0 border-foreground/20 border-b transition-opacity duration-150 motion-reduce:transition-none data-moving:opacity-30 [&_[data-slot=timeline-clip]]:opacity-55 data-auditioned:[&_[data-slot=timeline-clip]]:opacity-100";
 
 /** A take lane's header: its track's colour bar, its name under the track's. */
 export const TAKE_HEADER_CLASS =
@@ -94,6 +99,24 @@ const PLAYED_CLASS =
 
 /** The button of a track's header that shows and hides its take lanes, a ghost toggle as its fold is, marked while they are shown. */
 export const TAKES_TOGGLE_CLASS = "size-6 min-w-6 px-0 aria-expanded:bg-muted";
+
+/**
+ * The button of a take lane's header that plays it alone in place of its
+ * track's lane (`data-take-action="audition"`), the same in every view: an
+ * outline toggle, tinted as solo once pressed. Its row is `data-auditioned`
+ * then, its clips drawn whole, and its track's row `data-silent`.
+ */
+export const AUDITION_CLASS =
+  "size-6 min-w-6 px-0 data-pressed:border-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_55%,transparent)] data-pressed:bg-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_22%,transparent)]";
+
+/** What a take lane's audition button says: its name and whether it is pressed. */
+export const auditionToggle = (
+  track: Pick<Track, "audition">,
+  take: Pick<Take, "id" | "name">
+) => ({
+  label: `Audition ${take.name}`,
+  pressed: track.audition === take.id,
+});
 
 /** The button in a track's header that shows and hides its take lanes, there while it has some: `data-take-action`. */
 export const takesToggle = (
@@ -116,6 +139,7 @@ const ITEMS: readonly ({
     label: "Copy to track",
     name: "comp",
   },
+  { glyph: AUDITION_GLYPH, label: "Audition", name: "audition" },
   null,
   {
     glyph: "M4 20h4L18.5 9.5l-4-4L4 16zM13.5 6.5l4 4",
@@ -322,6 +346,9 @@ export function bindTakes(
       case "comp":
         takes.comp(undefined, undefined, undefined, origin);
         break;
+      case "audition":
+        takes.audition([...lanes], undefined, origin);
+        break;
       case "duplicate":
         takes.duplicate([...lanes], origin);
         // The copy takes the keys.
@@ -403,6 +430,12 @@ export function bindTakes(
   const press = (event: MouseEvent) => {
     const target = event.target as Element | null;
     const toggle = target?.closest("[data-take-action]");
+    if (toggle?.getAttribute("data-take-action") === "audition") {
+      takes.audition(takeAt(toggle), undefined, {
+        source: event.detail === 0 ? "keyboard" : "mouse",
+      });
+      return;
+    }
     if (toggle) {
       const track = toggle
         .closest(HEADER)
@@ -479,9 +512,13 @@ export function bindTakes(
     return command !== undefined;
   };
 
-  /** A key over the lanes: Enter and Mod with Up and Down, when there is something of a take to put in. */
-  const laneKey = (event: KeyboardEvent) => {
+  /** A key over the lanes: T on a take lane auditions it, Enter and Mod with Up and Down, when there is something of a take to put in. */
+  const laneKey = (event: KeyboardEvent, target: Element) => {
     const origin = { reason: "keyboard", source: "keyboard" as const };
+    const take = takeAt(target);
+    if (take !== undefined && matchesShortcut(event, takeShortcuts.audition)) {
+      return takes.audition(take, undefined, origin).ok;
+    }
     if (matchesShortcut(event, compShortcuts.comp)) {
       const done = takes.comp(undefined, undefined, undefined, origin);
       if (done.ok) {
@@ -515,7 +552,7 @@ export function bindTakes(
       !target.closest(HEADER) &&
       !target.closest(HANDLES)
     ) {
-      taken = laneKey(event);
+      taken = laneKey(event, target);
     }
     if (taken) {
       event.preventDefault();
@@ -552,6 +589,12 @@ export function bindTakes(
     };
     for (const [name, item] of items) {
       Object.assign(item, { disabled: off[name] === true });
+    }
+    // It says what it would do now.
+    const said = items.get("audition")?.querySelector("span");
+    if (said) {
+      said.textContent =
+        track?.audition === lane ? "Stop audition" : "Audition";
     }
     openAt(event);
   };

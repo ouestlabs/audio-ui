@@ -45,6 +45,9 @@ import {
 } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
+  AUDITION_CLASS,
+  AUDITION_GLYPH,
+  auditionToggle,
   bindTakes,
   TAKE_HEADER_CLASS,
   TAKE_NAME_CLASS,
@@ -87,6 +90,7 @@ import type { Sources } from "@/models/sources";
 import type { Takes } from "@/models/takes";
 import type { TimeCommands } from "@/models/time-commands";
 import {
+  playedLane,
   type Take,
   TRACK_HEIGHT,
   type Track,
@@ -319,6 +323,8 @@ export function mountArrangementElements(
 
   // The track rows: one made when its track comes, kept while it stays, put in the tracks' order by `showTracks`
   type Row = {
+    /** A take lane's button that plays it alone. */
+    audition?: HTMLElement;
     clips: string;
     header: HTMLElement;
     label: HTMLElement;
@@ -437,10 +443,23 @@ export function mountArrangementElements(
       "data-take-label": "",
       type: "button",
     });
+    const audition = tag(
+      "button",
+      {
+        class: cn(
+          toggleVariants({ size: "sm", variant: "outline" }),
+          AUDITION_CLASS
+        ),
+        "data-slot": "toggle",
+        "data-take-action": "audition",
+        type: "button",
+      },
+      [glyphOf(AUDITION_GLYPH)]
+    );
     const header = part(
       "track-header",
       { class: cn(timelineParts["timeline-track-header"], TAKE_HEADER_CLASS) },
-      [label]
+      [label, audition]
     );
     const lane = part("lane", { class: wear.lane, "data-track": id });
     const track = part(
@@ -448,7 +467,7 @@ export function mountArrangementElements(
       { class: TAKE_ROW_CLASS, role: "group", track: id },
       [header, lane]
     ) as HTMLElement & Record<string, unknown>;
-    return { clips: "", header, label, lane, track };
+    return { audition, clips: "", header, label, lane, track };
   };
 
   /** An automation lane's row, as the React one: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
@@ -784,6 +803,11 @@ export function mountArrangementElements(
     if (row.label.textContent !== take.name) {
       row.label.textContent = take.name;
     }
+    const alone = auditionToggle(owner, take);
+    row.track.toggleAttribute("data-auditioned", alone.pressed);
+    row.audition?.setAttribute("aria-label", alone.label);
+    row.audition?.setAttribute("aria-pressed", String(alone.pressed));
+    row.audition?.toggleAttribute("data-pressed", alone.pressed);
   };
 
   /** Writes an automation lane's row: its parameter, and its track's colour. */
@@ -816,7 +840,11 @@ export function mountArrangementElements(
     row.track.setAttribute("class", rowClass(state));
     row.track.setAttribute("aria-label", state.name);
     row.track.toggleAttribute("data-folded", folded);
-    row.track.toggleAttribute("data-silent", !own.heard(state.id));
+    // Not heard, or a take of it heard alone.
+    row.track.toggleAttribute(
+      "data-silent",
+      !own.heard(state.id) || playedLane(state) !== state.id
+    );
     paint(row.header, "--track-color", trackLook(state)["--track-color"]);
     row.label.setAttribute("aria-description", trackKindLabel(state));
     if (row.label.textContent !== state.name) {

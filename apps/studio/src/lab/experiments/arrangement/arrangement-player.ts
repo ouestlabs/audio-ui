@@ -41,7 +41,7 @@ import type { Parameter } from "@/models/parameter";
 import type { NoteEvent } from "@/models/recording";
 import type { Sequence } from "@/models/sequence";
 import type { AudioSource, Sources } from "@/models/sources";
-import type { Track, Tracks } from "@/models/tracks";
+import { playedLane, type Track, type Tracks } from "@/models/tracks";
 import type { Transport } from "@/models/transport";
 
 /** How far ahead a play starts, so every player has heard of it before its first frame, in seconds. */
@@ -239,7 +239,7 @@ export function createArrangementPlayer(models: {
     const used = new Set<string>();
     for (const track of tracks.get()) {
       if (track.kind === "midi") {
-        notes.set(track.id, notesOfTrack(items, track.id, sources));
+        notes.set(track.id, notesOfTrack(items, playedLane(track), sources));
         continue;
       }
       const strip = strips.get(track.id);
@@ -247,7 +247,13 @@ export function createArrangementPlayer(models: {
         continue;
       }
       const recordings = new Map<string, RecordingSource>();
-      const played = audioClipsOf(items, track.id, sources.source, time)
+      // A take auditioned plays in place of the track's lane.
+      const played = audioClipsOf(
+        items,
+        playedLane(track),
+        sources.source,
+        time
+      )
         .map(({ clip, source }) => {
           const id = recordingOf(source);
           recordings.set(id, {

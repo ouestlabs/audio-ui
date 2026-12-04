@@ -37,6 +37,17 @@ interface Over {
 export interface Takes {
   readonly agent: AgentFace;
   /**
+   * Plays the take lane named, or the one selected, in place of its track's
+   * lane: that take heard alone, one a track, the track's lane silent; `on` not
+   * said, stops when each of them is heard so already. A track's lane plays
+   * again once its take is not auditioned or is deleted.
+   */
+  audition: (
+    take?: Which,
+    on?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /**
    * Copies what is selected on take lanes, clips or a time selection, or the
    * stretch of a take lane named, into its track's lane: clips of their own,
    * over what is there, a lower take lane's over a higher one's.
@@ -318,6 +329,41 @@ export function createTakes(options: {
     return { ok: true, shown: now, tracks: own.map((track) => track.name) };
   };
 
+  const audition: Takes["audition"] = (asked, on, origin = {}) => {
+    const found = whichTakes(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    // One take a track: the first named of each.
+    const chosen = new Map<string, Owned>();
+    for (const each of found.found) {
+      if (!chosen.has(each.track.id)) {
+        chosen.set(each.track.id, each);
+      }
+    }
+    const now =
+      on ??
+      ![...chosen.values()].every(
+        ({ take, track }) => track.audition === take.id
+      );
+    put(
+      tracks.get().map((track) => {
+        const take = chosen.get(track.id)?.take.id;
+        if (take === undefined || (track.audition === take) === now) {
+          return track;
+        }
+        const { audition: _, ...rest } = track;
+        return now ? { ...rest, audition: take } : rest;
+      }),
+      toldAs(origin, now ? "audition" : "stopAudition")
+    );
+    return {
+      auditioned: now,
+      ok: true,
+      takes: [...chosen.values()].map(labelOf),
+    };
+  };
+
   const insert: Takes["insert"] = (asked, origin = {}, select = true) => {
     const found = whichTracks(asked);
     if ("error" in found) {
@@ -417,14 +463,17 @@ export function createTakes(options: {
         }
       }
       tracks.set(
-        tracks.get().map((track) =>
-          track.takes?.some((take) => ids.has(take.id))
-            ? {
-                ...track,
-                takes: track.takes.filter((take) => !ids.has(take.id)),
-              }
-            : track
-        ),
+        tracks.get().map((track) => {
+          if (!track.takes?.some((take) => ids.has(take.id))) {
+            return track;
+          }
+          // A take deleted is heard alone no more.
+          const { audition: alone, ...rest } = track;
+          return {
+            ...(alone === undefined || ids.has(alone) ? rest : track),
+            takes: track.takes.filter((take) => !ids.has(take.id)),
+          };
+        }),
         told
       );
       return { ok: true, removed: gone.map(labelOf) };
@@ -779,12 +828,19 @@ export function createTakes(options: {
         "comp",
         "previous",
         "next",
+        "audition",
       ],
       call: (action, args, origin) => {
         switch (action) {
           case "show":
           case "hide":
             return show(args[0], action === "show", origin);
+          case "audition":
+            return audition(
+              args[0],
+              typeof args[1] === "boolean" ? args[1] : undefined,
+              origin
+            );
           case "insert":
             return insert(args[0], origin);
           case "duplicate":
@@ -811,7 +867,11 @@ export function createTakes(options: {
           .filter((track) => (track.takes?.length ?? 0) > 0)
           .map((track) => {
             const stretches = playedOf(track);
+            const alone = track.takes?.find(
+              (take) => take.id === track.audition
+            );
             return {
+              ...(alone ? { audition: alone.name } : {}),
               shown: track.takesShown === true && !track.folded,
               takes: (track.takes ?? []).map((take) => ({
                 lane: takeLabel(track, take),
@@ -825,6 +885,7 @@ export function createTakes(options: {
           }),
       }),
     },
+    audition,
     comp,
     confirm: options.confirm,
     duplicate,

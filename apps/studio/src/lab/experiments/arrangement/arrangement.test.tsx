@@ -2303,6 +2303,37 @@ describe.each([
     expect(rows()).toStrictEqual(["Drums", "Bass", "Keys"]);
   });
 
+  it("auditions a take from the button in its header and with T, the track's lane silent meanwhile, and says it to an agent", async () => {
+    await open();
+    await showTakes();
+    const button = () =>
+      screen.getByRole("button", { name: "Audition Take 3" });
+    const rowOf = (id: string) => laneOf(id).parentElement as HTMLElement;
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    await act(async () => {
+      fireEvent.click(button());
+      await wait(80);
+    });
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(rowOf("keys-take-3").hasAttribute("data-auditioned")).toBe(true);
+    expect(rowOf("keys").hasAttribute("data-silent")).toBe(true);
+    expect(entry("Takes")).toMatchObject({
+      tracks: [{ audition: "Take 3", track: "Keys" }],
+    });
+    // T on another take's name: that one heard alone instead.
+    takeName("Take 1").focus();
+    await hit("t", { code: "KeyT" });
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    expect(
+      screen
+        .getByRole("button", { name: "Audition Take 1" })
+        .getAttribute("aria-pressed")
+    ).toBe("true");
+    await hit("t", { code: "KeyT" });
+    expect(rowOf("keys").hasAttribute("data-silent")).toBe(false);
+    expect(rowOf("keys-take-1").hasAttribute("data-auditioned")).toBe(false);
+  });
+
   it("copies the time selected on a take into its track with Enter, and puts the take after in place with Ctrl and Down", async () => {
     await open();
     await showTakes();

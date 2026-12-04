@@ -4,7 +4,7 @@ import { createMeter } from "@/models/meter";
 import { createSelection } from "@/models/selection";
 import { createSequence } from "@/models/sequence";
 import { createTakes } from "@/models/takes";
-import { createTracks } from "@/models/tracks";
+import { createTracks, playedLane, type Track } from "@/models/tracks";
 
 const AGENT = { reason: "agent", source: "agent" };
 
@@ -308,6 +308,59 @@ describe("the take lanes", () => {
     takes.show("Keys");
     selection.select("5.1", "6.1", ["Keys, Take 3"]);
     expect(tracks.selected()).toEqual(["keys"]);
+  });
+
+  it("auditions a take: the track plays it in place of its lane, one a track, stopped when asked again, a step each", () => {
+    const { history, takes, tracks } = song();
+    const keys = () => tracks.trackOf("Keys") as Track;
+    expect(takes.audition("Keys, Take 3", undefined, AGENT)).toEqual({
+      auditioned: true,
+      ok: true,
+      takes: ["Keys, Take 3"],
+    });
+    expect(playedLane(keys())).toBe("take-c");
+    // Another of its takes takes its place.
+    takes.audition("Keys, Take 1");
+    expect(keys().audition).toBe("take-a");
+    expect(takes.agent.read()).toMatchObject({
+      tracks: [{ audition: "Take 1", track: "Keys" }],
+    });
+    expect(takes.audition("Keys, Take 1")).toMatchObject({ auditioned: false });
+    expect(playedLane(keys())).toBe("keys");
+    expect("audition" in keys()).toBe(false);
+    history.undo();
+    expect(keys().audition).toBe("take-a");
+    history.undo();
+    expect(keys().audition).toBe("take-c");
+  });
+
+  it("hears a take alone no more once it is deleted, and a copy of the track auditions its copy of it", () => {
+    const { history, takes, tracks } = song();
+    takes.audition("Keys, Take 2");
+    tracks.duplicate("Keys");
+    const copy = tracks.trackOf("Keys 2");
+    expect(copy?.audition).toBe(copy?.takes?.[1]?.id);
+    expect(copy?.audition).not.toBe("take-b");
+    takes.remove("Keys, Take 2");
+    expect(tracks.trackOf("Keys")?.audition).toBeUndefined();
+    expect(playedLane(tracks.trackOf("Keys") as Track)).toBe("keys");
+    history.undo();
+    expect(tracks.trackOf("Keys")?.audition).toBe("take-b");
+  });
+
+  it("auditions the take lane selected, and an agent's, saying why it refuses", () => {
+    const { selection, takes, tracks } = song();
+    takes.show("Keys");
+    selection.select("5.1", "6.1", ["Keys, Take 3"]);
+    expect(takes.audition()).toMatchObject({
+      ok: true,
+      takes: ["Keys, Take 3"],
+    });
+    expect(
+      takes.agent.call("audition", ["Keys, Take 3", false], AGENT)
+    ).toMatchObject({ auditioned: false, ok: true });
+    expect(tracks.trackOf("Keys")?.audition).toBeUndefined();
+    expect(takes.agent.call("audition", ["Strings"], AGENT).ok).toBe(false);
   });
 
   it("reads for an agent, and says why it refuses", () => {
