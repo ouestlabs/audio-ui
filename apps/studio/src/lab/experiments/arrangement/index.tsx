@@ -22,6 +22,16 @@ export const arrangement: Experiment = {
       key: "offscreen",
       label: "no view",
     },
+    {
+      description:
+        "What a recording takes in: a note on each beat made in code, or the microphone, which the browser asks for first.",
+      key: "input",
+      label: "input",
+      options: [
+        { label: "Sound made in code", value: "tone" },
+        { label: "Microphone", value: "mic" },
+      ],
+    },
     ...clipSettings.controls,
   ],
   examples: [
@@ -184,6 +194,24 @@ export const arrangement: Experiment = {
       ],
     },
     {
+      description:
+        "Arms the drums and records two bars from bar 9: a take of the input in a take lane of the drums, comped onto their lane, one step.",
+      label: "Record a take",
+      settings: working,
+      steps: [
+        { action: "arm", args: ["Drums", true], ref: "Tracks" },
+        { action: "seek", args: ["9.1"], ref: "Transport" },
+        { action: "record", ref: "Recording" },
+      ],
+    },
+    {
+      description:
+        "Stops recording: the take so far is written, the transport plays on.",
+      label: "Stop recording",
+      settings: working,
+      steps: [{ action: "stop", ref: "Recording" }],
+    },
+    {
       description: "Refused, with the tracks it has.",
       label: "A track it has not",
       settings: working,
@@ -213,6 +241,7 @@ export const arrangement: Experiment = {
     "Take lanes: the keys have three takes of their chords, which the button by its name, Mod+Alt+U or its menu shows, and Shift+Alt+T inserts one. A time selection or clips on a take and Enter put them into the track over what is there, Mod with Up and Down the take before or after; what the track plays from each is drawn in its colour. On a take lane's name: F2, Delete, Mod+D, Mod with Up and Down, Left back to the track, and a menu on a right-click.",
     'Automation: a lane per parameter under its track, Volume and Pan on every track, the keys\' Cutoff and the drums\' Room switch their own. The agent shows and hides them, adds a lane, gives it another parameter, and puts, moves, bends and takes off points in bars and in each parameter\'s unit ("2 kHz", "-6 dB", -30 for a pan to the left, "on"); it reads each lane\'s points and its value at the position, and the lane and the point the keys are on (`editing`), which `edit` names.',
     "The clip view, under the arrangement: a double-click on a clip's body, or Enter on a clip, opens it on that clip and gives it the keys; its bar opens and closes it, and while open it shows the clip selected. A MIDI clip's notes are edited there in a piano roll, drawn on the clip while a drag goes on, and written to the clip's own copy of its source, one step. An audio clip's sound is edited there as the transport's is, with every tool but the markers and the take: selection, cuts and pastes, silence, fades, gain and the gain line, cues, zoom, the wave, spectrogram and notes views, and the marks of an agent's edit. audio.js's engine makes each edit over the sound as it was first, with every edit so far, written to the clip's own copy of its source with its edges on the same moments of the sound, one step; an edit is heard while it is made and a press scrubs. The transport's playhead is in it (a press there seeks), and the stretch the clip plays, whose edges, dragged or moved with the arrows a sixteenth and Page Up and Down a bar, trim the clip with its sound in place, one step. Escape with no note selected gives the keys back to the clip. The agent opens, closes and trims it in bars of the source (Clip view), edits the notes (Clip notes), and edits the sound through its waveform (Beat's sound, for the beat), as the transport's.",
+    "Recording: the record button in the transport bar, or F9 anywhere but in a field, records the input (a sound made in code or the microphone, the input setting) into the armed audio tracks, from the position, or from the loop's start with punch in, to the loop's end with punch out. The take is drawn over each armed lane as it comes; each pass, its end or a turn of the loop, is a take in a take lane of each track, comped onto its lane, one step of undo. A MIDI track records nothing yet. The agent records and stops, and reads what is armed and the take (Recording).",
     "A clip's drag is one gesture: dragged on its title bar, trimmed by its handles, faded by its fade handles, dropped on another track's lane, or copied with Alt held; one commit, one step of undo.",
     "The markers are places to go: a press on one, or Space, Alt or Ctrl with an arrow for the previous and the next, M to put one where the position is; the agent has goTo, next and previous.",
     "Insert silence (Mod+I), and cut, copy, paste, duplicate and delete time (Mod+Shift+X, C, V, D, Delete), through every track: what follows moves with the time, the markers, the meter's changes and the loop too, and the arrangement grows or shrinks. Mod+X, C and V cut, copy and paste clips. One Clipboard, which the agent reads; the agent has Time.",

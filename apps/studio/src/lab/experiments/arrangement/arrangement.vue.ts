@@ -38,6 +38,11 @@ import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import {
+  bindRecordingTake,
+  bindRecordKey,
+  whenRecordingChanges,
+} from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
   bindTakes,
@@ -70,6 +75,7 @@ import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
+import type { Recording } from "@/models/recording";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
@@ -141,6 +147,7 @@ export function mountArrangementVue(
     clipView: ClipView;
     editor: ClipEditor;
     loop: LoopModel;
+    recording: Recording;
     markers: Markers;
     meter: Meter;
     clips: Clips;
@@ -161,6 +168,7 @@ export function mountArrangementVue(
     clipView,
     editor,
     loop: edges,
+    recording,
     markers,
     meter,
     clips,
@@ -182,7 +190,7 @@ export function mountArrangementVue(
     tracks: own,
     transport,
   });
-  const bar = transportOptionsOf(transport, meter);
+  const bar = transportOptionsOf(transport, meter, recording);
   const { tempo } = transport;
   const tempoOrigin = ({ reason, source }: Details) => ({ reason, source });
   const app = createApp(
@@ -209,6 +217,7 @@ export function mountArrangementVue(
         view.subscribe(bump),
         axis.subscribe(bump),
         own.subscribe(bump),
+        whenRecordingChanges(recording, bump),
       ];
       const observer = new ResizeObserver(() => {
         if (frame.value) {
@@ -262,6 +271,8 @@ export function mountArrangementVue(
               tracks: own,
               view,
             }),
+            bindRecordingTake(next, recording),
+            bindRecordKey(next, recording),
             // Over the arrangement and the clip view beside it.
             bindClipView(next.parentElement ?? next, clipView),
             bindAutomation(
@@ -763,7 +774,13 @@ export function mountArrangementVue(
           },
           h(
             TransportView,
-            { ...bar.options, ...bar.held(), extra: "Tempo", punchable: true },
+            {
+              ...bar.options,
+              ...bar.held(),
+              extra: "Tempo",
+              punchable: true,
+              recordable: true,
+            },
             {
               default: () =>
                 h("div", { class: "w-44" }, [

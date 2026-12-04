@@ -188,6 +188,36 @@ describe("the transport's punch", () => {
   });
 });
 
+describe("the transport's record button", () => {
+  it("starts and stops recording, says it, and shows what the app holds", () => {
+    const changes: unknown[] = [];
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      {
+        onRecordingChange: (recording: unknown) => changes.push(recording),
+        player,
+      },
+      '<root aria-label="Transport"><record/></root>'
+    );
+    try {
+      const record = view.root.querySelector<HTMLElement>(
+        '[data-slot="transport-record"]'
+      );
+      expect(record?.getAttribute("aria-label")).toBe("Record");
+      expect(record?.getAttribute("aria-pressed")).toBe("false");
+      record?.click();
+      expect(view.state.recording).toBe(true);
+      expect(record?.getAttribute("aria-pressed")).toBe("true");
+      expect(view.root.hasAttribute("data-recording")).toBe(true);
+      record?.click();
+      expect(changes).toStrictEqual([true, false]);
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
 describe("the transport over an app's own meter", () => {
   it("names the position and reads the time as the app says", () => {
     const player = createSilentPlayer(16);

@@ -4,6 +4,7 @@ import type {
   TransportPunch,
 } from "@/components/audio-ui/transport/core";
 import type { Meter } from "@/models/meter";
+import type { Recording } from "@/models/recording";
 import { playerOfTransport, type Transport } from "@/models/transport";
 
 type Details = { cancel: () => void; reason: string; source?: string };
@@ -12,10 +13,15 @@ type Details = { cancel: () => void; reason: string; source?: string };
  * The Transport primitive's options over the models: the transport as its
  * player, positions named and timed by the meter, and the loop and the punch
  * held by the transport, which a press asks to change; the arrangement's
- * length is the meter's. The same in React, Vue and the web; `held` reads the
- * loop and the punch to show, on each draw.
+ * length is the meter's. With a `recording`, the record button starts and
+ * stops it. The same in React, Vue and the web; `held` reads the loop, the
+ * punch and whether it records, to show on each draw.
  */
-export function transportOptionsOf(transport: Transport, meter: Meter) {
+export function transportOptionsOf(
+  transport: Transport,
+  meter: Meter,
+  recording?: Pick<Recording, "get" | "record" | "stop">
+) {
   const bpm = () => transport.tempo.get() as number;
   const origin = (details: Details) => ({
     reason: details.reason,
@@ -40,13 +46,21 @@ export function transportOptionsOf(transport: Transport, meter: Meter) {
         }
       }
     },
+    onRecordingChange: (on: boolean, details: Details) => {
+      const done = on
+        ? recording?.record(origin(details))
+        : recording?.stop(origin(details));
+      if (!done?.ok) {
+        details.cancel();
+      }
+    },
     player: playerOfTransport(transport, { length: meter.length, meter }),
     secondsAt: (beats: number) => meter.secondsAt(beats, bpm()),
   } satisfies TransportPrimitiveOptions;
   return {
     held: () => {
       const { loop, punch } = transport.state();
-      return { loop, punch };
+      return { loop, punch, recording: recording?.get().recording ?? false };
     },
     options,
   };

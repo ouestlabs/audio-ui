@@ -27,6 +27,7 @@ const parts = createParts(transport, {
   position: "output",
   "punch-in": "button",
   "punch-out": "button",
+  record: "button",
   rewind: "button",
   root: "div",
   seek: "input",
@@ -63,6 +64,10 @@ export const transportParts = Object.freeze({
     "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
+  "transport-record": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background!"
+  ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
     "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
@@ -218,7 +223,7 @@ const more = (
     }
   );
 
-/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons. */
+/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button. */
 export const Transport = defineComponent(
   (_props, { attrs, slots }) => {
     let root: HTMLElement | null = null;
@@ -236,8 +241,9 @@ export const Transport = defineComponent(
       }
     };
     return () => {
-      const { class: className, extra, punchable, ...rest } = attrs;
+      const { class: className, extra, punchable, recordable, ...rest } = attrs;
       const punch = punchable !== undefined && punchable !== false;
+      const record = recordable !== undefined && recordable !== false;
       const press = (slot: Switch) =>
         root
           ?.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`)
@@ -281,6 +287,16 @@ export const Transport = defineComponent(
               state.playing ? "Pause" : "Play",
               "Space"
             ),
+            record &&
+              hinted(
+                parts.Record,
+                {
+                  class: transportParts["transport-record"],
+                  "data-slot": "transport-record",
+                },
+                "record",
+                "Record"
+              ),
             hinted(
               parts.Loop,
               {

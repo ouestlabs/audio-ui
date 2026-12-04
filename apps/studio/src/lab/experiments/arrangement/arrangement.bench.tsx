@@ -77,6 +77,10 @@ import {
   editorPropsOf,
   placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
+import {
+  createMicInput,
+  createToneInput,
+} from "@/lab/experiments/arrangement/record-input";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
@@ -124,6 +128,10 @@ import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import {
+  bindRecordingTake,
+  bindRecordKey,
+} from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
   bindTakes,
@@ -170,6 +178,7 @@ import {
   useTransport,
   useView,
 } from "@/models/react";
+import { createRecording, type Recording } from "@/models/recording";
 import { createSelection, type Selection } from "@/models/selection";
 import {
   createSequence,
@@ -818,6 +827,7 @@ function Views({
   automation,
   clipView,
   editor,
+  recording,
   clips,
   division,
   meter,
@@ -839,6 +849,7 @@ function Views({
   /** What shows the clip selected, under the arrangement. */
   clipView: ClipView;
   editor: ClipEditor;
+  recording: Recording;
   clips: Clips;
   division: GridModel;
   selected: Selection;
@@ -918,6 +929,8 @@ function Views({
       }),
       bindTakes(root, { selection: selected, sequence, takes, tracks: own }),
       bindClipContent(root, { sequence, sources, tracks: own, view }),
+      bindRecordingTake(root, recording),
+      bindRecordKey(root, recording),
       // Over the arrangement and the clip view beside it.
       bindClipView(root.parentElement ?? root, clipView),
       bindAutomation(
@@ -951,6 +964,7 @@ function Views({
     markers,
     meter,
     own,
+    recording,
     selected,
     sequence,
     sources,
@@ -1342,6 +1356,30 @@ export function ArrangementBench({
       }),
     [confirm, meter, selected, sequence, tracks]
   );
+  // What a recording takes in, as the settings say: the microphone, or a sound made in code.
+  const inputs = useMemo(
+    () => ({
+      mic: createMicInput(),
+      tone: createToneInput(() => transport.tempo.get() as number),
+    }),
+    [transport]
+  );
+  const input = useRef(inputs.tone);
+  input.current = settings["input.mic"] ? inputs.mic : inputs.tone;
+  // Takes of the input, into the armed audio tracks: each pass a step of the same history.
+  const recording = useMemo(
+    () =>
+      createRecording({
+        batch: history.batch,
+        input: { start: () => input.current.start() },
+        sequence,
+        sources,
+        takes,
+        tracks,
+        transport,
+      }),
+    [history, sequence, sources, takes, tracks, transport]
+  );
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountArrangementElements } = await import(
@@ -1352,6 +1390,7 @@ export function ArrangementBench({
         axis,
         clipView,
         editor,
+        recording,
         clips,
         grid: division,
         loop: edges,
@@ -1372,6 +1411,7 @@ export function ArrangementBench({
       axis,
       clipView,
       editor,
+      recording,
       clips,
       division,
       edges,
@@ -1397,6 +1437,7 @@ export function ArrangementBench({
         axis,
         clipView,
         editor,
+        recording,
         clips,
         grid: division,
         loop: edges,
@@ -1417,6 +1458,7 @@ export function ArrangementBench({
       axis,
       clipView,
       editor,
+      recording,
       clips,
       division,
       edges,
@@ -1452,6 +1494,7 @@ export function ArrangementBench({
       agent.register(sources),
       agent.register(clipView),
       agent.register(clipView.notes),
+      agent.register(recording),
       // A sound stays on an audio track, notes on a MIDI one.
       holdKinds(sequence, { clip: sources.kindOf, lane: tracks.kindOf }),
       sequence.guard((_, details) => {
@@ -1473,6 +1516,7 @@ export function ArrangementBench({
     markers,
     meter,
     onChange,
+    recording,
     selected,
     sequence,
     sources,
@@ -1511,7 +1555,11 @@ export function ArrangementBench({
             <div className="flex items-center justify-between gap-6 @max-2xl/bar:gap-2">
               <div className="min-w-0 flex-1" data-agent-hidden>
                 {settings.vue || settings.web ? null : (
-                  <TransportBar meter={meter} transport={transport} />
+                  <TransportBar
+                    meter={meter}
+                    recording={recording}
+                    transport={transport}
+                  />
                 )}
               </div>
               <HistoryButtons history={history} />
@@ -1535,6 +1583,7 @@ export function ArrangementBench({
                 editor={editor}
                 markers={markers}
                 meter={meter}
+                recording={recording}
                 selected={selected}
                 sequence={sequence}
                 sources={sources}

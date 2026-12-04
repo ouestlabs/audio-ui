@@ -1,7 +1,7 @@
 import type { WaveformRecording } from "@/components/audio-ui/waveform/core";
 
 /** What the worklet hands on: each block of the microphone, a copy per channel. */
-const TAP = `registerProcessor("take-tap", class extends AudioWorkletProcessor {
+export const TAP = `registerProcessor("take-tap", class extends AudioWorkletProcessor {
   process([input]) {
     if (input?.length) this.port.postMessage(input.map((channel) => channel.slice()));
     return true;

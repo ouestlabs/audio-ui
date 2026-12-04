@@ -37,6 +37,10 @@ export const transportParts = Object.freeze({
     "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
+  "transport-record": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background!"
+  ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
     "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
@@ -203,7 +207,7 @@ function more(el: HTMLElement, punchable: boolean, extra: string | null) {
   return menu;
 }
 
-/** The bar's parts, for a transport written with none: back, play, loop, the punch buttons with `punchable`, the position, a seek and the time. */
+/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the position, a seek and the time. */
 function compose(el: HTMLElement) {
   el.setAttribute(
     "class",
@@ -241,6 +245,14 @@ function compose(el: HTMLElement) {
       ],
       "Space"
     ),
+    ...(el.hasAttribute("recordable")
+      ? [
+          hinted(
+            button("audio-ui-transport-record", "transport-record", "record"),
+            "Record"
+          ),
+        ]
+      : []),
     hinted(
       button("audio-ui-transport-loop", "transport-loop", "loop", "Loop"),
       "Loop"
@@ -295,6 +307,11 @@ export const parts = createParts(transport, {
     tag: "audio-ui-transport-punch-out",
     target: wrappedButton,
   },
+  record: {
+    display: "contents",
+    tag: "audio-ui-transport-record",
+    target: wrappedButton,
+  },
   rewind: {
     display: "contents",
     tag: "audio-ui-transport-rewind",
@@ -302,7 +319,11 @@ export const parts = createParts(transport, {
   },
   root: {
     display: "block",
-    events: { onLoopChange: "loopchange", onPunchChange: "punchchange" },
+    events: {
+      onLoopChange: "loopchange",
+      onPunchChange: "punchchange",
+      onRecordingChange: "recordingchange",
+    },
     properties: [
       "beatsAt",
       "defaultLoop",
@@ -311,6 +332,7 @@ export const parts = createParts(transport, {
       "nameOf",
       "player",
       "punch",
+      "recording",
       "secondsAt",
     ],
     render: (el) => compose(el),

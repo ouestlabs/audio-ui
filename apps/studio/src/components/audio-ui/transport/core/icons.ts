@@ -7,6 +7,7 @@ export const transportIcons = Object.freeze({
   play: "M8 5v14l11-7z",
   "punch-in": "M18 5h2v14h-2zM3 11h8V7l5 5-5 5v-4H3z",
   "punch-out": "M4 5h2v14H4zM9 11h7V7l5 5-5 5v-4H9z",
+  record: "M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z",
   rewind: "M6 5h2v14H6zM20 5v14L9 12z",
   tempo:
     "M9 3h6l4 18H5zM10.6 5 7.9 17h8.2L13.4 5zM11.3 14.5 18.4 5.1l1.6 1.2-7.1 9.4z",

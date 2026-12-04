@@ -175,6 +175,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Sources",
       "Clip view",
       "Clip notes",
+      "Recording",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -300,6 +301,8 @@ describe("Arrangement, as an agent sees it", () => {
       "Automation",
       "Clip view",
       "Clip notes",
+      "Beat's sound",
+      "Recording",
     ];
     for (const example of arrangement.examples) {
       if ("steps" in example) {
@@ -3099,5 +3102,90 @@ describe.each([
     await act(() => wait(50));
     expect(notesShown()).toBe(36);
     expect(sourcesNow()).toHaveLength(before);
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, recording", (_, settings) => {
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(500));
+  };
+  const recordingRead = () =>
+    entry("Recording") as unknown as {
+      passes: number;
+      recording: boolean;
+      take?: { at: string; beats: number };
+    };
+  const sourceCount = () =>
+    (entry("Sources") as unknown as { sources: unknown[] }).sources.length;
+  const f9 = async (after: number) => {
+    await act(async () => {
+      document.body.dispatchEvent(trusted("F9", { cancelable: true }));
+      await wait(after);
+    });
+  };
+
+  it("records the input into the armed drums with the record button, the take drawn over their lane as it comes, one step", async () => {
+    await open();
+    await run([{ action: "arm", args: ["Drums", true], ref: "Tracks" }]);
+    const before = sourceCount();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    });
+    await act(() => wait(300));
+    expect(recordingRead().recording).toBe(true);
+    expect(
+      screen
+        .getByRole("button", { name: "Record" })
+        .getAttribute("aria-pressed")
+    ).toBe("true");
+    expect(
+      document.querySelector(
+        '[data-timeline-lane][data-track="drums"] [data-recording-take]'
+      )
+    ).not.toBeNull();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    });
+    await act(() => wait(50));
+    expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
+    expect(sourceCount()).toBe(before + 1);
+    expect(document.querySelector("[data-recording-take]")).toBeNull();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
+    expect(sourceCount()).toBe(before);
+  });
+
+  it("starts and stops with F9, and records nothing with no audio track armed", async () => {
+    await open();
+    await f9(50);
+    expect(recordingRead().recording).toBe(false);
+    await run([{ action: "arm", args: ["Drums", true], ref: "Tracks" }]);
+    await f9(200);
+    expect(recordingRead().recording).toBe(true);
+    await f9(50);
+    expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
+  });
+
+  it("records and stops for an agent, which reads where the take is", async () => {
+    await open();
+    expect((await run([{ action: "record", ref: "Recording" }]))?.ok).toBe(
+      false
+    );
+    await run([
+      { action: "arm", args: ["Drums", true], ref: "Tracks" },
+      { action: "seek", args: ["9.1"], ref: "Transport" },
+      { action: "record", ref: "Recording" },
+    ]);
+    await act(() => wait(300));
+    expect(recordingRead().take?.at.startsWith("9.1")).toBe(true);
+    await run([{ action: "stop", ref: "Recording" }]);
+    expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
   });
 });

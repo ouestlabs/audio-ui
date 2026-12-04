@@ -34,6 +34,7 @@ const parts = createParts(transport, {
   position: "output",
   "punch-in": "button",
   "punch-out": "button",
+  record: "button",
   rewind: "button",
   root: "div",
   seek: "input",
@@ -68,6 +69,10 @@ export const transportParts = Object.freeze({
     "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
+  "transport-record": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background!"
+  ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
     "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
@@ -225,6 +230,8 @@ export type TransportProps = Omit<
   extra?: string;
   /** Shows the punch in and punch out buttons, after the loop. */
   punchable?: boolean;
+  /** Shows the record button, after play: `recording` and `onRecordingChange` hold what it shows. */
+  recordable?: boolean;
 };
 
 /**
@@ -238,6 +245,7 @@ export function Transport({
   className,
   extra,
   punchable = false,
+  recordable = false,
   ...props
 }: TransportProps) {
   return (
@@ -264,6 +272,16 @@ export function Transport({
               <Glyph name={playing ? "pause" : "play"} />
             </parts.Play>
           </Hint>
+          {recordable ? (
+            <Hint label="Record">
+              <parts.Record
+                className={transportParts["transport-record"]}
+                data-slot="transport-record"
+              >
+                <Glyph name="record" />
+              </parts.Record>
+            </Hint>
+          ) : null}
           <Hint label="Loop">
             <parts.Loop
               aria-label="Loop"
