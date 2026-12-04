@@ -3,12 +3,18 @@ import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import {
   createRecording,
+  type NoteEvent,
+  type NoteInput,
   type RecordInput,
   type RecordStream,
 } from "@/models/recording";
 import { createSelection } from "@/models/selection";
 import { createSequence, type Item } from "@/models/sequence";
-import { type AudioSource, createSources } from "@/models/sources";
+import {
+  type AudioSource,
+  createSources,
+  type MidiSource,
+} from "@/models/sources";
 import { createTakes } from "@/models/takes";
 import { createTracks } from "@/models/tracks";
 import { createTransport } from "@/models/transport";
@@ -46,9 +52,38 @@ function fakeInput(refuse?: string) {
   return { input, push, stopped: () => stopped };
 }
 
-/** Eight bars: the drums an audio track, armed, the keys a MIDI one. */
+/** A MIDI input the test plays: `press` and `release` a key. */
+function fakeNotes() {
+  let heard: ((event: NoteEvent) => void) | undefined;
+  let stopped = 0;
+  const input: NoteInput = {
+    start: () =>
+      Promise.resolve({
+        listen: (note) => {
+          heard = note;
+        },
+        stop: () => {
+          stopped += 1;
+        },
+      }),
+  };
+  return {
+    input,
+    press: (pitch: number, velocity = 0.8) =>
+      heard?.({ on: true, pitch, velocity }),
+    release: (pitch: number) => heard?.({ on: false, pitch, velocity: 0 }),
+    stopped: () => stopped,
+  };
+}
+
+/** Eight bars: the drums an audio track, armed, the keys a MIDI one; with `notes` false, no MIDI input. */
 function song(
-  options: { armed?: string[]; items?: Item[]; refuse?: string } = {}
+  options: {
+    armed?: string[];
+    items?: Item[];
+    notes?: boolean;
+    refuse?: string;
+  } = {}
 ) {
   const meter = createMeter({ length: 32 });
   const sequence = createSequence(
@@ -85,9 +120,11 @@ function song(
   let now = 0;
   const transport = createTransport({ clock: () => now, meter });
   const fed = fakeInput(options.refuse);
+  const played = fakeNotes();
   const recording = createRecording({
     batch: history.batch,
     input: fed.input,
+    notes: options.notes === false ? undefined : played.input,
     sequence,
     sources,
     takes,
@@ -100,14 +137,28 @@ function song(
       .get()
       .filter((item) => item.lane === id)
       .map((item) => [item.start, item.length, item.source]);
-  const takeLanes = () =>
-    (tracks.get().find((track) => track.id === "drums")?.takes ?? []).map(
+  const takeLanes = (track = "drums") =>
+    (tracks.get().find(({ id }) => id === track)?.takes ?? []).map(
       (take) => take.id
     );
+  /** The notes of a lane's first clip: pitch, start, length, velocity. */
+  const notesOf = (id: string) => {
+    const source = sources.source(lane(id)[0]?.[2] as string) as
+      | MidiSource
+      | undefined;
+    return source?.notes.map((note) => [
+      Number(note.lane),
+      note.start,
+      note.length,
+      note.velocity,
+    ]);
+  };
   return {
     fed,
     history,
     lane,
+    notesOf,
+    played,
     /** Moves the transport's clock on by so many seconds. */
     later: (seconds: number) => {
       now += seconds;
@@ -125,13 +176,18 @@ function song(
 const started = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("recording", () => {
-  it("refuses with no audio track armed, saying why", () => {
-    const { recording, transport } = song({ armed: ["keys"] });
+  it("refuses with no track armed, saying why, and a MIDI track with no note input", () => {
+    const { recording, transport } = song({ armed: [] });
     expect(recording.record()).toMatchObject({
-      error: expect.stringContaining("No audio track is armed"),
+      error: expect.stringContaining("No track is armed"),
       ok: false,
     });
     expect(transport.state().playing).toBe(false);
+    const deaf = song({ armed: ["keys"], notes: false }).recording;
+    expect(deaf.record()).toMatchObject({
+      error: expect.stringContaining("No audio track is armed"),
+      ok: false,
+    });
   });
 
   it("records from the position into each armed audio track: a take lane holds it, comped onto the track's lane, one step", async () => {
@@ -318,5 +374,231 @@ describe("recording", () => {
       ok: true,
       passes: 1,
     });
+  });
+
+  it("records the notes played into each armed MIDI track: a MIDI take on a take lane, comped onto the track's lane, one step", async () => {
+    const {
+      history,
+      lane,
+      later,
+      notesOf,
+      played,
+      recording,
+      sources,
+      takeLanes,
+      transport,
+    } = song({ armed: ["keys"] });
+    transport.seek(4);
+    expect(recording.record()).toMatchObject({ ok: true, tracks: ["Keys"] });
+    await started();
+    later(0.5);
+    played.press(60, 0.5);
+    later(0.25);
+    played.press(64);
+    later(0.25);
+    played.release(60);
+    later(0.5);
+    // The key still held ends where the recording stops.
+    recording.stop();
+    expect(recording.get()).toMatchObject({ passes: 1, recording: false });
+    expect(played.stopped()).toBe(1);
+    const [take] = takeLanes("keys");
+    expect(
+      lane(take as string).map(([start, length]) => [start, length])
+    ).toEqual([[4, 3]]);
+    expect(
+      sources.source(lane(take as string)[0]?.[2] as string)
+    ).toMatchObject({
+      kind: "midi",
+      length: 3,
+    });
+    expect(notesOf(take as string)).toEqual([
+      [60, 1, 1, 0.5],
+      [64, 1.5, 1.5, 0.8],
+    ]);
+    expect(lane("keys").map(([start, length]) => [start, length])).toEqual([
+      [4, 3],
+    ]);
+    history.undo();
+    expect(takeLanes("keys")).toEqual([]);
+    expect(lane("keys")).toEqual([]);
+  });
+
+  it("writes nothing of a pass with no note played", async () => {
+    const { later, lane, recording, takeLanes } = song({ armed: ["keys"] });
+    recording.record();
+    await started();
+    later(1);
+    recording.stop();
+    expect(recording.get().passes).toBe(0);
+    expect(takeLanes("keys")).toEqual([]);
+    expect(lane("keys")).toEqual([]);
+  });
+
+  it("makes a take of the notes of each turn of the loop, a key held across the turn split at it", async () => {
+    const {
+      history,
+      later,
+      lane,
+      notesOf,
+      played,
+      recording,
+      takeLanes,
+      transport,
+    } = song({ armed: ["keys"] });
+    transport.loop(0, 4);
+    transport.seek(0);
+    recording.record();
+    await started();
+    played.press(60);
+    later(1);
+    played.press(67);
+    // Past the loop's end: the clock turned, the pass written at the next note.
+    later(1.25);
+    played.release(67);
+    later(0.25);
+    recording.stop();
+    expect(recording.get().passes).toBe(2);
+    const [first, second] = takeLanes("keys");
+    expect(notesOf(first as string)).toEqual([
+      [60, 0, 4, 0.8],
+      [67, 2, 2, 0.8],
+    ]);
+    expect(
+      lane(second as string).map(([start, length]) => [start, length])
+    ).toEqual([[0, 1]]);
+    expect(notesOf(second as string)).toEqual([
+      [67, 0, 0.5, 0.8],
+      [60, 0, 1, 0.8],
+    ]);
+    history.undo();
+    expect(takeLanes("keys")).toEqual([first]);
+  });
+
+  it("turns the loop on the clock with no note played, a key held from the last turn", async () => {
+    const { later, notesOf, played, recording, takeLanes, transport } = song({
+      armed: ["keys"],
+    });
+    transport.loop(0, 2);
+    transport.seek(0);
+    recording.record();
+    await started();
+    played.press(62);
+    // The recording looks where the transport is on its own, as it plays.
+    const ticks = () => new Promise((resolve) => setTimeout(resolve, 60));
+    later(0.9);
+    await ticks();
+    later(0.35);
+    await ticks();
+    expect(recording.get().passes).toBe(1);
+    expect(notesOf(takeLanes("keys")[0] as string)).toEqual([[62, 0, 2, 0.8]]);
+    expect(recording.notes()).toMatchObject({ at: 0, length: 0.5 });
+    recording.stop();
+  });
+
+  it("with punch in takes no note before the loop's start, and with punch out stops at its end", async () => {
+    const { later, lane, played, recording, transport, notesOf } = song({
+      armed: ["keys"],
+    });
+    transport.loop(4, 6);
+    transport.loop(false);
+    transport.punch("in", true);
+    transport.punch("out", true);
+    transport.seek(3);
+    recording.record();
+    await started();
+    played.press(60);
+    later(1);
+    played.press(64);
+    later(0.5);
+    played.release(64);
+    later(1);
+    played.press(67);
+    expect(recording.get()).toMatchObject({ passes: 1, recording: false });
+    expect(transport.state().playing).toBe(true);
+    expect(lane("keys").map(([start, length]) => [start, length])).toEqual([
+      [4, 2],
+    ]);
+    expect(notesOf("keys")).toEqual([[64, 1, 1, 0.8]]);
+  });
+
+  it("records an audio and a MIDI track together, each turn of the loop one step", async () => {
+    const {
+      fed,
+      history,
+      later,
+      lane,
+      played,
+      recording,
+      takeLanes,
+      transport,
+    } = song({ armed: ["drums", "keys"] });
+    transport.loop(0, 4);
+    transport.seek(0);
+    expect(recording.record()).toMatchObject({ tracks: ["Drums", "Keys"] });
+    await started();
+    played.press(60);
+    later(1);
+    played.release(60);
+    // The clock turns first, the sound's turn after.
+    later(1.25);
+    fed.push(4 * BEAT);
+    expect(recording.get().passes).toBe(1);
+    expect(takeLanes("drums")).toHaveLength(1);
+    expect(takeLanes("keys")).toHaveLength(1);
+    expect(lane("keys").map(([start, length]) => [start, length])).toEqual([
+      [0, 4],
+    ]);
+    history.undo();
+    expect(takeLanes("drums")).toEqual([]);
+    expect(takeLanes("keys")).toEqual([]);
+    recording.stop();
+  });
+
+  it("writes the notes of a turn alone when the sound's turn came first", async () => {
+    const { fed, later, played, recording, takeLanes, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.loop(0, 4);
+    transport.seek(0);
+    recording.record();
+    await started();
+    played.press(60);
+    later(1.75);
+    fed.push(4 * BEAT);
+    expect(recording.get().passes).toBe(1);
+    expect(takeLanes("keys")).toEqual([]);
+    later(0.5);
+    played.release(60);
+    expect(recording.get().passes).toBe(2);
+    expect(takeLanes("keys")).toHaveLength(1);
+    recording.stop();
+  });
+
+  it("is an agent's for notes too: it reads the MIDI tracks armed and the notes as they come", async () => {
+    const { later, played, recording, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.seek(4);
+    expect(recording.agent.read()).toMatchObject({ armed: ["Drums", "Keys"] });
+    recording.agent.call("record", [], AGENT);
+    await started();
+    played.press(60);
+    later(0.5);
+    played.press(64);
+    expect(recording.agent.read()).toMatchObject({
+      notes: { at: "2.1.1", beats: 1, played: 2 },
+      recording: true,
+    });
+    expect(recording.notes()).toMatchObject({
+      at: 4,
+      notes: [
+        { at: 0, length: 1, pitch: 60 },
+        { at: 1, length: 0, pitch: 64 },
+      ],
+      tracks: ["keys"],
+    });
+    recording.agent.call("stop", [], AGENT);
+    expect(recording.notes()).toBeNull();
   });
 });

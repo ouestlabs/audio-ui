@@ -6,7 +6,7 @@ import type {
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
 import type { Sequence } from "@/models/sequence";
-import type { Sources } from "@/models/sources";
+import type { NoteShown, Sources } from "@/models/sources";
 import type { Takes } from "@/models/takes";
 import type { Track, Tracks } from "@/models/tracks";
 import type { Transport, TransportState } from "@/models/transport";
@@ -23,6 +23,39 @@ export interface RecordStream {
 /** Where a recording's sound comes from: the microphone in a page, a sound made in code in a test. */
 export interface RecordInput {
   start: () => Promise<RecordStream>;
+}
+
+/** A key of an instrument pressed (`on`) or let go, as a recording hears it. */
+export interface NoteEvent {
+  on: boolean;
+  /** Its MIDI pitch: 60 is middle C. */
+  pitch: number;
+  /** How hard, above 0 and up to 1. */
+  velocity: number;
+}
+
+/** Notes coming in as they are played. */
+export interface NoteStream {
+  /** Hears each key pressed and let go, as it comes. */
+  listen: (note: (event: NoteEvent) => void) => void;
+  stop: () => void;
+}
+
+/** Where a recording's notes come from: the page's MIDI devices, notes made in code in a test. */
+export interface NoteInput {
+  start: () => Promise<NoteStream>;
+}
+
+/** The notes being recorded, as they come: what a view draws over the lanes of the MIDI tracks they go into. */
+export interface LiveNotes {
+  /** Where the pass starts, in beats. */
+  at: number;
+  /** Beats it has come so far. */
+  length: number;
+  /** The notes played so far, from `at`: one held lasts until now. */
+  notes: readonly NoteShown[];
+  /** The ids of the tracks they go into. */
+  tracks: readonly string[];
 }
 
 /** The take being recorded, as it comes: what a view draws over the lanes of the tracks it goes into. */
@@ -55,12 +88,15 @@ export interface Recording {
   get: () => RecordingState;
   readonly id: string;
   readonly label: string;
+  /** The notes being recorded into the armed MIDI tracks, `null` when none are: a new object as they come. */
+  notes: () => LiveNotes | null;
   /**
-   * Records into the audio tracks armed: plays the transport if it is
-   * stopped, and takes the input's sound from the position, or from the
-   * loop's start with punch in, until `stop`, the transport stopped, or the
-   * loop's end with punch out. Each pass, its end or a turn of the loop, is a
-   * take of each track, one step. While recording, it stops.
+   * Records into the tracks armed: plays the transport if it is stopped, and
+   * takes the input's sound into the audio tracks and, with a note input, the
+   * notes played into the MIDI tracks, from the position, or from the loop's
+   * start with punch in, until `stop`, the transport stopped, or the loop's
+   * end with punch out. Each pass, its end or a turn of the loop, is a take
+   * of each track, one step. While recording, it stops.
    */
   record: (origin?: ChangeOrigin) => ModelCallResult;
   /** Stops recording, the transport playing on: the take so far is written. */
@@ -70,8 +106,27 @@ export interface Recording {
   take: () => LiveTake | null;
 }
 
-/** A pass shorter than this, in beats, is no take. */
+/** A pass shorter than this, in beats, is no take, and a note shorter is no note. */
 const LEAST = 1e-3;
+/** How often, in milliseconds, a recording of notes looks where the transport is: for a turn of the loop or the punch out with no note played. */
+const NOTES_TICK = 20;
+
+/** A note played into a pass, in beats from the start of the arrangement. */
+interface PlayedNote {
+  end: number;
+  pitch: number;
+  start: number;
+  velocity: number;
+}
+
+/** A pass of notes, closed: where it starts and ends, the notes played in it and the tracks it goes into. */
+interface NotePass {
+  at: number;
+  end: number;
+  notes: readonly PlayedNote[];
+  origin: ChangeOrigin;
+  tracks: readonly Track[];
+}
 
 /** A buffer holding `length` samples and room for `more`, grown by doubling. */
 function grown(buffer: Float32Array, length: number, more: number) {
@@ -116,14 +171,17 @@ export function placeOf(
 }
 
 /**
- * Recording into an arrangement's audio tracks, with no framework and no DOM:
- * an input's sound written as takes. A take is placed by its samples, not by
- * the clock: its start is where the recording was asked, the moment the
- * input took to start silent, and a turn of the loop comes when as many
- * samples came as the loop lasts. Each take
- * is an audio source of its own, at the transport's tempo, a take lane of
- * each track armed holding a clip of it, comped onto the track's lane, in
- * one step of undo. A person's button and key and an agent ask the same.
+ * Recording into an arrangement's tracks, with no framework and no DOM: an
+ * input's sound and the notes played written as takes. A take of sound is
+ * placed by its samples, not by the clock: its start is where the recording
+ * was asked, the moment the input took to start silent, and a turn of the
+ * loop comes when as many samples came as the loop lasts. Notes are placed
+ * by the transport's clock, as played, and their turn of the loop is the
+ * clock going back. Each take is a source of its own (audio at the
+ * transport's tempo, or MIDI), a take lane of each track armed holding a
+ * clip of it, comped onto the track's lane, in one step of undo with the
+ * other takes of its turn. A person's button and key and an agent ask the
+ * same.
  */
 export function createRecording(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
@@ -132,6 +190,8 @@ export function createRecording(options: {
   id?: string;
   input: RecordInput;
   label?: string;
+  /** Where the notes of the armed MIDI tracks come from: without it, a MIDI track records nothing. */
+  notes?: NoteInput;
   sequence: Sequence;
   sources: Sources;
   takes: Takes;
@@ -165,6 +225,34 @@ export function createRecording(options: {
         tracks: readonly Track[];
       }
     | undefined;
+  /** The notes being recorded: the pass they go into and the keys held. */
+  let playing:
+    | {
+        /** Where the pass starts, in beats. */
+        at: number;
+        /** The notes of the pass let go. */
+        done: PlayedNote[];
+        /** Where the passes end, in beats: the loop's end, or none. */
+        end: number;
+        /** The keys held, by pitch: where each was pressed and how hard. */
+        held: Map<number, { start: number; velocity: number }>;
+        /** Where the transport was last seen: a turn of the loop is it going back. */
+        last: number;
+        /** Whether the passes go round the loop. */
+        loops: boolean;
+        /** Whether notes are taken: not before the punch in. */
+        open: boolean;
+        origin: ChangeOrigin;
+        stream: NoteStream;
+        ticker: ReturnType<typeof setInterval>;
+        tracks: readonly Track[];
+        /** Punched in after the loop's start: the notes are taken from its next turn. */
+        waitTurn: boolean;
+      }
+    | undefined;
+  let liveNotes: LiveNotes | null = null;
+  /** Passes of notes closed, for the next step written: a turn of the loop's sound writes them with it. */
+  let closed: NotePass[] = [];
   /** The recording asked for, until its input starts. */
   let asked = 0;
 
@@ -187,6 +275,11 @@ export function createRecording(options: {
     tracks
       .get()
       .filter((track) => track.armed && (track.kind ?? "audio") === "audio");
+  /** The armed MIDI tracks, when the recording has notes to hear. */
+  const armedMidi = () =>
+    options.notes
+      ? tracks.get().filter((track) => track.armed && track.kind === "midi")
+      : [];
 
   /** A source id no source has. */
   const freeId = () => {
@@ -197,47 +290,106 @@ export function createRecording(options: {
     return `take-${count}`;
   };
 
-  /** Writes the pass so far as a take of each track, one step. */
-  const write = () => {
-    if (!going || going.length * going.beat < LEAST) {
-      return;
-    }
-    const { beat, buffers, length, origin, passAt, rate } = going;
+  /** Writes a pass of sound as a take of each track it goes into. */
+  const writeSound = (sound: NonNullable<typeof going>) => {
+    const { beat, buffers, length, origin, passAt, rate } = sound;
     const id = freeId();
     const beats = length * beat;
     const told = { ...origin, reason: "record" };
-    batch(() => {
-      sources.add(
-        {
-          channels: buffers.map((buffer) => buffer.slice(0, length)),
-          id,
-          kind: "audio",
-          rate,
-          tempo: transport.state().bpm,
+    sources.add(
+      {
+        channels: buffers.map((buffer) => buffer.slice(0, length)),
+        id,
+        kind: "audio",
+        rate,
+        tempo: transport.state().bpm,
+      },
+      told
+    );
+    const made = takes.insert(
+      sound.tracks.map((track) => track.id),
+      told,
+      false
+    );
+    const ids = (made.ok ? made.ids : []) as readonly string[];
+    sequence.edit(
+      ids.map((lane, index) => ({
+        item: {
+          lane,
+          length: beats,
+          name: `${sound.tracks[index]?.name ?? "Take"} take`,
+          source: id,
+          start: passAt,
         },
-        told
-      );
-      const made = takes.insert(
-        going?.tracks.map((track) => track.id),
-        told,
-        false
-      );
-      const ids = (made.ok ? made.ids : []) as readonly string[];
-      sequence.edit(
-        ids.map((lane, index) => ({
-          item: {
-            lane,
-            length: beats,
-            name: `${going?.tracks[index]?.name ?? "Take"} take`,
-            source: id,
-            start: passAt,
-          },
-          type: "add" as const,
+        type: "add" as const,
+      })),
+      told
+    );
+    for (const lane of ids) {
+      takes.comp(lane, passAt, passAt + beats, told);
+    }
+  };
+
+  /** Writes a pass of notes as a take of each MIDI track it goes into: a source of its notes, a clip of it on a take lane, comped. */
+  const writeNotes = ({ at, end, notes, origin, tracks: into }: NotePass) => {
+    const id = freeId();
+    const told = { ...origin, reason: "record" };
+    sources.add(
+      {
+        id,
+        kind: "midi",
+        length: end - at,
+        notes: notes.map((note, index) => ({
+          id: `${id}-${index}`,
+          lane: String(note.pitch),
+          length: note.end - note.start,
+          start: note.start - at,
+          velocity: note.velocity,
         })),
-        told
-      );
-      for (const lane of ids) {
-        takes.comp(lane, passAt, passAt + beats, told);
+      },
+      told
+    );
+    const made = takes.insert(
+      into.map((track) => track.id),
+      told,
+      false
+    );
+    const ids = (made.ok ? made.ids : []) as readonly string[];
+    sequence.edit(
+      ids.map((lane, index) => ({
+        item: {
+          lane,
+          length: end - at,
+          name: `${into[index]?.name ?? "Take"} take`,
+          source: id,
+          start: at,
+        },
+        type: "add" as const,
+      })),
+      told
+    );
+    for (const lane of ids) {
+      takes.comp(lane, at, end, told);
+    }
+  };
+
+  /** Writes the pass of sound so far, unless `withSound` is false, and the passes of notes closed as takes, one step. */
+  const write = (withSound = true) => {
+    const sound =
+      withSound && going && going.length * going.beat >= LEAST
+        ? going
+        : undefined;
+    const passes = closed;
+    closed = [];
+    if (!sound && passes.length === 0) {
+      return;
+    }
+    batch(() => {
+      if (sound) {
+        writeSound(sound);
+      }
+      for (const pass of passes) {
+        writeNotes(pass);
       }
     });
     state = { ...state, passes: state.passes + 1 };
@@ -256,18 +408,143 @@ export function createRecording(options: {
       : null;
   };
 
-  /** Ends the recording: the pass so far written, the input stopped. */
-  const finish = (origin: ChangeOrigin) => {
-    const now = going;
-    if (!now) {
+  /** The notes as a view draws them: a new object, so a view that compares them sees the change. */
+  const publishNotes = (now: number) => {
+    const pass = playing;
+    liveNotes =
+      pass?.open === true
+        ? {
+            at: pass.at,
+            length: Math.max(0, Math.min(now, pass.end) - pass.at),
+            notes: [
+              ...pass.done.map((note) => ({
+                at: note.start - pass.at,
+                length: note.end - note.start,
+                pitch: note.pitch,
+                velocity: note.velocity,
+              })),
+              ...[...pass.held].map(([pitch, held]) => ({
+                at: held.start - pass.at,
+                length: Math.max(0, now - held.start),
+                pitch,
+                velocity: held.velocity,
+              })),
+            ],
+            tracks: pass.tracks.map((track) => track.id),
+          }
+        : null;
+  };
+
+  /** Closes the pass of notes at `end`: the keys held end there, and go on from the loop's start when it turns. */
+  const closeNotes = (end: number, turns: boolean) => {
+    const pass = playing;
+    if (!pass) {
       return;
     }
+    const notes = [
+      ...pass.done,
+      ...[...pass.held].map(([pitch, held]) => ({ end, pitch, ...held })),
+    ].filter((note) => note.end - note.start >= LEAST);
+    if (notes.length > 0) {
+      closed.push({
+        at: pass.at,
+        end,
+        notes,
+        origin: pass.origin,
+        tracks: pass.tracks,
+      });
+    }
+    pass.done = [];
+    if (turns) {
+      const {
+        loop: { start },
+      } = transport.state();
+      pass.at = start;
+      for (const held of pass.held.values()) {
+        held.start = start;
+      }
+    } else {
+      pass.held.clear();
+    }
+  };
+
+  /** Ends the recording: the passes so far written, the inputs stopped. */
+  const finish = (origin: ChangeOrigin) => {
+    const sound = going;
+    const notes = playing;
+    if (!(sound || notes)) {
+      return;
+    }
+    if (notes) {
+      if (notes.loops) {
+        advance(transport.beat());
+      }
+      const now = Math.min(Math.max(transport.beat(), notes.at), notes.end);
+      closeNotes(notes.open ? now : notes.at, false);
+    }
     write();
-    now.stream?.stop();
+    sound?.stream?.stop();
+    notes?.stream.stop();
+    clearInterval(notes?.ticker);
     going = undefined;
+    playing = undefined;
     live = null;
+    liveNotes = null;
     state = { ...state, recording: false };
     emit(origin, "stop");
+  };
+
+  /** Follows the transport for the notes: a turn of the loop closes their pass, the punch out ends the recording. */
+  const advance = (now: number) => {
+    const pass = playing;
+    if (!pass) {
+      return;
+    }
+    const turned = now < pass.last - LEAST;
+    pass.last = now;
+    if (!pass.open) {
+      pass.open = pass.waitTurn ? turned : now >= pass.at;
+      return;
+    }
+    if (pass.loops && turned) {
+      closeNotes(pass.end, true);
+      // With sound recorded, its turn writes them with it, unless it came first, its new pass under half the loop.
+      if (!going || going.length * going.beat < (pass.end - pass.at) / 2) {
+        write(false);
+      }
+    } else if (!pass.loops && now >= pass.end) {
+      finish(pass.origin);
+    }
+  };
+
+  /** Takes a key pressed or let go into the pass, where the transport is. */
+  const heardNote = (event: NoteEvent) => {
+    const now = transport.beat();
+    advance(now);
+    const pass = playing;
+    if (!pass?.open) {
+      return;
+    }
+    if (event.on) {
+      if (!pass.held.has(event.pitch)) {
+        pass.held.set(event.pitch, {
+          start: Math.max(now, pass.at),
+          velocity: event.velocity,
+        });
+      }
+    } else {
+      const held = pass.held.get(event.pitch);
+      if (held) {
+        pass.held.delete(event.pitch);
+        pass.done.push({
+          end: Math.min(now, pass.end),
+          pitch: event.pitch,
+          ...held,
+        });
+      }
+    }
+    publishNotes(now);
+    emit({}, "take", true);
   };
 
   /** Takes a block of samples: into the pass, a turn of the loop or the punch out ending it. */
@@ -305,6 +582,8 @@ export function createRecording(options: {
       }
       // At the loop's end: a turn of the loop starts the next pass, the punch out ends it.
       if (now.loops) {
+        // The notes' pass of this turn closed, written with it.
+        advance(transport.beat());
         write();
         now.buffers = [];
         now.length = 0;
@@ -333,7 +612,8 @@ export function createRecording(options: {
       stream = await input.start();
     } catch (error) {
       if (asked === which) {
-        going = undefined;
+        // The notes stop with it.
+        finish(origin);
         state = {
           ...state,
           error: `The input did not start: ${error instanceof Error ? error.message : String(error)}`,
@@ -371,12 +651,67 @@ export function createRecording(options: {
     emit(origin, "take", true);
   };
 
+  /** Starts the note input, and takes its notes from `from`, where the recording was asked, or the punch in. */
+  const beginNotes = async (
+    which: number,
+    recorded: readonly Track[],
+    origin: ChangeOrigin,
+    from: number
+  ) => {
+    let stream: NoteStream;
+    try {
+      stream = await (options.notes as NoteInput).start();
+    } catch (error) {
+      if (asked === which) {
+        finish(origin);
+        state = {
+          ...state,
+          error: `The MIDI input did not start: ${error instanceof Error ? error.message : String(error)}`,
+          recording: false,
+        };
+        emit(origin, "error");
+      }
+      return;
+    }
+    // Stopped meanwhile.
+    if (asked !== which || !state.recording) {
+      stream.stop();
+      return;
+    }
+    const { end, loops, passAt } = placeOf(from, transport.state(), 1);
+    playing = {
+      at: passAt,
+      done: [],
+      end,
+      held: new Map(),
+      last: from,
+      loops,
+      open: passAt === from,
+      origin,
+      stream,
+      ticker: setInterval(() => {
+        const now = transport.beat();
+        advance(now);
+        if (playing) {
+          publishNotes(now);
+          emit({}, "take", true);
+        }
+      }, NOTES_TICK),
+      tracks: recorded,
+      waitTurn: passAt < from,
+    };
+    stream.listen(heardNote);
+    advance(transport.beat());
+    publishNotes(transport.beat());
+    emit(origin, "take", true);
+  };
+
   const stop: Recording["stop"] = (origin = {}) => {
     if (!state.recording) {
       return { error: "Nothing is being recorded.", ok: false };
     }
     asked += 1;
-    if (going) {
+    if (going || playing) {
       finish(origin);
     } else {
       state = { ...state, recording: false };
@@ -390,10 +725,12 @@ export function createRecording(options: {
       return stop(origin);
     }
     const recorded = armed();
-    if (recorded.length === 0) {
+    const played = armedMidi();
+    if (recorded.length + played.length === 0) {
       return {
-        error:
-          "No audio track is armed: arm one to record into it (a MIDI track records nothing yet).",
+        error: options.notes
+          ? "No track is armed: arm an audio or a MIDI track to record into it."
+          : "No audio track is armed: arm one to record into it (a MIDI track records nothing here).",
         ok: false,
       };
     }
@@ -404,11 +741,19 @@ export function createRecording(options: {
     const from = transport.beat();
     // It records on past the arrangement's end.
     transport.play(origin, { endless: true });
-    begin(asked, recorded, origin, from).catch(() => undefined);
+    if (recorded.length > 0) {
+      begin(asked, recorded, origin, from).catch(() => undefined);
+    }
+    if (played.length > 0) {
+      beginNotes(asked, played, origin, from).catch(() => undefined);
+    }
     return {
       ok: true,
       recording: true,
-      tracks: recorded.map((track) => track.name),
+      tracks: tracks
+        .get()
+        .filter((track) => recorded.includes(track) || played.includes(track))
+        .map((track) => track.name),
     };
   };
 
@@ -434,7 +779,12 @@ export function createRecording(options: {
       },
       component: "recording",
       read: () => ({
-        armed: armed().map((track) => track.name),
+        armed: tracks
+          .get()
+          .filter(
+            (track) => armed().includes(track) || armedMidi().includes(track)
+          )
+          .map((track) => track.name),
         passes: state.passes,
         recording: state.recording,
         ...(live
@@ -442,6 +792,15 @@ export function createRecording(options: {
               take: {
                 at: transport.nameOf(live.at),
                 beats: Math.round((live.length / live.rate) * 1000) / 1000,
+              },
+            }
+          : {}),
+        ...(liveNotes
+          ? {
+              notes: {
+                at: transport.nameOf(liveNotes.at),
+                beats: Math.round(liveNotes.length * 1000) / 1000,
+                played: liveNotes.notes.length,
               },
             }
           : {}),
@@ -460,6 +819,7 @@ export function createRecording(options: {
     get: () => state,
     id: options.id ?? "recording",
     label: options.label ?? "Recording",
+    notes: () => liveNotes,
     record,
     stop,
     subscribe: (listener) => {
