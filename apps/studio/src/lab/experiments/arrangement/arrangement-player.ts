@@ -1,0 +1,504 @@
+import {
+  type ClipPlayer,
+  createClipPlayer,
+  forgetRecording,
+  loadClipPlayer,
+  type RecordingSource,
+} from "@/lib/clip-player";
+import {
+  arrangementFrame,
+  type PlaybackState,
+  playbackRuns,
+  playedClip,
+  STOPPED,
+  toFrames,
+} from "@/lib/engine/playback";
+import { createMasterBus, type MasterBus } from "@/lib/master-bus";
+import {
+  audioClipsOf,
+  type HeardNote,
+  mixAt,
+  notesInRun,
+  notesOfTrack,
+  startOf,
+  type TimeMap,
+  timeMapOf,
+} from "@/models/arrangement/playback";
+import type { Automation } from "@/models/automation";
+import type { Meter } from "@/models/meter";
+import type { Sequence } from "@/models/sequence";
+import type { AudioSource, Sources } from "@/models/sources";
+import type { Track, Tracks } from "@/models/tracks";
+import type { Transport } from "@/models/transport";
+
+/** How far ahead a play starts, so every player has heard of it before its first frame, in seconds. */
+const LEAD = 0.03;
+/** How far ahead the notes are scheduled, and how often the scheduler wakes, in seconds and milliseconds. */
+const AHEAD = 0.12;
+const TICK = 25;
+/** How fast a level follows the mix: a time constant, in seconds. */
+const GLIDE = 0.015;
+/** How loud the whole mix plays, before the limiter. */
+const VOLUME = 0.8;
+/** How long the room rings, in seconds, and how much of a track it gets when it is on. */
+const ROOM_SECONDS = 1.6;
+const ROOM_SEND = 0.45;
+/** A note of the keys: its attack, how fast it settles, how much it keeps, and its release, in seconds. */
+const ATTACK = 0.006;
+const DECAY = 0.25;
+const SUSTAIN = 0.55;
+const RELEASE = 0.12;
+/** How loud a note at full velocity starts: three of them make a chord. */
+const NOTE_PEAK = 0.16;
+/** How long a note stopped by a seek or a stop takes to go, in seconds. */
+const CUT = 0.02;
+
+/** A track's way to the output: what plays into it, its low-pass, gain and pan, and its send to the room. */
+interface Strip {
+  cutoff?: BiquadFilterNode;
+  gain: GainNode;
+  input: GainNode;
+  kind: Track["kind"];
+  pan: StereoPannerNode;
+  player?: ClipPlayer;
+  room?: GainNode;
+}
+
+/** A note playing, or about to: what stops it. */
+interface Voice {
+  envelope: GainNode;
+  oscillators: OscillatorNode[];
+  start: number;
+}
+
+/** A room made of decaying noise, the same each time. */
+function roomOf(ctx: BaseAudioContext) {
+  const length = Math.round(ROOM_SECONDS * ctx.sampleRate);
+  const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+  let seed = 11;
+  for (let channel = 0; channel < 2; channel += 1) {
+    const data = impulse.getChannelData(channel);
+    for (let index = 0; index < length; index += 1) {
+      seed = (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+      const noise = seed / 2_147_483_648 - 1;
+      data[index] = noise * (1 - index / length) ** 3;
+    }
+  }
+  const convolver = ctx.createConvolver();
+  convolver.buffer = impulse;
+  return convolver;
+}
+
+/**
+ * Plays the arrangement as the transport goes: each audio track's clips
+ * through the registry's clip player, each MIDI track's notes on a small
+ * synth, every track through its low-pass, gain, pan and room as its
+ * automation, mute and solo say, into one output with a limiter. The page's
+ * audio starts on the first play, in the gesture that plays; a page with no
+ * Web Audio (a test) hears nothing and nothing fails. Returns how to stop.
+ */
+export function createArrangementPlayer(models: {
+  automation: Pick<Automation, "points" | "subscribe">;
+  meter: Pick<Meter, "get" | "subscribe">;
+  sequence: Pick<Sequence, "get" | "subscribe">;
+  sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
+  tracks: Pick<Tracks, "get" | "heard" | "parameters" | "subscribe">;
+  transport: Pick<Transport, "beat" | "state" | "subscribe">;
+}) {
+  const { automation, meter, sequence, sources, tracks, transport } = models;
+  let ctx: AudioContext | undefined;
+  let bus: MasterBus | undefined;
+  let room: ConvolverNode | undefined;
+  let players = false;
+  let disposed = false;
+  let state: PlaybackState = STOPPED;
+  let scheduled = 0;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let time: TimeMap = timeMapOf(transport.state().bpm, meter.get().tempi);
+  const strips = new Map<string, Strip>();
+  const notes = new Map<string, HeardNote[]>();
+  const voices = new Set<Voice>();
+  // A recording's id for each sound's samples: an edit makes new samples, so a new recording.
+  const recordingIds = new WeakMap<object, string>();
+  const posted = new Set<string>();
+  let made = 0;
+
+  const recordingOf = (source: AudioSource) => {
+    const key = source.channels[0] ?? source;
+    let id = recordingIds.get(key);
+    if (!id) {
+      made += 1;
+      id = `${source.id}#${made}`;
+      recordingIds.set(key, id);
+    }
+    return id;
+  };
+
+  const makeStrip = (audio: AudioContext, track: Track): Strip => {
+    const parameters = tracks.parameters(track);
+    const input = audio.createGain();
+    const gain = audio.createGain();
+    const pan = audio.createStereoPanner();
+    let last: AudioNode = input;
+    let cutoff: BiquadFilterNode | undefined;
+    if (parameters.some((parameter) => parameter.id === "cutoff")) {
+      cutoff = audio.createBiquadFilter();
+      cutoff.type = "lowpass";
+      cutoff.Q.value = 0.7;
+      last = last.connect(cutoff);
+    }
+    last
+      .connect(gain)
+      .connect(pan)
+      .connect(bus?.input ?? audio.destination);
+    let send: GainNode | undefined;
+    if (room && parameters.some((parameter) => parameter.id === "room")) {
+      send = audio.createGain();
+      send.gain.value = 0;
+      pan.connect(send).connect(room);
+    }
+    let player: ClipPlayer | undefined;
+    if (players && track.kind !== "midi") {
+      player = createClipPlayer(audio);
+      player.output.connect(input);
+      player.schedule(state);
+    }
+    return { cutoff, gain, input, kind: track.kind, pan, player, room: send };
+  };
+
+  const dropStrip = (strip: Strip) => {
+    strip.player?.dispose();
+    for (const node of [strip.input, strip.cutoff, strip.gain, strip.pan]) {
+      node?.disconnect();
+    }
+    strip.room?.disconnect();
+  };
+
+  /** The strips as the tracks are: one each, made again when a track changes kind. */
+  const build = () => {
+    if (!ctx) {
+      return;
+    }
+    const list = tracks.get();
+    for (const [id, strip] of strips) {
+      const track = list.find((each) => each.id === id);
+      if (!track || track.kind !== strip.kind) {
+        dropStrip(strip);
+        strips.delete(id);
+      }
+    }
+    for (const track of list) {
+      if (!strips.has(track.id)) {
+        strips.set(track.id, makeStrip(ctx, track));
+      }
+    }
+  };
+
+  /** What each track plays: its clips to its player, its notes to the scheduler. */
+  const arrange = () => {
+    const items = sequence.get();
+    const used = new Set<string>();
+    for (const track of tracks.get()) {
+      if (track.kind === "midi") {
+        notes.set(track.id, notesOfTrack(items, track.id, sources));
+        continue;
+      }
+      const strip = strips.get(track.id);
+      if (!(ctx && strip?.player)) {
+        continue;
+      }
+      const recordings = new Map<string, RecordingSource>();
+      const played = audioClipsOf(items, track.id, sources.source, time)
+        .map(({ clip, source }) => {
+          const id = recordingOf(source);
+          recordings.set(id, {
+            channels: source.channels,
+            sampleRate: source.rate,
+          });
+          used.add(id);
+          return playedClip(clip, id, ctx?.sampleRate ?? 48_000);
+        })
+        .sort((a, b) => a.start - b.start);
+      strip.player.setClips(played, recordings);
+      for (const id of recordings.keys()) {
+        posted.add(id);
+      }
+    }
+    // Sounds no clip plays any more are let go.
+    const any = [...strips.values()].find((strip) => strip.player)?.player;
+    for (const id of posted) {
+      if (!used.has(id) && ctx && any) {
+        forgetRecording(any, ctx, id);
+        posted.delete(id);
+      }
+    }
+  };
+
+  /** The beat the speakers play now. */
+  const heardBeat = () =>
+    ctx && state.playing
+      ? time.beat(
+          arrangementFrame(state, toFrames(ctx.currentTime, ctx.sampleRate)) /
+            ctx.sampleRate
+        )
+      : transport.beat();
+
+  /** Every track's levels where the speakers are, gliding there. */
+  const mix = () => {
+    if (!ctx) {
+      return;
+    }
+    const beat = heardBeat();
+    const now = ctx.currentTime;
+    for (const track of tracks.get()) {
+      const strip = strips.get(track.id);
+      if (!strip) {
+        continue;
+      }
+      const levels = mixAt(
+        track,
+        tracks.parameters(track),
+        automation.points,
+        tracks.heard(track.id),
+        beat
+      );
+      strip.gain.gain.setTargetAtTime(levels.gain, now, GLIDE);
+      strip.pan.pan.setTargetAtTime(levels.pan, now, GLIDE);
+      if (strip.cutoff && levels.cutoff !== undefined) {
+        strip.cutoff.frequency.setTargetAtTime(levels.cutoff, now, GLIDE);
+      }
+      if (strip.room && levels.room !== undefined) {
+        strip.room.gain.setTargetAtTime(levels.room * ROOM_SEND, now, GLIDE);
+      }
+    }
+  };
+
+  const voice = (strip: Strip, note: HeardNote, when: number, end: number) => {
+    if (!ctx) {
+      return;
+    }
+    const frequency = 440 * 2 ** ((note.pitch - 69) / 12);
+    const peak = NOTE_PEAK * note.velocity;
+    const envelope = ctx.createGain();
+    envelope.gain.setValueAtTime(0, when);
+    envelope.gain.linearRampToValueAtTime(peak, when + ATTACK);
+    envelope.gain.setTargetAtTime(peak * SUSTAIN, when + ATTACK, DECAY / 3);
+    envelope.gain.setTargetAtTime(0, Math.max(end, when + ATTACK), RELEASE / 3);
+    envelope.connect(strip.input);
+    const oscillators = (["triangle", "sawtooth"] as const).map((type) => {
+      const oscillator = ctx?.createOscillator() as OscillatorNode;
+      oscillator.type = type;
+      oscillator.frequency.value = frequency;
+      if (type === "sawtooth") {
+        oscillator.detune.value = 7;
+        const soft = ctx?.createGain() as GainNode;
+        soft.gain.value = 0.25;
+        oscillator.connect(soft).connect(envelope);
+      } else {
+        oscillator.connect(envelope);
+      }
+      oscillator.start(when);
+      oscillator.stop(Math.max(end, when + ATTACK) + RELEASE * 3);
+      return oscillator;
+    });
+    const playing: Voice = { envelope, oscillators, start: when };
+    voices.add(playing);
+    oscillators[0]?.addEventListener("ended", () => {
+      voices.delete(playing);
+      envelope.disconnect();
+    });
+  };
+
+  /** Stops every note, at once for one not begun yet. */
+  const silence = () => {
+    if (!ctx) {
+      return;
+    }
+    const now = ctx.currentTime;
+    for (const each of voices) {
+      each.envelope.gain.cancelScheduledValues(now);
+      each.envelope.gain.setTargetAtTime(0, now, CUT / 3);
+      for (const oscillator of each.oscillators) {
+        oscillator.stop(each.start > now ? now : now + CUT * 3);
+      }
+    }
+  };
+
+  /** Schedules the notes the next stretch of time plays, round the loop. */
+  const tick = () => {
+    if (!ctx) {
+      return;
+    }
+    mix();
+    const rate = ctx.sampleRate;
+    const until = ctx.currentTime + AHEAD;
+    if (until <= scheduled) {
+      return;
+    }
+    const from = toFrames(scheduled, rate);
+    const runs = playbackRuns(state, from, toFrames(until, rate) - from);
+    scheduled = until;
+    const loopEnd = state.loop ? time.beat(state.loop[1] / rate) : undefined;
+    for (const run of runs) {
+      const stretch = {
+        at: run.position / rate,
+        length: run.length / rate,
+        when: (from + run.offset) / rate,
+      };
+      for (const [track, list] of notes) {
+        const strip = strips.get(track);
+        for (const { note, start, stop } of strip
+          ? notesInRun(list, stretch, time, loopEnd)
+          : []) {
+          voice(strip as Strip, note, start, stop);
+        }
+      }
+    }
+  };
+
+  /** Takes the transport's state over: where it plays from, whether it does and its loop. */
+  const sync = () => {
+    if (!ctx) {
+      return;
+    }
+    const rate = ctx.sampleRate;
+    const { loop, playing } = transport.state();
+    const looped = loop.on && loop.end > loop.start;
+    const latency = ctx.outputLatency || ctx.baseLatency || 0;
+    const position = startOf(
+      time,
+      transport.beat(),
+      loop,
+      playing ? LEAD + latency : 0
+    );
+    silence();
+    state = {
+      at: toFrames(ctx.currentTime + LEAD, rate),
+      loop: looped
+        ? [
+            toFrames(time.seconds(loop.start), rate),
+            toFrames(time.seconds(loop.end), rate),
+          ]
+        : null,
+      playing,
+      position: toFrames(position, rate),
+    };
+    scheduled = ctx.currentTime + LEAD;
+    for (const strip of strips.values()) {
+      strip.player?.schedule(state);
+    }
+    mix();
+    if (playing && !timer) {
+      timer = setInterval(tick, TICK);
+    }
+    if (!(playing || timer === undefined)) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
+
+  /** The song's tempo as it is now: when it changed, what plays is placed again. */
+  const timingOf = () =>
+    `${transport.state().bpm} ${JSON.stringify(meter.get().tempi)}`;
+  let timing = timingOf();
+  const retime = () => {
+    const next = timingOf();
+    if (next === timing) {
+      return false;
+    }
+    timing = next;
+    time = timeMapOf(transport.state().bpm, meter.get().tempi);
+    return true;
+  };
+
+  const start = () => {
+    if (ctx || disposed || typeof AudioContext === "undefined") {
+      return;
+    }
+    const audio = new AudioContext({ latencyHint: "interactive" });
+    ctx = audio;
+    bus = createMasterBus(audio, VOLUME);
+    room = roomOf(audio);
+    room.connect(bus.input);
+    build();
+    arrange();
+    sync();
+    loadClipPlayer(audio)
+      .then((ok) => {
+        if (!ok || disposed) {
+          return;
+        }
+        players = true;
+        // The audio tracks' strips are made again, each with its player.
+        for (const [id, strip] of strips) {
+          if (strip.kind !== "midi") {
+            dropStrip(strip);
+            strips.delete(id);
+          }
+        }
+        build();
+        arrange();
+        sync();
+      })
+      .catch(() => undefined);
+  };
+
+  let pending = false;
+  const soon = () => {
+    if (pending) {
+      return;
+    }
+    pending = true;
+    queueMicrotask(() => {
+      pending = false;
+      if (disposed) {
+        return;
+      }
+      if (retime()) {
+        arrange();
+        sync();
+        return;
+      }
+      build();
+      arrange();
+    });
+  };
+
+  const stops = [
+    transport.subscribe(() => {
+      if (transport.state().playing) {
+        // In the gesture that plays: the page's audio may start only now.
+        start();
+        ctx?.resume().catch(() => undefined);
+      }
+      if (retime()) {
+        arrange();
+      }
+      sync();
+    }),
+    meter.subscribe(soon),
+    sequence.subscribe(soon),
+    sources.subscribe(soon),
+    tracks.subscribe(() => {
+      soon();
+      queueMicrotask(mix);
+    }),
+    automation.subscribe(() => queueMicrotask(mix)),
+  ];
+
+  return () => {
+    disposed = true;
+    for (const stop of stops) {
+      stop();
+    }
+    clearInterval(timer);
+    silence();
+    for (const strip of strips.values()) {
+      dropStrip(strip);
+    }
+    strips.clear();
+    room?.disconnect();
+    bus?.dispose();
+    ctx?.close().catch(() => undefined);
+  };
+}

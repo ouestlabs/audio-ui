@@ -66,6 +66,7 @@ import {
   TAKES,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
+import { createArrangementPlayer } from "@/lab/experiments/arrangement/arrangement-player";
 import {
   type ClipEditor,
   createAudioJsEngine,
@@ -1379,6 +1380,19 @@ export function ArrangementBench({
         transport,
       }),
     [history, sequence, sources, takes, tracks, transport]
+  );
+  // The arrangement heard as the transport plays, the same under every framework's view.
+  useEffect(
+    () =>
+      createArrangementPlayer({
+        automation,
+        meter,
+        sequence,
+        sources,
+        tracks,
+        transport,
+      }),
+    [automation, meter, sequence, sources, tracks, transport]
   );
   const mountWeb = useCallback(
     async (into: Element) => {

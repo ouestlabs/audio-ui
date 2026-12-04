@@ -1,0 +1,207 @@
+import { describe, expect, it } from "bun:test";
+import {
+  CUTOFF,
+  PARAMETERS,
+  ROOM,
+} from "@/lab/experiments/arrangement/arrangement.model";
+import {
+  audioClipsOf,
+  mixAt,
+  notesInRun,
+  notesOfTrack,
+  startOf,
+  timeMapOf,
+} from "@/models/arrangement/playback";
+import type { Item } from "@/models/sequence";
+import type { AudioSource, ClipSource } from "@/models/sources";
+
+/** Thirty-two beats of sound at 120 BPM, a thousand samples a second: sixteen seconds. */
+const SOUND: AudioSource = {
+  channels: [new Float32Array(16_000)],
+  id: "beat",
+  kind: "audio",
+  rate: 1000,
+  tempo: 120,
+};
+const sourceOf = (id: string | undefined): ClipSource | undefined =>
+  id === "beat" ? SOUND : undefined;
+
+const clip = (item: Partial<Item>): Item => ({
+  id: "clip",
+  lane: "drums",
+  length: 4,
+  source: "beat",
+  start: 0,
+  ...item,
+});
+
+const at120 = timeMapOf(120);
+
+describe("the clips a track plays", () => {
+  it("places a clip in seconds, from where its source starts, with its fade, its sound as it was made at the song's tempo", () => {
+    const [heard] = audioClipsOf(
+      [clip({ fadeIn: 1, length: 24, offset: 2, start: 8 })],
+      "drums",
+      sourceOf,
+      at120
+    );
+    expect(heard?.source).toBe(SOUND);
+    expect(heard?.clip).toEqual({
+      reversed: false,
+      sourceLength: 16,
+      value: {
+        fadeIn: 0.5,
+        fadeInShape: undefined,
+        fadeOut: 0,
+        fadeOutShape: undefined,
+        length: 12,
+        offset: 1,
+        start: 4,
+      },
+    });
+  });
+
+  it("mirrors a reversed clip: the end of its stretch heard first", () => {
+    const [heard] = audioClipsOf(
+      [clip({ length: 4, offset: 2, reversed: true, start: 0 })],
+      "drums",
+      sourceOf,
+      at120
+    );
+    // Own time runs back from the sound's end: the stretch [1 s, 3 s] starts at 3 s, 13 s from the end.
+    expect(heard?.clip.reversed).toBe(true);
+    expect(heard?.clip.value.offset).toBe(13);
+  });
+
+  it("stretches a sound made at another tempo to the song's, and through its tempo changes", () => {
+    const [slow] = audioClipsOf(
+      [clip({ length: 4, start: 4 })],
+      "drums",
+      sourceOf,
+      timeMapOf(60)
+    );
+    expect(slow?.clip.value).toMatchObject({ length: 4, offset: 0, start: 4 });
+    expect(slow?.clip.warp).toEqual([
+      { source: 0, target: 0 },
+      { source: 16, target: 32 },
+    ]);
+    const [changing] = audioClipsOf(
+      [clip({ length: 16, start: 0 })],
+      "drums",
+      sourceOf,
+      timeMapOf(120, [{ at: 8, bpm: 60 }])
+    );
+    // Eight beats at 120 BPM, four seconds, then a second a beat.
+    expect(changing?.clip.value).toMatchObject({ length: 12, start: 0 });
+    expect(changing?.clip.warp).toEqual([
+      { source: 0, target: 0 },
+      { source: 4, target: 4 },
+      { source: 16, target: 28 },
+    ]);
+  });
+
+  it("fades both clips of a crossfade over it, and plays nothing of a deactivated clip or one of another track", () => {
+    const heard = audioClipsOf(
+      [
+        clip({ id: "a", length: 8, start: 0 }),
+        clip({ crossfade: 2, id: "b", length: 8, offset: 6, start: 6 }),
+        clip({ id: "off", muted: true, start: 20 }),
+        clip({ id: "bass", lane: "bass", start: 20 }),
+      ],
+      "drums",
+      sourceOf,
+      at120
+    );
+    expect(heard.map(({ clip: each }) => each.value)).toMatchObject([
+      { fadeIn: 0, fadeOut: 1, start: 0 },
+      { fadeIn: 1, fadeOut: 0, start: 3 },
+    ]);
+  });
+});
+
+describe("the notes a track plays", () => {
+  it("puts each clip's notes where it is, none of a deactivated clip, in the order they start", () => {
+    const notes = notesOfTrack(
+      [
+        clip({ id: "late", lane: "keys", start: 8 }),
+        clip({ id: "early", lane: "keys", start: 0 }),
+        clip({ id: "off", lane: "keys", muted: true, start: 4 }),
+      ],
+      "keys",
+      {
+        notesOf: (item) => [
+          {
+            at: 1,
+            length: 2,
+            pitch: item.id === "late" ? 64 : 60,
+            velocity: 0.5,
+          },
+        ],
+      }
+    );
+    expect(notes).toEqual([
+      { end: 3, pitch: 60, start: 1, velocity: 0.5 },
+      { end: 11, pitch: 64, start: 9, velocity: 0.5 },
+    ]);
+  });
+});
+
+describe("how a track is heard", () => {
+  const points: Record<string, Item[]> = {
+    "bass/volume": [
+      { id: "v1", lane: "bass/volume", length: 0, start: 0, value: -6 },
+    ],
+    "keys/cutoff": [
+      { id: "c1", lane: "keys/cutoff", length: 0, start: 0, value: 400 },
+      { id: "c2", lane: "keys/cutoff", length: 0, start: 4, value: 400 },
+    ],
+    "keys/pan": [
+      { id: "p1", lane: "keys/pan", length: 0, start: 0, value: 25 },
+    ],
+  };
+  const pointsOf = (lane: string) => points[lane] ?? [];
+
+  it("is its volume as a gain, nothing when it is not heard, its pan from -1 to 1 and its own parameters as automated", () => {
+    expect(
+      mixAt({ id: "bass" }, PARAMETERS, pointsOf, true, 2).gain
+    ).toBeCloseTo(0.501, 3);
+    expect(mixAt({ id: "bass" }, PARAMETERS, pointsOf, false, 2).gain).toBe(0);
+    expect(
+      mixAt({ id: "keys" }, [...PARAMETERS, CUTOFF], pointsOf, true, 2)
+    ).toEqual({ cutoff: 400, gain: 1, pan: 0.5 });
+    expect(
+      mixAt({ id: "drums" }, [...PARAMETERS, ROOM], pointsOf, true, 2)
+    ).toEqual({ gain: 1, pan: 0, room: 0 });
+  });
+});
+
+describe("the clock's schedule", () => {
+  const notes = [
+    { end: 2, pitch: 60, start: 1, velocity: 1 },
+    { end: 6, pitch: 62, start: 3, velocity: 1 },
+    { end: 9, pitch: 64, start: 8, velocity: 1 },
+  ];
+
+  it("plays the notes that start in a stretch of the clock, each when its beat comes, one held past the loop's end stopped there", () => {
+    // From beat 2 (1 s) for 2 s, beginning at 10 s of the clock, the loop ending at beat 4.
+    expect(notesInRun(notes, { at: 1, length: 2, when: 10 }, at120, 4)).toEqual(
+      [{ note: notes[1], start: 10.5, stop: 11 }]
+    );
+    expect(notesInRun(notes, { at: 0, length: 1, when: 0 }, at120)).toEqual([
+      { note: notes[0], start: 0.5, stop: 1 },
+    ]);
+  });
+
+  it("starts ahead of the playhead, round the loop when that passes its end", () => {
+    const loop = { end: 4, on: true, start: 2 };
+    expect(startOf(at120, 1, loop, 0.25)).toBe(0.75);
+    // Beat 3.8 is 1.9 s, 0.25 s on is past the loop's end (2 s): 1 s + 0.15 s.
+    expect(startOf(at120, 3.8, loop, 0.25)).toBeCloseTo(1.15, 9);
+    expect(startOf(at120, 3.8, { ...loop, on: false }, 0.25)).toBeCloseTo(
+      2.15,
+      9
+    );
+    // Past the loop's end it plays on.
+    expect(startOf(at120, 6, loop, 0)).toBe(3);
+  });
+});
