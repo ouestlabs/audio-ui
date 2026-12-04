@@ -605,12 +605,14 @@ function Views({
         tracks: own,
       }),
       bindTakes(root, { selection: selected, sequence, takes, tracks: own }),
-      bindAutomation(root, {
-        automation,
-        selection: selected,
-        tracks: own,
-        transport,
-      }),
+      bindAutomation(
+        root,
+        { automation, selection: selected, tracks: own, transport },
+        {
+          nameOf: meter.nameOf,
+          step: () => axis.snapStep(sequence.spec.step),
+        }
+      ),
       bindSelection(
         root,
         { meter, selection: selected },

@@ -1,6 +1,7 @@
 import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
 import { polylinePoints } from "@/components/audio-ui/envelope/core/geometry";
 import { UNIT_PROPERTY } from "@/components/audio-ui/timeline/core/layout";
+import { bindAutomationGestures } from "@/models/arrangement/automation-gestures";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
   nameBeside,
@@ -28,7 +29,12 @@ import {
 import type { Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { Item } from "@/models/sequence";
-import { automationLaneId, type Track, type Tracks } from "@/models/tracks";
+import {
+  automationLabel,
+  automationLaneId,
+  type Track,
+  type Tracks,
+} from "@/models/tracks";
 import type { Transport } from "@/models/transport";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -71,9 +77,9 @@ export const AUTOMATION_NAME_CLASS =
 export const AUTOMATION_VALUE_CLASS =
   "shrink-0 text-muted-foreground text-xs tabular-nums";
 
-/** Where the line is drawn, inside its lane: a little in from its top and its bottom, so a point at either end shows whole. */
+/** Where the line is drawn, inside its lane: a little in from its top and its bottom, so a point at either end shows whole; ringed while the keyboard's keys are on it (`data-keys`). */
 export const AUTOMATION_LANE_CLASS =
-  "pointer-events-none absolute inset-x-0 inset-y-2";
+  "pointer-events-none absolute inset-x-0 inset-y-2 data-keys:ring-3 data-keys:ring-ring/50";
 
 /** The button of a track's header that shows and hides its automation lanes, a ghost toggle as its fold is, marked while they are shown. */
 export const AUTOMATION_TOGGLE_CLASS =
@@ -83,8 +89,15 @@ export const AUTOMATION_TOGGLE_CLASS =
 const LINE_CLASS =
   "absolute inset-0 size-full overflow-visible fill-none stroke-(--automation-color) [stroke-width:1.5]";
 const FILL_CLASS = "fill-(--automation-color) stroke-none opacity-10";
+/** The line's wide stroke, which a press on the line takes: wider for a finger. */
+const HIT_CLASS =
+  "cursor-pointer stroke-transparent [pointer-events:stroke] [stroke-width:12] pointer-coarse:[stroke-width:24]";
+/** A point: the waveform's flat square, filled while the keys are on it, its reach wider than it. */
 const POINT_CLASS =
-  "absolute size-2 -translate-1/2 border border-(--automation-color) bg-background";
+  "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-active:bg-(--automation-color) in-data-[dragging]:cursor-grabbing";
+/** The value written beside a point as it goes: over it, under it near the top, before it near the end. */
+const READOUT_CLASS =
+  "pointer-events-none absolute z-10 -mt-5 ml-2 whitespace-nowrap rounded-sm bg-foreground px-1 py-0.5 font-medium text-[0.625rem] text-background leading-none tabular-nums data-before:-ml-2 data-before:-translate-x-full data-under:mt-2";
 
 /** Whether a track's automation lanes are shown under it now. */
 export const showsAutomation = (
@@ -143,9 +156,11 @@ function steppedPoints(value: readonly { x: number; y: number }[]) {
   return coordinates.join(" ");
 }
 
-/** What a lane draws, made once and kept: its fill, its line and its points' layer. */
+/** What a lane draws, made once and kept: its fill, its line and the stroke a press takes, its points' layer, and its range input. */
 interface Drawn {
   fill: SVGPolygonElement;
+  hit: SVGPolylineElement;
+  input: HTMLInputElement;
   line: SVGPolylineElement;
   points: HTMLElement;
 }
@@ -172,9 +187,15 @@ export function bindAutomation(
     selection: Selection;
     tracks: Tracks;
     transport: Transport;
-  }
+  },
+  place: { nameOf: (beat: number) => string; step: () => number }
 ) {
   const { automation, selection, tracks, transport } = models;
+  const gestures = bindAutomationGestures(
+    root,
+    { automation, selection },
+    place
+  );
   const drawn = new WeakMap<HTMLElement, Drawn>();
 
   const laneIdOf = (target: Element | null | undefined) =>
@@ -219,11 +240,23 @@ export function bindAutomation(
     fill.setAttribute("class", FILL_CLASS);
     const line = document.createElementNS(SVG, "polyline");
     line.setAttribute("vector-effect", "non-scaling-stroke");
-    svg.append(fill, line);
+    const hit = document.createElementNS(SVG, "polyline");
+    hit.setAttribute("class", HIT_CLASS);
+    hit.setAttribute("data-automation-line", "");
+    hit.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(fill, line, hit);
     const points = make("div", "absolute inset-0");
     points.setAttribute("aria-hidden", "true");
-    element.replaceChildren(svg, points);
-    const next = { fill, line, points };
+    const readout = make("span", READOUT_CLASS);
+    readout.setAttribute("aria-hidden", "true");
+    readout.setAttribute("data-automation-readout", "");
+    readout.hidden = true;
+    const input = document.createElement("input");
+    input.className = "sr-only";
+    input.setAttribute("data-automation-input", "");
+    Object.assign(input, { max: "1", min: "0", step: "any", type: "range" });
+    element.replaceChildren(svg, points, readout, input);
+    const next = { fill, hit, input, line, points };
     drawn.set(element, next);
     return next;
   };
@@ -251,7 +284,11 @@ export function bindAutomation(
       "--automation-color",
       color ? CLIP_HUES[color] : "var(--foreground)"
     );
-    const { fill, line, points } = drawnIn(element);
+    const { fill, hit, input, line, points } = drawnIn(element);
+    input.setAttribute(
+      "aria-label",
+      automationLabel(lane.track, lane.parameter)
+    );
     const length = Math.max(automation.length(), 1e-9);
     const list: readonly Item[] = automation.points(lane.id);
     const value = list.map((point) => ({
@@ -269,6 +306,7 @@ export function bindAutomation(
       ? steppedPoints(value.length > 0 ? value : flat)
       : polylinePoints(value.length > 0 ? value : flat);
     line.setAttribute("points", coordinates);
+    hit.setAttribute("points", coordinates);
     fill.setAttribute("points", `0,100 ${coordinates} 100,100`);
     for (const [index, point] of list.entries()) {
       const each = square(points, index);
@@ -317,6 +355,7 @@ export function bindAutomation(
     for (const label of root.querySelectorAll(AUTOMATION_LABEL)) {
       label.setAttribute("aria-keyshortcuts", keys);
     }
+    gestures.say();
     readOut();
   };
   /** Once a view has drawn what changed: a view may make a row anew, and what was drawn in it with it. */
@@ -585,6 +624,7 @@ export function bindAutomation(
     for (const stop of stops) {
       stop();
     }
+    gestures.stop();
     cancelAnimationFrame(painting);
     cancelAnimationFrame(following);
     root.removeEventListener("click", press);

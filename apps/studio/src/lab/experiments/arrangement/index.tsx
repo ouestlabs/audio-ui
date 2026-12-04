@@ -99,7 +99,7 @@ export const arrangement: Experiment = {
     },
     {
       description:
-        "The bass's volume under it, then its pan from left to right through the verse, put in bars and in the parameter's own words.",
+        "The bass's volume under it, then its pan from left to right through the verse, put in bars and in the parameter's own words, its line bent.",
       label: "Automate a track",
       settings: working,
       steps: [
@@ -107,6 +107,11 @@ export const arrangement: Experiment = {
         { action: "add", args: ["Pan", "Bass"], ref: "Automation" },
         { action: "put", args: ["Bass, Pan", "3.1", -30], ref: "Automation" },
         { action: "put", args: ["Bass, Pan", "5.1", 30], ref: "Automation" },
+        {
+          action: "bend",
+          args: [{ at: "3.1", lane: "Bass, Pan" }, 0.5],
+          ref: "Automation",
+        },
       ],
     },
     {
@@ -153,7 +158,7 @@ export const arrangement: Experiment = {
     "A track's place: its header dragged by anywhere but its buttons, the tracks selected with it, Escape to put them back; Mod+Up and Mod+Down over a header, or its menu, for one place. A clip dropped under the last track makes one, and several clips as many as they need, one step with the clips.",
     "A clip with no colour of its own wears its track's, and the clips of a track that is not heard are dim. Under the last track the grid goes on: a press there is on that track, and a right-click beside it, in the headers' column, inserts one at the end; so does Add track, the corner under the headers.",
     "Take lanes: the keys have three takes of their chords, which the button by its name, Mod+Alt+U or its menu shows, and Shift+Alt+T inserts one. A time selection or clips on a take and Enter put them into the track over what is there, Mod with Up and Down the take before or after; what the track plays from each is drawn in its colour. On a take lane's name: F2, Delete, Mod+D, Mod with Up and Down, Left back to the track, and a menu on a right-click.",
-    'Automation: a lane per parameter under its track, Volume and Pan on every track, the keys\' Cutoff and the drums\' Room switch their own. The agent shows and hides them, adds a lane, gives it another parameter, and puts, moves, bends and takes off points in bars and in each parameter\'s unit ("2 kHz", "-6 dB", -30 for a pan to the left, "on"); it reads each lane\'s points and its value at the position.',
+    'Automation: a lane per parameter under its track, Volume and Pan on every track, the keys\' Cutoff and the drums\' Room switch their own. The agent shows and hides them, adds a lane, gives it another parameter, and puts, moves, bends and takes off points in bars and in each parameter\'s unit ("2 kHz", "-6 dB", -30 for a pan to the left, "on"); it reads each lane\'s points and its value at the position, and the lane and the point the keys are on (`editing`), which `edit` names.',
     "A clip's drag is one gesture: dragged on its title bar, trimmed by its handles, faded by its fade handles, dropped on another track's lane, or copied with Alt held; one commit, one step of undo.",
     "The markers are places to go: a press on one, or Space, Alt or Ctrl with an arrow for the previous and the next, M to put one where the position is; the agent has goTo, next and previous.",
     "Insert silence (Mod+I), and cut, copy, paste, duplicate and delete time (Mod+Shift+X, C, V, D, Delete), through every track: what follows moves with the time, the markers, the meter's changes and the loop too, and the arrangement grows or shrinks. Mod+X, C and V cut, copy and paste clips. One Clipboard, which the agent reads; the agent has Time.",

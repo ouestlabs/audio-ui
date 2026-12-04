@@ -248,6 +248,8 @@ export interface Sequence {
   readonly agent: AgentFace;
   /** Starts a gesture: the edits until `end` are one commit, and one step of undo, as a drag is. */
   begin: (origin?: ChangeOrigin) => void;
+  /** Drops a gesture: the items back as they were before it, and no commit. */
+  cancel: () => void;
   readonly confirm?: string;
   /** Applies several edits as one change, one commit and one step of undo. */
   edit: (edits: readonly Edit[], origin?: ChangeOrigin) => ModelCallResult;
@@ -844,6 +846,25 @@ export function createSequence(
         start: items,
         touched: new Set(),
       };
+    },
+    cancel: () => {
+      const ended = gesture;
+      gesture = undefined;
+      if (!ended || ended.start === items) {
+        return;
+      }
+      const previous = items;
+      items = ended.start;
+      for (const listener of listeners) {
+        listener({
+          ...ended.origin,
+          gesture: false,
+          previous,
+          reason: "cancel",
+          type: "change",
+          value: items,
+        });
+      }
     },
     confirm: options.confirm,
     edit,

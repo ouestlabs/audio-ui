@@ -66,6 +66,16 @@ export const laneAt = (root: HTMLElement, target: Element) =>
     ? [...root.querySelectorAll<HTMLElement>("[data-track]")].at(-1)
     : target.closest<HTMLElement>("[data-track]");
 
+/** The lane of the track an automation lane is under, for a press on that lane: off its line, it is the track's. */
+export const ownerLaneOf = (root: HTMLElement, target: Element) => {
+  const owner = target
+    .closest("[data-automation-of]")
+    ?.getAttribute("data-automation-of");
+  return owner && target.closest("[data-timeline-lane]")
+    ? root.querySelector<HTMLElement>(`[data-track="${CSS.escape(owner)}"]`)
+    : null;
+};
+
 /** The names that take the keys, in the rows' order: a track's, a take lane's, an automation lane's. */
 const NAMES = "[data-track-label], [data-take-label], [data-automation-label]";
 

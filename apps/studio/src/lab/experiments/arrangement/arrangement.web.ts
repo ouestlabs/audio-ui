@@ -918,12 +918,14 @@ export function mountArrangementElements(
       tracks: own,
     }),
     bindTakes(frame, { selection: selected, sequence, takes, tracks: own }),
-    bindAutomation(frame, {
-      automation,
-      selection: selected,
-      tracks: own,
-      transport,
-    }),
+    bindAutomation(
+      frame,
+      { automation, selection: selected, tracks: own, transport },
+      {
+        nameOf: meter.nameOf,
+        step: () => axis.snapStep(sequence.spec.step),
+      }
+    ),
     bands.stop,
     bindMeterLane(
       meterLane,

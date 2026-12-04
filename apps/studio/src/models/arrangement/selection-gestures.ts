@@ -16,6 +16,7 @@ import {
 } from "@/components/audio-ui/timeline/core/layout";
 import {
   laneAt,
+  ownerLaneOf,
   revealTrack,
   sayKeys,
   watchRows,
@@ -25,16 +26,18 @@ import type { Selected, Selection } from "@/models/selection";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
-/** What of a clip answers its own press: its title bar, its edges and its fades' handles. The rest of it is its lane. */
+/** What answers its own press: a clip's title bar, its edges and its fades' handles, an automation line and its points. The rest of a lane is the selection's. */
 const OWN = [
-  "timeline-clip-header",
-  "timeline-clip-trim-start",
-  "timeline-clip-trim-end",
-  "timeline-clip-fade-in-handle",
-  "timeline-clip-fade-out-handle",
-]
-  .map((slot) => `[data-slot="${slot}"]`)
-  .join(", ");
+  ...[
+    "timeline-clip-header",
+    "timeline-clip-trim-start",
+    "timeline-clip-trim-end",
+    "timeline-clip-fade-in-handle",
+    "timeline-clip-fade-out-handle",
+  ].map((slot) => `[data-slot="${slot}"]`),
+  "[data-automation-line]",
+  "[data-automation-point]",
+].join(", ");
 
 /** The stretch selected on one track, its left edge the insert marker. */
 const SELECTED_CLASS =
@@ -275,7 +278,7 @@ export function bindSelection(
     if (event.button !== 0 || !target || target.closest(TYPED)) {
       return;
     }
-    const lane = laneAt(root, target);
+    const lane = laneAt(root, target) ?? ownerLaneOf(root, target);
     if (lane && !target.closest(OWN)) {
       event.preventDefault();
       event.stopPropagation();

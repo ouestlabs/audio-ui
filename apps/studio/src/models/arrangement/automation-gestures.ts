@@ -1,0 +1,551 @@
+import {
+  ariaKeyshortcuts,
+  bindDrag,
+  isFocusFromKeyboard,
+  matchesShortcut,
+} from "@ui-sdk/core";
+import {
+  bypassesGrid,
+  SNAP_RADIUS_PX,
+  snapToGrid,
+} from "@/components/audio-ui/timeline/core/grid";
+import { UNIT_PROPERTY } from "@/components/audio-ui/timeline/core/layout";
+import {
+  type Automation,
+  type AutomationLane,
+  curveThrough,
+  numberAtPosition,
+  positionAt,
+  positionOfNumber,
+  stepped,
+  textOfNumber,
+} from "@/models/automation";
+import type { Source } from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
+import type { Selection } from "@/models/selection";
+import type { Item } from "@/models/sequence";
+
+/** Where a lane's line is drawn, the lane's id in it: its points, its line's wide stroke, its range input and the value written as a point goes are in it. */
+const DRAWN = "[data-automation-lane]";
+const POINT = "[data-automation-point]";
+const LINE = "[data-automation-line]";
+const INPUT = "[data-automation-input]";
+const READOUT = "[data-automation-readout]";
+
+/** The keys of a lane's line, on its range input. */
+export const lineShortcuts = {
+  clear: "Mod+Delete Mod+Backspace",
+  ends: "Home End",
+  move: "Shift+ArrowLeft Shift+ArrowRight",
+  put: "Enter",
+  remove: "Delete Backspace",
+  step: "ArrowLeft ArrowRight",
+  value: "ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown PageUp PageDown",
+} as const;
+const LINE_KEYS = ariaKeyshortcuts(Object.values(lineShortcuts).join(" "));
+
+/** How far the arrows take a value, a share of the travel: Shift a tenth of it, Page Up and Page Down ten times. */
+const NUDGE = 0.01;
+/** A drag with `mod` held changes the value this much slower. */
+const FINE = 0.1;
+/** A press goes no further than this before it is a drag, in px. */
+const CLICK_SLOP = 3;
+/** Higher than this share of the travel, the value is written under its point; further than this share of the lane, before it. */
+const HIGH = 0.7;
+const LATE = 0.85;
+
+const held = (share: number) => Math.min(1, Math.max(0, share));
+
+/**
+ * The gestures of the automation lanes' lines, the waveform's gain line's: a
+ * press on the line puts a point where it is, changing nothing, and a drag
+ * goes on with it; a press on a point drags it, no further than the points
+ * beside it, pulled to the grid and to their times, finely and off the grid
+ * with `mod`, one way alone with Shift; a double-click takes it off. Alt and a
+ * drag on the line bends it there, Alt and a double-click straightens it.
+ * The value is written beside the point as it goes; Escape drops the drag. A
+ * press off the line is the track's, the selection's.
+ *
+ * The keys, on a lane's range input: Left and Right go from point to point,
+ * Home and End to the first and the last, Up and Down give the value (Shift
+ * finer, Page Up and Page Down a tenth of the travel), Shift with Left or
+ * Right moves it a step of the grid, Enter puts a point at the insert marker,
+ * Delete takes one off, `mod+Delete` clears the lane. The point the keys are
+ * on is the model's (`edit`), which an agent reads. Returns how to stop.
+ */
+export function bindAutomationGestures(
+  root: HTMLElement,
+  models: { automation: Automation; selection: Selection },
+  place: { nameOf: (beat: number) => string; step: () => number }
+) {
+  const { automation, selection } = models;
+
+  const laneIn = (drawn: Element) =>
+    automation.laneOf(drawn.getAttribute("data-automation-lane") ?? "");
+  const pointIn = (lane: AutomationLane, id: string | undefined) =>
+    automation.points(lane.id).find((point) => point.id === id);
+  const heightOf = (lane: AutomationLane, point: Item) =>
+    positionOfNumber(lane.parameter, point.value ?? 0);
+
+  /** Where a pointer is on a lane: beats along it, and a share of its travel up it. */
+  const measure = (drawn: HTMLElement) => {
+    const rect = drawn.getBoundingClientRect();
+    const length = Math.max(automation.length(), 1e-9);
+    const perBeat = Math.max(rect.width, 1) / length;
+    return {
+      beatAt: (clientX: number) =>
+        Math.min(length, Math.max(0, (clientX - rect.left) / perBeat)),
+      height: Math.max(rect.height, 1),
+      perBeat,
+      shareAt: (clientY: number) =>
+        held(1 - (clientY - rect.top) / Math.max(rect.height, 1)),
+    };
+  };
+  /** A place pulled to the grid and to `points`, unless `mod` is held. */
+  const onGrid = (
+    beat: number,
+    perBeat: number,
+    event: MouseEvent,
+    points: readonly number[] = []
+  ) => {
+    const step = place.step();
+    return step > 0 && !bypassesGrid(event)
+      ? snapToGrid(beat, {
+          offset: 0,
+          points,
+          radius: SNAP_RADIUS_PX / perBeat,
+          step,
+        })
+      : beat;
+  };
+
+  /** Writes a point's value beside it as it goes, or hides it. */
+  const readOut = (drawn: HTMLElement, lane: AutomationLane, point?: Item) => {
+    const readout = drawn.querySelector<HTMLElement>(READOUT);
+    if (!readout) {
+      return;
+    }
+    readout.hidden = !point;
+    if (!point) {
+      return;
+    }
+    const height = heightOf(lane, point);
+    readout.textContent = textOfNumber(lane.parameter, point.value ?? 0);
+    readout.style.left = `calc(var(${UNIT_PROPERTY}) * ${point.start})`;
+    readout.style.top = `${(1 - height) * 100}%`;
+    readout.toggleAttribute("data-under", height > HIGH);
+    readout.toggleAttribute(
+      "data-before",
+      point.start > automation.length() * LATE
+    );
+  };
+
+  /** Gives the keys to a lane's line, on one of its points. */
+  const keysTo = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    point: string | undefined,
+    source: Source
+  ) => {
+    automation.edit(lane.id, point, { reason: "keys", source });
+    drawn.querySelector<HTMLElement>(INPUT)?.focus({ preventScroll: true });
+  };
+
+  /** Follows the pointer, then ends the gesture: one step, or none when Escape drops it. */
+  const follow = (
+    event: PointerEvent,
+    move: (event: PointerEvent) => void,
+    ended?: () => void
+  ) =>
+    bindDrag(root, event, {
+      cancelOnEscape: true,
+      onEnd: (_, canceled) => {
+        ended?.();
+        if (canceled) {
+          automation.cancel();
+        } else {
+          automation.end();
+        }
+      },
+      onMove: ({ event: moved }) => move(moved),
+      threshold: CLICK_SLOP,
+    });
+
+  /** A point dragged, in the gesture begun: in time and in value, held between its neighbours. */
+  const dragPoint = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    id: string,
+    event: PointerEvent,
+    origin: Required<ChangeOrigin>
+  ) => {
+    const point = pointIn(lane, id);
+    if (!point) {
+      automation.cancel();
+      return;
+    }
+    const { height, perBeat } = measure(drawn);
+    const start = {
+      at: point.start,
+      share: heightOf(lane, point),
+      x: event.clientX,
+      y: event.clientY,
+    };
+    keysTo(drawn, lane, id, origin.source);
+    drawn.setAttribute("data-dragging", "");
+    readOut(drawn, lane, point);
+    follow(
+      event,
+      (moved) => {
+        let across = moved.clientX - start.x;
+        let up = moved.clientY - start.y;
+        // One way alone: the one it has gone further.
+        if (moved.shiftKey) {
+          if (Math.abs(across) > Math.abs(up)) {
+            up = 0;
+          } else {
+            across = 0;
+          }
+        }
+        const line = automation.points(lane.id);
+        const index = line.findIndex((each) => each.id === id);
+        const beside = [line[index - 1], line[index + 1]].flatMap((each) =>
+          each ? [each.start] : []
+        );
+        const at =
+          across === 0
+            ? start.at
+            : onGrid(start.at + across / perBeat, perBeat, moved, beside);
+        const fine = bypassesGrid(moved) ? FINE : 1;
+        const value =
+          up === 0
+            ? point.value
+            : numberAtPosition(
+                lane.parameter,
+                held(start.share - (up * fine) / height)
+              );
+        automation.move(id, { at, value }, origin);
+        readOut(drawn, lane, pointIn(lane, id));
+      },
+      () => {
+        drawn.removeAttribute("data-dragging");
+        readOut(drawn, lane);
+      }
+    );
+  };
+
+  /** The segment of a lane's line at a place: the points either side of it, none past the ends. */
+  const segmentAt = (lane: AutomationLane, at: number) => {
+    const line = automation.points(lane.id);
+    const next = line.findIndex((point) => point.start > at);
+    const from = next > 0 ? line[next - 1] : undefined;
+    const to = next > 0 ? line[next] : undefined;
+    return from && to ? { from, to } : undefined;
+  };
+
+  /** Alt and a drag on the line: the segment there bent through the pointer, where it was taken. */
+  const bendLine = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    event: PointerEvent,
+    origin: Required<ChangeOrigin>
+  ) => {
+    const { beatAt, shareAt } = measure(drawn);
+    const at = beatAt(event.clientX);
+    const segment = stepped(lane.parameter) ? undefined : segmentAt(lane, at);
+    if (!segment) {
+      return;
+    }
+    const { from, to } = segment;
+    const t = (at - from.start) / (to.start - from.start || 1);
+    keysTo(drawn, lane, from.id, origin.source);
+    automation.begin(origin);
+    follow(event, (moved) => {
+      const curve = curveThrough(
+        heightOf(lane, from),
+        heightOf(lane, to),
+        t,
+        shareAt(moved.clientY)
+      );
+      if (curve !== null) {
+        automation.bend(from.id, curve, origin);
+      }
+    });
+  };
+
+  /** A press on the line: a point put where it is, the line unchanged, then dragged; with Alt, the line bent. */
+  const pressLine = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    event: PointerEvent,
+    origin: Required<ChangeOrigin>
+  ) => {
+    if (event.altKey) {
+      bendLine(drawn, lane, event, origin);
+      return;
+    }
+    const { beatAt, perBeat } = measure(drawn);
+    automation.begin(origin);
+    const put = automation.put(
+      lane.id,
+      onGrid(beatAt(event.clientX), perBeat, event),
+      undefined,
+      origin
+    );
+    if (put.ok) {
+      dragPoint(drawn, lane, put.point as string, event, origin);
+    } else {
+      automation.cancel();
+    }
+  };
+
+  const press = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    const drawn = target?.closest<HTMLElement>(DRAWN);
+    const lane = drawn && laneIn(drawn);
+    const point = target?.closest(POINT);
+    if (
+      event.button !== 0 ||
+      !(drawn && lane) ||
+      !(point || target?.closest(LINE))
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    drawn.removeAttribute("data-keys");
+    const origin = {
+      reason: "drag",
+      source: (event.pointerType || "mouse") as Source,
+    };
+    if (point && !event.altKey) {
+      automation.begin(origin);
+      dragPoint(
+        drawn,
+        lane,
+        point.getAttribute("data-automation-point") as string,
+        event,
+        origin
+      );
+    } else {
+      pressLine(drawn, lane, event, origin);
+    }
+  };
+
+  /** A double-click on a point takes it off; with Alt, on the line, straightens the segment there. */
+  const doubleClick = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    const drawn = target?.closest<HTMLElement>(DRAWN);
+    const lane = drawn && laneIn(drawn);
+    if (!(drawn && lane)) {
+      return;
+    }
+    const origin = { reason: "doubleClick", source: "mouse" as const };
+    const point = target?.closest(POINT)?.getAttribute("data-automation-point");
+    if (event.altKey && target?.closest(`${LINE}, ${POINT}`)) {
+      const segment = segmentAt(lane, measure(drawn).beatAt(event.clientX));
+      if (segment) {
+        automation.bend(segment.from.id, 0, origin);
+      }
+    } else if (point) {
+      automation.remove(point, origin);
+      keysTo(drawn, lane, undefined, "mouse");
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  // The keys, on a lane's range input
+  /** The point the keys are on in a lane: the model's, else the one at the insert marker or the last before it. */
+  const currentIn = (lane: AutomationLane) => {
+    const told = automation.editing();
+    const line = automation.points(lane.id);
+    const kept =
+      told?.lane === lane.id
+        ? line.find((point) => point.id === told.point)
+        : undefined;
+    const { marker } = selection.get();
+    return (
+      kept ?? line.findLast((point) => point.start <= marker + 1e-9) ?? line[0]
+    );
+  };
+
+  /** A value the arrows give: a share of the travel up or down, a switch's or a choice's next, a step of its own at least. */
+  const nudged = (lane: AutomationLane, point: Item, event: KeyboardEvent) => {
+    const { parameter } = lane;
+    const by = { ArrowDown: -1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[
+      event.key as "ArrowDown"
+    ];
+    const now = point.value ?? 0;
+    if (stepped(parameter)) {
+      return now + Math.sign(by);
+    }
+    const share = by * NUDGE * (event.shiftKey ? 0.1 : 1);
+    const next = numberAtPosition(
+      parameter,
+      held(heightOf(lane, point) + share)
+    );
+    const own =
+      parameter.kind === "number" || parameter.kind === undefined
+        ? parameter.step
+        : undefined;
+    return next === now && own ? now + Math.sign(by) * own : next;
+  };
+
+  const BY_KEY: Record<string, -1 | 1> = { ArrowLeft: -1, ArrowRight: 1 };
+
+  /** What a key does to the point the keys are on: the point they are on next, `null` for none, `undefined` for a key it leaves. */
+  const keyOnPoint = (
+    lane: AutomationLane,
+    point: Item,
+    event: KeyboardEvent
+  ) => {
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    const line = automation.points(lane.id);
+    const index = line.indexOf(point);
+    const by = BY_KEY[event.key];
+    if (matchesShortcut(event, lineShortcuts.remove)) {
+      automation.remove(point.id, origin);
+      return (line[index - 1] ?? line[index + 1])?.id ?? null;
+    }
+    if (by && matchesShortcut(event, lineShortcuts.move)) {
+      automation.move(
+        point.id,
+        { at: point.start + by * (place.step() || 1) },
+        origin
+      );
+      return point.id;
+    }
+    if (by && matchesShortcut(event, lineShortcuts.step)) {
+      return (line[index + by] ?? point).id;
+    }
+    if (matchesShortcut(event, lineShortcuts.value)) {
+      automation.move(point.id, { value: nudged(lane, point, event) }, origin);
+      return point.id;
+    }
+  };
+
+  /** What a key does on a lane's line: the lane's own keys, then the point's. */
+  const keyOn = (lane: AutomationLane, event: KeyboardEvent) => {
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    const point = currentIn(lane);
+    const line = automation.points(lane.id);
+    if (matchesShortcut(event, lineShortcuts.clear)) {
+      automation.clear(lane.id, origin);
+      return null;
+    }
+    if (matchesShortcut(event, lineShortcuts.put)) {
+      const put = automation.put(
+        lane.id,
+        selection.get().marker,
+        undefined,
+        origin
+      );
+      return put.ok ? (put.point as string) : (point?.id ?? null);
+    }
+    if (matchesShortcut(event, lineShortcuts.ends)) {
+      return (event.key === "Home" ? line[0] : line.at(-1))?.id ?? null;
+    }
+    return point ? keyOnPoint(lane, point, event) : undefined;
+  };
+
+  const key = (event: KeyboardEvent) => {
+    const target = event.target as Element | null;
+    const drawn = target?.matches(INPUT) ? target.closest(DRAWN) : null;
+    const lane = drawn && laneIn(drawn);
+    if (!lane) {
+      return;
+    }
+    drawn.setAttribute("data-keys", "");
+    const next = keyOn(lane, event);
+    if (next === undefined) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    automation.edit(lane.id, next ?? undefined, {
+      reason: "keyboard",
+      source: "keyboard",
+    });
+  };
+
+  /** The keys come to a lane's line on its point, and leave the lines with nothing edited. */
+  const focusIn = (event: FocusEvent) => {
+    const target = event.target as Element | null;
+    const drawn = target?.matches(INPUT) ? target.closest(DRAWN) : null;
+    const lane = drawn && laneIn(drawn);
+    if (lane) {
+      // Ringed when the keys came from the keyboard, not after a press.
+      drawn.toggleAttribute("data-keys", isFocusFromKeyboard());
+      automation.edit(lane.id, currentIn(lane)?.id, {
+        reason: "focus",
+        source: "keyboard",
+      });
+    }
+  };
+  const focusOut = (event: FocusEvent) => {
+    const target = event.target as Element | null;
+    const next = event.relatedTarget as Element | null;
+    if (!target?.matches(INPUT)) {
+      return;
+    }
+    target.closest(DRAWN)?.removeAttribute("data-keys");
+    if (!next?.matches(INPUT)) {
+      automation.edit();
+    }
+  };
+
+  /** The range input's name, its value and its keys, as the point the keys are on says them. */
+  const say = (drawn: Element) => {
+    const input = drawn.querySelector<HTMLInputElement>(INPUT);
+    const lane = laneIn(drawn);
+    if (!(input && lane)) {
+      return;
+    }
+    const line = automation.points(lane.id);
+    const told = automation.editing();
+    const point =
+      told?.lane === lane.id
+        ? line.find((each) => each.id === told.point)
+        : undefined;
+    const now = positionAt(line, selection.get().marker, lane.parameter);
+    input.value = String(point ? heightOf(lane, point) : now);
+    input.setAttribute(
+      "aria-valuetext",
+      point
+        ? `Point ${line.indexOf(point) + 1} of ${line.length}, ${place.nameOf(point.start)}, ${textOfNumber(lane.parameter, point.value ?? 0)}`
+        : `${line.length === 0 ? "No" : line.length} points`
+    );
+    input.setAttribute("aria-keyshortcuts", LINE_KEYS);
+    for (const each of drawn.querySelectorAll(POINT)) {
+      each.toggleAttribute(
+        "data-active",
+        point !== undefined &&
+          each.getAttribute("data-automation-point") === point.id
+      );
+    }
+  };
+
+  root.addEventListener("pointerdown", press, true);
+  root.addEventListener("dblclick", doubleClick, true);
+  root.addEventListener("keydown", key, true);
+  root.addEventListener("focusin", focusIn);
+  root.addEventListener("focusout", focusOut);
+  return {
+    /** Says each lane's range input again, once its points are drawn. */
+    say: () => {
+      for (const drawn of root.querySelectorAll(DRAWN)) {
+        say(drawn);
+      }
+    },
+    stop: () => {
+      root.removeEventListener("pointerdown", press, true);
+      root.removeEventListener("dblclick", doubleClick, true);
+      root.removeEventListener("keydown", key, true);
+      root.removeEventListener("focusin", focusIn);
+      root.removeEventListener("focusout", focusOut);
+    },
+  };
+}

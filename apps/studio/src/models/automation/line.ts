@@ -1,4 +1,7 @@
-import { levelAt } from "@/components/audio-ui/envelope/core/geometry";
+import {
+  levelAt,
+  segmentShape,
+} from "@/components/audio-ui/envelope/core/geometry";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import {
   formatOf,
@@ -160,4 +163,34 @@ export function heldBetween(
   const low = points[index - 1]?.start ?? 0;
   const high = points[index + 1]?.start ?? length;
   return Math.min(high, Math.max(low, at));
+}
+
+/**
+ * The curve that bends a segment through a height `y` at a share `t` of its
+ * length, from -1 to 1, both in the travel's heights: where a line taken
+ * there with Alt goes. `null` for a flat segment, or at its ends.
+ */
+export function curveThrough(
+  from: number,
+  to: number,
+  t: number,
+  y: number
+): number | null {
+  const rise = to - from;
+  if (Math.abs(rise) < 1e-6 || t <= 0 || t >= 1) {
+    return null;
+  }
+  const share = Math.min(0.999, Math.max(0.001, (y - from) / rise));
+  // The shape falls as the curve grows, wherever along it: halved to the share.
+  let low = -1;
+  let high = 1;
+  for (let step = 0; step < 40; step += 1) {
+    const middle = (low + high) / 2;
+    if (segmentShape(t, middle) > share) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return (low + high) / 2;
 }

@@ -226,12 +226,14 @@ export function mountArrangementVue(
               takes,
               tracks: own,
             }),
-            bindAutomation(next, {
-              automation,
-              selection: selected,
-              tracks: own,
-              transport,
-            }),
+            bindAutomation(
+              next,
+              { automation, selection: selected, tracks: own, transport },
+              {
+                nameOf: meter.nameOf,
+                step: () => axis.snapStep(sequence.spec.step),
+              }
+            ),
             bindSelection(
               next,
               { meter, selection: selected },

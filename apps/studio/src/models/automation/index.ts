@@ -24,6 +24,7 @@ import {
 } from "./line";
 
 export {
+  curveThrough,
   numberAtPosition,
   positionAt,
   positionOfNumber,
@@ -57,6 +58,8 @@ export interface Automation {
     curve: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Drops the gesture: the points as they were at `begin`, and no step. */
+  cancel: () => void;
   /** Gives a lane another of its track's parameters: it shows that one's points, the others' staying where they are. */
   choose: (
     lane: Which,
@@ -66,6 +69,14 @@ export interface Automation {
   /** Deletes the points of the lanes named, or of the lanes the tracks selected show, in one step. */
   clear: (lanes?: Which, origin?: ChangeOrigin) => ModelCallResult;
   readonly confirm?: string;
+  /** Says the lane the keys are on, and which of its points (by id, or by its place on the lane): what an agent reads as `editing`. No step; nothing named, the keys have left the lanes. */
+  edit: (
+    lane?: Which,
+    point?: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The lane the keys are on and their point, by id, or `undefined`. */
+  editing: () => { lane: string; point?: string } | undefined;
   /** Ends the gesture, one step when it changed a point. */
   end: () => void;
   /** Takes lanes out of their track's: their points stay, and play. The last one gone, the track shows none. */
@@ -587,6 +598,79 @@ export function createAutomation(options: {
       : done;
   };
 
+  /** The lane the keys are on and their point: a view tells it, an agent reads it. */
+  let editing: { lane: string; point?: string } | undefined;
+  const hearing = new Set<(change: ModelChange) => void>();
+  /** What `edit` names: a lane and one of its points, nothing, or why not. */
+  const editingOf = (
+    asked: unknown,
+    point: unknown
+  ):
+    | { editing: { lane: string; point?: string } | undefined }
+    | { refused: ModelCallResult } => {
+    if (asked === undefined || asked === null) {
+      return { editing: undefined };
+    }
+    const lane = laneOf(asked);
+    if (!lane) {
+      return { refused: noLane(asked) };
+    }
+    const item =
+      point === undefined
+        ? undefined
+        : (pointOf(point) ?? pointOf({ at: point, lane: lane.id }));
+    if (point !== undefined && item?.lane !== lane.id) {
+      return { refused: noPoint(point) };
+    }
+    return {
+      editing: { lane: lane.id, ...(item ? { point: item.id } : {}) },
+    };
+  };
+  const edit: Automation["edit"] = (asked, point, origin = {}) => {
+    const previous = editing;
+    const named = editingOf(asked, point);
+    if ("refused" in named) {
+      return named.refused;
+    }
+    ({ editing } = named);
+    if (
+      previous?.lane !== editing?.lane ||
+      previous?.point !== editing?.point
+    ) {
+      const change = {
+        ...toldAs(origin, "edit"),
+        gesture: false,
+        previous,
+        type: "change" as const,
+        value: editing,
+      };
+      for (const listener of hearing) {
+        listener(change);
+      }
+    }
+    return { ok: true };
+  };
+  /** What an agent reads of the lane the keys are on: its name, and their point in bars and in its unit. */
+  const editingRead = () => {
+    const lane = editing && laneOf(editing.lane);
+    if (!lane) {
+      return;
+    }
+    const item = sequence.get().find((each) => each.id === editing?.point);
+    return {
+      lane: labelOf(lane),
+      ...(item
+        ? {
+            point: {
+              at: nameOf(item.start),
+              id: item.id,
+              value: textOfNumber(lane.parameter, item.value ?? 0),
+            },
+          }
+        : {}),
+    };
+  };
+
   const valueAt: Automation["valueAt"] = (id, at) => {
     const lane = laneOf(id);
     return lane ? numberAt(points(lane.id), at, lane.parameter) : 0;
@@ -594,7 +678,9 @@ export function createAutomation(options: {
 
   const read = () => {
     const now = options.position?.() ?? 0;
+    const edited = editingRead();
     return {
+      ...(edited ? { editing: edited } : {}),
       tracks: tracks.get().map((track) => {
         const automated = tracks.parameters(track).flatMap((parameter) => {
           const id = automationLaneId(track.id, parameter.id);
@@ -639,6 +725,7 @@ export function createAutomation(options: {
         "move",
         "remove",
         "bend",
+        "edit",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -659,6 +746,8 @@ export function createAutomation(options: {
             return move(args[0], args[1], origin);
           case "remove":
             return remove(args[0], origin);
+          case "edit":
+            return edit(args[0], args[1], origin);
           default:
             return bend(args[0], args[1], origin);
         }
@@ -668,9 +757,12 @@ export function createAutomation(options: {
     },
     begin: (origin = {}) => sequence.begin({ reason: "drag", ...origin }),
     bend,
+    cancel: () => sequence.cancel(),
     choose,
     clear,
     confirm: options.confirm,
+    edit,
+    editing: () => editing,
     end: () => sequence.end(),
     hideLane,
     id: options.id ?? "automation",
@@ -686,6 +778,8 @@ export function createAutomation(options: {
     // What it reads and changes: the tracks and the points.
     subscribe: (listener) => {
       const offs = [tracks, sequence].map((each) => each.subscribe(listener));
+      hearing.add(listener);
+      offs.push(() => hearing.delete(listener));
       return () => {
         for (const off of offs) {
           off();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { levelAt } from "@/components/audio-ui/envelope/core/geometry";
 import type { ParameterDescriptor } from "@/lib/engine/device";
-import { createAutomation } from "@/models/automation";
+import { createAutomation, curveThrough } from "@/models/automation";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import { createSelection } from "@/models/selection";
@@ -201,6 +202,16 @@ describe("the automation", () => {
     expect(automation.valueAt("drums/reverb", 12)).toBe(0);
   });
 
+  it("bends a segment through a height at any share of its length", () => {
+    const curve = curveThrough(0.2, 0.8, 0.25, 0.6) as number;
+    expect(curve).toBeLessThan(0);
+    expect(
+      levelAt({ curve, x: 0, y: 0.2 }, { x: 1, y: 0.8 }, 0.25)
+    ).toBeCloseTo(0.6, 4);
+    expect(curveThrough(0.2, 0.8, 0.5, 0.5)).toBeCloseTo(0, 4);
+    expect(curveThrough(0.5, 0.5, 0.5, 0.9)).toBeNull();
+  });
+
   it("puts a point where the line is, changing nothing, or at a value, anywhere in time", () => {
     const { automation } = song();
     const put = automation.put("Keys, Cutoff", "6.1.1", undefined, AGENT);
@@ -237,6 +248,52 @@ describe("the automation", () => {
     expect(gone.ok ? "" : gone.error).toBe(
       'No point is "low": name one by its id, or as { lane, at }. Read the automation for them.'
     );
+  });
+
+  it("makes a drag one step of undo, and drops it whole when it is canceled", () => {
+    const { automation, history } = song();
+    automation.begin({ source: "mouse" });
+    const put = automation.put("keys/cutoff", 20);
+    automation.move(put.ok ? (put.point as string) : "", { value: 4000 });
+    automation.end();
+    expect(automation.points("keys/cutoff")).toHaveLength(3);
+    history.undo();
+    expect(automation.points("keys/cutoff")).toHaveLength(2);
+    automation.begin({ source: "mouse" });
+    automation.move("low", { at: 18, value: 400 });
+    automation.cancel();
+    expect(automation.points("keys/cutoff")[0]).toMatchObject({
+      start: 16,
+      value: 200,
+    });
+    // No step was made: the drag undone is still there to redo.
+    history.redo();
+    expect(automation.points("keys/cutoff")).toHaveLength(3);
+  });
+
+  it("says the lane the keys are on and their point, which an agent reads and names", () => {
+    const { automation } = song();
+    const heard: unknown[] = [];
+    automation.subscribe((change) => heard.push(change.value));
+    expect(automation.edit("Keys, Cutoff", "5.1", AGENT).ok).toBe(true);
+    expect(automation.editing()).toEqual({ lane: "keys/cutoff", point: "low" });
+    expect(automation.agent.read()).toMatchObject({
+      editing: {
+        lane: "Keys, Cutoff",
+        point: { at: "5.1.1", id: "low", value: "200 Hz" },
+      },
+    });
+    expect(heard).toEqual([{ lane: "keys/cutoff", point: "low" }]);
+    const wrong = automation.agent.call(
+      "edit",
+      ["Drums, Volume", "low"],
+      AGENT
+    );
+    expect(wrong.ok ? "" : wrong.error).toBe(
+      'No point is "low": name one by its id, or as { lane, at }. Read the automation for them.'
+    );
+    automation.edit();
+    expect(automation.agent.read()).not.toHaveProperty("editing");
   });
 
   it("clears a lane in one step of undo", () => {

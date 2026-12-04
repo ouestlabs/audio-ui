@@ -2297,3 +2297,213 @@ describe.each([
     expect(rows()).toStrictEqual(["Drums", "Bass", "Keys", "Keys, Cutoff"]);
   });
 });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)(
+  "Arrangement in %s, an automation line's gestures",
+  (_, settings) => {
+    const drawnIn = (id: string) =>
+      document.querySelector(`[data-automation-lane="${id}"]`) as HTMLElement;
+    const square = (id: string) =>
+      document.querySelector(`[data-automation-point="${id}"]`) as HTMLElement;
+    const lineOf = (id: string) =>
+      drawnIn(id).querySelector("[data-automation-line]") as Element;
+    const inputOf = (id: string) =>
+      drawnIn(id).querySelector("[data-automation-input]") as HTMLInputElement;
+    const readout = () =>
+      drawnIn("keys/cutoff").querySelector(
+        "[data-automation-readout]"
+      ) as HTMLElement;
+    const read = () =>
+      entry("Automation") as unknown as {
+        editing?: { lane: string; point?: { at: string; id: string } };
+        tracks: {
+          automation?: {
+            lane: string;
+            points: { at: string; curve?: number; id: string; value: string }[];
+          }[];
+        }[];
+      };
+    const cutoff = () =>
+      read().tracks[2]?.automation?.find((each) => each.lane === "Keys, Cutoff")
+        ?.points ?? [];
+    /** The cutoff's lane 320 px wide, ten a beat, and 100 px tall, from 300 down; 400 Hz is 43 px up it on its log scale. */
+    const LOW = 356.6;
+    const open = async () => {
+      bench(settings);
+      await act(() => wait(500));
+      drawnIn("keys/cutoff").getBoundingClientRect = () =>
+        new DOMRect(0, 300, 320, 100);
+    };
+    const point = async (
+      type: string,
+      target: Element,
+      at: [number, number],
+      keys: PointerEventInit = {}
+    ) => {
+      await act(async () => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            buttons: type === "pointerup" ? 0 : 1,
+            cancelable: true,
+            clientX: at[0],
+            clientY: at[1],
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "mouse",
+            ...keys,
+          })
+        );
+        await wait(50);
+      });
+    };
+    const doubleClick = async (
+      target: Element,
+      at: [number, number],
+      keys: MouseEventInit = {}
+    ) => {
+      await act(async () => {
+        target.dispatchEvent(
+          new MouseEvent("dblclick", {
+            bubbles: true,
+            cancelable: true,
+            clientX: at[0],
+            clientY: at[1],
+            ...keys,
+          })
+        );
+        await wait(50);
+      });
+    };
+    const hit = async (pressed: string, init: KeyboardEventInit = {}) => {
+      await act(async () => {
+        (document.activeElement as Element).dispatchEvent(
+          trusted(pressed, { cancelable: true, ...init })
+        );
+        await wait(50);
+      });
+    };
+
+    it("drags a point one way alone with Shift, writes its value as it goes, and Escape drops a drag", async () => {
+      await open();
+      const low = square("cutoff-1");
+      await point("pointerdown", low, [160, LOW]);
+      // Off the grid with Ctrl: here it is four bars wide.
+      await point("pointermove", low, [200, LOW + 4], {
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(readout().hidden).toBe(false);
+      expect(readout().textContent).toBe("400 Hz");
+      await point("pointerup", low, [200, LOW + 4], {
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(readout().hidden).toBe(true);
+      expect(cutoff()[0]).toMatchObject({ at: "6.1.1", value: "400 Hz" });
+      expect(read().editing).toMatchObject({
+        lane: "Keys, Cutoff",
+        point: { id: "cutoff-1" },
+      });
+      expect(document.activeElement).toBe(inputOf("keys/cutoff"));
+      // Up the travel, as far as the pointer, then dropped.
+      await point("pointerdown", low, [200, LOW]);
+      await point("pointermove", low, [200, LOW - 30]);
+      expect(cutoff()[0]?.value).not.toBe("400 Hz");
+      await hit("Escape");
+      await point("pointerup", low, [200, LOW - 30]);
+      expect(cutoff()[0]).toMatchObject({ at: "6.1.1", value: "400 Hz" });
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      });
+      expect(cutoff()[0]).toMatchObject({ at: "5.1.1", value: "400 Hz" });
+    });
+
+    it("puts a point where the line is with a press on it, changing nothing, and takes one off with a double-click", async () => {
+      await open();
+      await point("pointerdown", lineOf("keys/cutoff"), [100, LOW], {
+        ctrlKey: true,
+      });
+      await point("pointerup", lineOf("keys/cutoff"), [100, LOW], {
+        ctrlKey: true,
+      });
+      expect(cutoff().map((each) => [each.at, each.value])).toStrictEqual([
+        ["3.3.1", "400 Hz"],
+        ["5.1.1", "400 Hz"],
+        ["8.1.1", "12 kHz"],
+        ["9.1.1", "12 kHz"],
+      ]);
+      const made = cutoff()[0]?.id as string;
+      await doubleClick(square(made), [100, LOW]);
+      expect(cutoff()).toHaveLength(3);
+    });
+
+    it("bends the line with Alt and a drag, and straightens it with Alt and a double-click", async () => {
+      await open();
+      await point("pointerdown", lineOf("keys/cutoff"), [220, 332], {
+        altKey: true,
+      });
+      await point("pointermove", lineOf("keys/cutoff"), [220, 320], {
+        altKey: true,
+      });
+      await point("pointerup", lineOf("keys/cutoff"), [220, 320], {
+        altKey: true,
+      });
+      expect(cutoff()[0]?.curve).toBeLessThan(0);
+      expect(cutoff()).toHaveLength(3);
+      await doubleClick(lineOf("keys/cutoff"), [220, 320], { altKey: true });
+      expect(cutoff()[0]?.curve).toBeUndefined();
+    });
+
+    it("takes the keys on a lane's range input: point to point, a value, a step in time, a point put at the marker, one taken off, the lane cleared", async () => {
+      await open();
+      const input = inputOf("keys/cutoff");
+      await act(async () => {
+        input.focus();
+        await wait(50);
+      });
+      expect(read().editing?.point?.id).toBe("cutoff-1");
+      expect(input.getAttribute("aria-valuetext")).toBe(
+        "Point 1 of 3, 5.1.1, 400 Hz"
+      );
+      await hit("ArrowRight");
+      expect(read().editing?.point?.id).toBe("cutoff-2");
+      await hit("End");
+      expect(read().editing?.point?.id).toBe("cutoff-3");
+      await hit("Home");
+      expect(read().editing?.point?.id).toBe("cutoff-1");
+      await hit("ArrowUp");
+      expect(cutoff()[0]?.value).not.toBe("400 Hz");
+      await hit("ArrowRight", { shiftKey: true });
+      expect(cutoff()[0]?.at).not.toBe("5.1.1");
+      await hit("Enter");
+      expect(read().editing?.point?.at).toBe("1.1.1");
+      expect(cutoff()).toHaveLength(4);
+      await hit("Delete");
+      expect(cutoff()).toHaveLength(3);
+      expect(document.activeElement).toBe(input);
+      await hit("Delete", { ctrlKey: true });
+      expect(cutoff()).toStrictEqual([]);
+    });
+
+    it("leaves a press off the line to the track: the insert marker goes there", async () => {
+      await open();
+      (
+        document.querySelector('[data-track="keys"]') as HTMLElement
+      ).getBoundingClientRect = () => new DOMRect(0, 200, 320, 100);
+      const lane = drawnIn("keys/cutoff").parentElement as HTMLElement;
+      await point("pointerdown", lane, [80, 310], { ctrlKey: true });
+      await point("pointerup", lane, [80, 310], { ctrlKey: true });
+      expect(entry("Selection")).toMatchObject({
+        marker: "3.1.1",
+        selection: { tracks: ["Keys"] },
+      });
+      expect(cutoff()).toHaveLength(3);
+    });
+  }
+);
