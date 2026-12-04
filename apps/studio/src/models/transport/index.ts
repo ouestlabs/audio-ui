@@ -1,6 +1,7 @@
 import {
   quartersAtSeconds,
   secondsAt,
+  sectionsOf,
   type TimelineTempoChange,
 } from "@/components/audio-ui/timeline/core/meter";
 import { DEFAULT_TEMPO, secondsPerBeat, type Tempo } from "@/lib/engine/time";
@@ -41,10 +42,15 @@ export interface CountIn {
   on: boolean;
 }
 
-/** A count-in going on, read per frame: the beats it counts, in quarter notes, a bar's, and those left now. */
+/** A count-in going on, read per frame: it counts the beats of the signature at the position, as the metronome clicks them (an eighth in 6/8). */
 export interface Countdown {
+  /** Its beats a bar. */
   bar: number;
+  /** A beat, in quarter notes. */
+  beat: number;
+  /** Its beats in all. */
   beats: number;
+  /** The beats left now, with what is left of the one going on. */
   left: number;
 }
 
@@ -131,9 +137,7 @@ export function createTransport(
     id?: string;
     label?: string;
     /** The song's signatures and tempo changes: positions are named in its bars and run through its tempi. */
-    meter?: Pick<Meter, "get" | "signatureAt" | "subscribe"> &
-      Partial<Pick<Meter, "barLengthAt">> &
-      Places;
+    meter?: Pick<Meter, "get" | "signatureAt" | "subscribe"> & Places;
     tempo?: Tempo;
   } = {}
 ): Transport {
@@ -162,6 +166,7 @@ export function createTransport(
   let counting:
     | {
         bar: number;
+        beat: number;
         beats: number;
         seconds: number;
         start: number;
@@ -286,20 +291,24 @@ export function createTransport(
       emit(origin, "play");
     }
   };
-  /** Counts the count-in in before playing from `from`: its bars at the bar and the tempo there. */
+  /** Counts the count-in in before playing from `from`: its bars of the signature and at the tempo there. */
   const countFrom = (from: number, origin: ChangeOrigin) => {
-    const bar =
-      meter?.barLengthAt?.(from) ??
-      (signature.beatsPerBar * 4) / signature.beatUnit;
+    const signatures = meter?.get().signatures ?? [];
+    const section = sectionsOf(signatures[0] ?? signature, signatures).findLast(
+      (each) => each.at <= from + AT_END
+    );
+    const bar = section?.beatsPerBar ?? signature.beatsPerBar;
+    const length = section?.beat ?? 4 / signature.beatUnit;
     const beats = countIn.bars * bar;
     const at = tempo.get() as number;
     const tempi = meter?.get().tempi ?? [];
     const seconds =
-      secondsAt(from + beats, at, tempi) - secondsAt(from, at, tempi);
+      secondsAt(from + beats * length, at, tempi) - secondsAt(from, at, tempi);
     const start = clock();
     anchor = { beat: from, time: start };
     counting = {
       bar,
+      beat: length,
       beats,
       seconds,
       start,
@@ -351,6 +360,7 @@ export function createTransport(
   const countdown = (): Countdown | undefined =>
     counting && {
       bar: counting.bar,
+      beat: counting.beat,
       beats: counting.beats,
       left: Math.max(
         0,

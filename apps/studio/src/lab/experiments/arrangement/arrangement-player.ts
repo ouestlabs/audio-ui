@@ -26,6 +26,7 @@ import { createMasterBus, type MasterBus } from "@/lib/master-bus";
 import {
   audioClipsOf,
   clicksInRun,
+  countInClicks,
   type HeardNote,
   mixAt,
   notesInRun,
@@ -92,7 +93,8 @@ function roomOf(ctx: BaseAudioContext) {
  * through the registry's clip player, each MIDI track's notes on an
  * instrument of the registry (the electric piano unless told), every track through its low-pass, gain, pan and room as its
  * automation, mute and solo say, into one output with a limiter, at the main
- * volume; with the transport's metronome on, a click a beat. The page's
+ * volume; with the transport's metronome on, a click a beat, and the
+ * count-in's clicks before a recording, the metronome on or off. The page's
  * audio starts on the first play, in the gesture that plays; a page with no
  * Web Audio (a test) hears nothing and nothing fails.
  */
@@ -106,7 +108,7 @@ export function createArrangementPlayer(models: {
   sequence: Pick<Sequence, "get" | "subscribe">;
   sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
   tracks: Pick<Tracks, "get" | "heard" | "parameters" | "subscribe">;
-  transport: Pick<Transport, "beat" | "state" | "subscribe">;
+  transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe">;
   /** The whole mix's volume, in dB: at its bottom, silence. */
   volume?: Pick<Parameter, "descriptor" | "get" | "subscribe">;
 }) {
@@ -126,13 +128,22 @@ export function createArrangementPlayer(models: {
   let instrument = models.instrument ?? DEFAULT_KEYS_INSTRUMENT;
   // The notes begun whose end is not told yet: told once it comes within the scheduler's reach.
   let offs: { at: number; id: string; keys: KeysPlayer }[] = [];
-  // The metronome's clicks scheduled and not over: a stop takes back those not heard yet.
+  // The clicks scheduled and not over, the metronome's and the count-in's: a stop takes back those not heard yet.
   const clicks = new Set<OscillatorNode>();
-  const takeBackClicks = () => {
-    for (const click of clicks) {
-      click.disconnect();
+  const counts = new Set<OscillatorNode>();
+  const takeBack = (set: Set<OscillatorNode>) => {
+    for (const each of set) {
+      each.disconnect();
     }
-    clicks.clear();
+    set.clear();
+  };
+  const click = (into: Set<OscillatorNode>, at: number, accent: boolean) => {
+    if (!bus) {
+      return;
+    }
+    const made = triggerClick(bus.input, at, accent);
+    into.add(made);
+    made.onended = () => into.delete(made);
   };
   /** The output's gain for the main volume. */
   const levelOf = () => {
@@ -323,7 +334,8 @@ export function createArrangementPlayer(models: {
     if (!ctx) {
       return;
     }
-    takeBackClicks();
+    takeBack(clicks);
+    takeBack(counts);
     for (const strip of strips.values()) {
       strip.keys?.release(ctx.currentTime);
     }
@@ -373,9 +385,32 @@ export function createArrangementPlayer(models: {
       run,
       time
     )) {
-      const click = triggerClick(bus.input, at, accent);
-      clicks.add(click);
-      click.onended = () => clicks.delete(click);
+      click(clicks, at, accent);
+    }
+  };
+
+  /**
+   * Clicks the count-in going on, the metronome on or off, each on the
+   * context's clock as the speakers play it; one due now or a little before
+   * clicks at once.
+   */
+  const playCount = () => {
+    const count = transport.countdown();
+    if (!(ctx && count)) {
+      return;
+    }
+    const list = countInClicks(count, transport.beat(), time);
+    const latency = ctx.outputLatency || ctx.baseLatency || 0;
+    // When it plays, the speakers' delay taken off.
+    const plays =
+      ctx.currentTime +
+      (list[0]?.before ?? 0) * (count.left / count.beats) -
+      latency;
+    for (const { accent, before } of list) {
+      const at = plays - before;
+      if (at >= ctx.currentTime - latency - LEAD) {
+        click(counts, Math.max(at, ctx.currentTime), accent);
+      }
     }
   };
 
@@ -512,16 +547,31 @@ export function createArrangementPlayer(models: {
 
   // The metronome switched while it plays changes nothing else: the notes held go on. Each change is told twice, as it is made and committed, with the same state.
   let switched = transport.state();
+  let counting = false;
   const stops = [
     transport.subscribe(() => {
       const now = transport.state();
       if (now.metronome !== switched.metronome || now === switched) {
         switched = now;
         if (!now.metronome) {
-          takeBackClicks();
+          takeBack(clicks);
         }
         return;
       }
+      if (now.counting) {
+        // In the gesture that records: the page's audio may start only now, and the count is clicked once.
+        start();
+        ctx?.resume().catch(() => undefined);
+        if (!counting) {
+          counting = true;
+          if (retime()) {
+            arrange();
+          }
+          playCount();
+        }
+        return;
+      }
+      counting = false;
       if (transport.state().playing) {
         // In the gesture that plays: the page's audio may start only now.
         start();

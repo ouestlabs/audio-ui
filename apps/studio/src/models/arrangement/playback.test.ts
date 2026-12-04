@@ -9,6 +9,7 @@ import {
   audioClipsOf,
   clicksBefore,
   clicksInRun,
+  countInClicks,
   mixAt,
   notesInRun,
   notesOfTrack,
@@ -229,6 +230,33 @@ describe("the clock's schedule", () => {
     expect(
       clicksInRun(sections, { at: 0, length: 0.5, when: 0 }, at120)
     ).toEqual([{ accent: true, at: 0 }]);
+  });
+
+  it("clicks a count-in before it plays, each bar's first beat accented", () => {
+    // A bar of 3/4 at 120 BPM, a half second a beat; two bars of 6/8, an eighth a beat.
+    expect(countInClicks({ bar: 3, beat: 1, beats: 3 }, 4, at120)).toEqual([
+      { accent: true, before: 1.5 },
+      { accent: false, before: 1 },
+      { accent: false, before: 0.5 },
+    ]);
+    expect(
+      countInClicks({ bar: 6, beat: 0.5, beats: 12 }, 4, at120).map(
+        ({ accent, before }) => [accent, before]
+      )
+    ).toEqual([
+      [true, 3],
+      [false, 2.75],
+      [false, 2.5],
+      [false, 2.25],
+      [false, 2],
+      [false, 1.75],
+      [true, 1.5],
+      [false, 1.25],
+      [false, 1],
+      [false, 0.75],
+      [false, 0.5],
+      [false, 0.25],
+    ]);
   });
 
   it("counts the metronome's beats through each signature, where its needle stands", () => {

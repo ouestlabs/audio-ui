@@ -200,7 +200,9 @@ describe("Transport, its count-in", () => {
     expect(t.state().countIn).toStrictEqual({ bars: 1, on: false });
     expect(t.countIn()).toStrictEqual({ countIn: "1 bar", ok: true });
     expect(t.countIn(false)).toStrictEqual({ countIn: "off", ok: true });
-    expect(t.agent.call("countIn", [2], {})).toStrictEqual({
+    expect(
+      t.agent.call("countIn", [2], { reason: "call", source: "agent" })
+    ).toStrictEqual({
       countIn: "2 bars",
       ok: true,
     });
@@ -224,7 +226,7 @@ describe("Transport, its count-in", () => {
       playing: false,
     });
     // Two bars of 3/4: six beats, three seconds.
-    expect(t.countdown()).toStrictEqual({ bar: 3, beats: 6, left: 6 });
+    expect(t.countdown()).toStrictEqual({ bar: 3, beat: 1, beats: 6, left: 6 });
     later(1);
     expect(t.countdown()?.left).toBe(4);
     expect(t.beat()).toBe(6);
@@ -242,6 +244,25 @@ describe("Transport, its count-in", () => {
       "countIn",
       "play",
     ]);
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("counts the beats of the signature at the position: the eighths of 6/8", () => {
+    const { transport: t } = counted();
+    const meter = createMeter({ length: 32 });
+    meter.signature("1.1", "6/8");
+    const eighths = createTransport({ clock: () => 0, meter });
+    eighths.countIn(true);
+    eighths.play({}, { countIn: true });
+    // Six eighths, three quarters: a second and a half at 120 BPM.
+    expect(eighths.countdown()).toStrictEqual({
+      bar: 6,
+      beat: 0.5,
+      beats: 6,
+      left: 6,
+    });
+    eighths.stop();
     t.stop();
     jest.useRealTimers();
   });

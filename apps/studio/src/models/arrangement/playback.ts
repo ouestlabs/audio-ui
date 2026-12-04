@@ -288,6 +288,23 @@ export function notesInRun(
 }
 
 /**
+ * A count-in's clicks, each as long before the transport plays from `from`
+ * as it comes: its `beats` of `beat` quarter notes, at the tempo there, the
+ * first of each bar of `bar` beats accented. Pure.
+ */
+export function countInClicks(
+  count: { bar: number; beat: number; beats: number },
+  from: number,
+  time: TimeMap
+): { accent: boolean; before: number }[] {
+  const plays = time.seconds(from + count.beats * count.beat);
+  return Array.from({ length: count.beats }, (_, index) => ({
+    accent: index % count.bar === 0,
+    before: plays - time.seconds(from + index * count.beat),
+  }));
+}
+
+/**
  * The metronome's clicks in `run`, each when it comes on the clock: one a
  * beat of the signature it is in (a half note in 2/2, an eighth in 6/8, as
  * `sections` count them), the first of each bar accented. Pure.
