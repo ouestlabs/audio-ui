@@ -47,19 +47,20 @@ const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
 /**
  * The grid over a whole arrangement, whatever draws it: its keys
  * (`gridShortcuts`), and a button that says its step and opens a menu of all
- * of it, put in the element of `root` with `data-grid-menu`. Returns how to
- * stop.
+ * of it, put in the element of `root` with `data-grid-menu`, which it fills.
+ * Returns how to stop.
  */
 export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
   const pick = { source: "mouse" as const };
+  // The whole corner over the headers is the button.
   const button = make(
     "button",
-    "flex h-6 items-center gap-1.5 px-1.5 text-xs tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted"
+    "flex grow items-center gap-1.5 ps-4.5 pe-3 text-xs tabular-nums outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted"
   );
   button.setAttribute("type", "button");
   const name = make("span", "");
   button.append(glyphOf(GLYPHS.wider), name);
-  const trigger = make("ui-menu-trigger", "", [button]);
+  const trigger = make("ui-menu-trigger", "flex grow", [button]);
 
   const divisions = make("ui-menu-radio-group", "");
   for (const division of DIVISIONS) {
@@ -112,7 +113,7 @@ export function bindGrid(root: HTMLElement, grid: GridModel, axis: TimeAxis) {
     snap,
   ]);
   content.setAttribute("aria-label", "Grid");
-  const menu = make("ui-menu", "", [trigger, content]);
+  const menu = make("ui-menu", "flex grow", [trigger, content]);
   menu.setAttribute("data-agent-hidden", "");
   root.querySelector(`[${GRID_HOST}]`)?.replaceChildren(menu);
 

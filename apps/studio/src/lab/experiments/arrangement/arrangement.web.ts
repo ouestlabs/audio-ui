@@ -178,7 +178,7 @@ export function mountArrangementElements(
       {
         class: cn(
           HEADER_CLASS,
-          "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+          "sticky left-0 z-20 flex min-h-6 shrink-0 self-stretch border-foreground/20 border-e bg-background text-muted-foreground text-xs tabular-nums"
         ),
       },
       [title]
@@ -223,7 +223,7 @@ export function mountArrangementElements(
   }) as HTMLElement & Record<string, unknown>;
   ruler.getAriaValueText = transport.nameOf;
   ruler.append(part("bar-ticks", { class: wear.ticks }));
-  const gridName = tag("div", { "data-grid-menu": "" });
+  const gridName = tag("div", { class: "flex grow", "data-grid-menu": "" });
 
   // The loop and the markers, in one band over the ruler: the loop last, as the markers are put in by their index
   const markerLane = part(
@@ -326,9 +326,9 @@ export function mountArrangementElements(
 
   // The scrollbar, under the rows
   const scrollRow = tag("div", { class: "flex shrink-0 items-stretch" }, [
-    tag("span", {
-      "aria-hidden": "true",
-      class: cn(HEADER_CLASS, "shrink-0 border-y border-e bg-muted"),
+    tag("div", {
+      class: cn(HEADER_CLASS, "relative shrink-0"),
+      "data-add-track": "",
     }),
     part("scrollbar", { "aria-label": "Scroll", class: wear.scrollbar }, [
       part("scroll-thumb", { class: wear.scrollThumb }),

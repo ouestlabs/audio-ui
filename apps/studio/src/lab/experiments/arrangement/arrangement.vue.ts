@@ -275,10 +275,10 @@ export function mountArrangementVue(
               {
                 class: cn(
                   HEADER_CLASS,
-                  "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+                  "sticky left-0 z-20 flex min-h-6 shrink-0 self-stretch border-foreground/20 border-e bg-background text-muted-foreground text-xs tabular-nums"
                 ),
               },
-              [h("div", { "data-grid-menu": "" })]
+              [h("div", { class: "flex grow", "data-grid-menu": "" })]
             ),
             h("div", { class: "flex min-w-0 flex-1 flex-col" }, lanes),
           ]
@@ -746,12 +746,9 @@ export function mountArrangementVue(
                     h(Timeline.TrackScrollbar, { class: wear.trackScrollbar }),
                   ]),
                   h("div", { class: "flex shrink-0 items-stretch" }, [
-                    h("span", {
-                      "aria-hidden": "true",
-                      class: cn(
-                        HEADER_CLASS,
-                        "shrink-0 border-y border-e bg-muted"
-                      ),
+                    h("div", {
+                      class: cn(HEADER_CLASS, "relative shrink-0"),
+                      "data-add-track": "",
                     }),
                     h(
                       Timeline.Scrollbar,

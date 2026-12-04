@@ -116,10 +116,10 @@ function HeadRow({ children }: { children: ReactNode }) {
       <div
         className={cn(
           HEADER_CLASS,
-          "sticky left-0 z-20 flex min-h-6 shrink-0 items-center self-stretch border-foreground/20 border-e bg-background ps-3 text-muted-foreground text-xs tabular-nums"
+          "sticky left-0 z-20 flex min-h-6 shrink-0 self-stretch border-foreground/20 border-e bg-background text-muted-foreground text-xs tabular-nums"
         )}
       >
-        <div data-grid-menu="" />
+        <div className="flex grow" data-grid-menu="" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
@@ -572,9 +572,9 @@ function Views({
           <TimelineTrackScrollbar />
         </div>
         <div className="flex shrink-0 items-stretch">
-          <span
-            aria-hidden="true"
-            className={cn(HEADER_CLASS, "shrink-0 border-y border-e bg-muted")}
+          <div
+            className={cn(HEADER_CLASS, "relative shrink-0")}
+            data-add-track=""
           />
           <TimelineScrollbar className="min-w-0 flex-1" />
         </div>

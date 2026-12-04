@@ -16,6 +16,7 @@ import {
   colorMenu,
   DELETE_GLYPH,
   DUPLICATE_GLYPH,
+  glyphOf,
   itemOf,
   make,
   pointerMenu,
@@ -129,11 +130,12 @@ export const rowHeight = (track: Pick<Track, "folded" | "height">) =>
  * others share the room there is, and never go under `TRACK_HEIGHT.min`. One
  * that is not heard (`data-silent`) has its clips dim, one dragged to another
  * place (`data-moving`) is dim itself. A folded one (`data-folded`) has its
- * clips as their title bars alone, the whole height, and in a narrow
- * arrangement its name alone.
+ * clips as their title bars alone, the whole height, its switches smaller and
+ * as far from its edges as from each other, on the same centres as an open
+ * track's, and in a narrow arrangement its name alone.
  */
 export const rowClass = (track: Pick<Track, "folded" | "height">) =>
-  `${rowHeight(track) === undefined ? "min-h-12 grow basis-16" : "shrink-0"} relative min-w-full w-max border-foreground/20 border-b transition-opacity duration-150 motion-reduce:transition-none data-moving:opacity-30 data-silent:[&_[data-slot=timeline-clip]]:opacity-40 data-folded:[&_[data-slot=timeline-clip-header]]:h-full data-folded:[&_[data-slot=timeline-clip-header]]:border-b-0 data-folded:[&_[data-slot^=timeline-clip-fade]]:hidden @max-2xl:data-folded:[&_[data-track-action][aria-pressed]]:hidden`;
+  `${rowHeight(track) === undefined ? "min-h-12 grow basis-16" : "shrink-0"} relative min-w-full w-max border-foreground/20 border-b transition-opacity duration-150 motion-reduce:transition-none data-moving:opacity-30 data-silent:[&_[data-slot=timeline-clip]]:opacity-40 data-folded:[&_[data-slot=timeline-clip-header]]:h-full data-folded:[&_[data-slot=timeline-clip-header]]:border-b-0 data-folded:[&_[data-slot^=timeline-clip-fade]]:hidden data-folded:[&_[data-track-action][aria-pressed]]:mx-0.5 data-folded:[&_[data-track-action][aria-pressed]]:size-5 data-folded:[&_[data-track-action][aria-pressed]]:min-w-5 data-folded:[&_[data-track-action][aria-pressed]]:rounded-md data-folded:[&_[data-track-action][aria-pressed]]:text-xs data-folded:[&_[data-track-action][aria-pressed]_svg]:size-3.5 @max-2xl:data-folded:[&_[data-track-action][aria-pressed]]:hidden`;
 
 /**
  * The row under the last track (`data-under-tracks`), the same in every view:
@@ -264,8 +266,9 @@ function trackMenu(
 }
 
 /**
- * What is done to the tracks of an arrangement, whatever draws it. A press on a
- * header selects its track, Shift every track to it and Cmd or Ctrl that one
+ * What is done to the tracks of an arrangement, whatever draws it. A button in
+ * the element of `root` with `data-add-track`, the corner under the headers
+ * beside the scrollbar, puts a track at the end, over the time's row too. A press on a header selects its track, Shift every track to it and Cmd or Ctrl that one
  * too, and gives its name the keys; dragged, it takes the tracks selected to
  * another place (`bindTrackOrder`). The buttons of each header
  * (`data-track-action`: fold, mute, solo, arm), the keys of its name
@@ -467,6 +470,21 @@ export function bindTracks(
     )
   );
   document.body.append(menu.element, under.element);
+  // The whole corner under the headers, the scrollbar's row and the time's over it (a lane and its top edge): a track at the end.
+  const adder = make(
+    "button",
+    "absolute inset-x-0 bottom-0 z-50 flex h-[calc(100%+1.25rem+1px)] items-center gap-1.5 border-foreground/20 border-e border-t bg-background ps-4.5 pe-3 text-muted-foreground text-xs outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+    [glyphOf(INSERT.glyph), "Add track"]
+  );
+  adder.setAttribute("type", "button");
+  adder.addEventListener("click", (event) =>
+    run(
+      "add",
+      tracks.get().map((track) => track.id),
+      event.detail === 0 ? "keyboard" : "mouse"
+    )
+  );
+  root.querySelector("[data-add-track]")?.append(adder);
 
   const order = bindTrackOrder(root, tracks, (id) => keepFocus(id));
 
@@ -698,5 +716,6 @@ export function bindTracks(
     root.removeEventListener("contextmenu", open);
     menu.element.remove();
     under.element.remove();
+    adder.remove();
   };
 }

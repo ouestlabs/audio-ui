@@ -1843,6 +1843,16 @@ describe.each([
     expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Track 4"]);
   });
 
+  it("adds a track at the end with the corner under the headers, the keys going to it", async () => {
+    await open();
+    const corner = document.querySelector("[data-add-track]") as HTMLElement;
+    const button = corner.querySelector("button") as HTMLElement;
+    expect(button.textContent).toBe("Add track");
+    await click(button);
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Track 4"]);
+    expect(document.activeElement?.textContent).toBe("Track 4");
+  });
+
   it("dresses the clips with no colour of their own in their track's", async () => {
     await open();
     await run([{ action: "color", args: ["red", "Bass"], ref: "Tracks" }]);
