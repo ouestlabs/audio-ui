@@ -66,7 +66,10 @@ import {
   TAKES,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
-import { createArrangementPlayer } from "@/lab/experiments/arrangement/arrangement-player";
+import {
+  type ArrangementPlayer,
+  createArrangementPlayer,
+} from "@/lab/experiments/arrangement/arrangement-player";
 import {
   type ClipEditor,
   createAudioJsEngine,
@@ -78,6 +81,10 @@ import {
   editorPropsOf,
   placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
+import {
+  DEFAULT_KEYS_INSTRUMENT,
+  KEYS_INSTRUMENT_CHOICES,
+} from "@/lab/experiments/arrangement/keys-instrument";
 import {
   createMicInput,
   createToneInput,
@@ -1382,17 +1389,28 @@ export function ArrangementBench({
     [history, sequence, sources, takes, tracks, transport]
   );
   // The arrangement heard as the transport plays, the same under every framework's view.
+  const keysInstrument =
+    KEYS_INSTRUMENT_CHOICES.find((id) => settings[`instrument.${id}`]) ??
+    DEFAULT_KEYS_INSTRUMENT;
+  const heard = useRef(keysInstrument);
+  heard.current = keysInstrument;
+  const [player, setPlayer] = useState<ArrangementPlayer>();
+  useEffect(() => {
+    const made = createArrangementPlayer({
+      automation,
+      instrument: heard.current,
+      meter,
+      sequence,
+      sources,
+      tracks,
+      transport,
+    });
+    setPlayer(made);
+    return made.dispose;
+  }, [automation, meter, sequence, sources, tracks, transport]);
   useEffect(
-    () =>
-      createArrangementPlayer({
-        automation,
-        meter,
-        sequence,
-        sources,
-        tracks,
-        transport,
-      }),
-    [automation, meter, sequence, sources, tracks, transport]
+    () => player?.setInstrument(keysInstrument),
+    [player, keysInstrument]
   );
   const mountWeb = useCallback(
     async (into: Element) => {

@@ -1,4 +1,10 @@
 import {
+  createKeysPlayer,
+  DEFAULT_KEYS_INSTRUMENT,
+  type KeysInstrumentId,
+  type KeysPlayer,
+} from "@/lab/experiments/arrangement/keys-instrument";
+import {
   type ClipPlayer,
   createClipPlayer,
   forgetRecording,
@@ -20,6 +26,7 @@ import {
   mixAt,
   notesInRun,
   notesOfTrack,
+  type Run,
   startOf,
   type TimeMap,
   timeMapOf,
@@ -43,32 +50,17 @@ const VOLUME = 0.8;
 /** How long the room rings, in seconds, and how much of a track it gets when it is on. */
 const ROOM_SECONDS = 1.6;
 const ROOM_SEND = 0.45;
-/** A note of the keys: its attack, how fast it settles, how much it keeps, and its release, in seconds. */
-const ATTACK = 0.006;
-const DECAY = 0.25;
-const SUSTAIN = 0.55;
-const RELEASE = 0.12;
-/** How loud a note at full velocity starts: three of them make a chord. */
-const NOTE_PEAK = 0.16;
-/** How long a note stopped by a seek or a stop takes to go, in seconds. */
-const CUT = 0.02;
-
 /** A track's way to the output: what plays into it, its low-pass, gain and pan, and its send to the room. */
 interface Strip {
   cutoff?: BiquadFilterNode;
   gain: GainNode;
   input: GainNode;
+  /** A MIDI track's instrument. */
+  keys?: KeysPlayer;
   kind: Track["kind"];
   pan: StereoPannerNode;
   player?: ClipPlayer;
   room?: GainNode;
-}
-
-/** A note playing, or about to: what stops it. */
-interface Voice {
-  envelope: GainNode;
-  oscillators: OscillatorNode[];
-  start: number;
 }
 
 /** A room made of decaying noise, the same each time. */
@@ -91,14 +83,18 @@ function roomOf(ctx: BaseAudioContext) {
 
 /**
  * Plays the arrangement as the transport goes: each audio track's clips
- * through the registry's clip player, each MIDI track's notes on a small
- * synth, every track through its low-pass, gain, pan and room as its
+ * through the registry's clip player, each MIDI track's notes on an
+ * instrument of the registry (the electric piano unless told), every track through its low-pass, gain, pan and room as its
  * automation, mute and solo say, into one output with a limiter. The page's
  * audio starts on the first play, in the gesture that plays; a page with no
- * Web Audio (a test) hears nothing and nothing fails. Returns how to stop.
+ * Web Audio (a test) hears nothing and nothing fails.
  */
+export type ArrangementPlayer = ReturnType<typeof createArrangementPlayer>;
+
 export function createArrangementPlayer(models: {
   automation: Pick<Automation, "points" | "subscribe">;
+  /** What the MIDI tracks play through. @default "electric-piano" */
+  instrument?: KeysInstrumentId;
   meter: Pick<Meter, "get" | "subscribe">;
   sequence: Pick<Sequence, "get" | "subscribe">;
   sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
@@ -117,7 +113,10 @@ export function createArrangementPlayer(models: {
   let time: TimeMap = timeMapOf(transport.state().bpm, meter.get().tempi);
   const strips = new Map<string, Strip>();
   const notes = new Map<string, HeardNote[]>();
-  const voices = new Set<Voice>();
+  let instrument = models.instrument ?? DEFAULT_KEYS_INSTRUMENT;
+  // The notes begun whose end is not told yet: told once it comes within the scheduler's reach.
+  let offs: { at: number; id: string; keys: KeysPlayer }[] = [];
+  let told = 0;
   // A recording's id for each sound's samples: an edit makes new samples, so a new recording.
   const recordingIds = new WeakMap<object, string>();
   const posted = new Set<string>();
@@ -158,16 +157,29 @@ export function createArrangementPlayer(models: {
       pan.connect(send).connect(room);
     }
     let player: ClipPlayer | undefined;
-    if (players && track.kind !== "midi") {
+    let keys: KeysPlayer | undefined;
+    if (track.kind === "midi") {
+      keys = createKeysPlayer(audio, instrument, input);
+    } else if (players) {
       player = createClipPlayer(audio);
       player.output.connect(input);
       player.schedule(state);
     }
-    return { cutoff, gain, input, kind: track.kind, pan, player, room: send };
+    return {
+      cutoff,
+      gain,
+      input,
+      keys,
+      kind: track.kind,
+      pan,
+      player,
+      room: send,
+    };
   };
 
   const dropStrip = (strip: Strip) => {
     strip.player?.dispose();
+    strip.keys?.dispose();
     for (const node of [strip.input, strip.cutoff, strip.gain, strip.pan]) {
       node?.disconnect();
     }
@@ -273,53 +285,44 @@ export function createArrangementPlayer(models: {
     }
   };
 
-  const voice = (strip: Strip, note: HeardNote, when: number, end: number) => {
-    if (!ctx) {
-      return;
-    }
-    const frequency = 440 * 2 ** ((note.pitch - 69) / 12);
-    const peak = NOTE_PEAK * note.velocity;
-    const envelope = ctx.createGain();
-    envelope.gain.setValueAtTime(0, when);
-    envelope.gain.linearRampToValueAtTime(peak, when + ATTACK);
-    envelope.gain.setTargetAtTime(peak * SUSTAIN, when + ATTACK, DECAY / 3);
-    envelope.gain.setTargetAtTime(0, Math.max(end, when + ATTACK), RELEASE / 3);
-    envelope.connect(strip.input);
-    const oscillators = (["triangle", "sawtooth"] as const).map((type) => {
-      const oscillator = ctx?.createOscillator() as OscillatorNode;
-      oscillator.type = type;
-      oscillator.frequency.value = frequency;
-      if (type === "sawtooth") {
-        oscillator.detune.value = 7;
-        const soft = ctx?.createGain() as GainNode;
-        soft.gain.value = 0.25;
-        oscillator.connect(soft).connect(envelope);
-      } else {
-        oscillator.connect(envelope);
-      }
-      oscillator.start(when);
-      oscillator.stop(Math.max(end, when + ATTACK) + RELEASE * 3);
-      return oscillator;
-    });
-    const playing: Voice = { envelope, oscillators, start: when };
-    voices.add(playing);
-    oscillators[0]?.addEventListener("ended", () => {
-      voices.delete(playing);
-      envelope.disconnect();
-    });
-  };
-
-  /** Stops every note, at once for one not begun yet. */
+  /** Lets go of every note, those not begun yet too. */
   const silence = () => {
     if (!ctx) {
       return;
     }
-    const now = ctx.currentTime;
-    for (const each of voices) {
-      each.envelope.gain.cancelScheduledValues(now);
-      each.envelope.gain.setTargetAtTime(0, now, CUT / 3);
-      for (const oscillator of each.oscillators) {
-        oscillator.stop(each.start > now ? now : now + CUT * 3);
+    for (const strip of strips.values()) {
+      strip.keys?.release(ctx.currentTime);
+    }
+    offs = [];
+  };
+
+  /** Tells the ends that come before `until`, before the notes that begin there. */
+  const tellOffs = (until: number) => {
+    for (const off of offs) {
+      if (off.at <= until) {
+        off.keys.noteOff(off.id, off.at);
+      }
+    }
+    offs = offs.filter((off) => off.at > until);
+  };
+
+  /** Begins the notes of each MIDI track that start in `run`, their ends told later. */
+  const playRun = (run: Run, loopEnd: number | undefined) => {
+    for (const [track, list] of notes) {
+      const keys = strips.get(track)?.keys;
+      if (!keys) {
+        continue;
+      }
+      for (const { note, start, stop } of notesInRun(
+        list,
+        run,
+        time,
+        loopEnd
+      )) {
+        told += 1;
+        const id = String(told);
+        keys.noteOn(note, id, start);
+        offs.push({ at: stop, id, keys });
       }
     }
   };
@@ -338,21 +341,17 @@ export function createArrangementPlayer(models: {
     const from = toFrames(scheduled, rate);
     const runs = playbackRuns(state, from, toFrames(until, rate) - from);
     scheduled = until;
+    tellOffs(until);
     const loopEnd = state.loop ? time.beat(state.loop[1] / rate) : undefined;
     for (const run of runs) {
-      const stretch = {
-        at: run.position / rate,
-        length: run.length / rate,
-        when: (from + run.offset) / rate,
-      };
-      for (const [track, list] of notes) {
-        const strip = strips.get(track);
-        for (const { note, start, stop } of strip
-          ? notesInRun(list, stretch, time, loopEnd)
-          : []) {
-          voice(strip as Strip, note, start, stop);
-        }
-      }
+      playRun(
+        {
+          at: run.position / rate,
+          length: run.length / rate,
+          when: (from + run.offset) / rate,
+        },
+        loopEnd
+      );
     }
   };
 
@@ -364,13 +363,9 @@ export function createArrangementPlayer(models: {
     const rate = ctx.sampleRate;
     const { loop, playing } = transport.state();
     const looped = loop.on && loop.end > loop.start;
-    const latency = ctx.outputLatency || ctx.baseLatency || 0;
-    const position = startOf(
-      time,
-      transport.beat(),
-      loop,
-      playing ? LEAD + latency : 0
-    );
+    // Played a little ahead, so what the speakers play lines up with the playhead.
+    const ahead = LEAD + (ctx.outputLatency || ctx.baseLatency || 0);
+    const position = startOf(time, transport.beat(), loop, playing ? ahead : 0);
     silence();
     state = {
       at: toFrames(ctx.currentTime + LEAD, rate),
@@ -486,7 +481,27 @@ export function createArrangementPlayer(models: {
     automation.subscribe(() => queueMicrotask(mix)),
   ];
 
-  return () => {
+  /** Plays the MIDI tracks through another instrument, from now on. */
+  const setInstrument = (next: KeysInstrumentId) => {
+    if (next === instrument) {
+      return;
+    }
+    instrument = next;
+    if (!ctx) {
+      return;
+    }
+    for (const strip of strips.values()) {
+      if (strip.keys) {
+        const old = strip.keys;
+        old.release(ctx.currentTime);
+        offs = offs.filter((off) => off.keys !== old);
+        old.dispose();
+        strip.keys = createKeysPlayer(ctx, next, strip.input);
+      }
+    }
+  };
+
+  const dispose = () => {
     disposed = true;
     for (const stop of stops) {
       stop();
@@ -501,4 +516,6 @@ export function createArrangementPlayer(models: {
     bus?.dispose();
     ctx?.close().catch(() => undefined);
   };
+
+  return { dispose, setInstrument };
 }
