@@ -194,3 +194,48 @@ export function curveThrough(
   }
   return (low + high) / 2;
 }
+
+/** How far a point thinned out may be from the straight line its kept neighbours draw, a share of the travel. */
+const THIN = 0.005;
+
+/**
+ * A line played by hand, its places and values in order, with every point the
+ * straight line between the points kept around it draws within `tolerance` of
+ * the parameter's travel taken out: its ends kept. Pure.
+ */
+export function thinned(
+  path: readonly { at: number; value: number }[],
+  parameter: ParameterDescriptor,
+  tolerance = THIN
+): { at: number; value: number }[] {
+  const last = path.length - 1;
+  if (last < 2) {
+    return path.map((each) => ({ ...each }));
+  }
+  const heights = path.map((each) => positionOfNumber(parameter, each.value));
+  const kept = path.map((_, index) => index === 0 || index === last);
+  const stretches: [number, number][] = [[0, last]];
+  for (let stretch = stretches.pop(); stretch; stretch = stretches.pop()) {
+    const [from, to] = stretch;
+    const start = path[from] as { at: number };
+    const length = (path[to] as { at: number }).at - start.at || 1;
+    let farthest = 0;
+    let at = -1;
+    for (let index = from + 1; index < to; index += 1) {
+      const share = ((path[index] as { at: number }).at - start.at) / length;
+      const straight =
+        (heights[from] ?? 0) +
+        ((heights[to] ?? 0) - (heights[from] ?? 0)) * share;
+      const off = Math.abs((heights[index] ?? 0) - straight);
+      if (off > farthest) {
+        farthest = off;
+        at = index;
+      }
+    }
+    if (farthest > tolerance) {
+      kept[at] = true;
+      stretches.push([from, at], [at, to]);
+    }
+  }
+  return path.filter((_, index) => kept[index]).map((each) => ({ ...each }));
+}

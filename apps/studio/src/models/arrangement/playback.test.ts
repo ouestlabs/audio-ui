@@ -177,6 +177,13 @@ describe("how a track is heard", () => {
       mixAt({ id: "drums" }, [...PARAMETERS, ROOM], pointsOf, true, 2)
     ).toEqual({ gain: 1, pan: 0, room: 0 });
   });
+
+  it("plays a value played by hand in place of its line", () => {
+    const hand = (lane: string) => (lane === "keys/cutoff" ? 1000 : undefined);
+    expect(
+      mixAt({ id: "keys" }, [...PARAMETERS, CUTOFF], pointsOf, true, 2, hand)
+    ).toEqual({ cutoff: 1000, gain: 1, pan: 0.5 });
+  });
 });
 
 describe("the clock's schedule", () => {

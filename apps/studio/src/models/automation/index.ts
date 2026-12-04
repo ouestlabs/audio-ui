@@ -23,6 +23,7 @@ import {
   numberAt,
   numberOfAsked,
   textOfNumber,
+  thinned,
 } from "./line";
 import {
   copiedLine,
@@ -114,6 +115,8 @@ export interface Automation {
   end: () => void;
   /** Takes the points out of the stretch selected on automation lanes, a point left at each edge with the line's value there. */
   erase: (origin?: ChangeOrigin) => ModelCallResult;
+  /** The value a lane plays by hand in place of its line, or `undefined`: its control moved, until `reenable`. */
+  held: (lane: string) => number | undefined;
   /** Takes lanes out of their track's: their points stay, and play. The last one gone, the track shows none. */
   hideLane: (lanes: Which, origin?: ChangeOrigin) => ModelCallResult;
   readonly id: string;
@@ -139,6 +142,10 @@ export interface Automation {
   ) => ModelCallResult;
   /** Moves the line in the stretch selected on automation lanes up or down, by a share of each parameter's travel from -1 to 1, a point put at each edge. In a gesture, from where it began. */
   raise: (by: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Puts the lines back in place of the values played by hand: of the lanes named, or of every lane. */
+  reenable: (lanes?: Which, origin?: ChangeOrigin) => ModelCallResult;
+  /** Lets a lane's control go, or every one held: while it writes, the line goes back to what it held from there, the points written thinned, one step. */
+  release: (lane?: Which, origin?: ChangeOrigin) => ModelCallResult;
   /** Takes points off, one or a list, by id or `{ lane, at }`. */
   remove: (points: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Moves the points in the stretch selected on automation lanes together, the stretch with them: its start to a place, no further than the points beside, and up or down by a share of the travel. In a gesture, from where it began. */
@@ -150,6 +157,17 @@ export interface Automation {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /**
+   * Moves a lane's control to a value, held until `release`: while `writes`
+   * says so (a recording with the automation armed), written as the lane's
+   * line where the transport goes, over what was there; else played in place
+   * of the line until `reenable`.
+   */
+  touch: (
+    lane: Which,
+    value: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** What a lane's line holds at a place: its value, a switch's 0 or 1, a choice's index; the parameter's default with no points. */
   valueAt: (lane: string, at: number) => number;
 }
@@ -160,6 +178,8 @@ const refuse = (error: string) => ({ error, ok: false as const });
 const FLAT = 0.005;
 /** Two places closer than this are one, in beats. */
 const NEAR = 1e-6;
+/** How often a control held writes where the transport is, in milliseconds, though it does not move. */
+const WRITE_EVERY = 20;
 
 const fold = (text: string) => text.trim().toLowerCase();
 
@@ -181,13 +201,15 @@ export function createAutomation(options: {
   places: Places;
   /** What a copy of a stretch of automation goes to, and a paste comes from. */
   clipboard?: Clipboard;
-  /** Where the transport is, in beats: the value an agent reads there. */
+  /** Where the transport is, in beats: the value an agent reads there, and where a control held writes. */
   position?: () => number;
   /** What is selected: a stretch on automation lanes is what copy, cut, erase, duplicate, raise and shift act on. */
   selection?: Selection;
   /** The points: a lane per parameter of each track. */
   sequence: Sequence;
   tracks: Tracks;
+  /** Whether a control held writes its lane's line now: a recording going on with the automation armed. */
+  writes?: () => boolean;
 }): Automation {
   const { clipboard, places, selection, sequence, tracks } = options;
   const { nameOf, parse } = places;
@@ -1026,6 +1048,34 @@ export function createAutomation(options: {
     return { drawing: drawingNow, ok: true };
   };
 
+  /** Draws a lane's line through places and values, in order, over the stretch they span, the line kept on either side: from where a gesture began. */
+  const drawnLine = (
+    lane: AutomationLane,
+    drawn: readonly { at: number; value: number }[],
+    told: { reason: string; source: Source }
+  ) => {
+    const from = drawn[0]?.at ?? 0;
+    const to = drawn.at(-1)?.at ?? from;
+    return relined(
+      [lane],
+      (line) =>
+        pastedOver(
+          line,
+          from,
+          to - from,
+          drawn.map((each) => ({
+            lane: lane.id,
+            length: 0,
+            start: each.at - from,
+            value: each.value,
+          })),
+          lane.parameter,
+          lane.id
+        ),
+      told
+    );
+  };
+
   const drawLine: Automation["drawLine"] = (asked, path, origin = {}) => {
     const lane = laneOf(asked);
     if (!lane) {
@@ -1058,29 +1108,193 @@ export function createAutomation(options: {
       drawn.push({ at: place, value: number });
     }
     drawn.sort((a, b) => a.at - b.at);
-    const from = drawn[0]?.at ?? 0;
-    const to = drawn.at(-1)?.at ?? from;
-    const done = relined(
-      [lane],
-      (line) =>
-        pastedOver(
-          line,
-          from,
-          to - from,
-          drawn.map((each) => ({
-            lane: lane.id,
-            length: 0,
-            start: each.at - from,
-            value: each.value,
-          })),
-          lane.parameter,
-          lane.id
-        ),
-      toldAs(origin, "draw")
-    );
+    const done = drawnLine(lane, drawn, toldAs(origin, "draw"));
     return done.ok
-      ? { drawn: span(from, to), lane: labelOf(lane), ok: true }
+      ? {
+          drawn: span(drawn[0]?.at ?? 0, drawn.at(-1)?.at ?? 0),
+          lane: labelOf(lane),
+          ok: true,
+        }
       : done;
+  };
+
+  /** The values played by hand, by lane, each in place of its line. */
+  const handPlayed = new Map<string, number>();
+  /** The controls held while they write: each lane's value now and the line written from where its stretch began. */
+  const holds = new Map<
+    string,
+    {
+      lane: AutomationLane;
+      origin: ChangeOrigin;
+      value: number;
+      written: { at: number; value: number }[];
+    }
+  >();
+  let writer: ReturnType<typeof setInterval> | undefined;
+  /** Where the transport was when the controls held last wrote: it going back is a turn of the loop. */
+  let wrote = 0;
+  const writes = () => options.writes?.() ?? false;
+  const position = () => options.position?.() ?? 0;
+
+  /** Draws the line a control held wrote over what was there, or nothing while it spans no length: a lone point is not a line. */
+  const writtenLine = (
+    lane: AutomationLane,
+    written: readonly { at: number; value: number }[],
+    told: { reason: string; source: Source }
+  ) =>
+    (written.at(-1)?.at ?? 0) - (written[0]?.at ?? 0) < NEAR
+      ? relined([lane], (line) => [...line], told)
+      : drawnLine(lane, written, told);
+
+  /** Writes each control held where the transport is: its line from where its stretch began, over what was there. */
+  const writeHeld = () => {
+    const now = position();
+    if (now < wrote - NEAR) {
+      // A turn of the loop: the stretch so far is a step, the next begins here.
+      closeStretches();
+      base = { items: sequence.get(), range: null };
+      sequence.begin({ reason: "record" });
+      for (const hold of holds.values()) {
+        hold.written = [];
+      }
+    }
+    wrote = now;
+    for (const hold of holds.values()) {
+      const last = hold.written.at(-1);
+      if (last && now - last.at < NEAR) {
+        last.value = hold.value;
+      } else {
+        hold.written.push({ at: now, value: hold.value });
+      }
+      writtenLine(hold.lane, hold.written, toldAs(hold.origin, "record"));
+    }
+  };
+
+  /** Ends the stretches written: each thinned, drawn once more, and the step closed. */
+  const closeStretches = () => {
+    for (const hold of holds.values()) {
+      writtenLine(
+        hold.lane,
+        thinned(hold.written, hold.lane.parameter),
+        toldAs(hold.origin, "record")
+      );
+    }
+    base = undefined;
+    sequence.end();
+  };
+
+  /** Follows the controls held: they write while `writes` says so, and stop writing, played by hand, once it does not. */
+  const follow = () => {
+    if (holds.size === 0) {
+      return;
+    }
+    if (writes()) {
+      writeHeld();
+      return;
+    }
+    closeStretches();
+    holds.clear();
+    clearInterval(writer);
+    writer = undefined;
+  };
+
+  const touch: Automation["touch"] = (asked, value, origin = {}) => {
+    const lane = laneOf(asked);
+    if (!lane) {
+      return noLane(asked);
+    }
+    const number = numberOfAsked(lane.parameter, value);
+    if (number === undefined) {
+      return refuse(
+        `${takesOf(lane.parameter)} ${JSON.stringify(value)} is not.`
+      );
+    }
+    const previous = handPlayed.get(lane.id);
+    handPlayed.set(lane.id, number);
+    const writing = writes();
+    if (writing) {
+      const hold = holds.get(lane.id);
+      if (hold) {
+        hold.value = number;
+      } else {
+        if (holds.size === 0) {
+          base = { items: sequence.get(), range: null };
+          sequence.begin({ reason: "record", ...origin });
+          wrote = position();
+          writer = setInterval(follow, WRITE_EVERY);
+        }
+        holds.set(lane.id, { lane, origin, value: number, written: [] });
+      }
+      writeHeld();
+    }
+    if (previous !== number) {
+      tell(toldAs(origin, writing ? "record" : "override"), previous, number);
+    }
+    return {
+      lane: labelOf(lane),
+      ok: true,
+      [writing ? "writes" : "held"]: textOfNumber(lane.parameter, number),
+    };
+  };
+
+  const release: Automation["release"] = (asked, origin = {}) => {
+    const lane = asked === undefined ? undefined : laneOf(asked);
+    if (asked !== undefined && !lane) {
+      return noLane(asked);
+    }
+    const letGo = lane
+      ? [...holds.values()].filter((hold) => hold.lane.id === lane.id)
+      : [...holds.values()];
+    if (letGo.length === 0) {
+      return { ok: true };
+    }
+    if (writes()) {
+      writeHeld();
+    }
+    for (const hold of letGo) {
+      writtenLine(
+        hold.lane,
+        thinned(hold.written, hold.lane.parameter),
+        toldAs(origin, "record")
+      );
+      holds.delete(hold.lane.id);
+      // Its line holds what was played now.
+      handPlayed.delete(hold.lane.id);
+    }
+    if (holds.size === 0) {
+      base = undefined;
+      sequence.end();
+      clearInterval(writer);
+      writer = undefined;
+    }
+    tell(toldAs(origin, "record"), undefined, undefined);
+    return {
+      lanes: letGo.map((hold) => labelOf(hold.lane)),
+      ok: true,
+    };
+  };
+
+  const reenable: Automation["reenable"] = (asked, origin = {}) => {
+    const found =
+      asked === undefined
+        ? [...handPlayed.keys()].flatMap((id) => {
+            const lane = laneOf(id);
+            return lane ? [lane] : [];
+          })
+        : [laneOf(asked)];
+    if (found.some((lane) => lane === undefined)) {
+      return noLane(asked);
+    }
+    const back = (found as AutomationLane[]).filter(
+      (lane) => handPlayed.has(lane.id) && !holds.has(lane.id)
+    );
+    for (const lane of back) {
+      handPlayed.delete(lane.id);
+    }
+    if (back.length > 0) {
+      tell(toldAs(origin, "reenable"), undefined, undefined);
+    }
+    return { lanes: back.map(labelOf), ok: true };
   };
 
   /** The lane the keys are on and their point: a view tells it, an agent reads it. */
@@ -1155,10 +1369,23 @@ export function createAutomation(options: {
     const now = options.position?.() ?? 0;
     const edited = editingRead();
     const can = available();
+    const byHand = [...handPlayed].flatMap(([id, value]) => {
+      const lane = laneOf(id);
+      return lane
+        ? [
+            {
+              lane: labelOf(lane),
+              value: textOfNumber(lane.parameter, value),
+              ...(holds.has(id) ? { writes: true } : {}),
+            },
+          ]
+        : [];
+    });
     return {
       ...(can.length > 0 ? { available: can } : {}),
       ...(drawingNow ? { drawing: true } : {}),
       ...(edited ? { editing: edited } : {}),
+      ...(byHand.length > 0 ? { held: byHand } : {}),
       tracks: tracks.get().map((track) => {
         const automated = tracks.parameters(track).flatMap((parameter) => {
           const id = automationLaneId(track.id, parameter.id);
@@ -1214,6 +1441,9 @@ export function createAutomation(options: {
         "shift",
         "draw",
         "drawLine",
+        "touch",
+        "release",
+        "reenable",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -1254,6 +1484,12 @@ export function createAutomation(options: {
             return draw(args[0], origin);
           case "drawLine":
             return drawLine(args[0], args[1], origin);
+          case "touch":
+            return touch(args[0], args[1], origin);
+          case "release":
+            return release(args[0], origin);
+          case "reenable":
+            return reenable(args[0], origin);
           default:
             return bend(args[0], args[1], origin);
         }
@@ -1297,9 +1533,12 @@ export function createAutomation(options: {
     length: () => sequence.length(),
     move,
     paste,
+    held: (lane) => handPlayed.get(lane),
     points,
     put: putPoint,
     raise,
+    reenable,
+    release,
     remove,
     shift,
     show,
@@ -1314,6 +1553,7 @@ export function createAutomation(options: {
         }
       };
     },
+    touch,
     valueAt,
   };
 }

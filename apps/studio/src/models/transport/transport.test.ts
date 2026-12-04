@@ -297,6 +297,7 @@ describe("Transport, its changes", () => {
       ["stop", "mouse"],
     ]);
     expect(t.state()).toStrictEqual({
+      automationArm: false,
       bpm: 128,
       countIn: { bars: 1, on: false },
       counting: false,
@@ -372,8 +373,10 @@ describe("Transport, as an agent sees it", () => {
         "punch",
         "metronome",
         "countIn",
+        "automationArm",
         "tempo",
       ],
+      automationArm: "off",
       bpm: 90,
       component: "transport",
       countIn: "off",
@@ -429,5 +432,21 @@ describe("Transport, as a player", () => {
     expect(player.duration).toBe(16);
     expect(heard).toBe(2);
     stop();
+  });
+});
+
+describe("Transport, its automation arm", () => {
+  it("is switched on and off, the other way round with nothing, and refuses another", () => {
+    const t = createTransport();
+    expect(t.state().automationArm).toBe(false);
+    expect(t.automationArm()).toStrictEqual({ automationArm: "on", ok: true });
+    expect(t.state().automationArm).toBe(true);
+    expect(
+      t.agent.call("automationArm", [false], {
+        reason: "call",
+        source: "agent",
+      })
+    ).toStrictEqual({ automationArm: "off", ok: true });
+    expect(t.automationArm("on")).toMatchObject({ ok: false });
   });
 });

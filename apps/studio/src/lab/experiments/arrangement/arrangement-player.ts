@@ -101,7 +101,7 @@ function roomOf(ctx: BaseAudioContext) {
 export type ArrangementPlayer = ReturnType<typeof createArrangementPlayer>;
 
 export function createArrangementPlayer(models: {
-  automation: Pick<Automation, "points" | "subscribe">;
+  automation: Pick<Automation, "held" | "points" | "subscribe">;
   /** What the MIDI tracks play through. @default "electric-piano" */
   instrument?: KeysInstrumentId;
   meter: Pick<Meter, "get" | "subscribe">;
@@ -316,7 +316,8 @@ export function createArrangementPlayer(models: {
         tracks.parameters(track),
         automation.points,
         tracks.heard(track.id),
-        beat
+        beat,
+        automation.held
       );
       strip.gain.gain.setTargetAtTime(levels.gain, now, GLIDE);
       strip.pan.pan.setTargetAtTime(levels.pan, now, GLIDE);

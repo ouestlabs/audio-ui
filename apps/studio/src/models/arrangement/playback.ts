@@ -215,19 +215,26 @@ export interface TrackMix {
 /**
  * How `track` is heard at `beat`: its volume as a gain, nothing when it is
  * not `heard` (muted, or another soloed), its pan, and its cutoff and room
- * when it has them, each where its automation stands there, or at its
- * default with no points. Pure.
+ * when it has them, each where its automation stands there, at its default
+ * with no points, or the value played by hand in place of its line
+ * (`handPlayed`). Pure.
  */
 export function mixAt(
   track: Pick<Track, "id">,
   parameters: readonly ParameterDescriptor[],
   pointsOf: (lane: string) => readonly Item[],
   heard: boolean,
-  beat: number
+  beat: number,
+  handPlayed: (lane: string) => number | undefined = () => undefined
 ): TrackMix {
   const values = Object.fromEntries(
     parameters.map((parameter) => {
-      const points = pointsOf(automationLaneId(track.id, parameter.id));
+      const lane = automationLaneId(track.id, parameter.id);
+      const points = pointsOf(lane);
+      const byHand = handPlayed(lane);
+      if (byHand !== undefined) {
+        return [parameter.id, byHand];
+      }
       return [
         parameter.id,
         points.length > 0

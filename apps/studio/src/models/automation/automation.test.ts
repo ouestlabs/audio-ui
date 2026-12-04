@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, jest } from "bun:test";
 import { levelAt } from "@/components/audio-ui/envelope/core/geometry";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import {
@@ -7,6 +7,7 @@ import {
   positionAt,
   positionOfNumber,
 } from "@/models/automation";
+import { thinned } from "@/models/automation/line";
 import { createClipboard } from "@/models/clipboard";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
@@ -50,8 +51,10 @@ const REVERB: ParameterDescriptor = {
   label: "Reverb",
 };
 
-/** Two tracks of eight bars: drums, with a reverb switch, and keys, with a cutoff, which sweeps up through the chorus. */
-function song() {
+/** Two tracks of eight bars: drums, with a reverb switch, and keys, with a cutoff, which sweeps up through the chorus; a control held writes where `position` says while `writes` does. */
+function song(
+  writing: { position?: () => number; writes?: () => boolean } = {}
+) {
   const meter = createMeter({ length: 32 });
   const sequence = createSequence(
     {
@@ -123,6 +126,7 @@ function song() {
     selection,
     sequence: points,
     tracks,
+    ...writing,
   });
   return { automation, clipboard, history, points, selection, tracks };
 }
@@ -604,5 +608,182 @@ describe("the draw mode", () => {
       [24, 20_000],
     ]);
     expect(automation.drawLine("Keys, Cutoff", []).ok).toBe(false);
+  });
+});
+
+describe("a control moved by hand", () => {
+  afterEach(() => jest.useRealTimers());
+
+  /** A song whose controls write while `writing.on`, where `writing.at` says the transport is. */
+  const recorded = () => {
+    const writing = { at: 0, on: true };
+    const made = song({
+      position: () => writing.at,
+      writes: () => writing.on,
+    });
+    return { ...made, writing };
+  };
+
+  it("plays its value in place of the line until it is put back, no step of undo, as an agent reads and asks", () => {
+    const { automation, history } = song();
+    expect(
+      automation.agent.call("touch", ["Keys, Cutoff", "1 kHz"], AGENT)
+    ).toMatchObject({
+      held: expect.any(String),
+      lane: "Keys, Cutoff",
+      ok: true,
+    });
+    expect(automation.held("keys/cutoff")).toBe(1000);
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    expect(history.canUndo()).toBe(false);
+    // Let go, it stays played by hand.
+    automation.release("Keys, Cutoff");
+    automation.touch("Drums, Volume", -6);
+    expect(automation.agent.read()).toMatchObject({
+      held: [
+        { lane: "Keys, Cutoff", value: expect.any(String) },
+        { lane: "Drums, Volume", value: "-6.0 dB" },
+      ],
+    });
+    expect(automation.agent.call("reenable", ["Keys, Cutoff"], AGENT)).toEqual({
+      lanes: ["Keys, Cutoff"],
+      ok: true,
+    });
+    expect(automation.held("keys/cutoff")).toBeUndefined();
+    expect(automation.reenable()).toEqual({
+      lanes: ["Drums, Volume"],
+      ok: true,
+    });
+    expect(automation.agent.read()).not.toHaveProperty("held");
+    expect(automation.touch("Keys, Cutoff", "loud").ok).toBe(false);
+  });
+
+  it("writes the line where the transport goes while it writes, the line back after its release, thinned, one step", () => {
+    const { automation, history, writing } = recorded();
+    writing.at = 17;
+    expect(automation.touch("Keys, Cutoff", 1000)).toMatchObject({
+      ok: true,
+      writes: expect.any(String),
+    });
+    expect(automation.held("keys/cutoff")).toBe(1000);
+    for (const at of [17.5, 18]) {
+      writing.at = at;
+      automation.touch("Keys, Cutoff", 1000);
+    }
+    writing.at = 19;
+    automation.touch("Keys, Cutoff", 3000);
+    expect(automation.agent.read()).toMatchObject({
+      held: [{ lane: "Keys, Cutoff", writes: true }],
+    });
+    writing.at = 20;
+    expect(automation.release()).toEqual({
+      lanes: ["Keys, Cutoff"],
+      ok: true,
+    });
+    // The point at 17.5 thinned out; at 20 the line goes back to what it held.
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [17, 356],
+      [17, 1000],
+      [18, 1000],
+      [19, 3000],
+      [20, 3000],
+      [20, 2000],
+      [24, 20_000],
+    ]);
+    expect(automation.held("keys/cutoff")).toBeUndefined();
+    history.undo();
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+  });
+
+  it("writes on where it does not move, and a turn of the loop ends the stretch written, a step each", () => {
+    jest.useFakeTimers();
+    const { automation, history, writing } = recorded();
+    writing.at = 20;
+    automation.touch("Drums, Volume", -6);
+    // Held still, it writes as the transport goes.
+    writing.at = 22;
+    jest.advanceTimersByTime(20);
+    writing.at = 1;
+    jest.advanceTimersByTime(20);
+    writing.at = 2;
+    automation.release("Drums, Volume");
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [1, 0],
+      [1, -6],
+      [2, -6],
+      [2, 0],
+      [20, 0],
+      [20, -6],
+      [22, -6],
+      [22, 0],
+    ]);
+    history.undo();
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [20, 0],
+      [20, -6],
+      [22, -6],
+      [22, 0],
+    ]);
+  });
+
+  it("stops writing once the recording stops, played by hand from then, what was written a step", () => {
+    jest.useFakeTimers();
+    const { automation, history, writing } = recorded();
+    writing.at = 4;
+    automation.touch("Drums, Volume", -12);
+    writing.at = 5;
+    jest.advanceTimersByTime(20);
+    writing.at = 6;
+    writing.on = false;
+    jest.advanceTimersByTime(20);
+    expect(automation.agent.read()).toMatchObject({
+      held: [{ lane: "Drums, Volume", value: "-12.0 dB" }],
+    });
+    expect(automation.held("drums/volume")).toBe(-12);
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [4, 0],
+      [4, -12],
+      [5, -12],
+      [5, 0],
+    ]);
+    history.undo();
+    expect(placesOf(automation, "drums/volume")).toEqual([]);
+  });
+
+  it("writes nothing for a touch let go where it began", () => {
+    const { automation, history, writing } = recorded();
+    writing.at = 4;
+    automation.touch("Drums, Volume", -12);
+    expect(placesOf(automation, "drums/volume")).toEqual([]);
+    automation.release();
+    expect(placesOf(automation, "drums/volume")).toEqual([]);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  it("thins a line played by hand: a point its neighbours' straight line holds is taken out, its ends kept", () => {
+    expect(
+      thinned(
+        [
+          { at: 0, value: -70 },
+          { at: 1, value: -32 },
+          { at: 2, value: 6 },
+          { at: 3, value: 6 },
+          { at: 4, value: 0 },
+        ],
+        VOLUME
+      )
+    ).toEqual([
+      { at: 0, value: -70 },
+      { at: 2, value: 6 },
+      { at: 3, value: 6 },
+      { at: 4, value: 0 },
+    ]);
   });
 });

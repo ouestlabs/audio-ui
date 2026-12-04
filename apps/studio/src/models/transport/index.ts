@@ -59,6 +59,8 @@ export const COUNT_IN_BARS = [1, 2, 4] as const;
 
 /** What the transport is doing, as its listeners and an agent read it. */
 export interface TransportState {
+  /** Whether a control moved while recording writes its automation. */
+  automationArm: boolean;
   bpm: number;
   countIn: CountIn;
   /** Whether a count-in goes on: the transport plays once it ends. */
@@ -72,6 +74,8 @@ export interface TransportState {
 
 export interface Transport {
   readonly agent: AgentFace;
+  /** Switches the automation arm, which makes a control moved while recording write its lane: `on` given, or the other way round. */
+  automationArm: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** The position in beats from the start, now: read it per frame, it is never pushed. */
   beat: () => number;
   readonly confirm?: string;
@@ -161,6 +165,7 @@ export function createTransport(
   let loop: Loop = { end: signature.beatsPerBar * 4, on: false, start: 0 };
   let punch: Punch = { in: false, out: false };
   let metronome = false;
+  let automationArm = false;
   let countIn: CountIn = { bars: 1, on: false };
   /** The count-in going on: what it counts, when it began and how long it lasts, on the clock, and the timer that plays at its end. */
   let counting:
@@ -174,6 +179,7 @@ export function createTransport(
       }
     | undefined;
   const stateNow = (): TransportState => ({
+    automationArm,
     bpm: tempo.get() as number,
     countIn,
     counting: counting !== undefined,
@@ -488,23 +494,44 @@ export function createTransport(
     return { ok: true, punch: punchNamed() };
   };
 
-  const setMetronome = (
-    on?: unknown,
-    origin: ChangeOrigin = {}
-  ): ModelCallResult => {
-    if (on !== undefined && typeof on !== "boolean") {
-      return {
-        error: `The metronome is switched with true or false, or the other way round with nothing. ${JSON.stringify(on)} is not.`,
-        ok: false,
-      };
+  /** A switch of the transport, named `key` to an agent: `on` given, or the other way round. */
+  const switchOf =
+    (
+      name: string,
+      key: string,
+      get: () => boolean,
+      set: (on: boolean) => void
+    ) =>
+    (on?: unknown, origin: ChangeOrigin = {}): ModelCallResult => {
+      if (on !== undefined && typeof on !== "boolean") {
+        return {
+          error: `The ${name} is switched with true or false, or the other way round with nothing. ${JSON.stringify(on)} is not.`,
+          ok: false,
+        };
+      }
+      const next = on ?? !get();
+      if (next !== get()) {
+        set(next);
+        emit(origin, key);
+      }
+      return { [key]: next ? "on" : "off", ok: true };
+    };
+  const setMetronome = switchOf(
+    "metronome",
+    "metronome",
+    () => metronome,
+    (on) => {
+      metronome = on;
     }
-    const next = on ?? !metronome;
-    if (next !== metronome) {
-      metronome = next;
-      emit(origin, "metronome");
+  );
+  const setAutomationArm = switchOf(
+    "automation arm",
+    "automationArm",
+    () => automationArm,
+    (on) => {
+      automationArm = on;
     }
-    return { metronome: metronome ? "on" : "off", ok: true };
-  };
+  );
 
   // A change of the tempi while playing keeps the position where it is: re-anchored there.
   meter?.subscribe((change) => {
@@ -527,6 +554,7 @@ export function createTransport(
   });
 
   const read = () => ({
+    automationArm: automationArm ? "on" : "off",
     bpm: tempo.get(),
     countIn: countInNamed(),
     ...(counting
@@ -543,6 +571,7 @@ export function createTransport(
   });
 
   return {
+    automationArm: setAutomationArm,
     agent: {
       actions: [
         "play",
@@ -552,6 +581,7 @@ export function createTransport(
         "punch",
         "metronome",
         "countIn",
+        "automationArm",
         "tempo",
       ],
       call: (action, args, origin) => {
@@ -575,6 +605,9 @@ export function createTransport(
         }
         if (action === "countIn") {
           return setCountIn(args[0], origin);
+        }
+        if (action === "automationArm") {
+          return setAutomationArm(args[0], origin);
         }
         const result = tempo.set(args[0], origin);
         return result.ok
