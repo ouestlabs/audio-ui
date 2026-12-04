@@ -11,12 +11,15 @@ import { arrangement } from "@/lab/experiments/arrangement";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import type { BenchChange, Settings } from "@/lab/types";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
+import type { ArrangementPicture } from "@/models/arrangement/picture";
 
 const DEACTIVATE = /Deactivate/;
 const GRID = /^Grid,/;
 const PASTE = /^Paste/;
 const INSERT_SILENCE = /^Insert silence/;
 const CURVE_TEXT = /^Curve -\d+%$/;
+const SIXTY_FOUR_DIGITS = /^\d{64}$/;
+const SOME_SOUND = /[1-9]/;
 
 setAllow((step) => step.confirm === undefined);
 
@@ -94,6 +97,31 @@ const soloed = () =>
     .map((track) => track.name);
 
 describe("Arrangement, as an agent sees it", () => {
+  it("reads a picture of the window: each track's clips, how loud it is across it, a MIDI track's notes", async () => {
+    bench();
+    const picture = () =>
+      (entry("View") as unknown as { picture: ArrangementPicture }).picture;
+    const whole = picture();
+    expect(whole.columns).toBe(64);
+    expect(whole.rows.map((row) => [row.name, row.kind])).toEqual([
+      ["Drums", "audio"],
+      ["Bass", "audio"],
+      ["Keys", "midi"],
+    ]);
+    const [drums, , keys] = whole.rows;
+    expect(drums?.clips.length).toBeGreaterThan(0);
+    expect(drums?.peaks).toMatch(SIXTY_FOUR_DIGITS);
+    expect(drums?.peaks).toMatch(SOME_SOUND);
+    expect(keys?.notes?.length).toBeGreaterThan(0);
+    await run([
+      { action: "show", args: ["3.1", "5.1"], ref: "View" },
+      { action: "mute", args: ["Bass"], ref: "Tracks" },
+    ]);
+    const shown = picture();
+    expect(shown.range).toBe("3.1.1 to 5.1.1");
+    expect(shown.rows[1]?.heard).toBe(false);
+  });
+
   it("reads the position, the window, the loop, the punch, the locators, the signatures and the tempi", async () => {
     bench();
     await run([

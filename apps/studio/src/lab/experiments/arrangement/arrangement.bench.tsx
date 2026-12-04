@@ -18,6 +18,7 @@ import {
   PianoRollVelocityScale,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll/react";
+import type { TimelineWindow } from "@/components/audio-ui/timeline/core/window";
 import {
   Timeline,
   TimelineClip,
@@ -137,6 +138,8 @@ import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { arrangementPictureOf } from "@/models/arrangement/picture";
+import { timeMapOf } from "@/models/arrangement/playback";
 import {
   bindRecordingTake,
   bindRecordKey,
@@ -1207,10 +1210,13 @@ export function ArrangementBench({
       }),
     [clipboard, confirm, meter, selected, sequence]
   );
+  // What the agent reads of the window shown, made once the tracks and the sources are.
+  const picturing = useRef<(shown: TimelineWindow) => unknown>(() => undefined);
   const view = useMemo(
     () =>
       createView({
         duration: ARRANGEMENT.length,
+        picture: (shown) => picturing.current(shown),
         places: meter,
         selection: selected.span,
       }),
@@ -1295,6 +1301,16 @@ export function ArrangementBench({
       tracks: own,
     };
   }, [confirm, edges, markers, meter, points, selected, sequence]);
+  picturing.current = (shown) =>
+    arrangementPictureOf({
+      heard: tracks.heard,
+      items: sequence.get(),
+      nameOf: meter.nameOf,
+      sources,
+      time: timeMapOf(transport.state().bpm, meter.get().tempi),
+      tracks: tracks.get(),
+      window: shown,
+    });
   // audio.js's engine makes and plays the clip's edits, its elements out of sight.
   useEffect(() => {
     const host = document.createElement("div");

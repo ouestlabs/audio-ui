@@ -83,6 +83,8 @@ export function createView(options: {
   places: Places;
   /** How the audio clips draw their sound, at first. */
   look?: Partial<WaveformWaveLook>;
+  /** What the window shows as an agent reads it, its `picture`: each track's clips and how loud it is. */
+  picture?: (shown: TimelineWindow) => unknown;
   /** What is selected, `[from, to]` in beats, or `null`. */
   selection: () => TimelineWindow | null;
 }): View {
@@ -259,6 +261,7 @@ export function createView(options: {
           map: look.map,
         },
         looks: CLIP_LOOKS,
+        ...(options.picture ? { picture: options.picture(shown) } : {}),
         shown: named(shown),
       }),
     },
