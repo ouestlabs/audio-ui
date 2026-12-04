@@ -5,6 +5,10 @@ import {
   matchesShortcut,
 } from "@ui-sdk/core";
 import {
+  curveKeyDelta,
+  levelAt,
+} from "@/components/audio-ui/envelope/core/geometry";
+import {
   bypassesGrid,
   SNAP_RADIUS_PX,
   snapToGrid,
@@ -28,24 +32,29 @@ import type { Item } from "@/models/sequence";
 /** Where a lane's line is drawn, the lane's id in it: its points, its line's wide stroke, its range input and the value written as a point goes are in it. */
 const DRAWN = "[data-automation-lane]";
 const POINT = "[data-automation-point]";
+const CURVE = "[data-automation-curve]";
 const LINE = "[data-automation-line]";
 const INPUT = "[data-automation-input]";
 const READOUT = "[data-automation-readout]";
 
 /** The keys of a lane's line, on its range input. */
 export const lineShortcuts = {
+  bend: "Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown",
   clear: "Mod+Delete Mod+Backspace",
   ends: "Home End",
   move: "Shift+ArrowLeft Shift+ArrowRight",
   put: "Enter",
   remove: "Delete Backspace",
   step: "ArrowLeft ArrowRight",
+  straighten: "Alt+Delete Alt+Backspace",
   value: "ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown PageUp PageDown",
 } as const;
 const LINE_KEYS = ariaKeyshortcuts(Object.values(lineShortcuts).join(" "));
 
 /** How far the arrows take a value, a share of the travel: Shift a tenth of it, Page Up and Page Down ten times. */
 const NUDGE = 0.01;
+/** What Alt and an arrow bends a segment by, as the envelope's keys do: five hundredths, ten times that with Shift. */
+const BEND_STEP = 0.01;
 /** A drag with `mod` held changes the value this much slower. */
 const FINE = 0.1;
 /** A press goes no further than this before it is a drag, in px. */
@@ -56,21 +65,28 @@ const LATE = 0.85;
 
 const held = (share: number) => Math.min(1, Math.max(0, share));
 
+/** A segment's bend as a signed percentage, as the envelope says it: positive holds its start, negative its end. */
+export const curveText = (curve = 0) =>
+  `Curve ${curve > 0 ? "+" : ""}${Math.round(curve * 100)}%`;
+
 /**
  * The gestures of the automation lanes' lines, the waveform's gain line's: a
  * press on the line puts a point where it is, changing nothing, and a drag
  * goes on with it; a press on a point drags it, no further than the points
  * beside it, pulled to the grid and to their times, finely and off the grid
- * with `mod`, one way alone with Shift; a double-click takes it off. Alt and a
- * drag on the line bends it there, Alt and a double-click straightens it.
- * The value is written beside the point as it goes; Escape drops the drag. A
- * press off the line is the track's, the selection's.
+ * with `mod`, one way alone with Shift; a double-click takes it off. The
+ * handle at the middle of a segment that rises or falls bends it, up and
+ * down, a double-click straightens it; Alt and a drag on the line bends it
+ * there, Alt and a double-click straightens it. What is dragged is written
+ * beside it as it goes, a value or a bend; Escape drops the drag. A press off
+ * the line is the track's, the selection's.
  *
  * The keys, on a lane's range input: Left and Right go from point to point,
  * Home and End to the first and the last, Up and Down give the value (Shift
  * finer, Page Up and Page Down a tenth of the travel), Shift with Left or
- * Right moves it a step of the grid, Enter puts a point at the insert marker,
- * Delete takes one off, `mod+Delete` clears the lane. The point the keys are
+ * Right moves it a step of the grid, Alt with Up or Down bends the segment
+ * leaving it (Shift more), Alt with Delete straightens it, Enter puts a point
+ * at the insert marker, Delete takes one off, `mod+Delete` clears the lane. The point the keys are
  * on is the model's (`edit`), which an agent reads. Returns how to stop.
  */
 export function bindAutomationGestures(
@@ -119,26 +135,34 @@ export function bindAutomationGestures(
       : beat;
   };
 
-  /** Writes a point's value beside it as it goes, or hides it. */
-  const readOut = (drawn: HTMLElement, lane: AutomationLane, point?: Item) => {
+  /** Writes what is dragged beside it as it goes, a point's value or a segment's bend, at its place and its height; or hides it. */
+  const readOut = (
+    drawn: HTMLElement,
+    shown?: { at: number; height: number; text: string }
+  ) => {
     const readout = drawn.querySelector<HTMLElement>(READOUT);
     if (!readout) {
       return;
     }
-    readout.hidden = !point;
-    if (!point) {
+    readout.hidden = !shown;
+    if (!shown) {
       return;
     }
-    const height = heightOf(lane, point);
-    readout.textContent = textOfNumber(lane.parameter, point.value ?? 0);
-    readout.style.left = `calc(var(${UNIT_PROPERTY}) * ${point.start})`;
-    readout.style.top = `${(1 - height) * 100}%`;
-    readout.toggleAttribute("data-under", height > HIGH);
+    readout.textContent = shown.text;
+    readout.style.left = `calc(var(${UNIT_PROPERTY}) * ${shown.at})`;
+    readout.style.top = `${(1 - shown.height) * 100}%`;
+    readout.toggleAttribute("data-under", shown.height > HIGH);
     readout.toggleAttribute(
       "data-before",
-      point.start > automation.length() * LATE
+      shown.at > automation.length() * LATE
     );
   };
+  const pointShown = (lane: AutomationLane, point: Item | undefined) =>
+    point && {
+      at: point.start,
+      height: heightOf(lane, point),
+      text: textOfNumber(lane.parameter, point.value ?? 0),
+    };
 
   /** Gives the keys to a lane's line, on one of its points. */
   const keysTo = (
@@ -193,7 +217,7 @@ export function bindAutomationGestures(
     };
     keysTo(drawn, lane, id, origin.source);
     drawn.setAttribute("data-dragging", "");
-    readOut(drawn, lane, point);
+    readOut(drawn, pointShown(lane, point));
     follow(
       event,
       (moved) => {
@@ -225,11 +249,11 @@ export function bindAutomationGestures(
                 held(start.share - (up * fine) / height)
               );
         automation.move(id, { at, value }, origin);
-        readOut(drawn, lane, pointIn(lane, id));
+        readOut(drawn, pointShown(lane, pointIn(lane, id)));
       },
       () => {
         drawn.removeAttribute("data-dragging");
-        readOut(drawn, lane);
+        readOut(drawn);
       }
     );
   };
@@ -243,6 +267,64 @@ export function bindAutomationGestures(
     return from && to ? { from, to } : undefined;
   };
 
+  /** The segment leaving a point: it and the point after it. */
+  const segmentFrom = (lane: AutomationLane, id: string | null) => {
+    const line = automation.points(lane.id);
+    const index = line.findIndex((point) => point.id === id);
+    const from = line[index];
+    const to = line[index + 1];
+    return from && to ? { from, to } : undefined;
+  };
+
+  /** A segment bent through the pointer at a share `t` of it, its bend written there as it goes: by its handle, at its middle, or with Alt on the line. */
+  const bend = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    segment: { from: Item; to: Item },
+    t: number,
+    event: PointerEvent,
+    origin: Required<ChangeOrigin>,
+    handle?: Element
+  ) => {
+    const { shareAt } = measure(drawn);
+    const { from, to } = segment;
+    const shown = () => {
+      const { curve } = pointIn(lane, from.id) ?? from;
+      return {
+        at: from.start + (to.start - from.start) * t,
+        height: levelAt(
+          { curve, x: 0, y: heightOf(lane, from) },
+          { x: 1, y: heightOf(lane, to) },
+          t
+        ),
+        text: curveText(curve),
+      };
+    };
+    keysTo(drawn, lane, from.id, origin.source);
+    automation.begin(origin);
+    handle?.setAttribute("data-dragging", "");
+    readOut(drawn, shown());
+    follow(
+      event,
+      (moved) => {
+        const curve = curveThrough(
+          heightOf(lane, from),
+          heightOf(lane, to),
+          t,
+          shareAt(moved.clientY)
+        );
+        if (curve !== null) {
+          automation.bend(from.id, curve, origin);
+        }
+        readOut(drawn, shown());
+      },
+      () => {
+        handle?.removeAttribute("data-dragging");
+        readOut(drawn);
+      }
+    );
+  };
+
   /** Alt and a drag on the line: the segment there bent through the pointer, where it was taken. */
   const bendLine = (
     drawn: HTMLElement,
@@ -250,27 +332,13 @@ export function bindAutomationGestures(
     event: PointerEvent,
     origin: Required<ChangeOrigin>
   ) => {
-    const { beatAt, shareAt } = measure(drawn);
-    const at = beatAt(event.clientX);
+    const at = measure(drawn).beatAt(event.clientX);
     const segment = stepped(lane.parameter) ? undefined : segmentAt(lane, at);
-    if (!segment) {
-      return;
+    if (segment) {
+      const { from, to } = segment;
+      const t = (at - from.start) / (to.start - from.start || 1);
+      bend(drawn, lane, segment, t, event, origin);
     }
-    const { from, to } = segment;
-    const t = (at - from.start) / (to.start - from.start || 1);
-    keysTo(drawn, lane, from.id, origin.source);
-    automation.begin(origin);
-    follow(event, (moved) => {
-      const curve = curveThrough(
-        heightOf(lane, from),
-        heightOf(lane, to),
-        t,
-        shareAt(moved.clientY)
-      );
-      if (curve !== null) {
-        automation.bend(from.id, curve, origin);
-      }
-    });
   };
 
   /** A press on the line: a point put where it is, the line unchanged, then dragged; with Alt, the line bent. */
@@ -304,10 +372,11 @@ export function bindAutomationGestures(
     const drawn = target?.closest<HTMLElement>(DRAWN);
     const lane = drawn && laneIn(drawn);
     const point = target?.closest(POINT);
+    const handle = target?.closest(CURVE);
     if (
       event.button !== 0 ||
       !(drawn && lane) ||
-      !(point || target?.closest(LINE))
+      !(point || handle || target?.closest(LINE))
     ) {
       return;
     }
@@ -318,7 +387,11 @@ export function bindAutomationGestures(
       reason: "drag",
       source: (event.pointerType || "mouse") as Source,
     };
-    if (point && !event.altKey) {
+    const segment =
+      handle && segmentFrom(lane, handle.getAttribute("data-automation-curve"));
+    if (segment) {
+      bend(drawn, lane, segment, 0.5, event, origin, handle);
+    } else if (point && !event.altKey) {
       automation.begin(origin);
       dragPoint(
         drawn,
@@ -342,7 +415,12 @@ export function bindAutomationGestures(
     }
     const origin = { reason: "doubleClick", source: "mouse" as const };
     const point = target?.closest(POINT)?.getAttribute("data-automation-point");
-    if (event.altKey && target?.closest(`${LINE}, ${POINT}`)) {
+    const handle = target
+      ?.closest(CURVE)
+      ?.getAttribute("data-automation-curve");
+    if (handle) {
+      automation.bend(handle, 0, origin);
+    } else if (event.altKey && target?.closest(`${LINE}, ${POINT}`)) {
       const segment = segmentAt(lane, measure(drawn).beatAt(event.clientX));
       if (segment) {
         automation.bend(segment.from.id, 0, origin);
@@ -396,6 +474,36 @@ export function bindAutomationGestures(
 
   const BY_KEY: Record<string, -1 | 1> = { ArrowLeft: -1, ArrowRight: 1 };
 
+  /** Alt with an arrow on the point the keys are on: the segment leaving it bent, or straightened with Alt and Delete. */
+  const bendKey = (
+    lane: AutomationLane,
+    point: Item,
+    next: Item | undefined,
+    event: KeyboardEvent
+  ) => {
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    if (matchesShortcut(event, lineShortcuts.straighten)) {
+      automation.bend(point.id, 0, origin);
+      return point.id;
+    }
+    if (!matchesShortcut(event, lineShortcuts.bend)) {
+      return;
+    }
+    const delta =
+      next && !stepped(lane.parameter)
+        ? curveKeyDelta(
+            event,
+            { x: 0, y: heightOf(lane, point) },
+            { x: 1, y: heightOf(lane, next) },
+            BEND_STEP
+          )
+        : null;
+    if (delta !== null) {
+      automation.bend(point.id, (point.curve ?? 0) + delta, origin);
+    }
+    return point.id;
+  };
+
   /** What a key does to the point the keys are on: the point they are on next, `null` for none, `undefined` for a key it leaves. */
   const keyOnPoint = (
     lane: AutomationLane,
@@ -406,6 +514,10 @@ export function bindAutomationGestures(
     const line = automation.points(lane.id);
     const index = line.indexOf(point);
     const by = BY_KEY[event.key];
+    const bent = bendKey(lane, point, line[index + 1], event);
+    if (bent !== undefined) {
+      return bent;
+    }
     if (matchesShortcut(event, lineShortcuts.remove)) {
       automation.remove(point.id, origin);
       return (line[index - 1] ?? line[index + 1])?.id ?? null;
@@ -515,7 +627,7 @@ export function bindAutomationGestures(
     input.setAttribute(
       "aria-valuetext",
       point
-        ? `Point ${line.indexOf(point) + 1} of ${line.length}, ${place.nameOf(point.start)}, ${textOfNumber(lane.parameter, point.value ?? 0)}`
+        ? `Point ${line.indexOf(point) + 1} of ${line.length}, ${place.nameOf(point.start)}, ${textOfNumber(lane.parameter, point.value ?? 0)}${point.curve ? `, ${curveText(point.curve)}` : ""}`
         : `${line.length === 0 ? "No" : line.length} points`
     );
     input.setAttribute("aria-keyshortcuts", LINE_KEYS);

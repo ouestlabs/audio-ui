@@ -1,5 +1,8 @@
 import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
-import { polylinePoints } from "@/components/audio-ui/envelope/core/geometry";
+import {
+  levelAt,
+  polylinePoints,
+} from "@/components/audio-ui/envelope/core/geometry";
 import { UNIT_PROPERTY } from "@/components/audio-ui/timeline/core/layout";
 import { bindAutomationGestures } from "@/models/arrangement/automation-gestures";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
@@ -95,6 +98,9 @@ const HIT_CLASS =
 /** A point: the waveform's flat square, filled while the keys are on it, its reach wider than it. */
 const POINT_CLASS =
   "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-active:bg-(--automation-color) in-data-[dragging]:cursor-grabbing";
+/** The handle at the middle of a segment that rises or falls, which bends it: round, as the envelope's, ringed while it is dragged. */
+const CURVE_CLASS =
+  "pointer-events-auto absolute size-2.5 -translate-1/2 cursor-ns-resize rounded-full border border-(--automation-color) bg-background after:absolute after:-inset-1.5 hover:ring-4 hover:ring-ring/30 data-dragging:ring-4 data-dragging:ring-ring/30 pointer-coarse:after:-inset-3";
 /** The value written beside a point as it goes: over it, under it near the top, before it near the end. */
 const READOUT_CLASS =
   "pointer-events-none absolute z-10 -mt-5 ml-2 whitespace-nowrap rounded-sm bg-foreground px-1 py-0.5 font-medium text-[0.625rem] text-background leading-none tabular-nums data-before:-ml-2 data-before:-translate-x-full data-under:mt-2";
@@ -158,6 +164,7 @@ function steppedPoints(value: readonly { x: number; y: number }[]) {
 
 /** What a lane draws, made once and kept: its fill, its line and the stroke a press takes, its points' layer, and its range input. */
 interface Drawn {
+  curves: HTMLElement;
   fill: SVGPolygonElement;
   hit: SVGPolylineElement;
   input: HTMLInputElement;
@@ -245,6 +252,8 @@ export function bindAutomation(
     hit.setAttribute("data-automation-line", "");
     hit.setAttribute("vector-effect", "non-scaling-stroke");
     svg.append(fill, line, hit);
+    const curves = make("div", "absolute inset-0");
+    curves.setAttribute("aria-hidden", "true");
     const points = make("div", "absolute inset-0");
     points.setAttribute("aria-hidden", "true");
     const readout = make("span", READOUT_CLASS);
@@ -255,21 +264,26 @@ export function bindAutomation(
     input.className = "sr-only";
     input.setAttribute("data-automation-input", "");
     Object.assign(input, { max: "1", min: "0", step: "any", type: "range" });
-    element.replaceChildren(svg, points, readout, input);
-    const next = { fill, hit, input, line, points };
+    element.replaceChildren(svg, curves, points, readout, input);
+    const next = { curves, fill, hit, input, line, points };
     drawn.set(element, next);
     return next;
   };
 
-  /** A point's square at its place and its height. */
-  const square = (layer: HTMLElement, index: number) => {
+  /** A layer's `index`th child, made with `className` when it is not there yet; the ones past `count` taken away. */
+  const childAt = (layer: HTMLElement, index: number, className: string) => {
     const existing = layer.children[index] as HTMLElement | undefined;
     if (existing) {
       return existing;
     }
-    const made = make("span", POINT_CLASS);
+    const made = make("span", className);
     layer.append(made);
     return made;
+  };
+  const trim = (layer: HTMLElement, count: number) => {
+    while (layer.children.length > count) {
+      layer.lastElementChild?.remove();
+    }
   };
 
   const paintLane = (element: HTMLElement) => {
@@ -284,7 +298,7 @@ export function bindAutomation(
       "--automation-color",
       color ? CLIP_HUES[color] : "var(--foreground)"
     );
-    const { fill, hit, input, line, points } = drawnIn(element);
+    const { curves, fill, hit, input, line, points } = drawnIn(element);
     input.setAttribute(
       "aria-label",
       automationLabel(lane.track, lane.parameter)
@@ -309,14 +323,36 @@ export function bindAutomation(
     hit.setAttribute("points", coordinates);
     fill.setAttribute("points", `0,100 ${coordinates} 100,100`);
     for (const [index, point] of list.entries()) {
-      const each = square(points, index);
+      const each = childAt(points, index, POINT_CLASS);
       each.setAttribute("data-automation-point", point.id);
       each.style.left = `calc(var(${UNIT_PROPERTY}) * ${point.start})`;
       each.style.top = `${(1 - (value[index]?.y ?? 0)) * 100}%`;
     }
-    while (points.children.length > list.length) {
-      points.lastElementChild?.remove();
+    trim(points, list.length);
+    // A handle at the middle of each segment that rises or falls, on the line.
+    const bends = stepped(lane.parameter)
+      ? []
+      : list.slice(0, -1).flatMap((from, index) => {
+          const to = list[index + 1];
+          const a = value[index];
+          const b = value[index + 1];
+          return to && a && b && Math.abs(b.y - a.y) > 1e-6
+            ? [
+                {
+                  at: (from.start + to.start) / 2,
+                  height: levelAt(a, b, 0.5),
+                  id: from.id,
+                },
+              ]
+            : [];
+        });
+    for (const [index, bend] of bends.entries()) {
+      const each = childAt(curves, index, CURVE_CLASS);
+      each.setAttribute("data-automation-curve", bend.id);
+      each.style.left = `calc(var(${UNIT_PROPERTY}) * ${bend.at})`;
+      each.style.top = `${(1 - bend.height) * 100}%`;
     }
+    trim(curves, bends.length);
   };
 
   /** Writes each lane's value at the position into its header, a text node's data alone. */

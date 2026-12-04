@@ -26,7 +26,7 @@ import type { Selected, Selection } from "@/models/selection";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
-/** What answers its own press: a clip's title bar, its edges and its fades' handles, an automation line and its points. The rest of a lane is the selection's. */
+/** What answers its own press: a clip's title bar, its edges and its fades' handles, an automation line, its points and its segments' handles. The rest of a lane is the selection's. */
 const OWN = [
   ...[
     "timeline-clip-header",
@@ -35,6 +35,7 @@ const OWN = [
     "timeline-clip-fade-in-handle",
     "timeline-clip-fade-out-handle",
   ].map((slot) => `[data-slot="${slot}"]`),
+  "[data-automation-curve]",
   "[data-automation-line]",
   "[data-automation-point]",
 ].join(", ");

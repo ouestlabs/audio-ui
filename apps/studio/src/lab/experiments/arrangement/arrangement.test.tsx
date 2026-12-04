@@ -16,6 +16,7 @@ const DEACTIVATE = /Deactivate/;
 const GRID = /^Grid,/;
 const PASTE = /^Paste/;
 const INSERT_SILENCE = /^Insert silence/;
+const CURVE_TEXT = /^Curve -\d+%$/;
 
 setAllow((step) => step.confirm === undefined);
 
@@ -2489,6 +2490,39 @@ describe.each([
       expect(document.activeElement).toBe(input);
       await hit("Delete", { ctrlKey: true });
       expect(cutoff()).toStrictEqual([]);
+    });
+
+    it("bends a segment by the handle at its middle, writes its curve as it goes, straightens it with a double-click, and with Alt and the arrows", async () => {
+      await open();
+      const handles = () =>
+        [
+          ...drawnIn("keys/cutoff").querySelectorAll("[data-automation-curve]"),
+        ].map((each) => each.getAttribute("data-automation-curve"));
+      // The last segment is flat, 12 kHz to 12 kHz: nothing to bend.
+      expect(handles()).toStrictEqual(["cutoff-1"]);
+      const handle = drawnIn("keys/cutoff").querySelector(
+        '[data-automation-curve="cutoff-1"]'
+      ) as Element;
+      await point("pointerdown", handle, [220, 332]);
+      await point("pointermove", handle, [220, 320]);
+      expect(readout().textContent).toMatch(CURVE_TEXT);
+      expect(handle.hasAttribute("data-dragging")).toBe(true);
+      await point("pointerup", handle, [220, 320]);
+      expect(cutoff()[0]?.curve).toBeLessThan(0);
+      expect(readout().hidden).toBe(true);
+      await doubleClick(handle, [220, 320]);
+      expect(cutoff()[0]?.curve).toBeUndefined();
+      // From the keys: Up lifts the middle of a rising segment.
+      await hit("ArrowUp", { altKey: true });
+      expect(cutoff()[0]?.curve).toBeCloseTo(-0.05, 5);
+      await hit("ArrowUp", { altKey: true, shiftKey: true });
+      expect(cutoff()[0]?.curve).toBeCloseTo(-0.55, 5);
+      expect(inputOf("keys/cutoff").getAttribute("aria-valuetext")).toBe(
+        "Point 1 of 3, 5.1.1, 400 Hz, Curve -55%"
+      );
+      await hit("Backspace", { altKey: true });
+      expect(cutoff()[0]?.curve).toBeUndefined();
+      expect(cutoff()).toHaveLength(3);
     });
 
     it("leaves a press off the line to the track: the insert marker goes there", async () => {
