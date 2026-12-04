@@ -246,6 +246,33 @@ describe("the transport's metronome switch", () => {
       view.unmount();
     }
   });
+
+  it("swings its needle a beat each way while it clicks, at an end on each beat", () => {
+    // At 120 BPM, two beats a second.
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      { defaultMetronome: true, player, tempo: 120 },
+      '<root aria-label="Transport"><metronome/></root>'
+    );
+    try {
+      const metronome = view.root.querySelector<HTMLElement>(
+        '[data-slot="transport-metronome"]'
+      );
+      const swing = () =>
+        metronome?.style.getPropertyValue("--transport-swing");
+      player.play();
+      expect(swing()).toBe("0.0deg");
+      player.advance(0.25);
+      expect(swing()).toBe("-37.0deg");
+      player.advance(0.25);
+      expect(swing()).toBe("-74.0deg");
+      player.advance(0.5);
+      expect(swing()).toBe("0.0deg");
+    } finally {
+      view.unmount();
+    }
+  });
 });
 
 describe("the transport over an app's own meter", () => {

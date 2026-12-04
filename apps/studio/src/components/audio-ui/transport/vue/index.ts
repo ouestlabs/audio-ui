@@ -66,6 +66,8 @@ export const transportParts = Object.freeze({
     "relative flex w-full cursor-default select-none items-center gap-1.5 rounded-md px-1.5 py-1 pe-8 text-sm outline-none data-highlighted:bg-foreground/10",
   "transport-menu-indicator":
     "absolute inset-e-2 flex size-4 items-center justify-center",
+  "transport-needle":
+    "origin-[12.1px_15.1px] [transform-box:view-box] motion-safe:in-data-metronome:in-data-playing:rotate-(--transport-swing)",
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
@@ -87,7 +89,7 @@ export const transportParts = Object.freeze({
     "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });
 
-/** A glyph of the transport's buttons. */
+/** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
 const glyph = (name: keyof typeof transportIcons) =>
   h(
     "svg",
@@ -97,7 +99,16 @@ const glyph = (name: keyof typeof transportIcons) =>
       fill: "currentColor",
       viewBox: "0 0 24 24",
     },
-    [h("path", { d: transportIcons[name] })]
+    [
+      h("path", { d: transportIcons[name] }),
+      name === "metronome"
+        ? h("path", {
+            class: transportParts["transport-needle"],
+            d: transportIcons["metronome-needle"],
+            "data-slot": "transport-needle",
+          })
+        : null,
+    ]
   );
 
 /** The tooltip's classes: the same as the React `TooltipContent` and `TooltipShortcut`. */

@@ -65,6 +65,8 @@ export const transportParts = Object.freeze({
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "not-in-data-extra-folded:@min-lg/transport:hidden"
   ),
+  "transport-needle":
+    "origin-[12.1px_15.1px] [transform-box:view-box] motion-safe:in-data-metronome:in-data-playing:rotate-(--transport-swing)",
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
@@ -86,7 +88,7 @@ export const transportParts = Object.freeze({
     "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });
 
-/** A glyph of the transport's buttons. */
+/** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
 function Glyph({ name }: { name: keyof typeof transportIcons }) {
   return (
     <svg
@@ -96,6 +98,13 @@ function Glyph({ name }: { name: keyof typeof transportIcons }) {
       viewBox="0 0 24 24"
     >
       <path d={transportIcons[name]} />
+      {name === "metronome" ? (
+        <path
+          className={transportParts["transport-needle"]}
+          d={transportIcons["metronome-needle"]}
+          data-slot="transport-needle"
+        />
+      ) : null}
     </svg>
   );
 }

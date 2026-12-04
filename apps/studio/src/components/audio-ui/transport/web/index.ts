@@ -31,6 +31,8 @@ export const transportParts = Object.freeze({
     "relative flex w-full cursor-default select-none items-center gap-1.5 rounded-md px-1.5 py-1 pe-8 text-sm outline-none data-highlighted:bg-foreground/10",
   "transport-menu-indicator":
     "absolute inset-e-2 flex size-4 items-center justify-center",
+  "transport-needle":
+    "origin-[12.1px_15.1px] [transform-box:view-box] motion-safe:in-data-metronome:in-data-playing:rotate-(--transport-swing)",
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
@@ -54,7 +56,7 @@ export const transportParts = Object.freeze({
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** A glyph of the transport's buttons, with the classes `className` adds. */
+/** A glyph of the transport's buttons, with the classes `className` adds: the metronome's with its needle, which swings while it clicks. */
 function glyph(name: keyof typeof transportIcons, className?: string) {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("aria-hidden", "true");
@@ -64,6 +66,13 @@ function glyph(name: keyof typeof transportIcons, className?: string) {
   const path = document.createElementNS(SVG, "path");
   path.setAttribute("d", transportIcons[name]);
   svg.append(path);
+  if (name === "metronome") {
+    const needle = document.createElementNS(SVG, "path");
+    needle.setAttribute("class", transportParts["transport-needle"]);
+    needle.setAttribute("d", transportIcons["metronome-needle"]);
+    needle.setAttribute("data-slot", "transport-needle");
+    svg.append(needle);
+  }
   return svg;
 }
 

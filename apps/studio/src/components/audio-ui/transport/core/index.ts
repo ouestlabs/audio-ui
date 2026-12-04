@@ -6,6 +6,7 @@ import {
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
+import { NEEDLE_LEAN } from "./icons";
 import { barsOfBeats, clock } from "./time";
 
 export type { Player } from "@/models/player";
@@ -450,6 +451,16 @@ export const transport: TransportPrimitive = definePrimitive({
         "aria-pressed": state.metronome ? "true" : "false",
         type: "button",
       }),
+      // While it clicks, the needle swings a beat each way, at an end on each beat as the clicks come: as drawn on the even beats, mirrored on the odd ones. Its glyph turns it by `--transport-swing`.
+      bind: (el, part) =>
+        part.api.watch(() => {
+          if (el.getAttribute("aria-pressed") !== "true") {
+            return;
+          }
+          const swing =
+            NEEDLE_LEAN * Math.cos(Math.PI * part.api.beats()) - NEEDLE_LEAN;
+          el.style.setProperty("--transport-swing", `${swing.toFixed(1)}deg`);
+        }),
       press: ({ api }) => api.toggleMetronome(),
     }),
     play: slot<PartProps, TransportPublicState>({
