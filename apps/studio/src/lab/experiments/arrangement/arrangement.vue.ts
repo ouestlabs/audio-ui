@@ -24,6 +24,10 @@ import {
   automationToggle,
   bindAutomation,
 } from "@/models/arrangement/automation-lane";
+import {
+  bindClipContent,
+  CLIP_CONTENT_CLASS,
+} from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
@@ -63,6 +67,7 @@ import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
+import type { Sources } from "@/models/sources";
 import type { Takes } from "@/models/takes";
 import type { TimeCommands } from "@/models/time-commands";
 import {
@@ -135,6 +140,7 @@ export function mountArrangementVue(
     grid: GridModel;
     selected: Selection;
     sequence: Sequence;
+    sources: Sources;
     takes: Takes;
     time: TimeCommands;
     tracks: Tracks;
@@ -152,6 +158,7 @@ export function mountArrangementVue(
     grid,
     selected,
     sequence,
+    sources,
     takes,
     time,
     tracks: own,
@@ -225,6 +232,12 @@ export function mountArrangementVue(
               sequence,
               takes,
               tracks: own,
+            }),
+            bindClipContent(next, {
+              sequence,
+              sources,
+              tracks: own,
+              view,
             }),
             bindAutomation(
               next,
@@ -455,6 +468,10 @@ export function mountArrangementVue(
           },
           {
             default: () => [
+              h("div", {
+                class: CLIP_CONTENT_CLASS,
+                "data-clip-content": clip.id,
+              }),
               h(
                 Timeline.ClipHeader,
                 { class: wear.clipHeader, clip: clip.id },

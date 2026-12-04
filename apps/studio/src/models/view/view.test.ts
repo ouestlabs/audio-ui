@@ -14,9 +14,9 @@ function view(selected: [number, number] | null = null) {
 describe("the view", () => {
   it("reads the window shown in bars, as the timeline reports it", () => {
     const v = view();
-    expect(v.agent.read()).toEqual({ shown: "1.1.1 to 17.1.1" });
+    expect(v.agent.read()).toMatchObject({ shown: "1.1.1 to 17.1.1" });
     v.report([16, 32]);
-    expect(v.agent.read()).toEqual({ shown: "5.1.1 to 9.1.1" });
+    expect(v.agent.read()).toMatchObject({ shown: "5.1.1 to 9.1.1" });
     // A report asks nothing of the timeline: it is the timeline's own.
     expect(v.asked()).toBeUndefined();
   });
@@ -37,7 +37,7 @@ describe("the view", () => {
     const v = view();
     v.show("3.1.1", "5.1.1");
     v.report([7.9989, 15.9989]);
-    expect(v.agent.read()).toEqual({ shown: "3.1.1 to 5.1.1" });
+    expect(v.agent.read()).toMatchObject({ shown: "3.1.1 to 5.1.1" });
     v.report([9, 17]);
     expect(v.shown()).toEqual([9, 17]);
   });
@@ -88,7 +88,35 @@ describe("the view", () => {
       reason: "call",
       source: "agent",
     });
-    expect(v.agent.read()).toEqual({ shown: "2.1.1 to 4.1.1" });
+    expect(v.agent.read()).toMatchObject({ shown: "2.1.1 to 4.1.1" });
     expect(sources).toEqual(["agent"]);
+  });
+
+  it("wears a look for the audio clips, an agent's too, and refuses one it has not", () => {
+    const v = view();
+    const told: string[] = [];
+    v.subscribe((change) => told.push(change.type));
+    expect(v.look()).toMatchObject({ color: "none", lanes: "split" });
+    expect(v.wear({ fill: "rms" })).toMatchObject({ ok: true });
+    expect(v.look().fill).toBe("rms");
+    expect(told).toEqual(["change", "commit"]);
+    // The same look again tells nothing.
+    v.wear({ fill: "rms" });
+    expect(told).toHaveLength(2);
+    expect(v.wear({ weighting: "k" })).toMatchObject({ ok: false });
+    expect(v.wear({ fill: "paint" })).toMatchObject({ ok: false });
+    expect(v.wear("rms")).toMatchObject({ ok: false });
+    expect(
+      v.agent.call("look", [{ color: "centroid", map: "magma" }], {
+        reason: "agent",
+        source: "agent",
+      })
+    ).toMatchObject({ ok: true });
+    expect(v.agent.read().look).toEqual({
+      color: "centroid",
+      fill: "rms",
+      lanes: "split",
+      map: "magma",
+    });
   });
 });

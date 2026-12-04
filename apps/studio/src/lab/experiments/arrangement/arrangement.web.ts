@@ -24,6 +24,10 @@ import {
   automationToggle,
   bindAutomation,
 } from "@/models/arrangement/automation-lane";
+import {
+  bindClipContent,
+  CLIP_CONTENT_CLASS,
+} from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
@@ -64,6 +68,7 @@ import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
+import type { Sources } from "@/models/sources";
 import type { Takes } from "@/models/takes";
 import type { TimeCommands } from "@/models/time-commands";
 import {
@@ -166,6 +171,7 @@ export function mountArrangementElements(
     grid: GridModel;
     selected: Selection;
     sequence: Sequence;
+    sources: Sources;
     takes: Takes;
     time: TimeCommands;
     tracks: Tracks;
@@ -183,6 +189,7 @@ export function mountArrangementElements(
     grid,
     selected,
     sequence,
+    sources,
     takes,
     time,
     tracks: own,
@@ -794,6 +801,10 @@ export function mountArrangementElements(
               clip: clip.id,
             },
             [
+              tag("div", {
+                class: CLIP_CONTENT_CLASS,
+                "data-clip-content": clip.id,
+              }),
               part("clip-header", { class: wear.clipHeader, clip: clip.id }, [
                 tag(
                   "span",
@@ -918,6 +929,7 @@ export function mountArrangementElements(
       tracks: own,
     }),
     bindTakes(frame, { selection: selected, sequence, takes, tracks: own }),
+    bindClipContent(frame, { sequence, sources, tracks: own, view }),
     bindAutomation(
       frame,
       { automation, selection: selected, tracks: own, transport },

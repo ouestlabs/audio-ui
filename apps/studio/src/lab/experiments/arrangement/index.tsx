@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { arrangementCode } from "@/lab/experiments/arrangement/arrangement.code";
+import { clipSettings } from "@/lab/experiments/arrangement/arrangement.look";
 import type { Experiment } from "@/lab/types";
 
 const working = { offscreen: false };
@@ -21,16 +22,17 @@ export const arrangement: Experiment = {
       key: "offscreen",
       label: "no view",
     },
+    ...clipSettings.controls,
   ],
   examples: [
     {
-      description: "The chords a bar earlier, on the bass's track.",
+      description: "The groove a bar earlier, on the drums' track.",
       label: "Move a clip",
       settings: working,
       steps: [
         {
           action: "move",
-          args: ["chords", { at: "4.1", lane: "Bass" }],
+          args: ["groove", { at: "2.1", lane: "Drums" }],
           ref: "Arrangement",
         },
       ],

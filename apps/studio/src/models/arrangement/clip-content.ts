@@ -1,0 +1,264 @@
+import { watchColor } from "@/components/audio-ui/waveform/core/paint-gl";
+import {
+  createSharedWaveform,
+  type WaveformStretch,
+} from "@/components/audio-ui/waveform/core/paint-shared";
+import { watchRows } from "@/models/arrangement/gestures";
+import type { ModelChange } from "@/models/model";
+import type { Item, Sequence } from "@/models/sequence";
+import {
+  lengthOf,
+  type NoteShown,
+  playedIn,
+  type Sources,
+  secondsOf,
+} from "@/models/sources";
+import type { View } from "@/models/view";
+
+/** Where a clip's content is drawn: under its title bar, to its bottom, in its colour, taking no press. */
+export const CLIP_CONTENT_CLASS =
+  "pointer-events-none absolute inset-x-0 bottom-0 top-(--clip-fade-top) overflow-clip text-primary";
+
+const CONTENT = "[data-clip-content]";
+const CANVAS_CLASS = "absolute top-0 h-full";
+
+/**
+ * The stretches of sound an audio clip draws from its beat `from` to `to`,
+ * `perBeat` px a beat, each from the canvas's left at `from`: what it plays
+ * of each source, as far as the source goes, backwards where it plays
+ * backwards. Pure.
+ */
+export function soundStretches(
+  clip: Item,
+  sources: Pick<Sources, "source">,
+  [from, to]: readonly [number, number],
+  perBeat: number
+): WaveformStretch[] {
+  return playedIn(clip).flatMap((played) => {
+    const sound = sources.source(played.source);
+    const low = Math.max(from, played.at);
+    const high = Math.min(to, played.at + played.length);
+    if (sound?.kind !== "audio" || high <= low) {
+      return [];
+    }
+    const end = played.at + played.length;
+    // The source's beats the stretch plays, low to high.
+    const start = played.reversed
+      ? played.offset + end - high
+      : played.offset + low - played.at;
+    const stop = start + high - low;
+    const first = Math.max(0, start);
+    const last = Math.min(lengthOf(sound), stop);
+    if (last <= first) {
+      return [];
+    }
+    // Where it is drawn, once the source's ends cut it.
+    const left = played.reversed ? low + (stop - last) : low + (first - start);
+    return [
+      {
+        channels: sound.channels,
+        from: secondsOf(sound, first),
+        left: (left - from) * perBeat,
+        rate: sound.rate,
+        reversed: played.reversed,
+        to: secondsOf(sound, last),
+        width: (last - first) * perBeat,
+      },
+    ];
+  });
+}
+
+/** The fewest pitches a clip's notes are spread over, so three notes are not three thick bars. */
+const LEAST_PITCHES = 12;
+
+/** A note as a bar on a canvas, in CSS px from its left and top, and how hard it plays. */
+export interface NoteBar {
+  height: number;
+  left: number;
+  top: number;
+  velocity: number;
+  width: number;
+}
+
+/**
+ * A MIDI clip's notes as bars from its beat `from` to `to`, `perBeat` px a
+ * beat, in a canvas `height` px tall: its lowest pitch at the bottom, its
+ * highest at the top, over an octave at least, centred. Pure.
+ */
+export function noteBars(
+  notes: readonly NoteShown[],
+  [from, to]: readonly [number, number],
+  perBeat: number,
+  height: number
+): NoteBar[] {
+  if (notes.length === 0) {
+    return [];
+  }
+  const pitches = notes.map((note) => note.pitch);
+  const low = Math.min(...pitches);
+  const high = Math.max(...pitches);
+  const count = Math.max(high - low + 1, LEAST_PITCHES);
+  const row = height / count;
+  // The notes centred in the pitches the clip spreads over.
+  const base = low - Math.floor((count - (high - low + 1)) / 2);
+  return notes.flatMap((note) => {
+    const start = Math.max(note.at, from);
+    const stop = Math.min(note.at + note.length, to);
+    if (stop <= start) {
+      return [];
+    }
+    return [
+      {
+        height: Math.max(1, row - 1),
+        left: (start - from) * perBeat,
+        top: (count - 1 - (note.pitch - base)) * row,
+        velocity: note.velocity,
+        width: Math.max(1, (stop - start) * perBeat - 1),
+      },
+    ];
+  });
+}
+
+/** Draws note bars on a 2D canvas in its text colour, a softer one quieter. */
+function drawNotes(canvas: HTMLCanvasElement, bars: readonly NoteBar[]) {
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return;
+  }
+  const ratio = window.devicePixelRatio || 1;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.scale(ratio, ratio);
+  context.fillStyle = getComputedStyle(canvas).color;
+  for (const bar of bars) {
+    context.globalAlpha = 0.45 + 0.55 * bar.velocity;
+    context.fillRect(bar.left, bar.top, bar.width, bar.height);
+  }
+  context.globalAlpha = 1;
+}
+
+/**
+ * Draws what each clip plays in it, the same for every view: an empty
+ * element of the clip's (`data-clip-content`, the clip's id), which the view
+ * leaves alone, gets a canvas over the part of the clip in view, and in it an
+ * audio clip's sound, by the waveform's painter in the view's look, or a MIDI
+ * clip's notes as small bars. Drawn again a frame after the clips, their
+ * sources, the look, the theme, a scroll or a size change. Returns how to
+ * stop.
+ */
+export function bindClipContent(
+  root: HTMLElement,
+  models: {
+    sequence: Sequence;
+    sources: Sources;
+    /** Anything else a clip's colour follows: its track's. */
+    tracks?: {
+      subscribe: (listener: (change: ModelChange) => void) => () => void;
+    };
+    view: Pick<View, "look" | "subscribe">;
+  }
+) {
+  const { sequence, sources, tracks, view } = models;
+  let painting = 0;
+  const paintSoon = () => {
+    cancelAnimationFrame(painting);
+    painting = requestAnimationFrame(paint);
+  };
+  const painter = createSharedWaveform(paintSoon);
+  const sized =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(paintSoon);
+  const watched = new WeakSet<Element>();
+
+  const canvasIn = (element: HTMLElement) => {
+    const there = element.querySelector("canvas");
+    if (there) {
+      return there;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.className = CANVAS_CLASS;
+    canvas.setAttribute("aria-hidden", "true");
+    element.append(canvas);
+    return canvas;
+  };
+
+  /** Puts a canvas over the part of its clip from `left` to `right`, in px of the page, its pixels the screen's. */
+  const placeOver = (
+    canvas: HTMLCanvasElement,
+    box: DOMRect,
+    [left, right]: readonly [number, number]
+  ) => {
+    const ratio = window.devicePixelRatio || 1;
+    canvas.hidden = false;
+    canvas.style.left = `${left - box.left}px`;
+    canvas.style.width = `${right - left}px`;
+    const width = Math.round((right - left) * ratio);
+    const height = Math.round(box.height * ratio);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+  };
+
+  function paint() {
+    const scroller =
+      root.querySelector('[data-slot="timeline-viewport"]') ?? root;
+    const shown = scroller.getBoundingClientRect();
+    const clips = new Map(sequence.get().map((item) => [item.id, item]));
+    for (const element of root.querySelectorAll<HTMLElement>(CONTENT)) {
+      if (!watched.has(element)) {
+        watched.add(element);
+        sized?.observe(element);
+      }
+      const clip = clips.get(element.getAttribute("data-clip-content") ?? "");
+      const canvas = canvasIn(element);
+      const box = element.getBoundingClientRect();
+      const left = Math.max(box.left, shown.left);
+      const right = Math.min(box.right, shown.right);
+      const kind = clip && sources.kindOf(clip);
+      if (!(clip && kind) || box.height < 4 || right - left < 1) {
+        canvas.hidden = true;
+        continue;
+      }
+      placeOver(canvas, box, [left, right]);
+      const perBeat = box.width / clip.length;
+      const beats = [
+        (left - box.left) / perBeat,
+        (right - box.left) / perBeat,
+      ] as const;
+      if (kind === "midi") {
+        drawNotes(
+          canvas,
+          noteBars(sources.notesOf(clip), beats, perBeat, box.height)
+        );
+      } else {
+        painter.paint(
+          canvas,
+          soundStretches(clip, sources, beats, perBeat),
+          view.look()
+        );
+      }
+    }
+  }
+
+  const stops = [
+    sequence.subscribe(paintSoon),
+    sources.subscribe(paintSoon),
+    view.subscribe(paintSoon),
+    tracks?.subscribe(paintSoon),
+    watchRows(root, paintSoon),
+    watchColor(root, paintSoon),
+  ];
+  root.addEventListener("scroll", paintSoon, { capture: true, passive: true });
+  paintSoon();
+  return () => {
+    cancelAnimationFrame(painting);
+    root.removeEventListener("scroll", paintSoon, { capture: true });
+    sized?.disconnect();
+    painter.destroy();
+    for (const stop of stops) {
+      stop?.();
+    }
+  };
+}

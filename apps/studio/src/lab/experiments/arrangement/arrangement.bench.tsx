@@ -33,6 +33,10 @@ import {
 import { toggleVariants } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
+  clipLookOf,
+  clipSettings,
+} from "@/lab/experiments/arrangement/arrangement.look";
+import {
   ARRANGEMENT,
   AUTOMATION,
   CLIPS,
@@ -71,6 +75,10 @@ import {
   automationToggle,
   bindAutomation,
 } from "@/models/arrangement/automation-lane";
+import {
+  bindClipContent,
+  CLIP_CONTENT_CLASS,
+} from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
@@ -126,7 +134,7 @@ import {
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
-import { createSources, holdKinds } from "@/models/sources";
+import { createSources, holdKinds, type Sources } from "@/models/sources";
 import { createTakes, type Takes } from "@/models/takes";
 import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
 import {
@@ -426,6 +434,7 @@ function LaneClips({
         selected={selection.includes(clip.id)}
         value={clip.value}
       >
+        <div className={CLIP_CONTENT_CLASS} data-clip-content={clip.id} />
         <TimelineClipHeader>{title}</TimelineClipHeader>
         <TimelineClipFade edge="in" />
         <TimelineClipFade edge="out" />
@@ -528,6 +537,7 @@ function Views({
   division,
   meter,
   sequence,
+  sources,
   edges,
   markers,
   tracks: own,
@@ -549,6 +559,8 @@ function Views({
   edges: LoopModel;
   markers: Markers;
   sequence: Sequence;
+  /** What the clips play. */
+  sources: Sources;
   meter: Meter;
   /** The take lanes of the tracks. */
   takes: Takes;
@@ -607,6 +619,7 @@ function Views({
         tracks: own,
       }),
       bindTakes(root, { selection: selected, sequence, takes, tracks: own }),
+      bindClipContent(root, { sequence, sources, tracks: own, view }),
       bindAutomation(
         root,
         { automation, selection: selected, tracks: own, transport },
@@ -639,6 +652,7 @@ function Views({
     own,
     selected,
     sequence,
+    sources,
     takes,
     time,
     transport,
@@ -802,7 +816,12 @@ function Views({
  * The agent arranges the clips in bars and track names, plays, loops and
  * mutes, through the models, so it does with the arrangement gone too.
  */
-export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
+export function ArrangementBench({
+  confirm,
+  onChange,
+  onSettingsChange,
+  settings,
+}: BenchProps) {
   const meter = useMemo(
     () => createMeter({ confirm, length: ARRANGEMENT.length }),
     [confirm]
@@ -977,6 +996,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         meter,
         selected,
         sequence,
+        sources,
         takes,
         time,
         tracks,
@@ -994,6 +1014,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       meter,
       selected,
       sequence,
+      sources,
       takes,
       time,
       tracks,
@@ -1016,6 +1037,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         meter,
         selected,
         sequence,
+        sources,
         takes,
         time,
         tracks,
@@ -1033,6 +1055,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       meter,
       selected,
       sequence,
+      sources,
       takes,
       time,
       tracks,
@@ -1088,6 +1111,21 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     view,
   ]);
 
+  // The clips' look is the settings', and an agent's look moves the settings.
+  const clipsLook = useMemo(() => clipSettings.read(settings), [settings]);
+  useEffect(() => {
+    view.wear(clipLookOf(clipsLook), { reason: "settings", source: "user" });
+  }, [clipsLook, view]);
+  useEffect(() => {
+    let worn = view.look();
+    return view.subscribe(() => {
+      if (view.look() !== worn) {
+        worn = view.look();
+        onSettingsChange?.(clipSettings.write(worn));
+      }
+    });
+  }, [onSettingsChange, view]);
+
   return (
     <div className="flex h-full w-full flex-col">
       {settings.offscreen ? (
@@ -1124,6 +1162,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
                 meter={meter}
                 selected={selected}
                 sequence={sequence}
+                sources={sources}
                 takes={takes}
                 time={time}
                 tracks={tracks}

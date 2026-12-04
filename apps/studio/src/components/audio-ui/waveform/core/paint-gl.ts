@@ -225,7 +225,7 @@ const lightOf = (ink: Rgba) => Math.max(0.5, Math.min(0.8, lightness(ink)));
 const CROSSED = 0.75;
 
 /** The colours of `count` channels in one lane: the page's own, `--waveform-channel-1` and on, where it has one for each, or a hue each evenly round. */
-function channelInks(canvas: Element, count: number, ink: Rgba): Rgba[] {
+export function channelInks(canvas: Element, count: number, ink: Rgba): Rgba[] {
   const style = getComputedStyle(canvas);
   const own = Array.from({ length: count }, (_, index) =>
     style.getPropertyValue(`--waveform-channel-${index + 1}`).trim()
@@ -240,7 +240,7 @@ function channelInks(canvas: Element, count: number, ink: Rgba): Rgba[] {
 }
 
 /** The colours a wave is tinted in over the page: a map's, and the lightness they take. */
-function tonesOf(map: WaveformWaveLook["map"], ink: Rgba, ground: Rgba) {
+export function tonesOf(map: WaveformWaveLook["map"], ink: Rgba, ground: Rgba) {
   const L = lightOf(ink);
   const colorOf = () => {
     if (map === "temperature") {
@@ -268,12 +268,85 @@ function faded(ink: string | Rgba, opacity: number): Rgba {
 }
 
 /** A part of the sound and where it is drawn: in samples, and in CSS px of its row. */
-interface Drawn {
+export interface Drawn {
   amplitude: readonly [number, number];
   left: number;
   range: readonly [number, number];
   row: readonly [number, number];
   width: number;
+}
+
+/** How a part of a sound takes its colours: its look, the tones of its map where it is drawn, and its stretches by what each holds in frequency. */
+export interface WaveInks {
+  look: WaveformWaveLook;
+  stretches: ReturnType<typeof createTints>;
+  tones: () => ReturnType<typeof tonesOf>;
+}
+
+/**
+ * Draws a part of a channel with `gl-waveform`, into its viewport, in
+ * `color`, or stretch by stretch in what each holds in frequency: zoomed out
+ * as it is heard when it has a `twin` weighed, zoomed in its samples, one
+ * fading into the other. What the waveform draws in its rows, and what a clip
+ * draws on a canvas shared by every clip.
+ */
+export function drawPart(
+  [lane, twin]: readonly [Waveform, Waveform | undefined],
+  channel: number,
+  { amplitude, left, range: [from, to], row, width }: Drawn,
+  color: string | Rgba,
+  { look, stretches: stretchesOf, tones }: WaveInks
+) {
+  const perPixel = (to - from) / width;
+  // Zoomed out it is as it is heard, zoomed in its samples, one fading into the other.
+  const [asHeard, asIs] = heardFades(
+    twin && perPixel > 0 ? heardShare(perPixel) : 0
+  );
+  const drawn: [Waveform | undefined, number][] = [
+    [lane, asIs],
+    [twin, asHeard],
+  ];
+  const at = (
+    start: number,
+    end: number,
+    ink: string | Rgba = color,
+    share = 1
+  ) => {
+    for (const [wave, opacity] of drawn) {
+      if (wave && opacity > 0) {
+        wave
+          .update({
+            amplitude: [amplitude[0] / share, amplitude[1] / share],
+            color: opacity < 1 ? faded(ink, opacity) : ink,
+            range: [start, end],
+            viewport: [
+              left + (start - from) / perPixel,
+              row[0],
+              (end - start) / perPixel,
+              row[1],
+            ],
+          } satisfies Options)
+          .render();
+      }
+    }
+  };
+  const { color: way } = look;
+  if (way === "none" || !(perPixel > 0)) {
+    at(from, to);
+    return;
+  }
+  const { L, tone } = tones();
+  for (const stretch of stretchesOf(channel, from, to, perPixel)) {
+    // Silent, it has no colour of its own.
+    const inks: [string | Rgba, number][] = stretch.measure
+      ? coloured(way, stretch.measure, tone, L)
+      : [[color, 1]];
+    for (const [ink, share] of inks) {
+      if (share > LEAST_BAND) {
+        at(stretch.from, stretch.to, ink, share);
+      }
+    }
+  }
 }
 
 /**
@@ -327,65 +400,12 @@ export function attachWaveformGl(
     return palette.tones;
   };
 
-  /** Draws a part of a channel in `color`, or stretch by stretch in what each holds in frequency. */
-  const drawPart = (
-    lane: Waveform,
-    channel: number,
-    { amplitude, left, range: [from, to], row, width }: Drawn,
-    color: string | Rgba
-  ) => {
-    const perPixel = (to - from) / width;
-    const twin = heard[channel];
-    // Zoomed out it is as it is heard, zoomed in its samples, one fading into the other.
-    const [asHeard, asIs] = heardFades(
-      twin && perPixel > 0 ? heardShare(perPixel) : 0
-    );
-    const drawn: [Waveform | undefined, number][] = [
-      [lane, asIs],
-      [twin, asHeard],
-    ];
-    const at = (
-      start: number,
-      end: number,
-      ink: string | Rgba = color,
-      share = 1
-    ) => {
-      for (const [wave, opacity] of drawn) {
-        if (wave && opacity > 0) {
-          wave
-            .update({
-              amplitude: [amplitude[0] / share, amplitude[1] / share],
-              color: opacity < 1 ? faded(ink, opacity) : ink,
-              range: [start, end],
-              viewport: [
-                left + (start - from) / perPixel,
-                row[0],
-                (end - start) / perPixel,
-                row[1],
-              ],
-            } satisfies Options)
-            .render();
-        }
-      }
-    };
-    const { color: way } = look;
-    if (way === "none" || !(perPixel > 0)) {
-      at(from, to);
-      return;
-    }
-    const { L, tone } = paletteOf(getComputedStyle(canvas).color);
-    for (const stretch of stretchesOf(channel, from, to, perPixel)) {
-      // Silent, it has no colour of its own.
-      const inks: [string | Rgba, number][] = stretch.measure
-        ? coloured(way, stretch.measure, tone, L)
-        : [[color, 1]];
-      for (const [ink, share] of inks) {
-        if (share > LEAST_BAND) {
-          at(stretch.from, stretch.to, ink, share);
-        }
-      }
-    }
-  };
+  /** How a part takes its colours, as the look is now. */
+  const inksNow = (): WaveInks => ({
+    look,
+    stretches: stretchesOf,
+    tones: () => paletteOf(getComputedStyle(canvas).color),
+  });
 
   /** Draws a channel in its row: all of it, or the pieces an edit being made leaves of it. */
   const drawLane = (
@@ -398,10 +418,11 @@ export function attachWaveformGl(
     if (!draftIn(draft, index)) {
       const whole = sampleRange(range, duration, length);
       drawPart(
-        lane,
+        [lane, heard[index]],
         index,
         { amplitude: levels, left: 0, range: whole, row, width },
-        color
+        color,
+        inksNow()
       );
       return;
     }
@@ -410,7 +431,7 @@ export function attachWaveformGl(
       if (shown) {
         const gain = Math.max(piece.gain, LEAST_GAIN);
         drawPart(
-          lane,
+          [lane, heard[index]],
           index,
           {
             amplitude: [levels[0] / gain, levels[1] / gain],
@@ -419,7 +440,8 @@ export function attachWaveformGl(
             row,
             width: shown.width,
           },
-          color
+          color,
+          inksNow()
         );
       }
     }

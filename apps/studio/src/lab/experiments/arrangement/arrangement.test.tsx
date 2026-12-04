@@ -2787,3 +2787,42 @@ describe.each([
     });
   }
 );
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Arrangement in %s, what its clips play", (_, settings) => {
+  it("gives every clip an element its content is drawn in, and draws the sound in the look an agent or the settings ask", async () => {
+    const asked: Settings[] = [];
+    const props = {
+      onChange: () => true,
+      onSettingsChange: (changes: Settings) => asked.push(changes),
+    };
+    const view = render(<ArrangementBench {...props} settings={settings} />);
+    await act(() => wait(500));
+    expect(
+      [...document.querySelectorAll("[data-clip-content]")].map((each) => [
+        each.getAttribute("data-clip-content"),
+        each.closest('[data-slot="timeline-clip"]') !== null,
+      ])
+    ).toStrictEqual([
+      ["beat", true],
+      ["groove", true],
+      ["chords", true],
+    ]);
+    await run([{ action: "look", args: [{ fill: "rms" }], ref: "View" }]);
+    expect(entry("View")).toMatchObject({ look: { fill: "rms" } });
+    expect(asked.at(-1)).toMatchObject({ "clips-fill.rms": true });
+    view.rerender(
+      <ArrangementBench
+        {...props}
+        settings={{ ...settings, "clips-color.centroid": true }}
+      />
+    );
+    await act(() => wait(100));
+    expect(entry("View")).toMatchObject({
+      look: { color: "centroid", fill: "density" },
+    });
+  });
+});

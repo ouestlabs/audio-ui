@@ -2,6 +2,13 @@ import {
   type TimelineWindow,
   windowAt,
 } from "@/components/audio-ui/timeline/core/window";
+import {
+  lookRefused,
+  sameLook,
+  WAVE_LOOK,
+  WAVE_LOOKS,
+  type WaveformWaveLook,
+} from "@/components/audio-ui/waveform/core/look";
 import type {
   AgentFace,
   ModelCallResult,
@@ -24,12 +31,22 @@ const isNear = (range: TimelineWindow, asked: TimelineWindow) => {
   );
 };
 
+/** What an audio clip's sound can look like: the waveform's looks but its weighting, which its clips do not draw. */
+export const CLIP_LOOKS = {
+  color: WAVE_LOOKS.color,
+  fill: WAVE_LOOKS.fill,
+  lanes: WAVE_LOOKS.lanes,
+  map: WAVE_LOOKS.map,
+} as const;
+
 export interface View {
   readonly agent: AgentFace;
   /** The last window asked for, a new array each time: what a timeline's `reveal` takes. */
   asked: () => TimelineWindow | undefined;
   readonly id: string;
   readonly label: string;
+  /** How the audio clips draw their sound: the waveform's look, one for every clip. */
+  look: () => WaveformWaveLook;
   /** The timeline showed another window: what its `onRangeChange` reports. */
   report: (range: TimelineWindow) => void;
   /** Moves the window, as long as it is, to start at `at`. */
@@ -40,6 +57,8 @@ export interface View {
   /** The window shown, in beats. */
   shown: () => TimelineWindow;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Draws the audio clips' sound in another look: the keys given, over the look worn. */
+  wear: (look: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Shows the window shown before the last `zoomToSelection`. */
   zoomBack: (origin?: ChangeOrigin) => ModelCallResult;
   /** Shows half as much, around the middle. */
@@ -62,6 +81,8 @@ export function createView(options: {
   id?: string;
   label?: string;
   places: Places;
+  /** How the audio clips draw their sound, at first. */
+  look?: Partial<WaveformWaveLook>;
   /** What is selected, `[from, to]` in beats, or `null`. */
   selection: () => TimelineWindow | null;
 }): View {
@@ -72,6 +93,7 @@ export function createView(options: {
   let asked: TimelineWindow | undefined;
   const before: TimelineWindow[] = [];
   const listeners = new Set<(change: ModelChange) => void>();
+  let look: WaveformWaveLook = { ...WAVE_LOOK, ...options.look };
 
   const named = ([from, to]: TimelineWindow) =>
     `${nameOf(from)} to ${nameOf(to)}`;
@@ -162,6 +184,40 @@ export function createView(options: {
     return ask(back, origin, "zoomBack");
   };
 
+  const wear = (wanted: unknown, origin: ChangeOrigin = {}) => {
+    if (
+      typeof wanted !== "object" ||
+      wanted === null ||
+      Array.isArray(wanted)
+    ) {
+      return {
+        error: `look takes the keys to change, such as { fill: "rms" }. Keys: ${Object.keys(CLIP_LOOKS).join(", ")}.`,
+        ok: false as const,
+      };
+    }
+    const refused = lookRefused(wanted, CLIP_LOOKS);
+    if (refused) {
+      return { error: refused, ok: false as const };
+    }
+    const next = { ...look, ...wanted };
+    if (sameLook(next, look)) {
+      return { look, ok: true as const };
+    }
+    const previous = look;
+    look = next;
+    const change = {
+      previous,
+      reason: origin.reason ?? "look",
+      source: origin.source ?? ("programmatic" as Source),
+      value: look,
+    };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+      listener({ ...change, type: "commit" });
+    }
+    return { look, ok: true as const };
+  };
+
   return {
     agent: {
       actions: [
@@ -172,6 +228,7 @@ export function createView(options: {
         "scrollTo",
         "zoomToSelection",
         "zoomBack",
+        "look",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -187,16 +244,28 @@ export function createView(options: {
             return scrollTo(args[0], origin);
           case "zoomToSelection":
             return zoomToSelection(origin);
+          case "look":
+            return wear(args[0], origin);
           default:
             return zoomBack(origin);
         }
       },
       component: "view",
-      read: () => ({ shown: named(shown) }),
+      read: () => ({
+        look: {
+          color: look.color,
+          fill: look.fill,
+          lanes: look.lanes,
+          map: look.map,
+        },
+        looks: CLIP_LOOKS,
+        shown: named(shown),
+      }),
     },
     asked: () => asked,
     id: options.id ?? "view",
     label: options.label ?? "View",
+    look: () => look,
     report: (range) => {
       const next = asked && isNear(range, asked) ? asked : range;
       if (next[0] === shown[0] && next[1] === shown[1]) {
@@ -217,6 +286,7 @@ export function createView(options: {
     zoomBack,
     zoomIn,
     zoomOut,
+    wear,
     zoomToSelection,
   };
 }
