@@ -43,7 +43,7 @@ export interface Look {
 }
 
 /** What the picture wears: the same classes as the React one. */
-const wear = {
+export const wear = {
   warp: waveformParts["waveform-warp"],
   box: waveformParts["waveform-box"],
   cues: waveformParts["waveform-cues"],
@@ -108,6 +108,104 @@ type Heard = Pick<
   | "scrub"
   | "settings"
 >;
+
+/**
+ * What the control of an editing waveform holds in Vue, as the React one
+ * does: the sound's rows and its views, the selection and its handles, the
+ * marks of an edit, the cues, the playhead. `lined` draws the markers' lines.
+ */
+export function editorControlVue(lined: boolean) {
+  return [
+    h(VueWaveform.Grid, { class: wear.grid }),
+    h(VueWaveform.LevelLines, { class: wear.levelLines }),
+    h(VueWaveform.Wave, { class: wear.wave }),
+    h(VueWaveform.Spectrogram, { class: wear.spectrogram }),
+    h(VueWaveform.Notes, { class: wear.notes }),
+    h(VueWaveform.Take, { class: wear.take }),
+    h(VueWaveform.Edges, { class: wear.edges }),
+    h(VueWaveform.Clipping, { class: wear.clipping }),
+    h(VueWaveform.Others, { class: wear.others }),
+    h(
+      VueWaveform.Selection,
+      { class: wear.selection },
+      {
+        default: () => [
+          h(VueWaveform.SelectionHandle, {
+            "aria-label": "Selection start",
+            class: wear.selectionStart,
+            edge: "start",
+          }),
+          h(VueWaveform.SelectionHandle, {
+            "aria-label": "Selection end",
+            class: wear.selectionEnd,
+            edge: "end",
+          }),
+          h(VueWaveform.EditHandle, {
+            "aria-label": "Move",
+            class: wear.move,
+            edit: "move",
+          }),
+          h(VueWaveform.EditHandle, {
+            "aria-label": "Fade in",
+            class: wear.fadeIn,
+            edit: "fade-in",
+          }),
+          h(VueWaveform.EditHandle, {
+            "aria-label": "Level",
+            class: wear.gain,
+            edit: "gain",
+          }),
+          h(VueWaveform.EditHandle, {
+            "aria-label": "Fade out",
+            class: wear.fadeOut,
+            edit: "fade-out",
+          }),
+        ],
+      }
+    ),
+    lined && h(VueWaveform.MarkerLines, { class: wear.markerLines }),
+    h(VueWaveform.Edit, { class: wear.edit }),
+    h(VueWaveform.Warp, {
+      "aria-label": "Cues",
+      class: wear.warp,
+    }),
+    h(VueWaveform.Box, { "aria-label": "Band", class: wear.box }),
+    h(VueWaveform.GainLine, {
+      "aria-label": "Gain line",
+      class: wear.gainLine,
+    }),
+    h(VueWaveform.Guides, { class: wear.guides }),
+    h(VueWaveform.Cues, { class: wear.cues }),
+    h(VueWaveform.Snap, { class: wear.snap }),
+    h(VueWaveform.Measure, { class: wear.measure }),
+    h(VueWaveform.Hover, {
+      class: wear.hover,
+      format: formatTime,
+    }),
+    h(VueWaveform.Playhead, { class: wear.playhead }),
+    h(VueWaveform.Gaps, { class: wear.gaps }),
+  ];
+}
+
+/** Under an editing waveform's control in Vue: its levels, its scrollbar and its times. */
+export function editorFootVue() {
+  return [
+    h(VueWaveform.LevelRuler, {
+      "aria-label": "Levels",
+      class: wear.levelRuler,
+    }),
+    h(
+      VueWaveform.Scrollbar,
+      { "aria-label": "Scroll", class: wear.scrollbar },
+      {
+        default: () => [
+          h(VueWaveform.ScrollThumb, { class: wear.scrollThumb }),
+        ],
+      }
+    ),
+    h(VueWaveform.Ruler, { class: wear.ruler }),
+  ];
+}
 
 /** The shape of the sound as a Vue waveform, with a playhead the player moves, a press that seeks and edits said to `ask`. Returns how to show it edited, and how to take it away. */
 export function mountPictureVue(
@@ -225,75 +323,7 @@ export function mountPictureVue(
               { "aria-label": "Song", class: wear.control },
               {
                 default: () => [
-                  h(VueWaveform.Grid, { class: wear.grid }),
-                  h(VueWaveform.LevelLines, { class: wear.levelLines }),
-                  h(VueWaveform.Wave, { class: wear.wave }),
-                  h(VueWaveform.Spectrogram, { class: wear.spectrogram }),
-                  h(VueWaveform.Notes, { class: wear.notes }),
-                  h(VueWaveform.Take, { class: wear.take }),
-                  h(VueWaveform.Edges, { class: wear.edges }),
-                  h(VueWaveform.Clipping, { class: wear.clipping }),
-                  h(VueWaveform.Others, { class: wear.others }),
-                  h(
-                    VueWaveform.Selection,
-                    { class: wear.selection },
-                    {
-                      default: () => [
-                        h(VueWaveform.SelectionHandle, {
-                          "aria-label": "Selection start",
-                          class: wear.selectionStart,
-                          edge: "start",
-                        }),
-                        h(VueWaveform.SelectionHandle, {
-                          "aria-label": "Selection end",
-                          class: wear.selectionEnd,
-                          edge: "end",
-                        }),
-                        h(VueWaveform.EditHandle, {
-                          "aria-label": "Move",
-                          class: wear.move,
-                          edit: "move",
-                        }),
-                        h(VueWaveform.EditHandle, {
-                          "aria-label": "Fade in",
-                          class: wear.fadeIn,
-                          edit: "fade-in",
-                        }),
-                        h(VueWaveform.EditHandle, {
-                          "aria-label": "Level",
-                          class: wear.gain,
-                          edit: "gain",
-                        }),
-                        h(VueWaveform.EditHandle, {
-                          "aria-label": "Fade out",
-                          class: wear.fadeOut,
-                          edit: "fade-out",
-                        }),
-                      ],
-                    }
-                  ),
-                  lined &&
-                    h(VueWaveform.MarkerLines, { class: wear.markerLines }),
-                  h(VueWaveform.Edit, { class: wear.edit }),
-                  h(VueWaveform.Warp, {
-                    "aria-label": "Cues",
-                    class: wear.warp,
-                  }),
-                  h(VueWaveform.Box, { "aria-label": "Band", class: wear.box }),
-                  h(VueWaveform.GainLine, {
-                    "aria-label": "Gain line",
-                    class: wear.gainLine,
-                  }),
-                  h(VueWaveform.Guides, { class: wear.guides }),
-                  h(VueWaveform.Cues, { class: wear.cues }),
-                  h(VueWaveform.Snap, { class: wear.snap }),
-                  h(VueWaveform.Measure, { class: wear.measure }),
-                  h(VueWaveform.Hover, {
-                    class: wear.hover,
-                    format: formatTime,
-                  }),
-                  h(VueWaveform.Playhead, { class: wear.playhead }),
-                  h(VueWaveform.Gaps, { class: wear.gaps }),
+                  ...editorControlVue(lined),
                   audio.tracks?.flatMap(({ name }) => [
                     h(
                       VueWaveform.TrackHead,
@@ -356,20 +386,7 @@ export function mountPictureVue(
                 ],
               }
             ),
-            h(VueWaveform.LevelRuler, {
-              "aria-label": "Levels",
-              class: wear.levelRuler,
-            }),
-            h(
-              VueWaveform.Scrollbar,
-              { "aria-label": "Scroll", class: wear.scrollbar },
-              {
-                default: () => [
-                  h(VueWaveform.ScrollThumb, { class: wear.scrollThumb }),
-                ],
-              }
-            ),
-            h(VueWaveform.Ruler, { class: wear.ruler }),
+            ...editorFootVue(),
           ],
         }
       );
@@ -403,31 +420,8 @@ function tag(name: string, attributes: Record<string, string> = {}) {
   return element;
 }
 
-/** The shape of the sound as `audio-ui-waveform`, as the React one is. Returns how to show it edited, and how to take it away. */
-export function mountPictureElement(
-  into: Element,
-  audio: Audio,
-  player: Player,
-  loop: LoopStore,
-  ask: Sound["ask"],
-  turn: (next: Partial<Look>) => void,
-  {
-    audition,
-    copied,
-    editTrack,
-    edits,
-    guides,
-    mark: marked,
-    recorder,
-    scrub,
-    settings,
-  }: Heard,
-  lined: boolean
-) {
-  const control = tag("audio-ui-waveform-control", {
-    "aria-label": "Song",
-    class: wear.control,
-  });
+/** What the control of an editing waveform holds as elements, as the React one does. `lined` draws the markers' lines. */
+export function editorControlWeb(lined: boolean) {
   const selection = tag("audio-ui-waveform-selection", {
     class: wear.selection,
   });
@@ -459,7 +453,7 @@ export function mountPictureElement(
   );
   const hover = tag("audio-ui-waveform-hover", { class: wear.hover });
   Object.assign(hover, { format: formatTime });
-  control.append(
+  return [
     tag("audio-ui-waveform-grid", { class: wear.grid }),
     tag("audio-ui-waveform-level-lines", { class: wear.levelLines }),
     tag("audio-ui-waveform-wave", { class: wear.wave }),
@@ -487,6 +481,55 @@ export function mountPictureElement(
     hover,
     tag("audio-ui-waveform-playhead", { class: wear.playhead }),
     tag("audio-ui-waveform-gaps", { class: wear.gaps }),
+  ];
+}
+
+/** Under an editing waveform's control, as elements: its levels, its scrollbar and its times. */
+export function editorFootWeb() {
+  const scrollbar = tag("audio-ui-waveform-scrollbar", {
+    "aria-label": "Scroll",
+    class: wear.scrollbar,
+  });
+  scrollbar.append(
+    tag("audio-ui-waveform-scroll-thumb", { class: wear.scrollThumb })
+  );
+  return [
+    tag("audio-ui-waveform-level-ruler", {
+      "aria-label": "Levels",
+      class: wear.levelRuler,
+    }),
+    scrollbar,
+    tag("audio-ui-waveform-ruler", { class: wear.ruler }),
+  ];
+}
+
+/** The shape of the sound as `audio-ui-waveform`, as the React one is. Returns how to show it edited, and how to take it away. */
+export function mountPictureElement(
+  into: Element,
+  audio: Audio,
+  player: Player,
+  loop: LoopStore,
+  ask: Sound["ask"],
+  turn: (next: Partial<Look>) => void,
+  {
+    audition,
+    copied,
+    editTrack,
+    edits,
+    guides,
+    mark: marked,
+    recorder,
+    scrub,
+    settings,
+  }: Heard,
+  lined: boolean
+) {
+  const control = tag("audio-ui-waveform-control", {
+    "aria-label": "Song",
+    class: wear.control,
+  });
+  control.append(
+    ...editorControlWeb(lined),
     ...(audio.tracks ?? []).flatMap(({ name }) => [
       ...(
         [
@@ -525,13 +568,6 @@ export function mountPictureElement(
     selectable: "",
     zoomable: "",
   });
-  const scrollbar = tag("audio-ui-waveform-scrollbar", {
-    "aria-label": "Scroll",
-    class: wear.scrollbar,
-  });
-  scrollbar.append(
-    tag("audio-ui-waveform-scroll-thumb", { class: wear.scrollThumb })
-  );
   const region = tag("audio-ui-waveform-region", {
     class: wear.region,
     region: "loop",
@@ -563,15 +599,7 @@ export function mountPictureElement(
       })
     );
   }
-  root.append(
-    control,
-    tag("audio-ui-waveform-level-ruler", {
-      "aria-label": "Levels",
-      class: wear.levelRuler,
-    }),
-    scrollbar,
-    tag("audio-ui-waveform-ruler", { class: wear.ruler })
-  );
+  root.append(control, ...editorFootWeb());
   let heardNow = audio;
   let viewed: WaveformViewKind = "wave";
   const show = (next: Audio) => {

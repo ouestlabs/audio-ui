@@ -328,7 +328,7 @@ export const cuesBy = (
 };
 
 /** The cues by hand once one is put, or taken off: one put there before goes, one taken off there comes back. */
-function handAfter(
+export function handAfter(
   hand: readonly WaveformMarker[],
   { on, time: at, track }: Extract<WaveformEdit, { type: "cue" }>
 ): readonly WaveformMarker[] {

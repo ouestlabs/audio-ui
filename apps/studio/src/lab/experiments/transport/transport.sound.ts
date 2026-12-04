@@ -125,12 +125,33 @@ type Engine = HTMLElement & {
 };
 
 /** An `<audio-sound>` of `script`, kept in `into`. */
-function soundOf(into: Element, script: string) {
+export function soundOf(into: Element, script: string) {
   const sound = document.createElement("audio-sound") as Engine;
   sound.setAttribute("script", script);
   sound.style.display = "contents";
   into.append(sound);
   return sound;
+}
+
+/** Loads audio.js's elements, once: whether their build is served. */
+export async function loadEngine() {
+  try {
+    // An address built at run time: Vite leaves a file of `public/` to the page, and does not bundle it.
+    await import(/* @vite-ignore */ new URL(ELEMENTS, location.origin).href);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What `script` comes to, made by the engine in an `<audio-sound>` kept in `into` meanwhile; `null` when it made nothing. */
+export async function render(into: Element, script: string) {
+  const sound = soundOf(into, script);
+  try {
+    return await heard(sound);
+  } finally {
+    sound.remove();
+  }
 }
 
 /** What `sound` comes to, once it is made. */
@@ -219,7 +240,7 @@ export function notesIn(audio: Audio, view: WaveformViewKind) {
 }
 
 /** The samples with what the engine finds in them. */
-function listened(
+export function listened(
   channels: readonly Float32Array[],
   sampleRate: number,
   length: number
@@ -298,10 +319,7 @@ export async function createSound(
       edits.mark(markers);
     }
   };
-  try {
-    // An address built at run time: Vite leaves a file of `public/` to the page, and does not bundle it.
-    await import(/* @vite-ignore */ new URL(ELEMENTS, location.origin).href);
-  } catch {
+  if (!(await loadEngine())) {
     return {
       ask: (next) => edits.add(next),
       audition: () => undefined,

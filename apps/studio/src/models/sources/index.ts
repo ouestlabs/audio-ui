@@ -1,3 +1,7 @@
+import type {
+  WaveformEdit,
+  WaveformMarker,
+} from "@/components/audio-ui/waveform/core";
 import { noteName } from "@/lib/engine/pitch";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import type {
@@ -22,10 +26,19 @@ export {
 /** What a clip plays: a sound, or notes. */
 export type SourceKind = "audio" | "midi";
 
+/** An edit made to a sound, as a waveform asks it: a paste carries what it puts in, as a script of the engine. */
+export type SoundEdit = WaveformEdit & { silence?: number; sound?: string };
+
 /** A sound, as the engine decoded or made it. */
 export interface AudioSource {
+  /** What it was before its first edit, as a script of the engine: what `edits` are made over. */
+  base?: string;
   /** Its samples, a channel each. */
   channels: readonly Float32Array[];
+  /** The cues put (`on`) and taken off (`off`) by hand, as a waveform marks them. */
+  cues?: readonly WaveformMarker[];
+  /** The edits made to it, in order, over `base`: its samples are what they made. */
+  edits?: readonly SoundEdit[];
   id: string;
   kind: "audio";
   name?: string;
@@ -90,6 +103,14 @@ export interface Sources {
   setNotes: (
     id: string,
     notes: readonly Item[],
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** A sound's samples, and what they were made with, in place of the ones it had: one step. */
+  setSound: (
+    id: string,
+    sound: Partial<
+      Pick<AudioSource, "base" | "channels" | "cues" | "edits" | "rate">
+    >,
     origin?: ChangeOrigin
   ) => ModelCallResult;
   /** A source by its id. */
@@ -223,6 +244,23 @@ export function createSources(options: {
     );
   };
 
+  const setSound: Sources["setSound"] = (id, sound, origin = {}) => {
+    const found = source(id);
+    if (found?.kind !== "audio") {
+      return {
+        error: found
+          ? `${id} is notes: it has no sound.`
+          : `No source is ${id}.`,
+        ok: false,
+      };
+    }
+    return replace(
+      sources.map((each) => (each.id === id ? { ...found, ...sound } : each)),
+      origin,
+      "sound"
+    );
+  };
+
   /** The clips that play a source, on every lane, a joined clip's parts counting. */
   const playing = (id: string) =>
     sequence
@@ -280,6 +318,7 @@ export function createSources(options: {
       : {
           channels: each.channels.length,
           seconds: seconds((each.channels[0]?.length ?? 0) / each.rate),
+          ...(each.edits?.length ? { edits: each.edits.length } : {}),
         }),
   });
 
@@ -360,6 +399,7 @@ export function createSources(options: {
     preview,
     set,
     setNotes,
+    setSound,
     source,
     subscribe: (listener) => {
       listeners.add(listener);

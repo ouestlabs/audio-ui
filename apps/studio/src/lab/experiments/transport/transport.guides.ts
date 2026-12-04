@@ -20,7 +20,7 @@ function guidesOver(edit: WaveformEdit, audio: Audio | null) {
 }
 
 /** The marks over the sound: those of the last edit made, until another, an undo or a press, or those an agent asked. */
-export function createGuides(edits: Edits) {
+export function createGuides(edits: Pick<Edits, "subscribe">) {
   let guided: Guided = "agent";
   let guides: readonly WaveformGuide[] = [];
   const listeners = new Set<() => void>();
