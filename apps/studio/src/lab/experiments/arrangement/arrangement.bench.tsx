@@ -222,6 +222,7 @@ import {
   takeLabel,
 } from "@/models/tracks";
 import {
+  COUNT_IN_BARS,
   createTransport,
   type LoopModel,
   loopOf,
@@ -1668,6 +1669,29 @@ export function ArrangementBench({
     volume,
   ]);
 
+  // The count-in's length is the settings': a choice switches it on, and the agent's length moves them.
+  const countBars =
+    COUNT_IN_BARS.find((bars) => settings[`count.${bars}`]) ?? COUNT_IN_BARS[0];
+  useEffect(() => {
+    if (transport.state().countIn.bars !== countBars) {
+      transport.countIn(countBars, { reason: "settings", source: "user" });
+    }
+  }, [countBars, transport]);
+  useEffect(() => {
+    let { countIn } = transport.state();
+    return transport.subscribe(() => {
+      const now = transport.state().countIn;
+      if (now.bars !== countIn.bars) {
+        onSettingsChange?.(
+          Object.fromEntries(
+            COUNT_IN_BARS.map((each) => [`count.${each}`, each === now.bars])
+          )
+        );
+      }
+      countIn = now;
+    });
+  }, [onSettingsChange, transport]);
+
   // The clips' look is the settings', and an agent's look moves the settings.
   const clipsLook = useMemo(() => clipSettings.read(settings), [settings]);
   useEffect(() => {
@@ -1697,6 +1721,7 @@ export function ArrangementBench({
               <div className="min-w-0 flex-1" data-agent-hidden>
                 {settings.vue || settings.web ? null : (
                   <TransportBar
+                    countable
                     meter={meter}
                     metronomable
                     recording={recording}

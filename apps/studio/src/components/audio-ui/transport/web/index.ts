@@ -11,6 +11,10 @@ import { transportIcons } from "../core/icons";
 export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-count-in": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
   "transport-extra":
     "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
   "transport-loop": cn(
@@ -42,10 +46,11 @@ export const transportParts = Object.freeze({
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
-  "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
+  "transport-position":
+    "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
   "transport-record": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background!"
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse"
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
@@ -152,12 +157,23 @@ const SWITCHES = [
   { label: "Punch in", slot: "punch-in" },
   { label: "Punch out", slot: "punch-out" },
   { label: "Metronome", slot: "metronome" },
+  { label: "Count-in", slot: "count-in" },
 ] as const;
+
+/** The attribute that shows each switch besides the loop, which the bar always shows. */
+const SHOWN_BY: Record<(typeof SWITCHES)[number]["slot"], string | undefined> =
+  {
+    "count-in": "countable",
+    loop: undefined,
+    metronome: "metronomable",
+    "punch-in": "punchable",
+    "punch-out": "punchable",
+  };
 
 /**
  * What a narrow bar folds into a menu, as the React one does: the loop, the
- * punch and the metronome, each item pressing its own part, which the bar
- * hides but keeps. An item reads its part's `aria-pressed` as the menu opens.
+ * punch, the metronome and the count-in, each item pressing its own part,
+ * which the bar hides but keeps. An item reads its part's `aria-pressed` as the menu opens.
  */
 function more(el: HTMLElement, extra: string | null) {
   const menu = document.createElement("ui-menu");
@@ -174,11 +190,10 @@ function more(el: HTMLElement, extra: string | null) {
   content.setAttribute("class", transportParts["transport-menu"]);
   const partOf = (slot: string) =>
     el.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`);
-  const items = SWITCHES.filter(
-    ({ slot }) =>
-      slot === "loop" ||
-      el.hasAttribute(slot === "metronome" ? "metronomable" : "punchable")
-  ).map(({ label, slot }) => {
+  const items = SWITCHES.filter(({ slot }) => {
+    const by = SHOWN_BY[slot];
+    return by === undefined || el.hasAttribute(by);
+  }).map(({ label, slot }) => {
     const item = document.createElement(
       "ui-menu-checkbox-item"
     ) as HTMLElement & {
@@ -229,7 +244,7 @@ const shortcutsOf = (el: HTMLElement): TransportShortcuts =>
       .filter(([slot, key]) => slot && key)
   );
 
-/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the metronome switch with `metronomable`, the position, a seek and the time; `shortcuts` says the keys the app answers for the switches in their hints. */
+/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the metronome switch with `metronomable`, the count-in switch with `countable`, the position, a seek and the time; `shortcuts` says the keys the app answers for the switches in their hints. */
 function compose(el: HTMLElement) {
   el.setAttribute(
     "class",
@@ -323,6 +338,19 @@ function compose(el: HTMLElement) {
           ),
         ]
       : []),
+    ...(el.hasAttribute("countable")
+      ? [
+          hinted(
+            button(
+              "audio-ui-transport-count-in",
+              "transport-count-in",
+              "count-in"
+            ),
+            "Count-in",
+            keys["count-in"]
+          ),
+        ]
+      : []),
     piece("audio-ui-transport-position", "transport-position"),
     seek,
     piece("audio-ui-transport-time", "transport-time"),
@@ -332,6 +360,11 @@ function compose(el: HTMLElement) {
 
 /** The whole web adapter of the transport: a tag for each part. */
 export const parts = createParts(transport, {
+  "count-in": {
+    display: "contents",
+    tag: "audio-ui-transport-count-in",
+    target: wrappedButton,
+  },
   loop: {
     display: "contents",
     tag: "audio-ui-transport-loop",
@@ -371,6 +404,7 @@ export const parts = createParts(transport, {
   root: {
     display: "block",
     events: {
+      onCountInChange: "countinchange",
       onLoopChange: "loopchange",
       onMetronomeChange: "metronomechange",
       onPunchChange: "punchchange",
@@ -378,6 +412,8 @@ export const parts = createParts(transport, {
     },
     properties: [
       "beatsAt",
+      "countdown",
+      "countIn",
       "defaultLoop",
       "defaultPunch",
       "loop",

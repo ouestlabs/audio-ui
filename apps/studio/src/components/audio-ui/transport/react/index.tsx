@@ -30,6 +30,7 @@ import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
 const parts = createParts(transport, {
+  "count-in": "button",
   loop: "button",
   metronome: "button",
   play: "button",
@@ -51,6 +52,10 @@ const parts = createParts(transport, {
 export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-count-in": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
   "transport-extra":
     "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
   "transport-loop": cn(
@@ -76,10 +81,11 @@ export const transportParts = Object.freeze({
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
-  "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
+  "transport-position":
+    "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
   "transport-record": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background!"
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse"
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
@@ -138,6 +144,7 @@ const SWITCHES = [
   { label: "Punch in", slot: "punch-in" },
   { label: "Punch out", slot: "punch-out" },
   { label: "Metronome", slot: "metronome" },
+  { label: "Count-in", slot: "count-in" },
 ] as const;
 
 /** An item of the menu: a switch, which presses its part. */
@@ -164,29 +171,41 @@ function SwitchItem({
   );
 }
 
+/** Which switches the bar shows besides the loop, which it always shows. */
+interface Shown {
+  countable: boolean;
+  metronomable: boolean;
+  punchable: boolean;
+}
+
 /** Whether the bar shows a switch: the loop always, the others when asked. */
 const shown =
-  (punchable: boolean, metronomable: boolean) =>
-  ({ slot }: (typeof SWITCHES)[number]) =>
-    slot === "loop" || (slot === "metronome" ? metronomable : punchable);
+  ({ countable, metronomable, punchable }: Shown) =>
+  ({ slot }: (typeof SWITCHES)[number]) => {
+    if (slot === "loop") {
+      return true;
+    }
+    if (slot === "metronome") {
+      return metronomable;
+    }
+    return slot === "count-in" ? countable : punchable;
+  };
 
 /**
- * What a narrow bar folds into a menu: the loop, the punch and the metronome, each item
+ * What a narrow bar folds into a menu: the loop, the punch, the metronome and the count-in, each item
  * pressing its own part, which the bar hides but keeps, so the part stays
  * what changes and what reports the change. Narrower still, what the app put
  * in the bar is an item too, which opens it.
  */
 function More({
   extra,
-  metronomable,
   on,
-  punchable,
+  showing,
 }: {
   /** What names the app's own controls in the menu. */
   extra?: string;
-  metronomable: boolean;
   on: Record<(typeof SWITCHES)[number]["slot"], boolean>;
-  punchable: boolean;
+  showing: Shown;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const press = useCallback(
@@ -227,17 +246,15 @@ function More({
         </MenuTrigger>
       </Hint>
       <MenuContent>
-        {SWITCHES.filter(shown(punchable, metronomable)).map(
-          ({ label, slot }) => (
-            <SwitchItem
-              checked={on[slot]}
-              key={slot}
-              label={label}
-              press={press}
-              slot={slot}
-            />
-          )
-        )}
+        {SWITCHES.filter(shown(showing)).map(({ label, slot }) => (
+          <SwitchItem
+            checked={on[slot]}
+            key={slot}
+            label={label}
+            press={press}
+            slot={slot}
+          />
+        ))}
         {extra && folded ? (
           <MenuItem onSelect={show} value="extra">
             <Glyph name="controls" />
@@ -255,6 +272,8 @@ export type TransportProps = Omit<
 > & {
   /** What sits at the end of the bar: a tempo field, say. */
   children?: ReactNode;
+  /** Shows the count-in switch, after the metronome: `countIn` and `onCountInChange` hold what it shows, `countdown` the count going on. */
+  countable?: boolean;
   /** Names what is at the end of the bar, "Tempo": a bar too narrow for it folds it into its menu under that name. */
   extra?: string;
   /** Shows the metronome switch, after the loop and the punch: `metronome` and `onMetronomeChange` hold what it shows. */
@@ -276,6 +295,7 @@ export type TransportProps = Omit<
 export function Transport({
   children,
   className,
+  countable = false,
   extra,
   metronomable = false,
   punchable = false,
@@ -289,7 +309,7 @@ export function Transport({
       data-slot="transport"
       {...props}
     >
-      {({ loop, metronome, playing, punchIn, punchOut }) => (
+      {({ countIn, loop, metronome, playing, punchIn, punchOut }) => (
         <>
           <Hint label="Back to the start" shortcut="Home">
             <parts.Rewind
@@ -356,6 +376,16 @@ export function Transport({
               </parts.Metronome>
             </Hint>
           ) : null}
+          {countable ? (
+            <Hint label="Count-in" shortcut={shortcuts?.["count-in"]}>
+              <parts.CountIn
+                className={transportParts["transport-count-in"]}
+                data-slot="transport-count-in"
+              >
+                <Glyph name="count-in" />
+              </parts.CountIn>
+            </Hint>
+          ) : null}
           <parts.Position
             className={transportParts["transport-position"]}
             data-slot="transport-position"
@@ -370,14 +400,14 @@ export function Transport({
           />
           <More
             extra={extra}
-            metronomable={metronomable}
             on={{
+              "count-in": countIn,
               loop,
               metronome,
               "punch-in": punchIn,
               "punch-out": punchOut,
             }}
-            punchable={punchable}
+            showing={{ countable, metronomable, punchable }}
           />
           {extra ? (
             <div

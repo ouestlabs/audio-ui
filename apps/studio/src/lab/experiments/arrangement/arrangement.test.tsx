@@ -3636,4 +3636,60 @@ describe.each([
     await run([{ action: "stop", ref: "Recording" }]);
     expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
   });
+
+  it("switches the count-in from its button, Shift+N and the agent, which reads it, its key said in its hint", async () => {
+    await open();
+    const button = () =>
+      screen.getByRole("button", { name: "Count-in" }) as HTMLElement;
+    const countIn = () =>
+      (entry("Transport") as unknown as { countIn: string }).countIn;
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    expect(button().getAttribute("aria-keyshortcuts")).toBe("Shift+N");
+    act(() => {
+      fireEvent.click(button());
+    });
+    await act(() => wait(50));
+    expect(countIn()).toBe("1 bar");
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    await act(async () => {
+      document.body.dispatchEvent(
+        trusted("N", { cancelable: true, shiftKey: true })
+      );
+      await wait(60);
+    });
+    expect(countIn()).toBe("off");
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    await run([{ action: "countIn", args: [2], ref: "Transport" }]);
+    await act(() => wait(50));
+    expect(countIn()).toBe("2 bars");
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("counts a recording in: the position counts the beats left and the record button waits, then it plays and records from where it was asked", async () => {
+    await open();
+    await run([
+      { action: "countIn", args: [true], ref: "Transport" },
+      { action: "arm", args: ["Drums", true], ref: "Tracks" },
+      { action: "seek", args: ["9.1"], ref: "Transport" },
+      { action: "record", ref: "Recording" },
+    ]);
+    await act(() => wait(100));
+    const record = screen.getByRole("button", { name: "Record" });
+    const position = () =>
+      document.querySelector('[data-slot="transport-position"]')?.textContent;
+    const read = () =>
+      entry("Transport") as unknown as { counting?: string; playing: boolean };
+    expect(position()).toBe("-1.1");
+    expect(record.hasAttribute("data-counting")).toBe(true);
+    expect(read()).toMatchObject({ counting: "4 beats left", playing: false });
+    // A bar of four at 120 BPM: two seconds.
+    await act(() => wait(2100));
+    expect(record.hasAttribute("data-counting")).toBe(false);
+    expect(read().playing).toBe(true);
+    expect(position()?.startsWith("9.1")).toBe(true);
+    await act(() => wait(200));
+    expect(recordingRead().take?.at.startsWith("9.1")).toBe(true);
+    await run([{ action: "stop", ref: "Recording" }]);
+    expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
+  });
 });

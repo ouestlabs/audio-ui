@@ -14,10 +14,11 @@ type Details = { cancel: () => void; reason: string; source?: string };
 /**
  * The Transport primitive's options over the models: the transport as its
  * player, positions named and timed by the meter, and the loop and the punch
- * held by the transport, which a press asks to change, and its metronome; the
- * arrangement's length is the meter's. With a `recording`, the record button
- * starts and stops it. The same in React, Vue and the web; `held` reads the
- * loop, the punch, the metronome and whether it records, to show on each draw.
+ * held by the transport, which a press asks to change, its metronome and its
+ * count-in, the count going on in the position; the arrangement's length is
+ * the meter's. With a `recording`, the record button starts and stops it. The
+ * same in React, Vue and the web; `held` reads the loop, the punch, the
+ * metronome, the count-in and whether it records, to show on each draw.
  */
 export function transportOptionsOf(
   transport: Transport,
@@ -31,6 +32,8 @@ export function transportOptionsOf(
   });
   const options = {
     beatsAt: (seconds: number) => meter.beatAtSeconds(seconds, bpm()),
+    // The count-in a recording waits for, its beats left in the position.
+    countdown: transport.countdown,
     // The metronome's needle swings on its clicks: the eighths in 6/8.
     metronomeBeats: (beats: number) => {
       const { signatures } = meter.get();
@@ -38,6 +41,11 @@ export function transportOptionsOf(
       return clicksBefore(sectionsOf(first, signatures), beats);
     },
     nameOf: meter.nameOf,
+    onCountInChange: (on: boolean, details: Details) => {
+      if (!transport.countIn(on, origin(details)).ok) {
+        details.cancel();
+      }
+    },
     onLoopChange: (loop: TransportLoop | null, details: Details) => {
       const done = loop?.on
         ? transport.loop(loop.start, loop.end, origin(details))
@@ -72,8 +80,9 @@ export function transportOptionsOf(
   } satisfies TransportPrimitiveOptions;
   return {
     held: () => {
-      const { loop, metronome, punch } = transport.state();
+      const { countIn, loop, metronome, punch } = transport.state();
       return {
+        countIn: countIn.on,
         loop,
         metronome,
         punch,

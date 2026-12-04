@@ -29,6 +29,7 @@ import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
 const parts = createParts(transport, {
+  "count-in": "button",
   loop: "button",
   metronome: "button",
   play: "button",
@@ -46,6 +47,10 @@ const parts = createParts(transport, {
 export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-count-in": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
   "transport-extra":
     "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
   "transport-loop": cn(
@@ -77,10 +82,11 @@ export const transportParts = Object.freeze({
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
-  "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
+  "transport-position":
+    "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
   "transport-record": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background!"
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse"
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
@@ -169,19 +175,37 @@ const SWITCHES = [
   { label: "Punch in", slot: "punch-in" },
   { label: "Punch out", slot: "punch-out" },
   { label: "Metronome", slot: "metronome" },
+  { label: "Count-in", slot: "count-in" },
 ] as const;
 
 type Switch = (typeof SWITCHES)[number]["slot"];
 
+/** Which switches the bar shows besides the loop, which it always shows. */
+interface Shown {
+  countable: boolean;
+  metronomable: boolean;
+  punchable: boolean;
+}
+
+/** Whether the bar shows a switch: the loop always, the others when asked. */
+const shown = (slot: Switch, { countable, metronomable, punchable }: Shown) => {
+  if (slot === "loop") {
+    return true;
+  }
+  if (slot === "metronome") {
+    return metronomable;
+  }
+  return slot === "count-in" ? countable : punchable;
+};
+
 /**
  * What a narrow bar folds into a menu, as the React one does: the loop, the
- * punch and the metronome, each item pressing its own part, which the bar
- * hides but keeps.
+ * punch, the metronome and the count-in, each item pressing its own part,
+ * which the bar hides but keeps.
  */
 const more = (
   on: Record<Switch, boolean>,
-  punchable: boolean,
-  metronomable: boolean,
+  showing: Shown,
   press: (slot: Switch) => void,
   /** What the app put in the bar: its name once it is folded, what opens it, and when to look whether it is. */
   extra: { folded: string | undefined; look: () => void; show: () => void }
@@ -206,32 +230,29 @@ const more = (
           { class: transportParts["transport-menu"] },
           {
             default: () => [
-              ...SWITCHES.filter(
-                ({ slot }) =>
-                  slot === "loop" ||
-                  (slot === "metronome" ? metronomable : punchable)
-              ).map(({ label, slot }) =>
-                h(
-                  MenuCheckboxItem,
-                  {
-                    checked: on[slot],
-                    class: transportParts["transport-menu-item"],
-                    key: slot,
-                    onCheckedChange: () => press(slot),
-                    value: slot,
-                  },
-                  {
-                    default: () => [
-                      glyph(slot),
-                      label,
-                      h(
-                        MenuItemIndicator,
-                        { class: transportParts["transport-menu-indicator"] },
-                        { default: () => glyph("check") }
-                      ),
-                    ],
-                  }
-                )
+              ...SWITCHES.filter(({ slot }) => shown(slot, showing)).map(
+                ({ label, slot }) =>
+                  h(
+                    MenuCheckboxItem,
+                    {
+                      checked: on[slot],
+                      class: transportParts["transport-menu-item"],
+                      key: slot,
+                      onCheckedChange: () => press(slot),
+                      value: slot,
+                    },
+                    {
+                      default: () => [
+                        glyph(slot),
+                        label,
+                        h(
+                          MenuItemIndicator,
+                          { class: transportParts["transport-menu-indicator"] },
+                          { default: () => glyph("check") }
+                        ),
+                      ],
+                    }
+                  )
               ),
               extra.folded
                 ? h(
@@ -251,7 +272,7 @@ const more = (
     }
   );
 
-/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button, `metronomable` the metronome switch, `shortcuts` the keys the app answers for them, said in their hints. */
+/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button, `metronomable` the metronome switch, `countable` the count-in switch, `shortcuts` the keys the app answers for them, said in their hints. */
 export const Transport = defineComponent(
   (_props, { attrs, slots }) => {
     let root: HTMLElement | null = null;
@@ -277,6 +298,7 @@ export const Transport = defineComponent(
     return () => {
       const {
         class: className,
+        countable,
         extra,
         metronomable,
         punchable,
@@ -288,6 +310,7 @@ export const Transport = defineComponent(
       const punch = punchable !== undefined && punchable !== false;
       const metronome = metronomable !== undefined && metronomable !== false;
       const record = recordable !== undefined && recordable !== false;
+      const count = countable !== undefined && countable !== false;
       const press = (slot: Switch) =>
         root
           ?.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`)
@@ -305,6 +328,7 @@ export const Transport = defineComponent(
             state,
           }: {
             state: {
+              countIn: boolean;
               loop: boolean;
               metronome: boolean;
               playing: boolean;
@@ -379,6 +403,17 @@ export const Transport = defineComponent(
                 "Metronome",
                 keys.metronome
               ),
+            count &&
+              hinted(
+                parts.CountIn,
+                {
+                  class: transportParts["transport-count-in"],
+                  "data-slot": "transport-count-in",
+                },
+                "count-in",
+                "Count-in",
+                keys["count-in"]
+              ),
             h(parts.Position, {
               class: transportParts["transport-position"],
               "data-slot": "transport-position",
@@ -393,13 +428,13 @@ export const Transport = defineComponent(
             }),
             more(
               {
+                "count-in": state.countIn,
                 loop: state.loop,
                 metronome: state.metronome,
                 "punch-in": state.punchIn,
                 "punch-out": state.punchOut,
               },
-              punch,
-              metronome,
+              { countable: count, metronomable: metronome, punchable: punch },
               press,
               {
                 folded: folded.value

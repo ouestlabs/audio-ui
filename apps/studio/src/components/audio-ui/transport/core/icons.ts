@@ -2,6 +2,9 @@
 export const transportIcons = Object.freeze({
   check: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
   controls: "M3 7h18v2H3zM13 5h3v6h-3zM3 15h18v2H3zM7 13h3v6H7z",
+  /** The beats counted before the bar: the first accented. */
+  "count-in":
+    "M4.5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM10 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM15 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19 5h2v14h-2z",
   loop: "M17 1l4 4-4 4V6H5v4H3V5a2 2 0 0 1 2-2h12zM7 23l-4-4 4-4v3h12v-4h2v5a2 2 0 0 1-2 2H7z",
   metronome: "M9 3h6l4 18H5zM10.6 5 7.9 17h8.2L13.4 5z",
   /** The metronome's needle, drawn apart so it swings about its pivot, at 12.1, 15.1. */

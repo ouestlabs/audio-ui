@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { checkServer, mount } from "@ui-sdk/core/testing";
 import { createSilentPlayer } from "@/models/player";
-import { transport } from ".";
+import { type TransportCountdown, transport } from ".";
 import { barsOfBeats, clock } from "./time";
 
 const markup =
@@ -296,6 +296,94 @@ describe("the transport's metronome switch", () => {
       expect(metronome?.style.getPropertyValue("--transport-swing")).toBe(
         "-74.0deg"
       );
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+describe("the transport's count-in", () => {
+  it("switches the count-in on and off, says it, and shows what the app holds", () => {
+    const changes: unknown[] = [];
+    const view = mount(
+      transport,
+      {
+        onCountInChange: (countIn: unknown) => changes.push(countIn),
+        player: createSilentPlayer(16),
+      },
+      '<root aria-label="Transport"><count-in/></root>'
+    );
+    try {
+      const countIn = view.root.querySelector<HTMLElement>(
+        '[data-slot="transport-count-in"]'
+      );
+      expect(countIn?.getAttribute("aria-label")).toBe("Count-in");
+      expect(countIn?.getAttribute("aria-pressed")).toBe("false");
+      countIn?.click();
+      expect(view.state.countIn).toBe(true);
+      expect(countIn?.getAttribute("aria-pressed")).toBe("true");
+      expect(view.root.hasAttribute("data-count-in")).toBe(true);
+      countIn?.click();
+      expect(changes).toStrictEqual([true, false]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("shows the beats left while it counts, its record button waiting, then the position", () => {
+    let count: TransportCountdown | undefined;
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      { countdown: () => count, player },
+      '<root aria-label="Transport"><record/><position/></root>'
+    );
+    try {
+      const position = view.root.querySelector(
+        '[data-slot="transport-position"]'
+      );
+      const record = view.root.querySelector('[data-slot="transport-record"]');
+      expect(position?.textContent).toBe("1.1.1");
+      // Two bars of four: the first beat of the first, then halfway through the fifth.
+      count = { bar: 4, beats: 8, left: 8 };
+      player.time = 0;
+      expect(position?.textContent).toBe("-2.1");
+      expect(view.state.counting).toBe(true);
+      expect(view.root.hasAttribute("data-counting")).toBe(true);
+      expect(record?.hasAttribute("data-counting")).toBe(true);
+      count = { bar: 4, beats: 8, left: 3.5 };
+      player.time = 0;
+      expect(position?.textContent).toBe("-1.1");
+      count = { bar: 4, beats: 8, left: 0 };
+      player.time = 0;
+      expect(position?.textContent).toBe("-1.4");
+      count = undefined;
+      player.time = 0;
+      expect(position?.textContent).toBe("1.1.1");
+      expect(record?.hasAttribute("data-counting")).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("stops a count-in from its play button, as a play", () => {
+    let paused = 0;
+    const player = {
+      ...createSilentPlayer(16),
+      pause: () => {
+        paused += 1;
+      },
+    };
+    const view = mount(
+      transport,
+      { countdown: () => ({ bar: 4, beats: 4, left: 2 }), player },
+      '<root aria-label="Transport"><play/></root>'
+    );
+    try {
+      view.root
+        .querySelector<HTMLElement>('[data-slot="transport-play"]')
+        ?.click();
+      expect(paused).toBe(1);
     } finally {
       view.unmount();
     }

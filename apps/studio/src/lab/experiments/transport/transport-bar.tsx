@@ -23,8 +23,9 @@ function Field({ parameter }: { parameter: Parameter }) {
   );
 }
 
-/** The Transport primitive over the models: play, the loop, the punch, the position in the meter's bars, and the tempo; with a `recording`, its record button; with `metronomable`, the metronome switch; with a `volume`, its field beside the tempo. */
+/** The Transport primitive over the models: play, the loop, the punch, the position in the meter's bars, and the tempo; with a `recording`, its record button; with `metronomable`, the metronome switch; with `countable`, the count-in switch; with a `volume`, its field beside the tempo. */
 export function TransportBar({
+  countable = false,
   meter,
   metronomable = false,
   recording,
@@ -32,6 +33,7 @@ export function TransportBar({
   transport,
   volume,
 }: {
+  countable?: boolean;
   meter: Meter;
   metronomable?: boolean;
   recording?: Recording;
@@ -55,6 +57,8 @@ export function TransportBar({
     <TransportView
       extra={volume ? "Tempo and volume" : "Tempo"}
       {...options}
+      countable={countable}
+      countIn={state.countIn.on}
       loop={state.loop}
       metronomable={metronomable}
       metronome={state.metronome}

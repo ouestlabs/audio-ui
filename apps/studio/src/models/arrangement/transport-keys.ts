@@ -7,6 +7,7 @@ import type { Transport } from "@/models/transport";
 
 /** The transport's keys over the whole page: one name for what answers them, what says them and the bar's hints. */
 export const transportShortcuts = {
+  countIn: "Shift+N",
   end: "End",
   loop: "L",
   metronome: "N",
@@ -17,6 +18,7 @@ export const transportShortcuts = {
 
 /** The keys of the bar's switches, said in their hints. */
 export const transportSwitchKeys: TransportShortcuts = {
+  "count-in": transportShortcuts.countIn,
   loop: transportShortcuts.loop,
   metronome: transportShortcuts.metronome,
   record: transportShortcuts.record,
@@ -43,7 +45,8 @@ const inField = (target: EventTarget | null) =>
  * The transport's keys anywhere in the page `root` is in, as a desk of sound
  * answers them: Space plays and pauses, Home goes to the start and End to the
  * arrangement's end, F9 records and stops (with a `recording`), L switches the
- * loop and N the metronome. A field keeps every key and a control of a value
+ * loop, N the metronome and Shift+N the count-in; Space stops a count-in as it
+ * stops a play. A field keeps every key and a control of a value
  * its Home and End; a button keeps Space when the keys brought the focus to it,
  * not when a pointer pressed it, and a menu, a list or a dialog keep it always.
  * What a part of the arrangement answers first stays its own. `root` says the
@@ -99,10 +102,12 @@ export function bindTransportKeys(
     {
       keeps: keepsSpace,
       keys: transportShortcuts.play,
-      run: () =>
-        transport.state().playing
+      run: () => {
+        const { counting, playing } = transport.state();
+        return playing || counting
           ? transport.stop(origin)
-          : transport.play(origin),
+          : transport.play(origin);
+      },
     },
     {
       keeps: keepsEnds,
@@ -127,6 +132,10 @@ export function bindTransportKeys(
     {
       keys: transportShortcuts.metronome,
       run: () => transport.metronome(undefined, origin),
+    },
+    {
+      keys: transportShortcuts.countIn,
+      run: () => transport.countIn(undefined, origin),
     },
   ];
   const down = (event: KeyboardEvent) => {

@@ -6,6 +6,7 @@ import {
   KEYS_INSTRUMENTS,
 } from "@/lab/experiments/arrangement/keys-instrument";
 import type { Experiment } from "@/lab/types";
+import { COUNT_IN_BARS } from "@/models/transport";
 
 const working = { offscreen: false };
 
@@ -45,6 +46,16 @@ export const arrangement: Experiment = {
         { label: "Notes made in code", value: "code" },
         { label: "MIDI devices", value: "midi" },
       ],
+    },
+    {
+      description:
+        "How many bars a recording counts in, the count-in on: a choice here switches it on, and the agent's length moves it.",
+      key: "count",
+      label: "count-in",
+      options: COUNT_IN_BARS.map((bars) => ({
+        label: bars === 1 ? "1 bar" : `${bars} bars`,
+        value: String(bars),
+      })),
     },
     {
       description:
@@ -235,6 +246,18 @@ export const arrangement: Experiment = {
       settings: working,
       steps: [
         { action: "arm", args: ["Keys", true], ref: "Tracks" },
+        { action: "seek", args: ["9.1"], ref: "Transport" },
+        { action: "record", ref: "Recording" },
+      ],
+    },
+    {
+      description:
+        "Two bars of count-in, then the drums armed and recorded from bar 9: the transport waits, its position counting the beats left, and plays and records when the count ends.",
+      label: "Record after a count-in",
+      settings: working,
+      steps: [
+        { action: "countIn", args: [2], ref: "Transport" },
+        { action: "arm", args: ["Drums", true], ref: "Tracks" },
         { action: "seek", args: ["9.1"], ref: "Transport" },
         { action: "record", ref: "Recording" },
       ],

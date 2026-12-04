@@ -854,6 +854,7 @@ export function mountArrangementVue(
             {
               ...bar.options,
               ...bar.held(),
+              countable: true,
               extra: "Tempo and volume",
               metronomable: true,
               punchable: true,

@@ -566,6 +566,7 @@ export function mountArrangementElements(
   // The transport bar: the primitive's element over the models, its loop and punch held by the transport.
   const bar = transportOptionsOf(transport, meter, recording);
   const transportBar = tag("audio-ui-transport", {
+    countable: "",
     extra: "Tempo and volume",
     metronomable: "",
     punchable: "",
@@ -575,6 +576,7 @@ export function mountArrangementElements(
       .join("; "),
   }) as HTMLElement & Record<string, unknown>;
   const {
+    onCountInChange,
     onLoopChange,
     onMetronomeChange,
     onPunchChange,
@@ -635,6 +637,10 @@ export function mountArrangementElements(
   transportBar.addEventListener("metronomechange", (event) => {
     const details = asked(event);
     onMetronomeChange(details.value, details);
+  });
+  transportBar.addEventListener("countinchange", (event) => {
+    const details = asked(event);
+    onCountInChange(details.value, details);
   });
   frame.setAttribute("class", cn(FRAME_CLASS, "min-h-0 w-full flex-1"));
   // The arrangement is the models' to the agent; the clip view's sound is its waveform's.
