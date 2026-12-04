@@ -176,6 +176,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Clip view",
       "Clip notes",
       "Recording",
+      "Main volume",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -778,6 +779,50 @@ describe.each([
   ["React", {}],
   ["Vue", { vue: true }],
   ["web", { web: true }],
+] as const)(
+  "Arrangement in %s, the metronome and the main volume",
+  (_, settings) => {
+    it("switches the metronome from its button and from the agent, which reads it", async () => {
+      bench(settings);
+      await act(() => wait(500));
+      const button = () =>
+        screen.getByRole("button", { name: "Metronome" }) as HTMLElement;
+      expect(button().getAttribute("aria-pressed")).toBe("false");
+      act(() => {
+        fireEvent.click(button());
+      });
+      await act(() => wait(50));
+      expect(entry("Transport")).toEqual(
+        expect.objectContaining({ metronome: "on" })
+      );
+      expect(button().getAttribute("aria-pressed")).toBe("true");
+      await run([{ action: "metronome", args: [false], ref: "Transport" }]);
+      await act(() => wait(50));
+      expect(button().getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("sets the main volume for the agent, and its field beside the tempo shows it", async () => {
+      bench(settings);
+      await act(() => wait(500));
+      const field = () =>
+        document.querySelector<HTMLInputElement>(
+          'input[aria-label="Main volume"]'
+        );
+      expect(field()?.value).toBe("0.0");
+      await run([{ action: "set", args: ["-12 dB"], ref: "Main volume" }]);
+      await act(() => wait(50));
+      expect(field()?.value).toBe("-12.0");
+      expect(entry("Main volume")).toEqual(
+        expect.objectContaining({ value: -12 })
+      );
+    });
+  }
+);
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
 ] as const)("Arrangement in %s, going to its markers", (_, settings) => {
   const on = (name: string) =>
     [...document.querySelectorAll<HTMLElement>("[data-marker]")].find(
@@ -1142,16 +1187,19 @@ describe.each([
     };
     const tempo = () =>
       [...document.querySelectorAll('[role="menuitem"]')].find(
-        (item) => item.textContent === "Tempo"
+        (item) => item.textContent === "Tempo and volume"
       );
 
-    it("folds the tempo into the menu, which opens the same field", async () => {
+    it("folds the tempo and the volume into the menu, which opens the same fields", async () => {
       bench(settings);
       await act(() => wait(500));
       const panel = document.querySelector(
         '[data-slot="transport-extra"]'
       ) as HTMLElement;
       expect(panel.querySelector('input[aria-label="Tempo"]')).toBeTruthy();
+      expect(
+        panel.querySelector('input[aria-label="Main volume"]')
+      ).toBeTruthy();
       let shown = 0;
       panel.showPopover = () => {
         shown += 1;

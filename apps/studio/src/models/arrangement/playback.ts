@@ -1,4 +1,5 @@
 import {
+  type MeterSection,
   quartersAtSeconds,
   secondsAt,
   type TimelineTempoChange,
@@ -282,6 +283,43 @@ export function notesInRun(
       start,
       stop: start + time.seconds(end) - time.seconds(note.start),
     });
+  }
+  return out;
+}
+
+/**
+ * The metronome's clicks in `run`, each when it comes on the clock: one a
+ * beat of the signature it is in (a half note in 2/2, an eighth in 6/8, as
+ * `sections` count them), the first of each bar accented. Pure.
+ */
+export function clicksInRun(
+  sections: readonly MeterSection[],
+  run: Run,
+  time: TimeMap
+): { accent: boolean; at: number }[] {
+  const first = time.beat(run.at);
+  const last = time.beat(run.at + run.length);
+  const out: { accent: boolean; at: number }[] = [];
+  for (const [index, section] of sections.entries()) {
+    const end = Math.min(
+      last,
+      sections[index + 1]?.at ?? Number.POSITIVE_INFINITY
+    );
+    let count = Math.max(
+      0,
+      Math.ceil((first - section.at) / section.beat - NEAR)
+    );
+    for (
+      let beat = section.at + count * section.beat;
+      beat < end - NEAR;
+      beat = section.at + count * section.beat
+    ) {
+      out.push({
+        accent: count % section.beatsPerBar === 0,
+        at: run.when + time.seconds(beat) - run.at,
+      });
+      count += 1;
+    }
   }
   return out;
 }

@@ -39,6 +39,8 @@ export interface Punch {
 export interface TransportState {
   bpm: number;
   loop: Loop;
+  /** Whether the metronome clicks the beats while it plays. */
+  metronome: boolean;
   playing: boolean;
   punch: Punch;
 }
@@ -56,6 +58,8 @@ export interface Transport {
     end?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Switches the metronome: `on` given, or the other way round. */
+  metronome: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Moves the loop's edges, in beats, on or off as it is: what a time command and an undo do. */
   moveLoop: (
     start: number,
@@ -122,7 +126,14 @@ export function createTransport(
   let anchor = { beat: 0, time: clock() };
   let loop: Loop = { end: signature.beatsPerBar * 4, on: false, start: 0 };
   let punch: Punch = { in: false, out: false };
-  let state: TransportState = { bpm: signature.bpm, loop, playing, punch };
+  let metronome = false;
+  let state: TransportState = {
+    bpm: signature.bpm,
+    loop,
+    metronome,
+    playing,
+    punch,
+  };
   const listeners = new Set<(change: ModelChange) => void>();
 
   const tempoNow = (bpm = tempo.get() as number): Tempo => ({
@@ -197,7 +208,7 @@ export function createTransport(
 
   const emit = (origin: ChangeOrigin, reason: string) => {
     const previous = state;
-    state = { bpm: tempo.get() as number, loop, playing, punch };
+    state = { bpm: tempo.get() as number, loop, metronome, playing, punch };
     const change = {
       previous,
       reason: origin.reason ?? reason,
@@ -220,10 +231,7 @@ export function createTransport(
     position: nameOf(beat()),
   });
 
-  const play = (
-    origin: ChangeOrigin = {},
-    how: { endless?: boolean } = {}
-  ) => {
+  const play = (origin: ChangeOrigin = {}, how: { endless?: boolean } = {}) => {
     if (how.endless && !endless) {
       endless = true;
       watchEnd();
@@ -345,6 +353,24 @@ export function createTransport(
     return { ok: true, punch: punchNamed() };
   };
 
+  const setMetronome = (
+    on?: unknown,
+    origin: ChangeOrigin = {}
+  ): ModelCallResult => {
+    if (on !== undefined && typeof on !== "boolean") {
+      return {
+        error: `The metronome is switched with true or false, or the other way round with nothing. ${JSON.stringify(on)} is not.`,
+        ok: false,
+      };
+    }
+    const next = on ?? !metronome;
+    if (next !== metronome) {
+      metronome = next;
+      emit(origin, "metronome");
+    }
+    return { metronome: metronome ? "on" : "off", ok: true };
+  };
+
   // A change of the tempi while playing keeps the position where it is: re-anchored there.
   meter?.subscribe((change) => {
     if (change.type === "change" && playing) {
@@ -368,6 +394,7 @@ export function createTransport(
   const read = () => ({
     bpm: tempo.get(),
     loop: loop.on ? `${nameOf(loop.start)} to ${nameOf(loop.end)}` : "off",
+    metronome: metronome ? "on" : "off",
     playing,
     position: nameOf(beat()),
     punch: punchNamed(),
@@ -378,7 +405,7 @@ export function createTransport(
 
   return {
     agent: {
-      actions: ["play", "stop", "seek", "loop", "punch", "tempo"],
+      actions: ["play", "stop", "seek", "loop", "punch", "metronome", "tempo"],
       call: (action, args, origin) => {
         if (action === "play") {
           return play(origin);
@@ -395,6 +422,9 @@ export function createTransport(
         if (action === "punch") {
           return setPunch(args[0], args[1], origin);
         }
+        if (action === "metronome") {
+          return setMetronome(args[0], origin);
+        }
         const result = tempo.set(args[0], origin);
         return result.ok
           ? { ...result, ok: true }
@@ -408,6 +438,7 @@ export function createTransport(
     id: options.id ?? "transport",
     label: options.label ?? "Transport",
     loop: setLoop,
+    metronome: setMetronome,
     moveLoop,
     nameOf,
     parse,

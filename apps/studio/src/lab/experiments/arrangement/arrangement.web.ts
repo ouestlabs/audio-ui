@@ -76,6 +76,7 @@ import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
 import type { Marker, Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
+import type { Parameter } from "@/models/parameter";
 import type { Recording } from "@/models/recording";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
@@ -191,6 +192,8 @@ export function mountArrangementElements(
     tracks: Tracks;
     transport: Transport;
     view: View;
+    /** The main volume, beside the tempo. */
+    volume: Parameter;
   }
 ) {
   const {
@@ -212,6 +215,7 @@ export function mountArrangementElements(
     tracks: own,
     transport,
     view,
+    volume,
   } = models;
   const on = createArrangementHandlers({
     clipKind: sources.kindOf,
@@ -528,17 +532,35 @@ export function mountArrangementElements(
   // The transport bar: the primitive's element over the models, its loop and punch held by the transport.
   const bar = transportOptionsOf(transport, meter, recording);
   const transportBar = tag("audio-ui-transport", {
-    extra: "Tempo",
+    extra: "Tempo and volume",
+    metronomable: "",
     punchable: "",
     recordable: "",
   }) as HTMLElement & Record<string, unknown>;
-  const { onLoopChange, onPunchChange, onRecordingChange, ...barOptions } =
-    bar.options;
+  const {
+    onLoopChange,
+    onMetronomeChange,
+    onPunchChange,
+    onRecordingChange,
+    ...barOptions
+  } = bar.options;
   Object.assign(transportBar, barOptions, bar.held());
-  const tempoField = parameterField(transport.tempo.label, {
-    unit: (transport.tempo.descriptor as { unit?: string }).unit,
-  });
-  transportBar.append(tag("div", { class: "w-44" }, [tempoField]));
+  const fieldOf = (parameter: Parameter) =>
+    parameterField(parameter.label, {
+      unit: (parameter.descriptor as { unit?: string }).unit,
+    });
+  const tempoField = fieldOf(transport.tempo);
+  const volumeField = fieldOf(volume);
+  transportBar.append(
+    tag(
+      "div",
+      { class: "flex items-center gap-3 @max-sm/transport:flex-col" },
+      [
+        tag("div", { class: "w-44" }, [tempoField]),
+        tag("div", { class: "w-44" }, [volumeField]),
+      ]
+    )
+  );
   const barRow = tag(
     "div",
     {
@@ -573,6 +595,10 @@ export function mountArrangementElements(
     onRecordingChange(details.value, details);
   };
   transportBar.addEventListener("recordingchange", onBarRecord);
+  transportBar.addEventListener("metronomechange", (event) => {
+    const details = asked(event);
+    onMetronomeChange(details.value, details);
+  });
   frame.setAttribute("class", cn(FRAME_CLASS, "min-h-0 w-full flex-1"));
   // The arrangement is the models' to the agent; the clip view's sound is its waveform's.
   frame.setAttribute("data-agent-hidden", "");
@@ -954,6 +980,7 @@ export function mountArrangementElements(
   );
   const stops = [
     bindParameter(tempoField, transport.tempo, "field"),
+    bindParameter(volumeField, volume, "field"),
     bindLocators(frame, markers, transport),
     bindViewKeys(frame, view),
     bindGrid(frame, grid, axis, automation),

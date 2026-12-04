@@ -87,6 +87,17 @@ export const PARAMETERS: readonly ParameterDescriptor[] = [
   },
 ];
 
+/** The whole mix's volume, into the output: at its bottom, silence. */
+export const MAIN_VOLUME: ParameterDescriptor = {
+  default: 0,
+  id: "main-volume",
+  label: "Main volume",
+  max: 6,
+  min: -70,
+  step: 0.1,
+  unit: "dB",
+};
+
 /** The keys' cutoff, on a log scale, and a switch of the drums': a track's own parameters, beside every track's. */
 export const CUTOFF: ParameterDescriptor = {
   default: 20_000,

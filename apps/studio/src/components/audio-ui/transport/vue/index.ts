@@ -13,16 +13,24 @@ import {
   MenuTrigger,
 } from "@ui-sdk/vue/menu";
 import { createParts } from "@ui-sdk/vue/primitive";
-import { type Component, defineComponent, h, ref } from "vue";
+import {
+  type Component,
+  defineComponent,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+} from "vue";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
-import { isExtraFolded, openExtra } from "../core/extra";
+import { foldExtra, isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
 const parts = createParts(transport, {
   loop: "button",
+  metronome: "button",
   play: "button",
   position: "output",
   "punch-in": "button",
@@ -39,14 +47,18 @@ export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
   "transport-extra":
-    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit @min-sm/transport:static @min-sm/transport:block @min-sm/transport:bg-transparent @max-sm/transport:rounded-lg @max-sm/transport:bg-popover @max-sm/transport:p-2.5 @max-sm/transport:shadow-md @max-sm/transport:ring-1 @max-sm/transport:ring-foreground/10",
+    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-metronome": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-more": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@min-lg/transport:hidden"
+    "not-in-data-extra-folded:@min-lg/transport:hidden"
   ),
   "transport-menu":
     "origin-(--transform-origin) dark isolate rounded-lg border-0 inset-ring-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-32 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
@@ -57,11 +69,11 @@ export const transportParts = Object.freeze({
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
   "transport-record": cn(
@@ -145,17 +157,20 @@ const SWITCHES = [
   { label: "Loop", slot: "loop" },
   { label: "Punch in", slot: "punch-in" },
   { label: "Punch out", slot: "punch-out" },
+  { label: "Metronome", slot: "metronome" },
 ] as const;
 
 type Switch = (typeof SWITCHES)[number]["slot"];
 
 /**
- * What a narrow bar folds into a menu, as the React one does: the loop and the
- * punch, each item pressing its own part, which the bar hides but keeps.
+ * What a narrow bar folds into a menu, as the React one does: the loop, the
+ * punch and the metronome, each item pressing its own part, which the bar
+ * hides but keeps.
  */
 const more = (
   on: Record<Switch, boolean>,
   punchable: boolean,
+  metronomable: boolean,
   press: (slot: Switch) => void,
   /** What the app put in the bar: its name once it is folded, what opens it, and when to look whether it is. */
   extra: { folded: string | undefined; look: () => void; show: () => void }
@@ -181,7 +196,9 @@ const more = (
           {
             default: () => [
               ...SWITCHES.filter(
-                ({ slot }) => punchable || slot === "loop"
+                ({ slot }) =>
+                  slot === "loop" ||
+                  (slot === "metronome" ? metronomable : punchable)
               ).map(({ label, slot }) =>
                 h(
                   MenuCheckboxItem,
@@ -213,7 +230,7 @@ const more = (
                       onSelect: extra.show,
                       value: "extra",
                     },
-                    { default: () => [glyph("tempo"), extra.folded] }
+                    { default: () => [glyph("controls"), extra.folded] }
                   )
                 : null,
             ],
@@ -223,7 +240,7 @@ const more = (
     }
   );
 
-/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button. */
+/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button, `metronomable` the metronome switch. */
 export const Transport = defineComponent(
   (_props, { attrs, slots }) => {
     let root: HTMLElement | null = null;
@@ -240,9 +257,23 @@ export const Transport = defineComponent(
         openExtra(root, button);
       }
     };
+    // The bar folds what the app put in it while it has no room for it.
+    let unfold: (() => void) | undefined;
+    onMounted(() => {
+      unfold = attrs.extra && root ? foldExtra(root) : undefined;
+    });
+    onBeforeUnmount(() => unfold?.());
     return () => {
-      const { class: className, extra, punchable, recordable, ...rest } = attrs;
+      const {
+        class: className,
+        extra,
+        metronomable,
+        punchable,
+        recordable,
+        ...rest
+      } = attrs;
       const punch = punchable !== undefined && punchable !== false;
+      const metronome = metronomable !== undefined && metronomable !== false;
       const record = recordable !== undefined && recordable !== false;
       const press = (slot: Switch) =>
         root
@@ -262,6 +293,7 @@ export const Transport = defineComponent(
           }: {
             state: {
               loop: boolean;
+              metronome: boolean;
               playing: boolean;
               punchIn: boolean;
               punchOut: boolean;
@@ -320,6 +352,16 @@ export const Transport = defineComponent(
                   )
                 )
               : []),
+            metronome &&
+              hinted(
+                parts.Metronome,
+                {
+                  class: transportParts["transport-metronome"],
+                  "data-slot": "transport-metronome",
+                },
+                "metronome",
+                "Metronome"
+              ),
             h(parts.Position, {
               class: transportParts["transport-position"],
               "data-slot": "transport-position",
@@ -335,10 +377,12 @@ export const Transport = defineComponent(
             more(
               {
                 loop: state.loop,
+                metronome: state.metronome,
                 "punch-in": state.punchIn,
                 "punch-out": state.punchOut,
               },
               punch,
+              metronome,
               press,
               {
                 folded: folded.value

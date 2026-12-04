@@ -32,17 +32,26 @@ export interface TransportPrimitiveOptions {
   beatsPerBar?: number;
   /** The loop to start from, when the transport holds it. */
   defaultLoop?: TransportLoop | null;
+  /** Whether the metronome clicks at first, when the transport holds it. */
+  defaultMetronome?: boolean;
   /** The punch to start from, when the transport holds it. */
   defaultPunch?: TransportPunch;
   /** Whether it records at first, when the transport holds it. */
   defaultRecording?: boolean;
   /** The loop it plays inside, held by the caller. */
   loop?: TransportLoop | null;
+  /** Whether the metronome clicks, held by the caller: what the metronome button shows. */
+  metronome?: boolean;
   /** A position in beats as bars, beats and sixteenths, through an app's own signature changes. Defaults to `beatsPerBar`. */
   nameOf?: (beats: number) => string;
   /** The loop changed: it was switched on or off. `details.cancel()` refuses it. */
   onLoopChange?: (
     loop: TransportLoop | null,
+    details: { cancel: () => void; reason: string; source?: string }
+  ) => void;
+  /** The metronome switched on or off. `details.cancel()` refuses it. */
+  onMetronomeChange?: (
+    metronome: boolean,
     details: { cancel: () => void; reason: string; source?: string }
   ) => void;
   /** Punch in or out switched. `details.cancel()` refuses it. */
@@ -69,6 +78,7 @@ export interface TransportPrimitiveOptions {
 
 export interface TransportState {
   loop: TransportLoop | null;
+  metronome: boolean;
   /** Whether the player plays: it changes with play and pause, not with the position. */
   playing: boolean;
   /** Where the player is, in bars, beats and sixteenths: what an agent reads, at most four times a second while it plays. */
@@ -82,6 +92,7 @@ export interface TransportState {
 /** What every part reads of the transport. */
 export interface TransportPublicState {
   loop: boolean;
+  metronome: boolean;
   playing: boolean;
   punchIn: boolean;
   punchOut: boolean;
@@ -119,6 +130,8 @@ export interface TransportApi {
   toggle: (event?: Event) => void;
   /** Switches the loop on or off. */
   toggleLoop: (event?: Event) => void;
+  /** Switches the metronome on or off. */
+  toggleMetronome: (event?: Event) => void;
   /** Switches punch in or out. */
   togglePunch: (edge: "in" | "out", event?: Event) => void;
   /** Starts or stops recording, as the record button does. */
@@ -129,6 +142,7 @@ export interface TransportApi {
 
 export type TransportSlots = {
   loop: SlotDefinition<TransportState, TransportApi, PartProps, object>;
+  metronome: SlotDefinition<TransportState, TransportApi, PartProps, object>;
   play: SlotDefinition<
     TransportState,
     TransportApi,
@@ -173,6 +187,7 @@ const READ_EVERY = 250;
 
 const publicOf = (state: TransportState): TransportPublicState => ({
   loop: Boolean(state.loop?.on),
+  metronome: state.metronome,
   playing: state.playing,
   punchIn: state.punch.in,
   punchOut: state.punch.out,
@@ -181,6 +196,7 @@ const publicOf = (state: TransportState): TransportPublicState => ({
 
 const stateAttrs = (state: TransportState) => ({
   "data-loop": state.loop?.on ? "" : undefined,
+  "data-metronome": state.metronome ? "" : undefined,
   "data-playing": state.playing ? "" : undefined,
   "data-punch-in": state.punch.in ? "" : undefined,
   "data-punch-out": state.punch.out ? "" : undefined,
@@ -339,6 +355,12 @@ export const transport: TransportPrimitive = definePrimitive({
           change("loop", { ...loop, on: !loop.on }, { event, reason: "press" });
         }
       },
+      toggleMetronome: (event?: Event) => {
+        change("metronome", !context.store.get().metronome, {
+          event,
+          reason: "press",
+        });
+      },
       togglePunch: (edge: "in" | "out", event?: Event) => {
         if (edge !== "in" && edge !== "out") {
           throw new Error('Punch is "in" or "out".');
@@ -375,22 +397,34 @@ export const transport: TransportPrimitive = definePrimitive({
       "seek",
       "setLoop",
       "toggleLoop",
+      "toggleMetronome",
       "togglePunch",
       "toggleRecording",
     ],
   },
   // The agent reads these keys of the state; `playing`, `position` and `time` are the player's.
-  controlled: ["loop", "playing", "position", "punch", "recording", "time"],
+  controlled: [
+    "loop",
+    "metronome",
+    "playing",
+    "position",
+    "punch",
+    "recording",
+    "time",
+  ],
   name: "transport",
   options: {
     beatsAt: "value",
     beatsPerBar: "number",
     defaultLoop: "value",
+    defaultMetronome: "boolean",
     defaultPunch: "value",
     defaultRecording: "boolean",
     loop: "value",
+    metronome: "boolean",
     nameOf: "value",
     onLoopChange: "callback",
+    onMetronomeChange: "callback",
     onPunchChange: "callback",
     onRecordingChange: "callback",
     player: "value",
@@ -408,6 +442,15 @@ export const transport: TransportPrimitive = definePrimitive({
         type: "button",
       }),
       press: ({ api }) => api.toggleLoop(),
+    }),
+    metronome: slot<PartProps, object>({
+      attrs: (state: TransportState) => ({
+        ...stateAttrs(state),
+        "aria-label": "Metronome",
+        "aria-pressed": state.metronome ? "true" : "false",
+        type: "button",
+      }),
+      press: ({ api }) => api.toggleMetronome(),
     }),
     play: slot<PartProps, TransportPublicState>({
       attrs: (state: TransportState) => ({
@@ -547,6 +590,7 @@ export const transport: TransportPrimitive = definePrimitive({
   }),
   state: (options: TransportPrimitiveOptions): TransportState => ({
     loop: options.loop ?? options.defaultLoop ?? null,
+    metronome: options.metronome ?? options.defaultMetronome ?? false,
     playing: options.player?.playing ?? false,
     position: options.nameOf?.(0) ?? barsOfBeats(0, options.beatsPerBar ?? 4),
     punch: options.punch ?? options.defaultPunch ?? NO_PUNCH,
@@ -556,6 +600,9 @@ export const transport: TransportPrimitive = definePrimitive({
   // A loop and a punch the caller holds are read again when they change; what plays is the player's.
   sync: (options: TransportPrimitiveOptions) => ({
     ...(options.loop === undefined ? {} : { loop: options.loop }),
+    ...(options.metronome === undefined
+      ? {}
+      : { metronome: options.metronome }),
     ...(options.punch === undefined ? {} : { punch: options.punch }),
     ...(options.recording === undefined
       ? {}

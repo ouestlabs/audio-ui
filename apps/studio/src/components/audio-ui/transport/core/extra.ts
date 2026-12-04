@@ -1,7 +1,7 @@
 /**
- * What an app puts at the end of the bar, folded when the bar is narrow: one
- * element, in the bar while there is room, and a native popover its menu opens
- * when there is not, so the field in it is never made twice.
+ * What an app puts at the end of the bar, folded when the bar has no room for
+ * it: one element, in the bar while there is room, and a native popover its
+ * menu opens when there is not, so the field in it is never made twice.
  */
 
 const EXTRA = '[data-slot="transport-extra"]';
@@ -37,4 +37,26 @@ export function openExtra(bar: Element | null | undefined, button: Element) {
       extra.querySelector<HTMLElement>("input, button")?.focus();
     })
   );
+}
+
+/**
+ * Folds what the app put at the end of the bar while the bar has no room for
+ * it, `data-extra-folded` on the bar (its switches go into the menu with it),
+ * and unfolds it once the bar is as wide as the row it took. Returns how to
+ * stop.
+ */
+export function foldExtra(bar: HTMLElement) {
+  if (typeof ResizeObserver === "undefined") {
+    return () => undefined;
+  }
+  let needed = 0;
+  const look = () => {
+    if (!bar.hasAttribute("data-extra-folded")) {
+      needed = bar.scrollWidth;
+    }
+    bar.toggleAttribute("data-extra-folded", bar.clientWidth < needed);
+  };
+  const observer = new ResizeObserver(look);
+  observer.observe(bar);
+  return () => observer.disconnect();
 }

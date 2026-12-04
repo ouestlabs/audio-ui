@@ -68,6 +68,31 @@ describe("Parameter in custom elements", () => {
     expect(shown()[2]).toBe(String(cutoff.get()));
   });
 
+  it("a number typed in the field and committed with Enter changes the parameter, in one commit", async () => {
+    const cutoff = createParameter(CUTOFF, { locale: "en" });
+    const commits: ModelChange[] = [];
+    cutoff.subscribe(
+      (change) => change.type === "commit" && commits.push(change)
+    );
+    const { element, shown } = await mount(cutoff);
+    const input = element("field").querySelector("input");
+    input?.focus();
+    if (input) {
+      input.value = "2500";
+    }
+    input?.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await settle();
+    // Typed, it is the field's own: the parameter takes it once it is committed.
+    expect(cutoff.get()).toBe(1000);
+    input?.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, key: "Enter" })
+    );
+    await settle();
+    expect(cutoff.get()).toBe(2500);
+    expect(commits).toHaveLength(1);
+    expect(shown()).toStrictEqual(["2500", "2.5 kHz", "2500"]);
+  });
+
   it("the guard's refusal keeps every element at the value", async () => {
     const cutoff = createParameter(CUTOFF, { locale: "en" });
     cutoff.guard((_, details) => details.cancel());

@@ -111,7 +111,26 @@ export function bindParameter(
       show();
     }
   };
-  const onCommit = () => parameter.end();
+  // A number typed in a field is the field's own until it is committed, whole: the parameter takes it then.
+  const onCommit = (event: Event) => {
+    const { detail } = event as CustomEvent<ChangeEventDetail>;
+    const typed = detail?.value;
+    if (
+      as === "field" &&
+      typeof typed === "number" &&
+      typed !== parameter.get()
+    ) {
+      const origin = {
+        reason: detail.reason ?? "commit",
+        source: detail.source,
+      };
+      parameter.begin(origin);
+      if (!parameter.set(typed, origin).ok) {
+        show();
+      }
+    }
+    parameter.end();
+  };
   element.addEventListener(events.change, onChange);
   element.addEventListener(events.commit, onCommit);
   return () => {

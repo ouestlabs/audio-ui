@@ -75,6 +75,7 @@ import type { Clips } from "@/models/clips";
 import type { GridModel } from "@/models/grid";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
+import type { Parameter } from "@/models/parameter";
 import type { Recording } from "@/models/recording";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
@@ -133,6 +134,36 @@ const gridLines = (step: number) => ({
 
 type Details = { cancel: () => void; reason: string; source?: string };
 
+/** A parameter's field in the transport bar: a drag is one change, committed at its end. */
+const fieldOf = (parameter: Parameter) => {
+  const descriptor = parameter.descriptor as {
+    max: number;
+    min: number;
+    step: number;
+    unit?: string;
+  };
+  const origin = ({ reason, source }: Details) => ({ reason, source });
+  return h("div", { class: "w-44" }, [
+    h(ParameterField, {
+      label: parameter.label,
+      locale: parameter.locale,
+      max: descriptor.max,
+      min: descriptor.min,
+      onValueChange: (next: number, details: unknown) => {
+        const made = details as Details;
+        parameter.begin(origin(made));
+        if (!parameter.set(next, origin(made)).ok) {
+          made.cancel();
+        }
+      },
+      onValueCommit: () => parameter.end(),
+      step: descriptor.step,
+      unit: descriptor.unit,
+      value: parameter.get() as number,
+    }),
+  ]);
+};
+
 /**
  * The arrangement in Vue: the head (loop, ruler, markers), a row for each
  * track with its clips, and the navigator, drawn as the React one is and moved
@@ -160,6 +191,8 @@ export function mountArrangementVue(
     tracks: Tracks;
     transport: Transport;
     view: View;
+    /** The main volume, beside the tempo. */
+    volume: Parameter;
   }
 ) {
   const {
@@ -181,6 +214,7 @@ export function mountArrangementVue(
     tracks: own,
     transport,
     view,
+    volume,
   } = models;
   const on = createArrangementHandlers({
     clipKind: sources.kindOf,
@@ -191,8 +225,6 @@ export function mountArrangementVue(
     transport,
   });
   const bar = transportOptionsOf(transport, meter, recording);
-  const { tempo } = transport;
-  const tempoOrigin = ({ reason, source }: Details) => ({ reason, source });
   const app = createApp(
     defineComponent(() => {
       // Any model's change draws again: what is drawn is read from the models.
@@ -214,6 +246,7 @@ export function mountArrangementVue(
         markers.subscribe(bump),
         meter.subscribe(bump),
         transport.subscribe(bump),
+        volume.subscribe(bump),
         view.subscribe(bump),
         axis.subscribe(bump),
         own.subscribe(bump),
@@ -759,12 +792,6 @@ export function mountArrangementVue(
         const { loop, punch } = transport.state();
         const selection = sequence.selection();
         const tracks = tracksOf(sequence);
-        const descriptor = tempo.descriptor as {
-          max: number;
-          min: number;
-          step: number;
-          unit?: string;
-        };
         const transportBar = h(
           "div",
           {
@@ -777,31 +804,20 @@ export function mountArrangementVue(
             {
               ...bar.options,
               ...bar.held(),
-              extra: "Tempo",
+              extra: "Tempo and volume",
+              metronomable: true,
               punchable: true,
               recordable: true,
             },
             {
               default: () =>
-                h("div", { class: "w-44" }, [
-                  h(ParameterField, {
-                    label: tempo.label,
-                    locale: tempo.locale,
-                    max: descriptor.max,
-                    min: descriptor.min,
-                    onValueChange: (next: number, details: unknown) => {
-                      const made = details as Details;
-                      tempo.begin(tempoOrigin(made));
-                      if (!tempo.set(next, tempoOrigin(made)).ok) {
-                        made.cancel();
-                      }
-                    },
-                    onValueCommit: () => tempo.end(),
-                    step: descriptor.step,
-                    unit: descriptor.unit,
-                    value: tempo.get() as number,
-                  }),
-                ]),
+                h(
+                  "div",
+                  {
+                    class: "flex items-center gap-3 @max-sm/transport:flex-col",
+                  },
+                  [fieldOf(transport.tempo), fieldOf(volume)]
+                ),
             }
           )
         );

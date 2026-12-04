@@ -1,7 +1,10 @@
 /** The glyphs of the transport's buttons, as paths on a 24 grid, the same in every framework. */
 export const transportIcons = Object.freeze({
   check: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
+  controls: "M3 7h18v2H3zM13 5h3v6h-3zM3 15h18v2H3zM7 13h3v6H7z",
   loop: "M17 1l4 4-4 4V6H5v4H3V5a2 2 0 0 1 2-2h12zM7 23l-4-4 4-4v3h12v-4h2v5a2 2 0 0 1-2 2H7z",
+  metronome:
+    "M9 3h6l4 18H5zM10.6 5 7.9 17h8.2L13.4 5zM11.3 14.5 18.4 5.1l1.6 1.2-7.1 9.4z",
   more: "M4 10.5h3v3H4zM10.5 10.5h3v3h-3zM17 10.5h3v3h-3z",
   pause: "M7 5h3v14H7zM14 5h3v14h-3z",
   play: "M8 5v14l11-7z",
@@ -9,6 +12,4 @@ export const transportIcons = Object.freeze({
   "punch-out": "M4 5h2v14H4zM9 11h7V7l5 5-5 5v-4H9z",
   record: "M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z",
   rewind: "M6 5h2v14H6zM20 5v14L9 12z",
-  tempo:
-    "M9 3h6l4 18H5zM10.6 5 7.9 17h8.2L13.4 5zM11.3 14.5 18.4 5.1l1.6 1.2-7.1 9.4z",
 });

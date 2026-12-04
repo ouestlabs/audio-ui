@@ -4,6 +4,7 @@ import {
   type ReactElement,
   type ReactNode,
   useCallback,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -24,12 +25,13 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
-import { isExtraFolded, openExtra } from "../core/extra";
+import { foldExtra, isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
 /** Which element each part is. */
 const parts = createParts(transport, {
   loop: "button",
+  metronome: "button",
   play: "button",
   position: "output",
   "punch-in": "button",
@@ -50,23 +52,27 @@ export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
   "transport-extra":
-    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit @min-sm/transport:static @min-sm/transport:block @min-sm/transport:bg-transparent @max-sm/transport:rounded-lg @max-sm/transport:bg-popover @max-sm/transport:p-2.5 @max-sm/transport:shadow-md @max-sm/transport:ring-1 @max-sm/transport:ring-foreground/10",
+    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-metronome": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-more": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@min-lg/transport:hidden"
+    "not-in-data-extra-folded:@min-lg/transport:hidden"
   ),
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
   "transport-record": cn(
@@ -122,6 +128,7 @@ const SWITCHES = [
   { label: "Loop", slot: "loop" },
   { label: "Punch in", slot: "punch-in" },
   { label: "Punch out", slot: "punch-out" },
+  { label: "Metronome", slot: "metronome" },
 ] as const;
 
 /** An item of the menu: a switch, which presses its part. */
@@ -148,19 +155,27 @@ function SwitchItem({
   );
 }
 
+/** Whether the bar shows a switch: the loop always, the others when asked. */
+const shown =
+  (punchable: boolean, metronomable: boolean) =>
+  ({ slot }: (typeof SWITCHES)[number]) =>
+    slot === "loop" || (slot === "metronome" ? metronomable : punchable);
+
 /**
- * What a narrow bar folds into a menu: the loop and the punch, each item
+ * What a narrow bar folds into a menu: the loop, the punch and the metronome, each item
  * pressing its own part, which the bar hides but keeps, so the part stays
  * what changes and what reports the change. Narrower still, what the app put
  * in the bar is an item too, which opens it.
  */
 function More({
   extra,
+  metronomable,
   on,
   punchable,
 }: {
   /** What names the app's own controls in the menu. */
   extra?: string;
+  metronomable: boolean;
   on: Record<(typeof SWITCHES)[number]["slot"], boolean>;
   punchable: boolean;
 }) {
@@ -173,6 +188,11 @@ function More({
         ?.click(),
     []
   );
+  // The bar folds what the app put in it while it has no room for it.
+  useEffect(() => {
+    const bar = trigger.current?.closest<HTMLElement>(BAR);
+    return extra && bar ? foldExtra(bar) : undefined;
+  }, [extra]);
   const [folded, setFolded] = useState(false);
   const look = useCallback((open: boolean) => {
     if (open) {
@@ -198,7 +218,7 @@ function More({
         </MenuTrigger>
       </Hint>
       <MenuContent>
-        {SWITCHES.filter(({ slot }) => punchable || slot === "loop").map(
+        {SWITCHES.filter(shown(punchable, metronomable)).map(
           ({ label, slot }) => (
             <SwitchItem
               checked={on[slot]}
@@ -211,7 +231,7 @@ function More({
         )}
         {extra && folded ? (
           <MenuItem onSelect={show} value="extra">
-            <Glyph name="tempo" />
+            <Glyph name="controls" />
             {extra}
           </MenuItem>
         ) : null}
@@ -228,6 +248,8 @@ export type TransportProps = Omit<
   children?: ReactNode;
   /** Names what is at the end of the bar, "Tempo": a bar too narrow for it folds it into its menu under that name. */
   extra?: string;
+  /** Shows the metronome switch, after the loop and the punch: `metronome` and `onMetronomeChange` hold what it shows. */
+  metronomable?: boolean;
   /** Shows the punch in and punch out buttons, after the loop. */
   punchable?: boolean;
   /** Shows the record button, after play: `recording` and `onRecordingChange` hold what it shows. */
@@ -244,6 +266,7 @@ export function Transport({
   children,
   className,
   extra,
+  metronomable = false,
   punchable = false,
   recordable = false,
   ...props
@@ -254,7 +277,7 @@ export function Transport({
       data-slot="transport"
       {...props}
     >
-      {({ loop, playing, punchIn, punchOut }) => (
+      {({ loop, metronome, playing, punchIn, punchOut }) => (
         <>
           <Hint label="Back to the start" shortcut="Home">
             <parts.Rewind
@@ -311,6 +334,16 @@ export function Transport({
               </Hint>
             </>
           ) : null}
+          {metronomable ? (
+            <Hint label="Metronome">
+              <parts.Metronome
+                className={transportParts["transport-metronome"]}
+                data-slot="transport-metronome"
+              >
+                <Glyph name="metronome" />
+              </parts.Metronome>
+            </Hint>
+          ) : null}
           <parts.Position
             className={transportParts["transport-position"]}
             data-slot="transport-position"
@@ -325,8 +358,10 @@ export function Transport({
           />
           <More
             extra={extra}
+            metronomable={metronomable}
             on={{
               loop,
+              metronome,
               "punch-in": punchIn,
               "punch-out": punchOut,
             }}

@@ -59,6 +59,7 @@ import {
   FRAME_CLASS,
   HEADER_CLASS,
   headerWidth,
+  MAIN_VOLUME,
   MARKERS,
   PARAMETERS,
   POINTS,
@@ -178,6 +179,7 @@ import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createMeter, type Meter } from "@/models/meter";
+import { createParameter } from "@/models/parameter";
 import { createPitchAxis } from "@/models/plane";
 import {
   usePitchAxis,
@@ -1388,6 +1390,8 @@ export function ArrangementBench({
       }),
     [history, sequence, sources, takes, tracks, transport]
   );
+  // The whole mix's volume, beside the tempo.
+  const volume = useMemo(() => createParameter(MAIN_VOLUME), []);
   // The arrangement heard as the transport plays, the same under every framework's view.
   const keysInstrument =
     KEYS_INSTRUMENT_CHOICES.find((id) => settings[`instrument.${id}`]) ??
@@ -1404,10 +1408,11 @@ export function ArrangementBench({
       sources,
       tracks,
       transport,
+      volume,
     });
     setPlayer(made);
     return made.dispose;
-  }, [automation, meter, sequence, sources, tracks, transport]);
+  }, [automation, meter, sequence, sources, tracks, transport, volume]);
   useEffect(
     () => player?.setInstrument(keysInstrument),
     [player, keysInstrument]
@@ -1436,6 +1441,7 @@ export function ArrangementBench({
         tracks,
         transport,
         view,
+        volume,
       });
     },
     [
@@ -1457,6 +1463,7 @@ export function ArrangementBench({
       tracks,
       transport,
       view,
+      volume,
     ]
   );
   const mountVue = useCallback(
@@ -1483,6 +1490,7 @@ export function ArrangementBench({
         tracks,
         transport,
         view,
+        volume,
       });
     },
     [
@@ -1504,6 +1512,7 @@ export function ArrangementBench({
       tracks,
       transport,
       view,
+      volume,
     ]
   );
 
@@ -1527,6 +1536,7 @@ export function ArrangementBench({
       agent.register(clipView),
       agent.register(clipView.notes),
       agent.register(recording),
+      agent.register(volume),
       // A sound stays on an audio track, notes on a MIDI one.
       holdKinds(sequence, { clip: sources.kindOf, lane: tracks.kindOf }),
       sequence.guard((_, details) => {
@@ -1557,6 +1567,7 @@ export function ArrangementBench({
     tracks,
     transport,
     view,
+    volume,
   ]);
 
   // The clips' look is the settings', and an agent's look moves the settings.
@@ -1589,8 +1600,10 @@ export function ArrangementBench({
                 {settings.vue || settings.web ? null : (
                   <TransportBar
                     meter={meter}
+                    metronomable
                     recording={recording}
                     transport={transport}
+                    volume={volume}
                   />
                 )}
               </div>

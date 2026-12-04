@@ -4,7 +4,7 @@ import "@ui-sdk/web/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { transport } from "../core";
-import { isExtraFolded, openExtra } from "../core/extra";
+import { foldExtra, isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
 /** How each part of the transport is drawn: the same classes as `react` and `vue`. */
@@ -12,14 +12,18 @@ export const transportParts = Object.freeze({
   transport:
     "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
   "transport-extra":
-    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit @min-sm/transport:static @min-sm/transport:block @min-sm/transport:bg-transparent @max-sm/transport:rounded-lg @max-sm/transport:bg-popover @max-sm/transport:p-2.5 @max-sm/transport:shadow-md @max-sm/transport:ring-1 @max-sm/transport:ring-foreground/10",
+    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
   "transport-loop": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-metronome": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
   ),
   "transport-more": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@min-lg/transport:hidden"
+    "not-in-data-extra-folded:@min-lg/transport:hidden"
   ),
   "transport-menu":
     "origin-(--transform-origin) dark isolate rounded-lg border-0 inset-ring-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-32 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
@@ -30,11 +34,11 @@ export const transportParts = Object.freeze({
   "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-punch-out": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
   ),
   "transport-position": "w-16 shrink-0 font-mono text-sm tabular-nums",
   "transport-record": cn(
@@ -138,14 +142,15 @@ const SWITCHES = [
   { label: "Loop", slot: "loop" },
   { label: "Punch in", slot: "punch-in" },
   { label: "Punch out", slot: "punch-out" },
+  { label: "Metronome", slot: "metronome" },
 ] as const;
 
 /**
- * What a narrow bar folds into a menu, as the React one does: the loop and the
- * punch, each item pressing its own part, which the bar hides but keeps. An
- * item reads its part's `aria-pressed` as the menu opens.
+ * What a narrow bar folds into a menu, as the React one does: the loop, the
+ * punch and the metronome, each item pressing its own part, which the bar
+ * hides but keeps. An item reads its part's `aria-pressed` as the menu opens.
  */
-function more(el: HTMLElement, punchable: boolean, extra: string | null) {
+function more(el: HTMLElement, extra: string | null) {
   const menu = document.createElement("ui-menu");
   menu.style.display = "contents";
   const trigger = document.createElement("ui-menu-trigger");
@@ -160,32 +165,31 @@ function more(el: HTMLElement, punchable: boolean, extra: string | null) {
   content.setAttribute("class", transportParts["transport-menu"]);
   const partOf = (slot: string) =>
     el.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`);
-  const items = SWITCHES.filter(({ slot }) => punchable || slot === "loop").map(
-    ({ label, slot }) => {
-      const item = document.createElement(
-        "ui-menu-checkbox-item"
-      ) as HTMLElement & {
-        checked?: boolean;
-      };
-      item.setAttribute("class", transportParts["transport-menu-item"]);
-      item.setAttribute("value", slot);
-      const indicator = document.createElement("ui-menu-item-indicator");
-      indicator.setAttribute(
-        "class",
-        transportParts["transport-menu-indicator"]
-      );
-      indicator.append(glyph("check"));
-      item.append(glyph(slot), label, indicator);
-      item.addEventListener("checkedchange", () => partOf(slot)?.click());
-      return { item, slot };
-    }
-  );
+  const items = SWITCHES.filter(
+    ({ slot }) =>
+      slot === "loop" ||
+      el.hasAttribute(slot === "metronome" ? "metronomable" : "punchable")
+  ).map(({ label, slot }) => {
+    const item = document.createElement(
+      "ui-menu-checkbox-item"
+    ) as HTMLElement & {
+      checked?: boolean;
+    };
+    item.setAttribute("class", transportParts["transport-menu-item"]);
+    item.setAttribute("value", slot);
+    const indicator = document.createElement("ui-menu-item-indicator");
+    indicator.setAttribute("class", transportParts["transport-menu-indicator"]);
+    indicator.append(glyph("check"));
+    item.append(glyph(slot), label, indicator);
+    item.addEventListener("checkedchange", () => partOf(slot)?.click());
+    return { item, slot };
+  });
   content.append(...items.map(({ item }) => item));
   const fold = document.createElement("ui-menu-item");
   if (extra) {
     fold.setAttribute("class", transportParts["transport-menu-item"]);
     fold.setAttribute("value", "extra");
-    fold.append(glyph("tempo"), extra);
+    fold.append(glyph("controls"), extra);
     fold.addEventListener("select", () => openExtra(el, opener));
   }
   const look = () => {
@@ -207,7 +211,7 @@ function more(el: HTMLElement, punchable: boolean, extra: string | null) {
   return menu;
 }
 
-/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the position, a seek and the time. */
+/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the metronome switch with `metronomable`, the position, a seek and the time. */
 function compose(el: HTMLElement) {
   el.setAttribute(
     "class",
@@ -224,6 +228,8 @@ function compose(el: HTMLElement) {
     panel.setAttribute("popover", "auto");
     panel.append(...el.childNodes);
     el.append(panel);
+    // The bar folds it while it has no room for it.
+    foldExtra(el);
   }
   // The play button draws play while it is paused and pause while it plays, by its `data-playing`.
   const play = button("audio-ui-transport-play", "transport-play", "play");
@@ -281,10 +287,22 @@ function compose(el: HTMLElement) {
           ),
         ]
       : []),
+    ...(el.hasAttribute("metronomable")
+      ? [
+          hinted(
+            button(
+              "audio-ui-transport-metronome",
+              "transport-metronome",
+              "metronome"
+            ),
+            "Metronome"
+          ),
+        ]
+      : []),
     piece("audio-ui-transport-position", "transport-position"),
     seek,
     piece("audio-ui-transport-time", "transport-time"),
-    more(el, el.hasAttribute("punchable"), extra)
+    more(el, extra)
   );
 }
 
@@ -293,6 +311,11 @@ export const parts = createParts(transport, {
   loop: {
     display: "contents",
     tag: "audio-ui-transport-loop",
+    target: wrappedButton,
+  },
+  metronome: {
+    display: "contents",
+    tag: "audio-ui-transport-metronome",
     target: wrappedButton,
   },
   play: {
@@ -325,6 +348,7 @@ export const parts = createParts(transport, {
     display: "block",
     events: {
       onLoopChange: "loopchange",
+      onMetronomeChange: "metronomechange",
       onPunchChange: "punchchange",
       onRecordingChange: "recordingchange",
     },
@@ -333,6 +357,7 @@ export const parts = createParts(transport, {
       "defaultLoop",
       "defaultPunch",
       "loop",
+      "metronome",
       "nameOf",
       "player",
       "punch",

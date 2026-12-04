@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Transport as TransportView } from "@/components/audio-ui/transport/react";
 import type { Meter } from "@/models/meter";
+import type { Parameter } from "@/models/parameter";
 import { useParameter, useTransport } from "@/models/react";
 import type { Recording } from "@/models/recording";
 import type { Transport } from "@/models/transport";
@@ -11,18 +12,32 @@ import { transportOptionsOf } from "./transport-options";
 const NOT_RECORDING = { passes: 0, recording: false };
 const neverChanges = () => () => undefined;
 
-/** The Transport primitive over the models: play, the loop, the punch, the position in the meter's bars, and the tempo; with a `recording`, its record button. */
+/** A parameter's field in the bar. */
+function Field({ parameter }: { parameter: Parameter }) {
+  const { field } = useParameter(parameter);
+  return (
+    <div className="w-44">
+      <ParameterField {...field} />
+    </div>
+  );
+}
+
+/** The Transport primitive over the models: play, the loop, the punch, the position in the meter's bars, and the tempo; with a `recording`, its record button; with `metronomable`, the metronome switch; with a `volume`, its field beside the tempo. */
 export function TransportBar({
   meter,
+  metronomable = false,
   recording,
   transport,
+  volume,
 }: {
   meter: Meter;
+  metronomable?: boolean;
   recording?: Recording;
   transport: Transport;
+  /** The main volume: a field beside the tempo. */
+  volume?: Parameter;
 }) {
   const { state } = useTransport(transport);
-  const { field } = useParameter(transport.tempo);
   const records = useSyncExternalStore(
     recording?.subscribe ?? neverChanges,
     recording?.get ?? (() => NOT_RECORDING),
@@ -34,16 +49,19 @@ export function TransportBar({
   );
   return (
     <TransportView
-      extra="Tempo"
+      extra={volume ? "Tempo and volume" : "Tempo"}
       {...options}
       loop={state.loop}
+      metronomable={metronomable}
+      metronome={state.metronome}
       punch={state.punch}
       punchable
       recordable={recording !== undefined}
       recording={records.recording}
     >
-      <div className="w-44">
-        <ParameterField {...field} />
+      <div className="flex items-center gap-3 @max-sm/transport:flex-col">
+        <Field parameter={transport.tempo} />
+        {volume ? <Field parameter={volume} /> : null}
       </div>
     </TransportView>
   );

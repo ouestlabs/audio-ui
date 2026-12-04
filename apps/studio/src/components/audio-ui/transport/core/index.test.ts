@@ -218,6 +218,36 @@ describe("the transport's record button", () => {
   });
 });
 
+describe("the transport's metronome switch", () => {
+  it("switches the metronome on and off, says it, and shows what the app holds", () => {
+    const changes: unknown[] = [];
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      {
+        onMetronomeChange: (metronome: unknown) => changes.push(metronome),
+        player,
+      },
+      '<root aria-label="Transport"><metronome/></root>'
+    );
+    try {
+      const metronome = view.root.querySelector<HTMLElement>(
+        '[data-slot="transport-metronome"]'
+      );
+      expect(metronome?.getAttribute("aria-label")).toBe("Metronome");
+      expect(metronome?.getAttribute("aria-pressed")).toBe("false");
+      metronome?.click();
+      expect(view.state.metronome).toBe(true);
+      expect(metronome?.getAttribute("aria-pressed")).toBe("true");
+      expect(view.root.hasAttribute("data-metronome")).toBe(true);
+      metronome?.click();
+      expect(changes).toStrictEqual([true, false]);
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
 describe("the transport over an app's own meter", () => {
   it("names the position and reads the time as the app says", () => {
     const player = createSilentPlayer(16);

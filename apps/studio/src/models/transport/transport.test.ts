@@ -145,6 +145,31 @@ describe("Transport, at the arrangement's end", () => {
   });
 });
 
+describe("Transport, its metronome", () => {
+  it("switches on and off, says it, and an agent switches and reads it", () => {
+    const { transport: t } = transport();
+    const reasons: string[] = [];
+    t.subscribe(
+      (change) => change.type === "commit" && reasons.push(change.reason)
+    );
+    expect(t.metronome()).toStrictEqual({ metronome: "on", ok: true });
+    expect(t.state().metronome).toBe(true);
+    expect(t.metronome(true)).toStrictEqual({ metronome: "on", ok: true });
+    expect(t.metronome("loud").ok).toBe(false);
+    expect(
+      t.agent.call("metronome", [false], {
+        reason: "call",
+        source: "agent",
+      })
+    ).toStrictEqual({
+      metronome: "off",
+      ok: true,
+    });
+    expect(t.agent.read()).toMatchObject({ metronome: "off" });
+    expect(reasons).toStrictEqual(["metronome", "call"]);
+  });
+});
+
 describe("Transport, its changes", () => {
   it("says who played, stopped and changed the tempo", () => {
     const { transport: t } = transport();
@@ -163,6 +188,7 @@ describe("Transport, its changes", () => {
     expect(t.state()).toStrictEqual({
       bpm: 128,
       loop: { end: 16, on: false, start: 0 },
+      metronome: false,
       playing: false,
       punch: { in: false, out: false },
     });
@@ -225,11 +251,12 @@ describe("Transport, as an agent sees it", () => {
     expect(result.ok).toBe(true);
     later(2);
     expect(agent.snapshot()[0]).toStrictEqual({
-      actions: ["play", "stop", "seek", "loop", "punch", "tempo"],
+      actions: ["play", "stop", "seek", "loop", "punch", "metronome", "tempo"],
       bpm: 90,
       component: "transport",
       label: "Transport",
       loop: "5.1.1 to 9.1.1",
+      metronome: "off",
       playing: true,
       position: "5.4.1",
       punch: "in",

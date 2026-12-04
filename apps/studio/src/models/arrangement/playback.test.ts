@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { sectionsOf } from "@/components/audio-ui/timeline/core/meter";
 import {
   CUTOFF,
   PARAMETERS,
@@ -6,6 +7,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import {
   audioClipsOf,
+  clicksInRun,
   mixAt,
   notesInRun,
   notesOfTrack,
@@ -203,5 +205,28 @@ describe("the clock's schedule", () => {
     );
     // Past the loop's end it plays on.
     expect(startOf(at120, 6, loop, 0)).toBe(3);
+  });
+
+  it("clicks each beat of the signature it is in, the first of each bar accented", () => {
+    // Two bars of 4/4, then 6/8 from beat 8: a beat is an eighth there, six to a bar.
+    const sections = sectionsOf({ beatUnit: 4, beatsPerBar: 4 }, [
+      { at: 8, beatUnit: 8, beatsPerBar: 6 },
+    ]);
+    // From beat 3 (1.5 s) for 3 s, beginning at 10 s of the clock: beats 3 to 9.
+    expect(
+      clicksInRun(sections, { at: 1.5, length: 3, when: 10 }, at120)
+    ).toEqual([
+      { accent: false, at: 10 },
+      { accent: true, at: 10.5 },
+      { accent: false, at: 11 },
+      { accent: false, at: 11.5 },
+      { accent: false, at: 12 },
+      { accent: true, at: 12.5 },
+      { accent: false, at: 12.75 },
+    ]);
+    // A click at the end of a stretch is the next stretch's.
+    expect(
+      clicksInRun(sections, { at: 0, length: 0.5, when: 0 }, at120)
+    ).toEqual([{ accent: true, at: 0 }]);
   });
 });

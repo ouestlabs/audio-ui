@@ -1,3 +1,4 @@
+import { sectionsOf } from "@/components/audio-ui/timeline/core/meter";
 import {
   createKeysPlayer,
   DEFAULT_KEYS_INSTRUMENT,
@@ -11,6 +12,8 @@ import {
   loadClipPlayer,
   type RecordingSource,
 } from "@/lib/clip-player";
+import { triggerClick } from "@/lib/drum-synthesis";
+import { dbToGain } from "@/lib/engine/analysis";
 import {
   arrangementFrame,
   type PlaybackState,
@@ -22,6 +25,7 @@ import {
 import { createMasterBus, type MasterBus } from "@/lib/master-bus";
 import {
   audioClipsOf,
+  clicksInRun,
   type HeardNote,
   mixAt,
   notesInRun,
@@ -33,6 +37,7 @@ import {
 } from "@/models/arrangement/playback";
 import type { Automation } from "@/models/automation";
 import type { Meter } from "@/models/meter";
+import type { Parameter } from "@/models/parameter";
 import type { Sequence } from "@/models/sequence";
 import type { AudioSource, Sources } from "@/models/sources";
 import type { Track, Tracks } from "@/models/tracks";
@@ -45,7 +50,7 @@ const AHEAD = 0.12;
 const TICK = 25;
 /** How fast a level follows the mix: a time constant, in seconds. */
 const GLIDE = 0.015;
-/** How loud the whole mix plays, before the limiter. */
+/** How loud the whole mix plays at a main volume of 0 dB, before the limiter. */
 const VOLUME = 0.8;
 /** How long the room rings, in seconds, and how much of a track it gets when it is on. */
 const ROOM_SECONDS = 1.6;
@@ -85,7 +90,8 @@ function roomOf(ctx: BaseAudioContext) {
  * Plays the arrangement as the transport goes: each audio track's clips
  * through the registry's clip player, each MIDI track's notes on an
  * instrument of the registry (the electric piano unless told), every track through its low-pass, gain, pan and room as its
- * automation, mute and solo say, into one output with a limiter. The page's
+ * automation, mute and solo say, into one output with a limiter, at the main
+ * volume; with the transport's metronome on, a click a beat. The page's
  * audio starts on the first play, in the gesture that plays; a page with no
  * Web Audio (a test) hears nothing and nothing fails.
  */
@@ -100,8 +106,11 @@ export function createArrangementPlayer(models: {
   sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
   tracks: Pick<Tracks, "get" | "heard" | "parameters" | "subscribe">;
   transport: Pick<Transport, "beat" | "state" | "subscribe">;
+  /** The whole mix's volume, in dB: at its bottom, silence. */
+  volume?: Pick<Parameter, "descriptor" | "get" | "subscribe">;
 }) {
-  const { automation, meter, sequence, sources, tracks, transport } = models;
+  const { automation, meter, sequence, sources, tracks, transport, volume } =
+    models;
   let ctx: AudioContext | undefined;
   let bus: MasterBus | undefined;
   let room: ConvolverNode | undefined;
@@ -116,6 +125,23 @@ export function createArrangementPlayer(models: {
   let instrument = models.instrument ?? DEFAULT_KEYS_INSTRUMENT;
   // The notes begun whose end is not told yet: told once it comes within the scheduler's reach.
   let offs: { at: number; id: string; keys: KeysPlayer }[] = [];
+  // The metronome's clicks scheduled and not over: a stop takes back those not heard yet.
+  const clicks = new Set<OscillatorNode>();
+  const takeBackClicks = () => {
+    for (const click of clicks) {
+      click.disconnect();
+    }
+    clicks.clear();
+  };
+  /** The output's gain for the main volume. */
+  const levelOf = () => {
+    const db = Number(volume?.get() ?? 0);
+    const floor =
+      volume && "min" in volume.descriptor
+        ? volume.descriptor.min
+        : Number.NEGATIVE_INFINITY;
+    return db <= floor ? 0 : VOLUME * dbToGain(db);
+  };
   let told = 0;
   // A recording's id for each sound's samples: an edit makes new samples, so a new recording.
   const recordingIds = new WeakMap<object, string>();
@@ -285,11 +311,12 @@ export function createArrangementPlayer(models: {
     }
   };
 
-  /** Lets go of every note, those not begun yet too. */
+  /** Lets go of every note, those not begun yet too, and takes back the clicks. */
   const silence = () => {
     if (!ctx) {
       return;
     }
+    takeBackClicks();
     for (const strip of strips.values()) {
       strip.keys?.release(ctx.currentTime);
     }
@@ -327,7 +354,25 @@ export function createArrangementPlayer(models: {
     }
   };
 
-  /** Schedules the notes the next stretch of time plays, round the loop. */
+  /** Clicks the beats of `run` with the metronome on, through the output. */
+  const playClicks = (run: Run) => {
+    if (!(bus && transport.state().metronome)) {
+      return;
+    }
+    const { signatures } = meter.get();
+    const first = signatures[0] ?? { beatUnit: 4, beatsPerBar: 4 };
+    for (const { accent, at } of clicksInRun(
+      sectionsOf(first, signatures),
+      run,
+      time
+    )) {
+      const click = triggerClick(bus.input, at, accent);
+      clicks.add(click);
+      click.onended = () => clicks.delete(click);
+    }
+  };
+
+  /** Schedules the notes and clicks the next stretch of time plays, round the loop. */
   const tick = () => {
     if (!ctx) {
       return;
@@ -344,14 +389,13 @@ export function createArrangementPlayer(models: {
     tellOffs(until);
     const loopEnd = state.loop ? time.beat(state.loop[1] / rate) : undefined;
     for (const run of runs) {
-      playRun(
-        {
-          at: run.position / rate,
-          length: run.length / rate,
-          when: (from + run.offset) / rate,
-        },
-        loopEnd
-      );
+      const stretch = {
+        at: run.position / rate,
+        length: run.length / rate,
+        when: (from + run.offset) / rate,
+      };
+      playRun(stretch, loopEnd);
+      playClicks(stretch);
     }
   };
 
@@ -412,7 +456,7 @@ export function createArrangementPlayer(models: {
     }
     const audio = new AudioContext({ latencyHint: "interactive" });
     ctx = audio;
-    bus = createMasterBus(audio, VOLUME);
+    bus = createMasterBus(audio, levelOf());
     room = roomOf(audio);
     room.connect(bus.input);
     build();
@@ -459,8 +503,18 @@ export function createArrangementPlayer(models: {
     });
   };
 
+  // The metronome switched while it plays changes nothing else: the notes held go on. Each change is told twice, as it is made and committed, with the same state.
+  let switched = transport.state();
   const stops = [
     transport.subscribe(() => {
+      const now = transport.state();
+      if (now.metronome !== switched.metronome || now === switched) {
+        switched = now;
+        if (!now.metronome) {
+          takeBackClicks();
+        }
+        return;
+      }
       if (transport.state().playing) {
         // In the gesture that plays: the page's audio may start only now.
         start();
@@ -479,6 +533,7 @@ export function createArrangementPlayer(models: {
       queueMicrotask(mix);
     }),
     automation.subscribe(() => queueMicrotask(mix)),
+    volume?.subscribe(() => bus?.setVolume(levelOf())) ?? (() => undefined),
   ];
 
   /** Plays the MIDI tracks through another instrument, from now on. */

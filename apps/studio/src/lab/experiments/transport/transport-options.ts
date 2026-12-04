@@ -12,10 +12,10 @@ type Details = { cancel: () => void; reason: string; source?: string };
 /**
  * The Transport primitive's options over the models: the transport as its
  * player, positions named and timed by the meter, and the loop and the punch
- * held by the transport, which a press asks to change; the arrangement's
- * length is the meter's. With a `recording`, the record button starts and
- * stops it. The same in React, Vue and the web; `held` reads the loop, the
- * punch and whether it records, to show on each draw.
+ * held by the transport, which a press asks to change, and its metronome; the
+ * arrangement's length is the meter's. With a `recording`, the record button
+ * starts and stops it. The same in React, Vue and the web; `held` reads the
+ * loop, the punch, the metronome and whether it records, to show on each draw.
  */
 export function transportOptionsOf(
   transport: Transport,
@@ -35,6 +35,11 @@ export function transportOptionsOf(
         ? transport.loop(loop.start, loop.end, origin(details))
         : transport.loop(false, undefined, origin(details));
       if (!done.ok) {
+        details.cancel();
+      }
+    },
+    onMetronomeChange: (on: boolean, details: Details) => {
+      if (!transport.metronome(on, origin(details)).ok) {
         details.cancel();
       }
     },
@@ -59,8 +64,13 @@ export function transportOptionsOf(
   } satisfies TransportPrimitiveOptions;
   return {
     held: () => {
-      const { loop, punch } = transport.state();
-      return { loop, punch, recording: recording?.get().recording ?? false };
+      const { loop, metronome, punch } = transport.state();
+      return {
+        loop,
+        metronome,
+        punch,
+        recording: recording?.get().recording ?? false,
+      };
     },
     options,
   };
