@@ -116,6 +116,22 @@ export const arrangement: Experiment = {
     },
     {
       description:
+        "Copies the cutoff's rise through bar 5 and pastes it at bar 7, on its lane alone: the line kept on either side.",
+      label: "Copy a stretch of automation",
+      settings: working,
+      steps: [
+        {
+          action: "select",
+          args: ["5.1", "6.1", ["Keys, Cutoff"]],
+          ref: "Selection",
+        },
+        { action: "copy", ref: "Automation" },
+        { action: "place", args: ["7.1", "Keys, Cutoff"], ref: "Selection" },
+        { action: "paste", ref: "Automation" },
+      ],
+    },
+    {
+      description:
         "Two bars of silence before bar 3, through every track: what follows moves on, the markers and the loop too.",
       label: "Insert time",
       settings: working,

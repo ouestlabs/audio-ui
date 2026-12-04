@@ -108,6 +108,7 @@ export const automationLanesFor = (
         ...(shown && listed.includes(parameter) ? {} : { hidden: true }),
         id: automationLaneId(track.id, parameter.id),
         label: automationLabel(track, parameter),
+        of: track.id,
         parameter,
       })
     );

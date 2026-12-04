@@ -1,4 +1,5 @@
 import type { ParameterDescriptor } from "@/lib/engine/device";
+import { type Clipboard, type Copied, tracksFor } from "@/models/clipboard";
 import type {
   AgentFace,
   ModelCallResult,
@@ -6,7 +7,8 @@ import type {
   Source,
 } from "@/models/model";
 import { type ChangeOrigin, takesOf } from "@/models/parameter";
-import type { Edit, Item, Sequence } from "@/models/sequence";
+import type { Selection } from "@/models/selection";
+import type { Edit, Item, Sequence, Wanted } from "@/models/sequence";
 import { type Places, POSITION_TAKES } from "@/models/time";
 import {
   automationLabel,
@@ -22,6 +24,16 @@ import {
   numberOfAsked,
   textOfNumber,
 } from "./line";
+import {
+  copiedLine,
+  erasedLine,
+  lineEdits,
+  pastedOver,
+  pointsAs,
+  raisedLine,
+  roomOf,
+  shiftEdits,
+} from "./shift";
 
 export {
   curveThrough,
@@ -42,6 +54,9 @@ export interface AutomationLane {
 /** A lane named: by its id, by its name in the arrangement (`"Keys, Cutoff"`), or as `{ track, parameter }`. */
 type Which = unknown;
 
+/** What is done to a stretch selected on automation lanes. */
+export type StretchCommand = "copy" | "cut" | "duplicate" | "erase" | "paste";
+
 export interface Automation {
   /** Puts a lane for a parameter under each track named or selected, after its lanes, and shows them: the first parameter no lane of it shows, the automated ones first, when it names none. */
   add: (
@@ -50,6 +65,8 @@ export interface Automation {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   readonly agent: AgentFace;
+  /** What can be done to the stretch selected on automation lanes now: most need one, `erase` and `cut` points in it, `paste` a copy of automation and the selection on a lane. */
+  available: () => readonly StretchCommand[];
   /** Starts a gesture, a point dragged: its changes until `end` are one step. */
   begin: (origin?: ChangeOrigin) => void;
   /** How the line leaving a point bends, from -1 to 1: 0 is straight. */
@@ -69,6 +86,12 @@ export interface Automation {
   /** Deletes the points of the lanes named, or of the lanes the tracks selected show, in one step. */
   clear: (lanes?: Which, origin?: ChangeOrigin) => ModelCallResult;
   readonly confirm?: string;
+  /** Copies the stretch of time selected on automation lanes: the clipboard holds its points from its start, with the line's values at its edges. */
+  copy: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Copies the stretch selected on automation lanes and erases it, in one step. */
+  cut: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Puts a copy of the stretch selected on automation lanes right after it, over what is there, and selects the copy. */
+  duplicate: (origin?: ChangeOrigin) => ModelCallResult;
   /** Says the lane the keys are on, and which of its points (by id, or by its place on the lane): what an agent reads as `editing`. No step; nothing named, the keys have left the lanes. */
   edit: (
     lane?: Which,
@@ -79,6 +102,8 @@ export interface Automation {
   editing: () => { lane: string; point?: string } | undefined;
   /** Ends the gesture, one step when it changed a point. */
   end: () => void;
+  /** Takes the points out of the stretch selected on automation lanes, a point left at each edge with the line's value there. */
+  erase: (origin?: ChangeOrigin) => ModelCallResult;
   /** Takes lanes out of their track's: their points stay, and play. The last one gone, the track shows none. */
   hideLane: (lanes: Which, origin?: ChangeOrigin) => ModelCallResult;
   readonly id: string;
@@ -91,6 +116,8 @@ export interface Automation {
   length: () => number;
   /** Moves a point in time, no further than the points beside it, and to a value: `{ at, value }`, either. */
   move: (point: unknown, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Puts the copy's points over the automation lane selected, and the lanes after it, from the selection's start or a place, as long as the copy: the line kept on either side, another parameter's points at the same heights of the travel. Selects what it put. */
+  paste: (at?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** A lane's points, in order of place. */
   points: (lane: string) => readonly Item[];
   /** Puts a point on a lane at a place, the line's value there when it gives none, so nothing changes. */
@@ -100,8 +127,12 @@ export interface Automation {
     value?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Moves the line in the stretch selected on automation lanes up or down, by a share of each parameter's travel from -1 to 1, a point put at each edge. In a gesture, from where it began. */
+  raise: (by: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Takes points off, one or a list, by id or `{ lane, at }`. */
   remove: (points: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Moves the points in the stretch selected on automation lanes together, the stretch with them: its start to a place, no further than the points beside, and up or down by a share of the travel. In a gesture, from where it began. */
+  shift: (to: unknown, by?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Shows or hides the lanes of the tracks named or selected; `shown` not said, hides them when every one shows its lanes. A track with none gets one, for its first parameter, and unfolds. */
   show: (
     tracks?: unknown,
@@ -138,13 +169,17 @@ export function createAutomation(options: {
   label?: string;
   /** What names a place in bars: a meter's, through its changes. */
   places: Places;
+  /** What a copy of a stretch of automation goes to, and a paste comes from. */
+  clipboard?: Clipboard;
   /** Where the transport is, in beats: the value an agent reads there. */
   position?: () => number;
+  /** What is selected: a stretch on automation lanes is what copy, cut, erase, duplicate, raise and shift act on. */
+  selection?: Selection;
   /** The points: a lane per parameter of each track. */
   sequence: Sequence;
   tracks: Tracks;
 }): Automation {
-  const { places, sequence, tracks } = options;
+  const { clipboard, places, selection, sequence, tracks } = options;
   const { nameOf, parse } = places;
 
   const toldAs = (origin: ChangeOrigin, reason: string) => ({
@@ -598,6 +633,354 @@ export function createAutomation(options: {
       : done;
   };
 
+  /** The points and the selection where a gesture began: a drag of a stretch goes from there. */
+  let base:
+    | { items: readonly Item[]; range: readonly [number, number] | null }
+    | undefined;
+  const span = (from: number, to: number) => `${nameOf(from)} to ${nameOf(to)}`;
+
+  /** The stretch selected on automation lanes: its edges and lanes, or why there is none. */
+  const selectedStretch = ():
+    | { error: string }
+    | { from: number; lanes: AutomationLane[]; to: number } => {
+    const now = selection?.get();
+    const range = base?.range ?? now?.range;
+    const found = (now?.tracks ?? []).flatMap((id) => {
+      const lane = laneOf(id);
+      return lane ? [lane] : [];
+    });
+    return range && found.length > 0
+      ? { from: range[0], lanes: found, to: range[1] }
+      : refuse(
+          "No time is selected on an automation lane: select a stretch of one."
+        );
+  };
+  /** Whether a stretch holds a point on one of its lanes. */
+  const holdsPoints = (stretch: {
+    from: number;
+    lanes: readonly AutomationLane[];
+    to: number;
+  }) =>
+    stretch.lanes.some((lane) =>
+      points(lane.id).some(
+        (point) =>
+          point.start >= stretch.from - NEAR && point.start < stretch.to - NEAR
+      )
+    );
+  const noPoints = (stretch: { from: number; to: number }) =>
+    refuse(
+      `No point is between ${span(stretch.from, stretch.to)} on the lanes selected.`
+    );
+
+  /** Each lane's line made anew from where the gesture began, in one change: points past the arrangement's end are none. */
+  const relined = (
+    found: readonly AutomationLane[],
+    next: (line: readonly Item[], lane: AutomationLane) => Wanted[],
+    told: { reason: string; source: Source }
+  ): ModelCallResult => {
+    const from = base?.items ?? sequence.get();
+    const end = sequence.length() + NEAR;
+    const edits = lineEdits(
+      sequence.get(),
+      found.map((lane) => ({ id: lane.id, parameter: lane.parameter })),
+      (_, __, id) => {
+        const lane = found.find((each) => each.id === id) as AutomationLane;
+        return next(lineOf(from, id), lane).filter(
+          (point) => point.start <= end
+        );
+      }
+    );
+    return edits.length > 0 ? sequence.edit(edits, told) : { ok: true };
+  };
+
+  const copyOf = (stretch: {
+    from: number;
+    lanes: readonly AutomationLane[];
+    to: number;
+  }): Copied => ({
+    clips: [],
+    length: stretch.to - stretch.from,
+    markers: [],
+    points: stretch.lanes.flatMap((lane) =>
+      copiedLine(
+        points(lane.id),
+        stretch.from,
+        stretch.to,
+        lane.parameter,
+        lane.id
+      )
+    ),
+    signatures: [],
+    tempi: [],
+    time: false,
+    tracks: stretch.lanes.map((lane) => lane.id),
+  });
+
+  const copy: Automation["copy"] = (origin = {}) => {
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    if (!clipboard) {
+      return refuse("There is no clipboard to copy to.");
+    }
+    const held = copyOf(stretch);
+    clipboard.put(held, toldAs(origin, "copy"));
+    return {
+      copied: span(stretch.from, stretch.to),
+      lanes: stretch.lanes.map(labelOf),
+      ok: true,
+      points: held.points?.length ?? 0,
+    };
+  };
+
+  const erase: Automation["erase"] = (origin = {}) => {
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    if (!holdsPoints(stretch)) {
+      return noPoints(stretch);
+    }
+    const done = relined(
+      stretch.lanes,
+      (line, lane) =>
+        erasedLine(line, stretch.from, stretch.to, lane.parameter, lane.id),
+      toldAs(origin, "erase")
+    );
+    return done.ok
+      ? { erased: span(stretch.from, stretch.to), ok: true }
+      : done;
+  };
+
+  const cut: Automation["cut"] = (origin = {}) => {
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    if (!holdsPoints(stretch)) {
+      return noPoints(stretch);
+    }
+    const copied = copy(origin);
+    return copied.ok ? erase({ reason: "cut", ...origin }) : copied;
+  };
+
+  /** The lanes a copy's lanes land on, from the automation lane selected: its own when it holds every lane shown. */
+  const landingOf = (held: Copied, first: string) => {
+    const from = held.time
+      ? [...new Set((held.points ?? []).map((point) => point.lane))]
+      : held.tracks;
+    const shown = sequence.lanes().map((lane) => lane.id);
+    const onto = tracksFor({ tracks: from }, shown, first);
+    const landed = new Map<string, { copy: Wanted[]; lane: AutomationLane }>();
+    for (const source of from) {
+      const target = laneOf(onto(source) ?? "");
+      if (!target) {
+        continue;
+      }
+      const moved = pointsAs(
+        (held.points ?? []).filter((point) => point.lane === source),
+        laneOf(source)?.parameter,
+        target.parameter,
+        target.id
+      );
+      const known = landed.get(target.id);
+      landed.set(target.id, {
+        copy: [...(known?.copy ?? []), ...moved],
+        lane: target,
+      });
+    }
+    return [...landed.values()];
+  };
+
+  const paste: Automation["paste"] = (at, origin = {}) => {
+    const held = clipboard?.get();
+    if (!held?.points) {
+      return refuse(
+        "Nothing of the automation is copied: copy a stretch of a lane, or of time, first."
+      );
+    }
+    const now = selection?.get();
+    const first = now?.tracks.find((id) => laneOf(id));
+    if (!(now && first)) {
+      return refuse(
+        "The selection is not on an automation lane: put the insert marker on one."
+      );
+    }
+    const place = at === undefined ? (now.range?.[0] ?? now.marker) : parse(at);
+    if (place === undefined || place < 0 || place >= sequence.length()) {
+      return refuse(
+        `${POSITION_TAKES} ${JSON.stringify(at)} is not one inside the arrangement.`
+      );
+    }
+    const landed = landingOf(held, first);
+    if (landed.length === 0) {
+      return refuse("No automation lane is there for the copy's lanes.");
+    }
+    const done = relined(
+      landed.map(({ lane }) => lane),
+      (line, lane) =>
+        pastedOver(
+          line,
+          place,
+          held.length,
+          landed.find((each) => each.lane === lane)?.copy ?? [],
+          lane.parameter,
+          lane.id
+        ),
+      toldAs(origin, "paste")
+    );
+    if (!done.ok) {
+      return done;
+    }
+    const end = Math.min(sequence.length(), place + held.length);
+    selection?.select(
+      place,
+      end,
+      landed.map(({ lane }) => lane.id),
+      origin
+    );
+    return {
+      lanes: landed.map(({ lane }) => labelOf(lane)),
+      ok: true,
+      pasted: span(place, end),
+    };
+  };
+
+  const duplicate: Automation["duplicate"] = (origin = {}) => {
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    const { from, to } = stretch;
+    const length = to - from;
+    const end = Math.min(sequence.length(), to + length);
+    if (end - to < NEAR) {
+      return refuse(`No room after ${nameOf(to)}: the arrangement ends there.`);
+    }
+    const done = relined(
+      stretch.lanes,
+      (line, lane) =>
+        pastedOver(
+          line,
+          to,
+          length,
+          copiedLine(line, from, to, lane.parameter, lane.id),
+          lane.parameter,
+          lane.id
+        ),
+      toldAs(origin, "duplicate")
+    );
+    if (!done.ok) {
+      return done;
+    }
+    selection?.select(
+      to,
+      end,
+      stretch.lanes.map((lane) => lane.id),
+      origin
+    );
+    return { duplicated: span(to, end), ok: true };
+  };
+
+  /** A share of the travel asked for, from -1 to 1. */
+  const shareOf = (asked: unknown) =>
+    typeof asked === "number" && Number.isFinite(asked)
+      ? Math.min(1, Math.max(-1, asked))
+      : undefined;
+
+  const raise: Automation["raise"] = (by, origin = {}) => {
+    const share = shareOf(by);
+    if (share === undefined) {
+      return refuse(
+        `raise takes a share of the travel, from -1 to 1: ${JSON.stringify(by)} is not.`
+      );
+    }
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    const done = relined(
+      stretch.lanes,
+      (line, lane) =>
+        raisedLine(
+          line,
+          stretch.from,
+          stretch.to,
+          share,
+          lane.parameter,
+          lane.id
+        ),
+      toldAs(origin, "raise")
+    );
+    return done.ok
+      ? { ok: true, raised: span(stretch.from, stretch.to) }
+      : done;
+  };
+
+  const shift: Automation["shift"] = (to, by = 0, origin = {}) => {
+    const share = shareOf(by);
+    const place = parse(to);
+    if (place === undefined || share === undefined) {
+      return refuse(
+        place === undefined
+          ? `${POSITION_TAKES} ${JSON.stringify(to)} is not.`
+          : `shift takes a share of the travel, from -1 to 1: ${JSON.stringify(by)} is not.`
+      );
+    }
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    const { from, to: until } = stretch;
+    const items = base?.items ?? sequence.get();
+    const length = sequence.length();
+    // The points stay between the ones beside them, and the stretch in the arrangement.
+    let back = -from;
+    let on = length - until;
+    for (const lane of stretch.lanes) {
+      const [least, most] = roomOf(lineOf(items, lane.id), from, until, length);
+      back = Math.max(back, least);
+      on = Math.min(on, most);
+    }
+    const beats = Math.min(on, Math.max(back, place - from));
+    const edits = stretch.lanes.flatMap((lane) =>
+      shiftEdits(
+        lineOf(items, lane.id),
+        from,
+        until,
+        beats,
+        share,
+        lane.parameter
+      )
+    );
+    if (edits.length === 0) {
+      return noPoints(stretch);
+    }
+    const done = sequence.edit(edits, toldAs(origin, "shift"));
+    if (!done.ok) {
+      return done;
+    }
+    selection?.select(
+      from + beats,
+      until + beats,
+      stretch.lanes.map((lane) => lane.id),
+      origin
+    );
+    return { moved: span(from + beats, until + beats), ok: true };
+  };
+
+  const available: Automation["available"] = () => {
+    const stretch = selectedStretch();
+    const some = !("error" in stretch);
+    const onLane = selection?.get().tracks.some((id) => laneOf(id)) ?? false;
+    return [
+      ...(some ? (["copy", "duplicate"] as const) : []),
+      ...(some && holdsPoints(stretch) ? (["cut", "erase"] as const) : []),
+      ...(onLane && clipboard?.get()?.points ? (["paste"] as const) : []),
+    ];
+  };
+
   /** The lane the keys are on and their point: a view tells it, an agent reads it. */
   let editing: { lane: string; point?: string } | undefined;
   const hearing = new Set<(change: ModelChange) => void>();
@@ -679,7 +1062,9 @@ export function createAutomation(options: {
   const read = () => {
     const now = options.position?.() ?? 0;
     const edited = editingRead();
+    const can = available();
     return {
+      ...(can.length > 0 ? { available: can } : {}),
       ...(edited ? { editing: edited } : {}),
       tracks: tracks.get().map((track) => {
         const automated = tracks.parameters(track).flatMap((parameter) => {
@@ -713,6 +1098,7 @@ export function createAutomation(options: {
 
   return {
     add,
+    available,
     agent: {
       actions: [
         "show",
@@ -726,6 +1112,13 @@ export function createAutomation(options: {
         "remove",
         "bend",
         "edit",
+        "copy",
+        "cut",
+        "erase",
+        "paste",
+        "duplicate",
+        "raise",
+        "shift",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -748,6 +1141,20 @@ export function createAutomation(options: {
             return remove(args[0], origin);
           case "edit":
             return edit(args[0], args[1], origin);
+          case "copy":
+            return copy(origin);
+          case "cut":
+            return cut(origin);
+          case "erase":
+            return erase(origin);
+          case "paste":
+            return paste(args[0], origin);
+          case "duplicate":
+            return duplicate(origin);
+          case "raise":
+            return raise(args[0], origin);
+          case "shift":
+            return shift(args[0], args[1], origin);
           default:
             return bend(args[0], args[1], origin);
         }
@@ -755,15 +1162,31 @@ export function createAutomation(options: {
       component: "automation",
       read,
     },
-    begin: (origin = {}) => sequence.begin({ reason: "drag", ...origin }),
+    begin: (origin = {}) => {
+      base ??= {
+        items: sequence.get(),
+        range: selection?.get().range ?? null,
+      };
+      sequence.begin({ reason: "drag", ...origin });
+    },
     bend,
-    cancel: () => sequence.cancel(),
+    cancel: () => {
+      base = undefined;
+      sequence.cancel();
+    },
     choose,
     clear,
     confirm: options.confirm,
+    copy,
+    cut,
+    duplicate,
     edit,
     editing: () => editing,
-    end: () => sequence.end(),
+    end: () => {
+      base = undefined;
+      sequence.end();
+    },
+    erase,
     hideLane,
     id: options.id ?? "automation",
     label: options.label ?? "Automation",
@@ -771,9 +1194,12 @@ export function createAutomation(options: {
     lanes,
     length: () => sequence.length(),
     move,
+    paste,
     points,
     put: putPoint,
+    raise,
     remove,
+    shift,
     show,
     // What it reads and changes: the tracks and the points.
     subscribe: (listener) => {

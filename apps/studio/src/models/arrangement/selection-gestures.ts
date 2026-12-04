@@ -16,7 +16,6 @@ import {
 } from "@/components/audio-ui/timeline/core/layout";
 import {
   laneAt,
-  ownerLaneOf,
   revealTrack,
   sayKeys,
   watchRows,
@@ -26,6 +25,9 @@ import type { Selected, Selection } from "@/models/selection";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
+/** An automation lane's row's lane: what is drawn on it is that lane's. */
+const AUTOMATION_LANE = "[data-automation-of] [data-timeline-lane]";
+const ROWS = `${LANE}, ${AUTOMATION_LANE}`;
 /** What answers its own press: a clip's title bar, its edges and its fades' handles, an automation line, its points and its segments' handles. The rest of a lane is the selection's. */
 const OWN = [
   ...[
@@ -96,12 +98,31 @@ export function bindSelection(
   const nodes = new Map<string, HTMLElement>();
   let stopDrag: (() => void) | undefined;
 
-  const lanes = () => [...root.querySelectorAll<HTMLElement>(LANE)];
-  const trackOf = (lane: Element) => lane.getAttribute("data-track") as string;
-  const nameOfTrack = (track: string) =>
-    lanes()
-      .find((lane) => trackOf(lane) === track)
-      ?.parentElement?.getAttribute("aria-label") ?? track;
+  /** The rows, a track's or an automation lane's, in their order. */
+  const lanes = () => [...root.querySelectorAll<HTMLElement>(ROWS)];
+  const trackOf = (lane: Element) =>
+    lane.getAttribute("data-track") ??
+    lane
+      .querySelector("[data-automation-lane]")
+      ?.getAttribute("data-automation-lane") ??
+    "";
+  const rowOf = (track: string) =>
+    lanes().find((lane) => trackOf(lane) === track);
+  /** The rows of the same kind as a track's: the tracks', or the automation lanes'. */
+  const rowsLike = (track: string) => {
+    const automated = rowOf(track)?.matches(AUTOMATION_LANE) ?? false;
+    return lanes().filter(
+      (lane) => lane.matches(AUTOMATION_LANE) === automated
+    );
+  };
+  const nameOfTrack = (track: string) => {
+    const lane = rowOf(track);
+    return (
+      (
+        lane?.closest("[data-automation-of]") ?? lane?.parentElement
+      )?.getAttribute("aria-label") ?? track
+    );
+  };
 
   // Drawn: a band a track, from one element kept for each
   const nodeOf = (track: string) => {
@@ -185,7 +206,7 @@ export function bindSelection(
   /** Scrolls the tracks to the one the selection went to, when it is out of sight. */
   const reveal = () => {
     const { track } = selection.get().head;
-    const row = lanes().find((lane) => trackOf(lane) === track);
+    const row = rowOf(track);
     awaited = row === undefined;
     if (row) {
       revealTrack(row);
@@ -209,9 +230,9 @@ export function bindSelection(
         : beat;
     return Math.min(meter.length(), Math.max(0, at));
   };
-  /** The track a pointer is over, or the nearest, above the first or under the last. */
-  const trackAt = (clientY: number) => {
-    const rows = lanes();
+  /** The row a pointer is over among those like `track`'s, or the nearest, above the first or under the last. */
+  const trackAt = (clientY: number, track: string) => {
+    const rows = rowsLike(track);
     const over =
       rows.find((lane) => clientY < lane.getBoundingClientRect().bottom) ??
       rows.at(-1);
@@ -229,10 +250,14 @@ export function bindSelection(
     nodes.get(selection.get().head.track)?.focus({ preventScroll: true });
     let last = event;
     const follow = () => {
-      selection.extendTo(beatAt(lane, last), trackAt(last.clientY), {
-        ...origin,
-        reason: "drag",
-      });
+      selection.extendTo(
+        beatAt(lane, last),
+        trackAt(last.clientY, trackOf(lane)),
+        {
+          ...origin,
+          reason: "drag",
+        }
+      );
     };
     const x = scrollParent(lane, "x");
     const y = scrollParent(lane, "y");
@@ -279,7 +304,8 @@ export function bindSelection(
     if (event.button !== 0 || !target || target.closest(TYPED)) {
       return;
     }
-    const lane = laneAt(root, target) ?? ownerLaneOf(root, target);
+    const lane =
+      laneAt(root, target) ?? target.closest<HTMLElement>(AUTOMATION_LANE);
     if (lane && !target.closest(OWN)) {
       event.preventDefault();
       event.stopPropagation();
@@ -302,7 +328,7 @@ export function bindSelection(
         selection.place(held, on, origin);
       }
     };
-    const ids = lanes().map(trackOf);
+    const ids = rowsLike(track).map(trackOf);
     const beside = (by: number) => ids[ids.indexOf(track) + by] ?? track;
     const keys: Record<string, () => void> = {
       ArrowDown: () => go(at, beside(1)),

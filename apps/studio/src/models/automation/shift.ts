@@ -1,13 +1,27 @@
 import type { ParameterDescriptor } from "@/lib/engine/device";
-import type { Edit, Item, Wanted } from "@/models/sequence";
-import { defaultNumber, lineOf, numberAt, stepped } from "./line";
+import {
+  type Edit,
+  type Item,
+  rangeOfParameter,
+  type Wanted,
+} from "@/models/sequence";
+import {
+  defaultNumber,
+  lineOf,
+  numberAt,
+  numberAtPosition,
+  positionOfNumber,
+  stepped,
+} from "./line";
 
 /**
- * An automation lane's line as the time commands change it, pure: time
- * opened holds the value the line had there, time taken out leaves a point at
- * each edge with the value it had there, a copy of time holds its points with
- * the line's values at its edges. A bent segment cut keeps its shape: a part
- * of an exponential is one too, its curve as much shorter.
+ * An automation lane's line as the commands over a stretch of time change it,
+ * pure: time opened holds the value the line had there, time taken out leaves
+ * a point at each edge with the value it had there, a copy of time holds its
+ * points with the line's values at its edges; a stretch selected on a lane is
+ * erased, pasted over, raised and its points moved together, the line kept on
+ * either side. A bent segment cut keeps its shape: a part of an exponential
+ * is one too, its curve as much shorter.
  */
 
 /** Two places closer than this are one, in beats. */
@@ -270,3 +284,137 @@ export function lineEdits(
         ];
   });
 }
+
+const before = Number.NEGATIVE_INFINITY;
+const after = Number.POSITIVE_INFINITY;
+
+/** A lane's line with the points from `from` to `to` taken out: a point at each edge with the value the line had there, a straight line between. */
+export const erasedLine = (
+  line: readonly Item[],
+  from: number,
+  to: number,
+  parameter: ParameterDescriptor,
+  lane: string
+) =>
+  tidy(
+    [
+      ...partOfLine(line, before, from, parameter, lane),
+      ...partOfLine(line, to, after, parameter, lane),
+    ],
+    parameter
+  );
+
+/** A lane's line with a copy's points put over the `length` beats from `at`: the line kept on either side, a point at each edge with its value there. */
+export const pastedOver = (
+  line: readonly Item[],
+  at: number,
+  length: number,
+  copy: readonly Wanted[],
+  parameter: ParameterDescriptor,
+  lane: string
+) =>
+  tidy(
+    [
+      ...partOfLine(line, before, at, parameter, lane),
+      ...shifted(copy, at),
+      ...partOfLine(line, at + length, after, parameter, lane),
+    ],
+    parameter
+  );
+
+/** A point's number moved by `by` of the parameter's travel, held to it: at its ends, its range's own. */
+function raisedBy(parameter: ParameterDescriptor, number: number, by: number) {
+  if (by === 0) {
+    return number;
+  }
+  const position = positionOfNumber(parameter, number) + by;
+  const range = rangeOfParameter(parameter);
+  if (range && position >= 1) {
+    return range.max;
+  }
+  if (range && position <= 0) {
+    return range.min;
+  }
+  return numberAtPosition(parameter, Math.min(1, Math.max(0, position)));
+}
+
+/** A lane's line with its part from `from` to `to` moved up or down by `by` of the parameter's travel, a point put at each edge: the line jumps there. */
+export const raisedLine = (
+  line: readonly Item[],
+  from: number,
+  to: number,
+  by: number,
+  parameter: ParameterDescriptor,
+  lane: string
+) =>
+  tidy(
+    [
+      ...partOfLine(line, before, from, parameter, lane),
+      ...partOfLine(line, from, to, parameter, lane).map((point) => ({
+        ...point,
+        value: raisedBy(parameter, point.value ?? 0, by),
+      })),
+      ...partOfLine(line, to, after, parameter, lane),
+    ],
+    parameter
+  );
+
+const isIn = (point: Item, from: number, to: number) =>
+  point.start >= from - NEAR && point.start < to - NEAR;
+
+/** How far in time a lane's points from `from` to `to` can move together, `[back, on]` in beats: no further than the points beside them, nor out of the arrangement. */
+export function roomOf(
+  line: readonly Item[],
+  from: number,
+  to: number,
+  length: number
+): readonly [number, number] {
+  const inside = line.filter((point) => isIn(point, from, to));
+  const [first] = inside;
+  const last = inside.at(-1);
+  if (!(first && last)) {
+    return [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+  }
+  const previous = line.findLast((point) => point.start < from - NEAR);
+  const next = line.find((point) => point.start >= to - NEAR);
+  return [
+    (previous?.start ?? 0) - first.start,
+    (next?.start ?? length) - last.start,
+  ];
+}
+
+/** The edits that move a lane's points from `from` to `to` together: by `beats` in time, which `roomOf` holds, and by `by` of the parameter's travel. */
+export const shiftEdits = (
+  line: readonly Item[],
+  from: number,
+  to: number,
+  beats: number,
+  by: number,
+  parameter: ParameterDescriptor
+): Edit[] =>
+  line
+    .filter((point) => isIn(point, from, to))
+    .map((point) => ({
+      fields: {
+        start: point.start + beats,
+        value: raisedBy(parameter, point.value ?? 0, by),
+      },
+      id: point.id,
+      type: "set" as const,
+    }));
+
+/** A copy's points of one parameter as another's: at the same heights of its travel. */
+export const pointsAs = (
+  points: readonly Wanted[],
+  from: ParameterDescriptor | undefined,
+  to: ParameterDescriptor,
+  lane: string
+): Wanted[] =>
+  points.map((point) => ({
+    ...point,
+    lane,
+    value:
+      from && from !== to
+        ? numberAtPosition(to, positionOfNumber(from, point.value ?? 0))
+        : point.value,
+  }));

@@ -4,7 +4,11 @@ import {
   polylinePoints,
 } from "@/components/audio-ui/envelope/core/geometry";
 import { UNIT_PROPERTY } from "@/components/audio-ui/timeline/core/layout";
-import { bindAutomationGestures } from "@/models/arrangement/automation-gestures";
+import {
+  bindAutomationGestures,
+  runStretch,
+  stretchShortcuts,
+} from "@/models/arrangement/automation-gestures";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
   nameBeside,
@@ -14,11 +18,15 @@ import {
 } from "@/models/arrangement/gestures";
 import {
   CHECK_GLYPH,
+  COPY_GLYPH,
+  CUT_GLYPH,
   DELETE_GLYPH,
+  DUPLICATE_GLYPH,
   glyphOf,
   ITEM_CLASS,
   itemOf,
   make,
+  PASTE_GLYPH,
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
@@ -26,6 +34,7 @@ import {
   type Automation,
   type AutomationLane,
   positionOfNumber,
+  type StretchCommand,
   stepped,
   textOfNumber,
 } from "@/models/automation";
@@ -45,6 +54,20 @@ const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const HEADER = '[data-slot="timeline-track-header"]';
 /** An automation lane's row, its track's id in `data-automation-of`. */
 const AUTOMATION_ROW = "[data-automation-of]";
+/** An automation lane's row's lane, where its line is: a right-click there opens the lane's menu too. */
+const ROW_LANE = `${AUTOMATION_ROW} [data-timeline-lane]`;
+/** The commands of a stretch selected, in the lane's menu: the clipboard's first, as on a clip. */
+const STRETCH_ITEMS: readonly {
+  glyph: string;
+  label: string;
+  name: StretchCommand;
+}[] = [
+  { glyph: CUT_GLYPH, label: "Cut", name: "cut" },
+  { glyph: COPY_GLYPH, label: "Copy", name: "copy" },
+  { glyph: PASTE_GLYPH, label: "Paste", name: "paste" },
+  { glyph: DUPLICATE_GLYPH, label: "Duplicate", name: "duplicate" },
+  { glyph: DELETE_GLYPH, label: "Delete", name: "erase" },
+];
 /** Where a lane's line is drawn: an element the view leaves empty, the lane's id in it. */
 const DRAWN = "[data-automation-lane]";
 /** An automation lane's parameter in its header: the button that opens its menu and takes its keys. */
@@ -329,14 +352,18 @@ export function bindAutomation(
       each.style.top = `${(1 - (value[index]?.y ?? 0)) * 100}%`;
     }
     trim(points, list.length);
-    // A handle at the middle of each segment that rises or falls, on the line.
+    // A handle at the middle of each segment that rises or falls, on the line: none where it jumps, two points at one place.
     const bends = stepped(lane.parameter)
       ? []
       : list.slice(0, -1).flatMap((from, index) => {
           const to = list[index + 1];
           const a = value[index];
           const b = value[index + 1];
-          return to && a && b && Math.abs(b.y - a.y) > 1e-6
+          return to &&
+            a &&
+            b &&
+            Math.abs(b.y - a.y) > 1e-6 &&
+            to.start - from.start > 1e-6
             ? [
                 {
                   at: (from.start + to.start) / 2,
@@ -501,8 +528,30 @@ export function bindAutomation(
       () => later(() => opened && run("hideAll", opened, "mouse"))
     ),
   };
+  const stretchItems = new Map(
+    STRETCH_ITEMS.map((each) => [
+      each.name,
+      itemOf(
+        each,
+        stretchShortcuts[each.name].split(" ")[0] ?? "",
+        `automation-${each.name}`,
+        () =>
+          later(() => {
+            runStretch(automation, each.name, "mouse");
+            // The keys go on with the stretch, on the selection's band.
+            root
+              .querySelector<HTMLElement>(
+                `${AUTOMATION_ROW} [data-slot="timeline-time-selection"][tabindex]`
+              )
+              ?.focus({ preventScroll: true });
+          })
+      ),
+    ])
+  );
   content.append(
     choices,
+    separator(),
+    ...stretchItems.values(),
     separator(),
     items.add,
     items.hide,
@@ -549,6 +598,13 @@ export function bindAutomation(
     Object.assign(items.clear, {
       disabled: automation.points(lane.id).length === 0,
     });
+    // What is done to a stretch, when the selection is on this lane.
+    const can = selection.get().tracks.includes(lane.id)
+      ? automation.available()
+      : [];
+    for (const [name, item] of stretchItems) {
+      Object.assign(item, { disabled: !can.includes(name) });
+    }
   };
 
   const openMenu = (lane: AutomationLane, at: MouseEvent) => {
@@ -586,14 +642,40 @@ export function bindAutomation(
     }
   };
 
+  /** A right-click on a lane's line: the insert marker put there unless it is in the stretch selected, as on a track. */
+  const placeAt = (row: Element, lane: AutomationLane, event: MouseEvent) => {
+    const rect = row.getBoundingClientRect();
+    const at = Math.min(
+      automation.length(),
+      Math.max(
+        0,
+        ((event.clientX - rect.left) / Math.max(rect.width, 1)) *
+          automation.length()
+      )
+    );
+    const { range, tracks: on } = selection.get();
+    const inRange =
+      range && on.includes(lane.id) && at >= range[0] && at <= range[1];
+    if (!inRange) {
+      selection.place(at, lane.id, { source: "mouse" });
+    }
+  };
+
   const open = (event: MouseEvent) => {
     const target = event.target as Element | null;
     const lane = automation.laneOf(laneIdOf(target));
-    if (!(lane && target?.closest(HEADER)) || target.closest(TYPED)) {
+    const row = target?.closest(ROW_LANE);
+    if (
+      !(target && lane && (row || target.closest(HEADER))) ||
+      target.closest(TYPED)
+    ) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
+    if (row) {
+      placeAt(row, lane, event);
+    }
     openMenu(lane, event);
   };
 
@@ -647,6 +729,7 @@ export function bindAutomation(
   };
 
   sayKeys(root, automationShortcuts);
+  sayKeys(root, stretchShortcuts);
   root.addEventListener("click", press);
   root.addEventListener("keydown", key, true);
   root.addEventListener("contextmenu", open, true);

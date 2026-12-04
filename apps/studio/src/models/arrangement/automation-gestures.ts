@@ -21,6 +21,7 @@ import {
   numberAtPosition,
   positionAt,
   positionOfNumber,
+  type StretchCommand,
   stepped,
   textOfNumber,
 } from "@/models/automation";
@@ -36,6 +37,29 @@ const CURVE = "[data-automation-curve]";
 const LINE = "[data-automation-line]";
 const INPUT = "[data-automation-input]";
 const READOUT = "[data-automation-readout]";
+/** The selection's band on an automation lane, which takes a stretch's keys. */
+const BAND = '[data-automation-of] [data-slot="timeline-time-selection"]';
+
+/** The keys of a stretch selected on automation lanes, on the selection's band: a clip's, on its points. */
+export const stretchShortcuts: Record<StretchCommand, string> = {
+  copy: "Mod+C",
+  cut: "Mod+X",
+  duplicate: "Mod+D",
+  erase: "Delete Backspace",
+  paste: "Mod+V",
+};
+
+/** Does a stretch's command, as its keys and the lane's menu ask. */
+export function runStretch(
+  automation: Automation,
+  command: StretchCommand,
+  source: Source
+) {
+  const origin = { source };
+  return command === "paste"
+    ? automation.paste(undefined, origin)
+    : automation[command](origin);
+}
 
 /** The keys of a lane's line, on its range input. */
 export const lineShortcuts = {
@@ -179,12 +203,12 @@ export function bindAutomationGestures(
   const follow = (
     event: PointerEvent,
     move: (event: PointerEvent) => void,
-    ended?: () => void
+    ended?: (canceled: boolean) => void
   ) =>
     bindDrag(root, event, {
       cancelOnEscape: true,
       onEnd: (_, canceled) => {
-        ended?.();
+        ended?.(canceled);
         if (canceled) {
           automation.cancel();
         } else {
@@ -254,6 +278,75 @@ export function bindAutomationGestures(
       () => {
         drawn.removeAttribute("data-dragging");
         readOut(drawn);
+      }
+    );
+  };
+
+  /** Whether a place of a lane is in the stretch selected on it. */
+  const inStretch = (lane: AutomationLane, at: number) => {
+    const { range, tracks } = selection.get();
+    return (
+      range !== null &&
+      tracks.includes(lane.id) &&
+      at >= range[0] - 1e-9 &&
+      at < range[1] - 1e-9
+    );
+  };
+
+  /** A drag in the stretch selected: a point taken moves its points together, the stretch with them, pulled to the grid; the line taken goes up and down, a point put at each edge. */
+  const dragStretch = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    event: PointerEvent,
+    origin: Required<ChangeOrigin>,
+    pressed?: Item
+  ) => {
+    const { beatAt, height, perBeat } = measure(drawn);
+    const [from] = selection.get().range ?? [0];
+    const at = beatAt(event.clientX);
+    const start = { x: event.clientX, y: event.clientY };
+    const lineShown = () => ({
+      at,
+      height: positionAt(automation.points(lane.id), at, lane.parameter),
+      text: textOfNumber(lane.parameter, automation.valueAt(lane.id, at)),
+    });
+    automation.begin(origin);
+    selection.begin(origin);
+    drawn.setAttribute("data-dragging", "");
+    readOut(drawn, pressed ? pointShown(lane, pressed) : lineShown());
+    follow(
+      event,
+      (moved) => {
+        let across = moved.clientX - start.x;
+        let up = moved.clientY - start.y;
+        if (moved.shiftKey && pressed) {
+          if (Math.abs(across) > Math.abs(up)) {
+            up = 0;
+          } else {
+            across = 0;
+          }
+        }
+        const by = -(up * (bypassesGrid(moved) ? FINE : 1)) / height;
+        if (pressed) {
+          const to =
+            across === 0
+              ? from
+              : onGrid(from + across / perBeat, perBeat, moved);
+          automation.shift(to, by, origin);
+          readOut(drawn, pointShown(lane, pointIn(lane, pressed.id)));
+        } else {
+          automation.raise(by, origin);
+          readOut(drawn, lineShown());
+        }
+      },
+      (canceled) => {
+        drawn.removeAttribute("data-dragging");
+        readOut(drawn);
+        if (canceled) {
+          selection.cancel();
+        } else {
+          selection.end();
+        }
       }
     );
   };
@@ -391,15 +484,37 @@ export function bindAutomationGestures(
       handle && segmentFrom(lane, handle.getAttribute("data-automation-curve"));
     if (segment) {
       bend(drawn, lane, segment, 0.5, event, origin, handle);
-    } else if (point && !event.altKey) {
-      automation.begin(origin);
-      dragPoint(
+    } else {
+      pressPoint(
         drawn,
         lane,
-        point.getAttribute("data-automation-point") as string,
+        pointIn(
+          lane,
+          point?.getAttribute("data-automation-point") ?? undefined
+        ),
         event,
         origin
       );
+    }
+  };
+
+  /** A press on a point or on the line: in the stretch selected, the stretch dragged; else the point, or one put there; with Alt, the line bent. */
+  const pressPoint = (
+    drawn: HTMLElement,
+    lane: AutomationLane,
+    pressed: Item | undefined,
+    event: PointerEvent,
+    origin: Required<ChangeOrigin>
+  ) => {
+    if (event.altKey) {
+      pressLine(drawn, lane, event, origin);
+    } else if (
+      inStretch(lane, pressed?.start ?? measure(drawn).beatAt(event.clientX))
+    ) {
+      dragStretch(drawn, lane, event, origin, pressed);
+    } else if (pressed) {
+      automation.begin(origin);
+      dragPoint(drawn, lane, pressed.id, event, origin);
     } else {
       pressLine(drawn, lane, event, origin);
     }
@@ -563,8 +678,24 @@ export function bindAutomationGestures(
     return point ? keyOnPoint(lane, point, event) : undefined;
   };
 
+  /** A stretch's keys, on the selection's band of an automation lane. */
+  const stretchKey = (event: KeyboardEvent) => {
+    const command = (Object.keys(stretchShortcuts) as StretchCommand[]).find(
+      (name) => matchesShortcut(event, stretchShortcuts[name])
+    );
+    if (command) {
+      event.preventDefault();
+      event.stopPropagation();
+      runStretch(automation, command, "keyboard");
+    }
+  };
+
   const key = (event: KeyboardEvent) => {
     const target = event.target as Element | null;
+    if (target?.matches(BAND)) {
+      stretchKey(event);
+      return;
+    }
     const drawn = target?.matches(INPUT) ? target.closest(DRAWN) : null;
     const lane = drawn && laneIn(drawn);
     if (!lane) {

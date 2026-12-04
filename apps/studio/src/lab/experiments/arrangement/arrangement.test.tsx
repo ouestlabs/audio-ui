@@ -2562,19 +2562,141 @@ describe.each([
       expect(cutoff()).toHaveLength(3);
     });
 
-    it("leaves a press off the line to the track: the insert marker goes there", async () => {
-      await open();
-      (
-        document.querySelector('[data-track="keys"]') as HTMLElement
-      ).getBoundingClientRect = () => new DOMRect(0, 200, 320, 100);
+    /** The cutoff's lane, where the selection measures a press: as wide and tall as its line. */
+    const laneOf = () => {
       const lane = drawnIn("keys/cutoff").parentElement as HTMLElement;
+      lane.getBoundingClientRect = () => new DOMRect(0, 300, 320, 100);
+      return lane;
+    };
+    const band = () =>
+      laneOf().querySelector(
+        '[data-slot="timeline-time-selection"]'
+      ) as HTMLElement;
+    const drag = async (lane: Element, from: number, to: number) => {
+      await point("pointerdown", lane, [from, 310], { ctrlKey: true });
+      await point("pointermove", lane, [to, 310], { ctrlKey: true });
+      await point("pointerup", lane, [to, 310], { ctrlKey: true });
+    };
+    const undo = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+        await wait(50);
+      });
+    };
+
+    it("puts the insert marker on the lane with a press off the line, and selects time on it alone with a drag", async () => {
+      await open();
+      const lane = laneOf();
       await point("pointerdown", lane, [80, 310], { ctrlKey: true });
       await point("pointerup", lane, [80, 310], { ctrlKey: true });
       expect(entry("Selection")).toMatchObject({
         marker: "3.1.1",
-        selection: { tracks: ["Keys"] },
+        selection: { tracks: ["Keys, Cutoff"] },
       });
       expect(cutoff()).toHaveLength(3);
+      await drag(lane, 120, 200);
+      expect(entry("Selection")).toMatchObject({
+        selection: { range: "4.1.1 to 6.1.1", tracks: ["Keys, Cutoff"] },
+      });
+      expect(document.activeElement).toBe(band());
+      expect(entry("Automation")).toMatchObject({
+        available: ["copy", "duplicate", "cut", "erase"],
+      });
+    });
+
+    it("copies, duplicates, deletes and pastes the stretch with its band's keys, each a step", async () => {
+      await open();
+      const lane = laneOf();
+      await drag(lane, 120, 200);
+      await hit("c", { ctrlKey: true });
+      expect(entry("Clipboard")).toMatchObject({
+        copied: { points: 3, tracks: ["Keys, Cutoff"] },
+      });
+      await hit("d", { ctrlKey: true });
+      expect(entry("Selection")).toMatchObject({
+        selection: { range: "6.1.1 to 8.1.1", tracks: ["Keys, Cutoff"] },
+      });
+      // The copy holds the line from 4.1 to 6.1: flat, then rising from the first point.
+      expect(cutoff().map((each) => each.at)).toContain("7.1.1");
+      await hit("Delete");
+      expect(
+        cutoff().filter((each) => ["6.3.1", "7.1.1"].includes(each.at))
+      ).toStrictEqual([]);
+      await hit("v", { ctrlKey: true });
+      expect(cutoff().map((each) => each.at)).toContain("7.1.1");
+      await undo();
+      await undo();
+      await undo();
+      expect(cutoff().map((each) => each.id)).toStrictEqual([
+        "cutoff-1",
+        "cutoff-2",
+        "cutoff-3",
+      ]);
+    });
+
+    it("raises the line in the stretch with a drag on it, a point at each edge, and moves its points together with a drag on one", async () => {
+      await open();
+      const lane = laneOf();
+      await drag(lane, 120, 260);
+      // The line at 7.1 is high up the lane: down 20 px, a fifth of the travel.
+      await point("pointerdown", lineOf("keys/cutoff"), [240, 320]);
+      await point("pointermove", lineOf("keys/cutoff"), [240, 340]);
+      expect(readout().hidden).toBe(false);
+      await point("pointerup", lineOf("keys/cutoff"), [240, 340]);
+      expect(cutoff().map((each) => each.at)).toStrictEqual([
+        "4.1.1",
+        "4.1.1",
+        "5.1.1",
+        "7.3.1",
+        "7.3.1",
+        "8.1.1",
+        "9.1.1",
+      ]);
+      await undo();
+      // The point at 5.1 takes its stretch a bar on, off the grid with Ctrl.
+      await point("pointerdown", square("cutoff-1"), [160, LOW]);
+      await point("pointermove", square("cutoff-1"), [200, LOW], {
+        ctrlKey: true,
+      });
+      await point("pointerup", square("cutoff-1"), [200, LOW], {
+        ctrlKey: true,
+      });
+      expect(cutoff()[0]).toMatchObject({ at: "6.1.1", id: "cutoff-1" });
+      expect(entry("Selection")).toMatchObject({
+        selection: { range: "5.1.1 to 8.3.1" },
+      });
+    });
+
+    it("has the stretch's commands in the lane's menu, which a right-click on the lane opens", async () => {
+      await open();
+      const lane = laneOf();
+      await drag(lane, 120, 200);
+      await act(async () => {
+        lane.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 160,
+            clientY: 310,
+          })
+        );
+        await wait(80);
+      });
+      const item = (label: string) =>
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            '[aria-label="Automation lane"] ui-menu-item'
+          ),
+        ].find((each) => each.textContent?.startsWith(label)) as HTMLElement & {
+          disabled: boolean;
+        };
+      expect(item("Copy").disabled).toBe(false);
+      expect(item("Paste").disabled).toBe(true);
+      await act(async () => {
+        fireEvent.click(item("Copy"));
+        await wait(120);
+      });
+      expect(entry("Clipboard")).toMatchObject({ copied: { points: 3 } });
     });
   }
 );

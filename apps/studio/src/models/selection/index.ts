@@ -26,7 +26,7 @@ export interface Selected {
   marker: number;
   /** The stretch of time, `[from, to]` in beats, or `null`: the marker alone. */
   range: readonly [number, number] | null;
-  /** The tracks it runs through, in their order. */
+  /** The tracks it runs through, in their order: or the automation lanes, when it was drawn on one. */
   tracks: readonly string[];
 }
 
@@ -61,7 +61,7 @@ export interface Selection {
     track?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** Selects `[from, to]` through the tracks named, or the ones it is on. */
+  /** Selects `[from, to]` through the tracks named, or the automation lanes, or the ones it is on. */
   select: (
     from: unknown,
     to: unknown,
@@ -95,20 +95,31 @@ const SAME_PLACE = 1e-6;
  * insert marker, a stretch of time through the tracks, or clips, which are the
  * sequence's own. One takes the place of the other, whoever selects: a person
  * on the lanes or an agent. Stopped, the transport waits at the insert marker.
+ * The marker and a stretch of time are on the tracks, or on the automation
+ * lanes shown, never on both: what is drawn on a lane is that lane's.
  */
 export function createSelection(options: {
   id?: string;
   label?: string;
   places: Places;
+  /** The automation's points: their lanes shown are rows the selection can be on. */
+  points?: Sequence;
   /** The clips, and their tracks. */
   sequence: Sequence;
   transport?: Pick<Transport, "seek" | "state">;
 }): Selection {
-  const { places, sequence, transport } = options;
+  const { places, points, sequence, transport } = options;
   const { nameOf, parse } = places;
   const { length } = sequence;
   /** The tracks now: a model of tracks adds, moves and takes them away. */
   const lanes = () => sequence.lanes();
+  /** The automation lanes shown now. */
+  const automation = () => points?.lanes() ?? [];
+  /** The rows a lane is among, in their order: the automation lanes, or the tracks. */
+  const rowsWith = (id: string) => {
+    const shown = automation().map((lane) => lane.id);
+    return shown.includes(id) ? shown : lanes().map((lane) => lane.id);
+  };
   const listeners = new Set<(change: ModelChange) => void>();
 
   const first: Place = { at: 0, track: lanes()[0]?.id ?? "" };
@@ -130,9 +141,10 @@ export function createSelection(options: {
   let clips = sequence.selection().join("|");
 
   const labelOf = (track: string) =>
-    lanes().find((lane) => lane.id === track)?.label ?? track;
+    [...lanes(), ...automation()].find((lane) => lane.id === track)?.label ??
+    track;
   const trackOf = (asked: unknown) =>
-    lanes().find(
+    [...lanes(), ...automation()].find(
       (lane) =>
         lane.id === asked ||
         lane.label.toLowerCase() === String(asked).trim().toLowerCase()
@@ -154,7 +166,10 @@ export function createSelection(options: {
     );
 
   const between = (from: string, to: string) => {
-    const ids = lanes().map((lane) => lane.id);
+    const ids = rowsWith(from);
+    if (!ids.includes(to)) {
+      return [from];
+    }
     const [a, b] = [ids.indexOf(from), ids.indexOf(to)];
     return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
   };
@@ -214,7 +229,10 @@ export function createSelection(options: {
     return put(
       {
         anchor,
-        head,
+        // On the rows it began on: a track's or an automation lane's.
+        head: tracks.includes(head.track)
+          ? head
+          : { ...head, track: tracks.at(-1) ?? anchor.track },
         marker: from,
         range: to - from > SAME_PLACE ? [from, to] : null,
         tracks,
@@ -245,7 +263,7 @@ export function createSelection(options: {
     return "error" in to ? to : stretch(value.anchor, to, origin, "extendTo");
   };
 
-  /** The tracks asked for, in their order, or why not. */
+  /** The tracks asked for, or the automation lanes, in their order, or why not. */
   const tracksOf = (asked: unknown) => {
     const wanted = new Set<string>();
     for (const each of asked === undefined ? value.tracks : [asked].flat()) {
@@ -255,9 +273,10 @@ export function createSelection(options: {
       }
       wanted.add(track);
     }
-    return lanes()
-      .map((lane) => lane.id)
-      .filter((track) => wanted.has(track));
+    const rows = rowsWith([...wanted][0] ?? "");
+    return [...wanted].every((track) => rows.includes(track))
+      ? rows.filter((track) => wanted.has(track))
+      : refuse("A selection is on tracks or on automation lanes, not on both.");
   };
 
   const select: Selection["select"] = (from, to, asked, origin = {}) => {
@@ -272,7 +291,7 @@ export function createSelection(options: {
       );
     }
     const tracks = tracksOf(asked);
-    if ("error" in tracks) {
+    if (!Array.isArray(tracks)) {
       return tracks;
     }
     const [top] = tracks;
@@ -310,12 +329,13 @@ export function createSelection(options: {
     if (track === undefined) {
       return noTrack(asked);
     }
-    const others = value.tracks.filter((each) => each !== track);
+    const rows = rowsWith(track);
+    const others = value.tracks.filter(
+      (each) => each !== track && rows.includes(each)
+    );
     const out = others.length > 0 && others.length < value.tracks.length;
     const wanted = out ? others : [...others, track];
-    const tracks = lanes()
-      .map((lane) => lane.id)
-      .filter((each) => wanted.includes(each));
+    const tracks = rows.filter((each) => wanted.includes(each));
     const on = (out ? tracks.at(-1) : track) as string;
     return stretch(
       { at: 0, track: on },
@@ -374,8 +394,8 @@ export function createSelection(options: {
     origin = {}
   ) => {
     const { at } = value.head;
-    const edges = sequence
-      .get()
+    // The clips' edges on the tracks, the points on the automation lanes.
+    const edges = [...sequence.get(), ...(points?.get() ?? [])]
       .filter((item) => value.tracks.includes(item.lane))
       .flatMap((item) => [item.start, item.start + item.length])
       .filter((edge) => (edge - at) * direction > SAME_PLACE)
@@ -386,10 +406,40 @@ export function createSelection(options: {
       : place(to, undefined, origin);
   };
 
+  /** Automation lanes hidden or taken away: the selection keeps the ones still shown, else goes to the track the first was under. */
+  const keepLanes = (change: ModelChange, owner: string | undefined) => {
+    const ids = automation().map((lane) => lane.id);
+    const kept = ids.filter((lane) => value.tracks.includes(lane));
+    if (kept.join("|") === value.tracks.join("|")) {
+      return;
+    }
+    const tracks =
+      kept.length > 0 ? kept : [owner ?? lanes()[0]?.id ?? first.track];
+    const onto = (end: Place, at: string | undefined): Place =>
+      tracks.includes(end.track) ? end : { ...end, track: at ?? "" };
+    put(
+      {
+        ...value,
+        anchor: onto(value.anchor, tracks[0]),
+        head: onto(value.head, tracks.at(-1)),
+        tracks,
+      },
+      change,
+      "tracks"
+    );
+  };
+
   /** The tracks when last heard, to find where one taken away was. */
   let known = lanes().map((lane) => lane.id);
   /** Tracks taken away or moved: the selection keeps the ones still there, in their new order, else goes to the one in the place of the first. */
   const keepTracks = (change: ModelChange) => {
+    const automated = points
+      ?.lanes({ hidden: true })
+      .find((each) => each.id === value.tracks[0]);
+    if (automated) {
+      keepLanes(change, automated.of);
+      return;
+    }
     const ids = lanes().map((lane) => lane.id);
     const before = known;
     known = ids;
@@ -414,6 +464,8 @@ export function createSelection(options: {
     );
   };
 
+  // An automation lane shown or hidden.
+  points?.subscribe(keepTracks);
   // Clips selected, by whoever: the time selection goes, and the marker to the first of them.
   sequence.subscribe((change) => {
     keepTracks(change);

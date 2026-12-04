@@ -500,6 +500,11 @@ export function createClips(options: {
     if (!held) {
       return refuse("Nothing is copied: copy clips first.");
     }
+    if (held.clips.length === 0 && held.points) {
+      return refuse(
+        "The copy is of automation: paste it on an automation lane."
+      );
+    }
     const place =
       at === undefined
         ? (selection.span()?.[0] ?? selection.get().marker)

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { levelAt } from "@/components/audio-ui/envelope/core/geometry";
 import type { ParameterDescriptor } from "@/lib/engine/device";
-import { createAutomation, curveThrough } from "@/models/automation";
+import {
+  createAutomation,
+  curveThrough,
+  positionAt,
+  positionOfNumber,
+} from "@/models/automation";
+import { createClipboard } from "@/models/clipboard";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import { createSelection } from "@/models/selection";
@@ -89,7 +95,8 @@ function song() {
       places: meter,
     }
   );
-  const selection = createSelection({ places: meter, sequence });
+  const selection = createSelection({ places: meter, points, sequence });
+  const clipboard = createClipboard({ trackName: points.laneName });
   const history = createModelHistory();
   const tracks = createTracks({
     automation: points,
@@ -111,12 +118,34 @@ function song() {
   history.track(sequence);
   history.track(points);
   const automation = createAutomation({
+    clipboard,
     places: meter,
+    selection,
     sequence: points,
     tracks,
   });
-  return { automation, history, points, selection, tracks };
+  return { automation, clipboard, history, points, selection, tracks };
 }
+
+/** A lane's height at a place, from 0 to 1 of its parameter's travel. */
+const heightOf = (
+  automation: ReturnType<typeof song>["automation"],
+  lane: string,
+  at: number
+) =>
+  positionAt(
+    automation.points(lane),
+    at,
+    automation.laneOf(lane)?.parameter as ParameterDescriptor
+  );
+/** A lane's points as `[start, value]`, the values rounded. */
+const placesOf = (
+  automation: ReturnType<typeof song>["automation"],
+  lane = "keys/cutoff"
+) =>
+  automation
+    .points(lane)
+    .map((point) => [point.start, Math.round(point.value ?? 0)]);
 
 describe("the automation", () => {
   it("has a lane of points for each parameter of each track, the ones shown under it", () => {
@@ -352,5 +381,168 @@ describe("the automation", () => {
     expect(
       automation.agent.call("put", ["Keys, Pan", "2.1.1", -20], AGENT)
     ).toMatchObject({ ok: true, value: "-20" });
+  });
+});
+
+describe("a stretch selected on automation lanes", () => {
+  it("is that lane's, never the tracks' as well, and goes to its track when the lane hides", () => {
+    const { automation, selection, tracks } = song();
+    expect(selection.select("5.1", "7.1", ["Keys, Cutoff"], AGENT).ok).toBe(
+      true
+    );
+    expect(selection.get().tracks).toEqual(["keys/cutoff"]);
+    expect(selection.agent.read()).toMatchObject({
+      selection: { range: "5.1.1 to 7.1.1", tracks: ["Keys, Cutoff"] },
+    });
+    expect(tracks.selected()).toEqual(["keys"]);
+    expect(selection.select("5.1", "7.1", ["Keys", "Keys, Cutoff"])).toEqual({
+      error: "A selection is on tracks or on automation lanes, not on both.",
+      ok: false,
+    });
+    // A drag from the lane onto a track stays on the lane.
+    selection.extendTo("8.1", "Drums");
+    expect(selection.get()).toMatchObject({
+      head: { at: 28, track: "keys/cutoff" },
+      range: [16, 28],
+      tracks: ["keys/cutoff"],
+    });
+    automation.show("Keys", false);
+    expect(selection.get().tracks).toEqual(["keys"]);
+  });
+
+  it("copies its points with the line's values at its edges, and pastes them over another stretch in one step", () => {
+    const { automation, clipboard, history, selection } = song();
+    const height = (at: number) => heightOf(automation, "keys/cutoff", at);
+    const was = [17, 18, 19].map(height);
+    selection.select("5.1", "6.1", ["Keys, Cutoff"]);
+    expect(automation.agent.call("copy", [], AGENT)).toMatchObject({
+      copied: "5.1.1 to 6.1.1",
+      lanes: ["Keys, Cutoff"],
+      ok: true,
+      points: 2,
+    });
+    expect(clipboard.agent.read()).toMatchObject({
+      copied: { points: 2, tracks: ["Keys, Cutoff"] },
+    });
+    selection.place("7.1", "Keys, Cutoff");
+    expect(automation.paste(undefined, AGENT)).toMatchObject({
+      ok: true,
+      pasted: "7.1.1 to 8.1.1",
+    });
+    for (const [index, at] of [25, 26, 27].entries()) {
+      expect(height(at)).toBeCloseTo(was[index] as number, 3);
+    }
+    // The line height it is kept, and jumps into the copy.
+    expect(height(20)).toBeGreaterThan(was[2] as number);
+    expect(selection.get()).toMatchObject({
+      range: [24, 28],
+      tracks: ["keys/cutoff"],
+    });
+    history.undo();
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+  });
+
+  it("pastes another parameter's points at the same heights of its travel", () => {
+    const { automation, selection } = song();
+    automation.add("Volume", "Keys");
+    selection.select("5.1", "6.1", ["Keys, Cutoff"]);
+    automation.copy();
+    selection.place("2.1", "Keys, Volume");
+    expect(automation.paste().ok).toBe(true);
+    for (const at of [0.5, 2, 3.5]) {
+      expect(heightOf(automation, "keys/volume", 4 + at)).toBeCloseTo(
+        heightOf(automation, "keys/cutoff", 16 + at),
+        2
+      );
+    }
+  });
+
+  it("erases its points, a point left at each edge with the line's value there, and cuts them", () => {
+    const { automation, clipboard, selection } = song();
+    selection.select("2.1", "4.1", ["Keys, Cutoff"]);
+    expect(automation.erase()).toEqual({
+      error: "No point is between 2.1.1 to 4.1.1 on the lanes selected.",
+      ok: false,
+    });
+    selection.select("4.1", "6.1", ["Keys, Cutoff"]);
+    const edge = Math.round(automation.valueAt("keys/cutoff", 20));
+    expect(automation.agent.call("cut", [], AGENT).ok).toBe(true);
+    expect(placesOf(automation)).toEqual([
+      [12, 200],
+      [20, edge],
+      [24, 20_000],
+    ]);
+    expect(
+      clipboard.get()?.points?.map((point) => [point.start, point.value])
+    ).toEqual([
+      [0, 200],
+      [4, 200],
+      [8, expect.closeTo(edge, 0)],
+    ]);
+  });
+
+  it("duplicates it right after itself, over what is there, and selects the copy", () => {
+    const { automation, selection } = song();
+    selection.select("5.1", "6.1", ["Keys, Cutoff"]);
+    const was = heightOf(automation, "keys/cutoff", 18);
+    expect(automation.agent.call("duplicate", [], AGENT)).toEqual({
+      duplicated: "6.1.1 to 7.1.1",
+      ok: true,
+    });
+    expect(heightOf(automation, "keys/cutoff", 22)).toBeCloseTo(was, 3);
+    expect(selection.get().range).toEqual([20, 24]);
+    // The sweep's top is still there, after the copy.
+    expect(automation.valueAt("keys/cutoff", 24.5)).toBe(20_000);
+  });
+
+  it("raises the line in it, a point at each edge, a drag going from where it began in one step", () => {
+    const { automation, history, selection } = song();
+    selection.select("5.1", "7.1", ["Keys, Cutoff"]);
+    const was = heightOf(automation, "keys/cutoff", 20);
+    automation.begin({ source: "mouse" });
+    automation.raise(-0.1);
+    automation.raise(-0.25);
+    automation.end();
+    expect(heightOf(automation, "keys/cutoff", 20)).toBeCloseTo(was - 0.25, 2);
+    // The line outside is where it was: it jumps at each edge.
+    expect(automation.valueAt("keys/cutoff", 12)).toBe(200);
+    expect(automation.valueAt("keys/cutoff", 26)).toBe(20_000);
+    expect(automation.points("keys/cutoff")).toHaveLength(4);
+    history.undo();
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+  });
+
+  it("moves its points together, the stretch with them, no further than the points beside", () => {
+    const { automation, selection } = song();
+    selection.select("5.1", "6.1", ["Keys, Cutoff"]);
+    expect(automation.agent.call("shift", ["4.1"], AGENT)).toEqual({
+      moved: "4.1.1 to 5.1.1",
+      ok: true,
+    });
+    expect(placesOf(automation)).toEqual([
+      [12, 200],
+      [24, 20_000],
+    ]);
+    // No further than the sweep's top.
+    automation.shift("8.1", 0);
+    expect(placesOf(automation)).toEqual([
+      [24, 200],
+      [24, 20_000],
+    ]);
+    expect(selection.get().range).toEqual([24, 28]);
+    // Both are in it now: the low one goes up, the top stays at the top.
+    automation.shift("7.1", 0.1);
+    const [low, high] = automation.points("keys/cutoff");
+    expect(positionOfNumber(CUTOFF, low?.value ?? 0)).toBeCloseTo(
+      1 / 3 + 0.1,
+      2
+    );
+    expect(high?.value).toBe(20_000);
   });
 });

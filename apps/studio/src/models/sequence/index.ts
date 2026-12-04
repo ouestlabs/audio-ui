@@ -193,6 +193,8 @@ export interface Lane {
   hidden?: boolean;
   id: string;
   label: string;
+  /** The lane an automation lane is under: its track's. */
+  of?: string;
   /** What an automation lane's points are values of: they hold to its range, a switch's 0 and 1, a choice's indexes. */
   parameter?: ParameterDescriptor;
 }

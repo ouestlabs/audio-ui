@@ -816,12 +816,19 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
   );
   const edges = useMemo(() => loopOf(transport), [transport]);
   const selected = useMemo(
-    () => createSelection({ places: meter, sequence, transport }),
-    [meter, sequence, transport]
+    () => createSelection({ places: meter, points, sequence, transport }),
+    [meter, points, sequence, transport]
   );
   const clipboard = useMemo(
-    () => createClipboard({ trackName: sequence.laneName }),
-    [sequence]
+    () =>
+      createClipboard({
+        // A copy of automation is of its lanes.
+        trackName: (lane) =>
+          points.lanes({ hidden: true }).some((each) => each.id === lane)
+            ? points.laneName(lane)
+            : sequence.laneName(lane),
+      }),
+    [points, sequence]
   );
   const clips = useMemo(
     () =>
@@ -897,13 +904,15 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
   const automation = useMemo(
     () =>
       createAutomation({
+        clipboard,
         confirm,
         places: meter,
         position: transport.beat,
+        selection: selected,
         sequence: points,
         tracks,
       }),
-    [confirm, meter, points, tracks, transport]
+    [clipboard, confirm, meter, points, selected, tracks, transport]
   );
   // Each a step of the history: several models' commits are one.
   const time = useMemo(

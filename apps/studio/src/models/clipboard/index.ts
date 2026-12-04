@@ -30,7 +30,8 @@ export interface Copied {
 /**
  * The track each of a copy's tracks lands on, among `lanes`: a copy through
  * every track lands on its own tracks, any other with its first on `first`,
- * the others below it as they were. A track past the last is none.
+ * the others below it as they were, and on its own when `first` is none of
+ * `lanes`. A track past the last is none.
  */
 export function tracksFor(
   copied: Pick<Copied, "tracks">,
@@ -40,8 +41,8 @@ export function tracksFor(
   if (lanes.every((lane) => copied.tracks.includes(lane))) {
     return (track) => (lanes.includes(track) ? track : undefined);
   }
-  const shift =
-    lanes.indexOf(first ?? "") - lanes.indexOf(copied.tracks[0] ?? "");
+  const at = lanes.indexOf(first ?? "");
+  const shift = at < 0 ? 0 : at - lanes.indexOf(copied.tracks[0] ?? "");
   return (track) => {
     const index = lanes.indexOf(track);
     return index < 0 ? undefined : lanes[index + shift];

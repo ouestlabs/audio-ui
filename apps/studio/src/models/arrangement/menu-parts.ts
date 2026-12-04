@@ -85,7 +85,11 @@ export function pointerMenu(label: string, closed: () => void) {
 export const separator = () =>
   make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
 
-/** Glyphs the menus share: strokes on a 24 grid. */
+/** Glyphs the menus share, a clip's, the time's and an automation lane's: strokes on a 24 grid. */
+export const CUT_GLYPH =
+  "M4 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M4 17.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M8.5 8 20 18M8.5 16 20 6";
+export const COPY_GLYPH = "M8 4h12v12H8zM4 8v12h12";
+export const PASTE_GLYPH = "M9 3h6v3H9zM9 4.5H5v16h14v-16h-4";
 export const DUPLICATE_GLYPH = "M9 9h11v11H9zM15 9V4H4v11h5";
 export const DELETE_GLYPH = "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13";
 const COLOR_GLYPH =

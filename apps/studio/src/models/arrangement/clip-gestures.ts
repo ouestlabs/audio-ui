@@ -2,6 +2,8 @@ import { matchesShortcut } from "@ui-sdk/core";
 import { openUnderTracks } from "@/models/arrangement/clip-drag";
 import { laneAt, nameField, sayKeys } from "@/models/arrangement/gestures";
 import {
+  COPY_GLYPH,
+  CUT_GLYPH,
   colorMenu,
   DELETE_GLYPH,
   DUPLICATE_GLYPH,
@@ -9,6 +11,7 @@ import {
   ITEM_CLASS,
   itemOf,
   make,
+  PASTE_GLYPH,
   POPUP_CLASS,
   pointerMenu,
   separator,
@@ -20,6 +23,8 @@ import type { TimeCommand, TimeCommands } from "@/models/time-commands";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";
+/** An automation lane's row's lane. */
+const AUTOMATION_LANE = "[data-automation-of] [data-timeline-lane]";
 const CLIP = '[data-slot="timeline-clip"]';
 const CLIP_HEADER = '[data-slot="timeline-clip-header"]';
 const FADE_HANDLES =
@@ -67,12 +72,6 @@ export const timeShortcuts: Record<TimeCommand, string> = {
   paste: "Mod+Shift+V",
   remove: "Mod+Shift+Delete Mod+Shift+Backspace",
 };
-
-/** Glyphs a clip's command and the time's share: strokes on a 24 grid. */
-const CUT_GLYPH =
-  "M4 6.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M4 17.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M8.5 8 20 18M8.5 16 20 6";
-const COPY_GLYPH = "M8 4h12v12H8zM4 8v12h12";
-const PASTE_GLYPH = "M9 3h6v3H9zM9 4.5H5v16h14v-16h-4";
 
 /** The menu's items, in their order: `null` is a line between two groups. Glyphs are strokes on a 24 grid. */
 const ITEMS: readonly ({
@@ -357,7 +356,9 @@ export function bindClips(
     if (!target || target.closest(TYPED)) {
       return;
     }
-    if (!target.closest(LANE)) {
+    // The time's keys are an automation lane's too: through every track.
+    const onLane = target.closest(LANE);
+    if (!(onLane || target.closest(AUTOMATION_LANE))) {
       return;
     }
     const timed = (Object.keys(timeShortcuts) as TimeCommand[]).find((name) =>
@@ -367,6 +368,9 @@ export function bindClips(
       event.preventDefault();
       event.stopPropagation();
       runTime(timed, "keyboard");
+      return;
+    }
+    if (!onLane) {
       return;
     }
     const command = (Object.keys(clipShortcuts) as Command[]).find((name) =>
