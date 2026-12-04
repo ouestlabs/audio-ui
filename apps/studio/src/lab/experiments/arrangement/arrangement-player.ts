@@ -38,6 +38,7 @@ import {
 import type { Automation } from "@/models/automation";
 import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
+import type { NoteEvent } from "@/models/recording";
 import type { Sequence } from "@/models/sequence";
 import type { AudioSource, Sources } from "@/models/sources";
 import type { Track, Tracks } from "@/models/tracks";
@@ -536,6 +537,39 @@ export function createArrangementPlayer(models: {
     volume?.subscribe(() => bus?.setVolume(levelOf())) ?? (() => undefined),
   ];
 
+  /** The keys played live, by pitch: the tracks each sounds on, let go there. */
+  const live = new Map<number, readonly string[]>();
+  /**
+   * Plays a key pressed or let go on the MIDI tracks `into`, now, as an
+   * instrument played live is heard; a key let go is let go where it was
+   * pressed. The page's audio starts here if it has not.
+   */
+  const monitor = (into: readonly string[], event: NoteEvent) => {
+    start();
+    if (!ctx) {
+      return;
+    }
+    ctx.resume().catch(() => undefined);
+    const id = `live-${event.pitch}`;
+    for (const track of live.get(event.pitch) ?? []) {
+      strips.get(track)?.keys?.noteOff(id, ctx.currentTime);
+    }
+    live.delete(event.pitch);
+    if (!event.on) {
+      return;
+    }
+    live.set(event.pitch, into);
+    for (const track of into) {
+      strips
+        .get(track)
+        ?.keys?.noteOn(
+          { pitch: event.pitch, velocity: event.velocity },
+          id,
+          ctx.currentTime
+        );
+    }
+  };
+
   /** Plays the MIDI tracks through another instrument, from now on. */
   const setInstrument = (next: KeysInstrumentId) => {
     if (next === instrument) {
@@ -572,5 +606,5 @@ export function createArrangementPlayer(models: {
     ctx?.close().catch(() => undefined);
   };
 
-  return { dispose, setInstrument };
+  return { dispose, monitor, setInstrument };
 }

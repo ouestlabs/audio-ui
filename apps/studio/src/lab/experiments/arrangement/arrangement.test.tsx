@@ -854,7 +854,7 @@ describe.each([
   ["Vue", { vue: true }],
   ["web", { web: true }],
 ] as const)("Arrangement in %s, the transport's keys", (_, settings) => {
-  const press = async (key: string, on: EventTarget = document.body) => {
+  const pressKey = async (key: string, on: EventTarget = document.body) => {
     await act(async () => {
       on.dispatchEvent(trusted(key, { cancelable: true }));
       await wait(60);
@@ -876,21 +876,21 @@ describe.each([
 
   it("plays and pauses with Space anywhere but in a field, goes to the start with Home and the end with End, switches the loop with L and the metronome with N", async () => {
     await open();
-    await press(" ");
+    await pressKey(" ");
     expect(read().playing).toBe(true);
-    await press(" ");
+    await pressKey(" ");
     expect(read().playing).toBe(false);
-    await press(" ", screen.getByRole("textbox", { name: "Tempo" }));
+    await pressKey(" ", screen.getByRole("textbox", { name: "Tempo" }));
     expect(read().playing).toBe(false);
-    await press("End");
+    await pressKey("End");
     expect(read().position).toBe("9.1.1");
-    await press("Home");
+    await pressKey("Home");
     expect(read().position).toBe("1.1.1");
-    await press("l");
+    await pressKey("l");
     expect(read().loop).not.toBe("off");
-    await press("l");
+    await pressKey("l");
     expect(read().loop).toBe("off");
-    await press("n");
+    await pressKey("n");
     expect(read().metronome).toBe("on");
     expect(button("Metronome").getAttribute("aria-pressed")).toBe("true");
   });
@@ -902,16 +902,16 @@ describe.each([
       loop.dispatchEvent(new Event("pointerdown", { bubbles: true }));
       loop.focus();
     });
-    await press(" ", loop);
+    await pressKey(" ", loop);
     expect(read().playing).toBe(true);
-    await press(" ", loop);
+    await pressKey(" ", loop);
     expect(read().playing).toBe(false);
-    await press("Tab", loop);
+    await pressKey("Tab", loop);
     act(() => {
       loop.blur();
       loop.focus();
     });
-    await press(" ", loop);
+    await pressKey(" ", loop);
     expect(read().playing).toBe(false);
   });
 
@@ -942,7 +942,7 @@ describe.each([
     undoButton().getAttribute("aria-keyshortcuts")?.startsWith("Meta")
       ? { metaKey: true, ...init }
       : { ctrlKey: true, ...init };
-  const press = async (
+  const pressMod = async (
     key: string,
     init: KeyboardEventInit,
     on: EventTarget = document.body
@@ -964,11 +964,11 @@ describe.each([
     ).toMatch(REDO_KEYS);
     await run([{ action: "add", args: ["Bridge", "6.1"], ref: "Markers" }]);
     expect(marks()).toContain("Bridge");
-    await press("z", mod(), screen.getByRole("textbox", { name: "Tempo" }));
+    await pressMod("z", mod(), screen.getByRole("textbox", { name: "Tempo" }));
     expect(marks()).toContain("Bridge");
-    await press("z", mod());
+    await pressMod("z", mod());
     expect(marks()).not.toContain("Bridge");
-    await press("Z", mod({ shiftKey: true }));
+    await pressMod("Z", mod({ shiftKey: true }));
     expect(marks()).toContain("Bridge");
   });
 });
@@ -3320,6 +3320,7 @@ describe.each([
     entry("Recording") as unknown as {
       passes: number;
       recording: boolean;
+      notes?: { at: string; beats: number; played: number };
       take?: { at: string; beats: number };
     };
   const sourceCount = () =>
@@ -3362,6 +3363,44 @@ describe.each([
     });
     await act(() => wait(50));
     expect(sourceCount()).toBe(before);
+  });
+
+  it("records the notes made in code into the armed keys, drawn over their lane as they come, a MIDI take in one step", async () => {
+    await open();
+    await run([
+      { action: "arm", args: ["Keys", true], ref: "Tracks" },
+      { action: "seek", args: ["9.1"], ref: "Transport" },
+    ]);
+    const before = sourceCount();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    });
+    await act(() => wait(400));
+    expect(recordingRead()).toMatchObject({
+      notes: { at: "9.1.1" },
+      recording: true,
+    });
+    // A note a beat, the first at once.
+    expect(recordingRead().notes?.played).toBeGreaterThanOrEqual(1);
+    expect(
+      document.querySelector(
+        '[data-timeline-lane][data-track="keys"] [data-recording-take]'
+      )
+    ).not.toBeNull();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    });
+    await act(() => wait(50));
+    expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
+    const made = (
+      entry("Sources") as unknown as {
+        sources: { kind: string; notes?: number }[];
+      }
+    ).sources.at(-1);
+    expect(made?.kind).toBe("midi");
+    expect(made?.notes).toBeGreaterThanOrEqual(1);
+    expect(sourceCount()).toBe(before + 1);
+    expect(document.querySelector("[data-recording-take]")).toBeNull();
   });
 
   it("starts and stops with F9, and records nothing with no audio track armed", async () => {

@@ -38,6 +38,16 @@ export const arrangement: Experiment = {
     },
     {
       description:
+        "Where a MIDI track's notes come from, recorded and heard while it is armed: an arpeggio made in code, a note on each beat as the transport plays, or the page's MIDI devices, which the browser asks for first.",
+      key: "notes",
+      label: "notes",
+      options: [
+        { label: "Notes made in code", value: "code" },
+        { label: "MIDI devices", value: "midi" },
+      ],
+    },
+    {
+      description:
         "What the keys' notes play through: an instrument of the registry, at its defaults, a voice for each note.",
       key: "instrument",
       label: "instrument",
@@ -220,6 +230,17 @@ export const arrangement: Experiment = {
     },
     {
       description:
+        "Arms the keys and records the notes played into them from bar 9, as the notes setting says: an arpeggio made in code, a note a beat.",
+      label: "Record notes",
+      settings: working,
+      steps: [
+        { action: "arm", args: ["Keys", true], ref: "Tracks" },
+        { action: "seek", args: ["9.1"], ref: "Transport" },
+        { action: "record", ref: "Recording" },
+      ],
+    },
+    {
+      description:
         "Stops recording: the take so far is written, the transport plays on.",
       label: "Stop recording",
       settings: working,
@@ -255,7 +276,7 @@ export const arrangement: Experiment = {
     "Take lanes: the keys have three takes of their chords, which the button by its name, Mod+Alt+U or its menu shows, and Shift+Alt+T inserts one. A time selection or clips on a take and Enter put them into the track over what is there, Mod with Up and Down the take before or after; what the track plays from each is drawn in its colour. On a take lane's name: F2, Delete, Mod+D, Mod with Up and Down, Left back to the track, and a menu on a right-click.",
     'Automation: a lane per parameter under its track, Volume and Pan on every track, the keys\' Cutoff and the drums\' Room switch their own. The agent shows and hides them, adds a lane, gives it another parameter, and puts, moves, bends and takes off points in bars and in each parameter\'s unit ("2 kHz", "-6 dB", -30 for a pan to the left, "on"); it reads each lane\'s points and its value at the position, and the lane and the point the keys are on (`editing`), which `edit` names.',
     "The clip view, under the arrangement: a double-click on a clip's body, or Enter on a clip, opens it on that clip and gives it the keys; its bar opens and closes it, and while open it shows the clip selected. A MIDI clip's notes are edited there in a piano roll, drawn on the clip while a drag goes on, and written to the clip's own copy of its source, one step. An audio clip's sound is edited there as the transport's is, with every tool but the markers and the take: selection, cuts and pastes, silence, fades, gain and the gain line, cues, zoom, the wave, spectrogram and notes views, and the marks of an agent's edit. audio.js's engine makes each edit over the sound as it was first, with every edit so far, written to the clip's own copy of its source with its edges on the same moments of the sound, one step; an edit is heard while it is made and a press scrubs. The transport's playhead is in it (a press there seeks), and the stretch the clip plays, whose edges, dragged or moved with the arrows a sixteenth and Page Up and Down a bar, trim the clip with its sound in place, one step. Escape with no note selected gives the keys back to the clip. The agent opens, closes and trims it in bars of the source (Clip view), edits the notes (Clip notes), and edits the sound through its waveform (Beat's sound, for the beat), as the transport's.",
-    "Recording: the record button in the transport bar, or F9 anywhere but in a field, records the input (a sound made in code or the microphone, the input setting) into the armed audio tracks, from the position, or from the loop's start with punch in, to the loop's end with punch out. The take is drawn over each armed lane as it comes; each pass, its end or a turn of the loop, is a take in a take lane of each track, comped onto its lane, one step of undo. A MIDI track records nothing yet. The agent records and stops, and reads what is armed and the take (Recording).",
+    "Recording: the record button in the transport bar, or F9 anywhere but in a field, records the input (a sound made in code or the microphone, the input setting) into the armed audio tracks and the notes played (an arpeggio made in code or the MIDI devices, the notes setting) into the armed MIDI tracks, from the position, or from the loop's start with punch in, to the loop's end with punch out. The take is drawn over each armed lane as it comes, its sound or its notes; each pass, its end or a turn of the loop, is a take in a take lane of each track, comped onto its lane, one step of undo. An armed MIDI track plays the notes coming in on its instrument, recording or not. The agent records and stops, and reads what is armed, the take and the notes (Recording).",
     "Heard as the transport plays, the same in every framework: the drums and the bass through the clip player, their fades, reversed clips and joined clips as drawn, the keys' notes on an instrument of the registry (the instrument setting), each track through its volume, pan, mute and solo, the keys' cutoff and the drums' room as automated, all at the main volume (beside the tempo); the metronome switch clicks each beat, the first of a bar higher. The page's audio starts on the first play.",
     "A clip's drag is one gesture: dragged on its title bar, trimmed by its handles, faded by its fade handles, dropped on another track's lane, or copied with Alt held; one commit, one step of undo.",
     "The transport's keys answer anywhere in the page, the same in every framework: Space plays and pauses, Home goes to the start and End to the arrangement's end, F9 records, L switches the loop and N the metronome; the bar's hints say them. A field keeps its keys, a slider its Home and End, and a button its Space when the keys brought the focus there, not when the pointer pressed it. The agent plays, stops, seeks, loops and switches the metronome (Transport).",

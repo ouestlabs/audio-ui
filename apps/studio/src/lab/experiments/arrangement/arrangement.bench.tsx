@@ -88,6 +88,12 @@ import {
   KEYS_INSTRUMENT_CHOICES,
 } from "@/lab/experiments/arrangement/keys-instrument";
 import {
+  bindMonitor,
+  createCodeNotes,
+  createDeviceNotes,
+  noteInputOf,
+} from "@/lab/experiments/arrangement/note-input";
+import {
   createMicInput,
   createToneInput,
 } from "@/lab/experiments/arrangement/record-input";
@@ -95,6 +101,7 @@ import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
+import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";
 import {
   type ArrangementHandlers,
@@ -1393,12 +1400,26 @@ export function ArrangementBench({
   );
   const input = useRef(inputs.tone);
   input.current = settings["input.mic"] ? inputs.mic : inputs.tone;
-  // Takes of the input, into the armed audio tracks: each pass a step of the same history.
+  // Where the MIDI tracks' notes come from, as the settings say: an arpeggio made in code, or the page's MIDI devices.
+  const noteSources = useMemo(
+    () => ({
+      code: createCodeNotes(transport),
+      midi: createDeviceNotes(createMidiInput()),
+    }),
+    [transport]
+  );
+  const notesFrom = settings["notes.midi"]
+    ? noteSources.midi
+    : noteSources.code;
+  const notes = useRef(notesFrom);
+  notes.current = notesFrom;
+  // Takes of the input and the notes, into the armed tracks: each pass a step of the same history.
   const recording = useMemo(
     () =>
       createRecording({
         batch: history.batch,
         input: { start: () => input.current.start() },
+        notes: noteInputOf(() => notes.current),
         sequence,
         sources,
         takes,
@@ -1433,6 +1454,13 @@ export function ArrangementBench({
   useEffect(
     () => player?.setInstrument(keysInstrument),
     [player, keysInstrument]
+  );
+  // An armed MIDI track plays the notes coming in, recording or not.
+  useEffect(
+    () =>
+      player &&
+      bindMonitor({ monitor: player.monitor, source: notesFrom, tracks }),
+    [player, notesFrom, tracks]
   );
   const mountWeb = useCallback(
     async (into: Element) => {

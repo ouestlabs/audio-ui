@@ -120,7 +120,7 @@ export function noteBars(
 }
 
 /** Draws note bars on a 2D canvas in its text colour, a softer one quieter. */
-function drawNotes(canvas: HTMLCanvasElement, bars: readonly NoteBar[]) {
+export function drawNotes(canvas: HTMLCanvasElement, bars: readonly NoteBar[]) {
   const context = canvas.getContext("2d");
   if (!context) {
     return;
