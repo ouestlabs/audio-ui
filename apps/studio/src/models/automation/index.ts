@@ -116,6 +116,8 @@ export interface Automation {
   end: () => void;
   /** Takes the points out of the stretch selected on automation lanes, a point left at each edge with the line's value there. */
   erase: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Starts carrying the points with the clips that move, the `clips` given, and gives what stops it: a host calls it once mounted, so a model made and dropped carries nothing. */
+  follow: () => () => void;
   /** The value a lane plays by hand in place of its line, or `undefined`: its control moved, until `reenable`. */
   held: (lane: string) => number | undefined;
   /** Takes lanes out of their track's: their points stay, and play. The last one gone, the track shows none. */
@@ -231,7 +233,7 @@ const fold = (text: string) => text.trim().toLowerCase();
  * same, in bars and in each parameter's unit.
  */
 export function createAutomation(options: {
-  /** The clips: one moved takes its track's points over its length with it, to its parameter's lane on the track it went to, unless the points are locked. */
+  /** The clips: once `follow` is called, one moved takes its track's points over its length with it, to its parameter's lane on the track it went to, unless the points are locked. */
   clips?: Pick<Sequence, "subscribe">;
   confirm?: string;
   id?: string;
@@ -1448,7 +1450,6 @@ export function createAutomation(options: {
       );
     });
   };
-  options.clips?.subscribe(followClips);
 
   /** The lane the keys are on and their point: a view tells it, an agent reads it. */
   let editing: { lane: string; point?: string } | undefined;
@@ -1682,6 +1683,7 @@ export function createAutomation(options: {
       sequence.end();
     },
     erase,
+    follow: () => options.clips?.subscribe(followClips) ?? (() => undefined),
     hideLane,
     id: options.id ?? "automation",
     label: options.label ?? "Automation",

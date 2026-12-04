@@ -2937,6 +2937,63 @@ describe.each([
     expect(overridden()).toBe(false);
   });
 
+  it("moves a clip's points with it, one step of undo, unless the padlock beside the grid, Mod+Shift+L or the agent locks them", async () => {
+    await open();
+    const cutoff = () =>
+      (
+        entry("Automation") as unknown as {
+          tracks: {
+            automation?: { lane: string; points: { at: string }[] }[];
+          }[];
+        }
+      ).tracks
+        .flatMap((track) => track.automation ?? [])
+        .find((lane) => lane.lane === "Keys, Cutoff")
+        ?.points.map((point) => point.at);
+    const padlock = () =>
+      screen.getByRole("button", { name: "Lock automation" }) as HTMLElement;
+    const locked = () =>
+      (entry("Automation") as unknown as { locked: string }).locked;
+    expect(padlock().getAttribute("aria-pressed")).toBe("false");
+    expect(padlock().getAttribute("aria-keyshortcuts")).toContain("Shift+L");
+    // Its hint says what it does.
+    const hint = () =>
+      padlock().closest("ui-tooltip")?.querySelector("ui-tooltip-content")
+        ?.textContent;
+    expect(hint()).toContain("Lock automation: points stay as clips move");
+    await run([
+      { action: "move", args: ["chords", { at: "3.1" }], ref: "Arrangement" },
+    ]);
+    await act(() => wait(80));
+    expect(cutoff()?.[0]).toBe("3.1.1");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(80);
+    });
+    expect(cutoff()).toStrictEqual(["5.1.1", "8.1.1", "9.1.1"]);
+    // Locked from the padlock: the points stay.
+    await act(async () => {
+      fireEvent.click(padlock());
+      await wait(80);
+    });
+    expect(locked()).toBe("on");
+    expect(padlock().getAttribute("aria-pressed")).toBe("true");
+    expect(hint()).toContain("Unlock automation");
+    await run([
+      { action: "move", args: ["chords", { at: "3.1" }], ref: "Arrangement" },
+    ]);
+    await act(() => wait(80));
+    expect(cutoff()).toStrictEqual(["5.1.1", "8.1.1", "9.1.1"]);
+    // Mod+Shift+L opens it, and the agent shuts it.
+    label("Cutoff").focus();
+    await hit("L", { ctrlKey: true, shiftKey: true });
+    expect(locked()).toBe("off");
+    expect(padlock().getAttribute("aria-pressed")).toBe("false");
+    await run([{ action: "lock", args: [true], ref: "Automation" }]);
+    await act(() => wait(80));
+    expect(padlock().getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("moves every lane's points with the time, the line kept, in the clips' step", async () => {
     await open();
     const cutoff = () =>

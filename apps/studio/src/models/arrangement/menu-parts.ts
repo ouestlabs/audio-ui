@@ -9,6 +9,12 @@ export const CHECK_GLYPH = "M5 12l5 5L19 7";
 
 export const POPUP_CLASS =
   "origin-(--transform-origin) dark isolate rounded-lg border-0 bg-popover/70 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none backdrop-blur-2xl backdrop-saturate-150 max-h-(--available-height) min-w-44 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
+
+/** A hint's classes, as the transport's and the React `TooltipContent` and `TooltipShortcut`. */
+export const HINT_CLASS =
+  "inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md border-0 bg-foreground px-3 py-1.5 inset-ring-0 text-background text-xs";
+export const HINT_SHORTCUT_CLASS =
+  "-my-0.5 ms-0.5 -me-2 inline-flex h-5 rounded-sm min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden";
 export const ITEM_CLASS =
   "relative flex! w-full cursor-default select-none items-center gap-2 rounded-md px-1.5 py-1 outline-none data-highlighted:bg-foreground/10 data-open:bg-foreground/10 data-disabled:opacity-50";
 

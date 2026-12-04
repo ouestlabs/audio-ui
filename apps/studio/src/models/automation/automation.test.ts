@@ -135,6 +135,7 @@ function song(
     ...(follows ? { clips: sequence, join: history.join } : {}),
     ...rest,
   });
+  const stopFollowing = follows ? automation.follow() : undefined;
   return {
     automation,
     clipboard,
@@ -142,6 +143,7 @@ function song(
     points,
     selection,
     sequence,
+    stopFollowing,
     tracks,
   };
 }
@@ -834,6 +836,22 @@ describe("the points following the clips", () => {
     ).toBe(16);
     history.redo();
     expect(placesOf(automation)[1]).toEqual([8, 20_000]);
+  });
+
+  it("carries nothing before `follow`, nor once what it gave stops it", () => {
+    const unheard = song();
+    moveClip(unheard, { start: 0 });
+    expect(placesOf(unheard.automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    const made = song({ follows: true });
+    made.stopFollowing?.();
+    moveClip(made, { start: 0 });
+    expect(placesOf(made.automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
   });
 
   it("goes to the same parameter's lane on another track, shown, and leaves those it has not", () => {

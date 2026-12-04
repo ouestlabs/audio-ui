@@ -1413,8 +1413,11 @@ export function ArrangementBench({
   const automation = useMemo(
     () =>
       createAutomation({
+        // A clip moved takes its points, one step of the history with the move: the history hears the clips first.
+        clips: sequence,
         clipboard,
         confirm,
+        join: history.join,
         places: meter,
         position: transport.beat,
         selection: selected,
@@ -1429,8 +1432,20 @@ export function ArrangementBench({
           );
         },
       }),
-    [clipboard, confirm, meter, points, selected, tracks, transport]
+    [
+      clipboard,
+      confirm,
+      history,
+      meter,
+      points,
+      selected,
+      sequence,
+      tracks,
+      transport,
+    ]
   );
+  // Its points follow the clips once mounted: a memo made twice in development leaves one following.
+  useEffect(() => automation.follow(), [automation]);
   // Each a step of the history: several models' commits are one.
   const time = useMemo(
     () =>

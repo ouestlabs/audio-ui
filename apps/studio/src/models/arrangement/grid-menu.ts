@@ -1,8 +1,15 @@
-import { formatShortcut, matchesShortcut } from "@ui-sdk/core";
+import {
+  ariaKeyshortcuts,
+  formatShortcut,
+  matchesShortcut,
+} from "@ui-sdk/core";
+import "@ui-sdk/web/tooltip";
 import { sayKeys } from "@/models/arrangement/gestures";
 import {
   CHECK_GLYPH,
   glyphOf,
+  HINT_CLASS,
+  HINT_SHORTCUT_CLASS,
   ITEM_CLASS,
   make,
   POPUP_CLASS,
@@ -31,6 +38,12 @@ export const drawShortcuts = { draw: "B" } as const;
 /** A pencil, one stroke. */
 const DRAW_GLYPH = "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
 
+/** The key of the lock that keeps the automation's points where they are as clips move. */
+export const lockShortcuts = { lock: "Mod+Shift+L" } as const;
+/** A padlock, shut while the points are locked, open while they follow the clips. */
+const LOCKED_GLYPH = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3";
+const UNLOCKED_GLYPH = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2";
+
 const GLYPHS: Record<Command, string> = {
   narrower: "M4 4v16M8 4v16M12 4v16M16 4v16M20 4v16",
   snap: "M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v8a2 2 0 0 0 4 0V4M6 4h4M14 4h4",
@@ -56,13 +69,17 @@ const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
  * of it, put in the element of `root` with `data-grid-menu`, which it fills.
  * Given the automation, the menu turns the draw mode on and off too, as `B`
  * does: a drag on an automation lane draws steps as wide as the grid, one on
- * a take lane comps it. Returns how to stop.
+ * a take lane comps it; and a padlock beside the button locks its points
+ * where they are as clips move, as Mod+Shift+L does. Returns how to stop.
  */
 export function bindGrid(
   root: HTMLElement,
   grid: GridModel,
   axis: TimeAxis,
-  automation?: Pick<Automation, "draw" | "drawing" | "subscribe">
+  automation?: Pick<
+    Automation,
+    "draw" | "drawing" | "lock" | "locked" | "subscribe"
+  >
 ) {
   const pick = { source: "mouse" as const };
   // The whole corner over the headers is the button.
@@ -142,7 +159,37 @@ export function bindGrid(
   content.setAttribute("aria-label", "Grid");
   const menu = make("ui-menu", "flex grow", [trigger, content]);
   menu.setAttribute("data-agent-hidden", "");
-  root.querySelector(`[${GRID_HOST}]`)?.replaceChildren(menu);
+  // The padlock, the corner's height, after the grid's button.
+  const padlock = make(
+    "button",
+    "flex w-8 shrink-0 items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:text-foreground"
+  );
+  padlock.setAttribute("type", "button");
+  padlock.setAttribute("aria-label", "Lock automation");
+  padlock.setAttribute(
+    "aria-keyshortcuts",
+    ariaKeyshortcuts(lockShortcuts.lock)
+  );
+  padlock.setAttribute("data-automation-lock", "");
+  padlock.setAttribute("data-agent-hidden", "");
+  padlock.addEventListener("click", (event) =>
+    automation?.lock(undefined, {
+      source: event.detail === 0 ? "keyboard" : "mouse",
+    })
+  );
+  // Its hint says what it does, and its key.
+  const lockHint = make("span", "");
+  const hinted = make("ui-tooltip", "contents", [
+    make("ui-tooltip-trigger", "contents", [padlock]),
+    make("ui-tooltip-content", HINT_CLASS, [
+      lockHint,
+      make("ui-tooltip-shortcut", HINT_SHORTCUT_CLASS),
+    ]),
+  ]);
+  hinted.setAttribute("shortcut", lockShortcuts.lock);
+  root
+    .querySelector(`[${GRID_HOST}]`)
+    ?.replaceChildren(menu, ...(automation ? [hinted] : []));
 
   const show = () => {
     const now = grid.get();
@@ -157,6 +204,14 @@ export function bindGrid(
     Object.assign(triplets, { checked: now.triplet });
     Object.assign(snap, { checked: now.snap });
     Object.assign(draw, { checked: automation?.drawing() ?? false });
+    const locked = automation?.locked() ?? false;
+    if (padlock.getAttribute("aria-pressed") !== String(locked)) {
+      padlock.setAttribute("aria-pressed", String(locked));
+      padlock.replaceChildren(glyphOf(locked ? LOCKED_GLYPH : UNLOCKED_GLYPH));
+      lockHint.textContent = locked
+        ? "Unlock automation: points move with their clips"
+        : "Lock automation: points stay as clips move";
+    }
   };
   show();
 
@@ -168,6 +223,12 @@ export function bindGrid(
       event.preventDefault();
       event.stopPropagation();
       automation.draw(undefined, { source: "keyboard" });
+      return;
+    }
+    if (automation && matchesShortcut(event, lockShortcuts.lock)) {
+      event.preventDefault();
+      event.stopPropagation();
+      automation.lock(undefined, { source: "keyboard" });
       return;
     }
     const command = (Object.keys(gridShortcuts) as Command[]).find((each) =>
@@ -188,6 +249,7 @@ export function bindGrid(
   sayKeys(root, gridShortcuts);
   if (automation) {
     sayKeys(root, drawShortcuts);
+    sayKeys(root, lockShortcuts);
   }
   root.addEventListener("keydown", key, true);
   // The axis says the step too: a zoom changes it; the automation, the draw mode.
