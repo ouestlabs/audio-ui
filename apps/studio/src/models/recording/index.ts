@@ -13,6 +13,8 @@ import type { Transport, TransportState } from "@/models/transport";
 
 /** Samples coming in, a channel each: what an input gives as it records. */
 export interface RecordStream {
+  /** How late its samples come after the sound reached it, in seconds: what the input knows of itself, a microphone's latency. A take is placed that much earlier. */
+  latency?: number;
   /** Hears each block of samples as it comes, a channel each. */
   listen: (block: (channels: readonly Float32Array[]) => void) => void;
   /** Samples a second. */
@@ -76,6 +78,10 @@ export interface LiveTake {
 export interface RecordingState {
   /** Why the last recording could not start: the input refused. */
   error?: string;
+  /** The latency of the last input started, in seconds, as it told it. */
+  inputLatency?: number;
+  /** Milliseconds a take of sound is placed earlier than its input's latency says, for what the input does not tell; later when below 0. */
+  offset: number;
   /** The takes written by the recording going on, or the last one. */
   passes: number;
   recording: boolean;
@@ -99,6 +105,8 @@ export interface Recording {
    * of each track, one step. While recording, it stops.
    */
   record: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Places the takes of sound `ms` milliseconds earlier than their input's latency says, later below 0: from the next recording on. */
+  setOffset: (ms: number, origin?: ChangeOrigin) => ModelCallResult;
   /** Stops recording, the transport playing on: the take so far is written. */
   stop: (origin?: ChangeOrigin) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
@@ -106,6 +114,8 @@ export interface Recording {
   take: () => LiveTake | null;
 }
 
+/** How far a take's offset goes either way, in milliseconds. */
+export const MAX_OFFSET = 500;
 /** A pass shorter than this, in beats, is no take, and a note shorter is no note. */
 const LEAST = 1e-3;
 /** How often, in milliseconds, a recording of notes looks where the transport is: for a turn of the loop or the punch out with no note played. */
@@ -127,6 +137,9 @@ interface NotePass {
   origin: ChangeOrigin;
   tracks: readonly Track[];
 }
+
+/** Milliseconds as an agent reads them, to the tenth: `12.5 ms`. */
+const millis = (ms: number) => `${Math.round(ms * 10) / 10} ms`;
 
 /** A buffer holding `length` samples and room for `more`, grown by doubling. */
 function grown(buffer: Float32Array, length: number, more: number) {
@@ -174,8 +187,11 @@ export function placeOf(
  * Recording into an arrangement's tracks, with no framework and no DOM: an
  * input's sound and the notes played written as takes. A take of sound is
  * placed by its samples, not by the clock: its start is where the recording
- * was asked, the moment the input took to start silent, and a turn of the
- * loop comes when as many samples came as the loop lasts. Notes are placed
+ * was asked, the moment the input took to start silent, its samples placed
+ * as early as the input's latency and the offset say (the transport's
+ * position is what is heard: an engine plays ahead of it by its output's
+ * latency), and a turn of the loop comes when as many samples came as the
+ * loop lasts. Notes are placed
  * by the transport's clock, as played, and their turn of the loop is the
  * clock going back. Each take is a source of its own (audio at the
  * transport's tempo, or MIDI), a take lane of each track armed holding a
@@ -201,7 +217,7 @@ export function createRecording(options: {
   const { input, sequence, sources, takes, tracks, transport } = options;
   const batch = options.batch ?? (<T>(run: () => T) => run());
   const listeners = new Set<(change: ModelChange) => void>();
-  let state: RecordingState = { passes: 0, recording: false };
+  let state: RecordingState = { offset: 0, passes: 0, recording: false };
   let live: LiveTake | null = null;
   /** The recording going on: what it records into and where it is. */
   let going:
@@ -661,6 +677,7 @@ export function createRecording(options: {
       stream.stop();
       return;
     }
+    state = { ...state, inputLatency: stream.latency ?? 0 };
     whenPlaying(
       which,
       () => place(stream, recorded, origin, from),
@@ -680,16 +697,22 @@ export function createRecording(options: {
     const { end, loops, passAt, skip } = placeOf(now, transport.state(), beat);
     const late = now - from;
     const held = passAt === now && late > 0;
+    // The first sample came this many samples after the sound reached the input: the input's latency and the offset.
+    const behind = Math.round(
+      ((stream.latency ?? 0) + state.offset / 1000) * stream.rate
+    );
+    // Where the first sample goes from the pass's start, in samples: before it, those are passed over.
+    const first = (held ? Math.round(late / beat) : -skip) - behind;
     going = {
       beat,
       buffers: [],
       end,
-      length: held ? Math.round(late / beat) : 0,
+      length: Math.max(0, first),
       loops,
       origin,
       passAt: held ? from : passAt,
       rate: stream.rate,
-      skip,
+      skip: Math.max(0, -first),
       stream,
       tracks: recorded,
     };
@@ -785,6 +808,20 @@ export function createRecording(options: {
     return { ok: true, passes: state.passes };
   };
 
+  const setOffset: Recording["setOffset"] = (ms, origin = {}) => {
+    if (!(typeof ms === "number" && Math.abs(ms) <= MAX_OFFSET)) {
+      return {
+        error: `The offset is a number of milliseconds from -${MAX_OFFSET} to ${MAX_OFFSET}: earlier above 0, later below. ${String(ms)} is not.`,
+        ok: false,
+      };
+    }
+    if (ms !== state.offset) {
+      state = { ...state, offset: ms };
+      emit(origin, "offset");
+    }
+    return { offset: millis(ms), ok: true };
+  };
+
   const record: Recording["record"] = (origin = {}) => {
     if (state.recording) {
       return stop(origin);
@@ -800,7 +837,7 @@ export function createRecording(options: {
       };
     }
     asked += 1;
-    state = { passes: 0, recording: true };
+    state = { offset: state.offset, passes: 0, recording: true };
     emit(origin, "record");
     // Where it was asked: what hears the transport play may take a while.
     const from = transport.beat();
@@ -834,10 +871,13 @@ export function createRecording(options: {
 
   return {
     agent: {
-      actions: ["record", "stop"],
-      call: (action, _args, origin) => {
+      actions: ["record", "stop", "offset"],
+      call: (action, args, origin) => {
         if (action === "record") {
           return record(origin);
+        }
+        if (action === "offset") {
+          return setOffset(args[0] as number, origin);
         }
         return action === "stop"
           ? stop(origin)
@@ -851,6 +891,10 @@ export function createRecording(options: {
             (track) => armed().includes(track) || armedMidi().includes(track)
           )
           .map((track) => track.name),
+        ...(state.inputLatency === undefined
+          ? {}
+          : { inputLatency: millis(state.inputLatency * 1000) }),
+        offset: millis(state.offset),
         passes: state.passes,
         recording: state.recording,
         ...(live
@@ -887,6 +931,7 @@ export function createRecording(options: {
     label: options.label ?? "Recording",
     notes: () => liveNotes,
     record,
+    setOffset,
     stop,
     subscribe: (listener) => {
       listeners.add(listener);

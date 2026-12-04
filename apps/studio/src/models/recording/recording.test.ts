@@ -25,8 +25,8 @@ const AGENT = { reason: "agent", source: "agent" };
 const RATE = 1000;
 const BEAT = RATE / 2;
 
-/** An input the test feeds: `push` sends so many samples, each its index. */
-function fakeInput(refuse?: string) {
+/** An input the test feeds: `push` sends so many samples, each its index; it tells its `latency`, in seconds, when given. */
+function fakeInput(refuse?: string, latency?: number) {
   let heard: ((channels: readonly Float32Array[]) => void) | undefined;
   let sent = 0;
   let stopped = 0;
@@ -35,6 +35,7 @@ function fakeInput(refuse?: string) {
       refuse
         ? Promise.reject(new Error(refuse))
         : Promise.resolve<RecordStream>({
+            latency,
             listen: (block) => {
               heard = block;
             },
@@ -81,6 +82,8 @@ function song(
   options: {
     armed?: string[];
     items?: Item[];
+    /** The input's latency, in seconds. */
+    latency?: number;
     notes?: boolean;
     refuse?: string;
   } = {}
@@ -119,7 +122,7 @@ function song(
   const takes = createTakes({ places: meter, selection, sequence, tracks });
   let now = 0;
   const transport = createTransport({ clock: () => now, meter });
-  const fed = fakeInput(options.refuse);
+  const fed = fakeInput(options.refuse, options.latency);
   const played = fakeNotes();
   const recording = createRecording({
     batch: history.batch,
@@ -352,6 +355,77 @@ describe("recording", () => {
     ]);
   });
 
+  it("places a take as early as its input's latency says, its start where it was asked", async () => {
+    // 50 ms: fifty samples, a tenth of a beat.
+    const { fed, lane, recording, sources, transport } = song({
+      latency: 0.05,
+    });
+    transport.seek(4);
+    recording.record();
+    await started();
+    fed.push(2 * BEAT);
+    recording.stop();
+    const take = sources.get()[0] as AudioSource;
+    // The first fifty came before the take: the sound of beat 4 is the fiftieth.
+    expect(take.channels[0]?.slice(0, 2)).toEqual(Float32Array.from([50, 51]));
+    const [start, length, source] = lane("drums")[0] ?? [];
+    expect([start, source]).toEqual([4, take.id]);
+    expect(length).toBeCloseTo(1.9);
+    expect(recording.get().inputLatency).toBe(0.05);
+  });
+
+  it("moves its takes by the offset, earlier above 0 and later below, from the next recording on", async () => {
+    const { fed, lane, recording, sources, transport } = song({
+      latency: 0.05,
+    });
+    expect(recording.setOffset(20, AGENT)).toEqual({
+      offset: "20 ms",
+      ok: true,
+    });
+    transport.seek(4);
+    recording.record();
+    await started();
+    fed.push(2 * BEAT);
+    recording.stop();
+    const earlier = sources.get()[0] as AudioSource;
+    expect(earlier.channels[0]?.[0]).toBe(70);
+    // Later than the input says: the take starts silent where it was asked.
+    recording.setOffset(-100);
+    transport.stop();
+    transport.seek(8);
+    recording.record();
+    await started();
+    fed.push(BEAT);
+    recording.stop();
+    const later = sources.get()[1] as AudioSource;
+    expect(later.channels[0]?.slice(49, 51)).toEqual(
+      Float32Array.from([0, 1000])
+    );
+    expect(lane("drums").at(-1)?.[0]).toBe(8);
+    expect(lane("drums").at(-1)?.[1]).toBeCloseTo(1.1);
+    expect(recording.setOffset(600)).toMatchObject({ ok: false });
+    expect(recording.get().offset).toBe(-100);
+  });
+
+  it("with punch in and the input's latency, the take still starts at the loop's start", async () => {
+    const { fed, lane, recording, sources, transport } = song({
+      latency: 0.05,
+    });
+    transport.loop(4, 8);
+    transport.loop(false);
+    transport.punch("in", true);
+    transport.seek(2);
+    recording.record();
+    await started();
+    fed.push(3 * BEAT);
+    recording.stop();
+    const take = sources.get()[0] as AudioSource;
+    // Two beats to the loop's start and fifty samples of latency passed over.
+    expect(take.channels[0]?.[0]).toBe(2 * BEAT + 50);
+    expect(lane("drums")[0]?.[0]).toBe(4);
+    expect(lane("drums")[0]?.[1]).toBeCloseTo(0.9);
+  });
+
   it("makes a take of each turn of the loop, the track's lane playing the last, a step each", async () => {
     const { fed, history, lane, recording, takeLanes, transport } = song();
     transport.loop(0, 4);
@@ -429,15 +503,23 @@ describe("recording", () => {
     transport.seek(4);
     expect(recording.agent.read()).toEqual({
       armed: ["Drums"],
+      offset: "0 ms",
       passes: 0,
       recording: false,
+    });
+    expect(recording.agent.call("offset", [12.5], AGENT)).toEqual({
+      offset: "12.5 ms",
+      ok: true,
     });
     expect(recording.agent.call("record", [], AGENT).ok).toBe(true);
     await started();
     fed.push(BEAT);
     expect(recording.agent.read()).toMatchObject({
+      inputLatency: "0 ms",
+      offset: "12.5 ms",
       recording: true,
-      take: { at: "2.1.1", beats: 1 },
+      // Thirteen samples of a beat's five hundred came before it.
+      take: { at: "2.1.1", beats: 0.974 },
     });
     expect(recording.agent.call("stop", [], AGENT)).toMatchObject({
       ok: true,
