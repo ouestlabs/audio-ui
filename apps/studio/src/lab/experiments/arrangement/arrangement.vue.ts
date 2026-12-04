@@ -40,7 +40,6 @@ import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import {
   bindRecordingTake,
-  bindRecordKey,
   whenRecordingChanges,
 } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
@@ -67,6 +66,10 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
@@ -305,7 +308,7 @@ export function mountArrangementVue(
               view,
             }),
             bindRecordingTake(next, recording),
-            bindRecordKey(next, recording),
+            bindTransportKeys(next, { meter, recording, transport }),
             // Over the arrangement and the clip view beside it.
             bindClipView(next.parentElement ?? next, clipView),
             bindAutomation(
@@ -808,6 +811,7 @@ export function mountArrangementVue(
               metronomable: true,
               punchable: true,
               recordable: true,
+              shortcuts: transportSwitchKeys,
             },
             {
               default: () =>

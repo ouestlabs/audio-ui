@@ -23,7 +23,7 @@ import {
 } from "vue";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { transport } from "../core";
+import { type TransportShortcuts, transport } from "../core";
 import { foldExtra, isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
@@ -251,7 +251,7 @@ const more = (
     }
   );
 
-/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button, `metronomable` the metronome switch. */
+/** A transport bar over a player, as the React one is: play, a loop, the position, the time and a seek; `punchable` adds the punch buttons, `recordable` the record button, `metronomable` the metronome switch, `shortcuts` the keys the app answers for them, said in their hints. */
 export const Transport = defineComponent(
   (_props, { attrs, slots }) => {
     let root: HTMLElement | null = null;
@@ -281,8 +281,10 @@ export const Transport = defineComponent(
         metronomable,
         punchable,
         recordable,
+        shortcuts,
         ...rest
       } = attrs;
+      const keys = (shortcuts ?? {}) as TransportShortcuts;
       const punch = punchable !== undefined && punchable !== false;
       const metronome = metronomable !== undefined && metronomable !== false;
       const record = recordable !== undefined && recordable !== false;
@@ -338,7 +340,8 @@ export const Transport = defineComponent(
                   "data-slot": "transport-record",
                 },
                 "record",
-                "Record"
+                "Record",
+                keys.record
               ),
             hinted(
               parts.Loop,
@@ -348,7 +351,8 @@ export const Transport = defineComponent(
                 "data-slot": "transport-loop",
               },
               "loop",
-              "Loop"
+              "Loop",
+              keys.loop
             ),
             ...(punch
               ? (["punch-in", "punch-out"] as const).map((edge) =>
@@ -359,7 +363,8 @@ export const Transport = defineComponent(
                       "data-slot": `transport-${edge}`,
                     },
                     edge,
-                    edge === "punch-in" ? "Punch in" : "Punch out"
+                    edge === "punch-in" ? "Punch in" : "Punch out",
+                    keys[edge]
                   )
                 )
               : []),
@@ -371,7 +376,8 @@ export const Transport = defineComponent(
                   "data-slot": "transport-metronome",
                 },
                 "metronome",
-                "Metronome"
+                "Metronome",
+                keys.metronome
               ),
             h(parts.Position, {
               class: transportParts["transport-position"],

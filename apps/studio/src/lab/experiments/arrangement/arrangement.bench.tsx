@@ -140,10 +140,7 @@ import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { arrangementPictureOf } from "@/models/arrangement/picture";
 import { timeMapOf } from "@/models/arrangement/playback";
-import {
-  bindRecordingTake,
-  bindRecordKey,
-} from "@/models/arrangement/recording-take";
+import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
   bindTakes,
@@ -168,6 +165,10 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import {
   type Automation,
@@ -943,7 +944,7 @@ function Views({
       bindTakes(root, { selection: selected, sequence, takes, tracks: own }),
       bindClipContent(root, { sequence, sources, tracks: own, view }),
       bindRecordingTake(root, recording),
-      bindRecordKey(root, recording),
+      bindTransportKeys(root, { meter, recording, transport }),
       // Over the arrangement and the clip view beside it.
       bindClipView(root.parentElement ?? root, clipView),
       bindAutomation(
@@ -1618,6 +1619,7 @@ export function ArrangementBench({
                     meter={meter}
                     metronomable
                     recording={recording}
+                    shortcuts={transportSwitchKeys}
                     transport={transport}
                     volume={volume}
                   />

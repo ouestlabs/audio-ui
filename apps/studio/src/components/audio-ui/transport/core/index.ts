@@ -26,6 +26,11 @@ export interface TransportPunch {
   out: boolean;
 }
 
+/** The keys an app answers for the bar's switches, said in their hints as Play says Space: `{ record: "F9" }`. */
+export type TransportShortcuts = Partial<
+  Record<"loop" | "metronome" | "punch-in" | "punch-out" | "record", string>
+>;
+
 export interface TransportPrimitiveOptions {
   /** The beats `seconds` reach, through an app's own tempo changes. Defaults to `tempo`. */
   beatsAt?: (seconds: number) => number;

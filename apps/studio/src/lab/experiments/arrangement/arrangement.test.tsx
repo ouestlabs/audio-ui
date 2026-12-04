@@ -851,6 +851,83 @@ describe.each([
   ["React", {}],
   ["Vue", { vue: true }],
   ["web", { web: true }],
+] as const)("Arrangement in %s, the transport's keys", (_, settings) => {
+  const press = async (key: string, on: EventTarget = document.body) => {
+    await act(async () => {
+      on.dispatchEvent(trusted(key, { cancelable: true }));
+      await wait(60);
+    });
+  };
+  const read = () =>
+    entry("Transport") as unknown as {
+      loop: string;
+      metronome: string;
+      playing: boolean;
+      position: string;
+    };
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLElement;
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(500));
+  };
+
+  it("plays and pauses with Space anywhere but in a field, goes to the start with Home and the end with End, switches the loop with L and the metronome with N", async () => {
+    await open();
+    await press(" ");
+    expect(read().playing).toBe(true);
+    await press(" ");
+    expect(read().playing).toBe(false);
+    await press(" ", screen.getByRole("textbox", { name: "Tempo" }));
+    expect(read().playing).toBe(false);
+    await press("End");
+    expect(read().position).toBe("9.1.1");
+    await press("Home");
+    expect(read().position).toBe("1.1.1");
+    await press("l");
+    expect(read().loop).not.toBe("off");
+    await press("l");
+    expect(read().loop).toBe("off");
+    await press("n");
+    expect(read().metronome).toBe("on");
+    expect(button("Metronome").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("leaves Space to a button the keys brought the focus to, and takes it on one a pointer pressed", async () => {
+    await open();
+    const loop = button("Loop");
+    act(() => {
+      loop.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      loop.focus();
+    });
+    await press(" ", loop);
+    expect(read().playing).toBe(true);
+    await press(" ", loop);
+    expect(read().playing).toBe(false);
+    await press("Tab", loop);
+    act(() => {
+      loop.blur();
+      loop.focus();
+    });
+    await press(" ", loop);
+    expect(read().playing).toBe(false);
+  });
+
+  it("says the keys of the record button, the loop and the metronome in their hints", async () => {
+    await open();
+    const said = (name: string) =>
+      button(name).getAttribute("aria-keyshortcuts");
+    expect(said("Play")).toBe("Space");
+    expect(said("Record")).toBe("F9");
+    expect(said("Loop")).toBe("L");
+    expect(said("Metronome")).toBe("N");
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
 ] as const)("Arrangement in %s, going to its markers", (_, settings) => {
   const on = (name: string) =>
     [...document.querySelectorAll<HTMLElement>("[data-marker]")].find(

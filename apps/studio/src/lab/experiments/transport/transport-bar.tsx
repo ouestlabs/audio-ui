@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
+import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
 import { Transport as TransportView } from "@/components/audio-ui/transport/react";
 import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
@@ -27,12 +28,15 @@ export function TransportBar({
   meter,
   metronomable = false,
   recording,
+  shortcuts,
   transport,
   volume,
 }: {
   meter: Meter;
   metronomable?: boolean;
   recording?: Recording;
+  /** The keys the app answers for the switches, said in their hints. */
+  shortcuts?: TransportShortcuts;
   transport: Transport;
   /** The main volume: a field beside the tempo. */
   volume?: Parameter;
@@ -58,6 +62,7 @@ export function TransportBar({
       punchable
       recordable={recording !== undefined}
       recording={records.recording}
+      shortcuts={shortcuts}
     >
       <div className="flex items-center gap-3 @max-sm/transport:flex-col">
         <Field parameter={transport.tempo} />

@@ -41,7 +41,6 @@ import { glyphOf } from "@/models/arrangement/menu-parts";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import {
   bindRecordingTake,
-  bindRecordKey,
   whenRecordingChanges,
 } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
@@ -68,6 +67,10 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
@@ -536,6 +539,9 @@ export function mountArrangementElements(
     metronomable: "",
     punchable: "",
     recordable: "",
+    shortcuts: Object.entries(transportSwitchKeys)
+      .map(([slot, key]) => `${slot}: ${key}`)
+      .join("; "),
   }) as HTMLElement & Record<string, unknown>;
   const {
     onLoopChange,
@@ -1001,7 +1007,7 @@ export function mountArrangementElements(
     bindTakes(frame, { selection: selected, sequence, takes, tracks: own }),
     bindClipContent(frame, { sequence, sources, tracks: own, view }),
     bindRecordingTake(frame, recording),
-    bindRecordKey(frame, recording),
+    bindTransportKeys(frame, { meter, recording, transport }),
     // Whether it records, not each block of the take: that is drawn by its binding.
     whenRecordingChanges(recording, () =>
       Object.assign(transportBar, bar.held())

@@ -1,15 +1,10 @@
-import { matchesShortcut } from "@ui-sdk/core";
 import { UNIT_PROPERTY } from "@/components/audio-ui/timeline/core/layout";
 import { attachTake } from "@/components/audio-ui/waveform/core/paint-take";
-import { sayKeys } from "@/models/arrangement/gestures";
 import type { Recording } from "@/models/recording";
 
 /** The take being recorded over a lane, in the recording colour, over what it records over. */
 export const RECORDING_TAKE_CLASS =
   "pointer-events-none absolute inset-y-0 z-10 bg-destructive/15 text-destructive";
-
-/** F9 starts and stops recording, wherever the keys are in the arrangement. */
-export const recordingShortcuts = { record: "F9" } as const;
 
 /** What a take is drawn with over one lane. */
 interface Drawn {
@@ -108,40 +103,6 @@ export function bindRecordingTake(
       drop(track);
     }
   };
-}
-
-/** Whether a key is for a field, which keeps its own keys. */
-const inField = (target: EventTarget | null) =>
-  target instanceof HTMLInputElement
-    ? !["checkbox", "radio", "range", "button"].includes(target.type)
-    : target instanceof HTMLTextAreaElement ||
-      target instanceof HTMLSelectElement ||
-      (target instanceof HTMLElement && target.isContentEditable);
-
-/**
- * F9 starts and stops recording anywhere in the page `root` is in, a field
- * typed in keeping it, as the record button does; `root` says the key.
- * Returns how to stop.
- */
-export function bindRecordKey(
-  root: HTMLElement,
-  recording: Pick<Recording, "record">
-) {
-  sayKeys(root, recordingShortcuts);
-  const page = root.ownerDocument;
-  const down = (event: KeyboardEvent) => {
-    if (
-      event.defaultPrevented ||
-      inField(event.target) ||
-      !matchesShortcut(event, recordingShortcuts.record)
-    ) {
-      return;
-    }
-    event.preventDefault();
-    recording.record({ reason: "keyboard", source: "keyboard" });
-  };
-  page.addEventListener("keydown", down);
-  return () => page.removeEventListener("keydown", down);
 }
 
 /** Calls `then` when the recording starts, stops or writes a take: not for each block of the take, which `bindRecordingTake` draws. Returns how to stop. */

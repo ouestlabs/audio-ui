@@ -24,7 +24,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { transport } from "../core";
+import { type TransportShortcuts, transport } from "../core";
 import { foldExtra, isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
@@ -263,6 +263,8 @@ export type TransportProps = Omit<
   punchable?: boolean;
   /** Shows the record button, after play: `recording` and `onRecordingChange` hold what it shows. */
   recordable?: boolean;
+  /** The keys the app answers for the switches, said in their hints. */
+  shortcuts?: TransportShortcuts;
 };
 
 /**
@@ -278,6 +280,7 @@ export function Transport({
   metronomable = false,
   punchable = false,
   recordable = false,
+  shortcuts,
   ...props
 }: TransportProps) {
   return (
@@ -305,7 +308,7 @@ export function Transport({
             </parts.Play>
           </Hint>
           {recordable ? (
-            <Hint label="Record">
+            <Hint label="Record" shortcut={shortcuts?.record}>
               <parts.Record
                 className={transportParts["transport-record"]}
                 data-slot="transport-record"
@@ -314,7 +317,7 @@ export function Transport({
               </parts.Record>
             </Hint>
           ) : null}
-          <Hint label="Loop">
+          <Hint label="Loop" shortcut={shortcuts?.loop}>
             <parts.Loop
               aria-label="Loop"
               className={transportParts["transport-loop"]}
@@ -325,7 +328,7 @@ export function Transport({
           </Hint>
           {punchable ? (
             <>
-              <Hint label="Punch in">
+              <Hint label="Punch in" shortcut={shortcuts?.["punch-in"]}>
                 <parts.PunchIn
                   className={transportParts["transport-punch-in"]}
                   data-slot="transport-punch-in"
@@ -333,7 +336,7 @@ export function Transport({
                   <Glyph name="punch-in" />
                 </parts.PunchIn>
               </Hint>
-              <Hint label="Punch out">
+              <Hint label="Punch out" shortcut={shortcuts?.["punch-out"]}>
                 <parts.PunchOut
                   className={transportParts["transport-punch-out"]}
                   data-slot="transport-punch-out"
@@ -344,7 +347,7 @@ export function Transport({
             </>
           ) : null}
           {metronomable ? (
-            <Hint label="Metronome">
+            <Hint label="Metronome" shortcut={shortcuts?.metronome}>
               <parts.Metronome
                 className={transportParts["transport-metronome"]}
                 data-slot="transport-metronome"

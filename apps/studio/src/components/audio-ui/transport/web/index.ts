@@ -3,7 +3,7 @@ import "@ui-sdk/web/menu";
 import "@ui-sdk/web/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { transport } from "../core";
+import { type TransportShortcuts, transport } from "../core";
 import { foldExtra, isExtraFolded, openExtra } from "../core/extra";
 import { transportIcons } from "../core/icons";
 
@@ -220,7 +220,16 @@ function more(el: HTMLElement, extra: string | null) {
   return menu;
 }
 
-/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the metronome switch with `metronomable`, the position, a seek and the time. */
+/** The keys the app answers for the switches, as the bar's `shortcuts` attribute says them: `record: F9; loop: L`. */
+const shortcutsOf = (el: HTMLElement): TransportShortcuts =>
+  Object.fromEntries(
+    (el.getAttribute("shortcuts") ?? "")
+      .split(";")
+      .map((pair) => pair.split(":").map((part) => part.trim()))
+      .filter(([slot, key]) => slot && key)
+  );
+
+/** The bar's parts, for a transport written with none: back, play, the record button with `recordable`, loop, the punch buttons with `punchable`, the metronome switch with `metronomable`, the position, a seek and the time; `shortcuts` says the keys the app answers for the switches in their hints. */
 function compose(el: HTMLElement) {
   el.setAttribute(
     "class",
@@ -230,6 +239,7 @@ function compose(el: HTMLElement) {
     return;
   }
   const extra = el.getAttribute("extra");
+  const keys = shortcutsOf(el);
   if (extra) {
     const panel = document.createElement("div");
     panel.setAttribute("class", transportParts["transport-extra"]);
@@ -268,13 +278,15 @@ function compose(el: HTMLElement) {
       ? [
           hinted(
             button("audio-ui-transport-record", "transport-record", "record"),
-            "Record"
+            "Record",
+            keys.record
           ),
         ]
       : []),
     hinted(
       button("audio-ui-transport-loop", "transport-loop", "loop", "Loop"),
-      "Loop"
+      "Loop",
+      keys.loop
     ),
     ...(el.hasAttribute("punchable")
       ? [
@@ -284,7 +296,8 @@ function compose(el: HTMLElement) {
               "transport-punch-in",
               "punch-in"
             ),
-            "Punch in"
+            "Punch in",
+            keys["punch-in"]
           ),
           hinted(
             button(
@@ -292,7 +305,8 @@ function compose(el: HTMLElement) {
               "transport-punch-out",
               "punch-out"
             ),
-            "Punch out"
+            "Punch out",
+            keys["punch-out"]
           ),
         ]
       : []),
@@ -304,7 +318,8 @@ function compose(el: HTMLElement) {
               "transport-metronome",
               "metronome"
             ),
-            "Metronome"
+            "Metronome",
+            keys.metronome
           ),
         ]
       : []),
