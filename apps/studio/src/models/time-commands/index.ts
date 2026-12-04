@@ -1,3 +1,11 @@
+import type { ParameterDescriptor } from "@/lib/engine/device";
+import {
+  closedLine,
+  copiedLines,
+  lineEdits,
+  openedLine,
+  pastedLine,
+} from "@/models/automation/shift";
 import type { Clipboard, Copied } from "@/models/clipboard";
 import { tracksFor } from "@/models/clipboard";
 import type { Markers } from "@/models/markers";
@@ -92,6 +100,12 @@ interface Reshaped {
   meter: MeterValue;
   /** The markers a copy brings, at their places. */
   pasted?: readonly { at: number; name: string }[];
+  /** Each automation lane's line once the command acts. */
+  points?: (
+    line: readonly Item[],
+    parameter: ParameterDescriptor,
+    lane: string
+  ) => Wanted[];
 }
 
 /** The edits that take `items` to `wanted`, every field compared: what is gone removed, what has no id added. */
@@ -130,8 +144,10 @@ function editsTo(items: readonly Item[], wanted: readonly Wanted[]): Edit[] {
  * The time commands of an arrangement, with no framework and no DOM: insert
  * silence, and cut, copy, paste, duplicate and delete time, through every
  * track. What follows moves with the time, the clips cut at its edges, the
- * markers, the signature and tempo changes and the loop with them, and the
- * arrangement grows or shrinks by as much. Each is one step of undo given a
+ * markers, the signature and tempo changes, the automation's points and the
+ * loop with them, and the arrangement grows or shrinks by as much: time
+ * opened holds the value each automation line had there, time taken out
+ * leaves a point at each of its edges. Each is one step of undo given a
  * history's `batch`; a guard that refuses the clips' change leaves the rest
  * as it was. A person's keys and an agent ask the same.
  */
@@ -144,11 +160,14 @@ export function createTimeCommands(options: {
   label?: string;
   markers: Markers;
   meter: Meter;
+  /** The automation's points: a lane per parameter of each track. */
+  points?: Sequence;
   selection: Selection;
   sequence: Sequence;
   transport: Pick<Transport, "moveLoop" | "state">;
 }): TimeCommands {
-  const { clipboard, markers, meter, selection, sequence, transport } = options;
+  const { clipboard, markers, meter, points, selection, sequence, transport } =
+    options;
   const { nameOf } = meter;
   const batch = options.batch ?? (<T>(change: () => T) => change());
   // Every lane, a hidden take lane's too: its clips move with the time, and are copied with it.
@@ -219,14 +238,46 @@ export function createTimeCommands(options: {
       name,
     })),
     ...copiedMeter(meter.get(), from, to, bpm()),
+    ...(points
+      ? {
+          points: copiedLines(
+            points.get(),
+            points.lanes({ hidden: true }),
+            from,
+            to
+          ),
+        }
+      : {}),
     time: true,
     tracks: lanes(),
   });
 
+  /** Puts the automation's points where `next` has them, held as a gesture until the clips are: the points to end or cancel, or what refused them. */
+  const movePoints = (
+    next: Reshaped,
+    origin: Required<ChangeOrigin>
+  ): { moving?: Sequence; refusal?: ModelCallResult } => {
+    const lines =
+      points && next.points
+        ? lineEdits(points.get(), points.lanes({ hidden: true }), next.points)
+        : [];
+    if (!points || lines.length === 0) {
+      return {};
+    }
+    points.begin(origin);
+    const moved = points.edit(lines, origin);
+    if (moved.ok) {
+      return { moving: points };
+    }
+    points.cancel();
+    return { refusal: moved };
+  };
+
   /**
    * Makes the arrangement `next` as one step: a longer one first, so its
-   * clips fit; then the clips, which a guard may refuse, nothing else changed
-   * then; then the meter, the markers and the loop.
+   * clips fit; then the automation's points, held until the clips are; then
+   * the clips, which a guard may refuse, nothing else changed then; then the
+   * meter, the markers and the loop.
    */
   const reshape = (
     next: Reshaped,
@@ -237,13 +288,22 @@ export function createTimeCommands(options: {
       if (next.meter.length > was.length) {
         meter.set({ ...was, length: next.meter.length }, origin);
       }
-      const result = sequence.edit(editsTo(sequence.get(), next.clips), origin);
-      if (!result.ok) {
+      const { moving, refusal } = movePoints(next, origin);
+      const refused = (failed: ModelCallResult) => {
+        moving?.cancel();
         if (meter.get() !== was) {
           meter.set(was, { ...origin, reason: "cancel" });
         }
-        return result;
+        return failed;
+      };
+      if (refusal) {
+        return refused(refusal);
       }
+      const result = sequence.edit(editsTo(sequence.get(), next.clips), origin);
+      if (!result.ok) {
+        return refused(result);
+      }
+      moving?.end();
       meter.set(next.meter, origin);
       markers.set(next.markers, origin);
       for (const each of next.pasted ?? []) {
@@ -273,6 +333,15 @@ export function createTimeCommands(options: {
           at: each.at + at,
           name: each.name,
         })),
+        points: (line, parameter, lane) =>
+          pastedLine(
+            line,
+            at,
+            length,
+            copied.points?.filter((point) => point.lane === lane) ?? [],
+            parameter,
+            lane
+          ),
       },
       origin
     );
@@ -300,6 +369,8 @@ export function createTimeCommands(options: {
         loop: closedLoop(loopEdges(), from, to, length),
         markers: closedPlaces(markers.get(), from, to),
         meter: closedMeter(meter.get(), from, to, bpm()),
+        points: (line, parameter, lane) =>
+          closedLine(line, from, to, parameter, lane),
       },
       origin
     );
@@ -341,6 +412,8 @@ export function createTimeCommands(options: {
         loop: openedLoop(loopEdges(), place, long),
         markers: openedPlaces(markers.get(), place, long),
         meter: openedMeter(meter.get(), place, long),
+        points: (line, parameter, lane) =>
+          openedLine(line, place, long, parameter, lane),
       },
       told
     );

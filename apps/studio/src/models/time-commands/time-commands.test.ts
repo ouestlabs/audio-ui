@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createClipboard } from "@/models/clipboard";
 import { createModelHistory } from "@/models/history";
 import { createMarkers } from "@/models/markers";
@@ -9,6 +10,14 @@ import { createTimeCommands } from "@/models/time-commands";
 import { createTransport, loopOf } from "@/models/transport";
 
 const AGENT = { reason: "agent", source: "agent" };
+const PAN: ParameterDescriptor = {
+  default: 0,
+  id: "pan",
+  label: "Pan",
+  max: 1,
+  min: -1,
+  step: 0.01,
+};
 
 /**
  * Eight bars in 4/4 on two tracks: a beat of four bars, a groove of two from
@@ -53,10 +62,28 @@ function song(items?: readonly Item[]) {
     places: meter,
     transport,
   });
+  // The bass's pan from left at bar 3 to right at bar 5.
+  const points = createSequence(
+    {
+      id: "automation",
+      kind: "points",
+      label: "Automation",
+      lanes: [{ id: "bass/pan", label: "Bass, Pan", parameter: PAN }],
+      length: 32,
+      step: 1,
+    },
+    {
+      items: [
+        { id: "left", lane: "bass/pan", length: 0, start: 8, value: -0.5 },
+        { id: "right", lane: "bass/pan", length: 0, start: 16, value: 0.5 },
+      ],
+      places: meter,
+    }
+  );
   const selection = createSelection({ places: meter, sequence, transport });
   const clipboard = createClipboard({ trackName: sequence.laneName });
   const history = createModelHistory();
-  for (const each of [sequence, markers, meter, loopOf(transport)]) {
+  for (const each of [sequence, points, markers, meter, loopOf(transport)]) {
     history.track(each);
   }
   const time = createTimeCommands({
@@ -64,6 +91,7 @@ function song(items?: readonly Item[]) {
     clipboard,
     markers,
     meter,
+    points,
     selection,
     sequence,
     transport,
@@ -73,6 +101,7 @@ function song(items?: readonly Item[]) {
     history,
     markers,
     meter,
+    points,
     selection,
     sequence,
     time,
@@ -85,6 +114,17 @@ const shapes = (items: readonly Item[], lane = "drums") =>
   items
     .filter((item) => item.lane === lane)
     .map((item) => [item.start, item.length, item.offset ?? 0]);
+/** The automation's points as `[start, value]`, the ids that moved kept. */
+const lineOfSong = (points: { get: () => readonly Item[] }) =>
+  points
+    .get()
+    .map((point) => [
+      point.id.startsWith("left") || point.id.startsWith("right")
+        ? point.id
+        : "new",
+      point.start,
+      Math.round((point.value ?? 0) * 1000) / 1000,
+    ]);
 const placesOf = (markers: { get: () => readonly { at: number }[] }) =>
   markers.get().map((each) => each.at);
 const loopOfSong = (transport: ReturnType<typeof createTransport>) => {
@@ -264,10 +304,68 @@ describe("the time commands, taking time out", () => {
   });
 });
 
+describe("the time commands, moving the automation", () => {
+  it("opens time in every automation line, holding the value it had there, in the same step", () => {
+    const { history, points, time } = song();
+    expect(time.insert("1/1", "4.1", AGENT).ok).toBe(true);
+    expect(lineOfSong(points)).toEqual([
+      ["left", 8, -0.5],
+      ["new", 12, 0],
+      ["new", 16, 0],
+      ["right", 20, 0.5],
+    ]);
+    expect(history.undo()).toBe(true);
+    expect(history.canUndo()).toBe(false);
+    expect(lineOfSong(points)).toEqual([
+      ["left", 8, -0.5],
+      ["right", 16, 0.5],
+    ]);
+  });
+
+  it("takes time out of the line, leaving a point at each edge with the value it had there", () => {
+    const { points, time } = song();
+    expect(time.remove("3.3", "4.3", AGENT).ok).toBe(true);
+    expect(lineOfSong(points)).toEqual([
+      ["left", 8, -0.5],
+      ["new", 10, -0.25],
+      ["new", 10, 0.25],
+      ["right", 12, 0.5],
+    ]);
+  });
+
+  it("copies the line with the time, and pastes it in the time it opens", () => {
+    const { clipboard, points, time } = song();
+    expect(time.copy("3.1", "5.1", AGENT).ok).toBe(true);
+    expect(
+      clipboard.get()?.points?.map((point) => [point.start, point.value])
+    ).toEqual([
+      [0, -0.5],
+      [8, 0.5],
+    ]);
+    expect(clipboard.agent.read()).toMatchObject({ copied: { points: 2 } });
+    expect(time.paste("7.1", AGENT).ok).toBe(true);
+    expect(lineOfSong(points)).toEqual([
+      ["left", 8, -0.5],
+      ["right", 16, 0.5],
+      ["new", 24, 0.5],
+      ["new", 24, -0.5],
+      ["new", 32, 0.5],
+    ]);
+  });
+});
+
 describe("the time commands, refused and read", () => {
   it("changes nothing, and leaves no step, when a guard refuses the clips' change", () => {
-    const { history, markers, meter, selection, sequence, time, transport } =
-      song();
+    const {
+      history,
+      markers,
+      meter,
+      points,
+      selection,
+      sequence,
+      time,
+      transport,
+    } = song();
     sequence.guard((_, details) => details.cancel());
     selection.select(4, 8, ["Drums"]);
     expect(time.insert().ok).toBe(false);
@@ -275,6 +373,10 @@ describe("the time commands, refused and read", () => {
     expect(meter.length()).toBe(32);
     expect(placesOf(markers)).toEqual([16]);
     expect(loopOfSong(transport)).toEqual([16, 24]);
+    expect(lineOfSong(points)).toEqual([
+      ["left", 8, -0.5],
+      ["right", 16, 0.5],
+    ]);
     expect(history.canUndo()).toBe(false);
   });
 

@@ -914,11 +914,22 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
         confirm,
         markers,
         meter,
+        points,
         selection: selected,
         sequence,
         transport,
       }),
-    [clipboard, confirm, history, markers, meter, selected, sequence, transport]
+    [
+      clipboard,
+      confirm,
+      history,
+      markers,
+      meter,
+      points,
+      selected,
+      sequence,
+      transport,
+    ]
   );
   const takes = useMemo(
     () =>

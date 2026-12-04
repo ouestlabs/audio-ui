@@ -2297,6 +2297,43 @@ describe.each([
     await hit("a", { code: "KeyA" });
     expect(rows()).toStrictEqual(["Drums", "Bass", "Keys", "Keys, Cutoff"]);
   });
+
+  it("moves every lane's points with the time, the line kept, in the clips' step", async () => {
+    await open();
+    const cutoff = () =>
+      (
+        entry("Automation") as unknown as {
+          tracks: {
+            automation?: { lane: string; points: { at: string }[] }[];
+          }[];
+        }
+      ).tracks
+        .flatMap((track) => track.automation ?? [])
+        .find((lane) => lane.lane === "Keys, Cutoff")
+        ?.points.map((point) => point.at);
+    expect(cutoff()).toStrictEqual(["5.1.1", "8.1.1", "9.1.1"]);
+    await run([{ action: "insert", args: ["2/1", "6.1"], ref: "Time" }]);
+    await act(() => wait(80));
+    // Held at the value the line had at 6.1 through the two bars opened.
+    expect(cutoff()).toStrictEqual([
+      "5.1.1",
+      "6.1.1",
+      "8.1.1",
+      "10.1.1",
+      "11.1.1",
+    ]);
+    expect(pointsOf("keys/cutoff")).toHaveLength(5);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(80);
+    });
+    expect(cutoff()).toStrictEqual(["5.1.1", "8.1.1", "9.1.1"]);
+    expect(pointsOf("keys/cutoff")).toStrictEqual([
+      "cutoff-1",
+      "cutoff-2",
+      "cutoff-3",
+    ]);
+  });
 });
 
 describe.each([

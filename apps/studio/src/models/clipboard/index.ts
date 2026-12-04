@@ -4,7 +4,7 @@ import type {
 } from "@/components/audio-ui/timeline/core/meter";
 import type { AgentFace, ModelChange, Source } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
-import type { Item } from "@/models/sequence";
+import type { Item, Wanted } from "@/models/sequence";
 import { noteValueOf } from "@/models/time";
 
 /** What was copied: clips, or a stretch of time with what it holds, each from its start. */
@@ -15,6 +15,8 @@ export interface Copied {
   length: number;
   /** The markers in it, from its start: a copy of time has them. */
   markers: readonly { at: number; name: string }[];
+  /** The automation's points in it, from its start, each on its lane, with the line's values at its edges: a copy of time has them. */
+  points?: readonly Wanted[];
   /** The signatures in it, from its start, the one it began in first: a copy of time has them. */
   signatures: readonly TimelineSignatureChange[];
   /** The tempi in it, from its start, the one it began at first: a copy of time has them. */
@@ -78,6 +80,7 @@ export function createClipboard(options: {
     ...(held.markers.length > 0
       ? { markers: held.markers.map((each) => each.name) }
       : {}),
+    ...(held.points?.length ? { points: held.points.length } : {}),
     time: held.time,
     tracks: held.tracks.map(options.trackName),
   });
