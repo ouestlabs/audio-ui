@@ -19,6 +19,9 @@ import {
 import type { Player } from "@/models/player";
 import { type Places, POSITION_TAKES, placesOf } from "@/models/time";
 
+/** How near the end, in beats, a position is at the end. */
+const AT_END = 1e-6;
+
 /** Where the loop runs, in beats from the start, and whether it does. */
 export interface Loop {
   end: number;
@@ -63,7 +66,11 @@ export interface Transport {
   nameOf: (beat: number) => string;
   /** The beats a text or a number names, or `undefined`. */
   parse: (position: unknown) => number | undefined;
-  play: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Plays from the position, or from the start at the arrangement's end; `endless` plays on past the end, as a recording does, until it stops. */
+  play: (
+    origin?: ChangeOrigin,
+    options?: { endless?: boolean }
+  ) => ModelCallResult;
   /** Switches punch in or out, at the loop's edges: `on` given, or the other way round. */
   punch: (
     edge: unknown,
@@ -123,6 +130,11 @@ export function createTransport(
     bpm,
   });
 
+  // Whether it plays on past the end, until it stops.
+  let endless = false;
+  /** The arrangement's end, in beats: the meter's length; none without a meter, or played endless. */
+  const endOf = () => (endless ? undefined : meter?.length?.());
+
   const beatAt = (
     now: number,
     bpm?: number,
@@ -144,12 +156,44 @@ export function createTransport(
     if (loop.on && length > 0 && anchor.beat < loop.end && run >= loop.end) {
       return loop.start + ((run - loop.start) % length);
     }
-    return run;
+    // It goes no further than the arrangement's end.
+    const end = endOf();
+    return end !== undefined && anchor.beat < end ? Math.min(run, end) : run;
   };
   const beat = () => beatAt(clock());
 
   const places = meter ?? placesOf(signature);
   const { nameOf, parse } = places;
+
+  // Playing on to the end, it stops there: a timer set for when it comes, set again at each change.
+  let ending: ReturnType<typeof setTimeout> | undefined;
+  const reachEnd = () => {
+    ending = undefined;
+    const end = endOf();
+    if (!playing || end === undefined) {
+      return;
+    }
+    if (beat() < end - AT_END) {
+      watchEnd();
+      return;
+    }
+    anchor = { beat: end, time: clock() };
+    playing = false;
+    emit({ reason: "end", source: "programmatic" }, "end");
+  };
+  const watchEnd = () => {
+    clearTimeout(ending);
+    ending = undefined;
+    const end = endOf();
+    const looping = loop.on && loop.end > loop.start && anchor.beat < loop.end;
+    if (!playing || end === undefined || looping) {
+      return;
+    }
+    const at = tempo.get() as number;
+    const tempi = meter?.get().tempi ?? [];
+    const left = secondsAt(end, at, tempi) - secondsAt(beat(), at, tempi);
+    ending = setTimeout(reachEnd, Math.max(0, left * 1000));
+  };
 
   const emit = (origin: ChangeOrigin, reason: string) => {
     const previous = state;
@@ -160,6 +204,7 @@ export function createTransport(
       source: origin.source ?? ("programmatic" as Source),
       value: state,
     };
+    watchEnd();
     for (const listener of listeners) {
       listener({ ...change, gesture: false, type: "change" });
       listener({ ...change, type: "commit" });
@@ -175,9 +220,20 @@ export function createTransport(
     position: nameOf(beat()),
   });
 
-  const play = (origin: ChangeOrigin = {}) => {
+  const play = (
+    origin: ChangeOrigin = {},
+    how: { endless?: boolean } = {}
+  ) => {
+    if (how.endless && !endless) {
+      endless = true;
+      watchEnd();
+    }
     if (!playing) {
-      anchor = { beat: anchor.beat, time: clock() };
+      // Played from the end, it starts again from the start.
+      const end = endOf();
+      const from =
+        end !== undefined && anchor.beat >= end - AT_END ? 0 : anchor.beat;
+      anchor = { beat: from, time: clock() };
       playing = true;
       emit(origin, "play");
     }
@@ -188,6 +244,7 @@ export function createTransport(
     if (playing) {
       anchor = { beat: beat(), time: clock() };
       playing = false;
+      endless = false;
       emit(origin, "stop");
     }
     return where();
@@ -295,6 +352,7 @@ export function createTransport(
       const before = (change.previous as MeterValue).tempi;
       anchor = { beat: beatAt(now, undefined, before), time: now };
     }
+    watchEnd();
   });
 
   // A new tempo keeps the position where it is: re-anchored at the old tempo.

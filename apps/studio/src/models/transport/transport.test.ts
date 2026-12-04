@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, jest } from "bun:test";
 import { createModelAgent } from "@/models/agent";
 import { createMeter } from "@/models/meter";
 import type { ModelChange } from "@/models/model";
@@ -67,6 +67,81 @@ describe("Transport, its position", () => {
     expect(t.beat()).toBe(2);
     later(1);
     expect(t.beat()).toBe(3);
+  });
+});
+
+describe("Transport, at the arrangement's end", () => {
+  /** Two bars at 120 BPM, four seconds, on a clock the test moves with the page's timers. */
+  function song() {
+    jest.useFakeTimers();
+    let now = 0;
+    const meter = createMeter({ length: 8 });
+    const made = createTransport({ clock: () => now, meter });
+    const reasons: string[] = [];
+    made.subscribe((change) => {
+      if (change.type === "commit") {
+        reasons.push(change.reason);
+      }
+    });
+    return {
+      later: (seconds: number) => {
+        now += seconds;
+        jest.advanceTimersByTime(seconds * 1000);
+      },
+      reasons,
+      transport: made,
+    };
+  }
+
+  it("stops there, and plays from the start again", () => {
+    const { later, reasons, transport: t } = song();
+    t.play();
+    later(3);
+    expect(t.state().playing).toBe(true);
+    later(1.5);
+    expect(t.state().playing).toBe(false);
+    expect(t.beat()).toBe(8);
+    expect(reasons.at(-1)).toBe("end");
+    t.play();
+    expect(t.beat()).toBe(0);
+    later(1);
+    expect(t.beat()).toBe(2);
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("goes no further than the end while it gets there, and loops on with the loop on", () => {
+    const { later, transport: t } = song();
+    t.seek(6);
+    t.loop(0, 4);
+    t.play();
+    // Begun past the loop's end, it plays to the arrangement's end.
+    later(1.5);
+    expect(t.state().playing).toBe(false);
+    expect(t.beat()).toBe(8);
+    t.seek(0);
+    t.play();
+    later(10);
+    expect(t.state().playing).toBe(true);
+    expect(t.beat()).toBe(0);
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("plays on past the end endless, as a recording does, from where it is, until it stops", () => {
+    const { later, transport: t } = song();
+    t.seek(8);
+    t.play({}, { endless: true });
+    expect(t.beat()).toBe(8);
+    later(2);
+    expect(t.state().playing).toBe(true);
+    expect(t.beat()).toBe(12);
+    t.stop();
+    // Stopped, the end holds again: a play past it starts from the start.
+    t.play();
+    expect(t.beat()).toBe(0);
+    t.stop();
+    jest.useRealTimers();
   });
 });
 

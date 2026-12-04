@@ -395,9 +395,8 @@ export function createRecording(options: {
     asked += 1;
     state = { passes: 0, recording: true };
     emit(origin, "record");
-    if (!transport.state().playing) {
-      transport.play(origin);
-    }
+    // It records on past the arrangement's end.
+    transport.play(origin, { endless: true });
     begin(asked, recorded, origin).catch(() => undefined);
     return {
       ok: true,
