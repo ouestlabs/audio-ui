@@ -3637,6 +3637,27 @@ describe.each([
     expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
   });
 
+  it("offsets the takes as the settings and the agent say, each moving the other", async () => {
+    const asked: Settings[] = [];
+    const view = render(
+      <ArrangementBench
+        onChange={() => true}
+        onSettingsChange={(changes: Settings) => asked.push(changes)}
+        settings={{ ...settings, "offset.-10": true }}
+      />
+    );
+    await act(() => wait(500));
+    expect(entry("Recording")).toMatchObject({ offset: "-10 ms" });
+    await run([{ action: "offset", args: [12], ref: "Recording" }]);
+    expect(entry("Recording")).toMatchObject({ offset: "12 ms" });
+    // The nearest the settings offer.
+    expect(asked.at(-1)).toMatchObject({
+      "offset.-10": false,
+      "offset.10": true,
+    });
+    view.unmount();
+  });
+
   it("switches the count-in from its button, Shift+N and the agent, which reads it, its key said in its hint", async () => {
     await open();
     const button = () =>

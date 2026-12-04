@@ -1,5 +1,6 @@
 import { TAP } from "@/lab/experiments/transport/transport.record";
 import type { RecordInput, RecordStream } from "@/models/recording";
+import type { Transport } from "@/models/transport";
 
 /** How often the sound made in code comes, in milliseconds: a block each time. */
 const EVERY = 20;
@@ -8,31 +9,45 @@ const TONE_RATE = 22_050;
 /** The pitch of its notes, in hertz, and how fast each dies away, a second. */
 const PITCH = 330;
 const DECAY = 9;
+/** How late the sound made in code comes, in seconds, as a microphone through an interface would: it tells it. */
+const TONE_LATENCY = 0.04;
+
+/** The offsets of a recording the bench offers, in milliseconds: 0 first, its default. */
+export const RECORD_OFFSETS = [
+  0, -50, -40, -30, -20, -15, -10, -5, 5, 10, 15, 20, 30, 40, 50,
+] as const;
 
 /**
  * A sound made in code, as it would come from a microphone: a note on each
- * beat at `bpm`, dying away, in blocks as time goes. What a test and the bench
- * record with no microphone.
+ * beat of the transport as it plays, dying away, in blocks as time goes,
+ * each sample coming as late as a microphone's latency, which it tells. What
+ * a test and the bench record with no microphone: its notes land on the
+ * beats once the take is placed by its latency.
  */
-export function createToneInput(bpm: () => number): RecordInput {
+export function createToneInput(
+  transport: Pick<Transport, "beat"> & { state: () => { bpm: number } }
+): RecordInput {
   return {
     start: () => {
       let heard: ((channels: readonly Float32Array[]) => void) | undefined;
       let made = 0;
       const began = performance.now();
       const timer = setInterval(() => {
-        const due = Math.floor(
-          ((performance.now() - began) / 1000) * TONE_RATE
-        );
+        const now = performance.now();
+        const due = Math.floor(((now - began) / 1000) * TONE_RATE);
         const count = due - made;
         if (count <= 0) {
           return;
         }
-        const beat = (60 / bpm()) * TONE_RATE;
+        const { bpm } = transport.state();
+        const position = transport.beat();
         const block = new Float32Array(count);
         for (let index = 0; index < count; index += 1) {
           const sample = made + index;
-          const since = (sample % beat) / TONE_RATE;
+          // The beat the sound of this sample was played at: it comes a latency later.
+          const ago = (due - sample) / TONE_RATE + TONE_LATENCY;
+          const beat = position - (ago * bpm) / 60;
+          const since = (beat - Math.floor(beat)) * (60 / bpm);
           block[index] =
             0.8 *
             Math.exp(-DECAY * since) *
@@ -42,7 +57,10 @@ export function createToneInput(bpm: () => number): RecordInput {
         heard?.([block]);
       }, EVERY);
       const stream: RecordStream = {
+        latency: TONE_LATENCY,
+        // What was made before is no take's: the first sample heard is now's.
         listen: (block) => {
+          made = Math.floor(((performance.now() - began) / 1000) * TONE_RATE);
           heard = block;
         },
         rate: TONE_RATE,
@@ -55,8 +73,9 @@ export function createToneInput(bpm: () => number): RecordInput {
 
 /**
  * The page's microphone, as it comes: its blocks gathered and handed on a
- * frame at a time. The browser asks the person first; a refusal is the
- * recording's error.
+ * frame at a time, from the moment it is listened to, and its latency as the
+ * browser tells it (none where it does not). The browser asks the person
+ * first; a refusal is the recording's error.
  */
 export function createMicInput(): RecordInput {
   return {
@@ -111,8 +130,15 @@ export function createMicInput(): RecordInput {
         waiting.push(data);
         frame ||= requestAnimationFrame(flush);
       };
+      const [track] = media.getAudioTracks();
+      const { latency } = (track?.getSettings() ?? {}) as {
+        latency?: number;
+      };
       return {
+        latency: typeof latency === "number" ? latency : undefined,
+        // What came before is no take's: the first block heard is the first after now.
         listen: (block) => {
+          waiting = [];
           heard = block;
         },
         rate: context.sampleRate,

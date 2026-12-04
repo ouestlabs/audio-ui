@@ -96,6 +96,7 @@ import {
 import {
   createMicInput,
   createToneInput,
+  RECORD_OFFSETS,
 } from "@/lab/experiments/arrangement/record-input";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
@@ -1448,7 +1449,7 @@ export function ArrangementBench({
   const inputs = useMemo(
     () => ({
       mic: createMicInput(),
-      tone: createToneInput(() => transport.tempo.get() as number),
+      tone: createToneInput(transport),
     }),
     [transport]
   );
@@ -1482,6 +1483,35 @@ export function ArrangementBench({
       }),
     [history, sequence, sources, takes, tracks, transport]
   );
+  // The recording's offset is the settings', and the agent's moves them, to the nearest they offer.
+  const offset =
+    RECORD_OFFSETS.find((ms) => settings[`offset.${ms}`]) ?? RECORD_OFFSETS[0];
+  const offsetShown = useRef<number>(RECORD_OFFSETS[0]);
+  useEffect(() => {
+    if (offset !== offsetShown.current) {
+      offsetShown.current = offset;
+      recording.setOffset(offset, { reason: "settings", source: "user" });
+    }
+  }, [offset, recording]);
+  useEffect(() => {
+    let held = recording.get().offset;
+    return recording.subscribe(() => {
+      const now = recording.get().offset;
+      if (now === held) {
+        return;
+      }
+      held = now;
+      const nearest = RECORD_OFFSETS.reduce((best, ms) =>
+        Math.abs(ms - now) < Math.abs(best - now) ? ms : best
+      );
+      offsetShown.current = nearest;
+      onSettingsChange?.(
+        Object.fromEntries(
+          RECORD_OFFSETS.slice(1).map((ms) => [`offset.${ms}`, ms === nearest])
+        )
+      );
+    });
+  }, [onSettingsChange, recording]);
   // The whole mix's volume, beside the tempo.
   const volume = useMemo(() => createParameter(MAIN_VOLUME), []);
   // The arrangement heard as the transport plays, the same under every framework's view.

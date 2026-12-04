@@ -5,6 +5,7 @@ import {
   KEYS_INSTRUMENT_CHOICES,
   KEYS_INSTRUMENTS,
 } from "@/lab/experiments/arrangement/keys-instrument";
+import { RECORD_OFFSETS } from "@/lab/experiments/arrangement/record-input";
 import type { Experiment } from "@/lab/types";
 import { COUNT_IN_BARS } from "@/models/transport";
 
@@ -46,6 +47,17 @@ export const arrangement: Experiment = {
         { label: "Notes made in code", value: "code" },
         { label: "MIDI devices", value: "midi" },
       ],
+    },
+    {
+      description:
+        "How much earlier a take of sound is placed than its input's latency says, for what the input does not tell; later below 0. The agent's offset moves it.",
+      key: "offset",
+      label: "latency offset",
+      options: RECORD_OFFSETS.map((ms) => ({
+        label: `${ms} ms`,
+        value: String(ms),
+      })),
+      slider: true,
     },
     {
       description:
@@ -257,6 +269,18 @@ export const arrangement: Experiment = {
       settings: working,
       steps: [
         { action: "countIn", args: [2], ref: "Transport" },
+        { action: "arm", args: ["Drums", true], ref: "Tracks" },
+        { action: "seek", args: ["9.1"], ref: "Transport" },
+        { action: "record", ref: "Recording" },
+      ],
+    },
+    {
+      description:
+        "Takes placed 10 ms earlier than the input's latency says, then the drums recorded from bar 9: the agent reads the input's latency and the offset.",
+      label: "Offset the latency",
+      settings: working,
+      steps: [
+        { action: "offset", args: [10], ref: "Recording" },
         { action: "arm", args: ["Drums", true], ref: "Tracks" },
         { action: "seek", args: ["9.1"], ref: "Transport" },
         { action: "record", ref: "Recording" },
