@@ -455,6 +455,40 @@ describe("the take lanes", () => {
     });
   });
 
+  it("resizes take lanes, held to the tracks' limits, back to the shortest track's height with auto, a step each, a copy keeping it", () => {
+    const { history, takes, tracks } = song();
+    const heights = () =>
+      tracks.trackOf("Keys")?.takes?.map((take) => take.height);
+    expect(
+      takes.agent.call("resize", [["Keys, Take 1", "Take 3"], 99], AGENT)
+    ).toEqual({
+      height: 96,
+      ok: true,
+      takes: ["Keys, Take 1", "Keys, Take 3"],
+    });
+    expect(heights()).toEqual([96, undefined, 96]);
+    expect(takes.resize("Take 2", 1000).height).toBe(240);
+    expect(takes.resize("Take 1", "auto")).toMatchObject({
+      height: "auto",
+      ok: true,
+    });
+    expect(heights()).toEqual([undefined, 240, 96]);
+    history.undo();
+    expect(heights()).toEqual([96, 240, 96]);
+    takes.duplicate("Take 3");
+    expect(heights()?.at(3)).toBe(96);
+    expect(
+      (
+        takes.agent.read() as { tracks: { takes: { height?: number }[] }[] }
+      ).tracks[0]?.takes.map((take) => take.height)
+    ).toEqual([96, 240, 96, 96]);
+    expect(takes.resize("Take 1", "tall")).toEqual({
+      error:
+        'A height is a number of px from 48 to 240, or "auto", not "tall".',
+      ok: false,
+    });
+  });
+
   it("reads for an agent, and says why it refuses", () => {
     const { takes } = song();
     expect(takes.agent.read()).toEqual({

@@ -229,6 +229,7 @@ export function mountArrangementElements(
     loop: edges,
     markers,
     sequence,
+    takes,
     tracks: own,
     transport,
   });
@@ -329,6 +330,8 @@ export function mountArrangementElements(
     header: HTMLElement;
     label: HTMLElement;
     lane: HTMLElement;
+    /** A take lane's edge, which resizes it. */
+    resize?: HTMLElement;
     /** A track's own, which a take lane has none of: its fold, its edge, its switches, and its take lanes' and automation lanes' buttons. */
     own?: {
       automation: HTMLElement;
@@ -462,12 +465,21 @@ export function mountArrangementElements(
       [label, audition]
     );
     const lane = part("lane", { class: wear.lane, "data-track": id });
+    const resize = part("track-resize-handle", {
+      class: wear.resize,
+      track: id,
+    });
     const track = part(
       "track",
       { class: TAKE_ROW_CLASS, role: "group", track: id },
-      [header, lane]
+      [header, lane, resize]
     ) as HTMLElement & Record<string, unknown>;
-    return { audition, clips: "", header, label, lane, track };
+    Object.assign(track, {
+      maxHeight: TRACK_HEIGHT.max,
+      minHeight: TRACK_HEIGHT.min,
+      step: TRACK_HEIGHT.step,
+    });
+    return { audition, clips: "", header, label, lane, resize, track };
   };
 
   /** An automation lane's row, as the React one: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
@@ -797,7 +809,9 @@ export function mountArrangementElements(
 
   /** Writes a take lane's row: its name, and its track's colour. */
   const showTake = (row: Row, take: Take, owner: Track) => {
+    row.track.height = take.height;
     row.track.setAttribute("aria-label", takeLabel(owner, take));
+    row.resize?.setAttribute("aria-label", `${takeLabel(owner, take)} height`);
     row.track.setAttribute("data-take-of", owner.id);
     paint(row.header, "--track-color", trackLook(owner)["--track-color"]);
     if (row.label.textContent !== take.name) {

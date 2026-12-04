@@ -535,25 +535,38 @@ function LaneClips({
 function TakeRow({
   grid,
   lane,
+  on,
   owner,
   selection,
   take,
 }: {
   grid: number;
   lane: Track;
+  on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   owner: TrackState;
   selection: readonly string[];
   take: Take;
 }) {
   const label = takeLabel(owner, take);
   const alone = auditionToggle(owner, take);
+  const onHeightChange = useCallback(
+    (next: number | undefined, details: { event?: Event; source?: string }) =>
+      on.onResize(take.id, next, details),
+    [on, take.id]
+  );
   return (
     <TimelineTrack
       aria-label={label}
       className={TAKE_ROW_CLASS}
       data-auditioned={alone.pressed ? "" : undefined}
       data-take-of={owner.id}
+      height={take.height}
+      maxHeight={TRACK_HEIGHT.max}
+      minHeight={TRACK_HEIGHT.min}
+      onHeightChange={onHeightChange}
+      onHeightCommitted={on.onResized}
       role="group"
+      step={TRACK_HEIGHT.step}
       track={take.id}
     >
       <TimelineTrackHeader
@@ -591,6 +604,7 @@ function TakeRow({
           selection={selection}
         />
       </TimelineLane>
+      <TimelineTrackResizeHandle aria-label={`${label} height`} />
     </TimelineTrack>
   );
 }
@@ -1035,10 +1049,11 @@ function Views({
         loop: edges,
         markers,
         sequence,
+        takes,
         tracks: own,
         transport,
       }),
-    [edges, markers, own, sequence, sources, transport]
+    [edges, markers, own, sequence, sources, takes, transport]
   );
   const onMarkerLaneDoubleClick = useCallback(
     (event: React.MouseEvent) =>
@@ -1129,6 +1144,7 @@ function Views({
                   <TakeRow
                     grid={zoom.state.lines}
                     lane={track}
+                    on={on}
                     owner={owned.track}
                     selection={selection}
                     take={owned.take}

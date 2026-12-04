@@ -2,6 +2,7 @@ import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { Markers } from "@/models/markers";
 import type { Item, Sequence } from "@/models/sequence";
 import type { SourceKind } from "@/models/sources";
+import type { Takes } from "@/models/takes";
 import type { Tracks } from "@/models/tracks";
 import type { LoopModel, Transport } from "@/models/transport";
 
@@ -102,10 +103,13 @@ export function createArrangementHandlers(models: {
   loop?: LoopModel;
   markers: Markers;
   sequence: Sequence;
+  /** What a take lane's edge resizes. */
+  takes?: Pick<Takes, "resize">;
   tracks: Tracks;
   transport: Transport;
 }) {
-  const { clipKind, loop, markers, sequence, tracks, transport } = models;
+  const { clipKind, loop, markers, sequence, takes, tracks, transport } =
+    models;
   return {
     ...createClipHandlers(sequence, tracks, clipKind),
     /** The loop dragged on the ruler: the transport's own loop, a drag one step of undo. */
@@ -134,6 +138,7 @@ export function createArrangementHandlers(models: {
     /**
      * A track's height as its edge is dragged: the tracks selected take it with
      * the one dragged when it is one of them, and every track does with Alt.
+     * A take lane's is its own, every take lane of its track's with Alt.
      */
     onResize: (
       track: string,
@@ -141,9 +146,20 @@ export function createArrangementHandlers(models: {
       details: { event?: Event; source?: string }
     ) => {
       const origin = { reason: "resize", source: details.source ?? "mouse" };
+      const alt = (details.event as MouseEvent | undefined)?.altKey === true;
+      const owned = tracks.laneOf(track);
+      if (owned?.take && takes) {
+        tracks.begin(origin);
+        takes.resize(
+          alt ? (owned.track.takes ?? []).map((take) => take.id) : track,
+          height ?? "auto",
+          origin
+        );
+        return;
+      }
       const chosen = tracks.selected();
       let ids = chosen.includes(track) ? [...chosen] : [track];
-      if ((details.event as MouseEvent | undefined)?.altKey) {
+      if (alt) {
         ids = tracks.get().map((each) => each.id);
       }
       tracks.begin(origin);

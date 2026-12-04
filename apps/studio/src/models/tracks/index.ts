@@ -19,6 +19,8 @@ import type { SourceKind } from "@/models/sources";
 
 /** A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own. */
 export interface Take {
+  /** Its row's height in px, set by hand: without one, as tall as the shortest track. */
+  height?: number;
   id: string;
   name: string;
 }
@@ -246,8 +248,8 @@ const TRAILING_NUMBER = / \d+$/;
 /** The switches, each a flag of a track that a press turns on and off. */
 type Flag = "armed" | "folded" | "muted" | "soloed";
 
-/** A height held to the limits and the step. */
-const heightOf = (height: number) => {
+/** A height held to `TRACK_HEIGHT`'s limits and step: a track's, or a take lane's. */
+export const heightOf = (height: number) => {
   const { max, min, step } = TRACK_HEIGHT;
   return Math.min(
     max,

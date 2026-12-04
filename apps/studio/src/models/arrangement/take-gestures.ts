@@ -15,6 +15,8 @@ import {
 } from "@/components/audio-ui/timeline/core/layout";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
+  HEIGHT_SHORTCUTS,
+  heightStepOf,
   nameBeside,
   nameField,
   revealTrack,
@@ -35,7 +37,12 @@ import type { ModelChange, Source } from "@/models/model";
 import type { Selection } from "@/models/selection";
 import type { Sequence } from "@/models/sequence";
 import type { CompEdge, Takes } from "@/models/takes";
-import type { Take, Track, Tracks } from "@/models/tracks";
+import {
+  type Take,
+  TRACK_HEIGHT,
+  type Track,
+  type Tracks,
+} from "@/models/tracks";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 /** Two places closer than this are one, in beats. */
@@ -217,8 +224,11 @@ const KEYS: Partial<Record<Command, string>> = {
  * handles keep their own presses. Where two pieces of a comp meet, the bands
  * of their takes have an edge (`data-take-edge`): a drag moves it, on the
  * grid unless Cmd or Ctrl is held, one step of undo, and focused, the left
- * and right arrows move it by a grid step (`edgeShortcuts`). Returns how to
- * stop.
+ * and right arrows move it by a grid step (`edgeShortcuts`). A take lane's
+ * height is its own (`Take.height`): Alt with plus or minus on its name or
+ * over its lane makes the take lanes meant a step taller or shorter; its
+ * edge, the timeline's resize handle, goes through the arrangement's
+ * `onResize`. Returns how to stop.
  */
 export function bindTakes(
   root: HTMLElement,
@@ -758,13 +768,29 @@ export function bindTakes(
     return true;
   };
 
-  /** A key on a take lane's header: its arrows, then its commands. */
+  /** Alt with plus or minus on a take lane: the take lanes meant a step taller or shorter, one step of undo. */
+  const heightKey = (event: KeyboardEvent, target: Element) => {
+    const by = heightStepOf(event);
+    if (by === 0) {
+      return false;
+    }
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    tracks.begin(origin);
+    for (const lane of meant(target)) {
+      const height = tracks.laneOf(lane)?.take?.height ?? TRACK_HEIGHT.min;
+      takes.resize(lane, height + by * TRACK_HEIGHT.step, origin);
+    }
+    tracks.end();
+    return true;
+  };
+
+  /** A key on a take lane's header: its arrows, its height, then its commands. */
   const headerKey = (event: KeyboardEvent, target: Element) => {
     const lane = takeAt(target);
     if (lane === undefined || !target.closest(TAKE_LABEL)) {
       return false;
     }
-    if (arrowKey(event, lane)) {
+    if (arrowKey(event, lane) || heightKey(event, target)) {
       return true;
     }
     const command = (
@@ -776,12 +802,15 @@ export function bindTakes(
     return command !== undefined;
   };
 
-  /** A key over the lanes: T on a take lane auditions it, Enter and Mod with Up and Down, when there is something of a take to put in. */
+  /** A key over the lanes: on a take lane T auditions it and Alt with plus or minus resizes it, then Enter and Mod with Up and Down, when there is something of a take to put in. */
   const laneKey = (event: KeyboardEvent, target: Element) => {
     const origin = { reason: "keyboard", source: "keyboard" as const };
     const take = takeAt(target);
     if (take !== undefined && matchesShortcut(event, takeShortcuts.audition)) {
       return takes.audition(take, undefined, origin).ok;
+    }
+    if (take !== undefined && heightKey(event, target)) {
+      return true;
     }
     if (matchesShortcut(event, compShortcuts.comp)) {
       const done = takes.comp(undefined, undefined, undefined, origin);
@@ -866,7 +895,7 @@ export function bindTakes(
     openAt(event);
   };
 
-  sayKeys(root, { ...takeShortcuts, ...compShortcuts });
+  sayKeys(root, { ...takeShortcuts, ...compShortcuts, ...HEIGHT_SHORTCUTS });
   root.addEventListener("pointerdown", dragEdge, true);
   root.addEventListener("pointerdown", hold, true);
   root.addEventListener("pointerdown", pressToComp, true);

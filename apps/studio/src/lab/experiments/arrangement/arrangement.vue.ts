@@ -228,6 +228,7 @@ export function mountArrangementVue(
     loop: edges,
     markers,
     sequence,
+    takes,
     tracks: own,
     transport,
   });
@@ -631,8 +632,12 @@ export function mountArrangementVue(
             class: TAKE_ROW_CLASS,
             "data-auditioned": owner.audition === take.id ? "" : undefined,
             "data-take-of": owner.id,
+            height: take.height,
             key: take.id,
+            maxHeight: TRACK_HEIGHT.max,
+            minHeight: TRACK_HEIGHT.min,
             role: "group",
+            step: TRACK_HEIGHT.step,
             track: take.id,
           },
           {
@@ -692,6 +697,11 @@ export function mountArrangementVue(
                   ],
                 }
               ),
+              h(Timeline.TrackResizeHandle, {
+                "aria-label": `${label} height`,
+                class: wear.resize,
+                track: take.id,
+              }),
             ],
           }
         );

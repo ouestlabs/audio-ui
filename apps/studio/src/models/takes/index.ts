@@ -9,8 +9,10 @@ import type { Selection } from "@/models/selection";
 import type { Edit, Sequence } from "@/models/sequence";
 import { type Places, POSITION_TAKES } from "@/models/time";
 import {
+  heightOf,
   laneIdsOf,
   type Take,
+  TRACK_HEIGHT,
   type Track,
   type Tracks,
   takeLabel,
@@ -110,6 +112,12 @@ export interface Takes {
   rename: (
     take: Which,
     name: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Gives the take lanes named or selected a height in px, held to `TRACK_HEIGHT`, or `"auto"`: as tall as the shortest track. */
+  resize: (
+    which: Which,
+    height: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
   /** Shows or hides the take lanes of the tracks named or selected; `shown` not said, hides them when every one is shown. A track whose take lanes are shown is unfolded. */
@@ -438,7 +446,11 @@ export function createTakes(options: {
     let next = tracks.get();
     for (const { take, track } of found.found) {
       const takes = next.find((each) => each.id === track.id)?.takes ?? [];
-      const copy = { id: freeId(), name: freeName(takes) };
+      const copy = {
+        ...(take.height === undefined ? {} : { height: take.height }),
+        id: freeId(),
+        name: freeName(takes),
+      };
       const place = takes.findIndex((each) => each.id === take.id) + 1;
       next = withTakes(next, track.id, takes.toSpliced(place, 0, copy));
       copyOf.set(take.id, { take: copy, track });
@@ -576,6 +588,45 @@ export function createTakes(options: {
       toldAs(origin, "renameTake")
     );
     return { ok: true, take: takeLabel(track, { name: wanted }) };
+  };
+
+  const resize: Takes["resize"] = (asked, height, origin = {}) => {
+    const auto = height === "auto";
+    if (!(auto || (typeof height === "number" && Number.isFinite(height)))) {
+      return refuse(
+        `A height is a number of px from ${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max}, or "auto", not ${JSON.stringify(height)}.`
+      );
+    }
+    const found = whichTakes(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const wanted = auto ? undefined : heightOf(height as number);
+    const ids = new Set(found.found.map((each) => each.take.id));
+    put(
+      tracks.get().map((track) => {
+        const takes = track.takes ?? [];
+        if (!takes.some((take) => ids.has(take.id) && take.height !== wanted)) {
+          return track;
+        }
+        return {
+          ...track,
+          takes: takes.map((take) => {
+            if (!ids.has(take.id) || take.height === wanted) {
+              return take;
+            }
+            const { height: _, ...rest } = take;
+            return wanted === undefined ? rest : { ...rest, height: wanted };
+          }),
+        };
+      }),
+      toldAs(origin, "resize")
+    );
+    return {
+      height: wanted ?? "auto",
+      ok: true,
+      takes: found.found.map(labelOf),
+    };
   };
 
   /** The take lanes with `ids` together at a place from 1, or none when there is no such place. */
@@ -918,6 +969,7 @@ export function createTakes(options: {
         "next",
         "audition",
         "moveEdge",
+        "resize",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -947,6 +999,8 @@ export function createTakes(options: {
             return comp(args[0], args[1], args[2], origin);
           case "moveEdge":
             return moveEdge(args[0], args[1], args[2], origin);
+          case "resize":
+            return resize(args[0], args[1], origin);
           default:
             return swap(action === "previous" ? -1 : 1, origin);
         }
@@ -973,6 +1027,7 @@ export function createTakes(options: {
               ...(met.length > 0 ? { edges: met } : {}),
               shown: track.takesShown === true && !track.folded,
               takes: (track.takes ?? []).map((take) => ({
+                ...(take.height === undefined ? {} : { height: take.height }),
                 lane: takeLabel(track, take),
                 name: take.name,
                 played: (stretches.get(take.id) ?? []).map(
@@ -998,6 +1053,7 @@ export function createTakes(options: {
     remove,
     removeAll,
     rename,
+    resize,
     show,
     // What it reads and changes: the tracks, the clips, the selection.
     subscribe: (listener) => {

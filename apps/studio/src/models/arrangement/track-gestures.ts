@@ -12,6 +12,8 @@ import {
 } from "@/models/arrangement/automation-lane";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
+  HEIGHT_SHORTCUTS,
+  heightStepOf,
   nameBeside,
   nameField,
   revealTrack,
@@ -100,11 +102,6 @@ const OVER_LANES: readonly Command[] = [
   "takes",
   "unfoldAll",
 ];
-/** Alt with plus and with minus, a step taller and a step shorter, over the headers and the lanes. */
-const HEIGHT_SHORTCUTS = { shorter: "Alt+-", taller: "Alt+Plus" };
-/** The characters those keys type: with Alt, a Mac types others, and where a key is differs from one keyboard to the next. */
-const TALLER = new Set(["+", "=", "\u00b1", "\u2260"]);
-const SHORTER = new Set(["-", "_", "\u2013", "\u2014"]);
 
 /** The header's switches: each a button with `data-track-action`, pressed with its flag. */
 export type TrackSwitch = "arm" | "fold" | "mute" | "solo";
@@ -744,14 +741,12 @@ export function bindTracks(
 
   /** Alt with plus or minus: the tracks a step taller or shorter, each from the height it is drawn at. */
   const heightKey = (event: KeyboardEvent, ids: readonly string[]) => {
-    const taller = TALLER.has(event.key);
-    if (
-      !(event.altKey && (taller || SHORTER.has(event.key))) ||
-      event.ctrlKey ||
-      event.metaKey
-    ) {
+    const by = heightStepOf(event);
+    // A take lane's height is its own.
+    if (by === 0 || (event.target as Element).closest(TAKE_ROW)) {
       return false;
     }
+    const taller = by > 0;
     const origin = { reason: "keyboard", source: "keyboard" as const };
     // Each measured first: the ones that share the room move as one is given a height.
     const drawn = ids.map((id) => ({

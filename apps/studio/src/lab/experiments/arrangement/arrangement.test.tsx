@@ -2469,6 +2469,45 @@ describe.each([
     expect(played("keys-take-1")).toStrictEqual([["16.25", "7.75"]]);
   });
 
+  it("resizes a take lane by its edge, every take lane of its track with Alt, and with Alt, plus and minus on its name, its track's height its own", async () => {
+    await open();
+    await showTakes();
+    const rowHeight = (name: string) =>
+      document.querySelector<HTMLElement>(
+        `[data-take-of][aria-label="${name}"]`
+      )?.style.height;
+    const takeHeights = () =>
+      (
+        entry("Takes") as { tracks: { takes: { height?: number }[] }[] }
+      ).tracks[0]?.takes.map((take) => take.height);
+    await run([{ action: "resize", args: ["Keys, Take 2", 96], ref: "Takes" }]);
+    await act(() => wait(50));
+    expect(rowHeight("Keys, Take 2")).toBe("96px");
+    const edge = document.querySelector(
+      '[aria-label="Keys, Take 2 height"] input, input[aria-label="Keys, Take 2 height"]'
+    ) as HTMLInputElement;
+    expect(edge.value).toBe("96");
+    edge.focus();
+    await hit("ArrowDown");
+    expect(takeHeights()).toStrictEqual([undefined, 104, undefined]);
+    await hit("ArrowDown", { altKey: true });
+    expect(takeHeights()).toStrictEqual([112, 112, 112]);
+    expect(rowHeight("Keys, Take 1")).toBe("112px");
+    // The track keeps its own.
+    expect(tracksRead()[2]?.height).toBe("auto");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(80);
+    });
+    expect(takeHeights()).toStrictEqual([undefined, 104, undefined]);
+    takeName("Take 1").focus();
+    await hit("=", { altKey: true, code: "Equal" });
+    expect(takeHeights()).toStrictEqual([56, 104, undefined]);
+    await hit("-", { altKey: true, code: "Minus" });
+    expect(takeHeights()).toStrictEqual([48, 104, undefined]);
+    expect(tracksRead()[2]?.height).toBe("auto");
+  });
+
   it("copies the time selected on a take into its track with Enter, and puts the take after in place with Ctrl and Down", async () => {
     await open();
     await showTakes();
