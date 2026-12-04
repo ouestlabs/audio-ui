@@ -6,6 +6,7 @@ import {
   type Item,
   type Sequence,
 } from "@/models/sequence";
+import type { Kinds, SourceKind } from "@/models/sources";
 import type { Tracks } from "@/models/tracks";
 
 type Details = { cancel: () => void; reason: string; source?: string };
@@ -73,14 +74,51 @@ export function openUnderTracks(root: HTMLElement) {
 }
 
 /**
+ * From a press on a clip's title bar until it is let go: the lanes of the
+ * tracks of the other kind than the clip's refuse it (`data-refuses-drop`),
+ * so a timeline passes it over them, to the nearest that takes it. A clip
+ * that plays nothing known goes anywhere.
+ */
+export function refuseOtherKinds(root: HTMLElement, clip: Item, kinds: Kinds) {
+  const kind = kinds.clip(clip);
+  if (!kind) {
+    return;
+  }
+  const refused = [
+    ...root.querySelectorAll<HTMLElement>("[data-track]"),
+  ].filter((lane) => {
+    const taken = kinds.lane(lane.getAttribute("data-track") ?? "");
+    return taken !== undefined && taken !== kind;
+  });
+  for (const lane of refused) {
+    lane.setAttribute("data-refuses-drop", "");
+  }
+  const done = new AbortController();
+  const stop = () => {
+    done.abort();
+    // Once the timeline has read where the clip is dropped.
+    requestAnimationFrame(() => {
+      for (const lane of refused) {
+        lane.removeAttribute("data-refuses-drop");
+      }
+    });
+  };
+  const during = { capture: true, signal: done.signal };
+  window.addEventListener("pointerup", stop, during);
+  window.addEventListener("pointercancel", stop, during);
+}
+
+/**
  * What a sequence does with what a timeline reports of its clips, with no
  * framework: a clip of several selected moves or fades them all, by as much, through as
  * many tracks, and a drop is one step of undo. With the tracks, what is dropped
- * under the last one goes to new ones.
+ * under the last one goes to new ones, each of the kind of what `clipKind`
+ * says its clips play.
  */
 export function createClipHandlers(
   sequence: Sequence,
-  tracks?: Pick<Tracks, "add" | "batch" | "get">
+  tracks?: Pick<Tracks, "add" | "batch" | "get">,
+  clipKind?: (clip: Item) => SourceKind | undefined
 ) {
   // What each clip was when the drag began: what it moves from, and is put back to when the drop is a copy.
   let dragged: readonly Item[] = [];
@@ -170,7 +208,7 @@ export function createClipHandlers(
     return made;
   };
 
-  /** Drops it under the last track: on a new one, and the clips lower than the one held on one each, in one step. */
+  /** Drops it under the last track: on a new one, and the clips lower than the one held on one each, of the kind of what goes there, in one step. */
   const dropUnder = (
     held: Item,
     value: ClipValue,
@@ -181,10 +219,15 @@ export function createClipHandlers(
     const before = idsNow();
     const rows = dragged.map((item) => before.indexOf(item.lane));
     const lowest = Math.max(...rows);
+    const kindAt = (row: number) =>
+      dragged
+        .filter((_, index) => rows[index] === row)
+        .map((item) => clipKind?.(item))
+        .find(Boolean);
     const made = batch(() => {
       for (let row = before.indexOf(held.lane); row <= lowest; row += 1) {
         // After the last track, and its take lanes.
-        const added = add(undefined, get().at(-1)?.id, origin);
+        const added = add(undefined, get().at(-1)?.id, origin, kindAt(row));
         if (!added.ok) {
           return added;
         }

@@ -256,7 +256,11 @@ describe("holdKinds", () => {
     });
     expect(
       sequence.edit([{ fields: { lane: "drums" }, id: "one", type: "set" }])
-    ).toMatchObject({ ok: false });
+    ).toMatchObject({
+      error:
+        "The change was refused: Drums is an audio track, and the clip plays notes.",
+      ok: false,
+    });
     expect(
       sequence.edit([
         {

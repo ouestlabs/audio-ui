@@ -25,6 +25,7 @@ import {
   glyphOf,
   itemOf,
   make,
+  POPUP_CLASS,
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
@@ -52,6 +53,7 @@ const TAKES = `${TAKE_ROW}, [data-take-action], [data-automation-action]`;
 type Command =
   | "add"
   | "addAutomation"
+  | "addMidi"
   | "arm"
   | "automation"
   | "down"
@@ -69,7 +71,7 @@ type Command =
 
 /** The keys of the tracks, over a header; the lanes answer the ones of `OVER_LANES`, for the tracks selected. */
 export const trackShortcuts: Record<
-  Exclude<Command, "add" | "addAutomation">,
+  Exclude<Command, "add" | "addAutomation" | "addMidi">,
   string
 > = {
   arm: "C",
@@ -194,11 +196,24 @@ export const clipColorOn = (
   track: Pick<Track, "color">
 ): ClipColor | undefined => clip.color ?? track.color;
 
-const INSERT = {
-  glyph: "M12 5v14M5 12h14",
-  label: "Insert track",
+/** A wave, and a plus: an audio track to put in. */
+const AUDIO_TRACK_GLYPH = "M3 12h2l2-5 3 10 2-5M14 15h6M17 12v6";
+/** Notes as bars, and a plus: a MIDI track to put in. */
+const MIDI_TRACK_GLYPH = "M3 7h5M6 12h5M3 17h4M14 15h6M17 12v6";
+const INSERT_AUDIO = {
+  glyph: AUDIO_TRACK_GLYPH,
+  label: "Insert audio track",
   name: "add",
 } as const;
+const INSERT_MIDI = {
+  glyph: MIDI_TRACK_GLYPH,
+  label: "Insert MIDI track",
+  name: "addMidi",
+} as const;
+
+/** What a track's name says it is to a screen reader: an audio or a MIDI track. */
+export const trackKindLabel = (track: Pick<Track, "kind">) =>
+  track.kind === "midi" ? "MIDI track" : "Audio track";
 const FIT = {
   glyph: "M4 4h16M4 20h16M12 8v8M9 11l3-3 3 3M9 13l3 3 3-3",
   label: "Fit all tracks",
@@ -245,7 +260,8 @@ const ITEMS: readonly ({
   { glyph: "M12 19V5M6 11l6-6 6 6", label: "Move up", name: "up" },
   { glyph: "M12 5v14M6 13l6 6 6-6", label: "Move down", name: "down" },
   null,
-  INSERT,
+  INSERT_AUDIO,
+  INSERT_MIDI,
   { glyph: DUPLICATE_GLYPH, label: "Duplicate", name: "duplicate" },
   { glyph: DELETE_GLYPH, label: "Delete", name: "remove" },
 ];
@@ -264,9 +280,7 @@ function trackMenu(
       continue;
     }
     const keys =
-      each.name === "add" || each.name === "addAutomation"
-        ? ""
-        : trackShortcuts[each.name];
+      (trackShortcuts as Partial<Record<Command, string>>)[each.name] ?? "";
     const item = itemOf(each, keys, `track-${each.name}`, () => run(each.name));
     items.set(each.name, item);
     content.append(item);
@@ -335,13 +349,14 @@ function trackMenu(
 /**
  * What is done to the tracks of an arrangement, whatever draws it. A button in
  * the element of `root` with `data-add-track`, the corner under the headers
- * beside the scrollbar, puts a track at the end, over the time's row too. A press on a header selects its track, Shift every track to it and Cmd or Ctrl that one
+ * beside the scrollbar, over the time's row too, opens a menu that puts an
+ * audio or a MIDI track at the end. A press on a header selects its track, Shift every track to it and Cmd or Ctrl that one
  * too, and gives its name the keys; dragged, it takes the tracks selected to
  * another place (`bindTrackOrder`). The buttons of each header
  * (`data-track-action`: fold, mute, solo, arm), the keys of its name
  * (`trackShortcuts`), a double-click on the name or F2 to name it in place, and
- * a menu a right-click on the header opens; under the last one, the menu puts a
- * new track at the end. They go to the tracks selected when the header's is one
+ * a menu a right-click on the header opens, which inserts an audio or a MIDI
+ * track after; under the last one, the menu puts one at the end. They go to the tracks selected when the header's is one
  * of them, else to its own; solo and arm with Cmd or Ctrl keep the others, a
  * fold with Alt folds every track. Up and Down go from name to name, Shift
  * extending, and with Cmd or Ctrl move the tracks; Left folds and Right
@@ -490,7 +505,13 @@ export function bindTracks(
         rename(asked?.[0] ?? tracks.selected()[0]);
         return;
       case "add":
-        tracks.add(undefined, asked?.at(-1), origin);
+      case "addMidi":
+        tracks.add(
+          undefined,
+          asked?.at(-1),
+          origin,
+          command === "addMidi" ? "midi" : "audio"
+        );
         break;
       case "duplicate":
         tracks.duplicate(asked, origin);
@@ -542,7 +563,7 @@ export function bindTracks(
     // A track deleted gives the keys to the one in its place, a track added or copied takes them.
     keepFocus(
       tracks.selected()[0],
-      command === "add" || command === "duplicate"
+      command === "add" || command === "addMidi" || command === "duplicate"
     );
   };
 
@@ -558,35 +579,55 @@ export function bindTracks(
   );
   /** The one of the column under the last track. */
   const under = pointerMenu("Tracks", () => keepFocus(tracks.selected()[0]));
+  /** A track of the kind `command` says, at the end. */
+  const atEnd = (command: "add" | "addMidi", source: Source) =>
+    run(
+      command,
+      tracks.get().map((track) => track.id),
+      source
+    );
   under.content.append(
-    itemOf(INSERT, "", "under-add", () =>
-      later(() =>
-        run(
-          "add",
-          tracks.get().map((track) => track.id),
-          "mouse"
-        )
-      )
+    itemOf(INSERT_AUDIO, "", "under-add", () =>
+      later(() => atEnd("add", "mouse"))
+    ),
+    itemOf(INSERT_MIDI, "", "under-add-midi", () =>
+      later(() => atEnd("addMidi", "mouse"))
     ),
     itemOf(FIT, trackShortcuts.fit, "under-fit", () =>
       run("fit", undefined, "mouse")
     )
   );
   document.body.append(menu.element, under.element);
-  // The whole corner under the headers, the scrollbar's row and the time's over it (a lane and its top edge): a track at the end.
-  const adder = make(
+  // The whole corner under the headers, the scrollbar's row and the time's over it (a lane and its top edge): a menu of the tracks to put at the end.
+  const adding = make(
     "button",
-    "absolute inset-x-0 bottom-0 z-50 flex h-[calc(100%+1.25rem+1px)] items-center gap-1.5 border-foreground/20 border-e border-t bg-background ps-4.5 pe-3 text-muted-foreground text-xs outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-    [glyphOf(INSERT.glyph), "Add track"]
+    "flex grow items-center gap-1.5 ps-4.5 pe-3 text-muted-foreground text-xs outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted aria-expanded:text-foreground",
+    [glyphOf("M12 5v14M5 12h14"), "Add track"]
   );
-  adder.setAttribute("type", "button");
-  adder.addEventListener("click", (event) =>
-    run(
-      "add",
-      tracks.get().map((track) => track.id),
-      event.detail === 0 ? "keyboard" : "mouse"
-    )
+  adding.setAttribute("type", "button");
+  /** Whether the menu was opened from the keys: the track made takes them. */
+  let keyed = false;
+  adding.addEventListener("click", (event) => {
+    keyed = event.detail === 0;
+  });
+  const kinds = make("ui-menu-content", POPUP_CLASS, [
+    itemOf({ glyph: AUDIO_TRACK_GLYPH, label: "Audio track" }, "", "add", () =>
+      later(() => atEnd("add", keyed ? "keyboard" : "mouse"))
+    ),
+    itemOf(
+      { glyph: MIDI_TRACK_GLYPH, label: "MIDI track" },
+      "",
+      "add-midi",
+      () => later(() => atEnd("addMidi", keyed ? "keyboard" : "mouse"))
+    ),
+  ]);
+  kinds.setAttribute("aria-label", "Add track");
+  const adder = make(
+    "ui-menu",
+    "absolute inset-x-0 bottom-0 z-50 flex h-[calc(100%+1.25rem+1px)] border-foreground/20 border-e border-t bg-background",
+    [make("ui-menu-trigger", "flex grow", [adding]), kinds]
   );
+  adder.setAttribute("data-agent-hidden", "");
   root.querySelector("[data-add-track]")?.append(adder);
 
   const order = bindTrackOrder(root, tracks, (id) => keepFocus(id));

@@ -170,7 +170,9 @@ export function keyTargets(
 /**
  * The lane a moved clip goes to: the one at the pointer's height, whatever is
  * beside it, or the nearest past the ends. Only a lane that is seen, so none of
- * the rows that stay over the others, the ruler's or the time's.
+ * the rows that stay over the others, the ruler's or the time's, and none an
+ * app marks as refusing the clip held (`data-refuses-drop`): it is passed
+ * over, the clip going to the nearest that takes it.
  */
 function laneAt(
   event: PointerEvent,
@@ -181,7 +183,7 @@ function laneAt(
   let best = Number.POSITIVE_INFINITY;
   const [top, bottom] = view ? seenRows(view) : [0, 0];
   for (const lane of view?.querySelectorAll<HTMLElement>(
-    "[data-timeline-lane]"
+    "[data-timeline-lane]:not([data-refuses-drop])"
   ) ?? []) {
     const box = lane.getBoundingClientRect();
     const distance = Math.max(

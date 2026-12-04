@@ -106,6 +106,7 @@ import {
   rowHeight,
   TRACK_HEADER_CLASS,
   TRACK_NAME_CLASS,
+  trackKindLabel,
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
@@ -336,7 +337,12 @@ function TrackRow({
         >
           <Glyph path={FOLD_GLYPH} />
         </button>
-        <button className={TRACK_NAME_CLASS} data-track-label="" type="button">
+        <button
+          aria-description={trackKindLabel(own)}
+          className={TRACK_NAME_CLASS}
+          data-track-label=""
+          type="button"
+        >
           {own.name}
         </button>
         {toggle ? (
@@ -570,7 +576,11 @@ function Views({
   tracks: Tracks;
   transport: Transport;
 }) {
-  const { selection, timeline, tracks } = useSequence(sequence, own);
+  const { selection, timeline, tracks } = useSequence(
+    sequence,
+    own,
+    sources.kindOf
+  );
   const states = useSyncExternalStore(
     (listener) => own.subscribe(() => listener()),
     own.get,
@@ -610,7 +620,13 @@ function Views({
       bindLocators(root, markers, transport),
       bindViewKeys(root, view),
       bindGrid(root, division, axis, automation),
-      bindClips(root, { clips, selection: selected, sequence, time }),
+      bindClips(root, {
+        clips,
+        kinds: { clip: sources.kindOf, lane: own.kindOf },
+        selection: selected,
+        sequence,
+        time,
+      }),
       bindTracks(root, {
         automation,
         selection: selected,
@@ -662,13 +678,14 @@ function Views({
   const on = useMemo(
     () =>
       createArrangementHandlers({
+        clipKind: sources.kindOf,
         loop: edges,
         markers,
         sequence,
         tracks: own,
         transport,
       }),
-    [edges, markers, own, sequence, transport]
+    [edges, markers, own, sequence, sources, transport]
   );
   const onMarkerLaneDoubleClick = useCallback(
     (event: React.MouseEvent) =>

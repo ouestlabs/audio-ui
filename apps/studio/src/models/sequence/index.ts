@@ -242,7 +242,8 @@ export type Edit =
 
 /** What a guard is told of a batch of edits before it is applied, and how to refuse it. */
 export interface SequenceDetails extends Required<ChangeOrigin> {
-  cancel: () => void;
+  /** Refuses the change, saying `why` to whoever asked for it. */
+  cancel: (why?: string) => void;
   readonly canceled: boolean;
 }
 
@@ -496,10 +497,12 @@ export function createSequence(
       return { error: result.error, ok: false };
     }
     let canceled = false;
+    let why: string | undefined;
     const details: SequenceDetails = {
       ...full,
-      cancel: () => {
+      cancel: (said) => {
         canceled = true;
+        why ??= said;
       },
       get canceled() {
         return canceled;
@@ -510,7 +513,7 @@ export function createSequence(
     }
     if (canceled) {
       return {
-        error: `The change was refused: ${spec.label} stays as it was.`,
+        error: `The change was refused: ${why ?? `${spec.label} stays as it was.`}`,
         ok: false,
       };
     }

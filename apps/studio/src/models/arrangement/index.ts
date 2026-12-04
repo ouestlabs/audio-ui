@@ -1,6 +1,7 @@
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { Markers } from "@/models/markers";
-import type { Sequence } from "@/models/sequence";
+import type { Item, Sequence } from "@/models/sequence";
+import type { SourceKind } from "@/models/sources";
 import type { Tracks } from "@/models/tracks";
 import type { LoopModel, Transport } from "@/models/transport";
 
@@ -95,6 +96,8 @@ export function keyOnMarker(
  * them the same way and the agent, Undo and the guard see one kind of change.
  */
 export function createArrangementHandlers(models: {
+  /** What a clip plays: a track made under the last for it is of its kind. */
+  clipKind?: (clip: Item) => SourceKind | undefined;
   /** The loop's edges as the history keeps them: a drag of them is one step. */
   loop?: LoopModel;
   markers: Markers;
@@ -102,9 +105,9 @@ export function createArrangementHandlers(models: {
   tracks: Tracks;
   transport: Transport;
 }) {
-  const { loop, markers, sequence, tracks, transport } = models;
+  const { clipKind, loop, markers, sequence, tracks, transport } = models;
   return {
-    ...createClipHandlers(sequence, tracks),
+    ...createClipHandlers(sequence, tracks, clipKind),
     /** The loop dragged on the ruler: the transport's own loop, a drag one step of undo. */
     onLoopChange: (
       value: readonly [number, number],

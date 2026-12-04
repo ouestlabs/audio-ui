@@ -1,5 +1,8 @@
 import { matchesShortcut } from "@ui-sdk/core";
-import { openUnderTracks } from "@/models/arrangement/clip-drag";
+import {
+  openUnderTracks,
+  refuseOtherKinds,
+} from "@/models/arrangement/clip-drag";
 import { laneAt, nameField, sayKeys } from "@/models/arrangement/gestures";
 import {
   COPY_GLYPH,
@@ -19,6 +22,7 @@ import {
 import type { Clips } from "@/models/clips";
 import type { Selection } from "@/models/selection";
 import type { Sequence } from "@/models/sequence";
+import type { Kinds } from "@/models/sources";
 import type { TimeCommand, TimeCommands } from "@/models/time-commands";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
@@ -218,19 +222,20 @@ function clipMenu(
  * opens. They go to the clips selected or to the time selection; a clip
  * focused and not selected is the one meant. A double-click on a clip's title
  * bar, or F2, names it in place. The time commands have their keys
- * (`timeShortcuts`) and the menu's Time, through every track. Returns how to
- * stop.
+ * (`timeShortcuts`) and the menu's Time, through every track. With `kinds`, a
+ * clip held passes over the tracks of the other kind. Returns how to stop.
  */
 export function bindClips(
   root: HTMLElement,
   models: {
     clips: Clips;
+    kinds?: Kinds;
     selection: Selection;
     sequence: Sequence;
     time: TimeCommands;
   }
 ) {
-  const { clips, selection, sequence, time } = models;
+  const { clips, kinds, selection, sequence, time } = models;
 
   const clipAt = (target: Element | null) => {
     const id = target?.closest(CLIP)?.getAttribute("data-clip");
@@ -432,6 +437,10 @@ export function bindClips(
       !target.closest(TYPED)
     ) {
       openUnderTracks(root);
+      const clip = clipAt(target);
+      if (clip && kinds) {
+        refuseOtherKinds(root, clip, kinds);
+      }
     }
   };
   const clicked = (event: MouseEvent) => {

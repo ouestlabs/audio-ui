@@ -18,6 +18,7 @@ import {
   type EnvelopePoint,
   envelopeEdits,
   envelopeOf,
+  type Item,
   type RollNote,
   rollEdits,
   rollNotesOf,
@@ -26,6 +27,7 @@ import {
   stepGridOf,
   tracksOf,
 } from "@/models/sequence";
+import type { SourceKind } from "@/models/sources";
 import type { Tracks } from "@/models/tracks";
 import { positionSourceOf, type Transport } from "@/models/transport";
 import type { Trigger } from "@/models/trigger";
@@ -275,7 +277,9 @@ export function useTransport(transport: Transport) {
 export function useSequence(
   sequence: Sequence,
   /** The tracks its lanes are: a clip dropped under the last one goes to a new one. */
-  tracks?: Tracks
+  tracks?: Tracks,
+  /** What a clip plays: the track made for it is of its kind. */
+  clipKind?: (clip: Item) => SourceKind | undefined
 ) {
   const items = useSyncExternalStore(
     sequence.subscribe,
@@ -348,8 +352,8 @@ export function useSequence(
     [sequence]
   );
   const onClip = useMemo(
-    () => createClipHandlers(sequence, tracks),
-    [sequence, tracks]
+    () => createClipHandlers(sequence, tracks, clipKind),
+    [clipKind, sequence, tracks]
   );
   const onPointsChange = useCallback(
     (

@@ -81,6 +81,7 @@ const tracksRead = () =>
         color: string;
         folded: boolean;
         height: number | "auto";
+        kind: "audio" | "midi";
         muted: boolean;
         name: string;
         soloed: boolean;
@@ -1845,19 +1846,94 @@ describe.each([
     expect(lanes().drums).toStrictEqual(["Beat"]);
   });
 
-  it("inserts and deletes a track from a header's menu, which says what it would do", async () => {
+  it("passes a clip held over the tracks of the other kind, and makes a track of its kind under the last one", async () => {
+    await open();
+    (
+      document.querySelector("[data-timeline-viewport]") as HTMLElement
+    ).getBoundingClientRect = () => new DOMRect(0, 0, 320, 400);
+    const under = document.querySelector("[data-under-tracks]") as HTMLElement;
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>("[data-track]"),
+      under.querySelector("[data-timeline-lane]") as HTMLElement,
+    ];
+    for (const [index, lane] of rows.entries()) {
+      lane.getBoundingClientRect = () =>
+        new DOMRect(
+          0,
+          index * 100,
+          320,
+          index < 3 || under.hasAttribute("data-drop") ? 100 : 0
+        );
+    }
+    const title = [
+      ...document.querySelectorAll('[data-slot="timeline-clip-header"]'),
+    ].find((each) => each.textContent === "Chords") as HTMLElement;
+    const chords = title.closest('[data-slot="timeline-clip"]') as HTMLElement;
+    const refuses = (track: string) =>
+      document
+        .querySelector(`[data-track="${track}"]`)
+        ?.hasAttribute("data-refuses-drop");
+    await point(title, "pointerdown", 210);
+    expect([refuses("drums"), refuses("bass"), refuses("keys")]).toStrictEqual([
+      true,
+      true,
+      false,
+    ]);
+    // Over the bass, an audio track: the clip stays on its own.
+    await point(title, "pointermove", 130);
+    expect(["", "0px"]).toContain(
+      chords.style.getPropertyValue("--clip-drag-y")
+    );
+    await point(title, "pointermove", 330);
+    expect(under.textContent).toContain("New track");
+    await point(title, "pointerup", 330);
+    await act(() => wait(50));
+    expect(document.querySelector("[data-refuses-drop]")).toBeNull();
+    expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Track 4"]);
+    expect(tracksRead().at(-1)).toMatchObject({ kind: "midi" });
+    expect(Object.values(lanes()).at(-1)).toStrictEqual(["Chords"]);
+  });
+
+  it("refuses a clip pasted on a track of the other kind, and says why", async () => {
+    await open();
+    await run([
+      { action: "selectClips", args: ["Chords"], ref: "Selection" },
+      { action: "copy", ref: "Clips" },
+      { action: "place", args: ["5.1", "Bass"], ref: "Selection" },
+    ]);
+    const said = await run([{ action: "paste", ref: "Clips" }]);
+    expect(JSON.stringify(said)).toContain(
+      "Bass is an audio track, and Chords plays notes."
+    );
+    expect(lanes().bass).toStrictEqual(["Groove"]);
+  });
+
+  it("inserts an audio or a MIDI track and deletes one from a header's menu, which says what it would do", async () => {
     await open();
     await run([{ action: "mute", args: ["Bass", true], ref: "Tracks" }]);
     let item = await menuOn(headerOf("bass"));
     expect(item("Unmute")).toBeDefined();
     await act(async () => {
-      fireEvent.click(item("Insert track"));
+      fireEvent.click(item("Insert MIDI track"));
       await wait(120);
     });
     expect(order()).toStrictEqual(["Drums", "Bass", "Track 4", "Keys"]);
+    expect(tracksRead()[2]).toMatchObject({ kind: "midi", name: "Track 4" });
     const added = document
       .querySelectorAll("[data-track]")[2]
       ?.getAttribute("data-track") as string;
+    expect(nameOf(added).getAttribute("aria-description")).toBe("MIDI track");
+    expect(nameOf("bass").getAttribute("aria-description")).toBe("Audio track");
+    item = await menuOn(headerOf("bass"));
+    await act(async () => {
+      fireEvent.click(item("Insert audio track"));
+      await wait(120);
+    });
+    expect(tracksRead()[2]).toMatchObject({ kind: "audio", name: "Track 5" });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(50));
     item = await menuOn(headerOf(added));
     await act(async () => {
       fireEvent.click(item("Delete"));
@@ -1879,20 +1955,40 @@ describe.each([
     expect(nameOf("keys").getAttribute("aria-pressed")).toBe("true");
     const item = await menuOn(column, "Tracks");
     await act(async () => {
-      fireEvent.click(item("Insert track"));
+      fireEvent.click(item("Insert MIDI track"));
       await wait(120);
     });
     expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Track 4"]);
+    expect(tracksRead().at(-1)).toMatchObject({ kind: "midi" });
   });
 
-  it("adds a track at the end with the corner under the headers, the keys going to it", async () => {
+  it("adds an audio or a MIDI track at the end from the corner under the headers, the keys going to it", async () => {
     await open();
     const corner = document.querySelector("[data-add-track]") as HTMLElement;
     const button = corner.querySelector("button") as HTMLElement;
     expect(button.textContent).toBe("Add track");
-    await click(button);
+    const pick = async (label: string) => {
+      await click(button);
+      await act(() => wait(80));
+      const item = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[aria-label="Add track"] [role="menuitem"]'
+        ),
+      ].find((each) => each.querySelector("span")?.textContent === label);
+      await act(async () => {
+        fireEvent.click(item as HTMLElement);
+        await wait(120);
+      });
+    };
+    await pick("MIDI track");
     expect(order()).toStrictEqual(["Drums", "Bass", "Keys", "Track 4"]);
+    expect(tracksRead().at(-1)).toMatchObject({ kind: "midi" });
     expect(document.activeElement?.textContent).toBe("Track 4");
+    await pick("Audio track");
+    expect(tracksRead().at(-1)).toMatchObject({
+      kind: "audio",
+      name: "Track 5",
+    });
   });
 
   it("dresses the clips with no colour of their own in their track's", async () => {

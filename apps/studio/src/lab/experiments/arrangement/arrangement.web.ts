@@ -56,6 +56,7 @@ import {
   rowHeight,
   TRACK_HEADER_CLASS,
   TRACK_NAME_CLASS,
+  trackKindLabel,
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
@@ -197,6 +198,7 @@ export function mountArrangementElements(
     view,
   } = models;
   const on = createArrangementHandlers({
+    clipKind: sources.kindOf,
     loop: edges,
     markers,
     sequence,
@@ -750,6 +752,7 @@ export function mountArrangementElements(
     row.track.toggleAttribute("data-folded", folded);
     row.track.toggleAttribute("data-silent", !own.heard(state.id));
     paint(row.header, "--track-color", trackLook(state)["--track-color"]);
+    row.label.setAttribute("aria-description", trackKindLabel(state));
     if (row.label.textContent !== state.name) {
       row.label.textContent = state.name;
     }
@@ -920,7 +923,13 @@ export function mountArrangementElements(
     bindLocators(frame, markers, transport),
     bindViewKeys(frame, view),
     bindGrid(frame, grid, axis, automation),
-    bindClips(frame, { clips, selection: selected, sequence, time }),
+    bindClips(frame, {
+      clips,
+      kinds: { clip: sources.kindOf, lane: own.kindOf },
+      selection: selected,
+      sequence,
+      time,
+    }),
     bindTracks(frame, {
       automation,
       selection: selected,

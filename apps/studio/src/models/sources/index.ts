@@ -338,21 +338,30 @@ export function createSources(options: {
 /** The number a copy's id ends with, which the next copy's replaces. */
 const TRAILING_COPY = /-\d+$/;
 
+const KIND_NAMES: Record<SourceKind, string> = {
+  audio: "an audio track",
+  midi: "a MIDI track",
+};
+const PLAYS: Record<SourceKind, string> = {
+  audio: "plays a sound",
+  midi: "plays notes",
+};
+
+/** What a clip plays and what a lane takes, as the sources and the tracks say. */
+export interface Kinds {
+  /** What a clip plays. */
+  clip: (clip: Item) => SourceKind | undefined;
+  /** What a lane takes: its track's kind. */
+  lane: (lane: string) => SourceKind | undefined;
+}
+
 /**
  * Refuses a clip put on a lane of the other kind: a sound on a MIDI track,
  * notes on an audio one, whoever puts it there, a drag, a paste, a comp or
- * an agent. A clip with no source, or a lane with no kind, goes anywhere.
- * Returns how to stop.
+ * an agent, saying why. A clip with no source, or a lane with no kind, goes
+ * anywhere. Returns how to stop.
  */
-export function holdKinds(
-  sequence: Sequence,
-  kinds: {
-    /** What a clip plays. */
-    clip: (clip: Item) => SourceKind | undefined;
-    /** What a lane takes: its track's kind. */
-    lane: (lane: string) => SourceKind | undefined;
-  }
-) {
+export function holdKinds(sequence: Sequence, kinds: Kinds) {
   return sequence.guard((edits, details) => {
     const byId = new Map(sequence.get().map((item) => [item.id, item]));
     for (const edit of edits) {
@@ -369,7 +378,9 @@ export function holdKinds(
       const lane = kinds.lane(item.lane);
       const clip = kinds.clip(item);
       if (lane && clip && lane !== clip) {
-        details.cancel();
+        details.cancel(
+          `${sequence.laneName(item.lane)} is ${KIND_NAMES[lane]}, and ${item.name ?? "the clip"} ${PLAYS[clip]}.`
+        );
         return;
       }
     }

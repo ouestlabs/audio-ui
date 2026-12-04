@@ -55,6 +55,7 @@ import {
   rowHeight,
   TRACK_HEADER_CLASS,
   TRACK_NAME_CLASS,
+  trackKindLabel,
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
@@ -166,6 +167,7 @@ export function mountArrangementVue(
     view,
   } = models;
   const on = createArrangementHandlers({
+    clipKind: sources.kindOf,
     loop: edges,
     markers,
     sequence,
@@ -219,7 +221,13 @@ export function mountArrangementVue(
             bindLocators(next, markers, transport),
             bindViewKeys(next, view),
             bindGrid(next, grid, axis, automation),
-            bindClips(next, { clips, selection: selected, sequence, time }),
+            bindClips(next, {
+              clips,
+              kinds: { clip: sources.kindOf, lane: own.kindOf },
+              selection: selected,
+              sequence,
+              time,
+            }),
             bindTracks(next, {
               automation,
               selection: selected,
@@ -350,7 +358,12 @@ export function mountArrangementVue(
         ),
         h(
           "button",
-          { class: TRACK_NAME_CLASS, "data-track-label": "", type: "button" },
+          {
+            "aria-description": trackKindLabel(state),
+            class: TRACK_NAME_CLASS,
+            "data-track-label": "",
+            type: "button",
+          },
           state.name
         ),
         ...takesButton(state),
