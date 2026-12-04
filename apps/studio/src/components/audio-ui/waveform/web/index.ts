@@ -27,7 +27,8 @@ function addInput(
   tag: string,
   attributes: Record<string, string>
 ) {
-  if (host.querySelector("input")) {
+  // Its own part, not an input of a part inside it: a region's edge holds one too.
+  if ([...host.children].some((child) => child.localName === tag)) {
     return;
   }
   const part = make(tag, attributes) as Hosted;

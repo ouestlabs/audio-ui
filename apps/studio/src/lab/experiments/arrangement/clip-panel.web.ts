@@ -1,18 +1,30 @@
 import "@/components/audio-ui/piano-roll/web";
+import "@/components/audio-ui/waveform/web";
+import {
+  CLIP_EDGE_LABELS,
+  CLIP_SOUND_LARGE_STEP,
+  clipSoundWear,
+} from "@/lab/experiments/arrangement/clip-sound";
 import {
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
   CLIP_PANEL_BODY_ID,
   CLIP_PANEL_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
+  CLIP_REGION,
   clipPanelOf,
+  clipPositionOf,
+  clipSoundOf,
   openOnNotes,
+  seekInClip,
+  trimFromRegion,
 } from "@/models/arrangement/clip-panel";
 import { glyphOf } from "@/models/arrangement/menu-parts";
 import { FOLD_GLYPH } from "@/models/arrangement/track-gestures";
 import type { ClipView } from "@/models/clip-view";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
+import type { Transport } from "@/models/transport";
 import { bindSequence } from "@/models/web";
 
 /** A bar is four beats: the grid is firmer there. */
@@ -42,15 +54,109 @@ function notesRoll(notes: Sequence) {
   };
 }
 
+/** An element with its class and attributes. */
+function tag(name: string, attributes: Record<string, string>) {
+  const element = document.createElement(name);
+  for (const [key, value] of Object.entries(attributes)) {
+    element.setAttribute(key, value);
+  }
+  return element;
+}
+
+/**
+ * An audio clip's sound as `audio-ui-waveform`: its source's waveform, the
+ * transport's playhead in it, and the stretch the clip plays, whose edges
+ * trim it. Returns it, how to show the clip as it is now, and how to take
+ * it away.
+ */
+function soundWaveform(models: {
+  clipView: ClipView;
+  sequence: Sequence;
+  sources: Sources;
+  transport: Transport;
+}) {
+  const { clipView, sequence, sources, transport } = models;
+  const control = tag("audio-ui-waveform-control", {
+    "aria-label": clipSoundOf(clipView, sources)?.label ?? "",
+    class: clipSoundWear.control,
+  });
+  const region = tag("audio-ui-waveform-region", {
+    class: clipSoundWear.region,
+    region: CLIP_REGION,
+  });
+  for (const side of ["start", "end"] as const) {
+    const edge = tag(`audio-ui-waveform-region-${side}`, {
+      "aria-label": CLIP_EDGE_LABELS[side],
+      class: clipSoundWear.handle,
+      region: CLIP_REGION,
+    });
+    Object.assign(edge, { getAriaValueText: clipView.nameOf });
+    region.append(edge);
+  }
+  control.append(
+    tag("audio-ui-waveform-wave", { class: clipSoundWear.wave }),
+    tag("audio-ui-waveform-playhead", { class: clipSoundWear.playhead }),
+    region
+  );
+  Object.assign(control, { getAriaValueText: clipView.nameOf });
+  const root = tag("audio-ui-waveform", { class: clipSoundWear.root });
+  root.append(control);
+  Object.assign(root, {
+    largeStep: CLIP_SOUND_LARGE_STEP,
+    source: clipPositionOf(clipView, transport),
+    step: sequence.spec.step,
+  });
+  /** What the details of an event of the waveform hold. */
+  const detailOf = (event: Event) =>
+    event instanceof CustomEvent
+      ? (event.detail as { reason?: string; value: unknown })
+      : undefined;
+  root.addEventListener("regionchange", (event) => {
+    const detail = detailOf(event);
+    if (detail) {
+      trimFromRegion(
+        clipView,
+        detail.value as readonly [number, number],
+        detail
+      );
+    }
+  });
+  root.addEventListener("regioncommit", () => sequence.end());
+  root.addEventListener("input", (event) => {
+    const detail = detailOf(event);
+    if (detail) {
+      seekInClip(clipView, transport, detail.value as number, detail);
+    }
+  });
+  const show = () => {
+    const sound = clipSoundOf(clipView, sources);
+    if (!sound) {
+      return;
+    }
+    // The name is the input's once the control holds one.
+    (
+      control.querySelector('[data-slot="waveform-input"]') ?? control
+    ).setAttribute("aria-label", sound.label);
+    Object.assign(root, {
+      channels: sound.channels,
+      duration: sound.duration,
+    });
+    Object.assign(region, { value: sound.window });
+  };
+  show();
+  return { element: root, show };
+}
+
 /**
  * The clip view under the arrangement, as elements: its bar, which opens and
- * closes it, and the clip shown's notes once open, drawn anew for each clip.
- * Returns it, and how to stop.
+ * closes it, and once open the clip shown's notes, drawn anew for each clip,
+ * or its sound. Returns it, and how to stop.
  */
 export function mountClipPanel(models: {
   clipView: ClipView;
   sequence: Sequence;
   sources: Sources;
+  transport: Transport;
 }) {
   const { clipView, sequence, sources } = models;
   const title = document.createElement("span");
@@ -73,11 +179,14 @@ export function mountClipPanel(models: {
   panel.append(bar);
 
   let roll: ReturnType<typeof notesRoll> | undefined;
-  /** The clip the roll shows the notes of. */
+  let sound: ReturnType<typeof soundWaveform> | undefined;
+  /** The clip the roll or the sound is of. */
   let rolled: string | undefined;
   const drop = () => {
     roll?.remove();
+    sound?.element.remove();
     roll = undefined;
+    sound = undefined;
     rolled = undefined;
   };
 
@@ -99,12 +208,22 @@ export function mountClipPanel(models: {
     }
     const clip = clipView.shown()?.id;
     if (said.notes && clip) {
-      if (rolled !== clip) {
+      if (rolled !== clip || !roll) {
         drop();
         roll = notesRoll(clipView.notes);
         rolled = clip;
         body.replaceChildren(roll.element);
       }
+      return;
+    }
+    if (said.sound && clip) {
+      if (rolled !== clip || !sound) {
+        drop();
+        sound = soundWaveform(models);
+        rolled = clip;
+        body.replaceChildren(sound.element);
+      }
+      sound.show();
       return;
     }
     drop();

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createClipView } from "@/models/clip-view";
+import { beatOfSource, createClipView, sourceBeatOf } from "@/models/clip-view";
 import { createModelHistory } from "@/models/history";
 import { createSequence, type Item } from "@/models/sequence";
 import {
@@ -17,8 +17,9 @@ const CHORDS: ClipSource = {
     { id: "n2", lane: "60", length: 4, start: 4 },
   ],
 };
+/** Two seconds at 120 bpm: four beats. */
 const BEAT: ClipSource = {
-  channels: [new Float32Array(44_100)],
+  channels: [new Float32Array(88_200)],
   id: "beat",
   kind: "audio",
   rate: 44_100,
@@ -122,6 +123,7 @@ describe("createClipView", () => {
       kind: "midi",
       open: true,
       plays: ["2.1.1", "3.1.1"],
+      sourceEnds: "3.1.1",
     });
   });
 
@@ -207,6 +209,125 @@ describe("createClipView", () => {
     view.notes.cancel();
     const one = sequence.get().find((item) => item.id === "one") as Item;
     expect(sources.notesOf(one).map((note) => note.pitch)).toEqual([57, 60]);
+  });
+
+  test("trims an audio clip in its source, its sound where it was, one step", () => {
+    const { history, sequence, view } = setup([
+      {
+        id: "beat",
+        lane: "drums",
+        length: 2,
+        name: "Beat",
+        offset: 1,
+        source: "beat",
+        start: 4,
+      },
+    ]);
+    const beat = () => sequence.get()[0] as Item;
+    view.open("Beat");
+    expect(view.window()).toEqual([1, 3]);
+    // The start a beat earlier: the clip begins a beat earlier in time.
+    expect(view.trim([0, 3])).toMatchObject({ ok: true });
+    expect(beat()).toMatchObject({ length: 3, offset: 0, start: 3 });
+    // Past the sound's end, it stops there; on the step.
+    view.trim([0.3, 9]);
+    expect(beat()).toMatchObject({ length: 3.75, offset: 0.25, start: 3.25 });
+    expect(view.window()).toEqual([0.25, 4]);
+    history.undo();
+    expect(beat()).toMatchObject({ length: 3, offset: 0, start: 3 });
+    history.undo();
+    expect(beat()).toMatchObject({ length: 2, offset: 1, start: 4 });
+  });
+
+  test("a trim keeps the clip at the arrangement's start or after, and a step long", () => {
+    const { sequence, view } = setup([
+      {
+        id: "beat",
+        lane: "drums",
+        length: 2,
+        name: "Beat",
+        offset: 2,
+        source: "beat",
+        start: 1,
+      },
+    ]);
+    view.open("Beat");
+    view.trim([0, 4]);
+    expect(sequence.get()[0]).toMatchObject({ length: 3, offset: 1, start: 0 });
+    view.trim([3.9, 3.9]);
+    expect(view.window()).toEqual([3.75, 4]);
+  });
+
+  test("a clip played backwards keeps its sound in place: its source's start is its end in time", () => {
+    const { sequence, view } = setup([
+      {
+        id: "beat",
+        lane: "drums",
+        length: 4,
+        name: "Beat",
+        reversed: true,
+        source: "beat",
+        start: 8,
+      },
+    ]);
+    view.open("Beat");
+    view.trim([1, 4]);
+    expect(sequence.get()[0]).toMatchObject({ length: 3, offset: 1, start: 8 });
+    view.trim([1, 3]);
+    expect(sequence.get()[0]).toMatchObject({ length: 2, offset: 1, start: 9 });
+  });
+
+  test("a drag of an edge is one gesture, committed once, or dropped", () => {
+    const { history, sequence, view } = setup();
+    view.open("Beat");
+    const drag = { reason: "drag", source: "mouse" } as const;
+    view.trim([0.5, 2], drag);
+    view.trim([1, 2], drag);
+    expect(view.window()).toEqual([1, 2]);
+    expect(history.canUndo()).toBe(false);
+    sequence.end();
+    history.undo();
+    expect(view.window()).toEqual([0, 2]);
+    view.trim([0.5, 2], drag);
+    sequence.cancel();
+    expect(view.window()).toEqual([0, 2]);
+  });
+
+  test("an agent trims the clip shown in bars of its source, and reads where its source ends", () => {
+    const { view } = setup();
+    view.open("Beat");
+    expect(view.agent.read()).toMatchObject({
+      plays: ["1.1.1", "1.3.1"],
+      sourceEnds: "2.1.1",
+    });
+    const agent = { reason: "agent", source: "agent" } as const;
+    expect(view.agent.call("trim", ["1.2", null], agent)).toMatchObject({
+      ok: true,
+    });
+    expect(view.agent.read()).toMatchObject({ plays: ["1.2.1", "1.3.1"] });
+    expect(view.agent.call("trim", [null, "2.1"], agent)).toMatchObject({
+      ok: true,
+    });
+    expect(view.window()).toEqual([1, 4]);
+    expect(view.agent.call("trim", ["soon"], agent)).toMatchObject({
+      ok: false,
+    });
+    expect(setup().view.agent.call("trim", ["1.1"], agent)).toMatchObject({
+      error: "The clip view shows no clip.",
+      ok: false,
+    });
+  });
+
+  test("a beat of the arrangement and a place of the source, for a clip, either way", () => {
+    const clip: Item = { id: "c", lane: "a", length: 4, offset: 2, start: 8 };
+    expect(sourceBeatOf(clip, 9)).toBe(3);
+    expect(sourceBeatOf(clip, 0)).toBe(2);
+    expect(sourceBeatOf(clip, 20)).toBe(6);
+    expect(beatOfSource(clip, 3)).toBe(9);
+    expect(beatOfSource(clip, 0)).toBe(8);
+    const back = { ...clip, reversed: true };
+    expect(sourceBeatOf(back, 9)).toBe(5);
+    expect(beatOfSource(back, 5)).toBe(9);
   });
 
   test("an agent opens and closes it", () => {

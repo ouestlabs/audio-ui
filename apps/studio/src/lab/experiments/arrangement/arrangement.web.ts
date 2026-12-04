@@ -557,7 +557,7 @@ export function mountArrangementElements(
   transportBar.addEventListener("punchchange", onBarPunch);
   frame.setAttribute("class", cn(FRAME_CLASS, "min-h-0 w-full flex-1"));
   // The clip view under the arrangement, out of it: its keys are its own.
-  const panel = mountClipPanel({ clipView, sequence, sources });
+  const panel = mountClipPanel({ clipView, sequence, sources, transport });
   const shell = tag("div", { class: "flex h-full w-full flex-col" }, [
     barRow,
     frame,

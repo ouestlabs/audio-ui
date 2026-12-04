@@ -1,9 +1,11 @@
 import { matchesShortcut } from "@ui-sdk/core";
 import { sayKeys } from "@/models/arrangement/gestures";
-import type { ClipView } from "@/models/clip-view";
+import { beatOfSource, type ClipView, sourceBeatOf } from "@/models/clip-view";
+import type { ChangeOrigin } from "@/models/parameter";
 import { createPitchAxis } from "@/models/plane";
 import type { Sequence } from "@/models/sequence";
-import type { Sources } from "@/models/sources";
+import { lengthOf, type Sources, sourceIdOf } from "@/models/sources";
+import { positionSourceOf, type Transport } from "@/models/transport";
 
 /** The clip view under an arrangement: its bar always, what it shows under it once open. */
 export const CLIP_PANEL_CLASS =
@@ -17,6 +19,9 @@ export const CLIP_PANEL_BODY_CLASS = "relative min-h-0 flex-1";
 export const CLIP_PANEL_MESSAGE_CLASS = "p-4 text-muted-foreground text-sm";
 /** The id of what it shows, which its bar controls. */
 export const CLIP_PANEL_BODY_ID = "clip-view-body";
+
+/** The region of an audio clip's waveform that marks the stretch of its source the clip plays. */
+export const CLIP_REGION = "clip";
 
 /** Enter on a clip opens its clip view; Escape in the clip view, with no note selected, gives the keys back to the clip. */
 export const clipViewShortcuts = { back: "Escape", open: "Enter" } as const;
@@ -71,8 +76,8 @@ export function clipPanelOf(
     message = "Select a clip to see what it plays.";
   } else if (clip.parts) {
     message = `${clip.name ?? "The clip"} is joined: split it to edit its parts.`;
-  } else if (kind !== "midi") {
-    message = `${clip.name ?? "The clip"} plays a sound.`;
+  } else if (!kind) {
+    message = `${clip.name ?? "The clip"} has no source to show.`;
   }
   let detail = "";
   if (kind === "midi") {
@@ -83,12 +88,80 @@ export function clipPanelOf(
   return {
     detail,
     /** Whether it shows the clip's notes, in a piano roll. */
-    notes: message === undefined,
+    notes: message === undefined && kind === "midi",
     message,
+    /** Whether it shows the clip's sound, in a waveform: `clipSoundOf` says what. */
+    sound: message === undefined && kind === "audio",
     open: clipView.get().open,
     title: clip ? (clip.name ?? "Clip") : "Clip",
   };
 }
+
+/**
+ * What the clip view draws of an audio clip, the same in every view: its
+ * source's samples over the source's beats, which a waveform takes as its
+ * `duration`, and the stretch the clip plays, which a region marks. None
+ * for another clip.
+ */
+export function clipSoundOf(
+  clipView: Pick<ClipView, "shown" | "window">,
+  sources: Pick<Sources, "source">
+) {
+  const clip = clipView.shown();
+  const source =
+    clip && !clip.parts ? sources.source(sourceIdOf(clip)) : undefined;
+  const window = clipView.window();
+  if (!(clip && window) || source?.kind !== "audio") {
+    return;
+  }
+  return {
+    channels: source.channels,
+    duration: lengthOf(source),
+    label: `${clip.name ?? "Clip"}'s sound`,
+    window,
+  };
+}
+
+/** The transport's position in the source of the clip shown, for its waveform's playhead: held to the stretch the clip plays. */
+export function clipPositionOf(
+  clipView: Pick<ClipView, "shown">,
+  transport: Transport
+) {
+  const live = positionSourceOf(transport);
+  return {
+    getSnapshot: () => {
+      const clip = clipView.shown();
+      return clip ? sourceBeatOf(clip, transport.beat()) : 0;
+    },
+    subscribe: live.subscribe,
+  };
+}
+
+/** Who made a change a waveform reports, for a model: a key or a pointer. */
+const originOf = ({ reason }: { reason?: string }): ChangeOrigin => ({
+  reason,
+  source: reason === "keyboard" ? "keyboard" : "mouse",
+});
+
+/** A press or a key on the clip's waveform: the transport goes to the beat that plays that place of its source. */
+export function seekInClip(
+  clipView: Pick<ClipView, "shown">,
+  transport: Transport,
+  place: number,
+  details: { reason?: string }
+) {
+  const clip = clipView.shown();
+  return clip
+    ? transport.seek(beatOfSource(clip, place), originOf(details))
+    : { error: "The clip view shows no clip.", ok: false };
+}
+
+/** A change of the clip's region, from its handles: a trim, a drag one gesture, which the region's commit ends. */
+export const trimFromRegion = (
+  clipView: Pick<ClipView, "trim">,
+  value: readonly [number, number],
+  details: { reason?: string }
+) => clipView.trim(value, originOf(details));
 
 /**
  * What opens and closes the clip view, the same for every view: `root` holds
@@ -100,14 +173,18 @@ export function clipPanelOf(
  * back to the clip. Returns how to stop.
  */
 export function bindClipView(root: HTMLElement, clipView: ClipView) {
-  /** Once the view has drawn what it shows: the keys to its notes. */
+  /** Once the view has drawn what it shows: the keys to its notes, or to the start of a sound's stretch. */
   const focusIn = () =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
         (
           root.querySelector<HTMLElement>(
             `${PANEL} [data-slot="piano-roll-grid"]`
-          ) ?? root.querySelector<HTMLElement>(`${PANEL} ${TOGGLE}`)
+          ) ??
+          root.querySelector<HTMLElement>(
+            `${PANEL} [data-slot="waveform-region-start-input"]`
+          ) ??
+          root.querySelector<HTMLElement>(`${PANEL} ${TOGGLE}`)
         )?.focus({ preventScroll: true })
       )
     );

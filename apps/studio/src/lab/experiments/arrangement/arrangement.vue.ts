@@ -191,7 +191,12 @@ export function mountArrangementVue(
       };
       const frame = ref<HTMLElement | null>(null);
       const naming = ref<string | null>(null);
-      const clipPanel = useClipPanel({ clipView, sequence, sources });
+      const clipPanel = useClipPanel({
+        clipView,
+        sequence,
+        sources,
+        transport,
+      });
       const stops = [
         sequence.subscribe(bump),
         markers.subscribe(bump),

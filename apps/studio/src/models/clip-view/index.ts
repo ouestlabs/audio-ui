@@ -7,7 +7,12 @@ import type {
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
 import { createSequence, type Item, type Sequence } from "@/models/sequence";
-import { type MidiSource, type Sources, sourceIdOf } from "@/models/sources";
+import {
+  lengthOf,
+  type MidiSource,
+  type Sources,
+  sourceIdOf,
+} from "@/models/sources";
 import { type Places, placesOf } from "@/models/time";
 
 /** Whether the clip view is shown, and the clip it shows: `null` for none. */
@@ -26,6 +31,8 @@ export interface ClipView {
   get: () => ClipViewState;
   readonly id: string;
   readonly label: string;
+  /** A place of the clip's source, in its beats, as bars from the source's start: `"1.3.1"`. */
+  nameOf: (beat: number) => string;
   /**
    * The notes of the MIDI clip shown, its source's, in the source's own time:
    * what a piano roll edits. Each change is written to the source, the
@@ -39,8 +46,47 @@ export interface ClipView {
   /** The clip shown, now. */
   shown: () => Item | undefined;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /**
+   * Has the clip shown play `[from, to]` of its source, in beats, as its trim
+   * handles do: its sound stays where it is in time, the clip's edges move.
+   * Held to its source, to a step at least and to the arrangement's start, on
+   * the step; a drag (`reason: "drag"`) is one gesture of the clips, which
+   * their `end` commits, one step.
+   */
+  trim: (
+    window: readonly [number, number],
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** The beats of its source the clip shown plays, from and to: what an editor marks. */
   window: () => readonly [number, number] | undefined;
+}
+
+/** Where in its source a beat of the arrangement falls, for a clip: held to the stretch it plays, read from its end when it plays backwards. */
+export function sourceBeatOf(clip: Item, beat: number) {
+  const offset = clip.offset ?? 0;
+  const into = Math.min(Math.max(beat - clip.start, 0), clip.length);
+  return clip.reversed ? offset + clip.length - into : offset + into;
+}
+
+/** The beat of the arrangement that plays a place of a clip's source: held to the clip. */
+export function beatOfSource(clip: Item, place: number) {
+  const offset = clip.offset ?? 0;
+  const into = Math.min(Math.max(place - offset, 0), clip.length);
+  return clip.start + (clip.reversed ? clip.length - into : into);
+}
+
+/** The start, length and offset of a clip that plays `[from, to]` of its source, its sound where it was in time. */
+export function trimmedTo(clip: Item, [from, to]: readonly [number, number]) {
+  const offset = clip.offset ?? 0;
+  if (clip.reversed) {
+    // Backwards, the source's end is heard first: it is the clip's start in time.
+    return {
+      length: to - from,
+      offset: from,
+      start: clip.start - (to - (offset + clip.length)),
+    };
+  }
+  return { length: to - from, offset: from, start: clip.start + from - offset };
 }
 
 /** What a roll of a clip's notes spans when there is no clip: four bars. */
@@ -169,6 +215,12 @@ export function createClipView(options: {
   const close: ClipView["close"] = (origin = {}) =>
     tell({ ...state, open: false }, origin, "close");
 
+  /** Where the source a clip plays ends, in its beats; none for a joined clip. */
+  const sourceEnd = (clip: Item) => {
+    const source = clip.parts ? undefined : sources.source(sourceIdOf(clip));
+    return source ? lengthOf(source) : undefined;
+  };
+
   /** Why the notes take no edit now, or nothing when they do. */
   const refusal = () => {
     const clip = shown();
@@ -248,6 +300,48 @@ export function createClipView(options: {
     sources.subscribe(sync),
   ];
 
+  const trim: ClipView["trim"] = (asked, origin = {}) => {
+    const clip = shown();
+    if (!clip) {
+      return { error: "The clip view shows no clip.", ok: false };
+    }
+    if (clip.parts) {
+      return {
+        error: `${clip.name ?? "The clip"} is joined: split it to trim its parts.`,
+        ok: false,
+      };
+    }
+    const source = sources.source(sourceIdOf(clip));
+    if (!source) {
+      return {
+        error: `${clip.name ?? "The clip"} has no source to trim it in.`,
+        ok: false,
+      };
+    }
+    const { step } = sequence.spec;
+    const on = (beat: number) => Math.round(beat / step) * step;
+    const offset = clip.offset ?? 0;
+    const end = offset + clip.length;
+    // Its start in time stays at the arrangement's start or after it.
+    const earliest = clip.reversed ? 0 : Math.max(0, offset - clip.start);
+    const latest = clip.reversed
+      ? Math.min(lengthOf(source), end + clip.start)
+      : lengthOf(source);
+    const [askedFrom, askedTo] = asked;
+    const from = Math.max(earliest, Math.min(on(askedFrom), latest - step));
+    const to = Math.min(latest, Math.max(on(askedTo), from + step));
+    if (from === offset && to === end) {
+      return { ok: true };
+    }
+    if (origin.reason === "drag") {
+      sequence.begin(origin);
+    }
+    return sequence.edit(
+      [{ fields: trimmedTo(clip, [from, to]), id: clip.id, type: "set" }],
+      origin
+    );
+  };
+
   /** Beats of the source the clip shown plays. */
   const window: ClipView["window"] = () => {
     const clip = shown();
@@ -260,10 +354,30 @@ export function createClipView(options: {
 
   return {
     agent: {
-      actions: ["open", "close"],
+      actions: ["open", "close", "trim"],
       call: (action, args, origin) => {
         if (action === "open") {
           return open(args[0], origin);
+        }
+        if (action === "trim") {
+          // In bars of the source, each edge left out where it is.
+          const now = window();
+          if (!now) {
+            return trim([0, 0], origin);
+          }
+          const [from, to] = [0, 1].map((index) => {
+            const asked = args[index];
+            return asked === undefined || asked === null
+              ? now[index]
+              : places.parse(asked);
+          });
+          if (from === undefined || to === undefined) {
+            return {
+              error: `Trim takes places in bars of the clip's source, as "1.3".`,
+              ok: false,
+            };
+          }
+          return trim([from, to], origin);
         }
         return action === "close"
           ? close(origin)
@@ -282,6 +396,9 @@ export function createClipView(options: {
                 ...(plays
                   ? { plays: plays.map((beat) => places.nameOf(beat)) }
                   : {}),
+                ...(sourceEnd(clip) === undefined
+                  ? {}
+                  : { sourceEnds: places.nameOf(sourceEnd(clip) ?? 0) }),
               }
             : {}),
           ...(refusal() && clip ? { editable: false } : {}),
@@ -298,6 +415,7 @@ export function createClipView(options: {
     get: () => state,
     id: options.id ?? "clip-view",
     label: options.label ?? "Clip view",
+    nameOf: places.nameOf,
     notes,
     open,
     shown,
@@ -305,6 +423,7 @@ export function createClipView(options: {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    trim,
     window,
   };
 }

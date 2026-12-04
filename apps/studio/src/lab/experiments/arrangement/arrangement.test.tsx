@@ -2991,7 +2991,9 @@ describe.each([
     await run([{ action: "selectClips", args: ["Beat"], ref: "Selection" }]);
     await act(() => wait(50));
     expect(bar().textContent).toBe("BeatAudio");
-    expect(panel().textContent).toContain("Beat plays a sound.");
+    expect(
+      panel().querySelector('[data-slot="waveform-region"]')
+    ).not.toBeNull();
     expect(notesShown()).toBe(0);
     await act(async () => {
       fireEvent.click(bar());
@@ -3003,6 +3005,53 @@ describe.each([
     await key("Enter");
     expect(entry("Clip view")).toMatchObject({ clip: "Chords", open: true });
     expect(notesShown()).toBe(36);
+  });
+
+  it("shows an audio clip's sound with the stretch it plays, which its edges trim, a key a step and an agent too, each one step", async () => {
+    await open();
+    await run([{ action: "open", args: ["Beat"], ref: "Clip view" }]);
+    await act(() => wait(100));
+    const start = screen.getByRole("slider", { name: "Clip start" });
+    expect(start.getAttribute("aria-valuetext")).toBe("1.1.1");
+    expect(
+      screen
+        .getByRole("slider", { name: "Clip end" })
+        .getAttribute("aria-valuetext")
+    ).toBe("9.1.1");
+    expect(entry("Clip view")).toMatchObject({
+      plays: ["1.1.1", "9.1.1"],
+      sourceEnds: "9.1.1",
+    });
+    act(() => start.focus());
+    await key("ArrowRight");
+    expect(entry("Clip view")).toMatchObject({ plays: ["1.1.2", "9.1.1"] });
+    expect(
+      screen
+        .getByRole("slider", { name: "Clip start" })
+        .getAttribute("aria-valuetext")
+    ).toBe("1.1.2");
+    await run([{ action: "trim", args: ["2.1", null], ref: "Clip view" }]);
+    await act(() => wait(50));
+    expect(entry("Clip view")).toMatchObject({ plays: ["2.1.1", "9.1.1"] });
+    // The transport's position, in the source: the clip begins at bar 2 of it now.
+    await run([{ action: "seek", args: ["3.1"], ref: "Transport" }]);
+    await act(() => wait(50));
+    expect(
+      screen
+        .getByRole("slider", { name: "Beat's sound" })
+        .getAttribute("aria-valuetext")
+    ).toBe("3.1.1");
+    // The agent's trim, then the key's.
+    const undo = screen.getByRole("button", { name: "Undo" });
+    act(() => {
+      fireEvent.click(undo);
+      fireEvent.click(undo);
+    });
+    await act(() => wait(50));
+    expect(entry("Clip view")).toMatchObject({ plays: ["1.1.1", "9.1.1"] });
+    act(() => screen.getByRole("slider", { name: "Clip start" }).focus());
+    await key("Escape");
+    expect(document.activeElement).toBe(clipInput("beat"));
   });
 
   it("writes the notes an agent edits to the clip's own copy of its source, one step to undo", async () => {

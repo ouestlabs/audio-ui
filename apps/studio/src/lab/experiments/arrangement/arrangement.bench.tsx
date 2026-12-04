@@ -39,6 +39,7 @@ import {
   TimelineTrackScrollbar,
   TimelineViewport,
 } from "@/components/audio-ui/timeline/react";
+import { WaveformPrimitive } from "@/components/audio-ui/waveform/react";
 import { toggleVariants } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -61,6 +62,11 @@ import {
   TAKES,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
+import {
+  CLIP_EDGE_LABELS,
+  CLIP_SOUND_LARGE_STEP,
+  clipSoundWear,
+} from "@/lab/experiments/arrangement/clip-sound";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
@@ -98,7 +104,12 @@ import {
   CLIP_PANEL_BODY_ID,
   CLIP_PANEL_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
+  CLIP_REGION,
   clipPanelOf,
+  clipPositionOf,
+  clipSoundOf,
+  seekInClip,
+  trimFromRegion,
 } from "@/models/arrangement/clip-panel";
 import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
@@ -628,13 +639,93 @@ function ClipNotes({ notes }: { notes: Sequence }) {
   );
 }
 
-/** The clip view under the arrangement: its bar, which opens and closes it, and the clip shown's notes once open. */
-function ClipPanel({
+/** An audio clip's sound: its source's waveform, the transport's playhead in it, and the stretch the clip plays, whose edges trim it. */
+function ClipSound({
   clipView,
+  sequence,
   sources,
+  transport,
 }: {
   clipView: ClipView;
+  sequence: Sequence;
   sources: Sources;
+  transport: Transport;
+}) {
+  const position = useMemo(
+    () => clipPositionOf(clipView, transport),
+    [clipView, transport]
+  );
+  const trim = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      trimFromRegion(clipView, value, details);
+    },
+    [clipView]
+  );
+  const seek = useCallback(
+    (value: number, details: { reason?: string }) => {
+      seekInClip(clipView, transport, value, details);
+    },
+    [clipView, transport]
+  );
+  const sound = clipSoundOf(clipView, sources);
+  if (!sound) {
+    return null;
+  }
+  return (
+    <WaveformPrimitive.Root
+      channels={sound.channels}
+      className={clipSoundWear.root}
+      duration={sound.duration}
+      largeStep={CLIP_SOUND_LARGE_STEP}
+      onRegionChange={trim}
+      onRegionCommitted={sequence.end}
+      onValueChange={seek}
+      source={position}
+      step={sequence.spec.step}
+    >
+      <WaveformPrimitive.Control
+        aria-label={sound.label}
+        className={clipSoundWear.control}
+        getAriaValueText={clipView.nameOf}
+      >
+        <WaveformPrimitive.Wave className={clipSoundWear.wave} />
+        <WaveformPrimitive.Playhead className={clipSoundWear.playhead} />
+        <WaveformPrimitive.Region
+          className={clipSoundWear.region}
+          region={CLIP_REGION}
+          value={sound.window}
+        >
+          <WaveformPrimitive.RegionHandle
+            aria-label={CLIP_EDGE_LABELS.start}
+            className={clipSoundWear.handle}
+            edge="start"
+            getAriaValueText={clipView.nameOf}
+            region={CLIP_REGION}
+          />
+          <WaveformPrimitive.RegionHandle
+            aria-label={CLIP_EDGE_LABELS.end}
+            className={clipSoundWear.handle}
+            edge="end"
+            getAriaValueText={clipView.nameOf}
+            region={CLIP_REGION}
+          />
+        </WaveformPrimitive.Region>
+      </WaveformPrimitive.Control>
+    </WaveformPrimitive.Root>
+  );
+}
+
+/** The clip view under the arrangement: its bar, which opens and closes it, and once open the clip shown's notes or its sound. */
+function ClipPanel({
+  clipView,
+  sequence,
+  sources,
+  transport,
+}: {
+  clipView: ClipView;
+  sequence: Sequence;
+  sources: Sources;
+  transport: Transport;
 }) {
   const state = useSyncExternalStore(
     clipView.subscribe,
@@ -644,12 +735,19 @@ function ClipPanel({
   // What the bar says follows the clip's name and source too, which the arrangement draws again for.
   const said = clipPanelOf(clipView, sources);
   let body: ReactNode = null;
-  if (state.open) {
-    body = said.notes ? (
-      <ClipNotes notes={clipView.notes} />
-    ) : (
-      <p className={CLIP_PANEL_MESSAGE_CLASS}>{said.message}</p>
+  if (state.open && said.notes) {
+    body = <ClipNotes notes={clipView.notes} />;
+  } else if (state.open && said.sound) {
+    body = (
+      <ClipSound
+        clipView={clipView}
+        sequence={sequence}
+        sources={sources}
+        transport={transport}
+      />
     );
+  } else if (state.open) {
+    body = <p className={CLIP_PANEL_MESSAGE_CLASS}>{said.message}</p>;
   }
   return (
     <div
@@ -981,7 +1079,12 @@ function Views({
           </div>
         </Timeline>
       </div>
-      <ClipPanel clipView={clipView} sources={sources} />
+      <ClipPanel
+        clipView={clipView}
+        sequence={sequence}
+        sources={sources}
+        transport={transport}
+      />
     </div>
   );
 }

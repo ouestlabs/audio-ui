@@ -72,6 +72,34 @@ describe("the waveform as a custom element", () => {
     expect(names).toStrictEqual(["Position", "Loop start", "Loop end"]);
   });
 
+  it("names the position input of a control that holds the region, its edges' inputs drawn first", async () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    const region = tag("audio-ui-waveform-region", { region: "clip" }, [
+      tag("audio-ui-waveform-region-start", {
+        "aria-label": "Clip start",
+        region: "clip",
+      }),
+    ]);
+    const control = tag(
+      "audio-ui-waveform-control",
+      { "aria-label": "Sound" },
+      [region]
+    );
+    const root = tag("audio-ui-waveform", { duration: "100" }, [control]);
+    // The edges are drawn before the control is.
+    host.append(region);
+    await wait(50);
+    control.append(region);
+    host.append(root);
+    await wait(150);
+    expect(
+      control
+        .querySelector('[data-slot="waveform-input"]')
+        ?.getAttribute("aria-label")
+    ).toBe("Sound");
+  });
+
   it("puts the playhead where the position is", async () => {
     const { root } = await show();
     expect(root.style.getPropertyValue("--waveform-position")).toBe("30%");
