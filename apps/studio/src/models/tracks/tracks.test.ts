@@ -237,6 +237,29 @@ describe("the tracks added, duplicated, moved and deleted", () => {
     expect(tracks.add("vox")).toMatchObject({ ok: false });
   });
 
+  it("add an audio track, or a MIDI one when asked, which a copy keeps", () => {
+    const { tracks } = song();
+    expect(tracks.add("Synth", "Keys", {}, "midi")).toMatchObject({
+      ok: true,
+    });
+    expect(tracks.add("Pad", "Keys", {}, "notes")).toMatchObject({
+      ok: false,
+    });
+    tracks.duplicate("Synth");
+    const read = tracks.agent.read().tracks as { kind: string; name: string }[];
+    expect(read.map(({ kind, name }) => `${name} ${kind}`)).toEqual([
+      "Drums audio",
+      "Bass audio",
+      "Keys audio",
+      "Synth midi",
+      "Synth 2 midi",
+    ]);
+    expect(
+      tracks.agent.call("add", ["Lead", "Synth 2", "midi"], AGENT)
+    ).toMatchObject({ ok: true });
+    expect(tracks.get().at(-1)).toMatchObject({ kind: "midi", name: "Lead" });
+  });
+
   it("duplicate a track with copies of its clips, in one step, the copy selected", () => {
     const { history, selection, sequence, tracks } = song();
     expect(tracks.duplicate(["Drums", "Bass"])).toMatchObject({
@@ -336,6 +359,7 @@ describe("the tracks, read and called by an agent", () => {
         folded: false,
         heard: false,
         height: "auto",
+        kind: "audio",
         muted: false,
         name: "Pad",
         soloed: false,
@@ -346,6 +370,7 @@ describe("the tracks, read and called by an agent", () => {
         folded: false,
         heard: false,
         height: "auto",
+        kind: "audio",
         muted: false,
         name: "Drums",
         soloed: false,
@@ -356,6 +381,7 @@ describe("the tracks, read and called by an agent", () => {
         folded: false,
         heard: true,
         height: 120,
+        kind: "audio",
         muted: false,
         name: "Bass",
         soloed: true,

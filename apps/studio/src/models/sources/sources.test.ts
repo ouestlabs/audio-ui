@@ -1,0 +1,278 @@
+import { describe, expect, test } from "bun:test";
+import { createModelHistory } from "@/models/history";
+import { createSequence, type Item } from "@/models/sequence";
+import {
+  type ClipSource,
+  createSources,
+  holdKinds,
+  lengthOf,
+  notesIn,
+  playedIn,
+} from "@/models/sources";
+
+const clip = (fields: Partial<Item>): Item => ({
+  id: "a",
+  lane: "keys",
+  length: 4,
+  start: 0,
+  ...fields,
+});
+
+describe("playedIn", () => {
+  test("a clip plays its source from its offset", () => {
+    expect(playedIn(clip({ offset: 2, source: "s" }))).toEqual([
+      { at: 0, length: 4, offset: 2, reversed: false, source: "s" },
+    ]);
+  });
+
+  test("a clip with no source plays its name", () => {
+    expect(playedIn(clip({ name: "Beat" }))[0]?.source).toBe("Beat");
+  });
+
+  test("reversed, it plays the same stretch backwards", () => {
+    expect(playedIn(clip({ offset: 2, reversed: true, source: "s" }))).toEqual([
+      { at: 0, length: 4, offset: 2, reversed: true, source: "s" },
+    ]);
+  });
+
+  test("joined, it plays its parts where each is, cut by its window", () => {
+    const joined = clip({
+      length: 3,
+      offset: 1,
+      parts: [
+        clip({ length: 2, offset: 4, source: "x", start: 0 }),
+        clip({ length: 2, source: "y", start: 2 }),
+      ],
+    });
+    expect(playedIn(joined)).toEqual([
+      { at: 0, length: 1, offset: 5, reversed: false, source: "x" },
+      { at: 1, length: 2, offset: 0, reversed: false, source: "y" },
+    ]);
+  });
+
+  test("joined and reversed, its parts are turned around", () => {
+    const joined = clip({
+      length: 4,
+      parts: [
+        clip({ length: 1, source: "x", start: 0 }),
+        clip({ length: 3, source: "y", start: 1 }),
+      ],
+      reversed: true,
+    });
+    expect(playedIn(joined)).toEqual([
+      { at: 0, length: 3, offset: 0, reversed: true, source: "y" },
+      { at: 3, length: 1, offset: 0, reversed: true, source: "x" },
+    ]);
+  });
+
+  test("a reversed piece cut keeps the end of its source first", () => {
+    const joined = clip({
+      length: 2,
+      offset: 1,
+      parts: [clip({ length: 4, offset: 0, reversed: true, source: "x" })],
+    });
+    // The part plays x from 4 down to 0; from its second beat, x from 3 down to 1.
+    expect(playedIn(joined)).toEqual([
+      { at: 0, length: 2, offset: 1, reversed: true, source: "x" },
+    ]);
+  });
+});
+
+describe("notesIn", () => {
+  const notes: Item[] = [
+    { id: "n1", lane: "60", length: 1, start: 0, velocity: 0.5 },
+    { id: "n2", lane: "64", length: 2, start: 1 },
+    { id: "n3", lane: "67", length: 1, start: 3 },
+  ];
+
+  test("the notes begun in the stretch, cut at its end", () => {
+    expect(
+      notesIn(notes, {
+        at: 1,
+        length: 2,
+        offset: 1,
+        reversed: false,
+        source: "s",
+      })
+    ).toEqual([{ at: 1, length: 2, pitch: 64, velocity: 1 }]);
+  });
+
+  test("backwards, each note ends where it began", () => {
+    expect(
+      notesIn(notes, {
+        at: 0,
+        length: 4,
+        offset: 0,
+        reversed: true,
+        source: "s",
+      })
+    ).toEqual([
+      { at: 3, length: 1, pitch: 60, velocity: 0.5 },
+      { at: 1, length: 2, pitch: 64, velocity: 1 },
+      { at: 0, length: 1, pitch: 67, velocity: 1 },
+    ]);
+  });
+});
+
+const CHORDS: ClipSource = {
+  id: "chords",
+  kind: "midi",
+  length: 8,
+  notes: [
+    { id: "n1", lane: "57", length: 4, start: 0, velocity: 0.8 },
+    { id: "n2", lane: "60", length: 4, start: 4 },
+  ],
+};
+const BEAT: ClipSource = {
+  channels: [new Float32Array(44_100)],
+  id: "beat",
+  kind: "audio",
+  rate: 44_100,
+  tempo: 120,
+};
+
+const arrangement = () =>
+  createSequence(
+    {
+      id: "arrangement",
+      kind: "clips",
+      label: "Arrangement",
+      lanes: [
+        { id: "drums", label: "Drums" },
+        { id: "keys", label: "Keys" },
+      ],
+      length: 32,
+      step: 0.25,
+    },
+    {
+      items: [
+        { id: "beat", lane: "drums", length: 2, source: "beat", start: 0 },
+        { id: "one", lane: "keys", length: 8, source: "chords", start: 0 },
+        { id: "two", lane: "keys", length: 4, source: "chords", start: 8 },
+      ],
+    }
+  );
+
+describe("createSources", () => {
+  test("a source's length in beats, a sound's at its tempo", () => {
+    expect(lengthOf(BEAT)).toBe(2);
+    expect(lengthOf(CHORDS)).toBe(8);
+  });
+
+  test("a clip's kind and its notes, in its own time", () => {
+    const sequence = arrangement();
+    const sources = createSources({ initial: [BEAT, CHORDS], sequence });
+    const [beat, one] = sequence.get();
+    expect(beat && sources.kindOf(beat)).toBe("audio");
+    expect(one && sources.notesOf(one)).toEqual([
+      { at: 0, length: 4, pitch: 57, velocity: 0.8 },
+      { at: 4, length: 4, pitch: 60, velocity: 1 },
+    ]);
+    expect(sources.kindOf(clip({ source: "nothing" }))).toBeUndefined();
+  });
+
+  test("own copies a shared source for one clip, in one step", () => {
+    const sequence = arrangement();
+    const history = createModelHistory();
+    const sources = createSources({
+      batch: history.batch,
+      initial: [BEAT, CHORDS],
+      sequence,
+    });
+    history.track(sequence);
+    history.track(sources);
+    expect(sources.own("two")).toMatchObject({ ok: true, source: "chords-2" });
+    expect(sequence.get().find((item) => item.id === "two")?.source).toBe(
+      "chords-2"
+    );
+    expect(sources.source("chords-2")).toMatchObject({ kind: "midi" });
+    // Alone on its source now: owning it again copies nothing.
+    expect(sources.own("two")).toMatchObject({ source: "chords-2" });
+    expect(sources.get()).toHaveLength(3);
+    history.undo();
+    expect(sources.get()).toHaveLength(2);
+    expect(sequence.get().find((item) => item.id === "two")?.source).toBe(
+      "chords"
+    );
+  });
+
+  test("own refuses a joined clip and a clip with no source", () => {
+    const sequence = arrangement();
+    const sources = createSources({ initial: [], sequence });
+    expect(sources.own("one")).toMatchObject({ ok: false });
+    expect(sources.own("nothing")).toMatchObject({ ok: false });
+  });
+
+  test("setNotes replaces a MIDI source's notes and refuses a sound", () => {
+    const sequence = arrangement();
+    const sources = createSources({ initial: [BEAT, CHORDS], sequence });
+    const notes = [{ id: "x", lane: "72", length: 1, start: 0 }];
+    expect(sources.setNotes("chords", notes)).toMatchObject({ ok: true });
+    expect(sources.source("chords")).toMatchObject({ notes });
+    expect(sources.setNotes("beat", notes)).toMatchObject({ ok: false });
+  });
+
+  test("an agent reads each source and what the clips selected play", () => {
+    const sequence = arrangement();
+    const sources = createSources({ initial: [BEAT, CHORDS], sequence });
+    sequence.select(["one", "beat"]);
+    const read = sources.agent.read();
+    expect(read.sources).toEqual([
+      { channels: 1, id: "beat", kind: "audio", length: "1/2", seconds: 1 },
+      { id: "chords", kind: "midi", length: "8 beats", notes: 2 },
+    ]);
+    expect(read.selected).toEqual([
+      {
+        clip: "beat",
+        kind: "audio",
+        sound: [
+          {
+            from: "1.1.1",
+            reversed: false,
+            seconds: [0, 1],
+            source: "beat",
+          },
+        ],
+      },
+      {
+        clip: "one",
+        kind: "midi",
+        notes: [
+          { length: "1/1", note: "A3", place: "1.1.1", velocity: 0.8 },
+          { length: "1/1", note: "C4", place: "2.1.1", velocity: 1 },
+        ],
+      },
+    ]);
+  });
+});
+
+describe("holdKinds", () => {
+  test("a clip put on a lane of the other kind is refused", () => {
+    const sequence = arrangement();
+    const sources = createSources({ initial: [BEAT, CHORDS], sequence });
+    holdKinds(sequence, {
+      clip: sources.kindOf,
+      lane: (lane) => (lane === "keys" ? "midi" : "audio"),
+    });
+    expect(
+      sequence.edit([{ fields: { lane: "drums" }, id: "one", type: "set" }])
+    ).toMatchObject({ ok: false });
+    expect(
+      sequence.edit([
+        {
+          item: { lane: "keys", length: 1, source: "beat", start: 20 },
+          type: "add",
+        },
+      ])
+    ).toMatchObject({ ok: false });
+    expect(
+      sequence.edit([{ fields: { start: 12 }, id: "two", type: "set" }])
+    ).toMatchObject({ ok: true });
+    // A clip with no source goes anywhere.
+    expect(
+      sequence.edit([
+        { item: { lane: "keys", length: 1, start: 20 }, type: "add" },
+      ])
+    ).toMatchObject({ ok: true });
+  });
+});

@@ -15,6 +15,7 @@ import {
   type Lane,
   type Sequence,
 } from "@/models/sequence";
+import type { SourceKind } from "@/models/sources";
 
 /** A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own. */
 export interface Take {
@@ -38,6 +39,8 @@ export interface Track {
   height?: number;
   /** Its lane in the sequence: what its clips' `lane` holds. */
   id: string;
+  /** What its clips play: sounds, or notes. A clip of the other kind is refused on it. @default "audio" */
+  kind?: SourceKind;
   muted?: boolean;
   name: string;
   /** Parameters of its own, beside the ones every track has: what its device gives, which a copy keeps. */
@@ -130,11 +133,12 @@ export const TRACK_HEIGHT = { max: 240, min: 48, step: 8 } as const;
 type Which = unknown;
 
 export interface Tracks {
-  /** Puts a new track after the one named, else after the tracks selected, else at the end, and selects it. */
+  /** Puts a new track after the one named, else after the tracks selected, else at the end, and selects it: an audio track unless `kind` says MIDI. */
   add: (
     name?: unknown,
     after?: Which,
-    origin?: ChangeOrigin
+    origin?: ChangeOrigin,
+    kind?: unknown
   ) => ModelCallResult;
   readonly agent: AgentFace;
   /** Arms the tracks, or disarms them when every one is armed; alone, unless `add` or not `exclusive`. */
@@ -175,8 +179,10 @@ export interface Tracks {
   /** Whether a track is heard: not muted, and soloed while any is. */
   heard: (track: string) => boolean;
   readonly id: string;
-  readonly label: string;
   /** The track a lane is of, its own, one of its take lanes and that take, or one of its automation lanes and that parameter. */
+  /** What a lane takes, its track's kind: none for a lane the tracks do not have. */
+  kindOf: (lane: string) => SourceKind | undefined;
+  readonly label: string;
   laneOf: (
     lane: string
   ) =>
@@ -619,9 +625,15 @@ export function createTracks(options: {
     return { fitted: now, ok: true };
   };
 
-  const add: Tracks["add"] = (name, after, origin = {}) => {
+  const add: Tracks["add"] = (name, after, from, kind) => {
+    const origin = from ?? {};
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
       return refuse(`A track's name is text. ${JSON.stringify(name)} is not.`);
+    }
+    if (kind !== undefined && kind !== "audio" && kind !== "midi") {
+      return refuse(
+        `A track is "audio" or "midi". ${JSON.stringify(kind)} is not.`
+      );
     }
     const wanted =
       typeof name === "string"
@@ -642,7 +654,11 @@ export function createTracks(options: {
       last === undefined
         ? tracks.length
         : tracks.findIndex((each) => each.id === last) + 1;
-    const fresh: Track = { id: freeId(), name: wanted };
+    const fresh: Track = {
+      id: freeId(),
+      ...(kind === "midi" ? { kind } : {}),
+      name: wanted,
+    };
     replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
     selection?.place(selection.get().marker, fresh.id, toldAs(origin, "add"));
     return { ok: true, place: index + 1, track: wanted };
@@ -865,7 +881,7 @@ export function createTracks(options: {
       call: (action, args, origin) => {
         switch (action) {
           case "add":
-            return add(args[0], args[1], origin);
+            return add(args[0], args[1], origin, args[2]);
           case "duplicate":
             return duplicate(args[0], origin);
           case "remove":
@@ -912,6 +928,7 @@ export function createTracks(options: {
           folded: track.folded === true,
           heard: heard(track.id),
           height: track.height ?? "auto",
+          kind: track.kind ?? "audio",
           muted: track.muted === true,
           name: track.name,
           soloed: track.soloed === true,
@@ -930,6 +947,10 @@ export function createTracks(options: {
     get: () => tracks,
     heard,
     id: options.id ?? "tracks",
+    kindOf: (lane) => {
+      const owned = laneOf(lane);
+      return owned ? (owned.track.kind ?? "audio") : undefined;
+    },
     label: options.label ?? "Tracks",
     laneOf,
     move,

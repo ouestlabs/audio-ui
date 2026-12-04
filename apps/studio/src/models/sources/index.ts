@@ -1,0 +1,377 @@
+import { noteName } from "@/lib/engine/pitch";
+import { DEFAULT_TEMPO } from "@/lib/engine/time";
+import type {
+  AgentFace,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
+import type { Edit, Item, Sequence } from "@/models/sequence";
+import { noteValueOf, type Places, placesOf } from "@/models/time";
+import { type NoteShown, notesIn, playedIn, sourceIdOf } from "./played";
+
+export {
+  type NoteShown,
+  notesIn,
+  type Played,
+  playedIn,
+  sourceIdOf,
+} from "./played";
+
+/** What a clip plays: a sound, or notes. */
+export type SourceKind = "audio" | "midi";
+
+/** A sound, as the engine decoded or made it. */
+export interface AudioSource {
+  /** Its samples, a channel each. */
+  channels: readonly Float32Array[];
+  id: string;
+  kind: "audio";
+  name?: string;
+  /** Samples a second. */
+  rate: number;
+  /** The tempo its beats are counted at: a sound made at 120 bpm lasts twice as many beats as seconds. */
+  tempo: number;
+}
+
+/** Notes, in beats from the start: `lane` holds each one's MIDI pitch, as a sequence of notes has it. */
+export interface MidiSource {
+  id: string;
+  kind: "midi";
+  /** Beats it lasts. */
+  length: number;
+  name?: string;
+  notes: readonly Item[];
+}
+
+export type ClipSource = AudioSource | MidiSource;
+
+/** Beats a source lasts: a sound's at its tempo, notes' as they were given. */
+export const lengthOf = (source: ClipSource) =>
+  source.kind === "midi"
+    ? source.length
+    : ((source.channels[0]?.length ?? 0) / source.rate) * (source.tempo / 60);
+
+/** Seconds of a sound a number of its beats is. */
+export const secondsOf = (source: AudioSource, beats: number) =>
+  (beats * 60) / source.tempo;
+
+const AGENT_ITEMS = 50;
+const SECONDS = 1000;
+const seconds = (value: number) => Math.round(value * SECONDS) / SECONDS;
+
+export interface Sources {
+  /** Gives `source` to the clips that name it. */
+  add: (source: ClipSource, origin?: ChangeOrigin) => ModelCallResult;
+  readonly agent: AgentFace;
+  readonly confirm?: string;
+  get: () => readonly ClipSource[];
+  readonly id: string;
+  /** What a clip plays, `audio` or `midi`: its source's kind, a joined clip's parts', or none for a clip with no source given. */
+  kindOf: (clip: Item) => SourceKind | undefined;
+  readonly label: string;
+  /** The notes a MIDI clip plays, in its own time; none for a sound. */
+  notesOf: (clip: Item) => NoteShown[];
+  /** A clip's own source: when another clip plays the one it plays, a copy is made for it alone, its `source` changed in the same step. */
+  own: (
+    clip: string,
+    origin?: ChangeOrigin
+  ) => ModelCallResult & { source?: string };
+  /** Puts back a whole list of sources, as undo does. */
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** A MIDI source's notes, in place of the ones it had: one step. */
+  setNotes: (
+    id: string,
+    notes: readonly Item[],
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** A source by its id. */
+  source: (id: string | undefined) => ClipSource | undefined;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+}
+
+/**
+ * What the clips of an arrangement play, with no framework and no DOM: the
+ * app's sounds and notes, by id, which a clip's `source` names (its name
+ * without one). A clip shows the stretch of it it plays; its pieces and its
+ * copies share it, until its notes are edited (`own`). An agent reads each
+ * source, and what the clips selected play.
+ */
+export function createSources(options: {
+  /** Makes the commits of several models one step: a history's `batch`. */
+  batch?: <T>(run: () => T) => T;
+  confirm?: string;
+  id?: string;
+  initial?: readonly ClipSource[];
+  label?: string;
+  /** What names a place in bars, for an agent. */
+  places?: Places;
+  /** The clips that play them. */
+  sequence: Sequence;
+}): Sources {
+  const { sequence } = options;
+  const batch = options.batch ?? (<T>(run: () => T) => run());
+  const places = options.places ?? placesOf(DEFAULT_TEMPO);
+  const listeners = new Set<(change: ModelChange) => void>();
+  let sources: readonly ClipSource[] = options.initial ?? [];
+
+  const replace = (
+    next: readonly ClipSource[],
+    origin: ChangeOrigin,
+    reason: string
+  ) => {
+    const previous = sources;
+    sources = next;
+    const change = {
+      previous,
+      reason: origin.reason ?? reason,
+      source: origin.source ?? ("programmatic" as Source),
+      value: sources,
+    };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+      listener({ ...change, type: "commit" });
+    }
+    return { ok: true } as const;
+  };
+
+  const source: Sources["source"] = (id) =>
+    id === undefined ? undefined : sources.find((each) => each.id === id);
+
+  const kindOf: Sources["kindOf"] = (clip) => {
+    const kinds = new Set(
+      playedIn(clip).flatMap((each) => source(each.source)?.kind ?? [])
+    );
+    return kinds.size === 1 ? [...kinds][0] : undefined;
+  };
+
+  const notesOf: Sources["notesOf"] = (clip) =>
+    playedIn(clip).flatMap((each) => {
+      const own = source(each.source);
+      return own?.kind === "midi" ? notesIn(own.notes, each) : [];
+    });
+
+  const add: Sources["add"] = (made, origin = {}) => {
+    if (source(made.id)) {
+      return { error: `A source is ${made.id} already.`, ok: false };
+    }
+    return replace([...sources, made], origin, "add");
+  };
+
+  const set: Sources["set"] = (value, origin = {}) => {
+    if (!Array.isArray(value)) {
+      return { error: "A list of sources is an array.", ok: false };
+    }
+    return replace(
+      value.filter(
+        (each): each is ClipSource =>
+          typeof each?.id === "string" &&
+          (each.kind === "audio" || each.kind === "midi")
+      ),
+      origin,
+      "set"
+    );
+  };
+
+  const setNotes: Sources["setNotes"] = (id, notes, origin = {}) => {
+    const found = source(id);
+    if (found?.kind !== "midi") {
+      return {
+        error: found
+          ? `${id} is a sound: it has no notes.`
+          : `No source is ${id}.`,
+        ok: false,
+      };
+    }
+    return replace(
+      sources.map((each) => (each.id === id ? { ...found, notes } : each)),
+      origin,
+      "notes"
+    );
+  };
+
+  /** The clips that play a source, on every lane, a joined clip's parts counting. */
+  const playing = (id: string) =>
+    sequence
+      .get()
+      .filter((item) => playedIn(item).some((each) => each.source === id));
+
+  const freeId = (base: string) => {
+    let count = 2;
+    while (source(`${base}-${count}`)) {
+      count += 1;
+    }
+    return `${base}-${count}`;
+  };
+
+  const own: Sources["own"] = (asked, origin = {}) => {
+    const clip = sequence.get().find((item) => item.id === asked);
+    if (!clip) {
+      return { error: `No clip is ${asked}.`, ok: false };
+    }
+    if (clip.parts) {
+      return {
+        error: "A joined clip plays several sources: edit one of its own.",
+        ok: false,
+      };
+    }
+    const id = sourceIdOf(clip);
+    const found = source(id);
+    if (!(id !== undefined && found)) {
+      return { error: `${clip.name ?? asked} plays no source.`, ok: false };
+    }
+    if (playing(id).every((item) => item.id === clip.id)) {
+      return { ok: true, source: id };
+    }
+    const copy = { ...found, id: freeId(id.replace(TRAILING_COPY, "")) };
+    return batch(() => {
+      replace([...sources, copy], origin, "own");
+      const edits: Edit[] = [
+        { fields: { source: copy.id }, id: clip.id, type: "set" },
+      ];
+      const done = sequence.edit(edits, {
+        reason: origin.reason ?? "own",
+        source: origin.source ?? "programmatic",
+      });
+      return done.ok ? { ok: true, source: copy.id } : done;
+    });
+  };
+
+  const describe = (each: ClipSource) => ({
+    id: each.id,
+    kind: each.kind,
+    length: noteValueOf(lengthOf(each), DEFAULT_TEMPO),
+    ...(each.name ? { name: each.name } : {}),
+    ...(each.kind === "midi"
+      ? { notes: each.notes.length }
+      : {
+          channels: each.channels.length,
+          seconds: seconds((each.channels[0]?.length ?? 0) / each.rate),
+        }),
+  });
+
+  /** What a clip plays, as an agent reads it: its notes by name and place, or the seconds of its sound. */
+  const contentOf = (clip: Item) => {
+    const kind = kindOf(clip);
+    if (kind === "midi") {
+      const notes = notesOf(clip);
+      return {
+        kind,
+        notes: notes.slice(0, AGENT_ITEMS).map((note) => ({
+          length: noteValueOf(note.length, DEFAULT_TEMPO),
+          note: noteName(note.pitch),
+          place: places.nameOf(clip.start + note.at),
+          velocity: Math.round(note.velocity * 100) / 100,
+        })),
+        ...(notes.length > AGENT_ITEMS
+          ? { more: notes.length - AGENT_ITEMS }
+          : {}),
+      };
+    }
+    if (kind === "audio") {
+      return {
+        kind,
+        sound: playedIn(clip).flatMap((each) => {
+          const sound = source(each.source);
+          return sound?.kind === "audio"
+            ? [
+                {
+                  from: places.nameOf(clip.start + each.at),
+                  reversed: each.reversed,
+                  seconds: [
+                    seconds(secondsOf(sound, each.offset)),
+                    seconds(secondsOf(sound, each.offset + each.length)),
+                  ],
+                  source: sound.id,
+                },
+              ]
+            : [];
+        }),
+      };
+    }
+    return { kind: "none" };
+  };
+
+  return {
+    add,
+    agent: {
+      actions: [],
+      call: () => ({
+        error:
+          "The sources are a reading: a clip's notes are edited in the clip view.",
+        ok: false,
+      }),
+      component: "sources",
+      read: () => {
+        const chosen = new Set(sequence.selection());
+        return {
+          selected: sequence
+            .get()
+            .filter((item) => chosen.has(item.id))
+            .slice(0, AGENT_ITEMS)
+            .map((item) => ({
+              clip: item.name ?? item.id,
+              ...contentOf(item),
+            })),
+          sources: sources.slice(0, AGENT_ITEMS).map(describe),
+        };
+      },
+    },
+    confirm: options.confirm,
+    get: () => sources,
+    id: options.id ?? "sources",
+    kindOf,
+    label: options.label ?? "Sources",
+    notesOf,
+    own,
+    set,
+    setNotes,
+    source,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+/** The number a copy's id ends with, which the next copy's replaces. */
+const TRAILING_COPY = /-\d+$/;
+
+/**
+ * Refuses a clip put on a lane of the other kind: a sound on a MIDI track,
+ * notes on an audio one, whoever puts it there, a drag, a paste, a comp or
+ * an agent. A clip with no source, or a lane with no kind, goes anywhere.
+ * Returns how to stop.
+ */
+export function holdKinds(
+  sequence: Sequence,
+  kinds: {
+    /** What a clip plays. */
+    clip: (clip: Item) => SourceKind | undefined;
+    /** What a lane takes: its track's kind. */
+    lane: (lane: string) => SourceKind | undefined;
+  }
+) {
+  return sequence.guard((edits, details) => {
+    const byId = new Map(sequence.get().map((item) => [item.id, item]));
+    for (const edit of edits) {
+      if (edit.type === "remove") {
+        continue;
+      }
+      const item =
+        edit.type === "add"
+          ? (edit.item as Item)
+          : ({ ...byId.get(edit.id), ...edit.fields } as Item);
+      if (!item.lane) {
+        continue;
+      }
+      const lane = kinds.lane(item.lane);
+      const clip = kinds.clip(item);
+      if (lane && clip && lane !== clip) {
+        details.cancel();
+        return;
+      }
+    }
+  });
+}

@@ -171,6 +171,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Tracks",
       "Takes",
       "Automation",
+      "Sources",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -188,17 +189,52 @@ describe("Arrangement, as an agent sees it", () => {
     const result = await run([
       {
         action: "move",
-        args: ["chords", { at: "4.1", lane: "Bass" }],
+        args: ["groove", { at: "2.1", lane: "Drums" }],
         ref: "Arrangement",
       },
     ]);
     expect(result?.ok).toBe(true);
     expect(lanes()).toStrictEqual({
-      bass: ["Groove", "Chords", "Groove"],
-      drums: ["Beat"],
-      keys: [],
+      bass: [],
+      drums: ["Beat", "Groove", "Beat"],
+      keys: ["Chords"],
     });
     expect(sources).toStrictEqual(["agent"]);
+  });
+
+  it("keeps notes on the MIDI keys and sounds on the audio tracks, and reads what a clip plays", async () => {
+    bench();
+    const refused = await run([
+      {
+        action: "move",
+        args: ["chords", { at: "4.1", lane: "Bass" }],
+        ref: "Arrangement",
+      },
+    ]);
+    expect(refused?.ok).toBe(false);
+    expect(lanes().keys).toEqual(["Chords"]);
+    await run([{ action: "selectClips", args: ["Chords"], ref: "Selection" }]);
+    const read = entry("Sources") as unknown as {
+      selected: { clip: string; kind: string; notes: { note: string }[] }[];
+      sources: { id: string; kind: string }[];
+    };
+    expect(read.sources.map((each) => `${each.id} ${each.kind}`)).toEqual([
+      "beat audio",
+      "groove audio",
+      "chords-1 midi",
+      "chords-2 midi",
+      "chords-3 midi",
+    ]);
+    expect(read.selected[0]).toMatchObject({ clip: "Chords", kind: "midi" });
+    expect(
+      read.selected[0]?.notes.slice(0, 3).map((each) => each.note)
+    ).toEqual(["A3", "C4", "E4"]);
+    const tracks = entry("Tracks")?.tracks as { kind: string; name: string }[];
+    expect(tracks.map((each) => `${each.name} ${each.kind}`)).toEqual([
+      "Drums audio",
+      "Bass audio",
+      "Keys midi",
+    ]);
   });
 
   it("splits a clip, and loops, mutes and plays in one turn", async () => {
@@ -1245,10 +1281,10 @@ describe.each([
     expect(entry("Clipboard")).toMatchObject({
       copied: { clips: 1, time: false, tracks: ["Bass"] },
     });
-    await run([{ action: "place", args: ["1.1", "Keys"], ref: "Selection" }]);
+    await run([{ action: "place", args: ["1.1", "Drums"], ref: "Selection" }]);
     await hit("v", mod);
-    // The copy lands on the keys, over the start of the chords.
-    expect(lanes().keys).toEqual(["Groove", "Chords"]);
+    // The copy lands on the drums, over the start of the beat.
+    expect(lanes().drums).toEqual(["Groove", "Beat"]);
   });
 
   it("holds the clipboard and the time commands in its menu, Paste off with nothing copied", async () => {

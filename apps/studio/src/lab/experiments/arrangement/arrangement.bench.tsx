@@ -47,6 +47,7 @@ import {
   ROOM,
   TAKES,
 } from "@/lab/experiments/arrangement/arrangement.model";
+import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
@@ -125,6 +126,7 @@ import {
   type Sequence,
   type tracksOf,
 } from "@/models/sequence";
+import { createSources, holdKinds } from "@/models/sources";
 import { createTakes, type Takes } from "@/models/takes";
 import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
 import {
@@ -871,9 +873,16 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       }),
     [confirm, meter, transport]
   );
-  // The tracks and the history are made together: a duplicate or a delete is one step of it.
-  const { history, tracks } = useMemo(() => {
+  // The tracks, the sources and the history are made together: a duplicate, a delete or a clip's own notes is one step of it.
+  const { history, sources, tracks } = useMemo(() => {
     const made = createModelHistory();
+    const heard = createSources({
+      batch: made.batch,
+      confirm,
+      initial: benchSources(),
+      places: meter,
+      sequence,
+    });
     const own = createTracks({
       automation: points,
       batch: made.batch,
@@ -884,6 +893,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
           automation: ["cutoff"],
           automationShown: true,
           id: "keys",
+          kind: "midi",
           parameters: [CUTOFF],
           takes: TAKES,
         },
@@ -895,11 +905,12 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     // The tracks before the clips and the points: an undo puts a track back before them.
     made.track(own);
     made.track(sequence);
+    made.track(heard);
     made.track(points);
     made.track(markers);
     made.track(meter);
     made.track(edges);
-    return { history: made, tracks: own };
+    return { history: made, sources: heard, tracks: own };
   }, [confirm, edges, markers, meter, points, selected, sequence]);
   const automation = useMemo(
     () =>
@@ -1046,6 +1057,9 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(tracks),
       agent.register(takes),
       agent.register(automation),
+      agent.register(sources),
+      // A sound stays on an audio track, notes on a MIDI one.
+      holdKinds(sequence, { clip: sources.kindOf, lane: tracks.kindOf }),
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
       }),
@@ -1066,6 +1080,7 @@ export function ArrangementBench({ confirm, onChange, settings }: BenchProps) {
     onChange,
     selected,
     sequence,
+    sources,
     takes,
     time,
     tracks,

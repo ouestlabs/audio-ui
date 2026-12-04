@@ -24,13 +24,21 @@ export const TAKES = [
 
 /** A song's start: drums all along, the bass from bar 3, chords from bar 5, from the second of three takes, the third begun a bar late. */
 export const CLIPS: Item[] = [
-  { id: "beat", lane: "drums", length: 32, name: "Beat", start: 0 },
+  {
+    id: "beat",
+    lane: "drums",
+    length: 32,
+    name: "Beat",
+    source: "beat",
+    start: 0,
+  },
   {
     fadeIn: 1,
     id: "groove",
     lane: "bass",
     length: 24,
     name: "Groove",
+    source: "groove",
     start: 8,
   },
   {
