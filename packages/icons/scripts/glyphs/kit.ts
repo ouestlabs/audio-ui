@@ -230,3 +230,59 @@ export const picture = (about: string, ...shapes: Spec[][]): Picture => ({
   about,
   shapes: shapes.flat(),
 });
+
+interface Module {
+  about: string;
+  name: string;
+  shapes: {
+    cls: string;
+    geo: Record<string, number | string>;
+    tag: Spec["tag"];
+    width?: number;
+  }[];
+}
+/** audio.js's module icons (audiojs.json, read from audiojs.github.io and moved to the 24 grid), by module. */
+export const MODULES = (await Bun.file(
+  new URL("audiojs.json", import.meta.url)
+).json()) as Record<string, Module>;
+const POINT = /(-?\d*\.?\d+) (-?\d*\.?\d+)/g;
+/**
+ * audio.js's icon of a module, as specs: each path's points moved by `move` when one is given, to set it in a
+ * picture of ours (its paths are drawn with absolute `M`, `L` and `Z` only where it is moved).
+ */
+export const theirs = (
+  key: string,
+  move?: (x: number, y: number) => readonly [number, number]
+) =>
+  (MODULES[key]?.shapes ?? []).flatMap((s) => {
+    if (s.tag === "path") {
+      const d = String(s.geo.d);
+      return path(
+        s.cls,
+        move
+          ? d.replace(POINT, (_, x, y) =>
+              move(Number(x), Number(y)).map(f).join(" ")
+            )
+          : d,
+        s.width
+      );
+    }
+    if (s.tag === "circle") {
+      return circle(
+        s.cls,
+        Number(s.geo.cx),
+        Number(s.geo.cy),
+        Number(s.geo.r),
+        s.width
+      );
+    }
+    return box(
+      s.cls,
+      Number(s.geo.x),
+      Number(s.geo.y),
+      Number(s.geo.width),
+      Number(s.geo.height),
+      "rx" in s.geo ? Number(s.geo.rx) : 0,
+      s.width
+    );
+  });

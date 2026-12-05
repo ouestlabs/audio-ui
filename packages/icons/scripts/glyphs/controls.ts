@@ -1,12 +1,10 @@
 // Controls, displays and the transport: what a person turns, reads and presses.
 import {
   arc,
-  at,
   B,
   box,
   C,
   circle,
-  decay,
   dots,
   f,
   ground,
@@ -19,7 +17,7 @@ import {
   plot,
   polar,
   R,
-  rnd,
+  theirs,
   under,
 } from "./kit.ts";
 
@@ -79,15 +77,8 @@ export const controls: Record<string, Picture> = {
 
   // DISPLAYS
   waveform: picture(
-    "A sound struck and dying away, drawn as its peaks.",
-    path(
-      "br rn",
-      peaks(
-        at(3, 21, 10),
-        (x) => 8.5 * decay(x, 2, 7) * (0.65 + 0.35 * rnd(x * 7))
-      ),
-      1.5
-    )
+    "A sound drawn whole: its peaks in the soft ink, its body inside them (audio.js's).",
+    theirs("gl-waveform")
   ),
   meter: picture(
     "A level meter: two channels against their scale, the peak held over one.",

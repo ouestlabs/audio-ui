@@ -16,6 +16,7 @@ import {
   plot,
   rnd,
   said,
+  theirs,
   under,
 } from "./kit.ts";
 
@@ -120,9 +121,12 @@ export const editors: Record<string, Picture> = {
     path("br cy rn", pills([[17, 22, 5]], 1.25), 2.5)
   ),
   clip: picture(
-    "A clip: its title bar, and its sound.",
+    "A clip: its title bar, and its sound drawn whole.",
     clip(2.75, 4.75, 18.5, 14.5),
-    path("br rn", sound(6.5, 17.5, 4, 3.75, 13.25), 1.75)
+    theirs("gl-waveform", (x, y) => [
+      4.5 + 0.75 * (x - 2),
+      13.1 + 0.5 * (y - 12),
+    ])
   ),
   automation: picture(
     "A value that moves: its points, and the curve between them.",

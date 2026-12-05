@@ -255,10 +255,6 @@ export const SynthIcon = createIcon(glyphs.synth, "SynthIcon");
 export const VoiceIcon = createIcon(glyphs.voice, "VoiceIcon");
 export const NeuralIcon = createIcon(glyphs.neural, "NeuralIcon");
 export const WaveAreaIcon = createIcon(glyphs.wavearea, "WaveAreaIcon");
-export const WaveformFillIcon = createIcon(
-  glyphs.waveformfill,
-  "WaveformFillIcon"
-);
 export const WaterfallIcon = createIcon(glyphs.waterfall, "WaterfallIcon");
 export const WavefontIcon = createIcon(glyphs.wavefont, "WavefontIcon");
 export const LinefontIcon = createIcon(glyphs.linefont, "LinefontIcon");
@@ -503,7 +499,6 @@ export const icons = {
   WaveArea: WaveAreaIcon,
   Wavefont: WavefontIcon,
   Waveform: WaveformIcon,
-  WaveformFill: WaveformFillIcon,
   Weighting: WeightingIcon,
   WiderGrid: WiderGridIcon,
   WindowFunction: WindowFunctionIcon,

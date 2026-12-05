@@ -2,7 +2,7 @@
 "@audio-ui/icons": minor
 ---
 
-Icons: one style for every glyph, the style of audio.js's module icons, and 115 new icons, 178 in all.
+Icons: one style for every glyph, the style of audio.js's module icons, and 114 new icons, 177 in all.
 
 **Breaking:** `weight` is removed, with `IconWeight` and `WEIGHTS`. Every glyph is drawn once: a 1.5 line in the field 2 to 22 of the 24 grid, square ends where it draws a sound as bars, filled bodies, the soft ink (the text's color at 45% opacity) for what gives context, and at most one accent. The accent takes `--icon-accent`, and red, for recording only, takes `--icon-record`; both fall back to the text's color. `draw(glyph, id)` takes the name of the masks as its second argument, and a shape is `{ tag, attrs, ink?, kind?, cut? }`. The glyphs are computed from what they draw (a filter from its transfer function, a sound from its peaks) by `scripts/glyphs`, which writes `src/core/glyphs.ts`.
 
