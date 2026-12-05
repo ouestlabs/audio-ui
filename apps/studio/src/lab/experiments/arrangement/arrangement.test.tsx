@@ -14,6 +14,7 @@ import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import type { ArrangementPicture } from "@/models/arrangement/picture";
 
 const DEACTIVATE = /Deactivate/;
+const LOOP = /Loop/;
 const GRID = /^Grid,/;
 const PASTE = /^Paste/;
 const INSERT_SILENCE = /^Insert silence/;
@@ -1602,7 +1603,7 @@ describe.each([
       await wait(80);
     });
     // A sound plays once until it is looped, over what it shows.
-    const loop = screen.getByRole("menuitemcheckbox", { name: /Loop/ });
+    const loop = screen.getByRole("menuitemcheckbox", { name: LOOP });
     expect(loop.getAttribute("aria-checked")).toBe("false");
     await act(async () => {
       fireEvent.click(loop);
