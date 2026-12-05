@@ -16,6 +16,7 @@ import {
   L,
   line,
   live,
+  log10,
   mag2,
   type Picture,
   path,
@@ -25,6 +26,7 @@ import {
   plot,
   polar,
   R,
+  response,
   ring,
   rnd,
   said,
@@ -339,6 +341,176 @@ export const sound_: Record<string, Picture> = {
         ),
       ];
     })()
+  ),
+  limiter: picture(
+    "A limiter: a sound's peaks held under its ceiling, above and below.",
+    path(
+      "br rn",
+      spikes([4, 7.25, 10.5, 13.75, 17, 20.25], [2.5, 4.5, 3, 4.5, 4.5, 2])
+    ),
+    path("hl cy", "M2.5 6.25H21.5M2.5 17.75H21.5")
+  ),
+  gate: picture(
+    "A gate's curve: shut under its threshold, one to one over it, the line it would have gone on dashed.",
+    (() => {
+      const t = -36;
+      const out = (v: number) => (v >= t ? v : Math.max(-60, t + (v - t) * 4));
+      const x = (v: number) => R + (20 * v) / 60;
+      const y = (v: number) => T - (20 * v) / 60;
+      return [
+        ...path("hl sf", "M2 2V22H22", 1.25),
+        ...path("hl sf ds", `M2 22L${f(x(t))} ${f(y(t))}`, 1.25),
+        ...path(
+          "hl",
+          line(at(-60, 0, 61).map((v) => [x(v), y(out(v))] as const)),
+          1.75
+        ),
+        ...path("br cy rn", dots([[x(t), y(t)]]), 3.5),
+      ];
+    })()
+  ),
+  deesser: picture(
+    "A de-esser: the response flat, cut where a voice's s hisses, and the cut being made.",
+    path("hl sf", `M${L} ${C}H${R}`, 1.25),
+    path(
+      "hl",
+      response((hz) => -10 * hump(log10(hz / 6300), 0, 0.2), boostY),
+      1.75
+    ),
+    path(
+      "br cy rn",
+      dots([[L + (20 * log10(6300 / 20)) / 3, boostY(-10)]]),
+      3.5
+    )
+  ),
+  chorus: picture(
+    "A chorus: the same wave, played again a little out of step, twice.",
+    path(
+      "hl sf",
+      [0.55, -0.55]
+        .map((phase) =>
+          plot(
+            (x) => C - 6 * Math.sin((2 * Math.PI * (x - L)) / 13 + phase),
+            L,
+            R,
+            60
+          )
+        )
+        .join(""),
+      1.25
+    ),
+    path(
+      "hl",
+      plot((x) => C - 6 * Math.sin((2 * Math.PI * (x - L)) / 13), L, R, 60),
+      1.75
+    )
+  ),
+  flanger: picture(
+    "A flanger: a comb of notches across the sound, close and regular.",
+    path("hl sf", `M${L} 6H${R}`, 1.25),
+    path(
+      "hl",
+      plot(
+        (x) =>
+          6 + 12 * (1 - Math.abs(Math.cos((Math.PI * (x - L)) / 5.75)) ** 0.5),
+        L,
+        R,
+        160
+      )
+    )
+  ),
+  phaser: picture(
+    "A phaser: two notches in the sound, wide and far apart.",
+    path("hl sf", `M${L} 7H${R}`, 1.25),
+    path(
+      "hl",
+      plot((x) => 7 + 11 * hump(x, 8, 1.4) + 11 * hump(x, 16, 1.4), L, R, 120),
+      1.75
+    )
+  ),
+  tremolo: picture(
+    "A tremolo: a sound whose level rises and falls, slowly, over and over.",
+    path(
+      "hl sf",
+      [1, -1]
+        .map((side) =>
+          plot(
+            (x) =>
+              C -
+              side *
+                (1.25 +
+                  6 * (0.5 + 0.5 * Math.cos((2 * Math.PI * (x - 3)) / 9))),
+            2.5,
+            21.5,
+            60
+          )
+        )
+        .join(""),
+      1.25
+    ),
+    path(
+      "br rn",
+      spikes(
+        at(3, 21, 9),
+        at(3, 21, 9).map(
+          (x) => 0.75 + 5 * (0.5 + 0.5 * Math.cos((2 * Math.PI * (x - 3)) / 9))
+        )
+      )
+    )
+  ),
+  bitcrusher: picture(
+    "A bitcrusher: the wave, held in steps, coarse in time and in level.",
+    path(
+      "hl sf",
+      plot((x) => C - 7 * Math.sin((2 * Math.PI * (x - L)) / 20), L, R, 60),
+      1.25
+    ),
+    path(
+      "hl",
+      at(2, 19.5, 8)
+        .map((x0, k) => {
+          const v =
+            Math.round(3.5 * Math.sin((2 * Math.PI * (x0 + 1.25 - L)) / 20)) *
+            2;
+          return `${k ? "L" : "M"}${f(x0)} ${f(C - v)}H${f(x0 + 2.5)}`;
+        })
+        .join("")
+    )
+  ),
+  vocoder: picture(
+    "A vocoder: a voice, and the synth it gives its words to.",
+    box("hl", 3.25, 3.5, 5, 9, 2.5),
+    path("hl", "M2 9.75A3.75 3.75 0 0 0 9.5 9.75M5.75 13.5V17M3.25 17H8.25"),
+    path("hl", "M12 15.5L15 9V15.5L18 9V15.5L21 9V15.5")
+  ),
+  lfo: picture(
+    "An LFO: a slow wave, and the value it gives now.",
+    path("hl sf", `M${L} ${C}H${R}`, 1.25),
+    path(
+      "hl",
+      plot((x) => C - 7 * Math.sin((2 * Math.PI * (x - L)) / 16), L, R, 80),
+      1.75
+    ),
+    path("br cy rn", dots([[8, C - 7 * Math.sin((2 * Math.PI * 6) / 16)]]), 3.5)
+  ),
+  sidechain: picture(
+    "A sidechain: each hit of the key, and the sound ducking under it.",
+    path("br cy rn", spikes([4.5, 12, 19.5], [3.5, 3.5, 3.5], 6.5)),
+    path(
+      "hl",
+      plot(
+        (x) => {
+          const since = Math.min(
+            ...[4.5, 12, 19.5].map((k) => (x >= k ? x - k : 99)),
+            x + 3
+          );
+          return 14 + 5 * Math.exp(-since / 2.2);
+        },
+        L,
+        R,
+        120
+      )
+    )
   ),
 
   // OSCILLATORS

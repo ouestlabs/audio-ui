@@ -376,6 +376,17 @@ export const DrumMachineIcon = createIcon(
   glyphs.drummachine,
   "DrumMachineIcon"
 );
+export const LimiterIcon = createIcon(glyphs.limiter, "LimiterIcon");
+export const GateIcon = createIcon(glyphs.gate, "GateIcon");
+export const DeEsserIcon = createIcon(glyphs.deesser, "DeEsserIcon");
+export const ChorusIcon = createIcon(glyphs.chorus, "ChorusIcon");
+export const FlangerIcon = createIcon(glyphs.flanger, "FlangerIcon");
+export const PhaserIcon = createIcon(glyphs.phaser, "PhaserIcon");
+export const TremoloIcon = createIcon(glyphs.tremolo, "TremoloIcon");
+export const BitcrusherIcon = createIcon(glyphs.bitcrusher, "BitcrusherIcon");
+export const VocoderIcon = createIcon(glyphs.vocoder, "VocoderIcon");
+export const LfoIcon = createIcon(glyphs.lfo, "LfoIcon");
+export const SidechainIcon = createIcon(glyphs.sidechain, "SidechainIcon");
 
 /** Every icon, by the name its catalog entry carries. */
 export const icons = {
@@ -400,6 +411,7 @@ export const icons = {
   AWeighting: AWeightingIcon,
   Bandpass: BandpassIcon,
   Beat: BeatIcon,
+  Bitcrusher: BitcrusherIcon,
   Bot: BotIcon,
   Bounce: BounceIcon,
   Bpm: BpmIcon,
@@ -409,6 +421,7 @@ export const icons = {
   Check: CheckIcon,
   Chevron: ChevronIcon,
   Chord: ChordIcon,
+  Chorus: ChorusIcon,
   Clean: CleanIcon,
   Clip: ClipIcon,
   Clock: ClockIcon,
@@ -422,6 +435,7 @@ export const icons = {
   Crate: CrateIcon,
   Cut: CutIcon,
   Decode: DecodeIcon,
+  DeEsser: DeEsserIcon,
   Defeedback: DefeedbackIcon,
   Delay: DelayIcon,
   Denoise: DenoiseIcon,
@@ -447,8 +461,10 @@ export const icons = {
   Filter: FilterIcon,
   FinerGrid: FinerGridIcon,
   Fit: FitIcon,
+  Flanger: FlangerIcon,
   Fourier: FourierIcon,
   Freeze: FreezeIcon,
+  Gate: GateIcon,
   Gauge: GaugeIcon,
   Grid: GridIcon,
   Group: GroupIcon,
@@ -462,6 +478,8 @@ export const icons = {
   Join: JoinIcon,
   Knob: KnobIcon,
   Latency: LatencyIcon,
+  Lfo: LfoIcon,
+  Limiter: LimiterIcon,
   Linefont: LinefontIcon,
   Locator: LocatorIcon,
   Lock: LockIcon,
@@ -506,6 +524,7 @@ export const icons = {
   Pencil: PencilIcon,
   Periodic: PeriodicIcon,
   Phase: PhaseIcon,
+  Phaser: PhaserIcon,
   Piano: PianoIcon,
   PianoRoll: PianoRollIcon,
   Pitch: PitchIcon,
@@ -541,6 +560,7 @@ export const icons = {
   Sequencer: SequencerIcon,
   Shapes: ShapesIcon,
   Shift: ShiftIcon,
+  Sidechain: SidechainIcon,
   Signature: SignatureIcon,
   Sine: SineIcon,
   Sinusoidal: SinusoidalIcon,
@@ -567,6 +587,7 @@ export const icons = {
   Tracks: TracksIcon,
   Transcribe: TranscribeIcon,
   Trash: TrashIcon,
+  Tremolo: TremoloIcon,
   Triangle: TriangleIcon,
   Triplets: TripletsIcon,
   Tune: TuneIcon,
@@ -578,6 +599,7 @@ export const icons = {
   Vinyl: VinylIcon,
   VocalRemover: VocalRemoverIcon,
   Vocals: VocalsIcon,
+  Vocoder: VocoderIcon,
   Voice: VoiceIcon,
   Volume: VolumeIcon,
   Waterfall: WaterfallIcon,
