@@ -7,6 +7,7 @@ import {
   B,
   box,
   C,
+  COLUMNS,
   circle,
   dB2,
   decay,
@@ -28,7 +29,6 @@ import {
   R,
   response,
   ring,
-  rnd,
   said,
   slash,
   spikes,
@@ -117,7 +117,6 @@ const wave = (about: string, y: (p: number) => number) =>
     )
   );
 
-/** A speaker of a pair: its cabinet, its woofer and its tweeter, `x` its left. */
 /** A speaker, as audio.js draws its speakers: its box and its cone, `w` by `h` about the middle. */
 const cabinet = (x: number, w: number, h: number) => [
   ...box("hl", x, C - h / 2, w, h, 1),
@@ -321,22 +320,22 @@ export const sound_: Record<string, Picture> = {
     )
   ),
   distortion: picture(
-    "A wave driven until it clips: its crests cut off, and what was cut.",
+    "A wave driven until it clips: its crests cut off flat, and what was cut, lifted off it.",
     (() => {
-      const a = (x: number) => 9 * Math.sin((2 * Math.PI * (x - L)) / 20);
-      const crest = (x0: number, x1: number) =>
-        plot((x) => C - a(x), x0, x1, 16);
-      // Where the wave passes 5: its crest from there to where it comes back.
-      const edge = (Math.asin(5 / 9) / (2 * Math.PI)) * 20;
+      const a = (x: number) => 8 * Math.sin((2 * Math.PI * (x - L)) / 20);
+      // Where the wave passes 3.5, its ceiling: the crest from there to where it comes back.
+      const edge = (Math.asin(3.5 / 8) / (2 * Math.PI)) * 20;
+      // A crest above (up = -1) or below (up = 1), moved 2 off the wave.
+      const crest = (x0: number, x1: number, up: number) =>
+        `M${f(x0)} ${f(C + up * 5.5)}${plot((x) => C - a(x) + up * 2, x0, x1, 16).replace("M", "L")}Z`;
       return [
         ...path(
-          "hl sf",
-          crest(L + edge, L + 10 - edge) + crest(L + 10 + edge, R - edge),
-          1.25
+          "fl sf",
+          crest(L + edge, L + 10 - edge, -1) + crest(L + 10 + edge, R - edge, 1)
         ),
         ...path(
           "hl",
-          plot((x) => C - Math.max(-5, Math.min(5, a(x))), L, R, 80),
+          plot((x) => C - Math.max(-3.5, Math.min(3.5, a(x))), L, R, 80),
           1.75
         ),
       ];
@@ -638,11 +637,10 @@ export const sound_: Record<string, Picture> = {
   // AGENTS
   sparkle: picture(
     "An agent: a spark, and a small one it gave off.",
-    path("fl", star(10, 10, 7.5)),
-    path("fl cy", star(18.25, 17.5, 3.25))
+    path("fl", star(10, 10, 7.5) + star(18.25, 17.5, 3.25))
   ),
   bot: picture(
-    "A bot: its head, its eyes, its antenna lit.",
+    "A bot: its head, its eyes, its antenna.",
     box("hl", 3.75, 7.75, 16.5, 12.5, 3),
     path(
       "br rn",
@@ -653,7 +651,7 @@ export const sound_: Record<string, Picture> = {
       2.75
     ),
     path("hl", "M12 7.75V5.25"),
-    path("br cy rn", dots([[12, 3.5]]), 2.5)
+    path("br rn", dots([[12, 3.5]]), 2.5)
   ),
 
   // AUDIO.JS'S UTILITIES
@@ -687,30 +685,6 @@ export const sound_: Record<string, Picture> = {
       peaks([16], () => 8.25)
     )
   ),
-  clean: picture(
-    "A sound clear of the specks round it.",
-    path(
-      "br sf rn",
-      dots([
-        [4, 4.5],
-        [19.5, 20],
-        [8, 20.5],
-        [16.5, 3.5],
-      ]),
-      1.75
-    ),
-    path(
-      "hl",
-      plot(
-        (x) =>
-          C -
-          6 *
-            Math.sin((2 * Math.PI * (x - L)) / 14) *
-            hump((x - L) / 20, 0.5, 0.45)
-      ),
-      1.75
-    )
-  ),
   musicalkey: picture(
     "A key: its sharp, and a note in it.",
     path("hl", "M5 4.5V19M9.5 3.5V18M2.5 9.5L12 7.25M2.5 15.5L12 13.25", 1.25),
@@ -723,24 +697,15 @@ export const sound_: Record<string, Picture> = {
     path("br cy rn", "M3 3.5V6.5M9 3.5V6.5M15 3.5V6.5M21 3.5V6.5", 1.75)
   ),
   vocalremover: picture(
-    "A song with its voice taken out: the sides kept, the middle gone.",
+    "A song with its voice taken out: the sides kept, the middle faded.",
     (() => {
-      let band = "";
+      let sides = "";
       let voice = "";
-      for (const x of at(2.75, 21.25, 7)) {
-        const p = (x - 2.75) / 18.5;
-        const v =
-          4.5 *
-          (0.25 +
-            hump(p, 0.2, 0.18) +
-            0.9 * hump(p, 0.55, 0.16) +
-            hump(p, 0.88, 0.14)) *
-          (0.75 + 0.25 * rnd(x));
-        const a = 1.5 + 2 * rnd(x * 7);
-        band += `M${f(x)} ${f(C - v - 1.75 - a)}V${f(C - v - 1.75)}M${f(x)} ${f(C + v + 1.75)}V${f(C + v + 1.75 + a)}`;
-        voice += `M${f(x)} ${f(C - v)}V${f(C + v)}`;
+      for (const [x, all, middle] of COLUMNS) {
+        sides += `M${x} ${C - all}V${C - middle}M${x} ${C + middle}V${C + all}`;
+        voice += `M${x} ${C - middle}V${C + middle}`;
       }
-      return [...path("br", band, 1.5), ...path("br sf ds", voice, 1.5)];
+      return [...path("br", sides, 1.5), ...path("br sf", voice, 1.5)];
     })()
   ),
   pitchtempo: picture(

@@ -291,7 +291,6 @@ export const ExtractAudioIcon = createIcon(
 export const VideoAudioIcon = createIcon(glyphs.videoaudio, "VideoAudioIcon");
 export const ConvertIcon = createIcon(glyphs.convert, "ConvertIcon");
 export const NormalizeIcon = createIcon(glyphs.normalize, "NormalizeIcon");
-export const CleanIcon = createIcon(glyphs.clean, "CleanIcon");
 export const MusicalKeyIcon = createIcon(glyphs.musicalkey, "MusicalKeyIcon");
 export const BpmIcon = createIcon(glyphs.bpm, "BpmIcon");
 export const VocalRemoverIcon = createIcon(
@@ -422,7 +421,6 @@ export const icons = {
   Chevron: ChevronIcon,
   Chord: ChordIcon,
   Chorus: ChorusIcon,
-  Clean: CleanIcon,
   Clip: ClipIcon,
   Clock: ClockIcon,
   Compare: CompareIcon,

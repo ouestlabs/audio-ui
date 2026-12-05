@@ -4,6 +4,7 @@
 import { controls } from "./controls.ts";
 import { editors } from "./editors.ts";
 import {
+  COLUMNS,
   fitted,
   fromRaw,
   MODULES,
@@ -12,6 +13,7 @@ import {
   ring,
   type Spec,
   scalePath,
+  spikes,
 } from "./kit.ts";
 import { mixing } from "./mixing.ts";
 import { sound_ } from "./sound.ts";
@@ -45,15 +47,33 @@ const moveRaw = (raw: Raw, k: number, tx: number, ty: number, ky = k): Raw => ({
 
 /**
  * How each of audio.js's icons is brought to the spec, said by what changes: a body made soft, a fill or a shadow
- * taken out, a thick stroke made a line, a keyboard drawn as ours with its key pressed.
+ * taken out, a thick stroke made a line, a keyboard drawn as ours with its key pressed, a dense picture drawn
+ * again with fewer marks.
  */
 const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
   "a-weighting": ([, levels, curve]) =>
     [levels && { ...levels, width: 1.5 }, curve].filter(
       (each) => each !== undefined
     ),
-  "audio-type": (shapes) =>
-    shapes.map((each, i) => (i === 3 ? { ...each, width: 1.5 } : each)),
+  "audio-type": (): Raw[] => [
+    {
+      cls: "hl sf",
+      geo: { d: "M3 2.75H12.5L16 6.25V21.25H3ZM12.5 2.75V6.25H16" },
+      tag: "path",
+      width: 1.25,
+    },
+    { cls: "dk", geo: { d: ring(13, 12, 6) }, tag: "path" },
+    {
+      cls: "fl cy",
+      geo: { d: "M9.75 10.75h2.5v2.5h-2.5zM13.25 10.75h2.5v2.5h-2.5z" },
+      tag: "path",
+    },
+    {
+      cls: "hl",
+      geo: { d: `${ring(13, 12, 4.5)}M16.18 15.18L20.5 19.5` },
+      tag: "path",
+    },
+  ],
   auditory: () => [
     {
       cls: "hl sf",
@@ -70,6 +90,20 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
   decode: ([file, ...rest]) => [
     ...(file ? [{ ...file, cls: "hl sf" }] : []),
     ...rest,
+  ],
+  denoise: (): Raw[] => [
+    {
+      cls: "br sf rn",
+      geo: { d: "M2.75 6h0M12 3.25h0M21 4.75h0M5.5 20.25h0M20.25 18.75h0" },
+      tag: "path",
+      width: 1.5,
+    },
+    {
+      cls: "br rn",
+      geo: { d: spikes([5, 8.5, 12, 15.5, 19], [3.5, 7, 5, 8, 3]) },
+      tag: "path",
+      width: 1.5,
+    },
   ],
   effect: (shapes) =>
     shapes.map((each, i) => {
@@ -88,6 +122,17 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
       }
       return i === 3 ? { ...each, geo: { ...each.geo, r: 1.75 } } : each;
     }),
+  encode: ([, ...bytes]) => [
+    {
+      cls: "br sf rn",
+      geo: {
+        d: spikes([4, 8, 12, 16, 20], [1.25, 3.5, 2.5, 3, 1.75], 7),
+      },
+      tag: "path",
+      width: 1.5,
+    },
+    ...bytes,
+  ],
   loudness: ([levels, ...rest]) => [
     ...(levels ? [{ ...lower(levels, 0.85, 22), width: 1.5 }] : []),
     ...rest,
@@ -108,10 +153,53 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
     { cls: "fl", geo: { height: 6.5, width: 2, x: 8, y: 5 }, tag: "rect" },
     { cls: "fl cy", geo: { height: 6.5, width: 2, x: 14, y: 5 }, tag: "rect" },
   ],
+  "pcm-convert": (): Raw[] => [
+    {
+      cls: "hl sf",
+      geo: { d: "M9.75 8L14.25 16M19.5 8V16" },
+      tag: "path",
+      width: 1.25,
+    },
+    { cls: "hl", geo: { d: "M4.5 8V16M14.25 8L9.75 16" }, tag: "path" },
+    {
+      cls: "fl",
+      geo: { d: "M3 3h3v3h-3zM13 3h3v3h-3zM3 18h3v3h-3zM8 18h3v3h-3z" },
+      tag: "path",
+    },
+    {
+      cls: "fl sf",
+      geo: { d: "M8 3h3v3h-3zM18 3h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z" },
+      tag: "path",
+    },
+  ],
   spectral: ([, ...rest]) => rest,
   test: ([shadow, ...rest]) => [
     ...(shadow ? [{ ...moveRaw(shadow, 1, 0, 2.5), width: 1.25 }] : []),
     ...rest,
+  ],
+  vocals: (): Raw[] => [
+    {
+      cls: "br sf",
+      geo: {
+        d: spikes(
+          COLUMNS.map(([x]) => x),
+          COLUMNS.map(([, all]) => all)
+        ),
+      },
+      tag: "path",
+      width: 1.5,
+    },
+    {
+      cls: "br cy",
+      geo: {
+        d: spikes(
+          COLUMNS.map(([x]) => x),
+          COLUMNS.map(([, , middle]) => middle)
+        ),
+      },
+      tag: "path",
+      width: 1.5,
+    },
   ],
   voice: ([, ...rest]) => rest,
   wavefont: (shapes) =>

@@ -622,3 +622,14 @@ export const star = (cx: number, cy: number, r: number) => {
   const [a, b] = [0.13 * r, 0.47 * r];
   return `M${f(cx)} ${f(cy - r)}C${f(cx + a)} ${f(cy - b)} ${f(cx + b)} ${f(cy - a)} ${f(cx + r)} ${f(cy)}C${f(cx + b)} ${f(cy + a)} ${f(cx + a)} ${f(cy + b)} ${f(cx)} ${f(cy + r)}C${f(cx - a)} ${f(cy + b)} ${f(cx - b)} ${f(cy + a)} ${f(cx - r)} ${f(cy)}C${f(cx - b)} ${f(cy - a)} ${f(cx - a)} ${f(cy - b)} ${f(cx)} ${f(cy - r)}Z`;
 };
+/**
+ * A song as five columns, for its voice found (Vocals) or taken out (VocalRemover): each one's `x`, how far it
+ * reaches each way from the middle, and how far its middle, the voice, reaches.
+ */
+export const COLUMNS = [
+  [4, 6, 2.5],
+  [8, 8.5, 4.5],
+  [12, 7.5, 3.5],
+  [16, 9, 5],
+  [20, 6, 2.5],
+] as const;

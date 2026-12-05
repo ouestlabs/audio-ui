@@ -214,7 +214,7 @@ export const catalog: readonly IconEntry[] = [
   entry("Saturate", "Effects", ["saturation", "warmth", "drive", "tape"]),
   entry("Amp", "Effects", ["amplifier", "cabinet", "guitar", "tube"]),
   entry("Spatial", "Effects", ["panning", "binaural", "space", "3d"]),
-  entry("Denoise", "Restoration", ["noise", "clean", "restore", "hiss"]),
+  entry("Denoise", "Restoration", ["noise", "clean", "clicks", "hiss"]),
   entry("Defeedback", "Restoration", ["feedback", "howl", "notch", "live"]),
   entry("Vocals", "Restoration", ["voice", "isolate", "separate", "karaoke"]),
   entry("Chain", "Effects", ["chain", "series", "rack", "devices"]),
@@ -267,7 +267,6 @@ export const catalog: readonly IconEntry[] = [
   entry("VideoAudio", "Files", ["video", "replace", "soundtrack"]),
   entry("Convert", "Files", ["convert", "format", "transcode"]),
   entry("Normalize", "Analysis", ["loudness", "target", "lufs", "normalize"]),
-  entry("Clean", "Restoration", ["noise", "clicks", "clean", "restore"]),
   entry("MusicalKey", "Analysis", ["key", "scale", "sharp", "harmony"]),
   entry("Bpm", "Analysis", ["tempo", "beats", "bpm"]),
   entry("VocalRemover", "Restoration", [

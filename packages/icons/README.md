@@ -82,7 +82,7 @@ Every glyph keeps the rules of `scripts/glyphs/style-spec.json`, and `bun test` 
 | Dots | 2.5 or 3.5 across; a bar wider than a line is a filled body, not a thick stroke |
 | Corners | a radius of 1 for a small part, 2 for a container, or a pill |
 | Weight | between 10% and 26% of the square inked (a mark, a plus or a chevron, from 3%), its box centred within 1, its weight within 3.5 |
-| Accent | one, where the glyph shows an action or a state (the value of a knob, a cut, a fade), none on an object or a symbol alone (Play, Clip, Mic) |
+| Accent | one, on the part a control sets or a tool does (the value of a knob, the cut of a split, the lines a finer grid puts in), none on an object or on a symbol drawn whole (Play, Clip, Mic, the phase sign) |
 | Red | the record ink, only where something records |
 
 `scripts/glyphs/spec.test.ts` fails on a glyph that breaks one, naming the rule. The build sets every picture on the grid (its box centred, brought in until its ink keeps the margin), turns a stroke wider than a line into the bar it draws, and brings dots, corners and numbers to the spec, so a picture is drawn for what it shows; audio.js's icons go through the same helpers, adapted where a rule asks it (`ADAPTED` in `scripts/glyphs/build.ts`). `bun scripts/glyphs/preview.ts` writes `scripts/glyphs/preview.html`: every glyph at 24 and 48, on light and dark, with the rules it breaks under it.

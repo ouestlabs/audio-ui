@@ -101,9 +101,9 @@ export const mixing: Record<string, Picture> = {
     path("hl", scalePath(CONE, 1, 8.5, 0))
   ),
   phase: picture(
-    "Phase inverted: the polarity sign, its stroke lit.",
+    "Phase inverted: the polarity sign.",
     circle("hl", C, C, 6.5),
-    path("hl cy", "M5.5 18.5L18.5 5.5")
+    path("hl", "M5.5 18.5L18.5 5.5")
   ),
   width: picture(
     "Stereo width: the image pushed out to its edges.",

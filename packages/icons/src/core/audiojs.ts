@@ -13,10 +13,9 @@ export const decode: Glyph = [
 
 /** A sound written into a file's bytes. */
 export const encode: Glyph = [
-  path(
-    "M3 6.12V7.88M5.57 3.52V10.48M8.14 3.93V10.07M10.71 4.26V9.74M13.29 4.6V9.4M15.86 5.27V8.73M18.43 4.29V9.71M21 5.94V8.06",
-    { ink: "soft" }
-  ),
+  path("M4 5.75V8.25M8 3.5V10.5M12 4.5V9.5M16 4V10M20 5.25V8.75", {
+    ink: "soft",
+  }),
   rect(4, 15, 2.5, 6, 0, { kind: "fill" }),
   rect(11.25, 15, 1.5, 6, 0, { kind: "fill" }),
   rect(17.25, 15, 3, 6, 0, { kind: "fill" }),
@@ -33,30 +32,27 @@ export const midinotes: Glyph = [
 
 /** A file's format, found under a lens. */
 export const audiotype: Glyph = [
-  path(
-    "M14 4.13h3v3h-3zM 19 4.13h3v3h-3zM 4 9.13h3v3h-3zM 9 9.13h3v3h-3zM 14 9.13h3v3h-3zM 19 9.13h3v3h-3zM 4 14.13h3v3h-3zM 9 14.13h3v3h-3zM 14 14.13h3v3h-3zM 19 14.13h3v3h-3 z",
-    { ink: "soft", kind: "fill" }
-  ),
-  path("M4 4.13h3v3h-3zM 9 4.13h3v3h-3 z", { ink: "accent", kind: "fill" }),
-  path("M2.75 8.63a5.75 5.75 0 1 0 11.5 0a5.75 5.75 0 1 0 -11.5 0 z"),
-  path("M12.75 12.88L21 21.13"),
+  path("M3 2.75H12.5L16 6.25V21.25H3ZM12.5 2.75V6.25H16", {
+    ink: "soft",
+    width: 1.25,
+  }),
+  path("M7 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z", { cut: true }),
+  path("M9.75 10.75h2.5v2.5h-2.5zM13.25 10.75h2.5v2.5h-2.5z", {
+    ink: "accent",
+    kind: "fill",
+  }),
+  path("M8.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0zM16.18 15.18L20.5 19.5"),
 ];
 
 /** Samples turned from one format into another. */
 export const pcmconvert: Glyph = [
-  path("M9.33 7.5L14.66 16.5M19.99 7.5L19.99 16.5", {
+  path("M9.75 8L14.25 16M19.5 8V16", { ink: "soft", width: 1.25 }),
+  path("M4.5 8V16M14.25 8L9.75 16"),
+  path("M3 3h3v3h-3zM13 3h3v3h-3zM3 18h3v3h-3zM8 18h3v3h-3z", { kind: "fill" }),
+  path("M8 3h3v3h-3zM18 3h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z", {
     ink: "soft",
-    width: 1.25,
+    kind: "fill",
   }),
-  path("M4 7.5L4 16.5M14.66 7.5L9.33 16.5"),
-  path(
-    "M2.25 2.5h3.5v3.5h-3.5zM12.91 2.5h3.5v3.5h-3.5zM2.25 18h3.5v3.5h-3.5zM7.58 18h3.5v3.5h-3.5z",
-    { kind: "fill" }
-  ),
-  path(
-    "M7.58 2.5h3.5v3.5h-3.5zM18.24 2.5h3.5v3.5h-3.5zM12.91 18h3.5v3.5h-3.5zM18.24 18h3.5v3.5h-3.5z",
-    { ink: "soft", kind: "fill" }
-  ),
 ];
 
 /** Loudness measured over time. */
@@ -180,13 +176,11 @@ export const saturate: Glyph = [
 
 /** A sound taken out of its noise. */
 export const denoise: Glyph = [
-  path(
-    "M3.37 2.9h0M12.22 3.12h0M3.67 6.31h0M3.12 9.34h0M6.42 11.99h0M9.17 12.19h0M6.4 14.95h0M9.61 15.39h0M6.32 18.13h0M9.22 18.15h0M12.44 18.37h0M3.67 21.03h0M9.4 21.1h0",
-    { ink: "soft", width: 2.5 }
-  ),
-  path(
-    "M4.38 9.28V15.06M7.21 4.97V19.37M10.05 8.33V16.01M12.88 5.78V18.56M15.71 7.26V17.08M18.55 3.76V20.58M21.38 9.97V14.37"
-  ),
+  path("M2.75 6h0M12 3.25h0M21 4.75h0M5.5 20.25h0M20.25 18.75h0", {
+    ink: "soft",
+    width: 2.5,
+  }),
+  path("M5 8.5V15.5M8.5 5V19M12 7V17M15.5 4V20M19 9V15"),
 ];
 
 /** A ringing frequency notched out. */
@@ -202,14 +196,14 @@ export const defeedback: Glyph = [
 
 /** A voice found in a mix. */
 export const vocals: Glyph = [
-  path(
-    "M2.75 6.57V8.41M2.75 15.59V17.43M5.83 2.86V5.92M5.83 18.08V21.14M8.92 3.34V6.07M8.92 17.93V20.66M12 3.32V5.9M12 18.1V20.68M15.08 4.42V6.78M15.08 17.22V19.58M18.17 2.48V4.95M18.17 19.05V21.52M21.25 4.07V7.44M21.25 16.56V19.93",
-    { kind: "bar" }
-  ),
-  path(
-    "M2.75 10.16V13.84M5.83 7.67V16.33M8.92 7.82V16.18M12 7.65V16.35M15.08 8.53V15.47M18.17 6.7V17.3M21.25 9.19V14.81",
-    { ink: "accent", kind: "bar" }
-  ),
+  path("M4 6V18M8 3.5V20.5M12 4.5V19.5M16 3V21M20 6V18", {
+    ink: "soft",
+    kind: "bar",
+  }),
+  path("M4 9.5V14.5M8 7.5V16.5M12 8.5V15.5M16 7V17M20 9.5V14.5", {
+    ink: "accent",
+    kind: "bar",
+  }),
 ];
 
 /** Devices in a row on one signal. */

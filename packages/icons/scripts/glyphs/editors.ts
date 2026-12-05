@@ -279,29 +279,35 @@ export const editors: Record<string, Picture> = {
     path("hl sf", "M4 18.5V20.75H20V18.5", 1.25)
   ),
   finergrid: picture(
-    "A finer grid: its lines closer.",
+    "A finer grid: its lines, and the lines put between them.",
     path("hl sf", "M2.75 2.75H21.25M2.75 21.25H21.25", 1.25),
-    path("br", "M4 5V19M8 5V19M12 5V19M16 5V19M20 5V19", 1.5)
+    path("br", "M4 5V19M12 5V19M20 5V19", 1.5),
+    path("br cy", "M8 5V19M16 5V19", 1.5)
   ),
   widergrid: picture(
-    "A wider grid: its lines further apart.",
+    "A wider grid: its lines, and the lines taken from between them.",
     path("hl sf", "M2.75 2.75H21.25M2.75 21.25H21.25", 1.25),
-    path("br", "M4 5V19M12 5V19M20 5V19", 1.5)
+    path("br", "M4 5V19M12 5V19M20 5V19", 1.5),
+    path("hl cy ds", "M8 5V19M16 5V19")
   ),
   fit: picture(
-    "Every track fitted into the height.",
+    "Every track fitted into the height: the tracks, and the height they fill.",
     path("hl", "M2.75 3H21.25M2.75 21H21.25"),
     path(
       "br sf rn",
       pills(
         [
-          [4, 20, 7.5],
-          [4, 20, 12],
-          [4, 20, 16.5],
+          [4, 14, 7.5],
+          [4, 14, 12],
+          [4, 14, 16.5],
         ],
         1.5
       ),
       3
+    ),
+    path(
+      "hl cy",
+      "M19 5.25V18.75M16.5 7.75L19 5.25L21.5 7.75M16.5 16.25L19 18.75L21.5 16.25"
     )
   ),
 
@@ -349,10 +355,14 @@ export const editors: Record<string, Picture> = {
     path("hl sf", "M10 10V16.5M14 10V16.5", 1.25)
   ),
   drop: picture(
-    "A colour: a drop of it.",
+    "A colour: a drop, and the colour in it.",
+    path(
+      "hl",
+      "M12 3C15.6 7.4 18.25 10.6 18.25 13.75A6.25 6.25 0 0 1 5.75 13.75C5.75 10.6 8.4 7.4 12 3Z"
+    ),
     path(
       "fl cy",
-      "M12 3C15.6 7.4 18.25 10.6 18.25 13.75A6.25 6.25 0 0 1 5.75 13.75C5.75 10.6 8.4 7.4 12 3Z"
+      "M8 14.25C8 12.5 9.6 10.4 12 7.5C14.4 10.4 16 12.5 16 14.25A4 4 0 0 1 8 14.25Z"
     )
   ),
   pencil: picture(
@@ -408,7 +418,7 @@ export const editors: Record<string, Picture> = {
   ),
   reverse: picture(
     "Played backwards: a hit dying away the other way, and the way back.",
-    path("hl", "M20.5 5H4M7 2L4 5L7 8"),
+    path("hl cy", "M20.5 5H4M7 2L4 5L7 8"),
     path(
       "br rn",
       peaks(
