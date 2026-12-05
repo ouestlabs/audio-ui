@@ -15,6 +15,7 @@ import type { ArrangementPicture } from "@/models/arrangement/picture";
 
 const DEACTIVATE = /Deactivate/;
 const LOOP = /Loop/;
+const LATCH = /Latch/;
 const GRID = /^Grid,/;
 const PASTE = /^Paste/;
 const INSERT_SILENCE = /^Insert silence/;
@@ -2970,6 +2971,26 @@ describe.each([
     expect(heights()).toStrictEqual({ "Keys, Cutoff": 104, "Keys, Pan": 64 });
     expect(rowHeight("Keys, Pan")).toBe("64px");
     expect(tracksRead()[2]?.height).toBe("auto");
+  });
+
+  it("switches latch from a lane's menu, which an agent reads", async () => {
+    await open();
+    const opened = async () => {
+      await act(async () => {
+        fireEvent.click(label("Cutoff"));
+        await wait(80);
+      });
+      return screen.getByRole("menuitemcheckbox", { name: LATCH });
+    };
+    const latch = await opened();
+    expect(latch.getAttribute("aria-checked")).toBe("false");
+    await act(async () => {
+      fireEvent.click(latch);
+      await wait(80);
+    });
+    expect(entry("Automation")).toMatchObject({ latch: true });
+    await hit("Escape");
+    expect((await opened()).getAttribute("aria-checked")).toBe("true");
   });
 
   it("shows and hides a track's lanes with A on its name", async () => {

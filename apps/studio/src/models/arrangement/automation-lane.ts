@@ -25,6 +25,7 @@ import {
 import {
   glyphOf,
   ITEM_CLASS,
+  indicator,
   itemOf,
   make,
   pointerMenu,
@@ -610,6 +611,17 @@ export function bindAutomation(
       ),
     ])
   );
+  // Latch, every lane's switch: a control let go while it writes goes on writing.
+  const latching = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
+    glyphOf(glyphs.sustain),
+    "Latch",
+    indicator(),
+  ]);
+  latching.setAttribute("value", "automation-latch");
+  latching.addEventListener("checkedchange", (event) => {
+    event.stopPropagation();
+    automation.latch(undefined, { reason: "press", source: "mouse" });
+  });
   content.append(
     choices,
     separator(),
@@ -620,6 +632,7 @@ export function bindAutomation(
     items.clear,
     items.reenable,
     separator(),
+    latching,
     items.hideAll
   );
   document.body.append(menu);
@@ -664,6 +677,7 @@ export function bindAutomation(
     Object.assign(items.reenable, {
       disabled: !automation.overridden(lane.id),
     });
+    Object.assign(latching, { checked: automation.latched() });
     // What is done to a stretch, when the selection is on this lane.
     const can = selection.get().tracks.includes(lane.id)
       ? automation.available()

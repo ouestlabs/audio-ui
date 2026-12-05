@@ -138,6 +138,10 @@ export interface Automation {
   laneOf: (asked: Which) => AutomationLane | undefined;
   /** The lanes a track shows, in their order, whether its lanes are shown now or not. */
   lanes: (track: string) => readonly AutomationLane[];
+  /** Switches latch, `on` given or the other way round: a control let go while it writes goes on writing its value until the writing stops, in place of its line coming back; switched off, those go back at once. */
+  latch: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Whether a control let go while it writes goes on writing: see `latch`. */
+  latched: () => boolean;
   /** Beats the arrangement lasts, now: what a lane's line goes across. */
   length: () => number;
   /** Locks the points where they are, or lets them follow the clips again: on, off, or the other way with nothing. A setting, not a step of undo. */
@@ -163,7 +167,7 @@ export interface Automation {
   raise: (by: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Puts the lines back in place of the values played by hand: of the lanes named, or of every lane. */
   reenable: (lanes?: Which, origin?: ChangeOrigin) => ModelCallResult;
-  /** Lets a lane's control go, or every one held: while it writes, the line goes back to what it held from there, the points written thinned, one step. */
+  /** Lets a lane's control go, or every one held: while it writes, the line goes back to what it held from there, the points written thinned, one step; latched, it writes on. */
   release: (lane?: Which, origin?: ChangeOrigin) => ModelCallResult;
   /** Takes points off, one or a list, by id or `{ lane, at }`. */
   remove: (points: unknown, origin?: ChangeOrigin) => ModelCallResult;
@@ -1232,16 +1236,19 @@ export function createAutomation(options: {
 
   /** The values played by hand, by lane, each in place of its line. */
   const handPlayed = new Map<string, number>();
-  /** The controls held while they write: each lane's value now and the line written from where its stretch began. */
-  const holds = new Map<
-    string,
-    {
-      lane: AutomationLane;
-      origin: ChangeOrigin;
-      value: number;
-      written: { at: number; value: number }[];
-    }
-  >();
+  /** A control held while it writes: its lane, its value now, the line written from where its stretch began, and whether it was let go latched. */
+  interface Held {
+    lane: AutomationLane;
+    origin: ChangeOrigin;
+    /** Let go while latched: it writes on until the writing stops. */
+    released?: boolean;
+    value: number;
+    written: { at: number; value: number }[];
+  }
+  /** The controls held while they write, by lane. */
+  const holds = new Map<string, Held>();
+  /** Whether a control let go while it writes goes on writing. */
+  let latching = false;
   let writer: ReturnType<typeof setInterval> | undefined;
   /** Where the transport was when the controls held last wrote: it going back is a turn of the loop. */
   let wrote = 0;
@@ -1309,6 +1316,12 @@ export function createAutomation(options: {
       return;
     }
     closeStretches();
+    // Those let go latched go back to their line; those held stay played by hand.
+    for (const hold of holds.values()) {
+      if (hold.released) {
+        handPlayed.delete(hold.lane.id);
+      }
+    }
     holds.clear();
     clearInterval(writer);
     writer = undefined;
@@ -1332,6 +1345,7 @@ export function createAutomation(options: {
       const hold = holds.get(lane.id);
       if (hold) {
         hold.value = number;
+        hold.released = false;
       } else {
         if (holds.size === 0) {
           base = { items: sequence.get(), range: null };
@@ -1358,15 +1372,35 @@ export function createAutomation(options: {
     if (asked !== undefined && !lane) {
       return noLane(asked);
     }
-    const letGo = lane
-      ? [...holds.values()].filter((hold) => hold.lane.id === lane.id)
-      : [...holds.values()];
+    const letGo = (
+      lane
+        ? [...holds.values()].filter((hold) => hold.lane.id === lane.id)
+        : [...holds.values()]
+    ).filter((hold) => !hold.released);
     if (letGo.length === 0) {
       return { ok: true };
     }
     if (writes()) {
       writeHeld();
     }
+    if (latching && writes()) {
+      // Latched, each writes on as it was until the writing stops.
+      for (const hold of letGo) {
+        hold.released = true;
+      }
+      tell(toldAs(origin, "latch"), undefined, undefined);
+      return { latched: letGo.map((hold) => labelOf(hold.lane)), ok: true };
+    }
+    letGoOf(letGo, origin);
+    tell(toldAs(origin, "record"), undefined, undefined);
+    return {
+      lanes: letGo.map((hold) => labelOf(hold.lane)),
+      ok: true,
+    };
+  };
+
+  /** Lets controls go: each line written so far, thinned, in place of what was there, and each back to its line; the step closed once none is held. */
+  const letGoOf = (letGo: readonly Held[], origin: ChangeOrigin) => {
     for (const hold of letGo) {
       writtenLine(
         hold.lane,
@@ -1387,11 +1421,25 @@ export function createAutomation(options: {
       clearInterval(writer);
       writer = undefined;
     }
-    tell(toldAs(origin, "record"), undefined, undefined);
-    return {
-      lanes: letGo.map((hold) => labelOf(hold.lane)),
-      ok: true,
-    };
+  };
+
+  const latch: Automation["latch"] = (on, origin = {}) => {
+    if (on !== undefined && typeof on !== "boolean") {
+      return refuse(
+        `latch takes true or false, or nothing to turn it the other way: ${JSON.stringify(on)} is not.`
+      );
+    }
+    const next = on ?? !latching;
+    if (next !== latching) {
+      latching = next;
+      // Off, the controls let go while latched go back to their line at once.
+      const released = [...holds.values()].filter((hold) => hold.released);
+      if (!next && released.length > 0) {
+        letGoOf(released, origin);
+      }
+      tell(toldAs(origin, "latch"), !next, next);
+    }
+    return { latch: latching, ok: true };
   };
 
   const reenable: Automation["reenable"] = (asked, origin = {}) => {
@@ -1689,6 +1737,7 @@ export function createAutomation(options: {
       ...(can.length > 0 ? { available: can } : {}),
       ...(carrying.length > 0 ? { carrying } : {}),
       ...(drawingNow ? { drawing: true } : {}),
+      ...(latching ? { latch: true } : {}),
       ...(edited ? { editing: edited } : {}),
       ...(byHand.length > 0 ? { held: byHand } : {}),
       ...(options.clips ? { locked: locked ? "on" : "off" } : {}),
@@ -1760,6 +1809,7 @@ export function createAutomation(options: {
         "touch",
         "release",
         "reenable",
+        "latch",
         "resize",
         ...(options.clips ? ["lock"] : []),
       ],
@@ -1810,6 +1860,8 @@ export function createAutomation(options: {
             return release(args[0], origin);
           case "reenable":
             return reenable(args[0], origin);
+          case "latch":
+            return latch(args[0], origin);
           case "lock":
             return lock(args[0], origin);
           default:
@@ -1840,6 +1892,8 @@ export function createAutomation(options: {
     draw,
     drawing: () => drawingNow,
     drawLine,
+    latch,
+    latched: () => latching,
     duplicate,
     edit,
     editing: () => editing,

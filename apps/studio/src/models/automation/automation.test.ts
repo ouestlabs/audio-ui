@@ -814,6 +814,61 @@ describe("a control moved by hand", () => {
     expect(placesOf(automation, "drums/volume")).toEqual([]);
   });
 
+  it("latched, writes on after its release until the writing stops, then its line comes back, one step", () => {
+    jest.useFakeTimers();
+    const { automation, history, writing } = recorded();
+    expect(automation.agent.call("latch", [true], AGENT)).toEqual({
+      latch: true,
+      ok: true,
+    });
+    expect(automation.agent.read()).toMatchObject({ latch: true });
+    writing.at = 4;
+    automation.touch("Drums, Volume", -12);
+    writing.at = 5;
+    expect(automation.release("Drums, Volume")).toEqual({
+      latched: ["Drums, Volume"],
+      ok: true,
+    });
+    // Let go, it writes on as the transport goes.
+    writing.at = 7;
+    jest.advanceTimersByTime(20);
+    writing.at = 8;
+    writing.on = false;
+    jest.advanceTimersByTime(20);
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [4, 0],
+      [4, -12],
+      [7, -12],
+      [7, 0],
+    ]);
+    expect(automation.held("drums/volume")).toBeUndefined();
+    history.undo();
+    expect(placesOf(automation, "drums/volume")).toEqual([]);
+  });
+
+  it("switched off while a control let go writes on, stops it there, its line back", () => {
+    jest.useFakeTimers();
+    const { automation, writing } = recorded();
+    automation.latch(true);
+    writing.at = 4;
+    automation.touch("Drums, Volume", -12);
+    writing.at = 5;
+    automation.release();
+    writing.at = 6;
+    jest.advanceTimersByTime(20);
+    expect(automation.latch()).toEqual({ latch: false, ok: true });
+    writing.at = 9;
+    jest.advanceTimersByTime(20);
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [4, 0],
+      [4, -12],
+      [6, -12],
+      [6, 0],
+    ]);
+    expect(automation.held("drums/volume")).toBeUndefined();
+    expect(automation.latch("on").ok).toBe(false);
+  });
+
   it("writes nothing for a touch let go where it began", () => {
     const { automation, history, writing } = recorded();
     writing.at = 4;
