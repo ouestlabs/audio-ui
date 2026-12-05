@@ -95,6 +95,8 @@ export interface Automation {
   ) => ModelCallResult;
   /** Drops the gesture: the points as they were at `begin`, and no step. */
   cancel: () => void;
+  /** The lanes of a track a drag going on carries points onto that it does not show: drawn while the drag goes on, added and shown at the drop. */
+  carriedOnto: (track: string) => readonly AutomationLane[];
   /** Where the clips a drag is moving would carry a lane's points, until the drop writes them: what a view draws in place of its line, nothing while no drag carries it. */
   carrying: (lane: string) => readonly Item[] | undefined;
   /** Gives a lane another of its track's parameters: it shows that one's points, the others' staying where they are. */
@@ -203,6 +205,8 @@ export interface Automation {
   ) => ModelCallResult;
   /** Thins the line in the stretch selected on automation lanes: a point the straight line between those kept around it draws within a sliver of the travel taken out, a bend and a jump kept, the line kept at its edges, one step. */
   simplify: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Where the clips a drag carries go before the drop writes it, the track of each by its id, or `null` once it is over: the lines they would leave are worked out there. */
+  steer: (lanes: ReadonlyMap<string, string> | null) => void;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** Tilts the line in the stretch selected on automation lanes: raised by a share of the travel from -1 to 1 at `edge` (`"start"` or `"end"`), by nothing at the other, evenly between. In a gesture, from where it began. */
   tilt: (edge: unknown, by: unknown, origin?: ChangeOrigin) => ModelCallResult;
@@ -1711,6 +1715,23 @@ export function createAutomation(options: {
   /** The lines the clips a drag is moving would leave, by lane, and the clips as they were when it began. */
   let drafted: ReadonlyMap<string, readonly Item[]> = new Map();
   let dragFrom: readonly Item[] | undefined;
+  /** The clips as the drag left them last, and the tracks it steers them to before the drop. */
+  let dragNow: readonly Item[] = [];
+  let steered: ReadonlyMap<string, string> = new Map();
+  /** The lines the drag would leave, its clips on the tracks it steers them to. */
+  const redraft = (source: Source) => {
+    if (!dragFrom) {
+      return;
+    }
+    const items = dragNow.map((item) => {
+      const lane = steered.get(item.id);
+      return lane && lane !== item.lane ? { ...item, lane } : item;
+    });
+    carry(
+      locked ? new Map() : carriedLines(movedClips(dragFrom, items)),
+      source
+    );
+  };
   const carry = (
     next: ReadonlyMap<string, readonly Item[]>,
     source: Source
@@ -1755,12 +1776,8 @@ export function createAutomation(options: {
   const followClips = (change: ModelChange) => {
     if (change.type === "change" && change.gesture) {
       dragFrom ??= change.previous as readonly Item[];
-      carry(
-        locked
-          ? new Map()
-          : carriedLines(movedClips(dragFrom, change.value as readonly Item[])),
-        change.source
-      );
+      dragNow = change.value as readonly Item[];
+      redraft(change.source);
       return;
     }
     // A selection or the lanes told during a drag leave it going.
@@ -1768,6 +1785,7 @@ export function createAutomation(options: {
       return;
     }
     dragFrom = undefined;
+    steered = new Map();
     carry(new Map(), change.source);
     if (locked || change.type !== "commit" || KEEPS_POINTS.has(change.reason)) {
       return;
@@ -2073,6 +2091,24 @@ export function createAutomation(options: {
       sequence.cancel();
     },
     carrying: (lane) => drafted.get(lane),
+    steer: (onto) => {
+      steered = onto ?? new Map();
+      redraft("mouse");
+    },
+    carriedOnto: (track) => {
+      const owner = tracks.trackOf(track);
+      const shown = owner?.automationShown
+        ? lanes(track).map(({ id }) => id)
+        : [];
+      return [...drafted].flatMap(([id, line]) => {
+        const lane = laneOf(id);
+        return lane?.track.id === track &&
+          line.length > 0 &&
+          !shown.includes(id)
+          ? [lane]
+          : [];
+      });
+    },
     choose,
     clear,
     confirm: options.confirm,

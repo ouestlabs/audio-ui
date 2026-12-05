@@ -270,6 +270,12 @@ export function mountArrangementVue(
         view.subscribe(bump),
         axis.subscribe(bump),
         own.subscribe(bump),
+        // A drag carrying points onto a lane its track does not show: drawn while it goes on.
+        automation.subscribe((change) => {
+          if (change.reason === "carry") {
+            bump();
+          }
+        }),
         whenRecordingChanges(recording, bump),
       ];
       const observer = new ResizeObserver(() => {

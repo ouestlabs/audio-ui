@@ -1080,7 +1080,8 @@ function Views({
   const { selection, timeline, tracks } = useSequence(
     sequence,
     own,
-    sources.kindOf
+    sources.kindOf,
+    automation.steer
   );
   const items = useSyncExternalStore(
     sequence.subscribe,
@@ -1088,6 +1089,26 @@ function Views({
     sequence.get
   );
   const reaches = useMemo(() => reachesOf(items, sources), [items, sources]);
+  // A drag carrying points onto a lane its track does not show: drawn while it goes on.
+  useSyncExternalStore(
+    (listener) =>
+      automation.subscribe((change) => {
+        if (change.reason === "carry") {
+          listener();
+        }
+      }),
+    () =>
+      own
+        .get()
+        .map((track) =>
+          automation
+            .carriedOnto(track.id)
+            .map((lane) => lane.id)
+            .join(",")
+        )
+        .join("|"),
+    () => ""
+  );
   const states = useSyncExternalStore(
     (listener) => own.subscribe(() => listener()),
     own.get,

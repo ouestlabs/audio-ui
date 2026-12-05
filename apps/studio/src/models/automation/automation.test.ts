@@ -1081,6 +1081,21 @@ describe("the points following the clips", () => {
     ]);
   });
 
+  it("names the lane of another track a drag carries points onto while it goes on, which the views draw before the drop adds it", () => {
+    const made = song({ follows: true });
+    const { automation, sequence } = made;
+    automation.put("Keys, Volume", 20, -6);
+    expect(automation.carriedOnto("drums")).toEqual([]);
+    sequence.begin(DRAG);
+    moveClip(made, { lane: "drums" });
+    expect(automation.carriedOnto("drums").map((lane) => lane.id)).toEqual([
+      "drums/volume",
+    ]);
+    sequence.end();
+    // Added at the drop, shown: no longer one a drag would draw for it.
+    expect(automation.carriedOnto("drums")).toEqual([]);
+  });
+
   it("goes to the same parameter's lane on another track, shown, and leaves those it has not", () => {
     const made = song({ follows: true });
     const { automation, history, tracks } = made;

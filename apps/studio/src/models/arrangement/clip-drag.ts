@@ -128,7 +128,9 @@ export function refuseOtherKinds(root: HTMLElement, clip: Item, kinds: Kinds) {
 export function createClipHandlers(
   sequence: Sequence,
   tracks?: Pick<Tracks, "add" | "batch" | "get">,
-  clipKind?: (clip: Item) => SourceKind | undefined
+  clipKind?: (clip: Item) => SourceKind | undefined,
+  /** Told where the clips a drag carries go before the drop: the automation's `steer`, which draws their points there. */
+  steer?: (lanes: ReadonlyMap<string, string> | null) => void
 ) {
   // What each clip was when the drag began: what it moves from, and is put back to when the drop is a copy.
   let dragged: readonly Item[] = [];
@@ -227,6 +229,18 @@ export function createClipHandlers(
     for (const item of dragged) {
       carry(item.id, laneNear(lane, onto(item)));
     }
+  };
+
+  /** The track each clip dragged goes to over `lane`, by its id: none over the room under the last track, where tracks are made at the drop. */
+  const steeredOf = (held: Item, lane: Element) => {
+    if (lane.closest(UNDER)) {
+      return null;
+    }
+    const onto = laneFrom(
+      lane.getAttribute("data-track") ?? undefined,
+      held.lane
+    );
+    return new Map(dragged.map((item) => [item.id, onto(item)]));
   };
 
   /** Drops what is dragged, the clip `held` on `lane`: moved there, or as copies of where it all began. */
@@ -337,14 +351,12 @@ export function createClipHandlers(
       }
       if (!sequence.edit(edits, origin).ok) {
         details.cancel();
-      } else if (
-        before &&
-        details.target === "move" &&
-        details.lane &&
-        details.carry &&
-        dragged.length > 1
-      ) {
-        carryAll(before, details.lane, details.carry);
+      } else if (before && details.target === "move" && details.lane) {
+        // Where the clips go before the drop: their points drawn there.
+        steer?.(steeredOf(before, details.lane));
+        if (details.carry && dragged.length > 1) {
+          carryAll(before, details.lane, details.carry);
+        }
       }
     },
     /** A clip dropped: on another track, on a new one under the last, or as a copy of where it began. */
@@ -362,6 +374,7 @@ export function createClipHandlers(
       }
       dragged = [];
       sequence.end();
+      steer?.(null);
     },
     onClipRemove: (clip: string) => {
       sequence.edit([{ id: clip, type: "remove" }], {

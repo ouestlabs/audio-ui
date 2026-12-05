@@ -279,7 +279,9 @@ export function useSequence(
   /** The tracks its lanes are: a clip dropped under the last one goes to a new one. */
   tracks?: Tracks,
   /** What a clip plays: the track made for it is of its kind. */
-  clipKind?: (clip: Item) => SourceKind | undefined
+  clipKind?: (clip: Item) => SourceKind | undefined,
+  /** Told where the clips a drag carries go before the drop: the automation's `steer`. */
+  steer?: (lanes: ReadonlyMap<string, string> | null) => void
 ) {
   const items = useSyncExternalStore(
     sequence.subscribe,
@@ -352,8 +354,8 @@ export function useSequence(
     [sequence]
   );
   const onClip = useMemo(
-    () => createClipHandlers(sequence, tracks, clipKind),
-    [clipKind, sequence, tracks]
+    () => createClipHandlers(sequence, tracks, clipKind, steer),
+    [clipKind, sequence, steer, tracks]
   );
   const onPointsChange = useCallback(
     (

@@ -99,7 +99,7 @@ export function keyOnMarker(
  */
 export function createArrangementHandlers(models: {
   /** What an automation lane's edge resizes. */
-  automation?: Pick<Automation, "laneOf" | "lanes" | "resize">;
+  automation?: Pick<Automation, "laneOf" | "lanes" | "resize" | "steer">;
   /** What a clip plays: a track made under the last for it is of its kind. */
   clipKind?: (clip: Item) => SourceKind | undefined;
   /** The loop's edges as the history keeps them: a drag of them is one step. */
@@ -149,7 +149,7 @@ export function createArrangementHandlers(models: {
     return false;
   };
   return {
-    ...createClipHandlers(sequence, tracks, clipKind),
+    ...createClipHandlers(sequence, tracks, clipKind, automation?.steer),
     /** The loop dragged on the ruler: the transport's own loop, a drag one step of undo. */
     onLoopChange: (
       value: readonly [number, number],

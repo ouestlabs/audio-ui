@@ -176,12 +176,17 @@ export function automationAfter(
   const owner = id === undefined ? undefined : tracks.laneOf(id)?.track;
   const next = lanes[index + 1];
   if (
-    !(owner && showsAutomation(owner)) ||
+    !owner ||
     (next !== undefined && tracks.laneOf(next)?.track.id === owner.id)
   ) {
     return [];
   }
-  return automation.lanes(owner.id);
+  // A drag carrying points onto a lane the track does not show: drawn while it goes on.
+  const carried = automation.carriedOnto(owner.id);
+  return [
+    ...(showsAutomation(owner) ? automation.lanes(owner.id) : []),
+    ...carried,
+  ];
 }
 
 /** Polyline coordinates by steps, in a 100 by 100 view box: a switch's line, from each point's value to the next's. */

@@ -1146,6 +1146,12 @@ export function mountArrangementElements(
     view.subscribe(show),
     axis.subscribe(show),
     own.subscribe(show),
+    // A drag carrying points onto a lane its track does not show: drawn while it goes on.
+    automation.subscribe((change) => {
+      if (change.reason === "carry") {
+        showTracks();
+      }
+    }),
   ];
 
   const listen = (name: string, handler: (event: Event) => void) => {
