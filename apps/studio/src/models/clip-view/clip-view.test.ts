@@ -225,10 +225,10 @@ describe("createClipView", () => {
     view.open("Chords");
     const one = () => sequence.get().find((item) => item.id === "one") as Item;
     const [first, second] = rollNotesOf(view.notes) as [RollNote, RollNote];
-    // Off the notes' step: the notes refuse it, and the roll commits no drag it never moved.
+    // Before the source's start: the notes refuse it, and the roll commits no drag it never moved.
     const drag = { reason: "drag", source: "mouse" };
     expect(
-      rollChange(view.notes, [{ ...first, start: 0.1 }, second], drag)
+      rollChange(view.notes, [{ ...first, start: -1 }, second], drag)
     ).toMatchObject({ ok: false });
     const key = { reason: "keyboard", source: "keyboard" };
     expect(

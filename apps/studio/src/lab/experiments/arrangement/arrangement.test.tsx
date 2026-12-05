@@ -4360,6 +4360,48 @@ describe.each([
     expect(written()).toStrictEqual(before);
   });
 
+  it("draws a note on a triplet, off the sixteenths, and keeps it there through the roll's edits", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const added = await run([
+      {
+        action: "add",
+        args: [{ at: 1 / 3, lane: "C6", length: "1/16" }],
+        ref: "Clip notes",
+      },
+    ]);
+    expect(added?.ok).toBe(true);
+    await act(() => wait(80));
+    const id = (
+      entry("Clip notes") as unknown as {
+        items: { id: string; lane: string }[];
+      }
+    ).items.find((item) => item.lane === "C6")?.id as string;
+    const offset = () =>
+      panel()
+        .querySelector<HTMLElement>(
+          `[data-slot="piano-roll-note"][data-note="${id}"]`
+        )
+        ?.style.getPropertyValue("--timeline-offset");
+    expect(Number(offset())).toBeCloseTo(1 / 3);
+    // Up a semitone from the grid: still on its triplet.
+    await run([{ action: "select", args: [id], ref: "Clip notes" }]);
+    const grid = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    act(() => grid.focus());
+    await key("ArrowUp");
+    expect(
+      (
+        entry("Clip notes") as unknown as {
+          items: { id: string; lane: string }[];
+        }
+      ).items.find((item) => item.id === id)?.lane
+    ).toBe("C#6");
+    expect(Number(offset())).toBeCloseTo(1 / 3);
+  });
+
   it("draws a note's chance and its deactivation as an agent sets them, and keeps both through the roll's edits", async () => {
     await open();
     await run([
@@ -4468,7 +4510,7 @@ describe.each([
     expect(undoable()).toBe(false);
   });
 
-  it("holds no drag of a note the notes refuse: an agent's move after it is written to the clip, one step to undo", async () => {
+  it("writes a fine drag of a note off the sixteenths, one step, and an agent's move after it another", async () => {
     await open();
     // The roll laid out as a browser does, 800 px wide: React's zoom fits the clip to it, its grid a sixteenth or so.
     const width = Object.getOwnPropertyDescriptor(
@@ -4524,12 +4566,21 @@ describe.each([
         await wait(30);
       });
     };
-    // Off the grid with Ctrl, and off the notes' sixteenths: every step refused, the note where it was.
+    const offset = () =>
+      Number(note.style.getPropertyValue("--timeline-offset"));
+    const start = offset();
+    // Off the grid with Ctrl, and off the notes' sixteenths: written where it is dropped.
     await point("pointerdown", 100);
     await point("pointermove", 107);
     await point("pointermove", 109);
     await point("pointerup", 109);
-    expect(noteRead()).toEqual(before);
+    const dropped = offset();
+    expect(dropped).toBeGreaterThan(start);
+    expect(Math.abs(dropped * 4 - Math.round(dropped * 4))).toBeGreaterThan(
+      0.01
+    );
+    // Written: the clip has its own copy of the notes it plays now.
+    expect(sourcesNow()).toBe(copies + 1);
     const moved = await run([
       { action: "move", args: [id, { at: "1.1.2" }], ref: "Clip notes" },
     ]);
@@ -4540,13 +4591,18 @@ describe.each([
       length: before?.length,
       start: "1.1.2",
     });
-    // Written: the clip has its own copy of the notes it plays now.
-    expect(sourcesNow()).toBe(copies + 1);
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    });
-    await act(() => wait(80));
+    const undo = async () => {
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      });
+      await act(() => wait(80));
+    };
+    // The agent's move a step, the drag another.
+    await undo();
+    expect(offset()).toBeCloseTo(dropped);
+    await undo();
     expect(noteRead()).toEqual(before);
+    expect(offset()).toBeCloseTo(start);
     expect(sourcesNow()).toBe(copies);
   });
 

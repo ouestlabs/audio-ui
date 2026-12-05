@@ -310,6 +310,22 @@ describe("Sequence, as a piano roll and an envelope take it", () => {
     expect(first()).toStrictEqual(plain);
   });
 
+  it("takes a note anywhere in time, as a roll draws one on a triplet or with the snap off: the grid pulls notes, and holds none", () => {
+    const sequence = melody();
+    const third = 1 / 3;
+    expect(
+      sequence.edit(
+        rollEdits(sequence, [
+          { id: "t", length: third, pitch: 60, start: third, velocity: 0.8 },
+        ])
+      ).ok
+    ).toBe(true);
+    expect(rollNotesOf(sequence)[0]).toMatchObject({
+      length: third,
+      start: third,
+    });
+  });
+
   it("gives an envelope its points in 0 to 1, and lands its moves on the grid", () => {
     const automation = createSequence({
       id: "cutoff",

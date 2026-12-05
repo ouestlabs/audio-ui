@@ -417,9 +417,11 @@ export function createSequence(
       return `${places.nameOf(item.start)} for ${noteValueOf(item.length, signature)} is outside the sequence, which ends at ${places.nameOf(lengthNow())}.`;
     }
     const steps = item.start / spec.step;
-    // A clip is recorded and cut anywhere, a point of automation put anywhere: the grid pulls them, and holds nothing.
+    // A clip is recorded and cut anywhere, a note drawn on a triplet or with the snap off, a point of automation put anywhere: the grid pulls them, and holds nothing.
     const anywhere =
-      spec.kind === "clips" || (spec.kind === "points" && lanes.length > 0);
+      spec.kind === "clips" ||
+      spec.kind === "notes" ||
+      (spec.kind === "points" && lanes.length > 0);
     if (!anywhere && Math.abs(steps - Math.round(steps)) > 1e-9) {
       return `${places.nameOf(item.start)} is not on the grid of ${noteValueOf(spec.step, signature)}.`;
     }
