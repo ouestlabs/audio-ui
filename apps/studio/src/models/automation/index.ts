@@ -21,6 +21,7 @@ import {
 
 import {
   heldBetween,
+  heldTolerance,
   lineOf,
   numberAt,
   numberOfAsked,
@@ -1286,7 +1287,11 @@ export function createAutomation(options: {
     for (const hold of holds.values()) {
       writtenLine(
         hold.lane,
-        thinned(hold.written, hold.lane.parameter),
+        thinned(
+          hold.written,
+          hold.lane.parameter,
+          heldTolerance(hold.lane.parameter)
+        ),
         toldAs(hold.origin, "record")
       );
     }
@@ -1365,7 +1370,11 @@ export function createAutomation(options: {
     for (const hold of letGo) {
       writtenLine(
         hold.lane,
-        thinned(hold.written, hold.lane.parameter),
+        thinned(
+          hold.written,
+          hold.lane.parameter,
+          heldTolerance(hold.lane.parameter)
+        ),
         toldAs(origin, "record")
       );
       holds.delete(hold.lane.id);

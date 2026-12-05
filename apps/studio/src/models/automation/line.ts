@@ -199,6 +199,32 @@ export function curveThrough(
 const THIN = 0.005;
 
 /**
+ * How far a line played by hand on a control may stray from the straight line
+ * before a point of it is kept, a share of the travel: a step of the control,
+ * as a slow drag goes up or down by one at a time, and never less than a
+ * sliver of the travel. Pure.
+ */
+export function heldTolerance(parameter: ParameterDescriptor) {
+  const { max, min, step } = parameter as {
+    max?: number;
+    min?: number;
+    step?: number;
+  };
+  if (
+    typeof step !== "number" ||
+    typeof max !== "number" ||
+    typeof min !== "number" ||
+    max - min <= step
+  ) {
+    return THIN;
+  }
+  const share = Math.abs(
+    positionOfNumber(parameter, min + step) - positionOfNumber(parameter, min)
+  );
+  return Math.max(THIN, share);
+}
+
+/**
  * A line played by hand, its places and values in order, with every point the
  * straight line between the points kept around it draws within `tolerance` of
  * the parameter's travel taken out: its ends kept. Pure.

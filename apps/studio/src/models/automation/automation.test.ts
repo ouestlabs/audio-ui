@@ -8,7 +8,7 @@ import {
   positionAt,
   positionOfNumber,
 } from "@/models/automation";
-import { thinned } from "@/models/automation/line";
+import { heldTolerance, thinned } from "@/models/automation/line";
 import { createClipboard } from "@/models/clipboard";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
@@ -822,6 +822,21 @@ describe("a control moved by hand", () => {
     automation.release();
     expect(placesOf(automation, "drums/volume")).toEqual([]);
     expect(history.canUndo()).toBe(false);
+  });
+
+  it("thins a slow drag of a stepped control by a step of its own: the steps it made one at a time, unevenly, taken out", () => {
+    // Pan goes by one of its hundred: a hand going up a step at a time, now quicker, now slower.
+    const drag = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((value, index) => ({
+      at: index * 0.25 + (index % 2 === 0 ? 0 : 0.2),
+      value,
+    }));
+    expect(heldTolerance(PAN)).toBeCloseTo(0.01);
+    expect(heldTolerance(CUTOFF)).toBe(0.005);
+    expect(thinned(drag, PAN).length).toBeGreaterThan(2);
+    expect(thinned(drag, PAN, heldTolerance(PAN))).toEqual([
+      { at: 0, value: 0 },
+      { at: 2, value: 8 },
+    ]);
   });
 
   it("thins a line played by hand: a point its neighbours' straight line holds is taken out, its ends kept", () => {
