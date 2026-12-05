@@ -209,6 +209,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Clip notes view",
       "Clip notes tools",
       "Clip notes grid",
+      "Clip notes commands",
       "Recording",
       "Main volume",
       "Undo",
@@ -4508,6 +4509,54 @@ describe.each([
     await act(() => wait(80));
     expect(noteRead()).toEqual(before);
     expect(undoable()).toBe(false);
+  });
+
+  it("runs the notes' commands an agent asks for, each one step, the roll drawing what they leave and the notes they select", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const drawn = () =>
+      panel().querySelectorAll<HTMLElement>('[data-slot="piano-roll-note"]');
+    const count = drawn().length;
+    const first = drawn()[0] as HTMLElement;
+    const id = first.getAttribute("data-note") as string;
+    const length = Number(first.style.getPropertyValue("--timeline-length"));
+    const command = (action: string, args: unknown[]) =>
+      run([{ action, args, ref: "Clip notes commands" }]);
+    // Chopped in two: one note more, each half as long.
+    expect((await command("chop", [2, [id]]))?.ok).toBe(true);
+    await act(() => wait(80));
+    expect(drawn()).toHaveLength(count + 1);
+    const half = panel().querySelector<HTMLElement>(
+      `[data-slot="piano-roll-note"][data-note="${id}"]`
+    );
+    expect(Number(half?.style.getPropertyValue("--timeline-length"))).toBe(
+      length / 2
+    );
+    // The notes an agent finds are selected on the roll: the halves, and any as long.
+    expect((await command("find", [{ length: length / 2 }]))?.ok).toBe(true);
+    await act(() => wait(80));
+    const lit = [...drawn()].filter((note) =>
+      note.hasAttribute("data-selected")
+    );
+    expect(lit.length).toBeGreaterThanOrEqual(2);
+    expect(lit.length).toBe(
+      (entry("Clip notes commands") as unknown as { count: number }).count
+    );
+    // Joined again, then each step undone.
+    expect((await command("join", []))?.ok).toBe(true);
+    await act(() => wait(80));
+    expect(drawn()).toHaveLength(count);
+    const undo = async () => {
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      });
+      await act(() => wait(80));
+    };
+    await undo();
+    expect(drawn()).toHaveLength(count + 1);
+    await undo();
+    expect(drawn()).toHaveLength(count);
   });
 
   it("writes a fine drag of a note off the sixteenths, one step, and an agent's move after it another", async () => {

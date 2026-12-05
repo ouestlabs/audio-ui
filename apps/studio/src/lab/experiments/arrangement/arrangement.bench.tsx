@@ -1550,6 +1550,8 @@ export function ArrangementBench({
     // What shows the clip selected: its edits to the notes are steps of the same history.
     const shows = createClipView({
       batch: made.batch,
+      // A split of the notes cuts where the transport is.
+      beat: transport.beat,
       sequence,
       sources: heard,
     });
@@ -1567,7 +1569,7 @@ export function ArrangementBench({
       sources: heard,
       tracks: own,
     };
-  }, [confirm, edges, markers, meter, points, selected, sequence]);
+  }, [confirm, edges, markers, meter, points, selected, sequence, transport]);
   // A MIDI clip loops its whole source unless it says otherwise: the sources say where a clip loops.
   const clips = useMemo(
     () =>
@@ -1918,6 +1920,7 @@ export function ArrangementBench({
       agent.register(clipView.notesView),
       agent.register(clipView.tools),
       agent.register(clipView.notesGrid),
+      agent.register(clipView.commands),
       agent.register(recording),
       agent.register(volume),
       // A sound stays on an audio track, notes on a MIDI one.

@@ -16,11 +16,14 @@ import {
   type MidiSource,
   type Sources,
   sourceIdOf,
+  sourcePlaceIn,
 } from "@/models/sources";
 import { type Places, placesOf } from "@/models/time";
 import { createView, selectionOf, type View } from "@/models/view";
+import { createNoteCommands, type NoteCommands } from "./commands";
 import { createNoteTools, type NoteTools } from "./tools";
 
+export { createNoteCommands, type NoteCommands } from "./commands";
 export {
   createNoteTools,
   NOTE_LANES,
@@ -44,6 +47,8 @@ export interface ClipView {
   readonly agent: AgentFace;
   /** Hides it: the clip it shows stays the one it shows once opened again. */
   close: (origin?: ChangeOrigin) => ModelCallResult;
+  /** The commands of its notes, its Notes menu's in every view: quantize, legato, reverse, split, chop, fit to the scale, the time deleted or repeated, find… each one step. */
+  readonly commands: NoteCommands;
   readonly confirm?: string;
   /** Stops following the clips and their sources. */
   destroy: () => void;
@@ -158,6 +163,8 @@ const KEYS_WIDTH = 56;
 export function createClipView(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
   batch?: <T>(run: () => T) => T;
+  /** The beat the transport is at: where in the clip's source a split of its notes cuts, with no place asked. */
+  beat?: () => number;
   confirm?: string;
   id?: string;
   /** px a roll's keys take beside the notes, which fit the rest of its width. @default 56 */
@@ -221,6 +228,25 @@ export function createClipView(options: {
     look: false,
     places: { ...places, length: lengthNow },
     selection: () => selectionOf(notes),
+  });
+
+  const commands = createNoteCommands({
+    axis: notesAxis,
+    // A legato's last notes reach where the clip loops, else where its source ends.
+    end: () => loopWindow()?.[1] ?? lengthNow(),
+    grid: notesGrid,
+    id: `${id}-commands`,
+    label: "Clip notes commands",
+    notes,
+    places: { ...places, length: lengthNow },
+    position: () => {
+      const clip = shown();
+      return clip && options.beat
+        ? sourcePlaceIn(clip, options.beat() - clip.start, sources.loopOf(clip))
+        : 0;
+    },
+    refusal: () => refusal(),
+    tools,
   });
 
   /** While the notes are put from the source, or written to it: neither hears the other. */
@@ -564,6 +590,7 @@ export function createClipView(options: {
       },
     },
     close,
+    commands,
     confirm: options.confirm,
     destroy: () => {
       for (const stop of stops) {
