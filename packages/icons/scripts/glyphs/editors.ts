@@ -36,11 +36,10 @@ const sound = (
 /** A plus, `s` each way from its middle. */
 const plus = (x: number, y: number, s = 3.25) =>
   `M${x} ${y - s}V${y + s}M${x - s} ${y}H${x + s}`;
-/** A clip: its box and its title bar; `full`, its body in the soft ink, whatever it holds (a sound, notes, a line). */
-const clip = (x: number, y: number, w: number, h: number, full = false) => [
-  ...(full ? box("fl sf", x, y, w, h, 1.25) : []),
-  ...box("hl", x, y, w, h, 1.25),
-  ...path("br", `M${x} ${y + 1}H${x + w}`, 2),
+/** A clip, as the arrangement draws it: its body in the soft ink, whatever it holds, under its title bar. */
+const clip = (x: number, y: number, w: number, h: number) => [
+  ...box("fl sf", x, y, w, h, 1),
+  ...box("fl", x, y, w, 2, 1),
 ];
 /** The strip a clip takes on its track, 4.25 to 19.75 by 6.5 to 17.5. */
 const STRIP = { b: 17.5, l: 4.25, r: 19.75, t: 6.5 } as const;
@@ -49,30 +48,17 @@ const lane = path("hl sf", `M2 ${C}H${STRIP.l}M${STRIP.r} ${C}H22`, 1.25);
 
 /** A fade in and out inside the clip's strip: its level rising from its left and falling to its right, on equal power. */
 const fadeLine = (x: number) =>
-  16.75 -
-  6.5 * Math.sin((Math.PI / 2) * Math.min(1, (x - 5) / 4.25, (19 - x) / 4.25));
+  17.5 -
+  7.25 * Math.sin((Math.PI / 2) * Math.min(1, (x - 5) / 4.25, (19 - x) / 4.25));
 
 export const editors: Record<string, Picture> = {
   // EDITORS
   tracks: picture(
-    "Tracks: three lanes, each clip where it begins.",
-    path(
-      "hl sf",
-      "M2.75 5.5H8M14.5 12H21.25M2.75 18.5H5.5M18.5 18.5H21.25",
-      1.25
-    ),
-    path(
-      "br rn",
-      pills(
-        [
-          [9.5, 22, 5.5],
-          [2, 13, 12],
-          [7, 17, 18.5],
-        ],
-        1.75
-      ),
-      3.5
-    )
+    "Tracks: three lanes, each with its clip where it begins.",
+    path("hl sf", "M2 5.5H8M14.5 12H22M2 18.5H6M17 18.5H22", 1.25),
+    clip(9.5, 3.25, 12, 4.5),
+    clip(2.5, 9.75, 10.5, 4.5),
+    clip(7.5, 16.25, 8, 4.5)
   ),
   envelope: picture(
     "An envelope: struck, falling to where it is held, let go; the level it holds set.",
@@ -127,7 +113,7 @@ export const editors: Record<string, Picture> = {
   clip: picture(
     "A clip: a block laid on its track, its title bar over its body, whatever it holds.",
     lane,
-    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t, true)
+    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t)
   ),
   automation: picture(
     "A value that moves: its points, and the curve between them.",
@@ -157,29 +143,29 @@ export const editors: Record<string, Picture> = {
   split: picture(
     "A clip cut in two on its track: the halves, and the cut between them.",
     lane,
-    clip(STRIP.l, STRIP.t, 6.5, STRIP.b - STRIP.t, true),
-    clip(13.25, STRIP.t, 6.5, STRIP.b - STRIP.t, true),
+    clip(STRIP.l, STRIP.t, 6.5, STRIP.b - STRIP.t),
+    clip(13.25, STRIP.t, 6.5, STRIP.b - STRIP.t),
     path("hl cy", "M12 3.5V20.5", 1.75)
   ),
   join: picture(
-    "Clips joined on their track: one clip, where its halves met.",
-    lane,
-    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t, true),
-    path("hl ds", "M12 9.75V16.75", 1.25)
-  ),
-  fade: picture(
-    "A clip faded in and out: its level under the fades, and the fades' curves.",
+    "Clips joined on their track: one clip, and where its halves met.",
     lane,
     clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
-    path("fl sf", under(fadeLine, 5, 19, 16.75, 34)),
+    path("hl cy ds", "M12 10V17.5")
+  ),
+  fade: picture(
+    "A clip faded in and out: its body under the fades, and the fades' curves.",
+    lane,
+    box("fl", STRIP.l, STRIP.t, STRIP.r - STRIP.l, 2, 1),
+    path("fl sf", under(fadeLine, 5, 19, 17.5, 34)),
     path("hl cy", plot(fadeLine, 5, 19, 34), 1.75)
   ),
   nofades: picture(
-    "Fades taken off a clip: its faded level, struck through.",
+    "Fades taken off a clip: its faded body, struck through.",
     lane,
-    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
-    path("fl sf", under(fadeLine, 5, 19, 16.75, 34)),
-    path("hl cy", "M6.75 10L17.25 16.25", 1.75)
+    box("fl", STRIP.l, STRIP.t, STRIP.r - STRIP.l, 2, 1),
+    path("fl sf", under(fadeLine, 5, 19, 17.5, 34)),
+    path("hl cy", "M6.5 10L17.5 16.75", 1.75)
   ),
   inserttime: picture(
     "Time opened: a place, and what follows going on from it.",
@@ -188,14 +174,14 @@ export const editors: Record<string, Picture> = {
     path("hl", "M12 12H20.5M17.5 9L20.5 12L17.5 15")
   ),
   takes: picture(
-    "A track's take lanes: the one it plays, and the pieces taken from each under it.",
-    path("br rn", pills([[2, 22, 5]], 1.5), 3),
+    "A track's takes: its clip on top, the take lanes under it, the piece of each it plays.",
+    clip(2.5, 3.5, 19, 5),
     path(
       "br sf rn",
       pills(
         [
-          [2, 22, 12],
-          [2, 22, 18.5],
+          [2.5, 21.5, 13],
+          [2.5, 21.5, 18.5],
         ],
         1.5
       ),
@@ -205,8 +191,8 @@ export const editors: Record<string, Picture> = {
       "br cy rn",
       pills(
         [
-          [2, 10, 12],
-          [13, 22, 18.5],
+          [2.5, 10, 13],
+          [13, 21.5, 18.5],
         ],
         1.5
       ),
@@ -215,19 +201,9 @@ export const editors: Record<string, Picture> = {
   ),
   addlane: picture(
     "A lane added under the others.",
-    path(
-      "br rn",
-      pills(
-        [
-          [2.5, 21.5, 4.5],
-          [2.5, 21.5, 10],
-        ],
-        1.25
-      ),
-      2.5
-    ),
-    path("hl sf ds", "M2.75 17H12", 1.25),
-    path("hl cy", plus(18, 17))
+    path("hl", "M2.5 4.5H21.5M2.5 11.25H21.5"),
+    path("hl sf ds", "M2.5 18H12", 1.25),
+    path("hl cy", plus(18, 18))
   ),
   addautomation: picture(
     "An automation lane added: a line of points, and the plus.",
@@ -237,7 +213,7 @@ export const editors: Record<string, Picture> = {
   ),
   addaudiotrack: picture(
     "An audio track added: its sound, and the plus.",
-    path("br rn", sound(3, 12, 4, 5, 10), 1.5),
+    path("br rn", sound(3, 13, 5, 6.5, 10)),
     path("hl cy", plus(18, 17.5))
   ),
   addmiditrack: picture(
@@ -246,13 +222,13 @@ export const editors: Record<string, Picture> = {
       "br rn",
       pills(
         [
-          [2, 8, 13.5],
-          [6, 12, 9],
-          [10, 16, 4.5],
+          [2, 9, 14],
+          [5.5, 12.5, 9],
+          [9.5, 16.5, 4],
         ],
-        1.25
+        1.5
       ),
-      2.5
+      3
     ),
     path("hl cy", plus(18, 17.5))
   ),

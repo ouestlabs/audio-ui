@@ -236,15 +236,15 @@ export const automationarm: Glyph = [
   path("M19.56 8.44h0", { ink: "record", width: 3.5 }),
 ];
 
-/** Tracks: three lanes, each clip where it begins. */
+/** Tracks: three lanes, each with its clip where it begins. */
 export const tracks: Glyph = [
-  path("M2.75 5.5H8M14.5 12H21.25M2.75 18.5H5.5M18.5 18.5H21.25", {
-    ink: "soft",
-    width: 1.25,
-  }),
-  rect(9.5, 3.75, 12.5, 3.5, 1.75, { kind: "fill" }),
-  rect(2, 10.25, 11, 3.5, 1.75, { kind: "fill" }),
-  rect(7, 16.75, 10, 3.5, 1.75, { kind: "fill" }),
+  path("M2 5.5H8M14.5 12H22M2 18.5H6M17 18.5H22", { ink: "soft", width: 1.25 }),
+  rect(9.5, 3.25, 12, 4.5, 1, { ink: "soft", kind: "fill" }),
+  rect(9.5, 3.25, 12, 2, 1, { kind: "fill" }),
+  rect(2.5, 9.75, 10.5, 4.5, 1, { ink: "soft", kind: "fill" }),
+  rect(2.5, 9.75, 10.5, 2, 1, { kind: "fill" }),
+  rect(7.5, 16.25, 8, 4.5, 1, { ink: "soft", kind: "fill" }),
+  rect(7.5, 16.25, 8, 2, 1, { kind: "fill" }),
 ];
 
 /** An envelope: struck, falling to where it is held, let go; the level it holds set. */
@@ -281,8 +281,7 @@ export const pianoroll: Glyph = [
 export const clip: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
   rect(4.25, 6.5, 15.5, 11, 1, { ink: "soft", kind: "fill" }),
-  rect(4.25, 6.5, 15.5, 11, 1),
-  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
+  rect(4.25, 6.5, 15.5, 2, 1, { kind: "fill" }),
 ];
 
 /** A value that moves: its points, and the curve between them. */
@@ -320,48 +319,43 @@ export const playhead: Glyph = [
 export const split: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
   rect(4.25, 6.5, 6.5, 11, 1, { ink: "soft", kind: "fill" }),
-  rect(4.25, 6.5, 6.5, 11, 1),
-  rect(4.25, 6.5, 6.5, 2, 0, { kind: "fill" }),
+  rect(4.25, 6.5, 6.5, 2, 1, { kind: "fill" }),
   rect(13.25, 6.5, 6.5, 11, 1, { ink: "soft", kind: "fill" }),
-  rect(13.25, 6.5, 6.5, 11, 1),
-  rect(13.25, 6.5, 6.5, 2, 0, { kind: "fill" }),
+  rect(13.25, 6.5, 6.5, 2, 1, { kind: "fill" }),
   path("M12 3.5V20.5", { ink: "accent", width: 1.75 }),
 ];
 
-/** Clips joined on their track: one clip, where its halves met. */
+/** Clips joined on their track: one clip, and where its halves met. */
 export const join: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
   rect(4.25, 6.5, 15.5, 11, 1, { ink: "soft", kind: "fill" }),
-  rect(4.25, 6.5, 15.5, 11, 1),
-  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
-  path("M12 9.75V16.75", { kind: "dash" }),
+  rect(4.25, 6.5, 15.5, 2, 1, { kind: "fill" }),
+  path("M12 10V17.5", { ink: "accent", kind: "dash" }),
 ];
 
-/** A clip faded in and out: its level under the fades, and the fades' curves. */
+/** A clip faded in and out: its body under the fades, and the fades' curves. */
 export const fade: Glyph = [
-  path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
-  rect(4.25, 6.5, 15.5, 11, 1),
-  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
+  path("M2 11.56H4.25M19.75 11.56H22", { ink: "soft", width: 1.25 }),
+  rect(4.25, 6, 15.5, 2, 1, { kind: "fill" }),
   path(
-    "M5 16.75L5.41 15.76L5.82 14.8L6.24 13.88L6.65 13.03L7.06 12.27L7.47 11.61L7.88 11.06L8.29 10.65L8.71 10.38L9.12 10.26L9.53 10.25L9.94 10.25L10.35 10.25L10.76 10.25L11.18 10.25L11.59 10.25L12 10.25L12.41 10.25L12.82 10.25L13.24 10.25L13.65 10.25L14.06 10.25L14.47 10.25L14.88 10.26L15.29 10.38L15.71 10.65L16.12 11.06L16.53 11.61L16.94 12.27L17.35 13.03L17.76 13.88L18.18 14.8L18.59 15.76L19 16.75V16.75H5Z",
+    "M5 17.06L5.41 15.96L5.82 14.89L6.24 13.86L6.65 12.91L7.06 12.06L7.47 11.32L7.88 10.72L8.29 10.26L8.71 9.96L9.12 9.82L9.53 9.81L9.94 9.81L10.35 9.81L10.76 9.81L11.18 9.81L11.59 9.81L12 9.81L12.41 9.81L12.82 9.81L13.24 9.81L13.65 9.81L14.06 9.81L14.47 9.81L14.88 9.82L15.29 9.96L15.71 10.26L16.12 10.72L16.53 11.32L16.94 12.06L17.35 12.91L17.76 13.86L18.18 14.89L18.59 15.96L19 17.06V17.06H5 Z",
     { ink: "soft", kind: "fill" }
   ),
   path(
-    "M5 16.75L5.41 15.76L5.82 14.8L6.24 13.88L6.65 13.03L7.06 12.27L7.47 11.61L7.88 11.06L8.29 10.65L8.71 10.38L9.12 10.26L9.53 10.25L9.94 10.25L10.35 10.25L10.76 10.25L11.18 10.25L11.59 10.25L12 10.25L12.41 10.25L12.82 10.25L13.24 10.25L13.65 10.25L14.06 10.25L14.47 10.25L14.88 10.26L15.29 10.38L15.71 10.65L16.12 11.06L16.53 11.61L16.94 12.27L17.35 13.03L17.76 13.88L18.18 14.8L18.59 15.76L19 16.75",
+    "M5 17.06L5.41 15.96L5.82 14.89L6.24 13.86L6.65 12.91L7.06 12.06L7.47 11.32L7.88 10.72L8.29 10.26L8.71 9.96L9.12 9.82L9.53 9.81L9.94 9.81L10.35 9.81L10.76 9.81L11.18 9.81L11.59 9.81L12 9.81L12.41 9.81L12.82 9.81L13.24 9.81L13.65 9.81L14.06 9.81L14.47 9.81L14.88 9.82L15.29 9.96L15.71 10.26L16.12 10.72L16.53 11.32L16.94 12.06L17.35 12.91L17.76 13.86L18.18 14.89L18.59 15.96L19 17.06",
     { ink: "accent", width: 1.75 }
   ),
 ];
 
-/** Fades taken off a clip: its faded level, struck through. */
+/** Fades taken off a clip: its faded body, struck through. */
 export const nofades: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
-  rect(4.25, 6.5, 15.5, 11, 1),
-  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
+  rect(4.25, 6.5, 15.5, 2, 1, { kind: "fill" }),
   path(
-    "M5 16.75L5.41 15.76L5.82 14.8L6.24 13.88L6.65 13.03L7.06 12.27L7.47 11.61L7.88 11.06L8.29 10.65L8.71 10.38L9.12 10.26L9.53 10.25L9.94 10.25L10.35 10.25L10.76 10.25L11.18 10.25L11.59 10.25L12 10.25L12.41 10.25L12.82 10.25L13.24 10.25L13.65 10.25L14.06 10.25L14.47 10.25L14.88 10.26L15.29 10.38L15.71 10.65L16.12 11.06L16.53 11.61L16.94 12.27L17.35 13.03L17.76 13.88L18.18 14.8L18.59 15.76L19 16.75V16.75H5Z",
+    "M5 17.5L5.41 16.4L5.82 15.33L6.24 14.3L6.65 13.35L7.06 12.5L7.47 11.76L7.88 11.16L8.29 10.7L8.71 10.4L9.12 10.26L9.53 10.25L9.94 10.25L10.35 10.25L10.76 10.25L11.18 10.25L11.59 10.25L12 10.25L12.41 10.25L12.82 10.25L13.24 10.25L13.65 10.25L14.06 10.25L14.47 10.25L14.88 10.26L15.29 10.4L15.71 10.7L16.12 11.16L16.53 11.76L16.94 12.5L17.35 13.35L17.76 14.3L18.18 15.33L18.59 16.4L19 17.5V17.5H5Z",
     { ink: "soft", kind: "fill" }
   ),
-  path("M6.75 10L17.25 16.25", { ink: "accent", width: 1.75 }),
+  path("M6.5 10L17.5 16.75", { ink: "accent", width: 1.75 }),
 ];
 
 /** Time opened: a place, and what follows going on from it. */
@@ -371,21 +365,21 @@ export const inserttime: Glyph = [
   path("M12 12H20.5M17.5 9L20.5 12L17.5 15"),
 ];
 
-/** A track's take lanes: the one it plays, and the pieces taken from each under it. */
+/** A track's takes: its clip on top, the take lanes under it, the piece of each it plays. */
 export const takes: Glyph = [
-  rect(2, 3.5, 20, 3, 1.5, { kind: "fill" }),
-  rect(2, 10.5, 20, 3, 1.5, { ink: "soft", kind: "fill" }),
-  rect(2, 17, 20, 3, 1.5, { ink: "soft", kind: "fill" }),
-  rect(2, 10.5, 8, 3, 1.5, { ink: "accent", kind: "fill" }),
-  rect(13, 17, 9, 3, 1.5, { ink: "accent", kind: "fill" }),
+  rect(2.5, 3.5, 19, 5, 1, { ink: "soft", kind: "fill" }),
+  rect(2.5, 3.5, 19, 2, 1, { kind: "fill" }),
+  rect(2.5, 11.5, 19, 3, 1.5, { ink: "soft", kind: "fill" }),
+  rect(2.5, 17, 19, 3, 1.5, { ink: "soft", kind: "fill" }),
+  rect(2.5, 11.5, 7.5, 3, 1.5, { ink: "accent", kind: "fill" }),
+  rect(13, 17, 8.5, 3, 1.5, { ink: "accent", kind: "fill" }),
 ];
 
 /** A lane added under the others. */
 export const addlane: Glyph = [
-  rect(2.5, 3.25, 19, 2.5, 1.25, { kind: "fill" }),
-  rect(2.5, 8.75, 19, 2.5, 1.25, { kind: "fill" }),
-  path("M2.75 17H12", { ink: "soft", kind: "dash", width: 1.25 }),
-  path("M18 13.75V20.25M14.75 17H21.25", { ink: "accent" }),
+  path("M2.5 3.63H21.5M2.5 10.38H21.5"),
+  path("M2.5 17.13H12", { ink: "soft", kind: "dash", width: 1.25 }),
+  path("M18 13.88V20.38M14.75 17.13H21.25", { ink: "accent" }),
 ];
 
 /** An automation lane added: a line of points, and the plus. */
@@ -397,16 +391,16 @@ export const addautomation: Glyph = [
 
 /** An audio track added: its sound, and the plus. */
 export const addaudiotrack: Glyph = [
-  path("M2.88 6.89V9.97M5.88 4.82V12.04M8.88 6.39V10.47M11.88 6.93V9.93"),
-  path("M17.88 12.68V19.18M14.63 15.93H21.13", { ink: "accent" }),
+  path("M3 8V12M5.5 4.3V15.7M8 3.43V16.57M10.5 3.9V16.1M13 8.4V11.6"),
+  path("M18 14.25V20.75M14.75 17.5H21.25", { ink: "accent" }),
 ];
 
 /** A MIDI track added: its notes, and the plus. */
 export const addmiditrack: Glyph = [
-  rect(2, 12, 6, 2.5, 1.25, { kind: "fill" }),
-  rect(6, 7.5, 6, 2.5, 1.25, { kind: "fill" }),
-  rect(10, 3, 6, 2.5, 1.25, { kind: "fill" }),
-  path("M18 13.88V20.38M14.75 17.13H21.25", { ink: "accent" }),
+  rect(2, 12.5, 7, 3, 1.5, { kind: "fill" }),
+  rect(5.5, 7.5, 7, 3, 1.5, { kind: "fill" }),
+  rect(9.5, 2.5, 7, 3, 1.5, { kind: "fill" }),
+  path("M18 14.25V20.75M14.75 17.5H21.25", { ink: "accent" }),
 ];
 
 /** A take copied down onto its track. */
