@@ -1,6 +1,7 @@
 // What the pictures are drawn with: the field, the inks, and the shapes a sound, a level or a function makes,
 // on the 24 grid. A picture is written as audio.js writes its modules' icons (audiojs.github.io, credited in
 // the README): classes that name its ink and its stroke, and a shape computed from what it draws.
+import { SPEC, sample } from "./spec.ts";
 
 /** The field a figure stands in, 2 to 22 each way, 2 px of air round it; its middle. */
 export const L = 2;
@@ -27,6 +28,52 @@ export interface Spec {
 
 export const f = (n: number) => +n.toFixed(2);
 
+/** A number on the spec's snap, a quarter: where a rectangle's and a circle's numbers fall. */
+const snap = (n: number) => Math.round(n / SPEC.snap) * SPEC.snap;
+const ZERO_LENGTH = /[hv]0(?![\d.])/;
+const ZERO_LENGTHS = /[hv]0(?![\d.])/g;
+const DRAWS = /[LlHhVvCcSsQqTtAaZz]/;
+const KEPT = new Set(["cy", "rd", "sf"]);
+
+/** Whether a path is only dots: subpaths of no length, drawn round as wide as their stroke. */
+const dotsOnly = (d: string) =>
+  ZERO_LENGTH.test(d) && !DRAWS.test(d.replace(ZERO_LENGTHS, ""));
+
+/**
+ * A stroke's width in the spec's roles: a dot of one of its two sizes, the nearer; a hairline only in the soft
+ * ink, a line elsewhere. `undefined` for the line, the width every glyph draws with.
+ */
+const roleOf = (
+  width: number | undefined,
+  d: string | undefined,
+  soft: boolean
+) => {
+  const w = width ?? SPEC.widths.line;
+  let role = w;
+  if (d !== undefined && dotsOnly(d)) {
+    const [small = 2.5, large = 3.5] = SPEC.dots;
+    role = w <= (small + large) / 2 ? small : large;
+  } else if (w === SPEC.widths.hairline && !soft) {
+    role = SPEC.widths.line;
+  }
+  return role === SPEC.widths.line ? undefined : role;
+};
+
+/** A corner the spec has: none, 1, 2, or a pill, half the short side; never more than a pill. */
+const cornerOf = (r: number, w: number, h: number) => {
+  const pill = Math.min(w, h) / 2;
+  if (r <= 0) {
+    return 0;
+  }
+  if (r >= pill - 0.01) {
+    return pill;
+  }
+  if (r < 0.75) {
+    return 0;
+  }
+  return Math.min(r < 1.5 ? 1 : 2, pill);
+};
+
 const specsOf = (
   classes: string,
   tag: Spec["tag"],
@@ -51,10 +98,18 @@ const specsOf = (
   } else if (has.has("br") && !has.has("rn")) {
     kind = "bar";
   }
+  const role =
+    kind === "fill"
+      ? undefined
+      : roleOf(
+          width,
+          tag === "path" ? String(geo.d) : undefined,
+          ink === "soft"
+        );
   const base = {
     geo,
     tag,
-    ...(width === undefined ? {} : { width }),
+    ...(role === undefined ? {} : { width: role }),
     ...(part ? { part } : {}),
   };
   if (has.has("dk")) {
@@ -68,15 +123,14 @@ const specsOf = (
   return has.has("dkf") ? [{ cut: true, geo, tag }, drawn] : [drawn];
 };
 
-export const path = (classes: string, d: string, width?: number) =>
-  specsOf(classes, "path", { d }, width);
 export const circle = (
   classes: string,
   cx: number,
   cy: number,
   r: number,
   width?: number
-) => specsOf(classes, "circle", { cx: f(cx), cy: f(cy), r }, width);
+) =>
+  specsOf(classes, "circle", { cx: snap(cx), cy: snap(cy), r: snap(r) }, width);
 export const box = (
   classes: string,
   x: number,
@@ -85,13 +139,75 @@ export const box = (
   h: number,
   r = 0,
   width?: number
-) =>
-  specsOf(
+) => {
+  const [sx, sy, sw, sh] = [snap(x), snap(y), snap(w), snap(h)];
+  const rx = cornerOf(r, sw, sh);
+  return specsOf(
     classes,
     "rect",
-    { height: f(h), width: f(w), x: f(x), y: f(y), ...(r ? { rx: r } : {}) },
+    { height: sh, width: sw, x: sx, y: sy, ...(rx ? { rx } : {}) },
     width
   );
+};
+
+/**
+ * A path. A stroke wider than the spec's lines is the body it draws: each straight, level or upright stroke of
+ * it becomes a filled bar, rounded at its ends as the stroke was, so it looks the same and keeps the roles.
+ */
+export const path = (classes: string, d: string, width?: number): Spec[] => {
+  const has = new Set(classes.split(" ").filter(Boolean));
+  const w = width ?? SPEC.widths.line;
+  if (
+    has.has("fl") ||
+    has.has("dk") ||
+    w <= SPEC.widths.subject ||
+    dotsOnly(d)
+  ) {
+    return specsOf(classes, "path", { d }, width);
+  }
+  const lines = sample(d);
+  const level = lines.every(
+    (stroke) =>
+      stroke.length === 2 &&
+      stroke[0] !== undefined &&
+      stroke[1] !== undefined &&
+      (stroke[0][0] === stroke[1][0] || stroke[0][1] === stroke[1][1])
+  );
+  if (!level) {
+    return specsOf(classes, "path", { d }, width);
+  }
+  const square = has.has("br") && !has.has("rn");
+  const body = [
+    "fl",
+    ...[...has].filter((each) => KEPT.has(each) || each.startsWith("part:")),
+  ].join(" ");
+  return lines.flatMap(([p, q]) => {
+    if (!(p && q)) {
+      return [];
+    }
+    const [x0, x1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0])];
+    const [y0, y1] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])];
+    const across = x0 === x1;
+    const cap = square ? 0 : w / 2;
+    return across
+      ? box(
+          body,
+          x0 - w / 2,
+          y0 - cap,
+          w,
+          y1 - y0 + 2 * cap,
+          square ? 0 : w / 2
+        )
+      : box(
+          body,
+          x0 - cap,
+          y0 - w / 2,
+          x1 - x0 + 2 * cap,
+          w,
+          square ? 0 : w / 2
+        );
+  });
+};
 
 /** A number in 0 to 1, the same each time for the same i. */
 export const rnd = (i: number) => {

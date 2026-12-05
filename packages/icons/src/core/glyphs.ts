@@ -16,17 +16,17 @@ export const knob: Glyph = [
 /** Faders: three slots, each level under its cap, the one being set lit. */
 export const faders: Glyph = [
   path("M5 3V21M12 3V21M19 3V21", { ink: "soft", width: 1.25 }),
-  path("M5 14V21M12 8V21M19 11V21", { width: 1.5 }),
-  rect(2.75, 12.75, 4.5, 2.5, 0.75, { kind: "fill" }),
-  rect(9.75, 6.75, 4.5, 2.5, 0.75, { ink: "accent", kind: "fill" }),
-  rect(16.75, 9.75, 4.5, 2.5, 0.75, { kind: "fill" }),
+  path("M5 14V21M12 8V21M19 11V21"),
+  rect(2.75, 12.75, 4.5, 2.5, 1, { kind: "fill" }),
+  rect(9.75, 6.75, 4.5, 2.5, 1, { ink: "accent", kind: "fill" }),
+  rect(16.75, 9.75, 4.5, 2.5, 1, { kind: "fill" }),
 ];
 
 /** A fader: its scale, its slot, the level under its cap. */
 export const fader: Glyph = [
   path("M5 4H7M5 8H7M5 12H7M5 16H7M5 20H7", { ink: "soft", width: 1.25 }),
   path("M14 3V21", { ink: "soft", width: 1.25 }),
-  path("M14 11V21", { width: 1.5 }),
+  path("M14 11V21"),
   rect(10, 8.75, 8, 3.5, 1, { ink: "accent", kind: "fill" }),
 ];
 
@@ -39,17 +39,17 @@ export const xypad: Glyph = [
 
 /** A drum pad: its rim, and the rubber struck. */
 export const pad: Glyph = [
-  rect(2.75, 2.75, 18.5, 18.5, 3),
-  rect(6.25, 6.25, 11.5, 11.5, 1.5, { ink: "soft", kind: "fill" }),
-  path("M18 6h0", { ink: "accent", width: 1.75 }),
+  rect(2.75, 2.75, 18.5, 18.5, 2),
+  rect(6.25, 6.25, 11.5, 11.5, 2, { ink: "soft", kind: "fill" }),
+  path("M18 6h0", { ink: "accent", width: 2.5 }),
 ];
 
 /** A keyboard: its white keys, the black keys between them. */
 export const piano: Glyph = [
-  rect(2.75, 3.75, 18.5, 16.5, 1.5),
-  path("M9 13V20M15 13V20", { width: 1.25 }),
-  rect(7.5, 3.75, 3, 9.5, 0.5, { kind: "fill" }),
-  rect(13.5, 3.75, 3, 9.5, 0.5, { kind: "fill" }),
+  rect(2.75, 3.75, 18.5, 16.5, 2),
+  path("M9 13V20M15 13V20"),
+  rect(7.5, 3.75, 3, 9.5, 0, { kind: "fill" }),
+  rect(13.5, 3.75, 3, 9.5, 0, { kind: "fill" }),
 ];
 
 /** A track's mute: its speaker, and the sound struck out. */
@@ -75,9 +75,11 @@ export const waveform: Glyph = [
 
 /** A level meter: two channels against their scale, the peak held over one. */
 export const meter: Glyph = [
-  path("M9 21V3M15 21V3", { ink: "soft", kind: "bar", width: 3.5 }),
-  path("M9 21V10M15 21V13", { kind: "bar", width: 3.5 }),
-  path("M7.25 6.5H10.75", { ink: "accent", kind: "bar", width: 1.5 }),
+  rect(7.25, 3, 3.5, 18, 0, { ink: "soft", kind: "fill" }),
+  rect(13.25, 3, 3.5, 18, 0, { ink: "soft", kind: "fill" }),
+  rect(7.25, 10, 3.5, 11, 0, { kind: "fill" }),
+  rect(13.25, 13, 3.5, 8, 0, { kind: "fill" }),
+  path("M7.25 6.5H10.75", { ink: "accent", kind: "bar" }),
 ];
 
 /** A dial gauge: its scale, its needle, the pivot. */
@@ -159,9 +161,7 @@ export const pause: Glyph = [
 ];
 
 /** Stop. */
-export const stop: Glyph = [
-  rect(5.75, 5.75, 12.5, 12.5, 1.5, { kind: "fill" }),
-];
+export const stop: Glyph = [rect(5.75, 5.75, 12.5, 12.5, 2, { kind: "fill" })];
 
 /** Record. */
 export const record: Glyph = [
@@ -176,7 +176,7 @@ export const recorder: Glyph = [
 
 /** Back to the start: its bar, and the way back to it. */
 export const rewind: Glyph = [
-  path("M6 5.5V18.5", { kind: "bar", width: 2.25 }),
+  rect(5, 5.5, 2.25, 13, 0, { kind: "fill" }),
   path("M18.5 5.5v13L9 12z", { kind: "fill" }),
   path("M18.5 5.5v13L9 12z"),
 ];
@@ -201,36 +201,36 @@ export const metronome: Glyph = [
   path("M16.55 9.17h0", {
     attrs: { "data-part": "needle" },
     ink: "accent",
-    width: 3,
+    width: 2.5,
   }),
 ];
 
 /** Recording from a place: nothing before its bar, the sound recorded after it. */
 export const punchin: Glyph = [
   path("M2.75 12H9.5", { ink: "soft", kind: "dash", width: 1.25 }),
-  path("M11.5 3.5V20.5", { kind: "bar", width: 2 }),
+  rect(10.5, 3.5, 2, 17, 0, { kind: "fill" }),
   path("M15 7V17M18 4.5V19.5M21 8V16", { ink: "record", width: 1.75 }),
 ];
 
 /** Recording until a place: the sound recorded before its bar, nothing after it. */
 export const punchout: Glyph = [
   path("M3 8V16M6 4.5V19.5M9 7V17", { ink: "record", width: 1.75 }),
-  path("M12.5 3.5V20.5", { kind: "bar", width: 2 }),
+  rect(11.5, 3.5, 2, 17, 0, { kind: "fill" }),
   path("M14.5 12H21.25", { ink: "soft", kind: "dash", width: 1.25 }),
 ];
 
 /** The beats counted before the bar, the first accented. */
 export const countin: Glyph = [
   path("M3.75 12h0", { ink: "accent", width: 3.5 }),
-  path("M8.5 12h0M13 12h0", { width: 2.75 }),
-  path("M19.5 4.5V19.5", { kind: "bar", width: 2 }),
+  path("M8.5 12h0M13 12h0", { width: 2.5 }),
+  rect(18.5, 4.5, 2, 15, 0, { kind: "fill" }),
 ];
 
 /** Automation armed: the line written, and the dot that writes it. */
 export const automationarm: Glyph = [
   path("M2.75 17H7.5", { ink: "soft", width: 1.25 }),
   path("M7.5 17L13 9H15.5", { width: 1.75 }),
-  path("M19 9h0", { ink: "record", width: 4 }),
+  path("M19 9h0", { ink: "record", width: 3.5 }),
 ];
 
 /** Tracks: three lanes, each clip where it begins. */
@@ -239,7 +239,9 @@ export const tracks: Glyph = [
     ink: "soft",
     width: 1.25,
   }),
-  path("M11.25 5.5H20.25M3.75 12H11.25M8.75 18.5H15.25", { width: 3.5 }),
+  rect(9.5, 3.75, 12.5, 3.5, 1.75, { kind: "fill" }),
+  rect(2, 10.25, 11, 3.5, 1.75, { kind: "fill" }),
+  rect(7, 16.75, 10, 3.5, 1.75, { kind: "fill" }),
 ];
 
 /** An envelope: struck, falling to where it is held, let go; the level it holds set. */
@@ -265,23 +267,25 @@ export const sequencer: Glyph = [
 /** A piano roll: its keys at the side, notes climbing. */
 export const pianoroll: Glyph = [
   rect(2.75, 2.75, 4, 18.5, 1, { ink: "soft" }),
-  path("M10.25 18.5H12.75M13.25 14H15.75M16.25 9.5H20.75", { width: 2.5 }),
-  path("M18.25 5H20.75", { ink: "accent", width: 2.5 }),
+  rect(9, 17.25, 5, 2.5, 1.25, { kind: "fill" }),
+  rect(12, 12.75, 5, 2.5, 1.25, { kind: "fill" }),
+  rect(15, 8.25, 7, 2.5, 1.25, { kind: "fill" }),
+  rect(17, 3.75, 5, 2.5, 1.25, { ink: "accent", kind: "fill" }),
 ];
 
 /** A clip: a block laid on its track, its title bar over its body, whatever it holds. */
 export const clip: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
-  rect(4.25, 6.5, 15.5, 11, 1.25, { ink: "soft", kind: "fill" }),
-  rect(4.25, 6.5, 15.5, 11, 1.25),
-  path("M4.25 7.5H19.75", { kind: "bar", width: 2 }),
+  rect(4.25, 6.5, 15.5, 11, 1, { ink: "soft", kind: "fill" }),
+  rect(4.25, 6.5, 15.5, 11, 1),
+  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
 ];
 
 /** A value that moves: its points, and the curve between them. */
 export const automation: Glyph = [
   path("M4 17.5C10 17.5 13 6.5 20 6.5", { width: 1.75 }),
-  rect(2.25, 15.75, 3.5, 3.5, 0.5, { kind: "fill" }),
-  rect(18.25, 4.75, 3.5, 3.5, 0.5, { ink: "accent", kind: "fill" }),
+  rect(2.25, 15.75, 3.5, 3.5, 0, { kind: "fill" }),
+  rect(18.25, 4.75, 3.5, 3.5, 0, { ink: "accent", kind: "fill" }),
 ];
 
 /** A magnet, to snap to the grid: its body, and its poles. */
@@ -291,14 +295,15 @@ export const magnet: Glyph = [
     kind: "bar",
     width: 3.5,
   }),
-  path("M7.5 3.5V7.5M16.5 3.5V7.5", { kind: "bar", width: 3.5 }),
+  rect(5.75, 3.5, 3.5, 4, 0, { kind: "fill" }),
+  rect(14.75, 3.5, 3.5, 4, 0, { kind: "fill" }),
 ];
 
 /** A playhead over a sound: its handle, and its line. */
 export const playhead: Glyph = [
   path(
     "M3 13.02V14.98M5.5 10.96V17.04M8 10.81V17.19M16 12.25V15.75M18.5 10.9V17.1M21 12.82V15.18",
-    { ink: "soft", width: 1.5 }
+    { ink: "soft" }
   ),
   path("M12 8V21.25", { ink: "accent" }),
   path("M8.75 2.75H15.25V6L12 9L8.75 6Z", { ink: "accent", kind: "fill" }),
@@ -307,29 +312,29 @@ export const playhead: Glyph = [
 /** A clip cut in two on its track: the halves, and the cut between them. */
 export const split: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
-  rect(4.25, 6.5, 6.5, 11, 1.25, { ink: "soft", kind: "fill" }),
-  rect(4.25, 6.5, 6.5, 11, 1.25),
-  path("M4.25 7.5H10.75", { kind: "bar", width: 2 }),
-  rect(13.25, 6.5, 6.5, 11, 1.25, { ink: "soft", kind: "fill" }),
-  rect(13.25, 6.5, 6.5, 11, 1.25),
-  path("M13.25 7.5H19.75", { kind: "bar", width: 2 }),
+  rect(4.25, 6.5, 6.5, 11, 1, { ink: "soft", kind: "fill" }),
+  rect(4.25, 6.5, 6.5, 11, 1),
+  rect(4.25, 6.5, 6.5, 2, 0, { kind: "fill" }),
+  rect(13.25, 6.5, 6.5, 11, 1, { ink: "soft", kind: "fill" }),
+  rect(13.25, 6.5, 6.5, 11, 1),
+  rect(13.25, 6.5, 6.5, 2, 0, { kind: "fill" }),
   path("M12 3.5V20.5", { ink: "accent", width: 1.75 }),
 ];
 
 /** Clips joined on their track: one clip, where its halves met. */
 export const join: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
-  rect(4.25, 6.5, 15.5, 11, 1.25, { ink: "soft", kind: "fill" }),
-  rect(4.25, 6.5, 15.5, 11, 1.25),
-  path("M4.25 7.5H19.75", { kind: "bar", width: 2 }),
-  path("M12 9.75V16.75", { kind: "dash", width: 1.25 }),
+  rect(4.25, 6.5, 15.5, 11, 1, { ink: "soft", kind: "fill" }),
+  rect(4.25, 6.5, 15.5, 11, 1),
+  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
+  path("M12 9.75V16.75", { kind: "dash" }),
 ];
 
 /** A clip faded in and out: its level under the fades, and the fades' curves. */
 export const fade: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
-  rect(4.25, 6.5, 15.5, 11, 1.25),
-  path("M4.25 7.5H19.75", { kind: "bar", width: 2 }),
+  rect(4.25, 6.5, 15.5, 11, 1),
+  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
   path(
     "M5 16.75L5.41 15.76L5.82 14.8L6.24 13.88L6.65 13.03L7.06 12.27L7.47 11.61L7.88 11.06L8.29 10.65L8.71 10.38L9.12 10.26L9.53 10.25L9.94 10.25L10.35 10.25L10.76 10.25L11.18 10.25L11.59 10.25L12 10.25L12.41 10.25L12.82 10.25L13.24 10.25L13.65 10.25L14.06 10.25L14.47 10.25L14.88 10.26L15.29 10.38L15.71 10.65L16.12 11.06L16.53 11.61L16.94 12.27L17.35 13.03L17.76 13.88L18.18 14.8L18.59 15.76L19 16.75V16.75H5Z",
     { ink: "soft", kind: "fill" }
@@ -343,8 +348,8 @@ export const fade: Glyph = [
 /** Fades taken off a clip: its faded level, struck through. */
 export const nofades: Glyph = [
   path("M2 12H4.25M19.75 12H22", { ink: "soft", width: 1.25 }),
-  rect(4.25, 6.5, 15.5, 11, 1.25),
-  path("M4.25 7.5H19.75", { kind: "bar", width: 2 }),
+  rect(4.25, 6.5, 15.5, 11, 1),
+  rect(4.25, 6.5, 15.5, 2, 0, { kind: "fill" }),
   path(
     "M5 16.75L5.41 15.76L5.82 14.8L6.24 13.88L6.65 13.03L7.06 12.27L7.47 11.61L7.88 11.06L8.29 10.65L8.71 10.38L9.12 10.26L9.53 10.25L9.94 10.25L10.35 10.25L10.76 10.25L11.18 10.25L11.59 10.25L12 10.25L12.41 10.25L12.82 10.25L13.24 10.25L13.65 10.25L14.06 10.25L14.47 10.25L14.88 10.26L15.29 10.38L15.71 10.65L16.12 11.06L16.53 11.61L16.94 12.27L17.35 13.03L17.76 13.88L18.18 14.8L18.59 15.76L19 16.75V16.75H5Z",
     { ink: "soft", kind: "fill" }
@@ -354,21 +359,24 @@ export const nofades: Glyph = [
 
 /** Time opened: a place, and what follows going on from it. */
 export const inserttime: Glyph = [
-  path("M3 11.08V12.92M6 10.95V13.05", { ink: "soft", width: 1.5 }),
+  path("M3 11.08V12.92M6 10.95V13.05", { ink: "soft" }),
   path("M9 3.5V20.5", { ink: "accent", width: 1.75 }),
   path("M12 12H20.5M17.5 9L20.5 12L17.5 15"),
 ];
 
 /** A track's take lanes: the one it plays, and the pieces taken from each under it. */
 export const takes: Glyph = [
-  path("M3.5 5H20.5", { width: 3 }),
-  path("M3.5 12H20.5M3.5 18.5H20.5", { ink: "soft", width: 3 }),
-  path("M3.5 12H8.5M14.5 18.5H20.5", { ink: "accent", width: 3 }),
+  rect(2, 3.5, 20, 3, 1.5, { kind: "fill" }),
+  rect(2, 10.5, 20, 3, 1.5, { ink: "soft", kind: "fill" }),
+  rect(2, 17, 20, 3, 1.5, { ink: "soft", kind: "fill" }),
+  rect(2, 10.5, 8, 3, 1.5, { ink: "accent", kind: "fill" }),
+  rect(13, 17, 9, 3, 1.5, { ink: "accent", kind: "fill" }),
 ];
 
 /** A lane added under the others. */
 export const addlane: Glyph = [
-  path("M3.75 4.5H20.25M3.75 10H20.25", { width: 2.5 }),
+  rect(2.5, 3.25, 19, 2.5, 1.25, { kind: "fill" }),
+  rect(2.5, 8.75, 19, 2.5, 1.25, { kind: "fill" }),
   path("M2.75 17H12", { ink: "soft", kind: "dash", width: 1.25 }),
   path("M18 13.75V20.25M14.75 17H21.25", { ink: "accent" }),
 ];
@@ -376,33 +384,35 @@ export const addlane: Glyph = [
 /** An automation lane added: a line of points, and the plus. */
 export const addautomation: Glyph = [
   path("M3 13.5H6.5L11 6.5H14", { width: 1.75 }),
-  rect(9.25, 4.75, 3.5, 3.5, 0.5, { kind: "fill" }),
+  rect(9.25, 4.75, 3.5, 3.5, 0, { kind: "fill" }),
   path("M18 14.25V20.75M14.75 17.5H21.25", { ink: "accent" }),
 ];
 
 /** An audio track added: its sound, and the plus. */
 export const addaudiotrack: Glyph = [
-  path("M3 8.46V11.54M6 6.39V13.61M9 7.96V12.04M12 8.5V11.5", { width: 1.5 }),
+  path("M3 8.46V11.54M6 6.39V13.61M9 7.96V12.04M12 8.5V11.5"),
   path("M18 14.25V20.75M14.75 17.5H21.25", { ink: "accent" }),
 ];
 
 /** A MIDI track added: its notes, and the plus. */
 export const addmiditrack: Glyph = [
-  path("M3.25 13.5H6.75M7.25 9H10.75M11.25 4.5H14.75", { width: 2.5 }),
+  rect(2, 12.25, 6, 2.5, 1.25, { kind: "fill" }),
+  rect(6, 7.75, 6, 2.5, 1.25, { kind: "fill" }),
+  rect(10, 3.25, 6, 2.5, 1.25, { kind: "fill" }),
   path("M18 14.25V20.75M14.75 17.5H21.25", { ink: "accent" }),
 ];
 
 /** A take copied down onto its track. */
 export const copytotrack: Glyph = [
-  path("M5.5 4.5H18.5", { ink: "soft", width: 3 }),
+  rect(4, 3, 16, 3, 1.5, { ink: "soft", kind: "fill" }),
   path("M12 8.5V15.5M9 12.5L12 15.5L15 12.5", { ink: "accent" }),
-  path("M5.5 19.5H18.5", { width: 3 }),
+  rect(4, 18, 16, 3, 1.5, { kind: "fill" }),
 ];
 
 /** Triplets: three notes beamed, and the bracket under them. */
 export const triplets: Glyph = [
-  path("M6.5 4.5H19.5", { kind: "bar", width: 2 }),
-  path("M6.5 4V14M13 4V14M19.5 4V14", { width: 1.25 }),
+  rect(6.5, 3.5, 13, 2, 0, { kind: "fill" }),
+  path("M6.5 4V14M13 4V14M19.5 4V14"),
   path(
     "M4.75 15.5a1.85 1.4 -20 1 0 3.5 -1a1.85 1.4 -20 1 0 -3.5 1zM11.25 15.5a1.85 1.4 -20 1 0 3.5 -1a1.85 1.4 -20 1 0 -3.5 1zM17.75 15.5a1.85 1.4 -20 1 0 3.5 -1a1.85 1.4 -20 1 0 -3.5 1z",
     { kind: "fill" }
@@ -413,19 +423,21 @@ export const triplets: Glyph = [
 /** A finer grid: its lines closer. */
 export const finergrid: Glyph = [
   path("M2.75 2.75H21.25M2.75 21.25H21.25", { ink: "soft", width: 1.25 }),
-  path("M4 5V19M8 5V19M12 5V19M16 5V19M20 5V19", { kind: "bar", width: 1.5 }),
+  path("M4 5V19M8 5V19M12 5V19M16 5V19M20 5V19", { kind: "bar" }),
 ];
 
 /** A wider grid: its lines further apart. */
 export const widergrid: Glyph = [
   path("M2.75 2.75H21.25M2.75 21.25H21.25", { ink: "soft", width: 1.25 }),
-  path("M4 5V19M12 5V19M20 5V19", { kind: "bar", width: 1.5 }),
+  path("M4 5V19M12 5V19M20 5V19", { kind: "bar" }),
 ];
 
 /** Every track fitted into the height. */
 export const fit: Glyph = [
   path("M2.75 3H21.25M2.75 21H21.25"),
-  path("M5.5 7.5H18.5M5.5 12H18.5M5.5 16.5H18.5", { ink: "soft", width: 3 }),
+  rect(4, 6, 16, 3, 1.5, { ink: "soft", kind: "fill" }),
+  rect(4, 10.5, 16, 3, 1.5, { ink: "soft", kind: "fill" }),
+  rect(4, 15, 16, 3, 1.5, { ink: "soft", kind: "fill" }),
 ];
 
 /** Done, or chosen. */
@@ -442,23 +454,23 @@ export const cut: Glyph = [
 
 /** Copy: a page, and its copy over it. */
 export const copy: Glyph = [
-  rect(2.75, 2.75, 12.5, 12.5, 1.5, { ink: "soft" }),
-  rect(8.75, 8.75, 12.5, 12.5, 1.5, { cut: true }),
-  rect(8.75, 8.75, 12.5, 12.5, 1.5),
+  rect(2.75, 2.75, 12.5, 12.5, 2, { ink: "soft" }),
+  rect(8.75, 8.75, 12.5, 12.5, 2, { cut: true }),
+  rect(8.75, 8.75, 12.5, 12.5, 2),
 ];
 
 /** Paste: a clipboard, and what it holds. */
 export const paste: Glyph = [
-  rect(4.25, 4.5, 15.5, 16.75, 1.5),
+  rect(4.25, 4.5, 15.5, 16.75, 2),
   rect(8.5, 2.75, 7, 3.75, 1, { kind: "fill" }),
-  path("M8.25 11H15.75M8.25 15H12.75", { ink: "soft", width: 1.5 }),
+  path("M8.25 11H15.75M8.25 15H12.75", { ink: "soft" }),
 ];
 
 /** Duplicate: a clip, and its copy right after it. */
 export const duplicate: Glyph = [
-  rect(2.75, 6.5, 8, 11, 1.25, { ink: "soft", kind: "fill" }),
-  rect(13.25, 6.5, 8, 11, 1.25),
-  path("M13.25 7.75H21.25", { kind: "bar", width: 2.5 }),
+  rect(2.75, 6.5, 8, 11, 1, { ink: "soft", kind: "fill" }),
+  rect(13.25, 6.5, 8, 11, 1),
+  rect(13.25, 6.5, 8, 2.5, 0, { kind: "fill" }),
 ];
 
 /** Delete: a bin. */
@@ -485,14 +497,14 @@ export const pencil: Glyph = [
 /** Locked: the padlock shut. */
 export const lock: Glyph = [
   path("M8 10.5V7.5a4 4 0 0 1 8 0v3"),
-  rect(4.75, 10.5, 14.5, 10.25, 1.75, { kind: "fill" }),
-  circle(12, 15.6, 1.5, { cut: true }),
+  rect(4.75, 10.5, 14.5, 10.25, 2, { kind: "fill" }),
+  circle(12, 15.5, 1.5, { cut: true }),
 ];
 
 /** Unlocked: the padlock open. */
 export const unlock: Glyph = [
   path("M8 10.5V7.5a4 4 0 0 1 7.75-1.4"),
-  rect(4.75, 10.5, 14.5, 10.25, 1.75),
+  rect(4.75, 10.5, 14.5, 10.25, 2),
   path("M12 15.6h0", { width: 2.5 }),
 ];
 
@@ -519,7 +531,9 @@ export const plus: Glyph = [path("M12 5V19M5 12H19", { width: 1.75 })];
 export const minus: Glyph = [path("M5 12H19", { width: 1.75 })];
 
 /** More: what else can be done. */
-export const more: Glyph = [path("M5.5 12h0M12 12h0M18.5 12h0", { width: 3 })];
+export const more: Glyph = [
+  path("M5.5 12h0M12 12h0M18.5 12h0", { width: 2.5 }),
+];
 
 /** Up. */
 export const arrowup: Glyph = [
@@ -535,8 +549,7 @@ export const arrowdown: Glyph = [
 export const reverse: Glyph = [
   path("M20.5 5H4M7 2L4 5L7 8"),
   path(
-    "M4 14.5V15.5M6.67 14.46V15.54M9.33 14.2V15.8M12 13.93V16.07M14.67 13.51V16.49M17.33 12.93V17.07M20 11.79V18.21",
-    { width: 1.5 }
+    "M4 14.5V15.5M6.67 14.46V15.54M9.33 14.2V15.8M12 13.93V16.07M14.67 13.51V16.49M17.33 12.93V17.07M20 11.79V18.21"
   ),
 ];
 
@@ -558,10 +571,9 @@ export const mic: Glyph = [
 
 /** A monitor: its cabinet, its tweeter and its woofer. */
 export const speaker: Glyph = [
-  rect(4.75, 2.75, 14.5, 18.5, 1.75),
+  rect(4.75, 2.75, 14.5, 18.5, 2),
   path(
-    "M10.25 7.25a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0zM7.75 15a4.25 4.25 0 1 0 8.5 0a4.25 4.25 0 1 0 -8.5 0z",
-    { width: 1.25 }
+    "M10.25 7.25a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0zM7.75 15a4.25 4.25 0 1 0 8.5 0a4.25 4.25 0 1 0 -8.5 0z"
   ),
   circle(12, 15, 1.5, { kind: "fill" }),
 ];
@@ -569,17 +581,15 @@ export const speaker: Glyph = [
 /** Headphones: the band, and the two cups. */
 export const headphones: Glyph = [
   path("M4 15V12a8 8 0 0 1 16 0v3"),
-  rect(2.75, 13, 4.5, 8, 1.5, { kind: "fill" }),
-  rect(16.75, 13, 4.5, 8, 1.5, { kind: "fill" }),
+  rect(2.75, 13, 4.5, 8, 2, { kind: "fill" }),
+  rect(16.75, 13, 4.5, 8, 2, { kind: "fill" }),
 ];
 
 /** A MIDI socket: its five pins round it, and its notch. */
 export const midi: Glyph = [
   circle(12, 12, 9),
-  path("M6.5 13h0M8.11 9.11h0M12 7.5h0M15.89 9.11h0M17.5 13h0", {
-    width: 2.25,
-  }),
-  path("M10.5 3.75H13.5", { kind: "bar", width: 2 }),
+  path("M6.5 13h0M8.11 9.11h0M12 7.5h0M15.89 9.11h0M17.5 13h0", { width: 2.5 }),
+  rect(10.5, 2.75, 3, 2, 0, { kind: "fill" }),
 ];
 
 /** Stereo: two speakers, left and right, each playing towards the other. */
@@ -606,13 +616,12 @@ export const mono: Glyph = [
 
 /** A cassette: its two reels, and the tape between them. */
 export const tape: Glyph = [
-  rect(2.75, 4.75, 18.5, 14.5, 1.5),
+  rect(2.75, 4.75, 18.5, 14.5, 2),
   path(
-    "M5.75 10.5a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0 -4.5 0zM13.75 10.5a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0 -4.5 0z",
-    { width: 1.25 }
+    "M5.75 10.5a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0 -4.5 0zM13.75 10.5a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0 -4.5 0z"
   ),
   path("M8 12.75H16", { ink: "soft", width: 1.25 }),
-  path("M6.5 19.25L8 15.75H16L17.5 19.25", { width: 1.25 }),
+  path("M6.5 19.25L8 15.75H16L17.5 19.25"),
 ];
 
 /** A record: its grooves, its label, the hole through it. */
@@ -623,14 +632,14 @@ export const vinyl: Glyph = [
     { ink: "soft", width: 1.25 }
   ),
   circle(12, 12, 3, { kind: "fill" }),
-  circle(12, 12, 0.9, { cut: true }),
+  circle(12, 12, 1, { cut: true }),
 ];
 
 /** A jack plug: its cable, its body, its tip. */
 export const jack: Glyph = [
   path("M2 12H6.5", { ink: "soft" }),
   rect(6.5, 9, 7.5, 6, 1, { kind: "fill" }),
-  path("M14 12H21.5", { kind: "bar", width: 2.25 }),
+  rect(14, 11, 7.5, 2.25, 0, { kind: "fill" }),
   rect(18, 10, 0.75, 4, 0, { cut: true }),
 ];
 
@@ -639,8 +648,7 @@ export const patchbay: Glyph = [
   rect(2.75, 4.25, 18.5, 5.5, 2.75, { ink: "soft", kind: "fill" }),
   rect(2.75, 14.25, 18.5, 5.5, 2.75, { ink: "soft", kind: "fill" }),
   path(
-    "M4.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM12.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM4.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM8.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z",
-    { width: 1.25 }
+    "M4.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM12.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM4.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM8.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z"
   ),
   path("M10 7C10 13 14 11 14 17", { ink: "accent", width: 1.75 }),
   path("M10 7h0M14 17h0", { ink: "accent", width: 3.5 }),
@@ -648,23 +656,21 @@ export const patchbay: Glyph = [
 
 /** An amplifier: its panel with its knobs and its lamp lit, and its two speakers. */
 export const amp: Glyph = [
-  rect(2.75, 4.75, 18.5, 14.5, 1.5),
+  rect(2.75, 4.75, 18.5, 14.5, 2),
   path("M3.5 9H20.5", { ink: "soft", width: 1.25 }),
-  path("M6.5 6.9h0M9.5 6.9h0", { width: 1.75 }),
-  path("M17.5 6.9h0", { ink: "accent", width: 2 }),
-  circle(8, 14.1, 2.5, { kind: "fill" }),
-  circle(16, 14.1, 2.5, { kind: "fill" }),
+  path("M6.5 6.9h0M9.5 6.9h0", { width: 2.5 }),
+  path("M17.5 6.9h0", { ink: "accent", width: 2.5 }),
+  circle(8, 14, 2.5, { kind: "fill" }),
+  circle(16, 14, 2.5, { kind: "fill" }),
 ];
 
 /** A unit of a rack: its screws, its knob, its lamp lit. */
 export const rack: Glyph = [
   rect(2.75, 6.75, 18.5, 10.5, 1),
-  path("M5 9.25h0M5 14.75h0M19 9.25h0M19 14.75h0", { ink: "soft", width: 1.5 }),
-  path("M7.75 12a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0 -4.5 0z", {
-    width: 1.25,
-  }),
-  path("M13.75 12H15.5", { ink: "soft", width: 1.5 }),
-  path("M16 9.25h0", { ink: "accent", width: 1.75 }),
+  path("M5 9.25h0M5 14.75h0M19 9.25h0M19 14.75h0", { ink: "soft", width: 2.5 }),
+  path("M7.75 12a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0 -4.5 0z"),
+  path("M13.75 12H15.5", { ink: "soft" }),
+  path("M16 9.25h0", { ink: "accent", width: 2.5 }),
 ];
 
 /** A compressor's curve, what comes in against what goes out: one to one up to the threshold, flatter over it, the line it would have gone on dashed. */
@@ -692,10 +698,7 @@ export const delay: Glyph = [
 
 /** A room's answer to a clap: the sound straight, its first reflections, the tail dying away. */
 export const reverb: Glyph = [
-  path("M3 21.5V3M5.5 21.5V10M8 21.5V13.5M10.5 21.5V12", {
-    kind: "bar",
-    width: 1.5,
-  }),
+  path("M3 21.5V3M5.5 21.5V10M8 21.5V13.5M10.5 21.5V12", { kind: "bar" }),
   path(
     "M12.5 13.5L12.82 14.21L13.13 14.86L13.45 15.45L13.77 15.99L14.08 16.48L14.4 16.92L14.72 17.33L15.03 17.7L15.35 18.04L15.67 18.35L15.98 18.63L16.3 18.88L16.62 19.12L16.93 19.33L17.25 19.52L17.57 19.7L17.88 19.86L18.2 20L18.52 20.14L18.83 20.26L19.15 20.37L19.47 20.47L19.78 20.56L20.1 20.64L20.42 20.72L20.73 20.79L21.05 20.85L21.37 20.91L21.68 20.96L22 21.01V21.5H12.5Z",
     { ink: "soft", kind: "fill" }
@@ -819,14 +822,14 @@ export const peak: Glyph = [
 /** A tuning fork: the reference every sound is set against. */
 export const tuningfork: Glyph = [
   path("M8 3V10.5a4 4 0 0 0 8 0V3"),
-  path("M12 14.5V21.5", { kind: "bar", width: 2.25 }),
+  rect(11, 14.5, 2.25, 7, 0, { kind: "fill" }),
   path("M4.5 4V8M19.5 4V8", { ink: "soft", width: 1.25 }),
 ];
 
 /** Shapes: the pieces a part is built of. */
 export const shapes: Glyph = [
   circle(7.5, 7.5, 4.75, { ink: "soft", kind: "fill" }),
-  rect(11.75, 11.75, 9.5, 9.5, 1.5),
+  rect(11.75, 11.75, 9.5, 9.5, 2),
 ];
 
 /** Code: its braces, and the lines between them. */
@@ -834,20 +837,20 @@ export const braces: Glyph = [
   path(
     "M8 3.5a2 2 0 0 0-2 2v4a2.5 2.5 0 0 1-2.25 2.5A2.5 2.5 0 0 1 6 14.5v4a2 2 0 0 0 2 2M16 3.5a2 2 0 0 1 2 2v4a2.5 2.5 0 0 0 2.25 2.5A2.5 2.5 0 0 0 18 14.5v4a2 2 0 0 1-2 2"
   ),
-  path("M10.25 9.5H13.75M10.25 14.5H12.25", { ink: "soft", width: 1.5 }),
+  path("M10.25 9.5H13.75M10.25 14.5H12.25", { ink: "soft" }),
 ];
 
 /** Four tiles: a catalog, one picked. */
 export const grid: Glyph = [
-  rect(2.75, 2.75, 8, 8, 1.5),
-  rect(13.25, 2.75, 8, 8, 1.5),
-  rect(2.75, 13.25, 8, 8, 1.5),
-  rect(13.25, 13.25, 8, 8, 1.5, { ink: "accent", kind: "fill" }),
+  rect(2.75, 2.75, 8, 8, 2),
+  rect(13.25, 2.75, 8, 8, 2),
+  rect(2.75, 13.25, 8, 8, 2),
+  rect(13.25, 13.25, 8, 8, 2, { ink: "accent", kind: "fill" }),
 ];
 
 /** An eighth note. */
 export const note: Glyph = [
-  path("M14 17.5V3.5C14 6 18.5 7 18.5 11", { width: 1.5 }),
+  path("M14 17.5V3.5C14 6 18.5 7 18.5 11"),
   path("M7 17.5a3.6 2.7 -20 1 0 7.2 -1a3.6 2.7 -20 1 0 -7.2 1z", {
     kind: "fill",
   }),
@@ -858,17 +861,15 @@ export const insert: Glyph = [
   path("M3 2.75V21.25M21 2.75V21.25", { ink: "soft", width: 1.25 }),
   rect(5, 14, 14, 5.5, 1, { ink: "soft", kind: "fill" }),
   rect(5, 4.5, 14, 6, 1),
-  path("M16 7.5h0", { ink: "accent", width: 1.75 }),
+  path("M16 7.5h0", { ink: "accent", width: 2.5 }),
 ];
 
 /** A crate of records, one pulled up. */
 export const crate: Glyph = [
-  path("M6.5 13V7M10 13V8.5M17.5 13V6", {
-    ink: "soft",
-    kind: "bar",
-    width: 2.25,
-  }),
-  path("M13.75 13V3.5", { ink: "accent", kind: "bar", width: 2.25 }),
+  rect(5.5, 7, 2.25, 6, 0, { ink: "soft", kind: "fill" }),
+  rect(9, 8.5, 2.25, 4.5, 0, { ink: "soft", kind: "fill" }),
+  rect(16.5, 6, 2.25, 7, 0, { ink: "soft", kind: "fill" }),
+  rect(12.75, 3.5, 2.25, 9.5, 0, { ink: "accent", kind: "fill" }),
   path("M3 11.75H21V20.75H3Z", { cut: true }),
   path("M3 11.75H21V20.75H3Z"),
 ];
@@ -900,15 +901,15 @@ export const sparkle: Glyph = [
 
 /** A bot: its head, its eyes, its antenna lit. */
 export const bot: Glyph = [
-  rect(3.75, 7.75, 16.5, 12.5, 3),
-  path("M9 14h0M15 14h0", { width: 2.75 }),
+  rect(3.75, 7.75, 16.5, 12.5, 2),
+  path("M9 14h0M15 14h0", { width: 2.5 }),
   path("M12 7.75V5.25"),
   path("M12 3.5h0", { ink: "accent", width: 2.5 }),
 ];
 
 /** A film, and the sound taken out of it. */
 export const extractaudio: Glyph = [
-  rect(2.75, 4.75, 10.5, 14.5, 1.25, { ink: "soft" }),
+  rect(2.75, 4.75, 10.5, 14.5, 1, { ink: "soft" }),
   path("M5.5 4.75V19.25M10.5 4.75V19.25", { ink: "soft", width: 1.25 }),
   path("M16 10.38V13.62M18.5 8.4V15.6M21 10.11V13.89", {
     ink: "accent",
@@ -918,7 +919,7 @@ export const extractaudio: Glyph = [
 
 /** A film whose sound is swapped for another. */
 export const videoaudio: Glyph = [
-  rect(2.75, 4.75, 10.5, 14.5, 1.25, { ink: "soft" }),
+  rect(2.75, 4.75, 10.5, 14.5, 1, { ink: "soft" }),
   path("M5.5 4.75V19.25M10.5 4.75V19.25", { ink: "soft", width: 1.25 }),
   path("M15.5 9H21.25L19.25 7M21.25 15H15.5L17.5 17"),
 ];
@@ -927,10 +928,7 @@ export const videoaudio: Glyph = [
 export const convert: Glyph = [
   path("M5.07 8A8 8 0 0 1 17.14 5.87M19 3.5V7.75H14.75"),
   path("M18.93 16A8 8 0 0 1 6.86 18.13M5 20.5V16.25H9.25"),
-  path("M9.5 11.32V12.68M12 9.55V14.45M14.5 11.4V12.6", {
-    ink: "accent",
-    width: 1.5,
-  }),
+  path("M9.5 11.32V12.68M12 9.55V14.45M14.5 11.4V12.6", { ink: "accent" }),
 ];
 
 /** A sound raised to the level it is to stand at: what it was, and what it is. */
@@ -942,18 +940,17 @@ export const normalize: Glyph = [
   }),
   path(
     "M4 10.96V13.04M6.67 8.33V15.67M9.33 9.73V14.27M12 9.11V14.89M14.67 10.4V13.6M17.33 9.14V14.86M20 11.08V12.92",
-    { ink: "soft", width: 1.5 }
+    { ink: "soft" }
   ),
   path(
-    "M4 9.95V14.05M6.67 4.76V19.24M9.33 7.52V16.48M12 6.31V17.69M14.67 8.85V15.15M17.33 6.36V17.64M20 10.2V13.8",
-    { width: 1.5 }
+    "M4 9.95V14.05M6.67 4.76V19.24M9.33 7.52V16.48M12 6.31V17.69M14.67 8.85V15.15M17.33 6.36V17.64M20 10.2V13.8"
   ),
-  path("M16 3.75V20.25", { ink: "accent", width: 1.5 }),
+  path("M16 3.75V20.25", { ink: "accent" }),
 ];
 
 /** A sound clear of the specks round it. */
 export const clean: Glyph = [
-  path("M4 4.5h0M19.5 20h0M8 20.5h0M16.5 3.5h0", { ink: "soft", width: 1.75 }),
+  path("M4 4.5h0M19.5 20h0M8 20.5h0M16.5 3.5h0", { ink: "soft", width: 2.5 }),
   path(
     "M2 12L2.42 11.64L2.83 11.22L3.25 10.76L3.67 10.27L4.08 9.77L4.5 9.3L4.92 8.88L5.33 8.54L5.75 8.32L6.17 8.23L6.58 8.31L7 8.55L7.42 8.98L7.83 9.58L8.25 10.33L8.67 11.22L9.08 12.2L9.5 13.24L9.92 14.27L10.33 15.27L10.75 16.16L11.17 16.92L11.58 17.49L12 17.85L12.42 17.98L12.83 17.88L13.25 17.56L13.67 17.02L14.08 16.31L14.5 15.46L14.92 14.52L15.33 13.54L15.75 12.56L16.17 11.64L16.58 10.8L17 10.09L17.42 9.52L17.83 9.11L18.25 8.86L18.67 8.77L19.08 8.83L19.5 9L19.92 9.28L20.33 9.63L20.75 10.03L21.17 10.44L21.58 10.85L22 11.24",
     { width: 1.75 }
@@ -962,10 +959,8 @@ export const clean: Glyph = [
 
 /** A key: its sharp, and a note in it. */
 export const musicalkey: Glyph = [
-  path("M5 4.5V19M9.5 3.5V18M2.5 9.5L12 7.25M2.5 15.5L12 13.25", {
-    width: 1.25,
-  }),
-  path("M19.5 17V4.5L21.5 6", { width: 1.5 }),
+  path("M5 4.5V19M9.5 3.5V18M2.5 9.5L12 7.25M2.5 15.5L12 13.25"),
+  path("M19.5 17V4.5L21.5 6"),
   path("M14.5 17a2.6 2.1 -20 1 0 5.2 -.8a2.6 2.1 -20 1 0 -5.2 .8z", {
     ink: "accent",
     kind: "fill",
@@ -976,7 +971,7 @@ export const musicalkey: Glyph = [
 export const bpm: Glyph = [
   path(
     "M3 13.77V16.23M6 10.24V19.76M9 13.08V16.92M12 11.44V18.56M15 12.73V17.27M18 12V18M21 13.62V16.38",
-    { ink: "soft", width: 1.5 }
+    { ink: "soft" }
   ),
   path("M3 3.5V6.5M9 3.5V6.5M15 3.5V6.5M21 3.5V6.5", {
     ink: "accent",
@@ -988,11 +983,11 @@ export const bpm: Glyph = [
 export const vocalremover: Glyph = [
   path(
     "M2.75 5.48V7.88M2.75 16.12V18.52M5.83 3V6.03M5.83 17.97V21M8.92 3.76V6.57M8.92 17.43V20.24M12 2.63V5.66M12 18.34V21.37M15.08 4.94V7.1M15.08 16.9V19.06M18.17 1.52V5.01M18.17 18.99V22.48M21.25 5.37V7.51M21.25 16.49V18.63",
-    { kind: "bar", width: 1.5 }
+    { kind: "bar" }
   ),
   path(
     "M2.75 9.63V14.37M5.83 7.78V16.22M8.92 8.32V15.68M12 7.41V16.59M15.08 8.85V15.15M18.17 6.76V17.24M21.25 9.26V14.74",
-    { ink: "soft", kind: "dash", width: 1.5 }
+    { ink: "soft", kind: "dash" }
   ),
 ];
 
@@ -1018,45 +1013,63 @@ export const tuner: Glyph = [
 
 /** A spectrogram: time across, frequency up, a voice's harmonics in it. */
 export const spectrogram: Glyph = [
-  path(
-    "M3 21.5V2.5M6 21.5V2.5M9 21.5V2.5M12 21.5V2.5M15 21.5V2.5M18 21.5V2.5M21 21.5V2.5",
-    { ink: "soft", kind: "bar", width: 2 }
-  ),
-  path(
-    "M3 18.75V16.25M3 12.75V10.25M3 7.25V4.75M6 18.24V15.74M6 11.73V9.23M6 5.72V3.22M9 18V15.5M9 11.25V8.75M9 5.01V2.51M12 18.17V15.67M12 11.58V9.08M12 5.5V3M15 18.64V16.14M15 12.54V10.04M15 6.93V4.43M18 19.18V16.68M18 13.61V11.11M18 8.54V6.04M21 19.48V16.98M21 14.22V11.72M21 9.45V6.95",
-    { kind: "bar", width: 2 }
-  ),
+  rect(2, 2.5, 2, 19, 0, { ink: "soft", kind: "fill" }),
+  rect(5, 2.5, 2, 19, 0, { ink: "soft", kind: "fill" }),
+  rect(8, 2.5, 2, 19, 0, { ink: "soft", kind: "fill" }),
+  rect(11, 2.5, 2, 19, 0, { ink: "soft", kind: "fill" }),
+  rect(14, 2.5, 2, 19, 0, { ink: "soft", kind: "fill" }),
+  rect(17, 2.5, 2, 19, 0, { ink: "soft", kind: "fill" }),
+  rect(20, 2.5, 2, 19, 0, { ink: "soft", kind: "fill" }),
+  rect(2, 16.25, 2, 2.5, 0, { kind: "fill" }),
+  rect(2, 10.25, 2, 2.5, 0, { kind: "fill" }),
+  rect(2, 4.75, 2, 2.5, 0, { kind: "fill" }),
+  rect(5, 15.75, 2, 2.5, 0, { kind: "fill" }),
+  rect(5, 9.25, 2, 2.5, 0, { kind: "fill" }),
+  rect(5, 3.25, 2, 2.5, 0, { kind: "fill" }),
+  rect(8, 15.5, 2, 2.5, 0, { kind: "fill" }),
+  rect(8, 8.75, 2, 2.5, 0, { kind: "fill" }),
+  rect(8, 2.5, 2, 2.5, 0, { kind: "fill" }),
+  rect(11, 15.75, 2, 2.5, 0, { kind: "fill" }),
+  rect(11, 9, 2, 2.5, 0, { kind: "fill" }),
+  rect(11, 3, 2, 2.5, 0, { kind: "fill" }),
+  rect(14, 16.25, 2, 2.5, 0, { kind: "fill" }),
+  rect(14, 10, 2, 2.5, 0, { kind: "fill" }),
+  rect(14, 4.5, 2, 2.5, 0, { kind: "fill" }),
+  rect(17, 16.75, 2, 2.5, 0, { kind: "fill" }),
+  rect(17, 11, 2, 2.5, 0, { kind: "fill" }),
+  rect(17, 6, 2, 2.5, 0, { kind: "fill" }),
+  rect(20, 17, 2, 2.5, 0, { kind: "fill" }),
+  rect(20, 11.75, 2, 2.5, 0, { kind: "fill" }),
+  rect(20, 7, 2, 2.5, 0, { kind: "fill" }),
 ];
 
 /** A room measured: a speaker sounding in it, and the microphone hearing it. */
 export const roommeasure: Glyph = [
-  rect(2.75, 2.75, 18.5, 18.5, 1.5, { ink: "soft", width: 1.25 }),
+  rect(2.75, 2.75, 18.5, 18.5, 2, { ink: "soft", width: 1.25 }),
   path("M5.5 10H7.5L10 7.75V16.25L7.5 14H5.5Z", { kind: "fill" }),
   path(
-    "M12.49 9.91A3.25 3.25 0 0 1 12.49 14.09M14.6 8.14A6 6 0 0 1 14.6 15.86",
-    { width: 1.25 }
+    "M12.49 9.91A3.25 3.25 0 0 1 12.49 14.09M14.6 8.14A6 6 0 0 1 14.6 15.86"
   ),
-  path("M18.5 12h0", { ink: "accent", width: 2.75 }),
+  path("M18.5 12h0", { ink: "accent", width: 2.5 }),
 ];
 
 /** A sound turned into notes. */
 export const audiotomidi: Glyph = [
   path("M2.75 10.39V13.61M4.83 9.37V14.63M6.92 9.78V14.22M9 10.84V13.16", {
     ink: "soft",
-    width: 1.5,
   }),
-  path("M10.5 12H13M11.75 10.25L13.5 12L11.75 13.75", { width: 1.25 }),
-  path("M16.25 16.5H20.75M16.25 7.5H17.75", { width: 2.5 }),
-  path("M18.25 12H20.75", { ink: "accent", width: 2.5 }),
+  path("M10.5 12H13M11.75 10.25L13.5 12L11.75 13.75"),
+  rect(15, 15.25, 7, 2.5, 1.25, { kind: "fill" }),
+  rect(15, 6.25, 4, 2.5, 1.25, { kind: "fill" }),
+  rect(17, 10.75, 5, 2.5, 1.25, { ink: "accent", kind: "fill" }),
 ];
 
 /** A sound with its silence taken out: the two parts drawn together. */
 export const desilence: Glyph = [
   path(
-    "M2.75 10.39V13.61M5.5 7.99V16.01M8.25 10.6V13.4M15.75 10.5V13.5M18.5 7.8V16.2M21.25 10.47V13.53",
-    { width: 1.5 }
+    "M2.75 10.39V13.61M5.5 7.99V16.01M8.25 10.6V13.4M15.75 10.5V13.5M18.5 7.8V16.2M21.25 10.47V13.53"
   ),
-  path("M10 9L12 12L10 15M14 9L12 12L14 15", { ink: "accent", width: 1.25 }),
+  path("M10 9L12 12L10 15M14 9L12 12L14 15", { ink: "accent" }),
 ];
 
 /** A sound's slow drift taken out: what it wandered on, and the sound on its line. */
@@ -1066,16 +1079,15 @@ export const dewow: Glyph = [
     { ink: "soft", width: 1.25 }
   ),
   path(
-    "M3 10.92V13.08M5.57 9.51V14.49M8.14 9.41V14.59M10.71 10.02V13.98M13.29 9.52V14.48M15.86 10.24V13.76M18.43 8.41V15.59M21 10.8V13.2",
-    { width: 1.5 }
+    "M3 10.92V13.08M5.57 9.51V14.49M8.14 9.41V14.59M10.71 10.02V13.98M13.29 9.52V14.48M15.86 10.24V13.76M18.43 8.41V15.59M21 10.8V13.2"
   ),
 ];
 
 /** Latency: a click sent, the same heard later, and the time between. */
 export const latency: Glyph = [
-  path("M5 21V9", { ink: "soft", kind: "bar", width: 2 }),
-  path("M17 21V9", { kind: "bar", width: 2 }),
-  path("M5 4V7M5 5.5H17M17 4V7", { ink: "accent", width: 1.5 }),
+  rect(4, 9, 2, 12, 0, { ink: "soft", kind: "fill" }),
+  rect(16, 9, 2, 12, 0, { kind: "fill" }),
+  path("M5 4V7M5 5.5H17M17 4V7", { ink: "accent" }),
   path("M2.75 21.25H21.25", { ink: "soft", width: 1.25 }),
 ];
 
@@ -1086,8 +1098,7 @@ export const losslesscheck: Glyph = [
     { ink: "soft", width: 3.25 }
   ),
   path(
-    "M2 13L2.28 12.22L2.56 11.46L2.84 10.75L3.13 10.11L3.41 9.56L3.69 9.11L3.97 8.77L4.25 8.57L4.53 8.5L4.81 8.57L5.09 8.77L5.38 9.1L5.66 9.55L5.94 10.1L6.22 10.74L6.5 11.45L6.78 12.21L7.06 12.99L7.34 13.77L7.63 14.53L7.91 15.24L8.19 15.88L8.47 16.44L8.75 16.89L9.03 17.22L9.31 17.43L9.59 17.5L9.88 17.44L10.16 17.24L10.44 16.91L10.72 16.46L11 15.91L11.28 15.27L11.56 14.56L11.84 13.81L12.13 13.03L12.41 12.24L12.69 11.49L12.97 10.77L13.25 10.13L13.53 9.57L13.81 9.12L14.09 8.78L14.38 8.57L14.66 8.5L14.94 8.56L15.22 8.76L15.5 9.09",
-    { width: 1.25 }
+    "M2 13L2.28 12.22L2.56 11.46L2.84 10.75L3.13 10.11L3.41 9.56L3.69 9.11L3.97 8.77L4.25 8.57L4.53 8.5L4.81 8.57L5.09 8.77L5.38 9.1L5.66 9.55L5.94 10.1L6.22 10.74L6.5 11.45L6.78 12.21L7.06 12.99L7.34 13.77L7.63 14.53L7.91 15.24L8.19 15.88L8.47 16.44L8.75 16.89L9.03 17.22L9.31 17.43L9.59 17.5L9.88 17.44L10.16 17.24L10.44 16.91L10.72 16.46L11 15.91L11.28 15.27L11.56 14.56L11.84 13.81L12.13 13.03L12.41 12.24L12.69 11.49L12.97 10.77L13.25 10.13L13.53 9.57L13.81 9.12L14.09 8.78L14.38 8.57L14.66 8.5L14.94 8.56L15.22 8.76L15.5 9.09"
   ),
   path("M16.5 12.5L18.5 14.5L22 10.5", { ink: "accent", width: 1.75 }),
 ];
@@ -1099,11 +1110,10 @@ export const prosody: Glyph = [
   ),
   path("M6 10.4V12.1M9 9.56V12.94M12 9.25V13.25M15 9.28V13.22M18 10.75V11.75", {
     ink: "soft",
-    width: 1.5,
   }),
   path(
     "M6 8L6.4 7.68L6.8 7.38L7.2 7.09L7.6 6.84L8 6.62L8.4 6.45L8.8 6.33L9.2 6.26L9.6 6.25L10 6.3L10.4 6.41L10.8 6.57L11.2 6.77L11.6 7.02L12 7.3L12.4 7.6L12.8 7.91L13.2 8.23L13.6 8.54L14 8.83L14.4 9.1L14.8 9.32L15.2 9.51L15.6 9.64L16 9.73L16.4 9.75L16.8 9.72L17.2 9.63L17.6 9.48L18 9.29",
-    { ink: "accent", width: 1.5 }
+    { ink: "accent" }
   ),
 ];
 
@@ -1114,12 +1124,11 @@ export const stems: Glyph = [
     { kind: "fill" }
   ),
   path(
-    "M2.75 12.5L3.06 12.12L3.37 11.87L3.67 11.75L3.98 11.8L4.29 11.99L4.6 12.31L4.91 12.75L5.22 13.26L5.53 13.81L5.83 14.36L6.14 14.86L6.45 15.27L6.76 15.57L7.07 15.73L7.38 15.73L7.68 15.59L7.99 15.31L8.3 14.9L8.61 14.41L8.92 13.87L9.22 13.31L9.53 12.8L9.84 12.35L10.15 12.01L10.46 11.81L10.77 11.75L11.07 11.85L11.38 12.09L11.69 12.46L12 12.93L12.31 13.46L12.62 14.01L12.93 14.54L13.23 15.02L13.54 15.39L13.85 15.64L14.16 15.75L14.47 15.7L14.78 15.5L15.08 15.17L15.39 14.73L15.7 14.22L16.01 13.67L16.32 13.12L16.63 12.63L16.93 12.22L17.24 11.92L17.55 11.77L17.86 11.77L18.17 11.92L18.48 12.21L18.78 12.62L19.09 13.11L19.4 13.65L19.71 14.21L20.02 14.72L20.32 15.16L20.63 15.5L20.94 15.7L21.25 15.75",
-    { width: 1.5 }
+    "M2.75 12.5L3.06 12.12L3.37 11.87L3.67 11.75L3.98 11.8L4.29 11.99L4.6 12.31L4.91 12.75L5.22 13.26L5.53 13.81L5.83 14.36L6.14 14.86L6.45 15.27L6.76 15.57L7.07 15.73L7.38 15.73L7.68 15.59L7.99 15.31L8.3 14.9L8.61 14.41L8.92 13.87L9.22 13.31L9.53 12.8L9.84 12.35L10.15 12.01L10.46 11.81L10.77 11.75L11.07 11.85L11.38 12.09L11.69 12.46L12 12.93L12.31 13.46L12.62 14.01L12.93 14.54L13.23 15.02L13.54 15.39L13.85 15.64L14.16 15.75L14.47 15.7L14.78 15.5L15.08 15.17L15.39 14.73L15.7 14.22L16.01 13.67L16.32 13.12L16.63 12.63L16.93 12.22L17.24 11.92L17.55 11.77L17.86 11.77L18.17 11.92L18.48 12.21L18.78 12.62L19.09 13.11L19.4 13.65L19.71 14.21L20.02 14.72L20.32 15.16L20.63 15.5L20.94 15.7L21.25 15.75"
   ),
   path(
     "M3 18.73V20.27M6 16.53V22.47M9 18.3V20.7M12 17.28V21.72M15 18.08V20.92M18 17.63V21.37M21 18.64V20.36",
-    { ink: "accent", width: 1.5 }
+    { ink: "accent" }
   ),
 ];
 
@@ -1130,18 +1139,15 @@ export const tone: Glyph = [
     "M2 12L2.17 11.27L2.33 10.54L2.5 9.84L2.67 9.15L2.83 8.5L3 7.89L3.17 7.32L3.33 6.8L3.5 6.34L3.67 5.94L3.83 5.61L4 5.34L4.17 5.15L4.33 5.04L4.5 5L4.67 5.04L4.83 5.15L5 5.34L5.17 5.61L5.33 5.94L5.5 6.34L5.67 6.8L5.83 7.32L6 7.89L6.17 8.5L6.33 9.15L6.5 9.84L6.67 10.54L6.83 11.27L7 12L7.17 12.73L7.33 13.46L7.5 14.16L7.67 14.85L7.83 15.5L8 16.11L8.17 16.68L8.33 17.2L8.5 17.66L8.67 18.06L8.83 18.39L9 18.66L9.17 18.85L9.33 18.96L9.5 19L9.67 18.96L9.83 18.85L10 18.66L10.17 18.39L10.33 18.06L10.5 17.66L10.67 17.2L10.83 16.68L11 16.11L11.17 15.5L11.33 14.85L11.5 14.16L11.67 13.46L11.83 12.73L12 12L12.17 11.27L12.33 10.54L12.5 9.84L12.67 9.15L12.83 8.5L13 7.89L13.17 7.32L13.33 6.8L13.5 6.34L13.67 5.94L13.83 5.61L14 5.34L14.17 5.15L14.33 5.04L14.5 5L14.67 5.04L14.83 5.15L15 5.34L15.17 5.61L15.33 5.94L15.5 6.34L15.67 6.8L15.83 7.32L16 7.89L16.17 8.5L16.33 9.15L16.5 9.84L16.67 10.54L16.83 11.27L17 12L17.17 12.73L17.33 13.46L17.5 14.16L17.67 14.85L17.83 15.5L18 16.11L18.17 16.68L18.33 17.2L18.5 17.66L18.67 18.06L18.83 18.39L19 18.66L19.17 18.85L19.33 18.96L19.5 19L19.67 18.96L19.83 18.85L20 18.66L20.17 18.39L20.33 18.06L20.5 17.66L20.67 17.2L20.83 16.68L21 16.11L21.17 15.5L21.33 14.85L21.5 14.16L21.67 13.46L21.83 12.73L22 12",
     { width: 1.75 }
   ),
-  path("M4.5 5h0", { ink: "accent", width: 3.25 }),
+  path("M4.5 5h0", { ink: "accent", width: 3.5 }),
 ];
 
 /** A voice written down: what it said, and the lines it becomes. */
 export const transcribe: Glyph = [
-  path("M2.75 10.39V13.61M5.5 7.99V16.01M8.25 10.6V13.4", {
-    ink: "soft",
-    width: 1.5,
-  }),
-  path("M10 12H12.5M11.25 10.25L13 12L11.25 13.75", { width: 1.25 }),
-  path("M15.75 7H21.25M15.75 12H21.25", { width: 1.5 }),
-  path("M15.75 17H18.75", { ink: "accent", width: 1.5 }),
+  path("M2.75 10.39V13.61M5.5 7.99V16.01M8.25 10.6V13.4", { ink: "soft" }),
+  path("M10 12H12.5M11.25 10.25L13 12L11.25 13.75"),
+  path("M15.75 7H21.25M15.75 12H21.25"),
+  path("M15.75 17H18.75", { ink: "accent" }),
 ];
 
 export * from "./audiojs.ts";
