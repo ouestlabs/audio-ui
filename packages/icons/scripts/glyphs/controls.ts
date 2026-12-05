@@ -4,6 +4,7 @@ import {
   B,
   box,
   C,
+  CONE,
   circle,
   dots,
   f,
@@ -17,6 +18,7 @@ import {
   plot,
   polar,
   R,
+  slash,
   theirs,
   under,
 } from "./kit.ts";
@@ -70,9 +72,13 @@ export const controls: Record<string, Picture> = {
     box("fl", 13.5, 3.75, 3, 9.5, 0.5)
   ),
   mute: picture(
-    "A track's mute: its speaker, and the sound struck out.",
-    path("hl", "M2.75 9H6V15H2.75ZM6 9L11 4.5V19.5L6 15"),
-    path("hl cy", "M14.5 9.5L19.5 14.5M19.5 9.5L14.5 14.5", 1.75)
+    "A track's mute: its speaker, its sound struck out.",
+    path("hl", CONE),
+    path(
+      "hl sf",
+      "M14.18 8.82A4.5 4.5 0 0 1 14.18 15.18M17.01 5.99A8.5 8.5 0 0 1 17.01 18.01"
+    ),
+    slash(3.5, 3.5, 20.5, 20.5)
   ),
 
   // DISPLAYS

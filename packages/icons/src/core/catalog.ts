@@ -230,6 +230,7 @@ export const catalog: readonly IconEntry[] = [
   entry("AudioGraph", "Signal", ["web audio", "nodes", "graph", "routing"]),
   entry("AudioBuffer", "Signal", ["buffer", "channels", "samples", "memory"]),
   entry("MicOn", "Signal", ["microphone", "input", "live", "recording"]),
+  entry("MicSlash", "Signal", ["microphone", "off", "mute", "input"]),
   entry("Volume", "Signal", ["speaker", "output", "sound", "level"]),
   entry("Plugin", "Effects", ["vst", "clap", "plugin", "device"]),
   entry("Assert", "Docs", ["test", "check", "bound", "assert"]),

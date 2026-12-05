@@ -264,6 +264,7 @@ export const AudioBufferIcon = createIcon(
   "AudioBufferIcon"
 );
 export const MicOnIcon = createIcon(glyphs.micon, "MicOnIcon");
+export const MicSlashIcon = createIcon(glyphs.micslash, "MicSlashIcon");
 export const VolumeIcon = createIcon(glyphs.volume, "VolumeIcon");
 export const PluginIcon = createIcon(glyphs.plugin, "PluginIcon");
 export const AssertIcon = createIcon(glyphs.assert, "AssertIcon");
@@ -408,6 +409,7 @@ export const icons = {
   Metronome: MetronomeIcon,
   Mic: MicIcon,
   MicOn: MicOnIcon,
+  MicSlash: MicSlashIcon,
   Midi: MidiIcon,
   MidiNotes: MidiNotesIcon,
   Minus: MinusIcon,

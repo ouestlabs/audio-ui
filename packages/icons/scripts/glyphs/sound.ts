@@ -15,6 +15,7 @@ import {
   hump,
   L,
   line,
+  live,
   mag2,
   type Picture,
   path,
@@ -27,6 +28,7 @@ import {
   ring,
   rnd,
   said,
+  slash,
   T,
   under,
 } from "./kit.ts";
@@ -119,19 +121,39 @@ const cabinet = (x: number, w: number, h: number) => [
   ...circle("fl", x + w / 2, C, w / 2 - 1),
 ];
 
+/** A microphone, `dx` across: its capsule, its grille and its stand. */
+const micOf = (dx: number) => [
+  ...box("hl", 8.25 + dx, 2.75, 7.5, 11.75, 3.75),
+  ...path(
+    "hl sf",
+    `M${10.5 + dx} 7H${13.5 + dx}M${10.5 + dx} 10H${13.5 + dx}`,
+    1.25
+  ),
+  ...path(
+    "hl",
+    `M${4.5 + dx} 11A7.5 7.5 0 0 0 ${19.5 + dx} 11M${12 + dx} 18.5V21.25M${8 + dx} 21.25H${16 + dx}`
+  ),
+];
+
 export const sound_: Record<string, Picture> = {
   // SIGNAL
-  mic: picture(
-    "A microphone: its capsule and its stand.",
-    box("hl", 8.25, 2.75, 7.5, 11.75, 3.75),
-    path("hl sf", "M10.5 7H13.5M10.5 10H13.5", 1.25),
-    path("hl", "M4.5 11A7.5 7.5 0 0 0 19.5 11M12 18.5V21.25M8 21.25H16")
+  mic: picture("A microphone: its capsule and its stand.", micOf(0)),
+  micon: picture(
+    "A microphone on: its capsule and its stand, and the live dot.",
+    micOf(-1),
+    live(20, 4)
+  ),
+  micslash: picture(
+    "A microphone off: its capsule and its stand, struck through.",
+    micOf(0),
+    slash(4, 3.5, 20, 19.5)
   ),
   speaker: picture(
     "A monitor: its cabinet, its tweeter and its woofer.",
-    box("hl", 4.75, 2.75, 14.5, 18.5, 1.75),
-    path("hl", ring(12, 7.25, 1.75) + ring(12, 15, 4.25), 1.25),
-    circle("fl", 12, 15, 1.5)
+    box("hl", 6, 3, 12, 18, 2),
+    circle("fl", C, 7.5, 1.25),
+    circle("hl", C, 14.5, 3.75),
+    circle("fl", C, 14.5, 1.25)
   ),
   headphones: picture(
     "Headphones: the band, and the two cups.",
@@ -162,17 +184,17 @@ export const sound_: Record<string, Picture> = {
   ),
   tape: picture(
     "A cassette: its two reels, and the tape between them.",
-    box("hl", 2.75, 4.75, 18.5, 14.5, 1.5),
-    path("hl", ring(8, 10.5, 2.25) + ring(16, 10.5, 2.25), 1.25),
-    path("hl sf", "M8 12.75H16", 1.25),
-    path("hl", "M6.5 19.25L8 15.75H16L17.5 19.25", 1.25)
+    box("hl", 2.75, 5, 18.5, 14, 2),
+    path("hl", ring(8.5, 10.5, 2) + ring(15.5, 10.5, 2)),
+    path("hl sf", "M8.5 12.5H15.5", 1.25),
+    path("hl sf", "M7 19L8.5 15.5H15.5L17 19", 1.25)
   ),
   vinyl: picture(
     "A record: its grooves, its label, the hole through it.",
     circle("hl", C, C, 9),
-    path("hl sf", ring(C, C, 6.75) + ring(C, C, 5), 1.25),
-    circle("fl", C, C, 3),
-    circle("dk", C, C, 0.9)
+    path("hl sf", ring(C, C, 6), 1.25),
+    circle("fl", C, C, 2.5),
+    circle("dk", C, C, 0.75)
   ),
   jack: picture(
     "A jack plug: its cable, its body, its tip.",
@@ -183,14 +205,11 @@ export const sound_: Record<string, Picture> = {
   ),
   patchbay: picture(
     "A patchbay: its two rows of sockets, and the cable patched from one to the other.",
-    box("fl sf", 2.75, 4.25, 18.5, 5.5, 2.75),
-    box("fl sf", 2.75, 14.25, 18.5, 5.5, 2.75),
     path(
       "hl",
-      [ring(6, 7, 1.25), ring(14, 7, 1.25), ring(18, 7, 1.25)]
-        .concat([ring(6, 17, 1.25), ring(10, 17, 1.25), ring(18, 17, 1.25)])
-        .join(""),
-      1.25
+      [ring(6, 7, 1.5), ring(14, 7, 1.5), ring(18, 7, 1.5)]
+        .concat([ring(6, 17, 1.5), ring(10, 17, 1.5), ring(18, 17, 1.5)])
+        .join("")
     ),
     path("hl cy", "M10 7C10 13 14 11 14 17", 1.75),
     path(
@@ -201,6 +220,14 @@ export const sound_: Record<string, Picture> = {
       ]),
       3.5
     )
+  ),
+  audiograph: picture(
+    "Nodes connected into a graph, the one sounding lit.",
+    path("hl", "M5 12L12 5.5M5 12L12 18.5M12 5.5L19 12M12 18.5L19 12"),
+    circle("hl dkf", 5, 12, 2.25),
+    circle("hl dkf", 12, 5.5, 2.25),
+    circle("hl dkf", 12, 18.5, 2.25),
+    circle("fl cy", 19, 12, 2.5)
   ),
 
   // EFFECTS
@@ -219,6 +246,16 @@ export const sound_: Record<string, Picture> = {
     path("br cy rn", dots([[17.5, 6.9]]), 2),
     circle("fl", 8, 14.1, 2.5),
     circle("fl", 16, 14.1, 2.5)
+  ),
+  spatial: picture(
+    "A source placed between two speakers.",
+    box("hl", 2.75, 4, 5.5, 7, 1),
+    circle("fl", 5.5, 7.5, 1.25),
+    box("hl", 15.75, 4, 5.5, 7, 1),
+    circle("fl", 18.5, 7.5, 1.25),
+    path("hl sf", "M7 12.5L10 15.5M17 12.5L14 15.5", 1.25),
+    circle("hl", C, 17.5, 3),
+    circle("fl cy", C, 7.5, 1.75)
   ),
   rack: picture(
     "A unit of a rack: its screws, its knob, its lamp lit.",

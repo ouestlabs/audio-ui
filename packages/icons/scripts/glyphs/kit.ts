@@ -565,3 +565,23 @@ export const fitted = (shapes: Spec[]): Spec[] => {
   }
   return moved(shapes, Math.floor(low * 1000) / 1000, tx, ty);
 };
+
+/**
+ * The slash that says off (a mic, a speaker, fades taken away): an accent line across the glyph, the ground cleared
+ * each side of it, so it reads over what it strikes.
+ */
+export const slash = (x0 = 4, y0 = 4, x1 = 20, y1 = 20, gap = 1.75) => {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  const [nx, ny] = [(-(y1 - y0) / len) * gap, ((x1 - x0) / len) * gap];
+  return [
+    ...path(
+      "dk",
+      `M${f(x0 + nx)} ${f(y0 + ny)}L${f(x1 + nx)} ${f(y1 + ny)}L${f(x1 - nx)} ${f(y1 - ny)}L${f(x0 - nx)} ${f(y0 - ny)}Z`
+    ),
+    ...path("hl cy", `M${x0} ${y0}L${x1} ${y1}`, 1.75),
+  ];
+};
+/** The live dot, in the record ink, at a glyph's top right: it is on, it records. */
+export const live = (cx = 19.5, cy = 4.5) => circle("fl rd", cx, cy, 1.75);
+/** A speaker's cone, as audio.js draws its speaker. */
+export const CONE = "M2.75 9H6V15H2.75ZM6 9L11 4.5V19.5L6 15";

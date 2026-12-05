@@ -187,21 +187,6 @@ export const saturate: Glyph = [
   ),
 ];
 
-/** A source between two speakers. */
-export const spatial: Glyph = [
-  path("M9.75 15.5L5.5 9.5M14.25 15.5L18.5 9.5", { ink: "soft", width: 1.25 }),
-  rect(2.75, 2.75, 5.5, 6.5, 1),
-  rect(15.75, 2.75, 5.5, 6.5, 1),
-  path(
-    "M4.25 6a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM17.25 6a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z",
-    { kind: "fill" }
-  ),
-  path(
-    "M9.25 18.25a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0 -5.5 0zM10.75 15.75L12 14L13.25 15.75"
-  ),
-  path("M12 6h0", { ink: "accent", width: 2.5 }),
-];
-
 /** A sound taken out of its noise. */
 export const denoise: Glyph = [
   path(
@@ -372,18 +357,6 @@ export const linefont: Glyph = [
   ),
 ];
 
-/** Nodes connected into a graph. */
-export const audiograph: Glyph = [
-  path("M4.5 12L12 5.5M4.5 12L12 18.5M12 5.5L19.5 12M12 18.5L19.5 12"),
-  circle(4.5, 12, 2.5, { cut: true }),
-  circle(4.5, 12, 2.5),
-  circle(12, 5.5, 2.5, { cut: true }),
-  circle(12, 5.5, 2.5),
-  circle(12, 18.5, 2.5, { cut: true }),
-  circle(12, 18.5, 2.5),
-  circle(19.5, 12, 2.75, { ink: "accent", kind: "fill" }),
-];
-
 /** Channels of samples in a buffer. */
 export const audiobuffer: Glyph = [
   rect(2.5, 3, 19, 8, 2, { ink: "soft" }),
@@ -391,13 +364,6 @@ export const audiobuffer: Glyph = [
   path(
     "M4.5 6.32L4.88 5.86L5.25 5.49L5.63 5.29L6 5.27L6.38 5.46L6.75 5.84L7.13 6.38L7.5 7.02L7.88 7.67L8.25 8.26L8.63 8.7L9 8.95L9.38 8.97L9.75 8.76L10.13 8.36L10.5 7.8L10.88 7.18L11.25 6.56L11.63 6.03L12 5.63L12.38 5.42L12.75 5.39L13.13 5.55L13.5 5.85L13.88 6.26L14.25 6.72L14.63 7.18L15 7.59L15.38 7.91L15.75 8.11L16.13 8.18L16.5 8.11L16.88 7.93L17.25 7.66L17.63 7.32L18 6.96L18.38 6.62L18.75 6.32L19.13 6.11L19.5 5.99M4.5 16.49L4.88 16.18L5.25 15.99L5.63 15.96L6 16.08L6.38 16.35L6.75 16.72L7.13 17.16L7.5 17.59L7.88 17.94L8.25 18.18L8.63 18.24L9 18.11L9.38 17.8L9.75 17.34L10.13 16.79L10.5 16.23L10.88 15.75L11.25 15.44L11.63 15.35L12 15.53L12.38 15.95L12.75 16.57L13.13 17.29L13.5 18L13.88 18.58L14.25 18.92L14.63 18.96L15 18.7L15.38 18.17L15.75 17.45L16.13 16.68L16.5 15.97L16.88 15.44L17.25 15.17L17.63 15.2L18 15.5L18.38 16.01L18.75 16.64L19.13 17.28L19.5 17.84"
   ),
-];
-
-/** A microphone, on. */
-export const micon: Glyph = [
-  rect(6.75, 2.75, 7.5, 11.75, 3.75),
-  path("M3 11A7.5 7.5 0 0 0 18 11M10.5 18.5V21.25M6.5 21.25H14.5"),
-  path("M20 3.75h0", { ink: "record", width: 3.5 }),
 ];
 
 /** A speaker, and the sound it sends. */

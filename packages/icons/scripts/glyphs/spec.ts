@@ -259,8 +259,23 @@ interface Ink {
   my: number;
 }
 
-/** Where a shape's ink reaches, how much of it there is, and where its weight sits. */
-const inkOf = (shape: Shape): Ink => {
+/** Whether a point lies inside a closed outline (even and odd). */
+const inside = (point: Point, polygon: Point[]) => {
+  let within = false;
+  polygon.forEach((a, k) => {
+    const b = polygon[(k + 1) % polygon.length] as Point;
+    if (
+      a[1] > point[1] !== b[1] > point[1] &&
+      point[0] < ((b[0] - a[0]) * (point[1] - a[1])) / (b[1] - a[1]) + a[0]
+    ) {
+      within = !within;
+    }
+  });
+  return within;
+};
+
+/** Where a shape's ink reaches, how much of it there is, and where its weight sits; the ink `cuts` lay ground over left out. */
+const inkOf = (shape: Shape, cuts: Point[][] = []): Ink => {
   const fill = shape.kind === "fill";
   const w = fill ? 0 : widthOf(shape);
   const alpha = shape.ink === "soft" ? SPEC.softOpacity : 1;
@@ -345,7 +360,10 @@ const inkOf = (shape: Shape): Ink => {
       const q = line[k - 1];
       if (q) {
         const seg = Math.hypot(p[0] - q[0], p[1] - q[1]);
-        add(seg * w * alpha * dashed, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        const mid: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        if (!cuts.some((cut) => inside(mid, cut))) {
+          add(seg * w * alpha * dashed, mid[0], mid[1]);
+        }
       }
     });
   }
@@ -354,7 +372,20 @@ const inkOf = (shape: Shape): Ink => {
 
 /** What a glyph is measured by: where its ink reaches, how much of the square it inks, and where its weight sits. */
 export function measure(glyph: Glyph) {
-  const inks = glyph.filter((shape) => !shape.cut).map(inkOf);
+  // A cut hides the ink of the shapes drawn before it: each shape is measured without what a later cut covers.
+  const inks = glyph.flatMap((shape, k) =>
+    shape.cut
+      ? []
+      : [
+          inkOf(
+            shape,
+            glyph
+              .slice(k + 1)
+              .filter((each) => each.cut)
+              .flatMap(outline)
+          ),
+        ]
+  );
   const box: Box = [
     Math.min(...inks.map((each) => each.box[0])),
     Math.min(...inks.map((each) => each.box[1])),

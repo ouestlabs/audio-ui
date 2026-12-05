@@ -12,7 +12,10 @@ const MERGED = new Set([
   "dynamics",
   "gl-spectrogram",
   "gl-waveform",
+  "mic",
   "reverb",
+  "spatial",
+  "web-audio-api",
 ]);
 
 const codeOf = (spec: Spec) => {
