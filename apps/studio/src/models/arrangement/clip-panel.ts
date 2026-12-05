@@ -5,7 +5,7 @@ import type { Clips } from "@/models/clips";
 import type { ChangeOrigin } from "@/models/parameter";
 import { createPitchAxis } from "@/models/plane";
 import type { Item, Sequence } from "@/models/sequence";
-import { type Sources, sourceIdOf } from "@/models/sources";
+import { beatsOf, type Sources, secondsOf, sourceIdOf } from "@/models/sources";
 import { positionSourceOf, type Transport } from "@/models/transport";
 
 /** The clip view under an arrangement: its bar always, what it shows under it once open. */
@@ -142,15 +142,21 @@ export function loopClipShown(
     : { error: "The clip view shows no clip.", ok: false as const };
 }
 
-/** The beats a second of the sound a clip plays lasts: its tempo over sixty. */
-function beatsPerSecond(
-  clip: Item | undefined,
-  sources: Pick<Sources, "source">
-) {
+/** The sound a clip plays, when it plays one: none for notes, a joined clip or no clip. */
+function soundOf(clip: Item | undefined, sources: Pick<Sources, "source">) {
   const source =
     clip && !clip.parts ? sources.source(sourceIdOf(clip)) : undefined;
-  return source?.kind === "audio" ? source.tempo / 60 : 1;
+  return source?.kind === "audio" ? source : undefined;
 }
+/** Seconds of the sound a clip plays turned into its beats, through its tempo changes: as they are for notes. */
+const beatsIn = (
+  clip: Item | undefined,
+  sources: Pick<Sources, "source">,
+  seconds: number
+) => {
+  const sound = soundOf(clip, sources);
+  return sound ? beatsOf(sound, seconds) : seconds;
+};
 
 /** The transport's position in the sound of the clip shown, in its seconds, for its waveform's playhead: held to the stretch the clip plays. */
 export function clipPositionOf(
@@ -163,7 +169,11 @@ export function clipPositionOf(
     getSnapshot: () => {
       const clip = clipView.shown();
       return clip
-        ? sourceBeatOf(clip, transport.beat()) / beatsPerSecond(clip, sources)
+        ? (() => {
+            const beat = sourceBeatOf(clip, transport.beat());
+            const sound = soundOf(clip, sources);
+            return sound ? secondsOf(sound, beat) : beat;
+          })()
         : 0;
     },
     subscribe: live.subscribe,
@@ -187,7 +197,7 @@ export function seekInClip(
   const clip = clipView.shown();
   return clip
     ? transport.seek(
-        beatOfSource(clip, time * beatsPerSecond(clip, sources)),
+        beatOfSource(clip, beatsIn(clip, sources, time)),
         originOf(details)
       )
     : { error: "The clip view shows no clip.", ok: false };
@@ -200,8 +210,11 @@ export function loopFromRegion(
   [from, to]: readonly [number, number],
   details: { reason?: string }
 ) {
-  const rate = beatsPerSecond(clipView.shown(), sources);
-  return clipView.loop([from * rate, to * rate], originOf(details));
+  const clip = clipView.shown();
+  return clipView.loop(
+    [beatsIn(clip, sources, from), beatsIn(clip, sources, to)],
+    originOf(details)
+  );
 }
 
 /** A change of the clip's region, in seconds of its sound, from its handles: a trim, a drag one gesture, which the region's commit ends. */
@@ -211,8 +224,11 @@ export function trimFromRegion(
   [from, to]: readonly [number, number],
   details: { reason?: string }
 ) {
-  const rate = beatsPerSecond(clipView.shown(), sources);
-  return clipView.trim([from * rate, to * rate], originOf(details));
+  const clip = clipView.shown();
+  return clipView.trim(
+    [beatsIn(clip, sources, from), beatsIn(clip, sources, to)],
+    originOf(details)
+  );
 }
 
 /**

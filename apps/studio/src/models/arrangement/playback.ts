@@ -13,9 +13,11 @@ import type { Item } from "@/models/sequence";
 import { crossedInto, isCrossed } from "@/models/sequence/crossfades";
 import {
   type AudioSource,
+  beatsOf,
   type ClipSource,
   playedIn,
   type Sources,
+  secondsOf,
 } from "@/models/sources";
 import { automationLaneId, type Track } from "@/models/tracks";
 
@@ -61,7 +63,7 @@ export interface HeardClip {
 /** How long a sound lasts, in seconds and in beats of its own tempo. */
 const lengthOf = (source: AudioSource) => {
   const seconds = (source.channels[0]?.length ?? 0) / source.rate;
-  return { beats: (seconds * source.tempo) / 60, seconds };
+  return { beats: beatsOf(source, seconds), seconds };
 };
 
 /**
@@ -79,7 +81,7 @@ function warpOf(
   const markers = [...new Set(places)]
     .toSorted((a, b) => a - b)
     .map((beat) => ({
-      source: (beat * 60) / source.tempo,
+      source: secondsOf(source, beat),
       target: heard(beat),
     }));
   return markers.every(

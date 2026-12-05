@@ -1,3 +1,4 @@
+import type { Meter } from "@/models/meter";
 import type {
   AgentFace,
   ModelCallResult,
@@ -6,7 +7,12 @@ import type {
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
 import type { Sequence } from "@/models/sequence";
-import type { NoteShown, Sources } from "@/models/sources";
+import {
+  type AudioSource,
+  lengthOf,
+  type NoteShown,
+  type Sources,
+} from "@/models/sources";
 import type { Takes } from "@/models/takes";
 import type { Track, Tracks } from "@/models/tracks";
 import type { Transport, TransportState } from "@/models/transport";
@@ -202,6 +208,8 @@ export function placeOf(
 export function createRecording(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
   batch?: <T>(run: () => T) => T;
+  /** The song's tempo changes: a take recorded through them takes them, so its beats are the song's. */
+  meter?: Pick<Meter, "get" | "tempoAt">;
   /** Makes the arrangement last until a place, which a take that goes past its end asks, in the step that writes it: `lengthenTo` a meter. */
   lengthen?: (end: number, origin: ChangeOrigin) => void;
   confirm?: string;
@@ -301,6 +309,30 @@ export function createRecording(options: {
       ? tracks.get().filter((track) => track.armed && track.kind === "midi")
       : [];
 
+  /** The tempo a take from `at` is counted at, and the song's changes after it, from its start: a ramp it began in goes on in it. */
+  const takeTempi = (at: number): Pick<AudioSource, "tempi" | "tempo"> => {
+    const { bpm } = transport.state();
+    const changes = [...(options.meter?.get().tempi ?? [])].sort(
+      (a, b) => a.at - b.at
+    );
+    const tempo = options.meter ? options.meter.tempoAt(at, bpm) : bpm;
+    const after = changes
+      .filter((change) => change.at > at + LEAST)
+      .map((change) => ({ ...change, at: change.at - at }));
+    const ramping =
+      changes.findLast((change) => change.at <= at + LEAST)?.ramp === true &&
+      after.length > 0;
+    return after.length === 0
+      ? { tempo }
+      : {
+          tempi: [
+            { at: 0, bpm: tempo, ...(ramping ? { ramp: true } : {}) },
+            ...after,
+          ],
+          tempo,
+        };
+  };
+
   /** A source id no source has. */
   const freeId = () => {
     let count = sources.get().length + 1;
@@ -312,20 +344,19 @@ export function createRecording(options: {
 
   /** Writes a pass of sound as a take of each track it goes into. */
   const writeSound = (sound: NonNullable<typeof going>) => {
-    const { beat, buffers, length, origin, passAt, rate } = sound;
+    const { buffers, length, origin, passAt, rate } = sound;
     const id = freeId();
-    const beats = length * beat;
     const told = { ...origin, reason: "record" };
-    sources.add(
-      {
-        channels: buffers.map((buffer) => buffer.slice(0, length)),
-        id,
-        kind: "audio",
-        rate,
-        tempo: transport.state().bpm,
-      },
-      told
-    );
+    const heard: AudioSource = {
+      channels: buffers.map((buffer) => buffer.slice(0, length)),
+      id,
+      kind: "audio",
+      rate,
+      ...takeTempi(passAt),
+    };
+    // Its beats through the song's tempo changes, as it was heard.
+    const beats = lengthOf(heard);
+    sources.add(heard, told);
     const made = takes.insert(
       sound.tracks.map((track) => track.id),
       told,

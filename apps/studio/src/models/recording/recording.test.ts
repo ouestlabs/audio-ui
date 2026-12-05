@@ -129,6 +129,7 @@ function song(
     batch: history.batch,
     input: fed.input,
     lengthen: (end, origin) => lengthenTo(meter, end, origin),
+    meter,
     notes: options.notes === false ? undefined : played.input,
     sequence,
     sources,
@@ -297,6 +298,28 @@ describe("recording", () => {
     expect(sources.get()).toHaveLength(0);
     expect(takeLanes()).toHaveLength(0);
     expect(lane("drums")).toEqual([]);
+  });
+
+  it("counts a take recorded through a tempo change in the song's beats: the change goes with it", async () => {
+    const { fed, lane, meter, recording, sources, takeLanes, transport } =
+      song();
+    meter.tempo("1.3", 60);
+    transport.seek(0);
+    recording.record(AGENT);
+    await started();
+    // Two seconds: two beats at 120, then one at 60.
+    fed.push(4 * BEAT);
+    recording.stop(AGENT);
+    expect(sources.get()[0]).toMatchObject({
+      tempi: [
+        { at: 0, bpm: 120 },
+        { at: 2, bpm: 60 },
+      ],
+      tempo: 120,
+    });
+    expect(
+      lane(takeLanes()[0] as string).map(([start, length]) => [start, length])
+    ).toEqual([[0, 3]]);
   });
 
   it("makes the arrangement last until a take that goes past its end ends, to the bar after, one step with it", async () => {

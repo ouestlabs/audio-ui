@@ -1,3 +1,8 @@
+import {
+  quartersAtSeconds,
+  secondsAt,
+  type TimelineTempoChange,
+} from "@/components/audio-ui/timeline/core/meter";
 import type {
   WaveformEdit,
   WaveformMarker,
@@ -45,6 +50,8 @@ export interface AudioSource {
   name?: string;
   /** Samples a second. */
   rate: number;
+  /** Its tempo changes, in its own beats from its start, `tempo` before the first: a take recorded through the song's changes takes them, so its beats are the song's. */
+  tempi?: readonly TimelineTempoChange[];
   /** The tempo its beats are counted at: a sound made at 120 bpm lasts twice as many beats as seconds. */
   tempo: number;
 }
@@ -65,11 +72,15 @@ export type ClipSource = AudioSource | MidiSource;
 export const lengthOf = (source: ClipSource) =>
   source.kind === "midi"
     ? source.length
-    : ((source.channels[0]?.length ?? 0) / source.rate) * (source.tempo / 60);
+    : beatsOf(source, (source.channels[0]?.length ?? 0) / source.rate);
 
-/** Seconds of a sound a number of its beats is. */
+/** Seconds of a sound a number of its beats is, through its tempo changes. */
 export const secondsOf = (source: AudioSource, beats: number) =>
-  (beats * 60) / source.tempo;
+  secondsAt(beats, source.tempo, source.tempi);
+
+/** Beats of a sound a number of its seconds is, through its tempo changes: what `secondsOf` gives, turned round. */
+export const beatsOf = (source: AudioSource, heard: number) =>
+  quartersAtSeconds(heard, source.tempo, source.tempi);
 
 const AGENT_ITEMS = 50;
 const SECONDS = 1000;

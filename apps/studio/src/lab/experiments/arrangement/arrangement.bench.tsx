@@ -1668,6 +1668,7 @@ export function ArrangementBench({
         input: { start: () => input.current.start() },
         // A take past the end makes the arrangement last until it ends.
         lengthen: (end, origin) => lengthenTo(meter, end, origin),
+        meter,
         notes: noteInputOf(() => notes.current),
         sequence,
         sources,
