@@ -50,6 +50,8 @@ export interface NoteToolsState {
   /** The lanes shown under the notes, velocities first. */
   lanes: readonly NoteLane[];
   mode: NoteMode;
+  /** Whether a key or a note pressed, drawn or moved on the roll sounds through the instrument of the clip's track. */
+  preview: boolean;
   /** The scale lit on the rows: none while `null`. */
   scale: Scale | null;
 }
@@ -75,6 +77,8 @@ export interface NoteTools {
   lastScale: () => Scale;
   /** Draws or selects, `"draw"` or `"select"`; none given, the other one, as `B` does. */
   mode: (asked?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Sounds what a press plays on the roll, or keeps it silent; none given, the other way. */
+  preview: (on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
   /** What a piano roll is given: its mode, a drag that paints in draw mode, its rows folded and the scale lit. The same object until a tool changes. */
   roll: () => RollTools;
   /**
@@ -130,7 +134,8 @@ function scaleAsked(asked: unknown): Scale | undefined {
 
 /**
  * The tools of the clip view's notes, with no framework and no DOM: draw or
- * select, the rows folded, the scale lit on them, the lanes shown under them.
+ * select, the rows folded, the scale lit on them, the lanes shown under them,
+ * and whether a press on the roll sounds.
  * What its bar switches in every view, and an agent reads and switches. Not
  * steps of the history: they change what is shown and how a press edits,
  * never the notes.
@@ -143,6 +148,7 @@ export function createNoteTools(
     fold: false,
     lanes: ["velocity"],
     mode: "select",
+    preview: true,
     scale: null,
   };
   let last: Scale = C_MAJOR;
@@ -158,6 +164,7 @@ export function createNoteTools(
     fold: state.fold,
     lanes: [...state.lanes],
     mode: state.mode,
+    preview: state.preview,
     scale: state.scale ? scaleNameOf(state.scale) : null,
   });
 
@@ -204,6 +211,9 @@ export function createNoteTools(
   const fold: NoteTools["fold"] = (on, origin = {}) =>
     put({ fold: on ?? !state.fold }, origin, "fold");
 
+  const preview: NoteTools["preview"] = (on, origin = {}) =>
+    put({ preview: on ?? !state.preview }, origin, "preview");
+
   const scale: NoteTools["scale"] = (asked, origin = {}) => {
     if (asked === true) {
       return put({ scale: last }, origin, "scale");
@@ -248,7 +258,7 @@ export function createNoteTools(
 
   return {
     agent: {
-      actions: ["mode", "fold", "scale", "lane"],
+      actions: ["mode", "fold", "scale", "lane", "preview"],
       call: (action, args, origin) => {
         switch (action) {
           case "mode":
@@ -264,6 +274,8 @@ export function createNoteTools(
               : scale(args[0], origin);
           case "lane":
             return lane(args[0], switchOf(args[1]), origin);
+          case "preview":
+            return preview(switchOf(args[0]), origin);
           default:
             return { error: `The notes' tools have no ${action}.`, ok: false };
         }
@@ -278,6 +290,7 @@ export function createNoteTools(
     lane,
     lastScale: () => last,
     mode,
+    preview,
     roll: () => roll,
     scale,
     subscribe: (listener) => {

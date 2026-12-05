@@ -723,6 +723,15 @@ function ClipNotes({
   // Draw or select, the rows folded, the scale lit and the lanes shown, as in Vue and on the web.
   const { lanes } = useSyncExternalStore(tools.subscribe, tools.get, tools.get);
   const { frame } = zoom;
+  // A key pressed, a note drawn or moved is heard while the tools preview, as in Vue and on the web.
+  const heard = useMemo(
+    () => ({
+      onNoteOff: (pitch: number) => clipView.audition(pitch, 0),
+      onNoteOn: (pitch: number, details: { velocity: number }) =>
+        clipView.audition(pitch, details.velocity),
+    }),
+    [clipView]
+  );
   // The rows' height, the opening on the notes and Alt + wheel, as in Vue and on the web.
   useEffect(() => {
     const element = frame.current;
@@ -748,6 +757,7 @@ function ClipNotes({
         <PianoRoll
           {...pianoRoll}
           {...tools.roll()}
+          {...heard}
           className="h-full rounded-none border-0"
         >
           <PianoRollViewport>
@@ -1510,6 +1520,8 @@ export function ArrangementBench({
       }),
     [confirm, meter, transport]
   );
+  // How a key of the clip view is heard, once the player is made after it.
+  const played = useRef<ArrangementPlayer["monitor"]>(undefined);
   // The tracks, the sources and the history are made together: a duplicate, a delete or a clip's own notes is one step of it.
   const { clipView, editor, history, sources, tracks } = useMemo(() => {
     const made = createModelHistory();
@@ -1552,6 +1564,8 @@ export function ArrangementBench({
       batch: made.batch,
       // A split of the notes cuts where the transport is.
       beat: transport.beat,
+      // A note played or edited in the roll is heard through its track, as a key played live.
+      play: (into, event) => played.current?.(into, event),
       sequence,
       sources: heard,
     });
@@ -1786,7 +1800,11 @@ export function ArrangementBench({
       volume,
     });
     setPlayer(made);
-    return made.dispose;
+    played.current = made.monitor;
+    return () => {
+      played.current = undefined;
+      made.dispose();
+    };
   }, [automation, meter, sequence, sources, tracks, transport, volume]);
   useEffect(
     () => player?.setInstrument(keysInstrument),

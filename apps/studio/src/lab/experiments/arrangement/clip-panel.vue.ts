@@ -243,6 +243,10 @@ function notesRoll(
             chance: lanes.includes("chance"),
             class: "h-full rounded-none border-0",
             gridLines: { accent: BEATS_PER_BAR, step: state.lines },
+            // A key pressed, a note drawn or moved is heard while the tools preview, as in React and on the web.
+            onNoteOff: (pitch: number) => clipView.audition(pitch, 0),
+            onNoteOn: (pitch: number, details: { velocity: number }) =>
+              clipView.audition(pitch, details.velocity),
             snapStep,
             source: position,
             step,

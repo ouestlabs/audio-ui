@@ -54,7 +54,12 @@ const BEATS_PER_BAR = 4;
 /** What the details of an event of a part hold. */
 const detailOf = (event: Event) =>
   event instanceof CustomEvent
-    ? (event.detail as { reason?: string; region?: string; value: unknown })
+    ? (event.detail as {
+        reason?: string;
+        region?: string;
+        value: unknown;
+        velocity?: number;
+      })
     : undefined;
 
 /** The lane over a clip's notes while it loops, for the strip over the roll's grid: its brace, whose edges move it, a step of the notes long at least. Returns it, and how to show the loop as it is now. */
@@ -144,6 +149,19 @@ function notesRoll(models: Models) {
     const detail = detailOf(event);
     if (detail) {
       notesView.report(detail.value as readonly [number, number]);
+    }
+  });
+  // A key pressed, a note drawn or moved is heard while the tools preview, as in React and Vue.
+  roll.addEventListener("noteon", (event) => {
+    const detail = detailOf(event);
+    if (detail) {
+      clipView.audition(detail.value as number, detail.velocity ?? 1);
+    }
+  });
+  roll.addEventListener("noteoff", (event) => {
+    const detail = detailOf(event);
+    if (detail) {
+      clipView.audition(detail.value as number, 0);
     }
   });
   const unbindSequence = bindSequence(roll, notes);

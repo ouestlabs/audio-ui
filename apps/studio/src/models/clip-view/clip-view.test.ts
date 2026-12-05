@@ -32,7 +32,10 @@ const BEAT: ClipSource = {
   tempo: 120,
 };
 
-const setup = (items?: Item[]) => {
+const setup = (
+  items?: Item[],
+  play?: Parameters<typeof createClipView>[0]["play"]
+) => {
   const sequence = createSequence(
     {
       id: "arrangement",
@@ -83,7 +86,12 @@ const setup = (items?: Item[]) => {
   });
   history.track(sequence);
   history.track(sources);
-  const view = createClipView({ batch: history.batch, sequence, sources });
+  const view = createClipView({
+    batch: history.batch,
+    play,
+    sequence,
+    sources,
+  });
   return { history, sequence, sources, view };
 };
 
@@ -91,6 +99,41 @@ const lanesOf = (items: readonly Item[]) => items.map((item) => item.lane);
 const AGENT = { reason: "agent", source: "agent" } as const;
 
 describe("createClipView", () => {
+  test("auditions a pitch through the instrument of the clip's track while its tools preview, letting it go as it closes", () => {
+    const played: string[] = [];
+    const { view } = setup(undefined, (tracks, event) => {
+      played.push(`${event.on ? "on" : "off"} ${event.pitch} ${tracks}`);
+    });
+    // Closed, nothing sounds.
+    view.audition(60, 0.8);
+    expect(played).toEqual([]);
+    view.open("Chords");
+    view.audition(60, 0.8);
+    expect(view.sounding()).toEqual([60]);
+    expect(view.agent.read()).toMatchObject({ sounding: ["C4"] });
+    view.audition(60, 0);
+    expect(view.sounding()).toEqual([]);
+    // Previewing no more, what sounds is let go and a press sounds nothing.
+    view.audition(64, 1);
+    view.tools.preview(false);
+    view.audition(67, 1);
+    view.tools.preview(true);
+    view.audition(62, 0.5);
+    view.close();
+    expect(played).toEqual([
+      "on 60 keys",
+      "off 60 ",
+      "on 64 keys",
+      "off 64 ",
+      "on 62 keys",
+      "off 62 ",
+    ]);
+    // A sound has no notes to audition.
+    view.open("Beat");
+    view.audition(60, 1);
+    expect(view.sounding()).toEqual([]);
+  });
+
   test("opens on the clip selected, and follows the selection while open", () => {
     const { sequence, view } = setup();
     expect(view.get()).toEqual({ clip: null, open: false });

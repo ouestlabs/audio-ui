@@ -1,6 +1,12 @@
 import { createParts } from "@ui-sdk/web";
 import { cn } from "@/lib/utils";
-import { type PianoRollState, pianoRoll, scaleMarks } from "../core";
+import {
+  keyCalls,
+  type PianoRollApi,
+  type PianoRollState,
+  pianoRoll,
+  scaleMarks,
+} from "../core";
 
 /*
  * What the piano roll wears in this framework: the same classes as `react.tsx`
@@ -183,6 +189,15 @@ function strip(classes: string, lead: Node[], lanes: Node[]) {
   return made;
 }
 
+/** What a key of the piano beside the grid reports: its pitch as `value`. */
+interface KeyEvent {
+  event?: Event;
+  reason: string;
+  source?: string;
+  value: number;
+  velocity?: number;
+}
+
 /**
  * The anatomy of the React roll, for a roll written with none: the keys down
  * the left edge of a strip, a key for each row and named by its pitch, and the
@@ -195,7 +210,11 @@ function strip(classes: string, lead: Node[], lanes: Node[]) {
  * in a strip over the grid, stuck to the top, such as a lane with a region,
  * and those with `slot="grid"` on the grid, such as a playhead.
  */
-function compose(el: HTMLElement, pitches: readonly number[]) {
+function compose(
+  el: HTMLElement,
+  pitches: readonly number[],
+  calls: ReturnType<typeof keyCalls>
+) {
   if (el.querySelector('[data-slot="piano-roll-grid"]')) {
     return;
   }
@@ -210,6 +229,15 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
   side.setAttribute("layout", "even");
   side.setAttribute("orientation", "vertical");
   drawKeys(side, pitches);
+  // The keys play through the roll, as in React and Vue: it sounds them, and Shift takes a row's notes.
+  side.addEventListener("noteon", (event) => {
+    const { value, ...details } = (event as CustomEvent<KeyEvent>).detail;
+    calls.keyOn(value, { ...details, cancel: () => event.preventDefault() });
+  });
+  side.addEventListener("noteoff", (event) => {
+    const { value, ...details } = (event as CustomEvent<KeyEvent>).detail;
+    calls.keyOff(value, details);
+  });
   const keys = piece(
     "audio-ui-piano-roll-keys",
     cn(pianoRollParts["piano-roll-keys"], ROW_ROOM),
@@ -415,6 +443,7 @@ function part(tag: string, attribute: string, key: string, extra = {}) {
 function drawParts(
   el: HTMLElement,
   instance: {
+    api: Pick<PianoRollApi, "controller">;
     get: () => object;
     subscribe: (listener: () => void) => () => void;
   }
@@ -424,7 +453,11 @@ function drawParts(
     cn(pianoRollParts["piano-roll"], el.getAttribute("class"))
   );
   queueMicrotask(() => {
-    compose(el, (instance.get() as PianoRollState).view.rows.pitches);
+    compose(
+      el,
+      (instance.get() as PianoRollState).view.rows.pitches,
+      keyCalls(instance.api.controller)
+    );
     paint();
   });
   const paint = () => {
@@ -454,6 +487,11 @@ function drawParts(
     );
     if (side) {
       drawKeys(side, view.rows.pitches);
+      // The pitches sounding lit on their keys, as in React and Vue.
+      const lit = JSON.stringify([...view.active]);
+      if (side.getAttribute("active-notes") !== lit) {
+        side.setAttribute("active-notes", lit);
+      }
     }
     for (const rows of el.querySelectorAll("audio-ui-piano-roll-rows")) {
       syncChildren(

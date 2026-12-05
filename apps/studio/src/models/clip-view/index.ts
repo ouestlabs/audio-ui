@@ -1,3 +1,4 @@
+import { noteName } from "@/lib/engine/pitch";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { dragStep } from "@/models/gesture";
@@ -10,6 +11,7 @@ import type {
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
 import { createPitchAxis, type PitchAxis } from "@/models/plane";
+import type { NoteEvent } from "@/models/recording";
 import { createSequence, type Item, type Sequence } from "@/models/sequence";
 import {
   lengthOf,
@@ -45,6 +47,13 @@ export interface ClipViewState {
 
 export interface ClipView {
   readonly agent: AgentFace;
+  /**
+   * Sounds a pitch through the instrument of the clip's track, as a key or a
+   * note pressed, drawn or moved on a roll does, while its tools preview;
+   * `velocity` 0 lets it go. A pitch sounding is let go when the clip view
+   * closes, shows another clip, or stops previewing.
+   */
+  audition: (pitch: number, velocity: number) => void;
   /** Hides it: the clip it shows stays the one it shows once opened again. */
   close: (origin?: ChangeOrigin) => ModelCallResult;
   /** The commands of its notes, its Notes menu's in every view: quantize, legato, reverse, split, chop, fit to the scale, the time deleted or repeated, find… each one step. */
@@ -97,6 +106,8 @@ export interface ClipView {
   open: (clip?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** The clip shown, now. */
   shown: () => Item | undefined;
+  /** The pitches a roll sounds now, through `audition`. */
+  sounding: () => readonly number[];
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** The tools of its notes: draw or select, the rows folded, the scale lit, the lanes shown. */
   readonly tools: NoteTools;
@@ -172,6 +183,8 @@ export function createClipView(options: {
   label?: string;
   /** What names a place in bars, for an agent: the notes' own, from the source's start. */
   places?: Places;
+  /** Plays a key pressed or let go on MIDI tracks, now, a key let go where it was pressed: a player's `monitor`. What a roll auditions sounds through it. */
+  play?: (tracks: readonly string[], event: NoteEvent) => void;
   /** The clips it shows. */
   sequence: Sequence;
   sources: Sources;
@@ -275,6 +288,40 @@ export function createClipView(options: {
     }
   };
 
+  /** The pitches a roll sounds now. */
+  const held = new Set<number>();
+  const letGo = (pitch: number) => {
+    held.delete(pitch);
+    options.play?.([], { on: false, pitch, velocity: 0 });
+  };
+  /** Lets every pitch sounding go, so none rings on. */
+  const silence = () => {
+    for (const pitch of [...held]) {
+      letGo(pitch);
+    }
+  };
+  const audition: ClipView["audition"] = (pitch, velocity) => {
+    if (held.has(pitch)) {
+      letGo(pitch);
+    }
+    const clip = shown();
+    if (
+      velocity <= 0 ||
+      !(clip && state.open && tools.get().preview) ||
+      refusal()
+    ) {
+      return;
+    }
+    held.add(pitch);
+    options.play?.([clip.lane], { on: true, pitch, velocity });
+  };
+
+  /** What sounds, for an agent: nothing while nothing does. */
+  const soundingRead = () =>
+    held.size > 0
+      ? { sounding: [...held].map((pitch) => noteName(pitch)) }
+      : {};
+
   const tell = (
     next: ClipViewState,
     origin: ChangeOrigin,
@@ -286,6 +333,7 @@ export function createClipView(options: {
     }
     state = next;
     if (previous.clip !== next.clip || (previous.open && !next.open)) {
+      silence();
       // A drag of the notes of the clip shown before, or of the view closed, ends with it, put back, and that clip draws its own notes again.
       busy = true;
       try {
@@ -419,6 +467,12 @@ export function createClipView(options: {
       }
     }),
     sources.subscribe(sync),
+    // Previewing no more, what sounds is let go.
+    tools.subscribe(() => {
+      if (!tools.get().preview) {
+        silence();
+      }
+    }),
   ];
 
   /** The clip shown and its source, or why there is none to `verb` it in. */
@@ -550,6 +604,7 @@ export function createClipView(options: {
   };
 
   return {
+    audition,
     agent: {
       actions: ["open", "close", "trim", "loop"],
       call: (action, args, origin) => {
@@ -586,6 +641,7 @@ export function createClipView(options: {
               }
             : {}),
           ...(refusal() && clip ? { editable: false } : {}),
+          ...soundingRead(),
         };
       },
     },
@@ -593,6 +649,7 @@ export function createClipView(options: {
     commands,
     confirm: options.confirm,
     destroy: () => {
+      silence();
       for (const stop of stops) {
         stop();
       }
@@ -610,6 +667,7 @@ export function createClipView(options: {
     notesView,
     open,
     shown,
+    sounding: () => [...held],
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

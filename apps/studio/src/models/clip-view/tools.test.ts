@@ -10,6 +10,7 @@ describe("the tools of a clip view's notes", () => {
       fold: false,
       lanes: ["velocity"],
       mode: "select",
+      preview: true,
       scale: null,
     });
     expect(tools.roll()).toStrictEqual({
@@ -102,6 +103,10 @@ describe("the tools of a clip view's notes", () => {
     expect(tools.agent.call("lane", ["chance", true], AGENT)).toMatchObject({
       lanes: ["velocity", "chance"],
     });
+    expect(tools.agent.call("preview", [false], AGENT)).toMatchObject({
+      preview: false,
+    });
+    expect(tools.preview()).toMatchObject({ preview: true });
     expect(tools.agent.call("look", [], AGENT)).toMatchObject({ ok: false });
   });
 });

@@ -243,8 +243,8 @@ const keyCallsOf = new WeakMap<
   Pick<KeysPublicState, "keyOff" | "keyOn">
 >();
 
-/** The calls of the keys, made once for a controller so that the state stays equal between renders. */
-function keyCalls(controller: PianoRollController) {
+/** The calls of the keys, made once for a controller so that the state stays equal between renders; the web keys call them too. */
+export function keyCalls(controller: PianoRollController) {
   let calls = keyCallsOf.get(controller);
   if (!calls) {
     calls = {

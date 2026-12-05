@@ -5053,6 +5053,53 @@ describe.each([
     await undo();
     expect(muted()).toBe(count);
   });
+
+  it("plays a key of the roll through the clip's track while its tools preview, read as sounding, and nothing once Preview is off", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const c4 = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-key"][aria-label="C4"]'
+    ) as HTMLElement;
+    const play = async (type: "keydown" | "keyup") => {
+      await act(async () => {
+        c4.dispatchEvent(
+          new KeyboardEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            key: "Enter",
+          })
+        );
+        await wait(50);
+      });
+    };
+    const sounding = () => entry("Clip view")?.sounding;
+    await play("keydown");
+    expect(sounding()).toEqual(["C4"]);
+    await play("keyup");
+    expect(sounding()).toBeUndefined();
+    // Off from its button: the key is silent, and the agent reads it off.
+    const preview = screen.getByRole("button", { name: "Preview notes" });
+    expect(preview.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => {
+      fireEvent.click(preview);
+      await wait(80);
+    });
+    expect(preview.getAttribute("aria-pressed")).toBe("false");
+    expect(entry("Clip notes tools")).toMatchObject({ preview: false });
+    // The ⋯ menu's switch says so too.
+    const previewItem = panel().querySelector(
+      'ui-menu-checkbox-item[value="preview"]'
+    ) as HTMLElement & { checked: boolean };
+    expect(previewItem.checked).toBe(false);
+    await play("keydown");
+    expect(sounding()).toBeUndefined();
+    await play("keyup");
+    // On again for an agent.
+    await run([{ action: "preview", args: [true], ref: "Clip notes tools" }]);
+    await act(() => wait(80));
+    expect(preview.getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe.each([

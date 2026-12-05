@@ -206,8 +206,9 @@ function laneItems(tools: NoteTools) {
 /**
  * The tools of the clip view's notes in its bar, the same in every view,
  * put in the element of `panel` with `data-note-tools`, which it fills: Draw
- * (`B`, on the panel while it shows notes), Fold, the scale lit on the rows
- * (on or off, its root and its name), the lanes under the notes, and the
+ * (`B`, on the panel while it shows notes), Fold, Preview (a key pressed, a
+ * note drawn or moved heard through the clip's track), the scale lit on the
+ * rows (on or off, its root and its name), the lanes under the notes, and the
  * notes' grid, its keys the arrangement's, then the Notes menu of the notes'
  * commands, each with its key on the panel while it shows notes. While the
  * bar has no room for them beside the clip's name and its other switches,
@@ -254,6 +255,12 @@ export function bindNoteTools(
   fold.setAttribute("aria-label", "Fold rows");
   fold.addEventListener("click", (event) => tools.fold(undefined, by(event)));
 
+  const preview = toolOf(SWITCH, glyphs.headphones, "Preview");
+  preview.setAttribute("aria-label", "Preview notes");
+  preview.addEventListener("click", (event) =>
+    tools.preview(undefined, by(event))
+  );
+
   const scaleSaid = make("span", "");
   const scaleButton = toolOf(SWITCH, glyphs.scale, scaleSaid);
   const scaled = scaleItems(tools);
@@ -280,6 +287,7 @@ export function bindNoteTools(
   const row = make("div", ROW, [
     drawHinted,
     fold,
+    preview,
     scaleMenu,
     lanesMenu,
     gridHost,
@@ -296,6 +304,9 @@ export function bindNoteTools(
   const foldItem = checkOf("Fold rows", "fold", () =>
     tools.fold(undefined, PICK)
   );
+  const previewItem = checkOf("Preview notes", "preview", () =>
+    tools.preview(undefined, PICK)
+  );
   const moreScale = scaleItems(tools);
   const moreLanes = laneItems(tools);
   const moreGrid = gridItems(notesGrid);
@@ -308,6 +319,7 @@ export function bindNoteTools(
   const more = menuOf(moreButton, "Note tools", [
     drawItem,
     foldItem,
+    previewItem,
     separator(),
     ...moreScale.items,
     separator(),
@@ -328,8 +340,10 @@ export function bindNoteTools(
     const now = tools.get();
     draw.setAttribute("aria-pressed", String(now.mode === "draw"));
     fold.setAttribute("aria-pressed", String(now.fold));
+    preview.setAttribute("aria-pressed", String(now.preview));
     Object.assign(drawItem, { checked: now.mode === "draw" });
     Object.assign(foldItem, { checked: now.fold });
+    Object.assign(previewItem, { checked: now.preview });
     const named = scaleNameOf(now.scale ?? tools.lastScale());
     scaleSaid.textContent = named;
     scaleSaid.className = now.scale ? "" : "line-through";
