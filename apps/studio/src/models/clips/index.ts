@@ -37,12 +37,14 @@ export interface ClipEdit {
     | "deactivate"
     | "duplicate"
     | "fade"
+    | "loop"
     | "paste"
     | "remove"
     | "rename"
     | "reverse"
     | "split"
-    | "unfade";
+    | "unfade"
+    | "unloop";
 }
 
 /** Clips by id or name; none, what is selected: the clips, or the part of them the time selection holds. */
@@ -81,6 +83,8 @@ export interface Clips {
   ) => ModelCallResult;
   readonly id: string;
   readonly label: string;
+  /** Loops clips (`true`), each over what it shows, so that past its end it plays it again and again; or plays them once (`false`); none given, the other one. */
+  loop: (on?: boolean, clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   /** Puts the clips copied where the selection starts, or at a place, over what is there, and selects them. */
   paste: (at?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   remove: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
@@ -155,6 +159,8 @@ export function createClips(options: {
   confirm?: string;
   id?: string;
   label?: string;
+  /** Where a clip loops, its kind's way too: without it, only a clip's own loop. */
+  loopOf?: (clip: Item) => readonly [number, number] | undefined;
   /** Hears each edit made, once it is. */
   onEdit?: (edit: ClipEdit) => void;
   places: Places;
@@ -163,6 +169,7 @@ export function createClips(options: {
 }): Clips {
   const { clipboard, onEdit, places, selection, sequence } = options;
   const { nameOf, parse } = places;
+  const loopOf = options.loopOf ?? ((clip: Item) => clip.loop ?? undefined);
 
   /** The clips named, whole. */
   const named = (
@@ -420,6 +427,43 @@ export function createClips(options: {
     );
   };
 
+  /** What a clip's loop becomes: over what it shows, switched on; switched off, its start brought back into its source. */
+  const loopFields = (item: Item, looping: boolean): Partial<Item> => {
+    const now = loopOf(item);
+    const offset = item.offset ?? 0;
+    if (looping) {
+      return now ? {} : { loop: [offset, offset + item.length] };
+    }
+    if (!now) {
+      return {};
+    }
+    const [start, end] = now;
+    return {
+      loop: null,
+      offset:
+        offset < end ? offset : start + ((offset - start) % (end - start)),
+    };
+  };
+
+  const loop: Clips["loop"] = (on, asked, origin = {}) => {
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const looping =
+      on ?? clips.found.some(({ item }) => loopOf(item) === undefined);
+    return make(
+      looping ? "loop" : "unloop",
+      clips.found.map(({ item }) => ({
+        fields: loopFields(item, looping),
+        id: item.id,
+        type: "set",
+      })),
+      clips.found,
+      origin
+    );
+  };
+
   const reverse: Clips["reverse"] = (asked, origin = {}) =>
     change("reverse", asked, origin, (piece) => ({
       ...piece,
@@ -622,6 +666,8 @@ export function createClips(options: {
         "color",
         "activate",
         "deactivate",
+        "loop",
+        "unloop",
         "fade",
         "unfade",
         ...(clipboard ? ["copy", "cut", "paste"] : []),
@@ -652,6 +698,9 @@ export function createClips(options: {
             return rename(args[0], args[1], origin);
           case "color":
             return color(args[0], args[1], origin);
+          case "loop":
+          case "unloop":
+            return loop(action === "loop", args[0], origin);
           default:
             return activate(action === "activate", args[0], origin);
         }
@@ -669,6 +718,7 @@ export function createClips(options: {
     fade,
     id: options.id ?? "clips",
     label: options.label ?? "Clips",
+    loop,
     paste,
     remove,
     rename,

@@ -6,6 +6,7 @@ import {
   createSources,
   holdKinds,
   lengthOf,
+  loopTurns,
   notesIn,
   playedIn,
 } from "@/models/sources";
@@ -75,6 +76,33 @@ describe("playedIn", () => {
     expect(playedIn(joined)).toEqual([
       { at: 0, length: 2, offset: 1, reversed: true, source: "x" },
     ]);
+  });
+});
+
+describe("a looped clip", () => {
+  test("past its loop's end plays the loop again and again", () => {
+    const looped = clip({ length: 6, loop: [2, 4], offset: 2, source: "s" });
+    expect(playedIn(looped)).toEqual([
+      { at: 0, length: 2, offset: 2, reversed: false, source: "s" },
+      { at: 2, length: 2, offset: 2, reversed: false, source: "s" },
+      { at: 4, length: 2, offset: 2, reversed: false, source: "s" },
+    ]);
+    expect(loopTurns(looped, looped.loop)).toEqual([2, 4]);
+  });
+
+  test("cut, a piece goes on where it was in its loop, its offset counting the turns", () => {
+    const piece = clip({ length: 3, loop: [2, 4], offset: 5, source: "s" });
+    expect(playedIn(piece)).toEqual([
+      { at: 0, length: 1, offset: 3, reversed: false, source: "s" },
+      { at: 1, length: 2, offset: 2, reversed: false, source: "s" },
+    ]);
+    expect(loopTurns(piece, piece.loop)).toEqual([1]);
+  });
+
+  test("switched off, plays once, with no turns", () => {
+    const once = clip({ length: 6, loop: null, source: "s" });
+    expect(playedIn(once)).toHaveLength(1);
+    expect(loopTurns(once, once.loop)).toEqual([]);
   });
 });
 
@@ -171,6 +199,25 @@ describe("createSources", () => {
     expect(sources.kindOf(clip({ source: "nothing" }))).toBeUndefined();
   });
 
+  test("a MIDI clip loops its whole source unless it says otherwise; a sound only when it is looped", () => {
+    const sequence = arrangement();
+    const sources = createSources({ initial: [BEAT, CHORDS], sequence });
+    const [beat] = sequence.get();
+    expect(beat && sources.loopOf(beat)).toBeUndefined();
+    const longer = clip({ length: 16, source: "chords" });
+    expect(sources.loopOf(longer)).toEqual([0, 8]);
+    expect(
+      sources.notesOf(longer).map((note) => [note.at, note.pitch])
+    ).toEqual([
+      [0, 57],
+      [4, 60],
+      [8, 57],
+      [12, 60],
+    ]);
+    expect(sources.notesOf({ ...longer, loop: null })).toHaveLength(2);
+    expect(beat && sources.loopOf({ ...beat, loop: [0, 1] })).toEqual([0, 1]);
+  });
+
   test("own copies a shared source for one clip, in one step", () => {
     const sequence = arrangement();
     const history = createModelHistory();
@@ -237,6 +284,8 @@ describe("createSources", () => {
       {
         clip: "one",
         kind: "midi",
+        // A MIDI clip loops its whole source unless it says otherwise.
+        loop: "8 beats",
         notes: [
           { length: "1/1", note: "A3", place: "1.1.1", velocity: 0.8 },
           { length: "1/1", note: "C4", place: "2.1.1", velocity: 1 },

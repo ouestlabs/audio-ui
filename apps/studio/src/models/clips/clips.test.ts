@@ -263,6 +263,22 @@ describe("the clips, dressed", () => {
     ]);
   });
 
+  it("loops whole clips over what each shows, and plays them once again, its start back in its source", () => {
+    const { clips, edits, sequence } = song();
+    const groove = () => sequence.get().find((item) => item.name === "Groove");
+    clips.loop(undefined, "Groove");
+    expect(groove()?.loop).toEqual([0, 8]);
+    expect(edits.at(-1)).toMatchObject({ type: "loop" });
+    // Its start in a later turn: once again, the same beat of its source.
+    sequence.edit([{ fields: { offset: 10 }, id: "groove", type: "set" }]);
+    clips.loop(undefined, "Groove");
+    expect(groove()).toMatchObject({ loop: null, offset: 2 });
+    expect(
+      clips.agent.call("loop", ["Groove"], { reason: "call", source: "agent" })
+    ).toMatchObject({ ok: true });
+    expect(groove()?.loop).toEqual([2, 10]);
+  });
+
   it("renames and colours whole clips, and refuses what is neither", () => {
     const { clips, selection, sequence } = song();
     selection.select(4, 8, ["Drums"]);

@@ -16,6 +16,7 @@ import { noteValueOf, type Places, placesOf } from "@/models/time";
 import { type NoteShown, notesIn, playedIn, sourceIdOf } from "./played";
 
 export {
+  loopTurns,
   type NoteShown,
   notesIn,
   type Played,
@@ -84,6 +85,8 @@ export interface Sources {
   /** What a clip plays, `audio` or `midi`: its source's kind, a joined clip's parts', or none for a clip with no source given. */
   kindOf: (clip: Item) => SourceKind | undefined;
   readonly label: string;
+  /** Where a clip loops, `[start, end]` in beats of what it plays: its own loop, else a MIDI clip's whole source, else nowhere. */
+  loopOf: (clip: Item) => readonly [number, number] | undefined;
   /** The notes a MIDI clip plays, in its own time; none for a sound. */
   notesOf: (clip: Item) => NoteShown[];
   /** A clip's own source: when another clip plays the one it plays, a copy is made for it alone, its `source` changed in the same step. */
@@ -175,10 +178,20 @@ export function createSources(options: {
     return kinds.size === 1 ? [...kinds][0] : undefined;
   };
 
+  const loopOf: Sources["loopOf"] = (clip) => {
+    if (clip.loop !== undefined) {
+      return clip.loop ?? undefined;
+    }
+    const own = clip.parts ? undefined : source(sourceIdOf(clip));
+    return own?.kind === "midi" && lengthOf(own) > 0
+      ? [0, lengthOf(own)]
+      : undefined;
+  };
+
   const notesOf: Sources["notesOf"] = (clip) => {
     // A joined clip's parts play sources of their own: none is edited through it.
     const previewed = clip.parts ? undefined : previews.get(clip.id);
-    return playedIn(clip).flatMap((each) => {
+    return playedIn(clip, loopOf(clip)).flatMap((each) => {
       const own = source(each.source);
       return own?.kind === "midi" ? notesIn(previewed ?? own.notes, each) : [];
     });
@@ -323,13 +336,18 @@ export function createSources(options: {
         }),
   });
 
-  /** What a clip plays, as an agent reads it: its notes by name and place, or the seconds of its sound. */
+  /** What a clip plays, as an agent reads it: its notes by name and place, or the seconds of its sound; how long its loop is, when it loops. */
   const contentOf = (clip: Item) => {
     const kind = kindOf(clip);
+    const loop = loopOf(clip);
+    const looped = loop
+      ? { loop: noteValueOf(loop[1] - loop[0], DEFAULT_TEMPO) }
+      : {};
     if (kind === "midi") {
       const notes = notesOf(clip);
       return {
         kind,
+        ...looped,
         notes: notes.slice(0, AGENT_ITEMS).map((note) => ({
           length: noteValueOf(note.length, DEFAULT_TEMPO),
           note: noteName(note.pitch),
@@ -344,7 +362,8 @@ export function createSources(options: {
     if (kind === "audio") {
       return {
         kind,
-        sound: playedIn(clip).flatMap((each) => {
+        ...looped,
+        sound: playedIn(clip, loop).flatMap((each) => {
           const sound = source(each.source);
           return sound?.kind === "audio"
             ? [
@@ -395,6 +414,7 @@ export function createSources(options: {
     id: options.id ?? "sources",
     kindOf,
     label: options.label ?? "Sources",
+    loopOf,
     notesOf,
     own,
     preview,

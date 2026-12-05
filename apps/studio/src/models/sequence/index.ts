@@ -167,6 +167,14 @@ export interface Item {
   lane: string;
   /** Beats it lasts. */
   length: number;
+  /**
+   * The stretch of what a clip plays that it plays over and over past its
+   * end, `[start, end]` in beats of its source: its `offset` then counts
+   * through the turns, so a piece cut from it goes on where it was. `null`
+   * switched off, where its kind would loop: a MIDI clip loops its whole
+   * source unless it says otherwise.
+   */
+  loop?: readonly [number, number] | null;
   /** A clip deactivated: it stays where it is and is not played. */
   muted?: boolean;
   /** A clip's name. */

@@ -33,17 +33,48 @@ function cut(played: Played, from: number, to: number): Played | undefined {
   };
 }
 
+/** Shorter than this, a stretch is none, in beats. */
+const NONE = 1e-9;
+
+/** A loop's own stretch, or none when it is switched off or has no length. */
+const loopIn = (loop: readonly [number, number] | null | undefined) =>
+  loop && loop[1] - loop[0] > NONE ? loop : undefined;
+
+/**
+ * What plays in the time of what a clip plays when it loops: up to the loop's
+ * end as it is, then the loop again and again, from the turn before `from`
+ * to `until`.
+ */
+function turnsOf(
+  inside: readonly Played[],
+  [start, end]: readonly [number, number],
+  from: number,
+  until: number
+): Played[] {
+  const length = end - start;
+  const once = inside.flatMap((each) => cut(each, start, end) ?? []);
+  const turns = inside.flatMap((each) => cut(each, 0, end) ?? []);
+  const first = end + Math.max(0, Math.floor((from - end) / length)) * length;
+  for (let at = first; at < until - NONE; at += length) {
+    turns.push(...once.map((each) => ({ ...each, at: at + each.at })));
+  }
+  return turns;
+}
+
 /**
  * What a clip plays, in its own time from 0 to its length: a stretch of its
  * source, or, joined, the stretches of its parts, each cut where the clip's
- * `offset` and `length` leave it, the whole turned around when it is
+ * `offset` and `length` leave it. Looped (`loop`, its own unless another is
+ * given), what comes after the loop's end is the loop over and over, the
+ * `offset` counting through the turns. The whole is turned around when it is
  * reversed. Pure.
  */
 export function playedIn(
   clip: Pick<
     Item,
-    "length" | "name" | "offset" | "parts" | "reversed" | "source"
-  >
+    "length" | "loop" | "name" | "offset" | "parts" | "reversed" | "source"
+  >,
+  loop: readonly [number, number] | null | undefined = clip.loop
 ): Played[] {
   // What it plays before its own window: the source from its start, or its parts where each is.
   const inside: Played[] = clip.parts
@@ -60,7 +91,11 @@ export function playedIn(
         },
       ];
   const from = clip.offset ?? 0;
-  const shown = inside.flatMap(
+  const looping = loopIn(loop);
+  const played = looping
+    ? turnsOf(inside, looping, from, from + clip.length)
+    : inside;
+  const shown = played.flatMap(
     (each) => cut(each, from, from + clip.length) ?? []
   );
   if (!clip.reversed) {
@@ -73,6 +108,30 @@ export function playedIn(
       reversed: !each.reversed,
     }))
     .toSorted((a, b) => a.at - b.at);
+}
+
+/** Where in a clip, in its own time, each turn of its loop begins again: none when it does not loop. Pure. */
+export function loopTurns(
+  clip: Pick<Item, "length" | "offset" | "reversed">,
+  loop: readonly [number, number] | null | undefined
+): number[] {
+  const looping = loopIn(loop);
+  if (!looping) {
+    return [];
+  }
+  const [, end] = looping;
+  const length = looping[1] - looping[0];
+  const from = clip.offset ?? 0;
+  const turns: number[] = [];
+  const first = end + Math.max(0, Math.ceil((from - end) / length)) * length;
+  for (let at = first; at < from + clip.length - NONE; at += length) {
+    if (at > from + NONE) {
+      turns.push(at - from);
+    }
+  }
+  return clip.reversed
+    ? turns.map((at) => clip.length - at).toReversed()
+    : turns;
 }
 
 /** A note as a clip shows it: where in the clip, how long, its pitch and how hard. */
