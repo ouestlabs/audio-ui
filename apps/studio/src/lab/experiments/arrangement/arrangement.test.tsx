@@ -4106,6 +4106,124 @@ describe.each([
     expect(focused().style.getPropertyValue("--timeline-length")).toBe("0.25");
   });
 
+  /** Opens Chords' notes laid out 800 px wide, as a browser does, and the drag of its first note by the pointer. */
+  const dragFirstNote = async () => {
+    await open();
+    const width = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "clientWidth"
+    );
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => 800,
+    });
+    try {
+      await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+      await act(() => wait(150));
+    } finally {
+      if (width) {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
+      }
+    }
+    const grid = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 480);
+    const note = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-note"]'
+    ) as HTMLElement;
+    const id = note.getAttribute("data-note");
+    const noteRead = () =>
+      (
+        entry("Clip notes") as unknown as {
+          items: { id: string; lane: string; length: string; start: string }[];
+        }
+      ).items.find((item) => item.id === id);
+    const point = async (type: string, clientX: number) => {
+      await act(async () => {
+        note.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            buttons: type === "pointerup" ? 0 : 1,
+            cancelable: true,
+            clientX,
+            clientY: 10,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          })
+        );
+        await wait(30);
+      });
+    };
+    return { id, note, noteRead, point };
+  };
+  const sourcesCount = () =>
+    (entry("Sources") as unknown as { sources: unknown[] }).sources.length;
+  const undoable = () =>
+    screen
+      .getByRole("button", { name: "Undo" })
+      .getAttribute("aria-disabled") !== "true";
+  const gestureShown = () =>
+    panel()
+      .querySelector('[data-slot="piano-roll"]')
+      ?.getAttribute("data-gesture");
+
+  it("gives a drag of a note up with Escape: the note where it was, nothing written, nothing to undo, the drag read while it goes", async () => {
+    const { note, noteRead, point } = await dragFirstNote();
+    const before = noteRead();
+    const copies = sourcesCount();
+    expect(undoable()).toBe(false);
+    await point("pointerdown", 100);
+    await point("pointermove", 180);
+    await point("pointermove", 260);
+    expect(noteRead()?.start).not.toBe(before?.start);
+    // While it goes: the roll says what it does, and the agent reads the notes a person's drag holds.
+    expect(gestureShown()).toBe("move");
+    expect(entry("Clip notes")).toMatchObject({ gesture: "drag" });
+    await act(async () => {
+      note.dispatchEvent(trusted("Escape", { cancelable: true }));
+      await wait(60);
+    });
+    expect(noteRead()).toEqual(before);
+    expect(entry("Clip notes")).not.toHaveProperty("gesture");
+    expect(gestureShown()).toBeNull();
+    // Nothing written: the clip has no copy of its source, and no step.
+    expect(sourcesCount()).toBe(copies);
+    expect(undoable()).toBe(false);
+    // The pointer let go after changes nothing.
+    await point("pointerup", 260);
+    expect(noteRead()).toEqual(before);
+    expect(undoable()).toBe(false);
+  });
+
+  it("gives a drag of a note up when the clip view closes under it, an agent's move after it its own step", async () => {
+    const { id, noteRead, point } = await dragFirstNote();
+    const before = noteRead();
+    await point("pointerdown", 100);
+    await point("pointermove", 260);
+    expect(noteRead()?.start).not.toBe(before?.start);
+    await run([{ action: "close", ref: "Clip view" }]);
+    await act(() => wait(80));
+    expect(entry("Clip view")).toMatchObject({ open: false });
+    expect(entry("Clip notes")).not.toHaveProperty("gesture");
+    expect(noteRead()).toEqual(before);
+    expect(undoable()).toBe(false);
+    const moved = await run([
+      { action: "move", args: [id, { at: "1.1.2" }], ref: "Clip notes" },
+    ]);
+    expect(moved?.ok).toBe(true);
+    await act(() => wait(50));
+    expect(noteRead()).toMatchObject({ start: "1.1.2" });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(80));
+    expect(noteRead()).toEqual(before);
+    expect(undoable()).toBe(false);
+  });
+
   it("holds no drag of a note the notes refuse: an agent's move after it is written to the clip, one step to undo", async () => {
     await open();
     // The roll laid out as a browser does, 800 px wide: React's zoom fits the clip to it, its grid a sixteenth or so.

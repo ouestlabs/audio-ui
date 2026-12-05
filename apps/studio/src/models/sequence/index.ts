@@ -836,6 +836,8 @@ export function createSequence(
       items: shown,
       kind: spec.kind,
       length: places.nameOf(lengthNow()),
+      // A person's drag holds them: what an agent changes meanwhile goes into it.
+      ...(gesture ? { gesture: gesture.origin.reason } : {}),
       ...(spec.lanes ? { lanes: lanes.map((lane) => lane.label) } : {}),
       ...(items.length > AGENT_ITEMS
         ? { more: items.length - AGENT_ITEMS }
@@ -1086,13 +1088,18 @@ export function rollNotesOf(sequence: Sequence): RollNote[] {
  * What a piano roll's change does to a note sequence: a drag or a draw goes on
  * as one gesture, which the roll's commit ends (`sequence.end()`), so it is one
  * commit and one step of undo; a step refused closes the gesture it opened
- * (`dragStep`); any other change is one at once.
+ * (`dragStep`); a drag given up (`"cancel"`) puts the notes back as they were
+ * before it, nothing committed; any other change is one at once.
  */
 export function rollChange(
   sequence: Sequence,
   notes: readonly RollNote[],
   origin: ChangeOrigin
-) {
+): ModelCallResult {
+  if (origin.reason === "cancel") {
+    sequence.cancel();
+    return { ok: true };
+  }
   const edit = () => sequence.edit(rollEdits(sequence, notes), origin);
   return origin.reason === "drag" || origin.reason === "draw"
     ? dragStep(sequence, origin, edit)

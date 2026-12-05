@@ -436,6 +436,7 @@ const stateAttrs = (state: PianoRollState) => ({
   "data-disabled": state.view.disabled ? "" : undefined,
   "data-editing": state.view.editing ? "" : undefined,
   "data-folded": state.view.folded ? "" : undefined,
+  "data-gesture": state.view.gesture ?? undefined,
   "data-mode": state.view.mode,
 });
 
@@ -539,6 +540,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     const controller: PianoRollController = createPianoRollController(
       settings()
     );
+    // The view going in the middle of a drag gives it up.
+    context.onDestroy(controller.destroy);
     const configure = () => {
       controller.setOptions(settings());
       context.store.set({ view: controller.getSnapshot() });

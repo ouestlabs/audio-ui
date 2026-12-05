@@ -194,8 +194,8 @@ export function createClipView(options: {
       return { ok: true };
     }
     state = next;
-    if (previous.clip !== next.clip) {
-      // A drag of the notes of the clip shown before ends with it, put back, and that clip draws its own notes again.
+    if (previous.clip !== next.clip || (previous.open && !next.open)) {
+      // A drag of the notes of the clip shown before, or of the view closed, ends with it, put back, and that clip draws its own notes again.
       busy = true;
       try {
         notes.cancel();

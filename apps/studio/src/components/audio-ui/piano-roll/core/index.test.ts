@@ -319,3 +319,122 @@ describe("the piano roll primitive", () => {
     );
   });
 });
+
+/** A pointer event of a mouse at `clientX`, its button held but on a release. */
+const pointer = (type: string, clientX: number, pointerId = 1) =>
+  new PointerEvent(type, {
+    bubbles: true,
+    button: 0,
+    buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+    clientX,
+    clientY: 0,
+    isPrimary: pointerId === 1,
+    pointerId,
+    pointerType: "mouse",
+  });
+
+describe("the piano roll primitive, its gestures", () => {
+  /** A press on note `id`'s body, over a grid 800 px wide: eight units, a unit 100 px. */
+  const pressOn = (
+    { controller, view }: ReturnType<typeof roll>,
+    id: string,
+    pointerId = 1
+  ) => {
+    const grid = view.part("grid") as HTMLElement;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 250);
+    const handle = document.createElement("div");
+    grid.append(handle);
+    controller.pressNote(
+      id,
+      "move",
+      pointer("pointerdown", 0, pointerId),
+      handle,
+      grid
+    );
+  };
+
+  it("gives a drag up with Escape: the notes as they were, told once as a cancel and never committed, the selection put back", async () => {
+    const rolled = roll();
+    const { changes, commits, held, selections, view } = rolled;
+    try {
+      pressOn(rolled, "b");
+      expect(view.state.view.gesture).toBe("move");
+      await view.settle();
+      expect(view.root.getAttribute("data-gesture")).toBe("move");
+      document.dispatchEvent(pointer("pointermove", 200));
+      // The move still pending goes first, then the drag is given up.
+      document.dispatchEvent(press("Escape"));
+      expect(changes.map((each) => each.reason)).toStrictEqual([
+        "drag",
+        "cancel",
+      ]);
+      expect(changes.at(-1)?.value).toStrictEqual(notes());
+      expect(commits).toStrictEqual([]);
+      expect(byId(held(), "b")?.start).toBe(2);
+      expect(selections.map((each) => [each.ids, each.reason])).toStrictEqual([
+        [["b"], "press"],
+        [[], "cancel"],
+      ]);
+      expect(view.state.view.gesture).toBeNull();
+      await view.settle();
+      expect(view.root.hasAttribute("data-gesture")).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("gives a drag up when the browser takes the pointer, never committed", () => {
+    const rolled = roll();
+    const { changes, commits, held, view } = rolled;
+    try {
+      pressOn(rolled, "a");
+      document.dispatchEvent(pointer("pointermove", 300));
+      document.dispatchEvent(pointer("pointercancel", 300));
+      expect(changes.map((each) => each.reason)).toStrictEqual([
+        "drag",
+        "cancel",
+      ]);
+      expect(commits).toStrictEqual([]);
+      expect(byId(held(), "a")?.start).toBe(0);
+      expect(view.state.view.gesture).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("ends a drag going on when another press begins, each its own commit", async () => {
+    const rolled = roll();
+    const { commits, held, view } = rolled;
+    try {
+      pressOn(rolled, "a", 1);
+      document.dispatchEvent(pointer("pointermove", 100, 1));
+      await view.settle();
+      // A second finger: the first drag ends where it was, then the second one goes.
+      pressOn(rolled, "b", 2);
+      expect(commits.map((each) => each.reason)).toStrictEqual(["drag"]);
+      expect(byId(held(), "a")?.start).toBe(1);
+      expect(view.state.view.gesture).toBe("move");
+      document.dispatchEvent(pointer("pointermove", 100, 2));
+      document.dispatchEvent(pointer("pointerup", 100, 2));
+      expect(commits).toHaveLength(2);
+      expect(byId(held(), "b")?.start).toBe(3);
+      // The first pointer let go, late: it ends nothing more.
+      document.dispatchEvent(pointer("pointerup", 100, 1));
+      expect(commits).toHaveLength(2);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("gives a drag up when the view goes in the middle of it", async () => {
+    const rolled = roll();
+    const { changes, commits, view } = rolled;
+    pressOn(rolled, "a");
+    document.dispatchEvent(pointer("pointermove", 300));
+    await view.settle();
+    expect(changes.at(-1)?.reason).toBe("drag");
+    view.unmount();
+    expect(changes.at(-1)).toMatchObject({ reason: "cancel", value: notes() });
+    expect(commits).toStrictEqual([]);
+  });
+});
