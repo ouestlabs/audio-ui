@@ -1581,6 +1581,58 @@ describe.each([
     expect(places()).toMatchObject({ Intro: "2.1.1" });
   });
 
+  it("loops a clip from its menu and from its clip view, a MIDI clip by default", async () => {
+    await onMarker([]);
+    const looped = (name: string) =>
+      (
+        entry("Sources") as unknown as {
+          selected: { clip: string; loop?: string }[];
+        }
+      ).selected.find((each) => each.clip === name)?.loop;
+    await act(async () => {
+      clipOf("Groove")?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          cancelable: true,
+          clientX: 10,
+          clientY: 10,
+        })
+      );
+      await wait(80);
+    });
+    // A sound plays once until it is looped, over what it shows.
+    const loop = screen.getByRole("menuitemcheckbox", { name: /Loop/ });
+    expect(loop.getAttribute("aria-checked")).toBe("false");
+    await act(async () => {
+      fireEvent.click(loop);
+      await wait(120);
+    });
+    expect(looped("Groove")).toBeTruthy();
+    expect(clipOf("Groove")?.querySelector("[data-clip-turns]")).toBeTruthy();
+    // A MIDI clip loops its source unless it says otherwise: its clip view's switch says so, and plays it once.
+    await run([
+      { action: "selectClips", args: ["Chords"], ref: "Selection" },
+      { action: "open", args: ["Chords"], ref: "Clip view" },
+    ]);
+    await act(() => wait(80));
+    const button = document.querySelector<HTMLButtonElement>(
+      '[data-clip-view-action="loop"]'
+    ) as HTMLButtonElement;
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(looped("Chords")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(button);
+      await wait(120);
+    });
+    expect(looped("Chords")).toBeUndefined();
+    expect(
+      document
+        .querySelector('[data-clip-view-action="loop"]')
+        ?.getAttribute("aria-pressed")
+    ).toBe("false");
+  });
+
   it("opens a menu on the clip pressed, which does the same", async () => {
     await onMarker([]);
     await act(async () => {

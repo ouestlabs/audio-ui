@@ -85,6 +85,8 @@ export interface Clips {
   readonly label: string;
   /** Loops clips (`true`), each over what it shows, so that past its end it plays it again and again; or plays them once (`false`); none given, the other one. */
   loop: (on?: boolean, clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** Where a clip loops, its kind's way too: what its Loop switch shows. */
+  loopOf: (clip: Item) => readonly [number, number] | undefined;
   /** Puts the clips copied where the selection starts, or at a place, over what is there, and selects them. */
   paste: (at?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   remove: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
@@ -719,6 +721,7 @@ export function createClips(options: {
     id: options.id ?? "clips",
     label: options.label ?? "Clips",
     loop,
+    loopOf,
     paste,
     remove,
     rename,

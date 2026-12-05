@@ -8,6 +8,7 @@ import type { ModelChange } from "@/models/model";
 import type { Item, Sequence } from "@/models/sequence";
 import {
   lengthOf,
+  loopTurns,
   type NoteShown,
   playedIn,
   type Sources,
@@ -22,6 +23,30 @@ export const CLIP_CONTENT_CLASS =
 const CONTENT = "[data-clip-content]";
 const CANVAS_CLASS = "absolute top-0 h-full";
 
+/** Where a clip's loop marks its turns: over the whole clip, its title bar too, taking no press. */
+export const CLIP_TURNS_CLASS = "pointer-events-none absolute inset-0 z-20";
+const TURNS = "[data-clip-turns]";
+/** A turn of a clip's loop: a notch cut in its title bar, and a fine line down what it plays. */
+const TURN_CLASS =
+  "absolute inset-y-0 w-0 before:absolute before:top-0 before:size-2 before:-translate-x-1/2 before:bg-background before:[clip-path:polygon(0_0,100%_0,50%_100%)] after:absolute after:top-(--clip-fade-top) after:bottom-0 after:w-px after:-translate-x-1/2 after:bg-primary/40";
+
+/** Marks each turn in `host`, at its share of the clip's width, so a zoom draws nothing anew; the marks kept from one paint to the next. */
+export function markTurns(host: HTMLElement, shares: readonly number[]) {
+  shares.forEach((share, index) => {
+    let mark = host.children[index] as HTMLElement | undefined;
+    if (!mark) {
+      mark = document.createElement("span");
+      mark.className = TURN_CLASS;
+      mark.setAttribute("data-clip-turn", "");
+      host.append(mark);
+    }
+    mark.style.left = `${share * 100}%`;
+  });
+  while (host.children.length > shares.length) {
+    host.lastElementChild?.remove();
+  }
+}
+
 /**
  * The stretches of sound an audio clip draws from its beat `from` to `to`,
  * `perBeat` px a beat, each from the canvas's left at `from`: what it plays
@@ -30,11 +55,12 @@ const CANVAS_CLASS = "absolute top-0 h-full";
  */
 export function soundStretches(
   clip: Item,
-  sources: Pick<Sources, "source">,
+  sources: Pick<Sources, "source"> & Partial<Pick<Sources, "loopOf">>,
   [from, to]: readonly [number, number],
   perBeat: number
 ): WaveformStretch[] {
-  return playedIn(clip).flatMap((played) => {
+  const loop = sources.loopOf ? sources.loopOf(clip) : clip.loop;
+  return playedIn(clip, loop).flatMap((played) => {
     const sound = sources.source(played.source);
     const low = Math.max(from, played.at);
     const high = Math.min(to, played.at + played.length);
@@ -142,9 +168,10 @@ export function drawNotes(canvas: HTMLCanvasElement, bars: readonly NoteBar[]) {
  * element of the clip's (`data-clip-content`, the clip's id), which the view
  * leaves alone, gets a canvas over the part of the clip in view, and in it an
  * audio clip's sound, by the waveform's painter in the view's look, or a MIDI
- * clip's notes as small bars. Drawn again a frame after the clips, their
- * sources, the look, the theme, a scroll or a size change. Returns how to
- * stop.
+ * clip's notes as small bars, through the turns of its loop; another
+ * (`data-clip-turns`) marks where each turn begins again. Drawn again a frame
+ * after the clips, their sources, the look, the theme, a scroll or a size
+ * change. Returns how to stop.
  */
 export function bindClipContent(
   root: HTMLElement,
@@ -201,11 +228,25 @@ export function bindClipContent(
     }
   };
 
+  /** Marks each looped clip's turns, all of them, in view or not: a mark is a share of its clip's width. */
+  const markLoops = (clips: ReadonlyMap<string, Item>) => {
+    for (const element of root.querySelectorAll<HTMLElement>(TURNS)) {
+      const clip = clips.get(element.getAttribute("data-clip-turns") ?? "");
+      markTurns(
+        element,
+        clip
+          ? loopTurns(clip, sources.loopOf(clip)).map((at) => at / clip.length)
+          : []
+      );
+    }
+  };
+
   function paint() {
     const scroller =
       root.querySelector('[data-slot="timeline-viewport"]') ?? root;
     const shown = scroller.getBoundingClientRect();
     const clips = new Map(sequence.get().map((item) => [item.id, item]));
+    markLoops(clips);
     for (const element of root.querySelectorAll<HTMLElement>(CONTENT)) {
       if (!watched.has(element)) {
         watched.add(element);

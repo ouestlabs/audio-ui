@@ -16,19 +16,23 @@ import {
   wear,
 } from "@/lab/experiments/transport/transport.picture";
 import {
+  CLIP_LOOP_CLASS,
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
   CLIP_PANEL_BODY_ID,
   CLIP_PANEL_CLASS,
+  CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
   clipPanelOf,
   clipPositionOf,
+  loopClipShown,
   openOnNotes,
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
 import type { ClipView } from "@/models/clip-view";
+import type { Clips } from "@/models/clips";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
 import type { Transport } from "@/models/transport";
@@ -39,6 +43,7 @@ const BEATS_PER_BAR = 4;
 
 /** What the clip view is made of. */
 interface Models {
+  clips: Clips;
   clipView: ClipView;
   editor: ClipEditor;
   sequence: Sequence;
@@ -126,7 +131,7 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
  * returns what to draw.
  */
 export function useClipPanel(models: Models) {
-  const { clipView, editor, sequence, sources, transport } = models;
+  const { clips, clipView, editor, sequence, sources, transport } = models;
   const position = clipPositionOf(clipView, transport, sources);
   // A change of the clip, its name or its source draws it again.
   const version = ref(0);
@@ -213,22 +218,38 @@ export function useClipPanel(models: Models) {
         "data-open": said.open ? "" : undefined,
       },
       [
-        h(
-          "button",
-          {
-            "aria-controls": said.open ? CLIP_PANEL_BODY_ID : undefined,
-            "aria-expanded": String(said.open),
-            class: CLIP_PANEL_BAR_CLASS,
-            "data-agent-hidden": "",
-            "data-clip-view-action": "toggle",
-            type: "button",
-          },
-          [
-            iconVNode(glyphs.chevron, { class: "size-4 shrink-0" }),
-            h("span", { class: "font-medium" }, said.title),
-            h("span", { class: "text-muted-foreground" }, said.detail),
-          ]
-        ),
+        h("div", { class: CLIP_PANEL_HEAD_CLASS }, [
+          h(
+            "button",
+            {
+              "aria-controls": said.open ? CLIP_PANEL_BODY_ID : undefined,
+              "aria-expanded": String(said.open),
+              class: CLIP_PANEL_BAR_CLASS,
+              "data-agent-hidden": "",
+              "data-clip-view-action": "toggle",
+              type: "button",
+            },
+            [
+              iconVNode(glyphs.chevron, { class: "size-4 shrink-0" }),
+              h("span", { class: "font-medium" }, said.title),
+              h("span", { class: "text-muted-foreground" }, said.detail),
+            ]
+          ),
+          h(
+            "button",
+            {
+              "aria-label": "Loop clip",
+              "aria-pressed": String(said.looped === true),
+              class: CLIP_LOOP_CLASS,
+              "data-agent-hidden": "",
+              "data-clip-view-action": "loop",
+              disabled: said.looped === undefined,
+              onClick: () => loopClipShown(clipView, clips),
+              type: "button",
+            },
+            [iconVNode(glyphs.loop, { class: "size-4 shrink-0" }), "Loop"]
+          ),
+        ]),
         body,
       ]
     );

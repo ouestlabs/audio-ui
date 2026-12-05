@@ -31,6 +31,7 @@ import {
 import {
   bindClipContent,
   CLIP_CONTENT_CLASS,
+  CLIP_TURNS_CLASS,
 } from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
@@ -248,6 +249,7 @@ export function mountArrangementVue(
       const frame = ref<HTMLElement | null>(null);
       const naming = ref<string | null>(null);
       const clipPanel = useClipPanel({
+        clips,
         clipView,
         editor,
         sequence,
@@ -556,6 +558,10 @@ export function mountArrangementVue(
               h("div", {
                 class: CLIP_CONTENT_CLASS,
                 "data-clip-content": clip.id,
+              }),
+              h("div", {
+                class: CLIP_TURNS_CLASS,
+                "data-clip-turns": clip.id,
               }),
               h(
                 Timeline.ClipHeader,

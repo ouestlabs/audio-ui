@@ -1,6 +1,7 @@
 import { matchesShortcut } from "@ui-sdk/core";
 import { sayKeys } from "@/models/arrangement/gestures";
 import { beatOfSource, type ClipView, sourceBeatOf } from "@/models/clip-view";
+import type { Clips } from "@/models/clips";
 import type { ChangeOrigin } from "@/models/parameter";
 import { createPitchAxis } from "@/models/plane";
 import type { Item, Sequence } from "@/models/sequence";
@@ -10,9 +11,15 @@ import { positionSourceOf, type Transport } from "@/models/transport";
 /** The clip view under an arrangement: its bar always, what it shows under it once open. */
 export const CLIP_PANEL_CLASS =
   "flex shrink-0 flex-col border-foreground/20 border-t bg-background data-open:h-[min(18rem,50%)]";
-/** The bar, a button its whole width that opens and closes it. */
+/** Its head: the bar, then the clip's Loop switch. */
+export const CLIP_PANEL_HEAD_CLASS =
+  "flex h-8 shrink-0 items-stretch has-[[aria-expanded=true]]:border-foreground/20 has-[[aria-expanded=true]]:border-b";
+/** The bar, a button all the head's width but the switch's, that opens and closes it. */
 export const CLIP_PANEL_BAR_CLASS =
-  "flex h-8 w-full shrink-0 cursor-default items-center gap-2 ps-3 pe-3 text-start text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:border-foreground/20 aria-expanded:border-b [&[aria-expanded=true]>svg]:rotate-90";
+  "flex min-w-0 flex-1 cursor-default items-center gap-2 ps-3 pe-3 text-start text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&[aria-expanded=true]>svg]:rotate-90";
+/** The clip's Loop switch, at the head's end: pressed while the clip shown loops. */
+export const CLIP_LOOP_CLASS =
+  "flex shrink-0 items-center gap-1.5 px-3 text-muted-foreground text-xs outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:text-foreground disabled:pointer-events-none disabled:opacity-50";
 /** What it shows of the clip, under the bar. */
 export const CLIP_PANEL_BODY_CLASS = "relative min-h-0 flex-1";
 /** What it says when it has nothing to show. */
@@ -67,7 +74,7 @@ export function openOnNotes(frame: HTMLElement, notes: Sequence) {
 /** What the clip view's bar says and what it shows, the same in every view. */
 export function clipPanelOf(
   clipView: Pick<ClipView, "get" | "shown">,
-  sources: Pick<Sources, "kindOf">
+  sources: Pick<Sources, "kindOf" | "loopOf">
 ) {
   const clip = clipView.shown();
   const kind = clip ? sources.kindOf(clip) : undefined;
@@ -87,6 +94,8 @@ export function clipPanelOf(
   }
   return {
     detail,
+    /** Whether the clip shown loops, which its Loop switch says; none with no clip shown. */
+    looped: clip ? sources.loopOf(clip) !== undefined : undefined,
     /** Whether it shows the clip's notes, in a piano roll. */
     notes: message === undefined && kind === "midi",
     message,
@@ -95,6 +104,20 @@ export function clipPanelOf(
     open: clipView.get().open,
     title: clip ? (clip.name ?? "Clip") : "Clip",
   };
+}
+
+/** The clip view's Loop switch pressed: the clip shown loops, or plays once again. */
+export function loopClipShown(
+  clipView: Pick<ClipView, "shown">,
+  clips: Pick<Clips, "loop" | "loopOf">
+) {
+  const clip = clipView.shown();
+  return clip
+    ? clips.loop(clips.loopOf(clip) === undefined, [clip.id], {
+        reason: "press",
+        source: "mouse",
+      })
+    : { error: "The clip view shows no clip.", ok: false as const };
 }
 
 /** The beats a second of the sound a clip plays lasts: its tempo over sixty. */

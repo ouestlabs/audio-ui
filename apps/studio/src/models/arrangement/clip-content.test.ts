@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { noteBars, soundStretches } from "@/models/arrangement/clip-content";
+import {
+  markTurns,
+  noteBars,
+  soundStretches,
+} from "@/models/arrangement/clip-content";
 import type { Item } from "@/models/sequence";
 import type { ClipSource } from "@/models/sources";
 
@@ -58,6 +62,34 @@ describe("soundStretches", () => {
       to: 1.5,
       width: 10,
     });
+  });
+
+  it("draws a looped clip's sound again at each turn", () => {
+    const stretches = soundStretches(
+      clip({ length: 8, loop: [0, 4] }),
+      sources,
+      [0, 8],
+      10
+    );
+    expect(
+      stretches.map(({ from, left, to, width }) => [from, to, left, width])
+    ).toEqual([
+      [0, 2, 0, 40],
+      [0, 2, 40, 40],
+    ]);
+  });
+
+  it("marks each turn at its share of the clip, keeping its marks", () => {
+    const host = document.createElement("div");
+    markTurns(host, [0.25, 0.5, 0.75]);
+    const first = host.firstElementChild;
+    expect(
+      [...host.children].map((mark) => (mark as HTMLElement).style.left)
+    ).toEqual(["25%", "50%", "75%"]);
+    markTurns(host, [0.5]);
+    expect(host.children).toHaveLength(1);
+    expect(host.firstElementChild).toBe(first);
+    expect((first as HTMLElement).style.left).toBe("50%");
   });
 
   it("draws nothing for a clip with no sound", () => {

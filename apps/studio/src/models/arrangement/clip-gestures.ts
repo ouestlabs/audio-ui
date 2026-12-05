@@ -9,6 +9,7 @@ import {
   colorMenu,
   glyphOf,
   ITEM_CLASS,
+  indicator,
   itemOf,
   make,
   POPUP_CLASS,
@@ -138,6 +139,7 @@ function clipMenu(
   run: (command: Command) => void,
   color: (wanted: string) => void,
   runTime: (command: TimeCommand) => void,
+  loop: () => void,
   closed: () => void
 ) {
   const { content, element, openAt } = pointerMenu("Clip", closed);
@@ -176,6 +178,18 @@ function clipMenu(
   items.get("paste")?.after(time);
   const colors = colorMenu(color);
   items.get("rename")?.after(colors.sub);
+  // Loop, a switch after Reverse: checked while every clip meant loops.
+  const looping = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
+    glyphOf(glyphs.loop),
+    "Loop",
+    indicator(),
+  ]);
+  looping.setAttribute("value", "loop");
+  looping.addEventListener("checkedchange", (event) => {
+    event.stopPropagation();
+    loop();
+  });
+  items.get("reverse")?.after(looping);
   return {
     element,
     open: (
@@ -185,6 +199,7 @@ function clipMenu(
         available: readonly TimeCommand[];
         color: string | null;
         copied: boolean;
+        looped: boolean;
         some: boolean;
       }
     ) => {
@@ -202,6 +217,7 @@ function clipMenu(
         Object.assign(item, { disabled: !now.available.includes(name) });
       }
       Object.assign(colors.trigger, { disabled: !now.some });
+      Object.assign(looping, { checked: now.looped, disabled: !now.some });
       Object.assign(colors.choices, { value: now.color });
       openAt(event);
     },
@@ -344,6 +360,7 @@ export function bindClips(
     (command) => later(() => run(command, undefined, "mouse")),
     (wanted) => clips.color(wanted, undefined, { source: "mouse" }),
     (command) => later(() => runTime(command, "mouse")),
+    () => later(() => clips.loop(undefined, undefined, { source: "mouse" })),
     keepFocus
   );
   document.body.append(menu.element);
@@ -414,6 +431,8 @@ export function bindClips(
       available: time.available(),
       color: same && first ? (first.color ?? "none") : null,
       copied: Boolean(clips.clipboard?.get()),
+      looped:
+        now.length > 0 && now.every((item) => clips.loopOf(item) !== undefined),
       some: now.length > 0,
     });
   };

@@ -14,20 +14,24 @@ import {
   wear,
 } from "@/lab/experiments/transport/transport.picture";
 import {
+  CLIP_LOOP_CLASS,
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
   CLIP_PANEL_BODY_ID,
   CLIP_PANEL_CLASS,
+  CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
   clipPanelOf,
   clipPositionOf,
+  loopClipShown,
   openOnNotes,
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
 import { glyphOf } from "@/models/arrangement/menu-parts";
 import type { ClipView } from "@/models/clip-view";
+import type { Clips } from "@/models/clips";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
 import type { Transport } from "@/models/transport";
@@ -72,6 +76,7 @@ function tag(name: string, attributes: Record<string, string>) {
 
 /** What the clip view is made of. */
 interface Models {
+  clips: Clips;
   clipView: ClipView;
   editor: ClipEditor;
   sequence: Sequence;
@@ -172,7 +177,7 @@ function soundWaveform(models: Models) {
  * or its sound, edited. Returns it, and how to stop.
  */
 export function mountClipPanel(models: Models) {
-  const { clipView, sequence, sources } = models;
+  const { clips, clipView, sequence, sources } = models;
   const title = document.createElement("span");
   title.className = "font-medium";
   const detail = document.createElement("span");
@@ -183,6 +188,17 @@ export function mountClipPanel(models: Models) {
   bar.setAttribute("data-clip-view-action", "toggle");
   bar.setAttribute("type", "button");
   bar.append(glyphOf(glyphs.chevron), title, detail);
+  const loop = document.createElement("button");
+  loop.className = CLIP_LOOP_CLASS;
+  loop.setAttribute("aria-label", "Loop clip");
+  loop.setAttribute("data-agent-hidden", "");
+  loop.setAttribute("data-clip-view-action", "loop");
+  loop.setAttribute("type", "button");
+  loop.append(glyphOf(glyphs.loop), "Loop");
+  loop.addEventListener("click", () => loopClipShown(clipView, clips));
+  const head = document.createElement("div");
+  head.className = CLIP_PANEL_HEAD_CLASS;
+  head.append(bar, loop);
   const body = document.createElement("div");
   body.className = CLIP_PANEL_BODY_CLASS;
   body.id = CLIP_PANEL_BODY_ID;
@@ -191,7 +207,7 @@ export function mountClipPanel(models: Models) {
   const panel = document.createElement("div");
   panel.className = CLIP_PANEL_CLASS;
   panel.setAttribute("data-clip-view", "");
-  panel.append(bar);
+  panel.append(head);
 
   let roll: ReturnType<typeof notesRoll> | undefined;
   let sound: ReturnType<typeof soundWaveform> | undefined;
@@ -210,6 +226,8 @@ export function mountClipPanel(models: Models) {
     title.textContent = said.title;
     detail.textContent = said.detail;
     bar.setAttribute("aria-expanded", String(said.open));
+    loop.setAttribute("aria-pressed", String(said.looped === true));
+    loop.disabled = said.looped === undefined;
     panel.toggleAttribute("data-open", said.open);
     if (!said.open) {
       bar.removeAttribute("aria-controls");

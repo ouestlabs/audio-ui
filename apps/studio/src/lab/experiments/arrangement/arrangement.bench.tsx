@@ -128,20 +128,24 @@ import {
 import {
   bindClipContent,
   CLIP_CONTENT_CLASS,
+  CLIP_TURNS_CLASS,
 } from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import {
   bindClipView,
+  CLIP_LOOP_CLASS,
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
   CLIP_PANEL_BODY_ID,
   CLIP_PANEL_CLASS,
+  CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
   clipPanelOf,
   clipPositionOf,
+  loopClipShown,
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
@@ -512,6 +516,7 @@ function LaneClips({
         value={clip.value}
       >
         <div className={CLIP_CONTENT_CLASS} data-clip-content={clip.id} />
+        <div className={CLIP_TURNS_CLASS} data-clip-turns={clip.id} />
         <TimelineClipHeader>{title}</TimelineClipHeader>
         <TimelineClipFade edge="in" />
         <TimelineClipFade edge="out" />
@@ -823,12 +828,14 @@ function ClipSound({
 
 /** The clip view under the arrangement: its bar, which opens and closes it, and once open the clip shown's notes or its sound. */
 function ClipPanel({
+  clips,
   clipView,
   editor,
   sequence,
   sources,
   transport,
 }: {
+  clips: Clips;
   clipView: ClipView;
   editor: ClipEditor;
   sequence: Sequence;
@@ -842,6 +849,10 @@ function ClipPanel({
   );
   // What the bar says follows the clip's name and source too, which the arrangement draws again for.
   const said = clipPanelOf(clipView, sources);
+  const loopShown = useCallback(
+    () => loopClipShown(clipView, clips),
+    [clipView, clips]
+  );
   let body: ReactNode = null;
   if (state.open && said.notes) {
     body = <ClipNotes notes={clipView.notes} />;
@@ -864,18 +875,33 @@ function ClipPanel({
       data-clip-view=""
       data-open={state.open ? "" : undefined}
     >
-      <button
-        aria-controls={state.open ? CLIP_PANEL_BODY_ID : undefined}
-        aria-expanded={state.open}
-        className={CLIP_PANEL_BAR_CLASS}
-        data-agent-hidden
-        data-clip-view-action="toggle"
-        type="button"
-      >
-        <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
-        <span className="font-medium">{said.title}</span>
-        <span className="text-muted-foreground">{said.detail}</span>
-      </button>
+      <div className={CLIP_PANEL_HEAD_CLASS}>
+        <button
+          aria-controls={state.open ? CLIP_PANEL_BODY_ID : undefined}
+          aria-expanded={state.open}
+          className={CLIP_PANEL_BAR_CLASS}
+          data-agent-hidden
+          data-clip-view-action="toggle"
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
+          <span className="font-medium">{said.title}</span>
+          <span className="text-muted-foreground">{said.detail}</span>
+        </button>
+        <button
+          aria-label="Loop clip"
+          aria-pressed={said.looped === true}
+          className={CLIP_LOOP_CLASS}
+          data-agent-hidden
+          data-clip-view-action="loop"
+          disabled={said.looped === undefined}
+          onClick={loopShown}
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.loop} />
+          Loop
+        </button>
+      </div>
       {state.open ? (
         <div className={CLIP_PANEL_BODY_CLASS} id={CLIP_PANEL_BODY_ID}>
           {body}
@@ -1217,6 +1243,7 @@ function Views({
         </Timeline>
       </div>
       <ClipPanel
+        clips={clips}
         clipView={clipView}
         editor={editor}
         sequence={sequence}
@@ -1266,17 +1293,6 @@ export function ArrangementBench({
             : sequence.laneName(lane),
       }),
     [points, sequence]
-  );
-  const clips = useMemo(
-    () =>
-      createClips({
-        clipboard,
-        confirm,
-        places: meter,
-        selection: selected,
-        sequence,
-      }),
-    [clipboard, confirm, meter, selected, sequence]
   );
   // What the agent reads of the window shown, made once the tracks and the sources are.
   const picturing = useRef<(shown: TimelineWindow) => unknown>(() => undefined);
@@ -1369,6 +1385,19 @@ export function ArrangementBench({
       tracks: own,
     };
   }, [confirm, edges, markers, meter, points, selected, sequence]);
+  // A MIDI clip loops its whole source unless it says otherwise: the sources say where a clip loops.
+  const clips = useMemo(
+    () =>
+      createClips({
+        clipboard,
+        confirm,
+        loopOf: sources.loopOf,
+        places: meter,
+        selection: selected,
+        sequence,
+      }),
+    [clipboard, confirm, meter, selected, sequence, sources]
+  );
   picturing.current = (shown) =>
     arrangementPictureOf({
       heard: tracks.heard,

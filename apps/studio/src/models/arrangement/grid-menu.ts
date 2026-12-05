@@ -11,6 +11,7 @@ import {
   HINT_CLASS,
   HINT_SHORTCUT_CLASS,
   ITEM_CLASS,
+  indicator,
   make,
   POPUP_CLASS,
 } from "@/models/arrangement/menu-parts";
@@ -50,12 +51,6 @@ const shortcutOf = (name: Command) =>
   make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
     formatShortcut(gridShortcuts[name]),
   ]);
-const indicator = () =>
-  make(
-    "ui-menu-item-indicator",
-    "absolute inset-e-2 flex size-4 items-center justify-center",
-    [glyphOf(glyphs.check)]
-  );
 const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
 
 /**

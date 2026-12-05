@@ -30,6 +30,7 @@ import {
 import {
   bindClipContent,
   CLIP_CONTENT_CLASS,
+  CLIP_TURNS_CLASS,
 } from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
@@ -662,6 +663,7 @@ export function mountArrangementElements(
   frame.setAttribute("data-agent-hidden", "");
   // The clip view under the arrangement, out of it: its keys are its own.
   const panel = mountClipPanel({
+    clips,
     clipView,
     editor,
     sequence,
@@ -940,6 +942,10 @@ export function mountArrangementElements(
               tag("div", {
                 class: CLIP_CONTENT_CLASS,
                 "data-clip-content": clip.id,
+              }),
+              tag("div", {
+                class: CLIP_TURNS_CLASS,
+                "data-clip-turns": clip.id,
               }),
               part("clip-header", { class: wear.clipHeader, clip: clip.id }, [
                 tag(

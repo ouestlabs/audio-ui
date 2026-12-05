@@ -71,6 +71,14 @@ export function pointerMenu(label: string, closed: () => void) {
   };
 }
 
+/** The check of a checkbox or a radio item, at its end. */
+export const indicator = () =>
+  make(
+    "ui-menu-item-indicator",
+    "absolute inset-e-2 flex size-4 items-center justify-center",
+    [glyphOf(glyphs.check)]
+  );
+
 /** A line between two groups of a menu's items. */
 export const separator = () =>
   make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
