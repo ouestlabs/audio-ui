@@ -70,11 +70,12 @@ export interface Meter extends Places {
   secondsAt: (beat: number, bpm: number) => number;
   /** Puts a value back, as a history does: a time command gives its length too. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
-  /** Sets the signature from a bar line on: `"7/8"`. */
+  /** Sets the signature from a bar line on: `"7/8"`; with `cut`, from inside a bar too, the bar it is in cut short there. */
   signature: (
     at: unknown,
     signature: unknown,
-    origin?: ChangeOrigin
+    origin?: ChangeOrigin,
+    cut?: boolean
   ) => ModelCallResult;
   /** The signature at a beat, as `"7/8"`. */
   signatureAt: (beat: number) => string;
@@ -201,7 +202,8 @@ export function createMeter(
   const placeOf = (
     asked: unknown,
     kind: MeterKind,
-    among: readonly MeterSection[] = sections
+    among: readonly MeterSection[] = sections,
+    cut = false
   ): Placed => {
     const at = parseIn(among, asked);
     if (at === undefined) {
@@ -219,7 +221,11 @@ export function createMeter(
       };
     }
     const place = placeAt(among, at);
-    if (kind === "signature" && (place.beat !== 1 || place.sixteenth !== 1)) {
+    if (
+      kind === "signature" &&
+      !cut &&
+      (place.beat !== 1 || place.sixteenth !== 1)
+    ) {
       return {
         error: `A signature changes on a bar line, such as "${place.bar + 1}.1.1". ${nameIn(among, at)} is inside bar ${place.bar}.`,
       };
@@ -260,7 +266,12 @@ export function createMeter(
     place: number
   ) => list.filter((each) => Math.abs(each.at - place) >= SAME_PLACE);
 
-  const signature: Meter["signature"] = (where, asked, origin = {}) => {
+  const signature: Meter["signature"] = (
+    where,
+    asked,
+    origin = {},
+    cut = false
+  ) => {
     const held = signatureOf(asked);
     if (!held) {
       return {
@@ -268,7 +279,7 @@ export function createMeter(
         ok: false,
       };
     }
-    const place = placeOf(where, "signature");
+    const place = placeOf(where, "signature", sections, cut);
     if ("error" in place) {
       return { error: place.error, ok: false };
     }
@@ -460,7 +471,8 @@ export function createMeter(
       actions: ["signature", "tempo", "ramp", "move", "remove"],
       call: (action, args, origin) => {
         if (action === "signature") {
-          return signature(args[0], args[1], origin);
+          // A third `true` cuts the bar it lands inside.
+          return signature(args[0], args[1], origin, args[2] === true);
         }
         if (action === "tempo") {
           return tempo(args[0], args[1], origin);

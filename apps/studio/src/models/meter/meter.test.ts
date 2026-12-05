@@ -316,3 +316,19 @@ describe("Meter, a tempo ramp", () => {
     expect(meter.ramp("4.1").ok).toBe(false);
   });
 });
+
+describe("Meter, a bar cut short", () => {
+  it("takes a signature inside a bar when asked to cut it, the bar before it short, its bars counted from there", () => {
+    const meter = createMeter({ length: 32 });
+    expect(meter.signature("2.3", "3/4").ok).toBe(false);
+    expect(
+      meter.agent.call("signature", ["2.3", "3/4", true], {
+        reason: "agent",
+        source: "agent",
+      })
+    ).toMatchObject({ ok: true, place: "2.3.1" });
+    expect(meter.nameOf(6)).toBe("3.1.1");
+    expect(meter.nameOf(9)).toBe("4.1.1");
+    expect(meter.barLengthAt(5)).toBe(4);
+  });
+});

@@ -1118,6 +1118,17 @@ describe.each([
     expect(change("Signature 3/4, 1.1.1")).toBeTruthy();
   });
 
+  it("draws a signature that cuts a bar short as such: its line dashed, its name saying so", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    await run([
+      { action: "signature", args: ["2.3", "3/4", true], ref: "Meter" },
+    ]);
+    await act(() => wait(50));
+    const cut = change("Signature 3/4, 3.1.1, the bar before cut short");
+    expect(cut?.hasAttribute("data-cut")).toBe(true);
+  });
+
   it("ramps a tempo change to the next one's with R, which the meter reads, and holds it again", async () => {
     bench(settings);
     await act(() => wait(500));
