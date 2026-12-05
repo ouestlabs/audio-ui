@@ -79,6 +79,8 @@ export interface Automation {
   ) => ModelCallResult;
   /** Drops the gesture: the points as they were at `begin`, and no step. */
   cancel: () => void;
+  /** Where the clips a drag is moving would carry a lane's points, until the drop writes them: what a view draws in place of its line, nothing while no drag carries it. */
+  carrying: (lane: string) => readonly Item[] | undefined;
   /** Gives a lane another of its track's parameters: it shows that one's points, the others' staying where they are. */
   choose: (
     lane: Which,
@@ -1406,8 +1408,67 @@ export function createAutomation(options: {
       });
     });
   };
-  /** Carries the points the clips a change moved hold over their lengths to where they went, in the step of the move: taken away as an erase does, put down as a paste does. */
+  /** The lines the clips a drag is moving would leave, by lane, and the clips as they were when it began. */
+  let drafted: ReadonlyMap<string, readonly Item[]> = new Map();
+  let dragFrom: readonly Item[] | undefined;
+  const carry = (
+    next: ReadonlyMap<string, readonly Item[]>,
+    source: Source
+  ) => {
+    if (next.size === 0 && drafted.size === 0) {
+      return;
+    }
+    const previous = drafted;
+    drafted = next;
+    tell({ reason: "carry", source }, previous, next);
+  };
+  /** Each lane's line as the moves would leave it, written nowhere. */
+  const carriedLines = (moves: readonly { from: Item; to: Item }[]) => {
+    const carrying = carriedBy(moves);
+    const items = sequence.get();
+    const end = sequence.length() + NEAR;
+    return new Map(
+      [
+        ...new Set(carrying.flatMap((each) => [each.source, each.onto])),
+      ].flatMap((id) => {
+        const lane = laneOf(id);
+        if (!lane) {
+          return [];
+        }
+        const line = carriedLine(
+          lineOf(items, id),
+          carrying.filter((each) => each.source === id),
+          carrying.filter((each) => each.onto === id),
+          lane.parameter,
+          id
+        )
+          .filter((point) => point.start <= end)
+          .map((point, index) => ({
+            ...point,
+            id: point.id ?? `${id}-carried-${index}`,
+          }));
+        return [[id, line] as const];
+      })
+    );
+  };
+  /** Carries the points the clips a change moved hold over their lengths to where they went, in the step of the move: taken away as an erase does, put down as a paste does. While a drag goes on, it only works out where they would go, for the views to draw. */
   const followClips = (change: ModelChange) => {
+    if (change.type === "change" && change.gesture) {
+      dragFrom ??= change.previous as readonly Item[];
+      carry(
+        locked
+          ? new Map()
+          : carriedLines(movedClips(dragFrom, change.value as readonly Item[])),
+        change.source
+      );
+      return;
+    }
+    // A selection or the lanes told during a drag leave it going.
+    if (change.type === "change" && change.reason !== "cancel") {
+      return;
+    }
+    dragFrom = undefined;
+    carry(new Map(), change.source);
     if (locked || change.type !== "commit" || KEEPS_POINTS.has(change.reason)) {
       return;
     }
@@ -1535,8 +1596,23 @@ export function createAutomation(options: {
           ]
         : [];
     });
+    const carrying = [...drafted].flatMap(([id, line]) => {
+      const lane = laneOf(id);
+      return lane
+        ? [
+            {
+              lane: labelOf(lane),
+              points: line.map((point) => ({
+                at: nameOf(point.start),
+                value: textOfNumber(lane.parameter, point.value ?? 0),
+              })),
+            },
+          ]
+        : [];
+    });
     return {
       ...(can.length > 0 ? { available: can } : {}),
+      ...(carrying.length > 0 ? { carrying } : {}),
       ...(drawingNow ? { drawing: true } : {}),
       ...(edited ? { editing: edited } : {}),
       ...(byHand.length > 0 ? { held: byHand } : {}),
@@ -1667,6 +1743,7 @@ export function createAutomation(options: {
       base = undefined;
       sequence.cancel();
     },
+    carrying: (lane) => drafted.get(lane),
     choose,
     clear,
     confirm: options.confirm,

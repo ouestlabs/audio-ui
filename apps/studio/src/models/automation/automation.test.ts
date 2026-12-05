@@ -902,6 +902,65 @@ describe("the points following the clips", () => {
     expect(automation.lock("loud").ok).toBe(false);
   });
 
+  it("works out where a drag carries them as it goes, writing nothing until the drop, and nothing once cancelled", () => {
+    const made = song({ follows: true });
+    const { automation, history, sequence } = made;
+    const carriedOf = (lane = "keys/cutoff") =>
+      automation
+        .carrying(lane)
+        ?.map((point) => [point.start, Math.round(point.value ?? 0)]);
+    const told: string[] = [];
+    const stop = automation.subscribe((change) => told.push(change.reason));
+    sequence.begin(DRAG);
+    moveClip(made, { start: 4 });
+    moveClip(made, { start: 0 });
+    // A selection told meanwhile leaves the drag going.
+    sequence.select(["chords"], DRAG);
+    // Drawn where the clip is now, from where the drag began.
+    expect(carriedOf()).toEqual([
+      [0, 200],
+      [8, 20_000],
+      [16, 20_000],
+      [16, 200],
+      [32, 20_000],
+    ]);
+    expect(told).toContain("carry");
+    expect(automation.agent.read()).toMatchObject({
+      carrying: [
+        {
+          lane: "Keys, Cutoff",
+          points: expect.arrayContaining([{ at: "1.1.1", value: "200 Hz" }]),
+        },
+      ],
+    });
+    // The points themselves wait for the drop.
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    sequence.end();
+    expect(automation.carrying("keys/cutoff")).toBeUndefined();
+    expect(automation.agent.read()).not.toHaveProperty("carrying");
+    expect(placesOf(automation)[0]).toEqual([0, 200]);
+    history.undo();
+    sequence.begin(DRAG);
+    moveClip(made, { start: 0 });
+    expect(carriedOf()).toBeDefined();
+    sequence.cancel();
+    expect(automation.carrying("keys/cutoff")).toBeUndefined();
+    expect(placesOf(automation)).toEqual([
+      [16, 200],
+      [24, 20_000],
+    ]);
+    // Locked, a drag carries nothing.
+    automation.lock(true);
+    sequence.begin(DRAG);
+    moveClip(made, { start: 0 });
+    expect(automation.carrying("keys/cutoff")).toBeUndefined();
+    sequence.end();
+    stop();
+  });
+
   it("is left by what is not a move: an undo, a time command, a clip trimmed", () => {
     const made = song({ follows: true });
     const { automation } = made;

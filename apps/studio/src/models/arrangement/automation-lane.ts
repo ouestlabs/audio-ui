@@ -324,6 +324,9 @@ export function bindAutomation(
     }
   };
 
+  /** A lane's points, or where a clip being dragged would carry them. */
+  const lineShown = (lane: string): readonly Item[] =>
+    automation.carrying(lane) ?? automation.points(lane);
   const paintLane = (element: HTMLElement) => {
     const lane = automation.laneOf(
       element.getAttribute("data-automation-lane") ?? ""
@@ -342,7 +345,7 @@ export function bindAutomation(
       automationLabel(lane.track, lane.parameter)
     );
     const length = Math.max(automation.length(), 1e-9);
-    const list: readonly Item[] = automation.points(lane.id);
+    const list = lineShown(lane.id);
     const value = list.map((point) => ({
       ...(point.curve ? { curve: point.curve } : {}),
       x: point.start / length,
