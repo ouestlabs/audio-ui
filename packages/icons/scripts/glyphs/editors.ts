@@ -40,13 +40,17 @@ const plus = (x: number, y: number, s = 3.25) =>
 /** A clip: its box and its title bar. */
 const clip = (x: number, y: number, w: number, h: number) => [
   ...box("hl", x, y, w, h, 1.25),
-  ...path("br", `M${x} ${y + 1.25}H${x + w}`, 2.5),
+  ...path("br", `M${x} ${y + 1}H${x + w}`, 2),
 ];
+/** The strip a clip takes on its track, 4.25 to 19.75 by 6.5 to 17.5. */
+const STRIP = { b: 17.5, l: 4.25, r: 19.75, t: 6.5 } as const;
+/** The track a clip lies on: its line, out of the clip's strip each way. */
+const lane = path("hl sf", `M2 ${C}H${STRIP.l}M${STRIP.r} ${C}H22`, 1.25);
 
-/** A fade in and out inside a clip: its level rising from 3.5 and falling to 20.5, on equal power. */
+/** A fade in and out inside the clip's strip: its level rising from its left and falling to its right, on equal power. */
 const fadeLine = (x: number) =>
-  18.5 -
-  9 * Math.sin((Math.PI / 2) * Math.min(1, (x - 3.5) / 5.5, (20.5 - x) / 5.5));
+  16.75 -
+  6.5 * Math.sin((Math.PI / 2) * Math.min(1, (x - 5) / 4.25, (19 - x) / 4.25));
 
 export const editors: Record<string, Picture> = {
   // EDITORS
@@ -121,11 +125,12 @@ export const editors: Record<string, Picture> = {
     path("br cy rn", pills([[17, 22, 5]], 1.25), 2.5)
   ),
   clip: picture(
-    "A clip: its title bar, and its sound drawn whole.",
-    clip(2.75, 4.75, 18.5, 14.5),
+    "A clip: a sound laid on its track, its title bar over it.",
+    lane,
+    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
     theirs("gl-waveform", (x, y) => [
-      4.5 + 0.75 * (x - 2),
-      13.1 + 0.5 * (y - 12),
+      5.5 + 0.65 * (x - 2),
+      13 + 0.39 * (y - 12),
     ])
   ),
   automation: picture(
@@ -154,27 +159,31 @@ export const editors: Record<string, Picture> = {
     path("fl cy", "M8.75 2.75H15.25V6L12 9L8.75 6Z")
   ),
   split: picture(
-    "A clip cut in two: the halves, and the cut between them.",
-    clip(2.75, 6, 7, 12),
-    clip(14.25, 6, 7, 12),
-    path("hl cy", "M12 3V21", 1.75)
+    "A clip cut in two on its track: the halves, and the cut between them.",
+    lane,
+    clip(STRIP.l, STRIP.t, 6.5, STRIP.b - STRIP.t),
+    clip(13.25, STRIP.t, 6.5, STRIP.b - STRIP.t),
+    path("hl cy", "M12 3.5V20.5", 1.75)
   ),
   join: picture(
-    "Clips joined: one clip, where its halves met.",
-    clip(2.75, 6, 18.5, 12),
-    path("hl sf ds", "M12 9.5V18", 1.25)
+    "Clips joined on their track: one clip, where its halves met.",
+    lane,
+    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
+    path("hl sf ds", "M12 9.75V16.75", 1.25)
   ),
   fade: picture(
     "A clip faded in and out: its level under the fades, and the fades' curves.",
-    clip(2.75, 4.75, 18.5, 14.5),
-    path("fl sf", under(fadeLine, 3.5, 20.5, 18.5, 34)),
-    path("hl cy", plot(fadeLine, 3.5, 20.5, 34), 1.75)
+    lane,
+    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
+    path("fl sf", under(fadeLine, 5, 19, 16.75, 34)),
+    path("hl cy", plot(fadeLine, 5, 19, 34), 1.75)
   ),
   nofades: picture(
     "Fades taken off a clip: its faded level, struck through.",
-    clip(2.75, 4.75, 18.5, 14.5),
-    path("fl sf", under(fadeLine, 3.5, 20.5, 18.5, 34)),
-    path("hl cy", "M5.5 8.5L18.5 17.5", 1.75)
+    lane,
+    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
+    path("fl sf", under(fadeLine, 5, 19, 16.75, 34)),
+    path("hl cy", "M6.75 10L17.25 16.25", 1.75)
   ),
   inserttime: picture(
     "Time opened: a place, and what follows going on from it.",
