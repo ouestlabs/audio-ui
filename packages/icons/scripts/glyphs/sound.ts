@@ -113,15 +113,11 @@ const wave = (about: string, y: (p: number) => number) =>
   );
 
 /** A speaker of a pair: its cabinet, its woofer and its tweeter, `x` its left. */
-/** A cabinet, as audio.js draws its speakers: its box, its tweeter and its woofer filled, `w` by `h` about the middle. */
-const cabinet = (x: number, w: number, h: number) => {
-  const y = C - h / 2;
-  return [
-    ...box("hl", x, y, w, h, 1),
-    ...circle("fl", x + w / 2, y + 0.27 * h, 0.9),
-    ...circle("fl", x + w / 2, y + 0.66 * h, w / 2 - 1.25),
-  ];
-};
+/** A speaker, as audio.js draws its speakers: its box and its cone, `w` by `h` about the middle. */
+const cabinet = (x: number, w: number, h: number) => [
+  ...box("hl", x, C - h / 2, w, h, 1),
+  ...circle("fl", x + w / 2, C, w / 2 - 1),
+];
 
 export const sound_: Record<string, Picture> = {
   // SIGNAL
@@ -155,20 +151,14 @@ export const sound_: Record<string, Picture> = {
   ),
   stereo: picture(
     "Stereo: two speakers, left and right, each playing towards the other.",
-    cabinet(2.75, 5.5, 12),
-    cabinet(15.75, 5.5, 12),
-    path("hl cy", arc(5.5, C, 4.75, 55, 125) + arc(18.5, C, 4.75, 235, 305))
+    cabinet(2.75, 5, 8),
+    cabinet(16.25, 5, 8),
+    path("hl cy", arc(5.25, C, 4.75, 55, 125) + arc(18.75, C, 4.75, 235, 305))
   ),
   mono: picture(
     "Mono: one speaker in the middle, its sound the same on both sides.",
-    cabinet(8.5, 7, 12),
-    path(
-      "hl cy",
-      arc(C, C, 6, 55, 125) +
-        arc(C, C, 6, 235, 305) +
-        arc(C, C, 9.25, 60, 120) +
-        arc(C, C, 9.25, 240, 300)
-    )
+    cabinet(9, 6, 8),
+    path("hl cy", arc(C, C, 6.5, 55, 125) + arc(C, C, 6.5, 235, 305))
   ),
   tape: picture(
     "A cassette: its two reels, and the tape between them.",
@@ -215,23 +205,20 @@ export const sound_: Record<string, Picture> = {
 
   // EFFECTS
   amp: picture(
-    "An amplifier: its head, its knobs and its lamp lit, and its cabinet with two speakers behind the cloth.",
-    box("hl", 2.75, 2.75, 18.5, 5, 1),
+    "An amplifier: its panel with its knobs and its lamp lit, and its two speakers.",
+    box("hl", 2.75, 4.75, 18.5, 14.5, 1.5),
+    path("hl sf", "M3.5 9H20.5", 1.25),
     path(
       "br rn",
       dots([
-        [6.25, 5.25],
-        [9.25, 5.25],
-        [12.25, 5.25],
+        [6.5, 6.9],
+        [9.5, 6.9],
       ]),
       1.75
     ),
-    path("br cy rn", dots([[17.75, 5.25]]), 2),
-    box("fl sf", 2.75, 9.75, 18.5, 11.5, 1),
-    box("hl", 2.75, 9.75, 18.5, 11.5, 1),
-    path("hl", ring(7.5, 15.5, 3) + ring(16.5, 15.5, 3), 1.25),
-    circle("fl", 7.5, 15.5, 1.1),
-    circle("fl", 16.5, 15.5, 1.1)
+    path("br cy rn", dots([[17.5, 6.9]]), 2),
+    circle("fl", 8, 14.1, 2.5),
+    circle("fl", 16, 14.1, 2.5)
   ),
   rack: picture(
     "A unit of a rack: its screws, its knob, its lamp lit.",

@@ -571,25 +571,22 @@ export const midi: Glyph = [
 
 /** Stereo: two speakers, left and right, each playing towards the other. */
 export const stereo: Glyph = [
-  rect(2.75, 6, 5.5, 12, 1),
-  circle(5.5, 9.24, 0.9, { kind: "fill" }),
-  circle(5.5, 13.92, 1.5, { kind: "fill" }),
-  rect(15.75, 6, 5.5, 12, 1),
-  circle(18.5, 9.24, 0.9, { kind: "fill" }),
-  circle(18.5, 13.92, 1.5, { kind: "fill" }),
+  rect(2.75, 8, 5, 8, 1),
+  circle(5.25, 12, 1.5, { kind: "fill" }),
+  rect(16.25, 8, 5, 8, 1),
+  circle(18.75, 12, 1.5, { kind: "fill" }),
   path(
-    "M9.39 9.28A4.75 4.75 0 0 1 9.39 14.72M14.61 14.72A4.75 4.75 0 0 1 14.61 9.28",
+    "M9.14 9.28A4.75 4.75 0 0 1 9.14 14.72M14.86 14.72A4.75 4.75 0 0 1 14.86 9.28",
     { ink: "accent" }
   ),
 ];
 
 /** Mono: one speaker in the middle, its sound the same on both sides. */
 export const mono: Glyph = [
-  rect(8.5, 6, 7, 12, 1),
-  circle(12, 9.24, 0.9, { kind: "fill" }),
-  circle(12, 13.92, 2.25, { kind: "fill" }),
+  rect(9, 8, 6, 8, 1),
+  circle(12, 12, 2, { kind: "fill" }),
   path(
-    "M16.91 8.56A6 6 0 0 1 16.91 15.44M7.09 15.44A6 6 0 0 1 7.09 8.56M20.01 7.37A9.25 9.25 0 0 1 20.01 16.63M3.99 16.63A9.25 9.25 0 0 1 3.99 7.37",
+    "M17.32 8.27A6.5 6.5 0 0 1 17.32 15.73M6.68 15.73A6.5 6.5 0 0 1 6.68 8.27",
     { ink: "accent" }
   ),
 ];
@@ -636,19 +633,14 @@ export const patchbay: Glyph = [
   path("M10 7h0M14 17h0", { ink: "accent", width: 3.5 }),
 ];
 
-/** An amplifier: its head, its knobs and its lamp lit, and its cabinet with two speakers behind the cloth. */
+/** An amplifier: its panel with its knobs and its lamp lit, and its two speakers. */
 export const amp: Glyph = [
-  rect(2.75, 2.75, 18.5, 5, 1),
-  path("M6.25 5.25h0M9.25 5.25h0M12.25 5.25h0", { width: 1.75 }),
-  path("M17.75 5.25h0", { ink: "accent", width: 2 }),
-  rect(2.75, 9.75, 18.5, 11.5, 1, { ink: "soft", kind: "fill" }),
-  rect(2.75, 9.75, 18.5, 11.5, 1),
-  path(
-    "M4.5 15.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0zM13.5 15.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z",
-    { width: 1.25 }
-  ),
-  circle(7.5, 15.5, 1.1, { kind: "fill" }),
-  circle(16.5, 15.5, 1.1, { kind: "fill" }),
+  rect(2.75, 4.75, 18.5, 14.5, 1.5),
+  path("M3.5 9H20.5", { ink: "soft", width: 1.25 }),
+  path("M6.5 6.9h0M9.5 6.9h0", { width: 1.75 }),
+  path("M17.5 6.9h0", { ink: "accent", width: 2 }),
+  circle(8, 14.1, 2.5, { kind: "fill" }),
+  circle(16, 14.1, 2.5, { kind: "fill" }),
 ];
 
 /** A unit of a rack: its screws, its knob, its lamp lit. */
