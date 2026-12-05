@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
-import { createApp, h } from "vue";
+import { createApp, h, ref } from "vue";
 import { TimelinePrimitive as ReactTimeline } from "../react";
 import { Timeline as VueTimeline } from ".";
 
@@ -213,6 +213,59 @@ describe("the timeline in Vue and in React, the same", () => {
     expect(drawn).toStrictEqual(expected);
     expect(drawn).toContain("Kick start");
     expect(drawn).toContain("Loop end");
+  });
+
+  it("draws a region's handles anew when the region is given another value, as React does", async () => {
+    const loop = ref<[number, number]>([4, 12]);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(
+          VueTimeline.Root,
+          { "aria-label": "Arrangement", duration: 16 },
+          {
+            default: () =>
+              h(
+                VueTimeline.Ruler,
+                { "aria-label": "Position" },
+                {
+                  default: () =>
+                    h(
+                      VueTimeline.Region,
+                      {
+                        "aria-label": "Loop",
+                        region: "loop",
+                        value: loop.value,
+                      },
+                      {
+                        default: () =>
+                          h(VueTimeline.RegionHandle, {
+                            "aria-label": "Loop end",
+                            edge: "end",
+                            region: "loop",
+                          }),
+                      }
+                    ),
+                }
+              ),
+          }
+        ),
+    });
+    app.mount(host);
+    await wait(60);
+    const said = () =>
+      host
+        .querySelector('input[aria-label="Loop end"]')
+        ?.getAttribute("aria-valuetext");
+    const before = said();
+    loop.value = [4, 8];
+    await wait(60);
+    const after = said();
+    app.unmount();
+    host.remove();
+    expect(before).toBe("12");
+    expect(after).toBe("8");
   });
 
   it("draws a fade's two paths, as React does", async () => {

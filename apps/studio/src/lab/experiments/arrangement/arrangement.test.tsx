@@ -3957,6 +3957,8 @@ describe.each([
         .querySelector<HTMLElement>('[data-slot="timeline-region"]')
         ?.style.getPropertyValue("--timeline-length")
     ).toBe("8");
+    // Its edges say where it is now, in Vue too.
+    expect(said("Clip loop end")).toBe("8");
     act(() => screen.getByRole("slider", { name: "Clip loop end" }).focus());
     await key("ArrowLeft");
     // A sixteenth, the step the roll puts the notes on, in every view.

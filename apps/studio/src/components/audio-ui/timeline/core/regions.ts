@@ -157,7 +157,12 @@ export function createRegionApi(
     }
     if (controller) {
       if (owner) {
+        const before = controller.getSnapshot();
         controller.setOptions(options);
+        // What the region was given changes what its other parts show, its handles' inputs: they draw it again, as a view that draws only the part given new props would leave them as they were.
+        if (controller.getSnapshot() !== before) {
+          queueMicrotask(bump);
+        }
       }
     } else {
       controller = createRegionController(options);
