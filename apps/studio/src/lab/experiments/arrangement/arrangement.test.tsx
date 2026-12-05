@@ -3894,7 +3894,8 @@ describe.each([
     ).toBe("8");
     act(() => screen.getByRole("slider", { name: "Clip loop end" }).focus());
     await key("ArrowLeft");
-    expect(loops()?.[1]).not.toBe("3.1.1");
+    // A sixteenth, the step the roll puts the notes on, in every view.
+    expect(loops()?.[1]).toBe("2.4.4");
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     });

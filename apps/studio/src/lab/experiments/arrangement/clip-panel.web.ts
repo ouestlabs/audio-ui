@@ -108,7 +108,8 @@ function braceBand(models: Models) {
     show: (loop: readonly [number, number]) => {
       Object.assign(root, {
         duration: clipView.notes.length(),
-        snapStep: sequence.spec.step,
+        // The notes' step, as the roll puts them.
+        snapStep: clipView.notes.spec.step,
       });
       Object.assign(region, { value: loop });
     },

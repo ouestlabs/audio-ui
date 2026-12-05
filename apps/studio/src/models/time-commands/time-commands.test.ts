@@ -80,8 +80,13 @@ function song(items?: readonly Item[]) {
       places: meter,
     }
   );
-  const selection = createSelection({ places: meter, sequence, transport });
   const clipboard = createClipboard({ trackName: sequence.laneName });
+  const selection = createSelection({
+    clipboard,
+    places: meter,
+    sequence,
+    transport,
+  });
   const history = createModelHistory();
   for (const each of [sequence, points, markers, meter, loopOf(transport)]) {
     history.track(each);
@@ -414,5 +419,38 @@ describe("the time commands, refused and read", () => {
       ok: false,
     });
     expect(time.agent.call("paste", [], AGENT)).toMatchObject({ ok: false });
+  });
+});
+
+describe("the time commands over several stretches", () => {
+  it("copies every stretch selected as one copy, each where it was, and pastes it whole", () => {
+    const { clipboard, selection, sequence, time } = song();
+    // Bar 2 and bar 6, through every track: the beat's second bar, then the fill.
+    selection.select("2.1", "3.1", ["Drums"]);
+    selection.keep();
+    selection.select("6.1", "7.1", ["Drums"]);
+    selection.acrossStretches(() => time.copy());
+    const copied = clipboard.get();
+    expect(copied?.length).toBe(20);
+    expect(
+      copied?.clips
+        .filter((each) => each.lane === "drums")
+        .map((each) => [each.start, each.length])
+    ).toEqual([
+      [0, 4],
+      [16, 4],
+    ]);
+    // Pasted at bar 9, past the end: both pieces, the stretch between them empty.
+    selection.place("9.1", "Drums");
+    time.paste();
+    expect(
+      sequence
+        .get()
+        .filter((each) => each.lane === "drums" && each.start >= 32)
+        .map((each) => [each.start, each.length])
+    ).toEqual([
+      [32, 4],
+      [48, 4],
+    ]);
   });
 });

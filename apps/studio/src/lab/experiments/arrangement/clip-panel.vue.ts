@@ -174,7 +174,8 @@ function braceBand(models: Models, loop: readonly [number, number]) {
           details: { reason?: string }
         ) => loopFromRegion(clipView, sources, value, details),
         onRegionCommitted: sequence.end,
-        snapStep: sequence.spec.step,
+        // The notes' step, as the roll puts them.
+        snapStep: clipView.notes.spec.step,
       },
       {
         default: () => [

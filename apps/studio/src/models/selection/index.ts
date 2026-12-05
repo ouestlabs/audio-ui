@@ -1,3 +1,4 @@
+import type { Clipboard } from "@/models/clipboard";
 import type {
   AgentFace,
   ModelCallResult,
@@ -115,6 +116,8 @@ const SAME_PLACE = 1e-6;
 export function createSelection(options: {
   /** Makes the commits of several models one step: a history's `batch`, for a command run over several stretches. */
   batch?: <T>(run: () => T) => T;
+  /** Holds what a command over several stretches copies as one copy, each where it was: the clipboard's `gather`. */
+  clipboard?: Pick<Clipboard, "gather">;
   id?: string;
   label?: string;
   places: Places;
@@ -619,18 +622,25 @@ export function createSelection(options: {
       }
       const kept = value;
       const batch = options.batch ?? (<T>(each: () => T) => each());
+      const gather =
+        options.clipboard?.gather ??
+        (<T>(each: () => T, _startOf: () => number) => each());
       const done = batch(() =>
-        // The last first: what one does to the time leaves those before it where they are.
-        all.toReversed().map((each) => {
-          value = {
-            ...kept,
-            marker: each.range[0],
-            others: [],
-            range: each.range,
-            tracks: each.tracks,
-          };
-          return run();
-        })
+        gather(
+          () =>
+            // The last first: what one does to the time leaves those before it where they are.
+            all.toReversed().map((each) => {
+              value = {
+                ...kept,
+                marker: each.range[0],
+                others: [],
+                range: each.range,
+                tracks: each.tracks,
+              };
+              return run();
+            }),
+          () => value.range?.[0] ?? 0
+        )
       );
       value = kept;
       put(kept, { source: "programmatic" }, "stretches");

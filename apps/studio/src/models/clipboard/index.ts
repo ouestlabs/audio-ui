@@ -49,8 +49,58 @@ export function tracksFor(
   };
 }
 
+/**
+ * One copy of several, each from where it was: the later ones moved by their
+ * distance from the first, as a command over several stretches selected
+ * copies them, the stretch between them empty.
+ */
+export function joinCopies(
+  copies: readonly { at: number; copied: Copied }[]
+): Copied | null {
+  const sorted = copies.toSorted((a, b) => a.at - b.at);
+  const [first] = sorted;
+  const last = sorted.at(-1);
+  if (!(first && last)) {
+    return null;
+  }
+  const moved = <T extends { at: number }>(
+    pick: (copied: Copied) => readonly T[] | undefined
+  ) =>
+    sorted.flatMap(({ at, copied }) =>
+      (pick(copied) ?? []).map((each) => ({
+        ...each,
+        at: each.at + at - first.at,
+      }))
+    );
+  const points = sorted.some(({ copied }) => copied.points)
+    ? sorted.flatMap(({ at, copied }) =>
+        (copied.points ?? []).map((each) => ({
+          ...each,
+          start: (each.start ?? 0) + at - first.at,
+        }))
+      )
+    : undefined;
+  return {
+    clips: sorted.flatMap(({ at, copied }) =>
+      copied.clips.map((each) => ({
+        ...each,
+        start: each.start + at - first.at,
+      }))
+    ),
+    length: last.at - first.at + last.copied.length,
+    markers: moved((copied) => copied.markers),
+    ...(points ? { points } : {}),
+    signatures: moved((copied) => copied.signatures),
+    tempi: moved((copied) => copied.tempi),
+    time: sorted.every(({ copied }) => copied.time),
+    tracks: [...new Set(sorted.flatMap(({ copied }) => copied.tracks))],
+  };
+}
+
 export interface Clipboard {
   readonly agent: AgentFace;
+  /** Runs a command over several stretches: what it copies in each, held as one copy, each where it was (`startOf` when it copies it). */
+  gather: <T>(run: () => T, startOf: () => number) => T;
   get: () => Copied | null;
   readonly id: string;
   readonly label: string;
@@ -73,6 +123,24 @@ export function createClipboard(options: {
 }): Clipboard {
   const listeners = new Set<(change: ModelChange) => void>();
   let copied: Copied | null = null;
+  // The copies of a command over several stretches, while it runs.
+  let gathered: { at: number; copied: Copied }[] | undefined;
+  let gatheredAt: (() => number) | undefined;
+  let gatheredOrigin: ChangeOrigin = {};
+
+  const hold = (next: Copied, origin: ChangeOrigin) => {
+    const previous = copied;
+    copied = next;
+    const change = {
+      previous,
+      reason: origin.reason ?? "copy",
+      source: origin.source ?? ("programmatic" as Source),
+      value: next,
+    };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+    }
+  };
 
   const describe = (held: Copied) => ({
     clips: held.clips.length,
@@ -93,21 +161,33 @@ export function createClipboard(options: {
       component: "clipboard",
       read: () => ({ copied: copied ? describe(copied) : null }),
     },
+    gather: (run, startOf) => {
+      if (gathered) {
+        return run();
+      }
+      gathered = [];
+      gatheredAt = startOf;
+      try {
+        return run();
+      } finally {
+        const joined = joinCopies(gathered);
+        gathered = undefined;
+        gatheredAt = undefined;
+        if (joined) {
+          hold(joined, gatheredOrigin);
+        }
+      }
+    },
     get: () => copied,
     id: options.id ?? "clipboard",
     label: options.label ?? "Clipboard",
     put: (next, origin = {}) => {
-      const previous = copied;
-      copied = next;
-      const change = {
-        previous,
-        reason: origin.reason ?? "copy",
-        source: origin.source ?? ("programmatic" as Source),
-        value: next,
-      };
-      for (const listener of listeners) {
-        listener({ ...change, gesture: false, type: "change" });
+      if (gathered && gatheredAt) {
+        gathered.push({ at: gatheredAt(), copied: next });
+        gatheredOrigin = origin;
+        return;
       }
+      hold(next, origin);
     },
     subscribe: (listener) => {
       listeners.add(listener);

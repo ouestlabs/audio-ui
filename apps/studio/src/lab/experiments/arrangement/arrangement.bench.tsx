@@ -757,6 +757,8 @@ function ClipNotes({
         {...timeline}
         {...zoom.timeline}
         snapStep={axis.snapStep(notes.spec.step)}
+        // The keys step by the notes' step at every zoom, as in Vue and on the web.
+        step={notes.spec.step}
       >
         <PianoRoll {...pianoRoll} className="h-full rounded-none border-0">
           <PianoRollViewport ref={viewport}>
@@ -768,6 +770,7 @@ function ClipNotes({
                 >
                   <TimelineRegion
                     className={LOOP_CLASS}
+                    minLength={notes.spec.step}
                     onValueChange={onLoop}
                     onValueCommit={onLoopCommit}
                     region={CLIP_LOOP_REGION}
@@ -1430,19 +1433,6 @@ export function ArrangementBench({
     [confirm, meter]
   );
   const edges = useMemo(() => loopOf(transport), [transport]);
-  // The history is made after it: a command over several stretches is one step of it.
-  const batching = useRef<(<T>(run: () => T) => T) | null>(null);
-  const selected = useMemo(
-    () =>
-      createSelection({
-        batch: (run) => (batching.current ? batching.current(run) : run()),
-        places: meter,
-        points,
-        sequence,
-        transport,
-      }),
-    [meter, points, sequence, transport]
-  );
   const clipboard = useMemo(
     () =>
       createClipboard({
@@ -1453,6 +1443,20 @@ export function ArrangementBench({
             : sequence.laneName(lane),
       }),
     [points, sequence]
+  );
+  // The history is made after it: a command over several stretches is one step of it.
+  const batching = useRef<(<T>(run: () => T) => T) | null>(null);
+  const selected = useMemo(
+    () =>
+      createSelection({
+        batch: (run) => (batching.current ? batching.current(run) : run()),
+        clipboard,
+        places: meter,
+        points,
+        sequence,
+        transport,
+      }),
+    [clipboard, meter, points, sequence, transport]
   );
   // What the agent reads of the window shown, made once the tracks and the sources are.
   const picturing = useRef<(shown: TimelineWindow) => unknown>(() => undefined);
