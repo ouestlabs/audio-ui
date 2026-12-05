@@ -611,13 +611,33 @@ function TakeRow({
 }
 
 /** An automation lane of a track: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
-function AutomationRow({ grid, lane }: { grid: number; lane: AutomationLane }) {
+function AutomationRow({
+  grid,
+  lane,
+  on,
+}: {
+  grid: number;
+  lane: AutomationLane;
+  on: Pick<ArrangementHandlers, "onResize" | "onResized">;
+}) {
+  const label = `${lane.track.name}, ${lane.parameter.label}`;
+  const onHeightChange = useCallback(
+    (next: number | undefined, details: { event?: Event; source?: string }) =>
+      on.onResize(lane.id, next, details),
+    [on, lane.id]
+  );
   return (
     <TimelineTrack
-      aria-label={`${lane.track.name}, ${lane.parameter.label}`}
+      aria-label={label}
       className={AUTOMATION_ROW_CLASS}
       data-automation-of={lane.track.id}
+      height={lane.height}
+      maxHeight={TRACK_HEIGHT.max}
+      minHeight={TRACK_HEIGHT.min}
+      onHeightChange={onHeightChange}
+      onHeightCommitted={on.onResized}
       role="group"
+      step={TRACK_HEIGHT.step}
       track={lane.id}
     >
       <TimelineTrackHeader
@@ -649,6 +669,7 @@ function AutomationRow({ grid, lane }: { grid: number; lane: AutomationLane }) {
         <TimelinePlayhead />
         <div className={AUTOMATION_LANE_CLASS} data-automation-lane={lane.id} />
       </TimelineLane>
+      <TimelineTrackResizeHandle aria-label={`${label} height`} />
     </TimelineTrack>
   );
 }
@@ -1080,6 +1101,7 @@ function Views({
   const on = useMemo(
     () =>
       createArrangementHandlers({
+        automation,
         clipKind: sources.kindOf,
         loop: edges,
         markers,
@@ -1088,7 +1110,7 @@ function Views({
         tracks: own,
         transport,
       }),
-    [edges, markers, own, sequence, sources, takes, transport]
+    [automation, edges, markers, own, sequence, sources, takes, transport]
   );
   const onMarkerLaneDoubleClick = useCallback(
     (event: React.MouseEvent) =>
@@ -1209,6 +1231,7 @@ function Views({
                         grid={zoom.state.lines}
                         key={lane.id}
                         lane={lane}
+                        on={on}
                       />
                     ))}
                   </Fragment>

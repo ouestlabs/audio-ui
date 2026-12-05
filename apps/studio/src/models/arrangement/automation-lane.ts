@@ -16,6 +16,7 @@ import {
 } from "@/models/arrangement/automation-gestures";
 import { CLIP_HUES } from "@/models/arrangement/clip-look";
 import {
+  heightStepOf,
   nameBeside,
   revealTrack,
   sayKeys,
@@ -30,6 +31,7 @@ import {
   separator,
 } from "@/models/arrangement/menu-parts";
 import {
+  AUTOMATION_HEIGHT,
   type Automation,
   type AutomationLane,
   positionOfNumber,
@@ -43,6 +45,7 @@ import type { Item } from "@/models/sequence";
 import {
   automationLabel,
   automationLaneId,
+  TRACK_HEIGHT,
   type Track,
   type Tracks,
 } from "@/models/tracks";
@@ -220,7 +223,8 @@ function written(element: Element, attributes: Record<string, string | null>) {
  * choose from, those with points marked, a lane added, hidden or cleared, the
  * lanes hidden. On the button, Delete hides the lane, Mod with Delete clears
  * it, Up and Down go to the name beside, Left hides the lanes and goes back to
- * the track. Returns how to stop.
+ * the track; over the whole row, Alt with plus or minus makes it a step taller
+ * or shorter. Returns how to stop.
  */
 export function bindAutomation(
   root: HTMLElement,
@@ -767,16 +771,45 @@ export function bindAutomation(
     return true;
   };
 
+  /** Alt with plus or minus on a lane's row: the lanes selected, or this one when it is not among them, a step taller or shorter, each from its own height, one step of undo. */
+  const heightKey = (event: KeyboardEvent, lane: AutomationLane) => {
+    const by = heightStepOf(event);
+    if (by === 0) {
+      return false;
+    }
+    const origin = { reason: "keyboard", source: "keyboard" as const };
+    const chosen = selection
+      .get()
+      .tracks.flatMap((id) => automation.laneOf(id) ?? []);
+    tracks.begin(origin);
+    for (const each of chosen.some(({ id }) => id === lane.id)
+      ? chosen
+      : [lane]) {
+      automation.resize(
+        each.id,
+        (each.height ?? AUTOMATION_HEIGHT) + by * TRACK_HEIGHT.step,
+        origin
+      );
+    }
+    tracks.end();
+    return true;
+  };
+
   const key = (event: KeyboardEvent) => {
     const target = event.target as Element | null;
-    if (!target?.closest(AUTOMATION_LABEL) || target.closest(TYPED)) {
+    if (!target?.closest(AUTOMATION_ROW) || target.closest(TYPED)) {
       return;
     }
     const lane = automation.laneOf(laneIdOf(target));
     if (!lane) {
       return;
     }
-    let taken = arrowKey(event, lane);
+    // Over the whole row its height, on its parameter its own keys too.
+    let taken = heightKey(event, lane);
+    if (!(taken || target.closest(AUTOMATION_LABEL))) {
+      return;
+    }
+    taken ||= arrowKey(event, lane);
     if (!taken && matchesShortcut(event, automationShortcuts.clear)) {
       run("clear", lane, "keyboard");
       taken = true;

@@ -230,6 +230,7 @@ export function mountArrangementElements(
     volume,
   } = models;
   const on = createArrangementHandlers({
+    automation,
     clipKind: sources.kindOf,
     loop: edges,
     markers,
@@ -520,12 +521,21 @@ export function mountArrangementElements(
       part("playhead", { class: wear.playhead }),
       tag("div", { class: AUTOMATION_LANE_CLASS, "data-automation-lane": id }),
     ]);
+    const resize = part("track-resize-handle", {
+      class: wear.resize,
+      track: id,
+    });
     const track = part(
       "track",
       { class: AUTOMATION_ROW_CLASS, role: "group", track: id },
-      [header, lane]
+      [header, lane, resize]
     ) as HTMLElement & Record<string, unknown>;
-    return { clips: "", header, label, lane, track };
+    Object.assign(track, {
+      maxHeight: TRACK_HEIGHT.max,
+      minHeight: TRACK_HEIGHT.min,
+      step: TRACK_HEIGHT.step,
+    });
+    return { clips: "", header, label, lane, resize, track };
   };
 
   // The scrollbar, under the rows
@@ -853,10 +863,10 @@ export function mountArrangementElements(
 
   /** Writes an automation lane's row: its parameter, and its track's colour. */
   const showAutomation = (row: Row, lane: AutomationLane) => {
-    row.track.setAttribute(
-      "aria-label",
-      `${lane.track.name}, ${lane.parameter.label}`
-    );
+    const label = `${lane.track.name}, ${lane.parameter.label}`;
+    row.track.height = lane.height;
+    row.track.setAttribute("aria-label", label);
+    row.resize?.setAttribute("aria-label", `${label} height`);
     row.track.setAttribute("data-automation-of", lane.track.id);
     paint(row.header, "--track-color", trackLook(lane.track)["--track-color"]);
     if (row.label.textContent !== lane.parameter.label) {

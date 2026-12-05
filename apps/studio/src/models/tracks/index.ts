@@ -33,6 +33,8 @@ export interface Track {
   audition?: string;
   /** The parameters its automation lanes show, by id, in their order: each one's points are a lane of the automation's sequence. */
   automation?: readonly string[];
+  /** Its automation lanes' heights in px, by parameter, set by hand: without one, a lane is as tall as `AUTOMATION_HEIGHT`. */
+  automationHeights?: Readonly<Record<string, number>>;
   /** Its automation lanes shown under it: hidden otherwise, and while it is folded. */
   automationShown?: boolean;
   /** Its colour, one of the clips': its clips with none of their own wear it. */
@@ -248,7 +250,7 @@ const TRAILING_NUMBER = / \d+$/;
 /** The switches, each a flag of a track that a press turns on and off. */
 type Flag = "armed" | "folded" | "muted" | "soloed";
 
-/** A height held to `TRACK_HEIGHT`'s limits and step: a track's, or a take lane's. */
+/** A height held to `TRACK_HEIGHT`'s limits and step: a track's, a take lane's or an automation lane's. */
 export const heightOf = (height: number) => {
   const { max, min, step } = TRACK_HEIGHT;
   return Math.min(

@@ -2927,6 +2927,51 @@ describe.each([
     expect(document.activeElement?.textContent).toBe("Keys");
   });
 
+  it("resizes a lane by its edge, every lane of its track with Alt, and with Alt, plus and minus over its row, its track's height its own", async () => {
+    await open();
+    await run([{ action: "add", args: ["Pan", "Keys"], ref: "Automation" }]);
+    await act(() => wait(80));
+    const rowHeight = (name: string) =>
+      document.querySelector<HTMLElement>(
+        `[data-automation-of][aria-label="${name}"]`
+      )?.style.height;
+    const heights = () =>
+      (
+        entry("Automation") as unknown as {
+          tracks: { heights?: Record<string, number> }[];
+        }
+      ).tracks[2]?.heights;
+    await run([
+      { action: "resize", args: ["Keys, Cutoff", 96], ref: "Automation" },
+    ]);
+    await act(() => wait(50));
+    expect(rowHeight("Keys, Cutoff")).toBe("96px");
+    const edge = document.querySelector(
+      '[aria-label="Keys, Cutoff height"] input, input[aria-label="Keys, Cutoff height"]'
+    ) as HTMLInputElement;
+    expect(edge.value).toBe("96");
+    edge.focus();
+    await hit("ArrowDown");
+    expect(heights()).toStrictEqual({ "Keys, Cutoff": 104 });
+    await hit("ArrowDown", { altKey: true });
+    expect(heights()).toStrictEqual({ "Keys, Cutoff": 112, "Keys, Pan": 112 });
+    expect(rowHeight("Keys, Pan")).toBe("112px");
+    // The track keeps its own.
+    expect(tracksRead()[2]?.height).toBe("auto");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(80);
+    });
+    expect(heights()).toStrictEqual({ "Keys, Cutoff": 104 });
+    label("Pan").focus();
+    await hit("=", { altKey: true, code: "Equal" });
+    expect(heights()).toStrictEqual({ "Keys, Cutoff": 104, "Keys, Pan": 72 });
+    await hit("-", { altKey: true, code: "Minus" });
+    expect(heights()).toStrictEqual({ "Keys, Cutoff": 104, "Keys, Pan": 64 });
+    expect(rowHeight("Keys, Pan")).toBe("64px");
+    expect(tracksRead()[2]?.height).toBe("auto");
+  });
+
   it("shows and hides a track's lanes with A on its name", async () => {
     await open();
     (

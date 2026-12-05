@@ -14,7 +14,7 @@ import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import { createSelection } from "@/models/selection";
 import { createSequence } from "@/models/sequence";
-import { createTracks } from "@/models/tracks";
+import { createTracks, TRACK_HEIGHT } from "@/models/tracks";
 
 const AGENT = { reason: "agent", source: "agent" } as const;
 
@@ -236,6 +236,46 @@ describe("the automation", () => {
     });
     expect(tracks.trackOf("keys")?.automationShown).toBe(false);
     expect(automation.points("keys/cutoff")).toHaveLength(2);
+  });
+
+  it("gives lanes a height held to a track's, the selected ones when it names none, auto taking it back, which an agent reads, a step each", () => {
+    const { automation, history, selection, tracks } = song();
+    automation.add("pan", "Keys");
+    expect(automation.resize("Keys, Cutoff", 101, AGENT)).toEqual({
+      height: 104,
+      lanes: ["Keys, Cutoff"],
+      ok: true,
+    });
+    expect(automation.laneOf("keys/cutoff")?.height).toBe(104);
+    expect(automation.laneOf("keys/pan")?.height).toBeUndefined();
+    expect(automation.agent.read()).toMatchObject({
+      tracks: [{ track: "Drums" }, { heights: { "Keys, Cutoff": 104 } }],
+    });
+    selection.select("5.1", "7.1", ["Keys, Cutoff", "Keys, Pan"], AGENT);
+    expect(automation.resize(undefined, 999)).toMatchObject({
+      height: TRACK_HEIGHT.max,
+      lanes: ["Keys, Cutoff", "Keys, Pan"],
+    });
+    expect(tracks.trackOf("keys")?.automationHeights).toEqual({
+      cutoff: TRACK_HEIGHT.max,
+      pan: TRACK_HEIGHT.max,
+    });
+    expect(automation.resize(["Keys, Cutoff", "Keys, Pan"], "auto").ok).toBe(
+      true
+    );
+    expect(tracks.trackOf("keys")).not.toHaveProperty("automationHeights");
+    history.undo();
+    expect(automation.laneOf("keys/pan")?.height).toBe(TRACK_HEIGHT.max);
+    expect(automation.resize("Keys, Cutoff", "tall")).toEqual({
+      error: `A height is a number of px from ${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max}, or "auto", not "tall".`,
+      ok: false,
+    });
+    // A selection on tracks names no lane.
+    selection.select("5.1", "7.1", ["Drums"]);
+    expect(automation.resize(undefined, 80)).toEqual({
+      error: "No automation lane is selected: name one.",
+      ok: false,
+    });
   });
 
   it("reads the line through its parameter's travel, flat past its ends, a switch by steps", () => {

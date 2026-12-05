@@ -1,4 +1,5 @@
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
+import type { Automation } from "@/models/automation";
 import type { Markers } from "@/models/markers";
 import type { Item, Sequence } from "@/models/sequence";
 import type { SourceKind } from "@/models/sources";
@@ -97,6 +98,8 @@ export function keyOnMarker(
  * them the same way and the agent, Undo and the guard see one kind of change.
  */
 export function createArrangementHandlers(models: {
+  /** What an automation lane's edge resizes. */
+  automation?: Pick<Automation, "laneOf" | "lanes" | "resize">;
   /** What a clip plays: a track made under the last for it is of its kind. */
   clipKind?: (clip: Item) => SourceKind | undefined;
   /** The loop's edges as the history keeps them: a drag of them is one step. */
@@ -108,8 +111,43 @@ export function createArrangementHandlers(models: {
   tracks: Tracks;
   transport: Transport;
 }) {
-  const { clipKind, loop, markers, sequence, takes, tracks, transport } =
-    models;
+  const {
+    automation,
+    clipKind,
+    loop,
+    markers,
+    sequence,
+    takes,
+    tracks,
+    transport,
+  } = models;
+  /** A lane's own height, an automation lane's or a take lane's: every one of the kind on its track with `all`. Says whether `id` is such a lane. */
+  const resizeLane = (
+    id: string,
+    height: number | "auto",
+    all: boolean,
+    origin: { reason: string; source: string }
+  ) => {
+    const automated = automation?.laneOf(id);
+    if (automated && automation) {
+      automation.resize(
+        all ? automation.lanes(automated.track.id).map((lane) => lane.id) : id,
+        height,
+        origin
+      );
+      return true;
+    }
+    const owned = tracks.laneOf(id);
+    if (owned?.take && takes) {
+      takes.resize(
+        all ? (owned.track.takes ?? []).map((take) => take.id) : id,
+        height,
+        origin
+      );
+      return true;
+    }
+    return false;
+  };
   return {
     ...createClipHandlers(sequence, tracks, clipKind),
     /** The loop dragged on the ruler: the transport's own loop, a drag one step of undo. */
@@ -138,7 +176,8 @@ export function createArrangementHandlers(models: {
     /**
      * A track's height as its edge is dragged: the tracks selected take it with
      * the one dragged when it is one of them, and every track does with Alt.
-     * A take lane's is its own, every take lane of its track's with Alt.
+     * A take lane's is its own, every take lane of its track's with Alt; an
+     * automation lane's too, every automation lane of its track's with Alt.
      */
     onResize: (
       track: string,
@@ -147,14 +186,8 @@ export function createArrangementHandlers(models: {
     ) => {
       const origin = { reason: "resize", source: details.source ?? "mouse" };
       const alt = (details.event as MouseEvent | undefined)?.altKey === true;
-      const owned = tracks.laneOf(track);
-      if (owned?.take && takes) {
-        tracks.begin(origin);
-        takes.resize(
-          alt ? (owned.track.takes ?? []).map((take) => take.id) : track,
-          height ?? "auto",
-          origin
-        );
+      tracks.begin(origin);
+      if (resizeLane(track, height ?? "auto", alt, origin)) {
         return;
       }
       const chosen = tracks.selected();
@@ -162,7 +195,6 @@ export function createArrangementHandlers(models: {
       if (alt) {
         ids = tracks.get().map((each) => each.id);
       }
-      tracks.begin(origin);
       tracks.resize(ids, height ?? "auto", origin);
     },
     /** The edge let go: a drag is one step of undo. */

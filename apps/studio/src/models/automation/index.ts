@@ -13,6 +13,8 @@ import { type Places, POSITION_TAKES } from "@/models/time";
 import {
   automationLabel,
   automationLaneId,
+  heightOf,
+  TRACK_HEIGHT,
   type Track,
   type Tracks,
 } from "@/models/tracks";
@@ -46,8 +48,13 @@ export {
   textOfNumber,
 } from "./line";
 
+/** An automation lane's height in px when none is set by hand. */
+export const AUTOMATION_HEIGHT = 64;
+
 /** An automation lane: the lane of the points' sequence, the track it is under and the parameter its points are values of. */
 export interface AutomationLane {
+  /** Its row's height in px, set by hand: without one, `AUTOMATION_HEIGHT`. */
+  height?: number;
   id: string;
   parameter: ParameterDescriptor;
   track: Track;
@@ -159,6 +166,12 @@ export interface Automation {
   release: (lane?: Which, origin?: ChangeOrigin) => ModelCallResult;
   /** Takes points off, one or a list, by id or `{ lane, at }`. */
   remove: (points: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Gives the lanes named or selected a height in px, held to `TRACK_HEIGHT`, or `"auto"`: as tall as `AUTOMATION_HEIGHT`. */
+  resize: (
+    lanes: Which,
+    height: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Moves the points in the stretch selected on automation lanes together, the stretch with them: its start to a place, no further than the points beside, and up or down by a share of the travel. In a gesture, from where it began. */
   shift: (to: unknown, by?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Shows or hides the lanes of the tracks named or selected; `shown` not said, hides them when every one shows its lanes. A track with none gets one, for its first parameter, and unfolds. */
@@ -265,14 +278,25 @@ export function createAutomation(options: {
   });
 
   /** Every lane there can be, a track's parameters each, in their order. */
+  /** A track's lane of a parameter, with the height it is given by hand. */
+  const laneFor = (
+    track: Track,
+    parameter: ParameterDescriptor
+  ): AutomationLane => {
+    const height = track.automationHeights?.[parameter.id];
+    return {
+      ...(height === undefined ? {} : { height }),
+      id: automationLaneId(track.id, parameter.id),
+      parameter,
+      track,
+    };
+  };
   const every = (): AutomationLane[] =>
-    tracks.get().flatMap((track) =>
-      tracks.parameters(track).map((parameter) => ({
-        id: automationLaneId(track.id, parameter.id),
-        parameter,
-        track,
-      }))
-    );
+    tracks
+      .get()
+      .flatMap((track) =>
+        tracks.parameters(track).map((parameter) => laneFor(track, parameter))
+      );
   const labelOf = (lane: AutomationLane) =>
     automationLabel(lane.track, lane.parameter);
   const points: Automation["points"] = (lane) => lineOf(sequence.get(), lane);
@@ -326,15 +350,7 @@ export function createAutomation(options: {
     }
     return (track.automation ?? []).flatMap((parameter) => {
       const found = parameterOf(track, parameter);
-      return found
-        ? [
-            {
-              id: automationLaneId(track.id, found.id),
-              parameter: found,
-              track,
-            },
-          ]
-        : [];
+      return found ? [laneFor(track, found)] : [];
     });
   };
 
@@ -351,6 +367,19 @@ export function createAutomation(options: {
       found.push(lane);
     }
     return { found };
+  };
+
+  /** The lanes asked for, or the ones the selection is on when none is. */
+  const lanesMeant = (asked: Which) => {
+    if (asked !== undefined && asked !== null) {
+      return lanesAsked(asked);
+    }
+    const found = (options.selection?.get().tracks ?? []).flatMap(
+      (id) => laneOf(id) ?? []
+    );
+    return found.length > 0
+      ? { found }
+      : { error: "No automation lane is selected: name one." };
   };
 
   /** The tracks asked for, or the ones selected when none is. */
@@ -446,6 +475,43 @@ export function createAutomation(options: {
       ok: true,
       shown: now,
       tracks: found.found.map((track) => track.name),
+    };
+  };
+
+  const resize: Automation["resize"] = (asked, height, origin = {}) => {
+    const auto = height === "auto";
+    if (!(auto || (typeof height === "number" && Number.isFinite(height)))) {
+      return refuse(
+        `A height is a number of px from ${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max}, or "auto", not ${JSON.stringify(height)}.`
+      );
+    }
+    const found = lanesMeant(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const wanted = auto ? undefined : heightOf(height as number);
+    const changed = new Map<string, Track>();
+    for (const lane of found.found) {
+      const track = changed.get(lane.track.id) ?? lane.track;
+      const { [lane.parameter.id]: _, ...others } =
+        track.automationHeights ?? {};
+      const heights =
+        wanted === undefined
+          ? others
+          : { ...others, [lane.parameter.id]: wanted };
+      const { automationHeights: __, ...rest } = track;
+      changed.set(
+        track.id,
+        Object.keys(heights).length > 0
+          ? { ...rest, automationHeights: heights }
+          : rest
+      );
+    }
+    put(replaced(changed), toldAs(origin, "resizeAutomationLane"));
+    return {
+      height: wanted ?? "auto",
+      lanes: found.found.map(labelOf),
+      ok: true,
     };
   };
 
@@ -1636,8 +1702,18 @@ export function createAutomation(options: {
               ]
             : [];
         });
+        const sized = lanes(track.id).filter(
+          (lane) => lane.height !== undefined
+        );
         return {
           ...(automated.length > 0 ? { automation: automated } : {}),
+          ...(sized.length > 0
+            ? {
+                heights: Object.fromEntries(
+                  sized.map((lane) => [labelOf(lane), lane.height])
+                ),
+              }
+            : {}),
           lanes: lanes(track.id).map(labelOf),
           parameters: tracks.parameters(track).map((each) => each.label),
           shown: shows(track),
@@ -1675,6 +1751,7 @@ export function createAutomation(options: {
         "touch",
         "release",
         "reenable",
+        "resize",
         ...(options.clips ? ["lock"] : []),
       ],
       call: (action, args, origin) => {
@@ -1688,6 +1765,8 @@ export function createAutomation(options: {
             return choose(args[0], args[1], origin);
           case "hideLane":
             return hideLane(args[0], origin);
+          case "resize":
+            return resize(args[0], args[1], origin);
           case "clear":
             return clear(args[0], origin);
           case "put":
@@ -1766,6 +1845,7 @@ export function createAutomation(options: {
     label: options.label ?? "Automation",
     laneOf,
     lanes,
+    resize,
     length: () => sequence.length(),
     lock,
     locked: () => locked,

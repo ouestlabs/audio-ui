@@ -230,6 +230,7 @@ export function mountArrangementVue(
     volume,
   } = models;
   const on = createArrangementHandlers({
+    automation,
     clipKind: sources.kindOf,
     loop: edges,
     markers,
@@ -716,8 +717,12 @@ export function mountArrangementVue(
             "aria-label": `${lane.track.name}, ${lane.parameter.label}`,
             class: AUTOMATION_ROW_CLASS,
             "data-automation-of": lane.track.id,
+            height: lane.height,
             key: lane.id,
+            maxHeight: TRACK_HEIGHT.max,
+            minHeight: TRACK_HEIGHT.min,
             role: "group",
+            step: TRACK_HEIGHT.step,
             track: lane.id,
           },
           {
@@ -773,6 +778,11 @@ export function mountArrangementVue(
                   ],
                 }
               ),
+              h(Timeline.TrackResizeHandle, {
+                "aria-label": `${lane.track.name}, ${lane.parameter.label} height`,
+                class: wear.resize,
+                track: lane.id,
+              }),
             ],
           }
         );
