@@ -57,6 +57,8 @@ export function useSequence(sequence: Sequence) {
           ? {
               duration: sequence.length(),
               maxPitch: range?.max,
+              // The shortest note an edit makes: the notes' step, whatever the grid shows.
+              minLength: step,
               minPitch: range?.min,
               onSelectionChange: (
                 ids: readonly (number | string)[],

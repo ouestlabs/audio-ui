@@ -10,6 +10,7 @@ import {
   duplicateTime,
   findNotes,
   fitNotesToScale,
+  holdNote,
   humanizeNotes,
   insertTime,
   invertNotes,
@@ -86,6 +87,21 @@ describe("keeping a note on the roll", () => {
     );
     expect(kept).toMatchObject({ length: 0.25, start: 0, velocity: 1 });
   });
+
+  it("holds a note it is given as it is: its own length, shorter than the minimum, only one with no length taking it", () => {
+    const coarse = { ...bounds, minLength: 4 };
+    expect(holdNote(note("a", 2, 0.25, 60), coarse)).toMatchObject({
+      length: 0.25,
+      start: 2,
+    });
+    expect(
+      holdNote({ id: "b", length: 0, pitch: 90, start: 20 }, coarse)
+    ).toMatchObject({ length: 4, pitch: 72, start: 12 });
+    expect(holdNote(note("c", 15.9, 0.25, 60), coarse)).toMatchObject({
+      length: 0.25,
+      start: 15.75,
+    });
+  });
 });
 
 describe("moving notes", () => {
@@ -144,6 +160,20 @@ describe("resizing notes", () => {
     const shorter = resizeNotes(notes, ids("a", "b"), "end", -10, bounds);
     expect(byId(shorter, "a")?.length).toBeCloseTo(0.25, 6);
     expect(byId(shorter, "b")?.length).toBeCloseTo(1.25, 6);
+  });
+
+  it("never lengthens a note already shorter than the minimum when an edge is pulled in", () => {
+    const short = [note("s", 2, 0.25, 60)];
+    const coarse = { ...bounds, minLength: 1 };
+    expect(
+      byId(resizeNotes(short, ids("s"), "end", -0.25, coarse), "s")
+    ).toMatchObject({ length: 0.25, start: 2 });
+    expect(
+      byId(resizeNotes(short, ids("s"), "start", 0.25, coarse), "s")
+    ).toMatchObject({ length: 0.25, start: 2 });
+    expect(
+      byId(resizeNotes(short, ids("s"), "end", 0.5, coarse), "s")?.length
+    ).toBe(0.75);
   });
 
   it("does not push a note off the end of the timeline", () => {
@@ -357,6 +387,16 @@ describe("turning notes around", () => {
   it("stretches around an anchor", () => {
     const next = stretchNotes(notes, ids("a", "b"), 0.5, bounds, 4);
     expect(byId(next, "b")).toMatchObject({ length: 1, start: 3 });
+  });
+
+  it("never lengthens a note already shorter than the minimum by squeezing it", () => {
+    const short = [note("s", 2, 0.25, 60), note("t", 4, 2, 64)];
+    const next = stretchNotes(short, ids("s", "t"), 0.5, {
+      ...bounds,
+      minLength: 1,
+    });
+    expect(byId(next, "s")).toMatchObject({ length: 0.25, start: 2 });
+    expect(byId(next, "t")).toMatchObject({ length: 1, start: 3 });
   });
 
   it("stops a stretch where a note would leave the roll", () => {

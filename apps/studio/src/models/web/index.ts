@@ -208,6 +208,8 @@ function sequenceViewOf(element: Element, sequence: Sequence) {
         rollChange(sequence, value as RollNote[], origin),
       fixed: {
         maxPitch: range?.max,
+        // The shortest note an edit makes: the notes' step, whatever the grid shows.
+        minLength: step,
         minPitch: range?.min,
         snapStep: step,
       },

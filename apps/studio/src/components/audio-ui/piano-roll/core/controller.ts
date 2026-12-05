@@ -5,6 +5,7 @@ import {
   changeLevel,
   duplicateAfter,
   duplicateNotes,
+  holdNote,
   keyboardEdit,
   moveNotes,
   type Note,
@@ -597,7 +598,7 @@ export function createPianoRollController(
       if (known) {
         return known;
       }
-      const next = sanitizeNote(note, limits);
+      const next = holdNote(note, limits);
       sanitized.set(note, next);
       return next;
     });
@@ -778,16 +779,17 @@ export function createPianoRollController(
     options.onNoteOff?.(pitch, details);
   };
 
-  /** The velocity a note drawn or played gets, when the roll has none to give it. */
+  /** The length and velocity a note drawn or played gets: the last drawn or resized, else a grid cell, at least the shortest an edit makes. */
   const template = () => {
-    const length = bounds().minLength;
-    return drawTemplate ?? { length, velocity: 1 };
+    const { minLength } = bounds();
+    const cell = options.timeline.grid.step;
+    return drawTemplate ?? { length: Math.max(cell, minLength), velocity: 1 };
   };
 
   const remember = (id: NoteId) => {
     const latest = displayed().find((note) => note.id === id);
     drawTemplate = {
-      length: drawTemplate?.length ?? bounds().minLength,
+      length: template().length,
       velocity: latest?.velocity ?? 1,
     };
   };
@@ -1645,7 +1647,7 @@ export function createPianoRollController(
       return;
     }
     const limits = bounds();
-    const next = notes.map((note) => sanitizeNote(note, limits));
+    const next = notes.map((note) => holdNote(note, limits));
     const at = event ?? new Event("change");
     if (
       !change(next, {

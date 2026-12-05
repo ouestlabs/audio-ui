@@ -111,6 +111,37 @@ describe("the piano roll primitive", () => {
     }
   });
 
+  it("draws and reports the notes it is given as they are, under a grid coarser than them", () => {
+    // Zoomed out, the grid a bar: a sixteenth stays a sixteenth.
+    const { changes, controller, held, view } = roll({
+      defaultValue: [
+        { id: "a", length: 0.25, pitch: 60, start: 0, velocity: 0.8 },
+        { id: "b", length: 0.5, pitch: 64, start: 2, velocity: 0.6 },
+      ],
+      snapStep: 4,
+    });
+    try {
+      expect(held().map((each) => each.length)).toStrictEqual([0.25, 0.5]);
+      controller.keyNote("a", press("ArrowUp"));
+      expect(
+        changes.at(-1)?.value.map((each) => [each.id, each.length, each.pitch])
+      ).toStrictEqual([
+        ["a", 0.25, 61],
+        ["b", 0.5, 64],
+      ]);
+      // Shift and Left shorten no further than the shortest an edit makes, and never lengthen it.
+      controller.keyNote("b", press("ArrowLeft", { shiftKey: true }));
+      expect(byId(held(), "b")?.length).toBe(0.5);
+      // An agent's notes are given too.
+      controller.setValue([
+        { id: "c", length: 0.25, pitch: 62, start: 1, velocity: 1 },
+      ]);
+      expect(held().map((each) => each.length)).toStrictEqual([0.25]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("removes a note with Delete", () => {
     const { changes, controller, held, view } = roll();
     try {

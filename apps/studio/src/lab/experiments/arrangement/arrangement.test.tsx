@@ -4033,6 +4033,79 @@ describe.each([
     expect(cued()).toBe(0);
   });
 
+  it("draws a clip's notes and writes them back as they are, zoomed out, the shortest an edit makes a sixteenth", async () => {
+    await open();
+    // The roll laid out narrow, as a browser does: zoomed out, its grid a beat or more.
+    const width = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "clientWidth"
+    );
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => 200,
+    });
+    try {
+      await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+      await act(() => wait(150));
+    } finally {
+      if (width) {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
+      }
+    }
+    const notesNow = () => [
+      ...panel().querySelectorAll<HTMLElement>('[data-slot="piano-roll-note"]'),
+    ];
+    const drawn = () =>
+      new Set(
+        notesNow().map((each) =>
+          each.style.getPropertyValue("--timeline-length")
+        )
+      );
+    const written = () =>
+      (
+        entry("Clip notes") as unknown as {
+          items: { id: string; lane: string; length: string }[];
+        }
+      ).items;
+    // The keys' second pass: a beat and a half, a beat, a beat and a half, each bar.
+    expect(drawn()).toEqual(new Set(["1.5", "1"]));
+    const before = written();
+    const beat = notesNow().find(
+      (each) => each.style.getPropertyValue("--timeline-length") === "1"
+    ) as HTMLElement;
+    const id = beat.getAttribute("data-note");
+    act(() => beat.focus());
+    await key("ArrowUp");
+    // Only that note moved, a semitone up: every other kept its length.
+    const after = written();
+    expect(after.filter((item) => item.id !== id)).toEqual(
+      before.filter((item) => item.id !== id)
+    );
+    expect(after.find((item) => item.id === id)?.lane).not.toBe(
+      before.find((item) => item.id === id)?.lane
+    );
+    expect(drawn()).toEqual(new Set(["1.5", "1"]));
+    // Shortened with Shift and Left down to a sixteenth, and no further.
+    const focused = () =>
+      panel().querySelector<HTMLElement>(
+        `[data-slot="piano-roll-note"][data-note="${id}"]`
+      ) as HTMLElement;
+    const shorten = async () => {
+      await act(async () => {
+        focused().focus();
+        focused().dispatchEvent(
+          trusted("ArrowLeft", { cancelable: true, shiftKey: true })
+        );
+        await wait(80);
+      });
+    };
+    await shorten();
+    await shorten();
+    await shorten();
+    await shorten();
+    expect(focused().style.getPropertyValue("--timeline-length")).toBe("0.25");
+  });
+
   it("holds no drag of a note the notes refuse: an agent's move after it is written to the clip, one step to undo", async () => {
     await open();
     // The roll laid out as a browser does, 800 px wide: React's zoom fits the clip to it, its grid a sixteenth or so.

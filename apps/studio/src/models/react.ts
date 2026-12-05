@@ -396,6 +396,8 @@ export function useSequence(
         kind === "notes"
           ? {
               maxPitch: range?.max,
+              // The shortest note an edit makes: the notes' step, whatever the grid shows.
+              minLength: step,
               minPitch: range?.min,
               onSelectionChange,
               onValueChange: onNotesChange,
