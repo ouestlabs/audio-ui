@@ -84,6 +84,8 @@ export interface ClipOptions {
   minLength: number;
   /** Whether the header, or the keys, can move the clip. */
   movable: boolean;
+  /** Fires when a drag of the clip, an edge or a fade ends, let go or canceled. */
+  onDragEnd?: () => void;
   onDragOffsetChange?: (offset: number) => void;
   /** Fires when Delete or Backspace is pressed on the clip. */
   onRemove?: (event: KeyboardEvent) => void;
@@ -108,12 +110,14 @@ export interface ClipOptions {
 
 /** What a view draws a clip from: its value, whether it is selected, and what a drag is moving and by how much. */
 export interface ClipSnapshot {
+  /** Whether the move of another clip carries this one: drawn on the lane it would go to with it. */
+  carried: boolean;
   disabled: boolean;
   /** Whether a pointer is moving, trimming or fading the clip. */
   dragging: boolean;
-  /** The height of the lane the clip is drawn on while a move takes it to another, in px. */
+  /** The height of the lane the clip is drawn on while a move takes it, or carries it, to another, in px. */
   dragHeight: number | undefined;
-  /** px from the clip's lane to the one a move has taken it to, up or down. */
+  /** px from the clip's lane to the one a move has taken it, or carries it, to, up or down. */
   dragOffset: number;
   /** What a pointer is dragging: the clip, an edge or a fade; null between drags. */
   dragTarget: ClipTarget | null;
@@ -350,6 +354,8 @@ type EdgeTarget = "fade-in" | "fade-out" | "trim-start" | "trim-end";
 
 /** What `createClipController` returns: the snapshot to draw from, and the presses, keys, typed values and fade shapes that move, trim and fade the clip, and select it. */
 export interface ClipController {
+  /** Draws the clip `offset` px from its lane, as tall as `height`, while the move of another clip carries it; `carry(0)` draws it back on its lane. Asked of the clip held, it is drawn there in place of the lane under the pointer. */
+  carry: (offset: number, height?: number) => void;
   /** Steps a fade to its next shape, from a click on its handle or the keys. */
   cycleFadeShape: (
     edge: "in" | "out",
@@ -414,6 +420,7 @@ export function createClipController(initial: ClipOptions): ClipController {
   // The clip as the gesture under way left it; reset on every render, unless a drag is under way.
   let latest: ClipValue | null = null;
   let dragging = false;
+  let carried = false;
   let dragOffset = 0;
   let dragHeight: number | undefined;
   let gesture: ClipGesture | null = null;
@@ -445,6 +452,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     if (
       snapshot &&
       sameClip(snapshot.value, value) &&
+      snapshot.carried === carried &&
       snapshot.dragging === dragging &&
       snapshot.disabled === disabled &&
       snapshot.selected === selected &&
@@ -455,6 +463,7 @@ export function createClipController(initial: ClipOptions): ClipController {
       return snapshot;
     }
     snapshot = {
+      carried,
       disabled,
       dragging,
       dragHeight,
@@ -497,9 +506,16 @@ export function createClipController(initial: ClipOptions): ClipController {
     dragging = next;
     if (!next) {
       latest = null;
+      carried = false;
       setDragOffset(0);
+      options.onDragEnd?.();
     }
     notify();
+  };
+
+  const carry: ClipController["carry"] = (pixels, height) => {
+    carried = pixels !== 0 || height !== undefined;
+    setDragOffset(pixels, height);
   };
 
   const select = (event: PointerEvent) => {
@@ -564,6 +580,8 @@ export function createClipController(initial: ClipOptions): ClipController {
     const view = handle.closest<HTMLElement>("[data-timeline-viewport]");
     let last = event;
     let travelled = false;
+    // The lane the move last told: taken to another one, the move is told again, its value the same or not.
+    let told: Element | null | undefined = lane;
     // The fade a press on its handle is on: only clicked, it takes the next curve.
     let fade: "in" | "out" | undefined;
     if (target === "fade-in") {
@@ -587,7 +605,8 @@ export function createClipController(initial: ClipOptions): ClipController {
           );
       const next = draggedClip(target, started.origin, delta, grid, limits());
       const over = target === "move" ? laneAt(move, view, lane) : undefined;
-      if (over !== undefined) {
+      // Drawn again only on another lane: where a move carries the clip, it stays till then.
+      if (over !== undefined && over !== told) {
         drawOn(over, lane);
       }
       const details = {
@@ -599,9 +618,13 @@ export function createClipController(initial: ClipOptions): ClipController {
         lane: over,
         target,
       } as ClipChangeEventDetails;
+      const same = sameClip(next, current());
       if (change(next, details)) {
         started.changed = true;
+      } else if (same && over !== undefined && over !== told) {
+        options.onValueChange?.(next, details);
       }
+      told = over;
     };
     // A move or a trim taken near an edge of the view scrolls it, and a move scrolls down to the lanes below too.
     const edges = createEdgeScroll(
@@ -860,6 +883,7 @@ export function createClipController(initial: ClipOptions): ClipController {
   };
 
   return {
+    carry,
     cycleFadeShape,
     fadeCurveKeyDown,
     fadeCurvePress,

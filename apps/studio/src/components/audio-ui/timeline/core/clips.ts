@@ -24,6 +24,7 @@ import {
   createClipController,
   sameClip,
 } from "./clip-controller";
+import { screenScale } from "./edge-scroll";
 import { FADE_SHAPE_LABELS, MIDDLE_SHAPES, shapeIndex } from "./fade-curve";
 import { laneOf, placedOver, UNIT_PROPERTY, unitLength } from "./layout";
 
@@ -75,6 +76,8 @@ export interface ClipProps extends ClipRef {
 }
 
 export interface ClipPublicState extends TimelinePublicState {
+  /** Whether the move of another clip carries it to another lane. */
+  carried: boolean;
   /** Whether a pointer is moving, trimming or fading the clip. */
   dragging: boolean;
   /** The fade a pointer is dragging, if any. */
@@ -93,11 +96,19 @@ export interface ClipFadeState extends ClipEdgeState {
   line: string;
 }
 
-/** What the clip's change reports: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason, the event, and the clip's name. */
+/** What the clip's change reports: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason, the event, the clip's name, and `carry`. */
 export type ClipChangeDetails = ChangeDetails<
   ClipChangeEventDetails["reason"]
 > &
-  Omit<ClipChangeEventDetails, "event" | "reason"> & { clip: string };
+  Omit<ClipChangeEventDetails, "event" | "reason"> & {
+    /** For a move: draws the clip named on `lane` until the move ends, where the drop takes it with the one moved, or back on its own lane with `null`; on the row `row.index` of `row.rows` the lane is cut into, when the drop makes as many there. Named, the clip moved is drawn there in place of the lane under the pointer. */
+    carry: (
+      clip: string,
+      lane: Element | null,
+      row?: { index: number; rows: number }
+    ) => void;
+    clip: string;
+  };
 
 /** What a clip's gesture ending reports. */
 export type ClipCommitDetails = CommitDetails<
@@ -210,6 +221,42 @@ export function createClipApi(
   const controllers = new Map<string, ClipController>();
   const clipProps = new Map<string, ClipProps>();
   const provisional = new Set<string>();
+  // The clips a move carries, drawn on the lanes the drop takes them to: back on their own once it ends.
+  const carried = new Set<string>();
+  const carry = (
+    name: string,
+    lane: Element | null,
+    { index, rows }: { index: number; rows: number } = { index: 0, rows: 1 }
+  ) => {
+    const controller = controllers.get(name);
+    const own = lane
+      ?.closest("[data-timeline-viewport]")
+      ?.querySelector(`[data-timeline-clip][data-clip="${CSS.escape(name)}"]`)
+      ?.closest<HTMLElement>("[data-timeline-lane]");
+    if (!controller) {
+      return;
+    }
+    if (!(lane && own) || lane === own) {
+      controller.carry(0);
+      carried.delete(name);
+      return;
+    }
+    const box = lane.getBoundingClientRect();
+    controller.carry(
+      (box.top +
+        (index * box.height) / rows -
+        own.getBoundingClientRect().top) /
+        screenScale(own),
+      lane.clientHeight / rows
+    );
+    carried.add(name);
+  };
+  const dropCarried = () => {
+    for (const name of carried) {
+      controllers.get(name)?.carry(0);
+    }
+    carried.clear();
+  };
   /** The controller of a clip: made once, and again when the clip itself first binds after a part that started it. */
   const controllerFor = (
     name: string,
@@ -261,6 +308,7 @@ export function createClipApi(
         largeStep,
         minLength: own.minLength ?? (grid.step > 0 ? grid.step : step),
         movable: own.movable ?? true,
+        onDragEnd: dropCarried,
         onDragOffsetChange: (offset: number) => {
           dispatch(context, "onClipDragOffsetChange", offset, {
             clip: name,
@@ -292,6 +340,7 @@ export function createClipApi(
         ) =>
           !dispatch(context, "onClipChange", value, {
             ...details,
+            carry,
             clip: name,
           }),
         onValueCommit: (
@@ -335,6 +384,7 @@ function stateOf(
   const view = api.clipFor(state, props).getSnapshot();
   const fading = fadingOf(view.dragTarget);
   return {
+    carried: view.carried,
     disabled: view.disabled,
     dragging: view.dragging,
     fading,
@@ -345,6 +395,7 @@ function stateOf(
 }
 
 const attrsOf = (state: ClipPublicState, clip: string) => ({
+  "data-carried": state.carried ? "" : undefined,
   "data-clip": clip,
   "data-disabled": state.disabled ? "" : undefined,
   "data-dragging": state.dragging ? "" : undefined,
@@ -751,6 +802,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         return {
           ...attrsOf(
             {
+              carried: view.carried,
               disabled: view.disabled,
               dragging: view.dragging,
               fading,
@@ -778,9 +830,10 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
               ? {}
               : { "--clip-source-length": String(props.sourceLength) }),
             "touch-action": "none",
-            transform: view.dragging
-              ? "translateY(var(--clip-drag-y))"
-              : undefined,
+            transform:
+              view.dragging || view.carried
+                ? "translateY(var(--clip-drag-y))"
+                : undefined,
             ...(view.dragHeight === undefined
               ? {}
               : { height: `${view.dragHeight}px` }),

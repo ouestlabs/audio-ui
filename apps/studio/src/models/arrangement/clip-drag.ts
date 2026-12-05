@@ -11,6 +11,13 @@ import type { Tracks } from "@/models/tracks";
 
 type Details = { cancel: () => void; reason: string; source?: string };
 
+/** What a timeline gives a move to draw another clip on a lane until it ends, or back on its own with `null`, on a row of the lane cut into several. */
+type Carry = (
+  clip: string,
+  lane: Element | null,
+  row?: { index: number; rows: number }
+) => void;
+
 /** A clip's value as a timeline reports it. */
 type ClipValue = {
   fadeIn?: number;
@@ -24,32 +31,34 @@ type ClipValue = {
 
 /** The row under the last track, which opens for a clip held there. */
 const UNDER = "[data-under-tracks]";
+/** How many tracks a drop there makes: the row opens as tall as they are. */
+const DROP_ROWS = "--drop-rows";
 
 /**
  * From a press on a clip's title bar until it is let go: the clip held lower
  * than the last track, the row under it opens (`data-drop`), with the room the
- * track the drop makes will take, and the timeline draws the clip there.
+ * tracks the drop makes will take (`--drop-rows`, which a move carrying
+ * several clips there sets), and the timeline draws the clips there.
  */
 export function openUnderTracks(root: HTMLElement) {
-  const row = root.querySelector(UNDER);
+  const row = root.querySelector<HTMLElement>(UNDER);
   const column = row?.firstElementChild;
   if (!(row && column)) {
     return;
   }
   const show = (open: boolean) => {
+    if (!open) {
+      row.style.removeProperty(DROP_ROWS);
+    }
     if (open !== row.hasAttribute("data-drop")) {
       row.toggleAttribute("data-drop", open);
-      column.replaceChildren(
-        ...(open
-          ? [
-              make(
-                "span",
-                "flex h-full items-center ps-3 text-muted-foreground text-sm",
-                ["New track"]
-              ),
-            ]
-          : [])
+      const label = make(
+        "span",
+        "flex h-full items-center ps-3 text-muted-foreground text-sm",
+        ["New track"]
       );
+      label.setAttribute("data-new-tracks", "");
+      column.replaceChildren(...(open ? [label] : []));
     }
   };
   let height = 0;
@@ -111,7 +120,8 @@ export function refuseOtherKinds(root: HTMLElement, clip: Item, kinds: Kinds) {
 /**
  * What a sequence does with what a timeline reports of its clips, with no
  * framework: a clip of several selected moves or fades them all, by as much, through as
- * many tracks, and a drop is one step of undo. With the tracks, what is dropped
+ * many tracks, each drawn where the drop puts it while the move goes on, and a
+ * drop is one step of undo. With the tracks, what is dropped
  * under the last one goes to new ones, each of the kind of what `clipKind`
  * says its clips play.
  */
@@ -169,6 +179,54 @@ export function createClipHandlers(
       Math.max(-Math.min(...rows), asked)
     );
     return (item: Item) => ids[ids.indexOf(item.lane) + by] ?? item.lane;
+  };
+
+  /** The lane that holds the track `id`, in the timeline of the lane `near`. */
+  const laneNear = (near: Element, id: string | undefined) =>
+    id === undefined
+      ? null
+      : (near
+          .closest("[data-timeline-viewport]")
+          ?.querySelector(
+            `[data-timeline-lane][data-track="${CSS.escape(id)}"]`
+          ) ?? null);
+
+  /**
+   * Draws what a move drags where the drop would put it, the clip `held` over
+   * `lane` too: as many tracks lower or higher, held by the tracks there are;
+   * over the room under the last track, what goes to the first new track is
+   * drawn there.
+   */
+  const carryAll = (held: Item, lane: Element, carry: Carry) => {
+    const before = idsNow();
+    const under = lane.closest<HTMLElement>(UNDER);
+    if (under) {
+      const by = before.length - before.indexOf(held.lane);
+      const rows = dragged.map((item) => before.indexOf(item.lane) + by);
+      // A track each, from the one the clip held goes to: the room opens as tall, before the clips are placed in it.
+      const made = Math.max(...rows) - before.length + 1;
+      under.style.setProperty(DROP_ROWS, String(made));
+      const label = under.querySelector("[data-new-tracks]");
+      if (label) {
+        label.textContent = made > 1 ? "New tracks" : "New track";
+      }
+      dragged.forEach((item, index) => {
+        const row = rows[index] ?? 0;
+        if (row < before.length) {
+          carry(item.id, laneNear(lane, before[row]));
+        } else {
+          carry(item.id, lane, { index: row - before.length, rows: made });
+        }
+      });
+      return;
+    }
+    const onto = laneFrom(
+      lane.getAttribute("data-track") ?? undefined,
+      held.lane
+    );
+    for (const item of dragged) {
+      carry(item.id, laneNear(lane, onto(item)));
+    }
   };
 
   /** Drops what is dragged, the clip `held` on `lane`: moved there, or as copies of where it all began. */
@@ -251,7 +309,12 @@ export function createClipHandlers(
     /** A clip moved, trimmed or faded: one gesture of the sequence, which can refuse it. */
     onClipChange: (
       value: ClipValue,
-      details: Details & { clip: string; target?: string }
+      details: Details & {
+        carry?: Carry;
+        clip: string;
+        lane?: Element | null;
+        target?: string;
+      }
     ) => {
       const origin = { reason: details.reason, source: details.source };
       const before = begun(details.clip);
@@ -274,6 +337,14 @@ export function createClipHandlers(
       }
       if (!sequence.edit(edits, origin).ok) {
         details.cancel();
+      } else if (
+        before &&
+        details.target === "move" &&
+        details.lane &&
+        details.carry &&
+        dragged.length > 1
+      ) {
+        carryAll(before, details.lane, details.carry);
       }
     },
     /** A clip dropped: on another track, on a new one under the last, or as a copy of where it began. */

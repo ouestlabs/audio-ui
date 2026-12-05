@@ -190,6 +190,70 @@ describe("the clips dragged", () => {
     expect(sequence.selection()).toEqual(["one"]);
   });
 
+  it("are drawn where the drop puts them while the move goes on, held by the tracks there are", () => {
+    const sequence = song();
+    const on = createClipHandlers(sequence);
+    const view = document.createElement("div");
+    view.setAttribute("data-timeline-viewport", "");
+    const lanes = new Map(
+      ["a", "b", "c"].map((track) => {
+        const lane = onto(track);
+        lane.setAttribute("data-timeline-lane", "");
+        view.append(lane);
+        return [track, lane] as const;
+      })
+    );
+    const drawn: [string, string | null][] = [];
+    const carry = (clip: string, lane: Element | null) => {
+      drawn.push([clip, lane?.getAttribute("data-track") ?? null]);
+    };
+    sequence.select(["one", "two"]);
+    on.onClipChange(value(4), { ...details, carry, lane: lanes.get("b") });
+    expect(drawn).toEqual([
+      ["one", "b"],
+      ["two", "c"],
+    ]);
+    // Over the last track, the one under it is held there: the one moved goes no further.
+    drawn.length = 0;
+    on.onClipChange(value(4), { ...details, carry, lane: lanes.get("c") });
+    expect(drawn).toEqual([
+      ["one", "b"],
+      ["two", "c"],
+    ]);
+    on.onClipCommitted(value(4), { clip: "one", lane: lanes.get("c") });
+    expect(places(sequence)).toEqual([
+      ["b", 4],
+      ["c", 10],
+    ]);
+  });
+
+  it("held under the last track, open a row there for each track the drop makes, a clip drawn on each", () => {
+    const sequence = song();
+    const on = createClipHandlers(sequence);
+    const view = document.createElement("div");
+    view.setAttribute("data-timeline-viewport", "");
+    const under = document.createElement("div");
+    under.setAttribute("data-under-tracks", "");
+    const lane = document.createElement("div");
+    lane.setAttribute("data-timeline-lane", "");
+    under.append(lane);
+    view.append(under);
+    const drawn: unknown[] = [];
+    sequence.select(["one", "two"]);
+    on.onClipChange(value(4), {
+      ...details,
+      carry: (clip, at, row) => {
+        drawn.push([clip, at === lane, row]);
+      },
+      lane,
+    });
+    expect(under.style.getPropertyValue("--drop-rows")).toBe("2");
+    expect(drawn).toEqual([
+      ["one", true, { index: 0, rows: 2 }],
+      ["two", true, { index: 1, rows: 2 }],
+    ]);
+  });
+
   it("take a fade together, one's handle dragged", () => {
     const sequence = song();
     const on = createClipHandlers(sequence);

@@ -157,7 +157,7 @@ export const rowClass = (track: Pick<Track, "folded" | "height">) =>
  * held over it (`data-drop`), it has the height of the track the drop makes.
  */
 export const UNDER_TRACKS_CLASS =
-  "flex w-max min-w-full shrink-0 grow [.grow~&]:hidden data-drop:flex! data-drop:min-h-12 data-drop:basis-16";
+  "flex w-max min-w-full shrink-0 grow [.grow~&]:hidden data-drop:flex! data-drop:min-h-12 data-drop:basis-[calc(var(--drop-rows,1)*4rem)]";
 
 /**
  * A track's header, the same in every view: the bar of its colour at its
