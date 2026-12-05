@@ -3991,6 +3991,50 @@ describe.each([
     ).toBeGreaterThan(1);
   });
 
+  it("marks the start and end of a clip that plays once over its notes, its edges trimming it, a key a step and an agent too, each one step, what it does not play shaded", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const plays = () => (entry("Clip view") as { plays?: string[] }).plays;
+    const shade = (side: "after" | "before") =>
+      panel().querySelector<HTMLElement>(`[data-clip-shade="${side}"]`);
+    const unit = (beats: number) => `calc(var(--timeline-unit) * ${beats})`;
+    const said = (name: string) =>
+      screen.getByRole("slider", { name }).getAttribute("aria-valuetext");
+    // Looped, its brace: nothing shaded before the loop, the rest past it.
+    expect(screen.queryByRole("slider", { name: "Clip end" })).toBeNull();
+    expect(shade("before")?.style.width).toBe(unit(0));
+    expect(shade("after")?.style.left).toBe(unit(16));
+    // Played once, its region in place of the brace.
+    await act(async () => {
+      fireEvent.click(
+        document.querySelector('[data-clip-view-action="loop"]') as HTMLElement
+      );
+      await wait(120);
+    });
+    expect(screen.queryByRole("slider", { name: "Clip loop end" })).toBeNull();
+    expect(said("Clip start")).toBe("0");
+    expect(said("Clip end")).toBe("16");
+    // Its end a sixteenth sooner, the notes after it shaded.
+    act(() => screen.getByRole("slider", { name: "Clip end" }).focus());
+    await key("ArrowLeft");
+    expect(plays()).toEqual(["1.1.1", "4.4.4"]);
+    expect(shade("after")?.style.left).toBe(unit(15.75));
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(80));
+    expect(plays()).toEqual(["1.1.1", "5.1.1"]);
+    // An agent's trim: the region and the shades where it says.
+    await run([{ action: "trim", args: ["2.1", "4.1"], ref: "Clip view" }]);
+    await act(() => wait(80));
+    expect(plays()).toEqual(["2.1.1", "4.1.1"]);
+    expect(said("Clip start")).toBe("4");
+    expect(said("Clip end")).toBe("12");
+    expect(shade("before")?.style.width).toBe(unit(4));
+    expect(shade("after")?.style.left).toBe(unit(12));
+  });
+
   it("holds a reversed clip's start to its source's end and its end to its source's start, as its edges trim the other end of what it plays", async () => {
     await open();
     // Groove plays its whole source, 24 beats: four taken off its end, then reversed.

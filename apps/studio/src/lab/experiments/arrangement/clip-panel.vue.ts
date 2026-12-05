@@ -30,10 +30,12 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
+  clipShadeStyles,
   loopClipShown,
   loopFromRegion,
   seekInClip,
@@ -153,27 +155,41 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
   );
 }
 
-/** The lane over a clip's notes while it loops, in the strip over the roll's grid: its brace, whose edges move it, a step of the notes long at least. */
-function braceLane(loop: readonly [number, number], step: number) {
-  const braceEdge = (side: "end" | "start") =>
+/** What a clip's notes show of the clip: the stretch it loops while it loops, else the stretch of its source it plays. */
+interface Band {
+  loop: readonly [number, number] | undefined;
+  window: readonly [number, number] | undefined;
+}
+
+/** The lane over a clip's notes, for the strip over the roll's grid, as in React and on the web: its brace while it loops, else its region, whose edges trim it, a step of the notes long at least. */
+function bandLane(band: Band, value: readonly [number, number], step: number) {
+  const looping = band.loop !== undefined;
+  const region = looping ? CLIP_LOOP_REGION : CLIP_REGION;
+  const labels = looping ? CLIP_LOOP_LABELS : CLIP_EDGE_LABELS;
+  const edge = (side: "end" | "start") =>
     h(Timeline.RegionHandle, {
-      "aria-label": CLIP_LOOP_LABELS[side],
+      "aria-label": labels[side],
       class: clipNotesWear.braceEdge,
       edge: side,
-      region: CLIP_LOOP_REGION,
+      region,
     });
   return h(
     Timeline.Lane,
-    { "aria-label": "Clip loop", class: clipNotesWear.braceLane },
+    {
+      "aria-label": looping ? "Clip loop" : "Clip",
+      class: clipNotesWear.braceLane,
+      // The brace and the region are two lanes, each made anew in its turn.
+      key: region,
+    },
     {
       default: () => [
         h(
           Timeline.Region,
           {
-            class: clipNotesWear.brace,
+            class: looping ? clipNotesWear.brace : clipNotesWear.trim,
             minLength: step,
-            region: CLIP_LOOP_REGION,
-            value: loop,
+            region,
+            value,
           },
           {
             default: () => [
@@ -182,8 +198,8 @@ function braceLane(loop: readonly [number, number], step: number) {
                 class: clipNotesWear.braceExtent,
                 "data-slot": "timeline-region-extent",
               }),
-              braceEdge("start"),
-              braceEdge("end"),
+              edge("start"),
+              edge("end"),
             ],
           }
         ),
@@ -192,16 +208,33 @@ function braceLane(loop: readonly [number, number], step: number) {
   );
 }
 
+/** What the clip does not play, shaded over its notes, as in React and on the web: before and after what it plays. */
+function shadesOver(played: readonly [number, number] | undefined) {
+  if (!played) {
+    return [];
+  }
+  const style = clipShadeStyles(played);
+  return (["before", "after"] as const).map((side) =>
+    h("div", {
+      "aria-hidden": "true",
+      class: CLIP_SHADE_CLASS,
+      "data-clip-shade": side,
+      style: style[side],
+    })
+  );
+}
+
 /**
  * A MIDI clip's notes in the piano roll, in a timeline over its source as
  * the React roll: zoomed and scrolled in its viewport, the grid following
  * the zoom and firmer each bar, the transport's playhead across the notes,
- * and over them, while the clip loops, its brace.
+ * and over them, its brace while the clip loops, else its region, whose
+ * edges trim it, what it does not play shaded.
  */
 function notesRoll(
   models: Models,
   roll: Record<string, unknown>,
-  loop: readonly [number, number] | undefined,
+  band: Band,
   position: ReturnType<typeof clipPositionOf>
 ) {
   const { clipView, sequence, sources } = models;
@@ -210,6 +243,7 @@ function notesRoll(
   const state = axis.state();
   const snapStep = axis.snapStep(step);
   const { lanes } = tools.get();
+  const played = band.loop ?? band.window;
   return h(
     Timeline.Root,
     {
@@ -221,8 +255,11 @@ function notesRoll(
         notesView.report(range),
       onRegionChange: (
         value: readonly [number, number],
-        details: { reason?: string }
-      ) => loopFromRegion(clipView, sources, value, details),
+        details: { reason?: string; region?: string }
+      ) =>
+        details.region === CLIP_REGION
+          ? trimFromRegion(clipView, sources, value, details)
+          : loopFromRegion(clipView, sources, value, details),
       onRegionCommitted: sequence.end,
       onZoomChange: (zoom: number) => axis.zoomTo(zoom),
       reveal: notesView.asked(),
@@ -256,9 +293,10 @@ function notesRoll(
           },
           {
             grid: () => [
+              ...shadesOver(played),
               h(Timeline.Playhead, { class: clipNotesWear.playhead }),
             ],
-            top: () => (loop ? [braceLane(loop, step)] : []),
+            top: () => (played ? [bandLane(band, played, step)] : []),
           }
         ),
       ],
@@ -363,7 +401,7 @@ export function useClipPanel(models: Models) {
                   notesRoll(
                     models,
                     notes.value.pianoRoll ?? {},
-                    said.loop,
+                    { loop: said.loop, window: said.window },
                     position
                   ),
                 ]

@@ -157,10 +157,13 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
+  CLIP_TRIM_CLASS,
   clipPanelOf,
   clipPositionOf,
+  clipShadeStyles,
   loopClipShown,
   loopFromRegion,
   seekInClip,
@@ -697,24 +700,33 @@ function AutomationRow({
 }
 
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
-/** A MIDI clip's notes in a piano roll, over the span of its source, the grid following the zoom and firmer each bar, the transport's playhead across them; over them, while the clip loops, its brace. */
+/** A MIDI clip's notes in a piano roll, over the span of its source, the grid following the zoom and firmer each bar, the transport's playhead across them; over them, its brace while the clip loops, else its region, whose edges trim it; what it does not play shaded. */
 function ClipNotes({
   clipView,
   loop,
+  onCommit,
   onLoop,
-  onLoopCommit,
+  onTrim,
   position,
+  window,
 }: {
   clipView: ClipView;
   /** The stretch of its source the clip loops, in beats: none while it plays once. */
   loop: readonly [number, number] | undefined;
+  /** A drag of the brace or of the region ends: one step. */
+  onCommit: () => void;
   onLoop: (
     value: readonly [number, number],
     details: { reason?: string }
   ) => void;
-  onLoopCommit: () => void;
+  onTrim: (
+    value: readonly [number, number],
+    details: { reason?: string }
+  ) => void;
   /** The transport's position in the clip's source, in beats. */
   position: ReturnType<typeof clipPositionOf>;
+  /** The stretch of its source the clip plays, in beats. */
+  window: readonly [number, number] | undefined;
 }) {
   const { notes, notesAxis: axis, notesRows, notesView, tools } = clipView;
   const { pianoRoll, timeline } = useSequence(notes);
@@ -723,6 +735,9 @@ function ClipNotes({
   // Draw or select, the rows folded, the scale lit and the lanes shown, as in Vue and on the web.
   const { lanes } = useSyncExternalStore(tools.subscribe, tools.get, tools.get);
   const { frame } = zoom;
+  // What the clip does not play, shaded over its notes: outside its loop while it loops, as in Vue and on the web.
+  const played = loop ?? window;
+  const shade = played ? clipShadeStyles(played) : undefined;
   // A key pressed, a note drawn or moved is heard while the tools preview, as in Vue and on the web.
   const heard = useMemo(
     () => ({
@@ -771,7 +786,7 @@ function ClipNotes({
                     className={LOOP_CLASS}
                     minLength={notes.spec.step}
                     onValueChange={onLoop}
-                    onValueCommit={onLoopCommit}
+                    onValueCommit={onCommit}
                     region={CLIP_LOOP_REGION}
                     value={loop}
                   >
@@ -787,12 +802,54 @@ function ClipNotes({
                 </TimelineLane>
               </PianoRollStrip>
             ) : null}
+            {!loop && window ? (
+              <PianoRollStrip sticky="top">
+                <TimelineLane
+                  aria-label="Clip"
+                  className={CLIP_BRACE_LANE_CLASS}
+                >
+                  <TimelineRegion
+                    className={CLIP_TRIM_CLASS}
+                    minLength={notes.spec.step}
+                    onValueChange={onTrim}
+                    onValueCommit={onCommit}
+                    region={CLIP_REGION}
+                    value={window}
+                  >
+                    <TimelineRegionHandle
+                      aria-label={CLIP_EDGE_LABELS.start}
+                      edge="start"
+                    />
+                    <TimelineRegionHandle
+                      aria-label={CLIP_EDGE_LABELS.end}
+                      edge="end"
+                    />
+                  </TimelineRegion>
+                </TimelineLane>
+              </PianoRollStrip>
+            ) : null}
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
               <PianoRollGrid
                 accentStep={4}
                 aria-label="Notes"
                 gridStep={zoom.state.lines}
               >
+                {shade ? (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className={CLIP_SHADE_CLASS}
+                      data-clip-shade="before"
+                      style={shade.before}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className={CLIP_SHADE_CLASS}
+                      data-clip-shade="after"
+                      style={shade.after}
+                    />
+                  </>
+                ) : null}
                 <TimelinePlayhead />
               </PianoRollGrid>
             </PianoRollStrip>
@@ -990,6 +1047,12 @@ function ClipPanel({
     },
     [clipView, sources]
   );
+  const trimTo = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      trimFromRegion(clipView, sources, value, details);
+    },
+    [clipView, sources]
+  );
   let body: ReactNode = null;
   if (state.open && said.notes) {
     body = (
@@ -997,9 +1060,11 @@ function ClipPanel({
         clipView={clipView}
         key={clipView.shown()?.id}
         loop={said.loop}
+        onCommit={sequence.end}
         onLoop={loopTo}
-        onLoopCommit={sequence.end}
+        onTrim={trimTo}
         position={position}
+        window={said.window}
       />
     );
   } else if (state.open && said.sound) {

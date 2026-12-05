@@ -30,10 +30,12 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
+  clipShadeStyles,
   loopClipShown,
   loopFromRegion,
   seekInClip,
@@ -62,12 +64,14 @@ const detailOf = (event: Event) =>
       })
     : undefined;
 
-/** The lane over a clip's notes while it loops, for the strip over the roll's grid: its brace, whose edges move it, a step of the notes long at least. Returns it, and how to show the loop as it is now. */
-function braceLane(step: number) {
+/** A lane over a clip's notes, for the strip over the roll's grid, as in React and Vue: its brace while it loops, else its region, whose edges trim it, a step of the notes long at least. Returns it, and how to show the stretch it marks, none hiding it. */
+function regionLane(step: number, looping: boolean) {
+  const name = looping ? CLIP_LOOP_REGION : CLIP_REGION;
+  const labels = looping ? CLIP_LOOP_LABELS : CLIP_EDGE_LABELS;
   const region = tag("audio-ui-timeline-region", {
-    class: clipNotesWear.brace,
+    class: looping ? clipNotesWear.brace : clipNotesWear.trim,
     "min-length": String(step),
-    region: CLIP_LOOP_REGION,
+    region: name,
   });
   region.append(
     tag("span", {
@@ -77,24 +81,62 @@ function braceLane(step: number) {
     }),
     ...(["start", "end"] as const).map((side) =>
       tag(`audio-ui-timeline-region-${side}`, {
-        "aria-label": CLIP_LOOP_LABELS[side],
+        "aria-label": labels[side],
         class: clipNotesWear.braceEdge,
-        region: CLIP_LOOP_REGION,
+        region: name,
       })
     )
   );
   const lane = tag("audio-ui-timeline-lane", {
-    "aria-label": "Clip loop",
+    "aria-label": looping ? "Clip loop" : "Clip",
     class: clipNotesWear.braceLane,
     slot: "top",
   });
   lane.append(region);
   return {
     element: lane,
-    show: (loop: readonly [number, number] | undefined) => {
-      lane.hidden = !loop;
-      if (loop) {
-        Object.assign(region, { value: loop });
+    show: (value: readonly [number, number] | undefined) => {
+      lane.hidden = !value;
+      if (value) {
+        Object.assign(region, { value });
+      }
+    },
+  };
+}
+
+/** What a clip's notes show of the clip, as in React and Vue: over them its brace while it loops, else its region, and on the grid, what it does not play shaded. Returns the lanes and the shades, and how to show the clip as it is now. */
+function clipBand(step: number) {
+  const brace = regionLane(step, true);
+  const trim = regionLane(step, false);
+  const shades = (["before", "after"] as const).map((side) => ({
+    element: tag("div", {
+      "aria-hidden": "true",
+      class: CLIP_SHADE_CLASS,
+      "data-clip-shade": side,
+      slot: "grid",
+    }),
+    side,
+  }));
+  return {
+    elements: [
+      brace.element,
+      trim.element,
+      ...shades.map((shade) => shade.element),
+    ],
+    show: (
+      loop: readonly [number, number] | undefined,
+      window: readonly [number, number] | undefined
+    ) => {
+      brace.show(loop);
+      trim.show(loop ? undefined : window);
+      const played = loop ?? window;
+      const style = played ? clipShadeStyles(played) : undefined;
+      for (const { element, side } of shades) {
+        element.hidden = !style;
+        if (style) {
+          element.removeAttribute("style");
+          Object.assign(element.style, style[side]);
+        }
       }
     },
   };
@@ -104,21 +146,21 @@ function braceLane(step: number) {
  * A MIDI clip's notes as `audio-ui-piano-roll`, in an `audio-ui-timeline`
  * over its source as the React roll: zoomed and scrolled in its viewport,
  * the grid following the zoom and firmer each bar, the transport's playhead
- * across the notes, opened on them, and over them, while the clip loops, its
- * brace. Returns it, how to show the loop as it is now, and how to take it
- * away.
+ * across the notes, opened on them, and over them, its brace while the clip
+ * loops, else its region, whose edges trim it, what it does not play shaded.
+ * Returns it, how to show the clip as it is now, and how to take it away.
  */
 function notesRoll(models: Models) {
   const { clipView, sequence, sources, transport } = models;
   const { notes, notesAxis: axis, notesRows, notesView, tools } = clipView;
   const { step } = notes.spec;
   const position = clipPositionOf(clipView, transport, sources);
-  const brace = braceLane(step);
+  const band = clipBand(step);
   const roll = document.createElement("audio-ui-piano-roll");
   roll.className = "h-full rounded-none border-0";
   roll.setAttribute("viewport", "");
   roll.append(
-    brace.element,
+    ...band.elements,
     tag("audio-ui-timeline-playhead", {
       class: clipNotesWear.playhead,
       slot: "grid",
@@ -136,7 +178,7 @@ function notesRoll(models: Models) {
   timeline.addEventListener("regionchange", (event) => {
     const detail = detailOf(event);
     if (detail) {
-      loopFromRegion(
+      (detail.region === CLIP_REGION ? trimFromRegion : loopFromRegion)(
         clipView,
         sources,
         detail.value as readonly [number, number],
@@ -211,7 +253,7 @@ function notesRoll(models: Models) {
       unbindRows();
       frame.remove();
     },
-    show: brace.show,
+    show: band.show,
   };
 }
 
@@ -420,7 +462,7 @@ export function mountClipPanel(models: Models) {
         rolled = clip;
         body.replaceChildren(roll.element);
       }
-      roll.show(said.loop);
+      roll.show(said.loop, said.window);
       return;
     }
     if (said.sound && clip) {

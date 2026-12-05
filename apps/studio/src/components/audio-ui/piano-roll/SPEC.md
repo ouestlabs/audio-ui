@@ -69,7 +69,7 @@ find), the scales beside the lanes (`scale.ts`). Pure functions, tested without 
 
 ### 7. The clip in the arrangement
 - The clip's loop brace over the notes, moved and resized, its edges' keys, an agent's `loop`. Done. In Vue and on the web its shortest length is the notes' step again (2026-12-05): since the roll went into a Timeline it was the grid of the zoom, so its end could not come back under the whole source.
-- The clip's start and end, the stretch of its source it plays, marked over the notes and dragged as over its sound (`trim`), the notes outside drawn dimmer. Not yet: only the sound's editor marks them.
+- The clip's start and end, the stretch of its source it plays, marked over the notes and dragged as over its sound (`trim`), the notes outside drawn dimmer. Done (2026-12-05) in the three views, as over its sound: while the clip plays once, its region (`clip`, `Clip start` and `Clip end`) takes the brace's place in the band over the notes, a bar paler than the brace; its edges trim the clip (`trimFromRegion`, `clipView.trim`), a drag one step, a key a sixteenth, an agent's `trim` in bars of the source. On the grid, what the clip does not play is shaded (`clipShadeStyles`, before and after the stretch it plays, or its loop while it loops), so the notes there are drawn dimmer. The velocity and chance lanes are not shaded.
 - An edit writes to the clip's own copy of its source, one step of undo, drawn on the clip while a drag goes on. Done.
 
 ### Not here

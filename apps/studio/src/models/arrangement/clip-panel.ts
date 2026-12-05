@@ -1,4 +1,5 @@
 import { matchesShortcut } from "@ui-sdk/core";
+import { UNIT_PROPERTY } from "@/components/audio-ui/piano-roll/core";
 import { sayKeys } from "@/models/arrangement/gestures";
 import { beatOfSource, type ClipView, sourceBeatOf } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
@@ -60,6 +61,27 @@ export const CLIP_BRACE_CLASS =
 export const CLIP_BRACE_EDGE_CLASS = "w-1 bg-primary/70";
 /** The band over a clip's notes that holds its brace, as tall as it. */
 export const CLIP_BRACE_LANE_CLASS = "h-2 shrink-0 select-none border-b-0";
+/**
+ * The clip's region over its notes while it plays once, in the band that
+ * holds its brace while it loops: a bar along its top as the brace, paler,
+ * its edges trimming the clip.
+ */
+export const CLIP_TRIM_CLASS =
+  "bottom-auto h-2 bg-transparent hover:bg-transparent before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-muted-foreground/60 hover:before:bg-foreground/70 data-dragging:before:bg-foreground/70 *:data-[slot=timeline-region-extent]:hidden";
+/** What shades the notes the clip does not play, on the grid: before and after what it plays, or its loop while it loops. */
+export const CLIP_SHADE_CLASS =
+  "pointer-events-none absolute inset-y-0 z-10 bg-background/60";
+
+/** Where the shades over a clip's notes go, in the grid's unit: before `heard`, the stretch of its source the clip plays, and after it. */
+export function clipShadeStyles([from, to]: readonly [number, number]) {
+  return {
+    after: { left: `calc(var(${UNIT_PROPERTY}) * ${to})`, right: "0" },
+    before: {
+      left: "0",
+      width: `calc(var(${UNIT_PROPERTY}) * ${Math.max(0, from)})`,
+    },
+  };
+}
 
 /** Enter on a clip opens its clip view; Escape in the clip view, with no note selected, gives the keys back to the clip. */
 export const clipViewShortcuts = { back: "Escape", open: "Enter" } as const;
@@ -137,7 +159,7 @@ export function bindNoteRows(
 
 /** What the clip view's bar says and what it shows, the same in every view. */
 export function clipPanelOf(
-  clipView: Pick<ClipView, "get" | "shown">,
+  clipView: Pick<ClipView, "get" | "shown" | "window">,
   sources: Pick<Sources, "kindOf" | "loopOf">
 ) {
   const clip = clipView.shown();
@@ -170,6 +192,8 @@ export function clipPanelOf(
     sound: message === undefined && kind === "audio",
     open: clipView.get().open,
     title: clip ? (clip.name ?? "Clip") : "Clip",
+    /** The stretch of its source the clip shown plays, in beats, which its region over its notes marks while it plays once. */
+    window: message === undefined ? clipView.window() : undefined,
   };
 }
 
