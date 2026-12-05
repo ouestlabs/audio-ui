@@ -360,6 +360,22 @@ export const PreviousMarkerIcon = createIcon(
   "PreviousMarkerIcon"
 );
 export const NextMarkerIcon = createIcon(glyphs.nextmarker, "NextMarkerIcon");
+export const VelocityIcon = createIcon(glyphs.velocity, "VelocityIcon");
+export const QuantizeIcon = createIcon(glyphs.quantize, "QuantizeIcon");
+export const ChordIcon = createIcon(glyphs.chord, "ChordIcon");
+export const ScaleIcon = createIcon(glyphs.scale, "ScaleIcon");
+export const ArpeggiatorIcon = createIcon(
+  glyphs.arpeggiator,
+  "ArpeggiatorIcon"
+);
+export const PitchBendIcon = createIcon(glyphs.pitchbend, "PitchBendIcon");
+export const ModWheelIcon = createIcon(glyphs.modwheel, "ModWheelIcon");
+export const SustainIcon = createIcon(glyphs.sustain, "SustainIcon");
+export const SamplerIcon = createIcon(glyphs.sampler, "SamplerIcon");
+export const DrumMachineIcon = createIcon(
+  glyphs.drummachine,
+  "DrumMachineIcon"
+);
 
 /** Every icon, by the name its catalog entry carries. */
 export const icons = {
@@ -370,6 +386,7 @@ export const icons = {
   AddRack: AddRackIcon,
   Amp: AmpIcon,
   Arm: ArmIcon,
+  Arpeggiator: ArpeggiatorIcon,
   ArrowDown: ArrowDownIcon,
   ArrowUp: ArrowUpIcon,
   Assert: AssertIcon,
@@ -391,6 +408,7 @@ export const icons = {
   Chain: ChainIcon,
   Check: CheckIcon,
   Chevron: ChevronIcon,
+  Chord: ChordIcon,
   Clean: CleanIcon,
   Clip: ClipIcon,
   Clock: ClockIcon,
@@ -413,6 +431,7 @@ export const icons = {
   DigitalFilter: DigitalFilterIcon,
   Distortion: DistortionIcon,
   Drop: DropIcon,
+  DrumMachine: DrumMachineIcon,
   Duplicate: DuplicateIcon,
   Effect: EffectIcon,
   Encode: EncodeIcon,
@@ -463,6 +482,7 @@ export const icons = {
   MidiNotes: MidiNotesIcon,
   Minus: MinusIcon,
   Mir: MirIcon,
+  ModWheel: ModWheelIcon,
   Monitor: MonitorIcon,
   Mono: MonoIcon,
   More: MoreIcon,
@@ -489,6 +509,7 @@ export const icons = {
   Piano: PianoIcon,
   PianoRoll: PianoRollIcon,
   Pitch: PitchIcon,
+  PitchBend: PitchBendIcon,
   PitchTempo: PitchTempoIcon,
   Play: PlayIcon,
   Playhead: PlayheadIcon,
@@ -501,6 +522,7 @@ export const icons = {
   Prosody: ProsodyIcon,
   PunchIn: PunchInIcon,
   PunchOut: PunchOutIcon,
+  Quantize: QuantizeIcon,
   Rack: RackIcon,
   Record: RecordIcon,
   Resample: ResampleIcon,
@@ -509,8 +531,10 @@ export const icons = {
   Reverse: ReverseIcon,
   Rewind: RewindIcon,
   RoomMeasure: RoomMeasureIcon,
+  Sampler: SamplerIcon,
   Saturate: SaturateIcon,
   Sawtooth: SawtoothIcon,
+  Scale: ScaleIcon,
   Scope: ScopeIcon,
   Scrub: ScrubIcon,
   Send: SendIcon,
@@ -534,6 +558,7 @@ export const icons = {
   Stft: StftIcon,
   Stop: StopIcon,
   Stretch: StretchIcon,
+  Sustain: SustainIcon,
   Synth: SynthIcon,
   Takes: TakesIcon,
   Tape: TapeIcon,
@@ -548,6 +573,7 @@ export const icons = {
   Tuner: TunerIcon,
   TuningFork: TuningForkIcon,
   Unlock: UnlockIcon,
+  Velocity: VelocityIcon,
   VideoAudio: VideoAudioIcon,
   Vinyl: VinylIcon,
   VocalRemover: VocalRemoverIcon,

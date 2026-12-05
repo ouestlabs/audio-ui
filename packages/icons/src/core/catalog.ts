@@ -12,6 +12,7 @@ export type IconCategory =
   | "Effects"
   | "Files"
   | "Filters"
+  | "MIDI"
   | "Mixing"
   | "Oscillators"
   | "Restoration"
@@ -28,6 +29,7 @@ export const categories: readonly IconCategory[] = [
   "Editing",
   "Signal",
   "Mixing",
+  "MIDI",
   "Effects",
   "Oscillators",
   "Filters",
@@ -299,6 +301,13 @@ export const catalog: readonly IconEntry[] = [
   entry("Prosody", "Analysis", ["speech", "intonation", "melody"]),
   entry("Stems", "Restoration", ["stems", "separate", "split", "demix"]),
   entry("Tone", "Synthesis", ["tone", "generator", "test", "sine"]),
+  entry("Sampler", "Synthesis", ["sampler", "sample", "keys", "instrument"]),
+  entry("DrumMachine", "Synthesis", [
+    "drum machine",
+    "pads",
+    "beat",
+    "instrument",
+  ]),
   entry("Transcribe", "Analysis", ["speech to text", "captions", "words"]),
   entry("Solo", "Mixing", ["solo", "listen", "alone", "track"]),
   entry("Arm", "Mixing", ["record", "arm", "enable", "track"]),
@@ -312,4 +321,12 @@ export const catalog: readonly IconEntry[] = [
   entry("Width", "Mixing", ["stereo", "width", "spread", "image"]),
   entry("Freeze", "Mixing", ["freeze", "render", "cpu", "track"]),
   entry("Bounce", "Mixing", ["bounce", "render", "print", "audio"]),
+  entry("Velocity", "MIDI", ["velocity", "dynamics", "notes", "hit"]),
+  entry("Quantize", "MIDI", ["quantize", "grid", "snap", "timing"]),
+  entry("Chord", "MIDI", ["chord", "notes", "harmony", "triad"]),
+  entry("Scale", "MIDI", ["scale", "mode", "key", "notes"]),
+  entry("Arpeggiator", "MIDI", ["arpeggio", "arp", "pattern", "notes"]),
+  entry("PitchBend", "MIDI", ["pitch bend", "wheel", "bend", "controller"]),
+  entry("ModWheel", "MIDI", ["modulation", "wheel", "vibrato", "controller"]),
+  entry("Sustain", "MIDI", ["sustain", "pedal", "hold", "damper"]),
 ];

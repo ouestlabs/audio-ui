@@ -1,16 +1,19 @@
 // Tracks and the mix: what a track does in the mixer (solo, arm, monitor, pan, send) and where its sound goes
-// (a bus, a group, the master), and what is done to it there (phase, width, freeze, bounce).
+// (a bus, a group, the master), and what is done to it there (phase, width, freeze, bounce); MIDI, its notes and
+// its controllers, and the instruments that play it.
 import {
   arc,
   box,
   C,
   CONE,
   circle,
+  dots,
   f,
   type Picture,
   path,
   picture,
   pills,
+  plot,
   polar,
   scalePath,
   spikes,
@@ -33,6 +36,18 @@ const snowflake = (r = 9, at = 5.75, b = 2.5) =>
       })
     )
     .join("");
+
+/** A note's head, as notation draws it: a filled oval, tilted, `6.5 * k` across. */
+const head = (cx: number, cy: number, k = 1) => {
+  const p = (dx: number, dy: number) => `${f(cx + dx * k)} ${f(cy + dy * k)}`;
+  return `M${p(-3.25, 1.1)}C${p(-3.6, -1.1)} ${p(0.75, -3.2)} ${p(2.9, -1.75)}C${p(4.5, -0.5)} ${p(0.4, 3.35)} ${p(-3.25, 1.1)}Z`;
+};
+/** A wheel's slot and its wheel, as a keyboard's pitch and modulation wheels are drawn, from `x`. */
+const wheel = (x: number, mark: number) => [
+  ...box("hl", x, 5, 5.5, 14, 2),
+  ...path("hl sf", `M${x + 2.75} 7.5V16.5`, 1.25),
+  ...path("hl cy", `M${x + 1.25} ${mark}H${x + 4.25}`),
+];
 
 export const mixing: Record<string, Picture> = {
   // MIXING
@@ -118,5 +133,120 @@ export const mixing: Record<string, Picture> = {
     ),
     path("hl cy", "M10 12H14M12.5 10L14.5 12L12.5 14"),
     path("br rn", spikes([16.5, 19, 21.5], [3.5, 6, 4]))
+  ),
+
+  // MIDI
+  velocity: picture(
+    "Velocity: how hard each note was played, one of them being set.",
+    path("hl sf", "M2.5 20.5H21.5", 1.25),
+    path("hl", "M4.5 20.5V10.5M14.5 20.5V13.5M19.5 20.5V9.5"),
+    path(
+      "br rn",
+      dots([
+        [4.5, 10.5],
+        [14.5, 13.5],
+        [19.5, 9.5],
+      ]),
+      3.5
+    ),
+    path("hl cy", "M9.5 20.5V6.5"),
+    path("br cy rn", dots([[9.5, 6.5]]), 3.5)
+  ),
+  quantize: picture(
+    "Quantize: notes set on the grid, the one just snapped lit.",
+    path("hl sf", "M4.5 3V21M12 3V21M19.5 3V21", 1.25),
+    path(
+      "br rn",
+      pills(
+        [
+          [4.5, 10.5, 6.5],
+          [4.5, 9, 17.5],
+        ],
+        1.25
+      ),
+      2.5
+    ),
+    path("br cy rn", pills([[12, 18.5, 12]], 1.25), 2.5)
+  ),
+  chord: picture(
+    "A chord: its notes stacked on a staff, on one stem.",
+    path("hl sf", "M2.5 7H21.5M2.5 11H21.5M2.5 15H21.5M2.5 19H21.5", 1.25),
+    path("fl", head(10, 19, 0.8) + head(10, 15, 0.8) + head(10, 11, 0.8)),
+    path("hl", "M12.5 18.5V3.5")
+  ),
+  scale: picture(
+    "A scale: its notes climbing the staff, one after the other.",
+    path("hl sf", "M2.5 9H21.5M2.5 13H21.5M2.5 17H21.5", 1.25),
+    path(
+      "fl",
+      head(4.5, 19, 0.75) +
+        head(9.5, 17, 0.75) +
+        head(14.5, 15, 0.75) +
+        head(19.5, 13, 0.75)
+    ),
+    path("hl", "M6.5 18.5V9.5M11.5 16.5V7.5M16.5 14.5V5.5M21.5 12.5V3.5")
+  ),
+  arpeggiator: picture(
+    "An arpeggiator: a chord played one note after the other, up and back down.",
+    path(
+      "br rn",
+      pills(
+        [
+          [2, 9, 17],
+          [6.5, 13.5, 12],
+          [11, 18, 7],
+          [15, 22, 12],
+        ],
+        1.5
+      ),
+      3
+    )
+  ),
+  pitchbend: picture(
+    "Pitch bend: its wheel, pushed up, and the note it bends.",
+    wheel(2.75, 9),
+    path("hl sf ds", "M14 16.5H21.75", 1.25),
+    path("hl", "M10.5 16.5H14C17 16.5 17.5 8 21.75 8", 1.75)
+  ),
+  modwheel: picture(
+    "The modulation wheel: its wheel, and the note it makes shake.",
+    wheel(2.75, 15),
+    path(
+      "hl",
+      plot(
+        (x) => 12 - (x - 11.5) * 0.45 * Math.sin((x - 11.5) * 1.6),
+        11.5,
+        21.5,
+        40
+      )
+    )
+  ),
+  sustain: picture(
+    "The sustain pedal: its base, its pivot, and its plate pressed down.",
+    box("fl sf", 3, 17.5, 18, 3, 1),
+    path("fl", "M5.25 15.25L19.25 8.5L20.25 10.75L6.25 17.5Z"),
+    circle("fl", 5.75, 16.5, 1.75)
+  ),
+  sampler: picture(
+    "A sampler: a sound, played from the keys under it.",
+    path(
+      "br rn",
+      spikes([4.5, 8, 11.5, 15, 18.5], [1.75, 3, 3.5, 2.5, 1.75], 7.5)
+    ),
+    box("hl", 2.75, 13.5, 18.5, 7, 2),
+    box("fl", 7.5, 13.5, 1.5, 4, 0),
+    box("fl", 11.25, 13.5, 1.5, 4, 0),
+    box("fl", 15, 13.5, 1.5, 4, 0)
+  ),
+  drummachine: picture(
+    "A drum machine: its pads, one struck.",
+    box("hl", 2.75, 4.5, 18.5, 15, 2),
+    path("hl sf", "M6 8H18", 1.25),
+    box("fl sf", 5.5, 11, 3.5, 3, 1),
+    box("fl cy", 10.25, 11, 3.5, 3, 1),
+    box("fl sf", 15, 11, 3.5, 3, 1),
+    box("fl sf", 5.5, 15, 3.5, 2.5, 1),
+    box("fl sf", 10.25, 15, 3.5, 2.5, 1),
+    box("fl sf", 15, 15, 3.5, 2.5, 1)
   ),
 };

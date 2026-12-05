@@ -744,6 +744,104 @@ export const bounce: Glyph = [
   path("M16.13 8.5V15.5M18.63 6V18M21.13 8V16"),
 ];
 
+/** Velocity: how hard each note was played, one of them being set. */
+export const velocity: Glyph = [
+  path("M2.5 19.5H21.5", { ink: "soft", width: 1.25 }),
+  path("M4.5 19.5V9.5M14.5 19.5V12.5M19.5 19.5V8.5"),
+  path("M4.5 9.5h0M14.5 12.5h0M19.5 8.5h0", { width: 3.5 }),
+  path("M9.5 19.5V5.5", { ink: "accent" }),
+  path("M9.5 5.5h0", { ink: "accent", width: 3.5 }),
+];
+
+/** Quantize: notes set on the grid, the one just snapped lit. */
+export const quantize: Glyph = [
+  path("M4.5 3V21M12 3V21M19.5 3V21", { ink: "soft", width: 1.25 }),
+  rect(4.5, 5.25, 6, 2.5, 1.25, { kind: "fill" }),
+  rect(4.5, 16.25, 4.5, 2.5, 1.25, { kind: "fill" }),
+  rect(12, 10.75, 6.5, 2.5, 1.25, { ink: "accent", kind: "fill" }),
+];
+
+/** A chord: its notes stacked on a staff, on one stem. */
+export const chord: Glyph = [
+  path("M2.5 7.41H21.5M2.5 11.41H21.5M2.5 15.41H21.5M2.5 19.41H21.5", {
+    ink: "soft",
+    width: 1.25,
+  }),
+  path(
+    "M7.4 20.29C7.12 18.53 10.6 16.85 12.32 18.01C13.6 19.01 10.32 22.09 7.4 20.29ZM 7.4 16.29C7.12 14.53 10.6 12.85 12.32 14.01C13.6 15.01 10.32 18.09 7.4 16.29ZM 7.4 12.29C7.12 10.53 10.6 8.85 12.32 10.01C13.6 11.01 10.32 14.09 7.4 12.29 Z",
+    { kind: "fill" }
+  ),
+  path("M12.5 18.91V3.91"),
+];
+
+/** A scale: its notes climbing the staff, one after the other. */
+export const scale: Glyph = [
+  path("M2.44 9.46H21.44M2.44 13.46H21.44M2.44 17.46H21.44", {
+    ink: "soft",
+    width: 1.25,
+  }),
+  path(
+    "M2 20.28C1.74 18.64 5 17.06 6.61 18.15C7.82 19.09 4.74 21.97 2 20.28ZM 7 18.28C6.74 16.64 10 15.06 11.62 16.15C12.82 17.09 9.74 19.97 7 18.28ZM 12 16.28C11.74 14.64 15 13.06 16.62 14.15C17.82 15.09 14.74 17.97 12 16.28ZM 17 14.28C16.74 12.64 20 11.06 21.62 12.15C22.82 13.09 19.74 15.97 17 14.28 Z",
+    { kind: "fill" }
+  ),
+  path("M6.44 18.96V9.96M11.44 16.96V7.96M16.44 14.96V5.96M21.44 12.96V3.96"),
+];
+
+/** An arpeggiator: a chord played one note after the other, up and back down. */
+export const arpeggiator: Glyph = [
+  rect(2, 15.5, 7, 3, 1.5, { kind: "fill" }),
+  rect(6.5, 10.5, 7, 3, 1.5, { kind: "fill" }),
+  rect(11, 5.5, 7, 3, 1.5, { kind: "fill" }),
+  rect(15, 10.5, 7, 3, 1.5, { kind: "fill" }),
+];
+
+/** Pitch bend: its wheel, pushed up, and the note it bends. */
+export const pitchbend: Glyph = [
+  rect(2.5, 5, 5.5, 14, 2),
+  path("M5.19 7.5V16.5", { ink: "soft", width: 1.25 }),
+  path("M3.69 9H6.69", { ink: "accent" }),
+  path("M13.69 16.5H21.44", { ink: "soft", kind: "dash", width: 1.25 }),
+  path("M10.19 16.5H13.69C16.69 16.5 17.19 8 21.44 8", { width: 1.75 }),
+];
+
+/** The modulation wheel: its wheel, and the note it makes shake. */
+export const modwheel: Glyph = [
+  rect(2.75, 5, 5.5, 14, 2),
+  path("M5.5 7.5V16.5", { ink: "soft", width: 1.25 }),
+  path("M4 15H7", { ink: "accent" }),
+  path(
+    "M11.5 12L11.75 11.96L12 11.84L12.25 11.69L12.5 11.55L12.75 11.49L13 11.54L13.25 11.74L13.5 12.05L13.75 12.45L14 12.85L14.25 13.18L14.5 13.34L14.75 13.29L15 12.99L15.25 12.47L15.5 11.79L15.75 11.06L16 10.39L16.25 9.93L16.5 9.77L16.75 9.98L17 10.55L17.25 11.42L17.5 12.47L17.75 13.53L18 14.42L18.25 14.98L18.5 15.08L18.75 14.68L19 13.81L19.25 12.58L19.5 11.17L19.75 9.8L20 8.71L20.25 8.1L20.5 8.09L20.75 8.72L21 9.92L21.25 11.53L21.5 13.3"
+  ),
+];
+
+/** The sustain pedal: its base, its pivot, and its plate pressed down. */
+export const sustain: Glyph = [
+  rect(3, 15, 18, 3, 1, { ink: "soft", kind: "fill" }),
+  path("M5.25 12.75L19.25 6L20.25 8.25L6.25 15 Z", { kind: "fill" }),
+  circle(5.75, 14, 1.75, { kind: "fill" }),
+];
+
+/** A sampler: a sound, played from the keys under it. */
+export const sampler: Glyph = [
+  path("M4.5 5.75V9.25M8 4.5V10.5M11.5 4V11M15 5V10M18.5 5.75V9.25"),
+  rect(2.75, 13.5, 18.5, 7, 2),
+  rect(7.5, 13.5, 1.5, 4, 0, { kind: "fill" }),
+  rect(11.25, 13.5, 1.5, 4, 0, { kind: "fill" }),
+  rect(15, 13.5, 1.5, 4, 0, { kind: "fill" }),
+];
+
+/** A drum machine: its pads, one struck. */
+export const drummachine: Glyph = [
+  rect(2.75, 4.5, 18.5, 15, 2),
+  path("M6 8H18", { ink: "soft", width: 1.25 }),
+  rect(5.5, 11, 3.5, 3, 1, { ink: "soft", kind: "fill" }),
+  rect(10.25, 11, 3.5, 3, 1, { ink: "accent", kind: "fill" }),
+  rect(15, 11, 3.5, 3, 1, { ink: "soft", kind: "fill" }),
+  rect(5.5, 15, 3.5, 2.5, 1, { ink: "soft", kind: "fill" }),
+  rect(10.25, 15, 3.5, 2.5, 1, { ink: "soft", kind: "fill" }),
+  rect(15, 15, 3.5, 2.5, 1, { ink: "soft", kind: "fill" }),
+];
+
 /** A microphone: its capsule and its stand. */
 export const mic: Glyph = [
   rect(8.25, 2.75, 7.5, 11.75, 3.75),
