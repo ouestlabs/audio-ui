@@ -2,6 +2,7 @@ import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { Fader } from "@/components/audio-ui/fader/vue";
 import { Knob } from "@/components/audio-ui/knob/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import { dragStep } from "@/models/gesture";
 import type { Parameter } from "@/models/parameter";
 import { numberScaleOf, valueAtPosition } from "@/models/parameter";
 
@@ -44,8 +45,10 @@ export function mountParameterVue(into: Element, parameter: Parameter) {
             max: descriptor.max,
             min: descriptor.min,
             onValueChange: (next: number, details: Details) => {
-              parameter.begin(origin(details));
-              if (!parameter.set(next, origin(details)).ok) {
+              const told = origin(details);
+              if (
+                !dragStep(parameter, told, () => parameter.set(next, told)).ok
+              ) {
                 details.cancel();
               }
             },
@@ -63,8 +66,11 @@ export function mountParameterVue(into: Element, parameter: Parameter) {
               max: 1,
               min: 0,
               onValueChange: (at: number, details: Details) => {
-                parameter.begin(origin(details));
-                if (!parameter.setPosition(at, origin(details)).ok) {
+                const told = origin(details);
+                const moved = dragStep(parameter, told, () =>
+                  parameter.setPosition(at, told)
+                );
+                if (!moved.ok) {
                   details.cancel();
                 }
               },
@@ -80,8 +86,10 @@ export function mountParameterVue(into: Element, parameter: Parameter) {
               min: descriptor.min,
               onValueChange: (next: number, details: unknown) => {
                 const made = details as Details;
-                parameter.begin(origin(made));
-                if (!parameter.set(next, origin(made)).ok) {
+                const told = origin(made);
+                if (
+                  !dragStep(parameter, told, () => parameter.set(next, told)).ok
+                ) {
                   made.cancel();
                 }
               },

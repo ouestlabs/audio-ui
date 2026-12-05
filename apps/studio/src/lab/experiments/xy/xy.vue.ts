@@ -1,5 +1,6 @@
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { XYPad } from "@/components/audio-ui/xypad/vue";
+import { dragStep } from "@/models/gesture";
 import type { Parameter } from "@/models/parameter";
 import { valueAtPosition } from "@/models/parameter";
 
@@ -40,11 +41,13 @@ export function mountXYVue(into: Element, x: Parameter, y: Parameter) {
           minY: 0,
           onValueChange: (at: { x: number; y: number }, details: Details) => {
             const origin = { reason: details.reason, source: details.source };
-            x.begin(origin);
-            y.begin(origin);
-            const movedX = x.setPosition(at.x, origin);
-            const movedY = y.setPosition(at.y, origin);
-            if (!(movedX.ok && movedY.ok)) {
+            // Either refused, the point is: a gesture this step opened is closed, both axes put back.
+            const moved = dragStep([x, y], origin, () => {
+              const movedX = x.setPosition(at.x, origin);
+              const movedY = y.setPosition(at.y, origin);
+              return { ok: movedX.ok && movedY.ok };
+            });
+            if (!moved.ok) {
               details.cancel();
             }
           },

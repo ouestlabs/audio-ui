@@ -163,8 +163,10 @@ export interface Tracks {
   ) => ModelCallResult;
   /** Makes one step of what `change` does to the tracks and to their clips, and none of it when it answers `ok: false`. */
   readonly batch: <T>(change: () => T) => T;
-  /** Opens a gesture, a drag of a track's edge: its changes are told as they come, and it commits once, at `end`. */
-  begin: (origin?: ChangeOrigin) => void;
+  /** Opens a gesture, a drag of a track's edge: its changes are told as they come, and it commits once, at `end`. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
+  /** Drops the gesture: the tracks back as they were at `begin`, and no commit. */
+  cancel: () => void;
   /** Gives the tracks a colour, one of the clips', or `"none"`. */
   color: (
     color: unknown,
@@ -361,9 +363,11 @@ export function createTracks(options: {
       .join("\u0001");
   const lanesOf = (list: readonly Track[]) => signatureOf(lanesFor(list));
 
+  /** Puts `next` in, told as a change: committed too unless a gesture holds it or `commit` is false. */
   const replace = (
     next: readonly Track[],
-    told: { reason: string; source: Source }
+    told: { reason: string; source: Source },
+    commit = true
   ) => {
     const previous = tracks;
     tracks = next;
@@ -382,14 +386,30 @@ export function createTracks(options: {
     const change = { ...told, previous, value: tracks };
     for (const listener of listeners) {
       listener({ ...change, gesture: gesture !== undefined, type: "change" });
-      if (!gesture) {
+      if (!gesture && commit) {
         listener({ ...change, type: "commit" });
       }
     }
   };
 
   const begin: Tracks["begin"] = (origin = {}) => {
-    gesture ??= { from: tracks, told: toldAs(origin, "resize") };
+    if (gesture) {
+      return false;
+    }
+    gesture = { from: tracks, told: toldAs(origin, "resize") };
+    return true;
+  };
+  const cancel: Tracks["cancel"] = () => {
+    const ended = gesture;
+    gesture = undefined;
+    if (ended && ended.from !== tracks) {
+      // The gesture over, what it changed put back: told as a change, never committed.
+      replace(
+        ended.from,
+        { reason: "cancel", source: ended.told.source },
+        false
+      );
+    }
   };
   const end: Tracks["end"] = () => {
     const ended = gesture;
@@ -955,6 +975,7 @@ export function createTracks(options: {
     arm,
     batch,
     begin,
+    cancel,
     color,
     confirm: options.confirm,
     duplicate,

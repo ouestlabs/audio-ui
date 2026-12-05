@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { beatOfSource, createClipView, sourceBeatOf } from "@/models/clip-view";
 import { createModelHistory } from "@/models/history";
-import { createSequence, type Item } from "@/models/sequence";
+import {
+  createSequence,
+  type Item,
+  type RollNote,
+  rollChange,
+  rollNotesOf,
+} from "@/models/sequence";
 import {
   type ClipSource,
   createSources,
@@ -211,6 +217,51 @@ describe("createClipView", () => {
     view.notes.cancel();
     const one = sequence.get().find((item) => item.id === "one") as Item;
     expect(sources.notesOf(one).map((note) => note.pitch)).toEqual([57, 60]);
+  });
+
+  test("a roll's drag refused from its first step leaves the notes free: a key's move after it is written, one step", () => {
+    const { history, sequence, sources, view } = setup();
+    view.open("Chords");
+    const one = () => sequence.get().find((item) => item.id === "one") as Item;
+    const [first, second] = rollNotesOf(view.notes) as [RollNote, RollNote];
+    // Off the notes' step: the notes refuse it, and the roll commits no drag it never moved.
+    const drag = { reason: "drag", source: "mouse" };
+    expect(
+      rollChange(view.notes, [{ ...first, start: 0.1 }, second], drag)
+    ).toMatchObject({ ok: false });
+    const key = { reason: "keyboard", source: "keyboard" };
+    expect(
+      rollChange(view.notes, [{ ...first, start: 0.25 }, second], key)
+    ).toMatchObject({ ok: true });
+    expect(sources.notesOf(one()).map((note) => note.at)).toEqual([0.25, 4]);
+    // Written to the clip's own source, copied for it on this first edit.
+    const own = sources.source(one().source ?? "") as MidiSource;
+    expect(own.notes.map((note) => note.start)).toEqual([0.25, 4]);
+    history.undo();
+    expect(sources.notesOf(one()).map((note) => note.at)).toEqual([0, 4]);
+  });
+
+  test("a drag of the notes ends with the clip shown: put back, never written, and the next clip's notes shown", () => {
+    const { history, sequence, sources, view } = setup();
+    view.open("Chords");
+    const one = () => sequence.get().find((item) => item.id === "one") as Item;
+    const [first, second] = rollNotesOf(view.notes) as [RollNote, RollNote];
+    rollChange(view.notes, [{ ...first, pitch: 62 }, second], {
+      reason: "drag",
+      source: "mouse",
+    });
+    expect(sources.notesOf(one()).map((note) => note.pitch)).toEqual([62, 60]);
+    sequence.select(["beat"]);
+    expect(view.get().clip).toBe("beat");
+    expect(view.notes.get()).toEqual([]);
+    expect(sources.notesOf(one()).map((note) => note.pitch)).toEqual([57, 60]);
+    // The roll's commit, when it comes, has no gesture to end.
+    view.notes.end();
+    expect(history.canUndo()).toBe(false);
+    expect(lanesOf((sources.source("chords") as MidiSource).notes)).toEqual([
+      "57",
+      "60",
+    ]);
   });
 
   test("trims an audio clip in its source, its sound where it was, one step", () => {

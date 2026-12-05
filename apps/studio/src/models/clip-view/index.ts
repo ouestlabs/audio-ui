@@ -1,4 +1,5 @@
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
+import { dragStep } from "@/models/gesture";
 import type {
   AgentFace,
   ModelCallResult,
@@ -193,6 +194,18 @@ export function createClipView(options: {
       return { ok: true };
     }
     state = next;
+    if (previous.clip !== next.clip) {
+      // A drag of the notes of the clip shown before ends with it, put back, and that clip draws its own notes again.
+      busy = true;
+      try {
+        notes.cancel();
+      } finally {
+        busy = false;
+      }
+      if (previous.clip !== null) {
+        sources.preview(previous.clip, undefined);
+      }
+    }
     sync();
     const change = {
       previous,
@@ -358,13 +371,12 @@ export function createClipView(options: {
     if (from === offset && to === end) {
       return { ok: true };
     }
-    if (origin.reason === "drag") {
-      sequence.begin(origin);
-    }
-    return sequence.edit(
-      [{ fields: trimmedTo(clip, [from, to]), id: clip.id, type: "set" }],
-      origin
-    );
+    const edit = () =>
+      sequence.edit(
+        [{ fields: trimmedTo(clip, [from, to]), id: clip.id, type: "set" }],
+        origin
+      );
+    return origin.reason === "drag" ? dragStep(sequence, origin, edit) : edit();
   };
 
   /** Beats of the source the clip shown plays. */
@@ -396,13 +408,12 @@ export function createClipView(options: {
     if (now?.[0] === from && now[1] === to) {
       return { ok: true };
     }
-    if (origin.reason === "drag") {
-      sequence.begin(origin);
-    }
-    return sequence.edit(
-      [{ fields: { loop: [from, to] }, id: clip.id, type: "set" }],
-      origin
-    );
+    const edit = () =>
+      sequence.edit(
+        [{ fields: { loop: [from, to] }, id: clip.id, type: "set" }],
+        origin
+      );
+    return origin.reason === "drag" ? dragStep(sequence, origin, edit) : edit();
   };
 
   /** Two places asked in bars of the source, each one left out kept where `now` has it; none when one is not a place. */

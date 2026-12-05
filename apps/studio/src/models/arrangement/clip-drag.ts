@@ -1,4 +1,5 @@
 import { make } from "@/models/arrangement/menu-parts";
+import { dragStep } from "@/models/gesture";
 import {
   clipEdits,
   type Edit,
@@ -28,6 +29,47 @@ type ClipValue = {
   offset: number;
   start: number;
 };
+
+/**
+ * A drag of clips, as the timeline reports it: none, or the clips it moves as
+ * they were when it began, and whether a step of it was taken. The sequence's
+ * gesture is open exactly while a step was taken: the timeline's commit ends
+ * both, and a step refused before any was taken ends the drag at once.
+ */
+export type ClipDrag =
+  | { kind: "idle" }
+  | { accepted: boolean; from: readonly Item[]; kind: "dragging" };
+
+const IDLE: ClipDrag = { kind: "idle" };
+
+/** The drag a press on `clip` holds: the one going on when it moves the clip, else one of the clips selected with it, or of it alone. */
+export function clipDragOf(
+  drag: ClipDrag,
+  clip: string,
+  items: readonly Item[],
+  selected: readonly string[]
+): Extract<ClipDrag, { kind: "dragging" }> {
+  if (drag.kind === "dragging" && drag.from.some((item) => item.id === clip)) {
+    return drag;
+  }
+  const ids = selected.includes(clip) ? selected : [clip];
+  return {
+    accepted: false,
+    from: items.filter((item) => ids.includes(item.id)),
+    kind: "dragging",
+  };
+}
+
+/** The drag after a step: taken, it goes on; refused before any was taken, it is over, its gesture closed. */
+export function clipDragAfter(
+  drag: Extract<ClipDrag, { kind: "dragging" }>,
+  taken: boolean
+): ClipDrag {
+  if (taken) {
+    return drag.accepted ? drag : { ...drag, accepted: true };
+  }
+  return drag.accepted ? drag : IDLE;
+}
 
 /** The row under the last track, which opens for a clip held there. */
 const UNDER = "[data-under-tracks]";
@@ -132,22 +174,20 @@ export function createClipHandlers(
   /** Told where the clips a drag carries go before the drop: the automation's `steer`, which draws their points there. */
   steer?: (lanes: ReadonlyMap<string, string> | null) => void
 ) {
-  // What each clip was when the drag began: what it moves from, and is put back to when the drop is a copy.
-  let dragged: readonly Item[] = [];
+  // The drag going on: what each clip was when it began, what it moves from, and is put back to when the drop is a copy.
+  let drag: ClipDrag = IDLE;
+  const dragged = () => (drag.kind === "dragging" ? drag.from : []);
 
   const begun = (clip: string) => {
-    if (!dragged.some((item) => item.id === clip)) {
-      const held = sequence.selection();
-      const ids = held.includes(clip) ? held : [clip];
-      dragged = sequence.get().filter((item) => ids.includes(item.id));
-    }
-    return dragged.find((item) => item.id === clip);
+    const now = clipDragOf(drag, clip, sequence.get(), sequence.selection());
+    drag = now;
+    return now.from.find((item) => item.id === clip);
   };
 
   /** How far the clips go together, none of them past the arrangement's ends. */
   const within = (by: number) => {
-    const first = Math.min(...dragged.map((item) => item.start));
-    const last = Math.max(...dragged.map((item) => item.start + item.length));
+    const first = Math.min(...dragged().map((item) => item.start));
+    const last = Math.max(...dragged().map((item) => item.start + item.length));
     return Math.min(sequence.length() - last, Math.max(-first, by));
   };
 
@@ -174,7 +214,7 @@ export function createClipHandlers(
   /** Each clip's track, `by` tracks lower, all of them staying on the tracks there are. */
   const laneFrom = (lane: string | undefined, from: string) => {
     const ids = idsNow();
-    const rows = dragged.map((item) => ids.indexOf(item.lane));
+    const rows = dragged().map((item) => ids.indexOf(item.lane));
     const asked = lane ? ids.indexOf(lane) - ids.indexOf(from) : 0;
     const by = Math.min(
       ids.length - 1 - Math.max(...rows),
@@ -204,7 +244,7 @@ export function createClipHandlers(
     const under = lane.closest<HTMLElement>(UNDER);
     if (under) {
       const by = before.length - before.indexOf(held.lane);
-      const rows = dragged.map((item) => before.indexOf(item.lane) + by);
+      const rows = dragged().map((item) => before.indexOf(item.lane) + by);
       // A track each, from the one the clip held goes to: the room opens as tall, before the clips are placed in it.
       const made = Math.max(...rows) - before.length + 1;
       under.style.setProperty(DROP_ROWS, String(made));
@@ -212,7 +252,7 @@ export function createClipHandlers(
       if (label) {
         label.textContent = made > 1 ? "New tracks" : "New track";
       }
-      dragged.forEach((item, index) => {
+      dragged().forEach((item, index) => {
         const row = rows[index] ?? 0;
         if (row < before.length) {
           carry(item.id, laneNear(lane, before[row]));
@@ -226,7 +266,7 @@ export function createClipHandlers(
       lane.getAttribute("data-track") ?? undefined,
       held.lane
     );
-    for (const item of dragged) {
+    for (const item of dragged()) {
       carry(item.id, laneNear(lane, onto(item)));
     }
   };
@@ -240,7 +280,7 @@ export function createClipHandlers(
       lane.getAttribute("data-track") ?? undefined,
       held.lane
     );
-    return new Map(dragged.map((item) => [item.id, onto(item)]));
+    return new Map(dragged().map((item) => [item.id, onto(item)]));
   };
 
   /** Drops what is dragged, the clip `held` on `lane`: moved there, or as copies of where it all began. */
@@ -253,7 +293,7 @@ export function createClipHandlers(
     const onto = laneFrom(lane, held.lane);
     const by = within(start - held.start);
     const edits: Edit[] = copied
-      ? dragged.flatMap((item): Edit[] => {
+      ? dragged().flatMap((item): Edit[] => {
           const { id, ...copy } = item;
           return [
             { fields: item, id, type: "set" },
@@ -263,7 +303,7 @@ export function createClipHandlers(
             },
           ];
         })
-      : dragged
+      : dragged()
           .filter((item) => onto(item) !== item.lane)
           .map((item) => ({
             fields: { lane: onto(item) },
@@ -289,10 +329,10 @@ export function createClipHandlers(
   ) => {
     const origin = { reason: "drag", source: "mouse" as const };
     const before = idsNow();
-    const rows = dragged.map((item) => before.indexOf(item.lane));
+    const rows = dragged().map((item) => before.indexOf(item.lane));
     const lowest = Math.max(...rows);
     const kindAt = (row: number) =>
-      dragged
+      dragged()
         .filter((_, index) => rows[index] === row)
         .map((item) => clipKind?.(item))
         .find(Boolean);
@@ -313,7 +353,7 @@ export function createClipHandlers(
     // A new track is selected as it is made: what is dropped stays so.
     if (!(copied && made.ok)) {
       sequence.select(
-        dragged.map((item) => item.id),
+        dragged().map((item) => item.id),
         origin
       );
     }
@@ -332,29 +372,38 @@ export function createClipHandlers(
     ) => {
       const origin = { reason: details.reason, source: details.source };
       const before = begun(details.clip);
-      sequence.begin(origin);
       let edits = clipEdits(sequence, details.clip, value);
-      if (before && details.target === "move" && dragged.length > 1) {
+      if (before && details.target === "move" && dragged().length > 1) {
         const by = within(value.start - before.start);
-        edits = dragged.map((item) => ({
+        edits = dragged().map((item) => ({
           fields: { start: item.start + by },
           id: item.id,
           type: "set",
         }));
       }
       if (details.target === "fade-in" || details.target === "fade-out") {
-        edits = dragged.map((item) => ({
+        edits = dragged().map((item) => ({
           fields: fadeOf(item, details.target === "fade-in", value),
           id: item.id,
           type: "set",
         }));
       }
-      if (!sequence.edit(edits, origin).ok) {
+      // A step refused before any was taken closes the gesture it opened, and the drag is over.
+      const taken = dragStep(sequence, origin, () =>
+        sequence.edit(edits, origin)
+      ).ok;
+      if (drag.kind === "dragging") {
+        drag = clipDragAfter(drag, taken);
+      }
+      if (!taken) {
         details.cancel();
+        if (drag.kind === "idle") {
+          steer?.(null);
+        }
       } else if (before && details.target === "move" && details.lane) {
         // Where the clips go before the drop: their points drawn there.
         steer?.(steeredOf(before, details.lane));
-        if (details.carry && dragged.length > 1) {
+        if (details.carry && dragged().length > 1) {
           carryAll(before, details.lane, details.carry);
         }
       }
@@ -372,7 +421,7 @@ export function createClipHandlers(
         const lane = idsNow().find((id) => id === track);
         drop(held, lane, value, details.copy);
       }
-      dragged = [];
+      drag = IDLE;
       sequence.end();
       steer?.(null);
     },

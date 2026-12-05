@@ -7,6 +7,7 @@ import {
 } from "react";
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { TimeAxis } from "@/models/axis";
+import { dragStep } from "@/models/gesture";
 import {
   numberScaleOf,
   type Parameter,
@@ -53,8 +54,7 @@ export function useParameter(parameter: Parameter) {
       details: { cancel: () => void; reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      parameter.begin(origin);
-      if (!parameter.set(next, origin).ok) {
+      if (!dragStep(parameter, origin, () => parameter.set(next, origin)).ok) {
         details.cancel();
       }
     },
@@ -66,8 +66,10 @@ export function useParameter(parameter: Parameter) {
       details: { cancel: () => void; reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      parameter.begin(origin);
-      if (!parameter.setPosition(position, origin).ok) {
+      const moved = dragStep(parameter, origin, () =>
+        parameter.setPosition(position, origin)
+      );
+      if (!moved.ok) {
         details.cancel();
       }
     },
@@ -571,11 +573,13 @@ export function useXY(x: Parameter, y: Parameter) {
       details: { cancel: () => void; reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      x.begin(origin);
-      y.begin(origin);
-      const movedX = x.setPosition(point.x, origin);
-      const movedY = y.setPosition(point.y, origin);
-      if (!(movedX.ok && movedY.ok)) {
+      // Either refused, the point is: a gesture this step opened is closed, both axes put back.
+      const moved = dragStep([x, y], origin, () => {
+        const movedX = x.setPosition(point.x, origin);
+        const movedY = y.setPosition(point.y, origin);
+        return { ok: movedX.ok && movedY.ok };
+      });
+      if (!moved.ok) {
         details.cancel();
       }
     },

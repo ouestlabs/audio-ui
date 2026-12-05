@@ -668,8 +668,10 @@ export interface LoopEdges {
 
 /** The loop's edges as a history keeps them: a move of them is a step of undo, a drag of them one at its end. */
 export interface LoopModel {
-  /** Opens a drag of the edges: it commits once, at `end`. */
-  begin: (origin?: ChangeOrigin) => void;
+  /** Opens a drag of the edges: it commits once, at `end`. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
+  /** Drops the drag: the edges back where it began, and no commit. */
+  cancel: () => void;
   /** Closes the drag, and commits it when the edges moved. */
   end: () => void;
   get: () => LoopEdges;
@@ -692,6 +694,8 @@ export function loopOf(transport: Transport): LoopModel {
   let gesture:
     | { origin: { reason: string; source: Source }; start: LoopEdges }
     | undefined;
+  /** While a drag dropped puts its edges back: told, never committed. */
+  let dropping = false;
   transport.subscribe((change) => {
     const { loop } = transport.state();
     if (
@@ -710,20 +714,42 @@ export function loopOf(transport: Transport): LoopModel {
         type: "change",
         value: edges,
       });
-      if (!gesture) {
+      if (!(gesture || dropping)) {
         listener({ ...told, type: "commit", value: edges });
       }
     }
   });
   return {
     begin: (origin = {}) => {
-      gesture ??= {
+      if (gesture) {
+        return false;
+      }
+      gesture = {
         origin: {
           reason: origin.reason ?? "drag",
           source: origin.source ?? "programmatic",
         },
         start: edges,
       };
+      return true;
+    },
+    cancel: () => {
+      const ended = gesture;
+      gesture = undefined;
+      if (
+        ended &&
+        (ended.start.start !== edges.start || ended.start.end !== edges.end)
+      ) {
+        dropping = true;
+        try {
+          transport.moveLoop(ended.start.start, ended.start.end, {
+            reason: "cancel",
+            source: ended.origin.source,
+          });
+        } finally {
+          dropping = false;
+        }
+      }
     },
     end: () => {
       const ended = gesture;

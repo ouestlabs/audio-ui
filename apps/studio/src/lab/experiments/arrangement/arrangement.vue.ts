@@ -88,6 +88,7 @@ import type { Automation, AutomationLane } from "@/models/automation";
 import type { TimeAxis } from "@/models/axis";
 import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
+import { dragStep } from "@/models/gesture";
 import type { GridModel } from "@/models/grid";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
@@ -168,8 +169,8 @@ const fieldOf = (parameter: Parameter) => {
       min: descriptor.min,
       onValueChange: (next: number, details: unknown) => {
         const made = details as Details;
-        parameter.begin(origin(made));
-        if (!parameter.set(next, origin(made)).ok) {
+        const told = origin(made);
+        if (!dragStep(parameter, told, () => parameter.set(next, told)).ok) {
           made.cancel();
         }
       },

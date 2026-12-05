@@ -294,8 +294,10 @@ export type ParameterReading = {
 export interface Parameter {
   /** What an agent sees of it and may call: read by `createModelAgent`. */
   readonly agent: AgentFace;
-  /** Starts a gesture: the sets until `end` are one change to the listeners' `commit`, and one step of undo. */
-  begin: (origin?: ChangeOrigin) => void;
+  /** Starts a gesture: the sets until `end` are one change to the listeners' `commit`, and one step of undo. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
+  /** Drops a gesture: the value back as it was at `begin`, and no commit. */
+  cancel: () => void;
   /** Whom a person must hear from first, as `data-agent-confirm` says it. */
   readonly confirm?: string;
   readonly descriptor: ParameterDescriptor;
@@ -497,13 +499,34 @@ export function createParameter(
       read: reading,
     },
     begin: (origin = {}) => {
-      gesture ??= {
+      if (gesture) {
+        return false;
+      }
+      gesture = {
         origin: {
           reason: origin.reason ?? "drag",
           source: origin.source ?? "programmatic",
         },
         start: value,
       };
+      return true;
+    },
+    cancel: () => {
+      const ended = gesture;
+      gesture = undefined;
+      if (!ended || ended.start === value) {
+        return;
+      }
+      const previous = value;
+      value = ended.start;
+      emit({
+        ...ended.origin,
+        gesture: false,
+        previous,
+        reason: "cancel",
+        type: "change",
+        value,
+      });
     },
     confirm: options.confirm,
     descriptor: own,

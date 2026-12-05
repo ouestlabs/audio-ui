@@ -1,6 +1,8 @@
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { Automation } from "@/models/automation";
+import { dragStep } from "@/models/gesture";
 import type { Markers } from "@/models/markers";
+import type { ModelCallResult } from "@/models/model";
 import type { Item, Sequence } from "@/models/sequence";
 import type { SourceKind } from "@/models/sources";
 import type { Takes } from "@/models/takes";
@@ -121,32 +123,29 @@ export function createArrangementHandlers(models: {
     tracks,
     transport,
   } = models;
-  /** A lane's own height, an automation lane's or a take lane's: every one of the kind on its track with `all`. Says whether `id` is such a lane. */
+  /** A lane's own height, an automation lane's or a take lane's: every one of the kind on its track with `all`. Says what it did, or nothing when `id` is no such lane. */
   const resizeLane = (
     id: string,
     height: number | "auto",
     all: boolean,
     origin: { reason: string; source: string }
-  ) => {
+  ): ModelCallResult | undefined => {
     const automated = automation?.laneOf(id);
     if (automated && automation) {
-      automation.resize(
+      return automation.resize(
         all ? automation.lanes(automated.track.id).map((lane) => lane.id) : id,
         height,
         origin
       );
-      return true;
     }
     const owned = tracks.laneOf(id);
     if (owned?.take && takes) {
-      takes.resize(
+      return takes.resize(
         all ? (owned.track.takes ?? []).map((take) => take.id) : id,
         height,
         origin
       );
-      return true;
     }
-    return false;
   };
   return {
     ...createClipHandlers(sequence, tracks, clipKind, automation?.steer),
@@ -156,10 +155,12 @@ export function createArrangementHandlers(models: {
       details: { reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      if (details.reason === "drag" || details.reason === "draw") {
-        loop?.begin(origin);
+      const move = () => transport.loop(value[0], value[1], origin);
+      if (loop && (details.reason === "drag" || details.reason === "draw")) {
+        dragStep(loop, origin, move);
+      } else {
+        move();
       }
-      transport.loop(value[0], value[1], origin);
     },
     /** The loop's drag let go: its one step of undo. */
     onLoopCommit: () => loop?.end(),
@@ -186,16 +187,18 @@ export function createArrangementHandlers(models: {
     ) => {
       const origin = { reason: "resize", source: details.source ?? "mouse" };
       const alt = (details.event as MouseEvent | undefined)?.altKey === true;
-      tracks.begin(origin);
-      if (resizeLane(track, height ?? "auto", alt, origin)) {
-        return;
-      }
-      const chosen = tracks.selected();
-      let ids = chosen.includes(track) ? [...chosen] : [track];
-      if (alt) {
-        ids = tracks.get().map((each) => each.id);
-      }
-      tracks.resize(ids, height ?? "auto", origin);
+      dragStep(tracks, origin, () => {
+        const lane = resizeLane(track, height ?? "auto", alt, origin);
+        if (lane) {
+          return lane;
+        }
+        const chosen = tracks.selected();
+        let ids = chosen.includes(track) ? [...chosen] : [track];
+        if (alt) {
+          ids = tracks.get().map((each) => each.id);
+        }
+        return tracks.resize(ids, height ?? "auto", origin);
+      });
     },
     /** The edge let go: a drag is one step of undo. */
     onResized: () => tracks.end(),

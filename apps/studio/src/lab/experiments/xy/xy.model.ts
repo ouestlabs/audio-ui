@@ -1,4 +1,5 @@
 import type { NumberParameter } from "@/lib/engine/device";
+import { dragStep } from "@/models/gesture";
 import type { Parameter } from "@/models/parameter";
 
 /** A filter's cutoff, across the pad, on a log scale. */
@@ -68,11 +69,13 @@ export function moveFilter(
   details: Details
 ) {
   const origin = { reason: details.reason, source: details.source };
-  cutoff.begin(origin);
-  resonance.begin(origin);
-  const movedCutoff = cutoff.set(point.x, origin);
-  const movedResonance = resonance.set(fromDb(point.y), origin);
-  if (!(movedCutoff.ok && movedResonance.ok)) {
+  // Either refused, the point is: a gesture this step opened is closed, both put back.
+  const moved = dragStep([cutoff, resonance], origin, () => {
+    const movedCutoff = cutoff.set(point.x, origin);
+    const movedResonance = resonance.set(fromDb(point.y), origin);
+    return { ok: movedCutoff.ok && movedResonance.ok };
+  });
+  if (!moved.ok) {
     details.cancel();
   }
 }

@@ -1,6 +1,7 @@
 import type { NumberParameter, ParameterDescriptor } from "@/lib/engine/device";
 import { noteName, parseNote } from "@/lib/engine/pitch";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
+import { dragStep } from "@/models/gesture";
 import type {
   AgentFace,
   ModelCallResult,
@@ -257,8 +258,8 @@ export interface SequenceDetails extends Required<ChangeOrigin> {
 
 export interface Sequence {
   readonly agent: AgentFace;
-  /** Starts a gesture: the edits until `end` are one commit, and one step of undo, as a drag is. */
-  begin: (origin?: ChangeOrigin) => void;
+  /** Starts a gesture: the edits until `end` are one commit, and one step of undo, as a drag is. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
   /** Drops a gesture: the items back as they were before it, and no commit. */
   cancel: () => void;
   readonly confirm?: string;
@@ -851,7 +852,10 @@ export function createSequence(
       read,
     },
     begin: (origin = {}) => {
-      gesture ??= {
+      if (gesture) {
+        return false;
+      }
+      gesture = {
         origin: {
           reason: origin.reason ?? "drag",
           source: origin.source ?? "programmatic",
@@ -859,6 +863,7 @@ export function createSequence(
         start: items,
         touched: new Set(),
       };
+      return true;
     },
     cancel: () => {
       const ended = gesture;
@@ -1080,17 +1085,18 @@ export function rollNotesOf(sequence: Sequence): RollNote[] {
 /**
  * What a piano roll's change does to a note sequence: a drag or a draw goes on
  * as one gesture, which the roll's commit ends (`sequence.end()`), so it is one
- * commit and one step of undo; any other change is one at once.
+ * commit and one step of undo; a step refused closes the gesture it opened
+ * (`dragStep`); any other change is one at once.
  */
 export function rollChange(
   sequence: Sequence,
   notes: readonly RollNote[],
   origin: ChangeOrigin
 ) {
-  if (origin.reason === "drag" || origin.reason === "draw") {
-    sequence.begin(origin);
-  }
-  return sequence.edit(rollEdits(sequence, notes), origin);
+  const edit = () => sequence.edit(rollEdits(sequence, notes), origin);
+  return origin.reason === "drag" || origin.reason === "draw"
+    ? dragStep(sequence, origin, edit)
+    : edit();
 }
 
 /** The edits that take a note sequence to the notes a piano roll reports. */

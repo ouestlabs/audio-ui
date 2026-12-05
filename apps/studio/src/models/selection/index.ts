@@ -43,8 +43,8 @@ export interface Selection {
   /** Runs `run` once for each stretch selected, the last first, the selection on that one alone each time, in one step of undo: a command of the time over every stretch. Gives back what each run gave, and puts the stretches back. */
   acrossStretches: <T>(run: () => T) => T[];
   readonly agent: AgentFace;
-  /** Opens a gesture, a drag: it commits once, at `end`. */
-  begin: (origin?: ChangeOrigin) => void;
+  /** Opens a gesture, a drag: it commits once, at `end`. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
   /** Closes the gesture, what was selected put back. */
   cancel: () => void;
   /** Puts down the time selection or the clips'; the insert marker stays. */
@@ -582,11 +582,15 @@ export function createSelection(options: {
       }),
     },
     begin: (origin = {}) => {
-      gesture ??= {
+      if (gesture) {
+        return false;
+      }
+      gesture = {
         clips: sequence.selection(),
         origin: toldAs(origin, "select"),
         start: value,
       };
+      return true;
     },
     cancel: () => {
       if (!gesture) {

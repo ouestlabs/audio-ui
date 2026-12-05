@@ -1,5 +1,6 @@
 import { decimalsOf } from "@ui-sdk/core/number";
 import type { TimeAxis } from "@/models/axis";
+import { dragStep } from "@/models/gesture";
 import {
   type ChangeOrigin,
   numberScaleOf,
@@ -102,10 +103,11 @@ export function bindParameter(
       return;
     }
     const origin = { reason: detail.reason, source: detail.source };
-    parameter.begin(origin);
-    const result = travel
-      ? parameter.setPosition(detail.value, origin)
-      : parameter.set(detail.value, origin);
+    // Held as it is checked: a callback loses what the check above knows of `detail`.
+    const next = detail.value;
+    const result = dragStep(parameter, origin, () =>
+      travel ? parameter.setPosition(next, origin) : parameter.set(next, origin)
+    );
     if (!result.ok) {
       event.preventDefault();
       show();
@@ -363,11 +365,13 @@ export function bindXY(element: HTMLElement, x: Parameter, y: Parameter) {
       value: { x: number; y: number };
     }>;
     const origin = { reason: detail.reason, source: detail.source };
-    x.begin(origin);
-    y.begin(origin);
-    const movedX = x.setPosition(detail.value.x, origin);
-    const movedY = y.setPosition(detail.value.y, origin);
-    if (!(movedX.ok && movedY.ok)) {
+    // Either refused, the point is: a gesture this step opened is closed, both axes put back.
+    const moved = dragStep([x, y], origin, () => {
+      const movedX = x.setPosition(detail.value.x, origin);
+      const movedY = y.setPosition(detail.value.y, origin);
+      return { ok: movedX.ok && movedY.ok };
+    });
+    if (!moved.ok) {
       event.preventDefault();
       show();
     }

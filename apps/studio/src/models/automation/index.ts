@@ -85,8 +85,8 @@ export interface Automation {
   readonly agent: AgentFace;
   /** What can be done to the stretch selected on automation lanes now: most need one, `erase` and `cut` points in it, `paste` a copy of automation and the selection on a lane. */
   available: () => readonly StretchCommand[];
-  /** Starts a gesture, a point dragged: its changes until `end` are one step. */
-  begin: (origin?: ChangeOrigin) => void;
+  /** Starts a gesture, a point dragged: its changes until `end` are one step. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
   /** How the line leaving a point bends, from -1 to 1: 0 is straight. */
   bend: (
     point: unknown,
@@ -2106,7 +2106,7 @@ export function createAutomation(options: {
         items: sequence.get(),
         range: selection?.get().range ?? null,
       };
-      sequence.begin({ reason: "drag", ...origin });
+      return sequence.begin({ reason: "drag", ...origin });
     },
     bend,
     cancel: () => {

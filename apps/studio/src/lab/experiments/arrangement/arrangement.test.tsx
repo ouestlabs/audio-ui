@@ -3972,6 +3972,88 @@ describe.each([
     expect(cued()).toBe(0);
   });
 
+  it("holds no drag of a note the notes refuse: an agent's move after it is written to the clip, one step to undo", async () => {
+    await open();
+    // The roll laid out as a browser does, 800 px wide: React's zoom fits the clip to it, its grid a sixteenth or so.
+    const width = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "clientWidth"
+    );
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => 800,
+    });
+    try {
+      await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+      await act(() => wait(150));
+    } finally {
+      if (width) {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
+      }
+    }
+    const grid = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    grid.getBoundingClientRect = () => new DOMRect(0, 0, 800, 480);
+    const note = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-note"]'
+    ) as HTMLElement;
+    const id = note.getAttribute("data-note");
+    const noteRead = () =>
+      (
+        entry("Clip notes") as unknown as {
+          items: { id: string; length: string; start: string }[];
+        }
+      ).items.find((item) => item.id === id);
+    const sourcesNow = () =>
+      (entry("Sources") as unknown as { sources: unknown[] }).sources.length;
+    const before = noteRead();
+    const copies = sourcesNow();
+    const point = async (type: string, clientX: number) => {
+      await act(async () => {
+        note.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            buttons: type === "pointerup" ? 0 : 1,
+            cancelable: true,
+            clientX,
+            clientY: 10,
+            ctrlKey: true,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          })
+        );
+        await wait(30);
+      });
+    };
+    // Off the grid with Ctrl, and off the notes' sixteenths: every step refused, the note where it was.
+    await point("pointerdown", 100);
+    await point("pointermove", 107);
+    await point("pointermove", 109);
+    await point("pointerup", 109);
+    expect(noteRead()).toEqual(before);
+    const moved = await run([
+      { action: "move", args: [id, { at: "1.1.2" }], ref: "Clip notes" },
+    ]);
+    expect(moved?.ok).toBe(true);
+    await act(() => wait(50));
+    expect(noteRead()).toMatchObject({
+      id,
+      length: before?.length,
+      start: "1.1.2",
+    });
+    // Written: the clip has its own copy of the notes it plays now.
+    expect(sourcesNow()).toBe(copies + 1);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(80));
+    expect(noteRead()).toEqual(before);
+    expect(sourcesNow()).toBe(copies);
+  });
+
   it("writes the notes an agent edits to the clip's own copy of its source, one step to undo", async () => {
     await open();
     const sourcesNow = () =>
