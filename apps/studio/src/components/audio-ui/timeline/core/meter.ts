@@ -20,6 +20,8 @@ export interface TimelineSignatureChange extends TimelineSignature {
 export interface TimelineTempoChange {
   at: number;
   bpm: number;
+  /** Whether the tempo moves evenly from here to the next change's, in place of holding until it. */
+  ramp?: boolean;
 }
 
 /** A stretch of one signature: where it starts, the number of its first bar, and its bar and beat in quarter notes. */
@@ -163,15 +165,55 @@ export function barLines(
 }
 
 const tempiIn = (tempo: number, changes: readonly TimelineTempoChange[]) => {
-  const byPlace = new Map<number, number>([[0, tempo]]);
+  const byPlace = new Map<number, { bpm: number; ramp: boolean }>([
+    [0, { bpm: tempo, ramp: false }],
+  ]);
   for (const change of changes) {
     if (Number.isFinite(change.at) && change.bpm > 0) {
-      byPlace.set(Math.max(0, change.at), change.bpm);
+      byPlace.set(Math.max(0, change.at), {
+        bpm: change.bpm,
+        ramp: change.ramp === true,
+      });
     }
   }
-  return [...byPlace]
+  const sorted = [...byPlace]
     .sort(([a], [b]) => a - b)
-    .map(([at, bpm]) => ({ at, bpm }));
+    .map(([at, held]) => ({ at, ...held }));
+  // A ramp goes to the next change's tempo; the last one holds.
+  return sorted.map((change, index) => {
+    const next = sorted[index + 1];
+    return {
+      at: change.at,
+      bpm: change.bpm,
+      to: change.ramp && next ? next.bpm : change.bpm,
+    };
+  });
+};
+
+/** The seconds `beats` quarter notes last from a change at `from` bpm moving evenly to `to` over `length`. */
+const rampSeconds = (
+  beats: number,
+  from: number,
+  to: number,
+  length: number
+) => {
+  const slope = (to - from) / length;
+  return Math.abs(slope) < 1e-9
+    ? (beats * 60) / from
+    : (60 / slope) * Math.log((from + slope * beats) / from);
+};
+
+/** The quarter notes `seconds` reach from a change at `from` bpm moving evenly to `to` over `length`: what `rampSeconds` gives, turned round. */
+const rampBeats = (
+  seconds: number,
+  from: number,
+  to: number,
+  length: number
+) => {
+  const slope = (to - from) / length;
+  return Math.abs(slope) < 1e-9
+    ? (seconds * from) / 60
+    : (from * (Math.exp((seconds * slope) / 60) - 1)) / slope;
 };
 
 /** The seconds from the start to `at` quarter notes, `tempo` from the start and each change from its place. */
@@ -183,9 +225,15 @@ export function secondsAt(
   let seconds = 0;
   const held = tempiIn(tempo, changes);
   held.forEach((change, index) => {
-    const until = Math.min(held[index + 1]?.at ?? at, at);
+    const next = held[index + 1]?.at;
+    const until = Math.min(next ?? at, at);
     if (until > change.at) {
-      seconds += ((until - change.at) * 60) / change.bpm;
+      seconds += rampSeconds(
+        until - change.at,
+        change.bpm,
+        change.to,
+        (next ?? until) - change.at
+      );
     }
   });
   return seconds;
@@ -201,11 +249,12 @@ export function quartersAtSeconds(
   let left = Math.max(0, seconds);
   for (const [index, change] of held.entries()) {
     const next = held[index + 1];
+    const length = next ? next.at - change.at : 1;
     const span = next
-      ? ((next.at - change.at) * 60) / change.bpm
+      ? rampSeconds(length, change.bpm, change.to, length)
       : Number.POSITIVE_INFINITY;
     if (left <= span) {
-      return change.at + (left * change.bpm) / 60;
+      return change.at + rampBeats(left, change.bpm, change.to, length);
     }
     left -= span;
   }
@@ -217,6 +266,16 @@ export const tempoAt = (
   at: number,
   tempo: number,
   changes: readonly TimelineTempoChange[] = []
-) =>
-  tempiIn(tempo, changes).findLast((each) => each.at <= at + EPSILON)?.bpm ??
-  tempo;
+) => {
+  const held = tempiIn(tempo, changes);
+  const index = held.findLastIndex((each) => each.at <= at + EPSILON);
+  const change = held[index];
+  if (!change) {
+    return tempo;
+  }
+  const next = held[index + 1];
+  return next && change.to !== change.bpm
+    ? change.bpm +
+        ((change.to - change.bpm) * (at - change.at)) / (next.at - change.at)
+    : change.bpm;
+};

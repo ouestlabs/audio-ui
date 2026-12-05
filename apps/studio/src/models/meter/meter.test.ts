@@ -151,6 +151,7 @@ describe("Meter, its tempi", () => {
     expect(meter.agent.actions).toStrictEqual([
       "signature",
       "tempo",
+      "ramp",
       "move",
       "remove",
     ]);
@@ -290,5 +291,28 @@ describe("Meter, the arrangement's length", () => {
     meter.signature("3", "7/8");
     expect(meter.barLengthAt(0)).toBe(4);
     expect(meter.barLengthAt(9)).toBe(3.5);
+  });
+});
+
+describe("Meter, a tempo ramp", () => {
+  it("moves a change's tempo evenly to the next one's, switched at its place, kept when its tempo changes, which an agent reads", () => {
+    const meter = createMeter({ length: 32 });
+    meter.tempo("3.1", 60);
+    meter.tempo("5.1", 120);
+    expect(
+      meter.agent.call("ramp", ["3.1"], { reason: "agent", source: "agent" })
+    ).toEqual({
+      ok: true,
+      place: "3.1.1",
+      ramp: true,
+    });
+    expect(meter.tempoAt(12, 100)).toBe(90);
+    meter.tempo("3.1", 80);
+    expect(meter.agent.read()).toMatchObject({
+      tempi: [{ bpm: 80, place: "3.1.1", ramp: true }, { bpm: 120 }],
+    });
+    expect(meter.ramp("3.1", false)).toMatchObject({ ramp: false });
+    expect(meter.tempoAt(12, 100)).toBe(80);
+    expect(meter.ramp("4.1").ok).toBe(false);
   });
 });

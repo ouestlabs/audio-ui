@@ -86,3 +86,19 @@ describe("the meter's tempi", () => {
     expect(tempoAt(20, 120, changes)).toBe(240);
   });
 });
+
+describe("a tempo ramp", () => {
+  const ramp = [
+    { at: 0, bpm: 60, ramp: true },
+    { at: 4, bpm: 120 },
+  ];
+
+  it("moves evenly to the next change's tempo, the seconds read through it and back", () => {
+    expect(tempoAt(2, 60, ramp)).toBe(90);
+    expect(tempoAt(6, 60, ramp)).toBe(120);
+    expect(secondsAt(4, 60, ramp)).toBeCloseTo(4 * Math.LN2);
+    expect(secondsAt(6, 60, ramp)).toBeCloseTo(4 * Math.LN2 + 1);
+    expect(quartersAtSeconds(secondsAt(3, 60, ramp), 60, ramp)).toBeCloseTo(3);
+    expect(quartersAtSeconds(4 * Math.LN2 + 0.5, 60, ramp)).toBeCloseTo(5);
+  });
+});

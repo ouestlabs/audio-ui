@@ -1117,6 +1117,23 @@ describe.each([
     await typeKey(again, "Enter");
     expect(change("Signature 3/4, 1.1.1")).toBeTruthy();
   });
+
+  it("ramps a tempo change to the next one's with R, which the meter reads, and holds it again", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    await run([
+      { action: "tempo", args: ["5", 90], ref: "Meter" },
+      { action: "tempo", args: ["7", 120], ref: "Meter" },
+    ]);
+    await act(() => wait(50));
+    await typeKey(change("Tempo 90 BPM"), "r");
+    expect(change("Tempo 90 BPM, ramping to the next, 5.1.1")).toBeTruthy();
+    expect(entry("Meter")).toMatchObject({
+      tempi: [{ bpm: 90, ramp: true }, { bpm: 120 }],
+    });
+    await typeKey(change("Tempo 90 BPM"), "r");
+    expect(change("Tempo 90 BPM, 5.1.1")).toBeTruthy();
+  });
 });
 
 describe.each([

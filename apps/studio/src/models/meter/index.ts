@@ -58,6 +58,8 @@ export interface Meter extends Places {
     to: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Makes the tempo change at a place move evenly to the next one's, or hold until it: `on` given, or the other way round. */
+  ramp: (at: unknown, on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Takes off the change of `kind` at a place. The song's own signature stays: set another at 1.1.1. */
   remove: (
     kind: unknown,
@@ -299,12 +301,61 @@ export function createMeter(
     replace(
       {
         ...value,
-        tempi: [...without(value.tempi, place.at), { at: place.at, bpm }],
+        tempi: [
+          ...without(value.tempi, place.at),
+          {
+            at: place.at,
+            bpm,
+            // A ramp set there stays.
+            ...(value.tempi.find(
+              (each) => Math.abs(each.at - place.at) < SAME_PLACE
+            )?.ramp
+              ? { ramp: true }
+              : {}),
+          },
+        ],
       },
       origin,
       "tempo"
     );
     return { bpm, ok: true, place: nameOf(place.at) };
+  };
+
+  const ramp: Meter["ramp"] = (where, on, origin = {}) => {
+    if (on !== undefined && typeof on !== "boolean") {
+      return {
+        error: `ramp takes true or false, or nothing to turn it the other way: ${JSON.stringify(on)} is not.`,
+        ok: false,
+      };
+    }
+    const asked = parse(where);
+    const change =
+      asked === undefined
+        ? undefined
+        : value.tempi.find((each) => Math.abs(each.at - asked) < SAME_PLACE);
+    if (!change) {
+      return {
+        error: `No tempo changes at ${JSON.stringify(where)}: a ramp goes from a change to the next.`,
+        ok: false,
+      };
+    }
+    const next = on ?? !change.ramp;
+    if (next !== (change.ramp === true)) {
+      const { ramp: _, ...held } = change;
+      replace(
+        {
+          ...value,
+          tempi: value.tempi.map((each) =>
+            each === change
+              ? { ...held, ...(next ? { ramp: true } : {}) }
+              : each
+          ),
+        },
+        origin,
+        "ramp"
+      );
+    }
+    return { ok: true, place: nameOf(change.at), ramp: next };
   };
 
   const found = (
@@ -406,13 +457,16 @@ export function createMeter(
 
   return {
     agent: {
-      actions: ["signature", "tempo", "move", "remove"],
+      actions: ["signature", "tempo", "ramp", "move", "remove"],
       call: (action, args, origin) => {
         if (action === "signature") {
           return signature(args[0], args[1], origin);
         }
         if (action === "tempo") {
           return tempo(args[0], args[1], origin);
+        }
+        if (action === "ramp") {
+          return ramp(args[0], args[1], origin);
         }
         if (action === "move") {
           return move(args[0], args[1], args[2], origin);
@@ -428,6 +482,7 @@ export function createMeter(
         tempi: value.tempi.map((each) => ({
           bpm: each.bpm,
           place: nameOf(each.at),
+          ...(each.ramp ? { ramp: true } : {}),
         })),
       }),
     },
@@ -467,6 +522,7 @@ export function createMeter(
     move,
     nameOf,
     parse,
+    ramp,
     remove,
     secondsAt: (beat, bpm) => secondsAt(beat, bpm, value.tempi),
     set,

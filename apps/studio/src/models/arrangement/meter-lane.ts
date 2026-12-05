@@ -34,11 +34,13 @@ const FIELD_CLASS = "pointer-events-auto flex items-center bg-background px-1";
 /** A drag goes no further than this before it is one, in px. */
 const CLICK_SLOP = 3;
 const SAME_PLACE = 1e-6;
+/** What follows a tempo change's number while it ramps to the next. */
+const RAMP_MARK = " \u2192";
 const SIGNATURE_TEXT = /^\s*\d+\s*\/\s*\d+\s*$/;
 const ARROWS: Record<string, -1 | 1> = { ArrowLeft: -1, ArrowRight: 1 };
 
 const SHORTCUTS = ariaKeyshortcuts(
-  "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Delete Enter"
+  "ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Delete Enter R"
 );
 
 const same = (a: number, b: number) => Math.abs(a - b) < SAME_PLACE;
@@ -49,7 +51,9 @@ const same = (a: number, b: number) => Math.abs(a - b) < SAME_PLACE;
  * given `start`, in that element (a corner of the head), else first. A press
  * goes there; a drag moves it (a signature from bar line to bar line); the
  * arrows move it a beat or a bar (a signature a bar); Delete takes it off;
- * Enter names it again, "7/8" a signature and 90 a tempo; the start's are
+ * Enter names it again, "7/8" a signature and 90 a tempo; R makes a tempo
+ * change move evenly to the next one's, or hold again, its label followed
+ * by an arrow while it ramps; the start's are
  * only named again. A double-click on what holds the lane, the ruler, opens
  * that field at its place, to put one. Drawn straight in `lane` and `start`, which a view
  * renders empty, so React, Vue and the custom elements share them. Returns
@@ -91,7 +95,7 @@ export function bindMeterLane(
         id: `tempo:${index}`,
         kind: "tempo" as const,
         own: false,
-        text: String(each.bpm),
+        text: each.ramp ? `${each.bpm}${RAMP_MARK}` : String(each.bpm),
       })),
     ];
   };
@@ -127,7 +131,7 @@ export function bindMeterLane(
   const describe = (shown: Shown) =>
     shown.kind === "signature"
       ? `Signature ${shown.text}, ${meter.nameOf(shown.at)}`
-      : `Tempo ${shown.text} BPM, ${meter.nameOf(shown.at)}`;
+      : `Tempo ${shown.text.replace(RAMP_MARK, "")} BPM${shown.text.endsWith(RAMP_MARK) ? ", ramping to the next" : ""}, ${meter.nameOf(shown.at)}`;
 
   const focusOn = (kind: MeterKind | "new" | undefined, at: number) => {
     for (const node of nodes.values()) {
@@ -210,6 +214,22 @@ export function bindMeterLane(
       : shown.at + direction;
   };
 
+  /** R on a tempo change of the song's: it ramps to the next one's, or holds again. Says whether it took the key. */
+  const rampKey = (shown: Shown, event: KeyboardEvent) => {
+    const taken =
+      (event.key === "r" || event.key === "R") &&
+      !(event.altKey || event.ctrlKey || event.metaKey) &&
+      shown.kind === "tempo" &&
+      !shown.own;
+    if (taken) {
+      meter.ramp(shown.at, undefined, {
+        reason: "keyboard",
+        source: "keyboard",
+      });
+    }
+    return taken;
+  };
+
   const key = (node: HTMLElement, event: KeyboardEvent) => {
     const shown = shownBy.get(node);
     if (!shown || event.target !== node) {
@@ -231,7 +251,7 @@ export function bindMeterLane(
       meter.remove(shown.kind, shown.at, origin);
     } else if (event.key === "Enter" || event.key === "F2") {
       startNaming(shown.at, shown.kind);
-    } else {
+    } else if (!rampKey(shown, event)) {
       return;
     }
     event.preventDefault();
