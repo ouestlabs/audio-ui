@@ -25,7 +25,6 @@ import {
   sameClip,
 } from "./clip-controller";
 import { screenScale } from "./edge-scroll";
-import { FADE_SHAPE_LABELS, MIDDLE_SHAPES, shapeIndex } from "./fade-curve";
 import { laneOf, placedOver, UNIT_PROPERTY, unitLength } from "./layout";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
@@ -129,16 +128,12 @@ type Slot<Props, Public = ClipPublicState> = SlotDefinition<
 export type ClipSlots = {
   clip: Slot<ClipProps>;
   "clip-fade-in": Slot<ClipRef, ClipFadeState>;
-  "clip-fade-in-curve": Slot<ClipRef, ClipEdgeState>;
-  "clip-fade-in-curve-input": Slot<ClipRef, object>;
   "clip-fade-in-handle": Slot<ClipRef, ClipEdgeState>;
   "clip-fade-in-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
   "clip-fade-out": Slot<ClipRef, ClipFadeState>;
-  "clip-fade-out-curve": Slot<ClipRef, ClipEdgeState>;
-  "clip-fade-out-curve-input": Slot<ClipRef, object>;
   "clip-fade-out-handle": Slot<ClipRef, ClipEdgeState>;
   "clip-fade-out-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
@@ -619,127 +614,6 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
     });
   };
 
-  /** The handle on the middle of a fade's curve: drag it up for a faster fade, down for a slower one. */
-  const curveHandle = (edge: "in" | "out") =>
-    slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: ClipRef }
-      ) => {
-        const view = stateOf(state, api, props);
-        const { value } = api.clipFor(state, props).getSnapshot();
-        const shape =
-          (edge === "in" ? value.fadeInShape : value.fadeOutShape) ?? "linear";
-        const length = edge === "in" ? "--clip-fade-in" : "--clip-fade-out";
-        const along = `calc(var(--clip-unit) * var(${length}) / 2)`;
-        return {
-          ...attrsOf(view, String(props.clip)),
-          "data-edge": edge,
-          "data-shape": shape,
-          style: css({
-            [edge === "in" ? "inset-inline-start" : "inset-inline-end"]: along,
-            position: "absolute",
-            top: `calc(var(--clip-fade-top, 0px) + (100% - var(--clip-fade-top, 0px)) * ${1 - fadeGain(shape, 0.5)})`,
-            "touch-action": "none",
-          }),
-        };
-      },
-      on: {
-        pointerdown: (
-          event: PointerEvent,
-          {
-            api,
-            el,
-            props,
-            store,
-          }: {
-            api: TimelineApi;
-            el: HTMLElement | undefined;
-            props: ClipRef;
-            store: { get: () => TimelineState };
-          }
-        ) => {
-          if (event.button !== 0 || !el) {
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          focusInput(el);
-          api.clipFor(store.get(), props).fadeCurvePress(edge, event, el);
-        },
-      },
-      props: { clip: "key" },
-      state: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: ClipRef }
-      ) => ({ ...stateOf(state, api, props), edge }),
-    });
-
-  /** The native input of a fade's curve handle: its shape, from the slowest to the fastest. */
-  const curveInput = (edge: "in" | "out") =>
-    slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: ClipRef }
-      ) => {
-        const view = api.clipFor(state, props).getSnapshot();
-        const shape =
-          (edge === "in" ? view.value.fadeInShape : view.value.fadeOutShape) ??
-          "linear";
-        return {
-          "aria-valuetext": FADE_SHAPE_LABELS[shape],
-          disabled: view.disabled ? "" : undefined,
-          max: String(MIDDLE_SHAPES.length - 1),
-          min: "0",
-          step: "1",
-          style: css(hiddenInput),
-          type: "range",
-          value: String(shapeIndex(shape)),
-        };
-      },
-      on: {
-        change: (
-          event: Event,
-          {
-            api,
-            el,
-            props,
-            store,
-          }: {
-            api: TimelineApi;
-            el: HTMLElement | undefined;
-            props: ClipRef;
-            store: { get: () => TimelineState };
-          }
-        ) =>
-          api
-            .clipFor(store.get(), props)
-            .fadeCurveTypeAt(
-              edge,
-              Number((el as HTMLInputElement).value),
-              event
-            ),
-        keydown: (
-          event: KeyboardEvent,
-          {
-            api,
-            props,
-            store,
-          }: {
-            api: TimelineApi;
-            props: ClipRef;
-            store: { get: () => TimelineState };
-          }
-        ) => {
-          if (api.clipFor(store.get(), props).fadeCurveKeyDown(edge, event)) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        },
-      },
-      props: { clip: "key" },
-    });
-
   /** The shade of a fade: its curve, in a 1 by 1 box. */
   const fadeShade = (edge: "in" | "out") =>
     slot({
@@ -896,13 +770,9 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
       ) => ({ ...stateOf(state, api, props) }),
     }),
     "clip-fade-in": fadeShade("in"),
-    "clip-fade-in-curve": curveHandle("in"),
-    "clip-fade-in-curve-input": curveInput("in"),
     "clip-fade-in-handle": edgeHandle("in"),
     "clip-fade-in-input": edgeInput("in"),
     "clip-fade-out": fadeShade("out"),
-    "clip-fade-out-curve": curveHandle("out"),
-    "clip-fade-out-curve-input": curveInput("out"),
     "clip-fade-out-handle": edgeHandle("out"),
     "clip-fade-out-input": edgeInput("out"),
     // The strip of the clip that moves it by dragging.

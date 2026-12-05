@@ -7,13 +7,9 @@ const parts = createParts(timeline, {
   "bar-ticks": "div",
   clip: "div",
   "clip-fade-in": "svg",
-  "clip-fade-in-curve": "div",
-  "clip-fade-in-curve-input": "input",
   "clip-fade-in-handle": "div",
   "clip-fade-in-input": "input",
   "clip-fade-out": "svg",
-  "clip-fade-out-curve": "div",
-  "clip-fade-out-curve-input": "input",
   "clip-fade-out-handle": "div",
   "clip-fade-out-input": "input",
   "clip-header": "div",
@@ -158,16 +154,6 @@ const ClipFadeHandle = holder(
   { keys: ["clip"] }
 );
 
-/** A handle on the middle of a fade's curve: drag it up for a faster fade, down for a slower one, or step the shape through its native input. */
-const ClipFadeCurve = holder(
-  "TimelineClipFadeCurve",
-  (edge) =>
-    edge === "in"
-      ? [parts.ClipFadeInCurve, parts.ClipFadeInCurveInput]
-      : [parts.ClipFadeOutCurve, parts.ClipFadeOutCurveInput],
-  { keys: ["clip"] }
-);
-
 /** Where the window is in the whole timeline: a drag, a press off its thumb or its native input's keys scroll it. */
 const Scrollbar = holder("TimelineScrollbar", () => [
   parts.Scrollbar,
@@ -243,7 +229,6 @@ export const Timeline = {
   BarTicks: parts.BarTicks,
   Clip,
   ClipFade,
-  ClipFadeCurve,
   ClipFadeHandle,
   ClipHandle,
   ClipHeader: parts.ClipHeader,

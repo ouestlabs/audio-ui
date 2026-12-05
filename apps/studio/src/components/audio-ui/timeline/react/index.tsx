@@ -25,11 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { timeline } from "../core";
 import { FADE_SHAPES, type FadeShape, fadeGain } from "../core/clip";
-import {
-  FADE_CURVE_CLASS,
-  FADE_HANDLE_CLASS,
-  FADE_SHAPE_LABELS,
-} from "../core/fade-curve";
+import { FADE_HANDLE_CLASS, FADE_SHAPE_LABELS } from "../core/fade-curve";
 
 const noop = () => undefined;
 
@@ -58,13 +54,9 @@ const parts = quietInputs(
     "bar-ticks": "div",
     clip: "div",
     "clip-fade-in": "svg",
-    "clip-fade-in-curve": "div",
-    "clip-fade-in-curve-input": "input",
     "clip-fade-in-handle": "div",
     "clip-fade-in-input": "input",
     "clip-fade-out": "svg",
-    "clip-fade-out-curve": "div",
-    "clip-fade-out-curve-input": "input",
     "clip-fade-out-handle": "div",
     "clip-fade-out-input": "input",
     "clip-header": "div",
@@ -291,42 +283,6 @@ function ClipFadeHandle({
   );
 }
 
-type ClipFadeCurveProps = Omit<
-  ComponentProps<typeof parts.ClipFadeInCurve>,
-  "children"
-> &
-  Naming & {
-    children?: ReactNode;
-    /** The fade whose curve this shapes: the one at the clip's start or at its end. */
-    edge: "in" | "out";
-  };
-
-/** A handle on the middle of a fade's curve: drag it up for a faster fade, down for a slower one, or step the shape with the arrows through its native input. Put it in the clip, while the fade has a length. */
-function ClipFadeCurve({
-  "aria-describedby": describedBy,
-  "aria-label": label,
-  "aria-labelledby": labelledBy,
-  children,
-  clip,
-  edge,
-  ...props
-}: ClipFadeCurveProps) {
-  const Handle = edge === "in" ? parts.ClipFadeInCurve : parts.ClipFadeOutCurve;
-  const Input =
-    edge === "in" ? parts.ClipFadeInCurveInput : parts.ClipFadeOutCurveInput;
-  return (
-    <Handle {...props} clip={clip}>
-      {children}
-      <Input
-        aria-describedby={describedBy}
-        aria-label={label}
-        aria-labelledby={labelledBy}
-        clip={clip}
-      />
-    </Handle>
-  );
-}
-
 type ClipFadeProps = Omit<
   ComponentProps<typeof parts.ClipFadeIn>,
   "children"
@@ -469,7 +425,6 @@ export const TimelinePrimitive = {
   BarTicks: parts.BarTicks,
   Clip,
   ClipFade,
-  ClipFadeCurve,
   ClipFadeHandle,
   ClipHandle,
   ClipHeader: parts.ClipHeader,
@@ -1310,35 +1265,6 @@ function TimelineClipFadeHandle({
   );
 }
 
-type TimelineClipFadeCurveProps = Omit<
-  ComponentProps<typeof TimelinePrimitive.ClipFadeCurve>,
-  "children" | "className" | "clip"
-> & {
-  className?: string;
-};
-
-/**
- * A handle on the middle of a fade's curve: drag it up for a fade that rises
- * quickly then slows, down for one that holds back then rises, as in an
- * arrangement. The arrows do the same from the keyboard. Put it in the clip,
- * only while the fade has a length. The clip reports the new shape through
- * the timeline's `onClipChange`, as a fade's length does.
- */
-function TimelineClipFadeCurve({
-  className,
-  ...props
-}: TimelineClipFadeCurveProps) {
-  const clip = use(ClipName);
-  return (
-    <TimelinePrimitive.ClipFadeCurve
-      className={cn(FADE_CURVE_CLASS, className)}
-      clip={clip}
-      data-slot="timeline-clip-fade-curve"
-      {...props}
-    />
-  );
-}
-
 /** The ruler's ticks over a lane, in bars and beats or in time at the timeline's tempo: labelled by a step that follows the zoom. */
 function TimelineTicks({
   className,
@@ -1397,7 +1323,6 @@ export {
   Timeline,
   TimelineClip,
   TimelineClipFade,
-  TimelineClipFadeCurve,
   TimelineClipFadeHandle,
   TimelineClipHandle,
   TimelineClipHeader,
