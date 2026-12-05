@@ -1256,6 +1256,54 @@ describe.each([
     });
   });
 
+  it("drags the selection's edges, the other staying, and moves them with the keys", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    layOut();
+    await run([
+      { action: "set", args: ["1/4"], ref: "Grid" },
+      {
+        action: "select",
+        args: ["2.1", "5.1", ["Drums", "Bass"]],
+        ref: "Selection",
+      },
+    ]);
+    await act(() => wait(50));
+    const edge = (which: "end" | "start") =>
+      document.querySelector<HTMLElement>(
+        `[data-slot="timeline-selection-edge"][data-edge="${which}"][role="slider"]`
+      ) as HTMLElement;
+    expect(edge("start").getAttribute("aria-valuetext")).toBe("2.1.1");
+    expect(edge("end").getAttribute("aria-valuetext")).toBe("5.1.1");
+    // Forty px a bar, off the grid with Ctrl: the end from bar 5 to bar 7.
+    const off = { ctrlKey: true };
+    await point("pointerdown", edge("end"), [160, 150], off);
+    await point("pointermove", edge("end"), [240, 150], off);
+    await point("pointerup", edge("end"), [240, 150], off);
+    expect(read().selection).toEqual({
+      range: "2.1.1 to 7.1.1",
+      tracks: ["Drums", "Bass"],
+    });
+    // The start back to bar 1: the edge taken keeps the focus.
+    await point("pointerdown", edge("start"), [40, 50], off);
+    await point("pointermove", edge("start"), [0, 50], off);
+    await point("pointerup", edge("start"), [0, 50], off);
+    expect(read().selection.range).toBe("1.1.1 to 7.1.1");
+    expect(document.activeElement).toBe(edge("start"));
+    // A beat a key on this grid, never past the other edge; Home and End go as far as they go.
+    await key("ArrowRight");
+    expect(read().selection.range).toBe("1.2.1 to 7.1.1");
+    await key("Home");
+    expect(read().selection.range).toBe("1.1.1 to 7.1.1");
+    edge("end").focus();
+    await key("End");
+    expect(read().selection).toEqual({
+      range: "1.1.1 to 9.1.1",
+      tracks: ["Drums", "Bass"],
+    });
+    expect(document.activeElement).toBe(edge("end"));
+  });
+
   it("moves, extends, selects all and clears with the keys", async () => {
     bench(settings);
     await act(() => wait(500));

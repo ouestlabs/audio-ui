@@ -21,6 +21,7 @@ import {
   watchRows,
 } from "@/models/arrangement/gestures";
 import type { Meter } from "@/models/meter";
+import type { ChangeOrigin } from "@/models/parameter";
 import type { Selected, Selection } from "@/models/selection";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
@@ -49,8 +50,25 @@ const OWN = [
 /** The stretch selected on one track, its left edge the insert marker. */
 const SELECTED_CLASS =
   "pointer-events-none absolute inset-y-0 z-30 border-foreground border-s bg-foreground/15 outline-none focus-visible:border-s-2 focus-visible:border-ring";
+/**
+ * An edge of the stretch selected, as the waveform draws its selection's: a
+ * line a pointer drags, wider to aim at than it is drawn. The start's line is
+ * the band's own, the end's its own, inside the band.
+ */
+const EDGE_CLASS =
+  "pointer-events-auto absolute inset-y-0 z-30 w-px cursor-ew-resize outline-none after:absolute after:-inset-x-1 after:inset-y-0 hover:after:bg-foreground/15 focus-visible:after:bg-ring/25 data-[edge=end]:-translate-x-full data-[edge=end]:bg-foreground pointer-coarse:after:-inset-x-3";
+
+/** The keys of an edge: a grid line each way, or as far as it goes. */
+const EDGE_KEYS = {
+  end: ["ArrowLeft", "ArrowRight", "End"],
+  start: ["ArrowLeft", "ArrowRight", "Home"],
+} as const;
 
 const POINTERS = new Set<string>(["mouse", "pen", "touch"]);
+/** Two places closer than this are one, in beats. */
+const SAME_PLACE = 1e-6;
+
+type Edge = "end" | "start";
 
 /** The keys over the whole arrangement. */
 export const selectionShortcuts = { all: "Mod+A", clear: "Escape" } as const;
@@ -100,6 +118,7 @@ export function bindSelection(
 ) {
   const { meter, selection } = models;
   const nodes = new Map<string, HTMLElement>();
+  const edges = new Map<string, Record<Edge, HTMLElement>>();
   let stopDrag: (() => void) | undefined;
 
   /** The rows, a track's or an automation lane's, in their order. */
@@ -143,6 +162,48 @@ export function bindSelection(
     return node;
   };
 
+  // Its edges: a pair a track, from elements kept for each
+  const edgesOf = (track: string) => {
+    const known = edges.get(track);
+    if (known) {
+      return known;
+    }
+    const made = (edge: Edge) => {
+      const node = document.createElement("span");
+      node.className = EDGE_CLASS;
+      node.setAttribute("data-edge", edge);
+      node.setAttribute("data-selection-edge", "");
+      node.setAttribute("data-slot", "timeline-selection-edge");
+      node.style.left = `calc(var(${UNIT_PROPERTY}) * var(${OFFSET_PROPERTY}))`;
+      return node;
+    };
+    const pair = { end: made("end"), start: made("start") };
+    edges.set(track, pair);
+    return pair;
+  };
+  /** The edges of the band a person focuses, which take the keys; the others' only show where they are. */
+  const describeEdge = (
+    node: HTMLElement,
+    edge: Edge,
+    [from, to]: readonly [number, number]
+  ) => {
+    const at = edge === "start" ? from : to;
+    const said = {
+      "aria-keyshortcuts": ariaKeyshortcuts(EDGE_KEYS[edge].join(" ")),
+      "aria-label": edge === "start" ? "Selection start" : "Selection end",
+      "aria-valuemax": String(edge === "start" ? to : meter.length()),
+      "aria-valuemin": String(edge === "start" ? 0 : from),
+      "aria-valuenow": String(at),
+      "aria-valuetext": meter.nameOf(at),
+      role: "slider",
+      tabindex: "0",
+    };
+    for (const [name, text] of Object.entries(said)) {
+      node.setAttribute(name, text);
+    }
+    node.removeAttribute("aria-hidden");
+  };
+
   /** The band a person focuses, where the selection goes to; the others only show it. */
   const describe = (node: HTMLElement, now: Selected) => {
     const through = now.tracks.map(nameOfTrack).join(", ");
@@ -183,10 +244,14 @@ export function bindSelection(
     for (const lane of lanes()) {
       const track = trackOf(lane);
       const node = nodeOf(track);
+      const pair = edgesOf(track);
       if (!now.tracks.includes(track)) {
         node.remove();
+        pair.start.remove();
+        pair.end.remove();
         continue;
       }
+      showEdges(lane, track, now);
       node.style.setProperty(OFFSET_PROPERTY, String(from));
       node.style.setProperty(LENGTH_PROPERTY, String(to - from));
       node.toggleAttribute("data-range", now.range !== null);
@@ -204,6 +269,30 @@ export function bindSelection(
       head?.focus({ preventScroll: true });
     }
   };
+
+  /** Draws a band's edges where its stretch begins and ends, after the band, or takes them away from a marker alone. */
+  function showEdges(lane: HTMLElement, track: string, now: Selected) {
+    const pair = edgesOf(track);
+    for (const edge of ["start", "end"] as const) {
+      const node = pair[edge];
+      if (!now.range) {
+        node.remove();
+        continue;
+      }
+      node.style.setProperty(
+        OFFSET_PROPERTY,
+        String(now.range[edge === "start" ? 0 : 1])
+      );
+      if (track === now.head.track) {
+        describeEdge(node, edge, now.range);
+      } else {
+        hide(node);
+      }
+      if (node.parentElement !== lane) {
+        lane.append(node);
+      }
+    }
+  }
 
   /** Whether the selection went to a track just made, its row not drawn yet. */
   let awaited = false;
@@ -243,6 +332,29 @@ export function bindSelection(
     return over ? trackOf(over) : undefined;
   };
 
+  /** A drag from `lane` scrolls the views near their edges: across past the headers that stay over its start, and down. */
+  const scrollNear = (lane: HTMLElement, follow: () => void) => {
+    const x = scrollParent(lane, "x");
+    const y = scrollParent(lane, "y");
+    return createEdgeScroll(
+      {
+        x: x && {
+          // The headers stay over the start of the view.
+          covered:
+            lane.getBoundingClientRect().left +
+            x.scrollLeft -
+            x.getBoundingClientRect().left,
+          element: x,
+        },
+        y: y && {
+          covered: seenRows(y)[0] - y.getBoundingClientRect().top,
+          element: y,
+        },
+      },
+      follow
+    );
+  };
+
   const pressLane = (lane: HTMLElement, event: PointerEvent) => {
     const origin = { reason: "press", source: event.pointerType || "mouse" };
     selection.begin(origin);
@@ -263,30 +375,12 @@ export function bindSelection(
         }
       );
     };
-    const x = scrollParent(lane, "x");
-    const y = scrollParent(lane, "y");
-    const edges = createEdgeScroll(
-      {
-        x: x && {
-          // The headers stay over the start of the view.
-          covered:
-            lane.getBoundingClientRect().left +
-            x.scrollLeft -
-            x.getBoundingClientRect().left,
-          element: x,
-        },
-        y: y && {
-          covered: seenRows(y)[0] - y.getBoundingClientRect().top,
-          element: y,
-        },
-      },
-      follow
-    );
+    const edgeScroll = scrollNear(lane, follow);
     stopDrag?.();
     stopDrag = bindDrag(root, event, {
       cancelOnEscape: true,
       onEnd: (_, canceled) => {
-        edges.stop();
+        edgeScroll.stop();
         stopDrag = undefined;
         if (canceled) {
           selection.cancel();
@@ -297,15 +391,134 @@ export function bindSelection(
       onMove: ({ event: move }) => {
         last = move;
         follow();
-        edges.follow(move.clientX, move.clientY);
+        edgeScroll.follow(move.clientX, move.clientY);
       },
       threshold: 3,
     });
   };
 
+  /** The edge of the head's band where the head is, which keeps the focus as the head moves. */
+  const focusHeadEdge = () => {
+    const now = selection.get();
+    if (now.range) {
+      edges
+        .get(now.head.track)
+        ?.[now.head.at <= now.range[0] ? "start" : "end"].focus({
+          preventScroll: true,
+        });
+    }
+  };
+
+  /**
+   * Takes an edge of the stretch to `at`, the other one staying: from it to
+   * the edge moved, the head on the track it is on, so the tracks stay; a
+   * gesture of its own unless `held`, a drag's.
+   */
+  const moveEdge = (
+    edge: Edge,
+    at: number,
+    origin: ChangeOrigin,
+    held = false
+  ) => {
+    const now = selection.get();
+    if (!now.range) {
+      return;
+    }
+    const top = now.tracks[0] ?? now.head.track;
+    const bottom = now.tracks.at(-1) ?? now.head.track;
+    const other = now.head.track === top ? bottom : top;
+    if (!held) {
+      selection.begin(origin);
+    }
+    selection.place(now.range[edge === "start" ? 1 : 0], other, origin);
+    selection.extendTo(at, now.head.track, origin);
+    if (!held) {
+      selection.end();
+    }
+  };
+
+  const pressEdge = (node: HTMLElement, event: PointerEvent) => {
+    const lane = node.parentElement;
+    const now = selection.get();
+    if (!(lane && now.range)) {
+      return;
+    }
+    const edge: Edge =
+      node.getAttribute("data-edge") === "end" ? "end" : "start";
+    const origin = { reason: "press", source: event.pointerType || "mouse" };
+    selection.begin(origin);
+    moveEdge(edge, now.range[edge === "start" ? 0 : 1], origin, true);
+    focusHeadEdge();
+    let last = event;
+    const follow = () =>
+      selection.extendTo(beatAt(lane, last), selection.get().head.track, {
+        ...origin,
+        reason: "drag",
+      });
+    const edgeScroll = scrollNear(lane, follow);
+    stopDrag?.();
+    stopDrag = bindDrag(root, event, {
+      cancelOnEscape: true,
+      onEnd: (_, canceled) => {
+        edgeScroll.stop();
+        stopDrag = undefined;
+        if (canceled) {
+          // Put back as it was: the edge taken keeps the focus.
+          selection.cancel();
+          edges
+            .get(selection.get().head.track)
+            ?.[edge].focus({ preventScroll: true });
+        } else {
+          selection.end();
+          focusHeadEdge();
+        }
+      },
+      onMove: ({ event: move }) => {
+        last = move;
+        follow();
+        edgeScroll.follow(move.clientX, move.clientY);
+      },
+    });
+  };
+
+  const edgeKey = (node: HTMLElement, event: KeyboardEvent) => {
+    const now = selection.get();
+    if (!now.range || event.altKey || event.ctrlKey || event.metaKey) {
+      return false;
+    }
+    const edge: Edge =
+      node.getAttribute("data-edge") === "end" ? "end" : "start";
+    const [from, to] = now.range;
+    const at = edge === "start" ? from : to;
+    const step = place.step() || 1;
+    const targets: Record<string, number> = {
+      ArrowLeft: gridLineFrom(at, -1, step),
+      ArrowRight: gridLineFrom(at, 1, step),
+      ...(edge === "start" ? { Home: 0 } : { End: meter.length() }),
+    };
+    const asked = targets[event.key];
+    if (asked === undefined) {
+      return false;
+    }
+    // A key takes an edge no further than the other: a stretch, never a marker.
+    const next = Math.min(meter.length(), Math.max(0, asked));
+    if (edge === "start" ? next < to - SAME_PLACE : next > from + SAME_PLACE) {
+      moveEdge(edge, next, { reason: "keyboard", source: "keyboard" });
+      focusHeadEdge();
+    }
+    return true;
+  };
+
   const press = (event: PointerEvent) => {
     const target = event.target as Element | null;
     if (event.button !== 0 || !target || target.closest(TYPED)) {
+      return;
+    }
+    const edge = target.closest<HTMLElement>("[data-selection-edge]");
+    if (edge && root.contains(edge)) {
+      event.preventDefault();
+      event.stopPropagation();
+      pressEdge(edge, event);
       return;
     }
     const lane =
@@ -356,7 +569,10 @@ export function bindSelection(
     }
     const origin = { source: "keyboard" as const };
     const onMarker = [...nodes.values()].includes(target as HTMLElement);
-    let taken = onMarker && markerKey(event);
+    const onEdge = target?.closest<HTMLElement>("[data-selection-edge]");
+    let taken =
+      (onMarker && markerKey(event)) ||
+      (onEdge ? edgeKey(onEdge, event) : false);
     if (!taken && matchesShortcut(event, selectionShortcuts.all)) {
       selection.selectAll(origin);
       taken = true;
@@ -403,6 +619,10 @@ export function bindSelection(
       }
       for (const node of nodes.values()) {
         node.remove();
+      }
+      for (const pair of edges.values()) {
+        pair.start.remove();
+        pair.end.remove();
       }
     },
   };
