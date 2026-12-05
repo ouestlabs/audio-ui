@@ -45,7 +45,7 @@ export interface Selection {
   readonly agent: AgentFace;
   /** Opens a gesture, a drag: it commits once, at `end`. Says whether it opened one: `false` when one was open. */
   begin: (origin?: ChangeOrigin) => boolean;
-  /** Closes the gesture, what was selected put back. */
+  /** Closes the gesture, what was selected put back: told as a change, never committed. */
   cancel: () => void;
   /** Puts down the time selection or the clips'; the insert marker stays. */
   clear: (origin?: ChangeOrigin) => ModelCallResult;
@@ -59,8 +59,8 @@ export interface Selection {
   ) => ModelCallResult;
   get: () => Selected;
   readonly id: string;
-  /** Keeps the stretch selected beside the next one a press and a drag make: Alt with a drag. */
-  keep: (origin?: ChangeOrigin) => void;
+  /** Inside a gesture, keeps the stretch selected beside the one it makes: Alt with a drag. Each change of the gesture carries it, until it ends. */
+  keep: () => void;
   readonly label: string;
   /** Goes to the next edge of a clip on the tracks selected, or the one before; `extend` takes the selection there. */
   moveToEdge: (
@@ -152,6 +152,8 @@ export function createSelection(options: {
   let gesture:
     | {
         clips: readonly string[];
+        /** The stretches kept beside the one it makes, Alt with a drag: carried into each change. */
+        keeping?: readonly Stretch[];
         origin: { reason: string; source: Source };
         start: Selected;
       }
@@ -223,37 +225,43 @@ export function createSelection(options: {
     },
   });
 
-  /** The stretches kept while the next one is made: carried into each change until its gesture ends. */
-  let keeping: readonly Stretch[] | undefined;
   const stretches = (): readonly Stretch[] =>
     [
       ...(value.others ?? []),
       ...(value.range ? [{ range: value.range, tracks: value.tracks }] : []),
     ].toSorted((a, b) => a.range[0] - b.range[0]);
 
-  const put = (next: Selected, origin: ChangeOrigin, reason: string) => {
+  /** Holds `next`, told to the listeners: committed, outside a gesture, unless `commit` is false. */
+  const put = (
+    next: Selected,
+    origin: ChangeOrigin,
+    reason: string,
+    commit = true
+  ) => {
     const previous = value;
-    value = keeping ? { ...next, others: keeping } : next;
+    value = gesture?.keeping ? { ...next, others: gesture.keeping } : next;
+    const commits = commit && !gesture;
     const change = { ...toldAs(origin, reason), previous, value };
     for (const listener of listeners) {
       listener({ ...change, gesture: gesture !== undefined, type: "change" });
-      if (!gesture) {
+      if (commits) {
         listener({ ...change, type: "commit" });
       }
     }
-    if (!gesture) {
+    if (commits) {
       bringTransport(origin);
     }
     return { ok: true as const, ...describe() };
   };
 
-  /** Selects from one place to another, which puts the clips down. */
+  /** Selects from one place to another, which puts the clips down, and the stretches kept beside it with `others`. */
   const stretch = (
     anchor: Place,
     head: Place,
     origin: ChangeOrigin,
     reason: string,
-    tracks: readonly string[] = between(anchor.track, head.track)
+    tracks: readonly string[] = between(anchor.track, head.track),
+    others?: readonly Stretch[]
   ) => {
     if (sequence.selection().length > 0) {
       clips = "";
@@ -269,6 +277,7 @@ export function createSelection(options: {
           ? head
           : { ...head, track: tracks.at(-1) ?? anchor.track },
         marker: from,
+        ...(others ? { others } : {}),
         range: to - from > SAME_PLACE ? [from, to] : null,
         tracks,
       },
@@ -314,7 +323,14 @@ export function createSelection(options: {
       : refuse("A selection is on tracks or on automation lanes, not on both.");
   };
 
-  const select: Selection["select"] = (from, to, asked, origin = {}) => {
+  /** Selects `[from, to]` through the tracks asked, the stretches `others` kept beside it. */
+  const selectWith = (
+    from: unknown,
+    to: unknown,
+    asked: unknown,
+    origin: ChangeOrigin,
+    others?: readonly Stretch[]
+  ) => {
     const start = beatOf(from);
     const end = beatOf(to);
     if (start === undefined || end === undefined) {
@@ -339,9 +355,12 @@ export function createSelection(options: {
       { at: end, track: bottom },
       origin,
       "select",
-      tracks
+      tracks,
+      others
     );
   };
+  const select: Selection["select"] = (from, to, asked, origin = {}) =>
+    selectWith(from, to, asked, origin);
 
   const selectTrack: Selection["selectTrack"] = (
     asked,
@@ -548,18 +567,20 @@ export function createSelection(options: {
             return place(args[0], args[1], origin);
           case "extendTo":
             return extendTo(args[0], args[1], origin);
-          case "select": {
+          case "select":
             // A fourth "add" keeps the stretch selected beside the new one.
-            if (args[3] === "add" && value.range) {
-              keeping = [
-                ...(value.others ?? []),
-                { range: value.range, tracks: value.tracks },
-              ];
-            }
-            const done = select(args[0], args[1], args[2], origin);
-            keeping = undefined;
-            return done;
-          }
+            return selectWith(
+              args[0],
+              args[1],
+              args[2],
+              origin,
+              args[3] === "add" && value.range
+                ? [
+                    ...(value.others ?? []),
+                    { range: value.range, tracks: value.tracks },
+                  ]
+                : undefined
+            );
           case "selectClips":
             return selectClips(args.flat(), origin);
           case "selectTrack":
@@ -597,17 +618,19 @@ export function createSelection(options: {
         return;
       }
       const { clips: held, origin, start } = gesture;
-      if (held.length > 0) {
-        clips = held.join("|");
-        sequence.select(held, origin);
-      }
-      keeping = undefined;
-      put(start, origin, "cancel");
       gesture = undefined;
+      const told = { reason: "cancel", source: origin.source };
+      // The clips it put down, selected again.
+      if (held.length > 0 && held.join("|") !== clips) {
+        clips = held.join("|");
+        sequence.select(held, told);
+      }
+      if (value !== start) {
+        put(start, told, "cancel", false);
+      }
     },
     clear,
     end: () => {
-      keeping = undefined;
       if (!gesture) {
         return;
       }
@@ -650,13 +673,12 @@ export function createSelection(options: {
       put(kept, { source: "programmatic" }, "stretches");
       return done.toReversed();
     },
-    keep: (origin = {}) => {
-      if (value.range) {
-        keeping = [
+    keep: () => {
+      if (gesture && value.range) {
+        gesture.keeping = [
           ...(value.others ?? []),
           { range: value.range, tracks: value.tracks },
         ];
-        put(value, origin, "keep");
       }
     },
     stretches,

@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { dragStep, type Gestured } from "@/models/gesture";
 import type { ModelChange } from "@/models/model";
 import { createParameter } from "@/models/parameter";
+import { createSelection } from "@/models/selection";
 import { createSequence } from "@/models/sequence";
+import { placesOf } from "@/models/time";
 import { createTracks } from "@/models/tracks";
 import { createTransport, loopOf } from "@/models/transport";
 
@@ -85,6 +87,20 @@ const MODELS: [
       const model = createTracks({ sequence: twoTracks() });
       return {
         change: () => model.resize("Bass", 96, DRAG),
+        model,
+        read: () => model.get(),
+      };
+    },
+  ],
+  [
+    "the selection",
+    () => {
+      const model = createSelection({
+        places: placesOf({ beatsPerBar: 4, beatUnit: 4 }),
+        sequence: twoTracks(),
+      });
+      return {
+        change: () => model.select(4, 8, ["drums"], DRAG),
         model,
         read: () => model.get(),
       };

@@ -97,6 +97,13 @@ export function joinCopies(
   };
 }
 
+/** A command over several stretches, while it runs: what it copied, each where it was, where the stretch it runs on starts, and who copied. */
+interface Gathering {
+  at: () => number;
+  copies: { at: number; copied: Copied }[];
+  origin: ChangeOrigin;
+}
+
 export interface Clipboard {
   readonly agent: AgentFace;
   /** Runs a command over several stretches: what it copies in each, held as one copy, each where it was (`startOf` when it copies it). */
@@ -123,10 +130,7 @@ export function createClipboard(options: {
 }): Clipboard {
   const listeners = new Set<(change: ModelChange) => void>();
   let copied: Copied | null = null;
-  // The copies of a command over several stretches, while it runs.
-  let gathered: { at: number; copied: Copied }[] | undefined;
-  let gatheredAt: (() => number) | undefined;
-  let gatheredOrigin: ChangeOrigin = {};
+  let gathering: Gathering | undefined;
 
   const hold = (next: Copied, origin: ChangeOrigin) => {
     const previous = copied;
@@ -162,19 +166,22 @@ export function createClipboard(options: {
       read: () => ({ copied: copied ? describe(copied) : null }),
     },
     gather: (run, startOf) => {
-      if (gathered) {
+      if (gathering) {
         return run();
       }
-      gathered = [];
-      gatheredAt = startOf;
+      const going: Gathering = {
+        at: startOf,
+        copies: [],
+        origin: {},
+      };
+      gathering = going;
       try {
         return run();
       } finally {
-        const joined = joinCopies(gathered);
-        gathered = undefined;
-        gatheredAt = undefined;
+        gathering = undefined;
+        const joined = joinCopies(going.copies);
         if (joined) {
-          hold(joined, gatheredOrigin);
+          hold(joined, going.origin);
         }
       }
     },
@@ -182,9 +189,9 @@ export function createClipboard(options: {
     id: options.id ?? "clipboard",
     label: options.label ?? "Clipboard",
     put: (next, origin = {}) => {
-      if (gathered && gatheredAt) {
-        gathered.push({ at: gatheredAt(), copied: next });
-        gatheredOrigin = origin;
+      if (gathering) {
+        gathering.copies.push({ at: gathering.at(), copied: next });
+        gathering.origin = origin;
         return;
       }
       hold(next, origin);

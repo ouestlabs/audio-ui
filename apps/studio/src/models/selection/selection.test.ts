@@ -171,8 +171,8 @@ describe("several stretches", () => {
   it("keeps a stretch beside the next one a drag makes, a command run over each, the last first, and any other press puts them down", () => {
     const { selection } = song();
     selection.select("2.1", "3.1", ["Drums"]);
-    selection.keep();
     selection.begin();
+    selection.keep();
     selection.place("5.1", "Bass");
     selection.extendTo("6.1", "Bass");
     selection.end();
@@ -200,5 +200,50 @@ describe("several stretches", () => {
       source: "agent",
     });
     expect(selection.stretches()).toHaveLength(2);
+  });
+
+  it("keeps a stretch only inside a gesture, an Alt drag one commit with what it keeps", () => {
+    const { selection } = song();
+    const commits: string[] = [];
+    selection.subscribe((change) => {
+      if (change.type === "commit") {
+        commits.push(change.reason);
+      }
+    });
+    selection.select("2.1", "3.1", ["Drums"]);
+    // Outside a gesture, nothing to keep it beside.
+    selection.keep();
+    expect(selection.get().others).toBeUndefined();
+    selection.begin({ reason: "press", source: "mouse" });
+    selection.keep();
+    selection.place("5.1", "Bass");
+    selection.extendTo("6.1", "Bass");
+    selection.end();
+    expect(commits).toEqual(["select", "press"]);
+    expect(selection.stretches()).toHaveLength(2);
+  });
+
+  it("puts back an Alt drag dropped, nothing kept, told as a cancel and never committed", () => {
+    const { selection } = song();
+    selection.select("2.1", "3.1", ["Drums"]);
+    const before = selection.get();
+    const heard: string[] = [];
+    selection.subscribe((change) =>
+      heard.push(
+        change.type === "commit"
+          ? `commit ${change.reason}`
+          : `change ${change.reason} ${change.gesture}`
+      )
+    );
+    selection.begin({ reason: "press", source: "mouse" });
+    selection.keep();
+    selection.place("5.1", "Bass");
+    selection.cancel();
+    expect(selection.get()).toBe(before);
+    expect(selection.agent.read()).toMatchObject({
+      selection: { range: "2.1.1 to 3.1.1", tracks: ["Drums"] },
+    });
+    expect(selection.stretches()).toHaveLength(1);
+    expect(heard).toEqual(["change place true", "change cancel false"]);
   });
 });

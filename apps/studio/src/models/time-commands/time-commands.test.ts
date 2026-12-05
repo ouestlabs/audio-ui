@@ -427,8 +427,11 @@ describe("the time commands over several stretches", () => {
     const { clipboard, selection, sequence, time } = song();
     // Bar 2 and bar 6, through every track: the beat's second bar, then the fill.
     selection.select("2.1", "3.1", ["Drums"]);
+    // Alt with a drag: the stretch kept beside the one it makes.
+    selection.begin();
     selection.keep();
     selection.select("6.1", "7.1", ["Drums"]);
+    selection.end();
     selection.acrossStretches(() => time.copy());
     const copied = clipboard.get();
     expect(copied?.length).toBe(20);

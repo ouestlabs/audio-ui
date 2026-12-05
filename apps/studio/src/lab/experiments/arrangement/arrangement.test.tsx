@@ -1197,7 +1197,7 @@ describe.each([
     entry("Selection") as unknown as {
       clips: string[];
       marker: string;
-      selection: { range: string | null; tracks: string[] };
+      selection: { also?: string[]; range: string | null; tracks: string[] };
     };
   /** Each lane 320 px wide, ten a beat, and 100 px tall, one under the other. */
   const layOut = () => {
@@ -1284,6 +1284,65 @@ describe.each([
       range: "2.1.1 to 7.1.1",
       tracks: ["Drums", "Bass"],
     });
+  });
+
+  it("keeps the stretch selected with Alt beside the one a drag makes, Escape putting the selection back as it was", async () => {
+    bench(settings);
+    await act(() => wait(500));
+    layOut();
+    await run([
+      { action: "select", args: ["2.1", "3.1", "Drums"], ref: "Selection" },
+    ]);
+    await act(() => wait(50));
+    const alt = { altKey: true, ctrlKey: true };
+    const kept = () => document.querySelectorAll("[data-selection-kept]");
+    // Dropped with Escape: nothing kept, the stretch as it was.
+    await point("pointerdown", lane("bass"), [160, 150], alt);
+    await point("pointermove", lane("bass"), [200, 150], alt);
+    expect(kept()).toHaveLength(1);
+    await key("Escape");
+    await point("pointerup", lane("bass"), [200, 150], alt);
+    expect(read().selection).toEqual({
+      range: "2.1.1 to 3.1.1",
+      tracks: ["Drums"],
+    });
+    expect(kept()).toHaveLength(0);
+    // Let go: both selected.
+    await point("pointerdown", lane("bass"), [160, 150], alt);
+    await point("pointermove", lane("bass"), [200, 150], alt);
+    await point("pointerup", lane("bass"), [200, 150], alt);
+    expect(read().selection).toEqual({
+      also: ["2.1.1 to 3.1.1, Drums"],
+      range: "5.1.1 to 6.1.1",
+      tracks: ["Bass"],
+    });
+    expect(kept()).toHaveLength(1);
+  });
+
+  it("drops a drag its view stops in the middle of: the selection as it was, and what comes after it its own step", async () => {
+    const view = bench(settings);
+    await act(() => wait(500));
+    layOut();
+    await run([
+      { action: "select", args: ["2.1", "3.1", "Drums"], ref: "Selection" },
+    ]);
+    await act(() => wait(50));
+    const off = { ctrlKey: true };
+    await point("pointerdown", lane("bass"), [160, 150], off);
+    await point("pointermove", lane("bass"), [200, 150], off);
+    expect(read().selection.range).toBe("5.1.1 to 6.1.1");
+    // Another framework's view in its place.
+    await act(async () => {
+      view.again("vue" in settings || "web" in settings ? {} : { vue: true });
+      await wait(500);
+    });
+    expect(read().selection).toEqual({
+      range: "2.1.1 to 3.1.1",
+      tracks: ["Drums"],
+    });
+    // No drag holds it: the transport waits where the agent puts the marker.
+    await run([{ action: "place", args: ["7.1", "Keys"], ref: "Selection" }]);
+    expect(entry("Transport")).toMatchObject({ position: "7.1.1" });
   });
 
   it("drags the selection's edges, the other staying, and moves them with the keys", async () => {

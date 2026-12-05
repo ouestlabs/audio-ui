@@ -182,6 +182,66 @@ describe("the models' history, a batch", () => {
     expect(history.undo()).toBe(true);
     expect(a.get()).toBe(1000);
   });
+
+  it("puts back what a batch inside it changed when that one is refused, and keeps the rest in its step", () => {
+    const history = createModelHistory();
+    const a = cutoff();
+    const b = resonance();
+    history.track(a);
+    history.track(b);
+    history.batch(() => {
+      a.set(2000);
+      const inner = history.batch(() => {
+        a.set(4000);
+        b.set(0.9);
+        return { error: "refused", ok: false as const };
+      });
+      expect(inner.ok).toBe(false);
+      // Put back at once, inside the outer batch.
+      expect([a.get(), b.get()]).toEqual([2000, 0.2]);
+      b.set(0.5);
+      return { ok: true as const };
+    });
+    expect([a.get(), b.get()]).toEqual([2000, 0.5]);
+    expect(history.entries().map((entry) => entry.value)).toEqual([2000, 0.5]);
+    expect(history.undo()).toBe(true);
+    expect([a.get(), b.get()]).toEqual([1000, 0.2]);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  it("refused outside, puts back what a batch inside it kept", () => {
+    const history = createModelHistory();
+    const a = cutoff();
+    history.track(a);
+    history.batch(() => {
+      history.batch(() => a.set(4000));
+      return { error: "refused", ok: false as const };
+    });
+    expect(a.get()).toBe(1000);
+    expect(history.entries()).toHaveLength(0);
+    expect(history.canUndo()).toBe(false);
+  });
+});
+
+describe("the models' history, a join", () => {
+  it("refused, puts back what it changed, and the step it follows stays", () => {
+    const history = createModelHistory();
+    const first = cutoff();
+    const second = resonance();
+    history.track(first);
+    history.track(second);
+    first.set(1500);
+    const joined = history.join(() => {
+      second.set(0.5);
+      return { error: "refused", ok: false as const };
+    });
+    expect(joined.ok).toBe(false);
+    expect([first.get(), second.get()]).toEqual([1500, 0.2]);
+    expect(history.entries().map((entry) => entry.value)).toEqual([1500]);
+    expect(history.undo()).toBe(true);
+    expect(first.get()).toBe(1000);
+    expect(history.canUndo()).toBe(false);
+  });
 });
 
 describe("the models' history, over the loop", () => {

@@ -21,13 +21,27 @@ type Restorable = Pick<Model, "id" | "label" | "subscribe"> & {
   set: (value: unknown, origin: { reason: string; source: Source }) => unknown;
 };
 
+/** A batch or a join going on: the models as it found them, where its commits begin in the log, and whether one came. */
+interface Frame {
+  before: Snapshot;
+  heard: boolean;
+  /** A join: its commits fold into the step just recorded. */
+  joins: boolean;
+  logged: number;
+}
+
+const refused = (result: unknown) =>
+  (result as { ok?: unknown } | undefined)?.ok === false;
+
 /**
  * Undo and redo over models, as `createHistory` does over a page's
  * components: each commit is one step (a whole drag, an agent's set), on
  * ui-sdk's `createUndoStack`, and `undoSource("agent")` takes back what one
  * source did and keeps what the others did after it. `batch` makes the
  * commits of several models one step: a time command's clips, markers, meter
- * and loop; `join` folds what follows a commit into the step it made.
+ * and loop; `join` folds what follows a commit into the step it made. Each
+ * batch and join is a frame on a stack: one refused, at any depth, puts back
+ * what it changed and nothing else, and the outermost records the step.
  */
 export function createModelHistory(options: { limit?: number } = {}) {
   const models = new Map<string, Restorable>();
@@ -36,9 +50,8 @@ export function createModelHistory(options: { limit?: number } = {}) {
   const log: HistoryEntry[] = [];
   const stack = createUndoStack<Snapshot>({}, { limit: options.limit });
   let restoring = false;
-  /** How many batches are open, and whether one heard a commit. */
-  let batching = 0;
-  let held = false;
+  /** The batches and joins going on, the innermost last. */
+  const frames: Frame[] = [];
 
   const snapshot = (): Snapshot =>
     Object.fromEntries([...models].map(([id, model]) => [id, model.get()]));
@@ -84,71 +97,70 @@ export function createModelHistory(options: { limit?: number } = {}) {
       source: change.source,
       value: change.value,
     });
-    if (batching > 0) {
-      held = true;
+    const open = frames.at(-1);
+    if (open) {
+      open.heard = true;
       return;
     }
     stack.record(snapshot());
     notify();
   };
 
+  /**
+   * Runs `change` in a frame of its own: refused (`ok: false`), what it
+   * changed is put back and its commits forgotten; otherwise its commits go
+   * to the frame around it, or, outermost, make a step, or join the step just
+   * recorded.
+   */
+  const framed = <T>(change: () => T, joins: boolean): T => {
+    const frame: Frame = {
+      before: snapshot(),
+      heard: false,
+      joins,
+      logged: log.length,
+    };
+    frames.push(frame);
+    let result: T;
+    try {
+      result = change();
+    } finally {
+      frames.pop();
+    }
+    if (refused(result)) {
+      log.splice(frame.logged);
+      restore(frame.before, { reason: "cancel", source: "programmatic" });
+      return result;
+    }
+    const outer = frames.at(-1);
+    if (outer) {
+      outer.heard ||= frame.heard;
+    } else if (frame.heard) {
+      if (frame.joins) {
+        // The step just recorded, recorded again with what followed it.
+        stack.undo();
+      }
+      stack.record(snapshot());
+      notify();
+    }
+    return result;
+  };
+
   return {
     /**
      * Runs `change`, every commit it makes, whatever the model, one step of
      * undo. When it answers `ok: false`, every model is put back as it was
-     * and no step is left: a change refused halfway leaves nothing behind.
+     * and no step is left: a change refused halfway leaves nothing behind,
+     * inside another batch too, whose other changes stay.
      */
-    batch: <T>(change: () => T): T => {
-      const before = batching === 0 ? snapshot() : undefined;
-      const logged = log.length;
-      batching += 1;
-      let result: T;
-      try {
-        result = change();
-      } finally {
-        batching -= 1;
-      }
-      if (batching > 0) {
-        return result;
-      }
-      const recorded = held;
-      held = false;
-      if ((result as { ok?: unknown } | undefined)?.ok === false) {
-        log.splice(logged);
-        restore(before, { reason: "cancel", source: "programmatic" });
-      } else if (recorded) {
-        stack.record(snapshot());
-        notify();
-      }
-      return result;
-    },
+    batch: <T>(change: () => T): T => framed(change, false),
     /**
      * Runs `change` as what follows the commit just recorded, whatever the
      * model: its commits join that step, so one undo takes back both, as
      * the points a clip's move takes with it. Inside a batch, it is part of
-     * the batch's step.
+     * the batch's step. When it answers `ok: false`, what it changed is put
+     * back, and the step it follows stays.
      */
-    join: <T>(change: () => T): T => {
-      batching += 1;
-      let result: T;
-      try {
-        result = change();
-      } finally {
-        batching -= 1;
-      }
-      if (batching > 0) {
-        return result;
-      }
-      const recorded = held;
-      held = false;
-      if (recorded) {
-        // The step just recorded, recorded again with what followed it.
-        stack.undo();
-        stack.record(snapshot());
-        notify();
-      }
-      return result;
-    },
+    join: <T>(change: () => T): T => framed(change, true),
     canRedo: () => stack.canRedo(),
     canUndo: () => stack.canUndo(),
     /** Every commit, oldest first. */

@@ -125,7 +125,18 @@ export function bindSelection(
   const { meter, selection } = models;
   const nodes = new Map<string, HTMLElement>();
   const edges = new Map<string, Record<Edge, HTMLElement>>();
-  let stopDrag: (() => void) | undefined;
+  /** The drag going on, from a lane or an edge of the stretch: how to let it go, its gesture left open. */
+  let dragging: (() => void) | undefined;
+  /** A drag going on is over before its pointer is up: its gesture committed (`end`), or put back (`cancel`). */
+  const dropDrag = (how: "cancel" | "end") => {
+    const drop = dragging;
+    if (!drop) {
+      return;
+    }
+    dragging = undefined;
+    drop();
+    selection[how]();
+  };
 
   /** The rows, a track's or an automation lane's, in their order. */
   const lanes = () => [...root.querySelectorAll<HTMLElement>(ROWS)];
@@ -403,11 +414,13 @@ export function bindSelection(
 
   const pressLane = (lane: HTMLElement, event: PointerEvent) => {
     const origin = { reason: "press", source: event.pointerType || "mouse" };
-    // With Alt, the stretch selected stays beside the one this drag makes.
-    if (event.altKey && !event.shiftKey) {
-      selection.keep(origin);
-    }
+    // Another finger's drag is over: what it did, one step.
+    dropDrag("end");
     selection.begin(origin);
+    // With Alt, the stretch selected stays beside the one this drag makes: in its gesture, one step with it.
+    if (event.altKey && !event.shiftKey) {
+      selection.keep();
+    }
     if (event.shiftKey) {
       selection.extendTo(beatAt(lane, event), trackOf(lane), origin);
     } else {
@@ -426,12 +439,11 @@ export function bindSelection(
       );
     };
     const edgeScroll = scrollNear(lane, follow);
-    stopDrag?.();
-    stopDrag = bindDrag(root, event, {
+    const stopBound = bindDrag(root, event, {
       cancelOnEscape: true,
       onEnd: (_, canceled) => {
         edgeScroll.stop();
-        stopDrag = undefined;
+        dragging = undefined;
         if (canceled) {
           selection.cancel();
         } else {
@@ -445,6 +457,10 @@ export function bindSelection(
       },
       threshold: 3,
     });
+    dragging = () => {
+      stopBound();
+      edgeScroll.stop();
+    };
   };
 
   /** The edge of the head's band where the head is, which keeps the focus as the head moves. */
@@ -496,6 +512,7 @@ export function bindSelection(
     const edge: Edge =
       node.getAttribute("data-edge") === "end" ? "end" : "start";
     const origin = { reason: "press", source: event.pointerType || "mouse" };
+    dropDrag("end");
     selection.begin(origin);
     moveEdge(edge, now.range[edge === "start" ? 0 : 1], origin, true);
     focusHeadEdge();
@@ -506,12 +523,11 @@ export function bindSelection(
         reason: "drag",
       });
     const edgeScroll = scrollNear(lane, follow);
-    stopDrag?.();
-    stopDrag = bindDrag(root, event, {
+    const stopBound = bindDrag(root, event, {
       cancelOnEscape: true,
       onEnd: (_, canceled) => {
         edgeScroll.stop();
-        stopDrag = undefined;
+        dragging = undefined;
         if (canceled) {
           // Put back as it was: the edge taken keeps the focus.
           selection.cancel();
@@ -529,6 +545,10 @@ export function bindSelection(
         edgeScroll.follow(move.clientX, move.clientY);
       },
     });
+    dragging = () => {
+      stopBound();
+      edgeScroll.stop();
+    };
   };
 
   const edgeKey = (node: HTMLElement, event: KeyboardEvent) => {
@@ -663,7 +683,8 @@ export function bindSelection(
     /** Draws it again, once a view has made its lanes anew. */
     show,
     stop: () => {
-      stopDrag?.();
+      // A drag the view stops in the middle of: what it did is put back.
+      dropDrag("cancel");
       stopHeld();
       root.removeEventListener("pointerdown", press, true);
       root.removeEventListener("keydown", key, true);
