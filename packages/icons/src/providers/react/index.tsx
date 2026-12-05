@@ -300,7 +300,6 @@ export const VocalRemoverIcon = createIcon(
 );
 export const PitchTempoIcon = createIcon(glyphs.pitchtempo, "PitchTempoIcon");
 export const TunerIcon = createIcon(glyphs.tuner, "TunerIcon");
-export const RecorderIcon = createIcon(glyphs.recorder, "RecorderIcon");
 export const SpectrogramIcon = createIcon(
   glyphs.spectrogram,
   "SpectrogramIcon"
@@ -448,7 +447,6 @@ export const icons = {
   PunchOut: PunchOutIcon,
   Rack: RackIcon,
   Record: RecordIcon,
-  Recorder: RecorderIcon,
   Resample: ResampleIcon,
   Restore: RestoreIcon,
   Reverb: ReverbIcon,

@@ -18,7 +18,7 @@
   "weight": [0.1, 0.26],
   "centre": {
     "box": 1,
-    "weight": 2.5
+    "weight": 3.5
   },
   "accent": "one, where the glyph shows an action or a state; none on an object or a symbol alone",
   "record": "the record ink, only where something records",

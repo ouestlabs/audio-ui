@@ -13,12 +13,12 @@ import {
   L,
   type Picture,
   path,
-  peaks,
   picture,
   plot,
   polar,
   R,
   slash,
+  spikes,
   theirs,
   under,
 } from "./kit.ts";
@@ -60,16 +60,16 @@ export const controls: Record<string, Picture> = {
   ),
   pad: picture(
     "A drum pad: its rim, and the rubber struck.",
-    box("hl", 2.75, 2.75, 18.5, 18.5, 3),
-    box("fl sf", 6.25, 6.25, 11.5, 11.5, 1.5),
-    path("br cy rn", dots([[18, 6]]), 1.75)
+    box("hl", 3.5, 3.5, 17, 17, 2),
+    box("fl sf", 7.5, 7.5, 9, 9, 1),
+    path("br cy rn", dots([[17, 7]]), 2.5)
   ),
   piano: picture(
     "A keyboard: its white keys, the black keys between them.",
-    box("hl", 2.75, 3.75, 18.5, 16.5, 1.5),
-    path("hl", "M9 13V20M15 13V20", 1.25),
-    box("fl", 7.5, 3.75, 3, 9.5, 0.5),
-    box("fl", 13.5, 3.75, 3, 9.5, 0.5)
+    box("hl", 2.75, 5, 18.5, 14, 2),
+    path("hl", "M9 11.5V19M15 11.5V19"),
+    box("fl", 8, 5, 2, 6.5, 0),
+    box("fl", 14, 5, 2, 6.5, 0)
   ),
   mute: picture(
     "A track's mute: its speaker, its sound struck out.",
@@ -183,11 +183,6 @@ export const controls: Record<string, Picture> = {
   ),
   stop: picture("Stop.", box("fl", 5.75, 5.75, 12.5, 12.5, 1.5)),
   record: picture("Record.", circle("fl rd", C, C, 6.5)),
-  recorder: picture(
-    "A recorder: the record button in its ring.",
-    circle("hl", C, C, 9),
-    circle("fl rd", C, C, 4.75)
-  ),
   rewind: picture(
     "Back to the start: its bar, and the way back to it.",
     path("br", "M6 5.5V18.5", 2.25),
@@ -204,49 +199,40 @@ export const controls: Record<string, Picture> = {
   ),
   metronome: picture(
     'A metronome: its case, and its needle with its weight, leaning (`data-part="needle"`), which swings about 12.1, 15.1.',
-    path("fl sf", METRONOME),
     path("hl", METRONOME),
     path("hl", "M6.6 17H17.4"),
     path("hl cy part:needle", "M12.1 15.1L18.1 7.1"),
     path("br cy rn part:needle", dots([[16.55, 9.17]]), 3)
   ),
   punchin: picture(
-    "Recording from a place: nothing before its bar, the sound recorded after it.",
-    path("hl sf ds", "M2.75 12H9.5", 1.25),
+    "Recording from a place: the sound already there before its bar, the sound recorded after it.",
+    path("br sf rn", spikes([3, 5.75, 8.5], [3, 5, 3.5])),
     path("br", "M11.5 3.5V20.5", 2),
-    path(
-      "br rd rn",
-      peaks([15, 18, 21], (x) => [5, 7.5, 4][Math.round((x - 15) / 3)] ?? 0),
-      1.75
-    )
+    path("br rd rn", spikes([14.5, 17.5, 20.5], [5, 7.5, 4]))
   ),
   punchout: picture(
-    "Recording until a place: the sound recorded before its bar, nothing after it.",
-    path(
-      "br rd rn",
-      peaks([3, 6, 9], (x) => [4, 7.5, 5][Math.round((x - 3) / 3)] ?? 0),
-      1.75
-    ),
+    "Recording until a place: the sound recorded before its bar, the sound already there after it.",
+    path("br rd rn", spikes([3.5, 6.5, 9.5], [4, 7.5, 5])),
     path("br", "M12.5 3.5V20.5", 2),
-    path("hl sf ds", "M14.5 12H21.25", 1.25)
+    path("br sf rn", spikes([15.5, 18.25, 21], [3.5, 5, 3]))
   ),
   countin: picture(
     "The beats counted before the bar, the first accented.",
-    path("br cy rn", dots([[3.75, C]]), 3.5),
+    path("br cy rn", dots([[4.5, C]]), 3.5),
     path(
       "br rn",
       dots([
-        [8.5, C],
-        [13, C],
+        [9.25, C],
+        [14, C],
       ]),
-      2.75
+      3.5
     ),
-    path("br", "M19.5 4.5V19.5", 2)
+    path("br", "M19.5 4V20", 2)
   ),
   automationarm: picture(
-    "Automation armed: the line written, and the dot that writes it.",
-    path("hl sf", "M2.75 17H7.5", 1.25),
-    path("hl", "M7.5 17L13 9H15.5", 1.75),
-    path("br rd rn", dots([[19, 9]]), 4)
+    "Automation armed: the line written on its lane, and the dot that writes it.",
+    path("hl sf", "M2.5 20.5H21.5", 1.25),
+    path("hl", "M2.5 17H7.5L13 8.5H16", 1.75),
+    circle("fl rd", 19, 8.5, 2.75)
   ),
 };

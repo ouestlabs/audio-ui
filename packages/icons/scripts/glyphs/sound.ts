@@ -29,6 +29,7 @@ import {
   rnd,
   said,
   slash,
+  star,
   T,
   under,
 } from "./kit.ts";
@@ -244,8 +245,8 @@ export const sound_: Record<string, Picture> = {
       1.75
     ),
     path("br cy rn", dots([[17.5, 6.9]]), 2),
-    circle("fl", 8, 14.1, 2.5),
-    circle("fl", 16, 14.1, 2.5)
+    circle("fl", 8, 14.1, 2),
+    circle("fl", 16, 14.1, 2)
   ),
   spatial: picture(
     "A source placed between two speakers.",
@@ -304,32 +305,20 @@ export const sound_: Record<string, Picture> = {
     })()
   ),
   delay: picture(
-    "An echo: the same hit, softer each time.",
-    path(
-      "fl",
-      `M2.5 21.5${plot((x) => 21.5 - 15 * decay(x, 2.5, 1.6), 2.5, 8, 16).replace("M", "L")}V21.5Z`
-    ),
-    path(
-      "fl sf",
-      (
-        [
-          [9, 0.6],
-          [15.5, 0.35],
-        ] as const
-      )
-        .map(
-          ([x0, loud]) =>
-            `M${x0} 21.5${plot((x) => 21.5 - 15 * loud * decay(x, x0, 1.6), x0, x0 + 5.5, 16).replace("M", "L")}V21.5Z`
-        )
-        .join("")
-    )
+    "An echo: the same hit, quieter each time it comes back.",
+    path("hl sf", "M2.5 20H21.5", 1.25),
+    path("hl", "M4 20V4M9 20V7M14 20V10M19 20V13")
   ),
   reverb: picture(
     "A room's answer to a clap: the sound straight, its first reflections, the tail dying away.",
-    path("br", "M3 21.5V3M5.5 21.5V10M8 21.5V13.5M10.5 21.5V12", 1.5),
+    path("hl", "M4 20V4M7 20V10.5M9.5 20V12.5"),
     path(
       "fl sf",
-      under((x) => 21.5 - 8 * decay(x, 12.5, 3.4), 12.5, 22, 21.5, 30)
+      under((x) => 20 - 9 * decay(x, 11, 4.5), 11, 21.5, 20, 30)
+    ),
+    path(
+      "hl",
+      plot((x) => 20 - 9 * decay(x, 11, 4.5), 11, 21.5, 30)
     )
   ),
   distortion: picture(
@@ -442,10 +431,10 @@ export const sound_: Record<string, Picture> = {
   ),
   grid: picture(
     "Four tiles: a catalog, one picked.",
-    box("hl", 2.75, 2.75, 8, 8, 1.5),
-    box("hl", 13.25, 2.75, 8, 8, 1.5),
-    box("hl", 2.75, 13.25, 8, 8, 1.5),
-    box("fl cy", 13.25, 13.25, 8, 8, 1.5)
+    box("hl", 4, 4, 6, 6, 1),
+    box("hl", 14, 4, 6, 6, 1),
+    box("hl", 4, 14, 6, 6, 1),
+    box("fl cy", 14, 14, 6, 6, 1)
   ),
   note: picture(
     "An eighth note.",
@@ -468,26 +457,20 @@ export const sound_: Record<string, Picture> = {
   dial: picture(
     "A dial: the part a knob is dressed on, its body and its pointer.",
     circle("fl sf", C, C, 8.5),
-    circle("hl", C, C, 8.5),
-    path("hl", `M${C} ${C}L${polar(C, C, 8.5, -40).map(f).join(" ")}`, 1.75)
+    path("hl", `M${C} ${C}L${polar(C, C, 8.5, -40).map(f).join(" ")}`, 1.75),
+    circle("fl", C, C, 1.25)
   ),
   contrast: picture(
-    "Light and dark: a disc, half of it solid.",
+    "Light and dark: a disc, half of it shaded.",
     circle("hl", C, C, 8.5),
-    path("fl", "M12 3.5a8.5 8.5 0 0 1 0 17z")
+    path("fl sf", "M12 3.5a8.5 8.5 0 0 1 0 17z")
   ),
 
   // AGENTS
   sparkle: picture(
     "An agent: a spark, and a small one it gave off.",
-    path(
-      "fl",
-      "M10 3C10.75 7.25 12 8.5 16 9.25C12 10 10.75 11.25 10 15.5C9.25 11.25 8 10 4 9.25C8 8.5 9.25 7.25 10 3Z"
-    ),
-    path(
-      "fl cy",
-      "M17.5 14C17.85 16 18.5 16.65 20.5 17C18.5 17.35 17.85 18 17.5 20C17.15 18 16.5 17.35 14.5 17C16.5 16.65 17.15 16 17.5 14Z"
-    )
+    path("fl", star(10, 10, 7.5)),
+    path("fl cy", star(18.25, 17.5, 3.25))
   ),
   bot: picture(
     "A bot: its head, its eyes, its antenna lit.",
@@ -524,18 +507,15 @@ export const sound_: Record<string, Picture> = {
     path("br cy rn", sound(9.5, 14.5, 3, 2.75), 1.5)
   ),
   normalize: picture(
-    "A sound raised to the level it is to stand at: what it was, and what it is.",
+    "A sound raised to the level it is to stand at: its bounds, and its loudest peak touching them.",
     path("hl sf ds", "M2.75 3.25H21.25M2.75 20.75H21.25", 1.25),
-    path("br sf rn", sound(4, 20, 7, 3.25), 1.5),
     path(
       "br rn",
-      peaks(at(4, 20, 7), (x) => (8 * said((x - 4) / 16, x * 3)) / 1.25, C),
-      1.5
+      peaks(at(4, 20, 6), (x) => (7.5 * said((x - 4) / 16, x * 3)) / 1.25, C)
     ),
     path(
       "br cy rn",
-      peaks([16], () => 8.25),
-      1.5
+      peaks([16], () => 8.25)
     )
   ),
   clean: picture(
@@ -614,34 +594,33 @@ export const sound_: Record<string, Picture> = {
   tuner: picture(
     "A tuner: its scale, the middle where a note is in tune, and its needle near it.",
     path("hl sf", arc(C, 18, 9.5, -70, 70)),
-    path("hl", "M12 7V9.5", 1.75),
+    path("hl", "M12 7V9.5"),
     path("hl sf", "M4.5 12.5L6 13.5M19.5 12.5L18 13.5", 1.25),
     path("hl cy", `M${C} 18L${polar(C, 18, 9, 12).map(f).join(" ")}`, 1.75),
-    circle("fl", C, 18, 1.75)
+    circle("fl", C, 18, 2.25)
   ),
   spectrogram: picture(
     "A spectrogram: time across, frequency up, a voice's harmonics in it.",
     path(
-      "br sf",
-      at(3, 21, 7)
-        .map((x) => `M${f(x)} 21.5V2.5`)
+      "hl sf",
+      at(4, 20, 5)
+        .map((x) => `M${f(x)} 20.5V3.5`)
         .join(""),
-      2
+      1.25
     ),
     path(
-      "br",
-      at(3, 21, 7)
+      "br rn",
+      at(4, 20, 5)
         .map((x) => {
-          const lift = 1.5 * Math.sin((x - 3) / 4);
-          return [17.5, 11.5, 6]
+          const lift = 1.5 * Math.sin((x - 4) / 4);
+          return [17, 11.5, 6]
             .map(
               (y, k) =>
                 `M${f(x)} ${f(y - lift * (k + 1) * 0.5 + 1.25)}V${f(y - lift * (k + 1) * 0.5 - 1.25)}`
             )
             .join("");
         })
-        .join(""),
-      2
+        .join("")
     )
   ),
   roommeasure: picture(
@@ -694,16 +673,15 @@ export const sound_: Record<string, Picture> = {
     path("hl sf", "M2.75 21.25H21.25", 1.25)
   ),
   losslesscheck: picture(
-    "A sound checked for what was lost: the same wave over the first, and nothing missing.",
+    "A sound checked for what was lost: the copy's wave over the first, the same, and nothing missing.",
     path(
       "hl sf",
-      plot((x) => 13 - 4.5 * Math.sin((x - L) * 0.62), L, 15.5),
-      3.25
+      plot((x) => 15 - 4 * Math.sin((x - L) * 0.62), L, 15.5),
+      1.25
     ),
     path(
       "hl",
-      plot((x) => 13 - 4.5 * Math.sin((x - L) * 0.62), L, 15.5),
-      1.25
+      plot((x) => 10 - 4 * Math.sin((x - L) * 0.62), L, 15.5)
     ),
     path("hl cy", "M16.5 12.5L18.5 14.5L22 10.5", 1.75)
   ),
@@ -750,8 +728,8 @@ export const sound_: Record<string, Picture> = {
   ),
   transcribe: picture(
     "A voice written down: what it said, and the lines it becomes.",
-    path("br sf rn", sound(2.75, 8.25, 3, 5), 1.5),
-    path("hl", "M10 12H12.5M11.25 10.25L13 12L11.25 13.75", 1.25),
+    path("br rn", sound(2.75, 8.75, 3, 7)),
+    path("hl sf", "M10 12H12.5M11.25 10.25L13 12L11.25 13.75", 1.25),
     path(
       "br rn",
       pills(

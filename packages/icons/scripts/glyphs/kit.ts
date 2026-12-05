@@ -585,3 +585,13 @@ export const slash = (x0 = 4, y0 = 4, x1 = 20, y1 = 20, gap = 1.75) => {
 export const live = (cx = 19.5, cy = 4.5) => circle("fl rd", cx, cy, 1.75);
 /** A speaker's cone, as audio.js draws its speaker. */
 export const CONE = "M2.75 9H6V15H2.75ZM6 9L11 4.5V19.5L6 15";
+/** Peaks at `xs`, `hs` each way about the middle line: a short sound, its bars as tall as given. */
+export const spikes = (xs: readonly number[], hs: readonly number[], y = C) =>
+  xs
+    .map((x, i) => `M${f(x)} ${f(y - (hs[i] ?? 0))}V${f(y + (hs[i] ?? 0))}`)
+    .join("");
+/** A spark: four points, its sides curving in, `r` from its middle to a point. */
+export const star = (cx: number, cy: number, r: number) => {
+  const [a, b] = [0.13 * r, 0.47 * r];
+  return `M${f(cx)} ${f(cy - r)}C${f(cx + a)} ${f(cy - b)} ${f(cx + b)} ${f(cy - a)} ${f(cx + r)} ${f(cy)}C${f(cx + b)} ${f(cy + a)} ${f(cx + a)} ${f(cy + b)} ${f(cx)} ${f(cy + r)}C${f(cx - a)} ${f(cy + b)} ${f(cx - b)} ${f(cy + a)} ${f(cx - r)} ${f(cy)}C${f(cx - b)} ${f(cy - a)} ${f(cx - a)} ${f(cy - b)} ${f(cx)} ${f(cy - r)}Z`;
+};

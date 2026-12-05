@@ -259,7 +259,6 @@ export const catalog: readonly IconEntry[] = [
   ]),
   entry("PitchTempo", "Effects", ["pitch", "tempo", "speed", "transpose"]),
   entry("Tuner", "Analysis", ["tuner", "cents", "needle", "pitch"]),
-  entry("Recorder", "Transport", ["record", "capture", "voice"]),
   entry("Spectrogram", "Displays", ["spectrogram", "frequency", "time"]),
   entry("RoomMeasure", "Analysis", [
     "room",

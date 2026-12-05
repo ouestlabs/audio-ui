@@ -123,8 +123,12 @@ export const editors: Record<string, Picture> = {
   ),
   magnet: picture(
     "A magnet, to snap to the grid: its body, and its poles.",
-    path("br sf", "M7.5 3.5V12a4.5 4.5 0 0 0 9 0V3.5", 3.5),
-    path("br", "M7.5 3.5V7.5M16.5 3.5V7.5", 3.5)
+    path(
+      "fl sf",
+      "M5.5 3.5H9.5V12A2.5 2.5 0 0 0 14.5 12V3.5H18.5V12A6.5 6.5 0 0 1 5.5 12Z"
+    ),
+    box("fl", 5.5, 3.5, 4, 3.5, 0),
+    box("fl", 14.5, 3.5, 4, 3.5, 0)
   ),
   playhead: picture(
     "A playhead over a sound: its handle, and its line.",
@@ -338,14 +342,14 @@ export const editors: Record<string, Picture> = {
   lock: picture(
     "Locked: the padlock shut.",
     path("hl", "M8 10.5V7.5a4 4 0 0 1 8 0v3"),
-    box("fl", 4.75, 10.5, 14.5, 10.25, 1.75),
-    circle("dk", 12, 15.6, 1.5)
+    box("hl", 4.75, 10.5, 14.5, 10, 2),
+    path("br rn", dots([[12, 15.5]]), 2.5)
   ),
   unlock: picture(
     "Unlocked: the padlock open.",
     path("hl", "M8 10.5V7.5a4 4 0 0 1 7.75-1.4"),
-    box("hl", 4.75, 10.5, 14.5, 10.25, 1.75),
-    path("br rn", dots([[12, 15.6]]), 2.5)
+    box("hl", 4.75, 10.5, 14.5, 10, 2),
+    path("br rn", dots([[12, 15.5]]), 2.5)
   ),
   power: picture(
     "On and off.",
@@ -369,7 +373,7 @@ export const editors: Record<string, Picture> = {
         [12, C],
         [18.5, C],
       ]),
-      3
+      3.5
     )
   ),
   arrowup: picture(
@@ -400,6 +404,6 @@ export const editors: Record<string, Picture> = {
   restore: picture(
     "Given back to what it was: the way round, backwards.",
     path("hl", "M4.75 8.5A8 8 0 1 1 4 13", 1.75),
-    path("hl", "M4 3.75V8.5H8.75", 1.75)
+    path("hl", "M4 3.75V8.5H8.75")
   ),
 };
