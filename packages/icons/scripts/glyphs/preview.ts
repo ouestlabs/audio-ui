@@ -11,7 +11,7 @@ const only = process.argv[2]?.split(",");
 const entries = catalog.filter((entry) => !only || only.includes(entry.glyph));
 const cell = (glyph: string, name: string) => {
   const shapes = byName[glyph] ?? [];
-  const found = problems(shapes);
+  const found = problems(shapes, glyph);
   return `<div class="c${found.length > 0 ? " f" : ""}"><div class="i">${toSvg(shapes, { size: 48 })}${toSvg(shapes, { size: 24 })}</div><b>${name}</b>${found.length > 0 ? `<i>${found.join(" · ")}</i>` : ""}</div>`;
 };
 const section = (theme: string) =>
@@ -25,7 +25,7 @@ const section = (theme: string) =>
     )
     .join("")}</section>`;
 const broken = entries.filter(
-  (e) => problems(byName[e.glyph] ?? []).length > 0
+  (e) => problems(byName[e.glyph] ?? [], e.glyph).length > 0
 );
 await Bun.write(
   new URL("preview.html", import.meta.url),

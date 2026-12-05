@@ -3,7 +3,7 @@
 // Run: bun scripts/glyphs/build.ts, then the formatter on both files.
 import { controls } from "./controls.ts";
 import { editors } from "./editors.ts";
-import { MODULES, type Picture, type Spec, theirs } from "./kit.ts";
+import { fitted, MODULES, type Picture, type Spec, theirs } from "./kit.ts";
 import { sound_ } from "./sound.ts";
 
 /** audio.js's modules whose picture is one of ours: its amp, its compressor's curve, its reverb's tail, its waterfall, its waveform (ours is theirs, `theirs`). */
@@ -51,7 +51,12 @@ const used = (pictures: Picture[]) => {
     .join(", ");
 };
 
-const ours = { ...controls, ...editors, ...sound_ };
+const ours = Object.fromEntries(
+  Object.entries({ ...controls, ...editors, ...sound_ }).map(([name, each]) => [
+    name,
+    { about: each.about, shapes: fitted(each.shapes) },
+  ])
+);
 const root = new URL("../../src/core/", import.meta.url);
 await Bun.write(
   new URL("glyphs.ts", root),
@@ -75,7 +80,7 @@ const converted = Object.entries(MODULES)
     ([key, each]) =>
       [
         each.name.toLowerCase(),
-        { about: each.about, shapes: theirs(key) } satisfies Picture,
+        { about: each.about, shapes: fitted(theirs(key)) } satisfies Picture,
       ] as const
   );
 await Bun.write(

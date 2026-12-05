@@ -6,13 +6,32 @@
   "ink": [1.25, 22.75],
   "strokeLinecap": "round",
   "strokeLinejoin": "round",
-  "widths": { "hairline": 1.25, "line": 1.5, "subject": 1.75 },
+  "widths": {
+    "hairline": 1.25,
+    "line": 1.5,
+    "subject": 1.75
+  },
   "dots": [2.5, 3.5],
   "radii": [1, 2],
   "softOpacity": 0.45,
   "snap": 0.25,
   "weight": [0.1, 0.26],
-  "centre": 1.5,
+  "centre": {
+    "box": 1,
+    "weight": 2.5
+  },
   "accent": "one, where the glyph shows an action or a state; none on an object or a symbol alone",
-  "record": "the record ink, only where something records"
+  "record": "the record ink, only where something records",
+  "marks": {
+    "glyphs": [
+      "arrowdown",
+      "arrowup",
+      "check",
+      "chevron",
+      "minus",
+      "more",
+      "plus"
+    ],
+    "weight": 0.03
+  }
 }

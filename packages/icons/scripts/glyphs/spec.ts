@@ -429,8 +429,8 @@ const accentProblems = (drawn: Shape[]) => {
     : [];
 };
 
-/** Ink past the margin, a weight out of the set's band, a weight off the middle. */
-const measureProblems = (glyph: Glyph) => {
+/** Ink past the margin, a weight out of the set's band (a mark, a plus or a chevron, may be lighter), a figure off the middle. */
+const measureProblems = (glyph: Glyph, mark: boolean) => {
   const found: string[] = [];
   const { box, centre, coverage } = measure(glyph);
   const [lo = 0, hi = SPEC.grid] = SPEC.ink;
@@ -440,27 +440,35 @@ const measureProblems = (glyph: Glyph) => {
   ) {
     found.push(`ink out [${box.map((v) => +v.toFixed(2)).join(" ")}]`);
   }
-  const [light = 0, heavy = 1] = SPEC.weight;
+  const [band = 0, heavy = 1] = SPEC.weight;
+  const light = mark ? SPEC.marks.weight : band;
   if (coverage < light || coverage > heavy) {
     found.push(
       `${coverage < light ? "light" : "heavy"} ${coverage.toFixed(3)}`
     );
   }
   const middle = SPEC.grid / 2;
+  const [bx, by] = [
+    (box[0] + box[2]) / 2 - middle,
+    (box[1] + box[3]) / 2 - middle,
+  ];
+  if (Math.hypot(bx, by) > SPEC.centre.box) {
+    found.push(`box off centre (${bx.toFixed(1)}, ${by.toFixed(1)})`);
+  }
   const [dx, dy] = [centre[0] - middle, centre[1] - middle];
-  if (Math.hypot(dx, dy) > SPEC.centre) {
-    found.push(`off centre (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
+  if (Math.hypot(dx, dy) > SPEC.centre.weight) {
+    found.push(`weight off centre (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
   }
   return found;
 };
 
 /** Every rule of the spec a glyph breaks, said in a few words; none when it keeps them all. */
-export function problems(glyph: Glyph): string[] {
+export function problems(glyph: Glyph, name = ""): string[] {
   const drawn = glyph.filter((shape) => !shape.cut);
   return [
     ...widthProblems(drawn),
     ...geometryProblems(drawn),
     ...accentProblems(drawn),
-    ...measureProblems(glyph),
+    ...measureProblems(glyph, SPEC.marks.glyphs.includes(name)),
   ];
 }

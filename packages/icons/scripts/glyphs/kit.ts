@@ -1,7 +1,8 @@
 // What the pictures are drawn with: the field, the inks, and the shapes a sound, a level or a function makes,
 // on the 24 grid. A picture is written as audio.js writes its modules' icons (audiojs.github.io, credited in
 // the README): classes that name its ink and its stroke, and a shape computed from what it draws.
-import { SPEC, sample } from "./spec.ts";
+import type { Shape } from "../../src/core/glyph.ts";
+import { measure, SPEC, sample } from "./spec.ts";
 
 /** The field a figure stands in, 2 to 22 each way, 2 px of air round it; its middle. */
 export const L = 2;
@@ -402,3 +403,165 @@ export const theirs = (
       s.width
     );
   });
+
+const PATH_TOKEN =
+  /[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g;
+const PATH_COMMAND = /^[A-Za-z]$/;
+const SPACED_COMMAND = / ([A-Za-z]) /g;
+const LEADING_COMMAND = /^([A-Za-z]) /;
+/** How many numbers each command takes. */
+const ARITY: Record<string, number> = {
+  A: 7,
+  C: 6,
+  H: 1,
+  L: 2,
+  M: 2,
+  Q: 4,
+  S: 4,
+  T: 2,
+  V: 1,
+  Z: 0,
+};
+
+/** A path moved by `k` about the origin, then by `tx, ty`: its points, its relative steps and its arcs' radii. */
+/** What a path's number is to a move: an x, a y, a size (a relative step, an arc's radius) or kept (an arc's flags). */
+const roleIn = (command: string, slot: number): "keep" | "size" | "x" | "y" => {
+  const upper = command.toUpperCase();
+  if (upper === "A") {
+    if (slot >= 2 && slot <= 4) {
+      return "keep";
+    }
+    if (slot < 2 || command !== upper) {
+      return "size";
+    }
+    return slot === 5 ? "x" : "y";
+  }
+  if (command !== upper) {
+    return "size";
+  }
+  if (upper === "H" || upper === "V") {
+    return upper === "H" ? "x" : "y";
+  }
+  return slot % 2 === 0 ? "x" : "y";
+};
+
+/** A path moved by `k` about the origin, then by `tx, ty`: its points, its relative steps and its arcs' radii. */
+export const scalePath = (d: string, k: number, tx: number, ty: number) => {
+  const out: string[] = [];
+  let command = "";
+  let index = 0;
+  for (const token of d.match(PATH_TOKEN) ?? []) {
+    if (PATH_COMMAND.test(token)) {
+      command = token;
+      index = 0;
+      out.push(token);
+      continue;
+    }
+    const slot = index % (ARITY[command.toUpperCase()] ?? 2);
+    index += 1;
+    const v = Number(token);
+    const role = roleIn(command, slot);
+    const next = {
+      keep: v,
+      size: v * k,
+      x: v * k + tx,
+      y: v * k + ty,
+    }[role];
+    out.push(String(f(next)));
+  }
+  return out
+    .join(" ")
+    .replace(SPACED_COMMAND, "$1")
+    .replace(LEADING_COMMAND, "$1");
+};
+
+const shapeOf = (spec: Spec): Shape => ({
+  attrs: {
+    ...spec.geo,
+    ...(spec.width === undefined ? {} : { strokeWidth: spec.width }),
+  },
+  tag: spec.tag,
+  ...(spec.cut ? { cut: true } : {}),
+  ...(spec.ink ? { ink: spec.ink } : {}),
+  ...(spec.kind ? { kind: spec.kind } : {}),
+});
+
+/** A picture's shapes moved by `k` about the middle of the grid, then by `tx, ty`. */
+const moved = (shapes: Spec[], k: number, tx: number, ty: number): Spec[] => {
+  const m = SPEC.grid / 2;
+  const [ox, oy] = [m - k * m + tx, m - k * m + ty];
+  return shapes.map((spec): Spec => {
+    const g = spec.geo;
+    if (spec.tag === "path") {
+      return { ...spec, geo: { d: scalePath(String(g.d), k, ox, oy) } };
+    }
+    if (spec.tag === "circle") {
+      return {
+        ...spec,
+        geo: {
+          cx: snap(Number(g.cx) * k + ox),
+          cy: snap(Number(g.cy) * k + oy),
+          r: snap(Number(g.r) * k),
+        },
+      };
+    }
+    const [w, h] = [snap(Number(g.width) * k), snap(Number(g.height) * k)];
+    const rx = "rx" in g ? cornerOf(Number(g.rx), w, h) : 0;
+    return {
+      ...spec,
+      geo: {
+        height: h,
+        width: w,
+        x: snap(Number(g.x) * k + ox),
+        y: snap(Number(g.y) * k + oy),
+        ...(rx ? { rx } : {}),
+      },
+    };
+  });
+};
+
+/**
+ * A picture set on the grid as the spec has it: its figure's box centred, then brought in, never grown, until its
+ * ink keeps the margin. A picture naming a part is left as drawn, since an app may know where that part turns.
+ */
+export const fitted = (shapes: Spec[]): Spec[] => {
+  if (shapes.some((spec) => spec.part)) {
+    return shapes;
+  }
+  const m = SPEC.grid / 2;
+  const [lo = 0, hi = SPEC.grid] = SPEC.ink;
+  const boxOf = (each: Spec[]) => measure(each.map(shapeOf)).box;
+  const [x0, y0, x1, y1] = boxOf(shapes);
+  const [tx, ty] = [m - (x0 + x1) / 2, m - (y0 + y1) / 2];
+  const keeps = (k: number) => {
+    const b = boxOf(moved(shapes, k, tx, ty));
+    return (
+      b[0] >= lo - 1e-6 &&
+      b[1] >= lo - 1e-6 &&
+      b[2] <= hi + 1e-6 &&
+      b[3] <= hi + 1e-6
+    );
+  };
+  const centred = Math.abs(tx) <= 0.25 && Math.abs(ty) <= 0.25;
+  if (
+    centred &&
+    keeps(1) &&
+    boxOf(shapes).every((v, i) => (i < 2 ? v >= lo : v <= hi))
+  ) {
+    return shapes;
+  }
+  let [low, high] = [0.5, 1];
+  if (keeps(1)) {
+    low = 1;
+  } else {
+    for (let step = 0; step < 24; step += 1) {
+      const k = (low + high) / 2;
+      if (keeps(k)) {
+        low = k;
+      } else {
+        high = k;
+      }
+    }
+  }
+  return moved(shapes, Math.floor(low * 1000) / 1000, tx, ty);
+};
