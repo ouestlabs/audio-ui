@@ -260,6 +260,10 @@ export function createAutomation(options: {
   label?: string;
   /** Folds the points a clip's move takes into the step the move made: the history's `join`. It must hear the clips before this. */
   join?: <T>(change: () => T) => T;
+  /** Makes the commits of several models one step: a history's `batch`, which a stretch closed past the arrangement's end makes with its lengthening. */
+  batch?: <T>(run: () => T) => T;
+  /** Makes the arrangement last until a place, which a control that wrote past its end asks when its stretch closes: `lengthenTo` a meter. */
+  lengthen?: (end: number, origin: ChangeOrigin) => void;
   /** What names a place in bars: a meter's, through its changes. */
   places: Places;
   /** What a copy of a stretch of automation goes to, and a paste comes from. */
@@ -276,6 +280,7 @@ export function createAutomation(options: {
 }): Automation {
   const { clipboard, places, selection, sequence, tracks } = options;
   const { nameOf, parse } = places;
+  const batch = options.batch ?? (<T>(run: () => T) => run());
 
   const toldAs = (origin: ChangeOrigin, reason: string) => ({
     reason: origin.reason ?? reason,
@@ -1255,15 +1260,35 @@ export function createAutomation(options: {
   const writes = () => options.writes?.() ?? false;
   const position = () => options.position?.() ?? 0;
 
-  /** Draws the line a control held wrote over what was there, or nothing while it spans no length: a lone point is not a line. */
+  /** Draws the line a control held wrote over what was there, or nothing while it spans no length: a lone point is not a line. Past the arrangement's end, up to there, until its stretch closes and the arrangement lasts as long. */
   const writtenLine = (
     lane: AutomationLane,
     written: readonly { at: number; value: number }[],
     told: { reason: string; source: Source }
-  ) =>
-    (written.at(-1)?.at ?? 0) - (written[0]?.at ?? 0) < NEAR
+  ) => {
+    const end = sequence.length();
+    const past = written.findIndex((point) => point.at > end + NEAR);
+    const shown =
+      past < 0
+        ? written
+        : [
+            ...written.slice(0, past),
+            { at: end, value: (written[past] as { value: number }).value },
+          ];
+    return (shown.at(-1)?.at ?? 0) - (shown[0]?.at ?? 0) < NEAR
       ? relined([lane], (line) => [...line], told)
-      : drawnLine(lane, written, told);
+      : drawnLine(lane, shown, told);
+  };
+  /** Makes the arrangement last until the furthest the controls wrote, when that is past its end: before their stretches are drawn whole. */
+  const reach = (held: Iterable<Held>, origin: ChangeOrigin) => {
+    let end = 0;
+    for (const hold of held) {
+      end = Math.max(end, hold.written.at(-1)?.at ?? 0);
+    }
+    if (end > sequence.length() + NEAR) {
+      options.lengthen?.(end, toldAs(origin, "record"));
+    }
+  };
 
   /** Writes each control held where the transport is: its line from where its stretch began, over what was there. */
   const writeHeld = () => {
@@ -1289,22 +1314,24 @@ export function createAutomation(options: {
     }
   };
 
-  /** Ends the stretches written: each thinned, drawn once more, and the step closed. */
-  const closeStretches = () => {
-    for (const hold of holds.values()) {
-      writtenLine(
-        hold.lane,
-        thinned(
-          hold.written,
-          hold.lane.parameter,
-          heldTolerance(hold.lane.parameter)
-        ),
-        toldAs(hold.origin, "record")
-      );
-    }
-    base = undefined;
-    sequence.end();
-  };
+  /** Ends the stretches written: each thinned, drawn once more, and the step closed, the arrangement lengthened in it when they went past its end. */
+  const closeStretches = () =>
+    batch(() => {
+      reach(holds.values(), holds.values().next().value?.origin ?? {});
+      for (const hold of holds.values()) {
+        writtenLine(
+          hold.lane,
+          thinned(
+            hold.written,
+            hold.lane.parameter,
+            heldTolerance(hold.lane.parameter)
+          ),
+          toldAs(hold.origin, "record")
+        );
+      }
+      base = undefined;
+      sequence.end();
+    });
 
   /** Follows the controls held: they write while `writes` says so, and stop writing, played by hand, once it does not. */
   const follow = () => {
@@ -1400,28 +1427,30 @@ export function createAutomation(options: {
   };
 
   /** Lets controls go: each line written so far, thinned, in place of what was there, and each back to its line; the step closed once none is held. */
-  const letGoOf = (letGo: readonly Held[], origin: ChangeOrigin) => {
-    for (const hold of letGo) {
-      writtenLine(
-        hold.lane,
-        thinned(
-          hold.written,
-          hold.lane.parameter,
-          heldTolerance(hold.lane.parameter)
-        ),
-        toldAs(origin, "record")
-      );
-      holds.delete(hold.lane.id);
-      // Its line holds what was played now.
-      handPlayed.delete(hold.lane.id);
-    }
-    if (holds.size === 0) {
-      base = undefined;
-      sequence.end();
-      clearInterval(writer);
-      writer = undefined;
-    }
-  };
+  const letGoOf = (letGo: readonly Held[], origin: ChangeOrigin) =>
+    batch(() => {
+      reach(letGo, origin);
+      for (const hold of letGo) {
+        writtenLine(
+          hold.lane,
+          thinned(
+            hold.written,
+            hold.lane.parameter,
+            heldTolerance(hold.lane.parameter)
+          ),
+          toldAs(origin, "record")
+        );
+        holds.delete(hold.lane.id);
+        // Its line holds what was played now.
+        handPlayed.delete(hold.lane.id);
+      }
+      if (holds.size === 0) {
+        base = undefined;
+        sequence.end();
+        clearInterval(writer);
+        writer = undefined;
+      }
+    });
 
   const latch: Automation["latch"] = (on, origin = {}) => {
     if (on !== undefined && typeof on !== "boolean") {

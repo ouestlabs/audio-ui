@@ -202,6 +202,8 @@ export function placeOf(
 export function createRecording(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
   batch?: <T>(run: () => T) => T;
+  /** Makes the arrangement last until a place, which a take that goes past its end asks, in the step that writes it: `lengthenTo` a meter. */
+  lengthen?: (end: number, origin: ChangeOrigin) => void;
   confirm?: string;
   id?: string;
   input: RecordInput;
@@ -403,6 +405,17 @@ export function createRecording(options: {
       return;
     }
     batch(() => {
+      // Past the arrangement's end, it lasts until the end of what is written first.
+      const end = Math.max(
+        sound ? sound.passAt + sound.length * sound.beat : 0,
+        ...passes.map((pass) => pass.end)
+      );
+      if (end > sequence.length()) {
+        options.lengthen?.(end, {
+          ...(sound?.origin ?? passes[0]?.origin),
+          reason: "record",
+        });
+      }
       if (sound) {
         writeSound(sound);
       }

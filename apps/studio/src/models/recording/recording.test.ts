@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from "bun:test";
 import { createModelHistory } from "@/models/history";
-import { createMeter } from "@/models/meter";
+import { createMeter, lengthenTo } from "@/models/meter";
 import {
   createRecording,
   type NoteEvent,
@@ -119,6 +119,7 @@ function song(
   history.track(tracks);
   history.track(sequence);
   history.track(sources);
+  history.track(meter);
   const takes = createTakes({ places: meter, selection, sequence, tracks });
   let now = 0;
   const transport = createTransport({ clock: () => now, meter });
@@ -127,6 +128,7 @@ function song(
   const recording = createRecording({
     batch: history.batch,
     input: fed.input,
+    lengthen: (end, origin) => lengthenTo(meter, end, origin),
     notes: options.notes === false ? undefined : played.input,
     sequence,
     sources,
@@ -160,6 +162,7 @@ function song(
     fed,
     history,
     lane,
+    meter,
     notesOf,
     played,
     /** Moves the transport's clock on by so many seconds. */
@@ -294,6 +297,27 @@ describe("recording", () => {
     expect(sources.get()).toHaveLength(0);
     expect(takeLanes()).toHaveLength(0);
     expect(lane("drums")).toEqual([]);
+  });
+
+  it("makes the arrangement last until a take that goes past its end ends, to the bar after, one step with it", async () => {
+    const { fed, history, lane, meter, recording, takeLanes, transport } =
+      song();
+    transport.seek(30);
+    recording.record(AGENT);
+    await started();
+    fed.push(4 * BEAT);
+    recording.stop(AGENT);
+    expect(meter.length()).toBe(36);
+    const [take] = takeLanes();
+    expect(
+      lane(take as string).map(([start, length]) => [start, length])
+    ).toEqual([[30, 4]]);
+    expect(lane("drums").map(([start, length]) => [start, length])).toEqual([
+      [30, 4],
+    ]);
+    history.undo();
+    expect(meter.length()).toBe(32);
+    expect(takeLanes()).toHaveLength(0);
   });
 
   it("starts the take where it was asked, the moment the input took to start silent, so no sliver of what was there is left before it", async () => {

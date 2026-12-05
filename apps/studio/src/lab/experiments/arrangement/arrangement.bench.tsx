@@ -215,7 +215,7 @@ import { type Clips, createClips } from "@/models/clips";
 import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
-import { createMeter, type Meter } from "@/models/meter";
+import { createMeter, lengthenTo, type Meter } from "@/models/meter";
 import { createParameter } from "@/models/parameter";
 import { createPitchAxis } from "@/models/plane";
 import {
@@ -1564,11 +1564,14 @@ export function ArrangementBench({
   const automation = useMemo(
     () =>
       createAutomation({
+        batch: history.batch,
         // A clip moved takes its points, one step of the history with the move: the history hears the clips first.
         clips: sequence,
         clipboard,
         confirm,
         join: history.join,
+        // Written past the end, the arrangement lasts until there.
+        lengthen: (end, origin) => lengthenTo(meter, end, origin),
         places: meter,
         position: transport.beat,
         selection: selected,
@@ -1663,6 +1666,8 @@ export function ArrangementBench({
       createRecording({
         batch: history.batch,
         input: { start: () => input.current.start() },
+        // A take past the end makes the arrangement last until it ends.
+        lengthen: (end, origin) => lengthenTo(meter, end, origin),
         notes: noteInputOf(() => notes.current),
         sequence,
         sources,
@@ -1670,7 +1675,7 @@ export function ArrangementBench({
         tracks,
         transport,
       }),
-    [history, sequence, sources, takes, tracks, transport]
+    [history, meter, sequence, sources, takes, tracks, transport]
   );
   recorded.current = recording;
   // The recording's offset is the settings', and the agent's moves them, to the nearest they offer.

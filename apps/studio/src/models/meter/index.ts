@@ -480,3 +480,28 @@ export function createMeter(
     tempoAt: (beat, bpm) => tempoAt(beat, bpm, value.tempi),
   };
 }
+
+/**
+ * Makes the arrangement last until `end` at least, as a recording that went
+ * past its end asks: the meter's length to the bar line at or after it, in
+ * the last signature's bars, one change. Nothing when it lasts that long.
+ */
+export function lengthenTo(
+  meter: Pick<Meter, "barLengthAt" | "get" | "set">,
+  end: number,
+  origin: ChangeOrigin = {}
+) {
+  const value = meter.get();
+  if (end <= value.length + 1e-9) {
+    return;
+  }
+  const from = value.signatures.at(-1)?.at ?? 0;
+  const bar = meter.barLengthAt(from);
+  meter.set(
+    {
+      ...value,
+      length: from + Math.ceil((end - from - 1e-9) / bar) * bar,
+    },
+    origin
+  );
+}

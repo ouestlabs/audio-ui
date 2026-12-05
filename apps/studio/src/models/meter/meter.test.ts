@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createModelHistory } from "@/models/history";
 import { createMarkers } from "@/models/markers";
-import { createMeter } from "@/models/meter";
+import { createMeter, lengthenTo } from "@/models/meter";
 import type { ModelChange } from "@/models/model";
 import { createSelection } from "@/models/selection";
 import { createSequence } from "@/models/sequence";
@@ -61,6 +61,19 @@ describe("Meter, its signatures", () => {
     });
     expect(meter.remove("signature", "5").ok).toBe(true);
     expect(meter.get().signatures).toHaveLength(1);
+  });
+});
+
+describe("Meter, lengthened", () => {
+  it("lasts until a place past its end, to the bar line at or after it, in the last signature's bars", () => {
+    const meter = createMeter({ length: 32 });
+    lengthenTo(meter, 30);
+    expect(meter.length()).toBe(32);
+    lengthenTo(meter, 33.5);
+    expect(meter.length()).toBe(36);
+    meter.signature("5.1", "3/4");
+    lengthenTo(meter, 37);
+    expect(meter.length()).toBe(37);
   });
 });
 

@@ -11,7 +11,8 @@ import {
 import { heldTolerance, thinned } from "@/models/automation/line";
 import { createClipboard } from "@/models/clipboard";
 import { createModelHistory } from "@/models/history";
-import { createMeter } from "@/models/meter";
+import { createMeter, lengthenTo } from "@/models/meter";
+import type { ChangeOrigin } from "@/models/parameter";
 import { createSelection } from "@/models/selection";
 import { createSequence } from "@/models/sequence";
 import { createTracks, TRACK_HEIGHT } from "@/models/tracks";
@@ -56,6 +57,8 @@ const REVERB: ParameterDescriptor = {
 function song(
   writing: {
     follows?: boolean;
+    /** Written past the end, the arrangement lasts until there, one step with what is written. */
+    lengthens?: boolean;
     position?: () => number;
     writes?: () => boolean;
   } = {}
@@ -125,7 +128,10 @@ function song(
   history.track(tracks);
   history.track(sequence);
   history.track(points);
-  const { follows, ...rest } = writing;
+  const { follows, lengthens, ...rest } = writing;
+  if (lengthens) {
+    history.track(meter);
+  }
   const automation = createAutomation({
     clipboard,
     places: meter,
@@ -133,6 +139,13 @@ function song(
     sequence: points,
     tracks,
     ...(follows ? { clips: sequence, join: history.join } : {}),
+    ...(lengthens
+      ? {
+          batch: history.batch,
+          lengthen: (end: number, origin: ChangeOrigin) =>
+            lengthenTo(meter, end, origin),
+        }
+      : {}),
     ...rest,
   });
   const stopFollowing = follows ? automation.follow() : undefined;
@@ -140,6 +153,7 @@ function song(
     automation,
     clipboard,
     history,
+    meter,
     points,
     selection,
     sequence,
@@ -867,6 +881,34 @@ describe("a control moved by hand", () => {
     ]);
     expect(automation.held("drums/volume")).toBeUndefined();
     expect(automation.latch("on").ok).toBe(false);
+  });
+
+  it("written past the arrangement's end, drawn up to there as it goes, makes the arrangement last until it ends once its stretch closes, one step", () => {
+    jest.useFakeTimers();
+    const writing = { at: 30, on: true };
+    const { automation, history, meter } = song({
+      lengthens: true,
+      position: () => writing.at,
+      writes: () => writing.on,
+    });
+    automation.touch("Drums, Volume", -12);
+    writing.at = 31;
+    jest.advanceTimersByTime(20);
+    writing.at = 34;
+    jest.advanceTimersByTime(20);
+    expect(placesOf(automation, "drums/volume").at(-1)?.[0]).toBe(32);
+    writing.at = 35;
+    automation.release();
+    expect(meter.length()).toBe(36);
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [30, 0],
+      [30, -12],
+      [35, -12],
+      [35, 0],
+    ]);
+    history.undo();
+    expect(meter.length()).toBe(32);
+    expect(placesOf(automation, "drums/volume")).toEqual([]);
   });
 
   it("writes nothing for a touch let go where it began", () => {
