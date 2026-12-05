@@ -1,4 +1,5 @@
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
+import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { dragStep } from "@/models/gesture";
 import type {
   AgentFace,
@@ -7,6 +8,7 @@ import type {
   Source,
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
+import { createPitchAxis, type PitchAxis } from "@/models/plane";
 import { createSequence, type Item, type Sequence } from "@/models/sequence";
 import {
   lengthOf,
@@ -15,6 +17,7 @@ import {
   sourceIdOf,
 } from "@/models/sources";
 import { type Places, placesOf } from "@/models/time";
+import { createView, selectionOf, type View } from "@/models/view";
 
 /** Whether the clip view is shown, and the clip it shows: `null` for none. */
 export interface ClipViewState {
@@ -54,6 +57,20 @@ export interface ClipView {
    * an edit, saying why.
    */
   readonly notes: Sequence;
+  /**
+   * How the notes spread across a roll's width: the zoom, from the source's
+   * whole length fitting beside the keys, and the grid that follows it. The
+   * roll measures it and zooms it, in every view.
+   */
+  readonly notesAxis: TimeAxis;
+  /** How tall a roll's rows are: Alt and the wheel zoom them. */
+  readonly notesRows: PitchAxis;
+  /**
+   * What a roll shows of the notes, in bars of the source: an agent reads it
+   * and zooms it, a person on the roll, which reports it back (`asked`,
+   * `report`).
+   */
+  readonly notesView: View;
   /** Shows the clip asked for, by its name or id; none asked, the clip selected, else the one it showed. */
   open: (clip?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** The clip shown, now. */
@@ -105,6 +122,10 @@ export function trimmedTo(clip: Item, [from, to]: readonly [number, number]) {
 /** What a roll of a clip's notes spans when there is no clip: four bars. */
 const EMPTY_LENGTH = 16;
 const NONE: readonly Item[] = [];
+/** The pitches a clip's notes take: a piano's keys. */
+const RANGE = { max: 108, min: 21 };
+/** px a roll's keys take beside its notes: their 3.5rem. */
+const KEYS_WIDTH = 56;
 
 /**
  * What shows the clip selected, under an arrangement, with no framework and no
@@ -120,6 +141,8 @@ export function createClipView(options: {
   batch?: <T>(run: () => T) => T;
   confirm?: string;
   id?: string;
+  /** px a roll's keys take beside the notes, which fit the rest of its width. @default 56 */
+  keysWidth?: number;
   label?: string;
   /** What names a place in bars, for an agent: the notes' own, from the source's start. */
   places?: Places;
@@ -147,25 +170,40 @@ export function createClipView(options: {
   const lengthNow = () => midiOf(shown())?.length ?? EMPTY_LENGTH;
   const places = options.places ?? placesOf(DEFAULT_TEMPO);
 
+  const id = options.id ?? "clip-view";
   const notes = createSequence(
     {
-      id: `${options.id ?? "clip-view"}-notes`,
+      id: `${id}-notes`,
       kind: "notes",
       label: "Clip notes",
       length: EMPTY_LENGTH,
-      range: { max: 108, min: 21 },
+      range: RANGE,
       step: 0.25,
     },
     { places: { ...places, length: lengthNow } }
   );
+  const notesAxis = createTimeAxis({
+    duration: lengthNow(),
+    header: options.keysWidth ?? KEYS_WIDTH,
+  });
+  const notesRows = createPitchAxis(RANGE);
+  const notesView = createView({
+    duration: EMPTY_LENGTH,
+    id: `${id}-notes-view`,
+    label: "Clip notes view",
+    look: false,
+    places: { ...places, length: lengthNow },
+    selection: () => selectionOf(notes),
+  });
 
   /** While the notes are put from the source, or written to it: neither hears the other. */
   let busy = false;
   /** The source's notes last put in `notes`. */
   let synced: readonly Item[] | undefined;
 
-  /** Puts the source's notes in `notes`, when they are not the ones there. */
+  /** Puts the source's notes in `notes`, when they are not the ones there, and spreads its length across the roll. */
   const sync = () => {
+    notesAxis.setDuration(lengthNow());
     if (busy) {
       return;
     }
@@ -207,6 +245,11 @@ export function createClipView(options: {
       }
     }
     sync();
+    if (next.open && (previous.clip !== next.clip || !previous.open)) {
+      // A roll opens on the clip's notes, whole.
+      notesAxis.zoomTo(null);
+      notesView.showAll({ reason: "open", source: origin.source });
+    }
     const change = {
       previous,
       reason: origin.reason ?? reason,
@@ -501,12 +544,15 @@ export function createClipView(options: {
       }
     },
     get: () => state,
-    id: options.id ?? "clip-view",
+    id,
     label: options.label ?? "Clip view",
     loop,
     loopWindow,
     nameOf: places.nameOf,
     notes,
+    notesAxis,
+    notesRows,
+    notesView,
     open,
     shown,
     subscribe: (listener) => {

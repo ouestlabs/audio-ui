@@ -195,7 +195,7 @@ export const STRETCH_HANDLE =
   "rounded-[min(var(--radius-sm),2px)] opacity-70 transition-opacity hover:opacity-100 motion-reduce:transition-none z-10 w-2 cursor-ew-resize bg-primary data-[edge=end]:translate-x-1/2 data-[edge=start]:-translate-x-1/2";
 const SIZED = (part: string) => ({
   [`${part}:where(:not([data-size]),[data-size=default])`]:
-    "min-h-[calc(var(--piano-roll-rows)*0.75rem)]",
+    "min-h-[calc(var(--piano-roll-rows)*var(--piano-roll-row-height,0.75rem))]",
   [`${part}[data-size=lg]`]: "min-h-[calc(var(--piano-roll-rows)*1rem)]",
   [`${part}[data-size=sm]`]: "min-h-[calc(var(--piano-roll-rows)*0.5rem)]",
 });
@@ -205,8 +205,9 @@ const SIZED = (part: string) => ({
  * follows its attributes, never the props: the React roll applies these
  * classes, and `registry:build` writes them as plain CSS on the parts for
  * every other framework, where the parts are composed as here and laid out by
- * their author. The keys and the grid carry `data-size`; a key's label,
- * `data-octave` on a C, which names its octave.
+ * their author. The keys and the grid carry `data-size`, a row of the
+ * default size `--piano-roll-row-height` tall, 0.75rem unless set; a key's
+ * label, `data-octave` on a C, which names its octave.
  */
 export const pianoRollParts = Object.freeze({
   "piano-roll":
@@ -249,7 +250,8 @@ const pianoRollVariants = cva("", {
   },
   variants: {
     size: {
-      default: "min-h-[calc(var(--piano-roll-rows)*0.75rem)]",
+      default:
+        "min-h-[calc(var(--piano-roll-rows)*var(--piano-roll-row-height,0.75rem))]",
       lg: "min-h-[calc(var(--piano-roll-rows)*1rem)]",
       sm: "min-h-[calc(var(--piano-roll-rows)*0.5rem)]",
     },

@@ -545,12 +545,11 @@ export function usePitchAxis(axis: PitchAxis, pitches: readonly number[]) {
         return;
       }
       event.preventDefault();
-      const box = element.getBoundingClientRect();
-      const under = axis.pitchAt(element.scrollTop + event.clientY - box.top);
-      axis.zoomTo(
-        axis.state().rowHeight * (event.deltaY < 0 ? 1.15 : 1 / 1.15)
+      element.scrollTop = axis.zoomAround(
+        event.deltaY < 0 ? 1.15 : 1 / 1.15,
+        event.clientY - element.getBoundingClientRect().top,
+        element.scrollTop
       );
-      element.scrollTop = axis.placeOf(under) - (event.clientY - box.top);
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => {

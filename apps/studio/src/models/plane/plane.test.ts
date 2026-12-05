@@ -26,6 +26,15 @@ describe("the pitch axis", () => {
     expect(pitches.state().rowHeight).toBe(6);
   });
 
+  it("zooms around a place: the pitch under it stays under it", () => {
+    const pitches = createPitchAxis({ max: 72, min: 60 });
+    // 30 px down a view scrolled 40 px: 70 px from the top, the row of 67.
+    const scroll = pitches.zoomAround(2, 30, 40);
+    expect(pitches.state().rowHeight).toBe(24);
+    expect(pitches.pitchAt(scroll + 30)).toBe(67);
+    expect(scroll).toBe(90);
+  });
+
   it("opens on the notes: the scroll that centers them", () => {
     const pitches = createPitchAxis({ max: 108, min: 21 });
     const scroll = pitches.scrollToShow([64, 67], 200);

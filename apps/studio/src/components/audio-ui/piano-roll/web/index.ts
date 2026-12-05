@@ -12,7 +12,7 @@ const STRETCH_HANDLE =
   "rounded-[min(var(--radius-sm),2px)] opacity-70 transition-opacity hover:opacity-100 motion-reduce:transition-none z-10 w-2 cursor-ew-resize bg-primary data-[edge=end]:translate-x-1/2 data-[edge=start]:-translate-x-1/2";
 const SIZED = (name: string) => ({
   [`${name}:where(:not([data-size]),[data-size=default])`]:
-    "min-h-[calc(var(--piano-roll-rows)*0.75rem)]",
+    "min-h-[calc(var(--piano-roll-rows)*var(--piano-roll-row-height,0.75rem))]",
   [`${name}[data-size=lg]`]: "min-h-[calc(var(--piano-roll-rows)*1rem)]",
   [`${name}[data-size=sm]`]: "min-h-[calc(var(--piano-roll-rows)*0.5rem)]",
 });
@@ -22,8 +22,9 @@ const SIZED = (name: string) => ({
  * follows its attributes, never the props: the React roll applies these
  * classes, and `registry:build` writes them as plain CSS on the parts for
  * every other framework, where the parts are composed as here and laid out by
- * their author. The keys and the grid carry `data-size`; a key's label,
- * `data-octave` on a C, which names its octave.
+ * their author. The keys and the grid carry `data-size`, a row of the
+ * default size `--piano-roll-row-height` tall, 0.75rem unless set; a key's
+ * label, `data-octave` on a C, which names its octave.
  */
 export const pianoRollParts = Object.freeze({
   "piano-roll":
@@ -62,7 +63,8 @@ export const pianoRollParts = Object.freeze({
 });
 
 /** The room a row takes, as the React roll's default size gives it. */
-const ROW_ROOM = "min-h-[calc(var(--piano-roll-rows)*0.75rem)]";
+const ROW_ROOM =
+  "min-h-[calc(var(--piano-roll-rows)*var(--piano-roll-row-height,0.75rem))]";
 /** The width of the keys' column, in the React roll's strip. */
 const KEYS_COLUMN =
   "sticky left-0 z-20 flex w-(--piano-roll-keys-width) shrink-0 flex-col border-e bg-background";
@@ -77,14 +79,18 @@ function piece(tag: string, classes: string, slot?: string) {
   return element;
 }
 
-/** Lines every beat across the grid, firmer every bar, from the timeline's length: the React roll draws them from its timeline's unit. */
+/** What scrolls the rows both ways, without scrollbars, the velocity strip under them staying in view. */
+const SCROLLER =
+  "relative flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-none [&::-webkit-scrollbar]:hidden";
+
+/** Lines every `step` units across a lane, firmer every `accent`, sized from the lane's own unit so they follow the zoom, as the React roll draws them. */
 function gridLines(
   grid: HTMLElement,
-  { accent, length, step }: { accent?: number; length: number; step: number }
+  { accent, step }: { accent?: number; step: number }
 ) {
   const line = (color: string) =>
     `repeating-linear-gradient(to right, ${color} 0 1px, transparent 1px 100%)`;
-  const share = (units: number) => `${(units / length) * 100}% 100%`;
+  const share = (units: number) => `calc(var(--timeline-unit) * ${units}) 100%`;
   const layers = [
     accent
       ? {
@@ -105,17 +111,51 @@ function gridLines(
     .join(", ");
 }
 
+/** Draws the lines `grid-lines` asks for, as JSON, on the grid and the velocity lane: drawn again when it changes. */
+function drawLines(el: HTMLElement) {
+  const asked = el.getAttribute("grid-lines");
+  const lines = asked ? JSON.parse(asked) : undefined;
+  if (!lines) {
+    return;
+  }
+  for (const lane of el.querySelectorAll<HTMLElement>(
+    "audio-ui-piano-roll-grid, audio-ui-piano-roll-velocity-lane"
+  )) {
+    gridLines(lane, lines);
+  }
+}
+
+/** A strip of the roll: a column as wide as the keys, then the lanes. */
+function strip(classes: string, lead: Node[], lanes: Node[]) {
+  const column = piece("div", KEYS_COLUMN);
+  column.append(...lead);
+  const beside = piece("div", "flex flex-1 flex-col");
+  beside.append(...lanes);
+  const made = piece("div", classes, "piano-roll-strip");
+  made.append(column, beside);
+  return made;
+}
+
 /**
  * The anatomy of the React roll, for a roll written with none: the keys down
  * the left edge of a strip, a key for each row and named by its pitch, and the
  * grid beside them with its rows, its selection, its notes with an edge each
- * and its marquee. `grid-lines` gives the grid its lines, as JSON: the length
- * of the timeline, the step between lines and, firmer, the step of a bar.
+ * and its marquee. `grid-lines` gives the grid its lines, as JSON: the step
+ * between lines and, firmer, the step of a bar, in the timeline's units. With
+ * `viewport`, it sits in an `audio-ui-timeline` and scrolls in its viewport,
+ * which zooms it, as the React roll does: its children with `slot="top"` go
+ * in a strip over the grid, stuck to the top, such as a lane with a region,
+ * and those with `slot="grid"` on the grid, such as a playhead.
  */
 function compose(el: HTMLElement, pitches: readonly number[]) {
   if (el.querySelector('[data-slot="piano-roll-grid"]')) {
     return;
   }
+  const slotted = (name: string) => [
+    ...el.querySelectorAll<HTMLElement>(`:scope > [slot="${name}"]`),
+  ];
+  const top = slotted("top");
+  const onGrid = slotted("grid");
   const side = document.createElement("audio-ui-piano");
   side.setAttribute("bare", "");
   side.setAttribute("aria-label", "Keys");
@@ -167,56 +207,48 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
       "audio-ui-piano-roll-marquee",
       pianoRollParts["piano-roll-marquee"],
       "piano-roll-marquee"
-    )
+    ),
+    ...onGrid
   );
-  const lines = el.getAttribute("grid-lines");
-  if (lines) {
-    gridLines(grid, JSON.parse(lines));
+  const strips = [
+    ...(top.length > 0
+      ? [strip("sticky top-0 z-30 flex min-w-full", [], top)]
+      : []),
+    strip("flex min-w-full flex-1", [keys], [grid]),
+    ...(el.hasAttribute("velocity") ? [velocityStrip()] : []),
+  ];
+  if (el.hasAttribute("viewport")) {
+    // As wide as the lanes, so the sticky keys stay put however far it scrolls.
+    const wide = piece(
+      "div",
+      "flex min-h-full w-max min-w-full shrink-0 grow flex-col"
+    );
+    wide.append(...strips);
+    const viewport = piece("audio-ui-timeline-viewport", SCROLLER);
+    viewport.append(wide);
+    el.append(viewport);
+  } else {
+    // The rows scroll here, so the velocity strip under them stays in view.
+    const scroller = piece("div", SCROLLER, "piano-roll-scroller");
+    scroller.append(...strips);
+    el.append(scroller);
   }
-  const column = piece("div", KEYS_COLUMN);
-  column.append(keys);
-  const lanes = piece("div", "flex flex-1 flex-col");
-  lanes.append(grid);
-  const strip = piece("div", "flex min-w-full flex-1", "piano-roll-strip");
-  strip.append(column, lanes);
-  // The rows scroll here, so the velocity strip under them stays in view.
-  const scroller = piece(
-    "div",
-    "relative flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-none [&::-webkit-scrollbar]:hidden",
-    "piano-roll-scroller"
-  );
-  scroller.append(strip);
-  el.append(scroller);
-  if (el.hasAttribute("velocity")) {
-    composeVelocity(scroller, lines ? JSON.parse(lines) : undefined);
-  }
+  drawLines(el);
 }
 
 /** The strip under the grid, made when the roll has `velocity`: the velocity lane, which draws its own handle and a bar for each note. */
-function composeVelocity(
-  scroller: HTMLElement,
-  lines?: { accent?: number; length: number; step: number }
-) {
+function velocityStrip() {
   const lane = piece(
     "audio-ui-piano-roll-velocity-lane",
     pianoRollParts["piano-roll-velocity-lane"],
     "piano-roll-velocity-lane"
   );
   lane.setAttribute("level", "velocity");
-  if (lines) {
-    gridLines(lane, lines);
-  }
-  const lanes = piece("div", "flex flex-1 flex-col");
-  lanes.append(lane);
-  const strip = piece(
-    "div",
+  return strip(
     "sticky bottom-0 z-30 mt-auto flex min-w-full border-t",
-    "piano-roll-strip"
+    [velocityScale()],
+    [lane]
   );
-  const lead = piece("div", KEYS_COLUMN);
-  lead.append(velocityScale());
-  strip.append(lead, lanes);
-  scroller.append(strip);
 }
 
 /** The scale beside the velocity lane: it labels more values as the lane grows taller, and is drawn again when the lane is resized. */
@@ -399,9 +431,13 @@ function drawParts(
   // A container written later is drawn into too.
   const observer = new MutationObserver(paint);
   observer.observe(el, { childList: true, subtree: true });
+  // Lines asked for anew, such as a grid that follows the zoom, are drawn again.
+  const lines = new MutationObserver(() => drawLines(el));
+  lines.observe(el, { attributeFilter: ["grid-lines"] });
   const unsubscribe = instance.subscribe(paint);
   return () => {
     observer.disconnect();
+    lines.disconnect();
     unsubscribe();
   };
 }

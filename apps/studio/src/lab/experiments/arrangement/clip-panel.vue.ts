@@ -7,7 +7,7 @@ import { Waveform } from "@/components/audio-ui/waveform/vue";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import {
   CLIP_EDGE_LABELS,
-  clipBraceWear,
+  clipNotesWear,
   clipSoundWear,
   editorPropsOf,
   placeIn,
@@ -18,6 +18,7 @@ import {
   wear,
 } from "@/lab/experiments/transport/transport.picture";
 import {
+  bindNoteRows,
   CLIP_LOOP_CLASS,
   CLIP_LOOP_LABELS,
   CLIP_LOOP_REGION,
@@ -32,7 +33,6 @@ import {
   clipPositionOf,
   loopClipShown,
   loopFromRegion,
-  openOnNotes,
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
@@ -149,67 +149,108 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
   );
 }
 
-/**
- * The band over a clip's notes while it loops: a corner over the roll's keys,
- * then a timeline of the source's length with the brace in its lane.
- */
-function braceBand(models: Models, loop: readonly [number, number]) {
-  const { clipView, sequence, sources } = models;
+/** The lane over a clip's notes while it loops, in the strip over the roll's grid: its brace, whose edges move it. */
+function braceLane(loop: readonly [number, number]) {
   const braceEdge = (side: "end" | "start") =>
     h(Timeline.RegionHandle, {
       "aria-label": CLIP_LOOP_LABELS[side],
-      class: clipBraceWear.edge,
+      class: clipNotesWear.braceEdge,
       edge: side,
       region: CLIP_LOOP_REGION,
     });
-  return h("div", { class: "flex shrink-0" }, [
-    h("div", { "aria-hidden": "true", class: clipBraceWear.corner }),
-    h(
-      Timeline.Root,
-      {
-        class: clipBraceWear.root,
-        duration: clipView.notes.length(),
-        onRegionChange: (
-          value: readonly [number, number],
-          details: { reason?: string }
-        ) => loopFromRegion(clipView, sources, value, details),
-        onRegionCommitted: sequence.end,
-        // The notes' step, as the roll puts them.
-        snapStep: clipView.notes.spec.step,
-      },
-      {
-        default: () => [
-          h(
-            Timeline.Lane,
-            { "aria-label": "Clip loop", class: clipBraceWear.lane },
-            {
-              default: () => [
-                h(
-                  Timeline.Region,
-                  {
-                    class: clipBraceWear.region,
-                    region: CLIP_LOOP_REGION,
-                    value: loop,
-                  },
-                  {
-                    default: () => [
-                      h("span", {
-                        "aria-hidden": "true",
-                        class: clipBraceWear.extent,
-                        "data-slot": "timeline-region-extent",
-                      }),
-                      braceEdge("start"),
-                      braceEdge("end"),
-                    ],
-                  }
-                ),
-              ],
-            }
-          ),
-        ],
-      }
-    ),
-  ]);
+  return h(
+    Timeline.Lane,
+    { "aria-label": "Clip loop", class: clipNotesWear.braceLane },
+    {
+      default: () => [
+        h(
+          Timeline.Region,
+          {
+            class: clipNotesWear.brace,
+            region: CLIP_LOOP_REGION,
+            value: loop,
+          },
+          {
+            default: () => [
+              h("span", {
+                "aria-hidden": "true",
+                class: clipNotesWear.braceExtent,
+                "data-slot": "timeline-region-extent",
+              }),
+              braceEdge("start"),
+              braceEdge("end"),
+            ],
+          }
+        ),
+      ],
+    }
+  );
+}
+
+/**
+ * A MIDI clip's notes in the piano roll, in a timeline over its source as
+ * the React roll: zoomed and scrolled in its viewport, the grid following
+ * the zoom and firmer each bar, the transport's playhead across the notes,
+ * and over them, while the clip loops, its brace.
+ */
+function notesRoll(
+  models: Models,
+  roll: Record<string, unknown>,
+  loop: readonly [number, number] | undefined,
+  position: ReturnType<typeof clipPositionOf>
+) {
+  const { clipView, sequence, sources } = models;
+  const { notes, notesAxis: axis, notesView } = clipView;
+  const { step } = notes.spec;
+  const state = axis.state();
+  const snapStep = axis.snapStep(step);
+  return h(
+    Timeline.Root,
+    {
+      class: clipNotesWear.root,
+      duration: notes.length(),
+      maxZoom: axis.maxZoom,
+      minZoom: state.fit,
+      onRangeChange: (range: readonly [number, number]) =>
+        notesView.report(range),
+      onRegionChange: (
+        value: readonly [number, number],
+        details: { reason?: string }
+      ) => loopFromRegion(clipView, sources, value, details),
+      onRegionCommitted: sequence.end,
+      onZoomChange: (zoom: number) => axis.zoomTo(zoom),
+      reveal: notesView.asked(),
+      snapStep,
+      source: position,
+      // The keys step by the notes' step at every zoom.
+      step,
+      zoom: state.zoom,
+    },
+    {
+      default: () => [
+        h(
+          PianoRoll,
+          {
+            ...roll,
+            class: "h-full rounded-none border-0",
+            gridLines: { accent: BEATS_PER_BAR, step: state.lines },
+            snapStep,
+            source: position,
+            step,
+            velocity: true,
+            viewport: true,
+            zoom: state.zoom,
+          },
+          {
+            grid: () => [
+              h(Timeline.Playhead, { class: clipNotesWear.playhead }),
+            ],
+            top: () => (loop ? [braceLane(loop)] : []),
+          }
+        ),
+      ],
+    }
+  );
 }
 
 /**
@@ -228,25 +269,37 @@ export function useClipPanel(models: Models) {
   };
   const notes = useSequence(clipView.notes);
   let rolled: HTMLElement | null = null;
-  let waiting: (() => void) | undefined;
-  /** The roll's frame, once drawn for a clip: opened on its notes. */
+  let unbindRows: (() => void) | undefined;
+  /** The axis follows the roll's frame's width, as in React. */
+  const measure = new ResizeObserver(() => {
+    if (rolled?.isConnected) {
+      clipView.notesAxis.measure(rolled.clientWidth);
+    }
+  });
+  /** The roll's frame, once drawn for a clip: measured, its rows bound, opened on its notes. */
   const opened = (element: unknown) => {
     const next = element as HTMLElement | null;
     if (next && next !== rolled) {
       rolled = next;
-      waiting?.();
-      waiting = openOnNotes(next, clipView.notes);
+      measure.disconnect();
+      measure.observe(next);
+      clipView.notesAxis.measure(next.clientWidth);
+      unbindRows?.();
+      unbindRows = bindNoteRows(next, clipView.notes, clipView.notesRows);
     }
   };
   const stops = [
     clipView.subscribe(bump),
+    clipView.notesAxis.subscribe(bump),
+    clipView.notesView.subscribe(bump),
     editor.subscribe(bump),
     editor.guides.subscribe(bump),
     sequence.subscribe(bump),
     sources.subscribe(bump),
   ];
   onScopeDispose(() => {
-    waiting?.();
+    unbindRows?.();
+    measure.disconnect();
     for (const stop of stops) {
       stop();
     }
@@ -275,23 +328,18 @@ export function useClipPanel(models: Models) {
             ? h(
                 "div",
                 {
-                  class: "flex h-full w-full flex-col overflow-hidden",
+                  class: "h-full w-full overflow-hidden",
                   "data-agent-hidden": "",
                   key: clip,
                   ref: opened,
                 },
                 [
-                  said.loop ? braceBand(models, said.loop) : null,
-                  h(PianoRoll, {
-                    class: "min-h-0 flex-1 rounded-none border-0",
-                    gridLines: {
-                      accent: BEATS_PER_BAR,
-                      length: clipView.notes.length(),
-                      step: 1,
-                    },
-                    ...notes.value.pianoRoll,
-                    velocity: true,
-                  }),
+                  notesRoll(
+                    models,
+                    notes.value.pianoRoll ?? {},
+                    said.loop,
+                    position
+                  ),
                 ]
               )
             : shown,

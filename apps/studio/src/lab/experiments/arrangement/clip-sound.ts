@@ -36,18 +36,18 @@ export const clipSoundWear = {
 };
 
 /**
- * The band over a clip's notes that holds its brace, in Vue and on the web,
- * where the piano roll draws its own strips: a corner as wide as the roll's
- * keys' column (3.5rem), then a timeline of the source's length with the
- * brace in its lane, worn as the React roll's strip is.
+ * A clip's notes in the clip view, in Vue and on the web, worn as the React
+ * roll is: the timeline around the roll, the transport's playhead across its
+ * grid, and while the clip loops, its brace in a lane of the strip over the
+ * grid.
  */
-export const clipBraceWear = {
-  corner: "w-14 shrink-0 border-e bg-background",
-  edge: timelineParts["timeline-region-handle"],
-  extent: timelineParts["timeline-region-extent"],
-  lane: cn(timelineParts["timeline-lane"], CLIP_BRACE_LANE_CLASS),
-  region: cn(timelineParts["timeline-region"], LOOP_CLASS),
-  root: cn(timelineParts.timeline, "min-w-0 flex-1"),
+export const clipNotesWear = {
+  braceEdge: timelineParts["timeline-region-handle"],
+  braceExtent: timelineParts["timeline-region-extent"],
+  braceLane: cn(timelineParts["timeline-lane"], CLIP_BRACE_LANE_CLASS),
+  brace: cn(timelineParts["timeline-region"], LOOP_CLASS),
+  playhead: timelineParts["timeline-playhead"],
+  root: cn(timelineParts.timeline, "h-full rounded-none border-0"),
 };
 
 /** What its edges are called, to a person and to a screen reader. */

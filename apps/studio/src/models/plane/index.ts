@@ -29,6 +29,12 @@ export interface PitchAxis {
   scrollToShow: (pitches: readonly number[], height: number) => number;
   state: () => PitchAxisState;
   subscribe: (listener: () => void) => () => void;
+  /**
+   * Zooms a row's height by `factor` around `y`, px down a view scrolled
+   * `scrollTop` down the rows: returns where to scroll it so the pitch under
+   * `y` stays there.
+   */
+  zoomAround: (factor: number, y: number, scrollTop: number) => number;
   /** Sets a row's height, held between the bounds. */
   zoomTo: (rowHeight: number) => void;
 }
@@ -57,13 +63,25 @@ export function createPitchAxis(options: {
   const listeners = new Set<() => void>();
 
   const placeOf = (pitch: number) => (max - pitch) * rowHeight;
+  const pitchAt = (y: number) =>
+    Math.min(max, Math.max(min, max - Math.floor(y / rowHeight)));
+  const zoomTo = (next: number) => {
+    const held = clampRow(next);
+    if (held === rowHeight) {
+      return;
+    }
+    rowHeight = held;
+    state = compute();
+    for (const listener of listeners) {
+      listener();
+    }
+  };
 
   return {
     kind: "pitch",
     max,
     min,
-    pitchAt: (y) =>
-      Math.min(max, Math.max(min, max - Math.floor(y / rowHeight))),
+    pitchAt,
     placeOf,
     scrollToShow: (pitches, height) => {
       if (pitches.length === 0) {
@@ -82,17 +100,12 @@ export function createPitchAxis(options: {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    zoomTo: (next) => {
-      const held = clampRow(next);
-      if (held === rowHeight) {
-        return;
-      }
-      rowHeight = held;
-      state = compute();
-      for (const listener of listeners) {
-        listener();
-      }
+    zoomAround: (factor, y, scrollTop) => {
+      const under = pitchAt(scrollTop + y);
+      zoomTo(rowHeight * factor);
+      return placeOf(under) - y;
     },
+    zoomTo,
   };
 }
 

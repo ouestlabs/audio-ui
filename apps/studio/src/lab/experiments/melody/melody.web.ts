@@ -25,11 +25,7 @@ export function mountMelodyElements(into: Element, sequence: Sequence) {
   roll.setAttribute("velocity", "");
   roll.setAttribute(
     "grid-lines",
-    JSON.stringify({
-      accent: BEATS_PER_BAR,
-      length: sequence.spec.length,
-      step: GRID_STEP,
-    })
+    JSON.stringify({ accent: BEATS_PER_BAR, step: GRID_STEP })
   );
   // The scroller around the roll, as in the React bench.
   const frame = document.createElement("div");

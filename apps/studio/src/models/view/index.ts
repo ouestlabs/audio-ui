@@ -81,8 +81,8 @@ export function createView(options: {
   id?: string;
   label?: string;
   places: Places;
-  /** How the audio clips draw their sound, at first. */
-  look?: Partial<WaveformWaveLook>;
+  /** How the audio clips draw their sound, at first; `false` for a view that draws none, which has no look. */
+  look?: Partial<WaveformWaveLook> | false;
   /** What the window shows as an agent reads it, its `picture`: each track's clips and how loud it is. */
   picture?: (shown: TimelineWindow) => unknown;
   /** What is selected, `[from, to]` in beats, or `null`. */
@@ -95,7 +95,8 @@ export function createView(options: {
   let asked: TimelineWindow | undefined;
   const before: TimelineWindow[] = [];
   const listeners = new Set<(change: ModelChange) => void>();
-  let look: WaveformWaveLook = { ...WAVE_LOOK, ...options.look };
+  let look: WaveformWaveLook = { ...WAVE_LOOK, ...(options.look || {}) };
+  const looks = options.look !== false;
 
   const named = ([from, to]: TimelineWindow) =>
     `${nameOf(from)} to ${nameOf(to)}`;
@@ -230,7 +231,7 @@ export function createView(options: {
         "scrollTo",
         "zoomToSelection",
         "zoomBack",
-        "look",
+        ...(looks ? ["look"] : []),
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -254,13 +255,17 @@ export function createView(options: {
       },
       component: "view",
       read: () => ({
-        look: {
-          color: look.color,
-          fill: look.fill,
-          lanes: look.lanes,
-          map: look.map,
-        },
-        looks: CLIP_LOOKS,
+        ...(looks
+          ? {
+              look: {
+                color: look.color,
+                fill: look.fill,
+                lanes: look.lanes,
+                map: look.map,
+              },
+              looks: CLIP_LOOKS,
+            }
+          : {}),
         ...(options.picture ? { picture: options.picture(shown) } : {}),
         shown: named(shown),
       }),

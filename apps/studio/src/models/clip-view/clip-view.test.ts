@@ -88,6 +88,7 @@ const setup = (items?: Item[]) => {
 };
 
 const lanesOf = (items: readonly Item[]) => items.map((item) => item.lane);
+const AGENT = { reason: "agent", source: "agent" } as const;
 
 describe("createClipView", () => {
   test("opens on the clip selected, and follows the selection while open", () => {
@@ -430,6 +431,32 @@ describe("createClipView", () => {
     const back = { ...clip, reversed: true };
     expect(sourceBeatOf(back, 9)).toBe(5);
     expect(beatOfSource(back, 5)).toBe(9);
+  });
+
+  test("what a roll shows of the notes: the source's length spread across it, an agent's window in bars of the source, no look", () => {
+    const { sequence, view } = setup();
+    expect(view.notesAxis.state().zoom).toBeNull();
+    view.notesAxis.measure(56 + 160);
+    // No clip shown, four bars across what the keys leave.
+    expect(view.notesAxis.state().fit).toBe(10);
+    view.open("Chords");
+    expect(view.notesAxis.state().fit).toBe(20);
+    expect(view.notesView.agent.actions).not.toContain("look");
+    expect(view.notesView.agent.read()).toEqual({ shown: "1.1.1 to 3.1.1" });
+    view.notesView.agent.call("zoomIn", [], AGENT);
+    expect(view.notesView.agent.read()).toEqual({ shown: "1.3.1 to 2.3.1" });
+    expect(view.notesView.asked()).toEqual([2, 6]);
+    view.notes.select(["n2"]);
+    view.notesView.agent.call("zoomToSelection", [], AGENT);
+    expect(view.notesView.shown()).toEqual([4, 8]);
+    // The rows' height, which Alt and the wheel zoom, held between their bounds.
+    view.notesRows.zoomTo(100);
+    expect(view.notesRows.state().rowHeight).toBe(32);
+    // Opened on another clip, or again, a roll shows its notes whole.
+    view.notesAxis.zoomTo(40);
+    sequence.select(["two"]);
+    expect(view.notesView.agent.read()).toEqual({ shown: "1.1.1 to 3.1.1" });
+    expect(view.notesAxis.state().zoom).toBeNull();
   });
 
   test("an agent opens and closes it", () => {

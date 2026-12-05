@@ -110,6 +110,32 @@ export function playedIn(
     .toSorted((a, b) => a.at - b.at);
 }
 
+/**
+ * Where in its source a clip plays `into` beats into it, held to what it
+ * plays: looped, past the loop's end, in the loop again; reversed, from the
+ * end of its stretch. What a playhead over the source shows. Pure.
+ */
+export function sourcePlaceIn(
+  clip: Pick<
+    Item,
+    "length" | "loop" | "name" | "offset" | "parts" | "reversed" | "source"
+  >,
+  into: number,
+  loop: readonly [number, number] | null | undefined = clip.loop
+): number {
+  const at = Math.min(Math.max(into, 0), clip.length);
+  const played = playedIn(clip, loop);
+  const stretch =
+    played.find((each) => at < each.at + each.length) ?? played.at(-1);
+  if (!stretch) {
+    return (clip.offset ?? 0) + at;
+  }
+  const inside = Math.min(Math.max(at - stretch.at, 0), stretch.length);
+  return stretch.reversed
+    ? stretch.offset + stretch.length - inside
+    : stretch.offset + inside;
+}
+
 /** Where in a clip, in its own time, each turn of its loop begins again: none when it does not loop. Pure. */
 export function loopTurns(
   clip: Pick<Item, "length" | "offset" | "reversed">,

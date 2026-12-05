@@ -8,6 +8,7 @@ import {
   type VNodeChild,
 } from "vue";
 import { PianoPrimitive } from "@/components/audio-ui/piano/vue";
+import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { cn } from "@/lib/utils";
 import { type Note, pianoRoll, scaleMarks } from "../core";
 
@@ -21,7 +22,7 @@ const STRETCH_HANDLE =
   "rounded-[min(var(--radius-sm),2px)] opacity-70 transition-opacity hover:opacity-100 motion-reduce:transition-none z-10 w-2 cursor-ew-resize bg-primary data-[edge=end]:translate-x-1/2 data-[edge=start]:-translate-x-1/2";
 const SIZED = (name: string) => ({
   [`${name}:where(:not([data-size]),[data-size=default])`]:
-    "min-h-[calc(var(--piano-roll-rows)*0.75rem)]",
+    "min-h-[calc(var(--piano-roll-rows)*var(--piano-roll-row-height,0.75rem))]",
   [`${name}[data-size=lg]`]: "min-h-[calc(var(--piano-roll-rows)*1rem)]",
   [`${name}[data-size=sm]`]: "min-h-[calc(var(--piano-roll-rows)*0.5rem)]",
 });
@@ -31,8 +32,9 @@ const SIZED = (name: string) => ({
  * follows its attributes, never the props: the React roll applies these
  * classes, and `registry:build` writes them as plain CSS on the parts for
  * every other framework, where the parts are composed as here and laid out by
- * their author. The keys and the grid carry `data-size`; a key's label,
- * `data-octave` on a C, which names its octave.
+ * their author. The keys and the grid carry `data-size`, a row of the
+ * default size `--piano-roll-row-height` tall, 0.75rem unless set; a key's
+ * label, `data-octave` on a C, which names its octave.
  */
 export const pianoRollParts = Object.freeze({
   "piano-roll":
@@ -70,8 +72,15 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-stretch-end": STRETCH_HANDLE,
 });
 
+/** Lines across the grid and the velocity lane: every `step` units, firmer every `accent`. */
+interface GridLines {
+  accent?: number;
+  step: number;
+}
+
 /** The room a row takes, as the default size gives it. */
-const ROW_ROOM = "min-h-[calc(var(--piano-roll-rows)*0.75rem)]";
+const ROW_ROOM =
+  "min-h-[calc(var(--piano-roll-rows)*var(--piano-roll-row-height,0.75rem))]";
 /** The keys' column, in the strip. */
 const KEYS_COLUMN =
   "sticky left-0 z-20 flex w-(--piano-roll-keys-width) shrink-0 flex-col border-e bg-background";
@@ -152,11 +161,7 @@ const VelocityScale = defineComponent(
 );
 
 /** The strip under the grid: the velocity lane, with its resize handle and a bar for each note. */
-function velocityStrip(lines?: {
-  accent?: number;
-  length: number;
-  step: number;
-}) {
+function velocityStrip(lines?: GridLines) {
   return h(
     "div",
     {
@@ -219,14 +224,14 @@ function velocityStrip(lines?: {
   );
 }
 
-/** Lines every `step` units across the grid, firmer every `accent`, from the timeline's length. */
-function gridLines(lines?: { accent?: number; length: number; step: number }) {
+/** Lines every `step` units across the grid, firmer every `accent`, sized from the grid's own unit so they follow the zoom. */
+function gridLines(lines?: GridLines) {
   if (!lines) {
     return;
   }
   const line = (color: string) =>
     `repeating-linear-gradient(to right, ${color} 0 1px, transparent 1px 100%)`;
-  const share = (units: number) => `${(units / lines.length) * 100}% 100%`;
+  const share = (units: number) => `calc(var(--timeline-unit) * ${units}) 100%`;
   const layers = [
     lines.accent
       ? {
@@ -245,24 +250,203 @@ function gridLines(lines?: { accent?: number; length: number; step: number }) {
   };
 }
 
+/** What scrolls the rows both ways, without scrollbars, the velocity strip under them staying in view. */
+const SCROLLER =
+  "relative flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-none [&::-webkit-scrollbar]:hidden";
+
 /**
  * The piano roll, drawn as the React one is: the keys down the left edge of a
  * strip, a key for each row and named by its pitch, and the grid beside them
  * with its rows, its selection, its notes with an edge each and its marquee.
- * Give it `gridLines` (the length of the timeline, the step between lines and,
- * firmer, the step of a bar); the rest, such as `value`, `selection`,
- * `duration`, `snapStep` and `onValueChange`, goes to the roll.
+ * Give it `gridLines` (the step between lines and, firmer, the step of a bar,
+ * in the timeline's units); the rest, such as `value`, `selection`,
+ * `duration`, `zoom`, `snapStep` and `onValueChange`, goes to the roll. With
+ * `viewport`, it sits in a `Timeline.Root` and scrolls in its viewport, which
+ * zooms it, as the React roll does: the `top` slot is a strip over the
+ * grid, stuck to the top, such as a lane with a region; the `grid` slot is
+ * placed on the grid, such as a `Timeline.Playhead`.
  */
 export const PianoRoll = defineComponent(
   (
     props: {
-      gridLines?: { accent?: number; length: number; step: number };
+      gridLines?: GridLines;
       velocity?: boolean;
+      viewport?: boolean;
     },
-    { attrs }
+    { attrs, slots }
   ) =>
     () => {
       const { class: extra, ...rest } = attrs;
+      const strips = [
+        slots.top
+          ? h(
+              "div",
+              {
+                class: "sticky top-0 z-30 flex min-w-full",
+                "data-slot": "piano-roll-strip",
+              },
+              [
+                h("div", { class: KEYS_COLUMN }),
+                h("div", { class: "flex flex-1 flex-col" }, slots.top()),
+              ]
+            )
+          : null,
+        h(
+          "div",
+          {
+            class: "flex min-w-full flex-1",
+            "data-slot": "piano-roll-strip",
+          },
+          [
+            h("div", { class: KEYS_COLUMN }, [
+              h(
+                parts.Keys,
+                {
+                  class: cn(pianoRollParts["piano-roll-keys"], ROW_ROOM),
+                  "data-slot": "piano-roll-keys",
+                },
+                {
+                  default: ({
+                    state,
+                  }: {
+                    state: {
+                      active: readonly number[];
+                      keyOff: never;
+                      keyOn: never;
+                      pitches: readonly number[];
+                    };
+                  }) =>
+                    h(
+                      PianoPrimitive.Root,
+                      {
+                        activeNotes: state.active,
+                        "aria-label": "Keys",
+                        layout: "even",
+                        onNoteOff: state.keyOff,
+                        onNoteOn: state.keyOn,
+                        orientation: "vertical",
+                        pitches: state.pitches,
+                      },
+                      {
+                        default: ({
+                          state: piano,
+                        }: {
+                          state: { pitches: readonly number[] };
+                        }) =>
+                          piano.pitches.map((pitch) =>
+                            h(
+                              PianoPrimitive.Key,
+                              {
+                                class:
+                                  pianoRollParts["piano-roll-keys piano-key"],
+                                key: pitch,
+                                pitch,
+                              },
+                              {
+                                default: () => [
+                                  h(PianoPrimitive.Label, {
+                                    class:
+                                      pianoRollParts[
+                                        pitch % 12 === 0
+                                          ? "piano-roll-keys piano-label[data-octave]"
+                                          : "piano-roll-keys piano-label"
+                                      ],
+                                    "data-octave":
+                                      pitch % 12 === 0 ? "" : undefined,
+                                    pitch,
+                                  }),
+                                ],
+                              }
+                            )
+                          ),
+                      }
+                    ),
+                }
+              ),
+            ]),
+            h("div", { class: "flex flex-1 flex-col" }, [
+              h(
+                parts.Grid,
+                {
+                  "aria-label": "Notes",
+                  class: cn(pianoRollParts["piano-roll-grid"], ROW_ROOM),
+                  "data-slot": "piano-roll-grid",
+                  style: gridLines(props.gridLines),
+                },
+                {
+                  default: (): VNodeChild[] => [
+                    h(
+                      parts.Rows,
+                      {},
+                      {
+                        default: ({
+                          state,
+                        }: {
+                          state: { pitches: readonly number[] };
+                        }) =>
+                          state.pitches.map((pitch) =>
+                            h(parts.Row, {
+                              class: pianoRollParts["piano-roll-row"],
+                              "data-slot": "piano-roll-row",
+                              key: pitch,
+                              pitch,
+                            })
+                          ),
+                      }
+                    ),
+                    h(parts.SelectionSpan, {
+                      class: pianoRollParts["piano-roll-selection-span"],
+                      "data-slot": "piano-roll-selection-span",
+                    }),
+                    h(
+                      parts.Notes,
+                      {},
+                      {
+                        default: ({
+                          state,
+                        }: {
+                          state: { notes: readonly Note[] };
+                        }) =>
+                          state.notes.map((note) =>
+                            h(
+                              parts.Note,
+                              {
+                                class: pianoRollParts["piano-roll-note"],
+                                "data-slot": "piano-roll-note",
+                                key: note.id,
+                                note: note.id,
+                              },
+                              {
+                                default: () => [
+                                  h(parts.NoteStart, {
+                                    class: NOTE_HANDLE,
+                                    "data-slot": "piano-roll-note-start",
+                                    note: note.id,
+                                  }),
+                                  h(parts.NoteEnd, {
+                                    class: NOTE_HANDLE,
+                                    "data-slot": "piano-roll-note-end",
+                                    note: note.id,
+                                  }),
+                                ],
+                              }
+                            )
+                          ),
+                      }
+                    ),
+                    h(parts.Marquee, {
+                      class: pianoRollParts["piano-roll-marquee"],
+                      "data-slot": "piano-roll-marquee",
+                    }),
+                    ...(slots.grid?.() ?? []),
+                  ],
+                }
+              ),
+            ]),
+          ]
+        ),
+        props.velocity ? velocityStrip(props.gridLines) : null,
+      ];
       return h(
         parts.Root,
         {
@@ -272,184 +456,36 @@ export const PianoRoll = defineComponent(
         },
         {
           default: (): VNodeChild[] => [
-            h(
-              "div",
-              {
-                class:
-                  "relative flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-none [&::-webkit-scrollbar]:hidden",
-                "data-slot": "piano-roll-scroller",
-              },
-              [
-                h(
-                  "div",
+            props.viewport
+              ? h(
+                  Timeline.Viewport,
+                  { class: SCROLLER },
                   {
-                    class: "flex min-w-full flex-1",
-                    "data-slot": "piano-roll-strip",
-                  },
-                  [
-                    h("div", { class: KEYS_COLUMN }, [
+                    // As wide as the lanes, so the sticky keys stay put however far it scrolls.
+                    default: () => [
                       h(
-                        parts.Keys,
+                        "div",
                         {
-                          class: cn(
-                            pianoRollParts["piano-roll-keys"],
-                            ROW_ROOM
-                          ),
-                          "data-slot": "piano-roll-keys",
+                          class:
+                            "flex min-h-full w-max min-w-full shrink-0 grow flex-col",
                         },
-                        {
-                          default: ({
-                            state,
-                          }: {
-                            state: {
-                              active: readonly number[];
-                              keyOff: never;
-                              keyOn: never;
-                              pitches: readonly number[];
-                            };
-                          }) =>
-                            h(
-                              PianoPrimitive.Root,
-                              {
-                                activeNotes: state.active,
-                                "aria-label": "Keys",
-                                layout: "even",
-                                onNoteOff: state.keyOff,
-                                onNoteOn: state.keyOn,
-                                orientation: "vertical",
-                                pitches: state.pitches,
-                              },
-                              {
-                                default: ({
-                                  state: piano,
-                                }: {
-                                  state: { pitches: readonly number[] };
-                                }) =>
-                                  piano.pitches.map((pitch) =>
-                                    h(
-                                      PianoPrimitive.Key,
-                                      {
-                                        class:
-                                          pianoRollParts[
-                                            "piano-roll-keys piano-key"
-                                          ],
-                                        key: pitch,
-                                        pitch,
-                                      },
-                                      {
-                                        default: () => [
-                                          h(PianoPrimitive.Label, {
-                                            class:
-                                              pianoRollParts[
-                                                pitch % 12 === 0
-                                                  ? "piano-roll-keys piano-label[data-octave]"
-                                                  : "piano-roll-keys piano-label"
-                                              ],
-                                            "data-octave":
-                                              pitch % 12 === 0 ? "" : undefined,
-                                            pitch,
-                                          }),
-                                        ],
-                                      }
-                                    )
-                                  ),
-                              }
-                            ),
-                        }
+                        strips
                       ),
-                    ]),
-                    h("div", { class: "flex flex-1 flex-col" }, [
-                      h(
-                        parts.Grid,
-                        {
-                          "aria-label": "Notes",
-                          class: cn(
-                            pianoRollParts["piano-roll-grid"],
-                            ROW_ROOM
-                          ),
-                          "data-slot": "piano-roll-grid",
-                          style: gridLines(props.gridLines),
-                        },
-                        {
-                          default: (): VNodeChild[] => [
-                            h(
-                              parts.Rows,
-                              {},
-                              {
-                                default: ({
-                                  state,
-                                }: {
-                                  state: { pitches: readonly number[] };
-                                }) =>
-                                  state.pitches.map((pitch) =>
-                                    h(parts.Row, {
-                                      class: pianoRollParts["piano-roll-row"],
-                                      "data-slot": "piano-roll-row",
-                                      key: pitch,
-                                      pitch,
-                                    })
-                                  ),
-                              }
-                            ),
-                            h(parts.SelectionSpan, {
-                              class:
-                                pianoRollParts["piano-roll-selection-span"],
-                              "data-slot": "piano-roll-selection-span",
-                            }),
-                            h(
-                              parts.Notes,
-                              {},
-                              {
-                                default: ({
-                                  state,
-                                }: {
-                                  state: { notes: readonly Note[] };
-                                }) =>
-                                  state.notes.map((note) =>
-                                    h(
-                                      parts.Note,
-                                      {
-                                        class:
-                                          pianoRollParts["piano-roll-note"],
-                                        "data-slot": "piano-roll-note",
-                                        key: note.id,
-                                        note: note.id,
-                                      },
-                                      {
-                                        default: () => [
-                                          h(parts.NoteStart, {
-                                            class: NOTE_HANDLE,
-                                            "data-slot":
-                                              "piano-roll-note-start",
-                                            note: note.id,
-                                          }),
-                                          h(parts.NoteEnd, {
-                                            class: NOTE_HANDLE,
-                                            "data-slot": "piano-roll-note-end",
-                                            note: note.id,
-                                          }),
-                                        ],
-                                      }
-                                    )
-                                  ),
-                              }
-                            ),
-                            h(parts.Marquee, {
-                              class: pianoRollParts["piano-roll-marquee"],
-                              "data-slot": "piano-roll-marquee",
-                            }),
-                          ],
-                        }
-                      ),
-                    ]),
-                  ]
+                    ],
+                  }
+                )
+              : h(
+                  "div",
+                  { class: SCROLLER, "data-slot": "piano-roll-scroller" },
+                  strips
                 ),
-                props.velocity ? velocityStrip(props.gridLines) : null,
-              ]
-            ),
           ],
         }
       );
     },
-  { inheritAttrs: false, name: "PianoRoll", props: ["gridLines", "velocity"] }
+  {
+    inheritAttrs: false,
+    name: "PianoRoll",
+    props: ["gridLines", "velocity", "viewport"],
+  }
 );

@@ -27,6 +27,7 @@ export {
   type Played,
   playedIn,
   sourceIdOf,
+  sourcePlaceIn,
 } from "./played";
 
 /** What a clip plays: a sound, or notes. */

@@ -28,11 +28,7 @@ export function mountMelodyVue(into: Element, sequence: Sequence) {
       return () =>
         h(PianoRoll, {
           class: "h-full rounded-none border-0",
-          gridLines: {
-            accent: BEATS_PER_BAR,
-            length: sequence.spec.length,
-            step: GRID_STEP,
-          },
+          gridLines: { accent: BEATS_PER_BAR, step: GRID_STEP },
           ...props.value.pianoRoll,
           snapStep: Math.max(sequence.spec.step, GRID_STEP),
           velocity: true,

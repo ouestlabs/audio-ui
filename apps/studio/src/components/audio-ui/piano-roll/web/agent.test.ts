@@ -16,10 +16,7 @@ async function show() {
   document.body.append(host);
   const roll = document.createElement("audio-ui-piano-roll");
   roll.setAttribute("aria-label", "Melody");
-  roll.setAttribute(
-    "grid-lines",
-    JSON.stringify({ accent: 4, length: 8, step: 1 })
-  );
+  roll.setAttribute("grid-lines", JSON.stringify({ accent: 4, step: 1 }));
   Object.assign(roll, { defaultValue: notes, duration: 8 });
   roll.addEventListener("input", (event: Event) => {
     const { detail } = event as CustomEvent<{

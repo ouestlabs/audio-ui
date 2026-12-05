@@ -141,6 +141,7 @@ import {
 } from "@/models/arrangement/clip-look";
 import {
   bindClipView,
+  bindNoteRows,
   CLIP_BRACE_CLASS,
   CLIP_BRACE_EDGE_CLASS,
   CLIP_BRACE_LANE_CLASS,
@@ -217,9 +218,7 @@ import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createMeter, lengthenTo, type Meter } from "@/models/meter";
 import { createParameter } from "@/models/parameter";
-import { createPitchAxis } from "@/models/plane";
 import {
-  usePitchAxis,
   useSequence,
   useTimeAxis,
   useTransport,
@@ -693,59 +692,35 @@ function AutomationRow({
 }
 
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
-/** The width of the clip view's keys, in px: what its lanes start after. */
-const NOTE_KEYS_WIDTH = 56;
-
-/** A MIDI clip's notes in a piano roll, over the span of its source, the grid's beats firmer each bar; over them, while the clip loops, its brace. */
+/** A MIDI clip's notes in a piano roll, over the span of its source, the grid following the zoom and firmer each bar, the transport's playhead across them; over them, while the clip loops, its brace. */
 function ClipNotes({
+  clipView,
   loop,
-  notes,
   onLoop,
   onLoopCommit,
+  position,
 }: {
+  clipView: ClipView;
   /** The stretch of its source the clip loops, in beats: none while it plays once. */
   loop: readonly [number, number] | undefined;
-  notes: Sequence;
   onLoop: (
     value: readonly [number, number],
     details: { reason?: string }
   ) => void;
   onLoopCommit: () => void;
+  /** The transport's position in the clip's source, in beats. */
+  position: ReturnType<typeof clipPositionOf>;
 }) {
+  const { notes, notesAxis: axis, notesRows, notesView } = clipView;
   const { pianoRoll, timeline } = useSequence(notes);
-  const axis = useMemo(
-    () => createTimeAxis({ duration: notes.length(), header: NOTE_KEYS_WIDTH }),
-    [notes]
-  );
-  const length = notes.length();
-  useEffect(() => axis.setDuration(length), [axis, length]);
   const zoom = useTimeAxis(axis);
-  const pitches = useMemo(
-    () =>
-      createPitchAxis({
-        max: notes.spec.range?.max ?? 108,
-        min: notes.spec.range?.min ?? 21,
-      }),
-    [notes]
-  );
-  const rows = usePitchAxis(
-    pitches,
-    notes.get().map((note) => Number(note.lane))
-  );
-  const { frame: across } = zoom;
-  const { scroller } = rows;
-  const frame = useCallback(
-    (element: HTMLDivElement | null) => {
-      across.current = element;
-    },
-    [across]
-  );
-  const viewport = useCallback(
-    (element: HTMLDivElement | null) => {
-      scroller.current = element;
-    },
-    [scroller]
-  );
+  const shown = useView(notesView);
+  const { frame } = zoom;
+  // The rows' height, the opening on the notes and Alt + wheel, as in Vue and on the web.
+  useEffect(() => {
+    const element = frame.current;
+    return element ? bindNoteRows(element, notes, notesRows) : undefined;
+  }, [frame, notes, notesRows]);
   return (
     <div
       className="h-full w-full overflow-hidden"
@@ -756,12 +731,15 @@ function ClipNotes({
         className="h-full rounded-none border-0"
         {...timeline}
         {...zoom.timeline}
+        onRangeChange={shown.onRangeChange}
+        reveal={shown.reveal}
         snapStep={axis.snapStep(notes.spec.step)}
+        source={position}
         // The keys step by the notes' step at every zoom, as in Vue and on the web.
         step={notes.spec.step}
       >
         <PianoRoll {...pianoRoll} className="h-full rounded-none border-0">
-          <PianoRollViewport ref={viewport}>
+          <PianoRollViewport>
             {loop ? (
               <PianoRollStrip sticky="top">
                 <TimelineLane
@@ -792,15 +770,17 @@ function ClipNotes({
               <PianoRollGrid
                 accentStep={4}
                 aria-label="Notes"
-                gridStep={zoom.state.grid}
-              />
+                gridStep={zoom.state.lines}
+              >
+                <TimelinePlayhead />
+              </PianoRollGrid>
             </PianoRollStrip>
             <PianoRollStrip
               className="border-t"
               lead={<PianoRollVelocityScale />}
               sticky="bottom"
             >
-              <PianoRollVelocity accentStep={4} gridStep={zoom.state.grid} />
+              <PianoRollVelocity accentStep={4} gridStep={zoom.state.lines} />
             </PianoRollStrip>
           </PianoRollViewport>
         </PianoRoll>
@@ -959,6 +939,10 @@ function ClipPanel({
   );
   // What the bar says follows the clip's name and source too, which the arrangement draws again for.
   const said = clipPanelOf(clipView, sources);
+  const position = useMemo(
+    () => clipPositionOf(clipView, transport, sources),
+    [clipView, sources, transport]
+  );
   const loopShown = useCallback(
     () => loopClipShown(clipView, clips),
     [clipView, clips]
@@ -973,10 +957,12 @@ function ClipPanel({
   if (state.open && said.notes) {
     body = (
       <ClipNotes
+        clipView={clipView}
+        key={clipView.shown()?.id}
         loop={said.loop}
-        notes={clipView.notes}
         onLoop={loopTo}
         onLoopCommit={sequence.end}
+        position={position}
       />
     );
   } else if (state.open && said.sound) {
@@ -1896,6 +1882,7 @@ export function ArrangementBench({
       agent.register(sources),
       agent.register(clipView),
       agent.register(clipView.notes),
+      agent.register(clipView.notesView),
       agent.register(recording),
       agent.register(volume),
       // A sound stays on an audio track, notes on a MIDI one.

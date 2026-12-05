@@ -22,6 +22,7 @@ const INSERT_SILENCE = /^Insert silence/;
 const CURVE_TEXT = /^Curve -\d+%$/;
 const SIXTY_FOUR_DIGITS = /^\d{64}$/;
 const SOME_SOUND = /[1-9]/;
+const IN_PX = /^\d+(\.\d+)?px$/;
 
 setAllow((step) => step.confirm === undefined);
 
@@ -205,6 +206,7 @@ describe("Arrangement, as an agent sees it", () => {
       "Sources",
       "Clip view",
       "Clip notes",
+      "Clip notes view",
       "Recording",
       "Main volume",
       "Undo",
@@ -4104,6 +4106,106 @@ describe.each([
     await shorten();
     await shorten();
     expect(focused().style.getPropertyValue("--timeline-length")).toBe("0.25");
+  });
+
+  it("zooms the notes as an agent asks, in bars of the source: the roll wider, its grid finer", async () => {
+    await open();
+    // Laid out 800 px wide, as a browser does: the window has room to be shown.
+    const width = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "clientWidth"
+    );
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => 800,
+    });
+    try {
+      await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+      await act(() => wait(150));
+      const grid = () =>
+        panel().querySelector<HTMLElement>(
+          '[data-slot="piano-roll-grid"]'
+        ) as HTMLElement;
+      // Opened on the clip's notes, whole.
+      expect(entry("Clip notes view")).toMatchObject({
+        shown: "1.1.1 to 5.1.1",
+      });
+      expect(entry("Clip notes view")).not.toHaveProperty("look");
+      const fitted = grid().style.backgroundSize;
+      const zoomed = await run([{ action: "zoomIn", ref: "Clip notes view" }]);
+      await act(() => wait(150));
+      expect(zoomed?.steps[0]).toMatchObject({
+        result: { ok: true, shown: "2.1.1 to 4.1.1" },
+      });
+      // The roll's unit is px now, and its lines come closer together, as the grid follows the zoom.
+      expect(grid().style.getPropertyValue("--timeline-unit")).toMatch(IN_PX);
+      const closer = grid().style.backgroundSize;
+      expect(closer).not.toBe(fitted);
+      await run([{ action: "showAll", ref: "Clip notes view" }]);
+      await act(() => wait(150));
+      expect(entry("Clip notes view")).toMatchObject({
+        shown: "1.1.1 to 5.1.1",
+      });
+      expect(grid().style.backgroundSize).not.toBe(closer);
+    } finally {
+      if (width) {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
+      }
+    }
+  });
+
+  it("draws the transport's playhead across the notes, in the source's time, past the loop's end in the loop again", async () => {
+    await open();
+    await run([
+      { action: "open", args: ["Chords"], ref: "Clip view" },
+      { action: "loop", args: ["1.1", "3.1"], ref: "Clip view" },
+      // Bar 7.3 is ten beats into the clip, which plays from bar 5: the loop's eight, then two.
+      { action: "seek", args: ["7.3"], ref: "Transport" },
+    ]);
+    await act(() => wait(150));
+    const playhead = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"] [data-slot="timeline-playhead"]'
+    );
+    expect(playhead?.style.getPropertyValue("--timeline-offset")).toBe("2");
+  });
+
+  it("zooms the rows' height with Alt and the wheel, the same in every view", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const frame = () =>
+      panel().querySelector<HTMLElement>(
+        '[style*="--piano-roll-row-height"]'
+      ) as HTMLElement;
+    const tall = () =>
+      Number.parseFloat(
+        frame().style.getPropertyValue("--piano-roll-row-height")
+      );
+    expect(tall()).toBe(12);
+    const viewport = panel().querySelector(
+      '[data-slot="timeline-viewport"]'
+    ) as HTMLElement;
+    const wheel = (altKey: boolean, deltaY: number) => {
+      const event = new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaY,
+      });
+      // The DOM of the tests drops a wheel's modifier keys.
+      Object.defineProperty(event, "altKey", { value: altKey });
+      return event;
+    };
+    await act(async () => {
+      viewport.dispatchEvent(wheel(true, -100));
+      await wait(50);
+    });
+    expect(tall()).toBeCloseTo(13.8, 6);
+    // Without Alt, the wheel scrolls: the rows stay as tall.
+    await act(async () => {
+      viewport.dispatchEvent(wheel(false, 100));
+      await wait(50);
+    });
+    expect(tall()).toBeCloseTo(13.8, 6);
   });
 
   /** Opens Chords' notes laid out 800 px wide, as a browser does, and the drag of its first note by the pointer. */

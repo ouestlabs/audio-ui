@@ -9,6 +9,7 @@ import {
   loopTurns,
   notesIn,
   playedIn,
+  sourcePlaceIn,
 } from "@/models/sources";
 
 const clip = (fields: Partial<Item>): Item => ({
@@ -103,6 +104,29 @@ describe("a looped clip", () => {
     const once = clip({ length: 6, loop: null, source: "s" });
     expect(playedIn(once)).toHaveLength(1);
     expect(loopTurns(once, once.loop)).toEqual([]);
+  });
+});
+
+describe("where in its source a clip plays", () => {
+  test("once, from its offset, held to what it plays", () => {
+    const once = clip({ offset: 2, source: "s" });
+    expect(sourcePlaceIn(once, 1)).toBe(3);
+    expect(sourcePlaceIn(once, -1)).toBe(2);
+    expect(sourcePlaceIn(once, 9)).toBe(6);
+  });
+
+  test("looped, past the loop's end, in the loop again", () => {
+    const looped = clip({ length: 6, loop: [2, 4], offset: 2, source: "s" });
+    expect(sourcePlaceIn(looped, 1)).toBe(3);
+    expect(sourcePlaceIn(looped, 3)).toBe(3);
+    expect(sourcePlaceIn(looped, 5.5)).toBe(3.5);
+    expect(sourcePlaceIn(looped, 1, null)).toBe(3);
+    expect(sourcePlaceIn(looped, 5.5, null)).toBe(7.5);
+  });
+
+  test("reversed, from the end of its stretch", () => {
+    const back = clip({ offset: 2, reversed: true, source: "s" });
+    expect(sourcePlaceIn(back, 1)).toBe(5);
   });
 });
 

@@ -3,9 +3,15 @@ import { sayKeys } from "@/models/arrangement/gestures";
 import { beatOfSource, type ClipView, sourceBeatOf } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
 import type { ChangeOrigin } from "@/models/parameter";
-import { createPitchAxis } from "@/models/plane";
+import type { PitchAxis } from "@/models/plane";
 import type { Item, Sequence } from "@/models/sequence";
-import { beatsOf, type Sources, secondsOf, sourceIdOf } from "@/models/sources";
+import {
+  beatsOf,
+  type Sources,
+  secondsOf,
+  sourceIdOf,
+  sourcePlaceIn,
+} from "@/models/sources";
 import { positionSourceOf, type Transport } from "@/models/transport";
 
 /** The clip view under an arrangement: its bar always, what it shows under it once open. */
@@ -61,25 +67,41 @@ const NOT_BODY =
 
 /** How many frames a roll waits for its rows before it gives up opening on its notes. */
 const OPEN_FRAMES = 60;
+/** What scrolls a roll's rows: the timeline's viewport around it, or its own scroller. */
+const ROLL_SCROLLER =
+  '[data-slot="timeline-viewport"], [data-slot="piano-roll-scroller"]';
+/** How much a turn of the wheel with Alt zooms a row's height. */
+const ROW_ZOOM = 1.15;
 
 /**
- * Scrolls a piano roll in `frame` to its notes, as the React roll opens on
- * them, once its rows are drawn, a frame or more after it is made. Returns
- * how to stop waiting.
+ * Binds the rows of a piano roll in `frame` to `rows`, the same in every
+ * view: as tall as `rows` says (`--piano-roll-row-height`), opened on the
+ * notes once drawn, a frame or more after the roll is made, and Alt and the
+ * wheel zooming them around the pointer. Returns how to unbind.
  */
-export function openOnNotes(frame: HTMLElement, notes: Sequence) {
-  const { max = 127, min = 0 } = notes.spec.range ?? {};
-  const rows = createPitchAxis({ max, min });
+export function bindNoteRows(
+  frame: HTMLElement,
+  notes: Sequence,
+  rows: PitchAxis
+) {
+  const scroller = () =>
+    frame.querySelector<HTMLElement>(ROLL_SCROLLER) ?? frame;
+  // Written before a scroll is read, so the rows are as tall as the scroll they are given.
+  const tall = () =>
+    frame.style.setProperty(
+      "--piano-roll-row-height",
+      `${rows.state().rowHeight}px`
+    );
+  tall();
+  const stop = rows.subscribe(tall);
   let waited = 0;
   let frameId = 0;
   const open = () => {
-    const scroller =
-      frame.querySelector<HTMLElement>('[data-slot="piano-roll-scroller"]') ??
-      frame;
-    if (scroller.scrollHeight > scroller.clientHeight) {
-      scroller.scrollTop = rows.scrollToShow(
+    const at = scroller();
+    if (at.scrollHeight > at.clientHeight) {
+      at.scrollTop = rows.scrollToShow(
         notes.get().map((item) => Number(item.lane)),
-        scroller.clientHeight
+        at.clientHeight
       );
     } else if (waited < OPEN_FRAMES) {
       waited += 1;
@@ -87,7 +109,24 @@ export function openOnNotes(frame: HTMLElement, notes: Sequence) {
     }
   };
   open();
-  return () => cancelAnimationFrame(frameId);
+  const onWheel = (event: WheelEvent) => {
+    if (!event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    const at = scroller();
+    at.scrollTop = rows.zoomAround(
+      event.deltaY < 0 ? ROW_ZOOM : 1 / ROW_ZOOM,
+      event.clientY - at.getBoundingClientRect().top,
+      at.scrollTop
+    );
+  };
+  frame.addEventListener("wheel", onWheel, { passive: false });
+  return () => {
+    cancelAnimationFrame(frameId);
+    stop();
+    frame.removeEventListener("wheel", onWheel);
+  };
 }
 
 /** What the clip view's bar says and what it shows, the same in every view. */
@@ -158,23 +197,32 @@ const beatsIn = (
   return sound ? beatsOf(sound, seconds) : seconds;
 };
 
-/** The transport's position in the sound of the clip shown, in its seconds, for its waveform's playhead: held to the stretch the clip plays. */
+/**
+ * The transport's position in the source of the clip shown, for the playhead
+ * over its sound, in its seconds, or over its notes, in its beats: held to
+ * what the clip plays, past its loop's end in the loop again.
+ */
 export function clipPositionOf(
   clipView: Pick<ClipView, "shown">,
   transport: Transport,
-  sources: Pick<Sources, "source">
+  sources: Pick<Sources, "loopOf" | "source">
 ) {
   const live = positionSourceOf(transport);
   return {
     getSnapshot: () => {
       const clip = clipView.shown();
-      return clip
-        ? (() => {
-            const beat = sourceBeatOf(clip, transport.beat());
-            const sound = soundOf(clip, sources);
-            return sound ? secondsOf(sound, beat) : beat;
-          })()
-        : 0;
+      if (!clip) {
+        return 0;
+      }
+      const beat = clip.parts
+        ? sourceBeatOf(clip, transport.beat())
+        : sourcePlaceIn(
+            clip,
+            transport.beat() - clip.start,
+            sources.loopOf(clip)
+          );
+      const sound = soundOf(clip, sources);
+      return sound ? secondsOf(sound, beat) : beat;
     },
     subscribe: live.subscribe,
   };
