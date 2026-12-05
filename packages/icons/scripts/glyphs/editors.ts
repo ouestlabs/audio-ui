@@ -122,7 +122,7 @@ export const editors: Record<string, Picture> = {
   clip: picture(
     "A clip: its title bar, and its sound.",
     clip(2.75, 4.75, 18.5, 14.5),
-    path("br rn", sound(5.5, 18.5, 7, 3.25, 13.25), 1.5)
+    path("br rn", sound(6.5, 17.5, 4, 3.75, 13.25), 1.75)
   ),
   automation: picture(
     "A value that moves: its points, and the curve between them.",

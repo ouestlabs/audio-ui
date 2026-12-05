@@ -269,10 +269,9 @@ export const pianoroll: Glyph = [
 export const clip: Glyph = [
   rect(2.75, 4.75, 18.5, 14.5, 1.25),
   path("M2.75 6H21.25", { kind: "bar", width: 2.5 }),
-  path(
-    "M5.5 12.3V14.2M7.67 9.94V16.56M9.83 10.9V15.6M12 10.36V16.14M14.17 11.37V15.13M16.33 9.41V17.09M18.5 12.53V13.97",
-    { width: 1.5 }
-  ),
+  path("M6.5 12.25V14.25M10.17 11.07V15.43M13.83 11.22V15.28M17.5 12.4V14.1", {
+    width: 1.75,
+  }),
 ];
 
 /** A value that moves: its points, and the curve between them. */
