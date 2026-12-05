@@ -84,7 +84,7 @@ export const controls: Record<string, Picture> = {
   // DISPLAYS
   waveform: picture(
     "A sound drawn whole: its peaks in the soft ink, its body inside them (audio.js's).",
-    theirs("gl-waveform")
+    theirs("gl-waveform", (x, y) => [x, 12 + 0.85 * (y - 12)])
   ),
   meter: picture(
     "A level meter: two channels against their scale, the peak held over one.",

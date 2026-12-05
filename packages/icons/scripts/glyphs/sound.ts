@@ -29,9 +29,9 @@ import {
   rnd,
   said,
   slash,
+  spikes,
   star,
   T,
-  under,
 } from "./kit.ts";
 
 /** A sound's peaks across `x0` to `x1`, `n` of them, `scale` tall, about `y`. */
@@ -306,19 +306,16 @@ export const sound_: Record<string, Picture> = {
   ),
   delay: picture(
     "An echo: the same hit, quieter each time it comes back.",
-    path("hl sf", "M2.5 20H21.5", 1.25),
-    path("hl", "M4 20V4M9 20V7M14 20V10M19 20V13")
+    path("br rn", spikes([4, 9, 14, 19], [8, 6.25, 4.5, 3]))
   ),
   reverb: picture(
     "A room's answer to a clap: the sound straight, its first reflections, the tail dying away.",
-    path("hl", "M4 20V4M7 20V10.5M9.5 20V12.5"),
     path(
-      "fl sf",
-      under((x) => 20 - 9 * decay(x, 11, 4.5), 11, 21.5, 20, 30)
-    ),
-    path(
-      "hl",
-      plot((x) => 20 - 9 * decay(x, 11, 4.5), 11, 21.5, 30)
+      "br rn",
+      spikes(
+        [4, 7, 9.5, ...at(12, 21.5, 6)],
+        [8.5, 5.5, 4.5, ...at(12, 21.5, 6).map((x) => 4.25 * decay(x, 11, 4.5))]
+      )
     )
   ),
   distortion: picture(

@@ -3,7 +3,16 @@
 // Run: bun scripts/glyphs/build.ts, then the formatter on both files.
 import { controls } from "./controls.ts";
 import { editors } from "./editors.ts";
-import { fitted, MODULES, type Picture, type Spec, theirs } from "./kit.ts";
+import {
+  fitted,
+  fromRaw,
+  MODULES,
+  type Picture,
+  type Raw,
+  ring,
+  type Spec,
+  scalePath,
+} from "./kit.ts";
 import { sound_ } from "./sound.ts";
 
 /** audio.js's modules whose picture is one of ours: its amp, its compressor's curve, its reverb's tail, its waterfall, its waveform (ours is theirs, `theirs`). */
@@ -17,6 +26,103 @@ const MERGED = new Set([
   "spatial",
   "web-audio-api",
 ]);
+
+const LEVEL_TOP = /V(-?[\d.]+)/g;
+const lower = (raw: Raw, k: number, base: number): Raw => ({
+  ...raw,
+  geo: {
+    d: String(raw.geo.d).replace(
+      LEVEL_TOP,
+      (_, y) => `V${+(base - k * (base - Number(y))).toFixed(2)}`
+    ),
+  },
+});
+const moveRaw = (raw: Raw, k: number, tx: number, ty: number, ky = k): Raw => ({
+  ...raw,
+  geo: { d: scalePath(String(raw.geo.d), k, tx, ty, ky) },
+});
+
+/**
+ * How each of audio.js's icons is brought to the spec, said by what changes: a body made soft, a fill or a shadow
+ * taken out, a thick stroke made a line, a keyboard drawn as ours with its key pressed.
+ */
+const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
+  "a-weighting": ([, levels, curve]) =>
+    [levels && { ...levels, width: 1.5 }, curve].filter(
+      (each) => each !== undefined
+    ),
+  "audio-type": (shapes) =>
+    shapes.map((each, i) => (i === 3 ? { ...each, width: 1.5 } : each)),
+  auditory: () => [
+    {
+      cls: "hl sf",
+      geo: {
+        d: "M2 21H22M2 21L3.15 3.5L5.05 21M3.15 21L5.05 3.5L8.19 21M5.05 21L8.19 3.5L13.39 21",
+      },
+      tag: "path",
+      width: 1.25,
+    },
+    { cls: "hl", geo: { d: "M8.19 21L13.39 3.5L22 21" }, tag: "path" },
+  ],
+  beat: (shapes) =>
+    shapes.map((each, i) => (i === 1 ? { ...each, width: 3.5 } : each)),
+  decode: ([file, ...rest]) => [
+    ...(file ? [{ ...file, cls: "hl sf" }] : []),
+    ...rest,
+  ],
+  effect: (shapes) =>
+    shapes.map((each, i) => {
+      if (i === 0) {
+        return {
+          ...each,
+          geo: { height: 17, rx: 2, width: 15, x: 4.5, y: 3.5 },
+        };
+      }
+      if (i === 1) {
+        return {
+          ...each,
+          geo: { d: ring(8.5, 7.25, 1.75) + ring(15.5, 7.25, 1.75) },
+          width: undefined,
+        };
+      }
+      return i === 3 ? { ...each, geo: { ...each.geo, r: 1.75 } } : each;
+    }),
+  loudness: ([levels, ...rest]) => [
+    ...(levels ? [{ ...lower(levels, 0.85, 22), width: 1.5 }] : []),
+    ...rest,
+  ],
+  measure: ([bands, ...rest]) => [
+    ...(bands ? [moveRaw(bands, 1, 0, 2.4, 0.8)] : []),
+    ...rest,
+  ],
+  midi: (shapes) =>
+    shapes.map((each, i) => (i === 1 ? { ...each, width: 3 } : each)),
+  note: (): Raw[] => [
+    {
+      cls: "hl",
+      geo: { height: 14, rx: 2, width: 18.5, x: 2.75, y: 5 },
+      tag: "rect",
+    },
+    { cls: "hl", geo: { d: "M9 11.5V19M15 11.5V19" }, tag: "path" },
+    { cls: "fl", geo: { height: 6.5, width: 2, x: 8, y: 5 }, tag: "rect" },
+    { cls: "fl cy", geo: { height: 6.5, width: 2, x: 14, y: 5 }, tag: "rect" },
+  ],
+  spectral: ([, ...rest]) => rest,
+  test: ([shadow, ...rest]) => [
+    ...(shadow ? [{ ...moveRaw(shadow, 1, 0, 2.5), width: 1.25 }] : []),
+    ...rest,
+  ],
+  voice: ([, ...rest]) => rest,
+  wavefont: (shapes) =>
+    shapes.map((each, i) => {
+      const h = [3.6, 9, 18, 7.2, 1.8][i] ?? 0;
+      return { ...each, geo: { ...each.geo, height: h, y: 21 - h } };
+    }),
+  window: ([windows, ...rest]) => [
+    ...(windows ? [{ ...windows, cls: "hl sf", width: 1.25 }] : []),
+    ...rest,
+  ],
+};
 
 const codeOf = (spec: Spec) => {
   const options = [
@@ -83,7 +189,10 @@ const converted = Object.entries(MODULES)
     ([key, each]) =>
       [
         each.name.toLowerCase(),
-        { about: each.about, shapes: fitted(theirs(key)) } satisfies Picture,
+        {
+          about: each.about,
+          shapes: fitted(fromRaw(ADAPTED[key]?.(each.shapes) ?? each.shapes)),
+        } satisfies Picture,
       ] as const
   );
 await Bun.write(

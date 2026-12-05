@@ -363,15 +363,15 @@ export const MODULES = (await Bun.file(
   new URL("audiojs.json", import.meta.url)
 ).json()) as Record<string, Module>;
 const POINT = /(-?\d*\.?\d+) (-?\d*\.?\d+)/g;
-/**
- * audio.js's icon of a module, as specs: each path's points moved by `move` when one is given, to set it in a
- * picture of ours (its paths are drawn with absolute `M`, `L` and `Z` only where it is moved).
- */
-export const theirs = (
-  key: string,
+/** One shape of an audio.js module's icon, as audiojs.json holds it. */
+export type Raw = Module["shapes"][number];
+
+/** Raw shapes as specs: each path's points moved by `move` when one is given (its paths absolute `M`, `L`, `Z` only). */
+export const fromRaw = (
+  shapes: readonly Raw[],
   move?: (x: number, y: number) => readonly [number, number]
 ) =>
-  (MODULES[key]?.shapes ?? []).flatMap((s) => {
+  shapes.flatMap((s) => {
     if (s.tag === "path") {
       const d = String(s.geo.d);
       return path(
@@ -404,6 +404,15 @@ export const theirs = (
     );
   });
 
+/**
+ * audio.js's icon of a module, as specs: each path's points moved by `move` when one is given, to set it in a
+ * picture of ours (its paths are drawn with absolute `M`, `L` and `Z` only where it is moved).
+ */
+export const theirs = (
+  key: string,
+  move?: (x: number, y: number) => readonly [number, number]
+) => fromRaw(MODULES[key]?.shapes ?? [], move);
+
 const PATH_TOKEN =
   /[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g;
 const PATH_COMMAND = /^[A-Za-z]$/;
@@ -423,30 +432,47 @@ const ARITY: Record<string, number> = {
   Z: 0,
 };
 
-/** A path moved by `k` about the origin, then by `tx, ty`: its points, its relative steps and its arcs' radii. */
-/** What a path's number is to a move: an x, a y, a size (a relative step, an arc's radius) or kept (an arc's flags). */
-const roleIn = (command: string, slot: number): "keep" | "size" | "x" | "y" => {
-  const upper = command.toUpperCase();
-  if (upper === "A") {
-    if (slot >= 2 && slot <= 4) {
-      return "keep";
-    }
-    if (slot < 2 || command !== upper) {
-      return "size";
-    }
-    return slot === 5 ? "x" : "y";
+/** What an arc's number is to a move: its radii lengths, its flags kept, its end a point or a step. */
+const arcRole = (relative: boolean, slot: number) => {
+  if (slot >= 2 && slot <= 4) {
+    return "keep";
   }
-  if (command !== upper) {
-    return "size";
+  if (slot < 2) {
+    return slot === 0 ? "sx" : "sy";
   }
-  if (upper === "H" || upper === "V") {
-    return upper === "H" ? "x" : "y";
+  const across = slot === 5;
+  if (relative) {
+    return across ? "sx" : "sy";
   }
-  return slot % 2 === 0 ? "x" : "y";
+  return across ? "x" : "y";
 };
 
-/** A path moved by `k` about the origin, then by `tx, ty`: its points, its relative steps and its arcs' radii. */
-export const scalePath = (d: string, k: number, tx: number, ty: number) => {
+/** What a path's number is to a move: an x or a y, a length across or up (a relative step, an arc's radius), or kept (an arc's flags). */
+const roleIn = (
+  command: string,
+  slot: number
+): "keep" | "sx" | "sy" | "x" | "y" => {
+  const upper = command.toUpperCase();
+  const relative = command !== upper;
+  if (upper === "A") {
+    return arcRole(relative, slot);
+  }
+  const across =
+    upper === "H" || upper === "V" ? upper === "H" : slot % 2 === 0;
+  if (relative) {
+    return across ? "sx" : "sy";
+  }
+  return across ? "x" : "y";
+};
+
+/** A path moved by `k` (`ky` up, `k` unless given) about the origin, then by `tx, ty`: its points, its relative steps and its arcs' radii. */
+export const scalePath = (
+  d: string,
+  k: number,
+  tx: number,
+  ty: number,
+  ky = k
+) => {
   const out: string[] = [];
   let command = "";
   let index = 0;
@@ -463,9 +489,10 @@ export const scalePath = (d: string, k: number, tx: number, ty: number) => {
     const role = roleIn(command, slot);
     const next = {
       keep: v,
-      size: v * k,
+      sx: v * k,
+      sy: v * ky,
       x: v * k + tx,
-      y: v * k + ty,
+      y: v * ky + ty,
     }[role];
     out.push(String(f(next)));
   }

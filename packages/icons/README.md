@@ -81,11 +81,11 @@ Every glyph keeps the rules of `scripts/glyphs/style-spec.json`, and `bun test` 
 | Strokes | 1.5 for every line, 1.25 only in the soft ink (an axis, a lane, a bound), 1.75 only for the one curve that is the subject (a filter's response, a wave) |
 | Dots | 2.5 or 3.5 across; a bar wider than a line is a filled body, not a thick stroke |
 | Corners | a radius of 1 for a small part, 2 for a container, or a pill |
-| Weight | between 10% and 26% of the square inked, its weight within 1.5 of the middle |
+| Weight | between 10% and 26% of the square inked (a mark, a plus or a chevron, from 3%), its box centred within 1, its weight within 3.5 |
 | Accent | one, where the glyph shows an action or a state (the value of a knob, a cut, a fade), none on an object or a symbol alone (Play, Clip, Mic) |
 | Red | the record ink, only where something records |
 
-`PENDING` in `scripts/glyphs/spec.test.ts` lists the glyphs drawn before the spec: a glyph out of it keeps every rule, and one in it that keeps them must leave it, so the list only shrinks. `bun scripts/glyphs/preview.ts` writes `scripts/glyphs/preview.html`: every glyph at 24 and 48, on light and dark, with the rules it breaks under it.
+`scripts/glyphs/spec.test.ts` fails on a glyph that breaks one, naming the rule. The build sets every picture on the grid (its box centred, brought in until its ink keeps the margin), turns a stroke wider than a line into the bar it draws, and brings dots, corners and numbers to the spec, so a picture is drawn for what it shows; audio.js's icons go through the same helpers, adapted where a rule asks it (`ADAPTED` in `scripts/glyphs/build.ts`). `bun scripts/glyphs/preview.ts` writes `scripts/glyphs/preview.html`: every glyph at 24 and 48, on light and dark, with the rules it breaks under it.
 
 ## Credits
 

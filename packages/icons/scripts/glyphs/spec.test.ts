@@ -1,47 +1,21 @@
-// Every glyph keeps the set's rules (style-spec.json), measured by spec.ts. The glyphs drawn before the spec and not
-// redrawn yet are listed in PENDING: the list only shrinks, since a glyph that keeps every rule must leave it.
+// Every glyph keeps the set's rules (style-spec.json), measured by spec.ts.
 import { describe, expect, test } from "bun:test";
 import { catalog } from "../../src/core/catalog.ts";
 import type { Glyph } from "../../src/core/glyph.ts";
 import * as glyphs from "../../src/core/glyphs.ts";
 import { problems } from "./spec.ts";
 
-/** Glyphs not redrawn to the spec yet. */
-const PENDING = new Set([
-  "audiotype",
-  "auditory",
-  "aweighting",
-  "beat",
-  "decode",
-  "effect",
-  "loudness",
-  "measure",
-  "midinotes",
-  "notekeys",
-  "overlap",
-  "reverb",
-  "spectral",
-  "test",
-  "voice",
-  "wavefont",
-  "waveform",
-]);
-
 const byName = glyphs as Record<string, Glyph>;
 
 describe("the spec", () => {
   for (const { glyph } of catalog) {
-    const pending = PENDING.has(glyph);
-    test(`${glyph} ${pending ? "is still to redraw" : "keeps every rule"}`, () => {
-      const found = problems(byName[glyph] ?? [], glyph);
-      if (pending) {
-        expect({ glyph, pending: found.length > 0 }).toEqual({
+    test(`${glyph} keeps every rule`, () => {
+      expect({ glyph, problems: problems(byName[glyph] ?? [], glyph) }).toEqual(
+        {
           glyph,
-          pending: true,
-        });
-      } else {
-        expect({ glyph, problems: found }).toEqual({ glyph, problems: [] });
-      }
+          problems: [],
+        }
+      );
     });
   }
 });
