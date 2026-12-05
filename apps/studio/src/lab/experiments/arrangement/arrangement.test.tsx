@@ -1681,9 +1681,13 @@ describe.each([
     expect((item(PASTE) as unknown as { disabled: boolean }).disabled).toBe(
       true
     );
+    // The clips' own Time, beside Paste: the notes' menu holds one too.
     const time = [
-      ...document.querySelectorAll<HTMLElement>('[aria-haspopup="menu"]'),
+      ...(item(PASTE).parentElement?.querySelectorAll<HTMLElement>(
+        '[aria-haspopup="menu"]'
+      ) ?? []),
     ].find((each) => each.textContent === "Time");
+    expect(time).toBeTruthy();
     await act(async () => {
       if (time) {
         fireEvent.click(time);
@@ -4893,6 +4897,13 @@ describe.each([
         "ScaleMajor",
         "LanesVelocity",
         `Grid${(entry("Clip notes grid") as unknown as { step: string }).step}`,
+        // The notes' commands, as the bar's Notes menu holds them.
+        "NotesAll",
+        "Chop",
+        "Stretch",
+        "Chance",
+        "Time",
+        "Select",
       ]);
       // Its picks switch the tools as the bar's do.
       const pick = async (value: string) => {
@@ -4930,6 +4941,117 @@ describe.each([
     } finally {
       globalThis.ResizeObserver = Observer;
     }
+  });
+
+  it("holds the notes' commands in its Notes menu, each with its key, on the notes selected or else every note, one step each", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const menu = toolsBar().querySelector(
+      'ui-menu-content[aria-label="Notes"]'
+    ) as HTMLElement;
+    const item = (label: string) =>
+      [...menu.querySelectorAll<HTMLElement>("ui-menu-item")].find((each) =>
+        each.textContent?.startsWith(label)
+      ) as HTMLElement & { disabled: boolean };
+    expect(item("Quantize").textContent).toContain("Q");
+    expect(item("Reverse").textContent).toContain("R");
+    const time = [...menu.querySelectorAll("ui-menu-sub-trigger")].find(
+      (trigger) => trigger.textContent === "Time"
+    ) as HTMLElement & { disabled: boolean };
+    // The time the notes cover: none selected, none to take.
+    expect(time.disabled).toBe(true);
+    // Where each note starts, by its id: React and Vue draw them in the order they play.
+    const starts = () =>
+      Object.fromEntries(
+        [
+          ...panel().querySelectorAll<HTMLElement>(
+            '[data-slot="piano-roll-note"]'
+          ),
+        ].map((note) => [
+          note.getAttribute("data-note"),
+          Number(note.style.getPropertyValue("--timeline-offset")),
+        ])
+      );
+    const before = starts();
+    const pick = async (label: string) => {
+      await act(async () => {
+        item(label).dispatchEvent(new CustomEvent("select"));
+        await wait(80);
+      });
+    };
+    // Every note, backwards across their span.
+    await pick("Reverse");
+    expect(starts()).not.toEqual(before);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(80));
+    expect(starts()).toEqual(before);
+    // The notes selected: deactivated, the item then saying it activates them.
+    const ids = (
+      entry("Clip notes") as unknown as { items: { id: string }[] }
+    ).items
+      .slice(0, 2)
+      .map((note) => note.id);
+    await run([{ action: "select", args: [ids], ref: "Clip notes" }]);
+    await act(() => wait(80));
+    expect(time.disabled).toBe(false);
+    await pick("Deactivate");
+    expect(
+      panel().querySelectorAll('[data-slot="piano-roll-note"][data-muted]')
+    ).toHaveLength(2);
+    expect(item("Activate")).toBeDefined();
+  });
+
+  it("runs the notes' commands from their keys on the panel while it shows notes, 0 before the roll's viewport takes it to zoom", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const grid = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    const muted = () =>
+      panel().querySelectorAll('[data-slot="piano-roll-note"][data-muted]')
+        .length;
+    const count = panel().querySelectorAll(
+      '[data-slot="piano-roll-note"]'
+    ).length;
+    act(() => grid.focus());
+    const hit = async (target: Element, pressed: string, init = {}) => {
+      await act(async () => {
+        target.dispatchEvent(trusted(pressed, { cancelable: true, ...init }));
+        await wait(80);
+      });
+    };
+    // 0 on the notes: every note selected off, then on again.
+    await hit(grid, "a", { metaKey: true });
+    await hit(grid, "0");
+    expect(muted()).toBe(count);
+    await hit(grid, "0");
+    expect(muted()).toBe(0);
+    // From the bar too.
+    const draw = screen.getByRole("button", { name: "Draw mode" });
+    await hit(draw, "0");
+    expect(muted()).toBe(count);
+    // Mod is Control here, Meta on a Mac.
+    expect(
+      panel()
+        .getAttribute("aria-keyshortcuts")
+        ?.split(" ")
+        .some((keys) => keys.endsWith("+J"))
+    ).toBe(true);
+    // Each key a step.
+    const undo = async () => {
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      });
+      await act(() => wait(80));
+    };
+    await undo();
+    expect(muted()).toBe(0);
+    await undo();
+    expect(muted()).toBe(count);
   });
 });
 
