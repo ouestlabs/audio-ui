@@ -1,10 +1,12 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/piano-roll/web";
+import "@/components/audio-ui/timeline/web";
 import "@/components/audio-ui/waveform/web";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import {
   bindEditorElement,
   CLIP_EDGE_LABELS,
+  clipBraceWear,
   clipSoundWear,
   placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
@@ -15,6 +17,8 @@ import {
 } from "@/lab/experiments/transport/transport.picture";
 import {
   CLIP_LOOP_CLASS,
+  CLIP_LOOP_LABELS,
+  CLIP_LOOP_REGION,
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
   CLIP_PANEL_BODY_ID,
@@ -25,6 +29,7 @@ import {
   clipPanelOf,
   clipPositionOf,
   loopClipShown,
+  loopFromRegion,
   openOnNotes,
   seekInClip,
   trimFromRegion,
@@ -40,19 +45,91 @@ import { bindSequence } from "@/models/web";
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;
 
-/** A MIDI clip's notes as `audio-ui-piano-roll`, opened on them. Returns it, and how to take it away. */
-function notesRoll(notes: Sequence) {
+/** What the details of an event of a part hold. */
+const detailOf = (event: Event) =>
+  event instanceof CustomEvent
+    ? (event.detail as { reason?: string; region?: string; value: unknown })
+    : undefined;
+
+/**
+ * The band over a clip's notes that holds its brace: a corner over the roll's
+ * keys, then a timeline of the source's length with the brace in its lane.
+ * Returns it, and how to show the loop as it is now.
+ */
+function braceBand(models: Models) {
+  const { clipView, sequence, sources } = models;
+  const region = tag("audio-ui-timeline-region", {
+    class: clipBraceWear.region,
+    region: CLIP_LOOP_REGION,
+  });
+  region.append(
+    tag("span", {
+      "aria-hidden": "true",
+      class: clipBraceWear.extent,
+      "data-slot": "timeline-region-extent",
+    }),
+    ...(["start", "end"] as const).map((side) =>
+      tag(`audio-ui-timeline-region-${side}`, {
+        "aria-label": CLIP_LOOP_LABELS[side],
+        class: clipBraceWear.edge,
+        region: CLIP_LOOP_REGION,
+      })
+    )
+  );
+  const lane = tag("audio-ui-timeline-lane", {
+    "aria-label": "Clip loop",
+    class: clipBraceWear.lane,
+  });
+  lane.append(region);
+  const root = tag("audio-ui-timeline", {
+    class: clipBraceWear.root,
+    "data-slot": "timeline-root",
+  });
+  root.append(lane);
+  root.addEventListener("regionchange", (event) => {
+    const detail = detailOf(event);
+    if (detail) {
+      loopFromRegion(
+        clipView,
+        sources,
+        detail.value as readonly [number, number],
+        detail
+      );
+    }
+  });
+  root.addEventListener("regioncommit", () => sequence.end());
+  const band = tag("div", { class: "flex shrink-0" });
+  band.append(
+    tag("div", { "aria-hidden": "true", class: clipBraceWear.corner }),
+    root
+  );
+  return {
+    element: band,
+    show: (loop: readonly [number, number]) => {
+      Object.assign(root, {
+        duration: clipView.notes.length(),
+        snapStep: sequence.spec.step,
+      });
+      Object.assign(region, { value: loop });
+    },
+  };
+}
+
+/** A MIDI clip's notes as `audio-ui-piano-roll`, opened on them, its brace over them while it loops. Returns it, how to show the loop as it is now, and how to take it away. */
+function notesRoll(models: Models) {
+  const { notes } = models.clipView;
   const roll = document.createElement("audio-ui-piano-roll");
-  roll.className = "h-full rounded-none border-0";
+  roll.className = "min-h-0 flex-1 rounded-none border-0";
   roll.setAttribute("velocity", "");
   roll.setAttribute(
     "grid-lines",
     JSON.stringify({ accent: BEATS_PER_BAR, length: notes.length(), step: 1 })
   );
   const frame = document.createElement("div");
-  frame.className = "h-full w-full overflow-hidden";
+  frame.className = "flex h-full w-full flex-col overflow-hidden";
   frame.setAttribute("data-agent-hidden", "");
   frame.append(roll);
+  const band = braceBand(models);
   const unbind = bindSequence(roll, notes);
   const waiting = openOnNotes(frame, notes);
   return {
@@ -61,6 +138,16 @@ function notesRoll(notes: Sequence) {
       unbind();
       waiting();
       frame.remove();
+    },
+    show: (loop: readonly [number, number] | undefined) => {
+      if (loop) {
+        band.show(loop);
+        if (!band.element.isConnected) {
+          frame.prepend(band.element);
+        }
+      } else {
+        band.element.remove();
+      }
     },
   };
 }
@@ -111,21 +198,30 @@ function soundWaveform(models: Models) {
     Object.assign(edge, { getAriaValueText: place });
     region.append(edge);
   }
+  // While the clip loops, its brace in place of the stretch it plays.
+  const brace = tag("audio-ui-waveform-region", {
+    class: clipSoundWear.brace,
+    region: CLIP_LOOP_REGION,
+  });
+  for (const side of ["start", "end"] as const) {
+    const edge = tag(`audio-ui-waveform-region-${side}`, {
+      "aria-label": CLIP_LOOP_LABELS[side],
+      class: clipSoundWear.braceEdge,
+      region: CLIP_LOOP_REGION,
+    });
+    Object.assign(edge, { getAriaValueText: place });
+    brace.append(edge);
+  }
   control.append(...editorControlWeb(false), region);
   Object.assign(control, { getAriaValueText: place });
   const root = tag("audio-ui-waveform", { class: wear.root });
   root.append(control, ...editorFootWeb());
   Object.assign(root, { source: clipPositionOf(clipView, transport, sources) });
   const unbind = bindEditorElement(root, editor);
-  /** What the details of an event of the waveform hold. */
-  const detailOf = (event: Event) =>
-    event instanceof CustomEvent
-      ? (event.detail as { reason?: string; value: unknown })
-      : undefined;
   root.addEventListener("regionchange", (event) => {
     const detail = detailOf(event);
     if (detail) {
-      trimFromRegion(
+      (detail.region === CLIP_LOOP_REGION ? loopFromRegion : trimFromRegion)(
         clipView,
         sources,
         detail.value as readonly [number, number],
@@ -158,7 +254,14 @@ function soundWaveform(models: Models) {
       pauses: sound.pauses,
       step: sound.steps.small,
     });
-    Object.assign(region, { value: sound.window });
+    // The brace while the clip loops, the stretch it plays while it plays once.
+    const shown = sound.loop ? brace : region;
+    const hidden = sound.loop ? region : brace;
+    hidden.remove();
+    if (!shown.isConnected) {
+      control.append(shown);
+    }
+    Object.assign(shown, { value: sound.loop ?? sound.window });
   };
   show();
   return {
@@ -243,10 +346,11 @@ export function mountClipPanel(models: Models) {
     if (said.notes && clip) {
       if (rolled !== clip || !roll) {
         drop();
-        roll = notesRoll(clipView.notes);
+        roll = notesRoll(models);
         rolled = clip;
         body.replaceChildren(roll.element);
       }
+      roll.show(said.loop);
       return;
     }
     if (said.sound && clip) {

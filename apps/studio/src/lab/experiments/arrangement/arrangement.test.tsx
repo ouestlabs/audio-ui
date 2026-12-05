@@ -3760,6 +3760,49 @@ describe.each([
     expect(document.activeElement).toBe(clipInput("beat"));
   });
 
+  it("draws a looped clip's brace over its notes and over its sound in place of the stretch it plays, which an agent and its edges' keys move, each one step", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const loops = () => (entry("Clip view") as { loops?: string[] }).loops;
+    const said = (name: string) =>
+      screen.getByRole("slider", { name }).getAttribute("aria-valuetext");
+    // A MIDI clip loops its whole source: the brace over all its notes.
+    expect(loops()).toEqual(["1.1.1", "5.1.1"]);
+    await run([{ action: "loop", args: ["1.1", "3.1"], ref: "Clip view" }]);
+    await act(() => wait(80));
+    expect(loops()).toEqual(["1.1.1", "3.1.1"]);
+    expect(
+      panel()
+        .querySelector<HTMLElement>('[data-slot="timeline-region"]')
+        ?.style.getPropertyValue("--timeline-length")
+    ).toBe("8");
+    act(() => screen.getByRole("slider", { name: "Clip loop end" }).focus());
+    await key("ArrowLeft");
+    expect(loops()?.[1]).not.toBe("3.1.1");
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(80));
+    expect(loops()).toEqual(["1.1.1", "3.1.1"]);
+    // A sound plays once until it loops: its stretch's edges, then the brace's.
+    await run([{ action: "open", args: ["Groove"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    expect(loops()).toBeUndefined();
+    expect(screen.queryByRole("slider", { name: "Clip loop end" })).toBeNull();
+    await run([{ action: "loop", args: ["1.1", "2.1"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    expect(loops()).toEqual(["1.1.1", "2.1.1"]);
+    expect(screen.queryByRole("slider", { name: "Clip end" })).toBeNull();
+    expect(said("Clip loop start")).toBe("1.1.1");
+    expect(said("Clip loop end")).toBe("2.1.1");
+    expect(
+      document.querySelectorAll(
+        '[data-slot="timeline-clip"][data-clip="groove"] [data-clip-turn]'
+      ).length
+    ).toBeGreaterThan(1);
+  });
+
   it("edits an audio clip's sound with the transport's waveform: a cue an agent puts is written to the clip's source, one step", async () => {
     await open();
     await run([{ action: "open", args: ["Beat"], ref: "Clip view" }]);

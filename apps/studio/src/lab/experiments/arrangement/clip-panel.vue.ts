@@ -2,10 +2,12 @@ import { glyphs } from "@audio-ui/icons";
 import { iconVNode } from "@audio-ui/icons/vue";
 import { h, onScopeDispose, ref, type VNode } from "vue";
 import { PianoRoll } from "@/components/audio-ui/piano-roll/vue";
+import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { Waveform } from "@/components/audio-ui/waveform/vue";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import {
   CLIP_EDGE_LABELS,
+  clipBraceWear,
   clipSoundWear,
   editorPropsOf,
   placeIn,
@@ -17,6 +19,8 @@ import {
 } from "@/lab/experiments/transport/transport.picture";
 import {
   CLIP_LOOP_CLASS,
+  CLIP_LOOP_LABELS,
+  CLIP_LOOP_REGION,
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
   CLIP_PANEL_BODY_ID,
@@ -27,6 +31,7 @@ import {
   clipPanelOf,
   clipPositionOf,
   loopClipShown,
+  loopFromRegion,
   openOnNotes,
   seekInClip,
   trimFromRegion,
@@ -71,6 +76,34 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
       getAriaValueText: place,
       region: CLIP_REGION,
     });
+  const braceEdge = (side: "end" | "start") =>
+    h(Waveform.RegionHandle, {
+      "aria-label": CLIP_LOOP_LABELS[side],
+      class: clipSoundWear.braceEdge,
+      edge: side,
+      getAriaValueText: place,
+      region: CLIP_LOOP_REGION,
+    });
+  // While the clip loops, its brace in place of the stretch it plays.
+  const region = sound.loop
+    ? h(
+        Waveform.Region,
+        {
+          class: clipSoundWear.brace,
+          region: CLIP_LOOP_REGION,
+          value: sound.loop,
+        },
+        { default: () => [braceEdge("start"), braceEdge("end")] }
+      )
+    : h(
+        Waveform.Region,
+        {
+          class: clipSoundWear.region,
+          region: CLIP_REGION,
+          value: sound.window,
+        },
+        { default: () => [edge("start"), edge("end")] }
+      );
   return h(
     Waveform.Root,
     {
@@ -85,8 +118,11 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
       notes: editor.notes(),
       onRegionChange: (
         value: readonly [number, number],
-        details: { reason?: string }
-      ) => trimFromRegion(clipView, sources, value, details),
+        details: { reason?: string; region?: string }
+      ) =>
+        details.region === CLIP_LOOP_REGION
+          ? loopFromRegion(clipView, sources, value, details)
+          : trimFromRegion(clipView, sources, value, details),
       onRegionCommitted: sequence.end,
       onValueChange: (value: number, details: { reason?: string }) =>
         seekInClip(clipView, transport, sources, value, details),
@@ -104,24 +140,75 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
             getAriaValueText: place,
           },
           {
-            default: () => [
-              ...editorControlVue(false),
-              h(
-                Waveform.Region,
-                {
-                  class: clipSoundWear.region,
-                  region: CLIP_REGION,
-                  value: sound.window,
-                },
-                { default: () => [edge("start"), edge("end")] }
-              ),
-            ],
+            default: () => [...editorControlVue(false), region],
           }
         ),
         ...editorFootVue(),
       ],
     }
   );
+}
+
+/**
+ * The band over a clip's notes while it loops: a corner over the roll's keys,
+ * then a timeline of the source's length with the brace in its lane.
+ */
+function braceBand(models: Models, loop: readonly [number, number]) {
+  const { clipView, sequence, sources } = models;
+  const braceEdge = (side: "end" | "start") =>
+    h(Timeline.RegionHandle, {
+      "aria-label": CLIP_LOOP_LABELS[side],
+      class: clipBraceWear.edge,
+      edge: side,
+      region: CLIP_LOOP_REGION,
+    });
+  return h("div", { class: "flex shrink-0" }, [
+    h("div", { "aria-hidden": "true", class: clipBraceWear.corner }),
+    h(
+      Timeline.Root,
+      {
+        class: clipBraceWear.root,
+        duration: clipView.notes.length(),
+        onRegionChange: (
+          value: readonly [number, number],
+          details: { reason?: string }
+        ) => loopFromRegion(clipView, sources, value, details),
+        onRegionCommitted: sequence.end,
+        snapStep: sequence.spec.step,
+      },
+      {
+        default: () => [
+          h(
+            Timeline.Lane,
+            { "aria-label": "Clip loop", class: clipBraceWear.lane },
+            {
+              default: () => [
+                h(
+                  Timeline.Region,
+                  {
+                    class: clipBraceWear.region,
+                    region: CLIP_LOOP_REGION,
+                    value: loop,
+                  },
+                  {
+                    default: () => [
+                      h("span", {
+                        "aria-hidden": "true",
+                        class: clipBraceWear.extent,
+                        "data-slot": "timeline-region-extent",
+                      }),
+                      braceEdge("start"),
+                      braceEdge("end"),
+                    ],
+                  }
+                ),
+              ],
+            }
+          ),
+        ],
+      }
+    ),
+  ]);
 }
 
 /**
@@ -187,14 +274,15 @@ export function useClipPanel(models: Models) {
             ? h(
                 "div",
                 {
-                  class: "h-full w-full overflow-hidden",
+                  class: "flex h-full w-full flex-col overflow-hidden",
                   "data-agent-hidden": "",
                   key: clip,
                   ref: opened,
                 },
                 [
+                  said.loop ? braceBand(models, said.loop) : null,
                   h(PianoRoll, {
-                    class: "h-full rounded-none border-0",
+                    class: "min-h-0 flex-1 rounded-none border-0",
                     gridLines: {
                       accent: BEATS_PER_BAR,
                       length: clipView.notes.length(),

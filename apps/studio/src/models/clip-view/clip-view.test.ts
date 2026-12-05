@@ -121,6 +121,8 @@ describe("createClipView", () => {
     expect(view.agent.read()).toEqual({
       clip: "Again",
       kind: "midi",
+      // A MIDI clip loops its whole source unless it says otherwise.
+      loops: ["1.1.1", "3.1.1"],
       open: true,
       plays: ["2.1.1", "3.1.1"],
       sourceEnds: "3.1.1",
@@ -314,6 +316,55 @@ describe("createClipView", () => {
     });
     expect(setup().view.agent.call("trim", ["1.1"], agent)).toMatchObject({
       error: "The clip view shows no clip.",
+      ok: false,
+    });
+  });
+
+  test("loops the clip shown over a stretch of its source, held to it, on the step, one step; a sound that played once loops from then", () => {
+    const { history, sequence, view } = setup();
+    view.open("Chords");
+    // A MIDI clip loops its whole source unless it says otherwise.
+    expect(view.loopWindow()).toEqual([0, 8]);
+    expect(view.loop([2.1, 6])).toMatchObject({ ok: true });
+    expect(view.loopWindow()).toEqual([2, 6]);
+    expect(sequence.get()[1]?.loop).toEqual([2, 6]);
+    // Past the source's end it stops there, a step long at least.
+    view.loop([7.9, 12]);
+    expect(view.loopWindow()).toEqual([7.75, 8]);
+    history.undo();
+    expect(view.loopWindow()).toEqual([2, 6]);
+    view.open("Beat");
+    expect(view.loopWindow()).toBeUndefined();
+    view.loop([1, 3]);
+    expect(view.loopWindow()).toEqual([1, 3]);
+  });
+
+  test("a drag of the brace is one gesture, committed once", () => {
+    const { history, sequence, view } = setup();
+    view.open("Chords");
+    const drag = { reason: "drag", source: "mouse" } as const;
+    view.loop([1, 5], drag);
+    view.loop([2, 6], drag);
+    expect(view.loopWindow()).toEqual([2, 6]);
+    expect(history.canUndo()).toBe(false);
+    sequence.end();
+    history.undo();
+    expect(view.loopWindow()).toEqual([0, 8]);
+  });
+
+  test("an agent loops the clip shown in bars of its source, over what it plays when it played once, and reads its loop", () => {
+    const { view } = setup();
+    view.open("Beat");
+    const agent = { reason: "agent", source: "agent" } as const;
+    expect(view.agent.read()).not.toHaveProperty("loops");
+    expect(view.agent.call("loop", [], agent)).toMatchObject({ ok: true });
+    expect(view.agent.read()).toMatchObject({ loops: ["1.1.1", "1.3.1"] });
+    expect(view.agent.call("loop", ["1.2", null], agent)).toMatchObject({
+      ok: true,
+    });
+    expect(view.loopWindow()).toEqual([1, 2]);
+    expect(view.agent.call("loop", ["soon"], agent)).toEqual({
+      error: `Loop takes places in bars of the clip's source, as "1.3".`,
       ok: false,
     });
   });

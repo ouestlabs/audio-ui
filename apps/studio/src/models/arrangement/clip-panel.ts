@@ -30,6 +30,25 @@ export const CLIP_PANEL_BODY_ID = "clip-view-body";
 /** The region of an audio clip's waveform that marks the stretch of its source the clip plays. */
 export const CLIP_REGION = "clip";
 
+/** The region that marks the stretch of its source a clip loops, its brace: over its sound's waveform, or in the band over its notes. */
+export const CLIP_LOOP_REGION = "loop";
+/** What the brace's edges are called, to a person and to a screen reader. */
+export const CLIP_LOOP_LABELS = {
+  end: "Clip loop end",
+  start: "Clip loop start",
+};
+/**
+ * The brace over a clip's sound, as the arrangement's loop: a thin bar along
+ * the waveform's top, its edges at its ends, a press on the bar moving it
+ * whole.
+ */
+export const CLIP_BRACE_CLASS =
+  "top-0 bottom-auto h-2 cursor-grab bg-transparent ring-0 pointer-events-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-primary/70 hover:before:bg-primary data-dragging:cursor-grabbing data-dragging:before:bg-primary";
+/** Its edges there: as tall as the bar's strip. */
+export const CLIP_BRACE_EDGE_CLASS = "w-1 bg-primary/70";
+/** The band over a clip's notes that holds its brace, as tall as it. */
+export const CLIP_BRACE_LANE_CLASS = "h-2 shrink-0 select-none border-b-0";
+
 /** Enter on a clip opens its clip view; Escape in the clip view, with no note selected, gives the keys back to the clip. */
 export const clipViewShortcuts = { back: "Escape", open: "Enter" } as const;
 
@@ -92,8 +111,11 @@ export function clipPanelOf(
   } else if (kind === "audio") {
     detail = "Audio";
   }
+  const loop = clip && !clip.parts ? sources.loopOf(clip) : undefined;
   return {
     detail,
+    /** The stretch of its source the clip shown loops, in beats, which its brace marks: none while it plays once. */
+    loop,
     /** Whether the clip shown loops, which its Loop switch says; none with no clip shown. */
     looped: clip ? sources.loopOf(clip) !== undefined : undefined,
     /** Whether it shows the clip's notes, in a piano roll. */
@@ -169,6 +191,17 @@ export function seekInClip(
         originOf(details)
       )
     : { error: "The clip view shows no clip.", ok: false };
+}
+
+/** A change of the clip's loop from its brace, in seconds of its sound or in beats of its notes: a drag one gesture, which the brace's commit ends. */
+export function loopFromRegion(
+  clipView: Pick<ClipView, "loop" | "shown">,
+  sources: Pick<Sources, "source">,
+  [from, to]: readonly [number, number],
+  details: { reason?: string }
+) {
+  const rate = beatsPerSecond(clipView.shown(), sources);
+  return clipView.loop([from * rate, to * rate], originOf(details));
 }
 
 /** A change of the clip's region, in seconds of its sound, from its handles: a trim, a drag one gesture, which the region's commit ends. */

@@ -1,3 +1,4 @@
+import { timelineParts } from "@/components/audio-ui/timeline/react";
 import type {
   ScrubDetails,
   WaveformAudition,
@@ -12,6 +13,13 @@ import type {
 } from "@/components/audio-ui/waveform/core";
 import { waveformParts } from "@/components/audio-ui/waveform/react";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
+import { cn } from "@/lib/utils";
+import {
+  CLIP_BRACE_CLASS,
+  CLIP_BRACE_EDGE_CLASS,
+  CLIP_BRACE_LANE_CLASS,
+} from "@/models/arrangement/clip-panel";
+import { LOOP_CLASS } from "@/models/arrangement/gestures";
 import type { ClipView } from "@/models/clip-view";
 
 /**
@@ -20,8 +28,26 @@ import type { ClipView } from "@/models/clip-view";
  * clip. The rest of the waveform is worn as the transport's is.
  */
 export const clipSoundWear = {
+  /** The clip's loop, in place of the region while it loops: its brace. */
+  brace: cn(waveformParts["waveform-region"], CLIP_BRACE_CLASS),
+  braceEdge: cn(waveformParts["waveform-region-start"], CLIP_BRACE_EDGE_CLASS),
   handle: waveformParts["waveform-region-start"],
   region: waveformParts["waveform-region"],
+};
+
+/**
+ * The band over a clip's notes that holds its brace, in Vue and on the web,
+ * where the piano roll draws its own strips: a corner as wide as the roll's
+ * keys' column (3.5rem), then a timeline of the source's length with the
+ * brace in its lane, worn as the React roll's strip is.
+ */
+export const clipBraceWear = {
+  corner: "w-14 shrink-0 border-e bg-background",
+  edge: timelineParts["timeline-region-handle"],
+  extent: timelineParts["timeline-region-extent"],
+  lane: cn(timelineParts["timeline-lane"], CLIP_BRACE_LANE_CLASS),
+  region: cn(timelineParts["timeline-region"], LOOP_CLASS),
+  root: cn(timelineParts.timeline, "min-w-0 flex-1"),
 };
 
 /** What its edges are called, to a person and to a screen reader. */

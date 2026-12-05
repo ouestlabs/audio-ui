@@ -135,7 +135,12 @@ import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import {
   bindClipView,
+  CLIP_BRACE_CLASS,
+  CLIP_BRACE_EDGE_CLASS,
+  CLIP_BRACE_LANE_CLASS,
   CLIP_LOOP_CLASS,
+  CLIP_LOOP_LABELS,
+  CLIP_LOOP_REGION,
   CLIP_PANEL_BAR_CLASS,
   CLIP_PANEL_BODY_CLASS,
   CLIP_PANEL_BODY_ID,
@@ -146,6 +151,7 @@ import {
   clipPanelOf,
   clipPositionOf,
   loopClipShown,
+  loopFromRegion,
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
@@ -678,8 +684,22 @@ function AutomationRow({
 /** The width of the clip view's keys, in px: what its lanes start after. */
 const NOTE_KEYS_WIDTH = 56;
 
-/** A MIDI clip's notes in a piano roll, over the span of its source, the grid's beats firmer each bar. */
-function ClipNotes({ notes }: { notes: Sequence }) {
+/** A MIDI clip's notes in a piano roll, over the span of its source, the grid's beats firmer each bar; over them, while the clip loops, its brace. */
+function ClipNotes({
+  loop,
+  notes,
+  onLoop,
+  onLoopCommit,
+}: {
+  /** The stretch of its source the clip loops, in beats: none while it plays once. */
+  loop: readonly [number, number] | undefined;
+  notes: Sequence;
+  onLoop: (
+    value: readonly [number, number],
+    details: { reason?: string }
+  ) => void;
+  onLoopCommit: () => void;
+}) {
   const { pianoRoll, timeline } = useSequence(notes);
   const axis = useMemo(
     () => createTimeAxis({ duration: notes.length(), header: NOTE_KEYS_WIDTH }),
@@ -728,6 +748,31 @@ function ClipNotes({ notes }: { notes: Sequence }) {
       >
         <PianoRoll {...pianoRoll} className="h-full rounded-none border-0">
           <PianoRollViewport ref={viewport}>
+            {loop ? (
+              <PianoRollStrip sticky="top">
+                <TimelineLane
+                  aria-label="Clip loop"
+                  className={CLIP_BRACE_LANE_CLASS}
+                >
+                  <TimelineRegion
+                    className={LOOP_CLASS}
+                    onValueChange={onLoop}
+                    onValueCommit={onLoopCommit}
+                    region={CLIP_LOOP_REGION}
+                    value={loop}
+                  >
+                    <TimelineRegionHandle
+                      aria-label={CLIP_LOOP_LABELS.start}
+                      edge="start"
+                    />
+                    <TimelineRegionHandle
+                      aria-label={CLIP_LOOP_LABELS.end}
+                      edge="end"
+                    />
+                  </TimelineRegion>
+                </TimelineLane>
+              </PianoRollStrip>
+            ) : null}
             <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
               <PianoRollGrid
                 accentStep={4}
@@ -790,6 +835,12 @@ function ClipSound({
     },
     [clipView, sources]
   );
+  const loopTo = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      loopFromRegion(clipView, sources, value, details);
+    },
+    [clipView, sources]
+  );
   const seek = useCallback(
     (value: number, details: { reason?: string }) => {
       seekInClip(clipView, transport, sources, value, details);
@@ -822,26 +873,49 @@ function ClipSound({
         step={sound.steps.small}
         variant="playhead"
       >
-        <WaveformRegion
-          className={clipSoundWear.region}
-          onValueChange={trim}
-          onValueCommit={sequence.end}
-          region={CLIP_REGION}
-          value={sound.window}
-        >
-          <WaveformRegionHandle
-            aria-label={CLIP_EDGE_LABELS.start}
-            className={clipSoundWear.handle}
-            edge="start"
-            getAriaValueText={place}
-          />
-          <WaveformRegionHandle
-            aria-label={CLIP_EDGE_LABELS.end}
-            className={clipSoundWear.handle}
-            edge="end"
-            getAriaValueText={place}
-          />
-        </WaveformRegion>
+        {sound.loop ? (
+          <WaveformRegion
+            className={CLIP_BRACE_CLASS}
+            onValueChange={loopTo}
+            onValueCommit={sequence.end}
+            region={CLIP_LOOP_REGION}
+            value={sound.loop}
+          >
+            <WaveformRegionHandle
+              aria-label={CLIP_LOOP_LABELS.start}
+              className={CLIP_BRACE_EDGE_CLASS}
+              edge="start"
+              getAriaValueText={place}
+            />
+            <WaveformRegionHandle
+              aria-label={CLIP_LOOP_LABELS.end}
+              className={CLIP_BRACE_EDGE_CLASS}
+              edge="end"
+              getAriaValueText={place}
+            />
+          </WaveformRegion>
+        ) : (
+          <WaveformRegion
+            className={clipSoundWear.region}
+            onValueChange={trim}
+            onValueCommit={sequence.end}
+            region={CLIP_REGION}
+            value={sound.window}
+          >
+            <WaveformRegionHandle
+              aria-label={CLIP_EDGE_LABELS.start}
+              className={clipSoundWear.handle}
+              edge="start"
+              getAriaValueText={place}
+            />
+            <WaveformRegionHandle
+              aria-label={CLIP_EDGE_LABELS.end}
+              className={clipSoundWear.handle}
+              edge="end"
+              getAriaValueText={place}
+            />
+          </WaveformRegion>
+        )}
       </Waveform>
     </div>
   );
@@ -874,9 +948,22 @@ function ClipPanel({
     () => loopClipShown(clipView, clips),
     [clipView, clips]
   );
+  const loopTo = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      loopFromRegion(clipView, sources, value, details);
+    },
+    [clipView, sources]
+  );
   let body: ReactNode = null;
   if (state.open && said.notes) {
-    body = <ClipNotes notes={clipView.notes} />;
+    body = (
+      <ClipNotes
+        loop={said.loop}
+        notes={clipView.notes}
+        onLoop={loopTo}
+        onLoopCommit={sequence.end}
+      />
+    );
   } else if (state.open && said.sound) {
     body = (
       <ClipSound

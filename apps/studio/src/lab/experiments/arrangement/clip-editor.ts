@@ -125,6 +125,8 @@ export interface ClipSound extends Samples {
   gainLine: readonly (readonly [number, number])[];
   /** What the waveform is called, to a person and an agent. */
   label: string;
+  /** The stretch the clip loops, when it does: what its brace marks. */
+  loop?: readonly [number, number];
   /** Its silences. */
   pauses: readonly (readonly [number, number])[];
   /** A step of the arrangement and a bar, in seconds: what the keys move by. */
@@ -380,7 +382,7 @@ export function createClipEditor(options: {
   /** Sounds worked out for a source, the same object while it is. */
   const drawn = new WeakMap<
     AudioSource,
-    Omit<ClipSound, "label" | "steps" | "window">
+    Omit<ClipSound, "label" | "loop" | "steps" | "window">
   >();
   /** The sound last drawn, the same object while its clip and its source are. */
   let last: { clip: Item; source: AudioSource; value: ClipSound } | undefined;
@@ -413,8 +415,14 @@ export function createClipEditor(options: {
       drawn.set(source, known);
     }
     const from = secondsOf(source, clip.offset ?? 0);
+    const looped = sources.loopOf(clip);
     const value: ClipSound = {
       ...known,
+      ...(looped
+        ? {
+            loop: [secondsOf(source, looped[0]), secondsOf(source, looped[1])],
+          }
+        : {}),
       label: `${clip.name ?? "Clip"}'s sound`,
       steps: {
         large: secondsOf(source, BAR),

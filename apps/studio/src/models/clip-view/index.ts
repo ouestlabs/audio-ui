@@ -31,6 +31,18 @@ export interface ClipView {
   get: () => ClipViewState;
   readonly id: string;
   readonly label: string;
+  /**
+   * Has the clip shown loop `[from, to]` of its source, in beats, as its
+   * brace does: held to its source, a step long at least, on the step; a clip
+   * that played once loops from then. A drag (`reason: "drag"`) is one
+   * gesture of the clips, which their `end` commits, one step.
+   */
+  loop: (
+    window: readonly [number, number],
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The beats of its source the clip shown loops, from and to: what its brace marks; none while it plays once. */
+  loopWindow: () => readonly [number, number] | undefined;
   /** A place of the clip's source, in its beats, as bars from the source's start: `"1.3.1"`. */
   nameOf: (beat: number) => string;
   /**
@@ -300,26 +312,39 @@ export function createClipView(options: {
     sources.subscribe(sync),
   ];
 
-  const trim: ClipView["trim"] = (asked, origin = {}) => {
+  /** The clip shown and its source, or why there is none to `verb` it in. */
+  const withSource = (verb: string) => {
     const clip = shown();
     if (!clip) {
-      return { error: "The clip view shows no clip.", ok: false };
+      return { error: "The clip view shows no clip.", ok: false as const };
     }
     if (clip.parts) {
       return {
-        error: `${clip.name ?? "The clip"} is joined: split it to trim its parts.`,
-        ok: false,
+        error: `${clip.name ?? "The clip"} is joined: split it to ${verb} its parts.`,
+        ok: false as const,
       };
     }
     const source = sources.source(sourceIdOf(clip));
     if (!source) {
       return {
-        error: `${clip.name ?? "The clip"} has no source to trim it in.`,
-        ok: false,
+        error: `${clip.name ?? "The clip"} has no source to ${verb} it in.`,
+        ok: false as const,
       };
     }
+    return { clip, ok: true as const, source };
+  };
+  /** A beat on the clips' step. */
+  const onStep = (beat: number) =>
+    Math.round(beat / sequence.spec.step) * sequence.spec.step;
+
+  const trim: ClipView["trim"] = (asked, origin = {}) => {
+    const found = withSource("trim");
+    if (!found.ok) {
+      return found;
+    }
+    const { clip, source } = found;
     const { step } = sequence.spec;
-    const on = (beat: number) => Math.round(beat / step) * step;
+    const on = onStep;
     const offset = clip.offset ?? 0;
     const end = offset + clip.length;
     // Its start in time stays at the arrangement's start or after it.
@@ -352,32 +377,80 @@ export function createClipView(options: {
     return [from, from + clip.length];
   };
 
+  const loopWindow: ClipView["loopWindow"] = () => {
+    const clip = shown();
+    return clip && !clip.parts ? sources.loopOf(clip) : undefined;
+  };
+
+  const loop: ClipView["loop"] = (asked, origin = {}) => {
+    const found = withSource("loop");
+    if (!found.ok) {
+      return found;
+    }
+    const { clip, source } = found;
+    const { step } = sequence.spec;
+    const last = lengthOf(source);
+    const from = Math.max(0, Math.min(onStep(asked[0]), last - step));
+    const to = Math.min(last, Math.max(onStep(asked[1]), from + step));
+    const now = sources.loopOf(clip);
+    if (now?.[0] === from && now[1] === to) {
+      return { ok: true };
+    }
+    if (origin.reason === "drag") {
+      sequence.begin(origin);
+    }
+    return sequence.edit(
+      [{ fields: { loop: [from, to] }, id: clip.id, type: "set" }],
+      origin
+    );
+  };
+
+  /** Two places asked in bars of the source, each one left out kept where `now` has it; none when one is not a place. */
+  const edgesAsked = (
+    args: readonly unknown[],
+    now: readonly [number, number]
+  ) => {
+    const [from, to] = [0, 1].map((index) => {
+      const asked = args[index];
+      return asked === undefined || asked === null
+        ? now[index]
+        : places.parse(asked);
+    });
+    return from === undefined || to === undefined
+      ? undefined
+      : ([from, to] as const);
+  };
+
+  /** An agent's trim or loop, in bars of the source, each edge left out where it is: a loop asked of a clip that plays once, over what it plays. */
+  const edgesCall = (
+    action: "loop" | "trim",
+    args: readonly unknown[],
+    origin: ChangeOrigin
+  ): ModelCallResult => {
+    const looping = action === "loop";
+    const set = looping ? loop : trim;
+    const now = looping ? (loopWindow() ?? window()) : window();
+    if (!now) {
+      return set([0, 0], origin);
+    }
+    const edges = edgesAsked(args, now);
+    return edges
+      ? set(edges, origin)
+      : {
+          error: `${looping ? "Loop" : "Trim"} takes places in bars of the clip's source, as "1.3".`,
+          ok: false,
+        };
+  };
+
   return {
     agent: {
-      actions: ["open", "close", "trim"],
+      actions: ["open", "close", "trim", "loop"],
       call: (action, args, origin) => {
         if (action === "open") {
           return open(args[0], origin);
         }
-        if (action === "trim") {
-          // In bars of the source, each edge left out where it is.
-          const now = window();
-          if (!now) {
-            return trim([0, 0], origin);
-          }
-          const [from, to] = [0, 1].map((index) => {
-            const asked = args[index];
-            return asked === undefined || asked === null
-              ? now[index]
-              : places.parse(asked);
-          });
-          if (from === undefined || to === undefined) {
-            return {
-              error: `Trim takes places in bars of the clip's source, as "1.3".`,
-              ok: false,
-            };
-          }
-          return trim([from, to], origin);
+        if (action === "trim" || action === "loop") {
+          return edgesCall(action, args, origin);
         }
         return action === "close"
           ? close(origin)
@@ -387,6 +460,7 @@ export function createClipView(options: {
       read: () => {
         const clip = shown();
         const plays = window();
+        const loops = loopWindow();
         return {
           clip: clip ? (clip.name ?? clip.id) : null,
           open: state.open,
@@ -395,6 +469,9 @@ export function createClipView(options: {
                 kind: sources.kindOf(clip) ?? "none",
                 ...(plays
                   ? { plays: plays.map((beat) => places.nameOf(beat)) }
+                  : {}),
+                ...(loops
+                  ? { loops: loops.map((beat) => places.nameOf(beat)) }
                   : {}),
                 ...(sourceEnd(clip) === undefined
                   ? {}
@@ -415,6 +492,8 @@ export function createClipView(options: {
     get: () => state,
     id: options.id ?? "clip-view",
     label: options.label ?? "Clip view",
+    loop,
+    loopWindow,
     nameOf: places.nameOf,
     notes,
     open,
