@@ -16,7 +16,6 @@ import {
   plot,
   rnd,
   said,
-  theirs,
   under,
 } from "./kit.ts";
 
@@ -37,8 +36,9 @@ const sound = (
 /** A plus, `s` each way from its middle. */
 const plus = (x: number, y: number, s = 3.25) =>
   `M${x} ${y - s}V${y + s}M${x - s} ${y}H${x + s}`;
-/** A clip: its box and its title bar. */
-const clip = (x: number, y: number, w: number, h: number) => [
+/** A clip: its box and its title bar; `full`, its body in the soft ink, whatever it holds (a sound, notes, a line). */
+const clip = (x: number, y: number, w: number, h: number, full = false) => [
+  ...(full ? box("fl sf", x, y, w, h, 1.25) : []),
   ...box("hl", x, y, w, h, 1.25),
   ...path("br", `M${x} ${y + 1}H${x + w}`, 2),
 ];
@@ -125,13 +125,9 @@ export const editors: Record<string, Picture> = {
     path("br cy rn", pills([[17, 22, 5]], 1.25), 2.5)
   ),
   clip: picture(
-    "A clip: a sound laid on its track, its title bar over it.",
+    "A clip: a block laid on its track, its title bar over its body, whatever it holds.",
     lane,
-    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
-    theirs("gl-waveform", (x, y) => [
-      5.5 + 0.65 * (x - 2),
-      13 + 0.39 * (y - 12),
-    ])
+    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t, true)
   ),
   automation: picture(
     "A value that moves: its points, and the curve between them.",
@@ -161,15 +157,15 @@ export const editors: Record<string, Picture> = {
   split: picture(
     "A clip cut in two on its track: the halves, and the cut between them.",
     lane,
-    clip(STRIP.l, STRIP.t, 6.5, STRIP.b - STRIP.t),
-    clip(13.25, STRIP.t, 6.5, STRIP.b - STRIP.t),
+    clip(STRIP.l, STRIP.t, 6.5, STRIP.b - STRIP.t, true),
+    clip(13.25, STRIP.t, 6.5, STRIP.b - STRIP.t, true),
     path("hl cy", "M12 3.5V20.5", 1.75)
   ),
   join: picture(
     "Clips joined on their track: one clip, where its halves met.",
     lane,
-    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t),
-    path("hl sf ds", "M12 9.75V16.75", 1.25)
+    clip(STRIP.l, STRIP.t, STRIP.r - STRIP.l, STRIP.b - STRIP.t, true),
+    path("hl ds", "M12 9.75V16.75", 1.25)
   ),
   fade: picture(
     "A clip faded in and out: its level under the fades, and the fades' curves.",
