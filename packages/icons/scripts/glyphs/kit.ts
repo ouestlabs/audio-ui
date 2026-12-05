@@ -1,0 +1,232 @@
+// What the pictures are drawn with: the field, the inks, and the shapes a sound, a level or a function makes,
+// on the 24 grid. A picture is written as audio.js writes its modules' icons (audiojs.github.io, credited in
+// the README): classes that name its ink and its stroke, and a shape computed from what it draws.
+
+/** The field a figure stands in, 2 to 22 each way, 2 px of air round it; its middle. */
+export const L = 2;
+export const R = 22;
+export const T = 2;
+export const B = 22;
+export const C = 12;
+
+/**
+ * One shape of a picture, as the build writes it. Its classes: `hl` a line, `br` a bar (square ends), `rn`
+ * round ends on a bar, `fl` a body filled, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd`
+ * where something records; `dk` the ground laid over what is before it; `dkf` a line drawn round, the ground
+ * inside it. `part:<name>` names it for a provider's `parts`.
+ */
+export interface Spec {
+  cut?: true;
+  geo: Record<string, number | string>;
+  ink?: "accent" | "record" | "soft";
+  kind?: "bar" | "dash" | "fill";
+  part?: string;
+  tag: "circle" | "path" | "rect";
+  width?: number;
+}
+
+export const f = (n: number) => +n.toFixed(2);
+
+const specsOf = (
+  classes: string,
+  tag: Spec["tag"],
+  geo: Spec["geo"],
+  width?: number
+): Spec[] => {
+  const has = new Set(classes.split(" ").filter(Boolean));
+  const part = [...has].find((each) => each.startsWith("part:"))?.slice(5);
+  let ink: Spec["ink"];
+  if (has.has("sf")) {
+    ink = "soft";
+  } else if (has.has("cy")) {
+    ink = "accent";
+  } else if (has.has("rd")) {
+    ink = "record";
+  }
+  let kind: Spec["kind"];
+  if (has.has("fl")) {
+    kind = "fill";
+  } else if (has.has("ds")) {
+    kind = "dash";
+  } else if (has.has("br") && !has.has("rn")) {
+    kind = "bar";
+  }
+  const base = {
+    geo,
+    tag,
+    ...(width === undefined ? {} : { width }),
+    ...(part ? { part } : {}),
+  };
+  if (has.has("dk")) {
+    return [{ ...base, cut: true }];
+  }
+  const drawn: Spec = {
+    ...base,
+    ...(ink ? { ink } : {}),
+    ...(kind ? { kind } : {}),
+  };
+  return has.has("dkf") ? [{ cut: true, geo, tag }, drawn] : [drawn];
+};
+
+export const path = (classes: string, d: string, width?: number) =>
+  specsOf(classes, "path", { d }, width);
+export const circle = (
+  classes: string,
+  cx: number,
+  cy: number,
+  r: number,
+  width?: number
+) => specsOf(classes, "circle", { cx: f(cx), cy: f(cy), r }, width);
+export const box = (
+  classes: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r = 0,
+  width?: number
+) =>
+  specsOf(
+    classes,
+    "rect",
+    { height: f(h), width: f(w), x: f(x), y: f(y), ...(r ? { rx: r } : {}) },
+    width
+  );
+
+/** A number in 0 to 1, the same each time for the same i. */
+export const rnd = (i: number) => {
+  const s = Math.sin(i * 12.9898 + 78.233) * 43_758.5453;
+  return s - Math.floor(s);
+};
+/** A swell at `at`, `w` wide. */
+export const hump = (p: number, middle: number, w: number) =>
+  Math.exp(-(((p - middle) / w) ** 2));
+/** A phrase of a sound over 0 to 1, its swells and its grain (`i`: where, for the grain). */
+export const said = (p: number, i: number) =>
+  (0.25 +
+    hump(p, 0.2, 0.14) +
+    0.8 * hump(p, 0.52, 0.12) +
+    0.95 * hump(p, 0.82, 0.12)) *
+  (0.6 + 0.4 * rnd(i));
+/** A hit's envelope: struck at once, dying away. */
+export const decay = (x: number, x0: number, tau: number) =>
+  x < x0 ? 0 : Math.exp(-(x - x0) / tau);
+
+/** A square, `s` on a side, as a piece of a path. */
+export const square = (x: number, y: number, s: number) =>
+  `M${f(x)} ${f(y)}h${s}v${s}h${-s}z`;
+/** `n` numbers evenly from `a` to `b`. */
+export const at = (a: number, b: number, n: number) =>
+  Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
+/** A line through points. */
+export const line = (pts: readonly (readonly [number, number])[]) =>
+  pts.map(([x, y], i) => `${i ? "L" : "M"}${f(x)} ${f(y)}`).join("");
+/** A function `y(x)` drawn from `x0` to `x1` in `n` steps. */
+export const plot = (y: (x: number) => number, x0 = L, x1 = R, n = 48) =>
+  line(at(x0, x1, n + 1).map((x) => [x, y(x)] as const));
+/** A shape filled under a curve, from `x0` to `x1`, down to `base`. */
+export const under = (
+  y: (x: number) => number,
+  x0: number,
+  x1: number,
+  base = B,
+  n = 48
+) => `${plot(y, x0, x1, n)}V${base}H${f(x0)}Z`;
+/**
+ * The ground under a curve and `gap` past it, along its normal, down to `base`: laid as a `dk` cut, what
+ * passes behind the curve stops short of it.
+ */
+export const ground = (
+  y: (x: number) => number,
+  x0: number,
+  x1: number,
+  gap: number,
+  base = B,
+  n = 48
+) => {
+  const pts = at(x0, x1, n + 1).map((x) => {
+    const [a, b] = [Math.max(x0, x - 0.01), Math.min(x1, x + 0.01)];
+    const slope = (y(b) - y(a)) / (b - a);
+    const len = Math.hypot(1, slope);
+    return [x + (gap * slope) / len, y(x) - gap / len] as const;
+  });
+  return `${line(pts)}V${base}H${f(pts[0]?.[0] ?? x0)}Z`;
+};
+/** Bars at `xs` about the line `y`, `a(x)` each way: a sound's peaks. */
+export const peaks = (xs: readonly number[], a: (x: number) => number, y = C) =>
+  xs
+    .map((x) => {
+      const h = Math.max(0.5, a(x));
+      return `M${f(x)} ${f(y - h)}V${f(y + h)}`;
+    })
+    .join("");
+/** Bars at `xs` from `base` up, `h(x)` tall: a meter's, a spectrum's. */
+export const cols = (
+  xs: readonly number[],
+  h: (x: number) => number,
+  base = B
+) =>
+  xs.map((x) => `M${f(x)} ${base}V${f(base - Math.max(0.5, h(x)))}`).join("");
+/** Dots: a path of points, drawn round as wide as its stroke. */
+export const dots = (pts: readonly (readonly [number, number])[]) =>
+  pts.map(([x, y]) => `M${f(x)} ${f(y)}h0`).join("");
+/** Pills from `a` to `b` at `y`, their round ends inside, `r` the stroke's half. */
+export const pills = (
+  spans: readonly (readonly [number, number, number])[],
+  r: number
+) => spans.map(([a, b, y]) => `M${f(a + r)} ${f(y)}H${f(b - r)}`).join("");
+/** A point at an angle (degrees, 0 up, clockwise) `r` from `cx, cy`. */
+export const polar = (cx: number, cy: number, r: number, a: number) =>
+  [
+    cx + r * Math.sin((a * Math.PI) / 180),
+    cy - r * Math.cos((a * Math.PI) / 180),
+  ] as const;
+/** An arc from `a0` to `a1`, clockwise. */
+export const arc = (
+  cx: number,
+  cy: number,
+  r: number,
+  a0: number,
+  a1: number
+) => {
+  const [x0, y0] = polar(cx, cy, r, a0);
+  const [x1, y1] = polar(cx, cy, r, a1);
+  return `M${f(x0)} ${f(y0)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${f(x1)} ${f(y1)}`;
+};
+/** A ring, as a path. */
+export const ring = (cx: number, cy: number, r: number) =>
+  `M${f(cx - r)} ${f(cy)}a${r} ${r} 0 1 0 ${f(2 * r)} 0a${r} ${r} 0 1 0 ${f(-2 * r)} 0z`;
+
+export const { log10 } = Math;
+export const sq = (v: number) => v * v;
+/** A complex number's size squared; a response in dB from it. */
+export const mag2 = (re: number, im: number) => re * re + im * im;
+export const dB2 = (h2: number) => 10 * log10(h2);
+/** The audible range, 20 Hz to 20 kHz, log, across `x0` to `x1`. */
+export const audible = (x0: number, x1: number) => (x: number) =>
+  20 * 1000 ** ((x - x0) / (x1 - x0));
+/** A frequency response: dB(hz) to y(dB), the points past the field's top or foot left out. */
+export const response = (
+  dB: (hz: number) => number,
+  y: (v: number) => number,
+  x0 = L,
+  x1 = R,
+  n = 48
+) => {
+  const hz = audible(x0, x1);
+  return line(
+    at(x0, x1, n + 1)
+      .map((x) => [x, y(dB(hz(x)))] as const)
+      .filter(([, v]) => v >= T - 0.5 && v <= B + 0.5)
+  );
+};
+
+/** A picture: what it draws, said once, and its shapes. */
+export interface Picture {
+  about: string;
+  shapes: Spec[];
+}
+export const picture = (about: string, ...shapes: Spec[][]): Picture => ({
+  about,
+  shapes: shapes.flat(),
+});

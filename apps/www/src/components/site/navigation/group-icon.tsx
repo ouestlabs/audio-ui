@@ -57,7 +57,6 @@ export function GroupIcon({
         "size-4 shrink-0",
         current ? "text-site-foreground" : "text-site-muted-foreground"
       )}
-      weight="fill"
     />
   ) : null;
 }

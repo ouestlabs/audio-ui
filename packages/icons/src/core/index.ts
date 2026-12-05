@@ -9,8 +9,8 @@ export {
   type CurveOptions,
   curveGlyph,
   type Glyph,
-  type IconWeight,
+  type Ink,
   type Shape,
-  WEIGHTS,
+  type Stroke,
 } from "./glyph.ts";
 export * as glyphs from "./glyphs.ts";

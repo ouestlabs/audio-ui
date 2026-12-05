@@ -111,7 +111,6 @@ const glyph = (name: keyof typeof transportIcons) =>
         "data-slot": "transport-needle",
       },
     },
-    weight: "fill",
   });
 
 /** The tooltip's classes: the same as the React `TooltipContent` and `TooltipShortcut`. */

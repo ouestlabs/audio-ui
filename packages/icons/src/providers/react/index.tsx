@@ -6,12 +6,7 @@ import {
   useMemo,
 } from "react";
 import { type DrawnNode, draw } from "../../core/draw.ts";
-import {
-  type CurveOptions,
-  curveGlyph,
-  type Glyph,
-  type IconWeight,
-} from "../../core/glyph.ts";
+import { type CurveOptions, curveGlyph, type Glyph } from "../../core/glyph.ts";
 import * as glyphs from "../../core/glyphs.ts";
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
@@ -19,18 +14,31 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
   parts?: Record<string, Record<string, string>>;
   /** The width and height of the icon. @default "1em" */
   size?: number | string;
-  /** @default "regular" */
-  weight?: IconWeight;
 }
+
+/** A drawn node's `style`, as React takes it: `stroke:var(--icon-accent, currentColor)` is `{ stroke: "var(...)" }`. */
+const styleOf = (style: string) =>
+  Object.fromEntries(
+    style.split(";").map((declaration) => {
+      const at = declaration.indexOf(":");
+      return [declaration.slice(0, at), declaration.slice(at + 1)];
+    })
+  );
 
 function toElement(
   drawn: DrawnNode,
   key: number,
   parts: IconProps["parts"]
 ): ReactNode {
+  const { style, ...attrs } = drawn.attrs;
   return createElement(
     drawn.tag,
-    { ...drawn.attrs, ...parts?.[String(drawn.attrs["data-part"])], key },
+    {
+      ...attrs,
+      ...(style ? { style: styleOf(String(style)) } : {}),
+      ...parts?.[String(drawn.attrs["data-part"])],
+      key,
+    },
     drawn.children?.map((child, index) => toElement(child, index, parts))
   );
 }
@@ -40,11 +48,10 @@ export function GlyphIcon({
   glyph,
   parts,
   size = "1em",
-  weight = "regular",
   ...props
 }: IconProps & { glyph: Glyph }) {
   const id = `icon-${useId().replaceAll(":", "")}`;
-  const { nodes, strokeWidth } = draw(glyph, weight, id);
+  const { nodes, strokeWidth } = draw(glyph, id);
   return (
     <svg
       aria-hidden="true"
@@ -231,14 +238,9 @@ export const AuditoryIcon = createIcon(glyphs.auditory, "AuditoryIcon");
 export const WeightingIcon = createIcon(glyphs.weighting, "WeightingIcon");
 export const FilterIcon = createIcon(glyphs.filter, "FilterIcon");
 export const EqIcon = createIcon(glyphs.eq, "EqIcon");
-export const DynamicsIcon = createIcon(glyphs.dynamics, "DynamicsIcon");
 export const EffectIcon = createIcon(glyphs.effect, "EffectIcon");
 export const SaturateIcon = createIcon(glyphs.saturate, "SaturateIcon");
 export const AmpIcon = createIcon(glyphs.amp, "AmpIcon");
-export const ReverbDecayIcon = createIcon(
-  glyphs.reverbdecay,
-  "ReverbDecayIcon"
-);
 export const SpatialIcon = createIcon(glyphs.spatial, "SpatialIcon");
 export const DenoiseIcon = createIcon(glyphs.denoise, "DenoiseIcon");
 export const DefeedbackIcon = createIcon(glyphs.defeedback, "DefeedbackIcon");
@@ -374,7 +376,6 @@ export const icons = {
   Distortion: DistortionIcon,
   Drop: DropIcon,
   Duplicate: DuplicateIcon,
-  Dynamics: DynamicsIcon,
   Effect: EffectIcon,
   Encode: EncodeIcon,
   Envelope: EnvelopeIcon,
@@ -453,7 +454,6 @@ export const icons = {
   Resample: ResampleIcon,
   Restore: RestoreIcon,
   Reverb: ReverbIcon,
-  ReverbDecay: ReverbDecayIcon,
   Reverse: ReverseIcon,
   Rewind: RewindIcon,
   RoomMeasure: RoomMeasureIcon,

@@ -1618,7 +1618,7 @@ export default function BlockTimeline() {
             variant={automation.automating ? "default" : "outline"}
           >
             {/* An envelope: what automation draws over a lane. */}
-            <EnvelopeIcon className="size-4" weight="bold" />
+            <EnvelopeIcon className="size-4" />
           </Button>
           <ButtonGroup className="hidden @3xl/panel:flex">
             <Button

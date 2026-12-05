@@ -73,7 +73,7 @@ function WaveformSelect({
             key={option.value}
             value={option.value}
           >
-            {Icon ? <Icon className="size-5" weight="bold" /> : option.label}
+            {Icon ? <Icon className="size-5" /> : option.label}
           </ToggleGroupItem>
         );
       })}

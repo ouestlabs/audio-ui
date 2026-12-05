@@ -5,7 +5,10 @@ import {
   RecordIcon,
   StopIcon,
 } from "@audio-ui/icons/react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { BpmControl } from "@/components/audio-ui/bpm-control";
+import type { Source } from "@/components/audio-ui/primitive";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
 import {
@@ -43,10 +46,7 @@ import {
   secondsPerQuarter,
   type Tempo,
 } from "@/lib/engine/time";
-import { BpmControl } from "@/components/audio-ui/bpm-control";
 import { cn } from "@/lib/utils";
-import type { Source } from "@/components/audio-ui/primitive";
-import { CaretDownIcon } from "@phosphor-icons/react";
 
 const SIGNATURES = ["4/4", "3/4", "6/8", "5/4", "7/8", "2/4"] as const;
 
@@ -248,8 +248,7 @@ function RecordMenu({
           />
         }
       >
-        <CaretDownIcon
-        />
+        <CaretDownIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-40">
         {onCountInChange ? (
@@ -329,7 +328,7 @@ function RecordControls({
         }
         title="Record (F9)"
       >
-        <RecordIcon weight="fill" />
+        <RecordIcon />
       </ToolbarButton>
       {onCountInChange || onPunchChange || settings ? (
         <RecordMenu
@@ -390,8 +389,7 @@ function MetronomeMenu({
           />
         }
       >
-        <CaretDownIcon
-        />
+        <CaretDownIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
         {sounds && onSoundChange ? (
@@ -704,14 +702,14 @@ function Transport({
           onClick={onPlayPause}
           render={<Button size="icon" />}
         >
-          {playing ? <PauseIcon weight="fill" /> : <PlayIcon weight="fill" />}
+          {playing ? <PauseIcon /> : <PlayIcon />}
         </ToolbarButton>
         <ToolbarButton
           aria-label="Stop"
           onClick={onStop}
           render={<Button size="icon" variant="outline" />}
         >
-          <StopIcon weight="fill" />
+          <StopIcon />
         </ToolbarButton>
         <RecordControls
           countIn={countIn}
@@ -743,7 +741,7 @@ function Transport({
               }
               title="Loop"
             >
-              <LoopIcon weight="fill" />
+              <LoopIcon />
             </ToolbarButton>
           ) : null}
           {onMetronomeChange ? (

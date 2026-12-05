@@ -96,7 +96,7 @@ function Scrubber({
         size="icon"
         variant="outline"
       >
-        {playing ? <PauseIcon weight="fill" /> : <PlayIcon weight="fill" />}
+        {playing ? <PauseIcon /> : <PlayIcon />}
       </Button>
       <ScrubberTime
         className="text-right text-muted-foreground text-xs"

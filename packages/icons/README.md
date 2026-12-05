@@ -1,6 +1,6 @@
 # @audio-ui/icons
 
-Icons for audio interfaces: a knob, a fader, a rack unit, a piano, the shape of a filter, the tools of an arrangement, what a codec, an analysis or a restoration does to a sound. One thin stroke on a 24 grid, in four weights, as React and Vue components, DOM elements and SVG.
+Icons for audio interfaces: a knob, a fader, a rack unit, a piano, the shape of a filter, the tools of an arrangement, what a codec, an analysis or a restoration does to a sound. One style on a 24 grid, in the color of the text, a soft ink and one accent, as React and Vue components, DOM elements and SVG.
 
 ```sh
 npm install @audio-ui/icons
@@ -15,14 +15,14 @@ npm install @audio-ui/icons
 ```tsx
 import { KnobIcon } from "@audio-ui/icons/react";
 
-<KnobIcon weight="bold" size={20} />;
+<KnobIcon size={20} />;
 ```
 
 ```ts
 import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
 
-button.append(iconElement(glyphs.loop, { className: "size-4", weight: "fill" }));
+button.append(iconElement(glyphs.loop, { className: "size-4" }));
 ```
 
 An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `SineIcon`, `LowpassIcon`. `GlyphIcon` draws a glyph given as data, one of `glyphs` picked by name or one of an app's own: `<GlyphIcon glyph={glyphs.loop} />`. React and Vue are optional peer dependencies: without them, only the data is used.
@@ -33,33 +33,44 @@ A glyph can name a shape with `data-part`, as the metronome names its `needle`. 
 <MetronomeIcon parts={{ needle: { className: "origin-[12.1px_15.1px] rotate-12" } }} />
 ```
 
-## Weights
+## Inks
 
-`weight` picks how a glyph is drawn:
+Every glyph is drawn in one style: a 1.5 line, square ends where it draws a sound as bars, filled bodies, and three inks.
 
-- `regular` (the default), a 1.5 line
-- `bold`, a 2.25 line
-- `duotone`, the line over a tint of the same color
-- `fill`, the solid shape with its details cut out of it. A glyph made of lines only has no body to fill, so it is the bold line.
+| Ink | Drawn in | For |
+| --- | --- | --- |
+| ink | `currentColor` | the figure |
+| soft | `currentColor` at 45% opacity | what gives context: an axis, a bound, a slot |
+| accent | `var(--icon-accent, currentColor)` | the one thing a glyph is about, at most once |
+| record | `var(--icon-record, currentColor)` | recording only: the record button, a punch, armed automation |
+
+```css
+:root {
+  --icon-accent: var(--primary);
+  --icon-record: var(--destructive);
+}
+```
 
 ## Without React
 
 ```ts
 import { catalog, draw, glyphs, toSvg } from "@audio-ui/icons";
 
-toSvg(glyphs.knob, { weight: "fill", size: 24 }); // the text of an SVG file
+toSvg(glyphs.knob, { size: 24 }); // the text of an SVG file
 catalog; // every icon, with its category and the words to find it by
-draw(glyphs.knob, "bold", "knob"); // the same drawing as plain nodes, for Vue, Svelte or a custom element to render
+draw(glyphs.knob, "knob"); // the same drawing as plain nodes, for Vue, Svelte or a custom element to render
 ```
 
-`draw` returns `{ nodes, strokeWidth }`: each node is `{ tag, attrs, children? }`, and the SVG's own attributes (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, round caps and joins) are the same for every icon. The third argument names a mask when the weight needs one, so give each icon of a page its own.
+`draw` returns `{ nodes, strokeWidth }`: each node is `{ tag, attrs, children? }`, and the SVG's own attributes (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, round caps and joins) are the same for every icon. The second argument names the masks of a glyph that hides part of itself, so give each icon of a page its own.
 
-The [Icons page](https://www.audio-ui.dev/icons) lets you search the catalog, pick a weight and a size, and copy or save the SVG of an icon.
+The [Icons page](https://www.audio-ui.dev/icons) lets you search the catalog, pick a size, and copy or save the SVG of an icon.
 
 ## Adding a glyph
 
-Draw it in `src/core/glyphs.ts` with `path`, `circle` and `rect`, on a 24 grid with a 2px margin, and add its entry to `src/core/catalog.ts` and its icon to the React provider (`src/providers/react/index.tsx`). Mark a closed shape `{ tint: true }` so it has a body in `duotone` and `fill`, a detail inside it `{ knock: true }` so `fill` cuts it out, and a shape that sits on a line `{ over: true }` so the line stops short of it. A shape in the quieter ink (an axis, a bound) is `{ soft: true }`, a shape that hides what is drawn before it, as a ground laid over it, is `{ cut: true }`, and `attrs` gives a shape attributes of its own (a stroke width, a dash). `bun test` draws every icon in every weight.
+A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. Write its picture in `scripts/glyphs/` (`controls.ts`, `editors.ts`, `sound.ts`), in the field 2 to 22 of the 24 grid, with the helpers of `kit.ts`, then run `bun scripts/glyphs/build.ts` and the formatter: it writes `src/core/glyphs.ts` and `src/core/audiojs.ts`, which are never edited by hand. Add the glyph's entry to `src/core/catalog.ts` and its icon to the React provider (`src/providers/react/index.tsx`).
+
+A shape is written with classes: `hl` a line, `br` a bar with square ends (`rn` keeps them round), `fl` a filled body, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd` red; `dk` a ground laid over the shapes before it, which hides what passes behind (`ground` leaves a gap along a curve); `part:<name>` names it for `parts`. In the core, a shape is `{ tag, attrs, ink?, kind?, cut? }`, built with `path`, `circle` and `rect`. `bun test` draws every icon and fails on one that leaves its field or uses the accent twice.
 
 ## Credits
 
-The icons of the Files, Analysis, Restoration, Synthesis and DSP categories, and those of audio.js's modules in the others (`src/core/audiojs.ts`), are audio.js's (https://audio.js.org), drawn for its modules and utilities and brought to this set's grid.
+The icons of the Files, Analysis, Restoration, Synthesis and DSP categories, and those of audio.js's modules in the others (`src/core/audiojs.ts`), are audio.js's (https://audio.js.org), drawn for its modules and utilities and brought to this set's grid. The style of the whole set, its field, its inks and its bars, is the style of audio.js's module icons.

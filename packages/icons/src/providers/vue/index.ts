@@ -1,18 +1,16 @@
 import { h, type VNode } from "vue";
 import { type DrawnNode, draw, svgAttribute } from "../../core/draw.ts";
-import type { Glyph, IconWeight } from "../../core/glyph.ts";
+import type { Glyph } from "../../core/glyph.ts";
 
 export interface IconVNodeOptions {
   /** The classes of the `<svg>`. */
   class?: string;
-  /** Names the masks a weight needs: give each icon of a page its own. @default a fresh name */
+  /** Names the masks a cut needs: give each icon of a page its own. @default a fresh name */
   id?: string;
   /** Attributes of the shapes the glyph names with `data-part`, as the metronome's `needle`. */
   parts?: Record<string, Record<string, string>>;
   /** The width and height of the icon. @default "1em" */
   size?: number | string;
-  /** @default "regular" */
-  weight?: IconWeight;
 }
 
 let made = 0;
@@ -45,10 +43,9 @@ export function iconVNode(
     id = freshId(),
     parts,
     size = "1em",
-    weight = "regular",
   }: IconVNodeOptions = {}
 ): VNode {
-  const { nodes, strokeWidth } = draw(glyph, weight, id);
+  const { nodes, strokeWidth } = draw(glyph, id);
   return h(
     "svg",
     {

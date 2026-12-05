@@ -334,7 +334,7 @@ function RecordControls({
         }
         title="Record (F9)"
       >
-        <RecordIcon weight="fill" />
+        <RecordIcon />
       </ToolbarButton>
       {onCountInChange || onPunchChange || settings ? (
         <RecordMenu
@@ -714,14 +714,14 @@ function Transport({
           onClick={onPlayPause}
           render={<Button size="icon" />}
         >
-          {playing ? <PauseIcon weight="fill" /> : <PlayIcon weight="fill" />}
+          {playing ? <PauseIcon /> : <PlayIcon />}
         </ToolbarButton>
         <ToolbarButton
           aria-label="Stop"
           onClick={onStop}
           render={<Button size="icon" variant="outline" />}
         >
-          <StopIcon weight="fill" />
+          <StopIcon />
         </ToolbarButton>
         <RecordControls
           countIn={countIn}
@@ -753,7 +753,7 @@ function Transport({
               }
               title="Loop"
             >
-              <LoopIcon weight="fill" />
+              <LoopIcon />
             </ToolbarButton>
           ) : null}
           {onMetronomeChange ? (

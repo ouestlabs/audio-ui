@@ -103,12 +103,7 @@ export const transportParts = Object.freeze({
 /** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
 function Glyph({ name }: { name: keyof typeof transportIcons }) {
   return (
-    <GlyphIcon
-      className="size-4"
-      glyph={transportIcons[name]}
-      parts={NEEDLE}
-      weight="fill"
-    />
+    <GlyphIcon className="size-4" glyph={transportIcons[name]} parts={NEEDLE} />
   );
 }
 const NEEDLE = {

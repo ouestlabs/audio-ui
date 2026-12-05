@@ -1,4 +1,4 @@
-import { categories, type IconEntry, type IconWeight } from "@audio-ui/icons";
+import { categories, type IconEntry } from "@audio-ui/icons";
 import { icons } from "@audio-ui/icons/react";
 import * as React from "react";
 import { useCustomizer } from "@/components/customizer/customizer-context";
@@ -46,14 +46,12 @@ function Tile({
   onSelect,
   selected,
   size,
-  weight,
 }: {
   entry: IconEntry;
   onOpen: () => void;
   onSelect: (name: string) => void;
   selected: boolean;
   size: number;
-  weight: IconWeight;
 }) {
   const select = React.useCallback(
     () => onSelect(entry.name),
@@ -79,16 +77,15 @@ function Tile({
       tabIndex={selected ? 0 : -1}
       type="button"
     >
-      <Icon size={size} weight={weight} />
+      <Icon size={size} />
       <span className="max-w-full truncate px-1 text-xs">{entry.name}</span>
     </button>
   );
 }
 
-/** The icons the search shows, by category, drawn in the weight and the size of the panel: a click shows one in the panel. */
+/** The icons the search shows, by category, drawn at the size of the panel: a click shows one in the panel. */
 export function IconGrid() {
-  const { active, query, setQuery, setSelected, size, visible, weight } =
-    useIcons();
+  const { active, query, setQuery, setSelected, size, visible } = useIcons();
   const { setCustomizerOpen } = useCustomizer();
   const openPanel = React.useCallback(
     () => setCustomizerOpen(true),
@@ -167,7 +164,6 @@ export function IconGrid() {
                 onSelect={setSelected}
                 selected={entry.name === active?.name}
                 size={size}
-                weight={weight}
               />
             ))}
           </div>

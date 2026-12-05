@@ -23,7 +23,7 @@ audio-ui/
 │   ├── www/        # TanStack Start docs site + registry (Fumadocs + MDX, prerendered, Cloudflare) → localhost:4000
 │   └── video/      # Remotion videos of the real components (see apps/video/README.md)
 ├── packages/
-│   └── icons/      # @audio-ui/icons, published: audio glyphs (one thin stroke on a 24 grid, in four weights)
+│   └── icons/      # @audio-ui/icons, published: audio glyphs (one style on a 24 grid: the ink, a soft ink, one accent)
 └── skills/         # The agent skills we ship to library users: audio-ui, web-audio, design (npx skills add ouestlabs/audio-ui)
 ```
 

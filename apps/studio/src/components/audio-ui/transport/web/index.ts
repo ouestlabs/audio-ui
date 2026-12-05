@@ -74,7 +74,6 @@ const glyph = (name: keyof typeof transportIcons, className?: string) =>
         "data-slot": "transport-needle",
       },
     },
-    weight: "fill",
   });
 
 /** A part of the bar that is written as its own element, with the classes it wears. */
