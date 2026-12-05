@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
 import "@/components/audio-ui/transport/web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
@@ -15,7 +16,6 @@ import { transportOptionsOf } from "@/lab/experiments/transport/transport-option
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import {
-  AUTOMATION_GLYPH,
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
   AUTOMATION_NAME_CLASS,
@@ -26,7 +26,6 @@ import {
   automationAfter,
   automationToggle,
   bindAutomation,
-  REENABLE_GLYPH,
 } from "@/models/arrangement/automation-lane";
 import {
   bindClipContent,
@@ -48,13 +47,11 @@ import {
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
   AUDITION_CLASS,
-  AUDITION_GLYPH,
   auditionToggle,
   bindTakes,
   TAKE_HEADER_CLASS,
   TAKE_NAME_CLASS,
   TAKE_ROW_CLASS,
-  TAKES_GLYPH,
   TAKES_TOGGLE_CLASS,
   takesToggle,
 } from "@/models/arrangement/take-gestures";
@@ -62,7 +59,6 @@ import {
   bindTracks,
   clipColorOn,
   FOLD_CLASS,
-  FOLD_GLYPH,
   headerSwitches,
   rowClass,
   rowHeight,
@@ -359,7 +355,7 @@ export function mountArrangementElements(
         "data-track-action": "fold",
         type: "button",
       },
-      [glyphOf(FOLD_GLYPH)]
+      [glyphOf(glyphs.chevron)]
     );
     const label = tag("button", {
       class: TRACK_NAME_CLASS,
@@ -395,7 +391,7 @@ export function mountArrangementElements(
         hidden: "",
         type: "button",
       },
-      [glyphOf(TAKES_GLYPH)]
+      [glyphOf(glyphs.takes)]
     );
     const shows = tag(
       "button",
@@ -408,7 +404,7 @@ export function mountArrangementElements(
         "data-slot": "toggle",
         type: "button",
       },
-      [glyphOf(AUTOMATION_GLYPH)]
+      [glyphOf(glyphs.automation)]
     );
     const header = part("track-header", { class: wear.trackHeader }, [
       fold,
@@ -459,7 +455,7 @@ export function mountArrangementElements(
         "data-take-action": "audition",
         type: "button",
       },
-      [glyphOf(AUDITION_GLYPH)]
+      [glyphOf(glyphs.headphones)]
     );
     const header = part(
       "track-header",
@@ -517,7 +513,7 @@ export function mountArrangementElements(
             "data-automation-reenable": "",
             type: "button",
           },
-          [glyphOf(REENABLE_GLYPH)]
+          [glyphOf(glyphs.restore)]
         ),
       ]
     );

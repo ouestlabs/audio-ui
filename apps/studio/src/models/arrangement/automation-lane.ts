@@ -1,3 +1,4 @@
+import { type Glyph, glyphs } from "@audio-ui/icons";
 import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
 import {
   levelAt,
@@ -21,16 +22,10 @@ import {
   watchRows,
 } from "@/models/arrangement/gestures";
 import {
-  CHECK_GLYPH,
-  COPY_GLYPH,
-  CUT_GLYPH,
-  DELETE_GLYPH,
-  DUPLICATE_GLYPH,
   glyphOf,
   ITEM_CLASS,
   itemOf,
   make,
-  PASTE_GLYPH,
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
@@ -62,27 +57,20 @@ const AUTOMATION_ROW = "[data-automation-of]";
 const ROW_LANE = `${AUTOMATION_ROW} [data-timeline-lane]`;
 /** The commands of a stretch selected, in the lane's menu: the clipboard's first, as on a clip. */
 const STRETCH_ITEMS: readonly {
-  glyph: string;
+  glyph: Glyph;
   label: string;
   name: StretchCommand;
 }[] = [
-  { glyph: CUT_GLYPH, label: "Cut", name: "cut" },
-  { glyph: COPY_GLYPH, label: "Copy", name: "copy" },
-  { glyph: PASTE_GLYPH, label: "Paste", name: "paste" },
-  { glyph: DUPLICATE_GLYPH, label: "Duplicate", name: "duplicate" },
-  { glyph: DELETE_GLYPH, label: "Delete", name: "erase" },
+  { glyph: glyphs.cut, label: "Cut", name: "cut" },
+  { glyph: glyphs.copy, label: "Copy", name: "copy" },
+  { glyph: glyphs.paste, label: "Paste", name: "paste" },
+  { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
+  { glyph: glyphs.trash, label: "Delete", name: "erase" },
 ];
 /** Where a lane's line is drawn: an element the view leaves empty, the lane's id in it. */
 const DRAWN = "[data-automation-lane]";
 /** An automation lane's parameter in its header: the button that opens its menu and takes its keys. */
 const AUTOMATION_LABEL = "[data-automation-label]";
-
-/** A line through points, the button that shows and hides a track's automation lanes, and the menus' items. */
-export const AUTOMATION_GLYPH = "M3 17h4l4-10 4 7 3-3h3";
-export const ADD_LANE_GLYPH = "M3 9h4l3-5 3 5M14 15h6M17 12v6";
-const HIDE_LANE_GLYPH = "M4 12h16";
-/** An arrow coming round to where it began: the line given back to a lane played by hand. */
-export const REENABLE_GLYPH = "M5 12a7 7 0 1 0 2.05-4.95M5 4v3.5h3.5";
 
 /** The keys of an automation lane's header. */
 export const automationShortcuts = {
@@ -565,31 +553,31 @@ export function bindAutomation(
   });
   const items = {
     add: itemOf(
-      { glyph: ADD_LANE_GLYPH, label: "Add automation lane" },
+      { glyph: glyphs.addautomation, label: "Add automation lane" },
       "",
       "automation-add",
       () => later(() => opened && run("add", opened, "mouse"))
     ),
     clear: itemOf(
-      { glyph: DELETE_GLYPH, label: "Clear automation" },
+      { glyph: glyphs.trash, label: "Clear automation" },
       automationShortcuts.clear.split(" ")[0] ?? "",
       "automation-clear",
       () => later(() => opened && run("clear", opened, "mouse"))
     ),
     hide: itemOf(
-      { glyph: HIDE_LANE_GLYPH, label: "Hide lane" },
+      { glyph: glyphs.minus, label: "Hide lane" },
       automationShortcuts.hide.split(" ")[0] ?? "",
       "automation-hide",
       () => later(() => opened && run("hide", opened, "mouse"))
     ),
     reenable: itemOf(
-      { glyph: REENABLE_GLYPH, label: "Re-enable automation" },
+      { glyph: glyphs.restore, label: "Re-enable automation" },
       "",
       "automation-reenable",
       () => later(() => opened && run("reenable", opened, "mouse"))
     ),
     hideAll: itemOf(
-      { glyph: AUTOMATION_GLYPH, label: "Hide automation" },
+      { glyph: glyphs.automation, label: "Hide automation" },
       "A",
       "automation-hide-all",
       () => later(() => opened && run("hideAll", opened, "mouse"))
@@ -649,7 +637,7 @@ export function bindAutomation(
           make(
             "ui-menu-item-indicator",
             "absolute inset-e-2 flex size-4 items-center justify-center",
-            [glyphOf(CHECK_GLYPH)]
+            [glyphOf(glyphs.check)]
           ),
         ]);
         choice.setAttribute("value", parameter.id);

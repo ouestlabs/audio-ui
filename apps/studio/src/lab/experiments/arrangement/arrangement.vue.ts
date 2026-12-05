@@ -1,3 +1,5 @@
+import { type Glyph, glyphs } from "@audio-ui/icons";
+import { iconVNode } from "@audio-ui/icons/vue";
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { timelineParts } from "@/components/audio-ui/timeline/react";
@@ -15,7 +17,6 @@ import { transportOptionsOf } from "@/lab/experiments/transport/transport-option
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import {
-  AUTOMATION_GLYPH,
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
   AUTOMATION_NAME_CLASS,
@@ -26,7 +27,6 @@ import {
   automationAfter,
   automationToggle,
   bindAutomation,
-  REENABLE_GLYPH,
 } from "@/models/arrangement/automation-lane";
 import {
   bindClipContent,
@@ -47,13 +47,11 @@ import {
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
   AUDITION_CLASS,
-  AUDITION_GLYPH,
   auditionToggle,
   bindTakes,
   TAKE_HEADER_CLASS,
   TAKE_NAME_CLASS,
   TAKE_ROW_CLASS,
-  TAKES_GLYPH,
   TAKES_TOGGLE_CLASS,
   takesToggle,
 } from "@/models/arrangement/take-gestures";
@@ -61,7 +59,6 @@ import {
   bindTracks,
   clipColorOn,
   FOLD_CLASS,
-  FOLD_GLYPH,
   headerSwitches,
   rowClass,
   rowHeight,
@@ -354,22 +351,9 @@ export function mountArrangementVue(
         }
       });
 
-      /** A glyph of the headers: a stroke on a 24 grid. */
-      const glyph = (path: string) =>
-        h(
-          "svg",
-          {
-            "aria-hidden": "true",
-            class: "size-4 shrink-0",
-            fill: "none",
-            stroke: "currentColor",
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-            "stroke-width": "1.75",
-            viewBox: "0 0 24 24",
-          },
-          [h("path", { d: path })]
-        );
+      /** A glyph of the headers. */
+      const glyph = (drawn: Glyph) =>
+        iconVNode(drawn, { class: "size-4 shrink-0" });
 
       /** The button that shows and hides a track's take lanes, while it has some: `bindTakes` presses it. */
       const takesButton = (state: Track) => {
@@ -390,7 +374,7 @@ export function mountArrangementVue(
                   key: "takes",
                   type: "button",
                 },
-                [glyph(TAKES_GLYPH)]
+                [glyph(glyphs.takes)]
               ),
             ]
           : [];
@@ -413,7 +397,7 @@ export function mountArrangementVue(
             key: "automation",
             type: "button",
           },
-          [glyph(AUTOMATION_GLYPH)]
+          [glyph(glyphs.automation)]
         );
       };
 
@@ -433,7 +417,7 @@ export function mountArrangementVue(
             "data-track-action": "fold",
             type: "button",
           },
-          [glyph(FOLD_GLYPH)]
+          [glyph(glyphs.chevron)]
         ),
         h(
           "button",
@@ -677,7 +661,7 @@ export function mountArrangementVue(
                           "data-take-action": "audition",
                           type: "button",
                         },
-                        [glyph(AUDITION_GLYPH)]
+                        [glyph(glyphs.headphones)]
                       ),
                     ];
                   },
@@ -756,7 +740,7 @@ export function mountArrangementVue(
                         "data-automation-reenable": "",
                         type: "button",
                       },
-                      [glyph(REENABLE_GLYPH)]
+                      [glyph(glyphs.restore)]
                     ),
                   ],
                 }

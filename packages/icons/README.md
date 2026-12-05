@@ -25,7 +25,7 @@ import { iconElement } from "@audio-ui/icons/dom";
 button.append(iconElement(glyphs.loop, { className: "size-4", weight: "fill" }));
 ```
 
-An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `SineIcon`, `LowpassIcon`. React and Vue are optional peer dependencies: without them, only the data is used.
+An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `SineIcon`, `LowpassIcon`. `GlyphIcon` draws a glyph given as data, one of `glyphs` picked by name or one of an app's own: `<GlyphIcon glyph={glyphs.loop} />`. React and Vue are optional peer dependencies: without them, only the data is used.
 
 A glyph can name a shape with `data-part`, as the metronome names its `needle`. Every provider takes `parts`, the attributes of those shapes, so an app can animate one:
 

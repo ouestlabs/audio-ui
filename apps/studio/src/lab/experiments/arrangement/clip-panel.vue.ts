@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { iconVNode } from "@audio-ui/icons/vue";
 import { h, onScopeDispose, ref, type VNode } from "vue";
 import { PianoRoll } from "@/components/audio-ui/piano-roll/vue";
 import { Waveform } from "@/components/audio-ui/waveform/vue";
@@ -26,7 +28,6 @@ import {
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
-import { FOLD_GLYPH } from "@/models/arrangement/track-gestures";
 import type { ClipView } from "@/models/clip-view";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
@@ -223,20 +224,7 @@ export function useClipPanel(models: Models) {
             type: "button",
           },
           [
-            h(
-              "svg",
-              {
-                "aria-hidden": "true",
-                class: "size-4 shrink-0",
-                fill: "none",
-                stroke: "currentColor",
-                "stroke-linecap": "round",
-                "stroke-linejoin": "round",
-                "stroke-width": "1.75",
-                viewBox: "0 0 24 24",
-              },
-              [h("path", { d: FOLD_GLYPH })]
-            ),
+            iconVNode(glyphs.chevron, { class: "size-4 shrink-0" }),
             h("span", { class: "font-medium" }, said.title),
             h("span", { class: "text-muted-foreground" }, said.detail),
           ]

@@ -1,3 +1,6 @@
+import { glyphs } from "@audio-ui/icons";
+import { iconElement } from "@audio-ui/icons/dom";
+import { iconVNode } from "@audio-ui/icons/vue";
 import { createApp, defineComponent, h, ref, shallowRef } from "vue";
 import {
   formatTime,
@@ -18,7 +21,7 @@ import {
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
 } from "@/components/audio-ui/waveform/core/look";
-import { PADLOCK, waveformParts } from "@/components/audio-ui/waveform/react";
+import { waveformParts } from "@/components/audio-ui/waveform/react";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
 import {
@@ -92,8 +95,6 @@ export const wear = {
   take: waveformParts["waveform-take"],
   wave: waveformParts["waveform-wave"],
 };
-
-const PADLOCK_ICON = `<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 16 16"><path d="${PADLOCK}"/></svg>`;
 
 /** What the picture says, and what it shows beside the samples. */
 type Heard = Pick<
@@ -343,7 +344,7 @@ export function mountPictureVue(
                     h(
                       VueWaveform.TrackLock,
                       { class: wear.trackLock, key: `${name} L`, value: name },
-                      { default: () => h("span", { innerHTML: PADLOCK_ICON }) }
+                      { default: () => iconVNode(glyphs.lock) }
                     ),
                     h(VueWaveform.TrackFoot, {
                       class: wear.trackFoot,
@@ -536,16 +537,12 @@ export function mountPictureElement(
           ["head", wear.trackHead, name],
           ["mute", wear.trackMute, "M"],
           ["solo", wear.trackSolo, "S"],
-          ["lock", wear.trackLock, PADLOCK_ICON],
+          ["lock", wear.trackLock, iconElement(glyphs.lock)],
         ] as const
       ).map(([part, worn, content]) => {
         const host = tag(`audio-ui-waveform-track-${part}`, { value: name });
         const button = tag("button", { class: worn });
-        if (part === "lock") {
-          button.innerHTML = content;
-        } else {
-          button.textContent = content;
-        }
+        button.append(content);
         host.append(button);
         return host;
       }),

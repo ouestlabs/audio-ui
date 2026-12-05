@@ -1,3 +1,4 @@
+import { iconElement } from "@audio-ui/icons/dom";
 import { createParts, wrappedButton, wrappedChild } from "@ui-sdk/web";
 import "@ui-sdk/web/menu";
 import "@ui-sdk/web/tooltip";
@@ -63,27 +64,18 @@ export const transportParts = Object.freeze({
     "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });
 
-const SVG = "http://www.w3.org/2000/svg";
-
 /** A glyph of the transport's buttons, with the classes `className` adds: the metronome's with its needle, which swings while it clicks. */
-function glyph(name: keyof typeof transportIcons, className?: string) {
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", cn("size-4", className));
-  svg.setAttribute("fill", "currentColor");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  const path = document.createElementNS(SVG, "path");
-  path.setAttribute("d", transportIcons[name]);
-  svg.append(path);
-  if (name === "metronome") {
-    const needle = document.createElementNS(SVG, "path");
-    needle.setAttribute("class", transportParts["transport-needle"]);
-    needle.setAttribute("d", transportIcons["metronome-needle"]);
-    needle.setAttribute("data-slot", "transport-needle");
-    svg.append(needle);
-  }
-  return svg;
-}
+const glyph = (name: keyof typeof transportIcons, className?: string) =>
+  iconElement(transportIcons[name], {
+    className: cn("size-4", className),
+    parts: {
+      needle: {
+        class: transportParts["transport-needle"],
+        "data-slot": "transport-needle",
+      },
+    },
+    weight: "fill",
+  });
 
 /** A part of the bar that is written as its own element, with the classes it wears. */
 function piece(tag: string, slot: keyof typeof transportParts) {

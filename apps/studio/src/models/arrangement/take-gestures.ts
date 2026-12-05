@@ -1,3 +1,4 @@
+import { type Glyph, glyphs } from "@audio-ui/icons";
 import {
   announce,
   ariaKeyshortcuts,
@@ -24,8 +25,6 @@ import {
   watchRows,
 } from "@/models/arrangement/gestures";
 import {
-  DELETE_GLYPH,
-  DUPLICATE_GLYPH,
   itemOf,
   make,
   pointerMenu,
@@ -62,13 +61,6 @@ const HANDLES =
 const EDGE = "[data-take-edge]";
 /** What of a clip moves it or has keys of its own, and an edge of a comp: a press there comps nothing, in the draw mode too. */
 const CLIP_OWN = `[data-slot="timeline-clip-header"], ${HANDLES}, ${EDGE}`;
-
-/** Lanes stacked: the button that shows and hides a track's take lanes, and the menus' item. */
-export const TAKES_GLYPH = "M4 5h16v5H4zM4 14h16M4 19h16";
-const INSERT_TAKE_GLYPH = "M4 6h16M4 12h9M4 18h9M17 13v6M14 16h6";
-/** Headphones: a take heard alone. */
-export const AUDITION_GLYPH =
-  "M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H4zM17 15h3v5h-3z";
 
 /** What a take lane's header and its menu do. */
 type Command =
@@ -167,35 +159,35 @@ export const takesToggle = (
     : undefined;
 
 const ITEMS: readonly ({
-  glyph: string;
+  glyph: Glyph;
   label: string;
   name: Command;
 } | null)[] = [
   {
-    glyph: "M12 4v12M7 11l5 5 5-5M5 20h14",
+    glyph: glyphs.copytotrack,
     label: "Copy to track",
     name: "comp",
   },
-  { glyph: AUDITION_GLYPH, label: "Audition", name: "audition" },
+  { glyph: glyphs.headphones, label: "Audition", name: "audition" },
   null,
   {
-    glyph: "M4 20h4L18.5 9.5l-4-4L4 16zM13.5 6.5l4 4",
+    glyph: glyphs.pencil,
     label: "Rename",
     name: "rename",
   },
-  { glyph: DUPLICATE_GLYPH, label: "Duplicate", name: "duplicate" },
-  { glyph: "M12 19V5M6 11l6-6 6 6", label: "Move up", name: "up" },
-  { glyph: "M12 5v14M6 13l6 6 6-6", label: "Move down", name: "down" },
-  { glyph: DELETE_GLYPH, label: "Delete", name: "remove" },
+  { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
+  { glyph: glyphs.arrowup, label: "Move up", name: "up" },
+  { glyph: glyphs.arrowdown, label: "Move down", name: "down" },
+  { glyph: glyphs.trash, label: "Delete", name: "remove" },
   null,
-  { glyph: INSERT_TAKE_GLYPH, label: "Insert take lane", name: "insert" },
-  { glyph: TAKES_GLYPH, label: "Hide take lanes", name: "hide" },
+  { glyph: glyphs.addlane, label: "Insert take lane", name: "insert" },
+  { glyph: glyphs.takes, label: "Hide take lanes", name: "hide" },
   {
-    glyph: DELETE_GLYPH,
+    glyph: glyphs.trash,
     label: "Delete unused take lanes",
     name: "removeUnused",
   },
-  { glyph: DELETE_GLYPH, label: "Delete all take lanes", name: "removeAll" },
+  { glyph: glyphs.trash, label: "Delete all take lanes", name: "removeAll" },
 ];
 
 /** The keys an item of the menu says. */

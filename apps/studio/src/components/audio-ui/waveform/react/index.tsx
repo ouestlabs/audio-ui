@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { createParts } from "@ui-sdk/react/primitive";
 import {
   type ComponentProps,
@@ -722,10 +724,6 @@ function WaveformAim() {
   );
 }
 
-/** The outline of a padlock, over 16. */
-export const PADLOCK =
-  "M4 7.5h8a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1ZM5 7.5V5a3 3 0 0 1 6 0v2.5";
-
 /** What is over a track's row, and the line under it. */
 function WaveformTrackParts({ name }: { name: string }) {
   return (
@@ -756,15 +754,7 @@ function WaveformTrackParts({ name }: { name: string }) {
         data-slot="waveform-track-lock"
         value={name}
       >
-        <svg
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          viewBox="0 0 16 16"
-        >
-          <path d={PADLOCK} />
-        </svg>
+        <GlyphIcon glyph={glyphs.lock} />
       </WaveformPrimitive.TrackLock>
       <WaveformPrimitive.TrackFoot
         className={waveformParts["waveform-track-foot"]}

@@ -6,7 +6,8 @@ import { CurveIcon } from "./index.tsx";
 
 const components = Object.entries(icons).filter(
   ([name]) =>
-    name.endsWith("Icon") && name !== "createIcon" && name !== "CurveIcon"
+    name.endsWith("Icon") &&
+    !["createIcon", "CurveIcon", "GlyphIcon"].includes(name)
 ) as [string, (props: icons.IconProps) => React.JSX.Element][];
 
 const square = (input: number) => input * input;

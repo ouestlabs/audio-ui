@@ -1,3 +1,4 @@
+import { type Glyph, glyphs } from "@audio-ui/icons";
 import {
   ariaKeyshortcuts,
   formatShortcut,
@@ -6,7 +7,6 @@ import {
 import "@ui-sdk/web/tooltip";
 import { sayKeys } from "@/models/arrangement/gestures";
 import {
-  CHECK_GLYPH,
   glyphOf,
   HINT_CLASS,
   HINT_SHORTCUT_CLASS,
@@ -35,20 +35,15 @@ export const gridShortcuts: Record<Command, string> = {
 
 /** The key of the draw mode, where a drag on an automation lane draws and one on a take lane comps it. */
 export const drawShortcuts = { draw: "B" } as const;
-/** A pencil, one stroke. */
-const DRAW_GLYPH = "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3";
 
 /** The key of the lock that keeps the automation's points where they are as clips move. */
 export const lockShortcuts = { lock: "Mod+Shift+L" } as const;
-/** A padlock, shut while the points are locked, open while they follow the clips. */
-const LOCKED_GLYPH = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3";
-const UNLOCKED_GLYPH = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2";
 
-const GLYPHS: Record<Command, string> = {
-  narrower: "M4 4v16M8 4v16M12 4v16M16 4v16M20 4v16",
-  snap: "M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v8a2 2 0 0 0 4 0V4M6 4h4M14 4h4",
-  triplets: "M4 16V8M12 16V8M20 16V8M4 8h16M7 20h10",
-  wider: "M4 4v16M12 4v16M20 4v16",
+const GLYPHS: Record<Command, Glyph> = {
+  narrower: glyphs.finergrid,
+  snap: glyphs.magnet,
+  triplets: glyphs.triplets,
+  wider: glyphs.widergrid,
 };
 
 const shortcutOf = (name: Command) =>
@@ -59,7 +54,7 @@ const indicator = () =>
   make(
     "ui-menu-item-indicator",
     "absolute inset-e-2 flex size-4 items-center justify-center",
-    [glyphOf(CHECK_GLYPH)]
+    [glyphOf(glyphs.check)]
   );
 const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
 
@@ -134,7 +129,7 @@ export function bindGrid(
   const triplets = toggle("triplets", "Triplets");
   const snap = toggle("snap", "Snap to grid");
   const draw = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
-    glyphOf(DRAW_GLYPH),
+    glyphOf(glyphs.pencil),
     "Draw mode",
     make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
       formatShortcut(drawShortcuts.draw),
@@ -207,7 +202,7 @@ export function bindGrid(
     const locked = automation?.locked() ?? false;
     if (padlock.getAttribute("aria-pressed") !== String(locked)) {
       padlock.setAttribute("aria-pressed", String(locked));
-      padlock.replaceChildren(glyphOf(locked ? LOCKED_GLYPH : UNLOCKED_GLYPH));
+      padlock.replaceChildren(glyphOf(locked ? glyphs.lock : glyphs.unlock));
       lockHint.textContent = locked
         ? "Unlock automation: points move with their clips"
         : "Lock automation: points stay as clips move";

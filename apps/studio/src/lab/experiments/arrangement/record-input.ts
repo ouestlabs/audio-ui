@@ -146,8 +146,8 @@ export function createMicInput(): RecordInput {
         stop: () => {
           cancelAnimationFrame(frame);
           node.port.onmessage = null;
-          for (const track of media.getTracks()) {
-            track.stop();
+          for (const each of media.getTracks()) {
+            each.stop();
           }
           context.close().catch(() => undefined);
         },

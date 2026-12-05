@@ -1,3 +1,4 @@
+import { type Glyph, glyphs } from "@audio-ui/icons";
 import { matchesShortcut } from "@ui-sdk/core";
 import {
   openUnderTracks,
@@ -5,16 +6,11 @@ import {
 } from "@/models/arrangement/clip-drag";
 import { laneAt, nameField, sayKeys } from "@/models/arrangement/gestures";
 import {
-  COPY_GLYPH,
-  CUT_GLYPH,
   colorMenu,
-  DELETE_GLYPH,
-  DUPLICATE_GLYPH,
   glyphOf,
   ITEM_CLASS,
   itemOf,
   make,
-  PASTE_GLYPH,
   POPUP_CLASS,
   pointerMenu,
   separator,
@@ -79,64 +75,63 @@ export const timeShortcuts: Record<TimeCommand, string> = {
 
 /** The menu's items, in their order: `null` is a line between two groups. Glyphs are strokes on a 24 grid. */
 const ITEMS: readonly ({
-  glyph: string;
+  glyph: Glyph;
   label: string;
   name: Command;
 } | null)[] = [
-  { glyph: CUT_GLYPH, label: "Cut", name: "cut" },
-  { glyph: COPY_GLYPH, label: "Copy", name: "copy" },
-  { glyph: PASTE_GLYPH, label: "Paste", name: "paste" },
+  { glyph: glyphs.cut, label: "Cut", name: "cut" },
+  { glyph: glyphs.copy, label: "Copy", name: "copy" },
+  { glyph: glyphs.paste, label: "Paste", name: "paste" },
   null,
   {
-    glyph: "M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4",
+    glyph: glyphs.split,
     label: "Split",
     name: "split",
   },
   {
-    glyph: DUPLICATE_GLYPH,
+    glyph: glyphs.duplicate,
     label: "Duplicate",
     name: "duplicate",
   },
   {
-    glyph:
-      "M3 6v12M21 6v12M6 12h5M9 9.5l2.5 2.5L9 14.5M18 12h-5M15 9.5 12.5 12l2.5 2.5",
+    glyph: glyphs.join,
     label: "Join",
     name: "consolidate",
   },
   null,
-  { glyph: "M3 18 9 7h6l6 11", label: "Fade", name: "fade" },
-  { glyph: "M4 18V7h16v11", label: "Remove fades", name: "unfade" },
+  { glyph: glyphs.fade, label: "Fade", name: "fade" },
+  { glyph: glyphs.nofades, label: "Remove fades", name: "unfade" },
   null,
-  { glyph: "M20 12H5M10 7l-5 5 5 5", label: "Reverse", name: "reverse" },
+  { glyph: glyphs.reverse, label: "Reverse", name: "reverse" },
   {
-    glyph: "M12 4v8M7.8 7.2a7 7 0 1 0 8.4 0",
+    glyph: glyphs.power,
     label: "Deactivate",
     name: "activate",
   },
   {
-    glyph: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+    glyph: glyphs.pencil,
     label: "Rename",
     name: "rename",
   },
   null,
-  { glyph: DELETE_GLYPH, label: "Delete", name: "remove" },
+  { glyph: glyphs.trash, label: "Delete", name: "remove" },
 ];
 /** The time commands, in the menu's Time. */
 const TIME_ITEMS: readonly {
-  glyph: string;
+  glyph: Glyph;
   label: string;
   name: TimeCommand;
 }[] = [
   {
-    glyph: "M12 4v16M9 12H3M6 9l-3 3 3 3M15 12h6M18 9l3 3-3 3",
+    glyph: glyphs.inserttime,
     label: "Insert silence",
     name: "insert",
   },
-  { glyph: CUT_GLYPH, label: "Cut time", name: "cut" },
-  { glyph: COPY_GLYPH, label: "Copy time", name: "copy" },
-  { glyph: PASTE_GLYPH, label: "Paste time", name: "paste" },
-  { glyph: DUPLICATE_GLYPH, label: "Duplicate time", name: "duplicate" },
-  { glyph: DELETE_GLYPH, label: "Delete time", name: "remove" },
+  { glyph: glyphs.cut, label: "Cut time", name: "cut" },
+  { glyph: glyphs.copy, label: "Copy time", name: "copy" },
+  { glyph: glyphs.paste, label: "Paste time", name: "paste" },
+  { glyph: glyphs.duplicate, label: "Duplicate time", name: "duplicate" },
+  { glyph: glyphs.trash, label: "Delete time", name: "remove" },
 ];
 /** The clips' menu: it opens on a right-click or the menu key, at the pointer, over whatever is selected. */
 function clipMenu(
@@ -162,10 +157,7 @@ function clipMenu(
   const timeItems = new Map<TimeCommand, HTMLElement>();
   const time = make("ui-menu-sub", "");
   time.append(
-    make("ui-menu-sub-trigger", ITEM_CLASS, [
-      glyphOf("M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"),
-      "Time",
-    ]),
+    make("ui-menu-sub-trigger", ITEM_CLASS, [glyphOf(glyphs.clock), "Time"]),
     make(
       "ui-menu-sub-content",
       POPUP_CLASS,

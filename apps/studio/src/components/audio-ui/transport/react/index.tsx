@@ -1,3 +1,4 @@
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { createParts } from "@ui-sdk/react/primitive";
 import {
   type ComponentProps,
@@ -102,23 +103,20 @@ export const transportParts = Object.freeze({
 /** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
 function Glyph({ name }: { name: keyof typeof transportIcons }) {
   return (
-    <svg
-      aria-hidden="true"
+    <GlyphIcon
       className="size-4"
-      fill="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path d={transportIcons[name]} />
-      {name === "metronome" ? (
-        <path
-          className={transportParts["transport-needle"]}
-          d={transportIcons["metronome-needle"]}
-          data-slot="transport-needle"
-        />
-      ) : null}
-    </svg>
+      glyph={transportIcons[name]}
+      parts={NEEDLE}
+      weight="fill"
+    />
   );
 }
+const NEEDLE = {
+  needle: {
+    className: transportParts["transport-needle"],
+    "data-slot": "transport-needle",
+  },
+};
 
 /** A button's hint: its name, and its key when it has one. */
 function Hint({

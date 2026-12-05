@@ -1,3 +1,4 @@
+import { iconVNode } from "@audio-ui/icons/vue";
 import {
   Tooltip,
   TooltipContent,
@@ -102,25 +103,16 @@ export const transportParts = Object.freeze({
 
 /** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
 const glyph = (name: keyof typeof transportIcons) =>
-  h(
-    "svg",
-    {
-      "aria-hidden": "true",
-      class: "size-4",
-      fill: "currentColor",
-      viewBox: "0 0 24 24",
+  iconVNode(transportIcons[name], {
+    class: "size-4",
+    parts: {
+      needle: {
+        class: transportParts["transport-needle"],
+        "data-slot": "transport-needle",
+      },
     },
-    [
-      h("path", { d: transportIcons[name] }),
-      name === "metronome"
-        ? h("path", {
-            class: transportParts["transport-needle"],
-            d: transportIcons["metronome-needle"],
-            "data-slot": "transport-needle",
-          })
-        : null,
-    ]
-  );
+    weight: "fill",
+  });
 
 /** The tooltip's classes: the same as the React `TooltipContent` and `TooltipShortcut`. */
 const tip = {

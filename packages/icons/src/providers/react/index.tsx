@@ -35,7 +35,8 @@ function toElement(
   );
 }
 
-function GlyphSvg({
+/** An icon that draws any glyph: one of `glyphs`, picked by name, or one of the app's own. */
+export function GlyphIcon({
   glyph,
   parts,
   size = "1em",
@@ -65,11 +66,11 @@ function GlyphSvg({
 
 /** An icon that draws `glyph` in the current text color. */
 export function createIcon(glyph: Glyph, name: string) {
-  function GlyphIcon(props: IconProps) {
-    return <GlyphSvg glyph={glyph} {...props} />;
+  function NamedIcon(props: IconProps) {
+    return <GlyphIcon glyph={glyph} {...props} />;
   }
-  GlyphIcon.displayName = name;
-  return GlyphIcon;
+  NamedIcon.displayName = name;
+  return NamedIcon;
 }
 
 export interface CurveIconProps
@@ -93,7 +94,7 @@ export function CurveIcon({
     () => curveGlyph(shape, { from, max, min, samples, to }),
     [from, max, min, samples, shape, to]
   );
-  return <GlyphSvg glyph={glyph} {...props} />;
+  return <GlyphIcon glyph={glyph} {...props} />;
 }
 
 export const BotIcon = createIcon(glyphs.bot, "BotIcon");

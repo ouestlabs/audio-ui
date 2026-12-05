@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type CSSProperties,
   Fragment,
@@ -111,7 +113,6 @@ import {
   markerOnLane,
 } from "@/models/arrangement";
 import {
-  AUTOMATION_GLYPH,
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
   AUTOMATION_NAME_CLASS,
@@ -122,7 +123,6 @@ import {
   automationAfter,
   automationToggle,
   bindAutomation,
-  REENABLE_GLYPH,
 } from "@/models/arrangement/automation-lane";
 import {
   bindClipContent,
@@ -154,13 +154,11 @@ import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
   AUDITION_CLASS,
-  AUDITION_GLYPH,
   auditionToggle,
   bindTakes,
   TAKE_HEADER_CLASS,
   TAKE_NAME_CLASS,
   TAKE_ROW_CLASS,
-  TAKES_GLYPH,
   TAKES_TOGGLE_CLASS,
   takesToggle,
 } from "@/models/arrangement/take-gestures";
@@ -168,7 +166,6 @@ import {
   bindTracks,
   clipColorOn,
   FOLD_CLASS,
-  FOLD_GLYPH,
   headerSwitches,
   rowClass,
   rowHeight,
@@ -339,24 +336,6 @@ function MarkerMark({
   );
 }
 
-/** A glyph of the headers: a stroke on a 24 grid. */
-function Glyph({ path }: { path: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-4 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={1.75}
-      viewBox="0 0 24 24"
-    >
-      <path d={path} />
-    </svg>
-  );
-}
-
 /** One track: its header with its fold, its name, mute, solo and arm, and its lane of clips. */
 function TrackRow({
   grid,
@@ -414,7 +393,7 @@ function TrackRow({
           data-track-action="fold"
           type="button"
         >
-          <Glyph path={FOLD_GLYPH} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
         </button>
         <button
           aria-description={trackKindLabel(own)}
@@ -436,7 +415,7 @@ function TrackRow({
             data-take-action="toggle"
             type="button"
           >
-            <Glyph path={TAKES_GLYPH} />
+            <GlyphIcon className="size-4 shrink-0" glyph={glyphs.takes} />
           </button>
         ) : null}
         <button
@@ -450,7 +429,7 @@ function TrackRow({
           data-slot="toggle"
           type="button"
         >
-          <Glyph path={AUTOMATION_GLYPH} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.automation} />
         </button>
         {headerSwitches(own).map((each) => (
           <button
@@ -467,7 +446,11 @@ function TrackRow({
             key={each.action}
             type="button"
           >
-            {"glyph" in each ? <Glyph path={each.glyph} /> : each.text}
+            {"glyph" in each ? (
+              <GlyphIcon className="size-4 shrink-0" glyph={each.glyph} />
+            ) : (
+              each.text
+            )}
           </button>
         ))}
       </TimelineTrackHeader>
@@ -592,7 +575,7 @@ function TakeRow({
           data-take-action="audition"
           type="button"
         >
-          <Glyph path={AUDITION_GLYPH} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.headphones} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane
@@ -645,7 +628,7 @@ function AutomationRow({ grid, lane }: { grid: number; lane: AutomationLane }) {
           data-automation-reenable=""
           type="button"
         >
-          <Glyph path={REENABLE_GLYPH} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.restore} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
@@ -880,7 +863,7 @@ function ClipPanel({
         data-clip-view-action="toggle"
         type="button"
       >
-        <Glyph path={FOLD_GLYPH} />
+        <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
         <span className="font-medium">{said.title}</span>
         <span className="text-muted-foreground">{said.detail}</span>
       </button>

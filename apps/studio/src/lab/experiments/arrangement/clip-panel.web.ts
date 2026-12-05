@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/piano-roll/web";
 import "@/components/audio-ui/waveform/web";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
@@ -26,7 +27,6 @@ import {
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
 import { glyphOf } from "@/models/arrangement/menu-parts";
-import { FOLD_GLYPH } from "@/models/arrangement/track-gestures";
 import type { ClipView } from "@/models/clip-view";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
@@ -182,7 +182,7 @@ export function mountClipPanel(models: Models) {
   bar.setAttribute("data-agent-hidden", "");
   bar.setAttribute("data-clip-view-action", "toggle");
   bar.setAttribute("type", "button");
-  bar.append(glyphOf(FOLD_GLYPH), title, detail);
+  bar.append(glyphOf(glyphs.chevron), title, detail);
   const body = document.createElement("div");
   body.className = CLIP_PANEL_BODY_CLASS;
   body.id = CLIP_PANEL_BODY_ID;
