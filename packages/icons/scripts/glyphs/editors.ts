@@ -16,6 +16,8 @@ import {
   plot,
   rnd,
   said,
+  spikes,
+  star,
   under,
 } from "./kit.ts";
 
@@ -36,6 +38,26 @@ const sound = (
 /** A plus, `s` each way from its middle. */
 const plus = (x: number, y: number, s = 3.25) =>
   `M${x} ${y - s}V${y + s}M${x - s} ${y}H${x + s}`;
+/** A file's page, its corner folded, `w` by `h` from `x, y`. */
+const page = (x: number, y: number, w: number, h: number, fold = 3.5) =>
+  `M${x} ${y}H${x + w - fold}L${x + w} ${y + fold}V${y + h}H${x}ZM${x + w - fold} ${y}V${y + fold}H${x + w}`;
+/** A magnifying lens: its glass, and its handle down to the right. */
+const lens = (cx = 10.5, cy = 10.5, r = 6.75) => [
+  ...circle("hl", cx, cy, r),
+  ...path(
+    "hl",
+    `M${f(cx + r * Math.SQRT1_2)} ${f(cy + r * Math.SQRT1_2)}L20.75 20.75`
+  ),
+];
+/** An arrow from `x0` to `x1` along `y`, its head at `x1`. */
+const across = (x0: number, x1: number, y: number) => {
+  const head = x1 > x0 ? -3 : 3;
+  return `M${x0} ${y}H${x1}M${x1 + head} ${y - 3}L${x1} ${y}L${x1 + head} ${y + 3}`;
+};
+/** A numeral four, 6 across and 8 tall, from `x, y`. */
+const four = (x: number, y: number) =>
+  `M${x + 4} ${y + 8}V${y}L${x} ${y + 5.5}H${x + 6}`;
+
 /** A clip, as the arrangement draws it: its body in the soft ink, whatever it holds, under its title bar. */
 const clip = (x: number, y: number, w: number, h: number) => [
   ...box("fl sf", x, y, w, h, 1),
@@ -405,5 +427,66 @@ export const editors: Record<string, Picture> = {
     "Given back to what it was: the way round, backwards.",
     path("hl", "M4.75 8.5A8 8 0 1 1 4 13", 1.75),
     path("hl", "M4 3.75V8.5H8.75")
+  ),
+  // BORROWED, FROM THE APPS
+  locator: picture(
+    "A locator: a flag set at a place in time, on its ruler.",
+    path("hl sf", "M2.5 20.5H21.5", 1.25),
+    path("hl", "M8 3.5V20.5"),
+    path("fl", "M8 3.5H17.5L15 7.25L17.5 11H8Z")
+  ),
+  signature: picture(
+    "A time signature: four beats to the bar, each a quarter note.",
+    path("hl", four(9, 2.5) + four(9, 13.5))
+  ),
+  compare: picture(
+    "Before and after: the sound as it was, the sound as it is, and the line you hear them across.",
+    path("br sf rn", spikes([3.5, 6.25, 9], [4, 6.5, 5])),
+    path("br rn", spikes([15, 17.75, 20.5], [5, 7, 4])),
+    path("hl cy", "M12 3V21"),
+    path("br cy rn", dots([[12, 12]]), 3.5)
+  ),
+  addrack: picture(
+    "A rack added: its unit, and the plus.",
+    box("hl", 2.75, 3, 14.5, 9, 1),
+    path(
+      "br sf rn",
+      dots([
+        [5, 5.25],
+        [5, 9.75],
+        [15, 5.25],
+        [15, 9.75],
+      ]),
+      2.5
+    ),
+    circle("hl", 10, 7.5, 2.25),
+    path("hl cy", plus(18, 18))
+  ),
+  process: picture(
+    "A sound processed: its peaks, and the spark of what is done to it.",
+    path("br rn", spikes([3, 6, 9, 12, 15], [4, 7, 8.5, 6, 3.5])),
+    path("fl cy", star(19, 5.5, 3.5))
+  ),
+  zoomin: picture(
+    "Zoom in: the lens, and the plus.",
+    lens(),
+    path("hl cy", plus(10.5, 10.5, 3))
+  ),
+  zoomout: picture(
+    "Zoom out: the lens, and the minus.",
+    lens(),
+    path("hl cy", "M7.5 10.5H13.5")
+  ),
+  importaudio: picture(
+    "A sound brought in: its file, and the arrow into it.",
+    path("hl", page(2.75, 2.75, 11, 18.5)),
+    path("br sf rn", spikes([5.5, 8.25, 11], [2.5, 4, 3], 13.5)),
+    path("hl cy", across(21.5, 15.75, 12))
+  ),
+  exportaudio: picture(
+    "A sound sent out: its file, and the arrow out of it.",
+    path("hl", page(2.75, 2.75, 11, 18.5)),
+    path("br sf rn", spikes([5.5, 8.25, 11], [2.5, 4, 3], 13.5)),
+    path("hl cy", across(15.75, 21.5, 12))
   ),
 };

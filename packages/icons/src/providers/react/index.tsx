@@ -323,6 +323,21 @@ export const ProsodyIcon = createIcon(glyphs.prosody, "ProsodyIcon");
 export const StemsIcon = createIcon(glyphs.stems, "StemsIcon");
 export const ToneIcon = createIcon(glyphs.tone, "ToneIcon");
 export const TranscribeIcon = createIcon(glyphs.transcribe, "TranscribeIcon");
+export const LocatorIcon = createIcon(glyphs.locator, "LocatorIcon");
+export const SignatureIcon = createIcon(glyphs.signature, "SignatureIcon");
+export const CompareIcon = createIcon(glyphs.compare, "CompareIcon");
+export const AddRackIcon = createIcon(glyphs.addrack, "AddRackIcon");
+export const ProcessIcon = createIcon(glyphs.process, "ProcessIcon");
+export const ZoomInIcon = createIcon(glyphs.zoomin, "ZoomInIcon");
+export const ZoomOutIcon = createIcon(glyphs.zoomout, "ZoomOutIcon");
+export const ImportAudioIcon = createIcon(
+  glyphs.importaudio,
+  "ImportAudioIcon"
+);
+export const ExportAudioIcon = createIcon(
+  glyphs.exportaudio,
+  "ExportAudioIcon"
+);
 
 /** Every icon, by the name its catalog entry carries. */
 export const icons = {
@@ -330,6 +345,7 @@ export const icons = {
   AddAutomation: AddAutomationIcon,
   AddLane: AddLaneIcon,
   AddMidiTrack: AddMidiTrackIcon,
+  AddRack: AddRackIcon,
   Amp: AmpIcon,
   ArrowDown: ArrowDownIcon,
   ArrowUp: ArrowUpIcon,
@@ -353,6 +369,7 @@ export const icons = {
   Clean: CleanIcon,
   Clip: ClipIcon,
   Clock: ClockIcon,
+  Compare: CompareIcon,
   Compressor: CompressorIcon,
   Contrast: ContrastIcon,
   Convert: ConvertIcon,
@@ -376,6 +393,7 @@ export const icons = {
   Encode: EncodeIcon,
   Envelope: EnvelopeIcon,
   Eq: EqIcon,
+  ExportAudio: ExportAudioIcon,
   ExtractAudio: ExtractAudioIcon,
   Fade: FadeIcon,
   Fader: FaderIcon,
@@ -389,6 +407,7 @@ export const icons = {
   Headphones: HeadphonesIcon,
   Highpass: HighpassIcon,
   Highshelf: HighshelfIcon,
+  ImportAudio: ImportAudioIcon,
   Insert: InsertIcon,
   InsertTime: InsertTimeIcon,
   Jack: JackIcon,
@@ -396,6 +415,7 @@ export const icons = {
   Knob: KnobIcon,
   Latency: LatencyIcon,
   Linefont: LinefontIcon,
+  Locator: LocatorIcon,
   Lock: LockIcon,
   Loop: LoopIcon,
   LosslessCheck: LosslessCheckIcon,
@@ -442,6 +462,7 @@ export const icons = {
   Plugin: PluginIcon,
   Plus: PlusIcon,
   Power: PowerIcon,
+  Process: ProcessIcon,
   Prosody: ProsodyIcon,
   PunchIn: PunchInIcon,
   PunchOut: PunchOutIcon,
@@ -460,6 +481,7 @@ export const icons = {
   Sequencer: SequencerIcon,
   Shapes: ShapesIcon,
   Shift: ShiftIcon,
+  Signature: SignatureIcon,
   Sine: SineIcon,
   Sinusoidal: SinusoidalIcon,
   Sparkle: SparkleIcon,
@@ -503,4 +525,6 @@ export const icons = {
   WiderGrid: WiderGridIcon,
   WindowFunction: WindowFunctionIcon,
   XYPad: XYPadIcon,
+  ZoomIn: ZoomInIcon,
+  ZoomOut: ZoomOutIcon,
 };

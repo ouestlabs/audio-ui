@@ -557,6 +557,73 @@ export const restore: Glyph = [
   path("M4 3.75V8.5H8.75"),
 ];
 
+/** A locator: a flag set at a place in time, on its ruler. */
+export const locator: Glyph = [
+  path("M2.5 20.5H21.5", { ink: "soft", width: 1.25 }),
+  path("M8 3.5V20.5"),
+  path("M8 3.5H17.5L15 7.25L17.5 11H8Z", { kind: "fill" }),
+];
+
+/** A time signature: four beats to the bar, each a quarter note. */
+export const signature: Glyph = [
+  path("M13 10.5V2.5L9 8H15M13 21.5V13.5L9 19H15"),
+];
+
+/** Before and after: the sound as it was, the sound as it is, and the line you hear them across. */
+export const compare: Glyph = [
+  path("M3.5 8V16M6.25 5.5V18.5M9 7V17", { ink: "soft" }),
+  path("M15 7V17M17.75 5V19M20.5 8V16"),
+  path("M12 3V21", { ink: "accent" }),
+  path("M12 12h0", { ink: "accent", width: 3.5 }),
+];
+
+/** A rack added: its unit, and the plus. */
+export const addrack: Glyph = [
+  rect(2.75, 3, 14.5, 9, 1),
+  path("M5 5.25h0M5 9.75h0M15 5.25h0M15 9.75h0", { ink: "soft", width: 2.5 }),
+  circle(10, 7.5, 2.25),
+  path("M18 14.75V21.25M14.75 18H21.25", { ink: "accent" }),
+];
+
+/** A sound processed: its peaks, and the spark of what is done to it. */
+export const process: Glyph = [
+  path(
+    "M2.63 8.38V16.38M5.63 5.38V19.38M8.63 3.88V20.88M11.63 6.38V18.38M14.63 8.88V15.88"
+  ),
+  path(
+    "M18.63 2.38C19.07 4.22 20.27 5.42 22.13 5.88C20.27 6.33 19.07 7.51 18.63 9.38C18.18 7.51 16.98 6.33 15.13 5.88C16.98 5.42 18.18 4.22 18.63 2.38 Z",
+    { ink: "accent", kind: "fill" }
+  ),
+];
+
+/** Zoom in: the lens, and the plus. */
+export const zoomin: Glyph = [
+  circle(10.5, 10.5, 6.75),
+  path("M15.27 15.27L20.75 20.75"),
+  path("M10.5 7.5V13.5M7.5 10.5H13.5", { ink: "accent" }),
+];
+
+/** Zoom out: the lens, and the minus. */
+export const zoomout: Glyph = [
+  circle(10.5, 10.5, 6.75),
+  path("M15.27 15.27L20.75 20.75"),
+  path("M7.5 10.5H13.5", { ink: "accent" }),
+];
+
+/** A sound brought in: its file, and the arrow into it. */
+export const importaudio: Glyph = [
+  path("M2.75 2.75H10.25L13.75 6.25V21.25H2.75ZM10.25 2.75V6.25H13.75"),
+  path("M5.5 11V16M8.25 9.5V17.5M11 10.5V16.5", { ink: "soft" }),
+  path("M21.5 12H15.75M18.75 9L15.75 12L18.75 15", { ink: "accent" }),
+];
+
+/** A sound sent out: its file, and the arrow out of it. */
+export const exportaudio: Glyph = [
+  path("M2.75 2.75H10.25L13.75 6.25V21.25H2.75ZM10.25 2.75V6.25H13.75"),
+  path("M5.5 11V16M8.25 9.5V17.5M11 10.5V16.5", { ink: "soft" }),
+  path("M15.75 12H21.5M18.5 9L21.5 12L18.5 15", { ink: "accent" }),
+];
+
 /** A microphone: its capsule and its stand. */
 export const mic: Glyph = [
   rect(8.25, 2.75, 7.5, 11.75, 3.75),
