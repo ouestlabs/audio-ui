@@ -91,7 +91,7 @@ export const transportParts = Object.freeze({
     "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
   "transport-record": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse"
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse motion-safe:data-record-waiting:animate-pulse"
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":

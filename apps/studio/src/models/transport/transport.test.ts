@@ -2,7 +2,15 @@ import { describe, expect, it, jest } from "bun:test";
 import { createModelAgent } from "@/models/agent";
 import { createMeter } from "@/models/meter";
 import type { ModelChange } from "@/models/model";
-import { createTransport, playerOfTransport } from "@/models/transport";
+import {
+  createTransport,
+  playerOfTransport,
+  runAtEnd,
+  runBounded,
+  runOnCounted,
+  runOnPlay,
+  type TransportRun,
+} from "@/models/transport";
 
 /** A transport on a clock the test moves: at 120 BPM a beat is half a second. */
 function transport() {
@@ -158,6 +166,114 @@ describe("Transport, at the arrangement's end", () => {
     t.stop();
     jest.useRealTimers();
   });
+
+  it("ended endless before the end, plays on to it and stops there; past it, stops at once where it is", () => {
+    const { later, reasons, transport: t } = song();
+    t.play({}, { endless: true });
+    expect(t.agent.read()).toMatchObject({ endless: true, playing: true });
+    later(2);
+    t.stopAtEnd();
+    expect(t.agent.read()).not.toHaveProperty("endless");
+    expect(t.state().playing).toBe(true);
+    later(2.5);
+    expect(t.state().playing).toBe(false);
+    expect(t.beat()).toBe(8);
+    expect(reasons.at(-1)).toBe("end");
+    // Past the end, as a recording goes, from the end where it stopped: stopped where it is, not drawn back.
+    t.play({}, { endless: true });
+    later(1);
+    expect(t.beat()).toBe(10);
+    t.stopAtEnd({ reason: "record", source: "agent" });
+    expect(t.state().playing).toBe(false);
+    expect(t.beat()).toBe(10);
+    expect(reasons.at(-1)).toBe("record");
+    // Played, not endless, it has nothing to end.
+    t.seek(0);
+    t.play();
+    expect(t.stopAtEnd()).toMatchObject({ ok: true, playing: true });
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("a play asked endless while it plays goes on endless, and a plain play keeps it so", () => {
+    const { later, transport: t } = song();
+    t.play();
+    t.play({}, { endless: true });
+    t.play();
+    later(5);
+    expect(t.state().playing).toBe(true);
+    expect(t.beat()).toBe(10);
+    t.stop();
+    jest.useRealTimers();
+  });
+});
+
+describe("Transport, its run", () => {
+  const count = {
+    bar: 4,
+    beat: 1,
+    beats: 4,
+    seconds: 2,
+    start: 0,
+    timer: setTimeout(() => undefined, 0),
+  };
+  clearTimeout(count.timer);
+  const counted = () => count;
+  const stopped: TransportRun = { kind: "stopped" };
+  const playing: TransportRun = { endless: false, kind: "playing" };
+
+  it("stopped, plays at once, or counts in first when asked, endless as asked", () => {
+    expect(
+      runOnPlay(stopped, { countIn: false, endless: false }, counted)
+    ).toEqual(playing);
+    expect(
+      runOnPlay(stopped, { countIn: true, endless: true }, counted)
+    ).toEqual({ count, endless: true, kind: "counting" });
+  });
+
+  it("counting or playing, a play goes on: endless once either asked it, never less", () => {
+    let made = 0;
+    const counting = () => {
+      made += 1;
+      return count;
+    };
+    const going: TransportRun = { count, endless: false, kind: "counting" };
+    expect(runOnPlay(going, { countIn: true, endless: false }, counting)).toBe(
+      going
+    );
+    expect(
+      runOnPlay(playing, { countIn: true, endless: true }, counting)
+    ).toEqual({ endless: true, kind: "playing" });
+    const endless: TransportRun = { endless: true, kind: "playing" };
+    expect(
+      runOnPlay(endless, { countIn: false, endless: false }, counting)
+    ).toBe(endless);
+    // A count-in is counted only from a stop.
+    expect(made).toBe(0);
+  });
+
+  it("plays when its count-in ends, endless as it counted", () => {
+    expect(runOnCounted({ count, endless: true, kind: "counting" })).toEqual({
+      endless: true,
+      kind: "playing",
+    });
+    expect(runOnCounted(playing)).toBe(playing);
+    expect(runOnCounted(stopped)).toBe(stopped);
+  });
+
+  it("stops at the arrangement's end unless endless, and ended endless stops there again", () => {
+    expect(runAtEnd(playing)).toEqual(stopped);
+    const endless: TransportRun = { endless: true, kind: "playing" };
+    expect(runAtEnd(endless)).toBe(endless);
+    expect(runBounded(endless)).toEqual(playing);
+    expect(runBounded({ count, endless: true, kind: "counting" })).toEqual({
+      count,
+      endless: false,
+      kind: "counting",
+    });
+    expect(runBounded(playing)).toBe(playing);
+    expect(runBounded(stopped)).toBe(stopped);
+  });
 });
 
 describe("Transport, its metronome", () => {
@@ -259,6 +375,20 @@ describe("Transport, its count-in", () => {
       "countIn",
       "play",
     ]);
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("plays from where it counted in, never before it, the page's timer coming early", () => {
+    const { later, transport: t } = counted();
+    t.countIn(2);
+    t.play({}, { countIn: true });
+    // The timer due at three seconds comes a millisecond before the clock says.
+    later(2.999, 3);
+    expect(t.state()).toMatchObject({ counting: false, playing: true });
+    expect(t.beat()).toBe(6);
+    later(0.5, 0.5);
+    expect(t.beat()).toBeCloseTo(6.998, 6);
     t.stop();
     jest.useRealTimers();
   });

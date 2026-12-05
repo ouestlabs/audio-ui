@@ -216,6 +216,26 @@ describe("the transport's record button", () => {
       view.unmount();
     }
   });
+
+  it("blinks while the recording the caller holds waits to begin, and only then", () => {
+    for (const recordWaiting of [true, false]) {
+      const view = mount(
+        transport,
+        { player: createSilentPlayer(16), recording: true, recordWaiting },
+        '<root aria-label="Transport"><record/></root>'
+      );
+      try {
+        const record = view.root.querySelector(
+          '[data-slot="transport-record"]'
+        );
+        expect(view.state.recordWaiting).toBe(recordWaiting);
+        expect(record?.hasAttribute("data-record-waiting")).toBe(recordWaiting);
+        expect(record?.getAttribute("aria-pressed")).toBe("true");
+      } finally {
+        view.unmount();
+      }
+    }
+  });
 });
 
 describe("the transport's metronome switch", () => {

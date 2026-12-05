@@ -6,7 +6,7 @@ import type {
 } from "@/components/audio-ui/transport/core";
 import { clicksBefore } from "@/models/arrangement/playback";
 import type { Meter } from "@/models/meter";
-import type { Recording } from "@/models/recording";
+import { type Recording, waitsToBegin } from "@/models/recording";
 import { playerOfTransport, type Transport } from "@/models/transport";
 
 type Details = { cancel: () => void; reason: string; source?: string };
@@ -18,8 +18,8 @@ type Details = { cancel: () => void; reason: string; source?: string };
  * count-in and its automation arm, the count going on in the position; the arrangement's length is
  * the meter's. With a `recording`, the record button starts and stops it. The
  * same in React, Vue and the web; `held` reads the loop, the punch, the
- * metronome, the count-in, the automation arm and whether it records, to show
- * on each draw.
+ * metronome, the count-in, the automation arm, whether it records and
+ * whether the recording waits to begin, to show on each draw.
  */
 export function transportOptionsOf(
   transport: Transport,
@@ -95,6 +95,8 @@ export function transportOptionsOf(
         metronome,
         punch,
         recording: recording?.get().recording ?? false,
+        // Asked and not begun: its input starting, its count-in, the punch in.
+        recordWaiting: waitsToBegin(recording?.get().phase ?? "idle"),
       };
     },
     options,

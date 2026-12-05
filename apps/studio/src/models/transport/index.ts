@@ -57,6 +57,61 @@ export interface Countdown {
 /** The lengths a count-in has, in bars. */
 export const COUNT_IN_BARS = [1, 2, 4] as const;
 
+/** A count-in as the transport holds it while it goes on: what it counts, when it began and how long it lasts, on the clock, and the timer that plays at its end. */
+export interface CountingIn {
+  bar: number;
+  beat: number;
+  beats: number;
+  seconds: number;
+  start: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * What the transport's run is: stopped, counting a count-in before it plays,
+ * or playing. Counting or playing, it is `endless` when it plays on past the
+ * arrangement's end until it stops, as a recording asks.
+ */
+export type TransportRun =
+  | { kind: "stopped" }
+  | { count: CountingIn; endless: boolean; kind: "counting" }
+  | { endless: boolean; kind: "playing" };
+
+const STOPPED: TransportRun = { kind: "stopped" };
+
+/** The run `play` makes: stopped, it counts in first with `countIn`, the count from `count`, and plays at once otherwise; counting or playing, it goes on, endless once either asked it. */
+export function runOnPlay(
+  run: TransportRun,
+  how: { countIn: boolean; endless: boolean },
+  count: () => CountingIn
+): TransportRun {
+  if (run.kind === "stopped") {
+    return how.countIn
+      ? { count: count(), endless: how.endless, kind: "counting" }
+      : { endless: how.endless, kind: "playing" };
+  }
+  return how.endless && !run.endless ? { ...run, endless: true } : run;
+}
+
+/** The run once its count-in ends: it plays, endless as it counted. */
+export function runOnCounted(run: TransportRun): TransportRun {
+  return run.kind === "counting"
+    ? { endless: run.endless, kind: "playing" }
+    : run;
+}
+
+/** The run at the arrangement's end: playing to it, it stops there; endless, it goes on. */
+export function runAtEnd(run: TransportRun): TransportRun {
+  return run.kind === "playing" && !run.endless ? STOPPED : run;
+}
+
+/** The run once what made it endless is over: it stops at the arrangement's end again. */
+export function runBounded(run: TransportRun): TransportRun {
+  return run.kind !== "stopped" && run.endless
+    ? { ...run, endless: false }
+    : run;
+}
+
 /** What the transport is doing, as its listeners and an agent read it. */
 export interface TransportState {
   /** Whether a control moved while recording writes its automation. */
@@ -122,6 +177,8 @@ export interface Transport {
   seek: (position: unknown, origin?: ChangeOrigin) => ModelCallResult;
   state: () => TransportState;
   stop: (origin?: ChangeOrigin) => ModelCallResult;
+  /** Ends the endless play a `play` with `endless` began: it stops at the arrangement's end again, or at once, where it is, when it is past it already. What a recording's end asks. */
+  stopAtEnd: (origin?: ChangeOrigin) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** The tempo, a parameter a BPM field binds to. */
   readonly tempo: Parameter;
@@ -162,32 +219,22 @@ export function createTransport(
     },
     { confirm: options.confirm }
   );
-  let playing = false;
+  /** Stopped, counting in or playing: the one thing the play button, the position and the count-in read. */
+  let run: TransportRun = STOPPED;
   let anchor = { beat: 0, time: clock() };
   let loop: Loop = { end: signature.beatsPerBar * 4, on: false, start: 0 };
   let punch: Punch = { in: false, out: false };
   let metronome = false;
   let automationArm = false;
   let countIn: CountIn = { bars: 1, on: false };
-  /** The count-in going on: what it counts, when it began and how long it lasts, on the clock, and the timer that plays at its end. */
-  let counting:
-    | {
-        bar: number;
-        beat: number;
-        beats: number;
-        seconds: number;
-        start: number;
-        timer: ReturnType<typeof setTimeout>;
-      }
-    | undefined;
   const stateNow = (): TransportState => ({
     automationArm,
     bpm: tempo.get() as number,
     countIn,
-    counting: counting !== undefined,
+    counting: run.kind === "counting",
     loop,
     metronome,
-    playing,
+    playing: run.kind === "playing",
     punch,
   });
   let state: TransportState = stateNow();
@@ -198,10 +245,9 @@ export function createTransport(
     bpm,
   });
 
-  // Whether it plays on past the end, until it stops.
-  let endless = false;
   /** The arrangement's end, in beats: the meter's length; none without a meter, or played endless. */
-  const endOf = () => (endless ? undefined : meter?.length?.());
+  const endOf = () =>
+    run.kind !== "stopped" && run.endless ? undefined : meter?.length?.();
 
   /** How far it has gone since its anchor, in beats through the tempi, before the loop brings it back. */
   const runAt = (
@@ -209,7 +255,8 @@ export function createTransport(
     bpm?: number,
     tempi: readonly TimelineTempoChange[] | undefined = meter?.get().tempi
   ) => {
-    const elapsed = now - anchor.time;
+    // Never before where it plays from: a count-in's timer may come a hair before the clock says.
+    const elapsed = Math.max(0, now - anchor.time);
     const at = bpm ?? (tempo.get() as number);
     return tempi
       ? quartersAtSeconds(
@@ -224,26 +271,30 @@ export function createTransport(
     bpm?: number,
     tempi: readonly TimelineTempoChange[] | undefined = meter?.get().tempi
   ) => {
-    if (!playing) {
+    if (run.kind !== "playing") {
       return anchor.beat;
     }
-    const run = runAt(now, bpm, tempi);
+    const gone = runAt(now, bpm, tempi);
     const length = loop.end - loop.start;
-    if (loop.on && length > 0 && anchor.beat < loop.end && run >= loop.end) {
-      return loop.start + ((run - loop.start) % length);
+    if (loop.on && length > 0 && anchor.beat < loop.end && gone >= loop.end) {
+      return loop.start + ((gone - loop.start) % length);
     }
     // It goes no further than the arrangement's end.
     const end = endOf();
-    return end !== undefined && anchor.beat < end ? Math.min(run, end) : run;
+    return end !== undefined && anchor.beat < end ? Math.min(gone, end) : gone;
   };
   const beat = () => beatAt(clock());
   const turns = () => {
     const length = loop.end - loop.start;
-    if (!(playing && loop.on) || length <= 0 || anchor.beat >= loop.end) {
+    if (
+      !(run.kind === "playing" && loop.on) ||
+      length <= 0 ||
+      anchor.beat >= loop.end
+    ) {
       return 0;
     }
-    const run = runAt(clock());
-    return run < loop.end ? 0 : Math.floor((run - loop.start) / length);
+    const gone = runAt(clock());
+    return gone < loop.end ? 0 : Math.floor((gone - loop.start) / length);
   };
 
   const places = meter ?? placesOf(signature);
@@ -254,7 +305,7 @@ export function createTransport(
   const reachEnd = () => {
     ending = undefined;
     const end = endOf();
-    if (!playing || end === undefined) {
+    if (run.kind !== "playing" || end === undefined) {
       return;
     }
     if (beat() < end - AT_END) {
@@ -262,7 +313,7 @@ export function createTransport(
       return;
     }
     anchor = { beat: end, time: clock() };
-    playing = false;
+    run = runAtEnd(run);
     emit({ reason: "end", source: "programmatic" }, "end");
   };
   const watchEnd = () => {
@@ -270,7 +321,7 @@ export function createTransport(
     ending = undefined;
     const end = endOf();
     const looping = loop.on && loop.end > loop.start && anchor.beat < loop.end;
-    if (!playing || end === undefined || looping) {
+    if (run.kind !== "playing" || end === undefined || looping) {
       return;
     }
     const at = tempo.get() as number;
@@ -299,24 +350,24 @@ export function createTransport(
     `${POSITION_TAKES} ${JSON.stringify(asked)} is not.`;
 
   const where = () => ({
-    ...(counting ? { counting: true } : {}),
+    ...(run.kind === "counting" ? { counting: true } : {}),
     ok: true as const,
-    playing,
+    playing: run.kind === "playing",
     position: nameOf(beat()),
   });
 
   /** The count-in ended: it plays from the moment it was due, a page's timer coming late or not. */
   const counted = (origin: ChangeOrigin) => {
-    const ended = counting;
-    counting = undefined;
-    if (ended) {
-      anchor = { beat: anchor.beat, time: ended.start + ended.seconds };
-      playing = true;
-      emit(origin, "play");
+    if (run.kind !== "counting") {
+      return;
     }
+    const { count } = run;
+    anchor = { beat: anchor.beat, time: count.start + count.seconds };
+    run = runOnCounted(run);
+    emit(origin, "play");
   };
-  /** Counts the count-in in before playing from `from`: its bars of the signature and at the tempo there. */
-  const countFrom = (from: number, origin: ChangeOrigin) => {
+  /** The count-in to count before playing from `from`: its bars of the signature and at the tempo there, its timer playing at its end. */
+  const countFrom = (from: number, origin: ChangeOrigin): CountingIn => {
     const signatures = meter?.get().signatures ?? [];
     const section = sectionsOf(signatures[0] ?? signature, signatures).findLast(
       (each) => each.at <= from + AT_END
@@ -330,7 +381,7 @@ export function createTransport(
       secondsAt(from + beats * length, at, tempi) - secondsAt(from, at, tempi);
     const start = clock();
     anchor = { beat: from, time: start };
-    counting = {
+    return {
       bar,
       beat: length,
       beats,
@@ -338,59 +389,83 @@ export function createTransport(
       start,
       timer: setTimeout(() => counted(origin), seconds * 1000),
     };
-    emit(origin, "countIn");
   };
 
   const play = (
     origin: ChangeOrigin = {},
     how: { countIn?: boolean; endless?: boolean } = {}
   ) => {
-    if (how.endless && !endless) {
-      endless = true;
+    const was = run;
+    const endless = how.endless === true;
+    // Played from the end, it starts again from the start; endless, from where it is.
+    const end = endless ? undefined : endOf();
+    const from =
+      end !== undefined && anchor.beat >= end - AT_END ? 0 : anchor.beat;
+    run = runOnPlay(
+      was,
+      { countIn: how.countIn === true && countIn.on, endless },
+      () => countFrom(from, origin)
+    );
+    if (was.kind !== "stopped") {
+      // Endless now, it has no end to stop at.
       watchEnd();
-    }
-    if (!(playing || counting)) {
-      // Played from the end, it starts again from the start.
-      const end = endOf();
-      const from =
-        end !== undefined && anchor.beat >= end - AT_END ? 0 : anchor.beat;
-      if (how.countIn && countIn.on) {
-        countFrom(from, origin);
-        return where();
-      }
+    } else if (run.kind === "counting") {
+      emit(origin, "countIn");
+    } else {
       anchor = { beat: from, time: clock() };
-      playing = true;
       emit(origin, "play");
     }
     return where();
   };
 
   const stop = (origin: ChangeOrigin = {}) => {
-    if (counting) {
+    if (run.kind === "counting") {
       // The count-in stopped: it plays nothing.
-      clearTimeout(counting.timer);
-      counting = undefined;
-      endless = false;
+      clearTimeout(run.count.timer);
+      run = STOPPED;
       emit(origin, "stop");
-    } else if (playing) {
+    } else if (run.kind === "playing") {
       anchor = { beat: beat(), time: clock() };
-      playing = false;
-      endless = false;
+      run = STOPPED;
       emit(origin, "stop");
     }
     return where();
   };
 
-  const countdown = (): Countdown | undefined =>
-    counting && {
-      bar: counting.bar,
-      beat: counting.beat,
-      beats: counting.beats,
+  const stopAtEnd = (origin: ChangeOrigin = {}) => {
+    if (run.kind === "stopped" || !run.endless) {
+      return where();
+    }
+    // Where it is, before the end holds it back.
+    const now = beat();
+    run = runBounded(run);
+    const end = endOf();
+    if (run.kind === "playing" && end !== undefined && now >= end - AT_END) {
+      // Past the end already, as a recording goes: it stops there, where it is.
+      anchor = { beat: now, time: clock() };
+      run = STOPPED;
+      emit(origin, "stop");
+    } else {
+      watchEnd();
+    }
+    return where();
+  };
+
+  const countdown = (): Countdown | undefined => {
+    if (run.kind !== "counting") {
+      return;
+    }
+    const { count } = run;
+    return {
+      bar: count.bar,
+      beat: count.beat,
+      beats: count.beats,
       left: Math.max(
         0,
-        counting.beats * (1 - (clock() - counting.start) / counting.seconds)
+        count.beats * (1 - (clock() - count.start) / count.seconds)
       ),
     };
+  };
 
   const countInNamed = () =>
     countIn.on
@@ -553,7 +628,7 @@ export function createTransport(
 
   // A change of the tempi while playing keeps the position where it is: re-anchored there.
   meter?.subscribe((change) => {
-    if (change.type === "change" && playing) {
+    if (change.type === "change" && run.kind === "playing") {
       const now = clock();
       const before = (change.previous as MeterValue).tempi;
       anchor = { beat: beatAt(now, undefined, before), time: now };
@@ -575,12 +650,14 @@ export function createTransport(
     automationArm: automationArm ? "on" : "off",
     bpm: tempo.get(),
     countIn: countInNamed(),
-    ...(counting
+    ...(run.kind === "counting"
       ? { counting: `${Math.ceil(countdown()?.left ?? 0)} beats left` }
       : {}),
+    // It plays on past the arrangement's end until it stops, as a recording asks.
+    ...(run.kind !== "stopped" && run.endless ? { endless: true } : {}),
     loop: loop.on ? `${nameOf(loop.start)} to ${nameOf(loop.end)}` : "off",
     metronome: metronome ? "on" : "off",
-    playing,
+    playing: run.kind === "playing",
     position: nameOf(beat()),
     punch: punchNamed(),
     signature: meter
@@ -651,6 +728,7 @@ export function createTransport(
     seek,
     state: () => state,
     stop,
+    stopAtEnd,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -5,8 +5,10 @@ import {
   createRecording,
   type NoteEvent,
   type NoteInput,
+  phaseOf,
   type RecordInput,
   type RecordStream,
+  waitsToBegin,
 } from "@/models/recording";
 import { createSelection } from "@/models/selection";
 import { createSequence, type Item } from "@/models/sequence";
@@ -183,11 +185,11 @@ function song(
 const started = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Lets the input start under fake timers: its promises only. */
-const settled = async () => {
-  for (let turn = 0; turn < 5; turn += 1) {
-    await Promise.resolve();
-  }
-};
+const settled = () =>
+  Array.from({ length: 5 }).reduce<Promise<void>>(
+    (turn) => turn.then(() => undefined),
+    Promise.resolve()
+  );
 
 describe("recording after a count-in", () => {
   afterEach(() => {
@@ -248,6 +250,128 @@ describe("recording after a count-in", () => {
     expect(recording.get().recording).toBe(false);
     expect(fed.stopped()).toBe(2);
     jest.useRealTimers();
+  });
+});
+
+describe("recording, its phase", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  /** The phases a recording went through, each once, as its listeners heard them. */
+  const phasesOf = (recording: ReturnType<typeof song>["recording"]) => {
+    const heard: string[] = [];
+    recording.subscribe(() => {
+      const { phase } = recording.get();
+      if (heard.at(-1) !== phase) {
+        heard.push(phase);
+      }
+    });
+    return heard;
+  };
+
+  it("is read from what it holds: idle unasked, then the count-in, its inputs starting, waiting for its take or recording", () => {
+    const at = (
+      counting: boolean,
+      inputs: ("taking" | "waiting")[],
+      recording = true
+    ) => phaseOf({ counting, inputs, recording });
+    expect(at(true, ["taking"], false)).toBe("idle");
+    expect(at(true, ["taking"])).toBe("counting");
+    expect(at(false, [])).toBe("starting");
+    expect(at(false, ["waiting", "waiting"])).toBe("waiting");
+    expect(at(false, ["waiting", "taking"])).toBe("recording");
+    expect(
+      (["idle", "starting", "counting", "waiting", "recording"] as const).map(
+        waitsToBegin
+      )
+    ).toEqual([false, true, true, true, false]);
+  });
+
+  it("starts with its input, then records: an agent reads it while it goes on", async () => {
+    const { recording, transport } = song();
+    const heard = phasesOf(recording);
+    recording.record(AGENT);
+    expect(recording.agent.read()).toMatchObject({
+      phase: "starting",
+      recording: true,
+    });
+    await started();
+    expect(recording.agent.read()).toMatchObject({ phase: "recording" });
+    recording.stop(AGENT);
+    expect(recording.agent.read()).not.toHaveProperty("phase");
+    expect(heard).toEqual(["starting", "recording", "idle"]);
+    transport.stop();
+  });
+
+  it("counts in, then records from the count's end, never starting again in between", async () => {
+    jest.useFakeTimers();
+    const { later, recording, transport } = song({ armed: ["drums", "keys"] });
+    const heard = phasesOf(recording);
+    transport.countIn(true);
+    recording.record(AGENT);
+    await settled();
+    expect(recording.get().phase).toBe("counting");
+    later(2);
+    jest.advanceTimersByTime(2000);
+    expect(recording.get().phase).toBe("recording");
+    expect(heard).toEqual(["starting", "counting", "recording"]);
+    recording.stop(AGENT);
+    transport.stop();
+  });
+
+  it("with punch in, waits for the loop's start, then records", async () => {
+    const { fed, recording, transport } = song();
+    transport.loop(4, 8);
+    transport.loop(false);
+    transport.punch("in", true);
+    transport.seek(2);
+    recording.record();
+    await started();
+    expect(recording.get().phase).toBe("waiting");
+    // Two beats of samples, up to the loop's start: its take begins.
+    fed.push(2 * BEAT + 1);
+    expect(recording.get().phase).toBe("recording");
+    recording.stop();
+    transport.stop();
+  });
+});
+
+describe("recording, what it does to the transport", () => {
+  it("stopped, leaves the transport playing on to the arrangement's end, no longer endless", async () => {
+    const { recording, transport } = song();
+    recording.record();
+    expect(transport.agent.read()).toMatchObject({
+      endless: true,
+      playing: true,
+    });
+    await started();
+    recording.stop();
+    expect(transport.state().playing).toBe(true);
+    expect(transport.agent.read()).not.toHaveProperty("endless");
+    transport.stop();
+  });
+
+  it("its input refusing, stops the transport it started", async () => {
+    const { recording, transport } = song({ refuse: "Permission denied" });
+    recording.record();
+    expect(transport.state().playing).toBe(true);
+    await started();
+    expect(recording.get()).toMatchObject({
+      phase: "idle",
+      recording: false,
+    });
+    expect(transport.state().playing).toBe(false);
+  });
+
+  it("its input refusing, leaves a transport that played before playing on, no longer endless", async () => {
+    const { recording, transport } = song({ refuse: "Permission denied" });
+    transport.play();
+    recording.record();
+    await started();
+    expect(transport.state().playing).toBe(true);
+    expect(transport.agent.read()).not.toHaveProperty("endless");
+    transport.stop();
   });
 });
 

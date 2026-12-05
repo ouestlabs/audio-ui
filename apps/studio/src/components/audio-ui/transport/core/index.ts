@@ -114,6 +114,8 @@ export interface TransportPrimitiveOptions {
   punch?: TransportPunch;
   /** Whether it records, held by the caller: what the record button shows. */
   recording?: boolean;
+  /** Whether the recording asked waits to begin, held by the caller: for its input, its count-in or the punch in. The record button blinks (`data-record-waiting`). */
+  recordWaiting?: boolean;
   /** The seconds from the start to `beats`: what `beatsAt` gives, turned round. Defaults to `tempo`. */
   secondsAt?: (beats: number) => number;
   /** Beats a minute. @default 120 */
@@ -133,6 +135,8 @@ export interface TransportState {
   position: string;
   punch: TransportPunch;
   recording: boolean;
+  /** Whether the recording asked waits to begin: what makes the record button blink. */
+  recordWaiting: boolean;
   /** Where the player is, in seconds, to the hundredth: read with `position`. */
   time: number;
 }
@@ -148,6 +152,7 @@ export interface TransportPublicState {
   punchIn: boolean;
   punchOut: boolean;
   recording: boolean;
+  recordWaiting: boolean;
 }
 
 interface PartProps {
@@ -261,6 +266,7 @@ const publicOf = (state: TransportState): TransportPublicState => ({
   punchIn: state.punch.in,
   punchOut: state.punch.out,
   recording: state.recording,
+  recordWaiting: state.recordWaiting,
 });
 
 const stateAttrs = (state: TransportState) => ({
@@ -272,6 +278,7 @@ const stateAttrs = (state: TransportState) => ({
   "data-playing": state.playing ? "" : undefined,
   "data-punch-in": state.punch.in ? "" : undefined,
   "data-punch-out": state.punch.out ? "" : undefined,
+  "data-record-waiting": state.recordWaiting ? "" : undefined,
   "data-recording": state.recording ? "" : undefined,
 });
 
@@ -518,6 +525,7 @@ export const transport: TransportPrimitive = definePrimitive({
     "position",
     "punch",
     "recording",
+    "recordWaiting",
     "time",
   ],
   name: "transport",
@@ -545,6 +553,7 @@ export const transport: TransportPrimitive = definePrimitive({
     player: "value",
     punch: "value",
     recording: "boolean",
+    recordWaiting: "boolean",
     metronomeBeats: "value",
     secondsAt: "value",
     tempo: "number",
@@ -743,6 +752,7 @@ export const transport: TransportPrimitive = definePrimitive({
     position: options.nameOf?.(0) ?? barsOfBeats(0, options.beatsPerBar ?? 4),
     punch: options.punch ?? options.defaultPunch ?? NO_PUNCH,
     recording: options.recording ?? options.defaultRecording ?? false,
+    recordWaiting: options.recordWaiting ?? false,
     time: 0,
   }),
   // A loop, a punch, a metronome, a count-in, the automation arm and a recording the caller holds are read again when they change; what plays is the player's.
@@ -759,5 +769,8 @@ export const transport: TransportPrimitive = definePrimitive({
     ...(options.recording === undefined
       ? {}
       : { recording: options.recording }),
+    ...(options.recordWaiting === undefined
+      ? {}
+      : { recordWaiting: options.recordWaiting }),
   }),
 });

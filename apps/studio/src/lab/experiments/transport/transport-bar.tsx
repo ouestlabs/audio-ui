@@ -5,12 +5,21 @@ import { Transport as TransportView } from "@/components/audio-ui/transport/reac
 import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import { useParameter, useTransport } from "@/models/react";
-import type { Recording } from "@/models/recording";
+import {
+  type Recording,
+  type RecordingState,
+  waitsToBegin,
+} from "@/models/recording";
 import type { Transport } from "@/models/transport";
 import { transportOptionsOf } from "./transport-options";
 
 /** What a bar shows with no recording: nothing records. */
-const NOT_RECORDING = { passes: 0, recording: false };
+const NOT_RECORDING: RecordingState = {
+  offset: 0,
+  passes: 0,
+  phase: "idle",
+  recording: false,
+};
 const neverChanges = () => () => undefined;
 
 /** A parameter's field in the bar. */
@@ -70,6 +79,7 @@ export function TransportBar({
       punchable
       recordable={recording !== undefined}
       recording={records.recording}
+      recordWaiting={waitsToBegin(records.phase)}
       shortcuts={shortcuts}
     >
       <div className="flex items-center gap-3 @max-sm/transport:flex-col">

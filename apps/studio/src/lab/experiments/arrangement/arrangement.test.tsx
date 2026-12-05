@@ -4092,6 +4092,7 @@ describe.each([
   const recordingRead = () =>
     entry("Recording") as unknown as {
       passes: number;
+      phase?: string;
       recording: boolean;
       notes?: { at: string; beats: number; played: number };
       take?: { at: string; beats: number };
@@ -4332,13 +4333,44 @@ describe.each([
       entry("Transport") as unknown as { counting?: string; playing: boolean };
     expect(position()).toBe("-1.1");
     expect(record.hasAttribute("data-counting")).toBe(true);
+    expect(record.hasAttribute("data-record-waiting")).toBe(true);
     expect(read()).toMatchObject({ counting: "4 beats left", playing: false });
+    expect(recordingRead().phase).toBe("counting");
     // A bar of four at 120 BPM: two seconds.
     await act(() => wait(2100));
     expect(record.hasAttribute("data-counting")).toBe(false);
     expect(read().playing).toBe(true);
     expect(position()?.startsWith("9.1")).toBe(true);
     await act(() => wait(200));
+    expect(recordingRead().take?.at.startsWith("9.1")).toBe(true);
+    expect(recordingRead().phase).toBe("recording");
+    expect(record.hasAttribute("data-record-waiting")).toBe(false);
+    await run([{ action: "stop", ref: "Recording" }]);
+    expect(recordingRead()).toMatchObject({ passes: 1, recording: false });
+    expect(recordingRead().phase).toBeUndefined();
+  });
+
+  it("waits for the punch in, its record button blinking and the agent reading it, then takes from the loop's start", async () => {
+    await open();
+    await run([
+      { action: "loop", args: ["9.1", "11.1"], ref: "Transport" },
+      { action: "punch", args: ["in", true], ref: "Transport" },
+      { action: "arm", args: ["Drums", true], ref: "Tracks" },
+      // A beat before the punch in: half a second at 120 BPM.
+      { action: "seek", args: ["8.4"], ref: "Transport" },
+      { action: "record", ref: "Recording" },
+    ]);
+    await act(() => wait(150));
+    const record = screen.getByRole("button", { name: "Record" });
+    expect(recordingRead()).toMatchObject({
+      phase: "waiting",
+      recording: true,
+    });
+    expect(record.getAttribute("aria-pressed")).toBe("true");
+    expect(record.hasAttribute("data-record-waiting")).toBe(true);
+    await act(() => wait(700));
+    expect(recordingRead().phase).toBe("recording");
+    expect(record.hasAttribute("data-record-waiting")).toBe(false);
     expect(recordingRead().take?.at.startsWith("9.1")).toBe(true);
     await run([{ action: "stop", ref: "Recording" }]);
     expect(recordingRead()).toMatchObject({ passes: 1, recording: false });

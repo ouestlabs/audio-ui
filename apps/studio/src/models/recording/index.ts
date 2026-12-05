@@ -80,6 +80,40 @@ export interface LiveTake {
   tracks: readonly string[];
 }
 
+/** What a recording is doing: nothing (`idle`), its inputs starting, the count-in going on, waiting for the punch in or the loop's next turn, or taking its takes. */
+export type RecordingPhase =
+  | "idle"
+  | "starting"
+  | "counting"
+  | "waiting"
+  | "recording";
+
+/**
+ * The phase of a recording from what it holds: whether it was asked, whether
+ * the transport counts in, and each input placed, taking or still waiting for
+ * its take to begin. Pure.
+ */
+export function phaseOf(at: {
+  counting: boolean;
+  inputs: readonly ("taking" | "waiting")[];
+  recording: boolean;
+}): RecordingPhase {
+  if (!at.recording) {
+    return "idle";
+  }
+  if (at.counting) {
+    return "counting";
+  }
+  if (at.inputs.length === 0) {
+    return "starting";
+  }
+  return at.inputs.includes("taking") ? "recording" : "waiting";
+}
+
+/** Whether a recording in this phase was asked and has not begun to take: what makes a record button blink. */
+export const waitsToBegin = (phase: RecordingPhase) =>
+  phase === "starting" || phase === "counting" || phase === "waiting";
+
 /** What a recording is doing, as its listeners and an agent read it. */
 export interface RecordingState {
   /** Why the last recording could not start: the input refused. */
@@ -90,6 +124,8 @@ export interface RecordingState {
   offset: number;
   /** The takes written by the recording going on, or the last one. */
   passes: number;
+  /** What it is doing: idle, its inputs starting, counting in, waiting for the punch in, or recording. */
+  phase: RecordingPhase;
   recording: boolean;
 }
 
@@ -227,13 +263,20 @@ export function createRecording(options: {
   const { input, sequence, sources, takes, tracks, transport } = options;
   const batch = options.batch ?? (<T>(run: () => T) => run());
   const listeners = new Set<(change: ModelChange) => void>();
-  let state: RecordingState = { offset: 0, passes: 0, recording: false };
+  let state: RecordingState = {
+    offset: 0,
+    passes: 0,
+    phase: "idle",
+    recording: false,
+  };
   let live: LiveTake | null = null;
   /** The recording going on: what it records into and where it is. */
   let going:
     | {
         /** Beats a sample lasts. */
         beat: number;
+        /** Whether its take has begun: not before the punch in. */
+        begun: boolean;
         buffers: Float32Array[];
         /** Where the pass ends, in beats: the loop's end, or none. */
         end: number;
@@ -284,8 +327,28 @@ export function createRecording(options: {
   /** The recording asked for, until its input starts. */
   let asked = 0;
 
+  /** The phase from what it holds now: the transport, and each input placed. */
+  const phaseNow = () => {
+    const inputs: ("taking" | "waiting")[] = [];
+    if (going) {
+      inputs.push(going.begun ? "taking" : "waiting");
+    }
+    if (playing) {
+      inputs.push(playing.open ? "taking" : "waiting");
+    }
+    return phaseOf({
+      counting: transport.state().counting,
+      inputs,
+      recording: state.recording,
+    });
+  };
+
   const emit = (origin: ChangeOrigin, reason: string, gesture = false) => {
     const previous = state;
+    const phase = phaseNow();
+    if (phase !== state.phase) {
+      state = { ...state, phase };
+    }
     const change: ModelChange = {
       gesture,
       previous,
@@ -554,6 +617,8 @@ export function createRecording(options: {
     liveNotes = null;
     state = { ...state, recording: false };
     emit(origin, "stop");
+    // The transport plays on, to the arrangement's end: no longer endless.
+    transport.stopAtEnd(origin);
   };
 
   /** Follows the transport for the notes: a turn of the loop closes their pass, the punch out ends the recording. */
@@ -631,6 +696,7 @@ export function createRecording(options: {
           )
         : count - from;
       const taken = Math.min(room, count - from);
+      now.begun = true;
       now.buffers = block.map((samples, channel) => {
         const buffer = grown(
           now.buffers[channel] ?? new Float32Array(now.rate),
@@ -661,6 +727,10 @@ export function createRecording(options: {
     emit({}, "take", true);
   };
 
+  /** What waits for the count-in's end: an input started during it, placed when the transport plays, dropped when the recording stopped first. */
+  let afterCount: { dropped: () => void; then: () => void; which: number }[] =
+    [];
+
   /**
    * Runs `then` once the transport plays: at once, or when its count-in ends;
    * `dropped` instead when the recording stops first.
@@ -670,26 +740,20 @@ export function createRecording(options: {
     then: () => void,
     dropped: () => void
   ) => {
-    if (!transport.state().counting) {
+    if (transport.state().counting) {
+      afterCount.push({ dropped, then, which });
+    } else {
       then();
-      return;
     }
-    // Once: the transport tells each change twice, made and committed.
-    let done = false;
-    const off = transport.subscribe(() => {
-      if (done) {
-        return;
-      }
-      if (asked !== which || !state.recording) {
-        done = true;
-        off();
-        dropped();
-      } else if (transport.state().playing) {
-        done = true;
-        off();
-        then();
-      }
-    });
+  };
+
+  /** An input refused: the transport the recording started stops; one that played before plays on, to the arrangement's end. */
+  const refused = (origin: ChangeOrigin, started: boolean) => {
+    if (started) {
+      transport.stop(origin);
+    } else {
+      transport.stopAtEnd(origin);
+    }
   };
 
   /**
@@ -703,7 +767,8 @@ export function createRecording(options: {
     which: number,
     recorded: readonly Track[],
     origin: ChangeOrigin,
-    from: number
+    from: number,
+    started: boolean
   ) => {
     let stream: RecordStream;
     try {
@@ -718,6 +783,7 @@ export function createRecording(options: {
           recording: false,
         };
         emit(origin, "error");
+        refused(origin, started);
       }
       return;
     }
@@ -746,6 +812,8 @@ export function createRecording(options: {
     const { end, loops, passAt, skip } = placeOf(now, transport.state(), beat);
     const late = now - from;
     const held = passAt === now && late > 0;
+    // Punched in later: its take begins when the transport comes to it.
+    const begun = skip === 0;
     // The first sample came this many samples after the sound reached the input: the input's latency and the offset.
     const behind = Math.round(
       ((stream.latency ?? 0) + state.offset / 1000) * stream.rate
@@ -754,6 +822,7 @@ export function createRecording(options: {
     const first = (held ? Math.round(late / beat) : -skip) - behind;
     going = {
       beat,
+      begun,
       buffers: [],
       end,
       length: Math.max(0, first),
@@ -775,7 +844,8 @@ export function createRecording(options: {
     which: number,
     recorded: readonly Track[],
     origin: ChangeOrigin,
-    from: number
+    from: number,
+    started: boolean
   ) => {
     let stream: NoteStream;
     try {
@@ -789,6 +859,7 @@ export function createRecording(options: {
           recording: false,
         };
         emit(origin, "error");
+        refused(origin, started);
       }
       return;
     }
@@ -851,9 +922,11 @@ export function createRecording(options: {
       state = { ...state, recording: false };
       emit(origin, "stop");
     }
-    // Stopped during its count-in: the transport plays nothing.
+    // Stopped during its count-in, the transport plays nothing; playing, it plays on to the arrangement's end.
     if (transport.state().counting) {
       transport.stop(origin);
+    } else {
+      transport.stopAtEnd(origin);
     }
     return { ok: true, passes: state.passes };
   };
@@ -887,17 +960,25 @@ export function createRecording(options: {
       };
     }
     asked += 1;
-    state = { offset: state.offset, passes: 0, recording: true };
+    state = {
+      offset: state.offset,
+      passes: 0,
+      phase: state.phase,
+      recording: true,
+    };
     emit(origin, "record");
     // Where it was asked: what hears the transport play may take a while.
     const from = transport.beat();
+    // Whether it starts the transport: an input that refuses stops it then.
+    const was = transport.state();
+    const started = !(was.counting || was.playing);
     // It records on past the arrangement's end, after the count-in when it is on.
     transport.play(origin, { countIn: true, endless: true });
     if (recorded.length > 0) {
-      begin(asked, recorded, origin, from).catch(() => undefined);
+      begin(asked, recorded, origin, from, started).catch(() => undefined);
     }
     if (played.length > 0) {
-      beginNotes(asked, played, origin, from).catch(() => undefined);
+      beginNotes(asked, played, origin, from, started).catch(() => undefined);
     }
     return {
       ok: true,
@@ -909,12 +990,25 @@ export function createRecording(options: {
     };
   };
 
-  // The transport stopped, the recording stops with it; during a count-in it waits.
+  // The count-in over, what waited for it is placed, before the phase is told; the transport stopped, the recording stops with it.
   const stops = [
     transport.subscribe(() => {
       const now = transport.state();
+      if (afterCount.length > 0 && !now.counting) {
+        const due = afterCount;
+        afterCount = [];
+        for (const each of due) {
+          if (each.which === asked && state.recording && now.playing) {
+            each.then();
+          } else {
+            each.dropped();
+          }
+        }
+      }
       if (state.recording && !(now.playing || now.counting)) {
         stop({ reason: "transport", source: "programmatic" });
+      } else if (phaseNow() !== state.phase) {
+        emit({ source: "programmatic" }, "phase");
       }
     }),
   ];
@@ -947,6 +1041,7 @@ export function createRecording(options: {
         offset: millis(state.offset),
         passes: state.passes,
         recording: state.recording,
+        ...(state.recording ? { phase: state.phase } : {}),
         ...(live
           ? {
               take: {
