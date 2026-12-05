@@ -69,7 +69,23 @@ The [Icons page](https://www.audio-ui.dev/icons) lets you search the catalog, pi
 
 A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. Write its picture in `scripts/glyphs/` (`controls.ts`, `editors.ts`, `sound.ts`), in the field 2 to 22 of the 24 grid, with the helpers of `kit.ts`, then run `bun scripts/glyphs/build.ts` and the formatter: it writes `src/core/glyphs.ts` and `src/core/audiojs.ts`, which are never edited by hand. Add the glyph's entry to `src/core/catalog.ts` and its icon to the React provider (`src/providers/react/index.tsx`).
 
-A shape is written with classes: `hl` a line, `br` a bar with square ends (`rn` keeps them round), `fl` a filled body, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd` red; `dk` a ground laid over the shapes before it, which hides what passes behind (`ground` leaves a gap along a curve); `part:<name>` names it for `parts`. In the core, a shape is `{ tag, attrs, ink?, kind?, cut? }`, built with `path`, `circle` and `rect`. `bun test` draws every icon and fails on one that leaves its field or uses the accent twice.
+A shape is written with classes: `hl` a line, `br` a bar with square ends (`rn` keeps them round), `fl` a filled body, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd` red; `dk` a ground laid over the shapes before it, which hides what passes behind (`ground` leaves a gap along a curve); `part:<name>` names it for `parts`. In the core, a shape is `{ tag, attrs, ink?, kind?, cut? }`, built with `path`, `circle` and `rect`.
+
+### The spec
+
+Every glyph keeps the rules of `scripts/glyphs/style-spec.json`, and `bun test` measures each one against them (`scripts/glyphs/spec.ts`, from its shapes, without a browser):
+
+| Rule | Value |
+| --- | --- |
+| Grid and field | a 24 square, the figure from 2 to 22, its ink (the stroke included) from 1.25 to 22.75 |
+| Strokes | 1.5 for every line, 1.25 only in the soft ink (an axis, a lane, a bound), 1.75 only for the one curve that is the subject (a filter's response, a wave) |
+| Dots | 2.5 or 3.5 across; a bar wider than a line is a filled body, not a thick stroke |
+| Corners | a radius of 1 for a small part, 2 for a container, or a pill |
+| Weight | between 10% and 26% of the square inked, its weight within 1.5 of the middle |
+| Accent | one, where the glyph shows an action or a state (the value of a knob, a cut, a fade), none on an object or a symbol alone (Play, Clip, Mic) |
+| Red | the record ink, only where something records |
+
+`PENDING` in `scripts/glyphs/spec.test.ts` lists the glyphs drawn before the spec: a glyph out of it keeps every rule, and one in it that keeps them must leave it, so the list only shrinks. `bun scripts/glyphs/preview.ts` writes `scripts/glyphs/preview.html`: every glyph at 24 and 48, on light and dark, with the rules it breaks under it.
 
 ## Credits
 
