@@ -36,7 +36,13 @@ import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { bindClipView } from "@/models/arrangement/clip-panel";
-import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
+import {
+  HEAD_CORNER_CLASS,
+  LOOP_CLASS,
+  LOOP_OFF_CLASS,
+  METER_START_CLASS,
+  nameField,
+} from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
@@ -109,7 +115,7 @@ const wear = {
   lane: cn(timelineParts["timeline-lane"], "h-auto flex-1 border-b-0"),
   mark: timelineParts["timeline-mark"],
   markMovable:
-    "pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground bg-background pe-1.5 font-medium outline-none focus-visible:bg-accent",
+    "pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground pe-1.5 font-medium outline-none focus-visible:bg-accent",
   playhead: timelineParts["timeline-playhead"],
   region: timelineParts["timeline-region"],
   regionHandle: timelineParts["timeline-region-handle"],
@@ -265,17 +271,26 @@ export function mountArrangementVue(
         }
       });
       let unbindMeter: (() => void) | undefined;
-      // The meter's lane is drawn by its binding, once, in the element Vue leaves empty.
-      const meterLane = (element: unknown) => {
-        const lane = element as HTMLElement | null;
-        if (lane && !unbindMeter) {
+      // The meter's changes and the start's signature and tempo are drawn by their binding, once, in the elements Vue leaves empty.
+      const meterHosts: { lane?: HTMLElement; start?: HTMLElement } = {};
+      const bindMeter = () => {
+        if (meterHosts.lane && meterHosts.start && !unbindMeter) {
           unbindMeter = bindMeterLane(
-            lane,
+            meterHosts.lane,
             { meter, transport },
-            { step: () => axis.snapStep(sequence.spec.step) }
+            { step: () => axis.snapStep(sequence.spec.step) },
+            meterHosts.start
           );
           stops.push(unbindMeter);
         }
+      };
+      const meterLane = (element: unknown) => {
+        meterHosts.lane = (element as HTMLElement | null) ?? meterHosts.lane;
+        bindMeter();
+      };
+      const meterStart = (element: unknown) => {
+        meterHosts.start = (element as HTMLElement | null) ?? meterHosts.start;
+        bindMeter();
       };
       const watch = (element: unknown) => {
         const next = element as HTMLElement | null;
@@ -461,16 +476,10 @@ export function mountArrangementVue(
               "sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background",
           },
           [
-            h(
-              "div",
-              {
-                class: cn(
-                  HEADER_CLASS,
-                  "sticky left-0 z-20 flex min-h-6 shrink-0 self-stretch border-foreground/20 border-e bg-background text-muted-foreground text-xs tabular-nums"
-                ),
-              },
-              [h("div", { class: "flex grow", "data-grid-menu": "" })]
-            ),
+            h("div", { class: cn(HEADER_CLASS, HEAD_CORNER_CLASS) }, [
+              h("div", { class: "flex grow border-b", "data-grid-menu": "" }),
+              h("div", { class: METER_START_CLASS, ref: meterStart }),
+            ]),
             h("div", { class: "flex min-w-0 flex-1 flex-col" }, lanes),
           ]
         );
@@ -959,7 +968,7 @@ export function mountArrangementVue(
                               {
                                 "aria-label": "Loop and markers",
                                 class:
-                                  "h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs",
+                                  "h-5 select-none whitespace-nowrap border-b text-foreground text-xs",
                                 onDblclick: (event: MouseEvent) =>
                                   on.onMarkerLaneDoubleClick(event, {
                                     length: meter.length(),
@@ -974,6 +983,7 @@ export function mountArrangementVue(
                                       "aria-label": "Loop",
                                       class: cn(
                                         wear.region,
+                                        LOOP_CLASS,
                                         loop.on ? "" : LOOP_OFF_CLASS
                                       ),
                                       "data-punch-in": punch.in
@@ -1013,21 +1023,6 @@ export function mountArrangementVue(
                               }
                             ),
                             h(
-                              Timeline.Lane,
-                              {
-                                "aria-label": "Signatures and tempi",
-                                class: "h-5 select-none border-b-0 text-xs",
-                              },
-                              {
-                                default: () => [
-                                  h("div", {
-                                    class: "absolute inset-0",
-                                    ref: meterLane,
-                                  }),
-                                ],
-                              }
-                            ),
-                            h(
                               Timeline.Ruler,
                               {
                                 "aria-label": "Position",
@@ -1037,6 +1032,10 @@ export function mountArrangementVue(
                               {
                                 default: () => [
                                   h(Timeline.BarTicks, { class: wear.ticks }),
+                                  h("div", {
+                                    class: "absolute inset-0",
+                                    ref: meterLane,
+                                  }),
                                   h(Timeline.Playhead, {
                                     class: wear.playhead,
                                   }),

@@ -8,9 +8,21 @@ import {
 export const MARKER_NAME_CLASS =
   "h-full w-24 min-w-0 border-0 bg-background p-0 text-xs outline-none";
 
-/** A loop switched off is paler, never see-through: an opacity would put its edges back under the markers' labels. */
-export const LOOP_OFF_CLASS =
-  "bg-primary/10 hover:bg-primary/15 *:data-[slot=timeline-region-extent]:opacity-40";
+/**
+ * The loop on the markers' band: a thin bar along its top, its edges standing
+ * at its ends, the rest of the band left to the markers. The strip it is
+ * taken by is a little taller than the bar it draws.
+ */
+export const LOOP_CLASS =
+  "bottom-auto h-2 bg-transparent hover:bg-transparent before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-primary/70 hover:before:bg-primary data-dragging:before:bg-primary *:data-[slot=timeline-region-extent]:hidden";
+/** A loop switched off: its bar paler. */
+export const LOOP_OFF_CLASS = "before:bg-primary/25 hover:before:bg-primary/40";
+
+/** The head's corner over the track headers, the same in every view: the grid's menu, then, beside the ruler, the start's signature and tempo. */
+export const HEAD_CORNER_CLASS =
+  "sticky left-0 z-20 flex min-h-6 shrink-0 flex-col self-stretch border-foreground/20 border-e bg-background text-muted-foreground text-xs tabular-nums";
+/** Where `bindMeterLane` puts the start's signature and tempo: under the grid's menu, as tall as the ruler beside it. */
+export const METER_START_CLASS = "flex h-5 shrink-0 items-stretch ps-3.5";
 
 /** What a key does in the name field: keep the name (Enter), or give it up (Escape). */
 export const nameKey = (key: string) =>

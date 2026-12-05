@@ -4,6 +4,7 @@ import {
   type CSSProperties,
   Fragment,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -144,7 +145,13 @@ import {
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
-import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
+import {
+  HEAD_CORNER_CLASS,
+  LOOP_CLASS,
+  LOOP_OFF_CLASS,
+  METER_START_CLASS,
+  nameField,
+} from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
@@ -232,17 +239,19 @@ import { createView, type View } from "@/models/view";
 
 type Track = ReturnType<typeof tracksOf>[number];
 
-/** A row of the head: the grid's menu over the track headers' column, which its binding draws, and its lanes. */
-function HeadRow({ children }: { children: ReactNode }) {
+/** The head: over the track headers' column the grid's menu, then the start's signature and tempo beside the ruler, which their bindings draw; and its lanes. */
+function HeadRow({
+  children,
+  meterStart,
+}: {
+  children: ReactNode;
+  meterStart: RefObject<HTMLDivElement | null>;
+}) {
   return (
     <div className="sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background">
-      <div
-        className={cn(
-          HEADER_CLASS,
-          "sticky left-0 z-20 flex min-h-6 shrink-0 self-stretch border-foreground/20 border-e bg-background text-muted-foreground text-xs tabular-nums"
-        )}
-      >
-        <div className="flex grow" data-grid-menu="" />
+      <div className={cn(HEADER_CLASS, HEAD_CORNER_CLASS)}>
+        <div className="flex grow border-b" data-grid-menu="" />
+        <div className={METER_START_CLASS} ref={meterStart} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
@@ -321,7 +330,7 @@ function MarkerMark({
   return (
     <TimelineMark
       aria-label={`Marker ${marker.name}, ${place}`}
-      className="pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground bg-background pe-1.5 font-medium outline-none focus-visible:bg-accent"
+      className="pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground pe-1.5 font-medium outline-none focus-visible:bg-accent"
       data-marker={marker.id}
       mark={`marker-${marker.id}`}
       onDoubleClick={onDoubleClick}
@@ -939,13 +948,15 @@ function Views({
     meter.get
   );
   const meterLane = useRef<HTMLDivElement>(null);
+  const meterStart = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const lane = meterLane.current;
     return lane
       ? bindMeterLane(
           lane,
           { meter, transport },
-          { step: () => axis.snapStep(sequence.spec.step) }
+          { step: () => axis.snapStep(sequence.spec.step) },
+          meterStart.current ?? undefined
         )
       : undefined;
   }, [axis, meter, sequence, transport]);
@@ -1087,15 +1098,18 @@ function Views({
               className="flex flex-1 flex-col"
               scrollbar="hidden"
             >
-              <HeadRow>
+              <HeadRow meterStart={meterStart}>
                 <TimelineLane
                   aria-label="Loop and markers"
-                  className="h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs"
+                  className="h-5 select-none whitespace-nowrap border-b text-foreground text-xs"
                   onDoubleClick={onMarkerLaneDoubleClick}
                 >
                   <TimelineRegion
                     aria-label="Loop"
-                    className={loop.on ? undefined : LOOP_OFF_CLASS}
+                    className={cn(
+                      LOOP_CLASS,
+                      loop.on ? undefined : LOOP_OFF_CLASS
+                    )}
                     data-punch-in={play.state.punch.in ? "" : undefined}
                     data-punch-out={play.state.punch.out ? "" : undefined}
                     onValueChange={on.onLoopChange}
@@ -1117,18 +1131,13 @@ function Views({
                     />
                   ))}
                 </TimelineLane>
-                <TimelineLane
-                  aria-label="Signatures and tempi"
-                  className="h-5 select-none border-b-0 text-xs"
-                >
-                  <div className="absolute inset-0" ref={meterLane} />
-                </TimelineLane>
                 <TimelineRuler
                   aria-label="Position"
                   className="h-5 border-b-0"
                   getAriaValueText={transport.nameOf}
                 >
                   <TimelineTicks />
+                  <div className="absolute inset-0" ref={meterLane} />
                   <TimelinePlayhead />
                 </TimelineRuler>
               </HeadRow>

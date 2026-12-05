@@ -35,7 +35,13 @@ import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
 import { bindClipView } from "@/models/arrangement/clip-panel";
-import { LOOP_OFF_CLASS, nameField } from "@/models/arrangement/gestures";
+import {
+  HEAD_CORNER_CLASS,
+  LOOP_CLASS,
+  LOOP_OFF_CLASS,
+  METER_START_CLASS,
+  nameField,
+} from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { glyphOf } from "@/models/arrangement/menu-parts";
@@ -114,7 +120,7 @@ const wear = {
   lane: cn(timelineParts["timeline-lane"], "h-auto flex-1 border-b-0"),
   mark: timelineParts["timeline-mark"],
   markMovable:
-    "pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground bg-background pe-1.5 font-medium outline-none focus-visible:bg-accent",
+    "pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground pe-1.5 font-medium outline-none focus-visible:bg-accent",
   playhead: timelineParts["timeline-playhead"],
   region: timelineParts["timeline-region"],
   regionHandle: timelineParts["timeline-region-handle"],
@@ -240,16 +246,11 @@ export function mountArrangementElements(
   const viewport = part("viewport", { class: wear.viewport });
 
   /** A row of the head: its label, then its lanes. */
-  const headRow = (title: HTMLElement, lanes: Element[]) => {
+  const headRow = (corner: HTMLElement[], lanes: Element[]) => {
     const cell = tag(
       "div",
-      {
-        class: cn(
-          HEADER_CLASS,
-          "sticky left-0 z-20 flex min-h-6 shrink-0 self-stretch border-foreground/20 border-e bg-background text-muted-foreground text-xs tabular-nums"
-        ),
-      },
-      [title]
+      { class: cn(HEADER_CLASS, HEAD_CORNER_CLASS) },
+      corner
     );
     return tag(
       "div",
@@ -263,7 +264,7 @@ export function mountArrangementElements(
   // The loop row
   const region = part("region", {
     "aria-label": "Loop",
-    class: wear.region,
+    class: cn(wear.region, LOOP_CLASS),
     region: "loop",
   }) as HTMLElement & Record<string, unknown>;
   region.append(
@@ -290,8 +291,14 @@ export function mountArrangementElements(
     class: wear.ruler,
   }) as HTMLElement & Record<string, unknown>;
   ruler.getAriaValueText = transport.nameOf;
-  ruler.append(part("bar-ticks", { class: wear.ticks }));
-  const gridName = tag("div", { class: "flex grow", "data-grid-menu": "" });
+  // The meter's changes over the ruler, after their bars' numbers, and the start's in the corner: drawn by their binding
+  const meterLane = tag("div", { class: "absolute inset-0" });
+  const meterStart = tag("div", { class: METER_START_CLASS });
+  ruler.append(part("bar-ticks", { class: wear.ticks }), meterLane);
+  const gridName = tag("div", {
+    class: "flex grow border-b",
+    "data-grid-menu": "",
+  });
 
   // The loop and the markers, in one band over the ruler: the loop last, as the markers are put in by their index
   const markerLane = part(
@@ -299,7 +306,7 @@ export function mountArrangementElements(
     {
       "aria-label": "Loop and markers",
       class:
-        "h-5 select-none whitespace-nowrap border-b-0 text-foreground text-xs",
+        "h-5 select-none whitespace-nowrap border-b text-foreground text-xs",
     },
     [region]
   );
@@ -309,16 +316,7 @@ export function mountArrangementElements(
       step: axis.snapStep(sequence.spec.step),
     })
   );
-  const meterLane = tag("div", { class: "absolute inset-0" });
-  const meterRow = part(
-    "lane",
-    {
-      "aria-label": "Signatures and tempi",
-      class: "h-5 select-none border-b-0 text-xs",
-    },
-    [meterLane]
-  );
-  viewport.append(headRow(gridName, [markerLane, meterRow, ruler]));
+  viewport.append(headRow([gridName, meterStart], [markerLane, ruler]));
 
   // The track rows: one made when its track comes, kept while it stays, put in the tracks' order by `showTracks`
   type Row = {
@@ -681,7 +679,11 @@ export function mountArrangementElements(
   const showHead = () => {
     const { loop, punch } = transport.state();
     Object.assign(region, { value: [loop.start, loop.end] });
-    region.className = cn(wear.region, loop.on ? "" : LOOP_OFF_CLASS);
+    region.className = cn(
+      wear.region,
+      LOOP_CLASS,
+      loop.on ? "" : LOOP_OFF_CLASS
+    );
     region.toggleAttribute("data-punch-in", punch.in);
     region.toggleAttribute("data-punch-out", punch.out);
     Object.assign(timeline, {
@@ -1104,7 +1106,8 @@ export function mountArrangementElements(
     bindMeterLane(
       meterLane,
       { meter, transport },
-      { step: () => axis.snapStep(sequence.spec.step) }
+      { step: () => axis.snapStep(sequence.spec.step) },
+      meterStart
     ),
     meter.subscribe(show),
     sequence.subscribe(show),

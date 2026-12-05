@@ -21,10 +21,14 @@ interface Shown {
 /** What is being named: a change, or a new one at a place. */
 type Naming = { at: number; kind: MeterKind | "new" } | null;
 
+/** A place of the changes, as small as the ruler's numbers: after the bar's number on a bar line, else marked by its own line. */
 const PLACE_CLASS =
-  "pointer-events-none absolute inset-y-0 flex items-stretch whitespace-nowrap";
+  "pointer-events-none absolute inset-y-0 flex items-stretch whitespace-nowrap text-[0.625rem] data-off-bar:border-foreground/40 data-off-bar:border-s";
 const CHANGE_CLASS =
-  "pointer-events-auto flex cursor-ew-resize items-center bg-background px-1 tabular-nums outline-none focus-visible:bg-accent data-[kind=signature]:border-foreground data-[kind=signature]:border-s-2 data-[kind=signature]:font-medium data-[kind=tempo]:text-muted-foreground data-[kind=tempo]:first:border-foreground/40 data-[kind=tempo]:first:border-s data-[own]:cursor-default data-dragging:z-10";
+  "pointer-events-auto flex cursor-ew-resize items-center bg-background px-0.5 tabular-nums outline-none focus-visible:bg-accent data-[kind=signature]:font-medium data-[kind=signature]:text-foreground data-[kind=tempo]:text-muted-foreground data-[own]:cursor-default data-dragging:z-10";
+/** The start's own signature and tempo, in a corner of the head. */
+const OWN_CLASS =
+  "flex cursor-default items-center px-1 tabular-nums outline-none hover:bg-muted focus-visible:bg-accent data-[kind=signature]:font-medium data-[kind=signature]:text-foreground data-[kind=tempo]:text-muted-foreground";
 const FIELD_CLASS = "pointer-events-auto flex items-center bg-background px-1";
 
 /** A drag goes no further than this before it is one, in px. */
@@ -40,19 +44,22 @@ const SHORTCUTS = ariaKeyshortcuts(
 const same = (a: number, b: number) => Math.abs(a - b) < SAME_PLACE;
 
 /**
- * The meter's lane, over the ruler: each signature and tempo change a flat
- * label at its place, the start's own first. A press goes there; a drag moves
- * it (a signature from bar line to bar line); the arrows move it a beat or a
- * bar (a signature a bar); Delete takes it off; Enter names it again, "7/8" a
- * signature and 90 a tempo. A double-click on the lane opens that field at
- * its place, to put one. Drawn straight in `lane`, which a view renders
- * empty, so React, Vue and the custom elements share one lane. Returns how to
- * stop.
+ * The meter's changes, on the ruler: each signature and tempo change a small
+ * label at its place, after the bar's number on a bar line; the start's own,
+ * given `start`, in that element (a corner of the head), else first. A press
+ * goes there; a drag moves it (a signature from bar line to bar line); the
+ * arrows move it a beat or a bar (a signature a bar); Delete takes it off;
+ * Enter names it again, "7/8" a signature and 90 a tempo; the start's are
+ * only named again. A double-click on what holds the lane, the ruler, opens
+ * that field at its place, to put one. Drawn straight in `lane` and `start`, which a view
+ * renders empty, so React, Vue and the custom elements share them. Returns
+ * how to stop.
  */
 export function bindMeterLane(
   lane: HTMLElement,
   models: { meter: Meter; transport: Transport },
-  place: { step: () => number }
+  place: { step: () => number },
+  start?: HTMLElement
 ) {
   const { meter, transport } = models;
   const nodes = new Map<string, HTMLElement>();
@@ -187,7 +194,7 @@ export function bindMeterLane(
         if (travelled && !shown.own) {
           node.setAttribute("data-dragging", "");
           to = snapped(shown.kind, beatOf(move.clientX), shown.at);
-          wrapper.style.setProperty(OFFSET_PROPERTY, String(to));
+          placeAt(wrapper, to);
         }
       },
     });
@@ -231,13 +238,13 @@ export function bindMeterLane(
     event.stopPropagation();
   };
 
-  const makeNode = () => {
+  const makeNode = (own: boolean) => {
     const node = document.createElement("span");
     node.setAttribute("aria-keyshortcuts", SHORTCUTS);
     node.setAttribute("data-slot", "timeline-meter-change");
     node.setAttribute("role", "button");
     node.setAttribute("tabindex", "0");
-    node.className = CHANGE_CLASS;
+    node.className = own && start ? OWN_CLASS : CHANGE_CLASS;
     node.addEventListener("pointerdown", (event) => press(node, event));
     node.addEventListener("keydown", (event) => key(node, event));
     node.addEventListener("dblclick", (event) => {
@@ -254,7 +261,7 @@ export function bindMeterLane(
   const nodeFor = (shown: Shown) => {
     let node = nodes.get(shown.id);
     if (!node) {
-      node = makeNode();
+      node = makeNode(shown.own);
       nodes.set(shown.id, node);
     }
     shownBy.set(node, shown);
@@ -286,6 +293,16 @@ export function bindMeterLane(
     return host;
   };
 
+  /** Puts a place at `at`: after the number the ruler writes on a bar line, else marked by its own line. */
+  function placeAt(wrapper: HTMLElement, at: number) {
+    wrapper.style.setProperty(OFFSET_PROPERTY, String(at));
+    const onBar = same(meter.barLineNear(at), at);
+    wrapper.toggleAttribute("data-off-bar", !onBar);
+    wrapper.style.paddingInlineStart = onBar
+      ? `calc(0.5rem + ${String(barOf(at)).length}ch)`
+      : "";
+  }
+
   const wrapperAt = (at: number, index: number) => {
     let wrapper = lane.children[index] as HTMLElement | undefined;
     if (!wrapper?.hasAttribute("data-meter-place")) {
@@ -295,7 +312,7 @@ export function bindMeterLane(
       wrapper.style.left = `calc(var(${UNIT_PROPERTY}) * var(${OFFSET_PROPERTY}))`;
       lane.insertBefore(wrapper, lane.children[index] ?? null);
     }
-    wrapper.style.setProperty(OFFSET_PROPERTY, String(at));
+    placeAt(wrapper, at);
     return wrapper;
   };
 
@@ -309,10 +326,21 @@ export function bindMeterLane(
 
   function show() {
     const all = shownList();
-    const places = placesOf(all);
+    // The start's own in their corner, given one: the ruler has the changes.
+    const placed = start ? all.filter((each) => !each.own) : all;
+    if (start) {
+      const own = all.filter((each) => each.own).map((each) => nodeFor(each));
+      if (
+        own.length !== start.children.length ||
+        own.some((each, order) => start.children[order] !== each)
+      ) {
+        start.replaceChildren(...own);
+      }
+    }
+    const places = placesOf(placed);
     places.forEach((at, index) => {
       const wrapper = wrapperAt(at, index);
-      const wanted = all
+      const wanted = placed
         .filter((each) => same(each.at, at))
         .map((each) => nodeFor(each));
       if (naming?.kind === "new" && same(naming.at, at)) {
@@ -337,23 +365,32 @@ export function bindMeterLane(
     }
   }
 
+  // On what holds the lane, the ruler: it takes the pointer at a press, so a double-click lands on it.
+  const ruler = lane.parentElement ?? lane;
   const onDoubleClick = (event: MouseEvent) => {
-    if (event.target === lane) {
+    const target = event.target as Element;
+    if (
+      !(
+        target.closest?.('[data-slot="timeline-meter-change"]') ||
+        field?.contains(target)
+      )
+    ) {
       startNaming(snapped("tempo", beatOf(event.clientX)), "new");
     }
   };
 
-  lane.addEventListener("dblclick", onDoubleClick);
+  ruler.addEventListener("dblclick", onDoubleClick);
   const stops = [
     meter.subscribe(() => show()),
     transport.tempo.subscribe(() => show()),
   ];
   show();
   return () => {
-    lane.removeEventListener("dblclick", onDoubleClick);
+    ruler.removeEventListener("dblclick", onDoubleClick);
     for (const stop of stops) {
       stop();
     }
     lane.replaceChildren();
+    start?.replaceChildren();
   };
 }
