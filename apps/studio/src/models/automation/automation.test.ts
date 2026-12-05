@@ -653,6 +653,31 @@ describe("a stretch shaped or simplified", () => {
     ]);
   });
 
+  it("stretches its line up from its lowest and tilts it from an edge, held to the travel, in a gesture from where it began", () => {
+    const { automation, selection } = song();
+    automation.add("pan", "Keys");
+    automation.drawLine("Keys, Pan", [
+      { at: 16, value: -50 },
+      { at: 20, value: 0 },
+      { at: 24, value: -50 },
+    ]);
+    selection.select("5.1", "7.1", ["Keys, Pan"], AGENT);
+    expect(automation.agent.call("scale", [0.5], AGENT)).toMatchObject({
+      ok: true,
+    });
+    expect(placesOf(automation, "keys/pan").find(([at]) => at === 20)).toEqual([
+      20, 25,
+    ]);
+    automation.begin();
+    automation.tilt("end", 0.5);
+    automation.tilt("end", 0.25);
+    automation.end();
+    expect(placesOf(automation, "keys/pan").find(([at]) => at === 20)).toEqual([
+      20, 38,
+    ]);
+    expect(automation.tilt("middle", 0.5).ok).toBe(false);
+  });
+
   it("simplifies its line: a point near the straight line between those kept taken out, one step", () => {
     const { automation, history, selection } = song();
     automation.drawLine("Keys, Cutoff", [

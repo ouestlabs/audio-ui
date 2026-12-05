@@ -3001,6 +3001,32 @@ describe.each([
     expect(tracksRead()[2]?.height).toBe("auto");
   });
 
+  it("shows the handles that stretch and tilt a stretch selected on a lane, over it alone", async () => {
+    await open();
+    const handles = () =>
+      document.querySelector<HTMLElement>(
+        '[data-automation-lane="keys/cutoff"] [data-automation-handles]'
+      );
+    expect(handles()?.hasAttribute("data-hidden") ?? true).toBe(true);
+    await run([
+      {
+        action: "select",
+        args: ["2.1", "4.1", ["Keys, Cutoff"]],
+        ref: "Selection",
+      },
+    ]);
+    await act(() => wait(80));
+    expect(handles()?.hasAttribute("data-hidden")).toBe(false);
+    expect(
+      [...(handles()?.children ?? [])].map((each) =>
+        each.getAttribute("data-automation-handle")
+      )
+    ).toEqual(["start", "scale", "end"]);
+    await run([{ action: "selectAll", ref: "Selection" }]);
+    await act(() => wait(80));
+    expect(handles()?.hasAttribute("data-hidden")).toBe(true);
+  });
+
   it("switches latch from a lane's menu, which an agent reads", async () => {
     await open();
     const opened = async () => {

@@ -43,6 +43,21 @@ const ROW_LANE = "[data-automation-of] [data-timeline-lane]";
 const FINER = 0.25;
 /** The selection's band on an automation lane, which takes a stretch's keys. */
 const BAND = '[data-automation-of] [data-slot="timeline-time-selection"]';
+/** The handles over a stretch selected on a lane: its edges tilt it, its middle stretches it. */
+const HANDLES = "[data-automation-handles]";
+const HANDLE = "[data-automation-handle]";
+/** Where the handles sit: over the stretch, along the lane's top. */
+const HANDLES_CLASS =
+  "pointer-events-none absolute top-0 z-40 h-2.5 data-[hidden]:hidden";
+/** A handle: a small square the pointer drags up and down. */
+const HANDLE_CLASS =
+  "pointer-events-auto absolute top-0 size-2.5 -translate-x-1/2 cursor-ns-resize touch-none rounded-[2px] border border-primary bg-background hover:bg-primary data-dragging:bg-primary";
+/** What each handle does, and what it is called. */
+const HANDLE_KINDS = [
+  { at: "0%", kind: "start", label: "Tilt from the start" },
+  { at: "50%", kind: "scale", label: "Stretch" },
+  { at: "100%", kind: "end", label: "Tilt from the end" },
+] as const;
 
 /** The keys of a stretch selected on automation lanes, on the selection's band: a clip's, on its points. */
 export const stretchShortcuts: Record<StretchCommand, string> = {
@@ -608,11 +623,49 @@ export function bindAutomationGestures(
     return true;
   };
 
+  /** A drag on a handle of a stretch selected: up and down it stretches or tilts it, one gesture. */
+  const pressHandle = (event: PointerEvent, handle: HTMLElement) => {
+    const drawn = handle.closest<HTMLElement>(DRAWN);
+    if (!drawn || event.button !== 0) {
+      return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const kind = handle.getAttribute("data-automation-handle");
+    const { height } = measure(drawn);
+    const origin = {
+      reason: "drag",
+      source: (event.pointerType || "mouse") as Source,
+    };
+    const startY = event.clientY;
+    automation.begin(origin);
+    handle.setAttribute("data-dragging", "");
+    follow(
+      event,
+      (moved) => {
+        const by =
+          -((moved.clientY - startY) * (bypassesGrid(moved) ? FINE : 1)) /
+          height;
+        if (kind === "scale") {
+          automation.scale(by, origin);
+        } else {
+          automation.tilt(kind, by, origin);
+        }
+      },
+      () => handle.removeAttribute("data-dragging")
+    );
+    return true;
+  };
+
   const press = (event: PointerEvent) => {
     if (event.button === 0 && automation.drawing() && pressToDraw(event)) {
       return;
     }
     const target = event.target as Element | null;
+    const grabbed = target?.closest<HTMLElement>(HANDLE);
+    if (grabbed && pressHandle(event, grabbed)) {
+      return;
+    }
     const drawn = target?.closest<HTMLElement>(DRAWN);
     const lane = drawn && laneIn(drawn);
     const point = target?.closest(POINT);
@@ -880,9 +933,39 @@ export function bindAutomationGestures(
       row.style.cursor = automation.drawing() ? "crosshair" : "";
     }
   };
+  /** The handles over the stretch selected on a lane, shown while it is on it. */
+  const showHandles = (drawn: Element) => {
+    let handles = drawn.querySelector<HTMLElement>(HANDLES);
+    if (!handles) {
+      handles = document.createElement("div");
+      handles.className = HANDLES_CLASS;
+      handles.setAttribute("data-automation-handles", "");
+      for (const each of HANDLE_KINDS) {
+        const handle = document.createElement("span");
+        handle.className = HANDLE_CLASS;
+        handle.style.left = each.at;
+        handle.setAttribute("data-automation-handle", each.kind);
+        handle.setAttribute("aria-hidden", "true");
+        handle.title = each.label;
+        handles.append(handle);
+      }
+      drawn.append(handles);
+    }
+    const lane = laneIn(drawn);
+    const { range, tracks } = selection.get();
+    const length = Math.max(automation.length(), 1e-9);
+    const shown = Boolean(range && lane && tracks.includes(lane.id));
+    handles.toggleAttribute("data-hidden", !shown);
+    if (range && shown) {
+      handles.style.left = `${(range[0] / length) * 100}%`;
+      handles.style.width = `${((range[1] - range[0]) / length) * 100}%`;
+    }
+  };
+
   /** The range input's name, its value and its keys, as the point the keys are on says them; the row marked while drawing. */
   const say = (drawn: Element) => {
     markDrawing(drawn);
+    showHandles(drawn);
     const input = drawn.querySelector<HTMLInputElement>(INPUT);
     const lane = laneIn(drawn);
     if (!(input && lane)) {
@@ -912,6 +995,12 @@ export function bindAutomationGestures(
     }
   };
 
+  // The handles follow the selection.
+  const stopHandles = selection.subscribe(() => {
+    for (const drawn of root.querySelectorAll(DRAWN)) {
+      showHandles(drawn);
+    }
+  });
   root.addEventListener("pointerdown", press, true);
   root.addEventListener("dblclick", doubleClick, true);
   root.addEventListener("keydown", key, true);
@@ -925,6 +1014,7 @@ export function bindAutomationGestures(
       }
     },
     stop: () => {
+      stopHandles();
       root.removeEventListener("pointerdown", press, true);
       root.removeEventListener("dblclick", doubleClick, true);
       root.removeEventListener("keydown", key, true);

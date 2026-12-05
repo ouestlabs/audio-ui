@@ -41,7 +41,9 @@ import {
   pointsAs,
   raisedLine,
   roomOf,
+  scaledLine,
   shiftEdits,
+  tiltedLine,
 } from "./shift";
 
 export {
@@ -183,6 +185,8 @@ export interface Automation {
     height: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Stretches the line in the stretch selected on automation lanes up from its lowest or down toward it, by a share of each point's height above it from -1 to 1, a point at each edge. In a gesture, from where it began. */
+  scale: (by: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Puts a shape in the stretch selected on automation lanes (`AUTOMATION_SHAPES`), from each parameter's lowest value to its highest, `cycles` times (a ramp once), the line kept on either side, one step. */
   shape: (
     kind: unknown,
@@ -200,6 +204,8 @@ export interface Automation {
   /** Thins the line in the stretch selected on automation lanes: a point the straight line between those kept around it draws within a sliver of the travel taken out, a bend and a jump kept, the line kept at its edges, one step. */
   simplify: (origin?: ChangeOrigin) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Tilts the line in the stretch selected on automation lanes: raised by a share of the travel from -1 to 1 at `edge` (`"start"` or `"end"`), by nothing at the other, evenly between. In a gesture, from where it began. */
+  tilt: (edge: unknown, by: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /**
    * Moves a lane's control to a value, held until `release`: while `writes`
    * says so (a recording with the automation armed), written as the lane's
@@ -1149,6 +1155,70 @@ export function createAutomation(options: {
       : done;
   };
 
+  const scale: Automation["scale"] = (by, origin = {}) => {
+    const share = shareOf(by);
+    if (share === undefined) {
+      return refuse(
+        `scale takes a share of the line's height, from -1 to 1: ${JSON.stringify(by)} is not.`
+      );
+    }
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    const done = relined(
+      stretch.lanes,
+      (line, lane) =>
+        scaledLine(
+          line,
+          stretch.from,
+          stretch.to,
+          share,
+          lane.parameter,
+          lane.id
+        ),
+      toldAs(origin, "scale")
+    );
+    return done.ok
+      ? { ok: true, scaled: span(stretch.from, stretch.to) }
+      : done;
+  };
+
+  const tilt: Automation["tilt"] = (edge, by, origin = {}) => {
+    if (edge !== "start" && edge !== "end") {
+      return refuse(
+        `tilt raises the start or the end: ${JSON.stringify(edge)} is neither.`
+      );
+    }
+    const share = shareOf(by);
+    if (share === undefined) {
+      return refuse(
+        `tilt takes a share of the travel, from -1 to 1: ${JSON.stringify(by)} is not.`
+      );
+    }
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    const done = relined(
+      stretch.lanes,
+      (line, lane) =>
+        tiltedLine(
+          line,
+          stretch.from,
+          stretch.to,
+          edge,
+          share,
+          lane.parameter,
+          lane.id
+        ),
+      toldAs(origin, "tilt")
+    );
+    return done.ok
+      ? { ok: true, tilted: span(stretch.from, stretch.to) }
+      : done;
+  };
+
   const shift: Automation["shift"] = (to, by = 0, origin = {}) => {
     const share = shareOf(by);
     const place = parse(to);
@@ -1919,6 +1989,8 @@ export function createAutomation(options: {
         "latch",
         "simplify",
         "shape",
+        "scale",
+        "tilt",
         "resize",
         ...(options.clips ? ["lock"] : []),
       ],
@@ -1973,6 +2045,10 @@ export function createAutomation(options: {
             return latch(args[0], origin);
           case "simplify":
             return simplify(origin);
+          case "scale":
+            return scale(args[0], origin);
+          case "tilt":
+            return tilt(args[0], args[1], origin);
           case "shape":
             return shape(args[0], args[1], origin);
           case "lock":
@@ -2007,8 +2083,10 @@ export function createAutomation(options: {
     drawLine,
     latch,
     latched: () => latching,
+    scale,
     shape,
     simplify,
+    tilt,
     duplicate,
     edit,
     editing: () => editing,

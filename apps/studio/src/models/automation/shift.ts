@@ -436,3 +436,89 @@ export const pointsAs = (
         ? numberAtPosition(to, positionOfNumber(from, point.value ?? 0))
         : point.value,
   }));
+
+/**
+ * A lane's line from `from` to `to` scaled: each point's height in the
+ * parameter's travel moved away from the lowest there, or toward it, by
+ * `by` of its distance (`0.5` half as far again, `-0.5` half as near), held to
+ * the travel; a point put at each edge with the line's value there, the rest
+ * as it was. Pure.
+ */
+export function scaledLine(
+  line: readonly Item[],
+  from: number,
+  to: number,
+  by: number,
+  parameter: ParameterDescriptor,
+  lane: string
+) {
+  const inside = partOfLine(line, from, to, parameter, lane);
+  const low = Math.min(
+    ...inside.map((point) => positionOfNumber(parameter, point.value ?? 0))
+  );
+  return reshaped(
+    line,
+    from,
+    to,
+    parameter,
+    lane,
+    (position) => low + (position - low) * (1 + by)
+  );
+}
+
+/**
+ * A lane's line from `from` to `to` tilted: its height raised by `by` of the
+ * travel at `edge`, by nothing at the other, evenly between, held to the
+ * travel; a point at each edge, the rest as it was. Pure.
+ */
+export function tiltedLine(
+  line: readonly Item[],
+  from: number,
+  to: number,
+  edge: "end" | "start",
+  by: number,
+  parameter: ParameterDescriptor,
+  lane: string
+) {
+  const length = to - from || 1;
+  return reshaped(line, from, to, parameter, lane, (position, at) => {
+    const share = (at - from) / length;
+    return position + by * (edge === "end" ? share : 1 - share);
+  });
+}
+
+/** The line with each point from `from` to `to` moved to the height `move` gives it, held to the travel. */
+function reshaped(
+  line: readonly Item[],
+  from: number,
+  to: number,
+  parameter: ParameterDescriptor,
+  lane: string,
+  move: (position: number, at: number) => number
+) {
+  const moved = (point: Wanted) => ({
+    ...point,
+    value: numberAtPosition(
+      parameter,
+      Math.min(
+        1,
+        Math.max(
+          0,
+          move(positionOfNumber(parameter, point.value ?? 0), point.start)
+        )
+      )
+    ),
+  });
+  const rest = partOfLine(line, to, after, parameter, lane);
+  // A point at its end with the line's value there, moved too: the line jumps back after it.
+  const [end] = rest;
+  return tidy(
+    [
+      ...partOfLine(line, before, from, parameter, lane),
+      ...partOfLine(line, from, to, parameter, lane).map(moved),
+      ...(end ? [moved({ ...end, curve: undefined })] : []),
+      ...rest,
+    ],
+    parameter
+  );
+}
