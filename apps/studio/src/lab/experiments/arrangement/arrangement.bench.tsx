@@ -1430,8 +1430,17 @@ export function ArrangementBench({
     [confirm, meter]
   );
   const edges = useMemo(() => loopOf(transport), [transport]);
+  // The history is made after it: a command over several stretches is one step of it.
+  const batching = useRef<(<T>(run: () => T) => T) | null>(null);
   const selected = useMemo(
-    () => createSelection({ places: meter, points, sequence, transport }),
+    () =>
+      createSelection({
+        batch: (run) => (batching.current ? batching.current(run) : run()),
+        places: meter,
+        points,
+        sequence,
+        transport,
+      }),
     [meter, points, sequence, transport]
   );
   const clipboard = useMemo(
@@ -1700,6 +1709,8 @@ export function ArrangementBench({
     [history, meter, sequence, sources, takes, tracks, transport]
   );
   recorded.current = recording;
+  // A command over several stretches is one step of the history the page keeps.
+  batching.current = history.batch;
   // The recording's offset is the settings', and the agent's moves them, to the nearest they offer.
   const offset =
     RECORD_OFFSETS.find((ms) => settings[`offset.${ms}`]) ?? RECORD_OFFSETS[0];

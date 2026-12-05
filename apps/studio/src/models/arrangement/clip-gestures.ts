@@ -329,27 +329,32 @@ export function bindClips(
       rename(asked);
       return;
     }
-    if (command === "split" || command === "fade") {
-      clips[command](undefined, asked, origin);
-    } else if (command === "activate") {
-      clips.activate(undefined, asked, origin);
-    } else if (command === "paste") {
-      clips.paste(undefined, origin);
-    } else {
-      clips[command](asked, origin);
-    }
+    // Over each stretch selected, the last first, one step.
+    selection.acrossStretches(() => {
+      if (command === "split" || command === "fade") {
+        clips[command](undefined, asked, origin);
+      } else if (command === "activate") {
+        clips.activate(undefined, asked, origin);
+      } else if (command === "paste") {
+        clips.paste(undefined, origin);
+      } else {
+        clips[command](asked, origin);
+      }
+    });
     keepFocus();
   };
 
   const runTime = (command: TimeCommand, source: "keyboard" | "mouse") => {
     const origin = { source };
-    if (command === "insert") {
-      time.insert(undefined, undefined, origin);
-    } else if (command === "paste") {
-      time.paste(undefined, origin);
-    } else {
-      time[command](undefined, undefined, origin);
-    }
+    selection.acrossStretches(() => {
+      if (command === "insert") {
+        time.insert(undefined, undefined, origin);
+      } else if (command === "paste") {
+        time.paste(undefined, origin);
+      } else {
+        time[command](undefined, undefined, origin);
+      }
+    });
     keepFocus();
   };
 

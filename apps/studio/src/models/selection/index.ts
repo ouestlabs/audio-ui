@@ -24,13 +24,23 @@ export interface Selected {
   head: Place;
   /** Where the insert marker is: the stretch's start, when there is one. */
   marker: number;
+  /** Other stretches kept selected beside this one, added with Alt and a drag: what a command of the time does to each. */
+  others?: readonly Stretch[];
   /** The stretch of time, `[from, to]` in beats, or `null`: the marker alone. */
   range: readonly [number, number] | null;
   /** The tracks it runs through, in their order: or the automation lanes, when it was drawn on one. */
   tracks: readonly string[];
 }
 
+/** A stretch of time selected, and the rows it is on. */
+export interface Stretch {
+  range: readonly [number, number];
+  tracks: readonly string[];
+}
+
 export interface Selection {
+  /** Runs `run` once for each stretch selected, the last first, the selection on that one alone each time, in one step of undo: a command of the time over every stretch. Gives back what each run gave, and puts the stretches back. */
+  acrossStretches: <T>(run: () => T) => T[];
   readonly agent: AgentFace;
   /** Opens a gesture, a drag: it commits once, at `end`. */
   begin: (origin?: ChangeOrigin) => void;
@@ -48,6 +58,8 @@ export interface Selection {
   ) => ModelCallResult;
   get: () => Selected;
   readonly id: string;
+  /** Keeps the stretch selected beside the next one a press and a drag make: Alt with a drag. */
+  keep: (origin?: ChangeOrigin) => void;
   readonly label: string;
   /** Goes to the next edge of a clip on the tracks selected, or the one before; `extend` takes the selection there. */
   moveToEdge: (
@@ -80,6 +92,8 @@ export interface Selection {
   ) => ModelCallResult;
   /** What is selected, `[from, to]` in beats: the time selection, else from the first clip selected to the last. */
   span: () => readonly [number, number] | null;
+  /** Every stretch selected, by where it starts: the one being made and those kept. */
+  stretches: () => readonly Stretch[];
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** Adds a track's whole lane to the tracks selected, or takes it out of them; the last one stays. */
   toggleTrack: (track: unknown, origin?: ChangeOrigin) => ModelCallResult;
@@ -99,6 +113,8 @@ const SAME_PLACE = 1e-6;
  * lanes shown, never on both: what is drawn on a lane is that lane's.
  */
 export function createSelection(options: {
+  /** Makes the commits of several models one step: a history's `batch`, for a command run over several stretches. */
+  batch?: <T>(run: () => T) => T;
   id?: string;
   label?: string;
   places: Places;
@@ -193,12 +209,28 @@ export function createSelection(options: {
         ? `${nameOf(value.range[0])} to ${nameOf(value.range[1])}`
         : null,
       tracks: value.tracks.map(labelOf),
+      ...(value.others?.length
+        ? {
+            also: value.others.map(
+              (each) =>
+                `${nameOf(each.range[0])} to ${nameOf(each.range[1])}, ${each.tracks.map(labelOf).join(", ")}`
+            ),
+          }
+        : {}),
     },
   });
 
+  /** The stretches kept while the next one is made: carried into each change until its gesture ends. */
+  let keeping: readonly Stretch[] | undefined;
+  const stretches = (): readonly Stretch[] =>
+    [
+      ...(value.others ?? []),
+      ...(value.range ? [{ range: value.range, tracks: value.tracks }] : []),
+    ].toSorted((a, b) => a.range[0] - b.range[0]);
+
   const put = (next: Selected, origin: ChangeOrigin, reason: string) => {
     const previous = value;
-    value = next;
+    value = keeping ? { ...next, others: keeping } : next;
     const change = { ...toldAs(origin, reason), previous, value };
     for (const listener of listeners) {
       listener({ ...change, gesture: gesture !== undefined, type: "change" });
@@ -513,8 +545,18 @@ export function createSelection(options: {
             return place(args[0], args[1], origin);
           case "extendTo":
             return extendTo(args[0], args[1], origin);
-          case "select":
-            return select(args[0], args[1], args[2], origin);
+          case "select": {
+            // A fourth "add" keeps the stretch selected beside the new one.
+            if (args[3] === "add" && value.range) {
+              keeping = [
+                ...(value.others ?? []),
+                { range: value.range, tracks: value.tracks },
+              ];
+            }
+            const done = select(args[0], args[1], args[2], origin);
+            keeping = undefined;
+            return done;
+          }
           case "selectClips":
             return selectClips(args.flat(), origin);
           case "selectTrack":
@@ -552,11 +594,13 @@ export function createSelection(options: {
         clips = held.join("|");
         sequence.select(held, origin);
       }
+      keeping = undefined;
       put(start, origin, "cancel");
       gesture = undefined;
     },
     clear,
     end: () => {
+      keeping = undefined;
       if (!gesture) {
         return;
       }
@@ -568,6 +612,40 @@ export function createSelection(options: {
       bringTransport(origin);
     },
     extendTo,
+    acrossStretches: (run) => {
+      const all = stretches();
+      if (all.length < 2) {
+        return [run()];
+      }
+      const kept = value;
+      const batch = options.batch ?? (<T>(each: () => T) => each());
+      const done = batch(() =>
+        // The last first: what one does to the time leaves those before it where they are.
+        all.toReversed().map((each) => {
+          value = {
+            ...kept,
+            marker: each.range[0],
+            others: [],
+            range: each.range,
+            tracks: each.tracks,
+          };
+          return run();
+        })
+      );
+      value = kept;
+      put(kept, { source: "programmatic" }, "stretches");
+      return done.toReversed();
+    },
+    keep: (origin = {}) => {
+      if (value.range) {
+        keeping = [
+          ...(value.others ?? []),
+          { range: value.range, tracks: value.tracks },
+        ];
+        put(value, origin, "keep");
+      }
+    },
+    stretches,
     get: () => value,
     id: options.id ?? "selection",
     label: options.label ?? "Selection",

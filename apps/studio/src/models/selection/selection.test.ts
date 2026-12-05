@@ -166,3 +166,39 @@ describe("the selection", () => {
     expect(selection.selectClips(["Nope"]).ok).toBe(false);
   });
 });
+
+describe("several stretches", () => {
+  it("keeps a stretch beside the next one a drag makes, a command run over each, the last first, and any other press puts them down", () => {
+    const { selection } = song();
+    selection.select("2.1", "3.1", ["Drums"]);
+    selection.keep();
+    selection.begin();
+    selection.place("5.1", "Bass");
+    selection.extendTo("6.1", "Bass");
+    selection.end();
+    expect(selection.stretches()).toEqual([
+      { range: [4, 8], tracks: ["drums"] },
+      { range: [16, 20], tracks: ["bass"] },
+    ]);
+    expect(selection.agent.read()).toMatchObject({
+      selection: { also: ["2.1.1 to 3.1.1, Drums"], range: "5.1.1 to 6.1.1" },
+    });
+    const seen = selection.acrossStretches(() => selection.get().range);
+    expect(seen).toEqual([
+      [4, 8],
+      [16, 20],
+    ]);
+    expect(selection.get().range).toEqual([16, 20]);
+    expect(selection.stretches()).toHaveLength(2);
+    selection.select("7.1", "8.1", ["Keys"], {
+      reason: "agent",
+      source: "agent",
+    });
+    expect(selection.stretches()).toHaveLength(1);
+    selection.agent.call("select", ["1.1", "2.1", ["Keys"], "add"], {
+      reason: "agent",
+      source: "agent",
+    });
+    expect(selection.stretches()).toHaveLength(2);
+  });
+});

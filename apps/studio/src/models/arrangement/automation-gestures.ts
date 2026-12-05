@@ -72,12 +72,18 @@ export const stretchShortcuts: Record<StretchCommand, string> = {
 export function runStretch(
   automation: Automation,
   command: StretchCommand,
-  source: Source
+  source: Source,
+  /** Over each stretch selected, the last first, one step: the selection's `acrossStretches`. */
+  across: Pick<Selection, "acrossStretches"> = {
+    acrossStretches: (run) => [run()],
+  }
 ) {
   const origin = { source };
-  return command === "paste"
-    ? automation.paste(undefined, origin)
-    : automation[command](origin);
+  return across.acrossStretches(() =>
+    command === "paste"
+      ? automation.paste(undefined, origin)
+      : automation[command](origin)
+  )[0];
 }
 
 /** The keys of a lane's line, on its range input. */
@@ -871,7 +877,7 @@ export function bindAutomationGestures(
     if (command) {
       event.preventDefault();
       event.stopPropagation();
-      runStretch(automation, command, "keyboard");
+      runStretch(automation, command, "keyboard", selection);
     }
   };
 

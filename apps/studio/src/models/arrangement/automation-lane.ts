@@ -667,7 +667,7 @@ export function bindAutomation(
         `automation-${each.name}`,
         () =>
           later(() => {
-            runStretch(automation, each.name, "mouse");
+            runStretch(automation, each.name, "mouse", selection);
             // The keys go on with the stretch, on the selection's band.
             root
               .querySelector<HTMLElement>(

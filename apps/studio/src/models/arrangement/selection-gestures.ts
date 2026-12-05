@@ -50,6 +50,9 @@ const OWN = [
   "[data-automation-of] [data-timeline-lane][data-drawing]",
 ].join(", ");
 
+/** A stretch kept beside the one being made, added with Alt: drawn as it is, without its marker. */
+const KEPT_CLASS =
+  "pointer-events-none absolute inset-y-0 z-30 bg-foreground/15";
 /** The stretch selected on one track, its left edge the insert marker. */
 const SELECTED_CLASS =
   "pointer-events-none absolute inset-y-0 z-30 border-foreground border-s bg-foreground/15 outline-none focus-visible:border-s-2 focus-visible:border-ring";
@@ -267,11 +270,51 @@ export function bindSelection(
         lane.append(node);
       }
     }
+    showOthers(now);
     const head = nodes.get(now.head.track);
     if (focused && head !== document.activeElement) {
       head?.focus({ preventScroll: true });
     }
   };
+
+  /** The stretches kept beside the one being made, a band each on each of its rows, as the band is drawn. */
+  const others = new Map<string, HTMLElement>();
+  function showOthers(now: Selected) {
+    const wanted = new Set<string>();
+    (now.others ?? []).forEach((stretch, index) => {
+      for (const track of stretch.tracks) {
+        const lane = lanes().find((each) => trackOf(each) === track);
+        if (!lane) {
+          continue;
+        }
+        const key = `${index}:${track}`;
+        wanted.add(key);
+        let node = others.get(key);
+        if (!node) {
+          node = document.createElement("div");
+          node.className = KEPT_CLASS;
+          node.setAttribute("data-selection-kept", "");
+          node.style.left = `calc(var(${UNIT_PROPERTY}) * var(${OFFSET_PROPERTY}))`;
+          node.style.width = `calc(var(${UNIT_PROPERTY}) * var(${LENGTH_PROPERTY}))`;
+          others.set(key, node);
+        }
+        node.style.setProperty(OFFSET_PROPERTY, String(stretch.range[0]));
+        node.style.setProperty(
+          LENGTH_PROPERTY,
+          String(stretch.range[1] - stretch.range[0])
+        );
+        if (node.parentElement !== lane) {
+          lane.append(node);
+        }
+      }
+    });
+    for (const [key, node] of others) {
+      if (!wanted.has(key)) {
+        node.remove();
+        others.delete(key);
+      }
+    }
+  }
 
   /** Draws a band's edges where its stretch begins and ends, after the band, or takes them away from a marker alone. */
   function showEdges(lane: HTMLElement, track: string, now: Selected) {
@@ -360,6 +403,10 @@ export function bindSelection(
 
   const pressLane = (lane: HTMLElement, event: PointerEvent) => {
     const origin = { reason: "press", source: event.pointerType || "mouse" };
+    // With Alt, the stretch selected stays beside the one this drag makes.
+    if (event.altKey && !event.shiftKey) {
+      selection.keep(origin);
+    }
     selection.begin(origin);
     if (event.shiftKey) {
       selection.extendTo(beatAt(lane, event), trackOf(lane), origin);

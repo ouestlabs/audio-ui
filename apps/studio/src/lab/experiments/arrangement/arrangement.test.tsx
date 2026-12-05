@@ -1487,6 +1487,30 @@ describe.each([
       ?.focus();
   };
 
+  it("deletes in every stretch selected, one kept with Alt beside the next, one step to undo", async () => {
+    await onMarker([
+      { action: "select", args: ["2.1", "3.1", "Drums"], ref: "Selection" },
+      {
+        action: "select",
+        args: ["5.1", "6.1", "Bass", "add"],
+        ref: "Selection",
+      },
+    ]);
+    expect(entry("Selection")).toMatchObject({
+      selection: { also: ["2.1.1 to 3.1.1, Drums"] },
+    });
+    expect(document.querySelectorAll("[data-selection-kept]")).toHaveLength(1);
+    await hit("Delete");
+    expect(lanes().drums).toHaveLength(2);
+    expect(lanes().bass).toHaveLength(2);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(80);
+    });
+    expect(lanes().drums).toHaveLength(1);
+    expect(lanes().bass).toHaveLength(1);
+  });
+
   it("splits, duplicates, joins, deactivates, reverses and deletes with the keys", async () => {
     await onMarker([
       { action: "select", args: ["5.1.1", "7.1.1", "Keys"], ref: "Selection" },
