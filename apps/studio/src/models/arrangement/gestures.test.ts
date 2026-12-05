@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
-import { nameField, nameKey } from "./gestures";
+import { afterEach, describe, expect, it, jest } from "bun:test";
+import { bindHeldPress, HOLD_MS, nameField, nameKey } from "./gestures";
 
 describe("the marker name field", () => {
   it("keeps on Enter and gives up on Escape", () => {
@@ -20,5 +20,41 @@ describe("the marker name field", () => {
     input.dispatchEvent(new Event("blur"));
     expect(told).toStrictEqual(["Refrain"]);
     host.remove();
+  });
+});
+
+describe("a finger held still", () => {
+  afterEach(() => jest.useRealTimers());
+  const pointer = (type: string, x: number, pointerType = "touch") =>
+    new PointerEvent(type, {
+      bubbles: true,
+      clientX: x,
+      clientY: 10,
+      pointerType,
+    });
+
+  it("opens what a right-click opens, unless it moves, lifts, or is a mouse", () => {
+    jest.useFakeTimers();
+    const root = document.createElement("div");
+    const lane = document.createElement("div");
+    root.append(lane);
+    document.body.append(root);
+    const menus: { x: number; button: number }[] = [];
+    lane.addEventListener("contextmenu", (event) =>
+      menus.push({ button: event.button, x: event.clientX })
+    );
+    const stop = bindHeldPress(root);
+    lane.dispatchEvent(pointer("pointerdown", 40));
+    jest.advanceTimersByTime(HOLD_MS);
+    expect(menus).toEqual([{ button: 2, x: 40 }]);
+    lane.dispatchEvent(pointer("pointerdown", 40));
+    lane.dispatchEvent(pointer("pointermove", 60));
+    lane.dispatchEvent(pointer("pointerdown", 40));
+    lane.dispatchEvent(pointer("pointerup", 40));
+    lane.dispatchEvent(pointer("pointerdown", 40, "mouse"));
+    jest.advanceTimersByTime(HOLD_MS);
+    expect(menus).toHaveLength(1);
+    stop();
+    root.remove();
   });
 });

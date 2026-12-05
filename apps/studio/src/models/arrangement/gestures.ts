@@ -159,3 +159,79 @@ export function watchRows(root: HTMLElement, then: () => void) {
   }
   return () => observer.disconnect();
 }
+
+/** How long a finger is held still before it opens a menu, in ms. */
+export const HOLD_MS = 500;
+/** How far a finger may wander and still be held still, in px. */
+const HOLD_SLOP = 8;
+
+/**
+ * A finger held still on the arrangement for `HOLD_MS` opens what a
+ * right-click there opens, the same in every view: a touch screen has no
+ * other way to the menus. A move, a lift, or the browser's own menu first
+ * leaves it. Returns how to stop.
+ */
+export function bindHeldPress(root: HTMLElement) {
+  let held:
+    | {
+        target: Element;
+        timer: ReturnType<typeof setTimeout>;
+        x: number;
+        y: number;
+      }
+    | undefined;
+  const leave = () => {
+    if (held) {
+      clearTimeout(held.timer);
+      held = undefined;
+    }
+  };
+  const down = (event: PointerEvent) => {
+    leave();
+    if (event.pointerType !== "touch" || !(event.target instanceof Element)) {
+      return;
+    }
+    const { clientX, clientY, target } = event;
+    held = {
+      target,
+      timer: setTimeout(() => {
+        held = undefined;
+        target.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            button: 2,
+            cancelable: true,
+            clientX,
+            clientY,
+          })
+        );
+      }, HOLD_MS),
+      x: clientX,
+      y: clientY,
+    };
+  };
+  const move = (event: PointerEvent) => {
+    if (
+      held &&
+      Math.hypot(event.clientX - held.x, event.clientY - held.y) > HOLD_SLOP
+    ) {
+      leave();
+    }
+  };
+  const events = [
+    ["pointerdown", down],
+    ["pointermove", move],
+    ["pointerup", leave],
+    ["pointercancel", leave],
+    ["contextmenu", leave],
+  ] as const;
+  for (const [name, heard] of events) {
+    root.addEventListener(name, heard as EventListener, true);
+  }
+  return () => {
+    leave();
+    for (const [name, heard] of events) {
+      root.removeEventListener(name, heard as EventListener, true);
+    }
+  };
+}

@@ -15,6 +15,7 @@ import {
   UNIT_PROPERTY,
 } from "@/components/audio-ui/timeline/core/layout";
 import {
+  bindHeldPress,
   laneAt,
   revealTrack,
   sayKeys,
@@ -587,6 +588,8 @@ export function bindSelection(
   };
 
   sayKeys(root, selectionShortcuts);
+  // A finger held still opens the menu a right-click would.
+  const stopHeld = bindHeldPress(root);
   root.addEventListener("pointerdown", press, true);
   root.addEventListener("keydown", key, true);
   const stops = [
@@ -612,6 +615,7 @@ export function bindSelection(
     show,
     stop: () => {
       stopDrag?.();
+      stopHeld();
       root.removeEventListener("pointerdown", press, true);
       root.removeEventListener("keydown", key, true);
       for (const stop of stops) {
