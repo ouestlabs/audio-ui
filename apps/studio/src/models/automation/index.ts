@@ -75,6 +75,21 @@ type Which = unknown;
 /** What is done to a stretch selected on automation lanes. */
 export type StretchCommand = "copy" | "cut" | "duplicate" | "erase" | "paste";
 
+/** How a lane plays: its line, a value by hand in place of it until it is re-enabled (`override`), a control held that writes it (`writing`), or one let go latched that writes on (`latched`). */
+export type AutomationHand = "line" | "override" | "writing" | "latched";
+
+/** A lane's hand from what holds it: a value played by hand, a control held while it writes, and whether that one was let go latched. Pure. */
+export function handOf(lane: {
+  held: boolean;
+  played: boolean;
+  released: boolean;
+}): AutomationHand {
+  if (lane.held) {
+    return lane.released ? "latched" : "writing";
+  }
+  return lane.played ? "override" : "line";
+}
+
 export interface Automation {
   /** Puts a lane for a parameter under each track named or selected, after its lanes, and shows them: the first parameter no lane of it shows, the automated ones first, when it names none. */
   add: (
@@ -138,6 +153,8 @@ export interface Automation {
   erase: (origin?: ChangeOrigin) => ModelCallResult;
   /** Starts carrying the points with the clips that move, the `clips` given, and gives what stops it: a host calls it once mounted, so a model made and dropped carries nothing. */
   follow: () => () => void;
+  /** How a lane plays now: its line, overridden, written by a control held, or let go latched (`handOf`). */
+  hand: (lane: string) => AutomationHand;
   /** The value a lane plays by hand in place of its line, or `undefined`: its control moved, until `reenable`. */
   held: (lane: string) => number | undefined;
   /** Takes lanes out of their track's: their points stay, and play. The last one gone, the track shows none. */
@@ -1430,6 +1447,12 @@ export function createAutomation(options: {
   let wrote = 0;
   const writes = () => options.writes?.() ?? false;
   const position = () => options.position?.() ?? 0;
+  const hand = (lane: string) =>
+    handOf({
+      held: holds.has(lane),
+      played: handPlayed.has(lane),
+      released: holds.get(lane)?.released === true,
+    });
 
   /** Draws the line a control held wrote over what was there, or nothing while it spans no length: a lone point is not a line. Past the arrangement's end, up to there, until its stretch closes and the arrangement lasts as long. */
   const writtenLine = (
@@ -1923,12 +1946,16 @@ export function createAutomation(options: {
     const can = available();
     const byHand = [...handPlayed].flatMap(([id, value]) => {
       const lane = laneOf(id);
+      const playing = hand(id);
       return lane
         ? [
             {
               lane: labelOf(lane),
               value: textOfNumber(lane.parameter, value),
-              ...(holds.has(id) ? { writes: true } : {}),
+              ...(playing === "writing" || playing === "latched"
+                ? { writes: true }
+                : {}),
+              ...(playing === "latched" ? { latched: true } : {}),
             },
           ]
         : [];
@@ -2168,8 +2195,9 @@ export function createAutomation(options: {
     locked: () => locked,
     move,
     paste,
+    hand,
     held: (lane) => handPlayed.get(lane),
-    overridden: (lane) => handPlayed.has(lane) && !holds.has(lane),
+    overridden: (lane) => hand(lane) === "override",
     points,
     put: putPoint,
     raise,

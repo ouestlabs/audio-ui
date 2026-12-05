@@ -4,6 +4,7 @@ import type { ParameterDescriptor } from "@/lib/engine/device";
 import {
   createAutomation,
   curveThrough,
+  handOf,
   movedClips,
   positionAt,
   positionOfNumber,
@@ -757,6 +758,28 @@ describe("the draw mode", () => {
   });
 });
 
+describe("a lane's hand", () => {
+  it("is its line, overridden, written by a control held, or let go latched", () => {
+    const at = (held: boolean, played: boolean, released: boolean) =>
+      handOf({ held, played, released });
+    expect(at(false, false, false)).toBe("line");
+    expect(at(false, true, false)).toBe("override");
+    expect(at(true, true, false)).toBe("writing");
+    expect(at(true, true, true)).toBe("latched");
+  });
+
+  it("follows a control moved without writing: overridden until re-enabled", () => {
+    const { automation } = song();
+    expect(automation.hand("keys/cutoff")).toBe("line");
+    automation.touch("Keys, Cutoff", 1000);
+    expect(automation.hand("keys/cutoff")).toBe("override");
+    automation.release("Keys, Cutoff");
+    expect(automation.hand("keys/cutoff")).toBe("override");
+    automation.reenable("Keys, Cutoff");
+    expect(automation.hand("keys/cutoff")).toBe("line");
+  });
+});
+
 describe("a control moved by hand", () => {
   afterEach(() => jest.useRealTimers());
 
@@ -893,6 +916,7 @@ describe("a control moved by hand", () => {
       held: [{ lane: "Drums, Volume", value: "-12.0 dB" }],
     });
     expect(automation.held("drums/volume")).toBe(-12);
+    expect(automation.hand("drums/volume")).toBe("override");
     expect(placesOf(automation, "drums/volume")).toEqual([
       [4, 0],
       [4, -12],
@@ -913,10 +937,15 @@ describe("a control moved by hand", () => {
     expect(automation.agent.read()).toMatchObject({ latch: true });
     writing.at = 4;
     automation.touch("Drums, Volume", -12);
+    expect(automation.hand("drums/volume")).toBe("writing");
     writing.at = 5;
     expect(automation.release("Drums, Volume")).toEqual({
       latched: ["Drums, Volume"],
       ok: true,
+    });
+    expect(automation.hand("drums/volume")).toBe("latched");
+    expect(automation.agent.read()).toMatchObject({
+      held: [{ lane: "Drums, Volume", latched: true, writes: true }],
     });
     // Let go, it writes on as the transport goes.
     writing.at = 7;
@@ -931,6 +960,7 @@ describe("a control moved by hand", () => {
       [7, 0],
     ]);
     expect(automation.held("drums/volume")).toBeUndefined();
+    expect(automation.hand("drums/volume")).toBe("line");
     history.undo();
     expect(placesOf(automation, "drums/volume")).toEqual([]);
   });

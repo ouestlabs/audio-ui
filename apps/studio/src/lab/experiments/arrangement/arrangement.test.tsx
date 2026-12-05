@@ -3189,6 +3189,7 @@ describe.each([
       await wait(80);
     });
     expect(overridden()).toBe(true);
+    expect(row().getAttribute("data-hand")).toBe("override");
     expect(held()).toMatchObject([{ lane: "Keys, Cutoff" }]);
     expect(value().textContent).not.toBe("400 Hz");
     expect(value().getAttribute("aria-valuetext")).toBe(value().textContent);
@@ -3201,6 +3202,7 @@ describe.each([
       await wait(80);
     });
     expect(overridden()).toBe(false);
+    expect(row().getAttribute("data-hand")).toBe("line");
     expect(held()).toBeUndefined();
     expect(value().textContent).toBe("400 Hz");
     expect(document.activeElement).toBe(value());
@@ -4362,7 +4364,13 @@ describe.each([
           automation?: { lane: string; points: { at: string }[] }[];
         }[];
       };
+    const hand = () =>
+      document
+        .querySelector('[data-automation-lane="keys/cutoff"]')
+        ?.closest("[data-automation-of]")
+        ?.getAttribute("data-hand");
     expect(read().held).toMatchObject([{ lane: "Keys, Cutoff", writes: true }]);
+    expect(hand()).toBe("writing");
     await act(() => wait(300));
     await run([{ action: "stop", ref: "Recording" }]);
     await act(() => wait(80));
@@ -4374,6 +4382,37 @@ describe.each([
     expect(cutoff?.points[0]?.at.startsWith("3.1")).toBe(true);
     expect(read().held).toMatchObject([{ lane: "Keys, Cutoff" }]);
     expect(read().held?.[0]?.writes).toBeUndefined();
+    expect(hand()).toBe("override");
+  });
+
+  it("latched, a control let go writes on, read as latched on its row and by the agent, its line back once the recording stops", async () => {
+    await open();
+    await run([
+      { action: "automationArm", args: [true], ref: "Transport" },
+      { action: "latch", args: [true], ref: "Automation" },
+      { action: "arm", args: ["Drums", true], ref: "Tracks" },
+      { action: "seek", args: ["3.1"], ref: "Transport" },
+      { action: "record", ref: "Recording" },
+    ]);
+    await act(() => wait(200));
+    await run([
+      { action: "touch", args: ["Keys, Cutoff", "2 kHz"], ref: "Automation" },
+      { action: "release", args: ["Keys, Cutoff"], ref: "Automation" },
+    ]);
+    await act(() => wait(100));
+    const hand = () =>
+      document
+        .querySelector('[data-automation-lane="keys/cutoff"]')
+        ?.closest("[data-automation-of]")
+        ?.getAttribute("data-hand");
+    expect(entry("Automation")).toMatchObject({
+      held: [{ lane: "Keys, Cutoff", latched: true, writes: true }],
+    });
+    expect(hand()).toBe("latched");
+    await run([{ action: "stop", ref: "Recording" }]);
+    await act(() => wait(80));
+    expect(entry("Automation")).not.toHaveProperty("held");
+    expect(hand()).toBe("line");
   });
 
   it("counts a recording in: the position counts the beats left and the record button waits, then it plays and records from where it was asked", async () => {

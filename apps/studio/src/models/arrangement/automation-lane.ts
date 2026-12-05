@@ -430,7 +430,7 @@ export function bindAutomation(
     trim(curves, bends.length);
   };
 
-  /** Writes each lane's value at the position into its header, a text node's data and what changed of its control alone, and marks a row whose value played by hand is heard in place of its line. */
+  /** Writes each lane's value at the position into its header, a text node's data and what changed of its control alone, and marks how its row plays (`data-hand`: line, override, writing, latched), `data-overridden` while its value played by hand is heard in place of its line. */
   const readOut = () => {
     const at = transport.beat();
     for (const element of root.querySelectorAll<HTMLElement>(DRAWN)) {
@@ -446,6 +446,7 @@ export function bindAutomation(
         automation.held(lane.id) ?? automation.valueAt(lane.id, at);
       const text = textOfNumber(lane.parameter, number);
       written(row, {
+        "data-hand": automation.hand(lane.id),
         "data-overridden": automation.overridden(lane.id) ? "" : null,
       });
       written(out, {
