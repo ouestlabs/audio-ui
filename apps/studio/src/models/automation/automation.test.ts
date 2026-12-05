@@ -622,6 +622,56 @@ describe("a stretch selected on automation lanes", () => {
   });
 });
 
+describe("a stretch shaped or simplified", () => {
+  it("puts a shape in it from the lowest value to the highest, a turn each, the line kept on either side, one step", () => {
+    const { automation, history, selection } = song();
+    selection.select("2.1", "4.1", ["Keys, Cutoff"], AGENT);
+    expect(automation.agent.call("shape", ["square", 2], AGENT)).toMatchObject({
+      ok: true,
+    });
+    expect(placesOf(automation)).toEqual([
+      [4, 200],
+      [4, 20_000],
+      [6, 20_000],
+      [6, 20],
+      [8, 20],
+      [8, 20_000],
+      [10, 20_000],
+      [10, 20],
+      [12, 20],
+      [12, 200],
+      [16, 200],
+      [24, 20_000],
+    ]);
+    history.undo();
+    expect(automation.shape("wobble").ok).toBe(false);
+    expect(automation.shape("rampUp").ok).toBe(true);
+    expect(placesOf(automation).slice(0, 3)).toEqual([
+      [4, 200],
+      [4, 20],
+      [12, 20_000],
+    ]);
+  });
+
+  it("simplifies its line: a point near the straight line between those kept taken out, one step", () => {
+    const { automation, history, selection } = song();
+    automation.drawLine("Keys, Cutoff", [
+      { at: 16, value: 200 },
+      { at: 18, value: 201 },
+      { at: 20, value: 202 },
+      { at: 24, value: 20_000 },
+    ]);
+    const before = placesOf(automation).length;
+    selection.select("5.1", "7.1", ["Keys, Cutoff"], AGENT);
+    expect(automation.agent.call("simplify", [], AGENT)).toMatchObject({
+      ok: true,
+    });
+    expect(placesOf(automation).length).toBeLessThan(before);
+    history.undo();
+    expect(placesOf(automation).length).toBe(before);
+  });
+});
+
 describe("the draw mode", () => {
   it("is turned on and off, which an agent reads", () => {
     const { automation } = song();

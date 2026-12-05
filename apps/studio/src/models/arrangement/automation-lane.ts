@@ -28,6 +28,7 @@ import {
   indicator,
   itemOf,
   make,
+  POPUP_CLASS,
   pointerMenu,
   separator,
 } from "@/models/arrangement/menu-parts";
@@ -35,6 +36,7 @@ import {
   AUTOMATION_HEIGHT,
   type Automation,
   type AutomationLane,
+  type AutomationShape,
   positionOfNumber,
   type StretchCommand,
   stepped,
@@ -70,6 +72,19 @@ const STRETCH_ITEMS: readonly {
   { glyph: glyphs.paste, label: "Paste", name: "paste" },
   { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
   { glyph: glyphs.trash, label: "Delete", name: "erase" },
+];
+/** The shapes a stretch selected can be given, in the lane's menu. */
+const SHAPE_ITEMS: readonly {
+  glyph: Glyph;
+  label: string;
+  name: AutomationShape;
+}[] = [
+  { glyph: glyphs.sine, label: "Sine", name: "sine" },
+  { glyph: glyphs.triangle, label: "Triangle", name: "triangle" },
+  { glyph: glyphs.square, label: "Square", name: "square" },
+  { glyph: glyphs.sawtooth, label: "Sawtooth", name: "sawtooth" },
+  { glyph: glyphs.arrowup, label: "Ramp up", name: "rampUp" },
+  { glyph: glyphs.arrowdown, label: "Ramp down", name: "rampDown" },
 ];
 /** Where a lane's line is drawn: an element the view leaves empty, the lane's id in it. */
 const DRAWN = "[data-automation-lane]";
@@ -611,6 +626,36 @@ export function bindAutomation(
       ),
     ])
   );
+  // Simplify, and the shapes, a turn per line of the grid, on the stretch selected.
+  const simplifying = itemOf(
+    { glyph: glyphs.envelope, label: "Simplify" },
+    "",
+    "automation-simplify",
+    () => later(() => automation.simplify({ source: "mouse" }))
+  );
+  const shaping = make("ui-menu-sub", "");
+  const shapeTrigger = make("ui-menu-sub-trigger", ITEM_CLASS, [
+    glyphOf(glyphs.shapes),
+    "Shape",
+  ]);
+  shaping.append(
+    shapeTrigger,
+    make(
+      "ui-menu-sub-content",
+      POPUP_CLASS,
+      SHAPE_ITEMS.map((each) =>
+        itemOf(each, "", `automation-shape-${each.name}`, () =>
+          later(() => {
+            const { range } = selection.get();
+            const turns = range
+              ? Math.max(1, Math.round((range[1] - range[0]) / place.step()))
+              : 1;
+            automation.shape(each.name, turns, { source: "mouse" });
+          })
+        )
+      )
+    )
+  );
   // Latch, every lane's switch: a control let go while it writes goes on writing.
   const latching = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
     glyphOf(glyphs.sustain),
@@ -626,6 +671,8 @@ export function bindAutomation(
     choices,
     separator(),
     ...stretchItems.values(),
+    simplifying,
+    shaping,
     separator(),
     items.add,
     items.hide,
@@ -685,6 +732,8 @@ export function bindAutomation(
     for (const [name, item] of stretchItems) {
       Object.assign(item, { disabled: !can.includes(name) });
     }
+    Object.assign(simplifying, { disabled: !can.includes("erase") });
+    Object.assign(shapeTrigger, { disabled: !can.includes("copy") });
   };
 
   const openMenu = (lane: AutomationLane, at: MouseEvent) => {

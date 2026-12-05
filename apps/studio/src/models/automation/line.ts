@@ -265,3 +265,130 @@ export function thinned(
   }
   return path.filter((_, index) => kept[index]).map((each) => ({ ...each }));
 }
+
+/** The shapes a stretch of automation can be given. */
+export const AUTOMATION_SHAPES = [
+  "sine",
+  "triangle",
+  "square",
+  "sawtooth",
+  "rampUp",
+  "rampDown",
+] as const;
+export type AutomationShape = (typeof AUTOMATION_SHAPES)[number];
+
+/** The points a turn of a sine is drawn through. */
+const SINE_STEPS = 16;
+
+/**
+ * A shape over `length` beats, `cycles` times (a ramp once), from the
+ * parameter's lowest value to its highest: its points from 0, two at one
+ * place where it jumps. Pure.
+ */
+export function shapePoints(
+  kind: AutomationShape,
+  cycles: number,
+  length: number,
+  parameter: ParameterDescriptor
+): { at: number; value: number }[] {
+  const at = (position: number) => numberAtPosition(parameter, position);
+  if (kind === "rampUp" || kind === "rampDown") {
+    const [first, last] = kind === "rampUp" ? [0, 1] : [1, 0];
+    return [
+      { at: 0, value: at(first) },
+      { at: length, value: at(last) },
+    ];
+  }
+  const turns = Math.max(1, Math.round(cycles));
+  const period = length / turns;
+  const shaped: { at: number; value: number }[] = [];
+  for (let turn = 0; turn < turns; turn += 1) {
+    const start = turn * period;
+    const half = start + period / 2;
+    if (kind === "triangle") {
+      shaped.push({ at: start, value: at(0) }, { at: half, value: at(1) });
+    } else if (kind === "square") {
+      shaped.push(
+        { at: start, value: at(1) },
+        { at: half, value: at(1) },
+        { at: half, value: at(0) },
+        { at: start + period, value: at(0) }
+      );
+    } else if (kind === "sawtooth") {
+      shaped.push(
+        { at: start, value: at(0) },
+        { at: start + period, value: at(1) }
+      );
+    } else {
+      for (let step = 0; step < SINE_STEPS; step += 1) {
+        shaped.push({
+          at: start + (period * step) / SINE_STEPS,
+          value: at(0.5 + 0.5 * Math.sin((2 * Math.PI * step) / SINE_STEPS)),
+        });
+      }
+    }
+  }
+  if (kind === "triangle") {
+    shaped.push({ at: length, value: at(0) });
+  } else if (kind === "sine") {
+    shaped.push({ at: length, value: at(0.5) });
+  }
+  return shaped;
+}
+
+/** How far a point may be from the straight line its kept neighbours draw when a line is simplified, a share of the travel. */
+const SIMPLE = 0.02;
+
+/**
+ * A lane's line with its points in `[from, to]` simplified: each one the
+ * straight line between those kept around it draws within `SIMPLE` of the
+ * travel taken out, the ends of the stretch, a jump and a bent segment's ends
+ * kept, the rest as it was. Pure.
+ */
+export function simplifiedLine(
+  line: readonly Item[],
+  from: number,
+  to: number,
+  parameter: ParameterDescriptor
+): Item[] {
+  const inside = line
+    .map((point, index) => ({ index, point }))
+    .filter(
+      ({ point }) => point.start >= from - 1e-6 && point.start <= to + 1e-6
+    );
+  const fixed = (k: number) => {
+    const { point } = inside[k] as { point: Item };
+    const before = inside[k - 1]?.point;
+    const after = inside[k + 1]?.point;
+    return (
+      k === 0 ||
+      k === inside.length - 1 ||
+      (point.curve ?? 0) !== 0 ||
+      (before?.curve ?? 0) !== 0 ||
+      before?.start === point.start ||
+      after?.start === point.start
+    );
+  };
+  const dropped = new Set<number>();
+  let runStart = 0;
+  for (let k = 1; k < inside.length; k += 1) {
+    if (!fixed(k)) {
+      continue;
+    }
+    const run = inside.slice(runStart, k + 1);
+    const kept = new Set(
+      thinned(
+        run.map(({ point }) => ({ at: point.start, value: point.value ?? 0 })),
+        parameter,
+        SIMPLE
+      ).map((each) => each.at)
+    );
+    for (const { index, point } of run) {
+      if (!kept.has(point.start)) {
+        dropped.add(index);
+      }
+    }
+    runStart = k;
+  }
+  return line.filter((_, index) => !dropped.has(index));
+}

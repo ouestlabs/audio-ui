@@ -20,11 +20,15 @@ import {
 } from "@/models/tracks";
 
 import {
+  AUTOMATION_SHAPES,
+  type AutomationShape,
   heldBetween,
   heldTolerance,
   lineOf,
   numberAt,
   numberOfAsked,
+  shapePoints,
+  simplifiedLine,
   textOfNumber,
   thinned,
 } from "./line";
@@ -41,6 +45,8 @@ import {
 } from "./shift";
 
 export {
+  AUTOMATION_SHAPES,
+  type AutomationShape,
   curveThrough,
   numberAtPosition,
   positionAt,
@@ -177,6 +183,12 @@ export interface Automation {
     height: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Puts a shape in the stretch selected on automation lanes (`AUTOMATION_SHAPES`), from each parameter's lowest value to its highest, `cycles` times (a ramp once), the line kept on either side, one step. */
+  shape: (
+    kind: unknown,
+    cycles?: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Moves the points in the stretch selected on automation lanes together, the stretch with them: its start to a place, no further than the points beside, and up or down by a share of the travel. In a gesture, from where it began. */
   shift: (to: unknown, by?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Shows or hides the lanes of the tracks named or selected; `shown` not said, hides them when every one shows its lanes. A track with none gets one, for its first parameter, and unfolds. */
@@ -185,6 +197,8 @@ export interface Automation {
     shown?: boolean,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Thins the line in the stretch selected on automation lanes: a point the straight line between those kept around it draws within a sliver of the travel taken out, a bend and a jump kept, the line kept at its edges, one step. */
+  simplify: (origin?: ChangeOrigin) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /**
    * Moves a lane's control to a value, held until `release`: while `writes`
@@ -903,6 +917,70 @@ export function createAutomation(options: {
     );
     return done.ok
       ? { erased: span(stretch.from, stretch.to), ok: true }
+      : done;
+  };
+
+  const simplify: Automation["simplify"] = (origin = {}) => {
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    if (!holdsPoints(stretch)) {
+      return noPoints(stretch);
+    }
+    const done = relined(
+      stretch.lanes,
+      (line, lane) =>
+        simplifiedLine(line, stretch.from, stretch.to, lane.parameter),
+      toldAs(origin, "simplify")
+    );
+    return done.ok
+      ? { ok: true, simplified: span(stretch.from, stretch.to) }
+      : done;
+  };
+
+  const shape: Automation["shape"] = (kind, cycles = 1, origin = {}) => {
+    if (!AUTOMATION_SHAPES.includes(kind as AutomationShape)) {
+      return refuse(
+        `A shape is ${AUTOMATION_SHAPES.join(", ")}: ${JSON.stringify(kind)} is not.`
+      );
+    }
+    const turns = Number(cycles);
+    if (!(Number.isFinite(turns) && turns >= 1)) {
+      return refuse(
+        `A shape goes round once or more: ${JSON.stringify(cycles)} is not.`
+      );
+    }
+    const stretch = selectedStretch();
+    if ("error" in stretch) {
+      return refuse(stretch.error);
+    }
+    const length = stretch.to - stretch.from;
+    const done = relined(
+      stretch.lanes,
+      (line, lane) =>
+        pastedOver(
+          line,
+          stretch.from,
+          length,
+          shapePoints(
+            kind as AutomationShape,
+            turns,
+            length,
+            lane.parameter
+          ).map((each) => ({
+            lane: lane.id,
+            length: 0,
+            start: each.at,
+            value: each.value,
+          })),
+          lane.parameter,
+          lane.id
+        ),
+      toldAs(origin, "shape")
+    );
+    return done.ok
+      ? { ok: true, shaped: span(stretch.from, stretch.to) }
       : done;
   };
 
@@ -1839,6 +1917,8 @@ export function createAutomation(options: {
         "release",
         "reenable",
         "latch",
+        "simplify",
+        "shape",
         "resize",
         ...(options.clips ? ["lock"] : []),
       ],
@@ -1891,6 +1971,10 @@ export function createAutomation(options: {
             return reenable(args[0], origin);
           case "latch":
             return latch(args[0], origin);
+          case "simplify":
+            return simplify(origin);
+          case "shape":
+            return shape(args[0], args[1], origin);
           case "lock":
             return lock(args[0], origin);
           default:
@@ -1923,6 +2007,8 @@ export function createAutomation(options: {
     drawLine,
     latch,
     latched: () => latching,
+    shape,
+    simplify,
     duplicate,
     edit,
     editing: () => editing,
