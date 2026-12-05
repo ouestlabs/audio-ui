@@ -254,6 +254,8 @@ export function createRecording(options: {
         held: Map<number, { start: number; velocity: number }>;
         /** Where the transport was last seen: a turn of the loop is it going back. */
         last: number;
+        /** The turns of the loop the transport had made when last seen: one more is a turn, even where it is past where it was. */
+        turns: number;
         /** Whether the passes go round the loop. */
         loops: boolean;
         /** Whether notes are taken: not before the punch in. */
@@ -516,8 +518,11 @@ export function createRecording(options: {
     if (!pass) {
       return;
     }
-    const turned = now < pass.last - LEAST;
+    // Its turns counted, for when nothing looked while the loop went round: a hidden tab holds the timers back.
+    const turns = transport.turns();
+    const turned = turns > pass.turns || now < pass.last - LEAST;
     pass.last = now;
+    pass.turns = turns;
     if (!pass.open) {
       pass.open = pass.waitTurn ? turned : now >= pass.at;
       return;
@@ -782,6 +787,7 @@ export function createRecording(options: {
         }
       }, NOTES_TICK),
       tracks: recorded,
+      turns: transport.turns(),
       waitTurn: passAt < from,
     };
     stream.listen(heardNote);

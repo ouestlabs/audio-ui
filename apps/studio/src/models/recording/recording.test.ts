@@ -647,6 +647,30 @@ describe("recording", () => {
     recording.stop();
   });
 
+  it("counts a turn of the loop its timers missed, held back longer than the loop lasts, as in a hidden tab", async () => {
+    const { later, notesOf, played, recording, takeLanes, transport } = song({
+      armed: ["keys"],
+    });
+    transport.loop(0, 4);
+    transport.seek(0);
+    recording.record();
+    await started();
+    later(0.5);
+    played.press(60);
+    later(0.5);
+    played.release(60);
+    // More than a turn with nothing looking: the next note comes at beat 2.5, past where the last was.
+    later(2.25);
+    played.press(64);
+    later(0.25);
+    played.release(64);
+    recording.stop();
+    expect(recording.get().passes).toBe(2);
+    const [first, second] = takeLanes("keys");
+    expect(notesOf(first as string)).toEqual([[60, 1, 1, 0.8]]);
+    expect(notesOf(second as string)).toEqual([[64, 2.5, 0.5, 0.8]]);
+  });
+
   it("with punch in takes no note before the loop's start, and with punch out stops at its end", async () => {
     const { later, lane, played, recording, transport, notesOf } = song({
       armed: ["keys"],

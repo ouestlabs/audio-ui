@@ -51,6 +51,21 @@ describe("Transport, its position", () => {
     expect(t.beat()).toBe(2);
   });
 
+  it("counts the turns of the loop since play began, a turn its position cannot tell from where it is", () => {
+    const { later, transport: t } = transport();
+    t.loop("1.1", "2.1");
+    t.play();
+    later(1.5);
+    expect(t.turns()).toBe(0);
+    later(1);
+    expect([t.turns(), t.beat()]).toEqual([1, 1]);
+    // Three turns on, past where it was: nothing looked while it went round.
+    later(4.25);
+    expect([t.turns(), t.beat()]).toEqual([3, 1.5]);
+    t.seek(0);
+    expect(t.turns()).toBe(0);
+  });
+
   it("refuses a loop that ends before it starts", () => {
     const { transport: t } = transport();
     const result = t.loop("3.1", "2.1");

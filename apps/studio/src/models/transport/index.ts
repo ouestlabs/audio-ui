@@ -125,6 +125,8 @@ export interface Transport {
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** The tempo, a parameter a BPM field binds to. */
   readonly tempo: Parameter;
+  /** How many times the loop has gone round since play began or the position last moved, now: a turn is counted even when nothing looked while it went, as in a hidden tab whose timers are held back longer than the loop lasts. */
+  turns: () => number;
 }
 
 /**
@@ -201,6 +203,22 @@ export function createTransport(
   /** The arrangement's end, in beats: the meter's length; none without a meter, or played endless. */
   const endOf = () => (endless ? undefined : meter?.length?.());
 
+  /** How far it has gone since its anchor, in beats through the tempi, before the loop brings it back. */
+  const runAt = (
+    now: number,
+    bpm?: number,
+    tempi: readonly TimelineTempoChange[] | undefined = meter?.get().tempi
+  ) => {
+    const elapsed = now - anchor.time;
+    const at = bpm ?? (tempo.get() as number);
+    return tempi
+      ? quartersAtSeconds(
+          secondsAt(anchor.beat, at, tempi) + elapsed,
+          at,
+          tempi
+        )
+      : anchor.beat + elapsed / secondsPerBeat(tempoNow(bpm));
+  };
   const beatAt = (
     now: number,
     bpm?: number,
@@ -209,15 +227,7 @@ export function createTransport(
     if (!playing) {
       return anchor.beat;
     }
-    const elapsed = now - anchor.time;
-    const at = bpm ?? (tempo.get() as number);
-    const run = tempi
-      ? quartersAtSeconds(
-          secondsAt(anchor.beat, at, tempi) + elapsed,
-          at,
-          tempi
-        )
-      : anchor.beat + elapsed / secondsPerBeat(tempoNow(bpm));
+    const run = runAt(now, bpm, tempi);
     const length = loop.end - loop.start;
     if (loop.on && length > 0 && anchor.beat < loop.end && run >= loop.end) {
       return loop.start + ((run - loop.start) % length);
@@ -227,6 +237,14 @@ export function createTransport(
     return end !== undefined && anchor.beat < end ? Math.min(run, end) : run;
   };
   const beat = () => beatAt(clock());
+  const turns = () => {
+    const length = loop.end - loop.start;
+    if (!(playing && loop.on) || length <= 0 || anchor.beat >= loop.end) {
+      return 0;
+    }
+    const run = runAt(clock());
+    return run < loop.end ? 0 : Math.floor((run - loop.start) / length);
+  };
 
   const places = meter ?? placesOf(signature);
   const { nameOf, parse } = places;
@@ -638,6 +656,7 @@ export function createTransport(
       return () => listeners.delete(listener);
     },
     tempo,
+    turns,
   };
 }
 
