@@ -338,6 +338,28 @@ export const ExportAudioIcon = createIcon(
   glyphs.exportaudio,
   "ExportAudioIcon"
 );
+export const SoloIcon = createIcon(glyphs.solo, "SoloIcon");
+export const ArmIcon = createIcon(glyphs.arm, "ArmIcon");
+export const MonitorIcon = createIcon(glyphs.monitor, "MonitorIcon");
+export const PanIcon = createIcon(glyphs.pan, "PanIcon");
+export const SendIcon = createIcon(glyphs.send, "SendIcon");
+export const BusIcon = createIcon(glyphs.bus, "BusIcon");
+export const GroupIcon = createIcon(glyphs.group, "GroupIcon");
+export const MasterIcon = createIcon(glyphs.master, "MasterIcon");
+export const PhaseIcon = createIcon(glyphs.phase, "PhaseIcon");
+export const WidthIcon = createIcon(glyphs.width, "WidthIcon");
+export const FreezeIcon = createIcon(glyphs.freeze, "FreezeIcon");
+export const BounceIcon = createIcon(glyphs.bounce, "BounceIcon");
+export const FastForwardIcon = createIcon(
+  glyphs.fastforward,
+  "FastForwardIcon"
+);
+export const EndIcon = createIcon(glyphs.end, "EndIcon");
+export const PreviousMarkerIcon = createIcon(
+  glyphs.previousmarker,
+  "PreviousMarkerIcon"
+);
+export const NextMarkerIcon = createIcon(glyphs.nextmarker, "NextMarkerIcon");
 
 /** Every icon, by the name its catalog entry carries. */
 export const icons = {
@@ -347,6 +369,7 @@ export const icons = {
   AddMidiTrack: AddMidiTrackIcon,
   AddRack: AddRackIcon,
   Amp: AmpIcon,
+  Arm: ArmIcon,
   ArrowDown: ArrowDownIcon,
   ArrowUp: ArrowUpIcon,
   Assert: AssertIcon,
@@ -361,8 +384,10 @@ export const icons = {
   Bandpass: BandpassIcon,
   Beat: BeatIcon,
   Bot: BotIcon,
+  Bounce: BounceIcon,
   Bpm: BpmIcon,
   Braces: BracesIcon,
+  Bus: BusIcon,
   Chain: ChainIcon,
   Check: CheckIcon,
   Chevron: ChevronIcon,
@@ -391,6 +416,7 @@ export const icons = {
   Duplicate: DuplicateIcon,
   Effect: EffectIcon,
   Encode: EncodeIcon,
+  End: EndIcon,
   Envelope: EnvelopeIcon,
   Eq: EqIcon,
   ExportAudio: ExportAudioIcon,
@@ -398,12 +424,15 @@ export const icons = {
   Fade: FadeIcon,
   Fader: FaderIcon,
   Faders: FadersIcon,
+  FastForward: FastForwardIcon,
   Filter: FilterIcon,
   FinerGrid: FinerGridIcon,
   Fit: FitIcon,
   Fourier: FourierIcon,
+  Freeze: FreezeIcon,
   Gauge: GaugeIcon,
   Grid: GridIcon,
+  Group: GroupIcon,
   Headphones: HeadphonesIcon,
   Highpass: HighpassIcon,
   Highshelf: HighshelfIcon,
@@ -423,6 +452,7 @@ export const icons = {
   Lowpass: LowpassIcon,
   Lowshelf: LowshelfIcon,
   Magnet: MagnetIcon,
+  Master: MasterIcon,
   Measure: MeasureIcon,
   Meter: MeterIcon,
   Metronome: MetronomeIcon,
@@ -433,11 +463,13 @@ export const icons = {
   MidiNotes: MidiNotesIcon,
   Minus: MinusIcon,
   Mir: MirIcon,
+  Monitor: MonitorIcon,
   Mono: MonoIcon,
   More: MoreIcon,
   MusicalKey: MusicalKeyIcon,
   Mute: MuteIcon,
   Neural: NeuralIcon,
+  NextMarker: NextMarkerIcon,
   NoFades: NoFadesIcon,
   Normalize: NormalizeIcon,
   Notch: NotchIcon,
@@ -445,6 +477,7 @@ export const icons = {
   NoteKeys: NoteKeysIcon,
   Overlap: OverlapIcon,
   Pad: PadIcon,
+  Pan: PanIcon,
   Paste: PasteIcon,
   Patchbay: PatchbayIcon,
   Pause: PauseIcon,
@@ -452,6 +485,7 @@ export const icons = {
   Peak: PeakIcon,
   Pencil: PencilIcon,
   Periodic: PeriodicIcon,
+  Phase: PhaseIcon,
   Piano: PianoIcon,
   PianoRoll: PianoRollIcon,
   Pitch: PitchIcon,
@@ -462,6 +496,7 @@ export const icons = {
   Plugin: PluginIcon,
   Plus: PlusIcon,
   Power: PowerIcon,
+  PreviousMarker: PreviousMarkerIcon,
   Process: ProcessIcon,
   Prosody: ProsodyIcon,
   PunchIn: PunchInIcon,
@@ -478,12 +513,14 @@ export const icons = {
   Sawtooth: SawtoothIcon,
   Scope: ScopeIcon,
   Scrub: ScrubIcon,
+  Send: SendIcon,
   Sequencer: SequencerIcon,
   Shapes: ShapesIcon,
   Shift: ShiftIcon,
   Signature: SignatureIcon,
   Sine: SineIcon,
   Sinusoidal: SinusoidalIcon,
+  Solo: SoloIcon,
   Sparkle: SparkleIcon,
   Spatial: SpatialIcon,
   Speaker: SpeakerIcon,
@@ -523,6 +560,7 @@ export const icons = {
   Waveform: WaveformIcon,
   Weighting: WeightingIcon,
   WiderGrid: WiderGridIcon,
+  Width: WidthIcon,
   WindowFunction: WindowFunctionIcon,
   XYPad: XYPadIcon,
   ZoomIn: ZoomInIcon,

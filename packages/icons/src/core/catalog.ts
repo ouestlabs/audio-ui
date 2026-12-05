@@ -12,6 +12,7 @@ export type IconCategory =
   | "Effects"
   | "Files"
   | "Filters"
+  | "Mixing"
   | "Oscillators"
   | "Restoration"
   | "Signal"
@@ -26,6 +27,7 @@ export const categories: readonly IconCategory[] = [
   "Editors",
   "Editing",
   "Signal",
+  "Mixing",
   "Effects",
   "Oscillators",
   "Filters",
@@ -141,6 +143,15 @@ export const catalog: readonly IconEntry[] = [
   entry("PunchOut", "Transport", ["punch", "record", "region", "out"]),
   entry("CountIn", "Transport", ["count", "pre-roll", "beats", "record"]),
   entry("AutomationArm", "Transport", ["automation", "write", "record", "arm"]),
+  entry("FastForward", "Transport", ["forward", "fast", "skip", "wind"]),
+  entry("End", "Transport", ["end", "last", "finish", "skip"]),
+  entry("PreviousMarker", "Transport", [
+    "locator",
+    "marker",
+    "previous",
+    "back",
+  ]),
+  entry("NextMarker", "Transport", ["locator", "marker", "next", "skip"]),
   entry("Mute", "Controls", ["silence", "track", "off", "speaker"]),
   entry("Split", "Editors", ["cut", "clip", "divide", "razor"]),
   entry("Join", "Editors", ["consolidate", "merge", "clips", "glue"]),
@@ -289,4 +300,16 @@ export const catalog: readonly IconEntry[] = [
   entry("Stems", "Restoration", ["stems", "separate", "split", "demix"]),
   entry("Tone", "Synthesis", ["tone", "generator", "test", "sine"]),
   entry("Transcribe", "Analysis", ["speech to text", "captions", "words"]),
+  entry("Solo", "Mixing", ["solo", "listen", "alone", "track"]),
+  entry("Arm", "Mixing", ["record", "arm", "enable", "track"]),
+  entry("Monitor", "Mixing", ["input", "monitoring", "listen", "live"]),
+  entry("Pan", "Mixing", ["pan", "balance", "left", "right"]),
+  entry("Send", "Mixing", ["send", "aux", "effect", "bus"]),
+  entry("Bus", "Mixing", ["bus", "sum", "aux", "return"]),
+  entry("Group", "Mixing", ["group", "folder", "tracks", "stack"]),
+  entry("Master", "Mixing", ["master", "main", "output", "mix"]),
+  entry("Phase", "Mixing", ["phase", "polarity", "invert", "flip"]),
+  entry("Width", "Mixing", ["stereo", "width", "spread", "image"]),
+  entry("Freeze", "Mixing", ["freeze", "render", "cpu", "track"]),
+  entry("Bounce", "Mixing", ["bounce", "render", "print", "audio"]),
 ];

@@ -189,6 +189,31 @@ export const controls: Record<string, Picture> = {
     path("fl", "M18.5 5.5v13L9 12z"),
     path("hl", "M18.5 5.5v13L9 12z")
   ),
+  fastforward: picture(
+    "Forward, fast.",
+    path("fl", "M4.5 7.5v9l6.5-4.5zM12.5 7.5v9l6.5-4.5z"),
+    path("hl", "M4.5 7.5v9l6.5-4.5zM12.5 7.5v9l6.5-4.5z")
+  ),
+  end: picture(
+    "On to the end: the way there, and its bar.",
+    path("fl", "M5.5 5.5v13L15 12z"),
+    path("hl", "M5.5 5.5v13L15 12z"),
+    path("br", "M18 5.5V18.5", 2.25)
+  ),
+  previousmarker: picture(
+    "Back to the locator before: its flag, and the way back to it.",
+    path("hl", "M5 4.5V19.5"),
+    path("fl", "M5 4.5H10L8.75 6.75L10 9H5Z"),
+    path("fl", "M20 6.5v11l-7.5-5.5z"),
+    path("hl", "M20 6.5v11l-7.5-5.5z")
+  ),
+  nextmarker: picture(
+    "On to the next locator: the way there, and its flag.",
+    path("fl", "M4 6.5v11l7.5-5.5z"),
+    path("hl", "M4 6.5v11l7.5-5.5z"),
+    path("hl", "M19 4.5V19.5"),
+    path("fl", "M19 4.5H14L15.25 6.75L14 9H19Z")
+  ),
   loop: picture(
     "A loop: two arrows going round.",
     path(

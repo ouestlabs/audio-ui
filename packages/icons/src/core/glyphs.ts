@@ -180,6 +180,35 @@ export const rewind: Glyph = [
   path("M18.5 5.5v13L9 12z"),
 ];
 
+/** Forward, fast. */
+export const fastforward: Glyph = [
+  path("M4.5 7.5v9l6.5-4.5zM12.5 7.5v9l6.5-4.5z", { kind: "fill" }),
+  path("M4.5 7.5v9l6.5-4.5zM12.5 7.5v9l6.5-4.5z"),
+];
+
+/** On to the end: the way there, and its bar. */
+export const end: Glyph = [
+  path("M5.5 5.5v13L15 12z", { kind: "fill" }),
+  path("M5.5 5.5v13L15 12z"),
+  rect(17, 5.5, 2.25, 13, 0, { kind: "fill" }),
+];
+
+/** Back to the locator before: its flag, and the way back to it. */
+export const previousmarker: Glyph = [
+  path("M4.5 4.5V19.5"),
+  path("M4.5 4.5H9.5L8.25 6.75L9.5 9H4.5 Z", { kind: "fill" }),
+  path("M19.5 6.5v11l-7.5 -5.5 z", { kind: "fill" }),
+  path("M19.5 6.5v11l-7.5 -5.5 z"),
+];
+
+/** On to the next locator: the way there, and its flag. */
+export const nextmarker: Glyph = [
+  path("M4.5 6.5v11l7.5 -5.5 z", { kind: "fill" }),
+  path("M4.5 6.5v11l7.5 -5.5 z"),
+  path("M19.5 4.5V19.5"),
+  path("M19.5 4.5H14.5L15.75 6.75L14.5 9H19.5 Z", { kind: "fill" }),
+];
+
 /** A loop: two arrows going round. */
 export const loop: Glyph = [
   path(
@@ -622,6 +651,97 @@ export const exportaudio: Glyph = [
   path("M2.75 2.75H10.25L13.75 6.25V21.25H2.75ZM10.25 2.75V6.25H13.75"),
   path("M5.5 11V16M8.25 9.5V17.5M11 10.5V16.5", { ink: "soft" }),
   path("M15.75 12H21.5M18.5 9L21.5 12L18.5 15", { ink: "accent" }),
+];
+
+/** A track soloed: its sound alone, the lanes of the others silent. */
+export const solo: Glyph = [
+  path("M2.5 5H21.5M2.5 19H21.5", { ink: "soft", width: 1.25 }),
+  path(
+    "M4.5 9.5V14.5M7.5 8V16M10.5 7V17M13.5 8.5V15.5M16.5 7.5V16.5M19.5 10V14",
+    { ink: "accent" }
+  ),
+];
+
+/** A track armed to record: its header, and the record button lit. */
+export const arm: Glyph = [
+  rect(2.75, 7, 18.5, 10, 2),
+  circle(7.5, 12, 2.5, { ink: "record", kind: "fill" }),
+  path("M11.5 10.5H18M11.5 13.5H16", { ink: "soft", width: 1.25 }),
+];
+
+/** Input monitoring: what comes in, heard as it comes. */
+export const monitor: Glyph = [
+  path("M12.25 9H15.5V15H12.25ZM 15.5 9L20.5 4.5V19.5L15.5 15"),
+  path("M3.5 12H10M7.5 9.5L10 12L7.5 14.5", { ink: "accent" }),
+];
+
+/** Pan: a sound placed between left and right, here a little right of the middle. */
+export const pan: Glyph = [
+  path("M5.64 19.93A9 9 0 1 1 18.36 19.93", { ink: "soft" }),
+  path("M12 4.07V6.57"),
+  path("M12 4.57A9 9 0 0 1 18.89 7.78", { ink: "accent", width: 1.75 }),
+  circle(12, 13.5, 5),
+  path("M12 13.57L15.83 10.36"),
+];
+
+/** A send: a track's signal, and the share of it sent off to a bus. */
+export const send: Glyph = [
+  path("M2.5 18H21.5"),
+  path("M8 18C8 12.5 12 9 17.5 9M14.5 6L17.5 9L14.5 12", { ink: "accent" }),
+];
+
+/** A bus: the tracks sent into it, summed, and its one way out. */
+export const bus: Glyph = [
+  path("M5.5 3.5V10M12 3.5V10M18.5 3.5V10M12 14V20.5"),
+  rect(2.5, 10.25, 19, 3.5, 1.75, { kind: "fill" }),
+];
+
+/** A group: its track on top, and the tracks gathered under it. */
+export const group: Glyph = [
+  rect(2.5, 4.25, 19, 3.5, 1.75, { kind: "fill" }),
+  path("M4.25 7.63V18.13H7M4.25 12.63H7", { ink: "soft", width: 1.25 }),
+  rect(7.5, 11, 14, 3.5, 1.75, { ink: "soft", kind: "fill" }),
+  rect(7.5, 16.5, 14, 3.5, 1.75, { ink: "soft", kind: "fill" }),
+];
+
+/** The master: every track summed, and out to the speakers. */
+export const master: Glyph = [
+  path("M3.44 5L10.94 12M3.44 12H10.94M3.44 19L10.94 12", {
+    ink: "soft",
+    width: 1.25,
+  }),
+  path("M12.19 9H15.44V15H12.19ZM 15.44 9L20.44 4.5V19.5L15.44 15"),
+];
+
+/** Phase inverted: the polarity sign, its stroke lit. */
+export const phase: Glyph = [
+  circle(12, 12, 6.5),
+  path("M5.5 18.5L18.5 5.5", { ink: "accent" }),
+];
+
+/** Stereo width: the image pushed out to its edges. */
+export const width: Glyph = [
+  path("M3.5 6V18M20.5 6V18"),
+  path(
+    "M10 12H6.5M8.75 9.5L6.25 12L8.75 14.5M14 12H17.5M15.25 9.5L17.75 12L15.25 14.5",
+    { ink: "accent" }
+  ),
+];
+
+/** Freeze: a track rendered and held, as a snowflake. */
+export const freeze: Glyph = [
+  path(
+    "M12 3L12 21M19.79 7.5L4.21 16.5M19.79 16.5L4.21 7.5M10.23 4.48L12 6.25L13.77 4.48M17.63 6.71L16.98 9.13L19.39 9.77M19.39 14.23L16.98 14.88L17.63 17.29M13.77 19.52L12 17.75L10.23 19.52M6.37 17.29L7.02 14.88L4.61 14.23M4.61 9.77L7.02 9.13L6.37 6.71"
+  ),
+];
+
+/** A bounce: notes played into a sound. */
+export const bounce: Glyph = [
+  rect(2.25, 5.75, 4.5, 2.5, 1.25, { ink: "soft", kind: "fill" }),
+  rect(3.75, 10.75, 4.5, 2.5, 1.25, { ink: "soft", kind: "fill" }),
+  rect(2.25, 15.75, 3.5, 2.5, 1.25, { ink: "soft", kind: "fill" }),
+  path("M9.63 12H13.63M12.13 10L14.13 12L12.13 14", { ink: "accent" }),
+  path("M16.13 8.5V15.5M18.63 6V18M21.13 8V16"),
 ];
 
 /** A microphone: its capsule and its stand. */

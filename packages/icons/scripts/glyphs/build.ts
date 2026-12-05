@@ -13,6 +13,7 @@ import {
   type Spec,
   scalePath,
 } from "./kit.ts";
+import { mixing } from "./mixing.ts";
 import { sound_ } from "./sound.ts";
 
 /** audio.js's modules whose picture is one of ours: its amp, its compressor's curve, its reverb's tail, its waterfall, its waveform (ours is theirs, `theirs`). */
@@ -161,10 +162,9 @@ const used = (pictures: Picture[]) => {
 };
 
 const ours = Object.fromEntries(
-  Object.entries({ ...controls, ...editors, ...sound_ }).map(([name, each]) => [
-    name,
-    { about: each.about, shapes: fitted(each.shapes) },
-  ])
+  Object.entries({ ...controls, ...editors, ...mixing, ...sound_ }).map(
+    ([name, each]) => [name, { about: each.about, shapes: fitted(each.shapes) }]
+  )
 );
 const root = new URL("../../src/core/", import.meta.url);
 await Bun.write(
