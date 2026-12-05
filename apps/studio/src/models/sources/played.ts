@@ -163,7 +163,13 @@ export function loopTurns(
 /** A note as a clip shows it: where in the clip, how long, its pitch and how hard. */
 export interface NoteShown {
   at: number;
+  /** How likely it plays each time it comes round, when not always. */
+  chance?: number;
+  /** How far its velocity may stray each time it plays, when it does. */
+  deviation?: number;
   length: number;
+  /** Deactivated: drawn, and not played. */
+  muted?: boolean;
   pitch: number;
   velocity: number;
 }
@@ -178,11 +184,25 @@ export function notesIn(notes: readonly Item[], played: Played): NoteShown[] {
   return notes.flatMap((note) => {
     const pitch = Number(note.lane);
     const velocity = note.velocity ?? 1;
+    // What a note holds besides, said only when it is not as a note is unsaid.
+    const held = {
+      ...(note.chance === undefined ? {} : { chance: note.chance }),
+      ...(note.deviation === undefined ? {} : { deviation: note.deviation }),
+      ...(note.muted ? { muted: true } : {}),
+    };
     if (played.reversed) {
       const from = Math.max(note.start, played.offset);
       const to = Math.min(note.start + note.length, end);
       return to - from > 1e-9
-        ? [{ at: played.at + end - to, length: to - from, pitch, velocity }]
+        ? [
+            {
+              at: played.at + end - to,
+              length: to - from,
+              pitch,
+              velocity,
+              ...held,
+            },
+          ]
         : [];
     }
     if (note.start < played.offset - 1e-9 || note.start >= end - 1e-9) {
@@ -194,6 +214,7 @@ export function notesIn(notes: readonly Item[], played: Played): NoteShown[] {
         length: Math.min(note.length, end - note.start),
         pitch,
         velocity,
+        ...held,
       },
     ];
   });

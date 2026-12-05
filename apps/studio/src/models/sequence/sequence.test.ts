@@ -274,6 +274,42 @@ describe("Sequence, as a piano roll and an envelope take it", () => {
     ).toStrictEqual(["D4", "G4"]);
   });
 
+  it("keeps a note's chance, its deviation and whether it is active through the roll's edits and an agent, each said only when it is not as a note is unsaid", () => {
+    const sequence = melody();
+    act(sequence, "add", [
+      { at: "1.1", chance: 0.5, lane: "C4", length: "1/4" },
+    ]);
+    const first = () => rollNotesOf(sequence)[0] as RollNote;
+    expect(first().chance).toBe(0.5);
+    // The roll strays and deactivates it, then moves it: nothing is lost.
+    sequence.edit(
+      rollEdits(sequence, [{ ...first(), deviation: -0.25, muted: true }])
+    );
+    sequence.edit(rollEdits(sequence, [{ ...first(), pitch: 62 }]));
+    expect(first()).toMatchObject({
+      chance: 0.5,
+      deviation: -0.25,
+      muted: true,
+      pitch: 62,
+    });
+    expect(sequence.agent.read().items).toMatchObject([
+      { active: false, chance: 0.5, deviation: -0.25, lane: "D4" },
+    ]);
+    // Always played, never straying and active again: said no more.
+    const plain = { id: "n1", length: 1, pitch: 62, start: 0, velocity: 0.8 };
+    sequence.edit(
+      rollEdits(sequence, [
+        { ...first(), chance: 1, deviation: 0, muted: false },
+      ])
+    );
+    expect(first()).toStrictEqual(plain);
+    // An agent's set, the same.
+    act(sequence, "set", "n1", { active: false, chance: 0.25 });
+    expect(first()).toMatchObject({ chance: 0.25, muted: true });
+    act(sequence, "set", "n1", { active: true, chance: 1 });
+    expect(first()).toStrictEqual(plain);
+  });
+
   it("gives an envelope its points in 0 to 1, and lands its moves on the grid", () => {
     const automation = createSequence({
       id: "cutoff",

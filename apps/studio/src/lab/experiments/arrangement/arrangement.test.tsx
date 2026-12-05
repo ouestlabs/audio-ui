@@ -4302,6 +4302,118 @@ describe.each([
     expect(notesShown()).toBe(36);
   });
 
+  it("moves every note with Cmd+A then the arrows on the grid, each key one step, undone", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const written = () =>
+      new Map(
+        (
+          entry("Clip notes") as unknown as {
+            items: {
+              id: string;
+              lane: string;
+              length: string;
+              start: string;
+            }[];
+          }
+        ).items.map((item) => [item.id, item])
+      );
+    const before = written();
+    const grid = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    act(() => grid.focus());
+    await act(async () => {
+      grid.dispatchEvent(trusted("a", { cancelable: true, metaKey: true }));
+      await wait(80);
+    });
+    // Up a semitone: every note on another row, where it was in time.
+    await key("ArrowUp");
+    const up = written();
+    expect(up.size).toBe(36);
+    for (const [id, note] of before) {
+      expect(up.get(id)?.lane).not.toBe(note.lane);
+      expect(up.get(id)?.start).toBe(note.start);
+    }
+    // Then a step shorter, with Shift: the chords fill the clip, so they could not move in time.
+    await act(async () => {
+      grid.dispatchEvent(
+        trusted("ArrowLeft", { cancelable: true, shiftKey: true })
+      );
+      await wait(120);
+    });
+    const shorter = written();
+    for (const [id, note] of up) {
+      expect(shorter.get(id)?.start).toBe(note.start);
+      expect(shorter.get(id)?.length).not.toBe(note.length);
+    }
+    // Two keys, two steps.
+    const undo = async () => {
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      });
+      await act(() => wait(80));
+    };
+    await undo();
+    await undo();
+    expect(written()).toStrictEqual(before);
+  });
+
+  it("draws a note's chance and its deactivation as an agent sets them, and keeps both through the roll's edits", async () => {
+    await open();
+    await run([
+      { action: "open", args: ["Chords"], ref: "Clip view" },
+      { action: "lane", args: ["chance", true], ref: "Clip notes tools" },
+    ]);
+    await act(() => wait(150));
+    const read = () =>
+      (
+        entry("Clip notes") as unknown as {
+          items: { active?: boolean; chance?: number; id: string }[];
+        }
+      ).items;
+    const id = read()[0]?.id as string;
+    await run([
+      {
+        action: "set",
+        args: [id, { active: false, chance: 0.5 }],
+        ref: "Clip notes",
+      },
+    ]);
+    await act(() => wait(80));
+    const note = () =>
+      panel().querySelector(`[data-slot="piano-roll-note"][data-note="${id}"]`);
+    const chance = () =>
+      [...panel().querySelectorAll('[data-slot="piano-roll-velocity-lane"]')]
+        .find(
+          (lane) =>
+            (lane.getAttribute("data-level") ?? lane.getAttribute("level")) ===
+            "chance"
+        )
+        ?.querySelector<HTMLElement>(
+          `[data-slot="piano-roll-velocity"][data-note="${id}"]`
+        );
+    expect(note()?.hasAttribute("data-muted")).toBe(true);
+    expect(chance()?.style.getPropertyValue("--piano-roll-level")).toBe("0.5");
+    // Every note up a semitone from the grid: this one still half likely, still off.
+    const grid = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    act(() => grid.focus());
+    await act(async () => {
+      grid.dispatchEvent(trusted("a", { cancelable: true, metaKey: true }));
+      await wait(80);
+    });
+    await key("ArrowUp");
+    expect(read().find((item) => item.id === id)).toMatchObject({
+      active: false,
+      chance: 0.5,
+    });
+    expect(note()?.hasAttribute("data-muted")).toBe(true);
+    expect(chance()?.style.getPropertyValue("--piano-roll-level")).toBe("0.5");
+  });
+
   it("gives a drag of a note up with Escape: the note where it was, nothing written, nothing to undo, the drag read while it goes", async () => {
     const { note, noteRead, point } = await dragFirstNote();
     const before = noteRead();

@@ -10,6 +10,7 @@ import {
   clicksBefore,
   clicksInRun,
   countInClicks,
+  heardOnce,
   mixAt,
   notesInRun,
   notesOfTrack,
@@ -147,6 +148,63 @@ describe("the notes a track plays", () => {
       { end: 3, pitch: 60, start: 1, velocity: 0.5 },
       { end: 11, pitch: 64, start: 9, velocity: 0.5 },
     ]);
+  });
+
+  it("plays no deactivated note, and says how likely each one plays and how far its velocity strays", () => {
+    const notes = notesOfTrack([clip({ lane: "keys" })], "keys", {
+      notesOf: () => [
+        { at: 0, length: 1, muted: true, pitch: 60, velocity: 0.5 },
+        {
+          at: 1,
+          chance: 0.5,
+          deviation: -0.25,
+          length: 1,
+          pitch: 62,
+          velocity: 0.5,
+        },
+      ],
+    });
+    expect(notes).toEqual([
+      {
+        chance: 0.5,
+        deviation: -0.25,
+        end: 2,
+        pitch: 62,
+        start: 1,
+        velocity: 0.5,
+      },
+    ]);
+  });
+
+  it("plays a note this time round as its chance and its deviation say", () => {
+    /** The rolls of the dice, in turn. */
+    const rolls =
+      (...values: number[]) =>
+      () =>
+        values.shift() ?? 0;
+    const note = {
+      chance: 0.5,
+      deviation: -0.4,
+      end: 1,
+      pitch: 60,
+      start: 0,
+      velocity: 0.3,
+    };
+    // Its chance not met: not heard this time.
+    expect(heardOnce(note, rolls(0.5))).toBeNull();
+    // Met: its velocity strays down by up to its deviation, held at 0.
+    expect(heardOnce(note, rolls(0.25, 0.5))?.velocity).toBeCloseTo(0.1);
+    expect(heardOnce(note, rolls(0.1, 0.99))?.velocity).toBe(0);
+    // A note that always plays as it is rolls nothing.
+    const plain = { end: 1, pitch: 60, start: 0, velocity: 0.3 };
+    let rolled = 0;
+    expect(
+      heardOnce(plain, () => {
+        rolled += 1;
+        return 0;
+      })
+    ).toBe(plain);
+    expect(rolled).toBe(0);
   });
 });
 

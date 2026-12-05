@@ -97,6 +97,13 @@ const plainDelete = (event: KeyboardEvent) =>
     event.shiftKey
   );
 
+const ARROWS = new Set(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]);
+
+/** An arrow no note took, with Shift or none: the grid's, for the selection. */
+const plainArrow = (event: KeyboardEvent) =>
+  ARROWS.has(event.key) &&
+  !(event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey);
+
 /** What a change did to the notes. */
 export type PianoRollEdit =
   | "add"
@@ -1496,7 +1503,30 @@ export function createPianoRollController(
       );
       return true;
     }
+    if (plainArrow(event)) {
+      return arrowSelection(event);
+    }
     return plainDelete(event) && deleteSelection(event);
+  };
+
+  /** The selection, Cmd+A's or a marquee's, moved or lengthened by an arrow as a note with the focus moves it: one step, false with nothing selected. */
+  const arrowSelection = (event: KeyboardEvent) => {
+    const chosen = selectedIds();
+    if (chosen.size === 0) {
+      return false;
+    }
+    const result = keyboardEdit(
+      displayed(),
+      chosen,
+      event.key,
+      event.shiftKey,
+      options.timeline.step,
+      bounds()
+    );
+    if (result) {
+      applyKeyboard(result.notes, result.edit, event);
+    }
+    return true;
   };
 
   /** The selection, Cmd+A's or a marquee's, taken away in one step: false with nothing selected. */

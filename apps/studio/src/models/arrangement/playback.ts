@@ -177,15 +177,17 @@ export function audioClipsOf(
   });
 }
 
-/** A note a MIDI track plays, in beats of the arrangement. */
+/** A note a MIDI track plays, in beats of the arrangement: how likely it plays and how far its velocity strays, when it does. */
 export interface HeardNote {
+  chance?: number;
+  deviation?: number;
   end: number;
   pitch: number;
   start: number;
   velocity: number;
 }
 
-/** The notes the track `track` plays, in the order they start: those of its clips, each where its clip puts it, none of a deactivated clip. Pure. */
+/** The notes the track `track` plays, in the order they start: those of its clips, each where its clip puts it, none of a deactivated clip and no deactivated note. Pure. */
 export function notesOfTrack(
   items: readonly Item[],
   track: string,
@@ -194,14 +196,40 @@ export function notesOfTrack(
   return items
     .filter((item) => item.lane === track && !item.muted)
     .flatMap((item) =>
-      sources.notesOf(item).map((note) => ({
-        end: item.start + note.at + note.length,
-        pitch: note.pitch,
-        start: item.start + note.at,
-        velocity: note.velocity,
-      }))
+      sources
+        .notesOf(item)
+        .filter((note) => !note.muted)
+        .map((note) => ({
+          end: item.start + note.at + note.length,
+          pitch: note.pitch,
+          start: item.start + note.at,
+          velocity: note.velocity,
+          ...(note.chance === undefined ? {} : { chance: note.chance }),
+          ...(note.deviation === undefined
+            ? {}
+            : { deviation: note.deviation }),
+        }))
     )
     .toSorted((a, b) => a.start - b.start);
+}
+
+/**
+ * A note as it plays this time round, given `random` (from 0 to 1, as
+ * `Math.random`): none when its chance is not met, else its velocity strayed
+ * by up to its deviation, up or down as it says, held from 0 to 1. Pure.
+ */
+export function heardOnce(
+  note: HeardNote,
+  random: () => number
+): HeardNote | null {
+  if (note.chance !== undefined && random() >= note.chance) {
+    return null;
+  }
+  if (!note.deviation) {
+    return note;
+  }
+  const velocity = note.velocity + random() * note.deviation;
+  return { ...note, velocity: Math.min(1, Math.max(0, velocity)) };
 }
 
 /** How a track is heard at a beat: its gain, its pan from -1 to 1, and what its own parameters stand at. */

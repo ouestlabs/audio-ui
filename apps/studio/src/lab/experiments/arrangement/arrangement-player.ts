@@ -28,6 +28,7 @@ import {
   clicksInRun,
   countInClicks,
   type HeardNote,
+  heardOnce,
   mixAt,
   notesInRun,
   notesOfTrack,
@@ -366,9 +367,14 @@ export function createArrangementPlayer(models: {
         time,
         loopEnd
       )) {
+        // Each time round: its chance met or not, its velocity strayed.
+        const heard = heardOnce(note, Math.random);
+        if (!heard) {
+          continue;
+        }
         told += 1;
         const id = String(told);
-        keys.noteOn(note, id, start);
+        keys.noteOn(heard, id, start);
         offs.push({ at: stop, id, keys });
       }
     }

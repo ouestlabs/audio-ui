@@ -151,12 +151,16 @@ const FADE_SHAPES: readonly string[] = ["fast", "linear", "slow", "smooth"];
 
 /** One dated item. `lane` is a row's or a track's id, or a MIDI pitch for a note. */
 export interface Item {
+  /** How likely a note is to play each time it comes round, above 0 and up to 1: left out, it always plays. */
+  chance?: number;
   /** The colour a clip is drawn in. */
   color?: ClipColor;
   /** Beats a clip shares with the one before it on its track, both fading over them. */
   crossfade?: number;
   /** How an automation point bends toward the next, from -1 to 1. */
   curve?: number;
+  /** How far a note's velocity may stray each time it plays, up (positive) or down, as a share of the full range: left out, it never strays. */
+  deviation?: number;
   /** A clip's fade in from its start, and fade out to its end, in beats. */
   fadeIn?: number;
   /** How a clip's fade in rises. @default "linear" */
@@ -176,7 +180,7 @@ export interface Item {
    * source unless it says otherwise.
    */
   loop?: readonly [number, number] | null;
-  /** A clip deactivated: it stays where it is and is not played. */
+  /** A clip or a note deactivated: it stays where it is and is not played. */
   muted?: boolean;
   /** A clip's name. */
   name?: string;
@@ -288,6 +292,25 @@ export interface Sequence {
   setLanes: (lanes: readonly Lane[], origin?: ChangeOrigin) => void;
   readonly spec: SequenceSpec;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+}
+
+/** What an agent gives a note besides: its chance (1, always, clears it), its deviation (0, none, clears it), and whether it is active. */
+function noteFieldsOf(asked: Record<string, unknown>): Partial<Item> {
+  const { active, chance, deviation } = asked;
+  return {
+    ...(typeof chance === "number"
+      ? { chance: chance >= 1 ? undefined : Math.max(0, chance) }
+      : {}),
+    ...(typeof deviation === "number"
+      ? {
+          deviation:
+            deviation === 0 ? undefined : Math.max(-1, Math.min(1, deviation)),
+        }
+      : {}),
+    ...(typeof active === "boolean"
+      ? { muted: active ? undefined : true }
+      : {}),
+  };
 }
 
 /**
@@ -574,6 +597,8 @@ export function createSequence(
     ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
     ...(item.fadeOutShape ? { fadeOutShape: item.fadeOutShape } : {}),
     ...(item.velocity === undefined ? {} : { velocity: item.velocity }),
+    ...(item.chance === undefined ? {} : { chance: item.chance }),
+    ...(item.deviation === undefined ? {} : { deviation: item.deviation }),
     ...(item.value === undefined ? {} : { value: item.value }),
     ...(item.name === undefined ? {} : { name: item.name }),
     ...dressOf(item),
@@ -641,6 +666,7 @@ export function createSequence(
     }
     return {
       velocity: typeof asked.velocity === "number" ? asked.velocity : 0.8,
+      ...(spec.kind === "notes" ? noteFieldsOf(asked) : {}),
     };
   };
 
@@ -792,7 +818,19 @@ export function createSequence(
           )
           .map((key) => [key, fields[key]])
       ) as Partial<Item>;
-      return edit([{ fields: allowed, id: item.id, type: "set" }], origin);
+      return edit(
+        [
+          {
+            fields: {
+              ...allowed,
+              ...(spec.kind === "notes" ? noteFieldsOf(fields) : {}),
+            },
+            id: item.id,
+            type: "set",
+          },
+        ],
+        origin
+      );
     }),
   };
 
@@ -1029,10 +1067,14 @@ const SAME_FIELDS = [
   "velocity",
 ] as const;
 
+/** What a note holds besides: how likely it plays, how far its velocity strays, whether it is deactivated. */
+const NOTE_FIELDS = [...SAME_FIELDS, "chance", "deviation", "muted"] as const;
+
 /** The edits that take the sequence to `wanted`: what is gone removed, what is new added, what moved set. */
 export function itemEdits(
   sequence: Sequence,
-  wanted: readonly Wanted[]
+  wanted: readonly Wanted[],
+  fields: readonly (keyof Omit<Item, "id">)[] = SAME_FIELDS
 ): Edit[] {
   const items = new Map(sequence.get().map((item) => [item.id, item]));
   const kept = new Set<string>();
@@ -1044,14 +1086,13 @@ export function itemEdits(
       continue;
     }
     kept.add(item.id);
-    const fields = Object.fromEntries(
-      SAME_FIELDS.filter((key) => each[key] !== item[key]).map((key) => [
-        key,
-        each[key],
-      ])
+    const changed = Object.fromEntries(
+      fields
+        .filter((key) => each[key] !== item[key])
+        .map((key) => [key, each[key]])
     ) as Partial<Item>;
-    if (Object.keys(fields).length > 0) {
-      edits.push({ fields, id: item.id, type: "set" });
+    if (Object.keys(changed).length > 0) {
+      edits.push({ fields: changed, id: item.id, type: "set" });
     }
   }
   for (const id of items.keys()) {
@@ -1064,9 +1105,15 @@ export function itemEdits(
 
 /** A note as a piano roll holds it. */
 export interface RollNote {
+  /** How likely it plays each time it comes round, 0 to 1; left out, always. */
+  chance?: number;
+  /** How far its velocity may stray each time it plays, as a share of the range; left out, none. */
+  deviation?: number;
   /** A piano roll's note id, a string or a number: the sequence keeps it as text. */
   id: number | string;
   length: number;
+  /** Deactivated: it stays on the roll and does not play. */
+  muted?: boolean;
   pitch: number;
   start: number;
   /** How hard, 0 to 1; a piano roll leaves it out for full. */
@@ -1081,6 +1128,9 @@ export function rollNotesOf(sequence: Sequence): RollNote[] {
     pitch: Number(item.lane),
     start: item.start,
     velocity: item.velocity ?? 0.8,
+    ...(item.chance === undefined ? {} : { chance: item.chance }),
+    ...(item.deviation === undefined ? {} : { deviation: item.deviation }),
+    ...(item.muted ? { muted: true } : {}),
   }));
 }
 
@@ -1119,7 +1169,13 @@ export function rollEdits(
       length: note.length,
       start: note.start,
       velocity: note.velocity ?? 1,
-    }))
+      // Kept only where they differ from what a note does unsaid: always played, never straying, active.
+      chance:
+        note.chance === undefined || note.chance >= 1 ? undefined : note.chance,
+      deviation: note.deviation ? note.deviation : undefined,
+      muted: note.muted ? true : undefined,
+    })),
+    NOTE_FIELDS
   );
 }
 

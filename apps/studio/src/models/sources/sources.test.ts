@@ -164,6 +164,35 @@ describe("notesIn", () => {
       { at: 0, length: 1, pitch: 67, velocity: 1 },
     ]);
   });
+
+  test("a note's chance, its deviation and its deactivation go with it, both ways", () => {
+    const held: Item[] = [
+      {
+        chance: 0.5,
+        deviation: -0.25,
+        id: "n1",
+        lane: "60",
+        length: 1,
+        muted: true,
+        start: 0,
+      },
+    ];
+    for (const reversed of [false, true]) {
+      expect(
+        notesIn(held, { at: 0, length: 4, offset: 0, reversed, source: "s" })
+      ).toEqual([
+        {
+          at: reversed ? 3 : 0,
+          chance: 0.5,
+          deviation: -0.25,
+          length: 1,
+          muted: true,
+          pitch: 60,
+          velocity: 1,
+        },
+      ]);
+    }
+  });
 });
 
 const CHORDS: ClipSource = {

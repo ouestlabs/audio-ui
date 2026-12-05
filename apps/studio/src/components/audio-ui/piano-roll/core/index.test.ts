@@ -244,6 +244,48 @@ describe("the piano roll primitive", () => {
     }
   });
 
+  it("moves the selection with the arrows on the grid as a note with the focus would, each one step: Cmd+A's, then nothing selected leaves them", () => {
+    const { commits, controller, held, view } = roll();
+    try {
+      // Nothing selected, the arrows are left to what is around the roll, its scroll.
+      expect(controller.keyGrid(press("ArrowRight"))).toBe(false);
+      controller.keyGrid(press("a", { metaKey: true }));
+      expect(controller.keyGrid(press("ArrowRight"))).toBe(true);
+      expect(controller.keyGrid(press("ArrowUp", { shiftKey: true }))).toBe(
+        true
+      );
+      expect(controller.keyGrid(press("ArrowLeft", { shiftKey: true }))).toBe(
+        true
+      );
+      expect(
+        held().map(({ id, length, pitch, start }) => ({
+          id,
+          length,
+          pitch,
+          start,
+        }))
+      ).toStrictEqual([
+        // Up an octave held under the top of the range, the chord kept whole.
+        { id: "a", length: 0.75, pitch: 68, start: 0.25 },
+        { id: "b", length: 0.75, pitch: 72, start: 2.25 },
+      ]);
+      expect(commits.map((each) => each.reason)).toStrictEqual([
+        "keyboard",
+        "keyboard",
+        "keyboard",
+      ]);
+      // An arrow a note took, or one with a modifier, is left to others.
+      const taken = press("ArrowRight", { cancelable: true });
+      taken.preventDefault();
+      expect(controller.keyGrid(taken)).toBe(false);
+      expect(controller.keyGrid(press("ArrowRight", { altKey: true }))).toBe(
+        false
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("moves the whole selection together", () => {
     const { controller, held, view } = roll({ defaultSelection: ["a", "b"] });
     try {
