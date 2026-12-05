@@ -213,6 +213,37 @@ describe("the piano roll primitive", () => {
     }
   });
 
+  it("deletes the selection with Delete or Backspace on the grid, in one step: Cmd+A's, then nothing left to take", () => {
+    const { changes, commits, controller, held, view } = roll();
+    try {
+      // Nothing selected, the key is left to what is around the roll.
+      expect(controller.keyGrid(press("Backspace"))).toBe(false);
+      controller.keyGrid(press("a", { metaKey: true }));
+      expect(controller.keyGrid(press("Backspace"))).toBe(true);
+      expect(held()).toStrictEqual([]);
+      expect(view.state.view.selection.size).toBe(0);
+      expect(changes).toHaveLength(1);
+      expect(commits.map((each) => each.reason)).toStrictEqual(["keyboard"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("leaves a Delete a note has taken, and one with a modifier, to others than the grid", () => {
+    const { controller, held, view } = roll({ defaultSelection: ["a"] });
+    try {
+      const taken = press("Delete", { cancelable: true });
+      taken.preventDefault();
+      expect(controller.keyGrid(taken)).toBe(false);
+      expect(
+        controller.keyGrid(press("Delete", { metaKey: true, shiftKey: true }))
+      ).toBe(false);
+      expect(held()).toStrictEqual(notes());
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("moves the whole selection together", () => {
     const { controller, held, view } = roll({ defaultSelection: ["a", "b"] });
     try {

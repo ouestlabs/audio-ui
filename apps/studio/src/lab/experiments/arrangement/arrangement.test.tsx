@@ -4170,6 +4170,32 @@ describe.each([
       .querySelector('[data-slot="piano-roll"]')
       ?.getAttribute("data-gesture");
 
+  it("deletes every note with Cmd+A then Delete or Backspace on the grid, one step, undone", async () => {
+    await open();
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    const grid = panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    act(() => grid.focus());
+    await act(async () => {
+      grid.dispatchEvent(trusted("a", { cancelable: true, metaKey: true }));
+      await wait(80);
+    });
+    expect(
+      panel().querySelectorAll('[data-slot="piano-roll-note"][data-selected]')
+        .length
+    ).toBe(36);
+    await key("Backspace");
+    expect(notesShown()).toBe(0);
+    expect(entry("Clip notes")).toMatchObject({ items: [] });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    await act(() => wait(80));
+    expect(notesShown()).toBe(36);
+  });
+
   it("gives a drag of a note up with Escape: the note where it was, nothing written, nothing to undo, the drag read while it goes", async () => {
     const { note, noteRead, point } = await dragFirstNote();
     const before = noteRead();

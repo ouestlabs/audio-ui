@@ -86,6 +86,17 @@ const EMPTY_NOTES: readonly Note[] = [];
 const EMPTY_IDS: readonly NoteId[] = [];
 const NO_GRID: Grid = { offset: 0, step: 0 };
 
+/** Delete or Backspace alone, which no note has taken already: with a modifier, the key is the editor's around the roll. */
+const plainDelete = (event: KeyboardEvent) =>
+  (event.key === "Delete" || event.key === "Backspace") &&
+  !(
+    event.defaultPrevented ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.shiftKey
+  );
+
 /** What a change did to the notes. */
 export type PianoRollEdit =
   | "add"
@@ -1485,7 +1496,25 @@ export function createPianoRollController(
       );
       return true;
     }
-    return false;
+    return plainDelete(event) && deleteSelection(event);
+  };
+
+  /** The selection, Cmd+A's or a marquee's, taken away in one step: false with nothing selected. */
+  const deleteSelection = (event: KeyboardEvent) => {
+    const chosen = selectedIds();
+    if (chosen.size === 0) {
+      return false;
+    }
+    if (
+      applyKeyboard(
+        displayed().filter((note) => !chosen.has(note.id)),
+        "remove",
+        event
+      )
+    ) {
+      select([], { event, reason: "keyboard" });
+    }
+    return true;
   };
 
   const addAtPlayback: PianoRollController["addAtPlayback"] = (event) => {

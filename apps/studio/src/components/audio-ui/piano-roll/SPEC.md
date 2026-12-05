@@ -55,7 +55,7 @@ find), the scales beside the lanes (`scale.ts`). Pure functions, tested without 
 - Each tool is the clip view's state (`mode`, `fold`, `scale`, `grid`, `lanes`), switched in its bar in the three views, read and switched by an agent. Not yet.
 
 ### 5. The commands
-- The keys on the notes: copy, cut, paste at the position, duplicate after, quantize (`Q`, everything with nothing selected), delete, Left and Right by the step, with Shift the length, Up and Down by a semitone, with Shift an octave, `mod`+A. Done in the primitive.
+- The keys on the notes: copy, cut, paste at the position, duplicate after, quantize (`Q`, everything with nothing selected), delete, Left and Right by the step, with Shift the length, Up and Down by a semitone, with Shift an octave, `mod`+A. Done in the primitive. Delete and Backspace on the grid take the selection away, `mod`+A's or a marquee's, one step (2026-12-05): before, only a note with the focus took them, so `mod`+A then Delete did nothing.
 - The commands of a menu: legato, reverse, invert, split at the position, chop, join, stretch by a factor, fit to the scale, humanize, a velocity ramp, mute, chance, time deleted, inserted or duplicated, find. Pure in `edits.ts`; Not yet bound to a key, a menu or an agent in the clip view.
 - Every command is an action of the notes for an agent, on the selection or the notes it names, one step of undo each, read back. Not yet: the notes' agent has `add`, `move`, `resize`, `split`, `remove`, `set` and `select`.
 
