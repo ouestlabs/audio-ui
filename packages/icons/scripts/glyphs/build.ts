@@ -17,8 +17,8 @@ interface Module {
   }[];
 }
 
-/** audio.js's modules whose picture is one of ours: its compressor's curve, its reverb's tail, its waterfall. */
-const MERGED = new Set(["dynamics", "gl-spectrogram", "reverb"]);
+/** audio.js's modules whose picture is one of ours: its amp, its compressor's curve, its reverb's tail, its waterfall. */
+const MERGED = new Set(["amp", "dynamics", "gl-spectrogram", "reverb"]);
 
 const codeOf = (spec: Spec) => {
   const options = [

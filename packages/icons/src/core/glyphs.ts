@@ -569,21 +569,29 @@ export const midi: Glyph = [
   path("M10.5 3.75H13.5", { kind: "bar", width: 2 }),
 ];
 
-/** Stereo: two speakers, left and right. */
+/** Stereo: two speakers, left and right, each playing towards the other. */
 export const stereo: Glyph = [
-  rect(2.75, 6, 7, 12, 1.25),
-  path("M4.25 14.25a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z", { width: 1.25 }),
-  path("M6.25 9.25h0", { width: 1.75 }),
-  rect(14.25, 6, 7, 12, 1.25),
-  path("M15.75 14.25a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z", { width: 1.25 }),
-  path("M17.75 9.25h0", { width: 1.75 }),
+  rect(2.75, 6, 5.5, 12, 1),
+  circle(5.5, 9.24, 0.9, { kind: "fill" }),
+  circle(5.5, 13.92, 1.5, { kind: "fill" }),
+  rect(15.75, 6, 5.5, 12, 1),
+  circle(18.5, 9.24, 0.9, { kind: "fill" }),
+  circle(18.5, 13.92, 1.5, { kind: "fill" }),
+  path(
+    "M9.39 9.28A4.75 4.75 0 0 1 9.39 14.72M14.61 14.72A4.75 4.75 0 0 1 14.61 9.28",
+    { ink: "accent" }
+  ),
 ];
 
-/** Mono: one speaker, in the middle. */
+/** Mono: one speaker in the middle, its sound the same on both sides. */
 export const mono: Glyph = [
-  rect(8.5, 6, 7, 12, 1.25),
-  path("M10 14.25a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z", { width: 1.25 }),
-  path("M12 9.25h0", { width: 1.75 }),
+  rect(8.5, 6, 7, 12, 1),
+  circle(12, 9.24, 0.9, { kind: "fill" }),
+  circle(12, 13.92, 2.25, { kind: "fill" }),
+  path(
+    "M16.91 8.56A6 6 0 0 1 16.91 15.44M7.09 15.44A6 6 0 0 1 7.09 8.56M20.01 7.37A9.25 9.25 0 0 1 20.01 16.63M3.99 16.63A9.25 9.25 0 0 1 3.99 7.37",
+    { ink: "accent" }
+  ),
 ];
 
 /** A cassette: its two reels, and the tape between them. */
@@ -616,14 +624,31 @@ export const jack: Glyph = [
   rect(18, 10, 0.75, 4, 0, { cut: true }),
 ];
 
-/** A patchbay: its panel, its sockets, one patched. */
+/** A patchbay: its two rows of sockets, and the cable patched from one to the other. */
 export const patchbay: Glyph = [
-  rect(2.75, 5.75, 18.5, 12.5, 1.5),
+  rect(2.75, 4.25, 18.5, 5.5, 2.75, { ink: "soft", kind: "fill" }),
+  rect(2.75, 14.25, 18.5, 5.5, 2.75, { ink: "soft", kind: "fill" }),
   path(
-    "M5.25 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM5.25 14.25a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM8.75 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM8.75 14.25a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM12.75 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.25 9.75a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.25 14.25a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z",
+    "M4.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM12.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.75 7a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM4.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM8.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0zM16.75 17a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z",
     { width: 1.25 }
   ),
-  circle(14, 9.75, 1.75, { ink: "accent", kind: "fill" }),
+  path("M10 7C10 13 14 11 14 17", { ink: "accent", width: 1.75 }),
+  path("M10 7h0M14 17h0", { ink: "accent", width: 3.5 }),
+];
+
+/** An amplifier: its head, its knobs and its lamp lit, and its cabinet with two speakers behind the cloth. */
+export const amp: Glyph = [
+  rect(2.75, 2.75, 18.5, 5, 1),
+  path("M6.25 5.25h0M9.25 5.25h0M12.25 5.25h0", { width: 1.75 }),
+  path("M17.75 5.25h0", { ink: "accent", width: 2 }),
+  rect(2.75, 9.75, 18.5, 11.5, 1, { ink: "soft", kind: "fill" }),
+  rect(2.75, 9.75, 18.5, 11.5, 1),
+  path(
+    "M4.5 15.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0zM13.5 15.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z",
+    { width: 1.25 }
+  ),
+  circle(7.5, 15.5, 1.1, { kind: "fill" }),
+  circle(16.5, 15.5, 1.1, { kind: "fill" }),
 ];
 
 /** A unit of a rack: its screws, its knob, its lamp lit. */

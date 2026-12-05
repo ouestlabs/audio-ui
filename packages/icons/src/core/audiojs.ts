@@ -186,17 +186,6 @@ export const saturate: Glyph = [
   ),
 ];
 
-/** An amplifier and its speakers. */
-export const amp: Glyph = [
-  rect(2.75, 2.75, 18.5, 4.5, 1),
-  path("M18.25 5h0", { ink: "accent", width: 1.75 }),
-  rect(2.75, 9, 18.5, 12.25, 1),
-  path(
-    "M6.25 12.4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM13.75 12.4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM6.25 17.85a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM13.75 17.85a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z",
-    { width: 1.25 }
-  ),
-];
-
 /** A source between two speakers. */
 export const spatial: Glyph = [
   path("M9.75 15.5L5.5 9.5M14.25 15.5L18.5 9.5", { ink: "soft", width: 1.25 }),

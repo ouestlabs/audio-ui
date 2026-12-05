@@ -113,11 +113,15 @@ const wave = (about: string, y: (p: number) => number) =>
   );
 
 /** A speaker of a pair: its cabinet, its woofer and its tweeter, `x` its left. */
-const speaker = (x: number) => [
-  ...box("hl", x, 6, 7, 12, 1.25),
-  ...path("hl", ring(x + 3.5, 14.25, 2), 1.25),
-  ...path("br rn", dots([[x + 3.5, 9.25]]), 1.75),
-];
+/** A cabinet, as audio.js draws its speakers: its box, its tweeter and its woofer filled, `w` by `h` about the middle. */
+const cabinet = (x: number, w: number, h: number) => {
+  const y = C - h / 2;
+  return [
+    ...box("hl", x, y, w, h, 1),
+    ...circle("fl", x + w / 2, y + 0.27 * h, 0.9),
+    ...circle("fl", x + w / 2, y + 0.66 * h, w / 2 - 1.25),
+  ];
+};
 
 export const sound_: Record<string, Picture> = {
   // SIGNAL
@@ -150,11 +154,22 @@ export const sound_: Record<string, Picture> = {
     path("br", "M10.5 3.75H13.5", 2)
   ),
   stereo: picture(
-    "Stereo: two speakers, left and right.",
-    speaker(2.75),
-    speaker(14.25)
+    "Stereo: two speakers, left and right, each playing towards the other.",
+    cabinet(2.75, 5.5, 12),
+    cabinet(15.75, 5.5, 12),
+    path("hl cy", arc(5.5, C, 4.75, 55, 125) + arc(18.5, C, 4.75, 235, 305))
   ),
-  mono: picture("Mono: one speaker, in the middle.", speaker(8.5)),
+  mono: picture(
+    "Mono: one speaker in the middle, its sound the same on both sides.",
+    cabinet(8.5, 7, 12),
+    path(
+      "hl cy",
+      arc(C, C, 6, 55, 125) +
+        arc(C, C, 6, 235, 305) +
+        arc(C, C, 9.25, 60, 120) +
+        arc(C, C, 9.25, 240, 300)
+    )
+  ),
   tape: picture(
     "A cassette: its two reels, and the tape between them.",
     box("hl", 2.75, 4.75, 18.5, 14.5, 1.5),
@@ -177,20 +192,47 @@ export const sound_: Record<string, Picture> = {
     box("dk", 18, 10, 0.75, 4)
   ),
   patchbay: picture(
-    "A patchbay: its panel, its sockets, one patched.",
-    box("hl", 2.75, 5.75, 18.5, 12.5, 1.5),
+    "A patchbay: its two rows of sockets, and the cable patched from one to the other.",
+    box("fl sf", 2.75, 4.25, 18.5, 5.5, 2.75),
+    box("fl sf", 2.75, 14.25, 18.5, 5.5, 2.75),
     path(
       "hl",
-      [6.5, 10, 14, 17.5]
-        .flatMap((x) => [ring(x, 9.75, 1.25), ring(x, 14.25, 1.25)])
-        .filter((_, i) => i !== 5)
+      [ring(6, 7, 1.25), ring(14, 7, 1.25), ring(18, 7, 1.25)]
+        .concat([ring(6, 17, 1.25), ring(10, 17, 1.25), ring(18, 17, 1.25)])
         .join(""),
       1.25
     ),
-    circle("fl cy", 14, 9.75, 1.75)
+    path("hl cy", "M10 7C10 13 14 11 14 17", 1.75),
+    path(
+      "br cy rn",
+      dots([
+        [10, 7],
+        [14, 17],
+      ]),
+      3.5
+    )
   ),
 
   // EFFECTS
+  amp: picture(
+    "An amplifier: its head, its knobs and its lamp lit, and its cabinet with two speakers behind the cloth.",
+    box("hl", 2.75, 2.75, 18.5, 5, 1),
+    path(
+      "br rn",
+      dots([
+        [6.25, 5.25],
+        [9.25, 5.25],
+        [12.25, 5.25],
+      ]),
+      1.75
+    ),
+    path("br cy rn", dots([[17.75, 5.25]]), 2),
+    box("fl sf", 2.75, 9.75, 18.5, 11.5, 1),
+    box("hl", 2.75, 9.75, 18.5, 11.5, 1),
+    path("hl", ring(7.5, 15.5, 3) + ring(16.5, 15.5, 3), 1.25),
+    circle("fl", 7.5, 15.5, 1.1),
+    circle("fl", 16.5, 15.5, 1.1)
+  ),
   rack: picture(
     "A unit of a rack: its screws, its knob, its lamp lit.",
     box("hl", 2.75, 6.75, 18.5, 10.5, 1),
