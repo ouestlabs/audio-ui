@@ -55,10 +55,11 @@ const detailOf = (event: Event) =>
     ? (event.detail as { reason?: string; region?: string; value: unknown })
     : undefined;
 
-/** The lane over a clip's notes while it loops, for the strip over the roll's grid: its brace, whose edges move it. Returns it, and how to show the loop as it is now. */
-function braceLane() {
+/** The lane over a clip's notes while it loops, for the strip over the roll's grid: its brace, whose edges move it, a step of the notes long at least. Returns it, and how to show the loop as it is now. */
+function braceLane(step: number) {
   const region = tag("audio-ui-timeline-region", {
     class: clipNotesWear.brace,
+    "min-length": String(step),
     region: CLIP_LOOP_REGION,
   });
   region.append(
@@ -105,7 +106,7 @@ function notesRoll(models: Models) {
   const { notes, notesAxis: axis, notesRows, notesView, tools } = clipView;
   const { step } = notes.spec;
   const position = clipPositionOf(clipView, transport, sources);
-  const brace = braceLane();
+  const brace = braceLane(step);
   const roll = document.createElement("audio-ui-piano-roll");
   roll.className = "h-full rounded-none border-0";
   roll.setAttribute("viewport", "");

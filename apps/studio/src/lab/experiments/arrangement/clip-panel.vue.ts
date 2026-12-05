@@ -151,8 +151,8 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
   );
 }
 
-/** The lane over a clip's notes while it loops, in the strip over the roll's grid: its brace, whose edges move it. */
-function braceLane(loop: readonly [number, number]) {
+/** The lane over a clip's notes while it loops, in the strip over the roll's grid: its brace, whose edges move it, a step of the notes long at least. */
+function braceLane(loop: readonly [number, number], step: number) {
   const braceEdge = (side: "end" | "start") =>
     h(Timeline.RegionHandle, {
       "aria-label": CLIP_LOOP_LABELS[side],
@@ -169,6 +169,7 @@ function braceLane(loop: readonly [number, number]) {
           Timeline.Region,
           {
             class: clipNotesWear.brace,
+            minLength: step,
             region: CLIP_LOOP_REGION,
             value: loop,
           },
@@ -251,7 +252,7 @@ function notesRoll(
             grid: () => [
               h(Timeline.Playhead, { class: clipNotesWear.playhead }),
             ],
-            top: () => (loop ? [braceLane(loop)] : []),
+            top: () => (loop ? [braceLane(loop, step)] : []),
           }
         ),
       ],
