@@ -5,6 +5,7 @@ import {
   box,
   C,
   circle,
+  clip,
   decay,
   dots,
   f,
@@ -14,10 +15,12 @@ import {
   picture,
   pills,
   plot,
+  rectPath,
   rnd,
   said,
   spikes,
   star,
+  turned,
   under,
 } from "./kit.ts";
 
@@ -58,11 +61,6 @@ const across = (x0: number, x1: number, y: number) => {
 const four = (x: number, y: number) =>
   `M${x + 4} ${y + 8}V${y}L${x} ${y + 5.5}H${x + 6}`;
 
-/** A clip, as the arrangement draws it: its body in the soft ink, whatever it holds, under its title bar. */
-const clip = (x: number, y: number, w: number, h: number) => [
-  ...box("fl sf", x, y, w, h, 1),
-  ...box("fl", x, y, w, 2, 1),
-];
 /** The strip a clip takes on its track, 4.25 to 19.75 by 6.5 to 17.5. */
 const STRIP = { b: 17.5, l: 4.25, r: 19.75, t: 6.5 } as const;
 /** The track a clip lies on: its line, out of the clip's strip each way. */
@@ -116,21 +114,27 @@ export const editors: Record<string, Picture> = {
     })()
   ),
   pianoroll: picture(
-    "A piano roll: its keys at the side, notes climbing.",
-    box("hl sf", 2.75, 2.75, 4, 18.5, 1),
+    "A piano roll: its keys at the side, and notes, one picked.",
+    box("fl sf", 2.75, 2.75, 5, 18.5, 1),
+    path(
+      "fl",
+      rectPath(2.75, 5.75, 3, 2) +
+        rectPath(2.75, 9.75, 3, 2) +
+        rectPath(2.75, 15.75, 3, 2)
+    ),
     path(
       "br rn",
       pills(
         [
-          [9, 14, 18.5],
-          [12, 17, 14],
-          [15, 22, 9.5],
+          [10, 14, 18.75],
+          [12.5, 17, 12.75],
+          [17, 21.25, 4.75],
         ],
         1.25
       ),
       2.5
     ),
-    path("br cy rn", pills([[17, 22, 5]], 1.25), 2.5)
+    path("br cy rn", pills([[15.5, 21.25, 8.75]], 1.25), 2.5)
   ),
   clip: picture(
     "A clip: a block laid on its track, its title bar over its body, whatever it holds.",
@@ -462,14 +466,12 @@ export const editors: Record<string, Picture> = {
     path(
       "br sf rn",
       dots([
-        [5, 5.25],
-        [5, 9.75],
-        [15, 5.25],
-        [15, 9.75],
+        [5, 7.5],
+        [15, 7.5],
       ]),
       2.5
     ),
-    circle("hl", 10, 7.5, 2.25),
+    path("hl", turned(10, 7.5, 2.25, -45)),
     path("hl cy", plus(18, 18))
   ),
   process: picture(

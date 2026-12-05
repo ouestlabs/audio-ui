@@ -292,6 +292,7 @@ export const catalog: readonly IconEntry[] = [
     "response",
   ]),
   entry("AudioToMidi", "Files", ["transcribe", "midi", "notes", "convert"]),
+  entry("MidiToAudio", "Files", ["render", "synthesize", "midi", "notes"]),
   entry("ImportAudio", "Files", ["open", "load", "upload", "file"]),
   entry("ExportAudio", "Files", ["save", "render", "download", "file"]),
   entry("Crate", "Files", ["library", "records", "collection", "registry"]),

@@ -34,6 +34,7 @@ import {
   spikes,
   star,
   T,
+  turned,
 } from "./kit.ts";
 
 /** A sound's peaks across `x0` to `x1`, `n` of them, `scale` tall, about `y`. */
@@ -120,8 +121,10 @@ const wave = (about: string, y: (p: number) => number) =>
 /** A speaker, as audio.js draws its speakers: its box and its cone, `w` by `h` about the middle. */
 const cabinet = (x: number, w: number, h: number) => [
   ...box("hl", x, C - h / 2, w, h, 1),
-  ...circle("fl", x + w / 2, C, w / 2 - 1),
+  ...circle("fl", x + w / 2, C, w / 2 - 1.25),
 ];
+/** The sound a speaker sends, an arc each way, out past a pair of speakers or one. */
+const SENT = arc(C, C, 8.5, 55, 125) + arc(C, C, 8.5, 235, 305);
 
 /** A microphone, `dx` across: its capsule, its grille and its stand. */
 const micOf = (dx: number) => [
@@ -154,8 +157,7 @@ export const sound_: Record<string, Picture> = {
     "A monitor: its cabinet, its tweeter and its woofer.",
     box("hl", 6, 3, 12, 18, 2),
     circle("fl", C, 7.5, 1.25),
-    circle("hl", C, 14.5, 3.75),
-    circle("fl", C, 14.5, 1.25)
+    circle("fl", C, 14.5, 3.5)
   ),
   headphones: picture(
     "Headphones: the band, and the two cups.",
@@ -174,15 +176,15 @@ export const sound_: Record<string, Picture> = {
     path("br", "M10.5 3.75H13.5", 2)
   ),
   stereo: picture(
-    "Stereo: two speakers, left and right, each playing towards the other.",
-    cabinet(2.75, 5, 8),
-    cabinet(16.25, 5, 8),
-    path("hl cy", arc(5.25, C, 4.75, 55, 125) + arc(18.75, C, 4.75, 235, 305))
+    "Stereo: a pair of speakers, left and right, and the sound they send.",
+    cabinet(6.25, 5.5, 10),
+    cabinet(12.25, 5.5, 10),
+    path("hl cy", SENT)
   ),
   mono: picture(
-    "Mono: one speaker in the middle, its sound the same on both sides.",
-    cabinet(9, 6, 8),
-    path("hl cy", arc(C, C, 6.5, 55, 125) + arc(C, C, 6.5, 235, 305))
+    "Mono: one speaker, the same sound sent both ways.",
+    cabinet(8.75, 6.5, 11),
+    path("hl cy", SENT)
   ),
   tape: picture(
     "A cassette: its two reels, and the tape between them.",
@@ -192,10 +194,10 @@ export const sound_: Record<string, Picture> = {
     path("hl sf", "M7 19L8.5 15.5H15.5L17 19", 1.25)
   ),
   vinyl: picture(
-    "A record: its grooves, its label, the hole through it.",
+    "A record: the light on its grooves, its label, the hole through it.",
     circle("hl", C, C, 9),
-    path("hl sf", ring(C, C, 6), 1.25),
-    circle("fl", C, C, 2.5),
+    path("hl sf", arc(C, C, 6.25, 20, 110) + arc(C, C, 6.25, 200, 290), 1.25),
+    circle("fl", C, C, 2.75),
     circle("dk", C, C, 0.75)
   ),
   jack: picture(
@@ -234,20 +236,19 @@ export const sound_: Record<string, Picture> = {
 
   // EFFECTS
   amp: picture(
-    "An amplifier: its panel with its knobs and its lamp lit, and its two speakers.",
-    box("hl", 2.75, 4.75, 18.5, 14.5, 1.5),
-    path("hl sf", "M3.5 9H20.5", 1.25),
+    "An amplifier: its handle, its knobs, its lamp lit, and the grille over its speaker.",
+    path("hl", "M9.5 5V3.5H14.5V5"),
+    box("hl", 2.75, 5, 18.5, 14, 1.5),
     path(
       "br rn",
       dots([
-        [6.5, 6.9],
-        [9.5, 6.9],
+        [6.5, 8],
+        [9.5, 8],
       ]),
-      1.75
+      2.5
     ),
-    path("br cy rn", dots([[17.5, 6.9]]), 2),
-    circle("fl", 8, 14.1, 2),
-    circle("fl", 16, 14.1, 2)
+    path("br cy rn", dots([[17.5, 8]]), 2.5),
+    path("hl sf", "M5.5 12H18.5M5.5 14.5H18.5M5.5 17H18.5", 1.25)
   ),
   spatial: picture(
     "A source placed between two speakers.",
@@ -260,21 +261,18 @@ export const sound_: Record<string, Picture> = {
     circle("fl cy", C, 7.5, 1.75)
   ),
   rack: picture(
-    "A unit of a rack: its screws, its knob, its lamp lit.",
-    box("hl", 2.75, 6.75, 18.5, 10.5, 1),
+    "A unit of a rack: its ears, its knob, its lamp lit.",
+    box("hl", 2.75, 7, 18.5, 10, 1),
     path(
       "br sf rn",
       dots([
-        [5, 9.25],
-        [5, 14.75],
-        [19, 9.25],
-        [19, 14.75],
+        [5.25, C],
+        [18.75, C],
       ]),
-      1.5
+      2.5
     ),
-    path("hl", ring(10, C, 2.25), 1.25),
-    path("br sf rn", pills([[13, 16.25, C]], 0.75), 1.5),
-    path("br cy rn", dots([[16, 9.25]]), 1.75)
+    path("hl", turned(10.5, C, 2.5, -45)),
+    path("br cy rn", dots([[15, C]]), 2.5)
   ),
   compressor: picture(
     "A compressor's curve, what comes in against what goes out: one to one up to the threshold, flatter over it, the line it would have gone on dashed.",
@@ -610,11 +608,11 @@ export const sound_: Record<string, Picture> = {
     path("fl", "M7 17.5a3.6 2.7 -20 1 0 7.2 -1a3.6 2.7 -20 1 0 -7.2 1z")
   ),
   insert: picture(
-    "A unit slid into a rack: its rails, the unit under, and the one put in.",
-    path("hl sf", "M3 2.75V21.25M21 2.75V21.25", 1.25),
-    box("fl sf", 5, 14, 14, 5.5, 1),
-    box("hl", 5, 4.5, 14, 6, 1),
-    path("br cy rn", dots([[16, 7.5]]), 1.75)
+    "An effect put in a signal's way: a pedal on the line, its lamp lit.",
+    path("hl sf", "M2 12H7M17 12H22", 1.25),
+    box("hl", 7, 4, 10, 16, 2),
+    path("br cy rn", dots([[C, 7.25]]), 2.5),
+    box("fl sf", 8.75, 10.5, 6.5, 7.75, 1)
   ),
   crate: picture(
     "A crate of records, one pulled up.",
@@ -726,12 +724,9 @@ export const sound_: Record<string, Picture> = {
     )
   ),
   tuner: picture(
-    "A tuner: its scale, the middle where a note is in tune, and its needle near it.",
-    path("hl sf", arc(C, 18, 9.5, -70, 70)),
-    path("hl", "M12 7V9.5"),
-    path("hl sf", "M4.5 12.5L6 13.5M19.5 12.5L18 13.5", 1.25),
-    path("hl cy", `M${C} 18L${polar(C, 18, 9, 12).map(f).join(" ")}`, 1.75),
-    circle("fl", C, 18, 2.25)
+    "A tuner: the two ways a note can be off, and the middle where it is in tune, lit.",
+    path("hl", "M2.75 7.75L9 12L2.75 16.25ZM21.25 7.75L15 12L21.25 16.25Z"),
+    path("br cy rn", dots([[C, C]]), 3.5)
   ),
   spectrogram: picture(
     "A spectrogram: time across, frequency up, a voice's harmonics in it.",
@@ -767,19 +762,36 @@ export const sound_: Record<string, Picture> = {
   audiotomidi: picture(
     "A sound turned into notes.",
     path("br sf rn", sound(2.75, 9, 4, 5), 1.5),
-    path("hl", "M10.5 12H13M11.75 10.25L13.5 12L11.75 13.75", 1.25),
+    path("hl cy", "M10 12H14M12.5 10L14.5 12L12.5 14"),
     path(
       "br rn",
       pills(
         [
-          [15, 22, 16.5],
-          [15, 19, 7.5],
+          [16, 22, 16.5],
+          [16, 20, 7.5],
+          [17.5, 22, 12],
+        ],
+        1.25
+      ),
+      2.5
+    )
+  ),
+  miditoaudio: picture(
+    "Notes turned into a sound.",
+    path(
+      "br sf rn",
+      pills(
+        [
+          [2.5, 7, 7],
+          [4, 8.5, 12],
+          [2.5, 6, 17],
         ],
         1.25
       ),
       2.5
     ),
-    path("br cy rn", pills([[17, 22, 12]], 1.25), 2.5)
+    path("hl cy", "M10 12H14M12.5 10L14.5 12L12.5 14"),
+    path("br rn", spikes([16.5, 19, 21.5], [3.5, 6, 4]))
   ),
   desilence: picture(
     "A sound with its silence taken out: the two parts drawn together.",

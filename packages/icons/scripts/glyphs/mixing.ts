@@ -7,8 +7,10 @@ import {
   C,
   CONE,
   circle,
+  clip,
   dots,
   f,
+  keys,
   type Picture,
   path,
   picture,
@@ -60,10 +62,9 @@ export const mixing: Record<string, Picture> = {
     )
   ),
   arm: picture(
-    "A track armed to record: its header, and the record button lit.",
-    box("hl", 2.75, 7, 18.5, 10, 2),
-    circle("fl rd", 7.5, C, 2.5),
-    path("hl sf", "M11.5 10.5H18M11.5 13.5H16", 1.25)
+    "A track armed to record: its record button, lit.",
+    circle("hl", C, C, 7.5),
+    circle("fl rd", C, C, 3.75)
   ),
   monitor: picture(
     "Input monitoring: what comes in, heard as it comes.",
@@ -118,21 +119,10 @@ export const mixing: Record<string, Picture> = {
     path("hl", snowflake())
   ),
   bounce: picture(
-    "A bounce: notes played into a sound.",
-    path(
-      "br sf rn",
-      pills(
-        [
-          [2.5, 7, 7],
-          [4, 8.5, 12],
-          [2.5, 6, 17],
-        ],
-        1.25
-      ),
-      2.5
-    ),
+    "A bounce: a track's sound printed into a clip.",
+    path("br sf rn", spikes([3, 5.5, 8], [3, 5.5, 3.5])),
     path("hl cy", "M10 12H14M12.5 10L14.5 12L12.5 14"),
-    path("br rn", spikes([16.5, 19, 21.5], [3.5, 6, 4]))
+    clip(16, 7, 6, 10)
   ),
 
   // MIDI
@@ -229,14 +219,8 @@ export const mixing: Record<string, Picture> = {
   ),
   sampler: picture(
     "A sampler: a sound, played from the keys under it.",
-    path(
-      "br rn",
-      spikes([4.5, 8, 11.5, 15, 18.5], [1.75, 3, 3.5, 2.5, 1.75], 7.5)
-    ),
-    box("hl", 2.75, 13.5, 18.5, 7, 2),
-    box("fl", 7.5, 13.5, 1.5, 4, 0),
-    box("fl", 11.25, 13.5, 1.5, 4, 0),
-    box("fl", 15, 13.5, 1.5, 4, 0)
+    path("br rn", spikes([5, 8.5, 12, 15.5, 19], [1.5, 3, 4, 2.5, 1.5], 6.25)),
+    keys(2.5, 13.5, 19, 8, 5, [0, 1, 3], 4.75)
   ),
   drummachine: picture(
     "A drum machine: its pads, one struck.",

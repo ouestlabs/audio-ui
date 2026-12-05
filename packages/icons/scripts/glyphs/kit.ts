@@ -633,3 +633,56 @@ export const COLUMNS = [
   [16, 9, 5],
   [20, 6, 2.5],
 ] as const;
+/** A rectangle as a path, `w` by `h` from `x, y`. */
+export const rectPath = (x: number, y: number, w: number, h: number) =>
+  `M${f(x)} ${f(y)}h${f(w)}v${f(h)}h${f(-w)}z`;
+/**
+ * A keyboard, as audio.js draws its keys: `n` white keys across `x` to `x + w` from `y`, `h` tall, a gap between
+ * them, for the soft ink; the black keys after the white keys `after` lists, `bh` tall, for the ink; and the white
+ * key `lit`, if one is, apart from the others.
+ */
+export const keyboard = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  n: number,
+  after: readonly number[],
+  bh: number,
+  lit = -1
+) => {
+  const kw = (w - (n - 1)) / n;
+  let white = "";
+  let litKey = "";
+  for (let i = 0; i < n; i += 1) {
+    const key = rectPath(x + i * (kw + 1), y, kw, h);
+    if (i === lit) {
+      litKey += key;
+    } else {
+      white += key;
+    }
+  }
+  const black = after
+    .map((i) =>
+      rectPath(x + (i + 1) * (kw + 1) - 0.5 - 0.4 * kw, y, 0.8 * kw, bh)
+    )
+    .join("");
+  return { black, lit: litKey, white };
+};
+/** A keyboard's keys in their inks: the white ones soft, the lit one in the accent, the black ones in the ink. */
+export const keys = (...args: Parameters<typeof keyboard>) => {
+  const { black, lit, white } = keyboard(...args);
+  return [
+    ...path("fl sf", white),
+    ...(lit ? path("fl cy", lit) : []),
+    ...path("fl", black),
+  ];
+};
+/** A small knob: its body, and its pointer turned to `a` degrees from the top. */
+export const turned = (cx: number, cy: number, r: number, a: number) =>
+  `${ring(cx, cy, r)}M${f(cx)} ${f(cy)}L${polar(cx, cy, r, a).map(f).join(" ")}`;
+/** A clip, as the arrangement draws it: its body in the soft ink, whatever it holds, under its title bar. */
+export const clip = (x: number, y: number, w: number, h: number) => [
+  ...box("fl sf", x, y, w, h, 1),
+  ...box("fl", x, y, w, 2, 1),
+];

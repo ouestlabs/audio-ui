@@ -10,6 +10,7 @@ import {
   f,
   ground,
   hump,
+  keys,
   L,
   type Picture,
   path,
@@ -66,10 +67,7 @@ export const controls: Record<string, Picture> = {
   ),
   piano: picture(
     "A keyboard: its white keys, the black keys between them.",
-    box("hl", 2.75, 5, 18.5, 14, 2),
-    path("hl", "M9 11.5V19M15 11.5V19"),
-    box("fl", 8, 5, 2, 6.5, 0),
-    box("fl", 14, 5, 2, 6.5, 0)
+    keys(2.5, 6, 19, 12, 5, [0, 1, 3], 7)
   ),
   mute: picture(
     "A track's mute: its speaker, its sound struck out.",

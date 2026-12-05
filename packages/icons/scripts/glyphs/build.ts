@@ -7,10 +7,11 @@ import {
   COLUMNS,
   fitted,
   fromRaw,
+  keyboard,
   MODULES,
   type Picture,
   type Raw,
-  ring,
+  rectPath,
   type Spec,
   scalePath,
   spikes,
@@ -47,8 +48,8 @@ const moveRaw = (raw: Raw, k: number, tx: number, ty: number, ky = k): Raw => ({
 
 /**
  * How each of audio.js's icons is brought to the spec, said by what changes: a body made soft, a fill or a shadow
- * taken out, a thick stroke made a line, a keyboard drawn as ours with its key pressed, a dense picture drawn
- * again with fewer marks.
+ * taken out, a thick stroke made a line, a keyboard made shorter, a dense picture drawn again with fewer marks, a
+ * pedal drawn with its treadle.
  */
 const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
   "a-weighting": ([, levels, curve]) =>
@@ -58,20 +59,21 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
   "audio-type": (): Raw[] => [
     {
       cls: "hl sf",
-      geo: { d: "M3 2.75H12.5L16 6.25V21.25H3ZM12.5 2.75V6.25H16" },
+      geo: { d: "M5.5 2.75H14.5L18.5 6.75V21.25H5.5ZM14.5 2.75V6.75H18.5" },
       tag: "path",
       width: 1.25,
     },
-    { cls: "dk", geo: { d: ring(13, 12, 6) }, tag: "path" },
+    {
+      cls: "br rn",
+      geo: { d: spikes([9, 12, 15], [1.25, 2.5, 1.75], 8.25) },
+      tag: "path",
+      width: 1.5,
+    },
+    { cls: "dk", geo: { d: rectPath(1.75, 12.5, 13, 7.5) }, tag: "path" },
     {
       cls: "fl cy",
-      geo: { d: "M9.75 10.75h2.5v2.5h-2.5zM13.25 10.75h2.5v2.5h-2.5z" },
-      tag: "path",
-    },
-    {
-      cls: "hl",
-      geo: { d: `${ring(13, 12, 4.5)}M16.18 15.18L20.5 19.5` },
-      tag: "path",
+      geo: { height: 5.5, rx: 1, width: 11, x: 2.75, y: 13.5 },
+      tag: "rect",
     },
   ],
   auditory: () => [
@@ -105,23 +107,25 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
       width: 1.5,
     },
   ],
-  effect: (shapes) =>
-    shapes.map((each, i) => {
-      if (i === 0) {
-        return {
-          ...each,
-          geo: { height: 17, rx: 2, width: 15, x: 4.5, y: 3.5 },
-        };
-      }
-      if (i === 1) {
-        return {
-          ...each,
-          geo: { d: ring(8.5, 7.25, 1.75) + ring(15.5, 7.25, 1.75) },
-          width: undefined,
-        };
-      }
-      return i === 3 ? { ...each, geo: { ...each.geo, r: 1.75 } } : each;
-    }),
+  effect: (): Raw[] => [
+    {
+      cls: "hl",
+      geo: { height: 18, rx: 2, width: 12.5, x: 5.75, y: 3 },
+      tag: "rect",
+    },
+    {
+      cls: "br rn",
+      geo: { d: "M9 6.75h0M15 6.75h0" },
+      tag: "path",
+      width: 2.5,
+    },
+    { cls: "br cy rn", geo: { d: "M12 6.75h0" }, tag: "path", width: 2.5 },
+    {
+      cls: "fl sf",
+      geo: { height: 8.5, rx: 1, width: 8.5, x: 7.75, y: 10.5 },
+      tag: "rect",
+    },
+  ],
   encode: ([, ...bytes]) => [
     {
       cls: "br sf rn",
@@ -143,16 +147,23 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
   ],
   midi: (shapes) =>
     shapes.map((each, i) => (i === 1 ? { ...each, width: 3 } : each)),
-  note: (): Raw[] => [
-    {
-      cls: "hl",
-      geo: { height: 14, rx: 2, width: 18.5, x: 2.75, y: 5 },
-      tag: "rect",
-    },
-    { cls: "hl", geo: { d: "M9 11.5V19M15 11.5V19" }, tag: "path" },
-    { cls: "fl", geo: { height: 6.5, width: 2, x: 8, y: 5 }, tag: "rect" },
-    { cls: "fl cy", geo: { height: 6.5, width: 2, x: 14, y: 5 }, tag: "rect" },
-  ],
+  note: (): Raw[] => {
+    const { black, lit, white } = keyboard(
+      2.5,
+      6.25,
+      19,
+      11.5,
+      5,
+      [0, 1, 2],
+      6.75,
+      2
+    );
+    return [
+      { cls: "fl sf", geo: { d: white }, tag: "path" },
+      { cls: "fl cy", geo: { d: lit }, tag: "path" },
+      { cls: "fl", geo: { d: black }, tag: "path" },
+    ];
+  },
   "pcm-convert": (): Raw[] => [
     {
       cls: "hl sf",

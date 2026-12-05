@@ -3,7 +3,7 @@
  * its middle, and brought to the 24 grid of the rest of the set, in its inks: the soft one, its accent
  * (`--icon-accent`) and its red (`--icon-record`). Written by `bun scripts/glyphs/build.ts`.
  */
-import { circle, type Glyph, path, rect } from "./glyph.ts";
+import { type Glyph, path, rect } from "./glyph.ts";
 
 /** A file read into a sound. */
 export const decode: Glyph = [
@@ -32,16 +32,13 @@ export const midinotes: Glyph = [
 
 /** A file's format, found under a lens. */
 export const audiotype: Glyph = [
-  path("M3 2.75H12.5L16 6.25V21.25H3ZM12.5 2.75V6.25H16", {
+  path("M6.56 2.75H15.56L19.56 6.75V21.25H6.56ZM 15.56 2.75V6.75H19.56", {
     ink: "soft",
     width: 1.25,
   }),
-  path("M7 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z", { cut: true }),
-  path("M9.75 10.75h2.5v2.5h-2.5zM13.25 10.75h2.5v2.5h-2.5z", {
-    ink: "accent",
-    kind: "fill",
-  }),
-  path("M8.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0zM16.18 15.18L20.5 19.5"),
+  path("M10.06 7V9.5M13.06 5.75V10.75M16.06 6.5V10"),
+  path("M2.81 12.5h13v7.5h-13 z", { cut: true }),
+  rect(3.75, 13.5, 11, 5.5, 1, { ink: "accent", kind: "fill" }),
 ];
 
 /** Samples turned from one format into another. */
@@ -154,12 +151,10 @@ export const eq: Glyph = [
 
 /** A pedal: its switch and its knobs. */
 export const effect: Glyph = [
-  rect(4.5, 3.5, 15, 17, 2),
-  path(
-    "M6.75 7.25a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0zM13.75 7.25a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0z"
-  ),
-  path("M12 12h0", { ink: "accent", width: 2.5 }),
-  circle(12, 16.75, 1.75, { kind: "fill" }),
+  rect(5.75, 3, 12.5, 18, 2),
+  path("M9 6.75h0M15 6.75h0", { width: 2.5 }),
+  path("M12 6.75h0", { ink: "accent", width: 2.5 }),
+  rect(7.75, 10.5, 8.5, 8.5, 1, { ink: "soft", kind: "fill" }),
 ];
 
 /** A wave rounded at its peaks. */
@@ -500,8 +495,13 @@ export const resample: Glyph = [
 
 /** Keys of a piano, the A marked. */
 export const notekeys: Glyph = [
-  rect(2.75, 5, 18.5, 14, 2),
-  path("M9 11.5V19M15 11.5V19"),
-  rect(8, 5, 2, 6.5, 0, { kind: "fill" }),
-  rect(14, 5, 2, 6.5, 0, { ink: "accent", kind: "fill" }),
+  path(
+    "M2.5 6.25h3v11.5h-3zM6.5 6.25h3v11.5h-3zM14.5 6.25h3v11.5h-3zM18.5 6.25h3v11.5h-3z",
+    { ink: "soft", kind: "fill" }
+  ),
+  path("M10.5 6.25h3v11.5h-3z", { ink: "accent", kind: "fill" }),
+  path(
+    "M4.8 6.25h2.4v6.75h-2.4zM8.8 6.25h2.4v6.75h-2.4zM12.8 6.25h2.4v6.75h-2.4z",
+    { kind: "fill" }
+  ),
 ];

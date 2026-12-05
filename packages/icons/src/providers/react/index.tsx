@@ -386,6 +386,10 @@ export const BitcrusherIcon = createIcon(glyphs.bitcrusher, "BitcrusherIcon");
 export const VocoderIcon = createIcon(glyphs.vocoder, "VocoderIcon");
 export const LfoIcon = createIcon(glyphs.lfo, "LfoIcon");
 export const SidechainIcon = createIcon(glyphs.sidechain, "SidechainIcon");
+export const MidiToAudioIcon = createIcon(
+  glyphs.miditoaudio,
+  "MidiToAudioIcon"
+);
 
 /** Every icon, by the name its catalog entry carries. */
 export const icons = {
@@ -496,6 +500,7 @@ export const icons = {
   MicSlash: MicSlashIcon,
   Midi: MidiIcon,
   MidiNotes: MidiNotesIcon,
+  MidiToAudio: MidiToAudioIcon,
   Minus: MinusIcon,
   Mir: MirIcon,
   ModWheel: ModWheelIcon,
