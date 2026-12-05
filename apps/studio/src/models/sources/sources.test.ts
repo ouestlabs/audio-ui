@@ -218,6 +218,17 @@ describe("createSources", () => {
     expect(beat && sources.loopOf({ ...beat, loop: [0, 1] })).toEqual([0, 1]);
   });
 
+  test("a clip's edges reach as far as its source while it plays once, and anywhere while it loops", () => {
+    const sequence = arrangement();
+    const sources = createSources({ initial: [BEAT, CHORDS], sequence });
+    const [beat, one] = sequence.get();
+    expect(beat && sources.reachOf(beat)).toBe(2);
+    expect(beat && sources.reachOf({ ...beat, loop: [0, 1] })).toBeUndefined();
+    expect(one && sources.reachOf(one)).toBeUndefined();
+    expect(one && sources.reachOf({ ...one, loop: null })).toBe(8);
+    expect(sources.reachOf(clip({ source: "nothing" }))).toBeUndefined();
+  });
+
   test("own copies a shared source for one clip, in one step", () => {
     const sequence = arrangement();
     const history = createModelHistory();

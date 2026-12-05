@@ -100,6 +100,8 @@ export interface Sources {
    * never committed, so no step of undo.
    */
   preview: (clip: string, notes: readonly Item[] | undefined) => void;
+  /** How far a clip's edges reach in what it plays, in beats: its source's length while it plays it once; none while it loops, its turns going on, nor for a joined clip or one with no source. */
+  reachOf: (clip: Item) => number | undefined;
   /** Puts back a whole list of sources, as undo does. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** A MIDI source's notes, in place of the ones it had: one step. */
@@ -186,6 +188,14 @@ export function createSources(options: {
     return own?.kind === "midi" && lengthOf(own) > 0
       ? [0, lengthOf(own)]
       : undefined;
+  };
+
+  const reachOf: Sources["reachOf"] = (clip) => {
+    if (clip.parts || loopOf(clip)) {
+      return;
+    }
+    const own = source(sourceIdOf(clip));
+    return own ? lengthOf(own) : undefined;
   };
 
   const notesOf: Sources["notesOf"] = (clip) => {
@@ -418,6 +428,7 @@ export function createSources(options: {
     notesOf,
     own,
     preview,
+    reachOf,
     set,
     setNotes,
     setSound,

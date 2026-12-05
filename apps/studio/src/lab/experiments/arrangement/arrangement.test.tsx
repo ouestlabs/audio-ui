@@ -3803,6 +3803,37 @@ describe.each([
     ).toBeGreaterThan(1);
   });
 
+  it("holds a reversed clip's start to its source's end and its end to its source's start, as its edges trim the other end of what it plays", async () => {
+    await open();
+    // Groove plays its whole source, 24 beats: four taken off its end, then reversed.
+    await run([
+      { action: "open", args: ["Groove"], ref: "Clip view" },
+      { action: "trim", args: [null, "6.1"], ref: "Clip view" },
+      { action: "reverse", args: ["Groove"], ref: "Clips" },
+    ]);
+    await act(() => wait(120));
+    const placed = () => {
+      const clip = document.querySelector<HTMLElement>(
+        '[data-slot="timeline-clip"][data-clip="groove"]'
+      );
+      return ["--timeline-offset", "--timeline-length", "--clip-offset"].map(
+        (name) => clip?.style.getPropertyValue(name)
+      );
+    };
+    expect(placed()).toEqual(["8", "20", "0"]);
+    // Its start shows the end of what it plays: as far back as the source goes.
+    act(() => screen.getByRole("slider", { name: "Groove start" }).focus());
+    await key("Home");
+    expect(placed()).toEqual(["4", "24", "0"]);
+    // Its end shows the source's start, where the source begins already.
+    act(() => screen.getByRole("slider", { name: "Groove end" }).focus());
+    await key("End");
+    expect(placed()).toEqual(["4", "24", "0"]);
+    // Shorter from its end, the stretch it plays begins later in the source.
+    await key("Home");
+    expect(placed()[2]).not.toBe("0");
+  });
+
   it("edits an audio clip's sound with the transport's waveform: a cue an agent puts is written to the clip's source, one step", async () => {
     await open();
     await run([{ action: "open", args: ["Beat"], ref: "Clip view" }]);

@@ -1,4 +1,5 @@
-import type { ClipColor } from "@/models/sequence";
+import type { ClipColor, Item } from "@/models/sequence";
+import type { Sources } from "@/models/sources";
 
 /** Each clip colour, light enough to read on a dark screen and dark enough on a light one. */
 export const CLIP_HUES: Record<ClipColor, string> = {
@@ -30,4 +31,24 @@ export function clipLook(clip: {
     style,
     title: clip.reversed ? `${clip.name} (reversed)` : clip.name,
   };
+}
+
+/**
+ * How far each clip's edges reach in what it plays, by its id, for the clips
+ * a sequence holds now, the same in every view: its source's length while it
+ * plays it once (`Sources.reachOf`). A clip that loops reaches anywhere and is
+ * left out. Given to each clip as its `sourceLength`, with its `reversed`.
+ */
+export function reachesOf(
+  items: readonly Item[],
+  sources: Pick<Sources, "reachOf">
+): ReadonlyMap<string, number> {
+  const reaches = new Map<string, number>();
+  for (const item of items) {
+    const reach = sources.reachOf(item);
+    if (reach !== undefined) {
+      reaches.set(item.id, reach);
+    }
+  }
+  return reaches;
 }

@@ -98,6 +98,8 @@ export interface ClipOptions {
     details: ClipChangeEventDetails
   ) => boolean | undefined;
   onValueCommit?: (value: ClipValue, details: ClipCommitEventDetails) => void;
+  /** Whether it plays its source backwards: its edges trim the other end of what it plays. */
+  reversed?: boolean;
   /** The controlled selection. */
   selected?: boolean;
   sourceLength?: number;
@@ -413,6 +415,7 @@ export function createClipController(initial: ClipOptions): ClipController {
   const limits = (): ClipLimits => ({
     duration: options.duration,
     minLength: options.minLength,
+    reversed: options.reversed,
     sourceLength: options.sourceLength,
   });
 

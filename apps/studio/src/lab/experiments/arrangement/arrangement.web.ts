@@ -34,7 +34,11 @@ import {
 } from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
-import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
+import {
+  CLIP_LOOK_CLASS,
+  clipLook,
+  reachesOf,
+} from "@/models/arrangement/clip-look";
 import { bindClipView } from "@/models/arrangement/clip-panel";
 import {
   HEAD_CORNER_CLASS,
@@ -796,7 +800,9 @@ export function mountArrangementElements(
     lane: Element,
     clip: Clip,
     chosen: boolean,
-    state: Track
+    state: Track,
+    /** How far its edges reach in what it plays: none while it loops. */
+    reach: number | undefined
   ) => {
     const node = lane.querySelector<
       HTMLElement & { selected: boolean; value: Clip["value"] }
@@ -806,6 +812,7 @@ export function mountArrangementElements(
     }
     node.value = clip.value;
     node.selected = chosen;
+    Object.assign(node, { reversed: clip.reversed, sourceLength: reach });
     node.toggleAttribute("data-muted", clip.muted);
     paint(
       node,
@@ -999,6 +1006,7 @@ export function mountArrangementElements(
 
   const showTracks = () => {
     const selection = sequence.selection();
+    const reaches = reachesOf(sequence.get(), sources);
     // Each lane shown, a track's or one of its take lanes'.
     const shown = tracksOf(sequence).flatMap((track) => {
       const owned = own.laneOf(track.id);
@@ -1031,7 +1039,13 @@ export function mountArrangementElements(
       }
       showClips(row, track, take ? takeLabel(state, take) : state.name);
       for (const clip of track.clips) {
-        showClip(row.lane, clip, selection.includes(clip.id), state);
+        showClip(
+          row.lane,
+          clip,
+          selection.includes(clip.id),
+          state,
+          reaches.get(clip.id)
+        );
       }
       showGrid(row.lane);
       for (const { lane } of lanes.filter((each) => each.after === index)) {

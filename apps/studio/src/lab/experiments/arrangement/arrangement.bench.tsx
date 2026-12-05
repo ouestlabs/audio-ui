@@ -2,9 +2,11 @@ import { glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type CSSProperties,
+  createContext,
   Fragment,
   type ReactNode,
   type RefObject,
+  use,
   useCallback,
   useEffect,
   useMemo,
@@ -132,7 +134,11 @@ import {
 } from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
-import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
+import {
+  CLIP_LOOK_CLASS,
+  clipLook,
+  reachesOf,
+} from "@/models/arrangement/clip-look";
 import {
   bindClipView,
   CLIP_BRACE_CLASS,
@@ -493,7 +499,10 @@ function TrackRow({
   );
 }
 
-/** A lane's clips, named after it: a clip with no colour of its own wears its track's. */
+/** How far each clip's edges reach in what it plays, by its id: see `reachesOf`. */
+const ClipReaches = createContext<ReadonlyMap<string, number>>(new Map());
+
+/** A lane's clips, named after it: a clip with no colour of its own wears its track's; its edges held by its source while it plays it once, backwards when it is reversed. */
 function LaneClips({
   clips,
   label,
@@ -506,6 +515,7 @@ function LaneClips({
   own: TrackState;
   selection: readonly string[];
 }) {
+  const reaches = use(ClipReaches);
   return clips.map((clip) => {
     const { title, ...look } = clipLook({
       ...clip,
@@ -518,7 +528,9 @@ function LaneClips({
         className={CLIP_LOOK_CLASS}
         clip={clip.id}
         key={clip.id}
+        reversed={clip.reversed}
         selected={selection.includes(clip.id)}
+        sourceLength={reaches.get(clip.id)}
         value={clip.value}
       >
         <div className={CLIP_CONTENT_CLASS} data-clip-content={clip.id} />
@@ -1070,6 +1082,12 @@ function Views({
     own,
     sources.kindOf
   );
+  const items = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.get,
+    sequence.get
+  );
+  const reaches = useMemo(() => reachesOf(items, sources), [items, sources]);
   const states = useSyncExternalStore(
     (listener) => own.subscribe(() => listener()),
     own.get,
@@ -1276,54 +1294,56 @@ function Views({
                   <TimelinePlayhead />
                 </TimelineRuler>
               </HeadRow>
-              {tracks.map((track, index) => {
-                const owned =
-                  states.length > 0 ? own.laneOf(track.id) : undefined;
-                if (!owned) {
-                  return null;
-                }
-                const row = owned.take ? (
-                  <TakeRow
-                    grid={zoom.state.lines}
-                    lane={track}
-                    on={on}
-                    owner={owned.track}
-                    selection={selection}
-                    take={owned.take}
-                  />
-                ) : (
-                  <TrackRow
-                    grid={zoom.state.lines}
-                    on={on}
-                    own={owned.track}
-                    selection={selection}
-                    // Not heard, or a take of it heard alone.
-                    silent={
-                      !own.heard(track.id) ||
-                      playedLane(owned.track) !== track.id
-                    }
-                    track={track}
-                  />
-                );
-                return (
-                  <Fragment key={track.id}>
-                    {row}
-                    {automationAfter(
-                      tracks.map((each) => each.id),
-                      index,
-                      own,
-                      automation
-                    ).map((lane) => (
-                      <AutomationRow
-                        grid={zoom.state.lines}
-                        key={lane.id}
-                        lane={lane}
-                        on={on}
-                      />
-                    ))}
-                  </Fragment>
-                );
-              })}
+              <ClipReaches value={reaches}>
+                {tracks.map((track, index) => {
+                  const owned =
+                    states.length > 0 ? own.laneOf(track.id) : undefined;
+                  if (!owned) {
+                    return null;
+                  }
+                  const row = owned.take ? (
+                    <TakeRow
+                      grid={zoom.state.lines}
+                      lane={track}
+                      on={on}
+                      owner={owned.track}
+                      selection={selection}
+                      take={owned.take}
+                    />
+                  ) : (
+                    <TrackRow
+                      grid={zoom.state.lines}
+                      on={on}
+                      own={owned.track}
+                      selection={selection}
+                      // Not heard, or a take of it heard alone.
+                      silent={
+                        !own.heard(track.id) ||
+                        playedLane(owned.track) !== track.id
+                      }
+                      track={track}
+                    />
+                  );
+                  return (
+                    <Fragment key={track.id}>
+                      {row}
+                      {automationAfter(
+                        tracks.map((each) => each.id),
+                        index,
+                        own,
+                        automation
+                      ).map((lane) => (
+                        <AutomationRow
+                          grid={zoom.state.lines}
+                          key={lane.id}
+                          lane={lane}
+                          on={on}
+                        />
+                      ))}
+                    </Fragment>
+                  );
+                })}
+              </ClipReaches>
               <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
                 <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
                 <TimelineLane

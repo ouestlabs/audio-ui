@@ -69,6 +69,8 @@ export interface ClipProps extends ClipRef {
   minLength?: number;
   /** Whether dragging the header, or the keys, moves the clip. @default true */
   movable?: boolean;
+  /** Whether it plays its source backwards: its start then trims the end of what it plays, as far as the source goes, and its end the start. @default false */
+  reversed?: boolean;
   selected?: boolean;
   /** How long the source is: trimming stops where it runs out. */
   sourceLength?: number;
@@ -352,6 +354,7 @@ export function createClipApi(
             clip: name,
           });
         },
+        reversed: own.reversed ?? false,
         selected: own.selected,
         sourceLength: own.sourceLength,
         step,
@@ -882,6 +885,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         disabled: "boolean",
         minLength: "number",
         movable: "boolean",
+        reversed: "boolean",
         selected: "boolean",
         sourceLength: "number",
         value: "value",

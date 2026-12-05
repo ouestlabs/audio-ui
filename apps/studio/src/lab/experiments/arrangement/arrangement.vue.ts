@@ -35,7 +35,11 @@ import {
 } from "@/models/arrangement/clip-content";
 import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
-import { CLIP_LOOK_CLASS, clipLook } from "@/models/arrangement/clip-look";
+import {
+  CLIP_LOOK_CLASS,
+  clipLook,
+  reachesOf,
+} from "@/models/arrangement/clip-look";
 import { bindClipView } from "@/models/arrangement/clip-panel";
 import {
   HEAD_CORNER_CLASS,
@@ -532,6 +536,8 @@ export function mountArrangementVue(
           }
         );
 
+      /** How far each clip's edges reach in what it plays, as the last draw found it. */
+      let reaches: ReadonlyMap<string, number> = new Map();
       const clipFor = (
         track: Track,
         clip: ReturnType<typeof tracksOf>[number]["clips"][number],
@@ -551,7 +557,9 @@ export function mountArrangementVue(
             class: [wear.clip, CLIP_LOOK_CLASS],
             clip: clip.id,
             key: clip.id,
+            reversed: clip.reversed,
             selected: chosen,
+            sourceLength: reaches.get(clip.id),
             value: clip.value,
           },
           {
@@ -866,6 +874,7 @@ export function mountArrangementVue(
         const { loop, punch } = transport.state();
         const selection = sequence.selection();
         const tracks = tracksOf(sequence);
+        reaches = reachesOf(sequence.get(), sources);
         const transportBar = h(
           "div",
           {

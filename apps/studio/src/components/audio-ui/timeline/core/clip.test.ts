@@ -119,6 +119,27 @@ describe("moving and trimming a clip", () => {
     expect(trimClipEnd(clip(4, 4), 0, limits).length).toBe(0.5);
   });
 
+  it("trims a reversed clip's start against the source's end, and its end against the source's start, which moves with it", () => {
+    const backwards = { ...limits, reversed: true, sourceLength: 10 };
+    expect(trimClipStart(clip(4, 4, 2), 0, backwards)).toMatchObject({
+      length: 8,
+      offset: 2,
+      start: 0,
+    });
+    expect(
+      trimClipStart(clip(4, 4, 2), 0, { ...backwards, sourceLength: 7 })
+    ).toMatchObject({ length: 5, offset: 2, start: 3 });
+    expect(trimClipEnd(clip(4, 4, 2), 100, backwards)).toMatchObject({
+      length: 6,
+      offset: 0,
+      start: 4,
+    });
+    expect(trimClipEnd(clip(4, 4, 2), 7, backwards)).toMatchObject({
+      length: 3,
+      offset: 3,
+    });
+  });
+
   it("shortens the fades that no longer fit", () => {
     const faded = { ...clip(0, 4), fadeIn: 2, fadeOut: 2 };
     const trimmed = trimClipEnd(faded, 3, limits);
