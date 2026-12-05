@@ -1,5 +1,9 @@
 import { type Glyph, glyphs } from "@audio-ui/icons";
-import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
+import {
+  ariaKeyshortcuts,
+  formatShortcut,
+  matchesShortcut,
+} from "@ui-sdk/core";
 import "@ui-sdk/web/tooltip";
 import { clipPanelOf } from "@/models/arrangement/clip-panel";
 import { sayKeys } from "@/models/arrangement/gestures";
@@ -7,6 +11,7 @@ import {
   bindGrid,
   drawShortcuts,
   GRID_HOST,
+  gridItems,
 } from "@/models/arrangement/grid-menu";
 import {
   glyphOf,
@@ -21,6 +26,7 @@ import {
 import {
   type ClipView,
   NOTE_LANES,
+  type NoteTools,
   SCALE_NAMES,
   SCALE_ROOTS,
   scaleNameOf,
@@ -33,12 +39,20 @@ export const NOTE_TOOLS_HOST = "data-note-tools";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const MENU = '[role="menu"], ui-menu-content, ui-menu-sub-content';
+const TOGGLE = '[data-clip-view-action="toggle"]';
+/** px the clip's name keeps beside the tools before they fold into the ⋯ menu. */
+const TITLE_ROOM = 144;
 
 /** A tool of the bar: as tall as it, its glyph and its word. */
 const TOOL =
   "flex shrink-0 items-center gap-1.5 px-3 text-xs tabular-nums outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted";
 /** A tool that is on or off: muted while off. */
 const SWITCH = `${TOOL} text-muted-foreground aria-pressed:text-foreground data-on:text-foreground`;
+/** The tools in the bar, as wide as they are; folded, out of the row and unseen, measured still. */
+const ROW =
+  "flex w-max items-stretch data-folded:pointer-events-none data-folded:invisible data-folded:absolute data-folded:inset-y-0 data-folded:end-0";
+/** What an item says it holds, at its end. */
+const SAID = "ms-auto ps-6 text-muted-foreground text-xs tabular-nums";
 
 /** A scale's name, as a menu says it: `"Harmonic minor"`. */
 const sentence = (name: string) =>
@@ -47,9 +61,18 @@ const sentence = (name: string) =>
 const valueOf = (event: Event) =>
   String((event as CustomEvent<{ value: unknown }>).detail.value);
 
+/** A pick in a menu: a pointer's, which is what an agent is told. */
+const PICK = { source: "mouse" } as const;
+
+/** What each lane is called in a menu. */
+const LANE_NAMES = { chance: "Chance", velocity: "Velocity" } as const;
+
 /** A button of the bar: its glyph and what it says. */
-function toolOf(className: string, glyph: Glyph, said: Node | string) {
-  const button = make("button", className, [glyphOf(glyph), said]);
+function toolOf(className: string, glyph: Glyph, said?: Node | string) {
+  const button = make("button", className, [
+    glyphOf(glyph),
+    ...(said ? [said] : []),
+  ]);
   button.setAttribute("type", "button");
   button.setAttribute("data-agent-hidden", "");
   return button;
@@ -82,12 +105,92 @@ function radioOf(choices: readonly { label: string; value: string }[]) {
   return group;
 }
 
-/** An item that opens `group` beside the menu, saying what is chosen in it. */
-function subOf(text: string, said: HTMLElement, group: HTMLElement) {
+/** An item that opens `items` beside the menu, saying what is chosen in them. */
+function subOf(text: string, said: HTMLElement, items: readonly Node[]) {
   return make("ui-menu-sub", "", [
     make("ui-menu-sub-trigger", ITEM_CLASS, [text, said]),
-    make("ui-menu-sub-content", POPUP_CLASS, [group]),
+    make("ui-menu-sub-content", POPUP_CLASS, items),
   ]);
+}
+
+/** An item checked or not, with its key when it has one: `change` hears it pressed. */
+function checkOf(
+  label: string,
+  value: string,
+  change: () => void,
+  keys?: string
+) {
+  const item = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
+    label,
+    ...(keys ? [make("span", SAID, [formatShortcut(keys)])] : []),
+    indicator(),
+  ]);
+  item.setAttribute("value", value);
+  item.addEventListener("checkedchange", (event) => {
+    event.stopPropagation();
+    change();
+  });
+  return item;
+}
+
+/** The scale's items, wherever they open: lit or not, its root and its name, each chosen lighting it. Returns them, and how to show the scale as it is. */
+function scaleItems(tools: NoteTools) {
+  const lit = checkOf("Show scale", "lit", () =>
+    tools.scale(tools.get().scale === null, PICK)
+  );
+  const roots = radioOf(
+    SCALE_ROOTS.map((name, root) => ({ label: name, value: String(root) }))
+  );
+  roots.addEventListener("valuechange", (event) => {
+    event.stopPropagation();
+    tools.scale(
+      { name: tools.lastScale().name, root: Number(valueOf(event)) },
+      PICK
+    );
+  });
+  const names = radioOf(
+    SCALE_NAMES.map((name) => ({ label: sentence(name), value: name }))
+  );
+  names.addEventListener("valuechange", (event) => {
+    event.stopPropagation();
+    tools.scale({ name: valueOf(event), root: tools.lastScale().root }, PICK);
+  });
+  const rootSaid = make("span", SAID);
+  const nameSaid = make("span", SAID);
+  return {
+    items: [
+      lit,
+      subOf("Root", rootSaid, [roots]),
+      subOf("Scale", nameSaid, [names]),
+    ],
+    show: () => {
+      const now = tools.get();
+      const scale = now.scale ?? tools.lastScale();
+      Object.assign(lit, { checked: now.scale !== null });
+      Object.assign(roots, { value: String(scale.root) });
+      Object.assign(names, { value: scale.name });
+      rootSaid.textContent = SCALE_ROOTS[scale.root] ?? "";
+      nameSaid.textContent = sentence(scale.name);
+    },
+  };
+}
+
+/** The lanes' items, wherever they open: each shown or not. Returns them, and how to show them as they are. */
+function laneItems(tools: NoteTools) {
+  const lanes = NOTE_LANES.map((lane) => ({
+    item: checkOf(LANE_NAMES[lane], lane, () =>
+      tools.lane(lane, undefined, PICK)
+    ),
+    lane,
+  }));
+  return {
+    items: lanes.map((each) => each.item),
+    show: () => {
+      for (const { item, lane } of lanes) {
+        Object.assign(item, { checked: tools.get().lanes.includes(lane) });
+      }
+    },
+  };
 }
 
 /**
@@ -95,15 +198,18 @@ function subOf(text: string, said: HTMLElement, group: HTMLElement) {
  * put in the element of `panel` with `data-note-tools`, which it fills: Draw
  * (`B`, on the panel while it shows notes), Fold, the scale lit on the rows
  * (on or off, its root and its name), the lanes under the notes, and the
- * notes' grid, its keys the arrangement's. Each one switches `clipView.tools`
- * or `clipView.notesGrid`, which an agent switches too. Returns how to stop.
+ * notes' grid, its keys the arrangement's. While the bar has no room for them
+ * beside the clip's name and its other switches, they fold into a ⋯ menu that
+ * holds every one, and unfold once it has. Each one switches
+ * `clipView.tools` or `clipView.notesGrid`, which an agent switches too.
+ * Returns how to stop.
  */
 export function bindNoteTools(
   panel: HTMLElement,
   clipView: ClipView,
   sources: Pick<Sources, "kindOf" | "loopOf">
 ) {
-  const { tools } = clipView;
+  const { notesGrid, tools } = clipView;
   const host = panel.querySelector<HTMLElement>(`[${NOTE_TOOLS_HOST}]`);
   if (!host) {
     return () => undefined;
@@ -113,7 +219,6 @@ export function bindNoteTools(
     reason: "press",
     source: (event as MouseEvent).detail === 0 ? "keyboard" : "mouse",
   });
-  const pick = { source: "mouse" as const };
   /** Whether the panel shows notes now: its keys are the notes' then. */
   const notesShown = () => {
     const said = clipPanelOf(clipView, sources);
@@ -138,80 +243,72 @@ export function bindNoteTools(
   fold.setAttribute("aria-label", "Fold rows");
   fold.addEventListener("click", (event) => tools.fold(undefined, by(event)));
 
-  // The scale: lit or not, its root and its name, each chosen lighting it.
   const scaleSaid = make("span", "");
   const scaleButton = toolOf(SWITCH, glyphs.scale, scaleSaid);
-  const lit = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
-    "Show scale",
-    indicator(),
-  ]);
-  lit.setAttribute("value", "lit");
-  lit.addEventListener("checkedchange", (event) => {
-    event.stopPropagation();
-    tools.scale(tools.get().scale === null, pick);
-  });
-  const roots = radioOf(
-    SCALE_ROOTS.map((name, root) => ({ label: name, value: String(root) }))
-  );
-  roots.addEventListener("valuechange", (event) => {
-    event.stopPropagation();
-    tools.scale(
-      { name: tools.lastScale().name, root: Number(valueOf(event)) },
-      pick
-    );
-  });
-  const names = radioOf(
-    SCALE_NAMES.map((name) => ({ label: sentence(name), value: name }))
-  );
-  names.addEventListener("valuechange", (event) => {
-    event.stopPropagation();
-    tools.scale({ name: valueOf(event), root: tools.lastScale().root }, pick);
-  });
-  const rootSaid = make("span", "ms-auto ps-6 text-muted-foreground text-xs");
-  const nameSaid = make("span", "ms-auto ps-6 text-muted-foreground text-xs");
+  const scaled = scaleItems(tools);
+  const [lit, ...scaleSubs] = scaled.items;
   const scaleMenu = menuOf(scaleButton, "Scale", [
-    lit,
+    lit as Node,
     separator(),
-    subOf("Root", rootSaid, roots),
-    subOf("Scale", nameSaid, names),
+    ...scaleSubs,
   ]);
-
-  // The lanes under the notes, each shown or not.
-  const lanes = NOTE_LANES.map((lane) => {
-    const item = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
-      lane === "velocity" ? "Velocity" : "Chance",
-      indicator(),
-    ]);
-    item.setAttribute("value", lane);
-    item.addEventListener("checkedchange", (event) => {
-      event.stopPropagation();
-      tools.lane(lane, undefined, pick);
-    });
-    return { item, lane };
-  });
+  const laned = laneItems(tools);
   const lanesMenu = menuOf(
     toolOf(TOOL, glyphs.velocity, "Lanes"),
     "Lanes",
-    lanes.map((each) => each.item)
+    laned.items
   );
-
   const gridHost = make("div", "flex");
   gridHost.setAttribute(GRID_HOST, "");
-  host.replaceChildren(drawHinted, fold, scaleMenu, lanesMenu, gridHost);
-  const unbindGrid = bindGrid(
-    panel,
-    clipView.notesGrid,
-    clipView.notesAxis,
-    undefined,
-    { active: notesShown, button: TOOL, label: "Notes grid" }
+  const row = make("div", ROW, [
+    drawHinted,
+    fold,
+    scaleMenu,
+    lanesMenu,
+    gridHost,
+  ]);
+
+  // The ⋯ menu, while the bar has no room for the tools: every one of them.
+  const drawItem = checkOf(
+    "Draw mode",
+    "draw",
+    () => tools.mode(undefined, PICK),
+    drawShortcuts.draw
   );
+  const foldItem = checkOf("Fold rows", "fold", () =>
+    tools.fold(undefined, PICK)
+  );
+  const moreScale = scaleItems(tools);
+  const moreLanes = laneItems(tools);
+  const moreGrid = gridItems(notesGrid);
+  const lanesSaid = make("span", SAID);
+  const gridSaid = make("span", SAID);
+  const moreButton = toolOf(TOOL, glyphs.more);
+  moreButton.setAttribute("aria-label", "More note tools");
+  const more = menuOf(moreButton, "Note tools", [
+    drawItem,
+    foldItem,
+    separator(),
+    ...moreScale.items,
+    separator(),
+    subOf("Lanes", lanesSaid, moreLanes.items),
+    subOf("Grid", gridSaid, moreGrid.items),
+  ]);
+  more.hidden = true;
+  host.replaceChildren(row, more);
+  const unbindGrid = bindGrid(panel, notesGrid, clipView.notesAxis, undefined, {
+    active: notesShown,
+    button: TOOL,
+    label: "Notes grid",
+  });
 
   const show = () => {
     const now = tools.get();
     draw.setAttribute("aria-pressed", String(now.mode === "draw"));
     fold.setAttribute("aria-pressed", String(now.fold));
-    const scale = now.scale ?? tools.lastScale();
-    const named = scaleNameOf(scale);
+    Object.assign(drawItem, { checked: now.mode === "draw" });
+    Object.assign(foldItem, { checked: now.fold });
+    const named = scaleNameOf(now.scale ?? tools.lastScale());
     scaleSaid.textContent = named;
     scaleSaid.className = now.scale ? "" : "line-through";
     scaleButton.toggleAttribute("data-on", now.scale !== null);
@@ -219,16 +316,38 @@ export function bindNoteTools(
       "aria-label",
       `Scale, ${named}${now.scale ? "" : ", off"}`
     );
-    Object.assign(lit, { checked: now.scale !== null });
-    Object.assign(roots, { value: String(scale.root) });
-    Object.assign(names, { value: scale.name });
-    rootSaid.textContent = SCALE_ROOTS[scale.root] ?? "";
-    nameSaid.textContent = sentence(scale.name);
-    for (const { item, lane } of lanes) {
-      Object.assign(item, { checked: now.lanes.includes(lane) });
+    for (const listed of [scaled, laned, moreScale, moreLanes, moreGrid]) {
+      listed.show();
     }
+    lanesSaid.textContent =
+      now.lanes.map((lane) => LANE_NAMES[lane]).join(", ") || "None";
+    gridSaid.textContent = `${notesGrid.stepName()}${notesGrid.get().snap ? "" : ", off"}`;
   };
   show();
+
+  /** Folds the tools into the ⋯ menu while the bar has no room for them beside the clip's name and its other switches, and unfolds them once it has: the row is measured folded too. */
+  const look = () => {
+    const head = host.parentElement;
+    if (!head || head.clientWidth === 0) {
+      return;
+    }
+    const beside = [...head.children]
+      .filter((child) => child !== host && !child.matches(TOGGLE))
+      .reduce((sum, child) => sum + child.getBoundingClientRect().width, 0);
+    const folded =
+      head.clientWidth <
+      TITLE_ROOM + row.getBoundingClientRect().width + beside;
+    row.toggleAttribute("data-folded", folded);
+    row.inert = folded;
+    more.hidden = !folded;
+  };
+  const resized =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(look);
+  resized?.observe(host.parentElement ?? host);
+  resized?.observe(row);
+  look();
 
   /** `B` in the panel while it shows notes: draw or select. */
   const key = (event: KeyboardEvent) => {
@@ -247,9 +366,12 @@ export function bindNoteTools(
   };
   sayKeys(panel, drawShortcuts);
   panel.addEventListener("keydown", key, true);
-  const stop = tools.subscribe(show);
+  const stops = [tools.subscribe(show), clipView.notesAxis.subscribe(show)];
   return () => {
-    stop();
+    for (const stop of stops) {
+      stop();
+    }
+    resized?.disconnect();
     unbindGrid();
     panel.removeEventListener("keydown", key, true);
     host.replaceChildren();

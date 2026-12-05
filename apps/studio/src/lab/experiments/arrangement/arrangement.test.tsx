@@ -4508,15 +4508,19 @@ describe.each([
     await key("b");
     expect(roll().getAttribute("data-mode")).toBe("select");
     expect(entry("Clip notes tools")).toMatchObject({ mode: "select" });
-    // Folded, only the seven pitches the chords play; with D dorian lit, its rows too.
+    // Folded, only the seven pitches the chords play, a key beside each; with D dorian lit, its rows too.
+    const keysShown = () =>
+      panel().querySelectorAll('[data-slot="piano-key"]').length;
     await pressTool("Fold rows");
     expect(rows()).toBe(7);
+    expect(keysShown()).toBe(7);
     await run([
       { action: "scale", args: ["D dorian"], ref: "Clip notes tools" },
     ]);
     await act(() => wait(80));
     expect(rows()).toBe(rows("[data-in-scale]"));
     expect(rows()).toBeGreaterThan(7);
+    expect(keysShown()).toBe(rows());
     expect(
       screen.getByRole("button", { name: "Scale, D dorian" })
     ).not.toBeNull();
@@ -4591,6 +4595,122 @@ describe.each([
     });
     expect(entry("Clip notes grid")).toMatchObject({ triplets: true });
     expect(entry("Clip notes tools")).toMatchObject({ mode: "select" });
+  });
+
+  it("folds its tools into a ⋯ menu that holds every one while its head has no room for them beside the clip's name, and unfolds them once it has", async () => {
+    // happy-dom lays nothing out and tells no observer: the widths are given, and the head's observer told.
+    const observers: { look: () => void; targets: Element[] }[] = [];
+    const Observer = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      readonly #seen: { look: () => void; targets: Element[] };
+      constructor(callback: ResizeObserverCallback) {
+        this.#seen = {
+          look: () => callback([], this as unknown as ResizeObserver),
+          targets: [],
+        };
+        observers.push(this.#seen);
+      }
+      observe(target: Element) {
+        this.#seen.targets.push(target);
+      }
+      unobserve() {
+        // Nothing is measured here.
+      }
+      disconnect() {
+        this.#seen.targets = [];
+      }
+    } as unknown as typeof ResizeObserver;
+    try {
+      await open();
+      await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+      await act(() => wait(150));
+      const head = toolsBar().parentElement as HTMLElement;
+      const [row, more] = [...toolsBar().children] as HTMLElement[];
+      // The tools 380 px wide, the Loop switch 70: they fold under 144 + 380 + 70.
+      const widths = [
+        [row, 380],
+        [head.querySelector('[data-clip-view-action="loop"]'), 70],
+      ] as const;
+      for (const [element, width] of widths) {
+        (element as HTMLElement).getBoundingClientRect = () =>
+          ({ width }) as DOMRect;
+      }
+      const resize = (width: number) => {
+        Object.defineProperty(head, "clientWidth", {
+          configurable: true,
+          value: width,
+        });
+        act(() => {
+          for (const { look, targets } of observers) {
+            if (targets.includes(head)) {
+              look();
+            }
+          }
+        });
+      };
+      const moreButton = () =>
+        screen.queryByRole("button", { name: "More note tools" });
+      resize(640);
+      expect(row.hasAttribute("data-folded")).toBe(false);
+      expect(moreButton()).toBeNull();
+      resize(560);
+      expect(row.hasAttribute("data-folded")).toBe(true);
+      expect(row.inert).toBe(true);
+      expect(moreButton()).not.toBeNull();
+      // Every tool is in the menu: Draw and its key, Fold, the scale, the lanes and the grid.
+      const item = (value: string) =>
+        more.querySelector(
+          `ui-menu-checkbox-item[value="${value}"]`
+        ) as HTMLElement & { checked: boolean };
+      expect(item("draw").textContent).toContain("Draw mode");
+      expect(item("fold").textContent).toContain("Fold rows");
+      expect(item("lit").textContent).toContain("Show scale");
+      const subs = () =>
+        [...more.querySelectorAll("ui-menu-sub-trigger")].map(
+          (trigger) => trigger.textContent
+        );
+      expect(subs()).toStrictEqual([
+        "RootC",
+        "ScaleMajor",
+        "LanesVelocity",
+        `Grid${(entry("Clip notes grid") as unknown as { step: string }).step}`,
+      ]);
+      // Its picks switch the tools as the bar's do.
+      const pick = async (value: string) => {
+        await act(async () => {
+          item(value).dispatchEvent(
+            new CustomEvent("checkedchange", { detail: { value: true } })
+          );
+          await wait(80);
+        });
+      };
+      await pick("draw");
+      await pick("fold");
+      await pick("chance");
+      await pick("triplets");
+      expect(entry("Clip notes tools")).toMatchObject({
+        fold: true,
+        lanes: ["velocity", "chance"],
+        mode: "draw",
+      });
+      expect(entry("Clip notes grid")).toMatchObject({ triplets: true });
+      expect(roll().getAttribute("data-mode")).toBe("draw");
+      expect(rows()).toBe(7);
+      expect(item("draw").checked).toBe(true);
+      expect(subs()[2]).toBe("LanesVelocity, Chance");
+      // Unfolded, the bar says what the menu chose.
+      resize(1000);
+      expect(row.hasAttribute("data-folded")).toBe(false);
+      expect(row.inert).toBe(false);
+      expect(moreButton()).toBeNull();
+      expect(
+        screen
+          .getByRole("button", { name: "Draw mode" })
+          .getAttribute("aria-pressed")
+      ).toBe("true");
+    } finally {
+      globalThis.ResizeObserver = Observer;
+    }
   });
 });
 

@@ -53,41 +53,9 @@ const shortcutOf = (name: Command) =>
   ]);
 const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
 
-/**
- * The grid over a whole arrangement, whatever draws it: its keys
- * (`gridShortcuts`), and a button that says its step and opens a menu of all
- * of it, put in the element of `root` with `data-grid-menu`, which it fills.
- * Given the automation, the menu turns the draw mode on and off too, as `B`
- * does: a drag on an automation lane draws steps as wide as the grid, one on
- * a take lane comps it; and a padlock beside the button locks its points
- * where they are as clips move, as Mod+Shift+L does. `options` give its
- * button other classes (`button`), the grid another name (`label`), and its
- * keys a time they are the grid's (`active`, always when left out). Returns
- * how to stop.
- */
-export function bindGrid(
-  root: HTMLElement,
-  grid: GridModel,
-  axis: TimeAxis,
-  automation?: Pick<
-    Automation,
-    "draw" | "drawing" | "lock" | "locked" | "subscribe"
-  >,
-  options: { active?: () => boolean; button?: string; label?: string } = {}
-) {
+/** The grid's items, wherever its menu opens: its divisions, narrower and wider, triplets and the snap, each a pick of the pointer's. Returns them, and how to show the grid as it is. */
+export function gridItems(grid: GridModel) {
   const pick = { source: "mouse" as const };
-  const label = options.label ?? "Grid";
-  // The whole corner over the headers is the button.
-  const button = make(
-    "button",
-    options.button ??
-      "flex grow items-center gap-1.5 ps-4.5 pe-3 text-xs tabular-nums outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted"
-  );
-  button.setAttribute("type", "button");
-  const name = make("span", "");
-  button.append(glyphOf(GLYPHS.wider), name);
-  const trigger = make("ui-menu-trigger", "flex grow", [button]);
-
   const divisions = make("ui-menu-radio-group", "");
   for (const division of DIVISIONS) {
     const choice = make("ui-menu-radio-item", `${ITEM_CLASS} pe-8`, [
@@ -129,6 +97,61 @@ export function bindGrid(
   };
   const triplets = toggle("triplets", "Triplets");
   const snap = toggle("snap", "Snap to grid");
+  return {
+    items: [
+      divisions,
+      line(),
+      step("narrower", "Narrower"),
+      step("wider", "Wider"),
+      line(),
+      triplets,
+      snap,
+    ],
+    show: () => {
+      const now = grid.get();
+      Object.assign(divisions, { value: now.division });
+      Object.assign(triplets, { checked: now.triplet });
+      Object.assign(snap, { checked: now.snap });
+    },
+  };
+}
+
+/**
+ * The grid over a whole arrangement, whatever draws it: its keys
+ * (`gridShortcuts`), and a button that says its step and opens a menu of all
+ * of it, put in the element of `root` with `data-grid-menu`, which it fills.
+ * Given the automation, the menu turns the draw mode on and off too, as `B`
+ * does: a drag on an automation lane draws steps as wide as the grid, one on
+ * a take lane comps it; and a padlock beside the button locks its points
+ * where they are as clips move, as Mod+Shift+L does. `options` give its
+ * button other classes (`button`), the grid another name (`label`), and its
+ * keys a time they are the grid's (`active`, always when left out). Returns
+ * how to stop.
+ */
+export function bindGrid(
+  root: HTMLElement,
+  grid: GridModel,
+  axis: TimeAxis,
+  automation?: Pick<
+    Automation,
+    "draw" | "drawing" | "lock" | "locked" | "subscribe"
+  >,
+  options: { active?: () => boolean; button?: string; label?: string } = {}
+) {
+  const pick = { source: "mouse" as const };
+  const label = options.label ?? "Grid";
+  // The whole corner over the headers is the button.
+  const button = make(
+    "button",
+    options.button ??
+      "flex grow items-center gap-1.5 ps-4.5 pe-3 text-xs tabular-nums outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted"
+  );
+  button.setAttribute("type", "button");
+  const name = make("span", "");
+  button.append(glyphOf(GLYPHS.wider), name);
+  const trigger = make("ui-menu-trigger", "flex grow", [button]);
+
+  const listed = gridItems(grid);
   const draw = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
     glyphOf(glyphs.pencil),
     "Draw mode",
@@ -143,13 +166,7 @@ export function bindGrid(
     automation?.draw(undefined, pick);
   });
   const content = make("ui-menu-content", POPUP_CLASS, [
-    divisions,
-    line(),
-    step("narrower", "Narrower"),
-    step("wider", "Wider"),
-    line(),
-    triplets,
-    snap,
+    ...listed.items,
     ...(automation ? [line(), draw] : []),
   ]);
   content.setAttribute("aria-label", label);
@@ -196,9 +213,7 @@ export function bindGrid(
       "aria-label",
       `${label}, ${said}${now.snap ? "" : ", off"}`
     );
-    Object.assign(divisions, { value: now.division });
-    Object.assign(triplets, { checked: now.triplet });
-    Object.assign(snap, { checked: now.snap });
+    listed.show();
     Object.assign(draw, { checked: automation?.drawing() ?? false });
     const locked = automation?.locked() ?? false;
     if (padlock.getAttribute("aria-pressed") !== String(locked)) {

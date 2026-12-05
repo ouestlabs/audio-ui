@@ -146,6 +146,7 @@ import {
   CLIP_BRACE_CLASS,
   CLIP_BRACE_EDGE_CLASS,
   CLIP_BRACE_LANE_CLASS,
+  CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,
   CLIP_LOOP_LABELS,
   CLIP_LOOP_REGION,
@@ -156,6 +157,7 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
@@ -1020,8 +1022,8 @@ function ClipPanel({
           type="button"
         >
           <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
-          <span className="font-medium">{said.title}</span>
-          <span className="text-muted-foreground">{said.detail}</span>
+          <span className={CLIP_TITLE_CLASS}>{said.title}</span>
+          <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>
         <div
           className={CLIP_TOOLS_CLASS}

@@ -19,6 +19,7 @@ import {
 } from "@/lab/experiments/transport/transport.picture";
 import {
   bindNoteRows,
+  CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,
   CLIP_LOOP_LABELS,
   CLIP_LOOP_REGION,
@@ -29,6 +30,7 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
@@ -325,9 +327,9 @@ function soundWaveform(models: Models) {
 export function mountClipPanel(models: Models) {
   const { clips, clipView, sequence, sources } = models;
   const title = document.createElement("span");
-  title.className = "font-medium";
+  title.className = CLIP_TITLE_CLASS;
   const detail = document.createElement("span");
-  detail.className = "text-muted-foreground";
+  detail.className = CLIP_DETAIL_CLASS;
   const bar = document.createElement("button");
   bar.className = CLIP_PANEL_BAR_CLASS;
   bar.setAttribute("data-agent-hidden", "");

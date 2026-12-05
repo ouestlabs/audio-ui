@@ -19,6 +19,7 @@ import {
 } from "@/lab/experiments/transport/transport.picture";
 import {
   bindNoteRows,
+  CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,
   CLIP_LOOP_LABELS,
   CLIP_LOOP_REGION,
@@ -29,6 +30,7 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
@@ -389,8 +391,8 @@ export function useClipPanel(models: Models) {
             },
             [
               iconVNode(glyphs.chevron, { class: "size-4 shrink-0" }),
-              h("span", { class: "font-medium" }, said.title),
-              h("span", { class: "text-muted-foreground" }, said.detail),
+              h("span", { class: CLIP_TITLE_CLASS }, said.title),
+              h("span", { class: CLIP_DETAIL_CLASS }, said.detail),
             ]
           ),
           h("div", {

@@ -125,6 +125,53 @@ function drawLines(el: HTMLElement) {
   }
 }
 
+/** A key of the keys beside the rows, its label named by its pitch: only C's shown, every row's while the roll is folded. */
+function keyOf(pitch: number) {
+  const key = document.createElement("audio-ui-piano-key");
+  key.setAttribute("pitch", String(pitch));
+  const button = piece("button", pianoRollParts["piano-roll-keys piano-key"]);
+  const octave = pitch % 12 === 0;
+  const label = piece(
+    "audio-ui-piano-label",
+    octave
+      ? pianoRollParts["piano-roll-keys piano-label[data-octave]"]
+      : pianoRollParts["piano-roll-keys piano-label"]
+  );
+  if (octave) {
+    label.setAttribute("data-octave", "");
+  }
+  button.append(label);
+  key.append(button);
+  return key;
+}
+
+/** The keys beside the rows, one for each of the rows' `pitches` and in their order, as the React roll's: folded, only the rows shown keep a key. The keys kept stay where they are, so one with the focus keeps it. */
+function drawKeys(side: Element, pitches: readonly number[]) {
+  const listed = JSON.stringify(pitches);
+  if (side.getAttribute("pitches") === listed) {
+    return;
+  }
+  side.setAttribute("pitches", listed);
+  const wanted = new Set(pitches);
+  const kept = new Map<number, Element>();
+  for (const key of [...side.children]) {
+    const pitch = Number(key.getAttribute("pitch"));
+    if (wanted.has(pitch)) {
+      kept.set(pitch, key);
+    } else {
+      key.remove();
+    }
+  }
+  let at = side.firstElementChild;
+  for (const pitch of pitches) {
+    if (at && Number(at.getAttribute("pitch")) === pitch) {
+      at = at.nextElementSibling;
+    } else {
+      side.insertBefore(kept.get(pitch) ?? keyOf(pitch), at);
+    }
+  }
+}
+
 /** A strip of the roll: a column as wide as the keys, then the lanes. */
 function strip(classes: string, lead: Node[], lanes: Node[]) {
   const column = piece("div", KEYS_COLUMN);
@@ -162,26 +209,7 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
   side.setAttribute("aria-label", "Keys");
   side.setAttribute("layout", "even");
   side.setAttribute("orientation", "vertical");
-  side.setAttribute("min-pitch", String(Math.min(...pitches)));
-  side.setAttribute("max-pitch", String(Math.max(...pitches)));
-  for (const pitch of pitches) {
-    const key = document.createElement("audio-ui-piano-key");
-    key.setAttribute("pitch", String(pitch));
-    const button = piece("button", pianoRollParts["piano-roll-keys piano-key"]);
-    const octave = pitch % 12 === 0;
-    const label = piece(
-      "audio-ui-piano-label",
-      octave
-        ? pianoRollParts["piano-roll-keys piano-label[data-octave]"]
-        : pianoRollParts["piano-roll-keys piano-label"]
-    );
-    if (octave) {
-      label.setAttribute("data-octave", "");
-    }
-    button.append(label);
-    key.append(button);
-    side.append(key);
-  }
+  drawKeys(side, pitches);
   const keys = piece(
     "audio-ui-piano-roll-keys",
     cn(pianoRollParts["piano-roll-keys"], ROW_ROOM),
@@ -419,6 +447,13 @@ function drawParts(
           return note;
         }
       );
+    }
+    // The keys follow the rows: folded, only theirs.
+    const side = el.querySelector(
+      '[data-slot="piano-roll-keys"] > audio-ui-piano'
+    );
+    if (side) {
+      drawKeys(side, view.rows.pitches);
     }
     for (const rows of el.querySelectorAll("audio-ui-piano-roll-rows")) {
       syncChildren(
