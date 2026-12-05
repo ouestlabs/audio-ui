@@ -4,7 +4,7 @@ export {
   type IconCategory,
   type IconEntry,
 } from "./catalog.ts";
-export { type DrawnNode, draw, toSvg } from "./draw.ts";
+export { type DrawnNode, draw, svgAttribute, toSvg } from "./draw.ts";
 export {
   type CurveOptions,
   curveGlyph,

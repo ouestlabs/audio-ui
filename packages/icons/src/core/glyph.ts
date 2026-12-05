@@ -21,15 +21,22 @@ export const STROKE_WIDTH: Record<IconWeight, number> = {
 
 export const TINT_OPACITY = 0.2;
 
+/** The opacity of a soft shape: the quieter ink that sets off the line that matters. */
+export const SOFT_OPACITY = 0.45;
+
 /** One shape of a glyph, on a 24 grid. */
 export interface Shape {
   attrs: Record<string, number | string>;
   /** Drawn only in the duotone weight, as a tint without a stroke: what lines need to have a body. */
   backdrop?: true;
+  /** Not drawn: it clears what the shapes before it drew under it, as a ground laid over them. */
+  cut?: true;
   /** A detail inside a solid shape: the fill weight cuts it out of the shape. */
   knock?: true;
   /** A closed shape that sits on a line: the line stops short of it, so no stroke crosses its outline. Implies tint. */
   over?: true;
+  /** Drawn in the quieter ink, at `SOFT_OPACITY`: an axis, a bound, what sets off the line that matters. */
+  soft?: true;
   tag: "circle" | "path" | "rect";
   /** A closed shape that takes the tint of the duotone weight and is solid in the fill weight. */
   tint?: true;
@@ -41,31 +48,37 @@ export interface Shape {
 export type Glyph = readonly Shape[];
 
 interface Options {
+  /** Attributes of its own, beside its geometry: a stroke of its own width, a dash, a solid body (`fill`). */
+  attrs?: Record<string, number | string>;
   backdrop?: true;
+  cut?: true;
   knock?: true;
   over?: true;
+  soft?: true;
   tint?: true;
   weights?: readonly IconWeight[];
 }
 
-export const path = (d: string, options: Options = {}): Shape => ({
-  attrs: { d },
-  tag: "path",
+const shapeOf = (
+  tag: Shape["tag"],
+  geometry: Record<string, number | string>,
+  { attrs, ...options }: Options
+): Shape => ({
+  attrs: { ...geometry, ...attrs },
+  tag,
   ...(options.over ? { tint: true } : {}),
   ...options,
 });
+
+export const path = (d: string, options: Options = {}): Shape =>
+  shapeOf("path", { d }, options);
 
 export const circle = (
   cx: number,
   cy: number,
   r: number,
   options: Options = {}
-): Shape => ({
-  attrs: { cx, cy, r },
-  tag: "circle",
-  ...(options.over ? { tint: true } : {}),
-  ...options,
-});
+): Shape => shapeOf("circle", { cx, cy, r }, options);
 
 export const rect = (
   x: number,
@@ -74,12 +87,7 @@ export const rect = (
   height: number,
   rx: number,
   options: Options = {}
-): Shape => ({
-  attrs: { height, rx, width, x, y },
-  tag: "rect",
-  ...(options.over ? { tint: true } : {}),
-  ...options,
-});
+): Shape => shapeOf("rect", { height, rx, width, x, y }, options);
 
 const START = /^M\s*(-?[\d.]+)/;
 

@@ -2,6 +2,7 @@ import {
   type Glyph,
   type IconWeight,
   type Shape,
+  SOFT_OPACITY,
   STROKE_WIDTH,
   TINT_OPACITY,
 } from "./glyph.ts";
@@ -20,7 +21,22 @@ const node = (
 ): DrawnNode => ({ attrs, children, tag });
 
 const of = (shape: Shape, extra: Record<string, number | string> = {}) =>
-  node(shape.tag, { ...shape.attrs, ...extra });
+  node(shape.tag, {
+    ...shape.attrs,
+    ...(shape.soft ? { opacity: SOFT_OPACITY } : {}),
+    ...extra,
+  });
+
+/** A mask over the 24 grid: what it leaves is under white, what it takes out is drawn in black. */
+const maskOf = (id: string, out: DrawnNode[]) =>
+  node(
+    "mask",
+    { height: 24, id, maskUnits: "userSpaceOnUse", width: 24, x: 0, y: 0 },
+    [
+      node("rect", { fill: "white", height: 24, stroke: "none", width: 24 }),
+      ...out,
+    ]
+  );
 
 /** A line glyph has no body to fill: its solid weight is the bold line. */
 const hasBody = (glyph: Glyph) =>
@@ -105,46 +121,32 @@ function drawShapes(
 const GAP = 1.25;
 
 /**
- * What a glyph draws in a weight, and the stroke it is drawn with. The shapes
- * that sit on a line are drawn over it, and the line is masked out around
- * them: in every weight, no stroke crosses their outline.
+ * What some shapes of a glyph draw. The shapes that sit on a line are drawn
+ * over it, and the line is masked out around them: in every weight, no stroke
+ * crosses their outline.
  */
-export function draw(whole: Glyph, weight: IconWeight, id: string) {
-  const glyph = whole.filter(
-    (shape) => !shape.weights || shape.weights.includes(weight)
-  );
+function drawLayer(glyph: Glyph, weight: IconWeight, id: string, whole: Glyph) {
   const overs = glyph.filter((shape) => shape.over);
   if (overs.length === 0) {
-    return drawShapes(glyph, weight, id);
+    return drawShapes(glyph, weight, id, whole);
   }
   const rest = drawShapes(
     glyph.filter((shape) => !shape.over),
     weight,
     id,
-    glyph
+    whole
   );
-  const above = drawShapes(overs, weight, `${id}-over`, glyph);
+  const above = drawShapes(overs, weight, `${id}-over`, whole);
   const maskId = `${id}-clear`;
-  const clear = node(
-    "mask",
-    {
-      height: 24,
-      id: maskId,
-      maskUnits: "userSpaceOnUse",
-      width: 24,
-      x: 0,
-      y: 0,
-    },
-    [
-      node("rect", { fill: "white", height: 24, stroke: "none", width: 24 }),
-      ...overs.map((shape) =>
-        of(shape, {
-          fill: "black",
-          stroke: "black",
-          strokeWidth: rest.strokeWidth + 2 * GAP,
-        })
-      ),
-    ]
+  const clear = maskOf(
+    maskId,
+    overs.map((shape) =>
+      of(shape, {
+        fill: "black",
+        stroke: "black",
+        strokeWidth: rest.strokeWidth + 2 * GAP,
+      })
+    )
   );
   return {
     nodes: [
@@ -156,7 +158,58 @@ export function draw(whole: Glyph, weight: IconWeight, id: string) {
   };
 }
 
+/**
+ * What a glyph draws in a weight, and the stroke it is drawn with. A cut
+ * shape is not drawn: what the shapes before it drew goes under a mask that
+ * takes it out, as a ground laid over them.
+ */
+export function draw(whole: Glyph, weight: IconWeight, id: string) {
+  const glyph = whole.filter(
+    (shape) => !shape.weights || shape.weights.includes(weight)
+  );
+  if (!glyph.some((shape) => shape.cut)) {
+    return drawLayer(glyph, weight, id, glyph);
+  }
+  let nodes: DrawnNode[] = [];
+  let strokeWidth = STROKE_WIDTH[weight];
+  let layer: Shape[] = [];
+  let index = 0;
+  const flush = () => {
+    if (layer.length > 0) {
+      const drawn = drawLayer(layer, weight, `${id}-${index}`, glyph);
+      nodes.push(...drawn.nodes);
+      ({ strokeWidth } = drawn);
+      layer = [];
+    }
+  };
+  for (const shape of glyph) {
+    if (!shape.cut) {
+      layer.push(shape);
+      continue;
+    }
+    flush();
+    const maskId = `${id}-cut${index}`;
+    index += 1;
+    nodes = [
+      maskOf(maskId, [of(shape, { fill: "black", stroke: "none" })]),
+      node("g", { mask: `url(#${maskId})` }, nodes),
+    ];
+  }
+  flush();
+  return { nodes, strokeWidth };
+}
+
 const KEBAB = /[A-Z]/g;
+
+/**
+ * The name an attribute of a drawn node has in SVG markup and in the DOM:
+ * `strokeWidth` is `stroke-width`, and the attributes SVG spells in camel
+ * case (`maskUnits`) keep it.
+ */
+export const svgAttribute = (name: string) =>
+  name === "maskUnits"
+    ? name
+    : name.replace(KEBAB, (c) => `-${c.toLowerCase()}`);
 // A short fingerprint of the shapes, so the mask of an icon has a name of its own.
 const fingerprint = (glyph: Glyph) => {
   let hash = 0;
@@ -168,10 +221,7 @@ const fingerprint = (glyph: Glyph) => {
 
 const serialize = (drawn: DrawnNode): string => {
   const attrs = Object.entries(drawn.attrs)
-    .map(
-      ([name, value]) =>
-        ` ${name.replace(KEBAB, (c) => `-${c.toLowerCase()}`)}="${value}"`
-    )
+    .map(([name, value]) => ` ${svgAttribute(name)}="${value}"`)
     .join("");
   return drawn.children
     ? `<${drawn.tag}${attrs}>${drawn.children.map(serialize).join("")}</${drawn.tag}>`

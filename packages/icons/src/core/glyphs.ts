@@ -1,9 +1,12 @@
 import { circle, curve, type Glyph, path, rect } from "./glyph.ts";
 
-/** A metronome: the count before the first note. */
+const METRONOME_CASE = "M9.4 3.5h5.2l4 17H5.4z";
+/** A metronome: its case, and its needle leaning (`data-part="needle"`), which swings about 12.1, 15.1. */
 export const metronome: Glyph = [
-  path("M8.5 21 10.7 4h2.6l2.2 17z", { tint: true }),
-  path("M12 16h.01", { knock: true }),
+  path(METRONOME_CASE, { tint: true, weights: ["duotone"] }),
+  path(METRONOME_CASE, { weights: ["regular", "bold", "fill"] }),
+  path("M6.6 17h10.8"),
+  path("M12.1 15.1 18.1 7.1", { attrs: { "data-part": "needle" } }),
 ];
 
 /** A knob with its mark. */
@@ -177,10 +180,11 @@ export const pause: Glyph = [
 ];
 export const stop: Glyph = [rect(6, 6, 12, 12, 2, { tint: true })];
 export const record: Glyph = [circle(12, 12, 6, { tint: true })];
-/** A loop's braces, with the region between them. */
+/** A loop: two arrows going round. */
 export const loop: Glyph = [
-  path("M8 5H5v14h3M16 5h3v14h-3"),
-  rect(9.5, 10, 5, 4, 1.5, { tint: true }),
+  path(
+    "M4 11.5v-2A2.5 2.5 0 0 1 6.5 7h13M16.5 4l3 3-3 3M20 12.5v2a2.5 2.5 0 0 1-2.5 2.5h-13M7.5 20l-3-3 3-3"
+  ),
 ];
 
 /** Signal in and out. */
@@ -310,3 +314,155 @@ export const contrast: Glyph = [
   circle(12, 12, 8),
   path("M12 4a8 8 0 0 1 0 16z", { tint: true }),
 ];
+
+/** Back to the start: a bar, and the way back to it. */
+export const rewind: Glyph = [
+  path("M6 5v14"),
+  path("M18.5 5.5v13L9 12z", { tint: true }),
+];
+/** Recording from a place: the way into its bar. */
+export const punchin: Glyph = [path("M19.5 5v14M3.5 12h11M11 8l4 4-4 4")];
+/** Recording until a place: the way out of its bar. */
+export const punchout: Glyph = [path("M4.5 5v14M8.5 12h11M16 8l4 4-4 4")];
+/** The beats counted before the bar, the first accented. */
+export const countin: Glyph = [
+  circle(4.5, 12, 2, { tint: true }),
+  circle(10, 12, 1.5, { tint: true }),
+  circle(15, 12, 1.5, { tint: true }),
+  path("M20 5v14"),
+];
+/** A line of automation, and the dot that writes it. */
+export const automationarm: Glyph = [
+  path("M3 17l5-6 4 3 5-6.5"),
+  circle(18.5, 16.5, 2.5, { tint: true }),
+];
+
+/** A track's mute: its speaker, struck out. */
+export const mute: Glyph = [
+  path("M4 9v6h3.5l5.5 4.5v-15L7.5 9z", { tint: true }),
+  path("M16.5 9.5l5 5M21.5 9.5l-5 5"),
+];
+
+/** A clip cut in two: the cut, and the halves going apart. */
+export const split: Glyph = [path("M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4")];
+/** Clips joined: two halves coming together. */
+export const join: Glyph = [
+  path(
+    "M3.5 6v12M20.5 6v12M6.5 12H11M9 9.5l2.5 2.5L9 14.5M17.5 12H13M15 9.5 12.5 12l2.5 2.5"
+  ),
+];
+/** A clip that fades in and out. */
+export const fade: Glyph = [path("M3 18 9 7h6l6 11z", { tint: true })];
+/** A clip with no fades. */
+export const nofades: Glyph = [path("M4 18V7h16v11z", { tint: true })];
+/** Time opened: a place, and what follows going on from it. */
+export const inserttime: Glyph = [
+  path("M12 4v16M9.5 12H3M6 9l-3 3 3 3M14.5 12H21M18 9l3 3-3 3"),
+];
+/** A track's take lanes: the one it plays, and the takes under it. */
+export const takes: Glyph = [
+  rect(4, 4.5, 16, 5.5, 1.5, { tint: true }),
+  path("M4 14.5h16M4 19.5h16"),
+];
+/** A lane added under the others. */
+export const addlane: Glyph = [
+  path("M4 6h16M4 12h9M4 18h9M17.5 13v6M14.5 16h6"),
+];
+/** An automation lane added. */
+export const addautomation: Glyph = [
+  path("M3 10h4l3-5.5 3 5.5M14.5 16h6M17.5 13v6"),
+];
+/** An audio track added. */
+export const addaudiotrack: Glyph = [
+  path("M3 12h2l2-5 3 10 2-5M14.5 16h6M17.5 13v6"),
+];
+/** A MIDI track added. */
+export const addmiditrack: Glyph = [
+  path("M3 7h5M6 12h5M3 17h4M14.5 16h6M17.5 13v6"),
+];
+/** A take copied down onto its track. */
+export const copytotrack: Glyph = [path("M12 4v11.5M7 10.5l5 5 5-5M5 20h14")];
+/** Triplets: three notes beamed, a bracket under them. */
+export const triplets: Glyph = [path("M4 16V8M12 16V8M20 16V8M4 8h16M7 20h10")];
+/** A finer grid: its lines closer. */
+export const finergrid: Glyph = [
+  path("M4 4v16M8 4v16M12 4v16M16 4v16M20 4v16"),
+];
+/** A wider grid: its lines further apart. */
+export const widergrid: Glyph = [path("M4 4v16M12 4v16M20 4v16")];
+/** Every track fitted into the height. */
+export const fit: Glyph = [
+  path("M4 3.5h16M4 20.5h16M12 7.5v9M9 10.5l3-3 3 3M9 13.5l3 3 3-3"),
+];
+
+/** Editing: what a menu does to what is selected. */
+export const check: Glyph = [path("M5 12.5l4.5 4.5L19 7.5")];
+export const cut: Glyph = [
+  circle(6.5, 6.5, 2.5, { tint: true }),
+  circle(6.5, 17.5, 2.5, { tint: true }),
+  path("M8.4 8.1 20 18M8.4 15.9 20 6"),
+];
+export const copy: Glyph = [
+  rect(8, 4, 12, 12, 1.5, { tint: true }),
+  path("M4 8v10.5A1.5 1.5 0 0 0 5.5 20H16"),
+];
+export const paste: Glyph = [
+  rect(5, 4.5, 14, 16, 1.5, { tint: true }),
+  rect(9, 3, 6, 3, 1, { over: true }),
+];
+export const duplicate: Glyph = [
+  rect(9, 9, 11, 11, 1.5, { tint: true }),
+  path(
+    "M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"
+  ),
+];
+export const trash: Glyph = [
+  path("M4.5 7h15M9.5 7V4.5h5V7"),
+  path("M6.5 7l1 13h9l1-13z", { tint: true }),
+  path("M10 11v5M14 11v5", { knock: true }),
+];
+/** A drop: a colour. */
+export const drop: Glyph = [
+  path("M12 3.5c3.6 4.1 6 7 6 10a6 6 0 0 1-12 0c0-3 2.4-5.9 6-10z", {
+    tint: true,
+  }),
+];
+export const pencil: Glyph = [
+  path("M4 20h4L18.5 9.5l-4-4L4 16z", { tint: true }),
+  path("M13.5 6.5l4 4", { knock: true }),
+];
+export const lock: Glyph = [
+  rect(5.5, 10.5, 13, 10, 2, { tint: true }),
+  path("M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"),
+  path("M12 14.5v2", { knock: true }),
+];
+export const unlock: Glyph = [
+  rect(5.5, 10.5, 13, 10, 2, { tint: true }),
+  path("M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2"),
+  path("M12 14.5v2", { knock: true }),
+];
+/** On and off. */
+export const power: Glyph = [path("M12 3.5v8M7.5 6.6a7.5 7.5 0 1 0 9 0")];
+export const clock: Glyph = [
+  circle(12, 12, 9, { tint: true }),
+  path("M12 7v5l3.5 2", { knock: true }),
+];
+export const plus: Glyph = [path("M12 5v14M5 12h14")];
+export const minus: Glyph = [path("M5 12h14")];
+export const more: Glyph = [
+  circle(5.5, 12, 1.5, { tint: true }),
+  circle(12, 12, 1.5, { tint: true }),
+  circle(18.5, 12, 1.5, { tint: true }),
+];
+export const arrowup: Glyph = [path("M12 19V5M6 11l6-6 6 6")];
+export const arrowdown: Glyph = [path("M12 5v14M6 13l6 6 6-6")];
+/** Played backwards: the way back. */
+export const reverse: Glyph = [path("M20 12H4.5M10 6.5 4.5 12l5.5 5.5")];
+/** A row folded or unfolded. */
+export const chevron: Glyph = [path("M9 6l6 6-6 6")];
+/** Given back to what it was: the way round, backwards. */
+export const restore: Glyph = [
+  path("M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v3.5H8"),
+];
+
+export * from "./audiojs.ts";

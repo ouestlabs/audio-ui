@@ -52,10 +52,14 @@ const knob = toSvg(glyphs.knob, { size: 20, weight: "bold" });
 
 <ForFrameworks only="vue">
 
-```vue
-<template>
-  <span class="text-muted-foreground" v-html="knob" />
-</template>
+`@audio-ui/icons/vue` gives the glyph as a Vue node, for a render function or a functional component:
+
+```ts
+import { glyphs } from "@audio-ui/icons";
+import { iconVNode } from "@audio-ui/icons/vue";
+
+const KnobIcon = () =>
+  iconVNode(glyphs.knob, { class: "text-muted-foreground", size: 20, weight: "bold" });
 ```
 
 </ForFrameworks>
@@ -70,12 +74,19 @@ const knob = toSvg(glyphs.knob, { size: 20, weight: "bold" });
 
 <ForFrameworks only="web">
 
+`@audio-ui/icons/dom` gives the glyph as an `<svg>` element, for a custom element or any code that writes the DOM:
+
 ```js
-document.querySelector(".knob-icon").innerHTML = knob;
+import { glyphs } from "@audio-ui/icons";
+import { iconElement } from "@audio-ui/icons/dom";
+
+button.append(iconElement(glyphs.knob, { className: "size-5", weight: "bold" }));
 ```
 
 </ForFrameworks>
 
+A glyph can name a shape with `data-part`, as the metronome names its `needle`: every provider takes `parts`, the attributes of those shapes, so an app can animate one.
+
 ## Draw one
 
-A new glyph is a few shapes on a 24 grid with a 2px margin, drawn with one stroke width and round ends. Mark a closed shape as tinted so it has a body in `duotone` and `fill`, and a detail inside it as a knock so `fill` cuts it out. The package's tests draw every glyph in every weight, so a glyph that breaks one fails them.
+A new glyph is a few shapes on a 24 grid with a 2px margin, drawn with one stroke width and round ends. Mark a closed shape as tinted so it has a body in `duotone` and `fill`, and a detail inside it as a knock so `fill` cuts it out. A shape in the quieter ink, an axis or a bound, is soft. The package's tests draw every glyph in every weight, so a glyph that breaks one fails them.

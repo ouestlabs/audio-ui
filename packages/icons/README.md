@@ -1,12 +1,16 @@
 # @audio-ui/icons
 
-Icons for audio interfaces: a knob, a fader, a rack unit, a piano, the shape of a filter. One thin stroke on a 24 grid, in four weights, as React components and as SVG.
+Icons for audio interfaces: a knob, a fader, a rack unit, a piano, the shape of a filter, the tools of an arrangement, what a codec, an analysis or a restoration does to a sound. One thin stroke on a 24 grid, in four weights, as React and Vue components, DOM elements and SVG.
 
 ```sh
 npm install @audio-ui/icons
 ```
 
-The package has two parts. `@audio-ui/icons` is data and works with any framework, or none: the glyphs, the catalog, `toSvg` and `draw`. `@audio-ui/icons/react` is the React 19 components, the first provider: a provider turns the core's drawing into the elements of one framework, and lives in `src/providers/<name>`.
+`@audio-ui/icons` is data and works with any framework, or none: the glyphs, the catalog, `toSvg` and `draw`. A provider turns the core's drawing into the elements of one framework, and lives in `src/providers/<name>`:
+
+- `@audio-ui/icons/react`: the React 19 components
+- `@audio-ui/icons/vue`: `iconVNode(glyph, options)`, a Vue node for a render function
+- `@audio-ui/icons/dom`: `iconElement(glyph, options)`, an `<svg>` element, for a custom element or any code that writes the DOM
 
 ```tsx
 import { KnobIcon } from "@audio-ui/icons/react";
@@ -14,7 +18,20 @@ import { KnobIcon } from "@audio-ui/icons/react";
 <KnobIcon weight="bold" size={20} />;
 ```
 
-An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `SineIcon`, `LowpassIcon`. React is an optional peer dependency: without it, only the data is used.
+```ts
+import { glyphs } from "@audio-ui/icons";
+import { iconElement } from "@audio-ui/icons/dom";
+
+button.append(iconElement(glyphs.loop, { className: "size-4", weight: "fill" }));
+```
+
+An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `SineIcon`, `LowpassIcon`. React and Vue are optional peer dependencies: without them, only the data is used.
+
+A glyph can name a shape with `data-part`, as the metronome names its `needle`. Every provider takes `parts`, the attributes of those shapes, so an app can animate one:
+
+```tsx
+<MetronomeIcon parts={{ needle: { className: "origin-[12.1px_15.1px] rotate-12" } }} />
+```
 
 ## Weights
 
@@ -41,4 +58,8 @@ The [Icons page](https://www.audio-ui.dev/icons) lets you search the catalog, pi
 
 ## Adding a glyph
 
-Draw it in `src/core/glyphs.ts` with `path`, `circle` and `rect`, on a 24 grid with a 2px margin, and add its entry to `src/core/catalog.ts` and its icon to each provider (`src/providers/react/index.tsx`). Mark a closed shape `{ tint: true }` so it has a body in `duotone` and `fill`, a detail inside it `{ knock: true }` so `fill` cuts it out, and a shape that sits on a line `{ over: true }` so the line stops short of it. `bun test` draws every icon in every weight.
+Draw it in `src/core/glyphs.ts` with `path`, `circle` and `rect`, on a 24 grid with a 2px margin, and add its entry to `src/core/catalog.ts` and its icon to the React provider (`src/providers/react/index.tsx`). Mark a closed shape `{ tint: true }` so it has a body in `duotone` and `fill`, a detail inside it `{ knock: true }` so `fill` cuts it out, and a shape that sits on a line `{ over: true }` so the line stops short of it. A shape in the quieter ink (an axis, a bound) is `{ soft: true }`, a shape that hides what is drawn before it, as a ground laid over it, is `{ cut: true }`, and `attrs` gives a shape attributes of its own (a stroke width, a dash). `bun test` draws every icon in every weight.
+
+## Credits
+
+The icons of the Files, Analysis, Restoration, Synthesis and DSP categories, and those of audio.js's modules in the others (`src/core/audiojs.ts`), are audio.js's (https://audio.js.org), drawn for its modules and utilities and brought to this set's grid.

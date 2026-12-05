@@ -15,22 +15,29 @@ import {
 import * as glyphs from "../../core/glyphs.ts";
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
+  /** Props of the shapes the glyph names with `data-part`, as the metronome's `needle`. */
+  parts?: Record<string, Record<string, string>>;
   /** The width and height of the icon. @default "1em" */
   size?: number | string;
   /** @default "regular" */
   weight?: IconWeight;
 }
 
-function toElement(drawn: DrawnNode, key: number): ReactNode {
+function toElement(
+  drawn: DrawnNode,
+  key: number,
+  parts: IconProps["parts"]
+): ReactNode {
   return createElement(
     drawn.tag,
-    { ...drawn.attrs, key },
-    drawn.children?.map(toElement)
+    { ...drawn.attrs, ...parts?.[String(drawn.attrs["data-part"])], key },
+    drawn.children?.map((child, index) => toElement(child, index, parts))
   );
 }
 
 function GlyphSvg({
   glyph,
+  parts,
   size = "1em",
   weight = "regular",
   ...props
@@ -51,7 +58,7 @@ function GlyphSvg({
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
-      {nodes.map(toElement)}
+      {nodes.map((drawn, index) => toElement(drawn, index, parts))}
     </svg>
   );
 }
@@ -152,70 +159,352 @@ export const InsertIcon = createIcon(glyphs.insert, "InsertIcon");
 export const CrateIcon = createIcon(glyphs.crate, "CrateIcon");
 export const DialIcon = createIcon(glyphs.dial, "DialIcon");
 export const ContrastIcon = createIcon(glyphs.contrast, "ContrastIcon");
+export const RewindIcon = createIcon(glyphs.rewind, "RewindIcon");
+export const PunchInIcon = createIcon(glyphs.punchin, "PunchInIcon");
+export const PunchOutIcon = createIcon(glyphs.punchout, "PunchOutIcon");
+export const CountInIcon = createIcon(glyphs.countin, "CountInIcon");
+export const AutomationArmIcon = createIcon(
+  glyphs.automationarm,
+  "AutomationArmIcon"
+);
+export const MuteIcon = createIcon(glyphs.mute, "MuteIcon");
+export const SplitIcon = createIcon(glyphs.split, "SplitIcon");
+export const JoinIcon = createIcon(glyphs.join, "JoinIcon");
+export const FadeIcon = createIcon(glyphs.fade, "FadeIcon");
+export const NoFadesIcon = createIcon(glyphs.nofades, "NoFadesIcon");
+export const InsertTimeIcon = createIcon(glyphs.inserttime, "InsertTimeIcon");
+export const TakesIcon = createIcon(glyphs.takes, "TakesIcon");
+export const AddLaneIcon = createIcon(glyphs.addlane, "AddLaneIcon");
+export const AddAutomationIcon = createIcon(
+  glyphs.addautomation,
+  "AddAutomationIcon"
+);
+export const AddAudioTrackIcon = createIcon(
+  glyphs.addaudiotrack,
+  "AddAudioTrackIcon"
+);
+export const AddMidiTrackIcon = createIcon(
+  glyphs.addmiditrack,
+  "AddMidiTrackIcon"
+);
+export const CopyToTrackIcon = createIcon(
+  glyphs.copytotrack,
+  "CopyToTrackIcon"
+);
+export const TripletsIcon = createIcon(glyphs.triplets, "TripletsIcon");
+export const FinerGridIcon = createIcon(glyphs.finergrid, "FinerGridIcon");
+export const WiderGridIcon = createIcon(glyphs.widergrid, "WiderGridIcon");
+export const FitIcon = createIcon(glyphs.fit, "FitIcon");
+export const CheckIcon = createIcon(glyphs.check, "CheckIcon");
+export const CutIcon = createIcon(glyphs.cut, "CutIcon");
+export const CopyIcon = createIcon(glyphs.copy, "CopyIcon");
+export const PasteIcon = createIcon(glyphs.paste, "PasteIcon");
+export const DuplicateIcon = createIcon(glyphs.duplicate, "DuplicateIcon");
+export const TrashIcon = createIcon(glyphs.trash, "TrashIcon");
+export const DropIcon = createIcon(glyphs.drop, "DropIcon");
+export const PencilIcon = createIcon(glyphs.pencil, "PencilIcon");
+export const LockIcon = createIcon(glyphs.lock, "LockIcon");
+export const UnlockIcon = createIcon(glyphs.unlock, "UnlockIcon");
+export const PowerIcon = createIcon(glyphs.power, "PowerIcon");
+export const ClockIcon = createIcon(glyphs.clock, "ClockIcon");
+export const PlusIcon = createIcon(glyphs.plus, "PlusIcon");
+export const MinusIcon = createIcon(glyphs.minus, "MinusIcon");
+export const MoreIcon = createIcon(glyphs.more, "MoreIcon");
+export const ArrowUpIcon = createIcon(glyphs.arrowup, "ArrowUpIcon");
+export const ArrowDownIcon = createIcon(glyphs.arrowdown, "ArrowDownIcon");
+export const ReverseIcon = createIcon(glyphs.reverse, "ReverseIcon");
+export const ChevronIcon = createIcon(glyphs.chevron, "ChevronIcon");
+export const RestoreIcon = createIcon(glyphs.restore, "RestoreIcon");
+export const DecodeIcon = createIcon(glyphs.decode, "DecodeIcon");
+export const EncodeIcon = createIcon(glyphs.encode, "EncodeIcon");
+export const MidiNotesIcon = createIcon(glyphs.midinotes, "MidiNotesIcon");
+export const AudioTypeIcon = createIcon(glyphs.audiotype, "AudioTypeIcon");
+export const PcmConvertIcon = createIcon(glyphs.pcmconvert, "PcmConvertIcon");
+export const LoudnessIcon = createIcon(glyphs.loudness, "LoudnessIcon");
+export const MeasureIcon = createIcon(glyphs.measure, "MeasureIcon");
+export const SpectralIcon = createIcon(glyphs.spectral, "SpectralIcon");
+export const PitchIcon = createIcon(glyphs.pitch, "PitchIcon");
+export const BeatIcon = createIcon(glyphs.beat, "BeatIcon");
+export const MirIcon = createIcon(glyphs.mir, "MirIcon");
+export const AuditoryIcon = createIcon(glyphs.auditory, "AuditoryIcon");
+export const WeightingIcon = createIcon(glyphs.weighting, "WeightingIcon");
+export const FilterIcon = createIcon(glyphs.filter, "FilterIcon");
+export const EqIcon = createIcon(glyphs.eq, "EqIcon");
+export const DynamicsIcon = createIcon(glyphs.dynamics, "DynamicsIcon");
+export const EffectIcon = createIcon(glyphs.effect, "EffectIcon");
+export const SaturateIcon = createIcon(glyphs.saturate, "SaturateIcon");
+export const AmpIcon = createIcon(glyphs.amp, "AmpIcon");
+export const ReverbDecayIcon = createIcon(
+  glyphs.reverbdecay,
+  "ReverbDecayIcon"
+);
+export const SpatialIcon = createIcon(glyphs.spatial, "SpatialIcon");
+export const DenoiseIcon = createIcon(glyphs.denoise, "DenoiseIcon");
+export const DefeedbackIcon = createIcon(glyphs.defeedback, "DefeedbackIcon");
+export const VocalsIcon = createIcon(glyphs.vocals, "VocalsIcon");
+export const ChainIcon = createIcon(glyphs.chain, "ChainIcon");
+export const StretchIcon = createIcon(glyphs.stretch, "StretchIcon");
+export const ShiftIcon = createIcon(glyphs.shift, "ShiftIcon");
+export const TuneIcon = createIcon(glyphs.tune, "TuneIcon");
+export const ScrubIcon = createIcon(glyphs.scrub, "ScrubIcon");
+export const SinusoidalIcon = createIcon(glyphs.sinusoidal, "SinusoidalIcon");
+export const SynthIcon = createIcon(glyphs.synth, "SynthIcon");
+export const VoiceIcon = createIcon(glyphs.voice, "VoiceIcon");
+export const NeuralIcon = createIcon(glyphs.neural, "NeuralIcon");
+export const WaveAreaIcon = createIcon(glyphs.wavearea, "WaveAreaIcon");
+export const WaveformFillIcon = createIcon(
+  glyphs.waveformfill,
+  "WaveformFillIcon"
+);
+export const WaterfallIcon = createIcon(glyphs.waterfall, "WaterfallIcon");
+export const WavefontIcon = createIcon(glyphs.wavefont, "WavefontIcon");
+export const LinefontIcon = createIcon(glyphs.linefont, "LinefontIcon");
+export const AudioGraphIcon = createIcon(glyphs.audiograph, "AudioGraphIcon");
+export const AudioBufferIcon = createIcon(
+  glyphs.audiobuffer,
+  "AudioBufferIcon"
+);
+export const MicOnIcon = createIcon(glyphs.micon, "MicOnIcon");
+export const VolumeIcon = createIcon(glyphs.volume, "VolumeIcon");
+export const PluginIcon = createIcon(glyphs.plugin, "PluginIcon");
+export const AssertIcon = createIcon(glyphs.assert, "AssertIcon");
+export const TestIcon = createIcon(glyphs.test, "TestIcon");
+export const DigitalFilterIcon = createIcon(
+  glyphs.digitalfilter,
+  "DigitalFilterIcon"
+);
+export const FourierIcon = createIcon(glyphs.fourier, "FourierIcon");
+export const WindowFunctionIcon = createIcon(
+  glyphs.windowfunction,
+  "WindowFunctionIcon"
+);
+export const PeriodicIcon = createIcon(glyphs.periodic, "PeriodicIcon");
+export const AWeightingIcon = createIcon(glyphs.aweighting, "AWeightingIcon");
+export const StftIcon = createIcon(glyphs.stft, "StftIcon");
+export const OverlapIcon = createIcon(glyphs.overlap, "OverlapIcon");
+export const ResampleIcon = createIcon(glyphs.resample, "ResampleIcon");
+export const NoteKeysIcon = createIcon(glyphs.notekeys, "NoteKeysIcon");
+export const ExtractAudioIcon = createIcon(
+  glyphs.extractaudio,
+  "ExtractAudioIcon"
+);
+export const VideoAudioIcon = createIcon(glyphs.videoaudio, "VideoAudioIcon");
+export const ConvertIcon = createIcon(glyphs.convert, "ConvertIcon");
+export const NormalizeIcon = createIcon(glyphs.normalize, "NormalizeIcon");
+export const CleanIcon = createIcon(glyphs.clean, "CleanIcon");
+export const MusicalKeyIcon = createIcon(glyphs.musicalkey, "MusicalKeyIcon");
+export const BpmIcon = createIcon(glyphs.bpm, "BpmIcon");
+export const VocalRemoverIcon = createIcon(
+  glyphs.vocalremover,
+  "VocalRemoverIcon"
+);
+export const PitchTempoIcon = createIcon(glyphs.pitchtempo, "PitchTempoIcon");
+export const TunerIcon = createIcon(glyphs.tuner, "TunerIcon");
+export const RecorderIcon = createIcon(glyphs.recorder, "RecorderIcon");
+export const SpectrogramIcon = createIcon(
+  glyphs.spectrogram,
+  "SpectrogramIcon"
+);
+export const RoomMeasureIcon = createIcon(
+  glyphs.roommeasure,
+  "RoomMeasureIcon"
+);
+export const AudioToMidiIcon = createIcon(
+  glyphs.audiotomidi,
+  "AudioToMidiIcon"
+);
+export const DesilenceIcon = createIcon(glyphs.desilence, "DesilenceIcon");
+export const DewowIcon = createIcon(glyphs.dewow, "DewowIcon");
+export const LatencyIcon = createIcon(glyphs.latency, "LatencyIcon");
+export const LosslessCheckIcon = createIcon(
+  glyphs.losslesscheck,
+  "LosslessCheckIcon"
+);
+export const ProsodyIcon = createIcon(glyphs.prosody, "ProsodyIcon");
+export const StemsIcon = createIcon(glyphs.stems, "StemsIcon");
+export const ToneIcon = createIcon(glyphs.tone, "ToneIcon");
+export const TranscribeIcon = createIcon(glyphs.transcribe, "TranscribeIcon");
 
 /** Every icon, by the name its catalog entry carries. */
 export const icons = {
+  AddAudioTrack: AddAudioTrackIcon,
+  AddAutomation: AddAutomationIcon,
+  AddLane: AddLaneIcon,
+  AddMidiTrack: AddMidiTrackIcon,
+  Amp: AmpIcon,
+  ArrowDown: ArrowDownIcon,
+  ArrowUp: ArrowUpIcon,
+  Assert: AssertIcon,
+  AudioBuffer: AudioBufferIcon,
+  AudioGraph: AudioGraphIcon,
+  AudioToMidi: AudioToMidiIcon,
+  AudioType: AudioTypeIcon,
+  Auditory: AuditoryIcon,
   Automation: AutomationIcon,
+  AutomationArm: AutomationArmIcon,
+  AWeighting: AWeightingIcon,
   Bandpass: BandpassIcon,
+  Beat: BeatIcon,
   Bot: BotIcon,
+  Bpm: BpmIcon,
   Braces: BracesIcon,
+  Chain: ChainIcon,
+  Check: CheckIcon,
+  Chevron: ChevronIcon,
+  Clean: CleanIcon,
   Clip: ClipIcon,
+  Clock: ClockIcon,
   Compressor: CompressorIcon,
   Contrast: ContrastIcon,
+  Convert: ConvertIcon,
+  Copy: CopyIcon,
+  CopyToTrack: CopyToTrackIcon,
+  CountIn: CountInIcon,
   Crate: CrateIcon,
+  Cut: CutIcon,
+  Decode: DecodeIcon,
+  Defeedback: DefeedbackIcon,
   Delay: DelayIcon,
+  Denoise: DenoiseIcon,
+  Desilence: DesilenceIcon,
+  Dewow: DewowIcon,
   Dial: DialIcon,
+  DigitalFilter: DigitalFilterIcon,
   Distortion: DistortionIcon,
+  Drop: DropIcon,
+  Duplicate: DuplicateIcon,
+  Dynamics: DynamicsIcon,
+  Effect: EffectIcon,
+  Encode: EncodeIcon,
   Envelope: EnvelopeIcon,
+  Eq: EqIcon,
+  ExtractAudio: ExtractAudioIcon,
+  Fade: FadeIcon,
   Fader: FaderIcon,
   Faders: FadersIcon,
+  Filter: FilterIcon,
+  FinerGrid: FinerGridIcon,
+  Fit: FitIcon,
+  Fourier: FourierIcon,
   Gauge: GaugeIcon,
   Grid: GridIcon,
   Headphones: HeadphonesIcon,
   Highpass: HighpassIcon,
   Highshelf: HighshelfIcon,
   Insert: InsertIcon,
+  InsertTime: InsertTimeIcon,
   Jack: JackIcon,
+  Join: JoinIcon,
   Knob: KnobIcon,
+  Latency: LatencyIcon,
+  Linefont: LinefontIcon,
+  Lock: LockIcon,
   Loop: LoopIcon,
+  LosslessCheck: LosslessCheckIcon,
+  Loudness: LoudnessIcon,
   Lowpass: LowpassIcon,
   Lowshelf: LowshelfIcon,
   Magnet: MagnetIcon,
+  Measure: MeasureIcon,
   Meter: MeterIcon,
   Metronome: MetronomeIcon,
   Mic: MicIcon,
+  MicOn: MicOnIcon,
   Midi: MidiIcon,
+  MidiNotes: MidiNotesIcon,
+  Minus: MinusIcon,
+  Mir: MirIcon,
   Mono: MonoIcon,
+  More: MoreIcon,
+  MusicalKey: MusicalKeyIcon,
+  Mute: MuteIcon,
+  Neural: NeuralIcon,
+  NoFades: NoFadesIcon,
+  Normalize: NormalizeIcon,
   Notch: NotchIcon,
   Note: NoteIcon,
+  NoteKeys: NoteKeysIcon,
+  Overlap: OverlapIcon,
   Pad: PadIcon,
+  Paste: PasteIcon,
   Patchbay: PatchbayIcon,
   Pause: PauseIcon,
+  PcmConvert: PcmConvertIcon,
   Peak: PeakIcon,
+  Pencil: PencilIcon,
+  Periodic: PeriodicIcon,
   Piano: PianoIcon,
   PianoRoll: PianoRollIcon,
+  Pitch: PitchIcon,
+  PitchTempo: PitchTempoIcon,
   Play: PlayIcon,
   Playhead: PlayheadIcon,
   Plot: PlotIcon,
+  Plugin: PluginIcon,
+  Plus: PlusIcon,
+  Power: PowerIcon,
+  Prosody: ProsodyIcon,
+  PunchIn: PunchInIcon,
+  PunchOut: PunchOutIcon,
   Rack: RackIcon,
   Record: RecordIcon,
+  Recorder: RecorderIcon,
+  Resample: ResampleIcon,
+  Restore: RestoreIcon,
   Reverb: ReverbIcon,
+  ReverbDecay: ReverbDecayIcon,
+  Reverse: ReverseIcon,
+  Rewind: RewindIcon,
+  RoomMeasure: RoomMeasureIcon,
+  Saturate: SaturateIcon,
   Sawtooth: SawtoothIcon,
   Scope: ScopeIcon,
+  Scrub: ScrubIcon,
   Sequencer: SequencerIcon,
   Shapes: ShapesIcon,
+  Shift: ShiftIcon,
   Sine: SineIcon,
+  Sinusoidal: SinusoidalIcon,
   Sparkle: SparkleIcon,
+  Spatial: SpatialIcon,
   Speaker: SpeakerIcon,
+  Spectral: SpectralIcon,
+  Spectrogram: SpectrogramIcon,
   Spectrum: SpectrumIcon,
+  Split: SplitIcon,
   Square: SquareIcon,
+  Stems: StemsIcon,
   Stereo: StereoIcon,
+  Stft: StftIcon,
   Stop: StopIcon,
+  Stretch: StretchIcon,
+  Synth: SynthIcon,
+  Takes: TakesIcon,
   Tape: TapeIcon,
+  Test: TestIcon,
+  Tone: ToneIcon,
   Tracks: TracksIcon,
+  Transcribe: TranscribeIcon,
+  Trash: TrashIcon,
   Triangle: TriangleIcon,
+  Triplets: TripletsIcon,
+  Tune: TuneIcon,
+  Tuner: TunerIcon,
   TuningFork: TuningForkIcon,
+  Unlock: UnlockIcon,
+  VideoAudio: VideoAudioIcon,
   Vinyl: VinylIcon,
+  VocalRemover: VocalRemoverIcon,
+  Vocals: VocalsIcon,
+  Voice: VoiceIcon,
+  Volume: VolumeIcon,
+  Waterfall: WaterfallIcon,
+  WaveArea: WaveAreaIcon,
+  Wavefont: WavefontIcon,
   Waveform: WaveformIcon,
+  WaveformFill: WaveformFillIcon,
+  Weighting: WeightingIcon,
+  WiderGrid: WiderGridIcon,
+  WindowFunction: WindowFunctionIcon,
   XYPad: XYPadIcon,
 };

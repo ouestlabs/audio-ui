@@ -5,8 +5,13 @@ import { defineConfig } from "tsup";
 // rejects.
 export default defineConfig({
   clean: true,
-  entry: { index: "src/core/index.ts", react: "src/providers/react/index.tsx" },
-  external: ["react"],
+  entry: {
+    dom: "src/providers/dom/index.ts",
+    index: "src/core/index.ts",
+    react: "src/providers/react/index.tsx",
+    vue: "src/providers/vue/index.ts",
+  },
+  external: ["react", "vue"],
   format: ["esm"],
   sourcemap: true,
   treeshake: true,
