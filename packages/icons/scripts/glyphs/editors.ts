@@ -1,4 +1,4 @@
-// The editors and what is done in them: an arrangement's tracks, clips and lanes, and the actions of a menu.
+// The editors and what is done in them: an arrangement's tracks, clips and lanes; and the marks of any interface.
 import {
   arc,
   at,
@@ -311,7 +311,7 @@ export const editors: Record<string, Picture> = {
     )
   ),
 
-  // EDITING
+  // INTERFACE
   check: picture(
     "Done, or chosen.",
     path("hl", "M4.5 12.5L9.5 17.5L19.5 6.5", 1.75)

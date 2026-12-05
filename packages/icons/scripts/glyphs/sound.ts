@@ -1,5 +1,5 @@
-// What makes and changes a sound: the signal's ends, the effects, the oscillators and the filters; the docs'
-// own pictures; and audio.js's utilities, drawn as its modules are.
+// What makes and changes a sound: the signal's ends, the effects, the oscillators and the filters; the pictures
+// first drawn for the docs; and audio.js's utilities, drawn as its modules are.
 import {
   arc,
   at,
@@ -567,7 +567,7 @@ export const sound_: Record<string, Picture> = {
     true
   ),
 
-  // DOCS
+  // FIRST DRAWN FOR THE DOCS
   tuningfork: picture(
     "A tuning fork: the reference every sound is set against.",
     path("hl", "M8 3V10.5a4 4 0 0 0 8 0V3"),

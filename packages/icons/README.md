@@ -89,4 +89,4 @@ Every glyph keeps the rules of `scripts/glyphs/style-spec.json`, and `bun test` 
 
 ## Credits
 
-The icons of the Files, Analysis, Restoration, Synthesis and DSP categories, and those of audio.js's modules in the others (`src/core/audiojs.ts`), are audio.js's (https://audio.js.org), drawn for its modules and utilities and brought to this set's grid. The style of the whole set, its field, its inks and its bars, is the style of audio.js's module icons.
+The icons of audio.js's modules (`src/core/audiojs.ts`), most of the Files, Analysis, Restoration, Synthesis and DSP categories and a few in the others, are audio.js's (https://audio.js.org), drawn for its modules and utilities and brought to this set's grid. The style of the whole set, its field, its inks and its bars, is the style of audio.js's module icons.
