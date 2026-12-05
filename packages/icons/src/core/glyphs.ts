@@ -318,25 +318,29 @@ export const join: Glyph = [
   path("M12 9.5V18", { ink: "soft", kind: "dash", width: 1.25 }),
 ];
 
-/** A clip that fades in and out: its sound under the fades. */
+/** A clip faded in and out: its level under the fades, and the fades' curves. */
 export const fade: Glyph = [
   rect(2.75, 4.75, 18.5, 14.5, 1.25),
   path("M2.75 6H21.25", { kind: "bar", width: 2.5 }),
-  path("M3 19L8 8.5M16 8.5L21 19", { ink: "soft", width: 1.25 }),
   path(
-    "M5.5 12.24V15.26M7.67 10.76V16.74M9.83 11.14V16.36M12 10.66V16.84M14.17 11.25V16.25M16.33 11.33V16.17M18.5 12.42V15.08",
-    { width: 1.5 }
+    "M3.5 18.5L4 17.22L4.5 15.96L5 14.76L5.5 13.63L6 12.61L6.5 11.7L7 10.93L7.5 10.31L8 9.86L8.5 9.59L9 9.5L9.5 9.5L10 9.5L10.5 9.5L11 9.5L11.5 9.5L12 9.5L12.5 9.5L13 9.5L13.5 9.5L14 9.5L14.5 9.5L15 9.5L15.5 9.59L16 9.86L16.5 10.31L17 10.93L17.5 11.7L18 12.61L18.5 13.63L19 14.76L19.5 15.96L20 17.22L20.5 18.5V18.5H3.5Z",
+    { ink: "soft", kind: "fill" }
+  ),
+  path(
+    "M3.5 18.5L4 17.22L4.5 15.96L5 14.76L5.5 13.63L6 12.61L6.5 11.7L7 10.93L7.5 10.31L8 9.86L8.5 9.59L9 9.5L9.5 9.5L10 9.5L10.5 9.5L11 9.5L11.5 9.5L12 9.5L12.5 9.5L13 9.5L13.5 9.5L14 9.5L14.5 9.5L15 9.5L15.5 9.59L16 9.86L16.5 10.31L17 10.93L17.5 11.7L18 12.61L18.5 13.63L19 14.76L19.5 15.96L20 17.22L20.5 18.5",
+    { ink: "accent", width: 1.75 }
   ),
 ];
 
-/** A clip with no fades: its sound whole, from edge to edge. */
+/** Fades taken off a clip: its faded level, struck through. */
 export const nofades: Glyph = [
   rect(2.75, 4.75, 18.5, 14.5, 1.25),
   path("M2.75 6H21.25", { kind: "bar", width: 2.5 }),
   path(
-    "M5.5 10.73V16.77M7.67 10.54V16.96M9.83 11.14V16.36M12 10.66V16.84M14.17 11.25V16.25M16.33 11.15V16.35M18.5 11.1V16.4",
-    { width: 1.5 }
+    "M3.5 18.5L4 17.22L4.5 15.96L5 14.76L5.5 13.63L6 12.61L6.5 11.7L7 10.93L7.5 10.31L8 9.86L8.5 9.59L9 9.5L9.5 9.5L10 9.5L10.5 9.5L11 9.5L11.5 9.5L12 9.5L12.5 9.5L13 9.5L13.5 9.5L14 9.5L14.5 9.5L15 9.5L15.5 9.59L16 9.86L16.5 10.31L17 10.93L17.5 11.7L18 12.61L18.5 13.63L19 14.76L19.5 15.96L20 17.22L20.5 18.5V18.5H3.5Z",
+    { ink: "soft", kind: "fill" }
   ),
+  path("M5.5 8.5L18.5 17.5", { ink: "accent", width: 1.75 }),
 ];
 
 /** Time opened: a place, and what follows going on from it. */

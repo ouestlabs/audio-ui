@@ -13,8 +13,10 @@ import {
   peaks,
   picture,
   pills,
+  plot,
   rnd,
   said,
+  under,
 } from "./kit.ts";
 
 /** A sound's peaks across `x0` to `x1`, `n` of them, `scale` tall, about `y`. */
@@ -39,6 +41,11 @@ const clip = (x: number, y: number, w: number, h: number) => [
   ...box("hl", x, y, w, h, 1.25),
   ...path("br", `M${x} ${y + 1.25}H${x + w}`, 2.5),
 ];
+
+/** A fade in and out inside a clip: its level rising from 3.5 and falling to 20.5, on equal power. */
+const fadeLine = (x: number) =>
+  18.5 -
+  9 * Math.sin((Math.PI / 2) * Math.min(1, (x - 3.5) / 5.5, (20.5 - x) / 5.5));
 
 export const editors: Record<string, Picture> = {
   // EDITORS
@@ -154,28 +161,16 @@ export const editors: Record<string, Picture> = {
     path("hl sf ds", "M12 9.5V18", 1.25)
   ),
   fade: picture(
-    "A clip that fades in and out: its sound under the fades.",
+    "A clip faded in and out: its level under the fades, and the fades' curves.",
     clip(2.75, 4.75, 18.5, 14.5),
-    path("hl sf", "M3 19L8 8.5M16 8.5L21 19", 1.25),
-    path(
-      "br rn",
-      peaks(
-        at(5.5, 18.5, 7),
-        (x) =>
-          Math.min(1, (x - 3) / 5, (21 - x) / 5) * 3.5 * (0.7 + 0.3 * rnd(x)),
-        13.75
-      ),
-      1.5
-    )
+    path("fl sf", under(fadeLine, 3.5, 20.5, 18.5, 34)),
+    path("hl cy", plot(fadeLine, 3.5, 20.5, 34), 1.75)
   ),
   nofades: picture(
-    "A clip with no fades: its sound whole, from edge to edge.",
+    "Fades taken off a clip: its faded level, struck through.",
     clip(2.75, 4.75, 18.5, 14.5),
-    path(
-      "br rn",
-      peaks(at(5.5, 18.5, 7), (x) => 3.5 * (0.7 + 0.3 * rnd(x)), 13.75),
-      1.5
-    )
+    path("fl sf", under(fadeLine, 3.5, 20.5, 18.5, 34)),
+    path("hl cy", "M5.5 8.5L18.5 17.5", 1.75)
   ),
   inserttime: picture(
     "Time opened: a place, and what follows going on from it.",
