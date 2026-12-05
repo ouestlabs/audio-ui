@@ -160,6 +160,10 @@ export interface Automation {
   locked: () => boolean;
   /** Moves a point in time, no further than the points beside it, and to a value: `{ at, value }`, either. */
   move: (point: unknown, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Draws each track's first lane over its clips too, where it is edited as in its lane, or stops: `on` given, or the other way round. Off at first: the lanes are under their track. */
+  overClips: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Whether each track's first lane is drawn over its clips: see `overClips`. */
+  overClipsShown: () => boolean;
   /** Whether a lane plays a value by hand in place of its line without writing it: its line not heard, until `reenable`. */
   overridden: (lane: string) => boolean;
   /** Puts the copy's points over the automation lane selected, and the lanes after it, from the selection's start or a place, as long as the copy: the line kept on either side, another parameter's points at the same heights of the travel. Selects what it put. */
@@ -1307,6 +1311,21 @@ export function createAutomation(options: {
   };
 
   let drawingNow = false;
+  let overClipsNow = false;
+  const overClips: Automation["overClips"] = (on, origin = {}) => {
+    if (on !== undefined && typeof on !== "boolean") {
+      return refuse(
+        `overClips takes true or false, or nothing to turn it the other way: ${JSON.stringify(on)} is not.`
+      );
+    }
+    const next = on ?? !overClipsNow;
+    if (next !== overClipsNow) {
+      overClipsNow = next;
+      tell(toldAs(origin, "overClips"), !next, next);
+    }
+    return { ok: true, overClips: overClipsNow };
+  };
+
   const draw: Automation["draw"] = (on, origin = {}) => {
     if (on !== undefined && typeof on !== "boolean") {
       return refuse(
@@ -1933,6 +1952,7 @@ export function createAutomation(options: {
       ...(carrying.length > 0 ? { carrying } : {}),
       ...(drawingNow ? { drawing: true } : {}),
       ...(latching ? { latch: true } : {}),
+      ...(overClipsNow ? { overClips: true } : {}),
       ...(edited ? { editing: edited } : {}),
       ...(byHand.length > 0 ? { held: byHand } : {}),
       ...(options.clips ? { locked: locked ? "on" : "off" } : {}),
@@ -2007,6 +2027,7 @@ export function createAutomation(options: {
         "latch",
         "simplify",
         "shape",
+        "overClips",
         "scale",
         "tilt",
         "resize",
@@ -2063,6 +2084,8 @@ export function createAutomation(options: {
             return latch(args[0], origin);
           case "simplify":
             return simplify(origin);
+          case "overClips":
+            return overClips(args[0], origin);
           case "scale":
             return scale(args[0], origin);
           case "tilt":
@@ -2119,6 +2142,8 @@ export function createAutomation(options: {
     drawLine,
     latch,
     latched: () => latching,
+    overClips,
+    overClipsShown: () => overClipsNow,
     scale,
     shape,
     simplify,

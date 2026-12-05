@@ -3027,6 +3027,22 @@ describe.each([
     expect(handles()?.hasAttribute("data-hidden")).toBe(true);
   });
 
+  it("draws each track's first lane over its clips while asked, its points there too, and stops", async () => {
+    await open();
+    const over = () =>
+      document.querySelector(
+        '[data-track="keys"] [data-over-clips][data-automation-lane="keys/cutoff"]'
+      );
+    expect(over()).toBeNull();
+    await run([{ action: "overClips", args: [true], ref: "Automation" }]);
+    await act(() => wait(120));
+    expect(entry("Automation")).toMatchObject({ overClips: true });
+    expect(over()?.querySelectorAll("[data-automation-point]").length).toBe(3);
+    await run([{ action: "overClips", args: [false], ref: "Automation" }]);
+    await act(() => wait(120));
+    expect(over()).toBeNull();
+  });
+
   it("switches latch from a lane's menu, which an agent reads", async () => {
     await open();
     const opened = async () => {

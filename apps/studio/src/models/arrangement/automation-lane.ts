@@ -124,6 +124,11 @@ export const AUTOMATION_REENABLE_CLASS =
 export const AUTOMATION_LANE_CLASS =
   "pointer-events-none absolute inset-x-0 inset-y-2 data-keys:ring-3 data-keys:ring-ring/50 in-data-overridden:opacity-40 in-data-overridden:grayscale";
 
+/** A track's first lane drawn over its clips: the line and its points above them, the rest of the clips' room left to them. */
+const OVER_CLIPS = "[data-over-clips]";
+const OVER_CLIPS_CLASS =
+  "pointer-events-none absolute inset-x-0 top-(--clip-fade-top,1.25rem) bottom-1 z-30";
+
 /** The button of a track's header that shows and hides its automation lanes, a ghost toggle as its fold is, marked while they are shown. */
 export const AUTOMATION_TOGGLE_CLASS =
   "size-6 min-w-6 px-0 aria-expanded:bg-muted";
@@ -483,7 +488,49 @@ export function bindAutomation(
       tabindex: "0",
     });
   };
+  /** Each track's first lane over its clips while the automation says so: an element of the lane's on the track's own lane, drawn and edited as the lane is. */
+  /** Where each track's first lane goes over its clips, by the track's lane: none while it is not asked. */
+  const overClipsWanted = () => {
+    const wanted = new Map<Element, string>();
+    if (!automation.overClipsShown()) {
+      return wanted;
+    }
+    for (const track of tracks.get()) {
+      const [first] = track.automation ?? [];
+      const lane = root.querySelector(
+        `[data-timeline-lane][data-track="${CSS.escape(track.id)}"]`
+      );
+      if (first && lane) {
+        wanted.set(lane, automationLaneId(track.id, first));
+      }
+    }
+    return wanted;
+  };
+  const placeOverClips = () => {
+    const wanted = overClipsWanted();
+    for (const over of root.querySelectorAll<HTMLElement>(OVER_CLIPS)) {
+      const lane = over.parentElement;
+      if (
+        !(
+          lane && wanted.get(lane) === over.getAttribute("data-automation-lane")
+        )
+      ) {
+        over.remove();
+      }
+    }
+    for (const [lane, id] of wanted) {
+      if (!lane.querySelector(`:scope > ${OVER_CLIPS}`)) {
+        const over = document.createElement("div");
+        over.className = OVER_CLIPS_CLASS;
+        over.setAttribute("data-automation-lane", id);
+        over.setAttribute("data-over-clips", "");
+        lane.append(over);
+      }
+    }
+  };
+
   const paint = () => {
+    placeOverClips();
     for (const element of root.querySelectorAll<HTMLElement>(DRAWN)) {
       paintLane(element);
       sayValue(element);
@@ -661,6 +708,17 @@ export function bindAutomation(
       )
     )
   );
+  // Over clips, a switch of every track: its first lane drawn over its clips too.
+  const overClipping = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
+    glyphOf(glyphs.clip),
+    "Show over clips",
+    indicator(),
+  ]);
+  overClipping.setAttribute("value", "automation-over-clips");
+  overClipping.addEventListener("checkedchange", (event) => {
+    event.stopPropagation();
+    automation.overClips(undefined, { reason: "press", source: "mouse" });
+  });
   // Latch, every lane's switch: a control let go while it writes goes on writing.
   const latching = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
     glyphOf(glyphs.sustain),
@@ -685,6 +743,7 @@ export function bindAutomation(
     items.reenable,
     separator(),
     latching,
+    overClipping,
     items.hideAll
   );
   document.body.append(menu);
@@ -730,6 +789,7 @@ export function bindAutomation(
       disabled: !automation.overridden(lane.id),
     });
     Object.assign(latching, { checked: automation.latched() });
+    Object.assign(overClipping, { checked: automation.overClipsShown() });
     // What is done to a stretch, when the selection is on this lane.
     const can = selection.get().tracks.includes(lane.id)
       ? automation.available()
