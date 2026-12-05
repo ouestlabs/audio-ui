@@ -351,6 +351,20 @@ function PianoRollStrip({
   );
 }
 
+/** The lanes under the grid, stuck to the bottom of the viewport as the rows scroll: a `PianoRollStrip` in it for each, such as the velocities and the chances. */
+function PianoRollLanes({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "sticky bottom-0 z-30 mt-auto flex min-w-full flex-col",
+        className
+      )}
+      data-slot="piano-roll-lanes"
+      {...props}
+    />
+  );
+}
+
 type PianoRollKeysProps = Omit<
   ComponentProps<typeof PianoRollPrimitive.Keys>,
   "children" | "className"
@@ -678,6 +692,7 @@ export {
   PianoRoll,
   PianoRollGrid,
   PianoRollKeys,
+  PianoRollLanes,
   PianoRollSelectionSpan,
   PianoRollStretchHandle,
   PianoRollStrip,

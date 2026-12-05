@@ -1,6 +1,7 @@
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { dragStep } from "@/models/gesture";
+import { createGrid, type GridModel } from "@/models/grid";
 import type {
   AgentFace,
   ModelCallResult,
@@ -18,6 +19,20 @@ import {
 } from "@/models/sources";
 import { type Places, placesOf } from "@/models/time";
 import { createView, selectionOf, type View } from "@/models/view";
+import { createNoteTools, type NoteTools } from "./tools";
+
+export {
+  createNoteTools,
+  NOTE_LANES,
+  type NoteLane,
+  type NoteMode,
+  type NoteTools,
+  type NoteToolsState,
+  type RollTools,
+  SCALE_NAMES,
+  SCALE_ROOTS,
+  scaleNameOf,
+} from "./tools";
 
 /** Whether the clip view is shown, and the clip it shows: `null` for none. */
 export interface ClipViewState {
@@ -63,6 +78,8 @@ export interface ClipView {
    * roll measures it and zooms it, in every view.
    */
   readonly notesAxis: TimeAxis;
+  /** The grid over `notesAxis`, as a person and an agent set it: following the zoom or fixed, in triplets, on or off. */
+  readonly notesGrid: GridModel;
   /** How tall a roll's rows are: Alt and the wheel zoom them. */
   readonly notesRows: PitchAxis;
   /**
@@ -76,6 +93,8 @@ export interface ClipView {
   /** The clip shown, now. */
   shown: () => Item | undefined;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** The tools of its notes: draw or select, the rows folded, the scale lit, the lanes shown. */
+  readonly tools: NoteTools;
   /**
    * Has the clip shown play `[from, to]` of its source, in beats, as its trim
    * handles do: its sound stays where it is in time, the clip's edges move.
@@ -186,7 +205,15 @@ export function createClipView(options: {
     duration: lengthNow(),
     header: options.keysWidth ?? KEYS_WIDTH,
   });
+  const notesGrid = createGrid(notesAxis, {
+    id: `${id}-notes-grid`,
+    label: "Clip notes grid",
+  });
   const notesRows = createPitchAxis(RANGE);
+  const tools = createNoteTools({
+    id: `${id}-tools`,
+    label: "Clip notes tools",
+  });
   const notesView = createView({
     duration: EMPTY_LENGTH,
     id: `${id}-notes-view`,
@@ -551,6 +578,7 @@ export function createClipView(options: {
     nameOf: places.nameOf,
     notes,
     notesAxis,
+    notesGrid,
     notesRows,
     notesView,
     open,
@@ -559,6 +587,7 @@ export function createClipView(options: {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    tools,
     trim,
     window,
   };

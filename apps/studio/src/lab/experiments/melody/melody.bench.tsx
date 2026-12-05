@@ -3,6 +3,7 @@ import {
   PianoRoll,
   PianoRollGrid,
   PianoRollKeys,
+  PianoRollLanes,
   PianoRollStrip,
   PianoRollVelocity,
   PianoRollVelocityScale,
@@ -80,16 +81,17 @@ function Views({ sequence }: { sequence: Sequence }) {
                 gridStep={zoom.state.grid}
               />
             </PianoRollStrip>
-            <PianoRollStrip
-              className="border-t"
-              lead={<PianoRollVelocityScale />}
-              sticky="bottom"
-            >
-              <PianoRollVelocity
-                accentStep={BEATS_PER_BAR}
-                gridStep={zoom.state.grid}
-              />
-            </PianoRollStrip>
+            <PianoRollLanes>
+              <PianoRollStrip
+                className="border-t"
+                lead={<PianoRollVelocityScale />}
+              >
+                <PianoRollVelocity
+                  accentStep={BEATS_PER_BAR}
+                  gridStep={zoom.state.grid}
+                />
+              </PianoRollStrip>
+            </PianoRollLanes>
           </PianoRollViewport>
         </PianoRoll>
       </Timeline>

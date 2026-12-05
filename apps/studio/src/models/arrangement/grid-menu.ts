@@ -60,7 +60,10 @@ const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
  * Given the automation, the menu turns the draw mode on and off too, as `B`
  * does: a drag on an automation lane draws steps as wide as the grid, one on
  * a take lane comps it; and a padlock beside the button locks its points
- * where they are as clips move, as Mod+Shift+L does. Returns how to stop.
+ * where they are as clips move, as Mod+Shift+L does. `options` give its
+ * button other classes (`button`), the grid another name (`label`), and its
+ * keys a time they are the grid's (`active`, always when left out). Returns
+ * how to stop.
  */
 export function bindGrid(
   root: HTMLElement,
@@ -69,13 +72,16 @@ export function bindGrid(
   automation?: Pick<
     Automation,
     "draw" | "drawing" | "lock" | "locked" | "subscribe"
-  >
+  >,
+  options: { active?: () => boolean; button?: string; label?: string } = {}
 ) {
   const pick = { source: "mouse" as const };
+  const label = options.label ?? "Grid";
   // The whole corner over the headers is the button.
   const button = make(
     "button",
-    "flex grow items-center gap-1.5 ps-4.5 pe-3 text-xs tabular-nums outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted"
+    options.button ??
+      "flex grow items-center gap-1.5 ps-4.5 pe-3 text-xs tabular-nums outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted"
   );
   button.setAttribute("type", "button");
   const name = make("span", "");
@@ -146,7 +152,7 @@ export function bindGrid(
     snap,
     ...(automation ? [line(), draw] : []),
   ]);
-  content.setAttribute("aria-label", "Grid");
+  content.setAttribute("aria-label", label);
   const menu = make("ui-menu", "flex grow", [trigger, content]);
   menu.setAttribute("data-agent-hidden", "");
   // The padlock, the corner's height, after the grid's button.
@@ -188,7 +194,7 @@ export function bindGrid(
     name.className = now.snap ? "" : "text-muted-foreground line-through";
     button.setAttribute(
       "aria-label",
-      `Grid, ${said}${now.snap ? "" : ", off"}`
+      `${label}, ${said}${now.snap ? "" : ", off"}`
     );
     Object.assign(divisions, { value: now.division });
     Object.assign(triplets, { checked: now.triplet });
@@ -206,7 +212,10 @@ export function bindGrid(
   show();
 
   const key = (event: KeyboardEvent) => {
-    if ((event.target as Element | null)?.closest(TYPED)) {
+    if (
+      (event.target as Element | null)?.closest(TYPED) ||
+      (options.active && !options.active())
+    ) {
       return;
     }
     if (automation && matchesShortcut(event, drawShortcuts.draw)) {

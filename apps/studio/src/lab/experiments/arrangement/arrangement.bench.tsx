@@ -18,6 +18,7 @@ import {
   PianoRoll,
   PianoRollGrid,
   PianoRollKeys,
+  PianoRollLanes,
   PianoRollStrip,
   PianoRollVelocity,
   PianoRollVelocityScale,
@@ -155,6 +156,7 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
   loopClipShown,
@@ -172,6 +174,7 @@ import {
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindNoteTools } from "@/models/arrangement/note-tools";
 import { arrangementPictureOf } from "@/models/arrangement/picture";
 import { timeMapOf } from "@/models/arrangement/playback";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
@@ -711,10 +714,12 @@ function ClipNotes({
   /** The transport's position in the clip's source, in beats. */
   position: ReturnType<typeof clipPositionOf>;
 }) {
-  const { notes, notesAxis: axis, notesRows, notesView } = clipView;
+  const { notes, notesAxis: axis, notesRows, notesView, tools } = clipView;
   const { pianoRoll, timeline } = useSequence(notes);
   const zoom = useTimeAxis(axis);
   const shown = useView(notesView);
+  // Draw or select, the rows folded, the scale lit and the lanes shown, as in Vue and on the web.
+  const { lanes } = useSyncExternalStore(tools.subscribe, tools.get, tools.get);
   const { frame } = zoom;
   // The rows' height, the opening on the notes and Alt + wheel, as in Vue and on the web.
   useEffect(() => {
@@ -738,7 +743,11 @@ function ClipNotes({
         // The keys step by the notes' step at every zoom, as in Vue and on the web.
         step={notes.spec.step}
       >
-        <PianoRoll {...pianoRoll} className="h-full rounded-none border-0">
+        <PianoRoll
+          {...pianoRoll}
+          {...tools.roll()}
+          className="h-full rounded-none border-0"
+        >
           <PianoRollViewport>
             {loop ? (
               <PianoRollStrip sticky="top">
@@ -775,13 +784,23 @@ function ClipNotes({
                 <TimelinePlayhead />
               </PianoRollGrid>
             </PianoRollStrip>
-            <PianoRollStrip
-              className="border-t"
-              lead={<PianoRollVelocityScale />}
-              sticky="bottom"
-            >
-              <PianoRollVelocity accentStep={4} gridStep={zoom.state.lines} />
-            </PianoRollStrip>
+            {lanes.length > 0 ? (
+              <PianoRollLanes>
+                {lanes.map((level) => (
+                  <PianoRollStrip
+                    className="border-t"
+                    key={level}
+                    lead={<PianoRollVelocityScale level={level} />}
+                  >
+                    <PianoRollVelocity
+                      accentStep={4}
+                      gridStep={zoom.state.lines}
+                      level={level}
+                    />
+                  </PianoRollStrip>
+                ))}
+              </PianoRollLanes>
+            ) : null}
           </PianoRollViewport>
         </PianoRoll>
       </Timeline>
@@ -947,6 +966,12 @@ function ClipPanel({
     () => loopClipShown(clipView, clips),
     [clipView, clips]
   );
+  // The tools of the notes in its bar, and B, as in Vue and on the web.
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = panel.current;
+    return element ? bindNoteTools(element, clipView, sources) : undefined;
+  }, [clipView, sources]);
   const loopTo = useCallback(
     (value: readonly [number, number], details: { reason?: string }) => {
       loopFromRegion(clipView, sources, value, details);
@@ -983,6 +1008,7 @@ function ClipPanel({
       className={CLIP_PANEL_CLASS}
       data-clip-view=""
       data-open={state.open ? "" : undefined}
+      ref={panel}
     >
       <div className={CLIP_PANEL_HEAD_CLASS}>
         <button
@@ -997,6 +1023,11 @@ function ClipPanel({
           <span className="font-medium">{said.title}</span>
           <span className="text-muted-foreground">{said.detail}</span>
         </button>
+        <div
+          className={CLIP_TOOLS_CLASS}
+          data-note-tools=""
+          hidden={!(state.open && said.notes)}
+        />
         <button
           aria-label="Loop clip"
           aria-pressed={said.looped === true}
@@ -1883,6 +1914,8 @@ export function ArrangementBench({
       agent.register(clipView),
       agent.register(clipView.notes),
       agent.register(clipView.notesView),
+      agent.register(clipView.tools),
+      agent.register(clipView.notesGrid),
       agent.register(recording),
       agent.register(volume),
       // A sound stays on an audio track, notes on a MIDI one.

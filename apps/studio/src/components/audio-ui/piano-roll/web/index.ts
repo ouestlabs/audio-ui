@@ -141,7 +141,8 @@ function strip(classes: string, lead: Node[], lanes: Node[]) {
  * the left edge of a strip, a key for each row and named by its pitch, and the
  * grid beside them with its rows, its selection, its notes with an edge each
  * and its marquee. `grid-lines` gives the grid its lines, as JSON: the step
- * between lines and, firmer, the step of a bar, in the timeline's units. With
+ * between lines and, firmer, the step of a bar, in the timeline's units;
+ * `velocity` and `chance` show their lanes under it, stuck to the bottom. With
  * `viewport`, it sits in an `audio-ui-timeline` and scrolls in its viewport,
  * which zooms it, as the React roll does: its children with `slot="top"` go
  * in a strip over the grid, stuck to the top, such as a lane with a region,
@@ -215,7 +216,6 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
       ? [strip("sticky top-0 z-30 flex min-w-full", [], top)]
       : []),
     strip("flex min-w-full flex-1", [keys], [grid]),
-    ...(el.hasAttribute("velocity") ? [velocityStrip()] : []),
   ];
   if (el.hasAttribute("viewport")) {
     // As wide as the lanes, so the sticky keys stay put however far it scrolls.
@@ -233,26 +233,72 @@ function compose(el: HTMLElement, pitches: readonly number[]) {
     scroller.append(...strips);
     el.append(scroller);
   }
+  drawLanes(el);
   drawLines(el);
 }
 
-/** The strip under the grid, made when the roll has `velocity`: the velocity lane, which draws its own handle and a bar for each note. */
-function velocityStrip() {
+/** The lanes under the grid, in the order they are drawn: the roll's attribute of the same name shows each. */
+const LEVELS = ["velocity", "chance"] as const;
+/** The lanes under the grid, stuck to the bottom of the viewport as the rows scroll: a strip for each. */
+const LANES = "sticky bottom-0 z-30 mt-auto flex min-w-full flex-col";
+
+/**
+ * Shows the lanes the roll's `velocity` and `chance` ask for, under the grid,
+ * the velocities first: a lane still asked for stays as it is, one no longer
+ * asked for goes.
+ */
+function drawLanes(el: HTMLElement) {
+  const into = el
+    .querySelector('[data-slot="piano-roll-grid"]')
+    ?.closest('[data-slot="piano-roll-strip"]')?.parentElement;
+  if (!into) {
+    return;
+  }
+  const wanted: readonly string[] = LEVELS.filter((level) =>
+    el.hasAttribute(level)
+  );
+  let lanes = into.querySelector<HTMLElement>(
+    ':scope > [data-slot="piano-roll-lanes"]'
+  );
+  if (wanted.length === 0) {
+    lanes?.remove();
+    return;
+  }
+  if (!lanes) {
+    lanes = piece("div", LANES, "piano-roll-lanes");
+    into.append(lanes);
+  }
+  const levelOf = (each: Element) =>
+    each
+      .querySelector("audio-ui-piano-roll-velocity-lane")
+      ?.getAttribute("level") ?? "";
+  for (const each of [...lanes.children]) {
+    if (!wanted.includes(levelOf(each))) {
+      each.remove();
+    }
+  }
+  for (const [index, level] of LEVELS.filter((each) =>
+    wanted.includes(each)
+  ).entries()) {
+    if (![...lanes.children].some((each) => levelOf(each) === level)) {
+      lanes.insertBefore(laneStrip(level), lanes.children[index] ?? null);
+    }
+  }
+}
+
+/** The strip of a lane under the grid, the velocities' or the chances': its scale beside it, and the lane, which draws its own handle and a bar for each note. */
+function laneStrip(level: (typeof LEVELS)[number]) {
   const lane = piece(
     "audio-ui-piano-roll-velocity-lane",
     pianoRollParts["piano-roll-velocity-lane"],
     "piano-roll-velocity-lane"
   );
-  lane.setAttribute("level", "velocity");
-  return strip(
-    "sticky bottom-0 z-30 mt-auto flex min-w-full border-t",
-    [velocityScale()],
-    [lane]
-  );
+  lane.setAttribute("level", level);
+  return strip("flex min-w-full border-t", [velocityScale(level)], [lane]);
 }
 
-/** The scale beside the velocity lane: it labels more values as the lane grows taller, and is drawn again when the lane is resized. */
-function velocityScale() {
+/** The scale beside a lane: it labels more values as the lane grows taller, velocities from 1 to 127 or chances in percent, and is drawn again when the lane is resized. */
+function velocityScale(level: (typeof LEVELS)[number]) {
   const scale = piece(
     "div",
     pianoRollParts["piano-roll-velocity-scale"],
@@ -262,7 +308,7 @@ function velocityScale() {
   let frame = 0;
   const draw = (height: number) => {
     scale.replaceChildren(
-      ...scaleMarks("velocity", height).map((mark) => {
+      ...scaleMarks(level, height).map((mark) => {
         const label = piece(
           "span",
           pianoRollParts["piano-roll-velocity-scale-mark"]
@@ -431,9 +477,12 @@ function drawParts(
   // A container written later is drawn into too.
   const observer = new MutationObserver(paint);
   observer.observe(el, { childList: true, subtree: true });
-  // Lines asked for anew, such as a grid that follows the zoom, are drawn again.
-  const lines = new MutationObserver(() => drawLines(el));
-  lines.observe(el, { attributeFilter: ["grid-lines"] });
+  // Lanes and lines asked for anew, such as a grid that follows the zoom, are drawn again.
+  const lines = new MutationObserver(() => {
+    drawLanes(el);
+    drawLines(el);
+  });
+  lines.observe(el, { attributeFilter: ["grid-lines", ...LEVELS] });
   const unsubscribe = instance.subscribe(paint);
   return () => {
     observer.disconnect();

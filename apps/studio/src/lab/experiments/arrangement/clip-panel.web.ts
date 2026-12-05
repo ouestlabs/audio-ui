@@ -29,6 +29,7 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
   loopClipShown,
@@ -37,6 +38,7 @@ import {
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
 import { glyphOf } from "@/models/arrangement/menu-parts";
+import { bindNoteTools } from "@/models/arrangement/note-tools";
 import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
 import type { Sequence } from "@/models/sequence";
@@ -100,13 +102,12 @@ function braceLane() {
  */
 function notesRoll(models: Models) {
   const { clipView, sequence, sources, transport } = models;
-  const { notes, notesAxis: axis, notesRows, notesView } = clipView;
+  const { notes, notesAxis: axis, notesRows, notesView, tools } = clipView;
   const { step } = notes.spec;
   const position = clipPositionOf(clipView, transport, sources);
   const brace = braceLane();
   const roll = document.createElement("audio-ui-piano-roll");
   roll.className = "h-full rounded-none border-0";
-  roll.setAttribute("velocity", "");
   roll.setAttribute("viewport", "");
   roll.append(
     brace.element,
@@ -145,9 +146,10 @@ function notesRoll(models: Models) {
   const unbindSequence = bindSequence(roll, notes);
   const unbindAxis = bindTimeAxis(timeline, axis, step);
   const unbindRows = bindNoteRows(frame, notes, notesRows);
-  /** The zoom, the grid and the window asked for, on the timeline and on the roll. */
+  /** The zoom, the grid, the window asked for and the tools, on the timeline and on the roll. */
   const follow = () => {
     const state = axis.state();
+    const { lanes } = tools.get();
     Object.assign(timeline, {
       duration: notes.length(),
       reveal: notesView.asked(),
@@ -156,11 +158,15 @@ function notesRoll(models: Models) {
       step,
     });
     Object.assign(roll, {
+      // Draw or select, the rows folded and the scale lit, as in React and Vue.
+      ...tools.roll(),
       snapStep: axis.snapStep(step),
       source: position,
       step,
       zoom: state.zoom,
     });
+    roll.toggleAttribute("velocity", lanes.includes("velocity"));
+    roll.toggleAttribute("chance", lanes.includes("chance"));
     roll.setAttribute(
       "grid-lines",
       JSON.stringify({ accent: BEATS_PER_BAR, step: state.lines })
@@ -171,6 +177,7 @@ function notesRoll(models: Models) {
     axis.subscribe(follow),
     notesView.subscribe(follow),
     notes.subscribe(follow),
+    tools.subscribe(follow),
   ];
   return {
     element: frame,
@@ -334,9 +341,13 @@ export function mountClipPanel(models: Models) {
   loop.setAttribute("type", "button");
   loop.append(glyphOf(glyphs.loop), "Loop");
   loop.addEventListener("click", () => loopClipShown(clipView, clips));
+  // Where the tools of the notes go, between the bar and the Loop switch.
+  const tools = document.createElement("div");
+  tools.className = CLIP_TOOLS_CLASS;
+  tools.setAttribute("data-note-tools", "");
   const head = document.createElement("div");
   head.className = CLIP_PANEL_HEAD_CLASS;
-  head.append(bar, loop);
+  head.append(bar, tools, loop);
   const body = document.createElement("div");
   body.className = CLIP_PANEL_BODY_CLASS;
   body.id = CLIP_PANEL_BODY_ID;
@@ -346,6 +357,8 @@ export function mountClipPanel(models: Models) {
   panel.className = CLIP_PANEL_CLASS;
   panel.setAttribute("data-clip-view", "");
   panel.append(head);
+  // The tools of the notes in its bar, and B, as in React and Vue.
+  const unbindTools = bindNoteTools(panel, clipView, sources);
 
   let roll: ReturnType<typeof notesRoll> | undefined;
   let sound: ReturnType<typeof soundWaveform> | undefined;
@@ -366,6 +379,7 @@ export function mountClipPanel(models: Models) {
     bar.setAttribute("aria-expanded", String(said.open));
     loop.setAttribute("aria-pressed", String(said.looped === true));
     loop.disabled = said.looped === undefined;
+    tools.hidden = !(said.open && said.notes);
     panel.toggleAttribute("data-open", said.open);
     if (!said.open) {
       bar.removeAttribute("aria-controls");
@@ -414,6 +428,7 @@ export function mountClipPanel(models: Models) {
       for (const stop of stops) {
         stop();
       }
+      unbindTools();
       drop();
       panel.remove();
     },

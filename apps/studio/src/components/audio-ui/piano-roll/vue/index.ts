@@ -160,34 +160,53 @@ const VelocityScale = defineComponent(
   { name: "PianoRollVelocityScale", props: ["level"] }
 );
 
-/** The strip under the grid: the velocity lane, with its resize handle and a bar for each note. */
-function velocityStrip(lines?: GridLines) {
+/** A lane under the grid: the velocities' or the chances'. */
+type Level = "chance" | "velocity";
+
+/** The lanes under the grid, stuck to the bottom of the viewport as the rows scroll: a strip for each. */
+const LANES = "sticky bottom-0 z-30 mt-auto flex min-w-full flex-col";
+
+/** The lanes `velocity` and `chance` ask for, under the grid, the velocities first: none asked, nothing. */
+function lanesOf(asked: Partial<Record<Level, boolean>>, lines?: GridLines) {
+  const levels = (["velocity", "chance"] as const).filter(
+    (level) => asked[level]
+  );
+  return levels.length > 0
+    ? h(
+        "div",
+        { class: LANES, "data-slot": "piano-roll-lanes" },
+        levels.map((level) => laneStrip(level, lines))
+      )
+    : null;
+}
+
+/** The strip of a lane under the grid: its scale beside it, the lane with its resize handle and a bar for each note. */
+function laneStrip(level: Level, lines?: GridLines) {
   return h(
     "div",
     {
-      class: "sticky bottom-0 z-30 mt-auto flex min-w-full border-t",
+      class: "flex min-w-full border-t",
       "data-slot": "piano-roll-strip",
+      key: level,
     },
     [
-      h("div", { class: KEYS_COLUMN }, [
-        h(VelocityScale, { level: "velocity" }),
-      ]),
+      h("div", { class: KEYS_COLUMN }, [h(VelocityScale, { level })]),
       h("div", { class: "flex flex-1 flex-col" }, [
         h(
           parts.VelocityLane,
           {
             class: pianoRollParts["piano-roll-velocity-lane"],
             "data-slot": "piano-roll-velocity-lane",
-            level: "velocity",
+            level,
             style: gridLines(lines),
           },
           {
             default: (): VNodeChild[] => [
               h(parts.VelocityResizeHandle, {
-                "aria-label": "Resize velocity lane",
+                "aria-label": `Resize ${level} lane`,
                 class: pianoRollParts["piano-roll-velocity-resize-handle"],
                 "data-slot": "piano-roll-velocity-resize-handle",
-                level: "velocity",
+                level,
               }),
               h(
                 parts.Notes,
@@ -201,14 +220,14 @@ function velocityStrip(lines?: GridLines) {
                           class: pianoRollParts["piano-roll-velocity"],
                           "data-slot": "piano-roll-velocity",
                           key: note.id,
-                          level: "velocity",
+                          level,
                           note: note.id,
                         },
                         {
                           default: () =>
                             h(parts.VelocityInput, {
                               "aria-label": `Note ${note.id}`,
-                              level: "velocity",
+                              level,
                               note: note.id,
                             }),
                         }
@@ -259,7 +278,8 @@ const SCROLLER =
  * strip, a key for each row and named by its pitch, and the grid beside them
  * with its rows, its selection, its notes with an edge each and its marquee.
  * Give it `gridLines` (the step between lines and, firmer, the step of a bar,
- * in the timeline's units); the rest, such as `value`, `selection`,
+ * in the timeline's units), and `velocity` and `chance` for their lanes
+ * under the grid, stuck to the bottom; the rest, such as `value`, `selection`,
  * `duration`, `zoom`, `snapStep` and `onValueChange`, goes to the roll. With
  * `viewport`, it sits in a `Timeline.Root` and scrolls in its viewport, which
  * zooms it, as the React roll does: the `top` slot is a strip over the
@@ -269,6 +289,8 @@ const SCROLLER =
 export const PianoRoll = defineComponent(
   (
     props: {
+      /** Shows the chances' lane under the grid, after the velocities'. */
+      chance?: boolean;
       gridLines?: GridLines;
       velocity?: boolean;
       viewport?: boolean;
@@ -445,7 +467,7 @@ export const PianoRoll = defineComponent(
             ]),
           ]
         ),
-        props.velocity ? velocityStrip(props.gridLines) : null,
+        lanesOf(props, props.gridLines),
       ];
       return h(
         parts.Root,
@@ -486,6 +508,6 @@ export const PianoRoll = defineComponent(
   {
     inheritAttrs: false,
     name: "PianoRoll",
-    props: ["gridLines", "velocity", "viewport"],
+    props: ["chance", "gridLines", "velocity", "viewport"],
   }
 );

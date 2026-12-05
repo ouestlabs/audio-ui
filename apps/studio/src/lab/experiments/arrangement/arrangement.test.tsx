@@ -207,6 +207,8 @@ describe("Arrangement, as an agent sees it", () => {
       "Clip view",
       "Clip notes",
       "Clip notes view",
+      "Clip notes tools",
+      "Clip notes grid",
       "Recording",
       "Main volume",
       "Undo",
@@ -4457,6 +4459,138 @@ describe.each([
     await act(() => wait(50));
     expect(notesShown()).toBe(36);
     expect(sourcesNow()).toHaveLength(before);
+  });
+
+  const toolsBar = () =>
+    panel().querySelector<HTMLElement>("[data-note-tools]") as HTMLElement;
+  const roll = () =>
+    panel().querySelector<HTMLElement>(
+      '[data-slot="piano-roll"]'
+    ) as HTMLElement;
+  const rows = (only = "") =>
+    panel().querySelectorAll(`[data-slot="piano-roll-row"]${only}`).length;
+  const lanesShown = () =>
+    [...panel().querySelectorAll('[data-slot="piano-roll-velocity-lane"]')].map(
+      (lane) => lane.getAttribute("data-level") ?? lane.getAttribute("level")
+    );
+  const pressTool = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+      await wait(80);
+    });
+  };
+
+  it("draws or selects, folds the rows, lights a scale and shows the lanes from its bar, B and an agent, each read", async () => {
+    await open();
+    expect(toolsBar().hidden).toBe(true);
+    await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
+    await act(() => wait(150));
+    expect(toolsBar().hidden).toBe(false);
+    expect(entry("Clip notes tools")).toMatchObject({
+      fold: false,
+      lanes: ["velocity"],
+      mode: "select",
+      scale: null,
+    });
+    // Draw from its button, then B on the notes selects again.
+    await pressTool("Draw mode");
+    expect(roll().getAttribute("data-mode")).toBe("draw");
+    expect(
+      screen
+        .getByRole("button", { name: "Draw mode" })
+        .getAttribute("aria-pressed")
+    ).toBe("true");
+    act(() =>
+      (
+        panel().querySelector('[data-slot="piano-roll-grid"]') as HTMLElement
+      ).focus()
+    );
+    await key("b");
+    expect(roll().getAttribute("data-mode")).toBe("select");
+    expect(entry("Clip notes tools")).toMatchObject({ mode: "select" });
+    // Folded, only the seven pitches the chords play; with D dorian lit, its rows too.
+    await pressTool("Fold rows");
+    expect(rows()).toBe(7);
+    await run([
+      { action: "scale", args: ["D dorian"], ref: "Clip notes tools" },
+    ]);
+    await act(() => wait(80));
+    expect(rows()).toBe(rows("[data-in-scale]"));
+    expect(rows()).toBeGreaterThan(7);
+    expect(
+      screen.getByRole("button", { name: "Scale, D dorian" })
+    ).not.toBeNull();
+    const lit = panel().querySelector(
+      'ui-menu-checkbox-item[value="lit"]'
+    ) as HTMLElement & { checked: boolean };
+    expect(lit.checked).toBe(true);
+    // Its checkbox turns it off, the last one kept for lighting it again.
+    await act(async () => {
+      lit.dispatchEvent(
+        new CustomEvent("checkedchange", { detail: { value: false } })
+      );
+      await wait(80);
+    });
+    expect(entry("Clip notes tools")).toMatchObject({ scale: null });
+    expect(
+      screen.getByRole("button", { name: "Scale, D dorian, off" })
+    ).not.toBeNull();
+    expect(rows()).toBe(7);
+    // The chances under the velocities, then neither.
+    await run([
+      { action: "lane", args: ["chance", true], ref: "Clip notes tools" },
+    ]);
+    await act(() => wait(80));
+    expect(lanesShown()).toStrictEqual(["velocity", "chance"]);
+    await run([
+      { action: "lane", args: ["velocity", false], ref: "Clip notes tools" },
+      { action: "lane", args: ["chance", false], ref: "Clip notes tools" },
+    ]);
+    await act(() => wait(80));
+    expect(lanesShown()).toStrictEqual([]);
+    expect(panel().querySelector('[data-slot="piano-roll-lanes"]')).toBeNull();
+  });
+
+  it("sets the notes' grid from its bar, its keys and an agent, the arrangement's grid as it was", async () => {
+    await open();
+    await run([
+      { action: "open", args: ["Chords"], ref: "Clip view" },
+      { action: "set", args: ["1/8"], ref: "Clip notes grid" },
+    ]);
+    await act(() => wait(150));
+    const gridButton = () =>
+      toolsBar().querySelector("[data-grid-menu] button") as HTMLElement;
+    expect(gridButton().getAttribute("aria-label")).toBe("Notes grid, 1/8");
+    const grid = panel().querySelector(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    const hit = async (on: Element, digit: string) => {
+      await act(async () => {
+        on.dispatchEvent(trusted(digit, { cancelable: true, ctrlKey: true }));
+        await wait(50);
+      });
+    };
+    await hit(grid, "3");
+    await hit(grid, "4");
+    expect(entry("Clip notes grid")).toMatchObject({
+      snap: false,
+      step: "1/8 T",
+    });
+    expect(gridButton().getAttribute("aria-label")).toBe(
+      "Notes grid, 1/8 T, off"
+    );
+    expect(entry("Grid")).toMatchObject({ snap: true, triplets: false });
+    // A sound shown: its keys are not the notes'.
+    await run([{ action: "open", args: ["Beat"], ref: "Clip view" }]);
+    await act(() => wait(100));
+    expect(toolsBar().hidden).toBe(true);
+    await hit(bar(), "3");
+    await act(async () => {
+      bar().dispatchEvent(trusted("b", { cancelable: true }));
+      await wait(50);
+    });
+    expect(entry("Clip notes grid")).toMatchObject({ triplets: true });
+    expect(entry("Clip notes tools")).toMatchObject({ mode: "select" });
   });
 });
 

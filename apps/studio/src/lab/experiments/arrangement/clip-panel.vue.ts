@@ -29,6 +29,7 @@ import {
   CLIP_PANEL_HEAD_CLASS,
   CLIP_PANEL_MESSAGE_CLASS,
   CLIP_REGION,
+  CLIP_TOOLS_CLASS,
   clipPanelOf,
   clipPositionOf,
   loopClipShown,
@@ -36,6 +37,7 @@ import {
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
+import { bindNoteTools } from "@/models/arrangement/note-tools";
 import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
 import type { Sequence } from "@/models/sequence";
@@ -200,10 +202,11 @@ function notesRoll(
   position: ReturnType<typeof clipPositionOf>
 ) {
   const { clipView, sequence, sources } = models;
-  const { notes, notesAxis: axis, notesView } = clipView;
+  const { notes, notesAxis: axis, notesView, tools } = clipView;
   const { step } = notes.spec;
   const state = axis.state();
   const snapStep = axis.snapStep(step);
+  const { lanes } = tools.get();
   return h(
     Timeline.Root,
     {
@@ -232,12 +235,15 @@ function notesRoll(
           PianoRoll,
           {
             ...roll,
+            // Draw or select, the rows folded, the scale lit and the lanes shown, as in React and on the web.
+            ...tools.roll(),
+            chance: lanes.includes("chance"),
             class: "h-full rounded-none border-0",
             gridLines: { accent: BEATS_PER_BAR, step: state.lines },
             snapStep,
             source: position,
             step,
-            velocity: true,
+            velocity: lanes.includes("velocity"),
             viewport: true,
             zoom: state.zoom,
           },
@@ -288,16 +294,29 @@ export function useClipPanel(models: Models) {
       unbindRows = bindNoteRows(next, clipView.notes, clipView.notesRows);
     }
   };
+  let toolsPanel: HTMLElement | null = null;
+  let unbindTools: (() => void) | undefined;
+  /** The panel, once drawn: the tools of the notes in its bar, and B, as in React and on the web. */
+  const panelDrawn = (element: unknown) => {
+    const next = element as HTMLElement | null;
+    if (next && next !== toolsPanel) {
+      toolsPanel = next;
+      unbindTools?.();
+      unbindTools = bindNoteTools(next, clipView, sources);
+    }
+  };
   const stops = [
     clipView.subscribe(bump),
     clipView.notesAxis.subscribe(bump),
     clipView.notesView.subscribe(bump),
+    clipView.tools.subscribe(bump),
     editor.subscribe(bump),
     editor.guides.subscribe(bump),
     sequence.subscribe(bump),
     sources.subscribe(bump),
   ];
   onScopeDispose(() => {
+    unbindTools?.();
     unbindRows?.();
     measure.disconnect();
     for (const stop of stops) {
@@ -353,6 +372,7 @@ export function useClipPanel(models: Models) {
         "data-clip-view": "",
         "data-draw": drawn,
         "data-open": said.open ? "" : undefined,
+        ref: panelDrawn,
       },
       [
         h("div", { class: CLIP_PANEL_HEAD_CLASS }, [
@@ -372,6 +392,11 @@ export function useClipPanel(models: Models) {
               h("span", { class: "text-muted-foreground" }, said.detail),
             ]
           ),
+          h("div", {
+            class: CLIP_TOOLS_CLASS,
+            "data-note-tools": "",
+            hidden: !(said.open && said.notes),
+          }),
           h(
             "button",
             {
