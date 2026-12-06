@@ -70,6 +70,9 @@ prefixes, the reader's language), a gesture by parameter (`begin`, `end`, `cance
   native event, so the readout's `stopPropagation` did not keep it from the control (`readoutEvents`). A readout's
   field is eight characters wide at least, where the fader's had no width and hid what was typed. Not yet: the range
   is in the title, not written beside the control; `2k5`, a prefix as the point, is not read.
+- Enter or F2 is pressed on the knob or the fader, not on its readout: the readout is out of the tab order, so a
+  control is one stop, and the focus comes back to the control once the value is typed or left (`aria-keyshortcuts`
+  `Enter F2` on it, `dir="auto"` on the readout). Done (2026-12-06), the Instrument's phase 8.
 
 ### 3. Reset and finer, the same on the three
 - Reset by a double click, Alt and a press, Delete or Backspace, and the menu (phase 6), on the knob, the fader and

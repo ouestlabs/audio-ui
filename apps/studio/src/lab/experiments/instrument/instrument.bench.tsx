@@ -17,6 +17,7 @@ import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/react";
 import { PlotPrimitive } from "@/components/audio-ui/plot/react";
 import { XYPad } from "@/components/audio-ui/xypad/react";
+import { Button } from "@/components/ui/button";
 import {
   Menu,
   MenuContent,
@@ -25,11 +26,19 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/ui/menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import {
   ALL_PRESET_NAMES,
+  BAR_ITEM_CLASS,
+  BAR_ITEMS,
+  BAR_ROW_CLASS,
   COMPUTER_KEY_CLASS,
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
@@ -59,6 +68,7 @@ import {
   KEYBOARD_CLASS,
   KNOB_CLASS,
   METER_CLASS,
+  MORE_LABEL,
   movesOf,
   NO_GRID,
   OUTPUT_METER,
@@ -109,7 +119,9 @@ import {
   keyboardLayout,
 } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
+import { sayNotes } from "@/models/trigger/said";
 import { bindSustain } from "@/models/trigger/sustain";
+import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
 
 /** The instrument's preset by name, a star after it once a control moved since it was loaded. */
 function PresetName({ presets }: Pick<Synth, "presets">) {
@@ -175,7 +187,7 @@ function InstrumentName({
     [instrument]
   );
   return (
-    <span className={DEVICE_NAME_CLASS}>
+    <span className={DEVICE_NAME_CLASS} {...{ [FOLD_HEAD]: "" }}>
       <Menu>
         <MenuTrigger
           aria-label={`${instrument.label}: ${name}`}
@@ -207,7 +219,7 @@ function InstrumentName({
   );
 }
 
-/** The bar over the instrument, as in Vue and on the web: the instrument's name, a menu of the five, and its preset's under it, the octave and the velocity of the computer's keys, and Hold. */
+/** The bar over the instrument, as in Vue and on the web: the instrument's name, a menu of the five, and its preset's under it, the octave and the velocity of the computer's keys, and Hold, on one row, the last of them in a ⋯ popover while the row has no room for them. */
 function Bar({
   hold,
   instrument,
@@ -222,28 +234,67 @@ function Bar({
   const { field: velocityField } = useParameter(velocity);
   const holding = useToggle(hold);
   const moves = movesOf(layout);
-  return (
-    <div className="flex flex-wrap items-center gap-4">
-      <InstrumentName instrument={instrument} name={name} presets={presets} />
-      {[
-        { field: octaveField, keys: moves.octave },
-        { field: velocityField, keys: moves.velocity },
-      ].map(({ field, keys }) => (
-        <div className="flex items-center gap-1.5" key={field.label}>
-          <div className="w-32" data-agent-hidden>
-            <ParameterField {...field} />
-          </div>
-          {keys.map((key) => (
-            <kbd className={KBD_CLASS} key={key}>
-              {key}
-            </kbd>
-          ))}
+  const row = useRef<HTMLDivElement>(null);
+  const [kept, setKept] = useState(BAR_ITEMS);
+  useEffect(
+    () => (row.current ? bindFold(row.current, BAR_ITEMS, setKept) : undefined),
+    []
+  );
+  const fields = [
+    { field: octaveField, keys: moves.octave },
+    { field: velocityField, keys: moves.velocity },
+  ];
+  const items = [
+    ...fields.map(({ field, keys }, index) => (
+      <div
+        className={BAR_ITEM_CLASS}
+        key={field.label}
+        {...{ [FOLD_ITEM]: index }}
+      >
+        <div className="w-32" data-agent-hidden>
+          <ParameterField {...field} />
         </div>
-      ))}
-      <Toggle {...holding} variant="outline">
-        <GlyphIcon glyph={glyphs.sustain} />
-        Hold
-      </Toggle>
+        {keys.map((key) => (
+          <kbd className={KBD_CLASS} key={key}>
+            {key}
+          </kbd>
+        ))}
+      </div>
+    )),
+    <Toggle
+      {...holding}
+      className="shrink-0"
+      key="hold"
+      variant="outline"
+      {...{ [FOLD_ITEM]: fields.length }}
+    >
+      <GlyphIcon glyph={glyphs.sustain} />
+      Hold
+    </Toggle>,
+  ];
+  return (
+    <div className={BAR_ROW_CLASS} ref={row}>
+      <InstrumentName instrument={instrument} name={name} presets={presets} />
+      {items.slice(0, kept)}
+      {kept < items.length ? (
+        <Popover>
+          <PopoverTrigger
+            aria-label={MORE_LABEL}
+            data-agent-hidden=""
+            render={<Button size="icon" variant="outline" />}
+          >
+            <GlyphIcon glyph={glyphs.more} />
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            aria-label={MORE_LABEL}
+            className="w-auto items-start gap-3"
+            data-agent-hidden=""
+          >
+            {items.slice(kept)}
+          </PopoverContent>
+        </Popover>
+      ) : null}
     </div>
   );
 }
@@ -650,6 +701,8 @@ export function InstrumentBench({
   useEffect(() => () => sound.dispose(), [sound]);
   // Heard as it is played, a note let go kept while Hold is on.
   useEffect(() => bindSustain(keys, hold, sound.play), [hold, keys, sound]);
+  // What the agent plays said to a screen reader, a chord at once.
+  useEffect(() => sayNotes(keys), [keys]);
   // The instrument chosen heard at once, the notes sounding going on it; a control moved heard on them and the next.
   useEffect(
     () =>

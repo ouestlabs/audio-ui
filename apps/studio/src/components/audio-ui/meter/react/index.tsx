@@ -2,7 +2,7 @@ import { createParts } from "@ui-sdk/react/primitive";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
-import { meter } from "../core";
+import { channelLabel, meter } from "../core";
 
 /** Which element each part is. */
 const parts = createParts(meter, {
@@ -93,9 +93,7 @@ export function Meter({
             (index) => (
               <parts.Channel
                 aria-label={
-                  ariaLabel && channelCount > 1
-                    ? `${ariaLabel} ${index + 1}`
-                    : ariaLabel
+                  ariaLabel && channelLabel(ariaLabel, index, channelCount)
                 }
                 className={meterParts["meter-channel"]}
                 getAriaValueText={decibels}

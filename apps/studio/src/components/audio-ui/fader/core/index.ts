@@ -27,6 +27,9 @@ import { measuredBox } from "./measured-box";
 /** Text that is a number and nothing else, read when no `parse` is given and the locale's reading fails: `2.5`, `2,5`. */
 const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
 
+/** The keys on the fader that type its value in the readout. */
+const EDIT_KEYS = new Set(["Enter", "F2"]);
+
 type Running = {
   /** Gives the drag up: the value back where it began, nothing committed. */
   giveUp: (event?: Event) => void;
@@ -75,7 +78,7 @@ export interface FaderPrimitiveOptions {
   /** Uncontrolled starting value, and what a reset returns to; defaults to the midpoint. */
   defaultValue?: number;
   disabled?: boolean;
-  /** Lets the reader type the value into the readout: a double click, or Enter or F2 on it. */
+  /** Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the fader. */
   editable?: boolean;
   /** How the value is written, e.g. `{ maximumFractionDigits: 1 }`. */
   format?: NumberFormat;
@@ -773,6 +776,7 @@ export const fader: FaderPrimitive = definePrimitive({
           max: String(state.max),
           min: String(state.min),
           name: state.name,
+          "aria-keyshortcuts": state.editable ? "Enter F2" : undefined,
           step: String(state.step),
           style: css({
             ...hiddenInput,
@@ -792,6 +796,10 @@ export const fader: FaderPrimitive = definePrimitive({
         input: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
         keydown: (event, { api, el }) => {
+          // Enter or F2 types the value in the readout, which gives the fader the focus back once it closes.
+          if (EDIT_KEYS.has(event.key) && api.edit.keydown(event, "value")) {
+            return;
+          }
           if (el && api.keyDown(event, el)) {
             event.preventDefault();
           }
@@ -883,12 +891,14 @@ export const fader: FaderPrimitive = definePrimitive({
       attrs: (state: FaderState) => ({
         ...stateAttrs(state),
         "aria-live": "off",
+        // Its direction from what it says: "65 ms" left to right on a page right to left too.
+        dir: "auto",
+        // Out of the tab order: Enter or F2 on the control, or a double click, types the value.
         ...(state.editable
           ? {
-              "aria-keyshortcuts": "Enter",
               "data-editable": "",
               "data-editing": state.editing === null ? undefined : "",
-              tabindex: "0",
+              tabindex: "-1",
             }
           : {}),
       }),
@@ -915,6 +925,7 @@ export const fader: FaderPrimitive = definePrimitive({
     "value-input": slot({
       attrs: (state: FaderState) => ({
         "aria-invalid": state.invalid ? "true" : undefined,
+        dir: "auto",
         inputmode: "decimal",
         style: css({ font: "inherit", "text-align": "inherit" }),
         title: state.invalid ? rangeHint(state) : undefined,

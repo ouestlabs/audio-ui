@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import {
   act,
   cleanup,
@@ -182,7 +182,7 @@ const inGroup = (group: string, selector: string) => {
 /** A part of the filter's pad over its response, by its `data-slot`: its thumb, its control, the response's curve. */
 const filterPart = (slot: string) => inGroup("Filter", `[data-slot="${slot}"]`);
 
-/** A handle of the envelope, by its name: "Attack", "Decay and sustain", "Release and sustain". */
+/** A handle of the envelope, by its name: "Attack", "Decay and sustain point", "Release and sustain point". */
 const envelopePoint = (name: string) =>
   inGroup("Envelope", `[data-slot="envelope-point"][aria-label="${name}"]`);
 
@@ -206,9 +206,9 @@ const envelopeShown = () =>
 /** The envelope at the synth's defaults: a 6 ms attack, a 173 ms decay to 70%, a 65 ms release ending at the right edge. */
 const DEFAULT_ENVELOPE: ReturnType<typeof envelopeShown> = [
   "hidden",
-  ["Attack", "Attack 6 ms", 2.6, 100],
-  ["Decay and sustain", "Decay 173 ms, sustain 70%", 19, 70],
-  ["Release and sustain", "Release 65 ms, sustain 70%", 87.6, 70],
+  ["Attack point", "Attack 6 ms", 2.6, 100],
+  ["Decay and sustain point", "Decay 173 ms, sustain 70%", 19, 70],
+  ["Release and sustain point", "Release 65 ms, sustain 70%", 87.6, 70],
   "hidden",
 ];
 
@@ -297,6 +297,30 @@ const metered = () =>
       ].join(""),
     ];
   });
+
+/** What the page says to a screen reader now, from ui-sdk's live regions, which take a message 100 ms after it is given. */
+const spoken = () =>
+  [...document.querySelectorAll("[data-ui-sdk-announcer]")]
+    .map((region) => region.textContent ?? "")
+    .join(" ");
+
+/** What a focusable element is. */
+const TABBABLE = "a[href], button, input, select, textarea, [tabindex]";
+
+/** What Tab goes through, in its order, by name: the elements in the tab order, shown and not disabled. */
+const tabStops = () =>
+  [...document.querySelectorAll<HTMLElement>(TABBABLE)]
+    .filter(
+      (element) =>
+        element.tabIndex >= 0 &&
+        !element.hasAttribute("disabled") &&
+        element.getAttribute("type") !== "hidden" &&
+        !element.closest("[hidden], [inert], [data-agent-hidden] [hidden]")
+    )
+    .map(
+      (element) =>
+        element.getAttribute("aria-label") ?? element.textContent?.trim()
+    );
 
 /** What draws each control, by the slot of its input: a knob, a fader, else a toggle. */
 const DRAWN_BY: Record<string, string> = {
@@ -789,6 +813,20 @@ describe("Instrument, as an agent sees it", () => {
     expect(entry("Organ")).toBeUndefined();
   });
 
+  it("says a chord the agent holds once, not key by key, and nothing of what a person plays", async () => {
+    bench();
+    await run([
+      { action: "press", args: ["C4"], ref: "Keys" },
+      { action: "press", args: ["E4"], ref: "Keys" },
+      { action: "press", args: ["G4"], ref: "Keys" },
+    ]);
+    await act(() => wait(200));
+    expect(spoken()).toBe("Held C4, E4 and G4.");
+    await computerKey("keydown", "KeyD");
+    await act(() => wait(200));
+    expect(spoken()).toBe("Held C4, E4 and G4.");
+  });
+
   it("plays the notes sounding on the instrument chosen at once", async () => {
     const audio = fakeAudio();
     try {
@@ -837,8 +875,8 @@ describe.each([
     ]);
     expect(outputRow()).toStrictEqual(["knob", "knob", "meter"]);
     expect(metered()).toStrictEqual([
-      ["Output level 1", "-∞ dB", "no peak", ""],
-      ["Output level 2", "-∞ dB", "no peak", ""],
+      ["Output level, left", "-∞ dB", "no peak", ""],
+      ["Output level, right", "-∞ dB", "no peak", ""],
     ]);
     expect(filterPart("xypad-thumb").getAttribute("aria-label")).toBe(
       "Cutoff and Resonance"
@@ -911,13 +949,13 @@ describe.each([
       audio.heard.splice(0, 2, 0.6, 0.25);
       await act(() => wait(80));
       expect(metered()).toStrictEqual([
-        ["Output level 1", "-4.4 dB", 89, "warning"],
-        ["Output level 2", "-12 dB", 69, ""],
+        ["Output level, left", "-4.4 dB", 89, "warning"],
+        ["Output level, right", "-12 dB", 69, ""],
       ]);
       audio.heard.splice(0, 2, 1.2, 0.25);
       await act(() => wait(80));
       expect(metered()[0]).toStrictEqual([
-        "Output level 1",
+        "Output level, left",
         "1.6 dB",
         100,
         "clipped",
@@ -950,23 +988,25 @@ describe.each([
     expect(
       inGroup("Envelope", '[aria-label="Attack, decay, sustain and release"]')
     ).toBeDefined();
-    expect(envelopePoint("Attack").tabIndex).toBe(0);
-    await pressOn(envelopePoint("Attack"), "End");
+    expect(envelopePoint("Attack point").tabIndex).toBe(0);
+    await pressOn(envelopePoint("Attack point"), "End");
     expect(document.activeElement?.getAttribute("aria-label")).toBe(
-      "Release and sustain"
+      "Release and sustain point"
     );
-    await pressOn(envelopePoint("Release and sustain"), "PageDown");
+    await pressOn(envelopePoint("Release and sustain point"), "PageDown");
     expect(document.activeElement?.getAttribute("aria-label")).toBe(
-      "Decay and sustain"
+      "Decay and sustain point"
     );
-    await pressOn(envelopePoint("Decay and sustain"), "Home");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Attack");
+    await pressOn(envelopePoint("Decay and sustain point"), "Home");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Attack point"
+    );
   });
 
   it("sets the decay and the sustain with a drag of their point, one gesture of both and one step of undo, the knobs and the release's point with them", async () => {
     await open();
     measureEnvelope();
-    await drag(envelopePoint("Decay and sustain"), [38, 30], [40, 60]);
+    await drag(envelopePoint("Decay and sustain point"), [38, 30], [40, 60]);
     expect(stages()).toStrictEqual([1, 5.4, 4, 3]);
     expect(knob("Decay").getAttribute("aria-valuetext")).toBe(
       polySynthDevice.format("decay", 5.4)
@@ -974,9 +1014,9 @@ describe.each([
     expect(knob("Sustain").getAttribute("aria-valuetext")).toBe("40%");
     expect(envelopeShown()).toStrictEqual([
       "hidden",
-      ["Attack", "Attack 6 ms", 2.6, 100],
-      ["Decay and sustain", "Decay 218 ms, sustain 40%", 19.9, 40],
-      ["Release and sustain", "Release 65 ms, sustain 40%", 87.6, 40],
+      ["Attack point", "Attack 6 ms", 2.6, 100],
+      ["Decay and sustain point", "Decay 218 ms, sustain 40%", 19.9, 40],
+      ["Release and sustain point", "Release 65 ms, sustain 40%", 87.6, 40],
       "hidden",
     ]);
     await undo();
@@ -987,24 +1027,24 @@ describe.each([
   it("sets the attack alone with a drag of its peak, the decay's point moving along, the peak staying at the top", async () => {
     await open();
     measureEnvelope();
-    await drag(envelopePoint("Attack"), [5, 0], [20, 50]);
+    await drag(envelopePoint("Attack point"), [5, 0], [20, 50]);
     expect(stages()).toStrictEqual([3.9, 5, 7, 3]);
     expect(envelopeShown()).toStrictEqual([
       "hidden",
-      ["Attack", "Attack 36 ms", 10.1, 100],
-      ["Decay and sustain", "Decay 173 ms, sustain 70%", 26.5, 70],
-      ["Release and sustain", "Release 65 ms, sustain 70%", 87.6, 70],
+      ["Attack point", "Attack 36 ms", 10.1, 100],
+      ["Decay and sustain point", "Decay 173 ms, sustain 70%", 26.5, 70],
+      ["Release and sustain point", "Release 65 ms, sustain 70%", 87.6, 70],
       "hidden",
     ]);
   });
 
   it("steps a point with the arrows, a step of undo each: the release's start to the right, a shorter release, then up, the sustain", async () => {
     await open();
-    await pressOn(envelopePoint("Release and sustain"), "ArrowRight");
-    await pressOn(envelopePoint("Release and sustain"), "ArrowUp");
+    await pressOn(envelopePoint("Release and sustain point"), "ArrowRight");
+    await pressOn(envelopePoint("Release and sustain point"), "ArrowUp");
     expect(stages()).toStrictEqual([1, 5, 7.1, 2.6]);
     expect(
-      envelopePoint("Release and sustain").getAttribute("aria-valuetext")
+      envelopePoint("Release and sustain point").getAttribute("aria-valuetext")
     ).toBe("Release 50 ms, sustain 71%");
     await undo();
     expect(stages()).toStrictEqual([1, 5, 7, 2.6]);
@@ -1017,9 +1057,9 @@ describe.each([
     await act(() => wait(20));
     expect(envelopeShown()).toStrictEqual([
       "hidden",
-      ["Attack", "Attack 6 ms", 2.6, 100],
-      ["Decay and sustain", "Decay 173 ms, sustain 71%", 19, 71],
-      ["Release and sustain", "Release 3.04 s, sustain 71%", 72, 71],
+      ["Attack point", "Attack 6 ms", 2.6, 100],
+      ["Decay and sustain point", "Decay 173 ms, sustain 71%", 19, 71],
+      ["Release and sustain point", "Release 3.04 s, sustain 71%", 72, 71],
       "hidden",
     ]);
   });
@@ -1028,7 +1068,7 @@ describe.each([
     const sources: string[] = [];
     await open({ cancel: true }, sources);
     measureEnvelope();
-    await drag(envelopePoint("Decay and sustain"), [38, 30], [40, 60]);
+    await drag(envelopePoint("Decay and sustain point"), [38, 30], [40, 60]);
     expect(stages()).toStrictEqual([1, 5, 7, 3]);
     expect(envelopeShown()).toStrictEqual(DEFAULT_ENVELOPE);
     expect(sources[0]).toBe("mouse");
@@ -1419,11 +1459,144 @@ describe.each([
   });
 });
 
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Instrument in %s, reached", (_, settings) => {
+  const open = async (more: Settings = {}) => {
+    bench({ ...settings, ...more });
+    await act(() => wait(400));
+  };
+
+  it("goes through the bar, the panel group by group and the keyboard with Tab, one stop a control", async () => {
+    await open();
+    expect(tabStops()).toStrictEqual([
+      "Instrument: Poly Synth",
+      "Octave",
+      "Velocity",
+      "Hold",
+      "Undo",
+      "Redo",
+      "Saw",
+      "Pulse",
+      "Pulse width",
+      "Sub",
+      "Noise",
+      "Cutoff and Resonance",
+      "Envelope amount",
+      "Key follow",
+      "Attack point",
+      "Attack",
+      "Decay",
+      "Sustain",
+      "Release",
+      "Vibrato rate",
+      "Vibrato depth",
+      "Chorus",
+      "Volume",
+      "C4",
+    ]);
+  });
+
+  it("types a knob's value from Enter on it, the knob getting the focus back", async () => {
+    await open();
+    const saw = knob("Saw") as HTMLElement;
+    saw.focus();
+    await act(async () => {
+      saw.dispatchEvent(trusted("keydown", "Enter"));
+      await wait(20);
+    });
+    // On the web the part holds the input.
+    const part = document.querySelector('[data-slot="knob-value-input"]');
+    const field =
+      part?.localName === "input" ? part : part?.querySelector("input");
+    expect(document.activeElement).toBe(field as Element);
+    await act(async () => {
+      fireEvent.change(field as HTMLInputElement, { target: { value: "9" } });
+      fireEvent.keyDown(field as HTMLInputElement, { key: "Enter" });
+      await wait(20);
+    });
+    expect(entry("Saw")?.value).toBe(9);
+    expect(document.activeElement).toBe(knob("Saw"));
+  });
+
+  it("keeps the bar to one row, its last controls in a ⋯ popover where the row has no room, played from there", async () => {
+    // The page has no layout here: the row 400 px wide, the name 100 px, each control 150 px.
+    const measured = spyOn(Element.prototype, "getBoundingClientRect");
+    measured.mockImplementation(function (this: Element) {
+      let width = 0;
+      if (this.querySelector(":scope > [data-fold-head]")) {
+        width = 400;
+      } else if (this.hasAttribute("data-fold-head")) {
+        width = 100;
+      } else if (this.hasAttribute("data-fold-item")) {
+        width = 150;
+      }
+      return DOMRect.fromRect({ height: 0, width, x: 0, y: 0 });
+    });
+    try {
+      await open();
+      const row = document.querySelector("[data-fold-head]")
+        ?.parentElement as HTMLElement;
+      const inRow = () =>
+        [...row.children].map(
+          (child) =>
+            child.getAttribute("aria-label") ??
+            child.querySelector("[aria-label]")?.getAttribute("aria-label")
+        );
+      // The name, the octave and the ⋯ button fit in 400 px, the velocity after them would not.
+      expect(inRow()).toStrictEqual([
+        "Instrument: Poly Synth",
+        "Octave",
+        "More controls",
+      ]);
+      expect(screen.queryByRole("button", { name: "Hold" })).toBeNull();
+      await act(async () => {
+        screen.getByRole("button", { name: "More controls" }).click();
+        await wait(50);
+      });
+      const folded = screen.getByRole("dialog", { name: "More controls" });
+      expect(folded.querySelector('[aria-label="Velocity"]')).not.toBeNull();
+      await act(async () => {
+        (folded.querySelector("button[aria-pressed]") as HTMLElement).click();
+        await wait(20);
+      });
+      expect(entry("Hold")?.value).toBe(true);
+      // The agent reaches every control, folded or not.
+      expect(labels()).toContain("Velocity");
+    } finally {
+      measured.mockRestore();
+    }
+  });
+
+  it("keeps the keyboard's low notes on the left right to left, and its values read in their own direction", async () => {
+    render(
+      <div dir="rtl">
+        <InstrumentBench onChange={allow} settings={{ ...settings }} />
+      </div>
+    );
+    await act(() => wait(400));
+    const leftOf = (name: string) =>
+      Number.parseFloat(
+        document.querySelector<HTMLElement>(
+          `[data-slot="piano-key"][aria-label="${name}"]`
+        )?.style.left ?? "NaN"
+      );
+    expect(leftOf("C3")).toBeLessThan(leftOf("C4"));
+    expect(leftOf("C4")).toBeLessThan(leftOf("C5"));
+    expect(
+      document.querySelector('[data-slot="knob-value"]')?.getAttribute("dir")
+    ).toBe("auto");
+  });
+});
+
 describe("the Instrument's code", () => {
   it("follows the settings", () => {
     expect(instrument.code({})).toContain("<Piano {...piano} />");
     expect(instrument.code({})).toContain("bindComputerKeys(panel.current");
     expect(instrument.code({})).toContain("bindSustain(keys, hold");
+    expect(instrument.code({})).toContain("sayNotes(keys);");
     expect(instrument.code({})).toContain(
       "synth.subscribe((state) => engine.update(state));"
     );

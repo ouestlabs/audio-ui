@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { checkServer, mount } from "@ui-sdk/core/testing";
-import { channelView, type MeterFrame, type MeterSource, meter } from ".";
+import {
+  channelLabel,
+  channelView,
+  type MeterFrame,
+  type MeterSource,
+  meter,
+} from ".";
 
 const one =
   '<root aria-label="Master"><channel index="0"><indicator/><peak/><value>x</value></channel></root>';
@@ -132,6 +138,17 @@ describe("the meter primitive", () => {
 
   it("renders on the server", () => {
     checkServer(meter, { max: 0, min: -60, value: [-12, -6] }, two);
+  });
+});
+
+describe("a channel's name", () => {
+  it("is the meter's for one channel, its side for two, its number past two", () => {
+    expect(channelLabel("Output", 0, 1)).toBe("Output");
+    expect([0, 1].map((index) => channelLabel("Output", index, 2))).toEqual([
+      "Output, left",
+      "Output, right",
+    ]);
+    expect(channelLabel("Output", 2, 6)).toBe("Output 3");
   });
 });
 

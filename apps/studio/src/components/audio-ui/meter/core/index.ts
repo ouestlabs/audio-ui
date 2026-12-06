@@ -127,6 +127,20 @@ export interface MeterChannelView {
   warning: boolean;
 }
 
+/** The sides two channels are, in the order an audio context gives them. */
+const SIDES = ["left", "right"];
+
+/**
+ * A channel's name from the meter's: the meter's alone for one channel, its
+ * side for two (`"Output level, left"`), its number past two.
+ */
+export function channelLabel(label: string, index: number, count: number) {
+  if (count === 1) {
+    return label;
+  }
+  return count === 2 ? `${label}, ${SIDES[index]}` : `${label} ${index + 1}`;
+}
+
 /** What channel `index` shows for its reading in `frame`, the state's own unless given: its bar, its peak mark, whether it warns or clips, its text. */
 export function channelView(
   state: MeterState,

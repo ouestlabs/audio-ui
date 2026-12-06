@@ -146,9 +146,9 @@ describe("a device's envelope", () => {
   it("names each handle and reads its values", () => {
     const { envelope } = synth();
     expect([1, 2, 3].map(envelope.label)).toEqual([
-      "Attack",
-      "Decay and sustain",
-      "Release and sustain",
+      "Attack point",
+      "Decay and sustain point",
+      "Release and sustain point",
     ]);
     expect([1, 2, 3].map(envelope.describe)).toEqual([
       "Attack 6 ms",

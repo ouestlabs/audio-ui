@@ -1,4 +1,5 @@
 import "@ui-sdk/web/menu";
+import "@ui-sdk/web/popover";
 import "@ui-sdk/web/toggle";
 import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
@@ -10,8 +11,11 @@ import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/plot/web";
 import "@/components/audio-ui/xypad/web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
+import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
+  BAR_ITEM_CLASS,
+  BAR_ROW_CLASS,
   COMPUTER_KEY_CLASS,
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
@@ -26,6 +30,7 @@ import {
   FILTER_PAD_HEIGHT,
   FILTER_VALUES_CLASS,
   type FilterPad,
+  FOLDED_CLASS,
   filterResponse,
   followInstrument,
   GROUP_CLASS,
@@ -41,6 +46,7 @@ import {
   KEYBOARD_CLASS,
   KNOB_CLASS,
   METER_CLASS,
+  MORE_LABEL,
   movesOf,
   OUTPUT_METER,
   PANEL_AREA_CLASS,
@@ -70,6 +76,7 @@ import {
   computerKeyLetters,
   keyboardLayout,
 } from "@/models/trigger/computer-keys";
+import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
 import {
   bindEnvelope,
   bindParameter,
@@ -156,7 +163,9 @@ function instrumentMenu(choose: (id: string) => void) {
  * name, a `ui-menu` of the five, its preset's under it, starred once a control
  * moved since it was loaded, the octave and the velocity of the computer's
  * keys in `ui-number-input`s, each with the letters that move it, and Hold in
- * a `ui-toggle`. Returns its elements, and how to take it away.
+ * a `ui-toggle`, on one row, the last of them moved into a `ui-popover` its ⋯
+ * button opens while the row has no room for them. Returns its elements, and
+ * how to take it away.
  */
 export function mountInstrumentBarElements(
   into: Element,
@@ -198,22 +207,52 @@ export function mountInstrumentBarElements(
     unbind.push(bindParameter(input, parameter, "field"));
     const kbds = [tag("kbd", KBD_CLASS), tag("kbd", KBD_CLASS)];
     hints.set(parameter, kbds);
-    return tag("div", "flex items-center gap-1.5", [
-      tag("div", "w-32", [input]),
-      ...kbds,
-    ]);
+    return tag("div", BAR_ITEM_CLASS, [tag("div", "w-32", [input]), ...kbds]);
   };
   const toggle = toggleButton([iconElement(glyphs.sustain), "Hold"], {
     variant: "outline",
   });
   unbind.push(bindToggle(toggle, hold));
-  const bar = tag("div", "flex flex-wrap items-center gap-4", [
-    tag("span", DEVICE_NAME_CLASS, [menu.menu, preset]),
+  // The toggle's element draws no box of its own: the row measures the one around it.
+  const items = [
     field(octave),
     field(velocity),
-    toggle,
+    tag("div", BAR_ITEM_CLASS, [toggle]),
+  ];
+  for (const [index, item] of items.entries()) {
+    item.setAttribute(FOLD_ITEM, String(index));
+  }
+  const head = tag("span", DEVICE_NAME_CLASS, [menu.menu, preset]);
+  head.setAttribute(FOLD_HEAD, "");
+  // The ⋯ button, and the popover it opens with what the row has no room for.
+  const opener = tag(
+    "button",
+    buttonVariants({ size: "icon", variant: "outline" }),
+    [iconElement(glyphs.more)]
+  );
+  opener.setAttribute("type", "button");
+  opener.setAttribute("aria-label", MORE_LABEL);
+  const folded = tag("ui-popover-content", FOLDED_CLASS);
+  folded.setAttribute("align", "end");
+  folded.setAttribute("aria-label", MORE_LABEL);
+  const more = tag("ui-popover", "flex", [
+    tag("ui-popover-trigger", "flex", [opener]),
+    folded,
   ]);
+  more.setAttribute("data-agent-hidden", "");
+  const bar = tag("div", BAR_ROW_CLASS, [head, ...items]);
   into.append(bar);
+  // The first `kept` in the row, the others in the popover, the ⋯ button there only while it holds some.
+  const place = (kept: number) => {
+    folded.replaceChildren(...items.slice(kept));
+    bar.append(...items.slice(0, kept));
+    if (kept < items.length) {
+      bar.append(more);
+    } else {
+      more.remove();
+    }
+  };
+  unbind.push(bindFold(bar, items.length, place));
 
   // The letters of the computer's keys that move the octave and the velocity, as the page's keyboard writes them.
   const write = (layout?: ReadonlyMap<string, string>) => {

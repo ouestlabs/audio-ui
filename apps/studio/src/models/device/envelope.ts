@@ -58,7 +58,7 @@ export interface DeviceEnvelope {
   describe: (index: number) => string;
   /** Ends a person's change: the parameters it moved commit, one step of `history`. */
   end: (history?: Pick<ModelHistory, "batch">) => void;
-  /** The name of the point at `index`, as its handle is read: "Attack", "Decay and sustain", "Release and sustain". */
+  /** The name of the point at `index`, as its handle is read, apart from the knobs of its parameters: "Attack point", "Decay and sustain point", "Release and sustain point". */
   label: (index: number) => string;
   /** For an Envelope's `movePoint`: the points with the one at `index` moved to `to`, its parameters on their steps, the ones after it along. Null for a point with no handle. */
   move: (
@@ -230,9 +230,9 @@ export function createDeviceEnvelope(stages: EnvelopeStages): DeviceEnvelope {
     label: (index) =>
       [
         "Start",
-        attack.parameter.label,
-        `${decay.parameter.label} and ${lower(sustain.label)}`,
-        `${release.parameter.label} and ${lower(sustain.label)}`,
+        `${attack.parameter.label} point`,
+        `${decay.parameter.label} and ${lower(sustain.label)} point`,
+        `${release.parameter.label} and ${lower(sustain.label)} point`,
         "End",
       ][index] ?? "",
     move: (points, index, to) => {

@@ -169,6 +169,8 @@ const levels = createLevels({ id: "output", label: "Output level" });
 ${envelope}${guard}
 // What is struck, heard: a note let go kept while Hold is on.
 bindSustain(keys, hold, (note) => engine.play(note));
+// What the agent plays, said to a screen reader: a chord at once, "Held C4, E4 and G4".
+sayNotes(keys);
 // A control moved, heard on the notes sounding and the next.
 synth.subscribe((state) => engine.update(state));
 // The output measured every animation frame, an analyser per channel, published only when it changes.
@@ -215,6 +217,7 @@ import { createTrigger } from "@/models/trigger";${when(
     `
 import { bindComputerKeys } from "@/models/trigger/computer-keys";`
   )}${midiCodeOf(settings).imports}
+import { sayNotes } from "@/models/trigger/said";
 import { bindSustain } from "@/models/trigger/sustain";`;
 }
 

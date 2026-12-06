@@ -21,8 +21,8 @@ function Named({ glyph: Glyph, name }: { glyph: Icon; name: string }) {
   );
 }
 
-/** As wide as it is tall, as an icon button, while its glyph is alone. */
-const SQUARE_CLASS = "@max-2xl/bar:size-7 @max-2xl/bar:px-0";
+/** As wide as it is tall, as an icon button, while its glyph is alone: as tall as the bar's fields and toggles. */
+const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
 
 /** The keys of undo and redo over the whole page, held down to go on; a text field keeps its own. */
 export const historyShortcuts = {
@@ -83,7 +83,6 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
           disabled={!canUndo}
           focusableWhenDisabled
           onClick={undo}
-          size="sm"
           variant="outline"
         >
           <Named glyph={ArrowUUpLeftIcon} name="Undo" />
@@ -95,7 +94,6 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
           disabled={!canRedo}
           focusableWhenDisabled
           onClick={redo}
-          size="sm"
           variant="outline"
         >
           <Named glyph={ArrowUUpRightIcon} name="Redo" />
@@ -105,7 +103,6 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
         className={SQUARE_CLASS}
         disabled={!fromAgent}
         onClick={revert}
-        size="sm"
         variant="outline"
       >
         <Named glyph={ClockCounterClockwiseIcon} name="Revert the agent" />

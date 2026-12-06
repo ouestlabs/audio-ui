@@ -203,6 +203,26 @@ Done (2026-12-06), before phases 3 to 5: the settings hold the MIDI device and t
 - Tab goes through the bar, the panel group by group and the keyboard, whose keys the arrows reach; each control is
   named with its group; a chord the agent plays is said once, not key by key.
 - Right to left, the panel mirrors and the keyboard does not: low notes stay on the left, as on every keyboard.
+- Done (2026-12-06) in the three views. Tab goes through the bar (the instrument's menu, the octave, the velocity, Hold,
+  Undo, Redo), the panel group by group, one stop a control, then the keyboard's one stop, whose keys the arrows
+  reach. A knob or a fader is one stop: its readout left the tab order, and Enter or F2 on the control types its
+  value in the readout, the focus back on the control once it is typed or left (the knob's and the fader's cores,
+  the user's call). The double click still opens it.
+- Each control's name is unique and in a labeled group, its section's; the envelope's handles are points named by
+  their stages (`Attack point`, `Decay and Sustain point`), the meter's channels `Output level, left` and `right`
+  (`channelLabel`, one channel taking the meter's own name).
+- What the agent plays is said to a screen reader in one sentence (`sayNotes`, models/trigger/said): the notes of
+  50 ms gathered, `Held C4, E4 and G4.`, `Let go of C4. Played D4.`; a note played for a length is not said again
+  as it ends, and what a person plays, by the keys, the keyboard or MIDI, is not said, the keys saying it.
+- Right to left, the panel mirrors and the keyboard does not, nor the envelope and the plot, whose time and
+  frequency run left to right; the values read in their own direction (`dir="auto"` on the readouts: `-14.1 dB`).
+- The bar keeps to one row at every width: the octave, the velocity and Hold fold, from the last, into a ⋯ popover
+  while the row has no room for them beside the instrument's name, and come back once it has (`bindFold`,
+  models/view/fold: each measured in the row, kept at that width while folded). The popover holds the same
+  controls, the focus on its first, Escape back on ⋯. Undo, Redo and the agent's revert are as tall as the bar's
+  fields, in every bench.
+- Not yet: the agent's change of instrument or of a control is not said; the keys of the computer are hidden
+  before Hold folds, which keeps Hold in the row a little longer.
 
 ### 9. Fast
 - A key sounds in the time the context allows (`baseLatency` and `outputLatency`, shown in the settings); a knob turned

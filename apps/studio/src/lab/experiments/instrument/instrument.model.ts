@@ -263,7 +263,24 @@ export function createSynths(
 }
 
 /** The synth's name in the bar, its preset's under it, the two as tall as the fields beside them, so the bar keeps to one row. */
-export const DEVICE_NAME_CLASS = "flex flex-col font-medium text-sm leading-4";
+export const DEVICE_NAME_CLASS =
+  "flex shrink-0 flex-col font-medium text-sm leading-4";
+
+/** The bar's one row: the instrument's name, then the octave, the velocity and Hold, the last of them folded into the ⋯ popover while the row has no room for them (`bindFold`). */
+export const BAR_ROW_CLASS = "flex min-w-0 items-center gap-4";
+
+/** The octave, the velocity and Hold: what the bar folds, from the last. */
+export const BAR_ITEMS = 3;
+
+/** An item of the bar, as wide as it is, in the row or in the ⋯ popover. */
+export const BAR_ITEM_CLASS = "flex shrink-0 items-center gap-1.5";
+
+/** What the ⋯ button of the bar is called, and its popover. */
+export const MORE_LABEL = "More controls";
+
+/** The ⋯ popover of the bar, what its row has no room for in a column, in Vue and on the web as React's ui draws a popover. */
+export const FOLDED_CLASS =
+  "origin-(--transform-origin) flex max-h-(--available-height) max-w-(--available-width) flex-col items-start gap-3 overflow-y-auto overscroll-contain rounded-lg bg-popover p-2.5 text-popover-foreground text-sm shadow-md outline-none ring-1 ring-foreground/5 transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-95 data-starting-style:scale-95 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none dark:ring-foreground/10";
 
 /**
  * Calls `use` with the synth of the instrument playing, now and each time

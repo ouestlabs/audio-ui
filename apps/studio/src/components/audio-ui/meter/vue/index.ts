@@ -1,7 +1,7 @@
 import { createParts } from "@ui-sdk/vue/primitive";
 import { defineComponent, h } from "vue";
 import { cn } from "@/lib/utils";
-import { type MeterPublicState, meter } from "../core";
+import { channelLabel, type MeterPublicState, meter } from "../core";
 
 /*
  * What the meter wears in Vue: the same classes as `react` and `web` give its
@@ -94,10 +94,9 @@ export const Meter = defineComponent(
               h(
                 parts.Channel,
                 {
-                  "aria-label":
-                    label && state.channelCount > 1
-                      ? `${label} ${index + 1}`
-                      : (label as string | undefined),
+                  "aria-label": label
+                    ? channelLabel(String(label), index, state.channelCount)
+                    : undefined,
                   class: meterParts["meter-channel"],
                   getAriaValueText: decibels,
                   index,

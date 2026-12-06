@@ -8,8 +8,17 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@ui-sdk/vue/menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/vue/popover";
 import { Toggle } from "@ui-sdk/vue/toggle";
-import { computed, createApp, defineComponent, h, shallowRef } from "vue";
+import {
+  computed,
+  createApp,
+  defineComponent,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+} from "vue";
 import { Envelope } from "@/components/audio-ui/envelope/vue";
 import { Fader } from "@/components/audio-ui/fader/vue";
 import { Knob } from "@/components/audio-ui/knob/vue";
@@ -18,8 +27,12 @@ import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/vue";
 import { Plot } from "@/components/audio-ui/plot/vue";
 import { XYPad } from "@/components/audio-ui/xypad/vue";
+import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
+  BAR_ITEM_CLASS,
+  BAR_ITEMS,
+  BAR_ROW_CLASS,
   COMPUTER_KEY_CLASS,
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
@@ -34,6 +47,7 @@ import {
   FILTER_PAD_HEIGHT,
   FILTER_VALUES_CLASS,
   type FilterPad,
+  FOLDED_CLASS,
   filterResponse,
   followInstrument,
   GROUP_CLASS,
@@ -49,6 +63,7 @@ import {
   KEYBOARD_CLASS,
   KNOB_CLASS,
   METER_CLASS,
+  MORE_LABEL,
   movesOf,
   NO_GRID,
   OUTPUT_METER,
@@ -78,6 +93,7 @@ import {
   computerKeyLetters,
   keyboardLayout,
 } from "@/models/trigger/computer-keys";
+import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
 import {
   useChoice,
   useEnvelope,
@@ -100,7 +116,8 @@ function layoutRef() {
  * The instrument's bar in Vue, as in React: the instrument's name, a menu of
  * the five, its preset's under it, starred once a control moved since it was
  * loaded, the octave and the velocity of the computer's keys, each with the
- * letters that move it, and Hold. Returns how to take it away.
+ * letters that move it, and Hold, on one row, the last of them in a ⋯ popover
+ * while the row has no room for them. Returns how to take it away.
  */
 export function mountInstrumentBarVue(
   into: Element,
@@ -143,11 +160,23 @@ export function mountInstrumentBarVue(
       const octaveProps = useParameter(octave);
       const velocityProps = useParameter(velocity);
       const holding = useToggle(hold);
+      const row = shallowRef<HTMLElement>();
+      const kept = shallowRef(BAR_ITEMS);
+      let stopFolding: (() => void) | undefined;
+      onMounted(() => {
+        if (row.value) {
+          stopFolding = bindFold(row.value, BAR_ITEMS, (count) => {
+            kept.value = count;
+          });
+        }
+      });
+      onBeforeUnmount(() => stopFolding?.());
       const field = (
         props: (typeof octaveProps.value)["field"],
-        moves: readonly string[]
+        moves: readonly string[],
+        index: number
       ) =>
-        h("div", { class: "flex items-center gap-1.5" }, [
+        h("div", { class: BAR_ITEM_CLASS, [FOLD_ITEM]: index, key: index }, [
           h("div", { class: "w-32", "data-agent-hidden": "" }, [
             h(ParameterField, props),
           ]),
@@ -156,8 +185,22 @@ export function mountInstrumentBarVue(
       return () => {
         const moves = movesOf(layout.value);
         const { name } = synths.get(playingId.value);
-        return h("div", { class: "flex flex-wrap items-center gap-4" }, [
-          h("span", { class: DEVICE_NAME_CLASS }, [
+        const items = [
+          field(octaveProps.value.field, moves.octave, 0),
+          field(velocityProps.value.field, moves.velocity, 1),
+          h(
+            Toggle,
+            {
+              ...holding.value,
+              class: cn(toggleVariants({ variant: "outline" }), "shrink-0"),
+              [FOLD_ITEM]: 2,
+              key: 2,
+            },
+            () => [iconVNode(glyphs.sustain), "Hold"]
+          ),
+        ];
+        return h("div", { class: BAR_ROW_CLASS, ref: row }, [
+          h("span", { class: DEVICE_NAME_CLASS, [FOLD_HEAD]: "" }, [
             h(Menu, null, {
               default: () => [
                 h(
@@ -232,16 +275,37 @@ export function mountInstrumentBarVue(
                 : []),
             ]),
           ]),
-          field(octaveProps.value.field, moves.octave),
-          field(velocityProps.value.field, moves.velocity),
-          h(
-            Toggle,
-            {
-              ...holding.value,
-              class: cn(toggleVariants({ variant: "outline" })),
-            },
-            () => [iconVNode(glyphs.sustain), "Hold"]
-          ),
+          ...items.slice(0, kept.value),
+          ...(kept.value < items.length
+            ? [
+                h(Popover, null, {
+                  default: () => [
+                    h(
+                      PopoverTrigger,
+                      {
+                        "aria-label": MORE_LABEL,
+                        class: buttonVariants({
+                          size: "icon",
+                          variant: "outline",
+                        }),
+                        "data-agent-hidden": "",
+                      },
+                      { default: () => iconVNode(glyphs.more) }
+                    ),
+                    h(
+                      PopoverContent,
+                      {
+                        align: "end",
+                        "aria-label": MORE_LABEL,
+                        class: FOLDED_CLASS,
+                        "data-agent-hidden": "",
+                      },
+                      { default: () => items.slice(kept.value) }
+                    ),
+                  ],
+                }),
+              ]
+            : []),
         ]);
       };
     })

@@ -28,6 +28,9 @@ import {
 /** Text that is a number and nothing else, read when no `parse` is given and the locale's reading fails: `2.5`, `2,5`. */
 const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
 
+/** The keys on the knob that type its value in the readout. */
+const EDIT_KEYS = new Set(["Enter", "F2"]);
+
 /** The pointer gesture that runs: one at a time. */
 type Running = { data: Gesture; pointerId: number; stop: () => void };
 
@@ -98,7 +101,7 @@ export interface KnobPrimitiveOptions {
   disabled?: boolean;
   /** @default "circular" */
   dragMode?: KnobDragMode;
-  /** Lets the reader type the value into the readout: a double click, or Enter or F2 on it. */
+  /** Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the knob. */
   editable?: boolean;
   /** How the value is written, e.g. `{ maximumFractionDigits: 1 }`. */
   format?: NumberFormat;
@@ -863,6 +866,7 @@ export const knob: KnobPrimitive = definePrimitive({
           max: String(state.max),
           min: String(state.min),
           name: state.name,
+          "aria-keyshortcuts": state.editable ? "Enter F2" : undefined,
           step: String(state.step),
           style: css(hiddenInput),
           type: "range",
@@ -877,6 +881,10 @@ export const knob: KnobPrimitive = definePrimitive({
         input: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
         keydown: (event, { api }) => {
+          // Enter or F2 types the value in the readout, which gives the knob the focus back once it closes.
+          if (EDIT_KEYS.has(event.key) && api.edit.keydown(event, "value")) {
+            return;
+          }
           if (api.keyDown(event)) {
             event.preventDefault();
           }
@@ -949,12 +957,14 @@ export const knob: KnobPrimitive = definePrimitive({
       attrs: (state: KnobState) => ({
         ...stateAttrs(state),
         "aria-live": "off",
+        // Its direction from what it says: "65 ms" left to right on a page right to left too.
+        dir: "auto",
+        // Out of the tab order: Enter or F2 on the control, or a double click, types the value.
         ...(state.editable
           ? {
-              "aria-keyshortcuts": "Enter",
               "data-editable": "",
               "data-editing": state.editing === null ? undefined : "",
-              tabindex: "0",
+              tabindex: "-1",
             }
           : {}),
       }),
@@ -981,6 +991,7 @@ export const knob: KnobPrimitive = definePrimitive({
     "value-input": slot({
       attrs: (state: KnobState) => ({
         "aria-invalid": state.invalid ? "true" : undefined,
+        dir: "auto",
         inputmode: "decimal",
         style: css({ font: "inherit", "text-align": "inherit" }),
         title: state.invalid ? rangeHint(state) : undefined,

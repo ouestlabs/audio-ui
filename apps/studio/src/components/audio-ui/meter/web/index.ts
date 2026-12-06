@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/web";
 import { cn } from "@/lib/utils";
-import { type MeterState, meter } from "../core";
+import { channelLabel, type MeterState, meter } from "../core";
 
 /*
  * What the meter wears in this framework: the same classes as `react.tsx`
@@ -88,10 +88,7 @@ function syncChannels(el: HTMLElement, count: number, peaks: boolean) {
     )
     .forEach((channel, index) => {
       if (label) {
-        channel.setAttribute(
-          "aria-label",
-          count > 1 ? `${label} ${index + 1}` : label
-        );
+        channel.setAttribute("aria-label", channelLabel(label, index, count));
       }
     });
 }
