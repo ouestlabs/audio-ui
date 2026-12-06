@@ -5,7 +5,6 @@ import {
   matchesShortcut,
 } from "@ui-sdk/core";
 import "@ui-sdk/web/tooltip";
-import { clipPanelOf } from "@/models/arrangement/clip-panel";
 import { sayKeys } from "@/models/arrangement/gestures";
 import {
   bindGrid,
@@ -24,33 +23,31 @@ import {
   separator,
 } from "@/models/arrangement/menu-parts";
 import {
-  type KeyedNoteCommand,
-  noteCommandItems,
-  noteShortcuts,
-  runNoteCommand,
-} from "@/models/arrangement/note-commands";
-import type { ClipView } from "@/models/clip-view";
-import {
   NOTE_LANES,
+  type NoteEditor,
   type NoteTools,
   SCALE_NAMES,
   SCALE_ROOTS,
   scaleNameOf,
 } from "@/models/note-editor";
+import {
+  type KeyedNoteCommand,
+  noteCommandItems,
+  noteShortcuts,
+  runNoteCommand,
+} from "@/models/note-editor/menu";
 import type { ChangeOrigin } from "@/models/parameter";
-import type { Sources } from "@/models/sources";
 
-/** Where the clip view's bar leaves room for its notes' tools: an empty element of its head, between its title and its Loop switch, which the bar fills. */
+/** Where a head leaves room for the tools of its notes: an empty element of it, after its title, which the bar fills. */
 export const NOTE_TOOLS_HOST = "data-note-tools";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const MENU = '[role="menu"], ui-menu-content, ui-menu-sub-content';
-const TOGGLE = '[data-clip-view-action="toggle"]';
 /** The roll's grid and notes, which take its own keys first. */
 const ROLL = '[data-slot="piano-roll-grid"], [data-slot="piano-roll-note"]';
 /** The notes' commands the roll has keys for on its notes. */
 const ROLLS_OWN = new Set<KeyedNoteCommand>(["duplicate", "quantize"]);
-/** px the clip's name keeps beside the tools before they fold into the ⋯ menu. */
+/** px the head's title keeps beside the tools before they fold into the ⋯ menu. */
 const TITLE_ROOM = 144;
 
 /** A tool of the bar: as tall as it, its glyph and its word. */
@@ -204,24 +201,27 @@ function laneItems(tools: NoteTools) {
 }
 
 /**
- * The tools of the clip view's notes in its bar, the same in every view,
- * put in the element of `panel` with `data-note-tools`, which it fills: Draw
- * (`B`, on the panel while it shows notes), Fold, Preview (a key pressed, a
- * note drawn or moved heard through the clip's track), the scale lit on the
- * rows (on or off, its root and its name), the lanes under the notes, and the
- * notes' grid, its keys the arrangement's, then the Notes menu of the notes'
- * commands, each with its key on the panel while it shows notes. While the
- * bar has no room for them beside the clip's name and its other switches,
- * they fold into a ⋯ menu that holds every one, and unfold once it has. Each
- * one switches `clipView.tools` or `clipView.notesGrid`, or runs a command of
- * `clipView.commands`, which an agent does too. Returns how to stop.
+ * The tools of an editor's notes in a bar, the same in every view and
+ * wherever the roll is, put in the element of `panel` with
+ * `data-note-tools`, which it fills: Draw (`B`, on the panel while it shows
+ * notes), Fold, Preview (a key pressed, a note drawn or moved heard through
+ * what plays the notes), the scale lit on the rows (on or off, its root and
+ * its name), the lanes under the notes, and the notes' grid, its keys the
+ * arrangement's, then the Notes menu of the notes' commands, each with its
+ * key on the panel while it shows notes. While the head has no room for
+ * them beside its title (the child of the head that grows) and its other
+ * children, they fold into a ⋯ menu that holds every one, and unfold once it
+ * has. Each one switches `editor.tools` or `editor.notesGrid`, or runs a
+ * command of `editor.commands`, which an agent does too. `shown` says whether
+ * the panel shows the notes now: their keys are theirs only then. Returns
+ * how to stop.
  */
 export function bindNoteTools(
   panel: HTMLElement,
-  clipView: ClipView,
-  sources: Pick<Sources, "kindOf" | "loopOf">
+  editor: NoteEditor,
+  shown: () => boolean
 ) {
-  const { notesGrid, tools } = clipView;
+  const { commands, notes, notesAxis, notesGrid, tools } = editor;
   const host = panel.querySelector<HTMLElement>(`[${NOTE_TOOLS_HOST}]`);
   if (!host) {
     return () => undefined;
@@ -231,12 +231,6 @@ export function bindNoteTools(
     reason: "press",
     source: (event as MouseEvent).detail === 0 ? "keyboard" : "mouse",
   });
-  /** Whether the panel shows notes now: its keys are the notes' then. */
-  const notesShown = () => {
-    const said = clipPanelOf(clipView, sources);
-    return said.open && said.notes;
-  };
-
   const draw = toolOf(SWITCH, glyphs.pencil, "Draw");
   draw.setAttribute("aria-label", "Draw mode");
   draw.setAttribute("aria-keyshortcuts", ariaKeyshortcuts(drawShortcuts.draw));
@@ -278,7 +272,7 @@ export function bindNoteTools(
   );
   const gridHost = make("div", "flex");
   gridHost.setAttribute(GRID_HOST, "");
-  const noted = noteCommandItems(clipView.commands, clipView.notes);
+  const noted = noteCommandItems(commands, notes);
   const notesMenu = menuOf(
     toolOf(TOOL, glyphs.midinotes, "Notes"),
     "Notes",
@@ -310,7 +304,7 @@ export function bindNoteTools(
   const moreScale = scaleItems(tools);
   const moreLanes = laneItems(tools);
   const moreGrid = gridItems(notesGrid);
-  const moreNotes = noteCommandItems(clipView.commands, clipView.notes);
+  const moreNotes = noteCommandItems(commands, notes);
   const lanesSaid = make("span", SAID);
   const gridSaid = make("span", SAID);
   const notesSaid = make("span", SAID);
@@ -330,8 +324,8 @@ export function bindNoteTools(
   ]);
   more.hidden = true;
   host.replaceChildren(row, more);
-  const unbindGrid = bindGrid(panel, notesGrid, clipView.notesAxis, undefined, {
-    active: notesShown,
+  const unbindGrid = bindGrid(panel, notesGrid, notesAxis, undefined, {
+    active: shown,
     button: TOOL,
     label: "Notes grid",
   });
@@ -364,19 +358,22 @@ export function bindNoteTools(
   const showNotes = () => {
     noted.show();
     moreNotes.show();
-    const held = clipView.notes.selection().length;
+    const held = notes.selection().length;
     notesSaid.textContent = held > 0 ? `${held} selected` : "All";
   };
   showNotes();
 
-  /** Folds the tools into the ⋯ menu while the bar has no room for them beside the clip's name and its other switches, and unfolds them once it has: the row is measured folded too. */
+  /** Folds the tools into the ⋯ menu while the head has no room for them beside its title and its other children, and unfolds them once it has: the row is measured folded too. The title is the child that grows, which takes the room left. */
   const look = () => {
     const head = host.parentElement;
     if (!head || head.clientWidth === 0) {
       return;
     }
     const beside = [...head.children]
-      .filter((child) => child !== host && !child.matches(TOGGLE))
+      .filter(
+        (child) =>
+          child !== host && !(Number(getComputedStyle(child).flexGrow) > 0)
+      )
       .reduce((sum, child) => sum + child.getBoundingClientRect().width, 0);
     const folded =
       head.clientWidth <
@@ -400,7 +397,7 @@ export function bindNoteTools(
       target?.closest(TYPED) ||
       target?.closest(MENU) ||
       !matchesShortcut(event, drawShortcuts.draw) ||
-      !notesShown()
+      !shown()
     ) {
       return;
     }
@@ -415,7 +412,7 @@ export function bindNoteTools(
       event.defaultPrevented ||
       target?.closest(TYPED) ||
       target?.closest(MENU) ||
-      !notesShown()
+      !shown()
     ) {
       return;
     }
@@ -427,7 +424,7 @@ export function bindNoteTools(
     }
     event.preventDefault();
     event.stopPropagation();
-    runNoteCommand(clipView.commands, name, {
+    runNoteCommand(commands, name, {
       reason: "keyboard",
       source: "keyboard",
     });
@@ -438,8 +435,8 @@ export function bindNoteTools(
   panel.addEventListener("keydown", command, true);
   const stops = [
     tools.subscribe(show),
-    clipView.notesAxis.subscribe(show),
-    clipView.notes.subscribe(showNotes),
+    notesAxis.subscribe(show),
+    notes.subscribe(showNotes),
   ];
   return () => {
     for (const stop of stops) {

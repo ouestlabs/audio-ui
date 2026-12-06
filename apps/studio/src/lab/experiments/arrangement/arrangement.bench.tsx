@@ -142,7 +142,6 @@ import {
 } from "@/models/arrangement/clip-look";
 import {
   bindClipView,
-  bindNoteRows,
   CLIP_BRACE_CLASS,
   CLIP_BRACE_EDGE_CLASS,
   CLIP_BRACE_LANE_CLASS,
@@ -161,6 +160,7 @@ import {
   CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
   CLIP_TRIM_CLASS,
+  clipNotesShown,
   clipPanelOf,
   clipPositionOf,
   clipShadeStyles,
@@ -179,7 +179,6 @@ import {
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
-import { bindNoteTools } from "@/models/arrangement/note-tools";
 import { arrangementPictureOf } from "@/models/arrangement/picture";
 import { timeMapOf } from "@/models/arrangement/playback";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
@@ -225,6 +224,8 @@ import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createMeter, lengthenTo, type Meter } from "@/models/meter";
+import { bindNoteTools } from "@/models/note-editor/bar";
+import { bindNoteRows } from "@/models/note-editor/rows";
 import { createParameter } from "@/models/parameter";
 import {
   useSequence,
@@ -1039,7 +1040,11 @@ function ClipPanel({
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = panel.current;
-    return element ? bindNoteTools(element, clipView, sources) : undefined;
+    return element
+      ? bindNoteTools(element, clipView, () =>
+          clipNotesShown(clipView, sources)
+        )
+      : undefined;
   }, [clipView, sources]);
   const loopTo = useCallback(
     (value: readonly [number, number], details: { reason?: string }) => {

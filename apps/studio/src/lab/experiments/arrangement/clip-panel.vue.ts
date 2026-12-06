@@ -18,7 +18,6 @@ import {
   wear,
 } from "@/lab/experiments/transport/transport.picture";
 import {
-  bindNoteRows,
   CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,
   CLIP_LOOP_LABELS,
@@ -33,6 +32,7 @@ import {
   CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
+  clipNotesShown,
   clipPanelOf,
   clipPositionOf,
   clipShadeStyles,
@@ -41,9 +41,10 @@ import {
   seekInClip,
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
-import { bindNoteTools } from "@/models/arrangement/note-tools";
 import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
+import { bindNoteTools } from "@/models/note-editor/bar";
+import { bindNoteRows } from "@/models/note-editor/rows";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
 import type { Transport } from "@/models/transport";
@@ -347,7 +348,9 @@ export function useClipPanel(models: Models) {
     if (next && next !== toolsPanel) {
       toolsPanel = next;
       unbindTools?.();
-      unbindTools = bindNoteTools(next, clipView, sources);
+      unbindTools = bindNoteTools(next, clipView, () =>
+        clipNotesShown(clipView, sources)
+      );
     }
   };
   const stops = [

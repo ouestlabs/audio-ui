@@ -18,7 +18,6 @@ import {
   wear,
 } from "@/lab/experiments/transport/transport.picture";
 import {
-  bindNoteRows,
   CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,
   CLIP_LOOP_LABELS,
@@ -33,6 +32,7 @@ import {
   CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
   CLIP_TOOLS_CLASS,
+  clipNotesShown,
   clipPanelOf,
   clipPositionOf,
   clipShadeStyles,
@@ -42,9 +42,10 @@ import {
   trimFromRegion,
 } from "@/models/arrangement/clip-panel";
 import { glyphOf } from "@/models/arrangement/menu-parts";
-import { bindNoteTools } from "@/models/arrangement/note-tools";
 import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
+import { bindNoteTools } from "@/models/note-editor/bar";
+import { bindNoteRows } from "@/models/note-editor/rows";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
 import type { Transport } from "@/models/transport";
@@ -421,7 +422,9 @@ export function mountClipPanel(models: Models) {
   panel.setAttribute("data-clip-view", "");
   panel.append(head);
   // The tools of the notes in its bar, and B, as in React and Vue.
-  const unbindTools = bindNoteTools(panel, clipView, sources);
+  const unbindTools = bindNoteTools(panel, clipView, () =>
+    clipNotesShown(clipView, sources)
+  );
 
   let roll: ReturnType<typeof notesRoll> | undefined;
   let sound: ReturnType<typeof soundWaveform> | undefined;

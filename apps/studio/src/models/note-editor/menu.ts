@@ -12,9 +12,10 @@ import type { ChangeOrigin } from "@/models/parameter";
 import { rollNotesOf, type Sequence } from "@/models/sequence";
 
 /**
- * The keys of the notes' commands, on the clip view's panel while it shows
- * notes, as over the clips: Shift makes a command the time's. `Q` and `Mod+D`
- * are the roll's own too, which takes them first on its notes.
+ * The keys of the notes' commands, on the panel of their bar while it shows
+ * notes, as over the arrangement's clips: Shift makes a command the time's.
+ * `Q` and `Mod+D` are the roll's own too, which takes them first on its
+ * notes.
  */
 export const noteShortcuts = {
   activate: "0",
@@ -157,7 +158,7 @@ const PICKED = { source: "mouse" } as const;
 
 /**
  * The items of the notes' menu, wherever it opens, the same in every view:
- * the commands of `clipView.commands` on the notes selected, else every
+ * the commands of `commands` on the notes selected, else every
  * note, each with its key, and Select, which finds notes. Returns them, and
  * how to show them as the notes are: Activate in place of Deactivate while
  * every note it takes is off, the time's and the pitch's items off while no
