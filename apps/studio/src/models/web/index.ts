@@ -188,6 +188,46 @@ export function bindParameter(
 }
 
 /**
+ * Binds ui-sdk's `ui-toggle` to a toggle parameter: pressed while the
+ * parameter is on, whoever changes it; a press sets it with its source, and
+ * the guard's refusal cancels the press. It stays out of the page agent's
+ * sight, since the agent reaches the parameter itself. Returns how to unbind.
+ */
+export function bindToggle(
+  element: HTMLElement,
+  parameter: Parameter
+): () => void {
+  if (parameter.descriptor.kind !== "toggle") {
+    throw new Error(
+      `${parameter.label} is no toggle: bind it to a knob, a fader or a field.`
+    );
+  }
+  const target = element as HTMLElement & { pressed?: boolean };
+  element.setAttribute("data-agent-hidden", "");
+  const show = () => {
+    target.pressed = parameter.get() === true;
+  };
+  show();
+  const stop = parameter.subscribe(show);
+  const onPressedChange = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: boolean;
+    }>;
+    const origin = { reason: detail.reason, source: detail.source };
+    if (!parameter.set(detail.value, origin).ok) {
+      event.preventDefault();
+    }
+  };
+  element.addEventListener("pressedchange", onPressedChange);
+  return () => {
+    stop();
+    element.removeEventListener("pressedchange", onPressedChange);
+  };
+}
+
+/**
  * Binds a custom element of keys or pads (`audio-ui-piano`, `audio-ui-pad`)
  * to a trigger: a strike on it strikes the trigger, the guard's refusal
  * cancels it, and what is held lights up. Returns how to unbind.

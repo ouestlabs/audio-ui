@@ -25,35 +25,59 @@ its tests check is tested here.
 | The instrument does | ui-sdk's behavior |
 |---|---|
 | A control's drag, keys, value written and typed | the parameter's ([its SPEC](../knob/SPEC.md)) |
-| A choice among a few: the octave, the velocity, a preset, an instrument | `SegmentedControl`, `Select`, `Menu` |
+| The octave and the velocity, typed or stepped | `NumberInput`, in the ParameterField |
+| A choice among a few: a preset, an instrument | `SegmentedControl`, `Select`, `Menu` |
 | Hold, on or off | `Toggle` |
-| The keys said and matched | `ariaKeyshortcuts`, `matchesShortcut` |
+| The keys said | `aria-keyshortcuts`, the letter as `ariaKeyshortcuts` writes one |
 | Undo and redo | `createUndoStack`, in the app (`models/history`) |
 | Said to a screen reader | `announce` |
 
 What ui-sdk does not have, and the instrument writes: the keyboard (its keys, its glissando, its touch), the panel
 drawn from a device's description, the pad and the response curve, the envelope's points, the meter, the computer's
-keys as a keyboard and a MIDI device's notes.
+keys as a keyboard and a MIDI device's notes. ui-sdk matches a shortcut by the letter typed (`matchesShortcut`, by
+its place only for a letter outside the Latin alphabet) and on the key going down: a shortcut by a key's place
+(`KeyA`) and its key let go are a request to ui-sdk, so the computer's keys could be its shortcuts.
 
 ## Phases
 
 ### 1. Played
 - The keyboard across the bench, four octaves from C2, the poly synth heard from the first key (the page's audio
   starts on it), one voice per note held. A press plays a key; held and dragged across the keyboard, it plays the keys
-  it goes over; let go, the note ends through its release.
+  it goes over; let go, the note ends through its release. Done (2026-12-06) in the three views: the bench's sound
+  (`instrument.sound.ts`) makes the page's audio at the first note, with an interactive latency, and plays the poly
+  synth through the arrangement's keys player (eight voices, `createPolyphony`) and a master bus; the glissando and a
+  key per pointer were the Piano's already.
 - Velocity from where a key is pressed, louder toward its front edge, as a keyboard's touch; the computer's keys play
-  at the velocity set in the bar, which C and V step.
+  at the velocity set in the bar, which C and V step. Done (2026-12-06): the touch was the Piano's; C and V step 20 of
+  127.
 - The computer's keys play an octave: the white keys on A S D F G H J K, the black keys on W E T Y U, read by their
   place on the keyboard (`event.code`), so an AZERTY or a QWERTZ keyboard plays the same notes; Z and X go down and up
   an octave, marked on the keyboard. A key held does not repeat its note. They play anywhere on the page but in a
-  field, and leave a control its own keys.
+  field, and leave a control its own keys. Done (2026-12-06) in the three views: `bindComputerKeys`
+  (`models/trigger/computer-keys`). Each key they play shows its letter at its foot and says it in its
+  `aria-keyshortcuts`, the layout's letter where the browser tells it (`navigator.keyboard`), the QWERTY one elsewhere;
+  Z X and C V sit beside the octave and the velocity. A field, a menu, a list, a tree, a grid and a dialog keep their
+  keys, and a key with Cmd, Ctrl or Alt is the page's. They come before the page's own shortcuts, listened to as the
+  key goes down before anything else: the studio's D, the theme, switched it in place of playing E4. The keys held
+  are let go when the page loses the focus, and a key held plays until it is let go, the octave moved meanwhile.
 - A MIDI device plays it (Web MIDI, the device chosen in the settings, as the arrangement's input): its notes with
-  their velocity, and its sustain pedal (CC 64).
-- Hold, a switch in the bar, and the sustain pedal keep the notes let go sounding until they are let go.
-- The app's guard can refuse a note: it stays silent, and an agent's step says so.
+  their velocity, and its sustain pedal (CC 64). Done (2026-12-06) in the three views: `bindMidiKeys`
+  (`models/trigger/midi-keys`) over `createMidiInput`, on with the "MIDI devices" setting. Every device connected
+  plays, as the piano roll's recording hears them: choosing one among several is not here yet.
+- Hold, a switch in the bar, and the sustain pedal keep the notes let go sounding until they are let go. Done
+  (2026-12-06) in the three views: `bindSustain` (`models/trigger/sustain`) keeps them, a note struck again ending
+  first; Hold is a toggle `Parameter` in ui-sdk's `Toggle`, through `useToggle` in React and in Vue (new) and
+  `bindToggle` on the web (new).
+- The app's guard can refuse a note: it stays silent, and an agent's step says so. Done (2026-12-06), from every
+  source: a key refused lights nothing, and its release lets go of nothing.
 - The agent plays (`playNote`: a name like `"C4"` or a pitch, a velocity, a length), presses and releases, and reads
-  what is held and the octave, with the keyboard gone too; what anyone holds lights up on the keys.
-- The bar: the octave, the velocity, Hold and a light when a MIDI note comes, each the agent's too.
+  what is held and the octave, with the keyboard gone too; what anyone holds lights up on the keys. Done (2026-12-06):
+  the agent sees Keys, Octave, Velocity and Hold, with the keyboard gone too.
+- The bar: the octave, the velocity, Hold and a light when a MIDI note comes, each the agent's too. Done (2026-12-06)
+  but the light: the octave and the velocity are ParameterFields (ui-sdk's number input, which the parameter's SPEC
+  tests), four octaves and 127 velocities being values rather than a few choices. The keys light up as a device plays
+  them; a light of its own needs to know where a note held comes from, which the trigger's read state does not say
+  (`Held` has no source).
 
 ### 2. The panel
 - The poly synth's sixteen controls, a `Parameter` each from its description (its range, default and step, and what

@@ -261,3 +261,28 @@ export function useTrigger(trigger: Trigger) {
   onScopeDispose(stop);
   return props;
 }
+
+/**
+ * A toggle parameter in a Vue view, as `useToggle` in React: the props of
+ * ui-sdk's Toggle, pressed while the parameter is on, as a reference that
+ * follows it whoever changes it. A press sets it with its source, and the
+ * guard's refusal cancels the press.
+ */
+export function useToggle(parameter: Parameter) {
+  const build = () => ({
+    "aria-label": parameter.label,
+    "data-agent-hidden": "",
+    onPressedChange: (pressed: boolean, details: Details) => {
+      if (!parameter.set(pressed, originOf(details)).ok) {
+        details.cancel();
+      }
+    },
+    pressed: parameter.get() === true,
+  });
+  const props = shallowRef(build());
+  const stop = parameter.subscribe(() => {
+    props.value = build();
+  });
+  onScopeDispose(stop);
+  return props;
+}

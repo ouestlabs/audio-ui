@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import { AudioEditorBench } from "@/lab/experiments/audio-editor/audio-editor.bench";
 import { AutomationBench } from "@/lab/experiments/automation/automation.bench";
+import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
 import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
 import { PianoRollBench } from "@/lab/experiments/piano-roll/piano-roll.bench";
 import { SequenceBench } from "@/lab/experiments/sequence/sequence.bench";
@@ -84,6 +85,7 @@ function differences(react: Anatomy, web: Anatomy) {
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Arrangement: { onlyReact: [], onlyWeb: [] },
   Automation: { onlyReact: [], onlyWeb: [] },
+  Instrument: { onlyReact: [], onlyWeb: [] },
   "Piano roll": { onlyReact: [], onlyWeb: [] },
   Parameter: { onlyReact: [], onlyWeb: [] },
   Sequence: { onlyReact: [], onlyWeb: [] },
@@ -112,6 +114,7 @@ const BENCHES: [string, ComponentType<BenchProps>][] = [
   ["XY", XYBench],
   ["Signal", SignalBench],
   ["Audio editor", AudioEditorBench],
+  ["Instrument", InstrumentBench],
 ];
 
 afterEach(cleanup);
