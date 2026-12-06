@@ -6,11 +6,18 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import {
+  ORGAN_PRESETS,
+  organDevice,
+} from "@/components/audio-ui/devices/organ/device";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { instrument } from "@/lab/experiments/instrument";
 import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
-import { PRESET_NAMES } from "@/lab/experiments/instrument/instrument.model";
+import {
+  ALL_PRESET_NAMES,
+  INSTRUMENT_IDS,
+} from "@/lab/experiments/instrument/instrument.model";
 import { choose } from "@/lab/lib/search";
 import type { BenchChange, BenchProps, Settings } from "@/lab/types";
 
@@ -44,12 +51,13 @@ function bench(
   return render(<InstrumentBench {...props} />);
 }
 
-/** What the bar shows under the synth's name: the preset's, a star after it once a control moved since it was loaded. */
+/** The bar's instrument, its name on the menu's trigger and its preset under it. */
+const nameShown = () =>
+  document.querySelector('[aria-label^="Instrument:"]')?.closest(".flex-col");
+
+/** What the bar shows under the instrument's name: the preset's, a star after it once a control moved since it was loaded. */
 const presetShown = () =>
-  [
-    ...(screen.getByText(polySynthDevice.name).lastElementChild?.childNodes ??
-      []),
-  ]
+  [...(nameShown()?.lastElementChild?.childNodes ?? [])]
     .filter(
       (node) => !(node instanceof Element && node.classList.contains("sr-only"))
     )
@@ -67,6 +75,13 @@ const run = async (
   });
   return result;
 };
+
+/** What the agent reaches on the page, by name. */
+const labels = () =>
+  getAgent()
+    .snapshot()
+    .filter((each) => each.offPage !== true)
+    .map((each) => each.label);
 
 const entry = (label: string) =>
   getAgent()
@@ -283,6 +298,28 @@ const metered = () =>
     ];
   });
 
+/** What draws each control, by the slot of its input: a knob, a fader, else a toggle. */
+const DRAWN_BY: Record<string, string> = {
+  "fader-input": "fader",
+  "knob-input": "knob",
+};
+
+/** The panel's sections, each with its controls by name and by what draws them. */
+const sectionsShown = () =>
+  [...document.querySelectorAll('[role="group"][aria-label]')]
+    .map((group): [string | null, string[]] => [
+      group.getAttribute("aria-label"),
+      [
+        ...group.querySelectorAll(
+          '[data-slot="knob-input"], [data-slot="fader-input"], button[aria-pressed]'
+        ),
+      ].map(
+        (control) =>
+          `${control.getAttribute("aria-label")} ${DRAWN_BY[control.getAttribute("data-slot") ?? ""] ?? "toggle"}`
+      ),
+    ])
+    .filter(([, controls]) => controls.length > 0);
+
 /** The Output's knobs and its meter, in their order. */
 const outputRow = () =>
   [
@@ -313,6 +350,10 @@ function fakeParam() {
 function fakeAudio() {
   const heard = [0, 0];
   const noop = () => undefined;
+  let started = 0;
+  const start = () => {
+    started += 1;
+  };
   class FakeAudioContext {
     currentTime = 0;
     destination = this.node();
@@ -329,7 +370,7 @@ function fakeAudio() {
           context: this,
           disconnect: noop,
           setPeriodicWave: noop,
-          start: noop,
+          start,
           stop: noop,
           ...own,
         },
@@ -380,6 +421,9 @@ function fakeAudio() {
     createChannelSplitter() {
       return this.node();
     }
+    createConstantSource() {
+      return this.node();
+    }
     createDelay() {
       return this.node();
     }
@@ -395,6 +439,9 @@ function fakeAudio() {
     createPeriodicWave() {
       return {};
     }
+    createWaveShaper() {
+      return this.node();
+    }
   }
   const before = globalThis.AudioContext;
   globalThis.AudioContext = FakeAudioContext as unknown as typeof AudioContext;
@@ -403,6 +450,8 @@ function fakeAudio() {
     remove: () => {
       globalThis.AudioContext = before;
     },
+    /** How many sources started: an oscillator or a buffer each. */
+    started: () => started,
   };
 }
 
@@ -436,21 +485,17 @@ function fakeMidiDevice(...names: string[]) {
 }
 
 describe("Instrument, as an agent sees it", () => {
-  it("is the Keys, the Octave, the Velocity, Hold, the Poly Synth, its presets, its output's level and each of its controls, not their views", () => {
+  it("is the Instrument, the Keys, the Octave, the Velocity, Hold, its output's level, the Poly Synth, its presets and each of its controls, not their views", () => {
     bench();
-    expect(
-      getAgent()
-        .snapshot()
-        .filter((each) => each.offPage !== true)
-        .map((each) => each.label)
-    ).toStrictEqual([
+    expect(labels()).toStrictEqual([
+      "Instrument",
       "Keys",
       "Octave",
       "Velocity",
       "Hold",
+      "Output level",
       "Poly Synth",
       "Presets",
-      "Output level",
       ...polySynthDevice.parameters.map((parameter) => parameter.label),
       "Undo",
       "Redo",
@@ -485,7 +530,9 @@ describe("Instrument, as an agent sees it", () => {
       { action: "load", args: ["fat bass"], ref: "Presets" },
     ]);
     expect(result?.ok).toBe(true);
-    expect(changes).toStrictEqual([choose("preset", PRESET_NAMES, "Fat Bass")]);
+    expect(changes).toStrictEqual([
+      choose("preset", ALL_PRESET_NAMES, "Fat Bass"),
+    ]);
     expect(entry("Presets")).toMatchObject({
       edited: false,
       value: "Fat Bass",
@@ -495,9 +542,7 @@ describe("Instrument, as an agent sees it", () => {
     await run([{ action: "set", args: ["2 kHz"], ref: "Cutoff" }]);
     expect(entry("Presets")).toMatchObject({ edited: true, value: "Fat Bass" });
     expect(presetShown()).toBe("Fat Bass*");
-    expect(screen.getByText(polySynthDevice.name).textContent).toBe(
-      "Poly SynthFat Bass*, edited"
-    );
+    expect(nameShown()?.textContent).toBe("Poly SynthFat Bass*, edited");
   });
 
   it("refuses a preset it has not with the names there are, and one the app's guard refuses moves nothing", async () => {
@@ -571,6 +616,7 @@ describe("Instrument, as an agent sees it", () => {
       "A preset it has not": false,
       "A ringing filter": true,
       "A slow attack": true,
+      "An instrument it has not": false,
       "An octave down": true,
       "Chorus II": true,
       "Hold a chord": true,
@@ -580,6 +626,8 @@ describe("Instrument, as an agent sees it", () => {
       "Open the filter, no view": true,
       "Play E4": true,
       "Play E4, no view": true,
+      "Play the organ": true,
+      "Pull the 4' drawbar": true,
       "Release the chord": true,
       "Set the output level": false,
       "Turn the volume down": true,
@@ -630,6 +678,132 @@ describe("Instrument, as an agent sees it", () => {
         { action: "set", args: [-6], ref: "Output level" },
       ]);
       expect(result?.ok).toBe(false);
+    } finally {
+      audio.remove();
+    }
+  });
+
+  it("switches the instrument by its name, the next step reaching its controls, the keys, the octave and the notes held staying", async () => {
+    bench();
+    await run([
+      { action: "set", args: [3], ref: "Octave" },
+      { action: "press", args: ["C4"], ref: "Keys" },
+    ]);
+    const result = await run([
+      { action: "set", args: ["Organ"], ref: "Instrument" },
+      { action: "set", args: [6], ref: "Drawbar 4'" },
+    ]);
+    expect(result?.ok).toBe(true);
+    expect(labels()).toStrictEqual([
+      "Instrument",
+      "Keys",
+      "Octave",
+      "Velocity",
+      "Hold",
+      "Output level",
+      "Organ",
+      "Presets",
+      ...organDevice.parameters.map((parameter) => parameter.label),
+      "Undo",
+      "Redo",
+      "Revert the agent",
+    ]);
+    expect(entry("Drawbar 4'")?.value).toBe(6);
+    expect(entry("Organ")).toMatchObject({
+      groups: { Tone: { "Key click": "3.0" } },
+      others: { "Drawbar 4'": "6", Rotary: "Slow" },
+    });
+    expect(entry("Octave")?.value).toBe(3);
+    expect(lit()).toStrictEqual(["C4"]);
+  });
+
+  it("refuses an instrument it has not with the five there are, and keeps the one playing", async () => {
+    bench();
+    const result = await run([
+      { action: "set", args: ["Harp"], ref: "Instrument" },
+    ]);
+    expect(result?.ok).toBe(false);
+    expect(JSON.stringify(result)).toContain(
+      "Poly Synth, Electric Piano, Organ, String Machine, Tape Keys"
+    );
+    expect(entry("Poly Synth")).toBeDefined();
+  });
+
+  it("keeps each instrument's sound and its undo: back on the poly synth, its cutoff where it was, an undo taking it back, the organ's drawbar where it was", async () => {
+    bench();
+    await run([
+      { action: "set", args: ["2 kHz"], ref: "Cutoff" },
+      { action: "set", args: ["Organ"], ref: "Instrument" },
+      { action: "set", args: [6], ref: "Drawbar 4'" },
+      { action: "set", args: ["Poly Synth"], ref: "Instrument" },
+    ]);
+    expect(entry("Poly Synth")).toMatchObject({
+      groups: { Filter: { Cutoff: "2.0 kHz" } },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(50);
+    });
+    expect(entry("Cutoff")?.value).toBe(6);
+    await run([{ action: "set", args: ["Organ"], ref: "Instrument" }]);
+    expect(entry("Drawbar 4'")?.value).toBe(6);
+  });
+
+  it("writes the instrument chosen to the settings with its preset, lists its presets there, and plays the one the settings choose", async () => {
+    const changes: Settings[] = [];
+    const listed: string[][] = [];
+    const told = {
+      onOptionsChange: (
+        key: string,
+        options: readonly { label: string; value: string }[]
+      ) => {
+        if (key === "preset") {
+          listed.push(options.map((option) => option.value));
+        }
+      },
+      onSettingsChange: (change: Settings) => changes.push(change),
+    };
+    const view = bench({}, [], told);
+    await act(() => wait(20));
+    expect(listed.at(-1)).toContain("Brass");
+    await run([{ action: "set", args: ["Organ"], ref: "Instrument" }]);
+    expect(changes.at(-1)).toStrictEqual({
+      ...choose("instrument", INSTRUMENT_IDS, "organ"),
+      ...choose("preset", ALL_PRESET_NAMES, "Init"),
+    });
+    await act(() => wait(20));
+    expect(listed.at(-1)).toStrictEqual(ORGAN_PRESETS.map((each) => each.name));
+    await run([{ action: "load", args: ["Jazz"], ref: "Presets" }]);
+    expect(changes.at(-1)).toStrictEqual(
+      choose("preset", ALL_PRESET_NAMES, "Jazz")
+    );
+    view.rerender(
+      <InstrumentBench
+        onChange={allow}
+        {...told}
+        settings={{ "instrument.string-machine": true }}
+      />
+    );
+    await act(() => wait(20));
+    expect(entry("String Machine")).toBeDefined();
+    expect(entry("Organ")).toBeUndefined();
+  });
+
+  it("plays the notes sounding on the instrument chosen at once", async () => {
+    const audio = fakeAudio();
+    try {
+      bench({ offscreen: true });
+      const switched = async (name: string) => {
+        const before = audio.started();
+        await run([{ action: "set", args: [name], ref: "Instrument" }]);
+        return audio.started() - before;
+      };
+      await run([{ action: "press", args: ["C4"], ref: "Keys" }]);
+      const held = await switched("Organ");
+      await run([{ action: "release", args: ["C4"], ref: "Keys" }]);
+      await switched("Poly Synth");
+      const silent = await switched("Organ");
+      expect(held).toBeGreaterThan(silent);
     } finally {
       audio.remove();
     }
@@ -925,7 +1099,7 @@ describe.each([
       polySynthDevice.format("attack", 2)
     );
     expect(changes.at(-1)).toStrictEqual(
-      choose("preset", PRESET_NAMES, "Brass")
+      choose("preset", ALL_PRESET_NAMES, "Brass")
     );
   });
 
@@ -1093,6 +1267,158 @@ describe.each([
   });
 });
 
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Instrument in %s, chosen", (_, settings) => {
+  const open = async (more: Settings = {}) => {
+    bench({ ...settings, ...more });
+    await act(() => wait(400));
+  };
+  const trigger = () =>
+    document.querySelector<HTMLElement>('[aria-label^="Instrument:"]');
+  /** The instrument chosen from the bar's menu, as a person clicks it. */
+  const pick = async (name: string) => {
+    await act(async () => {
+      trigger()?.click();
+      await wait(50);
+    });
+    await act(async () => {
+      screen.getByRole("menuitemradio", { name }).click();
+      await wait(50);
+    });
+  };
+
+  it("names the instrument playing on the bar's menu, the five in it, the one playing checked", async () => {
+    await open();
+    expect(trigger()?.getAttribute("aria-label")).toBe(
+      "Instrument: Poly Synth"
+    );
+    await act(async () => {
+      trigger()?.click();
+      await wait(50);
+    });
+    expect(
+      screen
+        .getAllByRole("menuitemradio")
+        .map((item) => [item.textContent, item.getAttribute("aria-checked")])
+    ).toStrictEqual([
+      ["Poly Synth", "true"],
+      ["Electric Piano", "false"],
+      ["Organ", "false"],
+      ["String Machine", "false"],
+      ["Tape Keys", "false"],
+    ]);
+  });
+
+  it("draws the organ chosen there from its description: its drawbars on faders before its groups, its percussion on a toggle, its rotary at the head of the output", async () => {
+    await open();
+    await pick("Organ");
+    expect(trigger()?.getAttribute("aria-label")).toBe("Instrument: Organ");
+    expect(presetShown()).toBe("Init");
+    expect(sectionsShown()).toStrictEqual([
+      [
+        "Drawbars",
+        organDevice.parameters
+          .filter((parameter) => parameter.id.startsWith("drawbar"))
+          .map((parameter) => `${parameter.label} fader`),
+      ],
+      [
+        "Percussion",
+        [
+          "Percussion toggle",
+          "Percussion harmonic knob",
+          "Percussion decay knob",
+        ],
+      ],
+      ["Tone", ["Key click knob", "Drive knob"]],
+      ["Output", ["Rotary knob", "Volume knob"]],
+    ]);
+    expect(outputRow()).toStrictEqual(["knob", "knob", "meter"]);
+  });
+
+  it("moves a drawbar from its fader and turns the percussion on from its toggle, each one step of undo", async () => {
+    await open({ "instrument.organ": true });
+    const fader = document.querySelector<HTMLElement>(
+      '[data-slot="fader-input"][aria-label="Drawbar 4\'"]'
+    );
+    await pressOn(fader as HTMLElement, "ArrowUp");
+    expect(entry("Drawbar 4'")?.value).toBe(1);
+    const percussion = screen.getByRole("button", { name: "Percussion" });
+    await act(async () => {
+      fireEvent.click(percussion);
+      await wait(20);
+    });
+    expect(entry("Percussion")?.value).toBe(true);
+    expect(percussion.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(50);
+    });
+    expect(entry("Percussion")?.value).toBe(false);
+    expect(entry("Drawbar 4'")?.value).toBe(1);
+  });
+
+  it("puts the tape keys' track at the head of its tape, and the electric piano's and the string machine's controls in their groups", async () => {
+    await open({ "instrument.tape-keys": true });
+    expect(sectionsShown()).toStrictEqual([
+      [
+        "Tape",
+        ["Track knob", "Speed knob", "Wow and flutter knob", "Tone knob"],
+      ],
+      ["Output", ["Volume knob"]],
+    ]);
+    await run([{ action: "set", args: ["Electric Piano"], ref: "Instrument" }]);
+    await act(() => wait(20));
+    expect(sectionsShown().map(([group]) => group)).toStrictEqual([
+      "Tone",
+      "Pickup",
+      "Tremolo",
+      "Output",
+    ]);
+    await run([{ action: "set", args: ["String Machine"], ref: "Instrument" }]);
+    await act(() => wait(20));
+    expect(sectionsShown().map(([group]) => group)).toStrictEqual([
+      "Registers",
+      "Tone",
+      "Bow",
+      "Output",
+    ]);
+  });
+
+  it("keeps the keys, the octave and the notes held as one is chosen, the computer's keys playing the next", async () => {
+    await open();
+    await computerKey("keydown", "KeyZ");
+    await run([
+      { action: "set", args: [true], ref: "Hold" },
+      { action: "press", args: ["E4"], ref: "Keys" },
+    ]);
+    await pick("String Machine");
+    expect(lit()).toStrictEqual(["E4"]);
+    expect(lettered()[0]).toStrictEqual(["C3", "A"]);
+    await computerKey("keydown", "KeyA");
+    expect(lit()).toStrictEqual(["C3", "E4"]);
+  });
+
+  it("undoes on the instrument playing: nothing on the organ, then the poly synth's knob once it is back", async () => {
+    await open();
+    await pressOn(knob("Saw"), "ArrowUp");
+    await pick("Organ");
+    const undo = screen.getByRole("button", { name: "Undo" });
+    expect(
+      undo.hasAttribute("disabled") ||
+        undo.getAttribute("aria-disabled") === "true"
+    ).toBe(true);
+    await pick("Poly Synth");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(50);
+    });
+    expect(entry("Saw")?.value).toBe(7);
+  });
+});
+
 describe("the Instrument's code", () => {
   it("follows the settings", () => {
     expect(instrument.code({})).toContain("<Piano {...piano} />");
@@ -1103,7 +1429,10 @@ describe("the Instrument's code", () => {
     );
     expect(instrument.code({})).toContain("history.track(control);");
     expect(instrument.code({})).toContain(
-      "const { knob: chorusKnob } = useChoice(chorus);"
+      "const { knob } = useChoice(control);"
+    );
+    expect(instrument.code({})).toContain(
+      "// The controls in no group, before the groups: Chorus."
     );
     expect(instrument.code({})).toContain("<Knob {...knob} editableValue />");
     expect(instrument.code({})).toContain(
@@ -1142,10 +1471,10 @@ describe("the Instrument's code", () => {
       "levels.listen(engine.output);"
     );
     expect(instrument.code({ web: true })).toContain(
-      'bindToggle(document.querySelector("ui-toggle"), hold);'
+      'bindToggle(document.querySelector("#hold"), hold);'
     );
     expect(instrument.code({ web: true })).toContain(
-      'bindParameter(document.querySelector("#chorus"), chorus, "travel");'
+      'bindParameter(knob, synth.parameter(knob.dataset.choice), "travel");'
     );
     expect(instrument.code({ web: true })).toContain(
       "bindParameter(knob, synth.parameter(knob.dataset.control));"
@@ -1168,6 +1497,39 @@ describe("the Instrument's code", () => {
     );
     expect(instrument.code({ "preset.Organ": true })).toContain(
       'createDevicePresets(synth, POLY_SYNTH_PRESETS, { history, value: "Organ" });'
+    );
+    const organ = { "instrument.organ": true };
+    expect(instrument.code(organ)).toContain(
+      "const synth = createDeviceControls(organDevice);"
+    );
+    expect(instrument.code(organ)).toContain(
+      "createDevicePresets(synth, ORGAN_PRESETS, { history });"
+    );
+    expect(instrument.code(organ)).toContain(
+      "const drawbars = ORGAN_DRAWBARS.map(({ id }) => synth.parameter(id));"
+    );
+    expect(instrument.code(organ)).toContain(
+      "<FaderControl control={each} key={each.id} />"
+    );
+    expect(instrument.code(organ)).toContain(
+      "return <ToggleControl control={control} />;"
+    );
+    expect(instrument.code(organ)).not.toContain("useXY");
+    expect(instrument.code(organ)).not.toContain("createDeviceEnvelope");
+    expect(instrument.code({ ...organ, "preset.Jazz": true })).toContain(
+      'createDeviceControls(organDevice, { state: organPreset("Jazz") });'
+    );
+    expect(instrument.code({ ...organ, web: true })).toContain(
+      'bindParameter(fader, synth.parameter(fader.dataset.drawbar), "travel");'
+    );
+    expect(instrument.code({ ...organ, web: true })).toContain(
+      "bindToggle(button, synth.parameter(button.dataset.toggle));"
+    );
+    expect(instrument.code({ "instrument.tape-keys": true })).not.toContain(
+      "createDevicePresets"
+    );
+    expect(instrument.code({ "instrument.tape-keys": true })).toContain(
+      "// The controls in no group, before the groups: Track."
     );
     expect(instrument.code({ offscreen: true })).toContain("return null;");
     expect(instrument.code({ offscreen: true })).not.toContain("useParameter");

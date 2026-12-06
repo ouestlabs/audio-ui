@@ -177,7 +177,27 @@ Done (2026-12-06), before phases 3 to 5: the settings hold the MIDI device and t
 
 ### 7. Every instrument
 - The studio's five instruments (electric piano, organ, poly synth, string machine, tape keys), chosen in the bar,
-  each with its own panel drawn from its description; the keyboard, its octave and the notes held stay.
+  each with its own panel drawn from its description; the keyboard, its octave and the notes held stay. Done
+  (2026-12-06) in the three views: the instrument's name in the bar is a menu of the five (the ui-sdk Menu, its radio
+  items checked by the one playing, focus back on the trigger once one is chosen), the preset under it. The panel is
+  drawn from the instrument's description (`sectionsOf`): its groups, each title with its glyph; a toggle on a button
+  with the power glyph (the organ's percussion), a choice on a knob with a detent per option; the controls in no group
+  at the head of the output (the poly synth's chorus, the organ's rotary) or where the instrument's face puts them (the
+  tape keys' track at the head of its tape); the organ's nine drawbars on faders, a section of their own before its
+  groups, since they are the organ's own face. The poly synth keeps its filter pad and its envelope drawn; the others
+  have neither.
+- Each instrument keeps its controls, its presets and its history: one chosen again sounds as it was left, and Undo
+  takes back what was done on the one playing. Choosing is not a step of undo. The link keeps the instrument
+  (`instrument.organ`) and its preset, the preset's options in the settings listing the instrument playing's.
+- The notes sounding go on the instrument chosen at once (the old one fading out in 30 ms), held by a key, by Hold or
+  by the pedal. The keys, the octave, the velocity and Hold are the bench's, not an instrument's.
+- The agent sets the Instrument by its name (`"Organ"`), and the next step of the same call reaches its controls: the
+  instrument followed (`followInstrument`) registers its panel, its presets and its controls as it is chosen, before
+  anything else runs, and the sound follows the same way. A name it has not is refused with the five there are.
+- The code sample follows the instrument the settings choose: its device and presets, its controls by kind, the
+  drawbars on faders, the filter pad and the envelope for the poly synth alone.
+- Not yet: the organ's output alone on the panel's second row, its rotary and volume far apart; one instrument's
+  settings carried to the next (the octave of a bass, say).
 
 ### 8. Readable and reachable
 - Tab goes through the bar, the panel group by group and the keyboard, whose keys the arrows reach; each control is

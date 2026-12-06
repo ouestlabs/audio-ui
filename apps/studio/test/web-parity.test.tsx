@@ -100,6 +100,8 @@ const FROM_UI_SDK = new Set([
   "menu-checkbox-item",
   "menu-content",
   "menu-item-indicator",
+  "menu-radio-group",
+  "menu-radio-item",
   "number-input-hidden-input",
   "number-input-scrub-area-cursor",
 ]);

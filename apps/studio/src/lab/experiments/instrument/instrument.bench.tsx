@@ -9,36 +9,52 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { Envelope } from "@/components/audio-ui/envelope/react";
+import { Fader } from "@/components/audio-ui/fader/react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { Meter } from "@/components/audio-ui/meter/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/react";
 import { PlotPrimitive } from "@/components/audio-ui/plot/react";
 import { XYPad } from "@/components/audio-ui/xypad/react";
+import {
+  Menu,
+  MenuContent,
+  MenuItemIndicator,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import {
+  ALL_PRESET_NAMES,
   COMPUTER_KEY_CLASS,
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
   createPlaying,
-  createSynth,
+  createSynths,
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
   ENVELOPE_CLASS,
+  FADER_CLASS,
+  FADER_COLUMN_CLASS,
   FILTER_CONTROL_CLASS,
   FILTER_PAD_CLASS,
   FILTER_PAD_HEIGHT,
   FILTER_VALUES_CLASS,
   type FilterPad,
   filterResponse,
+  followInstrument,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
+  INSTRUMENT_CARET_CLASS,
+  INSTRUMENT_IDS,
+  INSTRUMENT_TRIGGER_CLASS,
+  INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
   KNOB_CLASS,
@@ -50,7 +66,7 @@ import {
   PANEL_CLASS,
   type Playing,
   PRESET_NAME_CLASS,
-  PRESET_NAMES,
+  presetNamesOf,
   RESPONSE_AXES,
   RESPONSE_CLASSES,
   RESPONSE_FRAME_CLASS,
@@ -59,6 +75,7 @@ import {
   sectionsOf,
   shortLabel,
   TITLE_GLYPH_CLASS,
+  TOGGLE_CONTROL_CLASS,
   VOLUME_CLASS,
   VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
@@ -75,6 +92,7 @@ import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";
 import type { DeviceEnvelope } from "@/models/device/envelope";
+import { INIT_PRESET } from "@/models/device/presets";
 import type { Parameter } from "@/models/parameter";
 import {
   useChoice,
@@ -93,8 +111,8 @@ import {
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 import { bindSustain } from "@/models/trigger/sustain";
 
-/** The synth's name, its preset's under it, a star after that once a control moved since it was loaded. */
-function DeviceName({ presets }: Pick<Synth, "presets">) {
+/** The instrument's preset by name, a star after it once a control moved since it was loaded. */
+function PresetName({ presets }: Pick<Synth, "presets">) {
   const preset = useSyncExternalStore(
     presets.subscribe,
     presets.get,
@@ -106,39 +124,107 @@ function DeviceName({ presets }: Pick<Synth, "presets">) {
     presets.edited
   );
   return (
-    <span className={DEVICE_NAME_CLASS}>
-      {polySynthDevice.name}
-      <span className={PRESET_NAME_CLASS}>
-        {preset}
-        {edited ? (
-          <>
-            <span aria-hidden="true" title={EDITED_MARK.title}>
-              {EDITED_MARK.text}
-            </span>
-            <span className="sr-only">{EDITED_MARK.spoken}</span>
-          </>
-        ) : null}
-      </span>
+    <span className={PRESET_NAME_CLASS}>
+      {preset}
+      {edited ? (
+        <>
+          <span aria-hidden="true" title={EDITED_MARK.title}>
+            {EDITED_MARK.text}
+          </span>
+          <span className="sr-only">{EDITED_MARK.spoken}</span>
+        </>
+      ) : null}
     </span>
   );
 }
 
-/** The bar over the instrument, as in Vue and on the web: the synth's name and its preset's under it, the octave and the velocity of the computer's keys, and Hold. */
+/** The instrument's name, its preset's under it: with no view, where nothing chooses another. */
+function DeviceName({ name, presets }: Pick<Synth, "name" | "presets">) {
+  return (
+    <span className={DEVICE_NAME_CLASS}>
+      {name}
+      <PresetName presets={presets} />
+    </span>
+  );
+}
+
+/** The instrument's name as a menu of the five, as in Vue and on the web, its preset's under it: one chosen plays the keys from then on. */
+function InstrumentName({
+  instrument,
+  name,
+  presets,
+}: Pick<Playing, "instrument"> & Pick<Synth, "name" | "presets">) {
+  const value = useSyncExternalStore(
+    instrument.subscribe,
+    instrument.get,
+    instrument.get
+  );
+  const pick = useCallback(
+    (
+      wanted: string,
+      details?: { cancel?: () => void; reason?: string; source?: string }
+    ) => {
+      const origin = {
+        reason: details?.reason ?? "menu",
+        source: "user" as const,
+      };
+      if (!instrument.set(wanted, origin).ok) {
+        details?.cancel?.();
+      }
+    },
+    [instrument]
+  );
+  return (
+    <span className={DEVICE_NAME_CLASS}>
+      <Menu>
+        <MenuTrigger
+          aria-label={`${instrument.label}: ${name}`}
+          className={INSTRUMENT_TRIGGER_CLASS}
+          data-agent-hidden=""
+          render={<button type="button" />}
+        >
+          {name}
+          <GlyphIcon
+            className={INSTRUMENT_CARET_CLASS}
+            glyph={glyphs.chevron}
+          />
+        </MenuTrigger>
+        <MenuContent aria-label={instrument.label} data-agent-hidden="">
+          <MenuRadioGroup onValueChange={pick} value={String(value)}>
+            {INSTRUMENTS.map(({ device, id }) => (
+              <MenuRadioItem closeOnSelect key={id} value={id}>
+                {device.name}
+                <MenuItemIndicator>
+                  <GlyphIcon glyph={glyphs.check} />
+                </MenuItemIndicator>
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuContent>
+      </Menu>
+      <PresetName presets={presets} />
+    </span>
+  );
+}
+
+/** The bar over the instrument, as in Vue and on the web: the instrument's name, a menu of the five, and its preset's under it, the octave and the velocity of the computer's keys, and Hold. */
 function Bar({
   hold,
+  instrument,
   layout,
+  name,
   octave,
   presets,
   velocity,
 }: Omit<Playing, "keys"> &
-  Pick<Synth, "presets"> & { layout?: ReadonlyMap<string, string> }) {
+  Pick<Synth, "name" | "presets"> & { layout?: ReadonlyMap<string, string> }) {
   const { field: octaveField } = useParameter(octave);
   const { field: velocityField } = useParameter(velocity);
   const holding = useToggle(hold);
   const moves = movesOf(layout);
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <DeviceName presets={presets} />
+      <InstrumentName instrument={instrument} name={name} presets={presets} />
       {[
         { field: octaveField, keys: moves.octave },
         { field: velocityField, keys: moves.velocity },
@@ -212,10 +298,22 @@ function NumberControl({
   );
 }
 
-/** A choice of the synth on a knob, a detent per option and a tick at each: the chorus. */
-function ChoiceControl({ parameter }: { parameter: Parameter }) {
+/** A choice of the instrument on a knob, a detent per option and a tick at each: the poly synth's chorus, the organ's rotary. */
+function ChoiceControl({
+  group,
+  parameter,
+}: {
+  group: string;
+  parameter: Parameter;
+}) {
   const { knob } = useChoice(parameter);
-  return <Column knob={knob} label={parameter.label} parameter={parameter} />;
+  return (
+    <Column
+      knob={knob}
+      label={shortLabel(parameter.label, group)}
+      parameter={parameter}
+    />
+  );
 }
 
 /** The filter's cutoff and resonance on a pad over its response, in place of their knobs: a drag one gesture of both, the curve moving as either does, the peak under the thumb, their values under it. */
@@ -304,13 +402,66 @@ function VolumeControl({
   );
 }
 
-/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, the envelope drawn, a knob per other control, the chorus's with a detent per option, the output's meter beside the volume's. */
+/** A toggle of the instrument on a button, its name over it, as in Vue and on the web: the organ's percussion. */
+function ToggleControl({
+  group,
+  parameter,
+}: {
+  group: string;
+  parameter: Parameter;
+}) {
+  const toggle = useToggle(parameter);
+  return (
+    <div className={CONTROL_CLASS}>
+      <span
+        aria-hidden="true"
+        className={CONTROL_LABEL_CLASS}
+        title={parameter.label}
+      >
+        {shortLabel(parameter.label, group)}
+      </span>
+      <Toggle
+        {...toggle}
+        className={TOGGLE_CONTROL_CLASS}
+        size="sm"
+        variant="outline"
+      >
+        <GlyphIcon glyph={glyphs.power} />
+      </Toggle>
+    </div>
+  );
+}
+
+/** A control of the instrument on a fader by its travel, its name over it, as in Vue and on the web: the organ's drawbars, each by its footage. */
+function FaderControl({
+  group,
+  parameter,
+}: {
+  group: string;
+  parameter: Parameter;
+}) {
+  const { travel } = useParameter(parameter);
+  return (
+    <div className={FADER_COLUMN_CLASS}>
+      <span
+        aria-hidden="true"
+        className={CONTROL_LABEL_CLASS}
+        title={parameter.label}
+      >
+        {shortLabel(parameter.label, group)}
+      </span>
+      <Fader {...travel} className={FADER_CLASS} size="sm" />
+    </div>
+  );
+}
+
+/** The instrument's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the poly synth's filter pad and envelope drawn, the organ's drawbars on faders, a knob per other control, a choice's with a detent per option, a toggle on a button, the output's meter beside the volume's. */
 function Panel({
-  controls,
   history,
   levels,
-}: Pick<Synth, "controls" | "history"> & { levels: Levels }) {
-  const sections = useMemo(() => sectionsOf(controls), [controls]);
+  synth,
+}: Pick<Synth, "history"> & { levels: Levels; synth: Synth }) {
+  const sections = useMemo(() => sectionsOf(synth), [synth]);
   return (
     <div className={PANEL_CLASS}>
       {sections.map((section) => (
@@ -334,17 +485,41 @@ function Panel({
             {section.envelope ? (
               <EnvelopeControl envelope={section.envelope} history={history} />
             ) : null}
-            {section.parameters.map((parameter) =>
-              parameter.descriptor.kind === "choice" ? (
-                <ChoiceControl key={parameter.id} parameter={parameter} />
-              ) : (
+            {section.faders?.map((parameter) => (
+              <FaderControl
+                group={section.prefix}
+                key={parameter.id}
+                parameter={parameter}
+              />
+            ))}
+            {section.parameters.map((parameter) => {
+              const { kind } = parameter.descriptor;
+              if (kind === "choice") {
+                return (
+                  <ChoiceControl
+                    group={section.prefix}
+                    key={parameter.id}
+                    parameter={parameter}
+                  />
+                );
+              }
+              if (kind === "toggle") {
+                return (
+                  <ToggleControl
+                    group={section.prefix}
+                    key={parameter.id}
+                    parameter={parameter}
+                  />
+                );
+              }
+              return (
                 <NumberControl
-                  group={section.label}
+                  group={section.prefix}
                   key={parameter.id}
                   parameter={parameter}
                 />
-              )
-            )}
+              );
+            })}
             {section.volume ? (
               <VolumeControl levels={levels} volume={section.volume} />
             ) : null}
@@ -378,7 +553,9 @@ function Keyboard({
   layout,
   octave,
   velocity,
-}: Omit<Playing, "hold"> & { layout?: ReadonlyMap<string, string> }) {
+}: Pick<Playing, "keys" | "octave" | "velocity"> & {
+  layout?: ReadonlyMap<string, string>;
+}) {
   const panel = useRef<HTMLDivElement>(null);
   const { piano } = useTrigger(keys);
   const from = useSyncExternalStore(octave.subscribe, octave.get, octave.get);
@@ -416,17 +593,21 @@ function Keyboard({
 }
 
 /**
- * An instrument played and set: the poly synth heard from a keyboard across
- * the bench, which a pointer, the computer's keys, a MIDI device and an agent
- * play, its controls on a panel by group over it, each change heard as it
- * moves and one step of undo, with the octave and the velocity of the
- * computer's keys and Hold in its bar, and the synth's output metered beside
- * its volume. The panel is served first and the keyboard takes what it
- * leaves, so a short bench still shows every control. The preset is the
- * settings': one loaded is a step of undo, and the bar marks it edited once a
- * control moves. The agent plays the keys, sets the controls, loads the
- * presets and reads the output's level, not their views, so it does with the
- * views gone too.
+ * An instrument played and set: one of the studio's five, chosen by its name
+ * in the bar, heard from a keyboard across the bench, which a pointer, the
+ * computer's keys, a MIDI device and an agent play, its controls on a panel by
+ * group over it, drawn from its description, each change heard as it moves
+ * and one step of its own undo, with the octave and the velocity of the
+ * computer's keys and Hold in its bar, and its output metered beside its
+ * volume. Another instrument chosen plays the notes sounding at once, the
+ * keys, the octave and Hold staying; one chosen again has its sound as it was
+ * left. The panel is served first and the keyboard takes what it leaves, so a
+ * short bench still shows every control. The instrument and its preset are
+ * the link's, the preset chosen in the settings: one loaded is a step of
+ * undo, and the bar marks it edited once a control moves. The agent chooses
+ * the instrument, plays the keys, sets the controls, loads the presets and
+ * reads the output's level, not their views, so it does with the views gone
+ * too.
  */
 export function InstrumentBench({
   confirm,
@@ -435,12 +616,30 @@ export function InstrumentBench({
   onSettingsChange,
   settings,
 }: BenchProps) {
-  const playing = useMemo(() => createPlaying(confirm), [confirm]);
-  // The link's preset is the sound the synth starts at, with nothing to undo.
-  const [first] = useState(() => chosen(settings, "preset", PRESET_NAMES));
-  const synth = useMemo(() => createSynth(confirm, first), [confirm, first]);
-  const { hold, keys, octave, velocity } = playing;
-  const { controls, history, presets } = synth;
+  // The link's instrument and its preset are what the bench starts at, with nothing to undo.
+  const [first] = useState(() => {
+    const instrument = chosen(settings, "instrument", INSTRUMENT_IDS);
+    return {
+      instrument,
+      preset: chosen(settings, "preset", presetNamesOf(instrument)),
+    };
+  });
+  const playing = useMemo(
+    () => createPlaying(confirm, first.instrument),
+    [confirm, first]
+  );
+  const synths = useMemo(
+    () => createSynths(confirm, first.instrument, first.preset),
+    [confirm, first]
+  );
+  const { hold, instrument, keys, octave, velocity } = playing;
+  const playingId = useSyncExternalStore(
+    instrument.subscribe,
+    instrument.get,
+    instrument.get
+  );
+  const synth = synths.get(String(playingId));
+  const { history, presets } = synth;
   const layout = useKeyboardLayout();
   // The synth's output, measured as it sounds: its meter draws it, the agent reads it.
   const levels = useMemo(
@@ -451,27 +650,67 @@ export function InstrumentBench({
   useEffect(() => () => sound.dispose(), [sound]);
   // Heard as it is played, a note let go kept while Hold is on.
   useEffect(() => bindSustain(keys, hold, sound.play), [hold, keys, sound]);
-  // Heard as a control moves, on the notes sounding and the next.
+  // The instrument chosen heard at once, the notes sounding going on it; a control moved heard on them and the next.
+  useEffect(
+    () =>
+      followInstrument(instrument, synths, (next) => {
+        sound.use(next.id, next.controls.state());
+        return next.controls.subscribe(sound.update);
+      }),
+    [instrument, sound, synths]
+  );
+  // The link's instrument, chosen once it changes there; one chosen in the bar or by the agent written there in turn, with its preset.
+  const linked = chosen(settings, "instrument", INSTRUMENT_IDS);
   useEffect(() => {
-    sound.update(controls.state());
-    return controls.subscribe(sound.update);
-  }, [controls, sound]);
-  // The settings' preset, loaded once chosen there; one the agent loads, or an undo puts back, chosen there in turn.
-  const preset = chosen(settings, "preset", presets.names);
-  useEffect(() => {
-    if (presets.get() !== preset) {
-      presets.load(preset, { reason: "settings", source: "user" });
+    if (instrument.get() !== linked) {
+      instrument.set(linked, { reason: "settings", source: "user" });
     }
-  }, [preset, presets]);
+  }, [instrument, linked]);
+  useEffect(
+    () =>
+      instrument.subscribe((change) => {
+        if (change.type === "commit") {
+          const id = String(instrument.get());
+          onSettingsChange?.({
+            ...choose("instrument", INSTRUMENT_IDS, id),
+            ...choose("preset", ALL_PRESET_NAMES, synths.get(id).presets.get()),
+          });
+        }
+      }),
+    [instrument, onSettingsChange, synths]
+  );
+  // The settings' preset, loaded on the instrument playing once it changes there; one the agent loads, or an undo puts back, chosen there in turn.
+  const linkedPreset = choiceOn(settings, "preset") ?? INIT_PRESET;
+  const seenPreset = useRef(linkedPreset);
+  useEffect(() => {
+    if (seenPreset.current === linkedPreset) {
+      return;
+    }
+    seenPreset.current = linkedPreset;
+    if (
+      presets.names.includes(linkedPreset) &&
+      presets.get() !== linkedPreset
+    ) {
+      presets.load(linkedPreset, { reason: "settings", source: "user" });
+    }
+  }, [linkedPreset, presets]);
   useEffect(
     () =>
       presets.subscribe((change) => {
         if (change.type === "commit") {
-          onSettingsChange?.(choose("preset", presets.names, presets.get()));
+          onSettingsChange?.(choose("preset", ALL_PRESET_NAMES, presets.get()));
         }
       }),
     [onSettingsChange, presets]
   );
+  // The settings' presets, the instrument playing's: Init is theirs already.
+  useEffect(() => {
+    onOptionsChange?.(
+      "preset",
+      presets.names.slice(1).map((name) => ({ label: name, value: name }))
+    );
+  }, [onOptionsChange, presets]);
+  useEffect(() => () => onOptionsChange?.("preset", []), [onOptionsChange]);
   // The page's MIDI devices, every one or one alone, as the settings choose: the browser asks for them first.
   const midi = useMemo(() => createMidiInput(), []);
   const midiChoice = choiceOn(settings, "midi");
@@ -521,77 +760,84 @@ export function InstrumentBench({
       onChange({ cancel: details.cancel, source: details.source });
     };
     const stops = [
+      agent.register(instrument),
       agent.register(keys),
       agent.register(octave),
       agent.register(velocity),
       agent.register(hold),
-      agent.register(controls.panel),
-      agent.register(presets),
       agent.register(levels),
-      ...controls.parameters.map((parameter) => agent.register(parameter)),
       keys.guard((_, details) => tell(details)),
-      ...controls.parameters.map((parameter) =>
-        parameter.guard((_, details) => tell(details))
-      ),
+      instrument.guard((_, details) => tell(details)),
+      // The instrument playing's panel, presets and controls, the next's as soon as it is chosen, so a step after it reaches them.
+      followInstrument(instrument, synths, (next) => {
+        const { controls: chosenControls, presets: chosenPresets } = next;
+        const registered = [
+          agent.register(chosenControls.panel),
+          agent.register(chosenPresets),
+          ...chosenControls.parameters.map((parameter) =>
+            agent.register(parameter)
+          ),
+          ...chosenControls.parameters.map((parameter) =>
+            parameter.guard((_, details) => tell(details))
+          ),
+        ];
+        return () => {
+          for (const stop of registered) {
+            stop();
+          }
+        };
+      }),
     ];
     return () => {
       for (const stop of stops) {
         stop();
       }
     };
-  }, [controls, hold, keys, levels, octave, onChange, presets, velocity]);
+  }, [hold, instrument, keys, levels, octave, onChange, synths, velocity]);
 
   const mountVueBar = useCallback(
     async (into: Element) => {
       const { mountInstrumentBarVue } = await import(
         "@/lab/experiments/instrument/instrument.vue"
       );
-      return mountInstrumentBarVue(into, { ...playing, presets });
+      return mountInstrumentBarVue(into, { ...playing, synths });
     },
-    [playing, presets]
+    [playing, synths]
   );
   const mountVue = useCallback(
     async (into: Element) => {
       const { mountInstrumentVue } = await import(
         "@/lab/experiments/instrument/instrument.vue"
       );
-      return mountInstrumentVue(into, {
-        ...playing,
-        controls,
-        history,
-        levels,
-      });
+      return mountInstrumentVue(into, { ...playing, levels, synth });
     },
-    [controls, history, levels, playing]
+    [levels, playing, synth]
   );
   const mountWebBar = useCallback(
     async (into: Element) => {
       const { mountInstrumentBarElements } = await import(
         "@/lab/experiments/instrument/instrument.web"
       );
-      return mountInstrumentBarElements(into, { ...playing, presets });
+      return mountInstrumentBarElements(into, { ...playing, synths });
     },
-    [playing, presets]
+    [playing, synths]
   );
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountInstrumentElements } = await import(
         "@/lab/experiments/instrument/instrument.web"
       );
-      return mountInstrumentElements(into, {
-        ...playing,
-        controls,
-        history,
-        levels,
-      });
+      return mountInstrumentElements(into, { ...playing, levels, synth });
     },
-    [controls, history, levels, playing]
+    [levels, playing, synth]
   );
 
   let bar = (
     <Bar
       hold={hold}
+      instrument={instrument}
       layout={layout}
+      name={synth.name}
       octave={octave}
       presets={presets}
       velocity={velocity}
@@ -600,7 +846,7 @@ export function InstrumentBench({
   let views = (
     <div className="flex h-full flex-col">
       <div className={PANEL_AREA_CLASS}>
-        <Panel controls={controls} history={history} levels={levels} />
+        <Panel history={history} levels={levels} synth={synth} />
       </div>
       <div className={KEYBOARD_CLASS}>
         <Keyboard
@@ -613,12 +859,12 @@ export function InstrumentBench({
     </div>
   );
   if (settings.offscreen) {
-    bar = <DeviceName presets={presets} />;
+    bar = <DeviceName name={synth.name} presets={presets} />;
     views = (
       <p className="p-6 text-muted-foreground text-sm">
-        No view: the keys, the synth's controls and presets, the octave, the
-        velocity, Hold and the output's level are still there for the agent, and
-        the instrument still sounds.
+        No view: the instrument, its keys, its controls and presets, the octave,
+        the velocity, Hold and the output's level are still there for the agent,
+        and the instrument still sounds.
       </p>
     );
   } else if (settings.vue) {

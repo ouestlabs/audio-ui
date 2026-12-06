@@ -1,16 +1,36 @@
 import { type Glyph, glyphs } from "@audio-ui/icons";
 import {
+  ELECTRIC_PIANO_PRESETS,
+  electricPianoDevice,
+} from "@/components/audio-ui/devices/electric-piano/device";
+import {
+  ORGAN_PRESETS,
+  organDevice,
+} from "@/components/audio-ui/devices/organ/device";
+import {
   attackSeconds,
   cutoffHertz,
   decaySeconds,
   POLY_SYNTH_PRESETS,
-  type PolySynthState,
   polySynthDevice,
   releaseSeconds,
   resonanceDecibels,
 } from "@/components/audio-ui/devices/poly-synth/device";
+import {
+  STRING_MACHINE_PRESETS,
+  stringMachineDevice,
+} from "@/components/audio-ui/devices/string-machine/device";
+import { tapeKeysDevice } from "@/components/audio-ui/devices/tape-keys/device";
+import type { KeysInstrumentId } from "@/lab/experiments/arrangement/keys-instrument";
 import { biquadResponse } from "@/lib/engine/analysis";
-import type { NumberParameter, ToggleParameter } from "@/lib/engine/device";
+import type {
+  ChoiceParameter,
+  Device,
+  DeviceState,
+  NumberParameter,
+  ParameterDescriptor,
+  ToggleParameter,
+} from "@/lib/engine/device";
 import { createDeviceControls, type DeviceControls } from "@/models/device";
 import {
   createDeviceEnvelope,
@@ -18,6 +38,7 @@ import {
 } from "@/models/device/envelope";
 import {
   createDevicePresets,
+  type DevicePreset,
   type DevicePresets,
   INIT_PRESET,
 } from "@/models/device/presets";
@@ -29,6 +50,57 @@ import {
   type Trigger,
 } from "@/models/trigger";
 import { COMPUTER_KEY_MOVES, letterOf } from "@/models/trigger/computer-keys";
+
+/** What any instrument's controls make for its engine. */
+type InstrumentState = DeviceState<readonly ParameterDescriptor[]>;
+
+/** An instrument the bench plays: the device that describes it, its presets, and its id as the keys play it. */
+export interface Instrument {
+  device: Device<readonly ParameterDescriptor[]>;
+  id: KeysInstrumentId;
+  presets: readonly DevicePreset<InstrumentState>[];
+}
+
+/** An instrument of the registry, its device and its presets taken as any device's. */
+const keysInstrument = <
+  const Parameters extends readonly ParameterDescriptor[],
+>(
+  id: KeysInstrumentId,
+  device: Device<Parameters>,
+  presets: readonly DevicePreset<object>[] = []
+): Instrument => ({
+  device: device as unknown as Instrument["device"],
+  id,
+  presets: presets as Instrument["presets"],
+});
+
+/** The studio's five instruments, in the bar's order: the poly synth first, the sound the bench starts at. */
+export const INSTRUMENTS: readonly Instrument[] = [
+  keysInstrument("poly-synth", polySynthDevice, POLY_SYNTH_PRESETS),
+  keysInstrument("electric-piano", electricPianoDevice, ELECTRIC_PIANO_PRESETS),
+  keysInstrument("organ", organDevice, ORGAN_PRESETS),
+  keysInstrument("string-machine", stringMachineDevice, STRING_MACHINE_PRESETS),
+  keysInstrument("tape-keys", tapeKeysDevice),
+];
+
+/** The instruments' ids, in the bar's order, as the link chooses them. */
+export const INSTRUMENT_IDS = INSTRUMENTS.map((each) => each.id);
+
+/** The instrument `id`, the poly synth for one the bench has not. */
+export const instrumentOf = (id: string) =>
+  INSTRUMENTS.find((each) => each.id === id) ?? (INSTRUMENTS[0] as Instrument);
+
+/** The instrument the keys play, chosen in the bar by its name: each its own panel and its own presets, the keys, the octave and the notes held staying. */
+export const INSTRUMENT: ChoiceParameter = {
+  default: "poly-synth",
+  id: "instrument",
+  kind: "choice",
+  label: "Instrument",
+  options: INSTRUMENTS.map(({ device, id }) => ({
+    label: device.name,
+    value: id,
+  })),
+};
 
 /** Four octaves of keys from C2. */
 export const KEYBOARD: NoteTriggerSpec = {
@@ -67,18 +139,23 @@ export const HOLD: ToggleParameter = {
   label: "Hold",
 };
 
-/** What the instrument is played with: its keys, and the octave, the velocity and the hold of the computer's keys and a MIDI device. */
+/** What is played, and with what: the instrument chosen, its keys, and the octave, the velocity and the hold of the computer's keys and a MIDI device. */
 export interface Playing {
   hold: Parameter;
+  instrument: Parameter;
   keys: Trigger;
   octave: Parameter;
   velocity: Parameter;
 }
 
-/** The keys and the bar's parameters, each the agent's too. */
-export function createPlaying(confirm?: string): Playing {
+/** The keys and the bar's parameters, the instrument `instrument` chosen, each the agent's too. */
+export function createPlaying(
+  confirm?: string,
+  instrument: string = INSTRUMENT.default
+): Playing {
   return {
     hold: createParameter(HOLD, { confirm }),
+    instrument: createParameter(INSTRUMENT, { confirm, value: instrument }),
     keys: createTrigger(KEYBOARD, { confirm }),
     octave: createParameter(OCTAVE, { confirm }),
     velocity: createParameter(VELOCITY, { confirm }),
@@ -105,41 +182,136 @@ export const KBD_CLASS =
 export const COMPUTER_KEY_CLASS =
   "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-1.5 after:text-center after:font-medium after:text-[0.625rem] after:content-[attr(data-computer-key)] after:text-[color-mix(in_oklab,var(--piano-key-black)_55%,transparent)] data-[color=black]:after:text-[color-mix(in_oklab,var(--piano-key-white)_75%,transparent)] data-[selected]:data-[color]:after:text-primary-foreground";
 
-/** The synth as its panel sets it: its controls and its presets, each the agent's too, and their history, a control's gesture or a preset loaded one step of undo. */
+/** An instrument as its panel sets it: its controls and its presets, each the agent's too, and their history, a control's gesture or a preset loaded one step of undo. */
 export interface Synth {
-  controls: DeviceControls<PolySynthState>;
+  controls: DeviceControls<InstrumentState>;
   history: ModelHistory;
+  /** The instrument, as the keys play it. */
+  id: KeysInstrumentId;
+  /** Its name, as the bar writes it. */
+  name: string;
   presets: DevicePresets;
 }
 
-/** The synth's presets by name, Init first, as the settings choose them. */
-export const PRESET_NAMES = [
+/** The presets of the instrument `id` by name, Init first, as the settings choose them. */
+export const presetNamesOf = (id: string) => [
   INIT_PRESET,
-  ...POLY_SYNTH_PRESETS.map((preset) => preset.name),
+  ...instrumentOf(id).presets.map((preset) => preset.name),
 ];
 
-/** The poly synth's controls from its description at the sound of `preset`, its presets, and their history, with nothing to undo. */
-export function createSynth(confirm?: string, preset = INIT_PRESET): Synth {
-  const controls = createDeviceControls(polySynthDevice, {
+/** Every instrument's presets by name, once each: the link's preset is one of them. */
+export const ALL_PRESET_NAMES = [
+  ...new Set(INSTRUMENTS.flatMap(({ id }) => presetNamesOf(id))),
+];
+
+/** The controls of the instrument `id` from its description at the sound of `preset`, its presets, and their history, with nothing to undo. */
+export function createSynth(
+  confirm?: string,
+  preset = INIT_PRESET,
+  id: string = INSTRUMENT.default
+): Synth {
+  const chosen = instrumentOf(id);
+  const controls = createDeviceControls(chosen.device, {
     confirm,
-    state: POLY_SYNTH_PRESETS.find((each) => each.name === preset)?.state,
+    state: chosen.presets.find((each) => each.name === preset)?.state,
   });
   const history = createModelHistory();
   for (const parameter of controls.parameters) {
     history.track(parameter);
   }
-  const presets = createDevicePresets(controls, POLY_SYNTH_PRESETS, {
+  const presets = createDevicePresets(controls, chosen.presets, {
     confirm,
     history,
     value: preset,
   });
-  return { controls, history, presets };
+  return {
+    controls,
+    history,
+    id: chosen.id,
+    name: chosen.device.name,
+    presets,
+  };
+}
+
+/** Each instrument as its panel sets it, made the first time it is chosen and kept while the bench is: back to one, its sound and its undo are as they were left. */
+export interface Synths {
+  get: (id: string) => Synth;
+}
+
+/** The instruments' synths, `first` at the sound of `preset`, the others at Init. */
+export function createSynths(
+  confirm: string | undefined,
+  first: string,
+  preset = INIT_PRESET
+): Synths {
+  const made = new Map<KeysInstrumentId, Synth>();
+  return {
+    get: (id) => {
+      const { id: known } = instrumentOf(id);
+      let synth = made.get(known);
+      if (!synth) {
+        synth = createSynth(
+          confirm,
+          known === first ? preset : INIT_PRESET,
+          known
+        );
+        made.set(known, synth);
+      }
+      return synth;
+    },
+  };
 }
 
 /** The synth's name in the bar, its preset's under it, the two as tall as the fields beside them, so the bar keeps to one row. */
 export const DEVICE_NAME_CLASS = "flex flex-col font-medium text-sm leading-4";
 
-/** The preset's name under the synth's, in the muted ink. */
+/**
+ * Calls `use` with the synth of the instrument playing, now and each time
+ * another is chosen, at once, as it is chosen, before the next step of an
+ * agent or the next note: what `use` returns is called as that instrument is
+ * left. Returns how to stop, which leaves the last one.
+ */
+export function followInstrument(
+  instrument: Parameter,
+  synths: Synths,
+  use: (synth: Synth) => (() => void) | undefined
+) {
+  let playing = String(instrument.get());
+  let leave = use(synths.get(playing));
+  const stop = instrument.subscribe(() => {
+    const now = String(instrument.get());
+    if (now !== playing) {
+      playing = now;
+      leave?.();
+      leave = use(synths.get(now));
+    }
+  });
+  return () => {
+    stop();
+    leave?.();
+  };
+}
+
+/** The instrument's name in the bar as the button that opens the menu of the five, as tall as the line it sits on, its caret after it. */
+export const INSTRUMENT_TRIGGER_CLASS =
+  "-mx-1 inline-flex w-fit items-center gap-0.5 rounded-sm px-1 font-medium text-sm leading-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted";
+
+/** The caret after the instrument's name, pointing down to the menu. */
+export const INSTRUMENT_CARET_CLASS = "size-3 rotate-90 text-muted-foreground";
+
+/** The menu of the five instruments, in Vue and on the web as React's ui draws it. */
+export const INSTRUMENT_MENU_CLASS =
+  "origin-(--transform-origin) dark isolate min-w-40 overflow-y-auto overscroll-contain rounded-lg border-0 bg-popover/70 p-1 text-popover-foreground text-sm shadow-md outline-none ring-1 ring-foreground/10 backdrop-blur-2xl backdrop-saturate-150 transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-95 data-starting-style:scale-95 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none";
+
+/** An instrument in the menu, its check at its end while it plays. */
+export const INSTRUMENT_ITEM_CLASS =
+  "relative flex w-full cursor-default select-none items-center gap-1.5 rounded-md px-1.5 py-1 pe-8 text-sm outline-none data-highlighted:bg-foreground/10";
+
+/** The check of the instrument playing, at its item's end. */
+export const INSTRUMENT_CHECK_CLASS =
+  "absolute inset-e-2 flex size-4 items-center justify-center";
+
+/** The preset's name under the instrument's, in the muted ink. */
 export const PRESET_NAME_CLASS =
   "font-normal text-muted-foreground text-xs leading-4";
 
@@ -150,10 +322,7 @@ export const EDITED_MARK = {
   title: "Edited since it was loaded",
 } as const;
 
-/** The synth's control in no group, on the panel at the head of the output, before the volume: the chorus, a knob of three detents (Off, I, II). */
-export const CHORUS = "chorus";
-
-/** The synth's control on a knob with the output's meter beside its dial, after the chorus: the volume. */
+/** An instrument's control on a knob with the output's meter beside its dial, after its others: the volume. Every instrument has one. */
 export const VOLUME = "volume";
 
 /** A control's name under its group's title, without the group's name it starts with: "Rate" for "Vibrato rate" under Vibrato. */
@@ -165,7 +334,7 @@ export function shortLabel(label: string, group: string) {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-/** The synth's controls on the filter's pad, in place of their knobs: the cutoff across, the resonance up. */
+/** The poly synth's controls on the filter's pad, in place of their knobs: the cutoff across, the resonance up. */
 export const CUTOFF = "cutoff";
 export const RESONANCE = "resonance";
 
@@ -175,54 +344,71 @@ export interface FilterPad {
   resonance: Parameter;
 }
 
-/** A section of the panel: a group of the synth, the glyph its title is drawn with, the filter's pad where it holds the cutoff, the envelope drawn where it holds the attack, then its controls on knobs, and the volume's with the output's meter beside it where it holds the volume, the section as wide as its share of the synth's controls. */
+/** A section of the panel: a group of the instrument, the glyph its title is drawn with, the poly synth's filter pad where it holds the cutoff and its envelope drawn where it holds the attack, then its controls on knobs (a toggle on a button), and the volume's with the output's meter beside it where it holds the volume; or the organ's drawbars, on faders; the section as wide as its share of the instrument's controls. */
 export interface Section {
   /** The envelope drawn, before the knobs of its four parameters. */
   envelope?: DeviceEnvelope;
+  /** Its controls on faders, in place of knobs: the organ's drawbars. */
+  faders?: readonly Parameter[];
   glyph?: Glyph;
   /** Its share of the panel's width, a `flex-grow`: the count of its controls, the pad's two with them, the envelope as wide as two. */
   grow: number;
   label: string;
   pad?: FilterPad;
-  /** Its controls on knobs, after the pad or the envelope. */
+  /** Its controls on knobs, after the pad or the envelope, a toggle on a button. */
   parameters: readonly Parameter[];
+  /** What starts each control's name under its title, left out: "Drawbar" for the organ's. */
+  prefix: string;
   /** The volume, on a knob with the output's meter beside its dial, after the knobs. */
   volume?: Parameter;
 }
 
-/** The glyphs of the sections' titles, by the synth's groups: a wave for the oscillators, the filter's response, the envelope's shape, the vibrato's LFO, a speaker for the output. */
+/** The glyphs of the sections' titles, by the instruments' groups: a wave for the oscillators, the filter's response, the envelope's shape, the vibrato's LFO, a speaker for the output, and so on, by what each holds. */
 const SECTION_GLYPHS: Readonly<Record<string, Glyph>> = {
+  Bow: glyphs.envelope,
+  Drawbars: glyphs.faders,
   Envelope: glyphs.envelope,
   Filter: glyphs.lowpass,
   Oscillators: glyphs.sine,
   Output: glyphs.speaker,
+  Percussion: glyphs.beat,
+  Pickup: glyphs.magnet,
+  Registers: glyphs.stems,
+  Tape: glyphs.tape,
+  Tone: glyphs.tone,
+  Tremolo: glyphs.tremolo,
   Vibrato: glyphs.lfo,
 };
 
-/**
- * The panel's sections, as React, Vue and the web draw them: the synth's
- * groups, each title with its glyph, the cutoff and the resonance on the
- * filter's pad, the envelope drawn before its knobs, on the curves the engine
- * plays (the attack and the release head for their level with a time
- * constant of a quarter of their time, the decay a third), the chorus at the
- * head of the one holding the volume, the output's meter beside its knob.
- */
-export function sectionsOf(
-  controls: DeviceControls<PolySynthState>
-): Section[] {
-  const volume = controls.parameter(VOLUME);
+/** What an instrument's panel draws in its own way beyond its groups: controls in no group on faders in a section of their own before them, or at the head of a group. Any other control in no group goes at the head of the output, as the poly synth's chorus and the organ's rotary. */
+interface Face {
+  faders?: { ids: readonly string[]; label: string; prefix: string };
+  heads?: Readonly<Record<string, readonly string[]>>;
+}
+
+const FACES: Partial<Record<KeysInstrumentId, Face>> = {
+  organ: {
+    faders: {
+      ids: organDevice.parameters
+        .map((parameter) => parameter.id)
+        .filter((id) => id.startsWith("drawbar")),
+      label: "Drawbars",
+      prefix: "Drawbar",
+    },
+  },
+  // The track the tapes play, at the head of the tape's controls.
+  "tape-keys": { heads: { Tape: ["station"] } },
+};
+
+/** The poly synth's filter pad and envelope, in the groups holding the cutoff and the attack: drawn on the curves its engine plays (the attack and the release head for their level with a time constant of a quarter of their time, the decay a third). */
+function polySynthParts(
+  controls: Synth["controls"],
+  group: readonly Parameter[]
+) {
   const cutoff = controls.parameter(CUTOFF);
-  const resonance = controls.parameter(RESONANCE);
   const attack = controls.parameter("attack");
-  return controls.groups.map((group) => {
-    const output = group.parameters.includes(volume);
-    const all = output
-      ? [controls.parameter(CHORUS), ...group.parameters]
-      : group.parameters;
-    const pad = group.parameters.includes(cutoff)
-      ? { cutoff, resonance }
-      : undefined;
-    const envelope = group.parameters.includes(attack)
+  return {
+    envelope: group.includes(attack)
       ? createDeviceEnvelope({
           attack: { constants: 4, parameter: attack, seconds: attackSeconds },
           decay: {
@@ -237,7 +423,49 @@ export function sectionsOf(
           },
           sustain: controls.parameter("sustain"),
         })
-      : undefined;
+      : undefined,
+    pad: group.includes(cutoff)
+      ? { cutoff, resonance: controls.parameter(RESONANCE) }
+      : undefined,
+  };
+}
+
+/**
+ * The panel's sections, as React, Vue and the web draw them: the
+ * instrument's groups, each title with its glyph, its controls on knobs; the
+ * controls in no group at the head of the output, or where its face puts them;
+ * the volume's knob with the output's meter beside it; the poly synth's
+ * cutoff and resonance on the filter's pad and its envelope drawn before its
+ * knobs; the organ's drawbars on faders, before its groups.
+ */
+export function sectionsOf({
+  controls,
+  id,
+}: Pick<Synth, "controls" | "id">): Section[] {
+  const face = FACES[id] ?? {};
+  const volume = controls.parameter(VOLUME);
+  const faders = (face.faders?.ids ?? []).map(controls.parameter);
+  const heads = Object.fromEntries(
+    Object.entries(face.heads ?? {}).map(([group, ids]) => [
+      group,
+      ids.map(controls.parameter),
+    ])
+  );
+  const placed = new Set([
+    ...controls.groups.flatMap((group) => group.parameters),
+    ...faders,
+    ...Object.values(heads).flat(),
+  ]);
+  const loose = controls.parameters.filter((each) => !placed.has(each));
+  const sections = controls.groups.map((group): Section => {
+    const output = group.parameters.includes(volume);
+    const all = [
+      ...(output ? loose : (heads[group.label] ?? [])),
+      ...group.parameters,
+    ];
+    const { envelope, pad } =
+      id === "poly-synth" ? polySynthParts(controls, group.parameters) : {};
+    const onPad = pad ? [pad.cutoff, pad.resonance] : [];
     return {
       envelope,
       glyph: SECTION_GLYPHS[group.label],
@@ -245,11 +473,27 @@ export function sectionsOf(
       label: group.label,
       pad,
       parameters: all.filter(
-        (each) => each !== cutoff && each !== resonance && each !== volume
+        (each) => each !== volume && !onPad.includes(each)
       ),
+      prefix: group.label,
       volume: output ? volume : undefined,
     };
   });
+  if (!face.faders) {
+    return sections;
+  }
+  const { label, prefix } = face.faders;
+  return [
+    {
+      faders,
+      glyph: SECTION_GLYPHS[label],
+      grow: faders.length,
+      label,
+      parameters: [],
+      prefix,
+    },
+    ...sections,
+  ];
 }
 
 /** The output's meter: from -60 dBFS to full scale, on the scale a digital peak meter has, a level 6 dB under full scale or louder warning. */
@@ -364,6 +608,16 @@ export const CONTROL_CLASS = "flex min-w-16 flex-col items-center gap-1";
 /** A control's name, cut short past 7rem. */
 export const CONTROL_LABEL_CLASS =
   "max-w-28 truncate text-muted-foreground text-xs";
+
+/** A toggle of the panel, a button the height of a knob's dial in its middle. */
+export const TOGGLE_CONTROL_CLASS = "my-2";
+
+/** A fader of the panel, its name over it, narrower than a knob's room: the organ's drawbars side by side. */
+export const FADER_COLUMN_CLASS = "flex min-w-8 flex-col items-center gap-1";
+
+/** A fader of the panel, as tall as a knob with its value, its travel short of the ends by half its thumb, so the thumb stays in its room. */
+export const FADER_CLASS =
+  "py-2.5 data-[orientation=vertical]:h-16 [--fader-min-height:0px]";
 
 /** A knob of the panel: room under it for its value, and no more; a choice's ticks short, close to its dial, so it takes no more room than the others and lines up with them. */
 export const KNOB_CLASS =

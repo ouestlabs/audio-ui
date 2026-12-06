@@ -1,5 +1,6 @@
 import {
   createKeysPlayer,
+  type KeysInstrumentId,
   type KeysPlayer,
 } from "@/lab/experiments/arrangement/keys-instrument";
 import { createMasterBus, type MasterBus } from "@/lib/master-bus";
@@ -9,45 +10,68 @@ import type { PlayedNote } from "@/models/trigger/sustain";
 /** The level the instrument plays at, under the bus's limiter. */
 const LEVEL = 0.8;
 
+/** How long an instrument let go for another fades, in seconds: its notes gone without a click. */
+const FADE_SECONDS = 0.03;
+
 /** The instrument as the page hears it: notes to start and end, its controls, and how to stop. */
 export interface InstrumentSound {
   dispose: () => void;
   play: (note: PlayedNote) => void;
-  /** Gives the synth its controls, heard on the notes sounding and the next. */
+  /** Gives the instrument its controls, heard on the notes sounding and the next. */
   update: (state: unknown) => void;
+  /** Plays the instrument `id` from now on, at `state`: the notes sounding go on it at once, the one before fading out. */
+  use: (id: KeysInstrumentId, state: unknown) => void;
+}
+
+/** An instrument's voices into the output, through a gain of their own that lets them fade. */
+interface Voicing {
+  gain: GainNode;
+  player: KeysPlayer;
 }
 
 /**
- * The poly synth heard from the page, a voice per note, with the controls
- * last given, its output measured into `levels` before the page's bus, as a
- * plugin meters what it puts out: its audio is made at the first note, which
- * a gesture strikes, since a page sounds only after one. Where there is no
- * audio, as in a test, it stays silent.
+ * The instrument chosen heard from the page, a voice per note, with the
+ * controls last given, its output measured into `levels` before the page's
+ * bus, as a plugin meters what it puts out: its audio is made at the first
+ * note, which a gesture strikes, since a page sounds only after one. Another
+ * instrument chosen plays the notes sounding at once, the one before fading
+ * out in 30 ms. Where there is no audio, as in a test, it stays silent.
  */
 export function createInstrumentSound(levels: Levels): InstrumentSound {
   let made: {
     bus: MasterBus;
     ctx: AudioContext;
-    player: KeysPlayer;
+    output: GainNode;
     unmeter: () => void;
+    voicing: Voicing;
   } | null = null;
+  let instrument: KeysInstrumentId = "poly-synth";
   let controls: unknown;
+  // The notes sounding, by pitch, with their velocity: what another instrument plays on.
+  const sounding = new Map<number, number>();
+  const voice = (ctx: AudioContext, output: AudioNode): Voicing => {
+    const gain = ctx.createGain();
+    gain.connect(output);
+    const player = createKeysPlayer(ctx, instrument, gain);
+    if (controls !== undefined) {
+      player.update(controls);
+    }
+    return { gain, player };
+  };
   const ready = () => {
     if (!made && typeof AudioContext !== "undefined") {
       const ctx = new AudioContext({ latencyHint: "interactive" });
       const bus = createMasterBus(ctx, LEVEL);
-      // The synth's output, after its volume: what its meter shows.
+      // The instrument's output, after its volume: what its meter shows.
       const output = ctx.createGain();
       output.connect(bus.input);
       made = {
         bus,
         ctx,
-        player: createKeysPlayer(ctx, "poly-synth", output),
+        output,
         unmeter: levels.listen(output),
+        voicing: voice(ctx, output),
       };
-      if (controls !== undefined) {
-        made.player.update(controls);
-      }
     }
     made?.ctx.resume().catch(() => undefined);
     return made;
@@ -55,26 +79,64 @@ export function createInstrumentSound(levels: Levels): InstrumentSound {
   return {
     dispose: () => {
       made?.unmeter();
-      made?.player.dispose();
+      made?.voicing.player.dispose();
       made?.bus.dispose();
       made?.ctx.close().catch(() => undefined);
       made = null;
+      sounding.clear();
     },
     play: ({ on, target, velocity }) => {
+      if (typeof target !== "number") {
+        return;
+      }
+      if (on) {
+        sounding.set(target, velocity);
+      } else {
+        sounding.delete(target);
+      }
       const sound = ready();
-      if (!sound || typeof target !== "number") {
+      if (!sound) {
         return;
       }
       const at = sound.ctx.currentTime;
       if (on) {
-        sound.player.noteOn({ pitch: target, velocity }, String(target), at);
+        sound.voicing.player.noteOn(
+          { pitch: target, velocity },
+          String(target),
+          at
+        );
       } else {
-        sound.player.noteOff(String(target), at);
+        sound.voicing.player.noteOff(String(target), at);
       }
     },
     update: (state) => {
       controls = state;
-      made?.player.update(state);
+      made?.voicing.player.update(state);
+    },
+    use: (id, state) => {
+      controls = state;
+      if (id === instrument) {
+        made?.voicing.player.update(state);
+        return;
+      }
+      instrument = id;
+      if (!made) {
+        return;
+      }
+      const { ctx, output, voicing: before } = made;
+      const at = ctx.currentTime;
+      before.gain.gain.setTargetAtTime(0, at, FADE_SECONDS / 3);
+      setTimeout(
+        () => {
+          before.player.dispose();
+          before.gain.disconnect();
+        },
+        FADE_SECONDS * 4 * 1000
+      );
+      made.voicing = voice(ctx, output);
+      for (const [pitch, velocity] of sounding) {
+        made.voicing.player.noteOn({ pitch, velocity }, String(pitch), at);
+      }
     },
   };
 }

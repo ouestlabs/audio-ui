@@ -1,13 +1,14 @@
+import "@ui-sdk/web/menu";
 import "@ui-sdk/web/toggle";
 import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
 import "@/components/audio-ui/envelope/web";
+import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/meter/web";
 import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/plot/web";
 import "@/components/audio-ui/xypad/web";
-import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -18,15 +19,24 @@ import {
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
   ENVELOPE_CLASS,
+  FADER_CLASS,
+  FADER_COLUMN_CLASS,
   FILTER_CONTROL_CLASS,
   FILTER_PAD_CLASS,
   FILTER_PAD_HEIGHT,
   FILTER_VALUES_CLASS,
   type FilterPad,
   filterResponse,
+  followInstrument,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
+  INSTRUMENT_CARET_CLASS,
+  INSTRUMENT_CHECK_CLASS,
+  INSTRUMENT_ITEM_CLASS,
+  INSTRUMENT_MENU_CLASS,
+  INSTRUMENT_TRIGGER_CLASS,
+  INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
   KNOB_CLASS,
@@ -43,9 +53,11 @@ import {
   RESPONSE_GRID,
   type Section,
   type Synth,
+  type Synths,
   sectionsOf,
   shortLabel,
   TITLE_GLYPH_CLASS,
+  TOGGLE_CONTROL_CLASS,
   VOLUME_CLASS,
   VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
@@ -74,6 +86,16 @@ function tag(name: string, classes: string, children: (Node | string)[] = []) {
   return element;
 }
 
+/** A control's name over it, as a knob's, without what starts every name of its section. */
+function nameOf(parameter: Parameter, section: Section) {
+  const label = tag("span", CONTROL_LABEL_CLASS, [
+    shortLabel(parameter.label, section.prefix),
+  ]);
+  label.setAttribute("aria-hidden", "true");
+  label.title = parameter.label;
+  return label;
+}
+
 /** A button of ui-sdk's toggle: `ui-toggle` around it, with the look of the React Toggle. */
 function toggleButton(
   children: (Node | string)[],
@@ -84,38 +106,92 @@ function toggleButton(
   return tag("ui-toggle", "", [button]);
 }
 
+/** The menu of the five instruments, in a `ui-menu` opened by the instrument's name: `choose` hears the one chosen. */
+function instrumentMenu(choose: (id: string) => void) {
+  const name = document.createTextNode("");
+  const opener = tag("button", INSTRUMENT_TRIGGER_CLASS, [
+    name,
+    iconElement(glyphs.chevron, { className: INSTRUMENT_CARET_CLASS }),
+  ]);
+  opener.setAttribute("type", "button");
+  const group = tag(
+    "ui-menu-radio-group",
+    "",
+    INSTRUMENTS.map(({ device, id }) => {
+      const check = tag("ui-menu-item-indicator", INSTRUMENT_CHECK_CLASS, [
+        iconElement(glyphs.check),
+      ]);
+      const item = tag("ui-menu-radio-item", INSTRUMENT_ITEM_CLASS, [
+        device.name,
+        check,
+      ]);
+      item.setAttribute("value", id);
+      item.setAttribute("close-on-select", "");
+      return item;
+    })
+  );
+  group.addEventListener("valuechange", (event) => {
+    event.stopPropagation();
+    choose(String((event as CustomEvent<{ value: unknown }>).detail.value));
+  });
+  const content = tag("ui-menu-content", INSTRUMENT_MENU_CLASS, [group]);
+  const menu = tag("ui-menu", "flex", [
+    tag("ui-menu-trigger", "flex", [opener]),
+    content,
+  ]);
+  menu.setAttribute("data-agent-hidden", "");
+  return {
+    menu,
+    show: (label: string, playing: { id: string; name: string }) => {
+      name.data = playing.name;
+      opener.setAttribute("aria-label", `${label}: ${playing.name}`);
+      content.setAttribute("aria-label", label);
+      Object.assign(group, { value: playing.id });
+    },
+  };
+}
+
 /**
- * The instrument's bar as custom elements, as in React: the synth's name, its
- * preset's under it, starred once a control moved since it was loaded, the
- * octave and the velocity of the computer's keys in `ui-number-input`s, each
- * with the letters that move it, and Hold in a `ui-toggle`. Returns its
- * elements, and how to take it away.
+ * The instrument's bar as custom elements, as in React: the instrument's
+ * name, a `ui-menu` of the five, its preset's under it, starred once a control
+ * moved since it was loaded, the octave and the velocity of the computer's
+ * keys in `ui-number-input`s, each with the letters that move it, and Hold in
+ * a `ui-toggle`. Returns its elements, and how to take it away.
  */
 export function mountInstrumentBarElements(
   into: Element,
   {
     hold,
+    instrument,
     octave,
-    presets,
+    synths,
     velocity,
-  }: Omit<Playing, "keys"> & Pick<Synth, "presets">
+  }: Omit<Playing, "keys"> & { synths: Synths }
 ) {
   const unbind: (() => void)[] = [];
-  // The preset's name, a star after it once a control moved since it was loaded.
+  const menu = instrumentMenu((wanted) => {
+    instrument.set(wanted, { reason: "menu", source: "user" });
+  });
+  // The preset's name, a star after it once a control moved since it was loaded, the instrument playing's.
   const preset = tag("span", PRESET_NAME_CLASS);
-  const showPreset = () => {
-    const mark = tag("span", "", [EDITED_MARK.text]);
-    mark.setAttribute("aria-hidden", "true");
-    mark.title = EDITED_MARK.title;
-    preset.replaceChildren(
-      presets.get(),
-      ...(presets.edited()
-        ? [mark, tag("span", "sr-only", [EDITED_MARK.spoken])]
-        : [])
-    );
-  };
-  showPreset();
-  unbind.push(presets.subscribe(showPreset));
+  unbind.push(
+    followInstrument(instrument, synths, (playing) => {
+      menu.show(instrument.label, playing);
+      const showPreset = () => {
+        const mark = tag("span", "", [EDITED_MARK.text]);
+        mark.setAttribute("aria-hidden", "true");
+        mark.title = EDITED_MARK.title;
+        preset.replaceChildren(
+          playing.presets.get(),
+          ...(playing.presets.edited()
+            ? [mark, tag("span", "sr-only", [EDITED_MARK.spoken])]
+            : [])
+        );
+      };
+      showPreset();
+      return playing.presets.subscribe(showPreset);
+    })
+  );
   const hints = new Map<Parameter, HTMLElement[]>();
   const field = (parameter: Parameter) => {
     const input = parameterField(parameter.label);
@@ -132,7 +208,7 @@ export function mountInstrumentBarElements(
   });
   unbind.push(bindToggle(toggle, hold));
   const bar = tag("div", "flex flex-wrap items-center gap-4", [
-    tag("span", DEVICE_NAME_CLASS, [polySynthDevice.name, preset]),
+    tag("span", DEVICE_NAME_CLASS, [menu.menu, preset]),
     field(octave),
     field(velocity),
     toggle,
@@ -166,10 +242,11 @@ export function mountInstrumentBarElements(
 }
 
 /**
- * The instrument as custom elements, as in React: the synth's panel, its
- * controls in its sections, each titled, the filter's cutoff and resonance on
- * an `audio-ui-xypad` over an `audio-ui-plot` of its response, the others as
- * `audio-ui-knob`s, the chorus's with a detent per option, an
+ * The instrument as custom elements, as in React: its panel, its controls in
+ * its sections, each titled, the poly synth's cutoff and resonance on an
+ * `audio-ui-xypad` over an `audio-ui-plot` of its response, the organ's
+ * drawbars on `audio-ui-fader`s, a toggle in a `ui-toggle`, the others as
+ * `audio-ui-knob`s, a choice's with a detent per option, an
  * `audio-ui-meter` of the output beside the volume's, and
  * `audio-ui-piano` under it, the keys the computer's keys play marked with
  * their letter; the computer's keys play it over the page. Returns its
@@ -178,28 +255,37 @@ export function mountInstrumentBarElements(
 export function mountInstrumentElements(
   into: Element,
   {
-    controls,
-    history,
     keys,
     levels,
     octave,
+    synth,
     velocity,
-  }: Omit<Playing, "hold"> &
-    Pick<Synth, "controls" | "history"> & { levels: Levels }
+  }: Pick<Playing, "keys" | "octave" | "velocity"> & {
+    levels: Levels;
+    synth: Synth;
+  }
 ) {
   let layout: ReadonlyMap<string, string> | undefined;
   const unbind: (() => void)[] = [];
+  const { history } = synth;
 
   const control = (
     parameter: Parameter,
     section: Section,
     className = CONTROL_CLASS
   ) => {
-    const label = tag("span", CONTROL_LABEL_CLASS, [
-      shortLabel(parameter.label, section.label),
-    ]);
-    label.setAttribute("aria-hidden", "true");
-    label.title = parameter.label;
+    const label = nameOf(parameter, section);
+    if (parameter.descriptor.kind === "toggle") {
+      // A toggle on a button, its name over it.
+      const button = toggleButton([iconElement(glyphs.power)], {
+        size: "sm",
+        variant: "outline",
+      });
+      button.firstElementChild?.classList.add(TOGGLE_CONTROL_CLASS);
+      button.firstElementChild?.setAttribute("aria-label", parameter.label);
+      unbind.push(bindToggle(button, parameter));
+      return tag("div", className, [label, button]);
+    }
     const knob = tag("audio-ui-knob", KNOB_CLASS);
     knob.setAttribute("aria-label", parameter.label);
     knob.setAttribute("editable", "");
@@ -298,7 +384,15 @@ export function mountInstrumentElements(
       meter,
     ]);
   };
-  const groups = sectionsOf(controls).map((section) => {
+  // A control on a fader by its travel, its name over it: the organ's drawbars.
+  const faderControl = (parameter: Parameter, section: Section) => {
+    const fader = tag("audio-ui-fader", FADER_CLASS);
+    fader.setAttribute("aria-label", parameter.label);
+    fader.setAttribute("size", "sm");
+    unbind.push(bindParameter(fader, parameter, "travel"));
+    return tag("div", FADER_COLUMN_CLASS, [nameOf(parameter, section), fader]);
+  };
+  const groups = sectionsOf(synth).map((section) => {
     const title = tag(
       "span",
       GROUP_TITLE_CLASS,
@@ -315,6 +409,9 @@ export function mountInstrumentElements(
       tag("div", GROUP_ROW_CLASS, [
         ...(section.pad ? [filterControl(section.pad)] : []),
         ...(section.envelope ? [envelopeControl(section.envelope)] : []),
+        ...(section.faders ?? []).map((parameter) =>
+          faderControl(parameter, section)
+        ),
         ...section.parameters.map((parameter) => control(parameter, section)),
         ...(section.volume ? [volumeControl(section.volume, section)] : []),
       ]),

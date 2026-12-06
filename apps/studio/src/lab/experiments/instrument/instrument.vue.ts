@@ -1,9 +1,17 @@
 import { glyphs } from "@audio-ui/icons";
 import { iconVNode } from "@audio-ui/icons/vue";
+import {
+  Menu,
+  MenuContent,
+  MenuItemIndicator,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@ui-sdk/vue/menu";
 import { Toggle } from "@ui-sdk/vue/toggle";
 import { computed, createApp, defineComponent, h, shallowRef } from "vue";
-import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { Envelope } from "@/components/audio-ui/envelope/vue";
+import { Fader } from "@/components/audio-ui/fader/vue";
 import { Knob } from "@/components/audio-ui/knob/vue";
 import { Meter } from "@/components/audio-ui/meter/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
@@ -19,15 +27,24 @@ import {
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
   ENVELOPE_CLASS,
+  FADER_CLASS,
+  FADER_COLUMN_CLASS,
   FILTER_CONTROL_CLASS,
   FILTER_PAD_CLASS,
   FILTER_PAD_HEIGHT,
   FILTER_VALUES_CLASS,
   type FilterPad,
   filterResponse,
+  followInstrument,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
+  INSTRUMENT_CARET_CLASS,
+  INSTRUMENT_CHECK_CLASS,
+  INSTRUMENT_ITEM_CLASS,
+  INSTRUMENT_MENU_CLASS,
+  INSTRUMENT_TRIGGER_CLASS,
+  INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
   KNOB_CLASS,
@@ -44,9 +61,11 @@ import {
   RESPONSE_FRAME_CLASS,
   RESPONSE_GRID,
   type Synth,
+  type Synths,
   sectionsOf,
   shortLabel,
   TITLE_GLYPH_CLASS,
+  TOGGLE_CONTROL_CLASS,
   VOLUME_CLASS,
   VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
@@ -78,27 +97,47 @@ function layoutRef() {
 }
 
 /**
- * The instrument's bar in Vue, as in React: the synth's name, its preset's
- * under it, starred once a control moved since it was loaded, the octave and
- * the velocity of the computer's keys, each with the letters that move it,
- * and Hold. Returns how to take it away.
+ * The instrument's bar in Vue, as in React: the instrument's name, a menu of
+ * the five, its preset's under it, starred once a control moved since it was
+ * loaded, the octave and the velocity of the computer's keys, each with the
+ * letters that move it, and Hold. Returns how to take it away.
  */
 export function mountInstrumentBarVue(
   into: Element,
   {
     hold,
+    instrument,
     octave,
-    presets,
+    synths,
     velocity,
-  }: Omit<Playing, "keys"> & Pick<Synth, "presets">
+  }: Omit<Playing, "keys"> & { synths: Synths }
 ) {
   const layout = layoutRef();
-  const preset = shallowRef(presets.get());
-  const edited = shallowRef(presets.edited());
-  const stop = presets.subscribe(() => {
-    preset.value = presets.get();
-    edited.value = presets.edited();
+  const playingId = shallowRef(String(instrument.get()));
+  const preset = shallowRef("");
+  const edited = shallowRef(false);
+  // The instrument playing's preset, followed from one instrument to the next.
+  const stopFollowing = followInstrument(instrument, synths, (playing) => {
+    playingId.value = playing.id;
+    const show = () => {
+      preset.value = playing.presets.get();
+      edited.value = playing.presets.edited();
+    };
+    show();
+    return playing.presets.subscribe(show);
   });
+  const choose = (
+    wanted: string,
+    details?: { cancel?: () => void; reason?: string }
+  ) => {
+    const origin = {
+      reason: details?.reason ?? "menu",
+      source: "user" as const,
+    };
+    if (!instrument.set(wanted, origin).ok) {
+      details?.cancel?.();
+    }
+  };
   const app = createApp(
     defineComponent(() => {
       const octaveProps = useParameter(octave);
@@ -116,9 +155,69 @@ export function mountInstrumentBarVue(
         ]);
       return () => {
         const moves = movesOf(layout.value);
+        const { name } = synths.get(playingId.value);
         return h("div", { class: "flex flex-wrap items-center gap-4" }, [
           h("span", { class: DEVICE_NAME_CLASS }, [
-            polySynthDevice.name,
+            h(Menu, null, {
+              default: () => [
+                h(
+                  MenuTrigger,
+                  {
+                    "aria-label": `${instrument.label}: ${name}`,
+                    class: INSTRUMENT_TRIGGER_CLASS,
+                    "data-agent-hidden": "",
+                  },
+                  {
+                    default: () => [
+                      name,
+                      iconVNode(glyphs.chevron, {
+                        class: INSTRUMENT_CARET_CLASS,
+                      }),
+                    ],
+                  }
+                ),
+                h(
+                  MenuContent,
+                  {
+                    "aria-label": instrument.label,
+                    class: INSTRUMENT_MENU_CLASS,
+                    "data-agent-hidden": "",
+                  },
+                  {
+                    default: () => [
+                      h(
+                        MenuRadioGroup,
+                        { onValueChange: choose, value: playingId.value },
+                        {
+                          default: () =>
+                            INSTRUMENTS.map(({ device, id }) =>
+                              h(
+                                MenuRadioItem,
+                                {
+                                  class: INSTRUMENT_ITEM_CLASS,
+                                  closeOnSelect: true,
+                                  key: id,
+                                  value: id,
+                                },
+                                {
+                                  default: () => [
+                                    device.name,
+                                    h(
+                                      MenuItemIndicator,
+                                      { class: INSTRUMENT_CHECK_CLASS },
+                                      { default: () => iconVNode(glyphs.check) }
+                                    ),
+                                  ],
+                                }
+                              )
+                            ),
+                        }
+                      ),
+                    ],
+                  }
+                ),
+              ],
+            }),
             h("span", { class: PRESET_NAME_CLASS }, [
               preset.value,
               ...(edited.value
@@ -150,7 +249,7 @@ export function mountInstrumentBarVue(
   app.mount(into);
   return {
     remove: () => {
-      stop();
+      stopFollowing();
       app.unmount();
     },
   };
@@ -196,14 +295,76 @@ const NumberControl = defineComponent(
   { name: "NumberControl", props: ["group", "parameter"] }
 );
 
-/** A choice of the synth on a knob, a detent and a tick per option: the chorus. */
+/** A choice of the instrument on a knob, a detent and a tick per option: the poly synth's chorus, the organ's rotary. */
 const ChoiceControl = defineComponent(
-  (props: { parameter: Parameter }) => {
+  (props: { group: string; parameter: Parameter }) => {
     const { knob } = useChoice(props.parameter);
-    return () => column(props.parameter, props.parameter.label, knob.value);
+    return () =>
+      column(
+        props.parameter,
+        shortLabel(props.parameter.label, props.group),
+        knob.value
+      );
   },
-  { name: "ChoiceControl", props: ["parameter"] }
+  { name: "ChoiceControl", props: ["group", "parameter"] }
 );
+
+/** A control's name over it, as a knob's. */
+const nameOf = (parameter: Parameter, group: string) =>
+  h(
+    "span",
+    {
+      "aria-hidden": "true",
+      class: CONTROL_LABEL_CLASS,
+      title: parameter.label,
+    },
+    shortLabel(parameter.label, group)
+  );
+
+/** A toggle of the instrument on a button, its name over it, as in React: the organ's percussion. */
+const ToggleControl = defineComponent(
+  (props: { group: string; parameter: Parameter }) => {
+    const toggle = useToggle(props.parameter);
+    return () =>
+      h("div", { class: CONTROL_CLASS }, [
+        nameOf(props.parameter, props.group),
+        h(
+          Toggle,
+          {
+            ...toggle.value,
+            class: cn(
+              toggleVariants({ size: "sm", variant: "outline" }),
+              TOGGLE_CONTROL_CLASS
+            ),
+          },
+          () => [iconVNode(glyphs.power)]
+        ),
+      ]);
+  },
+  { name: "ToggleControl", props: ["group", "parameter"] }
+);
+
+/** A control of the instrument on a fader by its travel, its name over it, as in React: the organ's drawbars, each by its footage. */
+const FaderControl = defineComponent(
+  (props: { group: string; parameter: Parameter }) => {
+    const bound = useParameter(props.parameter);
+    return () =>
+      h("div", { class: FADER_COLUMN_CLASS }, [
+        nameOf(props.parameter, props.group),
+        h(Fader, { ...bound.value.travel, class: FADER_CLASS, size: "sm" }),
+      ]);
+  },
+  { name: "FaderControl", props: ["group", "parameter"] }
+);
+
+/** The component a control of the panel is drawn with, by its kind. */
+const controlOf = (parameter: Parameter) => {
+  const { kind } = parameter.descriptor;
+  if (kind === "choice") {
+    return ChoiceControl;
+  }
+  return kind === "toggle" ? ToggleControl : NumberControl;
+};
 
 /** The filter's cutoff and resonance on a pad over its response, as in React: a drag one gesture of both, the curve moving as either does, their values under it. */
 const FilterControl = defineComponent(
@@ -305,20 +466,22 @@ const VolumeControl = defineComponent(
 export function mountInstrumentVue(
   into: Element,
   {
-    controls,
-    history,
     keys,
     levels,
     octave,
+    synth,
     velocity,
-  }: Omit<Playing, "hold"> &
-    Pick<Synth, "controls" | "history"> & { levels: Levels }
+  }: Pick<Playing, "keys" | "octave" | "velocity"> & {
+    levels: Levels;
+    synth: Synth;
+  }
 ) {
   const panel = document.createElement("div");
   panel.className = "flex h-full flex-col";
   into.append(panel);
   const layout = layoutRef();
-  const sections = sectionsOf(controls);
+  const { history } = synth;
+  const sections = sectionsOf(synth);
   const app = createApp(
     defineComponent(() => {
       const octaveProps = useParameter(octave);
@@ -362,15 +525,20 @@ export function mountInstrumentVue(
                           history,
                         })
                       : null,
-                    // A number by its value, a choice by its detents.
+                    ...(section.faders ?? []).map((parameter) =>
+                      h(FaderControl, {
+                        group: section.prefix,
+                        key: parameter.id,
+                        parameter,
+                      })
+                    ),
+                    // A number by its value, a choice by its detents, a toggle on a button.
                     ...section.parameters.map((parameter) =>
-                      parameter.descriptor.kind === "choice"
-                        ? h(ChoiceControl, { key: parameter.id, parameter })
-                        : h(NumberControl, {
-                            group: section.label,
-                            key: parameter.id,
-                            parameter,
-                          })
+                      h(controlOf(parameter), {
+                        group: section.prefix,
+                        key: parameter.id,
+                        parameter,
+                      })
                     ),
                     section.volume
                       ? h(VolumeControl, { levels, volume: section.volume })
