@@ -71,6 +71,8 @@ const TAP_MAX_MOVE_PX = 12;
 const DOUBLE_TAP_MAX_MS = 320;
 /** A wheel movement smaller than this is ignored. */
 const WHEEL_DELTA_EPSILON = 0.1;
+/** A run of the wheel ends this long after its last notch, in ms: its notches are one change, committed then, as ui-sdk's number input does. */
+const WHEEL_RUN_MS = 300;
 /** Holding Shift turns the knob this much slower than the pointer moves. */
 const FINE_DRAG = 0.25;
 /** On a scale that is not linear, a key or wheel notch moves this share of the travel. */
@@ -287,6 +289,8 @@ const pointerAngle = (x: number, y: number, rect: DOMRect) =>
 interface Gesture {
   /** Whether the gesture changed the value at least once; if so its end commits, even back on the start value. */
   changed: boolean;
+  /** The value it began on, which giving it up puts back. */
+  from: number;
   lastAngle: number;
   lastY: number;
   /** Farthest distance from the press point, in px. */
@@ -375,14 +379,18 @@ const stateAttrs = (state: KnobState) => ({
 export interface KnobApi {
   /** Typing a value into the readout, from `createInlineEdit`. */
   edit: ReturnType<typeof createInlineEdit>;
-  /** Handles a key on the knob's input: arrows, Page Up and Down, Home, End, Delete or Backspace to reset. Returns whether the knob took the key. */
+  /** Handles a key on the knob's input: arrows, Page Up and Down, Home, End, Delete or Backspace to reset. Returns whether the knob took the key. A key held is one change, committed as it is let go. */
   keyDown: (event: KeyboardEvent) => boolean;
-  /** Starts a pointer gesture on `control`: a drag turns the knob, a double tap or an Alt press resets it. */
+  /** A key let go: commits what the keys changed. */
+  keyUp: (event: KeyboardEvent) => void;
+  /** Starts a pointer gesture on `control`: a drag turns the knob, a double tap or an Alt press resets it, Escape or a pointercancel gives the drag up. */
   press: (event: PointerEvent, control: HTMLElement) => void;
   /** Returns to the default value, reporting a `"reset"` change and commit. */
   reset: (event?: Event) => void;
   /** Moves the knob to `value` from outside, as a property does: no change is reported. */
   set: (value: number) => void;
+  /** Commits a run of keys or of the wheel now, as the focus leaves. */
+  settle: (event?: Event) => void;
   /** Sets the value as typed: on the grid, reported and committed. */
   setValue: (value: number, event?: Event) => void;
   /** The value as displayed. */
@@ -482,8 +490,29 @@ export const knob: KnobPrimitive = definePrimitive({
       change("value", value, { event, reason });
     const commit = (value: number, reason: string, event?: Event) =>
       commitValue("value", value, { event, reason });
-    // A change that is over as soon as it is made: a key, the wheel, a reset.
+    // A run of keys held or of the wheel: its changes are one, committed as it ends, as a host records one gesture.
+    let run: { event?: Event; reason: string } | null = null;
+    let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (event?: Event) => {
+      clearTimeout(wheelTimer);
+      const ended = run;
+      run = null;
+      if (ended) {
+        commit(displayed(state()), ended.reason, event ?? ended.event);
+      }
+    };
+    // A step of a run: a run of another kind ends first.
+    const stepRun = (value: number, reason: string, event: Event) => {
+      if (run && run.reason !== reason) {
+        settle(event);
+      }
+      if (report(value, reason, event)) {
+        run = { event, reason };
+      }
+    };
+    // A change that is over as soon as it is made: a reset, a value typed or set.
     const setAtOnce = (value: number, reason: string, event?: Event) => {
+      settle(event);
       if (report(value, reason, event)) {
         commit(value, reason, event);
       }
@@ -508,8 +537,24 @@ export const knob: KnobPrimitive = definePrimitive({
       value: () => viewOf(state()).formatted,
     });
     let running: Running | null = null;
-    context.onDestroy(() => running?.stop());
     let lastTapAt = 0;
+    /** Gives a drag up, on Escape, a pointercancel or the knob going: the value back where it began, told as a change with reason `"cancel"`, and nothing committed. */
+    const giveUp = (ended: Gesture, event?: Event) => {
+      context.store.set({ dragging: false, draft: null });
+      lastTapAt = 0;
+      if (ended.changed) {
+        report(ended.from, "cancel", event);
+      }
+    };
+    context.onDestroy(() => {
+      settle();
+      const going = running;
+      running = null;
+      if (going) {
+        going.stop();
+        giveUp(going.data);
+      }
+    });
 
     /** Ends a gesture: a tap that moved little is a tap, and a second one soon after resets. */
     const finish = (end: PointerEvent, ended: Gesture, allowTap: boolean) => {
@@ -560,13 +605,19 @@ export const knob: KnobPrimitive = definePrimitive({
         } else {
           return false;
         }
-        setAtOnce(onGrid(current, target), "keyboard", event);
+        stepRun(onGrid(current, target), "keyboard", event);
         return true;
+      },
+      keyUp: (event: KeyboardEvent) => {
+        if (run?.reason === "keyboard") {
+          settle(event);
+        }
       },
       press: (event: PointerEvent, control: HTMLElement) => {
         if (state().disabled) {
           return;
         }
+        settle(event);
         // Another pointer is refused; the same one pressing again missed its release.
         if (running) {
           if (running.pointerId !== event.pointerId) {
@@ -586,6 +637,7 @@ export const knob: KnobPrimitive = definePrimitive({
         const rect = control.getBoundingClientRect();
         const started: Gesture = {
           changed: false,
+          from: displayed(current),
           lastAngle: pointerAngle(event.clientX, event.clientY, rect),
           lastY: event.clientY,
           maxDistance: 0,
@@ -602,11 +654,16 @@ export const knob: KnobPrimitive = definePrimitive({
         };
         running = entry;
         entry.stop = bindDrag(control, event, {
+          cancelOnEscape: true,
           onEnd: (end, canceled) => {
             if (running === entry) {
               running = null;
             }
-            finish(end, started, !canceled);
+            if (canceled) {
+              giveUp(started, end);
+            } else {
+              finish(end, started, true);
+            }
           },
           onMove: ({ event: move }) => {
             started.maxDistance = Math.max(
@@ -638,6 +695,7 @@ export const knob: KnobPrimitive = definePrimitive({
           "input-change",
           event ?? new Event("change")
         ),
+      settle,
       value: () => displayed(state()),
       wheel: (element: HTMLElement) => {
         const handle = (event: WheelEvent) => {
@@ -655,7 +713,9 @@ export const knob: KnobPrimitive = definePrimitive({
             event.deltaY < 0 ? 1 : -1,
             false
           );
-          setAtOnce(onGrid(current, next), "wheel", event);
+          stepRun(onGrid(current, next), "wheel", event);
+          clearTimeout(wheelTimer);
+          wheelTimer = setTimeout(() => settle(), WHEEL_RUN_MS);
         };
         const listening = new AbortController();
         element.addEventListener("wheel", handle, {
@@ -742,6 +802,8 @@ export const knob: KnobPrimitive = definePrimitive({
       on: {
         change: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
+        // The focus gone ends what the keys or the wheel were changing.
+        focusout: (event, { api }) => api.settle(event),
         input: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
         keydown: (event, { api }) => {
@@ -749,6 +811,7 @@ export const knob: KnobPrimitive = definePrimitive({
             event.preventDefault();
           }
         },
+        keyup: (event, { api }) => api.keyUp(event),
       },
       // A formatter, read for its result: "callback" would make it an event in Vue.
       props: { getAriaValueText: "value" },

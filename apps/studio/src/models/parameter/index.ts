@@ -281,6 +281,8 @@ export type ParameterResult =
 export type ParameterReading = {
   default: ParameterValue;
   display: string;
+  /** What holds it while a person's gesture does (`"drag"`, `"keyboard"`, `"wheel"`): what an agent sets meanwhile goes into it. */
+  gesture?: string;
   kind: "boolean" | "choice" | "number";
   max?: number;
   min?: number;
@@ -458,7 +460,12 @@ export function createParameter(
   };
 
   const reading = (): ParameterReading => {
-    const base = { default: own.default, display: display(), value };
+    const base = {
+      default: own.default,
+      display: display(),
+      ...(gesture ? { gesture: gesture.origin.reason } : {}),
+      value,
+    };
     if (own.kind === "toggle") {
       return { ...base, kind: "boolean" };
     }

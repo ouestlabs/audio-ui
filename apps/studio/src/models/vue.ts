@@ -1,4 +1,10 @@
 import { onScopeDispose, shallowRef } from "vue";
+import { viewStep } from "@/models/gesture";
+import {
+  numberScaleOf,
+  type Parameter,
+  valueAtPosition,
+} from "@/models/parameter";
 import {
   describePoint,
   type EnvelopePoint,
@@ -20,6 +26,81 @@ const originOf = (details: { reason: string; source?: string }) => ({
   reason: details.reason,
   source: details.source,
 });
+
+/**
+ * A parameter in a Vue view, as `useParameter` in React: the props that bind a
+ * Knob (`control`, the value in its unit), a Fader (`travel`, the place along
+ * it from 0 to 1, as a host drives a parameter) or a ParameterField (`field`)
+ * to it, as a reference that follows the parameter whoever changes it. A drag,
+ * a key held or a run of the wheel is one gesture of the parameter, a drag
+ * given up puts the value back, and its guard's refusal cancels the change.
+ */
+export function useParameter(parameter: Parameter) {
+  const { descriptor } = parameter;
+  if (descriptor.kind === "toggle" || descriptor.kind === "choice") {
+    throw new Error(
+      `${parameter.label} is a ${descriptor.kind}: not a knob, a fader or a field.`
+    );
+  }
+  const change = (details: Details, set: () => { ok: boolean }) => {
+    if (!viewStep(parameter, originOf(details), set)) {
+      details.cancel();
+    }
+  };
+  const onValueChange = (next: number, details: Details) =>
+    change(details, () => parameter.set(next, originOf(details)));
+  const onValueCommit = () => parameter.end();
+  const named = {
+    "aria-label": parameter.label,
+    "data-agent-hidden": "",
+    onValueCommit,
+  };
+  const build = () => {
+    const value = parameter.get() as number;
+    return {
+      control: {
+        ...named,
+        formatValue: (shown: number) => parameter.display(shown),
+        max: descriptor.max,
+        min: descriptor.min,
+        onValueChange,
+        scale: numberScaleOf(descriptor),
+        step: descriptor.step,
+        value,
+      },
+      field: {
+        label: parameter.label,
+        locale: parameter.locale,
+        max: descriptor.max,
+        min: descriptor.min,
+        // The field's details are typed as ui-sdk's number input reports them.
+        onValueChange: (next: number, details: unknown) =>
+          onValueChange(next, details as Details),
+        onValueCommit,
+        step: descriptor.step,
+        unit: descriptor.unit,
+        value,
+      },
+      travel: {
+        ...named,
+        formatValue: (at: number) =>
+          parameter.display(valueAtPosition(descriptor, at)),
+        max: 1,
+        min: 0,
+        onValueChange: (at: number, details: Details) =>
+          change(details, () => parameter.setPosition(at, originOf(details))),
+        step: 0.001,
+        value: parameter.position(),
+      },
+    };
+  };
+  const props = shallowRef(build());
+  const stop = parameter.subscribe(() => {
+    props.value = build();
+  });
+  onScopeDispose(stop);
+  return props;
+}
 
 /**
  * A sequence in a Vue view: the props that bind a Sequencer, a PianoRoll or an

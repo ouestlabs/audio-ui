@@ -23,7 +23,12 @@ import {
 import { measuredBox } from "./measured-box";
 
 /** The pointer gesture that runs: one at a time. */
-type Running = { pointerId: number; stop: () => void };
+type Running = {
+  /** Gives the drag up: the value back where it began, nothing committed. */
+  giveUp: (event?: Event) => void;
+  pointerId: number;
+  stop: () => void;
+};
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -49,6 +54,8 @@ export const DEFAULT_MIN = -60;
 export const DEFAULT_MAX = 6;
 /** A wheel movement smaller than this is ignored. */
 const WHEEL_DELTA_EPSILON = 0.1;
+/** A run of the wheel ends this long after its last notch, in ms: its notches are one change, committed then, as ui-sdk's number input does. */
+const WHEEL_RUN_MS = 300;
 
 export interface FaderPrimitiveOptions {
   /** Value the fill starts from, such as `0` on a -1 to 1 pan. Defaults to `min`. */
@@ -244,8 +251,10 @@ const stateAttrs = (state: FaderState) => ({
 export interface FaderApi {
   /** Typing a value into the readout, from `createInlineEdit`. */
   edit: ReturnType<typeof createInlineEdit>;
-  /** Handles a key on the fader's input: arrows, Page Up and Down, Home and End. Returns whether the fader took the key. */
+  /** Handles a key on the fader's input: arrows, Page Up and Down, Home and End. Returns whether the fader took the key. A key held is one change, committed as it is let go. */
   keyDown: (event: KeyboardEvent, element: Element) => boolean;
+  /** A key let go: commits what the keys changed. */
+  keyUp: (event: KeyboardEvent) => void;
   /** Starts a pointer gesture on the control: a press on the track jumps to the value under it, a press on the thumb drags from where it was taken. */
   press: (
     event: PointerEvent,
@@ -256,6 +265,8 @@ export interface FaderApi {
   reset: (event?: Event) => void;
   /** Moves the fader to `value` from outside, as a property does: no change is reported. */
   set: (value: number) => void;
+  /** Commits a run of keys or of the wheel now, as the focus leaves. */
+  settle: (event?: Event) => void;
   /** Sets the value as typed: on the grid, reported and committed. */
   setValue: (value: number, event?: Event) => void;
   /** The value as displayed. */
@@ -351,8 +362,32 @@ export const fader: FaderPrimitive = definePrimitive({
       change("value", value, { event, reason });
     const commit = (value: number, reason: string, event?: Event) =>
       commitValue("value", value, { event, reason });
-    // A change that is over as soon as it is made: a key, the wheel, a reset.
+    // A run of keys held or of the wheel: its changes are one, committed as it ends, as a host records one gesture.
+    let run: { event?: Event; reason: string } | null = null;
+    let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (event?: Event) => {
+      clearTimeout(wheelTimer);
+      const ended = run;
+      run = null;
+      if (ended) {
+        commit(displayed(state()), ended.reason, event ?? ended.event);
+      }
+    };
+    // A step of a run: a run of another kind ends first.
+    const stepRun = (value: number, reason: string, event: Event) => {
+      if (run && run.reason !== reason) {
+        settle(event);
+      }
+      if (
+        !Object.is(value, displayed(state())) &&
+        report(value, reason, event)
+      ) {
+        run = { event, reason };
+      }
+    };
+    // A change that is over as soon as it is made: a reset, a value typed or set.
     const setAtOnce = (value: number, reason: string, event?: Event) => {
+      settle(event);
       if (
         !Object.is(value, displayed(state())) &&
         report(value, reason, event)
@@ -380,7 +415,13 @@ export const fader: FaderPrimitive = definePrimitive({
       value: () => viewOf(state()).formatted,
     });
     let running: Running | null = null;
-    context.onDestroy(() => running?.stop());
+    context.onDestroy(() => {
+      settle();
+      const going = running;
+      running = null;
+      going?.stop();
+      going?.giveUp();
+    });
 
     return {
       edit,
@@ -397,8 +438,13 @@ export const fader: FaderPrimitive = definePrimitive({
           return false;
         }
         const next = stepBy(displayed(current), move, range(current));
-        setAtOnce(onGrid(current, next), "keyboard", event);
+        stepRun(onGrid(current, next), "keyboard", event);
         return true;
+      },
+      keyUp: (event: KeyboardEvent) => {
+        if (run?.reason === "keyboard") {
+          settle(event);
+        }
       },
       press: (
         event: PointerEvent,
@@ -408,6 +454,7 @@ export const fader: FaderPrimitive = definePrimitive({
         if (state().disabled || event.button !== 0) {
           return;
         }
+        settle(event);
         // Another pointer is refused; the same one pressing again missed its release.
         if (running) {
           if (running.pointerId !== event.pointerId) {
@@ -432,6 +479,7 @@ export const fader: FaderPrimitive = definePrimitive({
             : event.clientX - (grip.left + grip.width / 2);
         }
         let value = displayed(current);
+        const from = value;
         // Whether the gesture set a value, even one it later came back from.
         let changed = false;
         let moved = false;
@@ -451,14 +499,27 @@ export const fader: FaderPrimitive = definePrimitive({
         }
         context.store.set({ dragging: true });
         const entry: Running = {
+          // On Escape, a pointercancel or the fader going: told as a change with reason `"cancel"`.
+          giveUp: (end?: Event) => {
+            box.stop();
+            context.store.set({ dragging: false, draft: null });
+            if (changed) {
+              report(from, "cancel", end);
+            }
+          },
           pointerId: event.pointerId,
           stop: () => undefined,
         };
         running = entry;
         entry.stop = bindDrag(control, event, {
-          onEnd: (end) => {
+          cancelOnEscape: true,
+          onEnd: (end, canceled) => {
             if (running === entry) {
               running = null;
+            }
+            if (canceled) {
+              entry.giveUp(end);
+              return;
             }
             box.stop();
             context.store.set({ dragging: false, draft: null });
@@ -500,6 +561,7 @@ export const fader: FaderPrimitive = definePrimitive({
           "input-change",
           event ?? new Event("change")
         ),
+      settle,
       value: () => displayed(state()),
       wheel: (element: HTMLElement) => {
         const handle = (event: WheelEvent) => {
@@ -516,7 +578,9 @@ export const fader: FaderPrimitive = definePrimitive({
             { direction: event.deltaY < 0 ? 1 : -1, size: "step" },
             range(current)
           );
-          setAtOnce(onGrid(current, next), "wheel", event);
+          stepRun(onGrid(current, next), "wheel", event);
+          clearTimeout(wheelTimer);
+          wheelTimer = setTimeout(() => settle(), WHEEL_RUN_MS);
         };
         const listening = new AbortController();
         element.addEventListener("wheel", handle, {
@@ -643,6 +707,8 @@ export const fader: FaderPrimitive = definePrimitive({
       on: {
         change: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
+        // The focus gone ends what the keys or the wheel were changing.
+        focusout: (event, { api }) => api.settle(event),
         input: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
         keydown: (event, { api, el }) => {
@@ -650,6 +716,7 @@ export const fader: FaderPrimitive = definePrimitive({
             event.preventDefault();
           }
         },
+        keyup: (event, { api }) => api.keyUp(event),
       },
       props: { getAriaValueText: "value" },
     }),

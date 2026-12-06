@@ -27,7 +27,7 @@ function Views({ cutoff }: { cutoff: Parameter }) {
   );
 }
 
-/** The knob in Vue, made in the browser only. */
+/** The same three views in Vue, made in the browser only. */
 function VueViews({ cutoff }: { cutoff: Parameter }) {
   const into = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -33,15 +33,23 @@ prefixes, the reader's language), a gesture by parameter (`begin`, `end`, `cance
 ### 1. One gesture, one change
 - A drag, a run of the wheel, an arrow key held down (its repeats) and a scrub of the field are each one gesture:
   `begin` at its first change, `end` at its last, one commit and one step of undo, as a host records a parameter's
-  gesture. Today a key and a wheel event each commit at once (`setAtOnce` in the knob's and the fader's cores): a swipe
-  on a trackpad writes dozens of steps of undo.
+  gesture. Done (2026-12-06) in the three views: the knob's and the fader's cores hold a run of keys or of the wheel,
+  committed as the key is let go, as the focus leaves, at a press, as the control goes, or 300 ms after the wheel's
+  last notch, as ui-sdk's number input does; the field's scrub was one already (ui-sdk's). Before, a key and a wheel
+  event each committed at once: a swipe on a trackpad wrote dozens of steps of undo.
 - Escape and a pointercancel give a drag up: the value back where it began, told as a change with reason `"cancel"`,
-  nothing committed, the model's gesture cancelled (`parameter.cancel()`), the same in the three views. Today both
-  cores commit it: the knob's `finish` and the fader's `onEnd` leave `bindDrag`'s `canceled` unread.
+  nothing committed, the model's gesture cancelled (`parameter.cancel()`). Done (2026-12-06) in the three views for
+  the knob and the fader: `bindDrag`'s `cancelOnEscape` and `canceled`, the value the drag began on reported with
+  reason `"cancel"`, which the bindings take to `parameter.cancel()` through `viewStep` (`models/gesture`). Before,
+  both cores committed it. Not yet: the field's scrub keeps what it scrubbed on Escape (ui-sdk's NumberInput).
 - A press while another goes on, or the view gone in the middle of a drag, ends or gives up the one going on; a step
-  the guard refuses from the first leaves no gesture open.
-- What goes on is read: `data-dragging` on the control, and by an agent on the parameter (`gesture`, while a person's
-  gesture holds it, as a sequence says it).
+  the guard refuses from the first leaves no gesture open. Done (2026-12-06): a press commits a run first, a second
+  pointer is refused, the knob or the fader gone in the middle of a drag gives it up (`bindDrag`'s cleanup calls no
+  `onEnd`), and a step refused from the first closes the gesture it opened (`dragStep`).
+- What goes on is read: `data-dragging` on the control, and by an agent on the parameter. Done (2026-12-06): the
+  parameter's read says `gesture` (`"drag"`, `"keyboard"`, `"wheel"`, `"scrub"`) while a gesture holds it.
+- The bindings are the models', the same in the three views. Done (2026-12-06): Vue's moved from the bench into
+  `models/vue.ts` (`useParameter`), beside React's (`useParameter`) and the web's (`bindParameter`).
 
 ### 2. A value typed in its unit
 - The knob's and the fader's readout (`editable`: a double click, Enter or F2) and the field read what is typed as the

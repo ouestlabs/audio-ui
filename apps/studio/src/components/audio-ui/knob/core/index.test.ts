@@ -60,3 +60,171 @@ describe("the knob primitive", () => {
     checkServer(knob, { defaultValue: 50 }, markup);
   });
 });
+
+/** A pointer event of a mouse at `clientY`, its button held but on a release. */
+const pointer = (type: string, clientY: number) =>
+  new PointerEvent(type, {
+    bubbles: true,
+    button: 0,
+    buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+    clientX: 0,
+    clientY,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: "mouse",
+  });
+
+/** A key pressed or let go, held down with `repeat`. */
+const key = (type: "keydown" | "keyup", name: string, repeat = false) =>
+  new KeyboardEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    key: name,
+    repeat,
+  });
+
+const wheel = (deltaY: number) =>
+  new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY });
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("the knob primitive, one gesture one change", () => {
+  /** A knob turned up and down, with what it told: its changes and its commits. */
+  const turned = () => {
+    const changes: { reason: string; value: number }[] = [];
+    const commits: { reason: string; value: number }[] = [];
+    const view = mount(
+      knob,
+      {
+        defaultValue: 50,
+        dragMode: "vertical",
+        max: 100,
+        min: 0,
+        onValueChange: (value: number, { reason }: { reason: string }) =>
+          changes.push({ reason, value }),
+        onValueCommit: (value: number, { reason }: { reason: string }) =>
+          commits.push({ reason, value }),
+      },
+      markup
+    );
+    return { changes, commits, view };
+  };
+  /** Presses the knob at 100 px and drags it 30 px up, a fifth of its travel of 150 px. */
+  const drag = async (view: ReturnType<typeof turned>["view"]) => {
+    const control = view.part("control") as HTMLElement;
+    control.dispatchEvent(pointer("pointerdown", 100));
+    document.dispatchEvent(pointer("pointermove", 70));
+    await view.settle();
+    return control;
+  };
+  const moved = 70;
+
+  it("takes a key held as one change: its repeats move the value, its release commits once", () => {
+    const { changes, commits, view } = turned();
+    try {
+      const input = view.part("input") as HTMLElement;
+      input.dispatchEvent(key("keydown", "ArrowUp"));
+      input.dispatchEvent(key("keydown", "ArrowUp", true));
+      input.dispatchEvent(key("keydown", "ArrowUp", true));
+      expect(changes.map((each) => each.value)).toStrictEqual([51, 52, 53]);
+      expect(commits).toStrictEqual([]);
+      input.dispatchEvent(key("keyup", "ArrowUp"));
+      expect(commits).toStrictEqual([{ reason: "keyboard", value: 53 }]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("commits what the keys changed as the focus leaves", () => {
+    const { commits, view } = turned();
+    try {
+      const input = view.part("input") as HTMLElement;
+      input.dispatchEvent(key("keydown", "ArrowDown"));
+      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      expect(commits).toStrictEqual([{ reason: "keyboard", value: 49 }]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("takes a run of the wheel as one change, committed once it rests", async () => {
+    const { changes, commits, view } = turned();
+    try {
+      const control = view.part("control") as HTMLElement;
+      control.dispatchEvent(wheel(-1));
+      control.dispatchEvent(wheel(-1));
+      control.dispatchEvent(wheel(-1));
+      control.dispatchEvent(wheel(-1));
+      expect(changes.map((each) => each.value)).toStrictEqual([51, 52, 53, 54]);
+      expect(commits).toStrictEqual([]);
+      await wait(350);
+      expect(commits).toStrictEqual([{ reason: "wheel", value: 54 }]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("ends a run of the wheel at a press, before the press's own change", async () => {
+    const { commits, view } = turned();
+    try {
+      const control = view.part("control") as HTMLElement;
+      control.dispatchEvent(wheel(-1));
+      await drag(view);
+      expect(commits).toStrictEqual([{ reason: "wheel", value: 51 }]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("gives a drag up on Escape: the value back, told as a cancel, nothing committed", async () => {
+    const { changes, commits, view } = turned();
+    try {
+      const control = await drag(view);
+      expect(view.state.value).toBe(moved);
+      expect(control.hasAttribute("data-dragging")).toBe(true);
+      document.dispatchEvent(key("keydown", "Escape"));
+      expect(view.state.value).toBe(50);
+      expect(changes).toStrictEqual([
+        { reason: "drag", value: moved },
+        { reason: "cancel", value: 50 },
+      ]);
+      expect(commits).toStrictEqual([]);
+      await view.settle();
+      expect(control.hasAttribute("data-dragging")).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("gives a drag up on a pointercancel", async () => {
+    const { changes, commits, view } = turned();
+    try {
+      await drag(view);
+      document.dispatchEvent(pointer("pointercancel", 20));
+      expect(view.state.value).toBe(50);
+      expect(changes.at(-1)).toStrictEqual({ reason: "cancel", value: 50 });
+      expect(commits).toStrictEqual([]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("gives a drag up as it goes in the middle of one", async () => {
+    const { changes, commits, view } = turned();
+    await drag(view);
+    view.unmount();
+    expect(changes.at(-1)).toStrictEqual({ reason: "cancel", value: 50 });
+    expect(commits).toStrictEqual([]);
+  });
+
+  it("commits a drag let go, once", async () => {
+    const { commits, view } = turned();
+    try {
+      await drag(view);
+      document.dispatchEvent(pointer("pointerup", 20));
+      expect(commits).toStrictEqual([{ reason: "drag", value: moved }]);
+    } finally {
+      view.unmount();
+    }
+  });
+});

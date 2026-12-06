@@ -34,3 +34,24 @@ export function dragStep<T extends { ok: boolean }>(
   }
   return done;
 }
+
+/**
+ * A change a view reports to the models it shows: a step of their gesture, as
+ * `dragStep` takes it, or the gesture given up (reason `"cancel"`: Escape, a
+ * pointercancel, the view gone in the middle of a drag), the models back as
+ * they were at its start with no commit. Says whether the view keeps what it
+ * shows: `false` when the guard refused the step.
+ */
+export function viewStep(
+  models: Gestured | readonly Gestured[],
+  origin: { reason?: string; source?: Source },
+  step: () => { ok: boolean }
+): boolean {
+  if (origin.reason === "cancel") {
+    for (const model of "begin" in models ? [models] : models) {
+      model.cancel();
+    }
+    return true;
+  }
+  return dragStep(models, origin, step).ok;
+}

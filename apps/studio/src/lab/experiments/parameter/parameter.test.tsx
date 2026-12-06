@@ -52,12 +52,15 @@ const input = (slot: string) => {
   return found;
 };
 
-/** What each view shows: the knob's value, the fader's text, the field's number. */
-const shown = () => [
-  Number(input("knob-input").value),
-  input("fader-input").getAttribute("aria-valuetext"),
-  input("number-input-control").value,
-];
+/** What each view shows: the knob's value, the fader's text, the field's number, its input inside ui-sdk's element on the web. */
+const shown = () => {
+  const field = input("number-input-control");
+  return [
+    Number(input("knob-input").value),
+    input("fader-input").getAttribute("aria-valuetext"),
+    (field.localName === "input" ? field : field.querySelector("input"))?.value,
+  ];
+};
 
 const cutoffs = () =>
   getAgent()
@@ -196,6 +199,135 @@ describe("Parameter, as a person uses it", () => {
       document.querySelector('[data-slot="knob-value"]')?.textContent ?? null
     );
     expect(sources[0]).toBe("keyboard");
+  });
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A key as a person presses it, held down with `repeat`: a script's is "programmatic" to ui-sdk. */
+const trusted = (type: "keydown" | "keyup", key: string, repeat = false) => {
+  const event = new KeyboardEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    key,
+    repeat,
+  });
+  Object.defineProperty(event, "isTrusted", { value: true });
+  return event;
+};
+
+/** A mouse at `clientY`, its button held but on a release. */
+const pointer = (type: string, clientY: number) =>
+  new PointerEvent(type, {
+    bubbles: true,
+    button: 0,
+    buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+    clientX: 5,
+    clientY,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: "mouse",
+  });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Parameter in %s, one gesture one change", (_, settings) => {
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(400));
+  };
+  const part = (slot: string) => {
+    const found = document.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    if (!found) {
+      throw new Error(`No ${slot}.`);
+    }
+    return found;
+  };
+  const undo = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(50);
+    });
+  };
+  /** Takes the fader's cap, its track 100 px tall, and drags it 30 px up. */
+  const holdFader = async () => {
+    part("fader-control").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 20, 100);
+    await act(async () => {
+      part("fader-thumb").dispatchEvent(pointer("pointerdown", 50));
+      document.dispatchEvent(pointer("pointermove", 20));
+      await wait(50);
+    });
+  };
+
+  it("takes a key held on the knob as one step of undo: its repeats move every view, Undo takes them back at once", async () => {
+    await open();
+    const knob = part("knob-input");
+    await act(async () => {
+      knob.dispatchEvent(trusted("keydown", "ArrowUp"));
+      knob.dispatchEvent(trusted("keydown", "ArrowUp", true));
+      knob.dispatchEvent(trusted("keydown", "ArrowUp", true));
+      knob.dispatchEvent(trusted("keyup", "ArrowUp"));
+      await wait(50);
+    });
+    expect(cutoffs()[0]?.value).toBeGreaterThan(1000);
+    expect(cutoffs()[0]).not.toHaveProperty("gesture");
+    await undo();
+    expect(cutoffs()[0]?.value).toBe(1000);
+    expect(shown()[0]).toBe(1000);
+  });
+
+  it("takes a run of the wheel on the fader as one step of undo, once it rests", async () => {
+    await open();
+    const fader = part("fader-control");
+    await act(async () => {
+      for (const deltaY of [-1, -1, -1, -1]) {
+        fader.dispatchEvent(
+          new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY })
+        );
+      }
+      await wait(50);
+    });
+    expect(cutoffs()[0]?.value).toBeGreaterThan(1000);
+    expect(cutoffs()[0]).toMatchObject({ gesture: "wheel" });
+    await act(() => wait(350));
+    expect(cutoffs()[0]).not.toHaveProperty("gesture");
+    await undo();
+    expect(cutoffs()[0]?.value).toBe(1000);
+  });
+
+  it("gives a drag of the fader up on Escape: every view back on 1 kHz, nothing to undo, and the agent reads the drag while it goes", async () => {
+    await open();
+    await holdFader();
+    expect(cutoffs()[0]).toMatchObject({ gesture: "drag" });
+    expect(cutoffs()[0]?.value).toBeGreaterThan(4000);
+    await act(async () => {
+      document.dispatchEvent(trusted("keydown", "Escape"));
+      await wait(50);
+    });
+    expect(cutoffs()[0]).toMatchObject({ value: 1000 });
+    expect(cutoffs()[0]).not.toHaveProperty("gesture");
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+    expect(
+      screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled") ||
+        screen
+          .getByRole("button", { name: "Undo" })
+          .getAttribute("aria-disabled") === "true"
+    ).toBe(true);
+  });
+
+  it("commits a drag of the fader let go as one step of undo", async () => {
+    await open();
+    await holdFader();
+    await act(async () => {
+      document.dispatchEvent(pointer("pointerup", 20));
+      await wait(50);
+    });
+    expect(cutoffs()[0]?.value).toBeGreaterThan(4000);
+    await undo();
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
   });
 });
 

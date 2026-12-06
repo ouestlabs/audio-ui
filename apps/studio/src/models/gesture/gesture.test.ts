@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { dragStep, type Gestured } from "@/models/gesture";
+import { dragStep, type Gestured, viewStep } from "@/models/gesture";
 import type { ModelChange } from "@/models/model";
 import { createParameter } from "@/models/parameter";
 import { createSelection } from "@/models/selection";
@@ -244,5 +244,29 @@ describe("dragStep, a step of a drag", () => {
       "commit 0 to 1",
       "commit 0 to 1",
     ]);
+  });
+});
+
+describe("a view's step", () => {
+  it("is a step of the gesture, and a change told as a cancel gives it up: the value back, no commit", () => {
+    const { heard, parameter } = level();
+    expect(viewStep(parameter, DRAG, () => parameter.set(3, DRAG))).toBe(true);
+    expect(viewStep(parameter, DRAG, () => parameter.set(4, DRAG))).toBe(true);
+    expect(parameter.read()).toMatchObject({ gesture: "drag", value: 4 });
+    // What the view reports as it gives the drag up is not set: the gesture's start comes back.
+    expect(
+      viewStep(parameter, { reason: "cancel", source: "keyboard" }, () =>
+        parameter.set(9, KEY)
+      )
+    ).toBe(true);
+    expect(parameter.read()).not.toHaveProperty("gesture");
+    expect(parameter.get()).toBe(0);
+    expect(heard).toStrictEqual(["drag 3", "drag 4", "cancel 0"]);
+  });
+
+  it("says the guard refused a step, and leaves no gesture open", () => {
+    const { parameter } = level();
+    expect(viewStep(parameter, DRAG, () => parameter.set(8, DRAG))).toBe(false);
+    expect(parameter.read()).not.toHaveProperty("gesture");
   });
 });

@@ -49,7 +49,7 @@ describe("Parameter in custom elements", () => {
     expect(shown()).toStrictEqual(["2000", "2 kHz", "2000"]);
   });
 
-  it("a key on the knob changes the parameter, as the keyboard, in one commit", async () => {
+  it("a key pressed and let go on the knob changes the parameter, as the keyboard, in one commit", async () => {
     const cutoff = createParameter(CUTOFF, { locale: "en" });
     const commits: ModelChange[] = [];
     cutoff.subscribe(
@@ -59,9 +59,11 @@ describe("Parameter in custom elements", () => {
     const input = element("knob").querySelector("input");
     input?.focus();
     // A person's key is trusted: a script's event is "programmatic" to ui-sdk.
-    const key = new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" });
-    Object.defineProperty(key, "isTrusted", { value: true });
-    input?.dispatchEvent(key);
+    for (const type of ["keydown", "keyup"]) {
+      const key = new KeyboardEvent(type, { bubbles: true, key: "ArrowUp" });
+      Object.defineProperty(key, "isTrusted", { value: true });
+      input?.dispatchEvent(key);
+    }
     await settle();
     expect(cutoff.get()).toBeGreaterThan(1000);
     expect(commits.map((change) => change.source)).toStrictEqual(["keyboard"]);

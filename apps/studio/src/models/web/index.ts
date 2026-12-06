@@ -1,6 +1,6 @@
 import { decimalsOf } from "@ui-sdk/core/number";
 import type { TimeAxis } from "@/models/axis";
-import { dragStep } from "@/models/gesture";
+import { dragStep, viewStep } from "@/models/gesture";
 import {
   type ChangeOrigin,
   numberScaleOf,
@@ -105,10 +105,10 @@ export function bindParameter(
     const origin = { reason: detail.reason, source: detail.source };
     // Held as it is checked: a callback loses what the check above knows of `detail`.
     const next = detail.value;
-    const result = dragStep(parameter, origin, () =>
+    const kept = viewStep(parameter, origin, () =>
       travel ? parameter.setPosition(next, origin) : parameter.set(next, origin)
     );
-    if (!result.ok) {
+    if (!kept) {
       event.preventDefault();
       show();
     }

@@ -7,7 +7,7 @@ import {
 } from "react";
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { TimeAxis } from "@/models/axis";
-import { dragStep } from "@/models/gesture";
+import { dragStep, viewStep } from "@/models/gesture";
 import {
   numberScaleOf,
   type Parameter,
@@ -37,10 +37,11 @@ import type { View } from "@/models/view";
 /**
  * A parameter in a React view: its value, and the props that bind a Knob, a
  * Fader (`travel`) or a ParameterField (`field`) to it. Every view of one
- * parameter shows the same value, a drag is one gesture of the model, its
- * guard's refusal cancels the view's change, and the views stay out of the
- * page agent's sight (`data-agent-hidden`): the agent reaches the parameter
- * itself, through `createModelAgent`, shown or not.
+ * parameter shows the same value, a drag, a key held or a run of the wheel is
+ * one gesture of the model, a drag given up puts the value back, its guard's
+ * refusal cancels the view's change, and the views stay out of the page
+ * agent's sight (`data-agent-hidden`): the agent reaches the parameter itself,
+ * through `createModelAgent`, shown or not.
  */
 export function useParameter(parameter: Parameter) {
   const value = useSyncExternalStore(
@@ -54,7 +55,7 @@ export function useParameter(parameter: Parameter) {
       details: { cancel: () => void; reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      if (!dragStep(parameter, origin, () => parameter.set(next, origin)).ok) {
+      if (!viewStep(parameter, origin, () => parameter.set(next, origin))) {
         details.cancel();
       }
     },
@@ -66,10 +67,10 @@ export function useParameter(parameter: Parameter) {
       details: { cancel: () => void; reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      const moved = dragStep(parameter, origin, () =>
+      const kept = viewStep(parameter, origin, () =>
         parameter.setPosition(position, origin)
       );
-      if (!moved.ok) {
+      if (!kept) {
         details.cancel();
       }
     },
