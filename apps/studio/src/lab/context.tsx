@@ -25,9 +25,14 @@ import type { Experiment, Settings } from "@/lab/types";
 import { outsideTypeahead } from "@/lib/site/outside-typeahead";
 import { readSavedLayout } from "@/lib/site/saved-layout";
 
+/** An option of a choice of the settings. */
+type Option = { label: string; value: string };
+
 type LabState = View & {
   journal: Entry[];
   panelOpen: boolean;
+  /** The options the bench adds to its choices as it runs, by key. */
+  options: Readonly<Record<string, readonly Option[]>>;
   /** The question the agent waits on, until a person answers it. */
   pending: Bridge["pending"];
   settings: Settings;
@@ -45,6 +50,8 @@ type LabActions = Pick<
   /** Shows a width while it is being chosen, without writing it to the link. */
   previewWidth: (width: number) => void;
   resetSetup: () => void;
+  /** Puts `options` after the choice `key`'s own, in place of the last ones. */
+  setOptions: (key: string, options: readonly Option[]) => void;
   setSettings: (changes: Settings) => void;
   setView: (changes: Partial<View>) => void;
   setWidth: (width: number | null) => void;
@@ -113,6 +120,12 @@ export function LabProvider({
     () => readSavedLayout("lab-rows", ["lab-main", PANEL])?.[1] !== 0
   );
   const [preview, setPreview] = useState<number | null>(null);
+  const [options, setAllOptions] = useState<
+    Readonly<Record<string, readonly Option[]>>
+  >({});
+  const setOptions = useCallback((key: string, added: readonly Option[]) => {
+    setAllOptions((current) => ({ ...current, [key]: added }));
+  }, []);
   const [previewOver, setPreviewOver] = useState(savedWidth);
   if (previewOver !== savedWidth) {
     setPreviewOver(savedWidth);
@@ -184,6 +197,7 @@ export function LabProvider({
         query,
         refresh,
         resetSetup: reset,
+        setOptions,
         setSettings,
         setView,
         setWidth,
@@ -195,6 +209,7 @@ export function LabProvider({
         framework,
         journal,
         mode,
+        options,
         panel: panelTab,
         panelOpen,
         pending,
@@ -216,6 +231,7 @@ export function LabProvider({
       journal,
       log,
       mode,
+      options,
       panelOpen,
       panelTab,
       pending,
@@ -224,6 +240,7 @@ export function LabProvider({
       refresh,
       reset,
       rows,
+      setOptions,
       setSettings,
       setView,
       setWidth,

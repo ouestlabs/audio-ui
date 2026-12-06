@@ -1,6 +1,8 @@
 import { lazy } from "react";
+import { POLY_SYNTH_PRESETS } from "@/components/audio-ui/devices/poly-synth/device";
 import { instrumentCode } from "@/lab/experiments/instrument/instrument.code";
 import type { Experiment } from "@/lab/types";
+import { INIT_PRESET } from "@/models/device/presets";
 
 const working = { offscreen: false };
 
@@ -21,9 +23,23 @@ export const instrument: Experiment = {
     },
     {
       description:
-        "The page's MIDI devices play the keys, their sustain pedal Hold. The browser asks for them first.",
+        "The MIDI devices that play the keys, their sustain pedal Hold: every one, or one alone, by its name once the browser lets the page reach them.",
       key: "midi",
-      label: "MIDI devices",
+      label: "MIDI device",
+      options: [
+        { label: "Off", value: "off" },
+        { label: "Every device", value: "all" },
+      ],
+    },
+    {
+      description:
+        "The synth's sound: Init, its defaults, or one of its eight presets. One loaded is a step of undo, and the bar stars it once a control moves.",
+      key: "preset",
+      label: "preset",
+      options: [
+        INIT_PRESET,
+        ...POLY_SYNTH_PRESETS.map((preset) => preset.name),
+      ].map((name) => ({ label: name, value: name })),
     },
   ],
   examples: [
@@ -118,6 +134,25 @@ export const instrument: Experiment = {
       label: "Read the panel",
       query: { kind: "device" },
     },
+    {
+      description:
+        "Every control to its sound, one step of undo, and the settings show it.",
+      label: "Load Brass",
+      settings: working,
+      steps: [{ action: "load", args: ["Brass"], ref: "Presets" }],
+    },
+    {
+      description: "Refused, with the names of the presets there are.",
+      label: "A preset it has not",
+      settings: working,
+      steps: [{ action: "load", args: ["Choir"], ref: "Presets" }],
+    },
+    {
+      description:
+        "The preset loaded, whether a control moved since, and the others.",
+      label: "Read the presets",
+      query: { kind: "presets" },
+    },
   ],
   fill: true,
   id: "instrument",
@@ -126,9 +161,11 @@ export const instrument: Experiment = {
     "The poly synth played from four octaves of keys across the bench: a pointer, the computer's keys, a MIDI device and an agent strike the same trigger, and each note is heard.",
     "The row from A plays an octave, read by each key's place so every layout plays the same notes, its letters on the keys and in their `aria-keyshortcuts`; Z and X move the octave, C and V the velocity, by their place too.",
     "Hold keeps the notes let go sounding until it is let go, and a MIDI device's sustain pedal (CC 64) moves it.",
+    "The MIDI device is a setting: every device the page reaches, or one alone, by its name, the others switched off, those plugged later too; the names come once the browser lets the page reach them, and the one chosen stays listed while it is not connected.",
     "The synth's seventeen controls sit on a panel by its groups, each titled with its glyph, a knob each, the chorus's with a tick at each of its three detents: each change is heard as it moves, on the notes sounding, and a gesture is one step of undo.",
     "A control takes a value typed in the unit it shows (2 kHz, 250 ms, -12 dB), read back through its own scale.",
-    "The agent sees the Keys, the Octave, the Velocity, Hold, the Poly Synth by group and each control by its name, and plays and sets them with the views gone too.",
+    "The preset is a setting: Init or one of the synth's eight, each control to its sound in one step of undo, which puts the name back with them; the bar writes its name under the synth's, a star after it once a control moves, which a screen reader reads as edited, none once it is back. One the agent loads, or an undo puts back, is chosen in the settings in turn.",
+    "The agent sees the Keys, the Octave, the Velocity, Hold, the Poly Synth by group, each control by its name and the Presets, and plays, sets and loads them with the views gone too.",
     "A guard that cancels a strike or a change fails the step, and nothing sounds, lights up or moves.",
   ],
 };

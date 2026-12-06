@@ -24,7 +24,7 @@ export interface Control {
   label: string;
   /** Turning it on closes the bottom panel, for a component that needs the room. */
   needsHeight?: boolean;
-  /** A choice in place of a switch: the first is the default, and each other one is the setting `<key>.<value>`. */
+  /** A choice in place of a switch: the first is the default, and each other one is the setting `<key>.<value>`. The bench adds those only the page knows with `onOptionsChange`. */
   options?: { label: string; value: string }[];
   /** The values of the choice are in order: a slider in place of a menu. */
   slider?: boolean;
@@ -43,6 +43,11 @@ export interface BenchProps {
   confirm?: string;
   /** Call it from the component's change callback. It returns whether the change stands. */
   onChange: (details: BenchChange) => boolean;
+  /** Adds to the choice `key` the options only the page knows as it runs, after its own: a MIDI device's name. Each call puts the last ones away. */
+  onOptionsChange?: (
+    key: string,
+    options: readonly { label: string; value: string }[]
+  ) => void;
   /** Turns settings on or off, for a component whose own change is one of them. */
   onSettingsChange?: (changes: Settings) => void;
   settings: Settings;

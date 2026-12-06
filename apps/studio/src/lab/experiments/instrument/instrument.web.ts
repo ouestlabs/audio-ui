@@ -10,7 +10,9 @@ import {
   COMPUTER_KEY_CLASS,
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
+  DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
+  EDITED_MARK,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
@@ -21,6 +23,7 @@ import {
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
+  PRESET_NAME_CLASS,
   type Section,
   type Synth,
   sectionsOf,
@@ -55,16 +58,37 @@ function toggleButton(
 }
 
 /**
- * The instrument's bar as custom elements, as in React: the synth's name, the
+ * The instrument's bar as custom elements, as in React: the synth's name, its
+ * preset's under it, starred once a control moved since it was loaded, the
  * octave and the velocity of the computer's keys in `ui-number-input`s, each
  * with the letters that move it, and Hold in a `ui-toggle`. Returns its
  * elements, and how to take it away.
  */
 export function mountInstrumentBarElements(
   into: Element,
-  { hold, octave, velocity }: Omit<Playing, "keys">
+  {
+    hold,
+    octave,
+    presets,
+    velocity,
+  }: Omit<Playing, "keys"> & Pick<Synth, "presets">
 ) {
   const unbind: (() => void)[] = [];
+  // The preset's name, a star after it once a control moved since it was loaded.
+  const preset = tag("span", PRESET_NAME_CLASS);
+  const showPreset = () => {
+    const mark = tag("span", "", [EDITED_MARK.text]);
+    mark.setAttribute("aria-hidden", "true");
+    mark.title = EDITED_MARK.title;
+    preset.replaceChildren(
+      presets.get(),
+      ...(presets.edited()
+        ? [mark, tag("span", "sr-only", [EDITED_MARK.spoken])]
+        : [])
+    );
+  };
+  showPreset();
+  unbind.push(presets.subscribe(showPreset));
   const hints = new Map<Parameter, HTMLElement[]>();
   const field = (parameter: Parameter) => {
     const input = parameterField(parameter.label);
@@ -81,7 +105,7 @@ export function mountInstrumentBarElements(
   });
   unbind.push(bindToggle(toggle, hold));
   const bar = tag("div", "flex flex-wrap items-center gap-4", [
-    tag("span", "font-medium text-sm", [polySynthDevice.name]),
+    tag("span", DEVICE_NAME_CLASS, [polySynthDevice.name, preset]),
     field(octave),
     field(velocity),
     toggle,

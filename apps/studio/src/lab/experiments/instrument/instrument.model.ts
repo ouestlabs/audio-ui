@@ -1,10 +1,16 @@
 import { type Glyph, glyphs } from "@audio-ui/icons";
 import {
+  POLY_SYNTH_PRESETS,
   type PolySynthState,
   polySynthDevice,
 } from "@/components/audio-ui/devices/poly-synth/device";
 import type { NumberParameter, ToggleParameter } from "@/lib/engine/device";
 import { createDeviceControls, type DeviceControls } from "@/models/device";
+import {
+  createDevicePresets,
+  type DevicePresets,
+  INIT_PRESET,
+} from "@/models/device/presets";
 import { createModelHistory, type ModelHistory } from "@/models/history";
 import { createParameter, type Parameter } from "@/models/parameter";
 import {
@@ -89,21 +95,50 @@ export const KBD_CLASS =
 export const COMPUTER_KEY_CLASS =
   "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-1.5 after:text-center after:font-medium after:text-[0.625rem] after:content-[attr(data-computer-key)] after:text-[color-mix(in_oklab,var(--piano-key-black)_55%,transparent)] data-[color=black]:after:text-[color-mix(in_oklab,var(--piano-key-white)_75%,transparent)] data-[selected]:data-[color]:after:text-primary-foreground";
 
-/** The synth as its panel sets it: its controls, each the agent's too, and their history, a control's gesture one step of undo. */
+/** The synth as its panel sets it: its controls and its presets, each the agent's too, and their history, a control's gesture or a preset loaded one step of undo. */
 export interface Synth {
   controls: DeviceControls<PolySynthState>;
   history: ModelHistory;
+  presets: DevicePresets;
 }
 
-/** The poly synth's controls from its description, and their history. */
-export function createSynth(confirm?: string): Synth {
-  const controls = createDeviceControls(polySynthDevice, { confirm });
+/** The synth's presets by name, Init first, as the settings choose them. */
+export const PRESET_NAMES = [
+  INIT_PRESET,
+  ...POLY_SYNTH_PRESETS.map((preset) => preset.name),
+];
+
+/** The poly synth's controls from its description at the sound of `preset`, its presets, and their history, with nothing to undo. */
+export function createSynth(confirm?: string, preset = INIT_PRESET): Synth {
+  const controls = createDeviceControls(polySynthDevice, {
+    confirm,
+    state: POLY_SYNTH_PRESETS.find((each) => each.name === preset)?.state,
+  });
   const history = createModelHistory();
   for (const parameter of controls.parameters) {
     history.track(parameter);
   }
-  return { controls, history };
+  const presets = createDevicePresets(controls, POLY_SYNTH_PRESETS, {
+    confirm,
+    history,
+    value: preset,
+  });
+  return { controls, history, presets };
 }
+
+/** The synth's name in the bar, its preset's under it, the two as tall as the fields beside them, so the bar keeps to one row. */
+export const DEVICE_NAME_CLASS = "flex flex-col font-medium text-sm leading-4";
+
+/** The preset's name under the synth's, in the muted ink. */
+export const PRESET_NAME_CLASS =
+  "font-normal text-muted-foreground text-xs leading-4";
+
+/** The star after the preset's name once a control moved since it was loaded: what it tells a pointer, and what a screen reader reads in its place. */
+export const EDITED_MARK = {
+  spoken: ", edited",
+  text: "*",
+  title: "Edited since it was loaded",
+} as const;
 
 /** The synth's control in no group, on the panel at the head of the output, before the volume: the chorus, a knob of three detents (Off, I, II). */
 export const CHORUS = "chorus";

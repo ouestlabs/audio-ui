@@ -62,8 +62,12 @@ its place only for a letter outside the Latin alphabet) and on the key going dow
   are let go when the page loses the focus, and a key held plays until it is let go, the octave moved meanwhile.
 - A MIDI device plays it (Web MIDI, the device chosen in the settings, as the arrangement's input): its notes with
   their velocity, and its sustain pedal (CC 64). Done (2026-12-06) in the three views: `bindMidiKeys`
-  (`models/trigger/midi-keys`) over `createMidiInput`, on with the "MIDI devices" setting. Every device connected
-  plays, as the piano roll's recording hears them: choosing one among several is not here yet.
+  (`models/trigger/midi-keys`) over `createMidiInput`. The "MIDI device" setting chooses every device the page
+  reaches, or one alone by its name: `bindMidiKeys` given a `device` switches the others off (`setInputEnabled`),
+  those plugged later too, and on again as it stops. The names come once the browser lets the page reach them: the
+  lab's choices take the options a bench learns as it runs (`onOptionsChange`), and the one chosen stays listed,
+  "not connected", while it is not; a name's commas are escaped (`settingValueOf`), the link keeping the settings
+  apart with them.
 - Hold, a switch in the bar, and the sustain pedal keep the notes let go sounding until they are let go. Done
   (2026-12-06) in the three views: `bindSustain` (`models/trigger/sustain`) keeps them, a note struck again ending
   first; Hold is a toggle `Parameter` in ui-sdk's `Toggle`, through `useToggle` in React and in Vue (new) and
@@ -117,9 +121,17 @@ its place only for a letter outside the Latin alphabet) and on the key going dow
 - The agent reads the levels in dB (a `Signal`).
 
 ### 6. Presets
-- The device's eight presets in a menu (`POLY_SYNTH_PRESETS`), and Init: a preset loaded is one step of undo, and a
-  control changed since marks it edited.
-- The agent lists, loads and reads the preset.
+Done (2026-12-06), before phases 3 to 5: the settings hold the MIDI device and the preset.
+- Init and the device's eight presets (`POLY_SYNTH_PRESETS`), a choice of the settings: one loaded sets every control
+  to its sound, the defaults where it names none, in one step of undo, which puts its name back with the controls
+  (`createDevicePresets` in `models/device/presets`, over the controls' `load` and `matches`). A control moved since
+  stars it under the synth's name in the bar, read "edited" by a screen reader, and no more once it is back. The
+  link's preset is the sound the bench starts at (`createDeviceControls`'s `state`), with nothing to undo; one the
+  agent loads, or an undo puts back, is chosen in the settings in turn.
+- The agent lists, loads (in any case) and reads the preset, edited or not; a name it has not is refused with the
+  names there are, and a load a guard refuses moves nothing.
+- Not yet: loading the preset chosen again to drop its edits (the settings' menu changes nothing on the value it
+  has, undo does), a preset a person saves.
 
 ### 7. Every instrument
 - The studio's five instruments (electric piano, organ, poly synth, string machine, tape keys), chosen in the bar,

@@ -100,6 +100,22 @@ export function chosen<Value extends string>(
   );
 }
 
+/** The value turned on for the choice `key`, whatever its values: for a choice whose values the page learns as it runs, a MIDI device's name. None at its first value. */
+export function choiceOn(settings: Settings, key: string) {
+  const on = Object.keys(settings).find(
+    (each) => each.startsWith(`${key}.`) && settings[each]
+  );
+  return on?.slice(key.length + 1);
+}
+
+/** A name as a value of a choice, the link keeping the settings apart with commas: its commas, and its percent signs, escaped. */
+export const settingValueOf = (name: string) =>
+  name.replaceAll("%", "%25").replaceAll(",", "%2C");
+
+/** The name a value of a choice stands for, as `settingValueOf` wrote it. */
+export const nameOfSetting = (value: string) =>
+  value.replaceAll("%2C", ",").replaceAll("%25", "%");
+
 /** The settings that choose `value` for `key`, out of `values`: the first is none of them. */
 export function choose(key: string, values: readonly string[], value: string) {
   return Object.fromEntries(

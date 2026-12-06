@@ -14,7 +14,7 @@ export function BenchView() {
   const { actions, meta, state } = useLab();
   const { settings, width } = state;
   const { Bench } = meta.experiment;
-  const { log, setSettings } = actions;
+  const { log, setOptions, setSettings } = actions;
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -39,6 +39,7 @@ export function BenchView() {
       <Bench
         confirm={settings.confirm ? meta.experiment.confirm : undefined}
         onChange={onChange}
+        onOptionsChange={setOptions}
         onSettingsChange={setSettings}
         settings={settings}
       />

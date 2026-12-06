@@ -65,11 +65,22 @@ function controlsShown(controls: Control[], settings: SettingsOn) {
 /** The settings of the bench: the component's own, its direction and width, and what an agent may do. They are in the link, so someone else sees the same. */
 export function Settings() {
   const { actions, meta, state } = useLab();
-  const { framework, policy, settings, width } = state;
+  const { framework, options, policy, settings, width } = state;
   // An experiment that fills the bench has no width to choose.
-  const { controls: all, fill } = meta.experiment;
+  const { controls: declared, fill } = meta.experiment;
   const { closePanel, previewWidth, setSettings, setView, setWidth } = actions;
 
+  // A choice's own options, then those the bench added as it runs.
+  const all = useMemo(
+    () =>
+      declared.map((control) => {
+        const added = options[control.key];
+        return added?.length
+          ? { ...control, options: [...(control.options ?? []), ...added] }
+          : control;
+      }),
+    [declared, options]
+  );
   const controls = useMemo(() => controlsShown(all, settings), [all, settings]);
   const count = (items: Control[]) =>
     items.filter((item) =>

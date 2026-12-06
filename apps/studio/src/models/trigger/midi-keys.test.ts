@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { MidiInput, MidiMessage } from "@/lib/engine/midi";
+import {
+  createMidiInput,
+  type MidiInput,
+  type MidiMessage,
+} from "@/lib/engine/midi";
 import { createParameter } from "@/models/parameter";
 import { createTrigger, type TriggerEvent } from "@/models/trigger";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
@@ -21,7 +25,8 @@ function fakeMidi() {
   return { handlers, midi, send };
 }
 
-function bound() {
+/** The keys and Hold a MIDI device plays. */
+function played() {
   const trigger = createTrigger({
     id: "keys",
     kind: "notes",
@@ -37,9 +42,44 @@ function bound() {
   });
   const events: TriggerEvent[] = [];
   trigger.onNote((event) => events.push(event));
+  return { events, hold, trigger };
+}
+
+function bound() {
+  const { events, hold, trigger } = played();
   const { handlers, midi, send } = fakeMidi();
   const stop = bindMidiKeys(midi, { hold, trigger });
   return { events, handlers, hold, send, stop, trigger };
+}
+
+/** The page's MIDI with the devices named `names`, whose bytes the test sends, and how to plug one more. */
+function fakeDevices(...names: string[]) {
+  const inputs = new Map(
+    names.map((name) => [
+      name,
+      {
+        name,
+        onmidimessage: null as ((event: { data: Uint8Array }) => void) | null,
+      },
+    ])
+  );
+  const access = { inputs, onstatechange: null as (() => void) | null };
+  Object.defineProperty(navigator, "requestMIDIAccess", {
+    configurable: true,
+    value: () => Promise.resolve(access),
+  });
+  return {
+    plug: (name: string) => {
+      inputs.set(name, { name, onmidimessage: null });
+      access.onstatechange?.();
+    },
+    remove: () => {
+      Reflect.deleteProperty(navigator, "requestMIDIAccess");
+    },
+    send: (name: string, ...bytes: number[]) => {
+      inputs.get(name)?.onmidimessage?.({ data: new Uint8Array(bytes) });
+    },
+  };
 }
 
 const on = (note: number, velocity = 0.5): MidiMessage => ({
@@ -87,6 +127,27 @@ describe("a MIDI device playing the keys", () => {
     send(on(100));
     send(off(100));
     expect(events).toStrictEqual([]);
+  });
+
+  it("plays from the device it is given only, the others switched off, one plugged later too, and on again once it stops", async () => {
+    const devices = fakeDevices("Keys", "Pads");
+    try {
+      const midi = createMidiInput();
+      await midi.connect();
+      const { hold, trigger } = played();
+      const stop = bindMidiKeys(midi, { device: "Keys", hold, trigger });
+      devices.send("Pads", 0x90, 60, 100);
+      expect(trigger.held()).toStrictEqual([]);
+      devices.send("Keys", 0x90, 62, 127);
+      expect(trigger.held()).toStrictEqual([{ target: 62, velocity: 1 }]);
+      devices.plug("Drums");
+      expect(midi.getSnapshot().muted).toStrictEqual(["Pads", "Drums"]);
+      stop();
+      expect(midi.getSnapshot().muted).toStrictEqual([]);
+      expect(trigger.held()).toStrictEqual([]);
+    } finally {
+      devices.remove();
+    }
   });
 
   it("stops listening, letting go of the notes the device holds", () => {

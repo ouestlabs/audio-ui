@@ -22,7 +22,9 @@ import {
   CONTROL_LABEL_CLASS,
   createPlaying,
   createSynth,
+  DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
+  EDITED_MARK,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
@@ -33,6 +35,8 @@ import {
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
+  PRESET_NAME_CLASS,
+  PRESET_NAMES,
   type Synth,
   sectionsOf,
   shortLabel,
@@ -40,6 +44,13 @@ import {
 } from "@/lab/experiments/instrument/instrument.model";
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
 import { Mounted } from "@/lab/experiments/mounted";
+import {
+  choiceOn,
+  choose,
+  chosen,
+  nameOfSetting,
+  settingValueOf,
+} from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";
@@ -53,20 +64,52 @@ import {
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 import { bindSustain } from "@/models/trigger/sustain";
 
-/** The bar over the instrument, as in Vue and on the web: the synth's name, the octave and the velocity of the computer's keys, and Hold. */
+/** The synth's name, its preset's under it, a star after that once a control moved since it was loaded. */
+function DeviceName({ presets }: Pick<Synth, "presets">) {
+  const preset = useSyncExternalStore(
+    presets.subscribe,
+    presets.get,
+    presets.get
+  );
+  const edited = useSyncExternalStore(
+    presets.subscribe,
+    presets.edited,
+    presets.edited
+  );
+  return (
+    <span className={DEVICE_NAME_CLASS}>
+      {polySynthDevice.name}
+      <span className={PRESET_NAME_CLASS}>
+        {preset}
+        {edited ? (
+          <>
+            <span aria-hidden="true" title={EDITED_MARK.title}>
+              {EDITED_MARK.text}
+            </span>
+            <span className="sr-only">{EDITED_MARK.spoken}</span>
+          </>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+/** The bar over the instrument, as in Vue and on the web: the synth's name and its preset's under it, the octave and the velocity of the computer's keys, and Hold. */
 function Bar({
   hold,
   layout,
   octave,
+  presets,
   velocity,
-}: Omit<Playing, "keys"> & { layout?: ReadonlyMap<string, string> }) {
+}: Omit<Playing, "keys"> &
+  Pick<Synth, "presets"> & { layout?: ReadonlyMap<string, string> }) {
   const { field: octaveField } = useParameter(octave);
   const { field: velocityField } = useParameter(velocity);
   const holding = useToggle(hold);
   const moves = movesOf(layout);
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <span className="font-medium text-sm">{polySynthDevice.name}</span>
+      <DeviceName presets={presets} />
       {[
         { field: octaveField, keys: moves.octave },
         { field: velocityField, keys: moves.velocity },
@@ -249,14 +292,24 @@ function Keyboard({
  * moves and one step of undo, with the octave and the velocity of the
  * computer's keys and Hold in its bar. The panel is served first and the
  * keyboard takes what it leaves, so a short bench still shows every control.
- * The agent plays the keys and sets the controls, not their views, so it does
- * with the views gone too.
+ * The preset is the settings': one loaded is a step of undo, and the bar
+ * marks it edited once a control moves. The agent plays the keys, sets the
+ * controls and loads the presets, not their views, so it does with the views
+ * gone too.
  */
-export function InstrumentBench({ confirm, onChange, settings }: BenchProps) {
+export function InstrumentBench({
+  confirm,
+  onChange,
+  onOptionsChange,
+  onSettingsChange,
+  settings,
+}: BenchProps) {
   const playing = useMemo(() => createPlaying(confirm), [confirm]);
-  const synth = useMemo(() => createSynth(confirm), [confirm]);
+  // The link's preset is the sound the synth starts at, with nothing to undo.
+  const [first] = useState(() => chosen(settings, "preset", PRESET_NAMES));
+  const synth = useMemo(() => createSynth(confirm, first), [confirm, first]);
   const { hold, keys, octave, velocity } = playing;
-  const { controls, history } = synth;
+  const { controls, history, presets } = synth;
   const layout = useKeyboardLayout();
   const sound = useMemo(() => createInstrumentSound(), []);
   useEffect(() => () => sound.dispose(), [sound]);
@@ -267,19 +320,64 @@ export function InstrumentBench({ confirm, onChange, settings }: BenchProps) {
     sound.update(controls.state());
     return controls.subscribe(sound.update);
   }, [controls, sound]);
-  // The page's MIDI devices, when the settings ask for them: the browser asks for them first.
-  const midi = useMemo(() => createMidiInput(), []);
+  // The settings' preset, loaded once chosen there; one the agent loads, or an undo puts back, chosen there in turn.
+  const preset = chosen(settings, "preset", presets.names);
   useEffect(() => {
-    if (!settings.midi) {
+    if (presets.get() !== preset) {
+      presets.load(preset, { reason: "settings", source: "user" });
+    }
+  }, [preset, presets]);
+  useEffect(
+    () =>
+      presets.subscribe((change) => {
+        if (change.type === "commit") {
+          onSettingsChange?.(choose("preset", presets.names, presets.get()));
+        }
+      }),
+    [onSettingsChange, presets]
+  );
+  // The page's MIDI devices, every one or one alone, as the settings choose: the browser asks for them first.
+  const midi = useMemo(() => createMidiInput(), []);
+  const midiChoice = choiceOn(settings, "midi");
+  const listening = midiChoice !== undefined;
+  const device =
+    midiChoice === undefined || midiChoice === "all"
+      ? undefined
+      : nameOfSetting(midiChoice);
+  useEffect(() => {
+    if (!listening) {
       return;
     }
     midi.connect().catch(() => undefined);
-    const stop = bindMidiKeys(midi, { hold, trigger: keys });
-    return () => {
-      stop();
-      midi.disconnect();
-    };
-  }, [hold, keys, midi, settings.midi]);
+    return () => midi.disconnect();
+  }, [listening, midi]);
+  useEffect(
+    () =>
+      listening
+        ? bindMidiKeys(midi, { device, hold, trigger: keys })
+        : undefined,
+    [device, hold, keys, listening, midi]
+  );
+  // The devices the page reaches, in the settings' choice, the one chosen too while it is not connected.
+  const { inputs } = useSyncExternalStore(
+    midi.subscribe,
+    midi.getSnapshot,
+    midi.getServerSnapshot
+  );
+  useEffect(() => {
+    const names =
+      device === undefined || inputs.includes(device)
+        ? inputs
+        : [...inputs, device];
+    onOptionsChange?.(
+      "midi",
+      names.map((name) => ({
+        label: inputs.includes(name) ? name : `${name} (not connected)`,
+        value: settingValueOf(name),
+      }))
+    );
+  }, [device, inputs, onOptionsChange]);
+  useEffect(() => () => onOptionsChange?.("midi", []), [onOptionsChange]);
 
   useEffect(() => {
     const agent = getAgent();
@@ -292,6 +390,7 @@ export function InstrumentBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(velocity),
       agent.register(hold),
       agent.register(controls.panel),
+      agent.register(presets),
       ...controls.parameters.map((parameter) => agent.register(parameter)),
       keys.guard((_, details) => tell(details)),
       ...controls.parameters.map((parameter) =>
@@ -303,16 +402,16 @@ export function InstrumentBench({ confirm, onChange, settings }: BenchProps) {
         stop();
       }
     };
-  }, [controls, hold, keys, octave, onChange, velocity]);
+  }, [controls, hold, keys, octave, onChange, presets, velocity]);
 
   const mountVueBar = useCallback(
     async (into: Element) => {
       const { mountInstrumentBarVue } = await import(
         "@/lab/experiments/instrument/instrument.vue"
       );
-      return mountInstrumentBarVue(into, playing);
+      return mountInstrumentBarVue(into, { ...playing, presets });
     },
-    [playing]
+    [playing, presets]
   );
   const mountVue = useCallback(
     async (into: Element) => {
@@ -328,9 +427,9 @@ export function InstrumentBench({ confirm, onChange, settings }: BenchProps) {
       const { mountInstrumentBarElements } = await import(
         "@/lab/experiments/instrument/instrument.web"
       );
-      return mountInstrumentBarElements(into, playing);
+      return mountInstrumentBarElements(into, { ...playing, presets });
     },
-    [playing]
+    [playing, presets]
   );
   const mountWeb = useCallback(
     async (into: Element) => {
@@ -343,7 +442,13 @@ export function InstrumentBench({ confirm, onChange, settings }: BenchProps) {
   );
 
   let bar = (
-    <Bar hold={hold} layout={layout} octave={octave} velocity={velocity} />
+    <Bar
+      hold={hold}
+      layout={layout}
+      octave={octave}
+      presets={presets}
+      velocity={velocity}
+    />
   );
   let views = (
     <div className="flex h-full flex-col">
@@ -361,11 +466,12 @@ export function InstrumentBench({ confirm, onChange, settings }: BenchProps) {
     </div>
   );
   if (settings.offscreen) {
-    bar = <span className="font-medium text-sm">{polySynthDevice.name}</span>;
+    bar = <DeviceName presets={presets} />;
     views = (
       <p className="p-6 text-muted-foreground text-sm">
-        No view: the keys, the synth's controls, the octave, the velocity and
-        Hold are still there for the agent, and the instrument still sounds.
+        No view: the keys, the synth's controls and presets, the octave, the
+        velocity and Hold are still there for the agent, and the instrument
+        still sounds.
       </p>
     );
   } else if (settings.vue) {

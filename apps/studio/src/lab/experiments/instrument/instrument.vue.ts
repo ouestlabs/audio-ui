@@ -11,7 +11,9 @@ import {
   COMPUTER_KEY_CLASS,
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
+  DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
+  EDITED_MARK,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
@@ -22,6 +24,7 @@ import {
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
+  PRESET_NAME_CLASS,
   type Synth,
   sectionsOf,
   shortLabel,
@@ -46,15 +49,27 @@ function layoutRef() {
 }
 
 /**
- * The instrument's bar in Vue, as in React: the synth's name, the octave and
+ * The instrument's bar in Vue, as in React: the synth's name, its preset's
+ * under it, starred once a control moved since it was loaded, the octave and
  * the velocity of the computer's keys, each with the letters that move it,
  * and Hold. Returns how to take it away.
  */
 export function mountInstrumentBarVue(
   into: Element,
-  { hold, octave, velocity }: Omit<Playing, "keys">
+  {
+    hold,
+    octave,
+    presets,
+    velocity,
+  }: Omit<Playing, "keys"> & Pick<Synth, "presets">
 ) {
   const layout = layoutRef();
+  const preset = shallowRef(presets.get());
+  const edited = shallowRef(presets.edited());
+  const stop = presets.subscribe(() => {
+    preset.value = presets.get();
+    edited.value = presets.edited();
+  });
   const app = createApp(
     defineComponent(() => {
       const octaveProps = useParameter(octave);
@@ -73,7 +88,22 @@ export function mountInstrumentBarVue(
       return () => {
         const moves = movesOf(layout.value);
         return h("div", { class: "flex flex-wrap items-center gap-4" }, [
-          h("span", { class: "font-medium text-sm" }, polySynthDevice.name),
+          h("span", { class: DEVICE_NAME_CLASS }, [
+            polySynthDevice.name,
+            h("span", { class: PRESET_NAME_CLASS }, [
+              preset.value,
+              ...(edited.value
+                ? [
+                    h(
+                      "span",
+                      { "aria-hidden": "true", title: EDITED_MARK.title },
+                      EDITED_MARK.text
+                    ),
+                    h("span", { class: "sr-only" }, EDITED_MARK.spoken),
+                  ]
+                : []),
+            ]),
+          ]),
           field(octaveProps.value.field, moves.octave),
           field(velocityProps.value.field, moves.velocity),
           h(
@@ -89,7 +119,12 @@ export function mountInstrumentBarVue(
     })
   );
   app.mount(into);
-  return { remove: () => app.unmount() };
+  return {
+    remove: () => {
+      stop();
+      app.unmount();
+    },
+  };
 }
 
 /** A control of the panel, as in React: its name over its knob, its value under it. */

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { changeSettings, choose, chosen, readSettings } from "./search";
+import {
+  changeSettings,
+  choiceOn,
+  choose,
+  chosen,
+  nameOfSetting,
+  readSettings,
+  settingValueOf,
+} from "./search";
 
 describe("a choice of the settings", () => {
   const values = ["log", "mel", "lin"] as const;
@@ -17,5 +25,19 @@ describe("a choice of the settings", () => {
     expect(search.on).toBe("scale.lin");
     search = changeSettings(search, choose("scale", values, "log"));
     expect(search.on).toBeUndefined();
+  });
+
+  it("reads a value the page learns as it runs, a name with a comma kept whole in the link", () => {
+    const name = "Port 1, 50% velocity";
+    const choices = ["off", "all", settingValueOf(name)];
+    const search = changeSettings(
+      {},
+      choose("midi", choices, choices[2] ?? "")
+    );
+    const settings = readSettings(search.on);
+    expect(Object.keys(settings)).toHaveLength(1);
+    expect(nameOfSetting(choiceOn(settings, "midi") ?? "")).toBe(name);
+    expect(choiceOn({}, "midi")).toBeUndefined();
+    expect(nameOfSetting(settingValueOf("%2C"))).toBe("%2C");
   });
 });

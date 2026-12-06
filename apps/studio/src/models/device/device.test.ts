@@ -51,6 +51,29 @@ describe("a device's controls", () => {
     });
   });
 
+  it("starts at a state, loads a whole one, the defaults where it names none, and says whether the controls make one", () => {
+    const made = createDeviceControls(polySynthDevice, {
+      state: { attack: 3, chorus: "II" },
+    });
+    expect(made.state()).toStrictEqual({
+      ...polySynthDevice.defaults(),
+      attack: 3,
+      chorus: "II",
+    });
+    expect(made.matches({ attack: 3, chorus: "II" })).toBe(true);
+    expect(made.matches({ attack: 3 })).toBe(false);
+    expect(made.load({ cutoff: 2 }, { source: "agent" })).toStrictEqual({
+      ok: true,
+    });
+    expect(made.state()).toStrictEqual({
+      ...polySynthDevice.defaults(),
+      cutoff: 2,
+    });
+    expect(made.matches({ cutoff: 2 })).toBe(true);
+    made.parameter("cutoff").guard((_, details) => details.cancel());
+    expect(made.load({ cutoff: 4 })).toMatchObject({ ok: false });
+  });
+
   it("reads the panel group by group, what each control shows, the controls in no group last", () => {
     const made = controls();
     made.parameter("attack").set("250 ms");

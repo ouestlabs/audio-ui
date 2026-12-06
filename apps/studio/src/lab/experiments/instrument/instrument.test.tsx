@@ -10,7 +10,9 @@ import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { instrument } from "@/lab/experiments/instrument";
 import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
-import type { BenchChange, Settings } from "@/lab/types";
+import { PRESET_NAMES } from "@/lab/experiments/instrument/instrument.model";
+import { choose } from "@/lab/lib/search";
+import type { BenchChange, BenchProps, Settings } from "@/lab/types";
 
 setAllow((step) => step.confirm === undefined);
 
@@ -20,7 +22,11 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const allow = () => true;
 
-function bench(settings: Settings = {}, sources: string[] = []) {
+function bench(
+  settings: Settings = {},
+  sources: string[] = [],
+  told: Pick<BenchProps, "onOptionsChange" | "onSettingsChange"> = {}
+) {
   const onChange = (details: BenchChange) => {
     sources.push(details.source ?? "none");
     if (settings.cancel) {
@@ -30,12 +36,25 @@ function bench(settings: Settings = {}, sources: string[] = []) {
     return true;
   };
   const props = {
+    ...told,
     confirm: settings.confirm ? instrument.confirm : undefined,
     onChange,
     settings,
   };
   return render(<InstrumentBench {...props} />);
 }
+
+/** What the bar shows under the synth's name: the preset's, a star after it once a control moved since it was loaded. */
+const presetShown = () =>
+  [
+    ...(screen.getByText(polySynthDevice.name).lastElementChild?.childNodes ??
+      []),
+  ]
+    .filter(
+      (node) => !(node instanceof Element && node.classList.contains("sr-only"))
+    )
+    .map((node) => node.textContent)
+    .join("");
 
 const run = async (
   steps: { action: string; args?: unknown[]; ref: string }[]
@@ -134,32 +153,37 @@ const panelGroups = () =>
     ])
     .filter(([, controls]) => controls?.length);
 
-/** The page's MIDI, one device whose messages the test sends. */
-function fakeMidiDevice() {
-  const device: {
-    name: string;
-    onmidimessage: ((event: { data: Uint8Array }) => void) | null;
-  } = { name: "Keys", onmidimessage: null };
-  const access = { inputs: new Map([["keys", device]]), onstatechange: null };
+/** The page's MIDI, the devices named `names` (one, Keys, by default), whose messages the test sends. */
+function fakeMidiDevice(...names: string[]) {
+  const devices = (names.length > 0 ? names : ["Keys"]).map((name) => ({
+    name,
+    onmidimessage: null as ((event: { data: Uint8Array }) => void) | null,
+  }));
+  const access = {
+    inputs: new Map(devices.map((device) => [device.name, device])),
+    onstatechange: null,
+  };
   Object.defineProperty(navigator, "requestMIDIAccess", {
     configurable: true,
     value: () => Promise.resolve(access),
   });
+  const sendFrom = async (name: string, ...bytes: number[]) => {
+    await act(async () => {
+      access.inputs.get(name)?.onmidimessage?.({ data: new Uint8Array(bytes) });
+      await wait(20);
+    });
+  };
   return {
     remove: () => {
       Reflect.deleteProperty(navigator, "requestMIDIAccess");
     },
-    send: async (...bytes: number[]) => {
-      await act(async () => {
-        device.onmidimessage?.({ data: new Uint8Array(bytes) });
-        await wait(20);
-      });
-    },
+    send: (...bytes: number[]) => sendFrom(devices[0]?.name ?? "", ...bytes),
+    sendFrom,
   };
 }
 
 describe("Instrument, as an agent sees it", () => {
-  it("is the Keys, the Octave, the Velocity, Hold, the Poly Synth and each of its controls, not their views", () => {
+  it("is the Keys, the Octave, the Velocity, Hold, the Poly Synth, its presets and each of its controls, not their views", () => {
     bench();
     expect(
       getAgent()
@@ -172,6 +196,7 @@ describe("Instrument, as an agent sees it", () => {
       "Velocity",
       "Hold",
       "Poly Synth",
+      "Presets",
       ...polySynthDevice.parameters.map((parameter) => parameter.label),
       "Undo",
       "Redo",
@@ -196,6 +221,45 @@ describe("Instrument, as an agent sees it", () => {
       },
       others: { Chorus: "II" },
     });
+  });
+
+  it("loads a preset by its name, every control to its sound, the settings choosing it, and reads it edited once a control moves", async () => {
+    const changes: Settings[] = [];
+    bench({}, [], { onSettingsChange: (change) => changes.push(change) });
+    expect(presetShown()).toBe("Init");
+    const result = await run([
+      { action: "load", args: ["fat bass"], ref: "Presets" },
+    ]);
+    expect(result?.ok).toBe(true);
+    expect(changes).toStrictEqual([choose("preset", PRESET_NAMES, "Fat Bass")]);
+    expect(entry("Presets")).toMatchObject({
+      edited: false,
+      value: "Fat Bass",
+    });
+    expect(entry("Sub")?.value).toBe(8);
+    expect(presetShown()).toBe("Fat Bass");
+    await run([{ action: "set", args: ["2 kHz"], ref: "Cutoff" }]);
+    expect(entry("Presets")).toMatchObject({ edited: true, value: "Fat Bass" });
+    expect(presetShown()).toBe("Fat Bass*");
+    expect(screen.getByText(polySynthDevice.name).textContent).toBe(
+      "Poly SynthFat Bass*, edited"
+    );
+  });
+
+  it("refuses a preset it has not with the names there are, and one the app's guard refuses moves nothing", async () => {
+    bench({ cancel: true });
+    const missing = await run([
+      { action: "load", args: ["Choir"], ref: "Presets" },
+    ]);
+    expect(JSON.stringify(missing)).toContain(
+      'Poly Synth has no preset \\"Choir\\": it has Init, Brass, Strings'
+    );
+    const refused = await run([
+      { action: "load", args: ["Brass"], ref: "Presets" },
+    ]);
+    expect(refused?.ok).toBe(false);
+    expect(entry("Presets")).toMatchObject({ edited: false, value: "Init" });
+    expect(entry("Saw")?.value).toBe(7);
   });
 
   it("refuses a value in a unit the control does not take, with what it takes", async () => {
@@ -249,11 +313,13 @@ describe("Instrument, as an agent sees it", () => {
     expect(ran).toStrictEqual({
       "A cutoff in milliseconds": false,
       "A note it has no key for": false,
+      "A preset it has not": false,
       "A slow attack": true,
       "An octave down": true,
       "Chorus II": true,
       "Hold a chord": true,
       "Hold on": true,
+      "Load Brass": true,
       "Open the filter to 2 kHz": true,
       "Open the filter, no view": true,
       "Play E4": true,
@@ -342,6 +408,43 @@ describe.each([
     await run([{ action: "set", args: ["Off"], ref: "Chorus" }]);
     await act(() => wait(20));
     expect(knob("Chorus").getAttribute("aria-valuetext")).toBe("Off");
+  });
+
+  it("starts at the settings' preset and loads the one chosen there, each knob to its sound, the bar starring it once a knob moves, each one step of undo the settings follow", async () => {
+    const changes: Settings[] = [];
+    const tell = (change: Settings) => changes.push(change);
+    const view = bench({ ...settings, "preset.Brass": true }, [], {
+      onSettingsChange: tell,
+    });
+    await act(() => wait(400));
+    expect(presetShown()).toBe("Brass");
+    expect(knob("Saw").getAttribute("aria-valuetext")).toBe(
+      polySynthDevice.format("saw", 9)
+    );
+    view.rerender(
+      <InstrumentBench
+        onChange={allow}
+        onSettingsChange={tell}
+        settings={{ ...settings, "preset.Strings": true }}
+      />
+    );
+    await act(() => wait(50));
+    expect(presetShown()).toBe("Strings");
+    expect(knob("Attack").getAttribute("aria-valuetext")).toBe(
+      polySynthDevice.format("attack", 6)
+    );
+    await pressOn(knob("Cutoff"), "ArrowUp");
+    expect(presetShown()).toBe("Strings*");
+    await undo();
+    expect(presetShown()).toBe("Strings");
+    await undo();
+    expect(presetShown()).toBe("Brass");
+    expect(knob("Attack").getAttribute("aria-valuetext")).toBe(
+      polySynthDevice.format("attack", 2)
+    );
+    expect(changes.at(-1)).toStrictEqual(
+      choose("preset", PRESET_NAMES, "Brass")
+    );
   });
 
   it("keeps a knob where it is when the app's guard refuses its change", async () => {
@@ -453,7 +556,7 @@ describe.each([
     const device = fakeMidiDevice();
     try {
       const sources: string[] = [];
-      await open({ midi: true }, sources);
+      await open({ "midi.all": true }, sources);
       await device.send(0x90, 64, 100);
       expect(lit()).toStrictEqual(["E4"]);
       expect(sources).toStrictEqual(["midi"]);
@@ -464,6 +567,46 @@ describe.each([
       expect(lit()).toStrictEqual([]);
     } finally {
       device.remove();
+    }
+  });
+
+  it("plays from the MIDI device chosen alone, the devices the page reaches listed in the settings' choice, the one chosen while it is not connected too", async () => {
+    const devices = fakeMidiDevice("Keys", "Pads, 2");
+    const listed: { label: string; value: string }[][] = [];
+    const onOptionsChange = (
+      key: string,
+      options: readonly { label: string; value: string }[]
+    ) => {
+      if (key === "midi") {
+        listed.push([...options]);
+      }
+    };
+    try {
+      const view = bench({ ...settings, "midi.Drums": true }, [], {
+        onOptionsChange,
+      });
+      await act(() => wait(400));
+      expect(listed.at(-1)).toStrictEqual([
+        { label: "Keys", value: "Keys" },
+        { label: "Pads, 2", value: "Pads%2C 2" },
+        { label: "Drums (not connected)", value: "Drums" },
+      ]);
+      await devices.sendFrom("Keys", 0x90, 64, 100);
+      expect(lit()).toStrictEqual([]);
+      view.rerender(
+        <InstrumentBench
+          onChange={allow}
+          onOptionsChange={onOptionsChange}
+          settings={{ ...settings, "midi.Pads%2C 2": true }}
+        />
+      );
+      await act(() => wait(50));
+      await devices.sendFrom("Keys", 0x90, 64, 100);
+      expect(lit()).toStrictEqual([]);
+      await devices.sendFrom("Pads, 2", 0x90, 67, 100);
+      expect(lit()).toStrictEqual(["G4"]);
+    } finally {
+      devices.remove();
     }
   });
 });
@@ -493,10 +636,22 @@ describe("the Instrument's code", () => {
     expect(instrument.code({ web: true })).toContain(
       "bindParameter(knob, synth.parameter(knob.dataset.control));"
     );
-    expect(instrument.code({ midi: true })).toContain(
+    expect(instrument.code({ "midi.all": true })).toContain(
       "bindMidiKeys(midi, { hold, trigger: keys });"
     );
+    expect(instrument.code({ "midi.Pads%2C 2": true })).toContain(
+      'bindMidiKeys(midi, { device: "Pads, 2", hold, trigger: keys });'
+    );
     expect(instrument.code({ cancel: true })).toContain("details.cancel();");
+    expect(instrument.code({})).toContain(
+      "const presets = createDevicePresets(synth, POLY_SYNTH_PRESETS, { history });"
+    );
+    expect(instrument.code({ "preset.Organ": true })).toContain(
+      'createDeviceControls(polySynthDevice, { state: polySynthPreset("Organ") });'
+    );
+    expect(instrument.code({ "preset.Organ": true })).toContain(
+      'createDevicePresets(synth, POLY_SYNTH_PRESETS, { history, value: "Organ" });'
+    );
     expect(instrument.code({ offscreen: true })).toContain("return null;");
     expect(instrument.code({ offscreen: true })).not.toContain("useParameter");
   });

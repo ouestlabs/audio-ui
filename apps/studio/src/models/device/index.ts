@@ -3,8 +3,12 @@ import type {
   DeviceState,
   ParameterDescriptor,
 } from "@/lib/engine/device";
-import type { Model } from "@/models/model";
-import { createParameter, type Parameter } from "@/models/parameter";
+import type { Model, ModelCallResult } from "@/models/model";
+import {
+  type ChangeOrigin,
+  createParameter,
+  type Parameter,
+} from "@/models/parameter";
 
 /** A group of a device's controls as its panel draws them: its label, and its controls in the device's order. */
 export interface ControlGroup {
@@ -16,6 +20,10 @@ export interface ControlGroup {
 export interface DeviceControls<State> {
   /** The panel's groups, as the device declares them. */
   readonly groups: readonly ControlGroup[];
+  /** Sets every control to `state`, its default where `state` names none, as `origin`: a preset's sound. Refused at a control, it says why, the ones before it moved (a history's `batch` puts them back). */
+  load: (state: Partial<State>, origin?: ChangeOrigin) => ModelCallResult;
+  /** Whether every control is at `state`, its default where `state` names none: a preset's sound, not moved since. */
+  matches: (state: Partial<State>) => boolean;
   /** The panel as an agent reads it: what each control shows, group by group. It takes no action: each control is set by its own name. */
   readonly panel: Model;
   /** The control of the device's parameter `id`. */
@@ -33,7 +41,8 @@ export interface DeviceControls<State> {
  * from its description (its range, its default, its step, and what it writes,
  * `1.2 kHz` or `250 ms`, read back in that unit), gathered by its groups; the
  * state they make for its engine, as they move; and the panel as an agent
- * reads it, group by group. A control's id is the device's and its own
+ * reads it, group by group; `state` is where they start, the defaults where it
+ * names none. A control's id is the device's and its own
  * (`audioui.poly-synth.cutoff`), so two devices, or a device and the keys that
  * play it, never share one.
  */
@@ -41,14 +50,20 @@ export function createDeviceControls<
   const Parameters extends readonly ParameterDescriptor[],
 >(
   device: Device<Parameters>,
-  options: { confirm?: string; locale?: string } = {}
+  options: {
+    confirm?: string;
+    locale?: string;
+    state?: Partial<DeviceState<Parameters>>;
+  } = {}
 ): DeviceControls<DeviceState<Parameters>> {
+  const { state: start, ...shared } = options;
+  const first = device.sanitize(start ?? {}) as Record<string, unknown>;
   const byId = new Map<string, Parameter>(
     device.parameters.map((descriptor) => [
       descriptor.id,
       createParameter(
         { ...descriptor, id: `${device.id}.${descriptor.id}` },
-        options
+        { ...shared, value: first[descriptor.id] }
       ),
     ])
   );
@@ -104,6 +119,22 @@ export function createDeviceControls<
 
   return {
     groups,
+    load: (wanted, origin) => {
+      const full = device.sanitize(wanted) as Record<string, unknown>;
+      for (const [id, parameter] of byId) {
+        const result = parameter.set(full[id], origin);
+        if (!result.ok) {
+          return { error: result.error, ok: false };
+        }
+      }
+      return { ok: true };
+    },
+    matches: (wanted) => {
+      const full = device.sanitize(wanted) as Record<string, unknown>;
+      return [...byId].every(([id, parameter]) =>
+        Object.is(parameter.get(), full[id])
+      );
+    },
     panel,
     parameter: (id) => {
       const found = byId.get(id);

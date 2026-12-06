@@ -1,12 +1,45 @@
+import { POLY_SYNTH_PRESETS } from "@/components/audio-ui/devices/poly-synth/device";
+import { choiceOn, chosen, nameOfSetting } from "@/lab/lib/search";
 import type { Settings } from "@/lab/types";
+import { INIT_PRESET } from "@/models/device/presets";
 
-/** The instrument as an app would write it for these settings: its keys, the synth's controls, its bar, its sound and its views. */
+/** A call's options as code: `, { … }` with the ones given, or nothing. */
+const optionsOf = (...entries: string[]) => {
+  const given = entries.filter(Boolean);
+  return given.length > 0 ? `, { ${given.join(", ")} }` : "";
+};
+
+/** The MIDI devices' part of the code for these settings, and its imports: nothing while they are off, the device alone that the settings name. */
+function midiCodeOf(settings: Settings) {
+  const choice = choiceOn(settings, "midi");
+  if (choice === undefined) {
+    return { code: "", imports: "" };
+  }
+  const device = choice === "all" ? undefined : nameOfSetting(choice);
+  return {
+    code: `
+// The page's MIDI devices${device ? `, ${device} alone (the others switched off, those plugged later too)` : ""}: their notes on the keys, their sustain pedal on Hold.
+const midi = createMidiInput();
+await midi.connect();
+bindMidiKeys(midi, { ${device ? `device: ${JSON.stringify(device)}, ` : ""}hold, trigger: keys });
+`,
+    imports: `
+import { bindMidiKeys } from "@/models/trigger/midi-keys";
+import { createMidiInput } from "@/lib/engine/midi";`,
+  };
+}
+
+/** The instrument as an app would write it for these settings: its keys, the synth's controls and presets, its bar, its sound and its views. */
 export function instrumentCode(settings: Settings) {
   const viewed = !settings.offscreen;
   const web = settings.web && viewed;
-  const confirm = settings.confirm
-    ? ', { confirm: "Plays and sets the synth" }'
-    : "";
+  const asks = settings.confirm ? 'confirm: "Plays and sets the synth"' : "";
+  const confirm = optionsOf(asks);
+  const preset = chosen(settings, "preset", [
+    INIT_PRESET,
+    ...POLY_SYNTH_PRESETS.map((each) => each.name),
+  ]);
+  const started = preset !== INIT_PRESET;
   const guard = settings.cancel
     ? `
 for (const model of [keys, ...synth.parameters]) {
@@ -18,14 +51,7 @@ for (const model of [keys, ...synth.parameters]) {
 }
 `
     : "";
-  const midi = settings.midi
-    ? `
-// The page's MIDI devices: their notes on the keys, their sustain pedal on Hold.
-const midi = createMidiInput();
-await midi.connect();
-bindMidiKeys(midi, { hold, trigger: keys });
-`
-    : "";
+  const midi = midiCodeOf(settings);
   const head = `const keys = createTrigger(
   { id: "keys", kind: "notes", label: "Keys", min: 36, max: 84 }${confirm}
 );
@@ -38,28 +64,31 @@ const velocity = createParameter(
 const hold = createParameter(
   { id: "hold", kind: "toggle", label: "Hold", default: false }${confirm}
 );
-// The synth's controls from its description, a parameter each, in its groups.
-const synth = createDeviceControls(polySynthDevice${confirm});
+// The synth's controls from its description, a parameter each, in its groups${started ? `, at ${preset}'s sound` : ""}.
+const synth = createDeviceControls(polySynthDevice${optionsOf(asks, started ? `state: polySynthPreset("${preset}")` : "")});
 const chorus = synth.parameter("chorus");
 // A control's gesture is one step: history.undo() takes it back.
 const history = createModelHistory();
 for (const control of synth.parameters) {
   history.track(control);
 }
+// Init and the synth's eight presets${started ? `, ${preset} loaded` : ""}: one loaded is one step of undo, which puts its name back too, and a control moved since marks it edited.
+const presets = createDevicePresets(synth, POLY_SYNTH_PRESETS${optionsOf(asks, "history", started ? `value: "${preset}"` : "")});
 ${guard}
 // What is struck, heard: a note let go kept while Hold is on.
 bindSustain(keys, hold, (note) => engine.play(note));
 // A control moved, heard on the notes sounding and the next.
 synth.subscribe((state) => engine.update(state));
-${midi}
+${midi.code}
 const agent = createModelAgent({ page: createAgent() });
-for (const model of [keys, octave, velocity, hold, synth.panel, ...synth.parameters]) {
+for (const model of [keys, octave, velocity, hold, synth.panel, presets, ...synth.parameters]) {
   agent.register(model);
 }
 `;
-  const models = `import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
+  const models = `import { POLY_SYNTH_PRESETS, polySynthDevice${started ? ", polySynthPreset" : ""} } from "@/components/audio-ui/devices/poly-synth/device";
 import { createModelAgent } from "@/models/agent";
 import { createDeviceControls } from "@/models/device";
+import { createDevicePresets } from "@/models/device/presets";
 import { createModelHistory } from "@/models/history";
 import { createParameter${viewed && !web ? ", type Parameter" : ""} } from "@/models/parameter";
 import { createTrigger } from "@/models/trigger";${
@@ -67,13 +96,7 @@ import { createTrigger } from "@/models/trigger";${
       ? `
 import { bindComputerKeys } from "@/models/trigger/computer-keys";`
       : ""
-  }${
-    settings.midi
-      ? `
-import { bindMidiKeys } from "@/models/trigger/midi-keys";
-import { createMidiInput } from "@/lib/engine/midi";`
-      : ""
-  }
+  }${midi.imports}
 import { bindSustain } from "@/models/trigger/sustain";`;
 
   if (web) {
@@ -86,6 +109,11 @@ ${models}
 import { bindParameter, bindToggle, bindTrigger } from "@/models/web";
 
 ${head}
+// The preset's name in the bar, starred once a control moved since it was loaded.
+const presetName = document.querySelector("#preset");
+presets.subscribe(() => {
+  presetName.textContent = presets.edited() ? \`\${presets.get()}*\` : presets.get();
+});
 const octaveField = parameterField("Octave");
 const velocityField = parameterField("Velocity");
 document.querySelector(".bar").append(octaveField, velocityField);
@@ -115,7 +143,7 @@ export function Instrument() {
 `;
   }
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Piano } from "@/components/audio-ui/piano/react";
@@ -134,6 +162,10 @@ export function Instrument() {
   const { field: octaveField } = useParameter(octave);
   const { field: velocityField } = useParameter(velocity);
   const holding = useToggle(hold);
+  // The preset's name, starred once a control moved since it was loaded.
+  const preset = useSyncExternalStore(presets.subscribe, () =>
+    presets.edited() ? \`\${presets.get()}*\` : presets.get()
+  );
   // The chorus on a knob, a detent and a tick per option.
   const { knob: chorusKnob } = useChoice(chorus);
   const panel = useRef<HTMLDivElement>(null);
@@ -144,6 +176,7 @@ export function Instrument() {
   );
   return (
     <div ref={panel}>
+      <span>{preset}</span>
       <ParameterField {...octaveField} />
       <ParameterField {...velocityField} />
       <Toggle {...holding}>Hold</Toggle>
