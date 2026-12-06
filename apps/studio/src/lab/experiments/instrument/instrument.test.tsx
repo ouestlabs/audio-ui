@@ -153,6 +153,52 @@ const panelGroups = () =>
     ])
     .filter(([, controls]) => controls?.length);
 
+/** A part of the filter's pad over its response, by its `data-slot`: its thumb, its control, the response's curve. */
+const filterPart = (slot: string) => {
+  const found = document.querySelector<HTMLElement>(
+    `[role="group"][aria-label="Filter"] [data-slot="${slot}"]`
+  );
+  if (!found) {
+    throw new Error(`No ${slot} in the filter.`);
+  }
+  return found;
+};
+
+/** The pad's thumb: its value as it reads, and where it sits, in percent of the pad. */
+const padShown = () => {
+  const thumb = filterPart("xypad-thumb");
+  return [
+    thumb.getAttribute("aria-valuetext"),
+    thumb.style.left,
+    thumb.style.top,
+  ];
+};
+
+/** The response's curve, as it is drawn. */
+const responseCurve = () =>
+  filterPart("plot-curve").querySelector("path")?.getAttribute("d");
+
+/** The values under the pad. */
+const padValues = () =>
+  [
+    ...(filterPart("xypad")
+      .closest('[role="group"]')
+      ?.querySelectorAll(".tabular-nums > span") ?? []),
+  ].map((value) => value.textContent);
+
+/** A press, a move or a release of the mouse, at `clientX` and `clientY`. */
+const pointer = (type: string, clientX: number, clientY: number) =>
+  new PointerEvent(type, {
+    bubbles: true,
+    button: 0,
+    buttons: type === "pointerup" ? 0 : 1,
+    clientX,
+    clientY,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: "mouse",
+  });
+
 /** The page's MIDI, the devices named `names` (one, Keys, by default), whose messages the test sends. */
 function fakeMidiDevice(...names: string[]) {
   const devices = (names.length > 0 ? names : ["Keys"]).map((name) => ({
@@ -314,6 +360,7 @@ describe("Instrument, as an agent sees it", () => {
       "A cutoff in milliseconds": false,
       "A note it has no key for": false,
       "A preset it has not": false,
+      "A ringing filter": true,
       "A slow attack": true,
       "An octave down": true,
       "Chorus II": true,
@@ -346,7 +393,7 @@ describe("Instrument, as an agent sees it", () => {
     expect(
       screen.getByRole("button", { name: "Hold" }).getAttribute("aria-pressed")
     ).toBe("true");
-    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("2.0 kHz");
+    expect(padShown()[0]).toBe("2.0 kHz, 2.8 dB");
   });
 });
 
@@ -366,16 +413,76 @@ describe.each([
     });
   };
 
-  it("draws the synth's controls in its sections, a knob each, the chorus's before the volume in the output", async () => {
+  it("draws the synth's controls in its sections, the cutoff and the resonance on the filter's pad over its response, a knob each for the others, the chorus's before the volume in the output", async () => {
     await open();
     expect(panelGroups()).toStrictEqual([
       ["Oscillators", ["Saw", "Pulse", "Pulse width", "Sub", "Noise"]],
-      ["Filter", ["Cutoff", "Resonance", "Envelope amount", "Key follow"]],
+      ["Filter", ["Envelope amount", "Key follow"]],
       ["Envelope", ["Attack", "Decay", "Sustain", "Release"]],
       ["Vibrato", ["Vibrato rate", "Vibrato depth"]],
       ["Output", ["Chorus", "Volume"]],
     ]);
-    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("1.2 kHz");
+    expect(filterPart("xypad-thumb").getAttribute("aria-label")).toBe(
+      "Cutoff and Resonance"
+    );
+    expect(padShown()).toStrictEqual(["1.2 kHz, 2.8 dB", "60%", "80%"]);
+    expect(padValues()).toStrictEqual(["Cutoff 1.2 kHz", "Resonance 2.8 dB"]);
+    expect(responseCurve()).toStartWith("M 0 0.66");
+    expect(filterPart("plot").getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("moves the cutoff and the resonance with a drag on the filter's pad, one gesture of both and one step of undo, the curve and the values with them", async () => {
+    await open();
+    filterPart("xypad-control").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 200, 100);
+    const before = responseCurve();
+    await act(async () => {
+      filterPart("xypad-control").dispatchEvent(
+        pointer("pointerdown", 100, 50)
+      );
+      document.dispatchEvent(pointer("pointermove", 160, 20));
+      await wait(50);
+      document.dispatchEvent(pointer("pointerup", 160, 20));
+      await wait(50);
+    });
+    expect([entry("Cutoff")?.value, entry("Resonance")?.value]).toStrictEqual([
+      8, 8,
+    ]);
+    expect(padShown()).toStrictEqual(["3.8 kHz, 11.2 dB", "80%", "20%"]);
+    expect(padValues()).toStrictEqual(["Cutoff 3.8 kHz", "Resonance 11.2 dB"]);
+    expect(responseCurve()).not.toBe(before);
+    await undo();
+    expect([entry("Cutoff")?.value, entry("Resonance")?.value]).toStrictEqual([
+      6, 2,
+    ]);
+    expect(responseCurve()).toBe(before);
+  });
+
+  it("steps the cutoff and the resonance by one of their steps with the arrows on the pad, a step of undo each", async () => {
+    await open();
+    await pressOn(filterPart("xypad-thumb"), "ArrowRight");
+    await pressOn(filterPart("xypad-thumb"), "ArrowUp");
+    expect([entry("Cutoff")?.value, entry("Resonance")?.value]).toStrictEqual([
+      6.1, 2.1,
+    ]);
+    expect(padShown()[0]).toBe("1.3 kHz, 2.9 dB");
+    await undo();
+    expect([entry("Cutoff")?.value, entry("Resonance")?.value]).toStrictEqual([
+      6.1, 2,
+    ]);
+  });
+
+  it("moves the pad's thumb and the curve as the agent sets the cutoff and the resonance in their units", async () => {
+    await open();
+    const before = responseCurve();
+    await run([
+      { action: "set", args: ["4 kHz"], ref: "Cutoff" },
+      { action: "set", args: ["7 dB"], ref: "Resonance" },
+    ]);
+    await act(() => wait(20));
+    expect(padShown()).toStrictEqual(["4.1 kHz, 7.0 dB", "81%", "50%"]);
+    expect(padValues()).toStrictEqual(["Cutoff 4.1 kHz", "Resonance 7.0 dB"]);
+    expect(responseCurve()).not.toBe(before);
   });
 
   it("shows on its knob a control the agent sets in its unit", async () => {
@@ -387,11 +494,11 @@ describe.each([
 
   it("takes a key held on a knob as one step of undo, its repeats taken back at once", async () => {
     await open();
-    await pressOn(knob("Cutoff"), "ArrowUp", 2);
-    expect(entry("Cutoff")?.value).toBeGreaterThan(6);
+    await pressOn(knob("Saw"), "ArrowUp", 2);
+    expect(entry("Saw")?.value).toBeGreaterThan(7);
     await undo();
-    expect(entry("Cutoff")?.value).toBe(6);
-    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("1.2 kHz");
+    expect(entry("Saw")?.value).toBe(7);
+    expect(knob("Saw").getAttribute("aria-valuetext")).toBe("7.0");
   });
 
   it("turns the chorus a detent per option, a tick at each, from its knob and from an agent", async () => {
@@ -433,7 +540,7 @@ describe.each([
     expect(knob("Attack").getAttribute("aria-valuetext")).toBe(
       polySynthDevice.format("attack", 6)
     );
-    await pressOn(knob("Cutoff"), "ArrowUp");
+    await pressOn(knob("Saw"), "ArrowUp");
     expect(presetShown()).toBe("Strings*");
     await undo();
     expect(presetShown()).toBe("Strings");
@@ -450,9 +557,9 @@ describe.each([
   it("keeps a knob where it is when the app's guard refuses its change", async () => {
     const sources: string[] = [];
     await open({ cancel: true }, sources);
-    await pressOn(knob("Cutoff"), "ArrowUp");
-    expect(entry("Cutoff")?.value).toBe(6);
-    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("1.2 kHz");
+    await pressOn(knob("Saw"), "ArrowUp");
+    expect(entry("Saw")?.value).toBe(7);
+    expect(knob("Saw").getAttribute("aria-valuetext")).toBe("7.0");
     expect(sources).toStrictEqual(["keyboard"]);
   });
 });
@@ -624,6 +731,12 @@ describe("the Instrument's code", () => {
       "const { knob: chorusKnob } = useChoice(chorus);"
     );
     expect(instrument.code({})).toContain("<Knob {...knob} editableValue />");
+    expect(instrument.code({})).toContain(
+      "const { values, ...pad } = useXY(cutoff, resonance, history);"
+    );
+    expect(instrument.code({})).toContain(
+      '<XYPad {...pad} valueDisplay="hidden" />'
+    );
     expect(instrument.code({ web: true })).toContain(
       'bindTrigger(document.querySelector("audio-ui-piano"), keys);'
     );
@@ -635,6 +748,9 @@ describe("the Instrument's code", () => {
     );
     expect(instrument.code({ web: true })).toContain(
       "bindParameter(knob, synth.parameter(knob.dataset.control));"
+    );
+    expect(instrument.code({ web: true })).toContain(
+      'bindXY(document.querySelector("audio-ui-xypad"), cutoff, resonance, history);'
     );
     expect(instrument.code({ "midi.all": true })).toContain(
       "bindMidiKeys(midi, { hold, trigger: keys });"
@@ -654,5 +770,8 @@ describe("the Instrument's code", () => {
     );
     expect(instrument.code({ offscreen: true })).toContain("return null;");
     expect(instrument.code({ offscreen: true })).not.toContain("useParameter");
+    expect(instrument.code({ offscreen: true })).not.toContain(
+      "biquadResponse"
+    );
   });
 });

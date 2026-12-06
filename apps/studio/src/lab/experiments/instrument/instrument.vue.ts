@@ -6,6 +6,8 @@ import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device
 import { Knob } from "@/components/audio-ui/knob/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/vue";
+import { Plot } from "@/components/audio-ui/plot/vue";
+import { XYPad } from "@/components/audio-ui/xypad/vue";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   COMPUTER_KEY_CLASS,
@@ -14,6 +16,12 @@ import {
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
+  FILTER_CONTROL_CLASS,
+  FILTER_PAD_CLASS,
+  FILTER_PAD_HEIGHT,
+  FILTER_VALUES_CLASS,
+  type FilterPad,
+  filterResponse,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
@@ -25,6 +33,10 @@ import {
   PANEL_CLASS,
   type Playing,
   PRESET_NAME_CLASS,
+  RESPONSE_AXES,
+  RESPONSE_CLASSES,
+  RESPONSE_FRAME_CLASS,
+  RESPONSE_GRID,
   type Synth,
   sectionsOf,
   shortLabel,
@@ -37,7 +49,13 @@ import {
   computerKeyLetters,
   keyboardLayout,
 } from "@/models/trigger/computer-keys";
-import { useChoice, useParameter, useToggle, useTrigger } from "@/models/vue";
+import {
+  useChoice,
+  useParameter,
+  useToggle,
+  useTrigger,
+  useXY,
+} from "@/models/vue";
 
 /** The page's keyboard layout, filled once the browser tells it. */
 function layoutRef() {
@@ -171,21 +189,76 @@ const ChoiceControl = defineComponent(
   { name: "ChoiceControl", props: ["parameter"] }
 );
 
+/** The filter's cutoff and resonance on a pad over its response, as in React: a drag one gesture of both, the curve moving as either does, their values under it. */
+const FilterControl = defineComponent(
+  (props: FilterPad & Pick<Synth, "history">) => {
+    const pad = useXY(props.cutoff, props.resonance, props.history);
+    return () => {
+      const bound = pad.value;
+      const { cutoff, resonance } = props;
+      const fn = filterResponse(Number(cutoff.get()), Number(resonance.get()));
+      return h("div", { class: FILTER_CONTROL_CLASS }, [
+        h("div", { class: RESPONSE_FRAME_CLASS }, [
+          h(
+            Plot.Root,
+            {
+              ...RESPONSE_AXES,
+              "aria-hidden": "true",
+              class: RESPONSE_CLASSES.root,
+              "data-agent-hidden": "",
+            },
+            {
+              default: () => [
+                h(Plot.Grid, {
+                  class: RESPONSE_CLASSES.grid,
+                  ...RESPONSE_GRID,
+                }),
+                h(Plot.Curve, {
+                  class: RESPONSE_CLASSES.area,
+                  fillTo: RESPONSE_AXES.minY,
+                  fn,
+                  samples: 192,
+                }),
+                h(Plot.Curve, {
+                  class: RESPONSE_CLASSES.curve,
+                  fn,
+                  samples: 192,
+                }),
+              ],
+            }
+          ),
+          h(
+            "div",
+            { class: FILTER_PAD_CLASS, style: { height: FILTER_PAD_HEIGHT } },
+            [h(XYPad, { ...bound, valueDisplay: "hidden" })]
+          ),
+        ]),
+        h("div", { "aria-hidden": "true", class: FILTER_VALUES_CLASS }, [
+          h("span", `${cutoff.label} ${cutoff.display()}`),
+          h("span", `${resonance.label} ${resonance.display()}`),
+        ]),
+      ]);
+    };
+  },
+  { name: "FilterControl", props: ["cutoff", "history", "resonance"] }
+);
+
 /**
  * The instrument in Vue, as in React: the synth's panel, its controls in its
- * sections, each titled, its controls knobs, the chorus before the volume, and
- * the keyboard under it, the keys the computer's keys play marked with their
- * letter; the computer's keys play it over the page. Returns how to take it
- * away.
+ * sections, each titled, the filter's pad, its other controls knobs, the
+ * chorus before the volume, and the keyboard under it, the keys the computer's
+ * keys play marked with their letter; the computer's keys play it over the
+ * page. Returns how to take it away.
  */
 export function mountInstrumentVue(
   into: Element,
   {
     controls,
+    history,
     keys,
     octave,
     velocity,
-  }: Omit<Playing, "hold"> & Pick<Synth, "controls">
+  }: Omit<Playing, "hold"> & Pick<Synth, "controls" | "history">
 ) {
   const panel = document.createElement("div");
   panel.className = "flex h-full flex-col";
@@ -212,7 +285,7 @@ export function mountInstrumentVue(
                   class: GROUP_CLASS,
                   key: section.label,
                   role: "group",
-                  style: { flexGrow: section.parameters.length },
+                  style: { flexGrow: section.grow },
                 },
                 [
                   h(
@@ -225,11 +298,12 @@ export function mountInstrumentVue(
                       section.label,
                     ]
                   ),
-                  h(
-                    "div",
-                    { class: GROUP_ROW_CLASS },
+                  h("div", { class: GROUP_ROW_CLASS }, [
+                    section.pad
+                      ? h(FilterControl, { ...section.pad, history })
+                      : null,
                     // A number by its value, a choice by its detents.
-                    section.parameters.map((parameter) =>
+                    ...section.parameters.map((parameter) =>
                       parameter.descriptor.kind === "choice"
                         ? h(ChoiceControl, { key: parameter.id, parameter })
                         : h(NumberControl, {
@@ -237,8 +311,8 @@ export function mountInstrumentVue(
                             key: parameter.id,
                             parameter,
                           })
-                    )
-                  ),
+                    ),
+                  ]),
                 ]
               )
             )

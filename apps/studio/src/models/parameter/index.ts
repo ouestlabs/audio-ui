@@ -295,6 +295,17 @@ export function detentOf(parameter: ParameterDescriptor) {
     : undefined;
 }
 
+/** The step of a control bound by its travel, from 0 to 1: a choice's detent, a number's own step on a linear scale, so a key moves it by one, and a thousandth of the travel where it has none or its scale bends. */
+export function travelStepOf(parameter: ParameterDescriptor) {
+  if (parameter.kind === "toggle" || parameter.kind === "choice") {
+    return detentOf(parameter) ?? 1;
+  }
+  const { max, min, step } = parameter;
+  return step && numberScaleOf(parameter) === "linear"
+    ? step / (max - min)
+    : 0.001;
+}
+
 /** The marks of a choice on a control bound by its travel: a tick at each option's detent, so its positions show before it is turned. */
 export function marksOf(parameter: ParameterDescriptor) {
   if (parameter.kind !== "choice" || parameter.options.length < 2) {

@@ -8,12 +8,14 @@ import {
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { TimeAxis } from "@/models/axis";
 import { dragStep, viewStep } from "@/models/gesture";
+import type { ModelHistory } from "@/models/history";
 import {
   detentOf,
   marksOf,
   numberScaleOf,
   type Parameter,
   positionOf,
+  travelStepOf,
   typedNumber,
   typedPosition,
   valueAtPosition,
@@ -141,7 +143,7 @@ export function useParameter(parameter: Parameter) {
         min: 0,
         onValueChange: onPositionChange,
         parse: (text: string) => typedPosition(parameter, text),
-        step: 0.001,
+        step: travelStepOf(descriptor),
         value: parameter.position(),
       },
       value,
@@ -631,10 +633,15 @@ export function usePitchAxis(axis: PitchAxis, pitches: readonly number[]) {
 /**
  * Two parameters on one plane, in a React view: the props that bind an
  * XYPad to them, `x` across and `y` up. The pad moves each along its own
- * travel, on its own scale; a drag is one gesture of both; either guard's
+ * travel, on its own scale and by its own step; a drag is one gesture of
+ * both, and one step of the `history` that tracks them; either guard's
  * refusal cancels the point; each axis reads in its parameter's unit.
  */
-export function useXY(x: Parameter, y: Parameter) {
+export function useXY(
+  x: Parameter,
+  y: Parameter,
+  history?: Pick<ModelHistory, "batch">
+) {
   const xValue = useSyncExternalStore(x.subscribe, x.get, x.get);
   const yValue = useSyncExternalStore(y.subscribe, y.get, y.get);
   const onValueChange = useCallback(
@@ -656,9 +663,17 @@ export function useXY(x: Parameter, y: Parameter) {
     [x, y]
   );
   const onValueCommit = useCallback(() => {
-    x.end();
-    y.end();
-  }, [x, y]);
+    // Each commits its own part, the two one step of undo.
+    const end = () => {
+      x.end();
+      y.end();
+    };
+    if (history) {
+      history.batch(end);
+    } else {
+      end();
+    }
+  }, [history, x, y]);
   return useMemo(() => {
     const read = (parameter: Parameter, position: number) =>
       parameter.display(valueAtPosition(parameter.descriptor, position));
@@ -675,8 +690,8 @@ export function useXY(x: Parameter, y: Parameter) {
       minY: 0,
       onValueChange,
       onValueCommit,
-      stepX: 0.001,
-      stepY: 0.001,
+      stepX: travelStepOf(x.descriptor),
+      stepY: travelStepOf(y.descriptor),
       value: { x: x.position(), y: y.position() },
       values: { x: xValue, y: yValue },
     };

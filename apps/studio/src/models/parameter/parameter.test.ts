@@ -7,6 +7,7 @@ import {
   detentOf,
   marksOf,
   numberScaleOf,
+  travelStepOf,
 } from "@/models/parameter";
 
 const CUTOFF = {
@@ -257,5 +258,19 @@ describe("Parameter, a choice on a control by its travel", () => {
     expect(detentOf(chorus)).toBe(0.5);
     expect(marksOf(chorus)).toStrictEqual([0, 0.5, 1]);
     expect(marksOf(CUTOFF)).toBeUndefined();
+  });
+
+  it("moves by its own step along the travel on a linear scale, by a detent for a choice, and by a thousandth where its scale bends", () => {
+    const step = (id: string) => {
+      const found = polySynthDevice.parameters.find((each) => each.id === id);
+      if (!found) {
+        throw new Error(`The poly synth has no ${id}.`);
+      }
+      return travelStepOf(found);
+    };
+    expect(step("cutoff")).toBeCloseTo(0.01, 12);
+    expect(step("chorus")).toBe(0.5);
+    expect(travelStepOf(CUTOFF)).toBe(0.001);
+    expect(travelStepOf({ ...CUTOFF, scale: "linear" })).toBe(0.001);
   });
 });

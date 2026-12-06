@@ -1,9 +1,12 @@
 import { type Glyph, glyphs } from "@audio-ui/icons";
 import {
+  cutoffHertz,
   POLY_SYNTH_PRESETS,
   type PolySynthState,
   polySynthDevice,
+  resonanceDecibels,
 } from "@/components/audio-ui/devices/poly-synth/device";
+import { biquadResponse } from "@/lib/engine/analysis";
 import type { NumberParameter, ToggleParameter } from "@/lib/engine/device";
 import { createDeviceControls, type DeviceControls } from "@/models/device";
 import {
@@ -155,10 +158,24 @@ export function shortLabel(label: string, group: string) {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-/** A section of the panel: a group of the synth, the glyph its title is drawn with, and its controls, the section as wide as its share of them. */
+/** The synth's controls on the filter's pad, in place of their knobs: the cutoff across, the resonance up. */
+export const CUTOFF = "cutoff";
+export const RESONANCE = "resonance";
+
+/** The filter's two controls on its pad. */
+export interface FilterPad {
+  cutoff: Parameter;
+  resonance: Parameter;
+}
+
+/** A section of the panel: a group of the synth, the glyph its title is drawn with, the filter's pad where it holds the cutoff, then its controls on knobs, the section as wide as its share of the synth's controls. */
 export interface Section {
   glyph?: Glyph;
+  /** Its share of the panel's width, a `flex-grow`: the count of its controls, the pad's two with them. */
+  grow: number;
   label: string;
+  pad?: FilterPad;
+  /** Its controls on knobs, after the pad. */
   parameters: readonly Parameter[];
 }
 
@@ -171,18 +188,66 @@ const SECTION_GLYPHS: Readonly<Record<string, Glyph>> = {
   Vibrato: glyphs.lfo,
 };
 
-/** The panel's sections, as React, Vue and the web draw them: the synth's groups, each title with its glyph, the chorus at the head of the one holding the volume. */
+/** The panel's sections, as React, Vue and the web draw them: the synth's groups, each title with its glyph, the cutoff and the resonance on the filter's pad, the chorus at the head of the one holding the volume. */
 export function sectionsOf(
   controls: DeviceControls<PolySynthState>
 ): Section[] {
   const volume = controls.parameter(VOLUME);
-  return controls.groups.map((group) => ({
-    glyph: SECTION_GLYPHS[group.label],
-    label: group.label,
-    parameters: group.parameters.includes(volume)
+  const cutoff = controls.parameter(CUTOFF);
+  const resonance = controls.parameter(RESONANCE);
+  return controls.groups.map((group) => {
+    const all = group.parameters.includes(volume)
       ? [controls.parameter(CHORUS), ...group.parameters]
-      : group.parameters,
-  }));
+      : group.parameters;
+    const pad = group.parameters.includes(cutoff)
+      ? { cutoff, resonance }
+      : undefined;
+    return {
+      glyph: SECTION_GLYPHS[group.label],
+      grow: all.length,
+      label: group.label,
+      pad,
+      parameters: pad
+        ? all.filter((each) => each !== cutoff && each !== resonance)
+        : all,
+    };
+  });
+}
+
+/**
+ * The axes of the filter's response under its pad: the frequency across on a
+ * log scale, as far as the cutoff goes, so the cutoff's place on the pad is
+ * its place on the plot; the level up in dB, from a floor under 0 dB to the
+ * resonance's top, the pad over the part above 0 dB.
+ */
+export const RESPONSE_AXES = {
+  maxX: cutoffHertz(10),
+  maxY: resonanceDecibels(10),
+  minX: cutoffHertz(0),
+  minY: -7,
+  scaleX: "log",
+} as const;
+
+/** The pad's height on the plot: the part above 0 dB, where the resonance's peak goes. */
+export const FILTER_PAD_HEIGHT = `${(RESPONSE_AXES.maxY / (RESPONSE_AXES.maxY - RESPONSE_AXES.minY)) * 100}%`;
+
+/** The grid's lines under the response: a decade each across, and 0 dB, the pad's floor. */
+export const RESPONSE_GRID = {
+  x: { labels: false, ticks: [100, 1000, 10_000] },
+  y: { labels: false, ticks: [0] },
+} as const;
+
+/**
+ * The filter's response in dB by frequency, as the synth plays it at middle
+ * C before its envelope opens it: the low-pass at the cutoff, as loud there as
+ * the resonance, in dB.
+ */
+export function filterResponse(cutoff: number, resonance: number) {
+  return biquadResponse({
+    frequency: cutoffHertz(cutoff),
+    q: 10 ** (resonanceDecibels(resonance) / 20),
+    type: "highcut",
+  });
 }
 
 /** The panel's room, served first: as tall as its sections, the keyboard taking what is left; scrolled only where the keyboard at its shortest leaves too little. */
@@ -205,6 +270,30 @@ export const TITLE_GLYPH_CLASS = "-my-px size-3 shrink-0";
 
 /** A section's controls, spread across it, their names on one line, in the middle of its height. */
 export const GROUP_ROW_CLASS = "my-auto flex items-start justify-around gap-2";
+
+/** The filter's pad over its response, in place of the cutoff's and the resonance's knobs: as tall as a knob with its name over it, its values under it as a knob's are; at least two knobs wide, it takes the room its section has. */
+export const FILTER_CONTROL_CLASS = "flex min-w-44 flex-1 flex-col gap-1";
+
+/** The response's frame: a pad's quiet surface, ringed and lifted as a knob is, the pad's thumb free to go past its edge, and the pad's focus ring around all of it. */
+export const RESPONSE_FRAME_CLASS =
+  "relative h-16 rounded-xl bg-muted/40 shadow-xs ring-1 ring-foreground/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
+
+/** What the response's plot wears, in every framework: its curve and the area under it in the controls' ink, over the grid's lines, 0 dB stronger, clipped to the frame's corners; the curve leaves through the floor rather than running along it, where the plot holds what falls below. */
+export const RESPONSE_CLASSES = {
+  area: "fill-primary/15 stroke-none",
+  curve:
+    "fill-none stroke-[1.5px] stroke-primary [clip-path:inset(0_0_1px)] [stroke-linecap:round] [stroke-linejoin:round]",
+  grid: "[&_[data-part=line]]:stroke-foreground/10 [&_[data-part=line][data-zero]]:stroke-foreground/30",
+  root: "pointer-events-none size-full overflow-hidden rounded-[inherit]",
+} as const;
+
+/** The pad over the response, the part above 0 dB: its own surface clear, with no grid, no crosshair and no ring of its own (the frame shows its focus), so the response shows through whole; its thumb drawn past its edge at a resonance of 0. */
+export const FILTER_PAD_CLASS =
+  "absolute inset-x-0 top-0 *:h-full [&_[data-slot=xypad-control]]:h-full [&_[data-slot=xypad-control]]:overflow-visible [&_[data-slot=xypad-control]]:bg-transparent! [&_[data-slot=xypad-control]]:ring-0! [&_[data-slot=xypad-crosshair]]:hidden [&_[data-slot=xypad-grid]]:hidden [&_[data-slot=xypad-thumb]]:outline-none";
+
+/** The pad's values under it, as a knob's: each with its name, the cutoff's at its left, the resonance's at its right. */
+export const FILTER_VALUES_CLASS =
+  "flex justify-between gap-2 px-1 pt-0.5 font-medium text-[10px] text-muted-foreground tabular-nums leading-none";
 
 /** A control of the panel: its name over it, at least as wide as a knob's room. */
 export const CONTROL_CLASS = "flex min-w-16 flex-col items-center gap-1";

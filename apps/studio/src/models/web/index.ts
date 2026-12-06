@@ -7,13 +7,14 @@ import {
 import type { NumberParameter } from "@/lib/engine/device";
 import type { TimeAxis } from "@/models/axis";
 import { dragStep, viewStep } from "@/models/gesture";
+import type { ModelHistory } from "@/models/history";
 import {
   type ChangeOrigin,
-  detentOf,
   marksOf,
   numberScaleOf,
   type Parameter,
   positionOf,
+  travelStepOf,
   typedNumber,
   typedPosition,
   valueAtPosition,
@@ -137,7 +138,7 @@ export function bindParameter(
       min: 0,
       parse: (text: string) => typedPosition(parameter, text),
       scale: "linear",
-      step: detentOf(descriptor) ?? 0.001,
+      step: travelStepOf(descriptor),
     });
     const marks = marksOf(descriptor);
     if (marks) {
@@ -455,10 +456,16 @@ export function bindTimeAxis(
 
 /**
  * Binds `audio-ui-xypad` to two parameters, `x` across and `y` up, each on
- * its own travel and scale: a drag is one gesture of both, and either
- * guard's refusal cancels the point. Returns how to unbind.
+ * its own travel and scale, by its own step: a drag is one gesture of both,
+ * and one step of the `history` that tracks them, and either guard's refusal
+ * cancels the point. Returns how to unbind.
  */
-export function bindXY(element: HTMLElement, x: Parameter, y: Parameter) {
+export function bindXY(
+  element: HTMLElement,
+  x: Parameter,
+  y: Parameter,
+  history?: Pick<ModelHistory, "batch">
+) {
   const target = element as HTMLElement & Record<string, unknown>;
   Object.assign(target, {
     formatValue: (point: { x: number; y: number }) =>
@@ -469,8 +476,8 @@ export function bindXY(element: HTMLElement, x: Parameter, y: Parameter) {
     maxY: 1,
     minX: 0,
     minY: 0,
-    stepX: 0.001,
-    stepY: 0.001,
+    stepX: travelStepOf(x.descriptor),
+    stepY: travelStepOf(y.descriptor),
   });
   element.setAttribute("data-agent-hidden", "");
   const show = () => {
@@ -497,8 +504,16 @@ export function bindXY(element: HTMLElement, x: Parameter, y: Parameter) {
     }
   };
   const onCommit = () => {
-    x.end();
-    y.end();
+    // Each commits its own part, the two one step of undo.
+    const end = () => {
+      x.end();
+      y.end();
+    };
+    if (history) {
+      history.batch(end);
+    } else {
+      end();
+    }
   };
   element.addEventListener("input", onChange);
   element.addEventListener("change", onCommit);

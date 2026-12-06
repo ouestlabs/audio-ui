@@ -85,7 +85,12 @@ for (const model of [keys, octave, velocity, hold, synth.panel, presets, ...synt
   agent.register(model);
 }
 `;
-  const models = `import { POLY_SYNTH_PRESETS, polySynthDevice${started ? ", polySynthPreset" : ""} } from "@/components/audio-ui/devices/poly-synth/device";
+  const models = `import { ${viewed ? "cutoffHertz, " : ""}POLY_SYNTH_PRESETS, polySynthDevice${started ? ", polySynthPreset" : ""}${viewed ? ", resonanceDecibels" : ""} } from "@/components/audio-ui/devices/poly-synth/device";${
+    viewed
+      ? `
+import { biquadResponse } from "@/lib/engine/analysis";`
+      : ""
+  }
 import { createModelAgent } from "@/models/agent";
 import { createDeviceControls } from "@/models/device";
 import { createDevicePresets } from "@/models/device/presets";
@@ -103,10 +108,12 @@ import { bindSustain } from "@/models/trigger/sustain";`;
     return `import "@ui-sdk/web/toggle";
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/piano/web";
+import "@/components/audio-ui/plot/web";
+import "@/components/audio-ui/xypad/web";
 import { createAgent } from "@ui-sdk/web/agent";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 ${models}
-import { bindParameter, bindToggle, bindTrigger } from "@/models/web";
+import { bindParameter, bindToggle, bindTrigger, bindXY } from "@/models/web";
 
 ${head}
 // The preset's name in the bar, starred once a control moved since it was loaded.
@@ -121,11 +128,28 @@ bindParameter(octaveField, octave, "field");
 bindParameter(velocityField, velocity, "field");
 bindToggle(document.querySelector("ui-toggle"), hold);
 
-// The panel: an <audio-ui-knob editable data-control="cutoff"> for each number, and the chorus's by its place, a detent and a tick per option.
+// The panel: an <audio-ui-knob editable data-control="saw"> for each number, and the chorus's by its place, a detent and a tick per option.
 for (const knob of document.querySelectorAll("[data-control]")) {
   bindParameter(knob, synth.parameter(knob.dataset.control));
 }
 bindParameter(document.querySelector("#chorus"), chorus, "travel");
+// The filter: an <audio-ui-xypad> over the top two thirds of an <audio-ui-plot> of its response, from 40 Hz to 12 kHz and -7 to 14 dB, the cutoff across, the resonance up. A drag is one gesture of both, and one step of undo.
+const cutoff = synth.parameter("cutoff");
+const resonance = synth.parameter("resonance");
+bindXY(document.querySelector("audio-ui-xypad"), cutoff, resonance, history);
+// The response as the synth plays it: a low-pass at the cutoff, as loud there as the resonance.
+const drawResponse = (state) => {
+  const fn = biquadResponse({
+    frequency: cutoffHertz(state.cutoff),
+    q: 10 ** (resonanceDecibels(state.resonance) / 20),
+    type: "highcut",
+  });
+  for (const curve of document.querySelectorAll("audio-ui-plot-curve")) {
+    curve.fn = fn;
+  }
+};
+drawResponse(synth.state());
+synth.subscribe(drawResponse);
 bindTrigger(document.querySelector("audio-ui-piano"), keys);
 
 // The row from A plays an octave, Z and X move it, C and V the velocity.
@@ -147,14 +171,42 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Piano } from "@/components/audio-ui/piano/react";
+import { PlotPrimitive } from "@/components/audio-ui/plot/react";
+import { XYPad } from "@/components/audio-ui/xypad/react";
 import { Toggle } from "@/components/ui/toggle";
 ${models}
-import { useChoice, useParameter, useToggle, useTrigger } from "@/models/react";
+import { useChoice, useParameter, useToggle, useTrigger, useXY } from "@/models/react";
 
 ${head}
+const cutoff = synth.parameter("cutoff");
+const resonance = synth.parameter("resonance");
+
 function Control({ control }: { control: Parameter }) {
   const { control: knob } = useParameter(control);
   return <Knob {...knob} editableValue />;
+}
+
+function Filter() {
+  // The cutoff across, the resonance up: a drag is one gesture of both, and one step of undo.
+  const { values, ...pad } = useXY(cutoff, resonance, history);
+  // The response as the synth plays it: a low-pass at the cutoff, as loud there as the resonance.
+  const response = biquadResponse({
+    frequency: cutoffHertz(Number(values.x)),
+    q: 10 ** (resonanceDecibels(Number(values.y)) / 20),
+    type: "highcut",
+  });
+  return (
+    <div className="relative h-16">
+      <PlotPrimitive.Root aria-hidden="true" className="size-full" maxX={12_000} maxY={14} minX={40} minY={-7} scaleX="log">
+        <PlotPrimitive.Curve fillTo={-7} fn={response} />
+        <PlotPrimitive.Curve fn={response} />
+      </PlotPrimitive.Root>
+      {/* The pad over the part above 0 dB, where the peak goes. */}
+      <div className="absolute inset-x-0 top-0 h-2/3">
+        <XYPad {...pad} valueDisplay="hidden" />
+      </div>
+    </div>
+  );
 }
 
 export function Instrument() {
@@ -183,9 +235,12 @@ export function Instrument() {
       <Knob {...chorusKnob} editableValue />
       {synth.groups.map((group) => (
         <div aria-label={group.label} key={group.label} role="group">
-          {group.parameters.map((each) => (
-            <Control control={each} key={each.id} />
-          ))}
+          {group.parameters.includes(cutoff) ? <Filter /> : null}
+          {group.parameters
+            .filter((each) => each !== cutoff && each !== resonance)
+            .map((each) => (
+              <Control control={each} key={each.id} />
+            ))}
         </div>
       ))}
       <Piano {...piano} />

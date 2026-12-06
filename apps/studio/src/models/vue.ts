@@ -1,11 +1,13 @@
 import { onScopeDispose, shallowRef } from "vue";
-import { viewStep } from "@/models/gesture";
+import { dragStep, viewStep } from "@/models/gesture";
+import type { ModelHistory } from "@/models/history";
 import {
   detentOf,
   marksOf,
   numberScaleOf,
   type Parameter,
   positionOf,
+  travelStepOf,
   typedNumber,
   typedPosition,
   valueAtPosition,
@@ -100,7 +102,7 @@ export function useParameter(parameter: Parameter) {
         onValueChange: (at: number, details: Details) =>
           change(details, () => parameter.setPosition(at, originOf(details))),
         parse: (text: string) => typedPosition(parameter, text),
-        step: 0.001,
+        step: travelStepOf(descriptor),
         value: parameter.position(),
       },
     };
@@ -332,4 +334,73 @@ export function useChoice(parameter: Parameter) {
   });
   onScopeDispose(stop);
   return { knob, options: descriptor.options };
+}
+
+/**
+ * Two parameters on one plane in a Vue view, as `useXY` in React: the props
+ * that bind an XYPad to them, `x` across and `y` up, as a reference that
+ * follows both whoever changes them. The pad moves each along its own travel,
+ * on its own scale and by its own step; a drag is one gesture of both, and one
+ * step of the `history` that tracks them; either guard's refusal cancels the
+ * point; each axis reads in its parameter's unit.
+ */
+export function useXY(
+  x: Parameter,
+  y: Parameter,
+  history?: Pick<ModelHistory, "batch">
+) {
+  const read = (parameter: Parameter, at: number) =>
+    parameter.display(valueAtPosition(parameter.descriptor, at));
+  const onValueChange = (point: { x: number; y: number }, details: Details) => {
+    const origin = originOf(details);
+    // Either refused, the point is: a gesture this step opened is closed, both axes put back.
+    const moved = dragStep([x, y], origin, () => {
+      const movedX = x.setPosition(point.x, origin);
+      const movedY = y.setPosition(point.y, origin);
+      return { ok: movedX.ok && movedY.ok };
+    });
+    if (!moved.ok) {
+      details.cancel();
+    }
+  };
+  const onValueCommit = () => {
+    // Each commits its own part, the two one step of undo.
+    const end = () => {
+      x.end();
+      y.end();
+    };
+    if (history) {
+      history.batch(end);
+    } else {
+      end();
+    }
+  };
+  const build = () => ({
+    "aria-label": `${x.label} and ${y.label}`,
+    "data-agent-hidden": "",
+    formatValue: (at: { x: number; y: number }) =>
+      `${read(x, at.x)} · ${read(y, at.y)}`,
+    getAriaValueText: (at: { x: number; y: number }) =>
+      `${read(x, at.x)}, ${read(y, at.y)}`,
+    maxX: 1,
+    maxY: 1,
+    minX: 0,
+    minY: 0,
+    onValueChange,
+    onValueCommit,
+    stepX: travelStepOf(x.descriptor),
+    stepY: travelStepOf(y.descriptor),
+    value: { x: x.position(), y: y.position() },
+  });
+  const pad = shallowRef(build());
+  const show = () => {
+    pad.value = build();
+  };
+  const stops = [x.subscribe(show), y.subscribe(show)];
+  onScopeDispose(() => {
+    for (const stop of stops) {
+      stop();
+    }
+  });
+  return pad;
 }

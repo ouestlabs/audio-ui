@@ -3,6 +3,8 @@ import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/piano/web";
+import "@/components/audio-ui/plot/web";
+import "@/components/audio-ui/xypad/web";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { toggleVariants } from "@/components/ui/toggle";
@@ -13,6 +15,12 @@ import {
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
+  FILTER_CONTROL_CLASS,
+  FILTER_PAD_CLASS,
+  FILTER_PAD_HEIGHT,
+  FILTER_VALUES_CLASS,
+  type FilterPad,
+  filterResponse,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
@@ -24,6 +32,10 @@ import {
   PANEL_CLASS,
   type Playing,
   PRESET_NAME_CLASS,
+  RESPONSE_AXES,
+  RESPONSE_CLASSES,
+  RESPONSE_FRAME_CLASS,
+  RESPONSE_GRID,
   type Section,
   type Synth,
   sectionsOf,
@@ -37,7 +49,7 @@ import {
   computerKeyLetters,
   keyboardLayout,
 } from "@/models/trigger/computer-keys";
-import { bindParameter, bindToggle, bindTrigger } from "@/models/web";
+import { bindParameter, bindToggle, bindTrigger, bindXY } from "@/models/web";
 
 /** An element of `tag` with `classes`, holding `children`. */
 function tag(name: string, classes: string, children: (Node | string)[] = []) {
@@ -140,8 +152,10 @@ export function mountInstrumentBarElements(
 
 /**
  * The instrument as custom elements, as in React: the synth's panel, its
- * controls in its sections as `audio-ui-knob`s, each titled, the chorus's with
- * a detent per option, and `audio-ui-piano` under it, the keys the computer's keys play marked with
+ * controls in its sections, each titled, the filter's cutoff and resonance on
+ * an `audio-ui-xypad` over an `audio-ui-plot` of its response, the others as
+ * `audio-ui-knob`s, the chorus's with a detent per option, and
+ * `audio-ui-piano` under it, the keys the computer's keys play marked with
  * their letter; the computer's keys play it over the page. Returns its
  * elements, and how to take it away.
  */
@@ -149,10 +163,11 @@ export function mountInstrumentElements(
   into: Element,
   {
     controls,
+    history,
     keys,
     octave,
     velocity,
-  }: Omit<Playing, "hold"> & Pick<Synth, "controls">
+  }: Omit<Playing, "hold"> & Pick<Synth, "controls" | "history">
 ) {
   let layout: ReadonlyMap<string, string> | undefined;
   const unbind: (() => void)[] = [];
@@ -178,6 +193,60 @@ export function mountInstrumentElements(
     );
     return tag("div", CONTROL_CLASS, [label, knob]);
   };
+  // The filter's pad over its response: the curve and the values follow both.
+  const filterControl = ({ cutoff, resonance }: FilterPad) => {
+    const plot = tag("audio-ui-plot", RESPONSE_CLASSES.root);
+    for (const [name, value] of Object.entries({
+      "aria-hidden": "true",
+      "data-agent-hidden": "",
+      "max-x": String(RESPONSE_AXES.maxX),
+      "max-y": String(RESPONSE_AXES.maxY),
+      "min-x": String(RESPONSE_AXES.minX),
+      "min-y": String(RESPONSE_AXES.minY),
+      "scale-x": JSON.stringify(RESPONSE_AXES.scaleX),
+    })) {
+      plot.setAttribute(name, value);
+    }
+    const grid = tag("audio-ui-plot-grid", RESPONSE_CLASSES.grid);
+    grid.setAttribute("x", JSON.stringify(RESPONSE_GRID.x));
+    grid.setAttribute("y", JSON.stringify(RESPONSE_GRID.y));
+    const area = tag("audio-ui-plot-curve", RESPONSE_CLASSES.area);
+    area.setAttribute("fill-to", String(RESPONSE_AXES.minY));
+    const curve = tag("audio-ui-plot-curve", RESPONSE_CLASSES.curve);
+    for (const each of [area, curve]) {
+      each.setAttribute("samples", "192");
+    }
+    plot.append(grid, area, curve);
+    const pad = tag("audio-ui-xypad", "");
+    pad.setAttribute("aria-label", `${cutoff.label} and ${resonance.label}`);
+    pad.setAttribute("value-display", "hidden");
+    const padArea = tag("div", FILTER_PAD_CLASS, [pad]);
+    padArea.style.height = FILTER_PAD_HEIGHT;
+    const cutoffValue = document.createTextNode("");
+    const resonanceValue = document.createTextNode("");
+    const values = tag("div", FILTER_VALUES_CLASS, [
+      tag("span", "", [cutoffValue]),
+      tag("span", "", [resonanceValue]),
+    ]);
+    values.setAttribute("aria-hidden", "true");
+    const show = () => {
+      const fn = filterResponse(Number(cutoff.get()), Number(resonance.get()));
+      Object.assign(area, { fn });
+      Object.assign(curve, { fn });
+      cutoffValue.data = `${cutoff.label} ${cutoff.display()}`;
+      resonanceValue.data = `${resonance.label} ${resonance.display()}`;
+    };
+    show();
+    unbind.push(
+      bindXY(pad, cutoff, resonance, history),
+      cutoff.subscribe(show),
+      resonance.subscribe(show)
+    );
+    return tag("div", FILTER_CONTROL_CLASS, [
+      tag("div", RESPONSE_FRAME_CLASS, [plot, padArea]),
+      values,
+    ]);
+  };
   const groups = sectionsOf(controls).map((section) => {
     const title = tag(
       "span",
@@ -192,15 +261,14 @@ export function mountInstrumentElements(
     title.setAttribute("aria-hidden", "true");
     const element = tag("div", GROUP_CLASS, [
       title,
-      tag(
-        "div",
-        GROUP_ROW_CLASS,
-        section.parameters.map((parameter) => control(parameter, section))
-      ),
+      tag("div", GROUP_ROW_CLASS, [
+        ...(section.pad ? [filterControl(section.pad)] : []),
+        ...section.parameters.map((parameter) => control(parameter, section)),
+      ]),
     ]);
     element.setAttribute("role", "group");
     element.setAttribute("aria-label", section.label);
-    element.style.flexGrow = String(section.parameters.length);
+    element.style.flexGrow = String(section.grow);
     return element;
   });
 

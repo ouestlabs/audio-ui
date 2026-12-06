@@ -13,6 +13,8 @@ import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device
 import { Knob } from "@/components/audio-ui/knob/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/react";
+import { PlotPrimitive } from "@/components/audio-ui/plot/react";
+import { XYPad } from "@/components/audio-ui/xypad/react";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
@@ -25,6 +27,12 @@ import {
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
+  FILTER_CONTROL_CLASS,
+  FILTER_PAD_CLASS,
+  FILTER_PAD_HEIGHT,
+  FILTER_VALUES_CLASS,
+  type FilterPad,
+  filterResponse,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
@@ -37,6 +45,10 @@ import {
   type Playing,
   PRESET_NAME_CLASS,
   PRESET_NAMES,
+  RESPONSE_AXES,
+  RESPONSE_CLASSES,
+  RESPONSE_FRAME_CLASS,
+  RESPONSE_GRID,
   type Synth,
   sectionsOf,
   shortLabel,
@@ -55,7 +67,13 @@ import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";
 import type { Parameter } from "@/models/parameter";
-import { useChoice, useParameter, useToggle, useTrigger } from "@/models/react";
+import {
+  useChoice,
+  useParameter,
+  useToggle,
+  useTrigger,
+  useXY,
+} from "@/models/react";
 import {
   bindComputerKeys,
   computerKeyLetters,
@@ -187,8 +205,56 @@ function ChoiceControl({ parameter }: { parameter: Parameter }) {
   return <Column knob={knob} label={parameter.label} parameter={parameter} />;
 }
 
-/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, a knob per control, the chorus's with a detent per option. */
-function Panel({ controls }: Pick<Synth, "controls">) {
+/** The filter's cutoff and resonance on a pad over its response, in place of their knobs: a drag one gesture of both, the curve moving as either does, the peak under the thumb, their values under it. */
+function FilterControl({
+  cutoff,
+  history,
+  resonance,
+}: FilterPad & Pick<Synth, "history">) {
+  const { values, ...pad } = useXY(cutoff, resonance, history);
+  const response = useMemo(
+    () => filterResponse(Number(values.x), Number(values.y)),
+    [values.x, values.y]
+  );
+  return (
+    <div className={FILTER_CONTROL_CLASS}>
+      <div className={RESPONSE_FRAME_CLASS}>
+        <PlotPrimitive.Root
+          {...RESPONSE_AXES}
+          aria-hidden="true"
+          className={RESPONSE_CLASSES.root}
+          data-agent-hidden=""
+        >
+          <PlotPrimitive.Grid
+            className={RESPONSE_CLASSES.grid}
+            {...RESPONSE_GRID}
+          />
+          <PlotPrimitive.Curve
+            className={RESPONSE_CLASSES.area}
+            fillTo={RESPONSE_AXES.minY}
+            fn={response}
+            samples={192}
+          />
+          <PlotPrimitive.Curve
+            className={RESPONSE_CLASSES.curve}
+            fn={response}
+            samples={192}
+          />
+        </PlotPrimitive.Root>
+        <div className={FILTER_PAD_CLASS} style={{ height: FILTER_PAD_HEIGHT }}>
+          <XYPad {...pad} valueDisplay="hidden" />
+        </div>
+      </div>
+      <div aria-hidden="true" className={FILTER_VALUES_CLASS}>
+        <span>{`${cutoff.label} ${cutoff.display(values.x)}`}</span>
+        <span>{`${resonance.label} ${resonance.display(values.y)}`}</span>
+      </div>
+    </div>
+  );
+}
+
+/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, a knob per other control, the chorus's with a detent per option. */
+function Panel({ controls, history }: Pick<Synth, "controls" | "history">) {
   const sections = useMemo(() => sectionsOf(controls), [controls]);
   return (
     <div className={PANEL_CLASS}>
@@ -198,7 +264,7 @@ function Panel({ controls }: Pick<Synth, "controls">) {
           className={GROUP_CLASS}
           key={section.label}
           role="group"
-          style={{ flexGrow: section.parameters.length }}
+          style={{ flexGrow: section.grow }}
         >
           <span aria-hidden="true" className={GROUP_TITLE_CLASS}>
             {section.glyph ? (
@@ -207,6 +273,9 @@ function Panel({ controls }: Pick<Synth, "controls">) {
             {section.label}
           </span>
           <div className={GROUP_ROW_CLASS}>
+            {section.pad ? (
+              <FilterControl {...section.pad} history={history} />
+            ) : null}
             {section.parameters.map((parameter) =>
               parameter.descriptor.kind === "choice" ? (
                 <ChoiceControl key={parameter.id} parameter={parameter} />
@@ -418,9 +487,9 @@ export function InstrumentBench({
       const { mountInstrumentVue } = await import(
         "@/lab/experiments/instrument/instrument.vue"
       );
-      return mountInstrumentVue(into, { ...playing, controls });
+      return mountInstrumentVue(into, { ...playing, controls, history });
     },
-    [controls, playing]
+    [controls, history, playing]
   );
   const mountWebBar = useCallback(
     async (into: Element) => {
@@ -436,9 +505,9 @@ export function InstrumentBench({
       const { mountInstrumentElements } = await import(
         "@/lab/experiments/instrument/instrument.web"
       );
-      return mountInstrumentElements(into, { ...playing, controls });
+      return mountInstrumentElements(into, { ...playing, controls, history });
     },
-    [controls, playing]
+    [controls, history, playing]
   );
 
   let bar = (
@@ -453,7 +522,7 @@ export function InstrumentBench({
   let views = (
     <div className="flex h-full flex-col">
       <div className={PANEL_AREA_CLASS}>
-        <Panel controls={controls} />
+        <Panel controls={controls} history={history} />
       </div>
       <div className={KEYBOARD_CLASS}>
         <Keyboard

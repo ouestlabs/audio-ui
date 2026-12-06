@@ -105,8 +105,19 @@ its place only for a letter outside the Latin alphabet) and on the key going dow
 ### 3. The filter on a pad
 - An XYPad over the filter: the cutoff across on its log scale, the resonance up, both the knobs' own parameters (a
   drag is one gesture of both); with it, the filter's response on a Plot, its peak at the cutoff and as high as the
-  resonance (the XY bench's `response`), moving as either does.
-- The agent sets the two parameters, and the pad follows.
+  resonance (the XY bench's `response`), moving as either does. Done (2026-12-06) in the three views: the pad takes the
+  place of the cutoff's and the resonance's knobs, since beside the four the Filter would wrap to a third row and the
+  panel would scroll on a laptop with the console open. The Plot draws the response the synth plays at middle C,
+  before its envelope opens it (the engine's `biquadResponse`, a low-pass whose Q is the resonance in dB), from 40 Hz
+  to 12 kHz, the cutoff's own range, so the cutoff's place on the pad is its place on the plot, and from -7 to 14 dB;
+  the pad covers the part above 0 dB, so its thumb sits on the curve's peak. A drag of both is one step of undo
+  (`useXY`, now in Vue too, and `bindXY` take the history that tracks them), an arrow moves one step of either
+  (`travelStepOf`: a parameter's own step along its travel, where a thousandth of it left a 0.1 step unmoved; a Fader
+  bound by its travel takes it too, the volume's in phase 5), and the values are written under the pad, as a knob's
+  are. The pad's ring and the browser's outline gave way to one focus ring on the frame, which is ringed and lifted
+  as a knob is.
+- The agent sets the two parameters, and the pad follows. Done (2026-12-06): its thumb, the curve and the values move.
+- Not yet: a press on the plot under 0 dB moves nothing, the pad being above it.
 
 ### 4. The envelope drawn
 - An Envelope of the amplitude: the attack, the decay to the sustain's level and the release, its points bound to the
