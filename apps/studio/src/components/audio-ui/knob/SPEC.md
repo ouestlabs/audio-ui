@@ -119,8 +119,9 @@ prefixes, the reader's language), a gesture by parameter (`begin`, `end`, `cance
   24 px; right to left mirrors a horizontal fader and its keys.
 
 ### 9. Heard (the bench)
-- A Play button on the bench: a sound through a filter whose cutoff is the parameter, each change ramped
-  (`setTargetAtTime`) so a drag sounds smooth, a typed value and a reset too.
+- Heard on the instrument ([its SPEC](../piano/SPEC.md), phase 2): each control a parameter of the poly synth, each
+  change ramped (`setTargetAtTime`) so a drag sounds smooth, a typed value and a reset too. The Parameter bench
+  leaves once its tests run over the instrument's controls.
 
 ### 10. Modulation shown
 - A second value drawn over the one set: a ring on the knob, a bar beside the fader's cap, from a source the engine
