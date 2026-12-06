@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { bindTypedValue, type TypedValue, typedValueOf } from ".";
+import {
+  bindReset,
+  bindTypedValue,
+  type FieldReset,
+  type TypedValue,
+  typedValueOf,
+} from ".";
 
 /** A character that is no digit: what a number input refuses as it is typed. */
 const NOT_A_DIGIT = /\D/;
@@ -126,5 +132,76 @@ describe("a value typed in its unit, in a parameter field", () => {
     press("Enter");
     expect(entered).toStrictEqual(["open"]);
     expect(input.title).toBe("The app's own");
+  });
+});
+
+/**
+ * A field as the number input draws it, its name a scrub area, holding its
+ * own value as its owner would, at 100 with a default of 50, and what it
+ * told: each change with its reason, and each commit.
+ */
+function resettable(options: Partial<FieldReset> = {}) {
+  const host = document.createElement("div");
+  const name = document.createElement("span");
+  name.setAttribute("data-slot", "number-input-scrub-area");
+  name.innerHTML = "<span>Gain</span>";
+  const input = document.createElement("input");
+  host.append(name, input);
+  document.body.append(host);
+  const changes: [string, number][] = [];
+  const commits: number[] = [];
+  let value = options.value ?? 100;
+  stops.push(
+    bindReset(host, () => ({
+      defaultValue: 50,
+      onValueChange: (next, details) => {
+        changes.push([details.reason, next]);
+        if (!details.canceled) {
+          value = next;
+        }
+      },
+      onValueCommit: (next) => commits.push(next),
+      ...options,
+      value,
+    }))
+  );
+  const doubleClick = (target: Element) =>
+    target.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  return { changes, commits, doubleClick, input, name, value: () => value };
+}
+
+describe("a parameter field returned to its default", () => {
+  it("returns on a double click on its name or its unit: one change, committed", () => {
+    const { changes, commits, doubleClick, name, value } = resettable();
+    doubleClick(name.firstElementChild as Element);
+    expect(changes).toStrictEqual([["reset", 50]]);
+    expect(commits).toStrictEqual([50]);
+    expect(value()).toBe(50);
+  });
+
+  it("leaves a double click on the text to the text", () => {
+    const { changes, doubleClick, input } = resettable();
+    doubleClick(input);
+    expect(changes).toStrictEqual([]);
+  });
+
+  it("does nothing with no default, at its default, or disabled", () => {
+    const fields = [
+      resettable({ defaultValue: undefined }),
+      resettable({ value: 50 }),
+      resettable({ disabled: true }),
+    ];
+    for (const { doubleClick, name } of fields) {
+      doubleClick(name);
+    }
+    expect(fields.map(({ changes }) => changes)).toStrictEqual([[], [], []]);
+  });
+
+  it("commits nothing when the owner refuses it", () => {
+    const { commits, doubleClick, name } = resettable({
+      onValueChange: (_next, details) => details.cancel(),
+    });
+    doubleClick(name);
+    expect(commits).toStrictEqual([]);
   });
 });

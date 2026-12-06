@@ -10,7 +10,9 @@ import {
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { parameter } from "@/lab/experiments/parameter";
 import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
+import { CUTOFF } from "@/lab/experiments/parameter/parameter.model";
 import type { BenchChange, Settings } from "@/lab/types";
+import { positionOf } from "@/models/parameter";
 
 setAllow((step) => step.confirm === undefined);
 
@@ -496,6 +498,140 @@ describe.each([
     await type(await retype("knob"), "open", "leave");
     expect(document.querySelector('[data-slot="knob-value-input"]')).toBeNull();
     expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+  });
+});
+
+/** A mouse at a point, its button held but on a release, Alt or Shift held as it says. */
+const mouse = (
+  type: string,
+  {
+    altKey = false,
+    clientX = 5,
+    clientY = 0,
+    shiftKey = false,
+  }: {
+    altKey?: boolean;
+    clientX?: number;
+    clientY?: number;
+    shiftKey?: boolean;
+  }
+) =>
+  new PointerEvent(type, {
+    altKey,
+    bubbles: true,
+    button: 0,
+    buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+    cancelable: true,
+    clientX,
+    clientY,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: "mouse",
+    shiftKey,
+  });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Parameter in %s, reset and finer", (_, settings) => {
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(400));
+  };
+  const part = (slot: string) => {
+    const found = document.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    if (!found) {
+      throw new Error(`No ${slot}.`);
+    }
+    return found;
+  };
+  /** The field's name and unit, the number input's scrub areas. */
+  const handles = () => [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-slot="number-input-scrub-area"]'
+    ),
+  ];
+  const undo = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(50);
+    });
+  };
+  const doubleClick = (element: HTMLElement) =>
+    element.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  const altPress = (element: HTMLElement) =>
+    element.dispatchEvent(mouse("pointerdown", { altKey: true }));
+
+  const gestures: [string, () => void][] = [
+    [
+      "a double tap on the knob",
+      () => {
+        const tap = () => {
+          part("knob-control").dispatchEvent(mouse("pointerdown", {}));
+          document.dispatchEvent(mouse("pointerup", {}));
+        };
+        tap();
+        tap();
+      },
+    ],
+    ["Alt and a press on the knob", () => altPress(part("knob-control"))],
+    [
+      "Delete on the knob",
+      () => part("knob-input").dispatchEvent(trusted("keydown", "Delete")),
+    ],
+    ["a double click on the fader", () => doubleClick(part("fader-control"))],
+    ["Alt and a press on the fader", () => altPress(part("fader-control"))],
+    [
+      "Backspace on the fader",
+      () => part("fader-input").dispatchEvent(trusted("keydown", "Backspace")),
+    ],
+    [
+      "a double click on the field's name",
+      () => doubleClick(handles()[0] as HTMLElement),
+    ],
+    [
+      "a double click on the field's unit",
+      () => doubleClick(handles()[1] as HTMLElement),
+    ],
+  ];
+
+  it.each(gestures)(
+    "returns every view to the cutoff's default, 1 kHz, on %s: one step of undo",
+    async (_name, gesture) => {
+      await open();
+      expect(handles()).toHaveLength(2);
+      await act(async () => {
+        await getAgent().act(toTwoKilohertz);
+      });
+      await act(async () => {
+        gesture();
+        await wait(50);
+      });
+      expect(cutoffs()[0]?.value).toBe(1000);
+      expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+      await undo();
+      expect(cutoffs()[0]?.value).toBe(2000);
+    }
+  );
+
+  it("moves the fader a quarter as far with Shift held through a drag", async () => {
+    await open();
+    const control = part("fader-control");
+    control.getBoundingClientRect = () => new DOMRect(0, 0, 20, 100);
+    // Pressed on its track at the middle of its travel, then 40 px up with Shift: a tenth of the travel, where 40 px is four.
+    await act(async () => {
+      control.dispatchEvent(mouse("pointerdown", { clientY: 50 }));
+      document.dispatchEvent(
+        mouse("pointermove", { clientY: 10, shiftKey: true })
+      );
+      await wait(50);
+      document.dispatchEvent(mouse("pointerup", { clientY: 10 }));
+      await wait(50);
+    });
+    expect(positionOf(CUTOFF, cutoffs()[0]?.value)).toBeCloseTo(0.6, 6);
+    await undo();
+    expect(cutoffs()[0]?.value).toBe(1000);
   });
 });
 

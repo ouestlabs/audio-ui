@@ -62,8 +62,12 @@ describe("the fader primitive", () => {
   });
 });
 
-/** A pointer event of a mouse at `clientY`, its button held but on a release. */
-const pointer = (type: string, clientY: number) =>
+/** A pointer event of a mouse at `clientY`, its button held but on a release, Alt or Shift held as `keys` say. */
+const pointer = (
+  type: string,
+  clientY: number,
+  keys: { altKey?: boolean; shiftKey?: boolean } = {}
+) =>
   new PointerEvent(type, {
     bubbles: true,
     button: 0,
@@ -73,6 +77,7 @@ const pointer = (type: string, clientY: number) =>
     isPrimary: true,
     pointerId: 1,
     pointerType: "mouse",
+    ...keys,
   });
 
 /** A key pressed or let go, held down with `repeat`. */
@@ -351,6 +356,78 @@ describe("the fader primitive, a value typed in its unit", () => {
       expect(view.announced).toStrictEqual([]);
       expect(changes).toStrictEqual([]);
       expect(commits).toStrictEqual([]);
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+describe("the fader primitive, reset and finer", () => {
+  /** A fader from 0 to 100 held at 50 by the app, its default 30, its track 100 px tall, with what it told. */
+  const held = (value?: number) => {
+    const changes: { reason: string; value: number }[] = [];
+    const commits: { reason: string; value: number }[] = [];
+    const view = mount(
+      fader,
+      {
+        defaultValue: 30,
+        max: 100,
+        min: 0,
+        onValueChange: (next: number, { reason }: { reason: string }) =>
+          changes.push({ reason, value: next }),
+        onValueCommit: (next: number, { reason }: { reason: string }) =>
+          commits.push({ reason, value: next }),
+        value,
+      },
+      markup
+    );
+    const control = view.part("control") as HTMLElement;
+    control.getBoundingClientRect = () => new DOMRect(0, 0, 20, 100);
+    return { changes, commits, control, view };
+  };
+  const once = [{ reason: "reset", value: 30 }];
+
+  it("returns to its default on a double click, Alt and a press, Delete or Backspace: each one change, committed", () => {
+    const gestures = {
+      "a double click": (control: HTMLElement) =>
+        control.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })),
+      "Alt and a press": (control: HTMLElement) =>
+        control.dispatchEvent(pointer("pointerdown", 70, { altKey: true })),
+      Backspace: (control: HTMLElement) =>
+        control.dispatchEvent(key("keydown", "Backspace")),
+      Delete: (control: HTMLElement) =>
+        control.dispatchEvent(key("keydown", "Delete")),
+    };
+    for (const [name, gesture] of Object.entries(gestures)) {
+      const { changes, commits, control, view } = held(50);
+      try {
+        gesture(control);
+        expect({ changes, commits, name }).toStrictEqual({
+          changes: once,
+          commits: once,
+          name,
+        });
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  it("moves a quarter as far with Shift held through a drag, and on at full speed once it is let go, the thumb behind the pointer", async () => {
+    const { changes, commits, control, view } = held();
+    try {
+      // Pressed where it is, at 30: 40 px up with Shift is 10 px of travel, 10 px more without is 10 px.
+      control.dispatchEvent(pointer("pointerdown", 70));
+      document.dispatchEvent(pointer("pointermove", 30, { shiftKey: true }));
+      await view.settle();
+      document.dispatchEvent(pointer("pointermove", 20));
+      await view.settle();
+      document.dispatchEvent(pointer("pointerup", 20));
+      expect(changes).toStrictEqual([
+        { reason: "drag", value: 40 },
+        { reason: "drag", value: 50 },
+      ]);
+      expect(commits).toStrictEqual([{ reason: "drag", value: 50 }]);
     } finally {
       view.unmount();
     }

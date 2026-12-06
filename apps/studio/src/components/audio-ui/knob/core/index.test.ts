@@ -61,8 +61,12 @@ describe("the knob primitive", () => {
   });
 });
 
-/** A pointer event of a mouse at `clientY`, its button held but on a release. */
-const pointer = (type: string, clientY: number) =>
+/** A pointer event of a mouse at `clientY`, its button held but on a release, Alt or Shift held as `keys` say. */
+const pointer = (
+  type: string,
+  clientY: number,
+  keys: { altKey?: boolean; shiftKey?: boolean } = {}
+) =>
   new PointerEvent(type, {
     bubbles: true,
     button: 0,
@@ -72,6 +76,7 @@ const pointer = (type: string, clientY: number) =>
     isPrimary: true,
     pointerId: 1,
     pointerType: "mouse",
+    ...keys,
   });
 
 /** A key pressed or let go, held down with `repeat`. */
@@ -350,6 +355,93 @@ describe("the knob primitive, a value typed in its unit", () => {
       expect(view.announced).toStrictEqual([]);
       expect(changes).toStrictEqual([]);
       expect(commits).toStrictEqual([]);
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+describe("the knob primitive, reset and finer", () => {
+  /** A knob from 0 to 100 held at 50 by the app, its default 30, with what it told. */
+  const held = (value?: number) => {
+    const changes: { reason: string; value: number }[] = [];
+    const commits: { reason: string; value: number }[] = [];
+    const view = mount(
+      knob,
+      {
+        defaultValue: 30,
+        dragMode: "vertical",
+        max: 100,
+        min: 0,
+        onValueChange: (next: number, { reason }: { reason: string }) =>
+          changes.push({ reason, value: next }),
+        onValueCommit: (next: number, { reason }: { reason: string }) =>
+          commits.push({ reason, value: next }),
+        value,
+      },
+      markup
+    );
+    return { changes, commits, view };
+  };
+  const once = [{ reason: "reset", value: 30 }];
+
+  it("returns to its default on a double tap: one change, committed", () => {
+    const { changes, commits, view } = held(50);
+    try {
+      const control = view.part("control") as HTMLElement;
+      for (const _ of [1, 2]) {
+        control.dispatchEvent(pointer("pointerdown", 100));
+        document.dispatchEvent(pointer("pointerup", 100));
+      }
+      expect(changes).toStrictEqual(once);
+      expect(commits).toStrictEqual(once);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("returns to its default on Alt and a press, without a drag", () => {
+    const { changes, commits, view } = held(50);
+    try {
+      const control = view.part("control") as HTMLElement;
+      control.dispatchEvent(pointer("pointerdown", 100, { altKey: true }));
+      expect(control.hasAttribute("data-dragging")).toBe(false);
+      expect(changes).toStrictEqual(once);
+      expect(commits).toStrictEqual(once);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("returns to its default on Delete or Backspace", () => {
+    for (const name of ["Delete", "Backspace"]) {
+      const { changes, commits, view } = held(50);
+      try {
+        (view.part("input") as HTMLElement).dispatchEvent(key("keydown", name));
+        expect(changes).toStrictEqual(once);
+        expect(commits).toStrictEqual(once);
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  it("turns a quarter as far with Shift held through a drag, and on at full speed once it is let go", async () => {
+    const { changes, commits, view } = held();
+    try {
+      const control = view.part("control") as HTMLElement;
+      // 60 px up with Shift is 15 px of its 150 px travel; 15 px more without is 15 px.
+      control.dispatchEvent(pointer("pointerdown", 100));
+      document.dispatchEvent(pointer("pointermove", 40, { shiftKey: true }));
+      await view.settle();
+      document.dispatchEvent(pointer("pointermove", 25));
+      await view.settle();
+      document.dispatchEvent(pointer("pointerup", 25));
+      expect(changes).toStrictEqual([
+        { reason: "drag", value: 40 },
+        { reason: "drag", value: 50 },
+      ]);
+      expect(commits).toStrictEqual([{ reason: "drag", value: 50 }]);
     } finally {
       view.unmount();
     }

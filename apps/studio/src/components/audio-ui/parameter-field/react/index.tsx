@@ -9,7 +9,9 @@ import {
   useState,
 } from "react";
 import {
+  bindReset,
   bindTypedValue,
+  type FieldReset,
   type TypedValue,
   typedValueOf,
 } from "@/components/audio-ui/parameter-field/core";
@@ -48,7 +50,7 @@ export interface ParameterFieldSteppers {
 
 export interface ParameterFieldProps {
   className?: string;
-  /** The value it starts at, when it keeps its own value. @default min, or 0 */
+  /** The value it starts at, when it keeps its own value, and what a double click on its label or its unit returns it to. With none, it starts at `min`, or 0, and has no reset. */
   defaultValue?: number;
   disabled?: boolean;
   /** How the value is shown and read back, as `Intl.NumberFormat` takes it: a sign, a percent, a unit Intl knows. */
@@ -65,7 +67,7 @@ export interface ParameterFieldProps {
   min?: number;
   /** Every change, as a scrub or a step goes; a typed value once it is committed. */
   onValueChange?: (value: number, details: ChangeDetails) => void;
-  /** A gesture that changed the value ended: a scrub let go, a step, a typed value committed. */
+  /** A gesture that changed the value ended: a scrub let go, a step, a typed value committed, a reset. */
   onValueCommit?: (value: number) => void;
   /** Reads a value typed in its unit, as the parameter does (`2k`, `2 kHz`), or returns `undefined` for text that is no value: the field then takes the letters of a unit, and refuses such text on Enter with the range it takes. */
   parse?: (text: string) => number | undefined;
@@ -105,11 +107,12 @@ const SCRUB_CURSOR = (
  * A parameter's value as a field, the way a DAW shows one: type it and press
  * Enter, step it with the arrows (Shift for a large step, Alt for a small
  * one) and the Page keys, or drag its label or its unit to scrub it, one step
- * every few pixels, Shift and Alt held for coarse and fine. Numbers are
- * written and read by `Intl.NumberFormat`, in the reader's language. Typing
- * is held until it is committed, so a half-typed number never reaches
- * `onValueChange`, and the wheel never changes it. Controlled with `value`,
- * or keeping its own from `defaultValue`.
+ * every few pixels, Shift and Alt held for coarse and fine; a double click on
+ * either returns it to `defaultValue`. Numbers are written and read by
+ * `Intl.NumberFormat`, in the reader's language. Typing is held until it is
+ * committed, so a half-typed number never reaches `onValueChange`, and the
+ * wheel never changes it. Controlled with `value`, or keeping its own from
+ * `defaultValue`.
  */
 export function ParameterField({
   className,
@@ -167,11 +170,6 @@ export function ParameterField({
         })
       : undefined;
   });
-  const bindTyping = useCallback(
-    (root: HTMLDivElement | null) =>
-      root ? bindTypedValue(root, () => typing.current) : undefined,
-    []
-  );
 
   const handleValueChange = useCallback(
     (next: number | null, details: ChangeDetails) => {
@@ -195,6 +193,32 @@ export function ParameterField({
     },
     [onValueCommit]
   );
+
+  // What a double click on the label or the unit returns to, as the props are now.
+  const resetting = useRef<FieldReset | undefined>(undefined);
+  useEffect(() => {
+    resetting.current = {
+      defaultValue,
+      disabled,
+      onValueChange: handleValueChange,
+      onValueCommit: handleCommit,
+      value,
+    };
+  });
+  const bind = useCallback((root: HTMLDivElement | null) => {
+    if (!root) {
+      return;
+    }
+    const stops = [
+      bindTypedValue(root, () => typing.current),
+      bindReset(root, () => resetting.current),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, []);
 
   const scrubbing = (content: ReactNode) =>
     scrub && !disabled ? (
@@ -233,7 +257,7 @@ export function ParameterField({
       min={min}
       onValueChange={handleValueChange}
       onValueCommit={handleCommit}
-      ref={bindTyping}
+      ref={bind}
       smallStep={smallStep ?? step / 10}
       step={step}
       value={value}

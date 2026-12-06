@@ -73,11 +73,20 @@ prefixes, the reader's language), a gesture by parameter (`begin`, `end`, `cance
 
 ### 3. Reset and finer, the same on the three
 - Reset by a double click, Alt and a press, Delete or Backspace, and the menu (phase 6), on the knob, the fader and
-  the field alike, each one step of undo. Today the field has none of them.
+  the field alike, each one step of undo. Today the field has none of them. Done (2026-12-06) in the three views: the
+  knob (a double tap, Alt and a press, Delete or Backspace) and the fader (a double click, Alt and a press, Delete or
+  Backspace) return to the parameter's default, the bindings giving it (`defaultValue`, its place along the travel
+  for the fader); before, they returned to the middle of their travel, 632 Hz on the log cutoff whose default is
+  1 kHz. The field returns to it on a double click on its name or its unit, ui-sdk's scrub areas (`bindReset`,
+  `parameter-field/core`), its scrub left as it is; Alt and a press there is ui-sdk's finer scrub, and Delete and
+  Backspace are text in a field.
 - Finer with Shift held through a drag. Today the knob has it (a quarter of the speed), the fader none. The keys keep
-  ui-sdk's: Shift with an arrow and the Page keys are larger.
-- To decide: the field's scrub is ui-sdk's NumberInput, whose Shift is larger, where a drag of the knob and the fader
-  is finer.
+  ui-sdk's: Shift with an arrow and the Page keys are larger. Done (2026-12-06) for the fader: Shift held, the cap
+  goes a quarter as far as the pointer and stays behind it once Shift is let go, as the knob turns.
+- Decided (2026-12-06): the field keeps ui-sdk's NumberInput and its scrub (Shift larger, Alt finer, endless behind
+  the locked pointer), as a part of ui-sdk rather than a scrub of our own; a scrub of our own was written (Shift
+  finer, Escape giving it up, a hundredth of the travel a step) and taken back. What ui-sdk's scrub does not have is
+  asked of ui-sdk, not written here: a scale (a step is 1 Hz on the log cutoff) and Escape giving a scrub up.
 
 ### 4. The wheel and the trackpad
 - A mouse wheel's notch moves one step; a trackpad's pixels add up to steps, so a slow swipe moves slowly and a fling

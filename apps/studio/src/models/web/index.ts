@@ -1,5 +1,6 @@
 import { decimalsOf } from "@ui-sdk/core/number";
 import {
+  bindReset,
   bindTypedValue,
   typedValueOf,
 } from "@/components/audio-ui/parameter-field/core";
@@ -9,6 +10,7 @@ import {
   type ChangeOrigin,
   numberScaleOf,
   type Parameter,
+  positionOf,
   typedNumber,
   typedPosition,
   valueAtPosition,
@@ -72,8 +74,8 @@ export function bindParameter(
     min: travel ? 0 : descriptor.min,
     step: travel ? 0.001 : descriptor.step,
   });
-  // A value typed in the field in its unit, read as the parameter reads it.
-  let stopTyping: (() => void) | undefined;
+  // A value typed in the field in its unit, read as the parameter reads it; a double click on its name or its unit resets it.
+  let stopField: (() => void)[] = [];
   if (as === "field") {
     // As many decimals as the step has, as the React field writes them.
     const format = {
@@ -82,19 +84,38 @@ export function bindParameter(
       useGrouping: false,
     };
     Object.assign(target, { format, locale: parameter.locale });
-    stopTyping = bindTypedValue(element, () =>
-      typedValueOf({
-        format,
-        locale: parameter.locale,
-        max: descriptor.max,
-        min: descriptor.min,
-        parse: (text) => typedNumber(parameter, text),
-        unit: descriptor.unit,
+    stopField = [
+      bindTypedValue(element, () =>
+        typedValueOf({
+          format,
+          locale: parameter.locale,
+          max: descriptor.max,
+          min: descriptor.min,
+          parse: (text) => typedNumber(parameter, text),
+          unit: descriptor.unit,
+          value: parameter.get() as number,
+        })
+      ),
+      // A double click on its name or its unit returns it to the parameter's default.
+      bindReset(element, () => ({
+        defaultValue: descriptor.default,
+        disabled: Boolean(target.disabled),
+        onValueChange: (next, details) => {
+          const origin = { reason: details.reason, source: details.source };
+          if (!viewStep(parameter, origin, () => parameter.set(next, origin))) {
+            details.cancel();
+          }
+        },
+        onValueCommit: () => parameter.end(),
         value: parameter.get() as number,
-      })
-    );
+      })),
+    ];
   } else {
     Object.assign(target, {
+      // What a reset returns to: the parameter's default, in the control's terms.
+      defaultValue: travel
+        ? positionOf(descriptor, descriptor.default)
+        : descriptor.default,
       format: travel
         ? (position: number) =>
             parameter.display(valueAtPosition(descriptor, position))
@@ -158,7 +179,9 @@ export function bindParameter(
   element.addEventListener(events.commit, onCommit);
   return () => {
     stop();
-    stopTyping?.();
+    for (const each of stopField) {
+      each();
+    }
     element.removeEventListener(events.change, onChange);
     element.removeEventListener(events.commit, onCommit);
   };

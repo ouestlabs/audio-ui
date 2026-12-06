@@ -11,6 +11,7 @@ import { dragStep, viewStep } from "@/models/gesture";
 import {
   numberScaleOf,
   type Parameter,
+  positionOf,
   typedNumber,
   typedPosition,
   valueAtPosition,
@@ -97,9 +98,10 @@ export function useParameter(parameter: Parameter) {
       onValueCommit,
     };
     return {
-      /** For a control that takes a scale, like a Knob: the value in its unit. */
+      /** For a control that takes a scale, like a Knob: the value in its unit, and its default for a reset. */
       control: {
         ...named,
+        defaultValue: descriptor.default,
         formatValue: (shown: number) => parameter.display(shown),
         max: descriptor.max,
         min: descriptor.min,
@@ -109,8 +111,9 @@ export function useParameter(parameter: Parameter) {
         step: descriptor.step,
         value: number,
       },
-      /** For a ParameterField: the number, in the parameter's language, with its unit. */
+      /** For a ParameterField: the number, in the parameter's language, with its unit, and its default for a reset. */
       field: {
+        defaultValue: descriptor.default,
         label: parameter.label,
         locale: parameter.locale,
         max: descriptor.max,
@@ -129,6 +132,7 @@ export function useParameter(parameter: Parameter) {
        */
       travel: {
         ...named,
+        defaultValue: positionOf(descriptor, descriptor.default),
         formatValue: (position: number) =>
           parameter.display(valueAtPosition(descriptor, position)),
         max: 1,

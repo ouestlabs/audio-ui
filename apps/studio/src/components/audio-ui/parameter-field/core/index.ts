@@ -1,4 +1,4 @@
-import { announce } from "@ui-sdk/core";
+import { announce, type ChangeDetails, sourceOf } from "@ui-sdk/core";
 import { formatNumber } from "@ui-sdk/core/number";
 
 /** What a field reads typed text with, asked as each key comes. */
@@ -141,4 +141,63 @@ export function bindTypedValue(
     host.removeEventListener("keydown", onKeyDown, true);
     host.removeEventListener("focusout", onFocusOut, true);
   };
+}
+
+/** What a field's reset reads as it is asked: the value, what it returns to, and whom it tells. */
+export interface FieldReset {
+  /** What a double click on the name or the unit returns the value to: with none, it does nothing. */
+  defaultValue?: number;
+  disabled?: boolean;
+  /** The change, with reason `"reset"`: `details.cancel()` refuses it, and nothing is committed. */
+  onValueChange: (value: number, details: ChangeDetails) => void;
+  /** The reset made: the change is over. */
+  onValueCommit: (value: number) => void;
+  value: number;
+}
+
+/**
+ * Returns a field to its default on a double click on its name or its unit,
+ * the number input's scrub areas, as a knob returns to its own on a double
+ * tap: one change, with reason `"reset"`, committed. The scrub areas keep
+ * their own drag and keys; a double click elsewhere, on the text, selects it.
+ * `read` is asked at each double click, `undefined` leaving the field to
+ * itself. Returns how to stop.
+ */
+export function bindReset(
+  host: HTMLElement,
+  read: () => FieldReset | undefined
+): () => void {
+  const onDoubleClick = (event: MouseEvent) => {
+    const area =
+      event.target instanceof Element
+        ? event.target.closest('[data-slot="number-input-scrub-area"]')
+        : null;
+    const field = area && host.contains(area) ? read() : undefined;
+    const value = field?.defaultValue;
+    if (
+      !field ||
+      field.disabled ||
+      value === undefined ||
+      value === field.value
+    ) {
+      return;
+    }
+    let canceled = false;
+    field.onValueChange(value, {
+      cancel: () => {
+        canceled = true;
+      },
+      get canceled() {
+        return canceled;
+      },
+      event,
+      reason: "reset",
+      source: sourceOf(event),
+    } as ChangeDetails);
+    if (!canceled) {
+      field.onValueCommit(value);
+    }
+  };
+  host.addEventListener("dblclick", onDoubleClick);
+  return () => host.removeEventListener("dblclick", onDoubleClick);
 }

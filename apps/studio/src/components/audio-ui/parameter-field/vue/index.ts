@@ -1,3 +1,4 @@
+import type { ChangeDetails } from "@ui-sdk/core";
 import {
   type ComponentPublicInstance,
   defineComponent,
@@ -7,6 +8,7 @@ import {
   ref,
 } from "vue";
 import {
+  bindReset,
   bindTypedValue,
   typedValueOf,
 } from "@/components/audio-ui/parameter-field/core";
@@ -35,14 +37,16 @@ function decimalsOf(step: number) {
 
 /**
  * A number with its name and its unit, drawn as the React `ParameterField`
- * is: scrub the name or the unit to change it, or type it. Give it `label`,
- * `unit`, `value`, `min`, `max`, `step`, `locale`, `scrubSensitivity`,
+ * is: scrub the name or the unit to change it, double click them to return
+ * it to `defaultValue`, or type it. Give it `label`, `unit`, `value`,
+ * `defaultValue`, `min`, `max`, `step`, `locale`, `scrubSensitivity`,
  * `onValueChange` and `onValueCommit`, and `parse` for a value typed in its
- * unit, as the React field takes it.
+ * unit, as the React field takes them.
  */
 export const ParameterField = defineComponent(
   (
     props: {
+      defaultValue?: number;
       label: string;
       locale?: string;
       max?: number;
@@ -57,7 +61,14 @@ export const ParameterField = defineComponent(
     },
     { attrs }
   ) => {
-    const own = ref(props.value ?? props.min ?? 0);
+    const own = ref(props.value ?? props.defaultValue ?? props.min ?? 0);
+    /** A change of the steps, a scrub or a reset, told as it comes: the field's own value follows unless it was refused. */
+    const changed = (next: number, details: ChangeDetails) => {
+      props.onValueChange?.(next, details);
+      if (!details.canceled) {
+        own.value = next;
+      }
+    };
     const formatOf = (step: number) => {
       const digits = decimalsOf(step);
       return {
@@ -68,11 +79,14 @@ export const ParameterField = defineComponent(
     };
     // A value typed in its unit, read as the props are at each key.
     const root = ref<ComponentPublicInstance | null>(null);
-    let stopTyping: (() => void) | undefined;
+    let stops: (() => void)[] = [];
     onMounted(() => {
       const el = root.value?.$el;
-      if (el instanceof HTMLElement) {
-        stopTyping = bindTypedValue(el, () =>
+      if (!(el instanceof HTMLElement)) {
+        return;
+      }
+      stops = [
+        bindTypedValue(el, () =>
           props.parse
             ? typedValueOf({
                 format: formatOf(props.step ?? 1),
@@ -84,10 +98,21 @@ export const ParameterField = defineComponent(
                 value: props.value ?? own.value,
               })
             : undefined
-        );
+        ),
+        // A double click on the name or the unit returns it to its default.
+        bindReset(el, () => ({
+          defaultValue: props.defaultValue,
+          onValueChange: changed,
+          onValueCommit: (next) => props.onValueCommit?.(next),
+          value: props.value ?? own.value,
+        })),
+      ];
+    });
+    onBeforeUnmount(() => {
+      for (const stop of stops) {
+        stop();
       }
     });
-    onBeforeUnmount(() => stopTyping?.());
     return () => {
       const step = props.step ?? 1;
       const word = (text: string, classes: string) =>
@@ -109,13 +134,11 @@ export const ParameterField = defineComponent(
           locale: props.locale,
           max: props.max,
           min: props.min,
-          onValueChange: (next: number | null, details: { reason: string }) => {
+          onValueChange: (next: number | null, details: ChangeDetails) => {
             // While it is being typed the field keeps its own text.
-            if (next === null || details.reason === "input-change") {
-              return;
+            if (next !== null && details.reason !== "input-change") {
+              changed(next, details);
             }
-            props.onValueChange?.(next, details);
-            own.value = next;
           },
           onValueCommit: (next: number | null) => {
             if (next !== null) {
@@ -147,6 +170,7 @@ export const ParameterField = defineComponent(
     inheritAttrs: false,
     name: "ParameterField",
     props: [
+      "defaultValue",
       "label",
       "locale",
       "max",

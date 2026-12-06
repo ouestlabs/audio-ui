@@ -60,6 +60,8 @@ export const DEFAULT_MAX = 6;
 const WHEEL_DELTA_EPSILON = 0.1;
 /** A run of the wheel ends this long after its last notch, in ms: its notches are one change, committed then, as ui-sdk's number input does. */
 const WHEEL_RUN_MS = 300;
+/** Holding Shift through a drag moves the thumb this much slower than the pointer, as the knob turns. */
+const FINE_DRAG = 0.25;
 /**
  * Events the readout and its field took. React hands each part the native event and goes on through the handlers of the
  * parts around it whatever the readout stopped, so the control leaves an event found here: a double click on the
@@ -241,8 +243,12 @@ function isRtl(element: Element) {
   return view ? view.getComputedStyle(element).direction === "rtl" : false;
 }
 
-/** The value under a point of the control, on the grid, from its box and direction as the gesture measured them. */
-function valueUnder(
+/**
+ * The share of the travel under a point of the control, from its box and
+ * direction as the gesture measured them: 0 at `min`, 1 at `max`, and beyond
+ * past its ends, so a pointer gone past one comes back before the thumb does.
+ */
+function shareUnder(
   state: FaderState,
   box: DOMRect,
   rtl: boolean,
@@ -250,17 +256,15 @@ function valueUnder(
   y: number
 ) {
   const vertical = state.orientation === "vertical";
-  let share = vertical
+  const share = vertical
     ? (box.bottom - y) / (box.height || 1)
     : (x - box.left) / (box.width || 1);
-  if (!vertical && rtl) {
-    share = 1 - share;
-  }
-  return onGrid(
-    state,
-    state.min + clamp(share, 0, 1) * (state.max - state.min)
-  );
+  return !vertical && rtl ? 1 - share : share;
 }
+
+/** The value at a share of the travel, held to it and on the grid. */
+const valueAtShare = (state: FaderState, share: number) =>
+  onGrid(state, state.min + clamp(share, 0, 1) * (state.max - state.min));
 
 /** What the parts of a fader read: its state, drawn. */
 export interface FaderPublicState {
@@ -553,12 +557,20 @@ export const fader: FaderPrimitive = definePrimitive({
             context.store.set({ draft: next });
           }
         };
-        if (!onThumb) {
-          set(
-            valueUnder(current, box.get(), rtl, event.clientX, event.clientY),
-            "track-press",
-            event
+        /** The share under the pointer, where the grab holds the thumb. */
+        const under = (at: PointerEvent) =>
+          shareUnder(
+            state(),
+            box.get(),
+            rtl,
+            at.clientX - (vertical ? 0 : offset),
+            at.clientY - (vertical ? offset : 0)
           );
+        let last = under(event);
+        // How far behind the pointer the thumb is, in shares of the travel: Shift held, it goes a quarter as far, and stays behind after.
+        let lag = 0;
+        if (!onThumb) {
+          set(valueAtShare(current, last), "track-press", event);
         }
         context.store.set({ dragging: true });
         const entry: Running = {
@@ -592,17 +604,12 @@ export const fader: FaderPrimitive = definePrimitive({
           },
           onMove: ({ event: move }) => {
             moved = true;
-            set(
-              valueUnder(
-                state(),
-                box.get(),
-                rtl,
-                move.clientX - (vertical ? 0 : offset),
-                move.clientY - (vertical ? offset : 0)
-              ),
-              "drag",
-              move
-            );
+            const now = under(move);
+            if (move.shiftKey) {
+              lag -= (now - last) * (1 - FINE_DRAG);
+            }
+            last = now;
+            set(valueAtShare(state(), now + lag), "drag", move);
           },
         });
       },

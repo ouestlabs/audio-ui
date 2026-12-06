@@ -3,6 +3,7 @@ import { viewStep } from "@/models/gesture";
 import {
   numberScaleOf,
   type Parameter,
+  positionOf,
   typedNumber,
   typedPosition,
   valueAtPosition,
@@ -62,6 +63,7 @@ export function useParameter(parameter: Parameter) {
     return {
       control: {
         ...named,
+        defaultValue: descriptor.default,
         formatValue: (shown: number) => parameter.display(shown),
         max: descriptor.max,
         min: descriptor.min,
@@ -72,6 +74,7 @@ export function useParameter(parameter: Parameter) {
         value,
       },
       field: {
+        defaultValue: descriptor.default,
         label: parameter.label,
         locale: parameter.locale,
         max: descriptor.max,
@@ -87,6 +90,7 @@ export function useParameter(parameter: Parameter) {
       },
       travel: {
         ...named,
+        defaultValue: positionOf(descriptor, descriptor.default),
         formatValue: (at: number) =>
           parameter.display(valueAtPosition(descriptor, at)),
         max: 1,

@@ -152,9 +152,10 @@ const gridLines = (step: number) => ({
 
 type Details = { cancel: () => void; reason: string; source?: string };
 
-/** A parameter's field in the transport bar: a drag is one change, committed at its end. */
+/** A parameter's field in the transport bar: a drag is one change, committed at its end, and a double click on its name returns it to its default. */
 const fieldOf = (parameter: Parameter) => {
   const descriptor = parameter.descriptor as {
+    default: number;
     max: number;
     min: number;
     step: number;
@@ -163,6 +164,7 @@ const fieldOf = (parameter: Parameter) => {
   const origin = ({ reason, source }: Details) => ({ reason, source });
   return h("div", { class: "w-44" }, [
     h(ParameterField, {
+      defaultValue: descriptor.default,
       label: parameter.label,
       locale: parameter.locale,
       max: descriptor.max,
