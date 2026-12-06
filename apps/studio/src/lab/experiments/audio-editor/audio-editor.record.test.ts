@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { wavOf } from "@/lab/experiments/transport/transport.record";
+import { wavOf } from "@/lab/experiments/audio-editor/audio-editor.record";
 
 it("writes a take as a 32-bit float WAV, its channels interleaved", async () => {
   const wav = wavOf(

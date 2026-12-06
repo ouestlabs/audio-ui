@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
+import { AudioEditorBench } from "@/lab/experiments/audio-editor/audio-editor.bench";
 import { AutomationBench } from "@/lab/experiments/automation/automation.bench";
-import { MelodyBench } from "@/lab/experiments/melody/melody.bench";
 import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
+import { PianoRollBench } from "@/lab/experiments/piano-roll/piano-roll.bench";
 import { SequenceBench } from "@/lab/experiments/sequence/sequence.bench";
 import { SignalBench } from "@/lab/experiments/signal/signal.bench";
-import { TransportBench } from "@/lab/experiments/transport/transport.bench";
 import { TriggerBench } from "@/lab/experiments/trigger/trigger.bench";
 import { XYBench } from "@/lab/experiments/xy/xy.bench";
 import type { BenchProps, Settings } from "@/lab/types";
@@ -84,11 +84,11 @@ function differences(react: Anatomy, web: Anatomy) {
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Arrangement: { onlyReact: [], onlyWeb: [] },
   Automation: { onlyReact: [], onlyWeb: [] },
-  Melody: { onlyReact: [], onlyWeb: [] },
+  "Piano roll": { onlyReact: [], onlyWeb: [] },
   Parameter: { onlyReact: [], onlyWeb: [] },
   Sequence: { onlyReact: [], onlyWeb: [] },
   Signal: { onlyReact: [], onlyWeb: [] },
-  Transport: { onlyReact: [], onlyWeb: [] },
+  "Audio editor": { onlyReact: [], onlyWeb: [] },
   Trigger: { onlyReact: [], onlyWeb: [] },
   XY: { onlyReact: [], onlyWeb: [] },
 };
@@ -107,11 +107,11 @@ const BENCHES: [string, ComponentType<BenchProps>][] = [
   ["Parameter", ParameterBench],
   ["Trigger", TriggerBench],
   ["Sequence", SequenceBench],
-  ["Melody", MelodyBench],
+  ["Piano roll", PianoRollBench],
   ["Automation", AutomationBench],
   ["XY", XYBench],
   ["Signal", SignalBench],
-  ["Transport", TransportBench],
+  ["Audio editor", AudioEditorBench],
 ];
 
 afterEach(cleanup);

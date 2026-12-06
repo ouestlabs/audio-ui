@@ -10,7 +10,7 @@ import type {
   WaveformTracksSettings,
   WaveformViewKind,
 } from "@/components/audio-ui/waveform/core";
-import { createAudition } from "@/lab/experiments/transport/transport.audition";
+import { createAudition } from "@/lab/experiments/audio-editor/audio-editor.audition";
 import {
   clipOf,
   createEdits,
@@ -20,21 +20,21 @@ import {
   gainLineOf,
   type MadeEdit,
   tracksIn,
-} from "@/lab/experiments/transport/transport.edits";
+} from "@/lab/experiments/audio-editor/audio-editor.edits";
 import {
   createGuides,
   type Guides,
-} from "@/lab/experiments/transport/transport.guides";
+} from "@/lab/experiments/audio-editor/audio-editor.guides";
 import {
   createRecorder,
   type Recorder,
   type Take,
   wavOf,
-} from "@/lab/experiments/transport/transport.record";
+} from "@/lab/experiments/audio-editor/audio-editor.record";
 import {
   createScrub,
   type ScrubMethod,
-} from "@/lab/experiments/transport/transport.scrub";
+} from "@/lab/experiments/audio-editor/audio-editor.scrub";
 import { detectTransients } from "@/lib/engine/analysis/beat";
 import { findNotes } from "@/lib/engine/analysis/notes";
 import { detectSilences } from "@/lib/engine/analysis/silence";

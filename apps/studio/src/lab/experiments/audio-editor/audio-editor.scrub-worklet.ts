@@ -1,5 +1,5 @@
 import { type MethodName, methods, type Voice } from "@audio/scrub";
-import type { ScrubMessage } from "@/lab/experiments/transport/transport.scrub";
+import type { ScrubMessage } from "@/lab/experiments/audio-editor/audio-editor.scrub";
 
 /** What a worklet's scope has, which the DOM's types leave out. */
 declare const sampleRate: number;

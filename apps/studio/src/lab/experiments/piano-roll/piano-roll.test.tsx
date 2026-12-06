@@ -7,8 +7,8 @@ import {
   screen,
 } from "@testing-library/react";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
-import { melody } from "@/lab/experiments/melody";
-import { MelodyBench } from "@/lab/experiments/melody/melody.bench";
+import { pianoRoll } from "@/lab/experiments/piano-roll";
+import { PianoRollBench } from "@/lab/experiments/piano-roll/piano-roll.bench";
 import type { BenchChange, Settings } from "@/lab/types";
 
 setAllow((step) => step.confirm === undefined);
@@ -27,15 +27,15 @@ function bench(settings: Settings = {}, sources: string[] = []) {
     return true;
   };
   const props = {
-    confirm: settings.confirm ? melody.confirm : undefined,
+    confirm: settings.confirm ? pianoRoll.confirm : undefined,
     onChange,
     settings,
   };
-  const view = render(<MelodyBench {...props} />);
+  const view = render(<PianoRollBench {...props} />);
   return {
     ...view,
     again: (next: Settings) =>
-      view.rerender(<MelodyBench {...props} settings={next} />),
+      view.rerender(<PianoRollBench {...props} settings={next} />),
   };
 }
 
@@ -136,7 +136,7 @@ describe("Melody, as an agent sees it", () => {
 
   it("runs each of its examples as written, the note it has no row for refused", async () => {
     // One after another, each on a bench of its own.
-    const ran = await melody.examples.reduce(
+    const ran = await pianoRoll.examples.reduce(
       async (done, example) => {
         const before = await done;
         if (!("steps" in example)) {
@@ -486,17 +486,17 @@ describe("Melody, as audio-ui-piano-roll on the bench", () => {
 
 describe("the Melody's code", () => {
   it("follows the settings", () => {
-    expect(melody.code({})).toContain("createNoteEditor(");
-    expect(melody.code({})).toContain("<TransportBar");
-    expect(melody.code({})).toContain("createNoteRecording(");
-    expect(melody.code({ web: true })).toContain(
+    expect(pianoRoll.code({})).toContain("createNoteEditor(");
+    expect(pianoRoll.code({})).toContain("<TransportBar");
+    expect(pianoRoll.code({})).toContain("createNoteRecording(");
+    expect(pianoRoll.code({ web: true })).toContain(
       "bindRecordingNotes(panel, recording);"
     );
-    expect(melody.code({})).toContain(
+    expect(pianoRoll.code({})).toContain(
       "<NoteRoll editor={editor} position={position} />"
     );
-    expect(melody.code({ web: true })).toContain("transportBarElement(");
-    expect(melody.code({ web: true })).toContain("noteRoll(editor, {");
-    expect(melody.code({ offscreen: true })).toContain("return null;");
+    expect(pianoRoll.code({ web: true })).toContain("transportBarElement(");
+    expect(pianoRoll.code({ web: true })).toContain("noteRoll(editor, {");
+    expect(pianoRoll.code({ offscreen: true })).toContain("return null;");
   });
 });

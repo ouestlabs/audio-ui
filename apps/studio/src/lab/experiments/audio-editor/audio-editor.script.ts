@@ -1,7 +1,7 @@
 import { formatTime } from "@/components/audio-ui/waveform/core";
 import { describeEdit } from "@/components/audio-ui/waveform/core/edits";
-import { stepOf } from "@/lab/experiments/transport/transport.edits";
-import type { Sound } from "@/lab/experiments/transport/transport.sound";
+import { stepOf } from "@/lab/experiments/audio-editor/audio-editor.edits";
+import type { Sound } from "@/lab/experiments/audio-editor/audio-editor.sound";
 import type { Model, ModelCallResult, ModelChange } from "@/models/model";
 
 /** A step of the script: the call audio.js makes, and what it does in words. */

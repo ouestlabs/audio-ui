@@ -9,12 +9,12 @@ import {
   clipSoundWear,
   placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
-import { noteRoll } from "@/lab/experiments/note-roll.web";
 import {
   editorControlWeb,
   editorFootWeb,
   wear,
-} from "@/lab/experiments/transport/transport.picture";
+} from "@/lab/experiments/audio-editor/audio-editor.picture";
+import { noteRoll } from "@/lab/experiments/note-roll.web";
 import {
   CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,

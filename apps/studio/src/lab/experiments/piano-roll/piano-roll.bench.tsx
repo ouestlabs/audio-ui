@@ -7,16 +7,16 @@ import {
   noteInputOf,
 } from "@/lab/experiments/arrangement/note-input";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
+import { Mounted } from "@/lab/experiments/mounted";
+import { NoteRoll } from "@/lab/experiments/note-roll";
 import {
   MELODY,
   MELODY_HEAD_CLASS,
   MELODY_TITLE_CLASS,
   PHRASE,
-} from "@/lab/experiments/melody/melody.model";
-import { createMelodyPlayer } from "@/lab/experiments/melody/melody.player";
-import { Mounted } from "@/lab/experiments/mounted";
-import { NoteRoll } from "@/lab/experiments/note-roll";
-import { TransportBar } from "@/lab/experiments/transport/transport-bar";
+} from "@/lab/experiments/piano-roll/piano-roll.model";
+import { createMelodyPlayer } from "@/lab/experiments/piano-roll/piano-roll.player";
+import { TransportBar } from "@/lab/experiments/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import {
@@ -102,7 +102,7 @@ function Views({
  * edits, drives the tools, the grid, the view and the commands as a person
  * does, and plays and records the melody, with the roll gone too.
  */
-export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
+export function PianoRollBench({ confirm, onChange, settings }: BenchProps) {
   // What plays a key pressed or a note drawn: the player there, made with the models.
   const played = useRef<((event: NoteEvent) => void) | undefined>(undefined);
   // The melody, what edits it in a roll, its history (an edit, a drag or a command is one step), and the transport that plays it, over a meter as long as it.
@@ -208,17 +208,17 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
 
   const mountVue = useCallback(
     async (into: Element) => {
-      const { mountMelodyVue } = await import(
-        "@/lab/experiments/melody/melody.vue"
+      const { mountPianoRollVue } = await import(
+        "@/lab/experiments/piano-roll/piano-roll.vue"
       );
-      return mountMelodyVue(into, { editor, meter, recording, transport });
+      return mountPianoRollVue(into, { editor, meter, recording, transport });
     },
     [editor, meter, recording, transport]
   );
   const mountVueBar = useCallback(
     async (into: Element) => {
       const { mountTransportBarVue } = await import(
-        "@/lab/experiments/melody/melody.vue"
+        "@/lab/experiments/piano-roll/piano-roll.vue"
       );
       return mountTransportBarVue(into, { meter, recording, transport });
     },
@@ -226,17 +226,22 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
   );
   const mountWeb = useCallback(
     async (into: Element) => {
-      const { mountMelodyElements } = await import(
-        "@/lab/experiments/melody/melody.web"
+      const { mountPianoRollElements } = await import(
+        "@/lab/experiments/piano-roll/piano-roll.web"
       );
-      return mountMelodyElements(into, { editor, meter, recording, transport });
+      return mountPianoRollElements(into, {
+        editor,
+        meter,
+        recording,
+        transport,
+      });
     },
     [editor, meter, recording, transport]
   );
   const mountWebBar = useCallback(
     async (into: Element) => {
       const { mountTransportBarElement } = await import(
-        "@/lab/experiments/melody/melody.web"
+        "@/lab/experiments/piano-roll/piano-roll.web"
       );
       return mountTransportBarElement(into, { meter, recording, transport });
     },

@@ -28,12 +28,12 @@ import {
   beatsOf,
   type LoopStore,
   secondsOf,
-} from "@/lab/experiments/transport/transport.loop";
+} from "@/lab/experiments/audio-editor/audio-editor.loop";
 import {
   type Audio,
   notesIn,
   type Sound,
-} from "@/lab/experiments/transport/transport.sound";
+} from "@/lab/experiments/audio-editor/audio-editor.sound";
 import { type Player, positionOf } from "@/models/player";
 
 /** What the rows draw, how a spectrogram spaces its frequencies and how it is drawn. */

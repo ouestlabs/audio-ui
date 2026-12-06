@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
-import { createEdits } from "@/lab/experiments/transport/transport.edits";
-import { createGuides } from "@/lab/experiments/transport/transport.guides";
+import { createEdits } from "@/lab/experiments/audio-editor/audio-editor.edits";
+import { createGuides } from "@/lab/experiments/audio-editor/audio-editor.guides";
 
 const gain: WaveformEdit = {
   db: -6,

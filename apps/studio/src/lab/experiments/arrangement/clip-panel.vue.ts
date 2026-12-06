@@ -11,12 +11,12 @@ import {
   editorPropsOf,
   placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
-import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
 import {
   editorControlVue,
   editorFootVue,
   wear,
-} from "@/lab/experiments/transport/transport.picture";
+} from "@/lab/experiments/audio-editor/audio-editor.picture";
+import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
 import {
   CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,

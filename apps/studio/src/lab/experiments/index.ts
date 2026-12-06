@@ -1,10 +1,10 @@
 import { arrangement } from "@/lab/experiments/arrangement";
+import { audioEditor } from "@/lab/experiments/audio-editor";
 import { automation } from "@/lab/experiments/automation";
-import { melody } from "@/lab/experiments/melody";
 import { parameter } from "@/lab/experiments/parameter";
+import { pianoRoll } from "@/lab/experiments/piano-roll";
 import { sequence } from "@/lab/experiments/sequence";
 import { signal } from "@/lab/experiments/signal";
-import { transport } from "@/lab/experiments/transport";
 import { trigger } from "@/lab/experiments/trigger";
 import { xy } from "@/lab/experiments/xy";
 import type { Experiment } from "@/lab/types";
@@ -12,11 +12,11 @@ import type { Experiment } from "@/lab/types";
 const all: Experiment[] = [
   arrangement,
   automation,
-  melody,
+  pianoRoll,
   parameter,
   sequence,
   signal,
-  transport,
+  audioEditor,
   trigger,
   xy,
 ];

@@ -28,41 +28,41 @@ import {
 } from "@/components/audio-ui/waveform/react";
 import { Button } from "@/components/ui/button";
 import { getAgent } from "@/lab/agent/bridge";
-import { cuesBy } from "@/lab/experiments/transport/transport.edits";
-import { GUIDED } from "@/lab/experiments/transport/transport.guides";
+import { cuesBy } from "@/lab/experiments/audio-editor/audio-editor.edits";
+import { GUIDED } from "@/lab/experiments/audio-editor/audio-editor.guides";
 import {
   frameSettings,
   spectrogramSettings,
   waveSettings,
-} from "@/lab/experiments/transport/transport.look";
+} from "@/lab/experiments/audio-editor/audio-editor.look";
 import {
   beatsOf,
   createLoopStore,
   type LoopStore,
   secondsOf,
   TEMPO,
-} from "@/lab/experiments/transport/transport.loop";
+} from "@/lab/experiments/audio-editor/audio-editor.loop";
 import {
-  mountTransportElement,
-  mountTransportVue,
-} from "@/lab/experiments/transport/transport.mount";
+  mountAudioEditorElement,
+  mountAudioEditorVue,
+} from "@/lab/experiments/audio-editor/audio-editor.mount";
 import {
   type Look,
   mountPictureElement,
   mountPictureVue,
-} from "@/lab/experiments/transport/transport.picture";
+} from "@/lab/experiments/audio-editor/audio-editor.picture";
 import {
   createScriptModel,
   type ScriptStep,
   stepsOf,
-} from "@/lab/experiments/transport/transport.script";
-import { SCRUB_CHOICES } from "@/lab/experiments/transport/transport.scrub";
+} from "@/lab/experiments/audio-editor/audio-editor.script";
+import { SCRUB_CHOICES } from "@/lab/experiments/audio-editor/audio-editor.scrub";
 import {
   type Audio,
   createSound,
   notesIn,
   type Sound,
-} from "@/lab/experiments/transport/transport.sound";
+} from "@/lab/experiments/audio-editor/audio-editor.sound";
 import { choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
 import { positionOf } from "@/models/player";
@@ -96,8 +96,8 @@ function Bar({
     }
     const mounted =
       framework === "vue"
-        ? mountTransportVue(into.current, sound.player, loop)
-        : mountTransportElement(into.current, sound.player, loop);
+        ? mountAudioEditorVue(into.current, sound.player, loop)
+        : mountAudioEditorElement(into.current, sound.player, loop);
     return mounted.remove;
   }, [framework, loop, sound]);
   return framework === "react" ? (
@@ -466,7 +466,7 @@ function Picture({
  * it, in bars and in time. The bar knows no framework and no engine: it reads
  * a player.
  */
-export function TransportBench({ onSettingsChange, settings }: BenchProps) {
+export function AudioEditorBench({ onSettingsChange, settings }: BenchProps) {
   const loop = useMemo(() => createLoopStore(), []);
   const picture = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState<Sound | null>(null);

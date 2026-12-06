@@ -1,11 +1,11 @@
 import { createApp, defineComponent, h } from "vue";
+import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
 import {
   MELODY,
   MELODY_HEAD_CLASS,
   MELODY_TITLE_CLASS,
-} from "@/lab/experiments/melody/melody.model";
-import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
-import { TransportBar } from "@/lab/experiments/transport/transport-bar.vue";
+} from "@/lab/experiments/piano-roll/piano-roll.model";
+import { TransportBar } from "@/lab/experiments/transport-bar.vue";
 import {
   bindTransportKeys,
   transportSwitchKeys,
@@ -23,7 +23,7 @@ import { positionSourceOf, type Transport } from "@/models/transport";
  * the notes being recorded as they come, the tools' keys over both and the
  * transport's over the page. Returns how to take it away.
  */
-export function mountMelodyVue(
+export function mountPianoRollVue(
   into: Element,
   {
     editor,

@@ -98,7 +98,7 @@ import {
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
 import { NoteRoll } from "@/lab/experiments/note-roll";
-import { TransportBar } from "@/lab/experiments/transport/transport-bar";
+import { TransportBar } from "@/lab/experiments/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";

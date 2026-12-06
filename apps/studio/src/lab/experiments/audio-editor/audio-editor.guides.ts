@@ -3,8 +3,8 @@ import type {
   WaveformGuide,
 } from "@/components/audio-ui/waveform/core";
 import { guidesOf, peakIn } from "@/components/audio-ui/waveform/core/guides";
-import type { Edits } from "@/lab/experiments/transport/transport.edits";
-import type { Audio } from "@/lab/experiments/transport/transport.sound";
+import type { Edits } from "@/lab/experiments/audio-editor/audio-editor.edits";
+import type { Audio } from "@/lab/experiments/audio-editor/audio-editor.sound";
 
 /** Whose edits are marked over the sound once made: an agent's, anyone's, or no one's. */
 export const GUIDED = ["agent", "every", "off"] as const;

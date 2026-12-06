@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
-import { createAudition, stretchOf } from "./transport.audition";
+import { createAudition, stretchOf } from "./audio-editor.audition";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
 

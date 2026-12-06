@@ -8,7 +8,7 @@ import {
   edited,
   gainLineOf,
   tracksIn,
-} from "@/lab/experiments/transport/transport.edits";
+} from "@/lab/experiments/audio-editor/audio-editor.edits";
 
 const louder: WaveformEdit = {
   db: 3,

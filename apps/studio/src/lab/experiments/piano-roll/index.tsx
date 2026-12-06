@@ -1,16 +1,16 @@
 import { lazy } from "react";
-import { melodyCode } from "@/lab/experiments/melody/melody.code";
+import { pianoRollCode } from "@/lab/experiments/piano-roll/piano-roll.code";
 import type { Experiment } from "@/lab/types";
 
 const working = { offscreen: false };
 
-export const melody: Experiment = {
+export const pianoRoll: Experiment = {
   Bench: lazy(async () => {
-    const bench = await import("@/lab/experiments/melody/melody.bench");
-    return { default: bench.MelodyBench };
+    const bench = await import("@/lab/experiments/piano-roll/piano-roll.bench");
+    return { default: bench.PianoRollBench };
   }),
   browserNotes: [],
-  code: melodyCode,
+  code: pianoRollCode,
   confirm: "Edits the melody",
   fill: true,
   controls: [
@@ -125,8 +125,8 @@ export const melody: Experiment = {
       query: { kind: "sequence" },
     },
   ],
-  id: "melody",
-  name: "Melody",
+  id: "piano-roll",
+  name: "Piano roll",
   notes: [
     "The whole piano roll over a Sequence of notes, the same model a Sequencer edits as steps: the note editor (`createNoteEditor`) holds its axis, its rows, its grid, its tools, its view and its commands, and one roll draws them in React, Vue and on the web. The arrangement's clip view is a note editor too.",
     "The bar in its head: Draw (B), Fold, Preview, the scale lit, the lanes, the grid, and the Notes menu of the commands, each with its key. It folds into a ⋯ menu while the head is narrow.",

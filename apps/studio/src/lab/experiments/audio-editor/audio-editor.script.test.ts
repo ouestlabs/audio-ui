@@ -1,10 +1,10 @@
 import { expect, it } from "bun:test";
 import type { WaveformEdit } from "@/components/audio-ui/waveform/core";
-import { createEdits } from "@/lab/experiments/transport/transport.edits";
+import { createEdits } from "@/lab/experiments/audio-editor/audio-editor.edits";
 import {
   createScriptModel,
   stepsOf,
-} from "@/lab/experiments/transport/transport.script";
+} from "@/lab/experiments/audio-editor/audio-editor.script";
 import { createModelAgent } from "@/models/agent";
 
 const louder: WaveformEdit = {

@@ -1,14 +1,14 @@
 import { lazy } from "react";
-import { transportCode } from "@/lab/experiments/transport/transport.code";
+import { audioEditorCode } from "@/lab/experiments/audio-editor/audio-editor.code";
 import {
   frameSettings,
   spectrogramSettings,
   waveSettings,
-} from "@/lab/experiments/transport/transport.look";
+} from "@/lab/experiments/audio-editor/audio-editor.look";
 import {
   SCRUB_CHOICES,
   SCRUB_METHODS,
-} from "@/lab/experiments/transport/transport.scrub";
+} from "@/lab/experiments/audio-editor/audio-editor.scrub";
 import { choose } from "@/lab/lib/search";
 import type { Experiment } from "@/lab/types";
 
@@ -16,13 +16,15 @@ import type { Experiment } from "@/lab/types";
 const alone = { tracks: false };
 const VIEWS = ["wave", "spectrogram", "notes"] as const;
 
-export const transport: Experiment = {
+export const audioEditor: Experiment = {
   Bench: lazy(async () => {
-    const bench = await import("@/lab/experiments/transport/transport.bench");
-    return { default: bench.TransportBench };
+    const bench = await import(
+      "@/lab/experiments/audio-editor/audio-editor.bench"
+    );
+    return { default: bench.AudioEditorBench };
   }),
   browserNotes: [],
-  code: transportCode,
+  code: audioEditorCode,
   confirm: "Changes the tempo",
   fill: true,
   controls: [
@@ -195,10 +197,10 @@ export const transport: Experiment = {
       query: { text: "Song" },
     },
   ],
-  id: "transport",
-  name: "Transport",
+  id: "audio-editor",
+  name: "Audio editor",
   notes: [
-    "A transport bar over a real sound: audio.js's engine plays one of its samples and draws its waveform; the bar plays, pauses, loops and seeks it.",
+    "An audio editor over a real sound: audio.js's engine plays one of its samples and draws its waveform, and a transport bar plays, pauses, loops and seeks it.",
     "The bar reads a Player (a subset of the media element), so a native audio element, audio-sound or an engine of your own fit it, in React, Vue and as custom elements.",
     "Select a stretch of the sound: its corners fade it, dragged in, or crossfade over what they go through, dragged out; the pill between them sets its level. Drag the selection itself to move its audio: it goes in where it lands, with mod over what is there, with Alt as a copy. Hold Alt and drag the selection's end to change its length: an Alt-click there goes from stretch to speed to trim. Hold mod and drag one of the cues that show to stretch the sound either side of it. With the gain line on, a press on it puts a point, a drag moves it, and a double-click takes it off. audio.js makes each edit, and mod+Z takes it back. Delete takes out what is selected, K keeps it alone, and mod+C, mod+X and mod+V copy, cut and paste it at the caret, in another track too.",
     "Space plays and pauses, Home goes back to the start. Run `bun run audiojs:build` once for audio.js's engine; without it a silent player stands in.",

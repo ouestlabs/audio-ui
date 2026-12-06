@@ -5,7 +5,7 @@ import {
 import {
   settingsOf,
   waveEntries,
-} from "@/lab/experiments/transport/transport.look";
+} from "@/lab/experiments/audio-editor/audio-editor.look";
 import { CLIP_LOOKS } from "@/models/view";
 
 /** How the audio clips draw their sound, in the bench's settings: the waveform's look but its weighting, always shown. */

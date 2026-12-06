@@ -1,7 +1,7 @@
 import type { Settings } from "@/lab/types";
 
 /** The transport bar as an app would write it, over a player, for these settings. */
-export function transportCode(settings: Settings) {
+export function audioEditorCode(settings: Settings) {
   if (settings.web) {
     return `import "@/components/audio-ui/transport/web";
 import { playerOf } from "@/models/player";

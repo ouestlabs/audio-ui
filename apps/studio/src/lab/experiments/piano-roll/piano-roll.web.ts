@@ -1,10 +1,10 @@
+import { noteRoll } from "@/lab/experiments/note-roll.web";
 import {
   MELODY,
   MELODY_HEAD_CLASS,
   MELODY_TITLE_CLASS,
-} from "@/lab/experiments/melody/melody.model";
-import { noteRoll } from "@/lab/experiments/note-roll.web";
-import { transportBarElement } from "@/lab/experiments/transport/transport-bar.web";
+} from "@/lab/experiments/piano-roll/piano-roll.model";
+import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import {
   bindTransportKeys,
   transportSwitchKeys,
@@ -23,7 +23,7 @@ import { positionSourceOf, type Transport } from "@/models/transport";
  * the tools' keys over both and the transport's over the page. Returns how
  * to take it away.
  */
-export function mountMelodyElements(
+export function mountPianoRollElements(
   into: Element,
   {
     editor,

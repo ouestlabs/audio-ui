@@ -1,4 +1,4 @@
-import { TAP } from "@/lab/experiments/transport/transport.record";
+import { TAP } from "@/lab/experiments/audio-editor/audio-editor.record";
 import type { RecordInput, RecordStream } from "@/models/recording";
 import type { Transport } from "@/models/transport";
 

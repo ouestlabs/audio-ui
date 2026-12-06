@@ -5,11 +5,11 @@ import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import {
   type LoopStore,
   TEMPO,
-} from "@/lab/experiments/transport/transport.loop";
+} from "@/lab/experiments/audio-editor/audio-editor.loop";
 import type { Player } from "@/models/player";
 
 /** The transport as a Vue component, over a player. Returns how to take it away. */
-export function mountTransportVue(
+export function mountAudioEditorVue(
   into: Element,
   player: Player,
   loop: LoopStore
@@ -44,7 +44,7 @@ export function mountTransportVue(
 }
 
 /** The transport as `audio-ui-transport`, over a player. Returns how to take it away. */
-export function mountTransportElement(
+export function mountAudioEditorElement(
   into: Element,
   player: Player,
   loop: LoopStore

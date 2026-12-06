@@ -56,7 +56,7 @@ export function createScrub() {
     const made = context ?? new AudioContext();
     context = made;
     loading ??= import(
-      "@/lab/experiments/transport/transport.scrub-worklet?worker&url"
+      "@/lab/experiments/audio-editor/audio-editor.scrub-worklet?worker&url"
     ).then(({ default: url }) => made.audioWorklet.addModule(url));
     await Promise.all([made.resume(), loading]);
     return made;

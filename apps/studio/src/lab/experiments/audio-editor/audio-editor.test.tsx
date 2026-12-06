@@ -6,7 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { TransportBench } from "@/lab/experiments/transport/transport.bench";
+import { AudioEditorBench } from "@/lab/experiments/audio-editor/audio-editor.bench";
 import type { Settings } from "@/lab/types";
 
 afterEach(cleanup);
@@ -17,7 +17,7 @@ const SILENT = /silent player stands in/;
 
 async function bench(settings: Settings = {}) {
   const view = render(
-    <TransportBench onChange={onChange} settings={settings} />
+    <AudioEditorBench onChange={onChange} settings={settings} />
   );
   // The sound is made after the page: here audio.js's build is not served, so a silent player stands in.
   await act(() => wait(50));

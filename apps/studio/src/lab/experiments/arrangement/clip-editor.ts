@@ -11,7 +11,7 @@ import {
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
 } from "@/components/audio-ui/waveform/core/look";
-import { createAudition } from "@/lab/experiments/transport/transport.audition";
+import { createAudition } from "@/lab/experiments/audio-editor/audio-editor.audition";
 import {
   clipOf,
   cuesBy,
@@ -20,18 +20,18 @@ import {
   gainLineOf,
   handAfter,
   type MadeEdit,
-} from "@/lab/experiments/transport/transport.edits";
-import { createGuides } from "@/lab/experiments/transport/transport.guides";
-import type { Look } from "@/lab/experiments/transport/transport.picture";
-import { wavOf } from "@/lab/experiments/transport/transport.record";
-import { createScrub } from "@/lab/experiments/transport/transport.scrub";
+} from "@/lab/experiments/audio-editor/audio-editor.edits";
+import { createGuides } from "@/lab/experiments/audio-editor/audio-editor.guides";
+import type { Look } from "@/lab/experiments/audio-editor/audio-editor.picture";
+import { wavOf } from "@/lab/experiments/audio-editor/audio-editor.record";
+import { createScrub } from "@/lab/experiments/audio-editor/audio-editor.scrub";
 import {
   listened,
   loadEngine,
   notesIn,
   render,
   soundOf,
-} from "@/lab/experiments/transport/transport.sound";
+} from "@/lab/experiments/audio-editor/audio-editor.sound";
 import type { ClipView } from "@/models/clip-view";
 import type { ModelCallResult } from "@/models/model";
 import type { Item, Sequence } from "@/models/sequence";

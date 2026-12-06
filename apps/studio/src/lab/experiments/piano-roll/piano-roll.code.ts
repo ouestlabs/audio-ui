@@ -1,7 +1,7 @@
 import type { Settings } from "@/lab/types";
 
 /** The note sequence, what edits it in the piano roll, the transport that plays it, what records into it, and the roll, as an app would write them for these settings. */
-export function melodyCode(settings: Settings) {
+export function pianoRollCode(settings: Settings) {
   const confirm = settings.confirm ? ', { confirm: "Edits the melody" }' : "";
   const guard = settings.cancel
     ? `
@@ -59,9 +59,9 @@ import {
   createDeviceNotes,
   noteInputOf,
 } from "@/lab/experiments/arrangement/note-input";
-import { createMelodyPlayer } from "@/lab/experiments/melody/melody.player";
+import { createMelodyPlayer } from "@/lab/experiments/piano-roll/piano-roll.player";
 import { noteRoll } from "@/lab/experiments/note-roll.web";
-import { transportBarElement } from "@/lab/experiments/transport/transport-bar.web";
+import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import { createMidiInput } from "@/lib/engine/midi";
 import { createModelAgent } from "@/models/agent";
 import { bindTransportKeys } from "@/models/arrangement/transport-keys";
@@ -130,9 +130,9 @@ import {
   createDeviceNotes,
   noteInputOf,
 } from "@/lab/experiments/arrangement/note-input";
-import { createMelodyPlayer } from "@/lab/experiments/melody/melody.player";
+import { createMelodyPlayer } from "@/lab/experiments/piano-roll/piano-roll.player";
 import { NoteRoll } from "@/lab/experiments/note-roll";
-import { TransportBar } from "@/lab/experiments/transport/transport-bar";
+import { TransportBar } from "@/lab/experiments/transport-bar";
 import { createMidiInput } from "@/lib/engine/midi";
 import { createModelAgent } from "@/models/agent";
 import { bindTransportKeys } from "@/models/arrangement/transport-keys";

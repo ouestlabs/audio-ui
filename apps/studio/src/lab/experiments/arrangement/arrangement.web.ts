@@ -12,7 +12,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import { mountClipPanel } from "@/lab/experiments/arrangement/clip-panel.web";
-import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
+import { transportOptionsOf } from "@/lab/experiments/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import {

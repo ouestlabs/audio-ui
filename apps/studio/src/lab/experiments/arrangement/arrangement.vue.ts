@@ -13,7 +13,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import { useClipPanel } from "@/lab/experiments/arrangement/clip-panel.vue";
-import { transportOptionsOf } from "@/lab/experiments/transport/transport-options";
+import { transportOptionsOf } from "@/lab/experiments/transport-options";
 import { cn } from "@/lib/utils";
 import { createArrangementHandlers } from "@/models/arrangement";
 import {
