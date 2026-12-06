@@ -1,6 +1,6 @@
 import type { Settings } from "@/lab/types";
 
-/** The note sequence, what edits it in the piano roll, the transport that plays it, and the roll, as an app would write them for these settings. */
+/** The note sequence, what edits it in the piano roll, the transport that plays it, what records into it, and the roll, as an app would write them for these settings. */
 export function melodyCode(settings: Settings) {
   const confirm = settings.confirm ? ', { confirm: "Edits the melody" }' : "";
   const guard = settings.cancel
@@ -26,6 +26,14 @@ melody.guard((edits, details) => {
 const meter = createMeter({ length: 16 });
 const transport = createTransport({ label: "Melody transport", meter });
 const player = createMelodyPlayer({ meter, notes: melody, transport });
+// What records the notes played on the MIDI devices into it, each pass one step.
+const devices = createDeviceNotes(createMidiInput());
+const recording = createNoteRecording({
+  input: noteInputOf(() => devices),
+  label: "Melody recording",
+  sequence: melody,
+  transport,
+});
 // What edits it in a roll: its tools, its grid, its view and its commands.
 const editor = createNoteEditor({
   id: "melody",
@@ -43,17 +51,25 @@ agent.register(editor.tools);
 agent.register(editor.notesGrid);
 agent.register(editor.commands);
 agent.register(transport);
+agent.register(recording);
 `;
   if (settings.web && !settings.offscreen) {
     return `import { createAgent } from "@ui-sdk/web/agent";
+import {
+  createDeviceNotes,
+  noteInputOf,
+} from "@/lab/experiments/arrangement/note-input";
 import { createMelodyPlayer } from "@/lab/experiments/melody/melody.player";
 import { noteRoll } from "@/lab/experiments/note-roll.web";
 import { transportBarElement } from "@/lab/experiments/transport/transport-bar.web";
+import { createMidiInput } from "@/lib/engine/midi";
 import { createModelAgent } from "@/models/agent";
 import { bindTransportKeys } from "@/models/arrangement/transport-keys";
 import { createMeter } from "@/models/meter";
 import { createNoteEditor } from "@/models/note-editor";
 import { bindNoteTools } from "@/models/note-editor/bar";
+import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
+import { createNoteRecording } from "@/models/recording";
 import { createSequence } from "@/models/sequence";
 import { placesOf } from "@/models/time";
 import { createTransport, positionSourceOf } from "@/models/transport";
@@ -61,27 +77,35 @@ import { createTransport, positionSourceOf } from "@/models/transport";
 ${head}
 // The panel: the transport bar, room for the tools of the notes, then the roll and its playhead.
 const panel = document.querySelector("#melody");
-const bar = transportBarElement({ meter, metronomable: true, transport });
+const bar = transportBarElement({
+  countable: true,
+  meter,
+  metronomable: true,
+  recording,
+  transport,
+});
 const tools = document.createElement("div");
 tools.setAttribute("data-note-tools", "");
 const roll = noteRoll(editor, { position: positionSourceOf(transport) });
 panel.append(bar.element, tools, roll.element);
-// The bar of tools there, their keys over the panel, and the transport's over the page.
+// The bar of tools there, their keys over the panel, the transport's over the page, and the notes being recorded over the roll.
 bindNoteTools(panel, editor, () => true);
-bindTransportKeys(panel, { meter, transport });
+bindTransportKeys(panel, { meter, recording, transport });
+bindRecordingNotes(panel, recording);
 `;
   }
   const views = settings.offscreen
     ? "  return null;"
     : `  const panel = useRef<HTMLDivElement>(null);
-  // The bar of tools in the head, their keys over the panel, and the transport's over the page.
+  // The bar of tools in the head, their keys over the panel, the transport's over the page, and the notes being recorded over the roll.
   useEffect(() => {
     if (!panel.current) {
       return;
     }
     const stops = [
       bindNoteTools(panel.current, editor, () => true),
-      bindTransportKeys(panel.current, { meter, transport }),
+      bindTransportKeys(panel.current, { meter, recording, transport }),
+      bindRecordingNotes(panel.current, recording),
     ];
     return () => stops.forEach((stop) => stop());
   }, []);
@@ -89,21 +113,34 @@ bindTransportKeys(panel, { meter, transport });
   const position = useMemo(() => positionSourceOf(transport), []);
   return (
     <div ref={panel}>
-      <TransportBar meter={meter} metronomable transport={transport} />
+      <TransportBar
+        countable
+        meter={meter}
+        metronomable
+        recording={recording}
+        transport={transport}
+      />
       <div data-note-tools="" />
       <NoteRoll editor={editor} position={position} />
     </div>
   );`;
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { useEffect, useMemo, useRef } from "react";
+import {
+  createDeviceNotes,
+  noteInputOf,
+} from "@/lab/experiments/arrangement/note-input";
 import { createMelodyPlayer } from "@/lab/experiments/melody/melody.player";
 import { NoteRoll } from "@/lab/experiments/note-roll";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
+import { createMidiInput } from "@/lib/engine/midi";
 import { createModelAgent } from "@/models/agent";
 import { bindTransportKeys } from "@/models/arrangement/transport-keys";
 import { createMeter } from "@/models/meter";
 import { createNoteEditor } from "@/models/note-editor";
 import { bindNoteTools } from "@/models/note-editor/bar";
+import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
+import { createNoteRecording } from "@/models/recording";
 import { createSequence } from "@/models/sequence";
 import { placesOf } from "@/models/time";
 import { createTransport, positionSourceOf } from "@/models/transport";

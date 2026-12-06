@@ -6,6 +6,12 @@ import type {
   Source,
 } from "@/models/model";
 import type { ChangeOrigin } from "@/models/parameter";
+import {
+  createNotePasses,
+  LEAST,
+  type NotePass,
+  type NotePasses,
+} from "@/models/recording/note-passes";
 import type { Sequence } from "@/models/sequence";
 import {
   type AudioSource,
@@ -158,24 +164,11 @@ export interface Recording {
 
 /** How far a take's offset goes either way, in milliseconds. */
 export const MAX_OFFSET = 500;
-/** A pass shorter than this, in beats, is no take, and a note shorter is no note. */
-const LEAST = 1e-3;
 /** How often, in milliseconds, a recording of notes looks where the transport is: for a turn of the loop or the punch out with no note played. */
 const NOTES_TICK = 20;
 
-/** A note played into a pass, in beats from the start of the arrangement. */
-interface PlayedNote {
-  end: number;
-  pitch: number;
-  start: number;
-  velocity: number;
-}
-
-/** A pass of notes, closed: where it starts and ends, the notes played in it and the tracks it goes into. */
-interface NotePass {
-  at: number;
-  end: number;
-  notes: readonly PlayedNote[];
+/** A pass of notes, closed, with who asked for it and the tracks it goes into. */
+interface TakenPass extends NotePass {
   origin: ChangeOrigin;
   tracks: readonly Track[];
 }
@@ -294,36 +287,18 @@ export function createRecording(options: {
         tracks: readonly Track[];
       }
     | undefined;
-  /** The notes being recorded: the pass they go into and the keys held. */
+  /** The notes being recorded: their passes, the input they come from and the tracks they go into. */
   let playing:
     | {
-        /** Where the pass starts, in beats. */
-        at: number;
-        /** The notes of the pass let go. */
-        done: PlayedNote[];
-        /** Where the passes end, in beats: the loop's end, or none. */
-        end: number;
-        /** The keys held, by pitch: where each was pressed and how hard. */
-        held: Map<number, { start: number; velocity: number }>;
-        /** Where the transport was last seen: a turn of the loop is it going back. */
-        last: number;
-        /** The turns of the loop the transport had made when last seen: one more is a turn, even where it is past where it was. */
-        turns: number;
-        /** Whether the passes go round the loop. */
-        loops: boolean;
-        /** Whether notes are taken: not before the punch in. */
-        open: boolean;
-        origin: ChangeOrigin;
+        passes: NotePasses;
         stream: NoteStream;
         ticker: ReturnType<typeof setInterval>;
         tracks: readonly Track[];
-        /** Punched in after the loop's start: the notes are taken from its next turn. */
-        waitTurn: boolean;
       }
     | undefined;
   let liveNotes: LiveNotes | null = null;
   /** Passes of notes closed, for the next step written: a turn of the loop's sound writes them with it. */
-  let closed: NotePass[] = [];
+  let closed: TakenPass[] = [];
   /** The recording asked for, until its input starts. */
   let asked = 0;
 
@@ -334,7 +309,7 @@ export function createRecording(options: {
       inputs.push(going.begun ? "taking" : "waiting");
     }
     if (playing) {
-      inputs.push(playing.open ? "taking" : "waiting");
+      inputs.push(playing.passes.open() ? "taking" : "waiting");
     }
     return phaseOf({
       counting: transport.state().counting,
@@ -445,7 +420,7 @@ export function createRecording(options: {
   };
 
   /** Writes a pass of notes as a take of each MIDI track it goes into: a source of its notes, a clip of it on a take lane, comped. */
-  const writeNotes = ({ at, end, notes, origin, tracks: into }: NotePass) => {
+  const writeNotes = ({ at, end, notes, origin, tracks: into }: TakenPass) => {
     const id = freeId();
     const told = { ...origin, reason: "record" };
     sources.add(
@@ -535,62 +510,11 @@ export function createRecording(options: {
 
   /** The notes as a view draws them: a new object, so a view that compares them sees the change. */
   const publishNotes = (now: number) => {
-    const pass = playing;
+    const notes = playing?.passes.live(now);
     liveNotes =
-      pass?.open === true
-        ? {
-            at: pass.at,
-            length: Math.max(0, Math.min(now, pass.end) - pass.at),
-            notes: [
-              ...pass.done.map((note) => ({
-                at: note.start - pass.at,
-                length: note.end - note.start,
-                pitch: note.pitch,
-                velocity: note.velocity,
-              })),
-              ...[...pass.held].map(([pitch, held]) => ({
-                at: held.start - pass.at,
-                length: Math.max(0, now - held.start),
-                pitch,
-                velocity: held.velocity,
-              })),
-            ],
-            tracks: pass.tracks.map((track) => track.id),
-          }
+      notes && playing
+        ? { ...notes, tracks: playing.tracks.map((track) => track.id) }
         : null;
-  };
-
-  /** Closes the pass of notes at `end`: the keys held end there, and go on from the loop's start when it turns. */
-  const closeNotes = (end: number, turns: boolean) => {
-    const pass = playing;
-    if (!pass) {
-      return;
-    }
-    const notes = [
-      ...pass.done,
-      ...[...pass.held].map(([pitch, held]) => ({ end, pitch, ...held })),
-    ].filter((note) => note.end - note.start >= LEAST);
-    if (notes.length > 0) {
-      closed.push({
-        at: pass.at,
-        end,
-        notes,
-        origin: pass.origin,
-        tracks: pass.tracks,
-      });
-    }
-    pass.done = [];
-    if (turns) {
-      const {
-        loop: { start },
-      } = transport.state();
-      pass.at = start;
-      for (const held of pass.held.values()) {
-        held.start = start;
-      }
-    } else {
-      pass.held.clear();
-    }
   };
 
   /** Ends the recording: the passes so far written, the inputs stopped. */
@@ -600,13 +524,7 @@ export function createRecording(options: {
     if (!(sound || notes)) {
       return;
     }
-    if (notes) {
-      if (notes.loops) {
-        advance(transport.beat());
-      }
-      const now = Math.min(Math.max(transport.beat(), notes.at), notes.end);
-      closeNotes(notes.open ? now : notes.at, false);
-    }
+    notes?.passes.finish();
     write();
     sound?.stream?.stop();
     notes?.stream.stop();
@@ -621,60 +539,13 @@ export function createRecording(options: {
     transport.stopAtEnd(origin);
   };
 
-  /** Follows the transport for the notes: a turn of the loop closes their pass, the punch out ends the recording. */
-  const advance = (now: number) => {
-    const pass = playing;
-    if (!pass) {
-      return;
-    }
-    // Its turns counted, for when nothing looked while the loop went round: a hidden tab holds the timers back.
-    const turns = transport.turns();
-    const turned = turns > pass.turns || now < pass.last - LEAST;
-    pass.last = now;
-    pass.turns = turns;
-    if (!pass.open) {
-      pass.open = pass.waitTurn ? turned : now >= pass.at;
-      return;
-    }
-    if (pass.loops && turned) {
-      closeNotes(pass.end, true);
-      // With sound recorded, its turn writes them with it, unless it came first, its new pass under half the loop.
-      if (!going || going.length * going.beat < (pass.end - pass.at) / 2) {
-        write(false);
-      }
-    } else if (!pass.loops && now >= pass.end) {
-      finish(pass.origin);
-    }
-  };
-
   /** Takes a key pressed or let go into the pass, where the transport is. */
   const heardNote = (event: NoteEvent) => {
     const now = transport.beat();
-    advance(now);
-    const pass = playing;
-    if (!pass?.open) {
-      return;
+    if (playing?.passes.hear(event, now)) {
+      publishNotes(now);
+      emit({}, "take", true);
     }
-    if (event.on) {
-      if (!pass.held.has(event.pitch)) {
-        pass.held.set(event.pitch, {
-          start: Math.max(now, pass.at),
-          velocity: event.velocity,
-        });
-      }
-    } else {
-      const held = pass.held.get(event.pitch);
-      if (held) {
-        pass.held.delete(event.pitch);
-        pass.done.push({
-          end: Math.min(now, pass.end),
-          pitch: event.pitch,
-          ...held,
-        });
-      }
-    }
-    publishNotes(now);
-    emit({}, "take", true);
   };
 
   /** Takes a block of samples: into the pass, a turn of the loop or the punch out ending it. */
@@ -714,7 +585,7 @@ export function createRecording(options: {
       // At the loop's end: a turn of the loop starts the next pass, the punch out ends it.
       if (now.loops) {
         // The notes' pass of this turn closed, written with it.
-        advance(transport.beat());
+        playing?.passes.advance(transport.beat());
         write();
         now.buffers = [];
         now.length = 0;
@@ -883,30 +754,36 @@ export function createRecording(options: {
     from: number
   ) => {
     const { end, loops, passAt } = placeOf(from, transport.state(), 1);
+    const passes = createNotePasses(
+      transport,
+      { at: passAt, end, from, loops },
+      {
+        closed: (pass) => closed.push({ ...pass, origin, tracks: recorded }),
+        // The punch out ends the recording.
+        ended: () => finish(origin),
+        // With sound recorded, its turn writes them with it, unless it came first, its new pass under half the loop.
+        turned: (next) => {
+          if (!going || going.length * going.beat < (next.end - next.at) / 2) {
+            write(false);
+          }
+        },
+      }
+    );
     playing = {
-      at: passAt,
-      done: [],
-      end,
-      held: new Map(),
-      last: from,
-      loops,
-      open: passAt === from,
-      origin,
+      passes,
       stream,
       ticker: setInterval(() => {
         const now = transport.beat();
-        advance(now);
+        passes.advance(now);
         if (playing) {
           publishNotes(now);
           emit({}, "take", true);
         }
       }, NOTES_TICK),
       tracks: recorded,
-      turns: transport.turns(),
-      waitTurn: passAt < from,
     };
     stream.listen(heardNote);
-    advance(transport.beat());
+    passes.advance(transport.beat());
     publishNotes(transport.beat());
     emit(origin, "take", true);
   };
@@ -1085,5 +962,336 @@ export function createRecording(options: {
       };
     },
     take: () => live,
+  };
+}
+
+/** What records the notes played into a sequence of notes: a recording with no sound and no takes. */
+export type NoteRecording = Pick<
+  Recording,
+  | "agent"
+  | "confirm"
+  | "destroy"
+  | "get"
+  | "id"
+  | "label"
+  | "notes"
+  | "record"
+  | "stop"
+  | "subscribe"
+>;
+
+/**
+ * Recording the notes played into a sequence of notes, a piano roll's, with
+ * no framework and no DOM: from where the transport is (from the start when
+ * it is at its end), or the punch in, after the count-in when it is on, until
+ * a stop, the transport stopping or coming to its end, or the punch out.
+ * Placed by the transport's clock, as played, in passes as `createRecording`
+ * takes them: each pass, its end or a turn of the loop, is written into the
+ * sequence as one edit, its notes added to those there (an overdub), so one
+ * step of undo each. A note the sequence has no row for, or past its end, is
+ * left out. A person's button and key and an agent ask the same.
+ */
+export function createNoteRecording(options: {
+  confirm?: string;
+  id?: string;
+  /** Where the notes come from: the page's MIDI devices, notes made in code. */
+  input: NoteInput;
+  label?: string;
+  /** What the notes go into: a sequence of notes, a lane a pitch. */
+  sequence: Pick<Sequence, "edit" | "id" | "length" | "spec">;
+  transport: Transport;
+}): NoteRecording {
+  const { input, sequence, transport } = options;
+  const listeners = new Set<(change: ModelChange) => void>();
+  let state: RecordingState = {
+    offset: 0,
+    passes: 0,
+    phase: "idle",
+    recording: false,
+  };
+  /** The notes being recorded: their passes and the input they come from. */
+  let playing:
+    | {
+        passes: NotePasses;
+        stream: NoteStream;
+        ticker: ReturnType<typeof setInterval>;
+      }
+    | undefined;
+  let live: LiveNotes | null = null;
+  /** The recording asked for, until its input starts. */
+  let asked = 0;
+  /** What waits for the count-in's end: the input started during it, placed when the transport plays, stopped when the recording stopped first. */
+  let afterCount:
+    | { dropped: () => void; placed: () => void; which: number }
+    | undefined;
+
+  const phaseNow = () =>
+    phaseOf({
+      counting: transport.state().counting,
+      inputs: playing ? [playing.passes.open() ? "taking" : "waiting"] : [],
+      recording: state.recording,
+    });
+
+  const emit = (origin: ChangeOrigin, reason: string, gesture = false) => {
+    const previous = state;
+    const phase = phaseNow();
+    if (phase !== state.phase) {
+      state = { ...state, phase };
+    }
+    const change: ModelChange = {
+      gesture,
+      previous,
+      reason: origin.reason ?? reason,
+      source: origin.source ?? ("programmatic" as Source),
+      type: "change",
+      value: state,
+    };
+    for (const listener of listeners) {
+      listener(change);
+    }
+  };
+
+  /** Writes a pass into the sequence, one edit: the notes it has a row for, cut at its end. */
+  const write = ({ notes }: NotePass, origin: ChangeOrigin) => {
+    const { max, min } = sequence.spec.range ?? { max: 127, min: 0 };
+    const length = sequence.length();
+    const kept = notes.filter(
+      (note) =>
+        note.pitch >= min && note.pitch <= max && note.start < length - LEAST
+    );
+    if (kept.length === 0) {
+      return;
+    }
+    const done = sequence.edit(
+      kept.map((note) => ({
+        item: {
+          lane: String(note.pitch),
+          length: Math.min(note.end, length) - note.start,
+          start: note.start,
+          velocity: note.velocity,
+        },
+        type: "add" as const,
+      })),
+      { ...origin, reason: "record" }
+    );
+    state = done.ok
+      ? { ...state, passes: state.passes + 1 }
+      : { ...state, error: done.error };
+  };
+
+  /** The notes as a view draws them: a new object, so a view that compares them sees the change. */
+  const publish = (now: number) => {
+    const notes = playing?.passes.live(now);
+    live = notes ? { ...notes, tracks: [sequence.id] } : null;
+  };
+
+  /** Ends the recording: the pass so far written, the input stopped. */
+  const finish = (origin: ChangeOrigin) => {
+    const notes = playing;
+    if (!notes) {
+      return;
+    }
+    notes.passes.finish();
+    notes.stream.stop();
+    clearInterval(notes.ticker);
+    playing = undefined;
+    live = null;
+    state = { ...state, recording: false };
+    emit(origin, "stop");
+  };
+
+  /** Takes a key pressed or let go into the pass, where the transport is. */
+  const heard = (event: NoteEvent) => {
+    const now = transport.beat();
+    if (playing?.passes.hear(event, now)) {
+      publish(now);
+      emit({}, "take", true);
+    }
+  };
+
+  /** Takes the notes of a stream as the transport plays, from `from`, or the punch in. */
+  const place = (stream: NoteStream, origin: ChangeOrigin, from: number) => {
+    const { end, loops, passAt } = placeOf(from, transport.state(), 1);
+    const passes = createNotePasses(
+      transport,
+      { at: passAt, end, from, loops },
+      {
+        closed: (pass) => write(pass, origin),
+        // The punch out ends the recording.
+        ended: () => finish(origin),
+      }
+    );
+    playing = {
+      passes,
+      stream,
+      ticker: setInterval(() => {
+        const now = transport.beat();
+        passes.advance(now);
+        if (playing) {
+          publish(now);
+          emit({}, "take", true);
+        }
+      }, NOTES_TICK),
+    };
+    stream.listen(heard);
+    passes.advance(transport.beat());
+    publish(transport.beat());
+    emit(origin, "take", true);
+  };
+
+  /** Starts the input, and takes its notes once the transport plays: a key played during a count-in is not taken. */
+  const begin = async (
+    which: number,
+    origin: ChangeOrigin,
+    from: number,
+    started: boolean
+  ) => {
+    let stream: NoteStream;
+    try {
+      stream = await input.start();
+    } catch (error) {
+      if (asked === which) {
+        state = {
+          ...state,
+          error: `The MIDI input did not start: ${error instanceof Error ? error.message : String(error)}`,
+          recording: false,
+        };
+        emit(origin, "error");
+        // The transport the recording started stops with it.
+        if (started) {
+          transport.stop(origin);
+        }
+      }
+      return;
+    }
+    // Stopped meanwhile.
+    if (asked !== which || !state.recording) {
+      stream.stop();
+      return;
+    }
+    if (transport.state().counting) {
+      afterCount = {
+        dropped: () => stream.stop(),
+        placed: () => place(stream, origin, from),
+        which,
+      };
+    } else {
+      place(stream, origin, from);
+    }
+  };
+
+  const stop: Recording["stop"] = (origin = {}) => {
+    if (!state.recording) {
+      return { error: "Nothing is being recorded.", ok: false };
+    }
+    asked += 1;
+    if (playing) {
+      finish(origin);
+    } else {
+      state = { ...state, recording: false };
+      emit(origin, "stop");
+    }
+    // Stopped during its count-in, the transport plays nothing; playing, it plays on.
+    if (transport.state().counting) {
+      transport.stop(origin);
+    }
+    return { ok: true, passes: state.passes };
+  };
+
+  const record: Recording["record"] = (origin = {}) => {
+    if (state.recording) {
+      return stop(origin);
+    }
+    asked += 1;
+    state = {
+      offset: state.offset,
+      passes: 0,
+      phase: state.phase,
+      recording: true,
+    };
+    emit(origin, "record");
+    const was = transport.state();
+    const started = !(was.counting || was.playing);
+    transport.play(origin, { countIn: true });
+    // Where it plays from, its count-in counted before it: from the start when it was at the end.
+    const from = transport.beat();
+    begin(asked, origin, from, started).catch(() => undefined);
+    return { ok: true, recording: true };
+  };
+
+  // The count-in over, the input that waited for it is placed, before the phase is told; the transport stopped, the recording stops with it.
+  const stops = [
+    transport.subscribe(() => {
+      const now = transport.state();
+      if (afterCount && !now.counting) {
+        const due = afterCount;
+        afterCount = undefined;
+        if (due.which === asked && state.recording && now.playing) {
+          due.placed();
+        } else {
+          due.dropped();
+        }
+      }
+      if (state.recording && !(now.playing || now.counting)) {
+        stop({ reason: "transport", source: "programmatic" });
+      } else if (phaseNow() !== state.phase) {
+        emit({ source: "programmatic" }, "phase");
+      }
+    }),
+  ];
+
+  /** What an agent reads: whether it records and what, the passes written, the notes coming. */
+  const read = () => ({
+    passes: state.passes,
+    recording: state.recording,
+    ...(state.recording ? { phase: state.phase } : {}),
+    ...(live
+      ? {
+          notes: {
+            at: transport.nameOf(live.at),
+            beats: Math.round(live.length * 1000) / 1000,
+            played: live.notes.length,
+          },
+        }
+      : {}),
+    ...(state.error ? { error: state.error } : {}),
+  });
+
+  return {
+    agent: {
+      actions: ["record", "stop"],
+      call: (action, _args, origin) => {
+        if (action === "record") {
+          return record(origin);
+        }
+        if (action === "stop") {
+          return stop(origin);
+        }
+        return { error: `The recording has no ${action}.`, ok: false };
+      },
+      component: "recording",
+      read,
+    },
+    confirm: options.confirm,
+    destroy: () => {
+      if (state.recording) {
+        stop();
+      }
+      for (const each of stops) {
+        each();
+      }
+    },
+    get: () => state,
+    id: options.id ?? "recording",
+    label: options.label ?? "Recording",
+    notes: () => live,
+    record,
+    stop,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 }

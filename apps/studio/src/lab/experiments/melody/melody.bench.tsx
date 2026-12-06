@@ -1,5 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 import { getAgent } from "@/lab/agent/bridge";
+import {
+  bindMonitor,
+  createCodeNotes,
+  createDeviceNotes,
+  noteInputOf,
+} from "@/lab/experiments/arrangement/note-input";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import {
   MELODY,
@@ -12,6 +18,7 @@ import { Mounted } from "@/lab/experiments/mounted";
 import { NoteRoll } from "@/lab/experiments/note-roll";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
+import { createMidiInput } from "@/lib/engine/midi";
 import {
   bindTransportKeys,
   transportSwitchKeys,
@@ -20,7 +27,12 @@ import { createModelHistory } from "@/models/history";
 import { createMeter, type Meter } from "@/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/models/note-editor";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
-import type { NoteEvent } from "@/models/recording";
+import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
+import {
+  createNoteRecording,
+  type NoteEvent,
+  type NoteRecording,
+} from "@/models/recording";
 import { createSequence } from "@/models/sequence";
 import { placesOf } from "@/models/time";
 import {
@@ -35,14 +47,16 @@ const PLACES = {
   length: () => MELODY.length,
 };
 
-/** The melody's head and its roll, as in Vue and on the web: its name, the tools of its notes, their keys over both and the transport's over the page, the playhead where the transport is. */
+/** The melody's head and its roll, as in Vue and on the web: its name, the tools of its notes, their keys over both and the transport's over the page, the playhead where the transport is, the notes being recorded as they come. */
 function Views({
   editor,
   meter,
+  recording,
   transport,
 }: {
   editor: NoteEditor;
   meter: Meter;
+  recording: NoteRecording;
   transport: Transport;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -55,14 +69,15 @@ function Views({
     // The roll always shows the notes: the keys are theirs.
     const stops = [
       bindNoteTools(element, editor, () => true),
-      bindTransportKeys(element, { meter, transport }),
+      bindTransportKeys(element, { meter, recording, transport }),
+      bindRecordingNotes(element, recording),
     ];
     return () => {
       for (const stop of stops) {
         stop();
       }
     };
-  }, [editor, meter, transport]);
+  }, [editor, meter, recording, transport]);
   return (
     <div className="flex h-full w-full flex-col" ref={panel}>
       <div className={MELODY_HEAD_CLASS}>
@@ -81,10 +96,11 @@ function Views({
  * their commands in its Notes menu, each with its key, a key pressed or a
  * note drawn or moved heard through an instrument, undo and redo; a
  * transport plays it, round its loop, with the metronome, a playhead
- * crossing the notes. The agent writes, moves and selects the notes by name
- * and in bars, the same Sequence a step grid edits, drives the tools, the
- * grid, the view and the commands as a person does, and plays the melody,
- * with the roll gone too.
+ * crossing the notes, and records the notes played into it, from the MIDI
+ * devices or made in code, each pass a step. The agent writes, moves and
+ * selects the notes by name and in bars, the same Sequence a step grid
+ * edits, drives the tools, the grid, the view and the commands as a person
+ * does, and plays and records the melody, with the roll gone too.
  */
 export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
   // What plays a key pressed or a note drawn: the player there, made with the models.
@@ -123,6 +139,49 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
       player.dispose();
     };
   }, [meter, sequence, transport]);
+  // Where the notes recorded come from, as the settings say: an arpeggio made in code, or the page's MIDI devices.
+  const sources = useMemo(
+    () => ({
+      code: createCodeNotes(transport),
+      midi: createDeviceNotes(createMidiInput()),
+    }),
+    [transport]
+  );
+  const playedFrom = settings["notes.midi"] ? sources.midi : sources.code;
+  const chosen = useRef(playedFrom);
+  chosen.current = playedFrom;
+  // The notes played into the melody, each pass one step of its history.
+  const recording = useMemo(
+    () =>
+      createNoteRecording({
+        id: "melody-recording",
+        input: noteInputOf(() => chosen.current),
+        label: "Melody recording",
+        sequence,
+        transport,
+      }),
+    [sequence, transport]
+  );
+  useEffect(() => () => recording.destroy(), [recording]);
+  // The notes played heard as they come, as an armed MIDI track hears them: while the melody records, and from the MIDI devices always.
+  useEffect(() => {
+    const always = playedFrom === sources.midi;
+    return bindMonitor({
+      monitor: (_, event) => played.current?.(event),
+      source: playedFrom,
+      tracks: {
+        get: () => [
+          {
+            armed: always || recording.get().recording,
+            id: MELODY.id,
+            kind: "midi",
+            name: MELODY.label,
+          },
+        ],
+        subscribe: recording.subscribe,
+      },
+    });
+  }, [playedFrom, recording, sources]);
 
   useEffect(() => {
     const agent = getAgent();
@@ -133,6 +192,7 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
       agent.register(editor.notesGrid),
       agent.register(editor.commands),
       agent.register(transport),
+      agent.register(recording),
       sequence.guard((_, details) => {
         onChange({ cancel: details.cancel, source: details.source });
       }),
@@ -143,7 +203,7 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
         stop();
       }
     };
-  }, [editor, onChange, sequence, transport]);
+  }, [editor, onChange, recording, sequence, transport]);
   useEffect(() => () => editor.destroy(), [editor]);
 
   const mountVue = useCallback(
@@ -151,54 +211,63 @@ export function MelodyBench({ confirm, onChange, settings }: BenchProps) {
       const { mountMelodyVue } = await import(
         "@/lab/experiments/melody/melody.vue"
       );
-      return mountMelodyVue(into, { editor, meter, transport });
+      return mountMelodyVue(into, { editor, meter, recording, transport });
     },
-    [editor, meter, transport]
+    [editor, meter, recording, transport]
   );
   const mountVueBar = useCallback(
     async (into: Element) => {
       const { mountTransportBarVue } = await import(
         "@/lab/experiments/melody/melody.vue"
       );
-      return mountTransportBarVue(into, { meter, transport });
+      return mountTransportBarVue(into, { meter, recording, transport });
     },
-    [meter, transport]
+    [meter, recording, transport]
   );
   const mountWeb = useCallback(
     async (into: Element) => {
       const { mountMelodyElements } = await import(
         "@/lab/experiments/melody/melody.web"
       );
-      return mountMelodyElements(into, { editor, meter, transport });
+      return mountMelodyElements(into, { editor, meter, recording, transport });
     },
-    [editor, meter, transport]
+    [editor, meter, recording, transport]
   );
   const mountWebBar = useCallback(
     async (into: Element) => {
       const { mountTransportBarElement } = await import(
         "@/lab/experiments/melody/melody.web"
       );
-      return mountTransportBarElement(into, { meter, transport });
+      return mountTransportBarElement(into, { meter, recording, transport });
     },
-    [meter, transport]
+    [meter, recording, transport]
   );
 
   // The transport bar in the bench's bar, beside undo and redo, each view's own.
   let bar: ReactNode = (
     <TransportBar
+      countable
       meter={meter}
       metronomable
+      recording={recording}
       shortcuts={transportSwitchKeys}
       transport={transport}
     />
   );
-  let views = <Views editor={editor} meter={meter} transport={transport} />;
+  let views = (
+    <Views
+      editor={editor}
+      meter={meter}
+      recording={recording}
+      transport={transport}
+    />
+  );
   if (settings.offscreen) {
     bar = null;
     views = (
       <p className="p-6 text-muted-foreground text-sm">
-        No view: the melody, its tools and its transport are still there for the
-        agent.
+        No view: the melody, its tools, its transport and its recording are
+        still there for the agent.
       </p>
     );
   } else if (settings.vue) {

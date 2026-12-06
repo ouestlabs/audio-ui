@@ -12,21 +12,30 @@ import {
 import type { Meter } from "@/models/meter";
 import type { NoteEditor } from "@/models/note-editor";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
+import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
+import type { NoteRecording } from "@/models/recording";
 import { positionSourceOf, type Transport } from "@/models/transport";
 
 /**
  * The melody as elements, as in React: its head, with its name and the tools
  * of its notes, over `audio-ui-piano-roll` in an `audio-ui-timeline`, the
- * playhead where the transport is, the tools' keys over both and the
- * transport's over the page. Returns how to take it away.
+ * playhead where the transport is, the notes being recorded as they come,
+ * the tools' keys over both and the transport's over the page. Returns how
+ * to take it away.
  */
 export function mountMelodyElements(
   into: Element,
   {
     editor,
     meter,
+    recording,
     transport,
-  }: { editor: NoteEditor; meter: Meter; transport: Transport }
+  }: {
+    editor: NoteEditor;
+    meter: Meter;
+    recording: NoteRecording;
+    transport: Transport;
+  }
 ) {
   const title = document.createElement("span");
   title.className = MELODY_TITLE_CLASS;
@@ -48,7 +57,8 @@ export function mountMelodyElements(
   // The roll always shows the notes: the keys are theirs.
   const stops = [
     bindNoteTools(panel, editor, () => true),
-    bindTransportKeys(panel, { meter, transport }),
+    bindTransportKeys(panel, { meter, recording, transport }),
+    bindRecordingNotes(panel, recording),
   ];
   return {
     remove: () => {
@@ -61,14 +71,20 @@ export function mountMelodyElements(
   };
 }
 
-/** The melody's transport bar as `audio-ui-transport`, as React's: play, the loop, the metronome, the position and the tempo. Returns how to take it away. */
+/** The melody's transport bar as `audio-ui-transport`, as React's: play, record, the loop, the metronome, the count-in, the position and the tempo. Returns how to take it away. */
 export function mountTransportBarElement(
   into: Element,
-  { meter, transport }: { meter: Meter; transport: Transport }
+  {
+    meter,
+    recording,
+    transport,
+  }: { meter: Meter; recording: NoteRecording; transport: Transport }
 ) {
   const bar = transportBarElement({
+    countable: true,
     meter,
     metronomable: true,
+    recording,
     shortcuts: transportSwitchKeys,
     transport,
   });

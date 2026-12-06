@@ -81,6 +81,7 @@ describe("Melody, as an agent sees it", () => {
       "Melody grid",
       "Melody commands",
       "Melody transport",
+      "Melody recording",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -153,6 +154,7 @@ describe("Melody, as an agent sees it", () => {
       "Light a scale": true,
       "Loop bar 2 and play it": true,
       "Move a note": true,
+      "Record from bar 2": true,
       "Reverse the phrase": true,
       "Select the phrase": true,
       "Show bar 2": true,
@@ -186,6 +188,21 @@ describe("Melody, as an agent sees it", () => {
     });
     await run([{ action: "stop", ref: "Melody transport" }]);
     expect(entry("Melody transport")).toMatchObject({ playing: false });
+  });
+
+  it("records into the melody with the roll gone", async () => {
+    bench({ offscreen: true });
+    await run([{ action: "record", ref: "Melody recording" }]);
+    await act(() => wait(300));
+    await run([
+      { action: "stop", ref: "Melody recording" },
+      { action: "stop", ref: "Melody transport" },
+    ]);
+    expect(entry("Melody recording")).toMatchObject({
+      passes: 1,
+      recording: false,
+    });
+    expect(entry()?.items).toHaveLength(3);
   });
 });
 
@@ -383,6 +400,75 @@ describe.each([
   });
 });
 
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Melody in %s, recorded", (_, settings) => {
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(400));
+  };
+  const read = () =>
+    entry("Melody recording") as unknown as {
+      passes: number;
+      phase?: string;
+      recording: boolean;
+    };
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLElement;
+  const press = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(button(name));
+      await wait(80);
+    });
+  };
+  const pressKey = async (key: string) => {
+    await act(async () => {
+      document.body.dispatchEvent(trusted(key, { cancelable: true }));
+      await wait(80);
+    });
+  };
+
+  it("records the arpeggio made in code from its button, drawn over the roll as it comes, the pass added to the notes in one step of undo", async () => {
+    await open();
+    await press("Record");
+    expect(read()).toMatchObject({ phase: "recording", recording: true });
+    expect(button("Record").getAttribute("aria-pressed")).toBe("true");
+    await act(() => wait(700));
+    expect(document.querySelector("[data-recording-take]")).not.toBeNull();
+    expect(
+      document.querySelectorAll("[data-recording-note]").length
+    ).toBeGreaterThan(0);
+    await press("Record");
+    expect(read()).toMatchObject({ passes: 1, recording: false });
+    expect(document.querySelector("[data-recording-take]")).toBeNull();
+    expect(notes()).toBeGreaterThan(2);
+    await run([{ action: "stop", ref: "Melody transport" }]);
+    await press("Undo");
+    expect(notes()).toBe(2);
+  });
+
+  it("records and stops with F9 and an agent, after the count-in when it is on", async () => {
+    await open();
+    expect(button("Record").getAttribute("aria-keyshortcuts")).toBe("F9");
+    await pressKey("F9");
+    expect(read().recording).toBe(true);
+    await pressKey("F9");
+    expect(read().recording).toBe(false);
+    await run([
+      { action: "stop", ref: "Melody transport" },
+      { action: "countIn", args: [true], ref: "Melody transport" },
+      { action: "record", ref: "Melody recording" },
+    ]);
+    await act(() => wait(80));
+    expect(read()).toMatchObject({ phase: "counting", recording: true });
+    expect(button("Count-in").getAttribute("aria-pressed")).toBe("true");
+    await run([{ action: "stop", ref: "Melody recording" }]);
+    expect(entry("Melody transport")).toMatchObject({ playing: false });
+  });
+});
+
 describe("Melody, as audio-ui-piano-roll on the bench", () => {
   it("the agent writes a note, and the custom roll holds it", async () => {
     bench({ web: true });
@@ -402,6 +488,10 @@ describe("the Melody's code", () => {
   it("follows the settings", () => {
     expect(melody.code({})).toContain("createNoteEditor(");
     expect(melody.code({})).toContain("<TransportBar");
+    expect(melody.code({})).toContain("createNoteRecording(");
+    expect(melody.code({ web: true })).toContain(
+      "bindRecordingNotes(panel, recording);"
+    );
     expect(melody.code({})).toContain(
       "<NoteRoll editor={editor} position={position} />"
     );

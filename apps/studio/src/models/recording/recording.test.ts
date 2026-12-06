@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, jest } from "bun:test";
 import { createModelHistory } from "@/models/history";
 import { createMeter, lengthenTo } from "@/models/meter";
 import {
+  createNoteRecording,
   createRecording,
   type NoteEvent,
   type NoteInput,
@@ -946,5 +947,198 @@ describe("recording", () => {
     });
     recording.agent.call("stop", [], AGENT);
     expect(recording.notes()).toBeNull();
+  });
+});
+
+/** Four bars of notes, C2 to C7, with `items` in them, a transport over a meter as long, and a recording of the notes played into them. */
+function melody(options: { items?: Item[]; refuse?: string } = {}) {
+  const meter = createMeter({ length: 16 });
+  const notes = createSequence(
+    {
+      id: "melody",
+      kind: "notes",
+      label: "Melody",
+      length: 16,
+      range: { max: 96, min: 36 },
+      step: 0.25,
+    },
+    { items: options.items ?? [] }
+  );
+  const history = createModelHistory();
+  history.track(notes);
+  let now = 0;
+  const transport = createTransport({ clock: () => now, meter });
+  const played = fakeNotes();
+  const refused: NoteInput = {
+    start: () => Promise.reject(new Error(options.refuse)),
+  };
+  const recording = createNoteRecording({
+    input: options.refuse ? refused : played.input,
+    sequence: notes,
+    transport,
+  });
+  return {
+    history,
+    /** Moves the transport's clock on by so many seconds. */
+    later: (seconds: number) => {
+      now += seconds;
+    },
+    played,
+    recording,
+    transport,
+    /** The notes: pitch, start, length, velocity. */
+    written: () =>
+      notes
+        .get()
+        .map((note) => [
+          Number(note.lane),
+          note.start,
+          note.length,
+          note.velocity,
+        ]),
+  };
+}
+
+describe("recording notes into a sequence of notes", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("adds the notes played from the position to those there, the pass one step, a key held ending where it stops", async () => {
+    const { history, later, played, recording, transport, written } = melody({
+      items: [{ id: "a", lane: "60", length: 1, start: 0, velocity: 1 }],
+    });
+    transport.seek(4);
+    expect(recording.record(AGENT)).toMatchObject({
+      ok: true,
+      recording: true,
+    });
+    expect(transport.state().playing).toBe(true);
+    await started();
+    later(0.5);
+    played.press(64, 0.5);
+    later(0.25);
+    played.press(67);
+    later(0.25);
+    played.release(64);
+    later(0.5);
+    expect(recording.stop(AGENT)).toMatchObject({ ok: true, passes: 1 });
+    expect(played.stopped()).toBe(1);
+    // It plays on.
+    expect(transport.state().playing).toBe(true);
+    expect(written()).toEqual([
+      [60, 0, 1, 1],
+      [64, 5, 1, 0.5],
+      [67, 5.5, 1.5, 0.8],
+    ]);
+    history.undo();
+    expect(written()).toEqual([[60, 0, 1, 1]]);
+    transport.stop();
+  });
+
+  it("makes each turn of the loop a pass, one step each, a key held across the turn split at it", async () => {
+    const { history, later, played, recording, transport, written } = melody();
+    transport.loop(0, 4);
+    recording.record();
+    await started();
+    later(1);
+    played.press(60);
+    // Past the loop's end: round again, at beat 1.
+    later(1.5);
+    played.release(60);
+    later(0.5);
+    recording.stop();
+    expect(recording.get().passes).toBe(2);
+    expect(written()).toEqual([
+      [60, 0, 1, 0.8],
+      [60, 2, 2, 0.8],
+    ]);
+    history.undo();
+    expect(written()).toEqual([[60, 2, 2, 0.8]]);
+    transport.stop();
+  });
+
+  it("waits for the count-in: a key played during it is not taken", async () => {
+    jest.useFakeTimers();
+    const { later, played, recording, transport, written } = melody();
+    transport.countIn(true);
+    recording.record();
+    expect(transport.state()).toMatchObject({ counting: true, playing: false });
+    await settled();
+    played.press(60);
+    played.release(60);
+    expect(recording.get()).toMatchObject({
+      phase: "counting",
+      recording: true,
+    });
+    // Its bar, two seconds at 120 BPM: then it plays from the start.
+    later(2);
+    jest.advanceTimersByTime(2000);
+    expect(recording.get().phase).toBe("recording");
+    played.press(64);
+    later(0.5);
+    played.release(64);
+    recording.stop();
+    expect(written()).toEqual([[64, 0, 1, 0.8]]);
+    transport.stop();
+  });
+
+  it("leaves out a note it has no row for, and stops with the transport at the end, the key held ending there", async () => {
+    jest.useFakeTimers();
+    const { later, played, recording, transport, written } = melody();
+    transport.seek(15);
+    recording.record();
+    await settled();
+    played.press(30);
+    played.press(72);
+    later(1);
+    jest.advanceTimersByTime(1000);
+    expect(transport.state()).toMatchObject({ playing: false });
+    expect(recording.get()).toMatchObject({ passes: 1, recording: false });
+    expect(written()).toEqual([[72, 15, 1, 0.8]]);
+  });
+
+  it("records from the start when the transport is at its end", async () => {
+    const { later, played, recording, transport, written } = melody();
+    transport.seek(16);
+    recording.record();
+    await started();
+    played.press(60);
+    later(0.5);
+    played.release(60);
+    recording.stop();
+    expect(written()).toEqual([[60, 0, 1, 0.8]]);
+    transport.stop();
+  });
+
+  it("is an agent's: it records and stops, and reads the notes as they come", async () => {
+    const { later, played, recording, transport } = melody();
+    recording.agent.call("record", [], AGENT);
+    await started();
+    later(0.5);
+    played.press(64);
+    expect(recording.agent.read()).toEqual({
+      notes: { at: "1.1.1", beats: 1, played: 1 },
+      passes: 0,
+      phase: "recording",
+      recording: true,
+    });
+    later(0.5);
+    recording.agent.call("stop", [], AGENT);
+    expect(recording.agent.read()).toEqual({ passes: 1, recording: false });
+    transport.stop();
+  });
+
+  it("says why its input did not start, and stops the transport it started", async () => {
+    const { recording, transport } = melody({
+      refuse: "No MIDI device found.",
+    });
+    recording.record();
+    await started();
+    expect(recording.get()).toMatchObject({
+      error: "The MIDI input did not start: No MIDI device found.",
+      recording: false,
+    });
+    expect(transport.state().playing).toBe(false);
   });
 });
