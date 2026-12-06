@@ -80,6 +80,7 @@ export function useParameter(parameter: Parameter) {
         onValueChange: (next: number, details: unknown) =>
           onValueChange(next, details as Details),
         onValueCommit,
+        parse: (text: string) => typedNumber(parameter, text),
         step: descriptor.step,
         unit: descriptor.unit,
         value,

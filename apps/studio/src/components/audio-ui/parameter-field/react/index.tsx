@@ -1,6 +1,18 @@
 import { ArrowsHorizontalIcon } from "@phosphor-icons/react";
 import type { ChangeDetails } from "@ui-sdk/core";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  bindTypedValue,
+  type TypedValue,
+  typedValueOf,
+} from "@/components/audio-ui/parameter-field/core";
 import {
   NumberInput,
   NumberInputControl,
@@ -55,6 +67,8 @@ export interface ParameterFieldProps {
   onValueChange?: (value: number, details: ChangeDetails) => void;
   /** A gesture that changed the value ended: a scrub let go, a step, a typed value committed. */
   onValueCommit?: (value: number) => void;
+  /** Reads a value typed in its unit, as the parameter does (`2k`, `2 kHz`), or returns `undefined` for text that is no value: the field then takes the letters of a unit, and refuses such text on Enter with the range it takes. */
+  parse?: (text: string) => number | undefined;
   /** Digits after the point. @default as many as `step` has, or as `format` says when it is given */
   precision?: number;
   /**
@@ -110,6 +124,7 @@ export function ParameterField({
   min,
   onValueChange,
   onValueCommit,
+  parse,
   precision,
   scrub = "horizontal",
   scrubSensitivity = 4,
@@ -135,6 +150,27 @@ export function ParameterField({
       ...format,
     }),
     [digits, format, precision]
+  );
+
+  // What typing reads with, as the props are now: asked at each key, so the field binds once.
+  const typing = useRef<TypedValue | undefined>(undefined);
+  useEffect(() => {
+    typing.current = parse
+      ? typedValueOf({
+          format: shown,
+          locale,
+          max,
+          min,
+          parse,
+          unit: typeof unit === "string" ? unit : undefined,
+          value,
+        })
+      : undefined;
+  });
+  const bindTyping = useCallback(
+    (root: HTMLDivElement | null) =>
+      root ? bindTypedValue(root, () => typing.current) : undefined,
+    []
   );
 
   const handleValueChange = useCallback(
@@ -197,6 +233,7 @@ export function ParameterField({
       min={min}
       onValueChange={handleValueChange}
       onValueCommit={handleCommit}
+      ref={bindTyping}
       smallStep={smallStep ?? step / 10}
       step={step}
       value={value}

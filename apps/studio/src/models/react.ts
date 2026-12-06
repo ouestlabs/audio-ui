@@ -117,6 +117,7 @@ export function useParameter(parameter: Parameter) {
         min: descriptor.min,
         onValueChange,
         onValueCommit,
+        parse: (text: string) => typedNumber(parameter, text),
         step: descriptor.step,
         unit: descriptor.unit,
         value: number,

@@ -420,6 +420,63 @@ describe.each([
     expect((await retype("fader")).hasAttribute("aria-invalid")).toBe(false);
   });
 
+  /** Types `text` in the field, then presses a key or leaves it, and returns the field's input. */
+  const typeInField = async (
+    text: string,
+    end: "Enter" | "Escape" | "leave" = "Enter"
+  ) => {
+    const control = input("number-input-control");
+    const field =
+      control.localName === "input" ? control : control.querySelector("input");
+    if (!field) {
+      throw new Error("No field.");
+    }
+    await act(async () => {
+      field.focus();
+      fireEvent.input(field, { target: { value: text } });
+      field.dispatchEvent(
+        end === "leave"
+          ? new FocusEvent("focusout", { bubbles: true })
+          : trusted("keydown", end)
+      );
+      await wait(50);
+    });
+    return field;
+  };
+
+  it("takes 2.5k typed in the field as the parameter reads it: every view on 2.5 kHz, one step of undo", async () => {
+    await open();
+    await typeInField("2.5k");
+    expect(cutoffs()[0]?.value).toBe(2500);
+    expect(shown()).toStrictEqual([2500, "2.5 kHz", "2500"]);
+    await undo();
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+  });
+
+  it("refuses text that is no value in the field: the text stays, said refused with what the field takes, and Escape puts the value back", async () => {
+    await open();
+    const field = await typeInField("open");
+    expect(field.value).toBe("open");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.title).toBe("Type a value from 20 Hz to 20000 Hz.");
+    expect(cutoffs()[0]?.value).toBe(1000);
+    await act(async () => {
+      field.dispatchEvent(trusted("keydown", "Escape"));
+      await wait(50);
+    });
+    expect(field.value).toBe("1000");
+    expect(field.hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("puts the value back in the field as it is left with text that is no value, and takes a value typed there as it is left", async () => {
+    await open();
+    const field = await typeInField("open", "leave");
+    expect(field.value).toBe("1000");
+    expect(cutoffs()[0]?.value).toBe(1000);
+    await typeInField("500 Hz", "leave");
+    expect(shown()).toStrictEqual([500, "500 Hz", "500"]);
+  });
+
   it("opens the fader's readout on a double click without a reset, and takes a key typed there as text", async () => {
     await open();
     const field = await retype("fader");

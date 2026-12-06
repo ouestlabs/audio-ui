@@ -54,9 +54,22 @@ prefixes, the reader's language), a gesture by parameter (`begin`, `end`, `cance
 ### 2. A value typed in its unit
 - The knob's and the fader's readout (`editable`: a double click, Enter or F2) and the field read what is typed as the
   parameter does (`parse`): `2k`, `2 kHz`, `1,5 kHz` in French, `-6 dB`, `50 %`. Today the cores read it with
-  `parseNumber`, then `parseFloat`: `2 kHz` sets the cutoff to 2, held to 20 Hz.
+  `parseNumber`, then `parseFloat`: `2 kHz` sets the cutoff to 2, held to 20 Hz. Done (2026-12-06) in the three
+  views: the cores take a `parse`, which the bindings give from the parameter (`typedNumber`, and `typedPosition` for
+  the fader's travel), held to the range; with none, a unit a core cannot read is refused, not taken as its number. A
+  value read from a place keeps twelve digits, so 5 kHz typed in the fader is 5000. The field takes the letters of a
+  unit, which ui-sdk's NumberInput refuses as they are typed, and writes what the parse reads as the number the
+  NumberInput reads (`bindTypedValue`, `parameter-field/core`): before, `2k` typed in it gave 2, held to 20 Hz. The
+  web binding no longer drops a value typed in a readout.
 - Enter commits, Escape gives up, a click outside commits; text that is no value is refused with what the parameter
-  takes, said beside the control and to a screen reader, the value kept.
+  takes, said beside the control and to a screen reader, the value kept. Done (2026-12-06) in the three views: text
+  that is no value is refused on Enter, the readout or the field kept open on it with `aria-invalid` (a wavy
+  underline in a readout, the destructive ring on the field), the range in its title and said to a screen reader;
+  left with such text, the readout closes and the field goes back on the value as it was. A double click on the
+  fader's readout no longer resets it and Backspace in its field is text, in React too: React hands each part the
+  native event, so the readout's `stopPropagation` did not keep it from the control (`readoutEvents`). A readout's
+  field is eight characters wide at least, where the fader's had no width and hid what was typed. Not yet: the range
+  is in the title, not written beside the control; `2k5`, a prefix as the point, is not read.
 
 ### 3. Reset and finer, the same on the three
 - Reset by a double click, Alt and a press, Delete or Backspace, and the menu (phase 6), on the knob, the fader and

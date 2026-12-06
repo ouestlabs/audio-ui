@@ -1,4 +1,15 @@
-import { defineComponent, h, ref } from "vue";
+import {
+  type ComponentPublicInstance,
+  defineComponent,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+} from "vue";
+import {
+  bindTypedValue,
+  typedValueOf,
+} from "@/components/audio-ui/parameter-field/core";
 import {
   NumberInput,
   NumberInputControl,
@@ -26,7 +37,8 @@ function decimalsOf(step: number) {
  * A number with its name and its unit, drawn as the React `ParameterField`
  * is: scrub the name or the unit to change it, or type it. Give it `label`,
  * `unit`, `value`, `min`, `max`, `step`, `locale`, `scrubSensitivity`,
- * `onValueChange` and `onValueCommit`.
+ * `onValueChange` and `onValueCommit`, and `parse` for a value typed in its
+ * unit, as the React field takes it.
  */
 export const ParameterField = defineComponent(
   (
@@ -37,6 +49,7 @@ export const ParameterField = defineComponent(
       min?: number;
       onValueChange?: (value: number, details: unknown) => void;
       onValueCommit?: (value: number) => void;
+      parse?: (text: string) => number | undefined;
       scrubSensitivity?: number;
       step?: number;
       unit?: string;
@@ -45,9 +58,38 @@ export const ParameterField = defineComponent(
     { attrs }
   ) => {
     const own = ref(props.value ?? props.min ?? 0);
+    const formatOf = (step: number) => {
+      const digits = decimalsOf(step);
+      return {
+        maximumFractionDigits: digits,
+        minimumFractionDigits: digits,
+        useGrouping: false,
+      };
+    };
+    // A value typed in its unit, read as the props are at each key.
+    const root = ref<ComponentPublicInstance | null>(null);
+    let stopTyping: (() => void) | undefined;
+    onMounted(() => {
+      const el = root.value?.$el;
+      if (el instanceof HTMLElement) {
+        stopTyping = bindTypedValue(el, () =>
+          props.parse
+            ? typedValueOf({
+                format: formatOf(props.step ?? 1),
+                locale: props.locale,
+                max: props.max,
+                min: props.min,
+                parse: props.parse,
+                unit: props.unit,
+                value: props.value ?? own.value,
+              })
+            : undefined
+        );
+      }
+    });
+    onBeforeUnmount(() => stopTyping?.());
     return () => {
       const step = props.step ?? 1;
-      const digits = decimalsOf(step);
       const word = (text: string, classes: string) =>
         h(
           NumberInputScrubArea,
@@ -62,11 +104,7 @@ export const ParameterField = defineComponent(
         {
           class: cn("w-auto min-w-0", attrs.class as string),
           "data-part": "parameter-field",
-          format: {
-            maximumFractionDigits: digits,
-            minimumFractionDigits: digits,
-            useGrouping: false,
-          },
+          format: formatOf(step),
           largeStep: step * 10,
           locale: props.locale,
           max: props.max,
@@ -84,6 +122,7 @@ export const ParameterField = defineComponent(
               props.onValueCommit?.(next);
             }
           },
+          ref: root,
           smallStep: step / 10,
           step,
           value: props.value ?? own.value,
@@ -114,6 +153,7 @@ export const ParameterField = defineComponent(
       "min",
       "onValueChange",
       "onValueCommit",
+      "parse",
       "scrubSensitivity",
       "step",
       "unit",

@@ -92,7 +92,7 @@ import { dragStep } from "@/models/gesture";
 import type { GridModel } from "@/models/grid";
 import type { Markers } from "@/models/markers";
 import type { Meter } from "@/models/meter";
-import type { Parameter } from "@/models/parameter";
+import { type Parameter, typedNumber } from "@/models/parameter";
 import type { Recording } from "@/models/recording";
 import type { Selection } from "@/models/selection";
 import { type Sequence, tracksOf } from "@/models/sequence";
@@ -175,6 +175,7 @@ const fieldOf = (parameter: Parameter) => {
         }
       },
       onValueCommit: () => parameter.end(),
+      parse: (text: string) => typedNumber(parameter, text),
       step: descriptor.step,
       unit: descriptor.unit,
       value: parameter.get() as number,

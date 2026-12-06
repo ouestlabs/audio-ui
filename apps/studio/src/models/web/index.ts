@@ -1,4 +1,8 @@
 import { decimalsOf } from "@ui-sdk/core/number";
+import {
+  bindTypedValue,
+  typedValueOf,
+} from "@/components/audio-ui/parameter-field/core";
 import type { TimeAxis } from "@/models/axis";
 import { dragStep, viewStep } from "@/models/gesture";
 import {
@@ -68,16 +72,27 @@ export function bindParameter(
     min: travel ? 0 : descriptor.min,
     step: travel ? 0.001 : descriptor.step,
   });
+  // A value typed in the field in its unit, read as the parameter reads it.
+  let stopTyping: (() => void) | undefined;
   if (as === "field") {
-    Object.assign(target, {
-      // As many decimals as the step has, as the React field writes them.
-      format: {
-        maximumFractionDigits: 6,
-        minimumFractionDigits: decimalsOf(descriptor.step ?? 1),
-        useGrouping: false,
-      },
-      locale: parameter.locale,
-    });
+    // As many decimals as the step has, as the React field writes them.
+    const format = {
+      maximumFractionDigits: 6,
+      minimumFractionDigits: decimalsOf(descriptor.step ?? 1),
+      useGrouping: false,
+    };
+    Object.assign(target, { format, locale: parameter.locale });
+    stopTyping = bindTypedValue(element, () =>
+      typedValueOf({
+        format,
+        locale: parameter.locale,
+        max: descriptor.max,
+        min: descriptor.min,
+        parse: (text) => typedNumber(parameter, text),
+        unit: descriptor.unit,
+        value: parameter.get() as number,
+      })
+    );
   } else {
     Object.assign(target, {
       format: travel
@@ -143,6 +158,7 @@ export function bindParameter(
   element.addEventListener(events.commit, onCommit);
   return () => {
     stop();
+    stopTyping?.();
     element.removeEventListener(events.change, onChange);
     element.removeEventListener(events.commit, onCommit);
   };
