@@ -5,6 +5,8 @@ import {
   type ChangeOrigin,
   numberScaleOf,
   type Parameter,
+  typedNumber,
+  typedPosition,
   valueAtPosition,
 } from "@/models/parameter";
 import {
@@ -82,6 +84,9 @@ export function bindParameter(
         ? (position: number) =>
             parameter.display(valueAtPosition(descriptor, position))
         : (value: number) => parameter.display(value),
+      parse: travel
+        ? (text: string) => typedPosition(parameter, text)
+        : (text: string) => typedNumber(parameter, text),
       scale: travel ? "linear" : numberScaleOf(descriptor),
     });
   }
@@ -99,7 +104,8 @@ export function bindParameter(
     if (detail?.value === null || detail?.value === undefined) {
       return;
     }
-    if (detail.reason === "input-change") {
+    // The field's text is its own until it is committed; a value typed in a knob's or a fader's readout comes committed.
+    if (as === "field" && detail.reason === "input-change") {
       return;
     }
     const origin = { reason: detail.reason, source: detail.source };

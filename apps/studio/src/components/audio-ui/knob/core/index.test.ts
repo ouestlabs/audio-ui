@@ -228,3 +228,130 @@ describe("the knob primitive, one gesture one change", () => {
     }
   });
 });
+
+describe("the knob primitive, a value typed in its unit", () => {
+  /** Reads `2k` or `2 kHz` as 2000, as a parameter's parse does: a number, times a thousand with a k. */
+  const kilo = (text: string) => {
+    const read = Number.parseFloat(text);
+    if (!Number.isFinite(read)) {
+      return;
+    }
+    return text.toLowerCase().includes("k") ? read * 1000 : read;
+  };
+  /** An editable knob from 20 to 20,000, its readout opened with a double click, and what it told. */
+  const opened = (parse?: (text: string) => number | undefined) => {
+    const changes: { reason: string; value: number }[] = [];
+    const commits: { reason: string; value: number }[] = [];
+    const view = mount(
+      knob,
+      {
+        defaultValue: 1000,
+        editable: true,
+        max: 20_000,
+        min: 20,
+        onValueChange: (value: number, { reason }: { reason: string }) =>
+          changes.push({ reason, value }),
+        onValueCommit: (value: number, { reason }: { reason: string }) =>
+          commits.push({ reason, value }),
+        parse,
+      },
+      '<root aria-label="Cutoff"><control><thumb><input aria-label="Cutoff"/></thumb></control><value><value-input/></value></root>'
+    );
+    view
+      .part("value")
+      ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const field = view.part("value-input") as HTMLInputElement;
+    /** Types `text` in the readout, then presses Enter or leaves it. */
+    const type = (text: string, end: "enter" | "leave" = "enter") => {
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(
+        end === "enter"
+          ? key("keydown", "Enter")
+          : new FocusEvent("focusout", { bubbles: true })
+      );
+    };
+    return { changes, commits, field, type, view };
+  };
+
+  it("reads what is typed with the parse it is given: one change, committed", () => {
+    const { changes, commits, type, view } = opened(kilo);
+    try {
+      expect(view.state.editing).toBe("value");
+      type("2 kHz");
+      expect(view.state.value).toBe(2000);
+      expect(view.state.editing).toBeNull();
+      expect(changes).toStrictEqual([{ reason: "input-change", value: 2000 }]);
+      expect(commits).toStrictEqual([{ reason: "input-change", value: 2000 }]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("holds what the parse reads to the range", () => {
+    const { type, view } = opened(kilo);
+    try {
+      type("50k");
+      expect(view.state.value).toBe(20_000);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("commits what is typed as the readout is left", () => {
+    const { commits, type, view } = opened(kilo);
+    try {
+      type("500", "leave");
+      expect(view.state.editing).toBeNull();
+      expect(commits).toStrictEqual([{ reason: "input-change", value: 500 }]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("with no parse, takes a number and refuses a unit it cannot read", () => {
+    const { type, view } = opened();
+    try {
+      type("2 kHz");
+      expect(view.state.value).toBe(1000);
+      expect(view.state.editing).toBe("value");
+      type("440");
+      expect(view.state.value).toBe(440);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("refuses text that is no value: the readout stays open, said refused with what it takes, the value kept", () => {
+    const { changes, commits, field, type, view } = opened(kilo);
+    try {
+      type("open");
+      expect(view.state.value).toBe(1000);
+      expect(view.state.editing).toBe("value");
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(field.title).toBe("Type a value from 20 to 20,000.");
+      expect(view.announced).toStrictEqual(["Type a value from 20 to 20,000."]);
+      expect(changes).toStrictEqual([]);
+      expect(commits).toStrictEqual([]);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(field.hasAttribute("aria-invalid")).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("closes on the value as it was when left with text that is no value", () => {
+    const { changes, commits, field, type, view } = opened(kilo);
+    try {
+      type("open", "leave");
+      expect(view.state.value).toBe(1000);
+      expect(view.state.editing).toBeNull();
+      expect(field.hasAttribute("aria-invalid")).toBe(false);
+      expect(view.announced).toStrictEqual([]);
+      expect(changes).toStrictEqual([]);
+      expect(commits).toStrictEqual([]);
+    } finally {
+      view.unmount();
+    }
+  });
+});

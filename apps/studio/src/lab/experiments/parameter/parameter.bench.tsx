@@ -16,9 +16,9 @@ function Views({ cutoff }: { cutoff: Parameter }) {
   const { control, field, travel } = useParameter(cutoff);
   return (
     <div className="flex items-end gap-10">
-      <Knob {...control} size="lg" valueLabel="always" />
+      <Knob {...control} editableValue size="lg" valueLabel="always" />
       <div className="h-44">
-        <Fader {...travel} />
+        <Fader {...travel} editableValue />
       </div>
       <div className="w-36" data-agent-hidden>
         <ParameterField {...field} />

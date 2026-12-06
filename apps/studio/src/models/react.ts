@@ -11,6 +11,8 @@ import { dragStep, viewStep } from "@/models/gesture";
 import {
   numberScaleOf,
   type Parameter,
+  typedNumber,
+  typedPosition,
   valueAtPosition,
 } from "@/models/parameter";
 import type { PitchAxis } from "@/models/plane";
@@ -102,6 +104,7 @@ export function useParameter(parameter: Parameter) {
         max: descriptor.max,
         min: descriptor.min,
         onValueChange,
+        parse: (text: string) => typedNumber(parameter, text),
         scale: numberScaleOf(descriptor),
         step: descriptor.step,
         value: number,
@@ -130,6 +133,7 @@ export function useParameter(parameter: Parameter) {
         max: 1,
         min: 0,
         onValueChange: onPositionChange,
+        parse: (text: string) => typedPosition(parameter, text),
         step: 0.001,
         value: parameter.position(),
       },

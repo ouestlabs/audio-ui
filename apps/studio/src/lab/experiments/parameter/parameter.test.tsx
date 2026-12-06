@@ -331,9 +331,120 @@ describe.each([
   });
 });
 
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Parameter in %s, a value typed in its unit", (_, settings) => {
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(400));
+  };
+  /** Opens a readout with a double click and returns its field: the input itself, or the one inside the web part. */
+  const retype = async (name: "fader" | "knob") => {
+    const readout = document.querySelector(`[data-slot="${name}-value"]`);
+    if (!readout) {
+      throw new Error(`No ${name} readout.`);
+    }
+    await act(async () => {
+      fireEvent.doubleClick(readout);
+      await wait(50);
+    });
+    const part = document.querySelector<HTMLElement>(
+      `[data-slot="${name}-value-input"]`
+    );
+    const field =
+      part?.localName === "input" ? part : part?.querySelector("input");
+    if (!(field instanceof HTMLInputElement)) {
+      throw new Error(`No ${name} readout field.`);
+    }
+    return field;
+  };
+  /** Types `text` in a readout's field, then presses a key or leaves it. */
+  const type = async (
+    field: HTMLInputElement,
+    text: string,
+    end: "Enter" | "Escape" | "leave" = "Enter"
+  ) => {
+    await act(async () => {
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(
+        end === "leave"
+          ? new FocusEvent("focusout", { bubbles: true })
+          : trusted("keydown", end)
+      );
+      await wait(50);
+    });
+  };
+  const undo = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(50);
+    });
+  };
+
+  it("takes 2 kHz typed in the knob's readout: every view on 2 kHz, one step of undo", async () => {
+    await open();
+    await type(await retype("knob"), "2 kHz");
+    expect(cutoffs()[0]?.value).toBe(2000);
+    expect(shown()).toStrictEqual([2000, "2 kHz", "2000"]);
+    expect(document.querySelector('[data-slot="knob-value-input"]')).toBeNull();
+    await undo();
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+  });
+
+  it("takes 5k typed in the fader's readout as 5 kHz exactly, though the fader moves along its travel", async () => {
+    await open();
+    await type(await retype("fader"), "5k");
+    expect(cutoffs()[0]?.value).toBe(5000);
+    expect(shown()).toStrictEqual([5000, "5 kHz", "5000"]);
+  });
+
+  it("takes a value typed in the readout as it is left", async () => {
+    await open();
+    await type(await retype("knob"), "500", "leave");
+    expect(shown()).toStrictEqual([500, "500 Hz", "500"]);
+  });
+
+  it("refuses text that is no value: the readout stays open with what the cutoff takes, every view on 1 kHz, and opens again with nothing refused", async () => {
+    await open();
+    const field = await retype("fader");
+    await type(field, "open");
+    expect(field.isConnected).toBe(true);
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.title).toBe("Type a value from 20 Hz to 20 kHz.");
+    expect(cutoffs()[0]?.value).toBe(1000);
+    await type(field, "open", "Escape");
+    expect(field.isConnected).toBe(false);
+    expect((await retype("fader")).hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("opens the fader's readout on a double click without a reset, and takes a key typed there as text", async () => {
+    await open();
+    const field = await retype("fader");
+    expect(cutoffs()[0]?.value).toBe(1000);
+    await act(async () => {
+      field.dispatchEvent(trusted("keydown", "Backspace"));
+      await wait(50);
+    });
+    expect(field.isConnected).toBe(true);
+    expect(cutoffs()[0]?.value).toBe(1000);
+  });
+
+  it("gives up what is typed on Escape, and closes on 1 kHz when left with text that is no value", async () => {
+    await open();
+    await type(await retype("knob"), "2 kHz", "Escape");
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+    await type(await retype("knob"), "open", "leave");
+    expect(document.querySelector('[data-slot="knob-value-input"]')).toBeNull();
+    expect(shown()).toStrictEqual([1000, "1 kHz", "1000"]);
+  });
+});
+
 describe("the Parameter's code", () => {
   it("follows the settings", () => {
-    expect(parameter.code({})).toContain("<Knob {...control} />");
+    expect(parameter.code({})).toContain("<Knob {...control} editableValue />");
     expect(parameter.code({ offscreen: true })).toContain("return null;");
     expect(parameter.code({ web: true })).toContain(
       'bindParameter(document.querySelector("audio-ui-fader"), cutoff, "travel");'

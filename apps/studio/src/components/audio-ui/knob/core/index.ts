@@ -1,5 +1,6 @@
 import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  announce,
   bindDrag,
   createChange,
   createCommit,
@@ -23,6 +24,9 @@ import {
   stepFromKey,
   valueAt,
 } from "@ui-sdk/core/number";
+
+/** Text that is a number and nothing else, read when no `parse` is given and the locale's reading fails: `2.5`, `2,5`. */
+const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
 
 /** The pointer gesture that runs: one at a time. */
 type Running = { data: Gesture; pointerId: number; stop: () => void };
@@ -73,6 +77,12 @@ const DOUBLE_TAP_MAX_MS = 320;
 const WHEEL_DELTA_EPSILON = 0.1;
 /** A run of the wheel ends this long after its last notch, in ms: its notches are one change, committed then, as ui-sdk's number input does. */
 const WHEEL_RUN_MS = 300;
+/**
+ * Events the readout and its field took. React hands each part the native event and goes on through the handlers of the
+ * parts around it whatever the readout stopped, so the control leaves an event found here: a double click on the
+ * readout opens it and does not reset, a key typed in its field is text.
+ */
+const readoutEvents = new WeakSet<Event>();
 /** Holding Shift turns the knob this much slower than the pointer moves. */
 const FINE_DRAG = 0.25;
 /** On a scale that is not linear, a key or wheel notch moves this share of the travel. */
@@ -103,6 +113,13 @@ export interface KnobPrimitiveOptions {
   name?: string;
   onValueChange?: (value: number, details: ChangeDetails) => void;
   onValueCommit?: (value: number, details: CommitDetails) => void;
+  /**
+   * Reads what is typed into the readout, as a parameter's `parse` does:
+   * `2 kHz`, `2k`, `1,5 kHz` in French. Text it gives no number for is
+   * refused, and the number it gives is taken as it is, held to the range:
+   * the app snaps it. Without it, the readout takes a number in the locale.
+   */
+  parse?: (text: string) => number | undefined;
   /** `"linear"`, `"log"`, or a `{ to, from }` pair that maps values into an even space and back. @default "linear" */
   scale?: NumberScale;
   /** @default 1 */
@@ -124,6 +141,8 @@ export interface KnobState {
   /** The part being typed into, or `null`: the readout's id while it is. */
   editing: string | null;
   format: NumberFormat | undefined;
+  /** Whether the text typed was refused, until it is typed again or the readout is left. */
+  invalid: boolean;
   /** Whether a label part names the knob. */
   labelled: boolean;
   largeStep: number;
@@ -131,6 +150,7 @@ export interface KnobState {
   max: number;
   min: number;
   name: string | undefined;
+  parse: ((text: string) => number | undefined) | undefined;
   scale: NumberScale;
   step: number;
   /** The value the app holds, or the knob's own. */
@@ -187,6 +207,35 @@ const displayed = (state: KnobState) =>
   state.draft ?? clamp(state.value, state.min, state.max);
 
 const views = new WeakMap<KnobState, KnobSnapshot>();
+
+/** A value typed into the readout: read by `parse` when it is given, as the locale writes a number otherwise; `undefined` for text that is no number. */
+function typedValue(state: KnobState, text: string) {
+  // The text the readout opened on, left as it was: the value as it is.
+  if (text.trim() === viewOf(state).formatted.trim()) {
+    return displayed(state);
+  }
+  if (state.parse) {
+    const read = state.parse(text);
+    return read !== undefined && Number.isFinite(read) ? read : undefined;
+  }
+  const read =
+    parseNumber(
+      text,
+      state.locale as string | undefined,
+      typeof state.format === "function" ? undefined : state.format
+    ) ??
+    (PLAIN_NUMBER.test(text)
+      ? Number.parseFloat(text.replace(",", "."))
+      : null);
+  return read !== null && Number.isFinite(read) ? read : undefined;
+}
+
+/** What the readout takes, said as what is typed is refused: "Type a value from 20 Hz to 20 kHz." */
+const rangeHint = (state: KnobState) => {
+  const write = (value: number) =>
+    formatNumber(value, state.locale as string | undefined, state.format);
+  return `Type a value from ${write(state.min)} to ${write(state.max)}.`;
+};
 
 /** What the parts draw from `state`, worked out once per state. */
 export function viewOf(state: KnobState): KnobSnapshot {
@@ -387,6 +436,8 @@ export interface KnobApi {
   press: (event: PointerEvent, control: HTMLElement) => void;
   /** Returns to the default value, reporting a `"reset"` change and commit. */
   reset: (event?: Event) => void;
+  /** The text typed into the readout changed, or the readout opened again: what was refused no longer is. */
+  retyped: () => void;
   /** Moves the knob to `value` from outside, as a property does: no change is reported. */
   set: (value: number) => void;
   /** Commits a run of keys or of the wheel now, as the focus leaves. */
@@ -475,6 +526,7 @@ function stateOf(options: KnobPrimitiveOptions) {
     max: options.max ?? 100,
     min: options.min ?? 0,
     name: options.name,
+    parse: options.parse,
     scale: options.scale ?? "linear",
     step: options.step ?? 1,
   } satisfies Partial<KnobState>;
@@ -520,16 +572,27 @@ export const knob: KnobPrimitive = definePrimitive({
     const edit = createInlineEdit(context, {
       commit: (_id, text, details) => {
         const current = state();
-        const typed =
-          parseNumber(
-            text,
-            current.locale as string | undefined,
-            current.format as Intl.NumberFormatOptions | undefined
-          ) ?? Number.parseFloat(text.replace(",", "."));
-        if (!Number.isFinite(typed)) {
+        const typed = typedValue(current, text);
+        if (typed === undefined) {
+          // Left with text that is no value, the readout closes on the value as it was, the focus where it went.
+          if (details.reason === "focus-out") {
+            context.store.set({ editing: null });
+            return false;
+          }
+          // The readout stays open on the text, which is said to be refused with what the knob takes.
+          context.store.set({ invalid: true });
+          announce(rangeHint(current), {
+            doc:
+              (details.event?.target as Node | undefined)?.ownerDocument ??
+              undefined,
+          });
           return false;
         }
-        setAtOnce(onGrid(current, typed), "input-change", details.event);
+        context.store.set({ invalid: false });
+        const taken = current.parse
+          ? clamp(typed, current.min, current.max)
+          : onGrid(current, typed);
+        setAtOnce(taken, "input-change", details.event);
         return true;
       },
       disabled: () => state().disabled || !state().editable,
@@ -695,6 +758,11 @@ export const knob: KnobPrimitive = definePrimitive({
           "input-change",
           event ?? new Event("change")
         ),
+      retyped: () => {
+        if (state().invalid) {
+          context.store.set({ invalid: false });
+        }
+      },
       settle,
       value: () => displayed(state()),
       wheel: (element: HTMLElement) => {
@@ -743,6 +811,8 @@ export const knob: KnobPrimitive = definePrimitive({
     name: "string",
     onValueChange: "callback",
     onValueCommit: "callback",
+    // A reader, read for its result: "callback" would make it an event in Vue.
+    parse: "value",
     scale: "value",
     step: "number",
     value: "number",
@@ -756,7 +826,7 @@ export const knob: KnobPrimitive = definePrimitive({
       bind: (el, part) => part.api.wheel(el),
       on: {
         pointerdown: (event, { api, el }) => {
-          if (el) {
+          if (el && !readoutEvents.has(event)) {
             api.press(event, el);
           }
         },
@@ -892,6 +962,7 @@ export const knob: KnobPrimitive = definePrimitive({
         // A readout inside a thumb or a control must not also reset or drag it.
         dblclick: (event, { api }) => {
           event.stopPropagation();
+          readoutEvents.add(event);
           api.edit.dblclick(event, "value");
         },
         keydown: (event, { api }) => {
@@ -899,24 +970,32 @@ export const knob: KnobPrimitive = definePrimitive({
             api.edit.keydown(event, "value");
           }
         },
-        pointerdown: (event) => event.stopPropagation(),
+        pointerdown: (event) => {
+          event.stopPropagation();
+          readoutEvents.add(event);
+        },
       },
       state: (state: KnobState) => publicState(state),
     }),
     // The field the readout turns into while a value is typed.
     "value-input": slot({
-      attrs: () => ({
+      attrs: (state: KnobState) => ({
+        "aria-invalid": state.invalid ? "true" : undefined,
         inputmode: "decimal",
         style: css({ font: "inherit", "text-align": "inherit" }),
+        title: state.invalid ? rangeHint(state) : undefined,
         type: "text",
       }),
-      bind: (el, { api }) => api.edit.bindInput(el as HTMLInputElement),
+      bind: (el, { api }) => {
+        api.retyped();
+        return api.edit.bindInput(el as HTMLInputElement);
+      },
       on: {
-        focusout: (event, { api }) => {
-          api.edit.end("focus-out", event);
-        },
+        focusout: (event, { api }) => api.edit.end("focus-out", event),
+        input: (_event, { api }) => api.retyped(),
         keydown: (event, { api }) => {
           event.stopPropagation();
+          readoutEvents.add(event);
           api.edit.inputKeydown(event);
         },
       },
@@ -929,6 +1008,7 @@ export const knob: KnobPrimitive = definePrimitive({
       draft: null,
       dragging: false,
       editing: null,
+      invalid: false,
       labelled: false,
       value: 0,
     } satisfies KnobState;

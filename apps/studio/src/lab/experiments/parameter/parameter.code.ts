@@ -17,8 +17,8 @@ cutoff.guard((value, details) => {
     : `  const { control, field, travel } = useParameter(cutoff);
   return (
     <>
-      <Knob {...control} />
-      <Fader {...travel} />
+      <Knob {...control} editableValue />
+      <Fader {...travel} editableValue />
       <ParameterField {...field} />
     </>
   );`;
@@ -44,7 +44,7 @@ ${guard}
 const agent = createModelAgent({ page: createAgent() });
 agent.register(cutoff);
 
-// <audio-ui-knob>, <audio-ui-fader> and <ui-number-input> are on the page.
+// <audio-ui-knob editable>, <audio-ui-fader editable> and <ui-number-input> are on the page.
 bindParameter(document.querySelector("audio-ui-knob"), cutoff);
 bindParameter(document.querySelector("audio-ui-fader"), cutoff, "travel");
 bindParameter(document.querySelector("ui-number-input"), cutoff, "field");

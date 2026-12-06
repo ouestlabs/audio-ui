@@ -102,7 +102,9 @@ export function valueAtPosition(
     const index = Math.round(at * (parameter.options.length - 1));
     return parameter.options[index]?.value ?? parameter.default;
   }
-  return snap(parameter, valueAt(at, parameter, numberScaleOf(parameter)));
+  // Twelve significant digits, far finer than a readout: a value typed back from its place comes as typed, 5000 and not 4999.999999999999.
+  const value = valueAt(at, parameter, numberScaleOf(parameter));
+  return snap(parameter, Number(value.toPrecision(12)));
 }
 
 /** The units `Intl.NumberFormat` names itself, so it prints and spaces them as the locale does. */
@@ -221,6 +223,24 @@ export function parseOf(
   const number = parseNumber(digits, locale);
   const factor = factorOf(unit, parameter.unit);
   return number === null || factor === undefined ? undefined : number * factor;
+}
+
+/**
+ * What a person typed into a control's readout, read as the parameter reads
+ * text, in its unit and its language (`2 kHz`, `2k`, `1,5 kHz` in French): a
+ * number, or `undefined` for text that is none, which the control refuses.
+ */
+export function typedNumber(parameter: Parameter, text: string) {
+  const value = parameter.parse(text);
+  return typeof value === "number" ? value : undefined;
+}
+
+/** The same, as a place along the travel from 0 to 1, for a control bound by its travel, like a Fader. */
+export function typedPosition(parameter: Parameter, text: string) {
+  const value = typedNumber(parameter, text);
+  return value === undefined
+    ? undefined
+    : positionOf(parameter.descriptor, value);
 }
 
 /** What a parameter takes, in a sentence an agent or a person can act on. */

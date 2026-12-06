@@ -3,6 +3,8 @@ import { viewStep } from "@/models/gesture";
 import {
   numberScaleOf,
   type Parameter,
+  typedNumber,
+  typedPosition,
   valueAtPosition,
 } from "@/models/parameter";
 import {
@@ -64,6 +66,7 @@ export function useParameter(parameter: Parameter) {
         max: descriptor.max,
         min: descriptor.min,
         onValueChange,
+        parse: (text: string) => typedNumber(parameter, text),
         scale: numberScaleOf(descriptor),
         step: descriptor.step,
         value,
@@ -89,6 +92,7 @@ export function useParameter(parameter: Parameter) {
         min: 0,
         onValueChange: (at: number, details: Details) =>
           change(details, () => parameter.setPosition(at, originOf(details))),
+        parse: (text: string) => typedPosition(parameter, text),
         step: 0.001,
         value: parameter.position(),
       },

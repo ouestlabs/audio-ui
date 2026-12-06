@@ -15,8 +15,15 @@ export function mountParameterVue(into: Element, parameter: Parameter) {
       const bound = useParameter(parameter);
       return () =>
         h("div", { class: "flex items-end gap-10" }, [
-          h(Knob, { ...bound.value.control, size: "lg", valueLabel: "always" }),
-          h("div", { class: "h-44" }, [h(Fader, bound.value.travel)]),
+          h(Knob, {
+            ...bound.value.control,
+            editableValue: true,
+            size: "lg",
+            valueLabel: "always",
+          }),
+          h("div", { class: "h-44" }, [
+            h(Fader, { ...bound.value.travel, editableValue: true }),
+          ]),
           h("div", { class: "w-36", "data-agent-hidden": "" }, [
             h(ParameterField, bound.value.field),
           ]),

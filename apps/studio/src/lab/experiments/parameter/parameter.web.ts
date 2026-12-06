@@ -28,10 +28,11 @@ export function mountParameterElements(into: Element, parameter: Parameter) {
   // A knob written with no parts draws the React knob's own.
   const knob = tag("audio-ui-knob", {
     ...name,
+    editable: "",
     size: "lg",
     "value-label": "always",
   });
-  const fader = tag("audio-ui-fader", { ...name });
+  const fader = tag("audio-ui-fader", { ...name, editable: "" });
   const field = parameterField(parameter.label, {
     unit:
       parameter.descriptor.kind === "toggle" ||
