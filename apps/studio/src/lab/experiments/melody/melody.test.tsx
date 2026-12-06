@@ -80,6 +80,7 @@ describe("Melody, as an agent sees it", () => {
       "Melody tools",
       "Melody grid",
       "Melody commands",
+      "Melody transport",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -150,6 +151,7 @@ describe("Melody, as an agent sees it", () => {
     expect(ran).toStrictEqual({
       "A note it has no row for": false,
       "Light a scale": true,
+      "Loop bar 2 and play it": true,
       "Move a note": true,
       "Reverse the phrase": true,
       "Select the phrase": true,
@@ -170,6 +172,20 @@ describe("Melody, as an agent sees it", () => {
       document.querySelectorAll('[data-slot="piano-roll-note"][data-muted]')
         .length
     ).toBe(3);
+  });
+
+  it("plays, loops and stops the melody with the roll gone", async () => {
+    bench({ offscreen: true });
+    await run([
+      { action: "loop", args: ["2.1", "3.1"], ref: "Melody transport" },
+      { action: "play", ref: "Melody transport" },
+    ]);
+    expect(entry("Melody transport")).toMatchObject({
+      loop: "2.1.1 to 3.1.1",
+      playing: true,
+    });
+    await run([{ action: "stop", ref: "Melody transport" }]);
+    expect(entry("Melody transport")).toMatchObject({ playing: false });
   });
 });
 
@@ -286,6 +302,87 @@ describe.each([
   });
 });
 
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Melody in %s, played by its transport", (_, settings) => {
+  const open = async () => {
+    bench(settings);
+    await act(() => wait(400));
+  };
+  const read = () =>
+    entry("Melody transport") as unknown as {
+      loop: string;
+      metronome: string;
+      playing: boolean;
+      position: string;
+    };
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLElement;
+  const press = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(button(name));
+      await wait(80);
+    });
+  };
+  const pressKey = async (key: string) => {
+    await act(async () => {
+      document.body.dispatchEvent(trusted(key, { cancelable: true }));
+      await wait(80);
+    });
+  };
+
+  it("plays and pauses from its bar, Space and an agent, each read, a playhead across the notes", async () => {
+    await open();
+    expect(
+      document.querySelector(
+        '[data-slot="piano-roll-grid"] [data-slot="timeline-playhead"]'
+      )
+    ).not.toBeNull();
+    expect(read()).toMatchObject({ playing: false, position: "1.1.1" });
+    await press("Play");
+    expect(read().playing).toBe(true);
+    await press("Pause");
+    expect(read().playing).toBe(false);
+    await pressKey(" ");
+    expect(read().playing).toBe(true);
+    await run([{ action: "stop", ref: "Melody transport" }]);
+    await act(() => wait(80));
+    expect(read().playing).toBe(false);
+    expect(button("Play").getAttribute("aria-keyshortcuts")).toBe("Space");
+  });
+
+  it("loops and clicks from its bar's switches, L, N and an agent, the switches saying it", async () => {
+    await open();
+    await press("Loop");
+    expect(read().loop).toBe("1.1.1 to 5.1.1");
+    await press("Metronome");
+    expect(read().metronome).toBe("on");
+    await pressKey("l");
+    await pressKey("n");
+    expect(read()).toMatchObject({ loop: "off", metronome: "off" });
+    await run([
+      { action: "loop", args: ["2.1", "3.1"], ref: "Melody transport" },
+      { action: "metronome", args: [true], ref: "Melody transport" },
+    ]);
+    await act(() => wait(80));
+    expect(button("Loop").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Metronome").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Loop").getAttribute("aria-keyshortcuts")).toBe("L");
+  });
+
+  it("plays to the melody's end and stops there", async () => {
+    await open();
+    await run([
+      { action: "seek", args: ["4.4.4"], ref: "Melody transport" },
+      { action: "play", ref: "Melody transport" },
+    ]);
+    await act(() => wait(400));
+    expect(read()).toMatchObject({ playing: false, position: "5.1.1" });
+  });
+});
+
 describe("Melody, as audio-ui-piano-roll on the bench", () => {
   it("the agent writes a note, and the custom roll holds it", async () => {
     bench({ web: true });
@@ -304,8 +401,12 @@ describe("Melody, as audio-ui-piano-roll on the bench", () => {
 describe("the Melody's code", () => {
   it("follows the settings", () => {
     expect(melody.code({})).toContain("createNoteEditor(");
-    expect(melody.code({})).toContain("<NoteRoll editor={editor} />");
-    expect(melody.code({ web: true })).toContain("noteRoll(editor)");
+    expect(melody.code({})).toContain("<TransportBar");
+    expect(melody.code({})).toContain(
+      "<NoteRoll editor={editor} position={position} />"
+    );
+    expect(melody.code({ web: true })).toContain("transportBarElement(");
+    expect(melody.code({ web: true })).toContain("noteRoll(editor, {");
     expect(melody.code({ offscreen: true })).toContain("return null;");
   });
 });

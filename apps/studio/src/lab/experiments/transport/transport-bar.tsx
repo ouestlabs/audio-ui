@@ -32,12 +32,13 @@ function Field({ parameter }: { parameter: Parameter }) {
   );
 }
 
-/** The Transport primitive over the models: play, the loop, the punch, the position in the meter's bars, and the tempo; with a `recording`, its record button; with `metronomable`, the metronome switch; with `countable`, the count-in switch; with `automatable`, the automation arm; with a `volume`, its field beside the tempo. */
+/** The Transport primitive over the models: play, the loop, the position in the meter's bars, and the tempo; with a `recording`, its record button; with `metronomable`, the metronome switch; with `countable`, the count-in switch; with `punchable`, the punch; with `automatable`, the automation arm; with a `volume`, its field beside the tempo. The same in Vue (`transport-bar.vue`) and on the web (`transport-bar.web`). */
 export function TransportBar({
   automatable = false,
   countable = false,
   meter,
   metronomable = false,
+  punchable = false,
   recording,
   shortcuts,
   transport,
@@ -47,7 +48,8 @@ export function TransportBar({
   countable?: boolean;
   meter: Meter;
   metronomable?: boolean;
-  recording?: Recording;
+  punchable?: boolean;
+  recording?: Pick<Recording, "get" | "record" | "stop" | "subscribe">;
   /** The keys the app answers for the switches, said in their hints. */
   shortcuts?: TransportShortcuts;
   transport: Transport;
@@ -76,7 +78,7 @@ export function TransportBar({
       metronomable={metronomable}
       metronome={state.metronome}
       punch={state.punch}
-      punchable
+      punchable={punchable}
       recordable={recording !== undefined}
       recording={records.recording}
       recordWaiting={waitsToBegin(records.phase)}

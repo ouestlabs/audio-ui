@@ -83,6 +83,17 @@ export const melody: Experiment = {
       steps: [{ action: "reverse", ref: "Melody commands" }],
     },
     {
+      description:
+        "Loops the second bar and plays it round, the metronome clicking: the playhead goes round it.",
+      label: "Loop bar 2 and play it",
+      settings: working,
+      steps: [
+        { action: "loop", args: ["2.1", "3.1"], ref: "Melody transport" },
+        { action: "metronome", args: [true], ref: "Melody transport" },
+        { action: "play", ref: "Melody transport" },
+      ],
+    },
+    {
       description: "The second bar across the roll.",
       label: "Show bar 2",
       settings: working,
@@ -99,9 +110,11 @@ export const melody: Experiment = {
   notes: [
     "The whole piano roll over a Sequence of notes, the same model a Sequencer edits as steps: the note editor (`createNoteEditor`) holds its axis, its rows, its grid, its tools, its view and its commands, and one roll draws them in React, Vue and on the web. The arrangement's clip view is a note editor too.",
     "The bar in its head: Draw (B), Fold, Preview, the scale lit, the lanes, the grid, and the Notes menu of the commands, each with its key. It folds into a ⋯ menu while the head is narrow.",
-    "Preview plays a key pressed, a note drawn or moved through the registry's electric piano: the page's audio starts at the first key.",
-    'The agent sees the Melody, its notes by name ("E4") and in bars, and Melody view, Melody tools, Melody grid and Melody commands, each with its verbs.',
+    "Preview plays a key pressed, a note drawn or moved through the registry's electric piano: the page's audio starts at the first key or the first play.",
+    "A transport plays the melody, in the bench's bar beside undo and redo: play and pause, the loop, the metronome, the position and the tempo, the Transport primitive's bar in React, in Vue and as `audio-ui-transport`. Its notes are heard through the same piano on the audio clock, by the arrangement's player given the melody as one MIDI track; a playhead crosses them, and a play stops at the melody's end unless it loops.",
+    "Space plays and pauses, Home and End go to the start and the end, L switches the loop and N the metronome, anywhere on the page but in a field, as over the arrangement.",
+    'The agent sees the Melody, its notes by name ("E4") and in bars, and Melody view, Melody tools, Melody grid, Melody commands and Melody transport, each with its verbs.',
     "A note a person draws, drags or stretches is one batch of edits, with its source, and a command one step: Undo and Redo take them back. The selection is the sequence's, so the agent sees what a person selected.",
-    "With the roll gone the agent still writes the melody and runs its commands.",
+    "With the roll gone the agent still writes the melody, runs its commands and plays it.",
   ],
 };

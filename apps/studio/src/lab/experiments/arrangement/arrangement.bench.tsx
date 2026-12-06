@@ -2024,6 +2024,7 @@ export function ArrangementBench({
                     countable
                     meter={meter}
                     metronomable
+                    punchable
                     recording={recording}
                     shortcuts={transportSwitchKeys}
                     transport={transport}
