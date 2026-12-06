@@ -1,65 +1,42 @@
 import { createApp, defineComponent, h } from "vue";
-import { PianoRoll } from "@/components/audio-ui/piano-roll/vue";
-import { createPitchAxis } from "@/models/plane";
-import type { Sequence } from "@/models/sequence";
-import { useSequence } from "@/models/vue";
-
-/** A bar is four beats: the grid is firmer there. */
-const BEATS_PER_BAR = 4;
-
-/** The beats between two lines of the drawn grid: what a note snaps to, never finer than the sequence's step. */
-const GRID_STEP = 1;
-
-/** How many frames the roll waits for its rows before it gives up opening on its notes. */
-const OPEN_FRAMES = 60;
+import {
+  MELODY,
+  MELODY_HEAD_CLASS,
+  MELODY_TITLE_CLASS,
+} from "@/lab/experiments/melody/melody.model";
+import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
+import type { NoteEditor } from "@/models/note-editor";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 
 /**
- * The melody as a Vue piano roll, bound to the sequence as the React one is,
- * in a scroller of its own. Returns how to take it away.
+ * The melody in Vue, as in React: its head, with its name and the tools of
+ * its notes, over the Vue note roll, and the tools' keys over both. Returns
+ * how to take it away.
  */
-export function mountMelodyVue(into: Element, sequence: Sequence) {
-  const { max = 127, min = 0 } = sequence.spec.range ?? {};
-  const frame = document.createElement("div");
-  frame.className = "h-full w-full overflow-hidden";
-  into.append(frame);
+export function mountMelodyVue(into: Element, editor: NoteEditor) {
+  const panel = document.createElement("div");
+  panel.className = "flex h-full w-full flex-col";
+  into.append(panel);
   const app = createApp(
     defineComponent(() => {
-      const props = useSequence(sequence);
-      return () =>
-        h(PianoRoll, {
-          class: "h-full rounded-none border-0",
-          gridLines: { accent: BEATS_PER_BAR, step: GRID_STEP },
-          ...props.value.pianoRoll,
-          snapStep: Math.max(sequence.spec.step, GRID_STEP),
-          velocity: true,
-        });
+      const roll = useNoteRoll(editor);
+      return () => [
+        h("div", { class: MELODY_HEAD_CLASS }, [
+          h("span", { class: MELODY_TITLE_CLASS }, MELODY.label),
+          h("div", { class: NOTE_TOOLS_CLASS, "data-note-tools": "" }),
+        ]),
+        h("div", { class: "min-h-0 flex-1" }, [roll()]),
+      ];
     })
   );
-  app.mount(frame);
-  // Opens on the notes, as the React roll does.
-  const rows = createPitchAxis({ max, min });
-  let waited = 0;
-  let frameId = 0;
-  const open = () => {
-    const scroller =
-      frame.querySelector<HTMLElement>('[data-slot="piano-roll-scroller"]') ??
-      frame;
-    if (scroller.scrollHeight > scroller.clientHeight) {
-      scroller.scrollTop = rows.scrollToShow(
-        sequence.get().map((item) => Number(item.lane)),
-        scroller.clientHeight
-      );
-    } else if (waited < OPEN_FRAMES) {
-      waited += 1;
-      frameId = requestAnimationFrame(open);
-    }
-  };
-  open();
+  app.mount(panel);
+  // The roll always shows the notes: the keys are theirs.
+  const unbindTools = bindNoteTools(panel, editor, () => true);
   return {
     remove: () => {
-      cancelAnimationFrame(frameId);
+      unbindTools();
       app.unmount();
-      frame.remove();
+      panel.remove();
     },
   };
 }

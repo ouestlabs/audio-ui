@@ -1,65 +1,42 @@
-import "@/components/audio-ui/piano/web";
-import "@/components/audio-ui/piano-roll/web";
-import { createPitchAxis } from "@/models/plane";
-import type { Sequence } from "@/models/sequence";
-import { bindSequence } from "@/models/web";
-
-/** A bar is four beats: the grid is firmer there. */
-const BEATS_PER_BAR = 4;
-
-/** The beats between two lines of the drawn grid: what a note snaps to, never finer than the sequence's step. */
-const GRID_STEP = 1;
-
-/** How many frames the roll waits for its rows before it gives up opening on its notes. */
-const OPEN_FRAMES = 60;
+import {
+  MELODY,
+  MELODY_HEAD_CLASS,
+  MELODY_TITLE_CLASS,
+} from "@/lab/experiments/melody/melody.model";
+import { noteRoll } from "@/lab/experiments/note-roll.web";
+import type { NoteEditor } from "@/models/note-editor";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 
 /**
- * The melody as `audio-ui-piano-roll`, which composes the React roll's own
- * anatomy: the keys down the left edge, the grid beside them. Returns it, and
- * how to take it away.
+ * The melody as elements, as in React: its head, with its name and the tools
+ * of its notes, over `audio-ui-piano-roll` in an `audio-ui-timeline`, and the
+ * tools' keys over both. Returns how to take it away.
  */
-export function mountMelodyElements(into: Element, sequence: Sequence) {
-  const { max = 127, min = 0 } = sequence.spec.range ?? {};
-  const roll = document.createElement("audio-ui-piano-roll");
-  roll.className = "h-full rounded-none border-0";
-  roll.setAttribute("velocity", "");
-  roll.setAttribute(
-    "grid-lines",
-    JSON.stringify({ accent: BEATS_PER_BAR, step: GRID_STEP })
-  );
-  // The scroller around the roll, as in the React bench.
-  const frame = document.createElement("div");
-  frame.className = "h-full w-full overflow-hidden";
-  frame.append(roll);
-  into.append(frame);
-  // Opens on the notes, as the React roll does.
-  const rows = createPitchAxis({ max, min });
-  // The rows are drawn a frame or two after the parts bind: wait until there is something to scroll.
-  let waited = 0;
-  let frameId = 0;
-  const open = () => {
-    const scroller =
-      frame.querySelector<HTMLElement>('[data-slot="piano-roll-scroller"]') ??
-      frame;
-    if (scroller.scrollHeight > scroller.clientHeight) {
-      scroller.scrollTop = rows.scrollToShow(
-        sequence.get().map((item) => Number(item.lane)),
-        scroller.clientHeight
-      );
-    } else if (waited < OPEN_FRAMES) {
-      waited += 1;
-      frameId = requestAnimationFrame(open);
-    }
-  };
-  open();
-  const unbind = bindSequence(roll, sequence);
-  Object.assign(roll, { snapStep: Math.max(sequence.spec.step, GRID_STEP) });
+export function mountMelodyElements(into: Element, editor: NoteEditor) {
+  const title = document.createElement("span");
+  title.className = MELODY_TITLE_CLASS;
+  title.textContent = MELODY.label;
+  const tools = document.createElement("div");
+  tools.className = NOTE_TOOLS_CLASS;
+  tools.setAttribute("data-note-tools", "");
+  const head = document.createElement("div");
+  head.className = MELODY_HEAD_CLASS;
+  head.append(title, tools);
+  const roll = noteRoll(editor);
+  const body = document.createElement("div");
+  body.className = "min-h-0 flex-1";
+  body.append(roll.element);
+  const panel = document.createElement("div");
+  panel.className = "flex h-full w-full flex-col";
+  panel.append(head, body);
+  into.append(panel);
+  // The roll always shows the notes: the keys are theirs.
+  const unbindTools = bindNoteTools(panel, editor, () => true);
   return {
-    elements: { roll },
     remove: () => {
-      unbind();
-      cancelAnimationFrame(frameId);
-      frame.remove();
+      unbindTools();
+      roll.remove();
+      panel.remove();
     },
   };
 }

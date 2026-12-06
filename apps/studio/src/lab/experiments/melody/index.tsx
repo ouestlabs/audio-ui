@@ -66,8 +66,27 @@ export const melody: Experiment = {
       label: "A note it has no row for",
       settings: working,
       steps: [
-        { action: "add", args: [{ at: "1.1", lane: "C2" }], ref: "Melody" },
+        { action: "add", args: [{ at: "1.1", lane: "C1" }], ref: "Melody" },
       ],
+    },
+    {
+      description: "Lights D dorian on the rows; the bar's Scale says it.",
+      label: "Light a scale",
+      settings: working,
+      steps: [{ action: "scale", args: ["D dorian"], ref: "Melody tools" }],
+    },
+    {
+      description:
+        "Reverses the notes selected, else every note: one step of undo.",
+      label: "Reverse the phrase",
+      settings: working,
+      steps: [{ action: "reverse", ref: "Melody commands" }],
+    },
+    {
+      description: "The second bar across the roll.",
+      label: "Show bar 2",
+      settings: working,
+      steps: [{ action: "show", args: ["2.1", "3.1"], ref: "Melody view" }],
     },
     {
       description: "Reads the notes in bars and note names.",
@@ -78,9 +97,11 @@ export const melody: Experiment = {
   id: "melody",
   name: "Melody",
   notes: [
-    "A Sequence of notes in a PianoRoll, bound by `useSequence` (its `pianoRoll` and `timeline` props) or `bindSequence`. The same model a Sequencer edits as steps.",
-    'The agent sees one Melody, its notes by name ("E4") and in bars, with the verbs of every sequence.',
-    "A note a person draws, drags or stretches is one batch of edits, with its source; the selection is the sequence's, so the agent sees what a person selected.",
-    "With the roll gone the agent still writes the melody.",
+    "The whole piano roll over a Sequence of notes, the same model a Sequencer edits as steps: the note editor (`createNoteEditor`) holds its axis, its rows, its grid, its tools, its view and its commands, and one roll draws them in React, Vue and on the web. The arrangement's clip view is a note editor too.",
+    "The bar in its head: Draw (B), Fold, Preview, the scale lit, the lanes, the grid, and the Notes menu of the commands, each with its key. It folds into a ⋯ menu while the head is narrow.",
+    "Preview plays a key pressed, a note drawn or moved through the registry's electric piano: the page's audio starts at the first key.",
+    'The agent sees the Melody, its notes by name ("E4") and in bars, and Melody view, Melody tools, Melody grid and Melody commands, each with its verbs.',
+    "A note a person draws, drags or stretches is one batch of edits, with its source, and a command one step: Undo and Redo take them back. The selection is the sequence's, so the agent sees what a person selected.",
+    "With the roll gone the agent still writes the melody and runs its commands.",
   ],
 };
