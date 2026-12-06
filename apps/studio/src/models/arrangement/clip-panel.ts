@@ -27,8 +27,6 @@ export const CLIP_PANEL_BAR_CLASS =
 export const CLIP_TITLE_CLASS = "min-w-0 truncate font-medium";
 /** What the bar says of the clip after its name, kept whole. */
 export const CLIP_DETAIL_CLASS = "shrink-0 text-muted-foreground";
-/** Where the tools of its notes go, between the bar and the Loop switch: shown while it shows notes, filled by `bindNoteTools`, which folds them into a ⋯ menu while the head has no room for them. */
-export const CLIP_TOOLS_CLASS = "relative flex shrink-0 items-stretch";
 /** The clip's Loop switch, at the head's end: pressed while the clip shown loops. */
 export const CLIP_LOOP_CLASS =
   "flex shrink-0 items-center gap-1.5 px-3 text-muted-foreground text-xs outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:text-foreground disabled:pointer-events-none disabled:opacity-50";

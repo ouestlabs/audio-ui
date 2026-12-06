@@ -1,7 +1,4 @@
 import { glyphs } from "@audio-ui/icons";
-// The roll's keys are a piano.
-import "@/components/audio-ui/piano/web";
-import "@/components/audio-ui/piano-roll/web";
 import "@/components/audio-ui/timeline/web";
 import "@/components/audio-ui/waveform/web";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
@@ -12,6 +9,7 @@ import {
   clipSoundWear,
   placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
+import { noteRoll } from "@/lab/experiments/note-roll.web";
 import {
   editorControlWeb,
   editorFootWeb,
@@ -31,7 +29,6 @@ import {
   CLIP_REGION,
   CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
-  CLIP_TOOLS_CLASS,
   clipNotesShown,
   clipPanelOf,
   clipPositionOf,
@@ -44,15 +41,10 @@ import {
 import { glyphOf } from "@/models/arrangement/menu-parts";
 import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
-import { bindNoteTools } from "@/models/note-editor/bar";
-import { bindNoteRows } from "@/models/note-editor/rows";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
 import type { Transport } from "@/models/transport";
-import { bindSequence, bindTimeAxis } from "@/models/web";
-
-/** A bar is four beats: the grid is firmer there. */
-const BEATS_PER_BAR = 4;
 
 /** What the details of an event of a part hold. */
 const detailOf = (event: Event) =>
@@ -144,118 +136,27 @@ function clipBand(step: number) {
 }
 
 /**
- * A MIDI clip's notes as `audio-ui-piano-roll`, in an `audio-ui-timeline`
- * over its source as the React roll: zoomed and scrolled in its viewport,
- * the grid following the zoom and firmer each bar, the transport's playhead
- * across the notes, opened on them, and over them, its brace while the clip
- * loops, else its region, whose edges trim it, what it does not play shaded.
- * Returns it, how to show the clip as it is now, and how to take it away.
+ * A MIDI clip's notes in the note roll, as in React and Vue: the transport's
+ * playhead across them, and over them its brace while the clip loops, else
+ * its region, whose edges trim it, what it does not play shaded. Returns it,
+ * how to show the clip as it is now, and how to take it away.
  */
 function notesRoll(models: Models) {
   const { clipView, sequence, sources, transport } = models;
-  const { notes, notesAxis: axis, notesRows, notesView, tools } = clipView;
-  const { step } = notes.spec;
-  const position = clipPositionOf(clipView, transport, sources);
-  const band = clipBand(step);
-  const roll = document.createElement("audio-ui-piano-roll");
-  roll.className = "h-full rounded-none border-0";
-  roll.setAttribute("viewport", "");
-  roll.append(
-    ...band.elements,
-    tag("audio-ui-timeline-playhead", {
-      class: clipNotesWear.playhead,
-      slot: "grid",
-    })
-  );
-  const timeline = tag("audio-ui-timeline", {
-    class: clipNotesWear.root,
-    "data-slot": "timeline-root",
-  });
-  timeline.append(roll);
-  const frame = document.createElement("div");
-  frame.className = "h-full w-full overflow-hidden";
-  frame.setAttribute("data-agent-hidden", "");
-  frame.append(timeline);
-  timeline.addEventListener("regionchange", (event) => {
-    const detail = detailOf(event);
-    if (detail) {
-      (detail.region === CLIP_REGION ? trimFromRegion : loopFromRegion)(
+  const band = clipBand(clipView.notes.spec.step);
+  const roll = noteRoll(clipView, {
+    extras: band.elements,
+    onRegionChange: (value, details) =>
+      (details.region === CLIP_REGION ? trimFromRegion : loopFromRegion)(
         clipView,
         sources,
-        detail.value as readonly [number, number],
-        detail
-      );
-    }
+        value,
+        details
+      ),
+    onRegionCommit: () => sequence.end(),
+    position: clipPositionOf(clipView, transport, sources),
   });
-  timeline.addEventListener("regioncommit", () => sequence.end());
-  timeline.addEventListener("rangechange", (event) => {
-    const detail = detailOf(event);
-    if (detail) {
-      notesView.report(detail.value as readonly [number, number]);
-    }
-  });
-  // A key pressed, a note drawn or moved is heard while the tools preview, as in React and Vue.
-  roll.addEventListener("noteon", (event) => {
-    const detail = detailOf(event);
-    if (detail) {
-      clipView.audition(detail.value as number, detail.velocity ?? 1);
-    }
-  });
-  roll.addEventListener("noteoff", (event) => {
-    const detail = detailOf(event);
-    if (detail) {
-      clipView.audition(detail.value as number, 0);
-    }
-  });
-  const unbindSequence = bindSequence(roll, notes);
-  const unbindAxis = bindTimeAxis(timeline, axis, step);
-  const unbindRows = bindNoteRows(frame, notes, notesRows);
-  /** The zoom, the grid, the window asked for and the tools, on the timeline and on the roll. */
-  const follow = () => {
-    const state = axis.state();
-    const { lanes } = tools.get();
-    Object.assign(timeline, {
-      duration: notes.length(),
-      reveal: notesView.asked(),
-      source: position,
-      // The keys step by the notes' step at every zoom.
-      step,
-    });
-    Object.assign(roll, {
-      // Draw or select, the rows folded and the scale lit, as in React and Vue.
-      ...tools.roll(),
-      snapStep: axis.snapStep(step),
-      source: position,
-      step,
-      zoom: state.zoom,
-    });
-    roll.toggleAttribute("velocity", lanes.includes("velocity"));
-    roll.toggleAttribute("chance", lanes.includes("chance"));
-    roll.setAttribute(
-      "grid-lines",
-      JSON.stringify({ accent: BEATS_PER_BAR, step: state.lines })
-    );
-  };
-  follow();
-  const stops = [
-    axis.subscribe(follow),
-    notesView.subscribe(follow),
-    notes.subscribe(follow),
-    tools.subscribe(follow),
-  ];
-  return {
-    element: frame,
-    remove: () => {
-      for (const stop of stops) {
-        stop();
-      }
-      unbindSequence();
-      unbindAxis();
-      unbindRows();
-      frame.remove();
-    },
-    show: band.show,
-  };
+  return { ...roll, show: band.show };
 }
 
 /** An element with its class and attributes. */
@@ -407,7 +308,7 @@ export function mountClipPanel(models: Models) {
   loop.addEventListener("click", () => loopClipShown(clipView, clips));
   // Where the tools of the notes go, between the bar and the Loop switch.
   const tools = document.createElement("div");
-  tools.className = CLIP_TOOLS_CLASS;
+  tools.className = NOTE_TOOLS_CLASS;
   tools.setAttribute("data-note-tools", "");
   const head = document.createElement("div");
   head.className = CLIP_PANEL_HEAD_CLASS;

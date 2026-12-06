@@ -1,7 +1,6 @@
 import { glyphs } from "@audio-ui/icons";
 import { iconVNode } from "@audio-ui/icons/vue";
 import { h, onScopeDispose, ref, type VNode } from "vue";
-import { PianoRoll } from "@/components/audio-ui/piano-roll/vue";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { Waveform } from "@/components/audio-ui/waveform/vue";
 import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
@@ -12,6 +11,7 @@ import {
   editorPropsOf,
   placeIn,
 } from "@/lab/experiments/arrangement/clip-sound";
+import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
 import {
   editorControlVue,
   editorFootVue,
@@ -31,7 +31,6 @@ import {
   CLIP_REGION,
   CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
-  CLIP_TOOLS_CLASS,
   clipNotesShown,
   clipPanelOf,
   clipPositionOf,
@@ -43,15 +42,10 @@ import {
 } from "@/models/arrangement/clip-panel";
 import type { ClipView } from "@/models/clip-view";
 import type { Clips } from "@/models/clips";
-import { bindNoteTools } from "@/models/note-editor/bar";
-import { bindNoteRows } from "@/models/note-editor/rows";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import type { Sequence } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
 import type { Transport } from "@/models/transport";
-import { useSequence } from "@/models/vue";
-
-/** A bar is four beats: the grid is firmer there. */
-const BEATS_PER_BAR = 4;
 
 /** What the clip view is made of. */
 interface Models {
@@ -226,83 +220,29 @@ function shadesOver(played: readonly [number, number] | undefined) {
 }
 
 /**
- * A MIDI clip's notes in the piano roll, in a timeline over its source as
- * the React roll: zoomed and scrolled in its viewport, the grid following
- * the zoom and firmer each bar, the transport's playhead across the notes,
- * and over them, its brace while the clip loops, else its region, whose
- * edges trim it, what it does not play shaded.
+ * A MIDI clip's notes in the note roll, as in React and on the web: the
+ * transport's playhead across them, and over them its brace while the clip
+ * loops, else its region, whose edges trim it, what it does not play shaded.
  */
 function notesRoll(
   models: Models,
-  roll: Record<string, unknown>,
-  band: Band,
+  roll: ReturnType<typeof useNoteRoll>,
+  band: Band & { clip: string },
   position: ReturnType<typeof clipPositionOf>
 ) {
   const { clipView, sequence, sources } = models;
-  const { notes, notesAxis: axis, notesView, tools } = clipView;
-  const { step } = notes.spec;
-  const state = axis.state();
-  const snapStep = axis.snapStep(step);
-  const { lanes } = tools.get();
   const played = band.loop ?? band.window;
-  return h(
-    Timeline.Root,
-    {
-      class: clipNotesWear.root,
-      duration: notes.length(),
-      maxZoom: axis.maxZoom,
-      minZoom: state.fit,
-      onRangeChange: (range: readonly [number, number]) =>
-        notesView.report(range),
-      onRegionChange: (
-        value: readonly [number, number],
-        details: { reason?: string; region?: string }
-      ) =>
-        details.region === CLIP_REGION
-          ? trimFromRegion(clipView, sources, value, details)
-          : loopFromRegion(clipView, sources, value, details),
-      onRegionCommitted: sequence.end,
-      onZoomChange: (zoom: number) => axis.zoomTo(zoom),
-      reveal: notesView.asked(),
-      snapStep,
-      source: position,
-      // The keys step by the notes' step at every zoom.
-      step,
-      zoom: state.zoom,
-    },
-    {
-      default: () => [
-        h(
-          PianoRoll,
-          {
-            ...roll,
-            // Draw or select, the rows folded, the scale lit and the lanes shown, as in React and on the web.
-            ...tools.roll(),
-            chance: lanes.includes("chance"),
-            class: "h-full rounded-none border-0",
-            gridLines: { accent: BEATS_PER_BAR, step: state.lines },
-            // A key pressed, a note drawn or moved is heard while the tools preview, as in React and on the web.
-            onNoteOff: (pitch: number) => clipView.audition(pitch, 0),
-            onNoteOn: (pitch: number, details: { velocity: number }) =>
-              clipView.audition(pitch, details.velocity),
-            snapStep,
-            source: position,
-            step,
-            velocity: lanes.includes("velocity"),
-            viewport: true,
-            zoom: state.zoom,
-          },
-          {
-            grid: () => [
-              ...shadesOver(played),
-              h(Timeline.Playhead, { class: clipNotesWear.playhead }),
-            ],
-            top: () => (played ? [bandLane(band, played, step)] : []),
-          }
-        ),
-      ],
-    }
-  );
+  return roll({
+    grid: shadesOver(played),
+    key: band.clip,
+    onRegionChange: (value, details) =>
+      details.region === CLIP_REGION
+        ? trimFromRegion(clipView, sources, value, details)
+        : loopFromRegion(clipView, sources, value, details),
+    onRegionCommitted: sequence.end,
+    position,
+    top: played ? [bandLane(band, played, clipView.notes.spec.step)] : [],
+  });
 }
 
 /**
@@ -319,27 +259,8 @@ export function useClipPanel(models: Models) {
   const bump = () => {
     version.value += 1;
   };
-  const notes = useSequence(clipView.notes);
-  let rolled: HTMLElement | null = null;
-  let unbindRows: (() => void) | undefined;
-  /** The axis follows the roll's frame's width, as in React. */
-  const measure = new ResizeObserver(() => {
-    if (rolled?.isConnected) {
-      clipView.notesAxis.measure(rolled.clientWidth);
-    }
-  });
-  /** The roll's frame, once drawn for a clip: measured, its rows bound, opened on its notes. */
-  const opened = (element: unknown) => {
-    const next = element as HTMLElement | null;
-    if (next && next !== rolled) {
-      rolled = next;
-      measure.disconnect();
-      measure.observe(next);
-      clipView.notesAxis.measure(next.clientWidth);
-      unbindRows?.();
-      unbindRows = bindNoteRows(next, clipView.notes, clipView.notesRows);
-    }
-  };
+  // The roll of the clip's notes, drawn anew for each clip.
+  const roll = useNoteRoll(clipView);
   let toolsPanel: HTMLElement | null = null;
   let unbindTools: (() => void) | undefined;
   /** The panel, once drawn: the tools of the notes in its bar, and B, as in React and on the web. */
@@ -355,9 +276,6 @@ export function useClipPanel(models: Models) {
   };
   const stops = [
     clipView.subscribe(bump),
-    clipView.notesAxis.subscribe(bump),
-    clipView.notesView.subscribe(bump),
-    clipView.tools.subscribe(bump),
     editor.subscribe(bump),
     editor.guides.subscribe(bump),
     sequence.subscribe(bump),
@@ -365,8 +283,6 @@ export function useClipPanel(models: Models) {
   ];
   onScopeDispose(() => {
     unbindTools?.();
-    unbindRows?.();
-    measure.disconnect();
     for (const stop of stops) {
       stop();
     }
@@ -392,22 +308,11 @@ export function useClipPanel(models: Models) {
         { class: CLIP_PANEL_BODY_CLASS, id: CLIP_PANEL_BODY_ID },
         [
           said.notes && clip
-            ? h(
-                "div",
-                {
-                  class: "h-full w-full overflow-hidden",
-                  "data-agent-hidden": "",
-                  key: clip,
-                  ref: opened,
-                },
-                [
-                  notesRoll(
-                    models,
-                    notes.value.pianoRoll ?? {},
-                    { loop: said.loop, window: said.window },
-                    position
-                  ),
-                ]
+            ? notesRoll(
+                models,
+                roll,
+                { clip, loop: said.loop, window: said.window },
+                position
               )
             : shown,
         ]
@@ -441,7 +346,7 @@ export function useClipPanel(models: Models) {
             ]
           ),
           h("div", {
-            class: CLIP_TOOLS_CLASS,
+            class: NOTE_TOOLS_CLASS,
             "data-note-tools": "",
             hidden: !(said.open && said.notes),
           }),

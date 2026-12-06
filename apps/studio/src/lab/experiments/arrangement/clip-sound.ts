@@ -37,18 +37,15 @@ export const clipSoundWear = {
 };
 
 /**
- * A clip's notes in the clip view, in Vue and on the web, worn as the React
- * roll is: the timeline around the roll, the transport's playhead across its
- * grid, and in a lane of the strip over the grid, the clip's brace while it
- * loops, else its region, whose edges trim it.
+ * What a clip shows over its notes in the clip view, in Vue and on the web,
+ * worn as in React: in a lane of the strip over the roll's grid, its brace
+ * while it loops, else its region, whose edges trim it.
  */
 export const clipNotesWear = {
   braceEdge: timelineParts["timeline-region-handle"],
   braceExtent: timelineParts["timeline-region-extent"],
   braceLane: cn(timelineParts["timeline-lane"], CLIP_BRACE_LANE_CLASS),
   brace: cn(timelineParts["timeline-region"], LOOP_CLASS),
-  playhead: timelineParts["timeline-playhead"],
-  root: cn(timelineParts.timeline, "h-full rounded-none border-0"),
   trim: cn(timelineParts["timeline-region"], CLIP_TRIM_CLASS),
 };
 

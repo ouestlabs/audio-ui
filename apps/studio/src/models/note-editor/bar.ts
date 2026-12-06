@@ -40,6 +40,8 @@ import type { ChangeOrigin } from "@/models/parameter";
 
 /** Where a head leaves room for the tools of its notes: an empty element of it, after its title, which the bar fills. */
 export const NOTE_TOOLS_HOST = "data-note-tools";
+/** That element: the tools in a row, which a folded row is placed in. */
+export const NOTE_TOOLS_CLASS = "relative flex shrink-0 items-stretch";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const MENU = '[role="menu"], ui-menu-content, ui-menu-sub-content';

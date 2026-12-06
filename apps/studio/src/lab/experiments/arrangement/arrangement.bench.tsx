@@ -14,16 +14,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  PianoRoll,
-  PianoRollGrid,
-  PianoRollKeys,
-  PianoRollLanes,
-  PianoRollStrip,
-  PianoRollVelocity,
-  PianoRollVelocityScale,
-  PianoRollViewport,
-} from "@/components/audio-ui/piano-roll/react";
+import { PianoRollStrip } from "@/components/audio-ui/piano-roll/react";
 import type { TimelineWindow } from "@/components/audio-ui/timeline/core/window";
 import {
   Timeline,
@@ -106,6 +97,7 @@ import {
 } from "@/lab/experiments/arrangement/record-input";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
+import { NoteRoll } from "@/lab/experiments/note-roll";
 import { TransportBar } from "@/lab/experiments/transport/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
@@ -158,7 +150,6 @@ import {
   CLIP_REGION,
   CLIP_SHADE_CLASS,
   CLIP_TITLE_CLASS,
-  CLIP_TOOLS_CLASS,
   CLIP_TRIM_CLASS,
   clipNotesShown,
   clipPanelOf,
@@ -224,8 +215,7 @@ import { createGrid, type GridModel } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker, type Markers } from "@/models/markers";
 import { createMeter, lengthenTo, type Meter } from "@/models/meter";
-import { bindNoteTools } from "@/models/note-editor/bar";
-import { bindNoteRows } from "@/models/note-editor/rows";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import { createParameter } from "@/models/parameter";
 import {
   useSequence,
@@ -701,7 +691,7 @@ function AutomationRow({
 }
 
 /** The arrangement: the transport bar, the ruler with the loop, and a row per track. */
-/** A MIDI clip's notes in a piano roll, over the span of its source, the grid following the zoom and firmer each bar, the transport's playhead across them; over them, its brace while the clip loops, else its region, whose edges trim it; what it does not play shaded. */
+/** A MIDI clip's notes in the note roll, over the span of its source, the transport's playhead across them; over them, its brace while the clip loops, else its region, whose edges trim it; what it does not play shaded. */
 function ClipNotes({
   clipView,
   loop,
@@ -729,152 +719,86 @@ function ClipNotes({
   /** The stretch of its source the clip plays, in beats. */
   window: readonly [number, number] | undefined;
 }) {
-  const { notes, notesAxis: axis, notesRows, notesView, tools } = clipView;
-  const { pianoRoll, timeline } = useSequence(notes);
-  const zoom = useTimeAxis(axis);
-  const shown = useView(notesView);
-  // Draw or select, the rows folded, the scale lit and the lanes shown, as in Vue and on the web.
-  const { lanes } = useSyncExternalStore(tools.subscribe, tools.get, tools.get);
-  const { frame } = zoom;
+  const { step } = clipView.notes.spec;
   // What the clip does not play, shaded over its notes: outside its loop while it loops, as in Vue and on the web.
   const played = loop ?? window;
   const shade = played ? clipShadeStyles(played) : undefined;
-  // A key pressed, a note drawn or moved is heard while the tools preview, as in Vue and on the web.
-  const heard = useMemo(
-    () => ({
-      onNoteOff: (pitch: number) => clipView.audition(pitch, 0),
-      onNoteOn: (pitch: number, details: { velocity: number }) =>
-        clipView.audition(pitch, details.velocity),
-    }),
-    [clipView]
-  );
-  // The rows' height, the opening on the notes and Alt + wheel, as in Vue and on the web.
-  useEffect(() => {
-    const element = frame.current;
-    return element ? bindNoteRows(element, notes, notesRows) : undefined;
-  }, [frame, notes, notesRows]);
   return (
-    <div
-      className="h-full w-full overflow-hidden"
-      data-agent-hidden
-      ref={frame}
-    >
-      <Timeline
-        className="h-full rounded-none border-0"
-        {...timeline}
-        {...zoom.timeline}
-        onRangeChange={shown.onRangeChange}
-        reveal={shown.reveal}
-        snapStep={axis.snapStep(notes.spec.step)}
-        source={position}
-        // The keys step by the notes' step at every zoom, as in Vue and on the web.
-        step={notes.spec.step}
-      >
-        <PianoRoll
-          {...pianoRoll}
-          {...tools.roll()}
-          {...heard}
-          className="h-full rounded-none border-0"
-        >
-          <PianoRollViewport>
-            {loop ? (
-              <PianoRollStrip sticky="top">
-                <TimelineLane
-                  aria-label="Clip loop"
-                  className={CLIP_BRACE_LANE_CLASS}
-                >
-                  <TimelineRegion
-                    className={LOOP_CLASS}
-                    minLength={notes.spec.step}
-                    onValueChange={onLoop}
-                    onValueCommit={onCommit}
-                    region={CLIP_LOOP_REGION}
-                    value={loop}
-                  >
-                    <TimelineRegionHandle
-                      aria-label={CLIP_LOOP_LABELS.start}
-                      edge="start"
-                    />
-                    <TimelineRegionHandle
-                      aria-label={CLIP_LOOP_LABELS.end}
-                      edge="end"
-                    />
-                  </TimelineRegion>
-                </TimelineLane>
-              </PianoRollStrip>
-            ) : null}
-            {!loop && window ? (
-              <PianoRollStrip sticky="top">
-                <TimelineLane
-                  aria-label="Clip"
-                  className={CLIP_BRACE_LANE_CLASS}
-                >
-                  <TimelineRegion
-                    className={CLIP_TRIM_CLASS}
-                    minLength={notes.spec.step}
-                    onValueChange={onTrim}
-                    onValueCommit={onCommit}
-                    region={CLIP_REGION}
-                    value={window}
-                  >
-                    <TimelineRegionHandle
-                      aria-label={CLIP_EDGE_LABELS.start}
-                      edge="start"
-                    />
-                    <TimelineRegionHandle
-                      aria-label={CLIP_EDGE_LABELS.end}
-                      edge="end"
-                    />
-                  </TimelineRegion>
-                </TimelineLane>
-              </PianoRollStrip>
-            ) : null}
-            <PianoRollStrip className="flex-1" lead={<PianoRollKeys />}>
-              <PianoRollGrid
-                accentStep={4}
-                aria-label="Notes"
-                gridStep={zoom.state.lines}
+    <NoteRoll
+      editor={clipView}
+      grid={
+        shade ? (
+          <>
+            <div
+              aria-hidden="true"
+              className={CLIP_SHADE_CLASS}
+              data-clip-shade="before"
+              style={shade.before}
+            />
+            <div
+              aria-hidden="true"
+              className={CLIP_SHADE_CLASS}
+              data-clip-shade="after"
+              style={shade.after}
+            />
+          </>
+        ) : null
+      }
+      position={position}
+      top={
+        <>
+          {loop ? (
+            <PianoRollStrip sticky="top">
+              <TimelineLane
+                aria-label="Clip loop"
+                className={CLIP_BRACE_LANE_CLASS}
               >
-                {shade ? (
-                  <>
-                    <div
-                      aria-hidden="true"
-                      className={CLIP_SHADE_CLASS}
-                      data-clip-shade="before"
-                      style={shade.before}
-                    />
-                    <div
-                      aria-hidden="true"
-                      className={CLIP_SHADE_CLASS}
-                      data-clip-shade="after"
-                      style={shade.after}
-                    />
-                  </>
-                ) : null}
-                <TimelinePlayhead />
-              </PianoRollGrid>
+                <TimelineRegion
+                  className={LOOP_CLASS}
+                  minLength={step}
+                  onValueChange={onLoop}
+                  onValueCommit={onCommit}
+                  region={CLIP_LOOP_REGION}
+                  value={loop}
+                >
+                  <TimelineRegionHandle
+                    aria-label={CLIP_LOOP_LABELS.start}
+                    edge="start"
+                  />
+                  <TimelineRegionHandle
+                    aria-label={CLIP_LOOP_LABELS.end}
+                    edge="end"
+                  />
+                </TimelineRegion>
+              </TimelineLane>
             </PianoRollStrip>
-            {lanes.length > 0 ? (
-              <PianoRollLanes>
-                {lanes.map((level) => (
-                  <PianoRollStrip
-                    className="border-t"
-                    key={level}
-                    lead={<PianoRollVelocityScale level={level} />}
-                  >
-                    <PianoRollVelocity
-                      accentStep={4}
-                      gridStep={zoom.state.lines}
-                      level={level}
-                    />
-                  </PianoRollStrip>
-                ))}
-              </PianoRollLanes>
-            ) : null}
-          </PianoRollViewport>
-        </PianoRoll>
-      </Timeline>
-    </div>
+          ) : null}
+          {!loop && window ? (
+            <PianoRollStrip sticky="top">
+              <TimelineLane aria-label="Clip" className={CLIP_BRACE_LANE_CLASS}>
+                <TimelineRegion
+                  className={CLIP_TRIM_CLASS}
+                  minLength={step}
+                  onValueChange={onTrim}
+                  onValueCommit={onCommit}
+                  region={CLIP_REGION}
+                  value={window}
+                >
+                  <TimelineRegionHandle
+                    aria-label={CLIP_EDGE_LABELS.start}
+                    edge="start"
+                  />
+                  <TimelineRegionHandle
+                    aria-label={CLIP_EDGE_LABELS.end}
+                    edge="end"
+                  />
+                </TimelineRegion>
+              </TimelineLane>
+            </PianoRollStrip>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -1106,7 +1030,7 @@ function ClipPanel({
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>
         <div
-          className={CLIP_TOOLS_CLASS}
+          className={NOTE_TOOLS_CLASS}
           data-note-tools=""
           hidden={!(state.open && said.notes)}
         />
