@@ -1,14 +1,21 @@
 import { type Glyph, glyphs } from "@audio-ui/icons";
 import {
+  attackSeconds,
   cutoffHertz,
+  decaySeconds,
   POLY_SYNTH_PRESETS,
   type PolySynthState,
   polySynthDevice,
+  releaseSeconds,
   resonanceDecibels,
 } from "@/components/audio-ui/devices/poly-synth/device";
 import { biquadResponse } from "@/lib/engine/analysis";
 import type { NumberParameter, ToggleParameter } from "@/lib/engine/device";
 import { createDeviceControls, type DeviceControls } from "@/models/device";
+import {
+  createDeviceEnvelope,
+  type DeviceEnvelope,
+} from "@/models/device/envelope";
 import {
   createDevicePresets,
   type DevicePresets,
@@ -168,14 +175,16 @@ export interface FilterPad {
   resonance: Parameter;
 }
 
-/** A section of the panel: a group of the synth, the glyph its title is drawn with, the filter's pad where it holds the cutoff, then its controls on knobs, the section as wide as its share of the synth's controls. */
+/** A section of the panel: a group of the synth, the glyph its title is drawn with, the filter's pad where it holds the cutoff, the envelope drawn where it holds the attack, then its controls on knobs, the section as wide as its share of the synth's controls. */
 export interface Section {
+  /** The envelope drawn, before the knobs of its four parameters. */
+  envelope?: DeviceEnvelope;
   glyph?: Glyph;
-  /** Its share of the panel's width, a `flex-grow`: the count of its controls, the pad's two with them. */
+  /** Its share of the panel's width, a `flex-grow`: the count of its controls, the pad's two with them, the envelope as wide as two. */
   grow: number;
   label: string;
   pad?: FilterPad;
-  /** Its controls on knobs, after the pad. */
+  /** Its controls on knobs, after the pad or the envelope. */
   parameters: readonly Parameter[];
 }
 
@@ -188,13 +197,21 @@ const SECTION_GLYPHS: Readonly<Record<string, Glyph>> = {
   Vibrato: glyphs.lfo,
 };
 
-/** The panel's sections, as React, Vue and the web draw them: the synth's groups, each title with its glyph, the cutoff and the resonance on the filter's pad, the chorus at the head of the one holding the volume. */
+/**
+ * The panel's sections, as React, Vue and the web draw them: the synth's
+ * groups, each title with its glyph, the cutoff and the resonance on the
+ * filter's pad, the envelope drawn before its knobs, on the curves the engine
+ * plays (the attack and the release head for their level with a time
+ * constant of a quarter of their time, the decay a third), the chorus at the
+ * head of the one holding the volume.
+ */
 export function sectionsOf(
   controls: DeviceControls<PolySynthState>
 ): Section[] {
   const volume = controls.parameter(VOLUME);
   const cutoff = controls.parameter(CUTOFF);
   const resonance = controls.parameter(RESONANCE);
+  const attack = controls.parameter("attack");
   return controls.groups.map((group) => {
     const all = group.parameters.includes(volume)
       ? [controls.parameter(CHORUS), ...group.parameters]
@@ -202,9 +219,26 @@ export function sectionsOf(
     const pad = group.parameters.includes(cutoff)
       ? { cutoff, resonance }
       : undefined;
+    const envelope = group.parameters.includes(attack)
+      ? createDeviceEnvelope({
+          attack: { constants: 4, parameter: attack, seconds: attackSeconds },
+          decay: {
+            constants: 3,
+            parameter: controls.parameter("decay"),
+            seconds: decaySeconds,
+          },
+          release: {
+            constants: 4,
+            parameter: controls.parameter("release"),
+            seconds: releaseSeconds,
+          },
+          sustain: controls.parameter("sustain"),
+        })
+      : undefined;
     return {
+      envelope,
       glyph: SECTION_GLYPHS[group.label],
-      grow: all.length,
+      grow: all.length + (envelope ? 2 : 0),
       label: group.label,
       pad,
       parameters: pad
@@ -294,6 +328,13 @@ export const FILTER_PAD_CLASS =
 /** The pad's values under it, as a knob's: each with its name, the cutoff's at its left, the resonance's at its right. */
 export const FILTER_VALUES_CLASS =
   "flex justify-between gap-2 px-1 pt-0.5 font-medium text-[10px] text-muted-foreground tabular-nums leading-none";
+
+/** The envelope beside its knobs, as the filter's pad is: as tall as a knob with its name over it, at least two knobs wide, ringed and lifted as a knob is, its focus ring around it; no hover and no crosshair of its own, a point being added nowhere, its handles close to its edges, and no label over a point, the knobs beside it showing the values as they move. */
+export const ENVELOPE_CLASS =
+  "h-16 min-w-44 flex-1 cursor-default p-2 shadow-xs ring-1 ring-foreground/10 hover:bg-muted/40 active:ring-1 active:ring-foreground/10 [&_[data-slot=envelope-point-value]]:hidden!";
+
+/** The envelope's grid: none, its shape alone. */
+export const NO_GRID = {};
 
 /** A control of the panel: its name over it, at least as wide as a knob's room. */
 export const CONTROL_CLASS = "flex min-w-16 flex-col items-center gap-1";

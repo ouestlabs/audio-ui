@@ -207,11 +207,21 @@ function compose(el: HTMLElement) {
   el.appendChild(plot);
 }
 
+/** What the envelope takes as properties besides its options, as the React envelope takes them as props. */
+type DrawnEnvelope = HTMLElement & {
+  /** A point's value, from the point and its index. */
+  formatValue?: (point: { x: number; y: number }, index: number) => string;
+  /** The name of the point at `index`, as its handle is read. Defaults to "Point 2". */
+  getPointLabel?: (index: number) => string;
+};
+
 /**
  * What React renders as children, the envelope draws here: the polylines of
- * the line and the fill, and one point for each point and one handle for each
- * segment, with their labels. The envelope connects before its parts are
- * parsed, so it draws again once they bind.
+ * the line and the fill, and one point for each point and, unless `curves` is
+ * `"false"`, one handle for each segment, with their labels. The point's
+ * names and values come from `getPointLabel` and `formatValue` where they are
+ * set. The envelope connects before its parts are parsed, so it draws again
+ * once they bind.
  */
 function draw(
   el: HTMLElement,
@@ -256,7 +266,10 @@ function draw(
     }
     const plot =
       el.querySelector<HTMLElement>('[data-slot="envelope-plot"]') ?? el;
-    const describe = describer(el);
+    const own = el as DrawnEnvelope;
+    const described = describer(el);
+    const describe = (point: { x: number; y: number }, index: number) =>
+      own.formatValue?.(point, index) ?? described(point);
     const handles = syncGenerated(
       plot,
       "audio-ui-envelope-point",
@@ -272,9 +285,13 @@ function draw(
       (
         handle as HTMLElement & { getAriaValueText?: unknown }
       ).getAriaValueText = describe;
+      const name = own.getPointLabel?.(index) ?? `Point ${index + 1}`;
+      if (handle.getAttribute("aria-label") !== name) {
+        handle.setAttribute("aria-label", name);
+      }
       const label = handle.querySelector("[data-slot=envelope-point-value]");
       if (label) {
-        writeText(label, describe(point));
+        writeText(label, describe(point, index));
         label.toggleAttribute("data-below", point.y > LABEL_FLIP_ABOVE);
       }
     });
@@ -282,7 +299,9 @@ function draw(
       plot,
       "audio-ui-envelope-segment",
       "envelope-segment",
-      Math.max(0, view.value.length - 1),
+      el.getAttribute("curves") === "false"
+        ? 0
+        : Math.max(0, view.value.length - 1),
       "Curve"
     );
     bends.forEach((bend, index) => {

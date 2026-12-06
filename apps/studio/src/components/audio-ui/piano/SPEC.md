@@ -122,9 +122,24 @@ its place only for a letter outside the Latin alphabet) and on the key going dow
 ### 4. The envelope drawn
 - An Envelope of the amplitude: the attack, the decay to the sustain's level and the release, its points bound to the
   four parameters; a point dragged sets its parameters in one gesture, the knobs follow, and a knob turned moves its
-  point.
-- Times on a scale that shows a 3 ms attack and a 20 s release alike.
-- The agent sets the four parameters, and the drawing follows.
+  point. Done (2026-12-06) in the three views: the Envelope sits before the four knobs, which stay, the panel keeping
+  its two rows on a laptop with the console open. Five points (`createDeviceEnvelope`, models/device/envelope): the
+  start and the end fixed, a handle at the attack's peak (the attack), one at the decay's end (the decay and the
+  sustain), one at the release's start (the release and the sustain), each read by its stages ("Decay 173 ms, sustain
+  70%"). A drag is one gesture and one step of undo (`useEnvelope` in React and in Vue, `bindEnvelope` on the web, with
+  the history); the attack's peak takes the points after it along, and each point lands on its parameters' steps. The
+  arrows move a point, Home, End and the pages go from one handle to another. The curves are the engine's: its
+  `setTargetAtTime` time constants (a quarter of the attack and of the release, a third of the decay) drawn as the
+  Envelope's curves, which a person does not bend. The Envelope gained what this asked of it: `movePoint`, the app
+  placing the points a move gives, and a `fixed` point, hidden, out of the tab order, never moved or removed; a point's
+  name and value text by its index (`getPointLabel`, `formatValue`) in the three adapters. The label over a point is
+  hidden: the knobs beside show the values as they move.
+- Times on a scale that shows a 3 ms attack and a 20 s release alike. Done (2026-12-06): one log scale from the
+  shortest time a stage takes to the longest, the synth's 3 ms to 5 s, each stage at most three tenths of the width, so
+  the sustain keeps a tenth; the release ends at the right edge. A pixel of a 160 px envelope is about a sixth of a
+  time; Shift drags a quarter as fast, and the knobs move one step.
+- The agent sets the four parameters, and the drawing follows. Done (2026-12-06): the points and what they read move,
+  the envelope itself hidden from the agent, which sets the parameters by name.
 
 ### 5. The output metered
 - A Meter on the output: the level and the peak of each channel, the peak held and the clip lit, from the engine's

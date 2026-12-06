@@ -148,10 +148,12 @@ interface EnvelopeProps
     VariantProps<typeof envelopeVariants> {
   /** Whether a handle on each segment bends it. @default true */
   curves?: boolean;
-  /** Prints a point's value in the label that shows while it is dragged or focused, and in its accessible value text. Defaults to the values in `xDomain` and `yDomain`, or percentages. */
-  formatValue?: (point: { x: number; y: number }) => string;
+  /** Prints a point's value in the label that shows while it is dragged or focused, and in its accessible value text, from the point and its index. Defaults to the values in `xDomain` and `yDomain`, or percentages. */
+  formatValue?: (point: { x: number; y: number }, index: number) => string;
   /** Draws the envelope on a card of its own: a border and a ring, for one that sits on the page itself. By default it has only a quiet surface. */
   frame?: boolean;
+  /** The name of the point at `index`, as its handle is read: "Attack". Defaults to "Point 2 of 5". */
+  getPointLabel?: (index: number) => string;
   /** A grid of your own for the frame, such as a plane's on a log scale, in place of the lines of `snap`. Laid on the plot, inside the frame's padding. */
   grid?: CSSProperties;
   /** The values the horizontal axis runs from and to, for the labels: `[0, 2000]` with `xUnit="ms"`. Unset, it reads in percent. */
@@ -173,6 +175,7 @@ export function Envelope({
   curves = true,
   frame = false,
   formatValue,
+  getPointLabel,
   grid,
   size,
   snap,
@@ -183,9 +186,9 @@ export function Envelope({
   ...props
 }: EnvelopeProps) {
   const describe = useCallback(
-    (point: { x: number; y: number }) =>
+    (point: { x: number; y: number }, index: number) =>
       formatValue
-        ? formatValue(point)
+        ? formatValue(point, index)
         : `${describeAxis(point.x, xDomain, xUnit)} · ${describeAxis(point.y, yDomain, yUnit)}`,
     [formatValue, xDomain, xUnit, yDomain, yUnit]
   );
@@ -245,7 +248,10 @@ export function Envelope({
             }
             return (
               <parts.Point
-                aria-label={`Point ${index + 1} of ${points.length}`}
+                aria-label={
+                  getPointLabel?.(index) ??
+                  `Point ${index + 1} of ${points.length}`
+                }
                 className={envelopeParts["envelope-point"]}
                 data-slot="envelope-point"
                 getAriaValueText={describe}
@@ -258,7 +264,7 @@ export function Envelope({
                   data-below={point.y > LABEL_FLIP_ABOVE ? "" : undefined}
                   data-slot="envelope-point-value"
                 >
-                  {describe(point)}
+                  {describe(point, index)}
                 </span>
               </parts.Point>
             );

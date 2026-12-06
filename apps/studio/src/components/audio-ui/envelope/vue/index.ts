@@ -118,16 +118,19 @@ const polylineOf = (filled: boolean) => (scope: { state: ShapeState }) =>
 /**
  * The envelope, drawn as the React one is: a frame, a plot inside it with the
  * graph, a handle on each point and, with `curves`, one on each segment. Give
- * it `size`, `curves`, `frame`, `grid`, `xDomain`, `xUnit`, `yDomain`, `yUnit`
- * and `formatValue`; the rest, such as `value`, `snap` and `onValueChange`,
- * goes to the envelope.
+ * it `size`, `curves`, `frame`, `grid`, `xDomain`, `xUnit`, `yDomain`, `yUnit`,
+ * `formatValue` and `getPointLabel`; the rest, such as `value`, `snap` and
+ * `onValueChange`, goes to the envelope.
  */
 export const Envelope = defineComponent(
   (
     props: {
       curves?: boolean;
-      formatValue?: (point: { x: number; y: number }) => string;
+      /** A point's value, from the point and its index. */
+      formatValue?: (point: { x: number; y: number }, index: number) => string;
       frame?: boolean;
+      /** The name of the point at `index`, as its handle is read. Defaults to "Point 2 of 5". */
+      getPointLabel?: (index: number) => string;
       /** A grid of your own for the frame, in place of the lines of `snap`. */
       grid?: Record<string, string>;
       size?: keyof typeof envelopeSizes.envelope;
@@ -142,9 +145,9 @@ export const Envelope = defineComponent(
       const size = props.size ?? "default";
       const curves = props.curves ?? true;
       const { class: extra, style, ...rest } = attrs;
-      const describe = (point: { x: number; y: number }) =>
+      const describe = (point: { x: number; y: number }, index: number) =>
         props.formatValue
-          ? props.formatValue(point)
+          ? props.formatValue(point, index)
           : `${describeAxis(point.x, props.xDomain, props.xUnit)} · ${describeAxis(point.y, props.yDomain, props.yUnit)}`;
       return h(
         parts.Root,
@@ -247,7 +250,9 @@ export const Envelope = defineComponent(
                   return h(
                     parts.Point,
                     {
-                      "aria-label": `Point ${index + 1} of ${points.length}`,
+                      "aria-label":
+                        props.getPointLabel?.(index) ??
+                        `Point ${index + 1} of ${points.length}`,
                       class: envelopeParts["envelope-point"],
                       "data-slot": "envelope-point",
                       getAriaValueText: describe,
@@ -265,7 +270,7 @@ export const Envelope = defineComponent(
                               point.y > LABEL_FLIP_ABOVE ? "" : undefined,
                             "data-slot": "envelope-point-value",
                           },
-                          describe(point)
+                          describe(point, index)
                         ),
                       ],
                     }
@@ -284,6 +289,7 @@ export const Envelope = defineComponent(
       "curves",
       "formatValue",
       "frame",
+      "getPointLabel",
       "grid",
       "size",
       "xDomain",

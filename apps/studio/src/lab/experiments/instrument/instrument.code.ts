@@ -52,6 +52,17 @@ for (const model of [keys, ...synth.parameters]) {
 `
     : "";
   const midi = midiCodeOf(settings);
+  const drawn = viewed
+    ? `
+// The envelope drawn from the synth's four stages: a handle at the attack's peak, one at the decay's end, one at the release's start, each time as wide as it lasts on one log scale, on the curves the engine plays.
+const envelope = createDeviceEnvelope({
+  attack: { constants: 4, parameter: synth.parameter("attack"), seconds: attackSeconds },
+  decay: { constants: 3, parameter: synth.parameter("decay"), seconds: decaySeconds },
+  release: { constants: 4, parameter: synth.parameter("release"), seconds: releaseSeconds },
+  sustain: synth.parameter("sustain"),
+});
+`
+    : "";
   const head = `const keys = createTrigger(
   { id: "keys", kind: "notes", label: "Keys", min: 36, max: 84 }${confirm}
 );
@@ -74,7 +85,7 @@ for (const control of synth.parameters) {
 }
 // Init and the synth's eight presets${started ? `, ${preset} loaded` : ""}: one loaded is one step of undo, which puts its name back too, and a control moved since marks it edited.
 const presets = createDevicePresets(synth, POLY_SYNTH_PRESETS${optionsOf(asks, "history", started ? `value: "${preset}"` : "")});
-${guard}
+${drawn}${guard}
 // What is struck, heard: a note let go kept while Hold is on.
 bindSustain(keys, hold, (note) => engine.play(note));
 // A control moved, heard on the notes sounding and the next.
@@ -85,14 +96,19 @@ for (const model of [keys, octave, velocity, hold, synth.panel, presets, ...synt
   agent.register(model);
 }
 `;
-  const models = `import { ${viewed ? "cutoffHertz, " : ""}POLY_SYNTH_PRESETS, polySynthDevice${started ? ", polySynthPreset" : ""}${viewed ? ", resonanceDecibels" : ""} } from "@/components/audio-ui/devices/poly-synth/device";${
+  const models = `import { ${viewed ? "attackSeconds, cutoffHertz, decaySeconds, " : ""}POLY_SYNTH_PRESETS, polySynthDevice${started ? ", polySynthPreset" : ""}${viewed ? ", releaseSeconds, resonanceDecibels" : ""} } from "@/components/audio-ui/devices/poly-synth/device";${
     viewed
       ? `
 import { biquadResponse } from "@/lib/engine/analysis";`
       : ""
   }
 import { createModelAgent } from "@/models/agent";
-import { createDeviceControls } from "@/models/device";
+import { createDeviceControls } from "@/models/device";${
+    viewed
+      ? `
+import { createDeviceEnvelope } from "@/models/device/envelope";`
+      : ""
+  }
 import { createDevicePresets } from "@/models/device/presets";
 import { createModelHistory } from "@/models/history";
 import { createParameter${viewed && !web ? ", type Parameter" : ""} } from "@/models/parameter";
@@ -106,6 +122,7 @@ import { bindSustain } from "@/models/trigger/sustain";`;
 
   if (web) {
     return `import "@ui-sdk/web/toggle";
+import "@/components/audio-ui/envelope/web";
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/plot/web";
@@ -113,7 +130,7 @@ import "@/components/audio-ui/xypad/web";
 import { createAgent } from "@ui-sdk/web/agent";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 ${models}
-import { bindParameter, bindToggle, bindTrigger, bindXY } from "@/models/web";
+import { bindEnvelope, bindParameter, bindToggle, bindTrigger, bindXY } from "@/models/web";
 
 ${head}
 // The preset's name in the bar, starred once a control moved since it was loaded.
@@ -150,6 +167,8 @@ const drawResponse = (state) => {
 };
 drawResponse(synth.state());
 synth.subscribe(drawResponse);
+// The envelope: an <audio-ui-envelope> before the envelope's knobs. A drag sets its point's stages in one gesture, and one step of undo.
+bindEnvelope(document.querySelector("audio-ui-envelope"), envelope, history);
 bindTrigger(document.querySelector("audio-ui-piano"), keys);
 
 // The row from A plays an octave, Z and X move it, C and V the velocity.
@@ -168,6 +187,7 @@ export function Instrument() {
   }
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { Envelope } from "@/components/audio-ui/envelope/react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Piano } from "@/components/audio-ui/piano/react";
@@ -175,7 +195,7 @@ import { PlotPrimitive } from "@/components/audio-ui/plot/react";
 import { XYPad } from "@/components/audio-ui/xypad/react";
 import { Toggle } from "@/components/ui/toggle";
 ${models}
-import { useChoice, useParameter, useToggle, useTrigger, useXY } from "@/models/react";
+import { useChoice, useEnvelope, useParameter, useToggle, useTrigger, useXY } from "@/models/react";
 
 ${head}
 const cutoff = synth.parameter("cutoff");
@@ -209,6 +229,11 @@ function Filter() {
   );
 }
 
+function EnvelopeControl() {
+  // A drag sets its point's stages in one gesture, and one step of undo; the knobs and the agent move the points.
+  return <Envelope {...useEnvelope(envelope, history)} />;
+}
+
 export function Instrument() {
   const { piano } = useTrigger(keys);
   const { field: octaveField } = useParameter(octave);
@@ -236,6 +261,7 @@ export function Instrument() {
       {synth.groups.map((group) => (
         <div aria-label={group.label} key={group.label} role="group">
           {group.parameters.includes(cutoff) ? <Filter /> : null}
+          {group.parameters.includes(synth.parameter("attack")) ? <EnvelopeControl /> : null}
           {group.parameters
             .filter((each) => each !== cutoff && each !== resonance)
             .map((each) => (

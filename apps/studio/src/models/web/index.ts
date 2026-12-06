@@ -6,6 +6,7 @@ import {
 } from "@/components/audio-ui/parameter-field/core";
 import type { NumberParameter } from "@/lib/engine/device";
 import type { TimeAxis } from "@/models/axis";
+import type { DeviceEnvelope } from "@/models/device/envelope";
 import { dragStep, viewStep } from "@/models/gesture";
 import type { ModelHistory } from "@/models/history";
 import {
@@ -521,6 +522,59 @@ export function bindXY(
     for (const stop of stops) {
       stop();
     }
+    element.removeEventListener("input", onChange);
+    element.removeEventListener("change", onCommit);
+  };
+}
+
+/**
+ * Binds `audio-ui-envelope` to a device's envelope, as `useEnvelope` binds the
+ * React one: its points drawn from the four parameters, a handle for each
+ * point a person moves, named and read in their units, and none for its ends
+ * or its segments. A point dragged, or moved by a key, sets its parameters on
+ * their steps as one gesture, and one step of the `history` that tracks
+ * them; a guard's refusal puts the points back. Returns how to unbind.
+ */
+export function bindEnvelope(
+  element: HTMLElement,
+  envelope: DeviceEnvelope,
+  history?: Pick<ModelHistory, "batch">
+) {
+  const target = element as HTMLElement & Record<string, unknown>;
+  const count = envelope.points().length;
+  Object.assign(target, {
+    formatValue: (_point: { x: number; y: number }, index: number) =>
+      envelope.describe(index),
+    getPointLabel: envelope.label,
+    maxPoints: count,
+    minPoints: count,
+    movePoint: envelope.move,
+  });
+  element.setAttribute("aria-label", envelope.name);
+  element.setAttribute("curves", "false");
+  element.setAttribute("data-agent-hidden", "");
+  const show = () => {
+    target.value = envelope.points();
+  };
+  show();
+  const stop = envelope.subscribe(show);
+  const onChange = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      index?: number;
+      reason: string;
+      source?: string;
+      value: { x: number; y: number }[];
+    }>;
+    if (!envelope.change(detail.value, detail)) {
+      event.preventDefault();
+      show();
+    }
+  };
+  const onCommit = () => envelope.end(history);
+  element.addEventListener("input", onChange);
+  element.addEventListener("change", onCommit);
+  return () => {
+    stop();
     element.removeEventListener("input", onChange);
     element.removeEventListener("change", onCommit);
   };

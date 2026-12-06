@@ -3,6 +3,7 @@ import { iconVNode } from "@audio-ui/icons/vue";
 import { Toggle } from "@ui-sdk/vue/toggle";
 import { computed, createApp, defineComponent, h, shallowRef } from "vue";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
+import { Envelope } from "@/components/audio-ui/envelope/vue";
 import { Knob } from "@/components/audio-ui/knob/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/vue";
@@ -16,6 +17,7 @@ import {
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
+  ENVELOPE_CLASS,
   FILTER_CONTROL_CLASS,
   FILTER_PAD_CLASS,
   FILTER_PAD_HEIGHT,
@@ -29,6 +31,7 @@ import {
   KEYBOARD_CLASS,
   KNOB_CLASS,
   movesOf,
+  NO_GRID,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -43,6 +46,7 @@ import {
   TITLE_GLYPH_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { cn } from "@/lib/utils";
+import type { DeviceEnvelope } from "@/models/device/envelope";
 import type { Parameter } from "@/models/parameter";
 import {
   bindComputerKeys,
@@ -51,6 +55,7 @@ import {
 } from "@/models/trigger/computer-keys";
 import {
   useChoice,
+  useEnvelope,
   useParameter,
   useToggle,
   useTrigger,
@@ -243,6 +248,16 @@ const FilterControl = defineComponent(
   { name: "FilterControl", props: ["cutoff", "history", "resonance"] }
 );
 
+/** The synth's envelope before its knobs, as in React: its attack, decay, sustain and release drawn, a handle for each point a person moves. */
+const EnvelopeControl = defineComponent(
+  (props: { envelope: DeviceEnvelope } & Pick<Synth, "history">) => {
+    const bound = useEnvelope(props.envelope, props.history);
+    return () =>
+      h(Envelope, { ...bound.value, class: ENVELOPE_CLASS, grid: NO_GRID });
+  },
+  { name: "EnvelopeControl", props: ["envelope", "history"] }
+);
+
 /**
  * The instrument in Vue, as in React: the synth's panel, its controls in its
  * sections, each titled, the filter's pad, its other controls knobs, the
@@ -301,6 +316,12 @@ export function mountInstrumentVue(
                   h("div", { class: GROUP_ROW_CLASS }, [
                     section.pad
                       ? h(FilterControl, { ...section.pad, history })
+                      : null,
+                    section.envelope
+                      ? h(EnvelopeControl, {
+                          envelope: section.envelope,
+                          history,
+                        })
                       : null,
                     // A number by its value, a choice by its detents.
                     ...section.parameters.map((parameter) =>

@@ -63,6 +63,51 @@ describe("the envelope primitive", () => {
     }
   });
 
+  it("leaves a fixed point where the app put it: no key moves it, nothing removes it", () => {
+    const view = mount(
+      envelope,
+      {
+        defaultValue: [{ fixed: true, x: 0, y: 0 }, ...points.slice(1)],
+        minPoints: 2,
+      },
+      markup
+    );
+    try {
+      expect(view.api.keyPoint(0, pressed("ArrowUp"))).toBe(false);
+      view.api.removePoint(0, new MouseEvent("click"));
+      expect(view.state.value[0]).toEqual({ fixed: true, x: 0, y: 0 });
+      expect(view.state.value.length).toBe(3);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("moves the points where movePoint puts them, the ones after a point along with it", () => {
+    const view = mount(
+      envelope,
+      {
+        defaultValue: points,
+        movePoint: (
+          base: { x: number; y: number }[],
+          index: number,
+          to: { x: number; y: number }
+        ) =>
+          base.map((point, at) =>
+            at < index
+              ? point
+              : { ...point, x: point.x + to.x - (base[index]?.x ?? 0) }
+          ),
+      },
+      markup
+    );
+    try {
+      view.api.keyPoint(1, pressed("ArrowLeft"));
+      expect(view.state.value.map((point) => point.x)).toEqual([0, 0.49, 0.99]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("renders on the server", () => {
     checkServer(envelope, { defaultValue: points }, markup);
   });

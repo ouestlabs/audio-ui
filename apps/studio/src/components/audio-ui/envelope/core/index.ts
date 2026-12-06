@@ -194,6 +194,19 @@ export interface EnvelopePrimitiveOptions {
   maxPoints?: number;
   /** Floor on the number of points; removal is blocked at this count. @default 2 */
   minPoints?: number;
+  /**
+   * Where the points go when a person moves the one at `index`, by a drag or
+   * a key, to `to`: the points to hold, as many and in order, or null to leave
+   * them as they are. By default the point goes to `to`, between its
+   * neighbors. Points that stand for values, such as an ADSR's times and its
+   * level, keep a point on its line, put it on its value's step and take the
+   * ones after it along.
+   */
+  movePoint?: (
+    points: Breakpoint[],
+    index: number,
+    to: { x: number; y: number }
+  ) => Breakpoint[] | null;
   onValueChange?: (value: Breakpoint[], details: ChangeDetails) => void;
   onValueCommit?: (value: Breakpoint[], details: CommitDetails) => void;
   /** Grid points snap to, in normalized units, one step for both axes or one for each; 0 is no grid. @default 0 */
@@ -224,6 +237,7 @@ export interface EnvelopeState {
   locale: Intl.LocalesArgument | undefined;
   maxPoints: number;
   minPoints: number;
+  movePoint: EnvelopePrimitiveOptions["movePoint"];
   snap: EnvelopeSnap;
   step: number;
   /** The points the app holds, or the envelope's own. */
@@ -301,6 +315,8 @@ export interface PointState {
   blocked: boolean;
   disabled: boolean;
   dragging: boolean;
+  /** Whether it is part of the line and no handle: hidden, and out of the tab order. */
+  fixed: boolean;
   index: number;
   /** Whether the point can be removed now. */
   removable: boolean;
@@ -331,12 +347,14 @@ const publicState = (state: EnvelopeState): EnvelopePublicState => {
 
 const pointState = (state: EnvelopeState, index: number): PointState => {
   const view = viewOf(state);
+  const fixed = view.value[index]?.fixed === true;
   return {
     blocked: view.blockedIndex === index,
     disabled: view.disabled,
     dragging: view.draggingIndex === index,
+    fixed,
     index,
-    removable: view.value.length > view.minPoints,
+    removable: !fixed && view.value.length > view.minPoints,
     value: view.value,
   };
 };
@@ -519,6 +537,7 @@ const stateOf = (options: EnvelopePrimitiveOptions) => ({
   locale: options.locale,
   maxPoints: options.maxPoints ?? Number.POSITIVE_INFINITY,
   minPoints: options.minPoints ?? 2,
+  movePoint: options.movePoint,
   snap: options.snap ?? 0,
   step: options.step ?? 0.01,
 });
@@ -531,19 +550,20 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     const gestures = createGestures<Gesture>(context);
     const points = new Map<number, HTMLElement>();
     const segments = new Map<number, HTMLElement>();
-    const lastIndex = () => Math.max(0, displayed(state()).length - 1);
     const pointsRoving = createRovingFocus(context, {
+      // A fixed point has no handle to focus.
+      focusable: (item) => !displayed(state())[Number(item.props.index)]?.fixed,
       key: "focused",
-      // Home, End and Page Up and Down move between the points: the arrows move the point.
-      move: (event, { from }) => {
-        const index = Number(from.key);
+      // Home, End and Page Up and Down move between the handles: the arrows move the point.
+      move: (event, { from, items }) => {
+        const at = items.findIndex((item) => item.key === from.key);
         const target = {
-          End: lastIndex(),
-          Home: 0,
-          PageDown: Math.max(0, index - 1),
-          PageUp: Math.min(lastIndex(), index + 1),
+          End: items.at(-1),
+          Home: items[0],
+          PageDown: items[Math.max(0, at - 1)],
+          PageUp: items[Math.min(items.length - 1, at + 1)],
         }[event.key];
-        return target === undefined ? undefined : String(target);
+        return target?.key;
       },
       slot: "point",
     });
@@ -585,9 +605,17 @@ export const envelope: EnvelopePrimitive = definePrimitive({
       return false;
     };
 
-    /** The points with one moved, clamped between its neighbors, or null. */
+    /** The points with one moved where `movePoint` puts it, by default clamped between its neighbors, or null: a fixed point does not move. */
     const moved = (index: number, target: { x: number; y: number }) => {
-      const base = displayed(state());
+      const current = state();
+      const base = displayed(current);
+      if (base[index]?.fixed) {
+        return null;
+      }
+      if (current.movePoint) {
+        const next = current.movePoint(base, index, target);
+        return next ? sanitizePoints(next) : null;
+      }
       const clamped = clampToNeighbors(base, index, target);
       if (!clamped) {
         return null;
@@ -634,13 +662,13 @@ export const envelope: EnvelopePrimitive = definePrimitive({
       }
     });
 
-    /** Removes a point; blocked at `minPoints`. Says whether it went. */
+    /** Removes a point; blocked at `minPoints`, and for a fixed one. Says whether it went. */
     const remove = (index: number, event: MouseEvent | KeyboardEvent) => {
       const current = state();
-      if (current.disabled) {
+      const base = displayed(current);
+      if (current.disabled || base[index]?.fixed) {
         return false;
       }
-      const base = displayed(current);
       if (base.length <= current.minPoints) {
         signal("point", { blockedIndex: index });
         return false;
@@ -736,7 +764,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
       keyPoint: (index: number, event: KeyboardEvent) => {
         const current = state();
         const point = displayed(current)[index];
-        if (current.disabled || !point) {
+        if (current.disabled || !point || point.fixed) {
           return false;
         }
         if (event.key === "Delete" || event.key === "Backspace") {
@@ -946,6 +974,8 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     locale: "value",
     maxPoints: "number",
     minPoints: "number",
+    // A function read for its result: "callback" would make it an event in Vue.
+    movePoint: "value",
     onValueChange: "callback",
     onValueCommit: "callback",
     snap: "value",
@@ -1041,6 +1071,8 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           "data-dragging": current.dragging ? "" : undefined,
           "data-index": String(index),
           "data-removable": current.removable ? "" : undefined,
+          // A fixed point is part of the line, with no handle to show.
+          hidden: current.fixed ? "" : undefined,
           role: "slider",
           style: css({
             bottom: `${(point?.y ?? 0) * 100}%`,

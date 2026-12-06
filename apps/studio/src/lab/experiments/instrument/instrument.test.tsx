@@ -153,16 +153,53 @@ const panelGroups = () =>
     ])
     .filter(([, controls]) => controls?.length);
 
-/** A part of the filter's pad over its response, by its `data-slot`: its thumb, its control, the response's curve. */
-const filterPart = (slot: string) => {
+/** What `selector` finds in the panel's group named `group`. */
+const inGroup = (group: string, selector: string) => {
   const found = document.querySelector<HTMLElement>(
-    `[role="group"][aria-label="Filter"] [data-slot="${slot}"]`
+    `[role="group"][aria-label="${group}"] ${selector}`
   );
   if (!found) {
-    throw new Error(`No ${slot} in the filter.`);
+    throw new Error(`No ${selector} in the ${group}.`);
   }
   return found;
 };
+
+/** A part of the filter's pad over its response, by its `data-slot`: its thumb, its control, the response's curve. */
+const filterPart = (slot: string) => inGroup("Filter", `[data-slot="${slot}"]`);
+
+/** A handle of the envelope, by its name: "Attack", "Decay and sustain", "Release and sustain". */
+const envelopePoint = (name: string) =>
+  inGroup("Envelope", `[data-slot="envelope-point"][aria-label="${name}"]`);
+
+/** The envelope's points as they are drawn: a handle's name, what it reads and where it sits, in percent of the graph, to a tenth; the ends, which no one moves, hidden. */
+const envelopeShown = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[role="group"][aria-label="Envelope"] [data-slot="envelope-point"]'
+    ),
+  ].map((point) =>
+    point.hidden
+      ? "hidden"
+      : [
+          point.getAttribute("aria-label"),
+          point.getAttribute("aria-valuetext"),
+          Math.round(Number.parseFloat(point.style.left) * 10) / 10,
+          Math.round(Number.parseFloat(point.style.bottom) * 10) / 10,
+        ]
+  );
+
+/** The envelope at the synth's defaults: a 6 ms attack, a 173 ms decay to 70%, a 65 ms release ending at the right edge. */
+const DEFAULT_ENVELOPE: ReturnType<typeof envelopeShown> = [
+  "hidden",
+  ["Attack", "Attack 6 ms", 2.6, 100],
+  ["Decay and sustain", "Decay 173 ms, sustain 70%", 19, 70],
+  ["Release and sustain", "Release 65 ms, sustain 70%", 87.6, 70],
+  "hidden",
+];
+
+/** The envelope's four controls, as the agent reads them. */
+const stages = () =>
+  ["Attack", "Decay", "Sustain", "Release"].map((label) => entry(label)?.value);
 
 /** The pad's thumb: its value as it reads, and where it sits, in percent of the pad. */
 const padShown = () => {
@@ -198,6 +235,32 @@ const pointer = (type: string, clientX: number, clientY: number) =>
     pointerId: 1,
     pointerType: "mouse",
   });
+
+/** A drag of `element` with the mouse as a person makes it, pressed at `from` and let go at `to`, in pixels of the page. */
+const drag = async (
+  element: Element,
+  from: [number, number],
+  to: [number, number]
+) => {
+  const byPerson = (type: string, [x, y]: [number, number]) => {
+    const event = pointer(type, x, y);
+    Object.defineProperty(event, "isTrusted", { value: true });
+    return event;
+  };
+  await act(async () => {
+    element.dispatchEvent(byPerson("pointerdown", from));
+    document.dispatchEvent(byPerson("pointermove", to));
+    await wait(50);
+    document.dispatchEvent(byPerson("pointerup", to));
+    await wait(50);
+  });
+};
+
+/** The envelope's graph measured as 200 by 100 pixels at the page's corner, so a pixel is half a percent across and one up. */
+const measureEnvelope = () => {
+  inGroup("Envelope", '[data-slot="envelope-graph"]').getBoundingClientRect =
+    () => new DOMRect(0, 0, 200, 100);
+};
 
 /** The page's MIDI, the devices named `names` (one, Keys, by default), whose messages the test sends. */
 function fakeMidiDevice(...names: string[]) {
@@ -358,6 +421,7 @@ describe("Instrument, as an agent sees it", () => {
     );
     expect(ran).toStrictEqual({
       "A cutoff in milliseconds": false,
+      "A long release": true,
       "A note it has no key for": false,
       "A preset it has not": false,
       "A ringing filter": true,
@@ -483,6 +547,96 @@ describe.each([
     expect(padShown()).toStrictEqual(["4.1 kHz, 7.0 dB", "81%", "50%"]);
     expect(padValues()).toStrictEqual(["Cutoff 4.1 kHz", "Resonance 7.0 dB"]);
     expect(responseCurve()).not.toBe(before);
+  });
+
+  it("draws the envelope, a handle for each point a person moves, named and read by its stages, one tab stop, Home, End and the pages going from one to another", async () => {
+    await open();
+    expect(envelopeShown()).toStrictEqual(DEFAULT_ENVELOPE);
+    expect(
+      inGroup("Envelope", '[aria-label="Attack, decay, sustain and release"]')
+    ).toBeDefined();
+    expect(envelopePoint("Attack").tabIndex).toBe(0);
+    await pressOn(envelopePoint("Attack"), "End");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Release and sustain"
+    );
+    await pressOn(envelopePoint("Release and sustain"), "PageDown");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Decay and sustain"
+    );
+    await pressOn(envelopePoint("Decay and sustain"), "Home");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Attack");
+  });
+
+  it("sets the decay and the sustain with a drag of their point, one gesture of both and one step of undo, the knobs and the release's point with them", async () => {
+    await open();
+    measureEnvelope();
+    await drag(envelopePoint("Decay and sustain"), [38, 30], [40, 60]);
+    expect(stages()).toStrictEqual([1, 5.4, 4, 3]);
+    expect(knob("Decay").getAttribute("aria-valuetext")).toBe(
+      polySynthDevice.format("decay", 5.4)
+    );
+    expect(knob("Sustain").getAttribute("aria-valuetext")).toBe("40%");
+    expect(envelopeShown()).toStrictEqual([
+      "hidden",
+      ["Attack", "Attack 6 ms", 2.6, 100],
+      ["Decay and sustain", "Decay 218 ms, sustain 40%", 19.9, 40],
+      ["Release and sustain", "Release 65 ms, sustain 40%", 87.6, 40],
+      "hidden",
+    ]);
+    await undo();
+    expect(stages()).toStrictEqual([1, 5, 7, 3]);
+    expect(envelopeShown()).toStrictEqual(DEFAULT_ENVELOPE);
+  });
+
+  it("sets the attack alone with a drag of its peak, the decay's point moving along, the peak staying at the top", async () => {
+    await open();
+    measureEnvelope();
+    await drag(envelopePoint("Attack"), [5, 0], [20, 50]);
+    expect(stages()).toStrictEqual([3.9, 5, 7, 3]);
+    expect(envelopeShown()).toStrictEqual([
+      "hidden",
+      ["Attack", "Attack 36 ms", 10.1, 100],
+      ["Decay and sustain", "Decay 173 ms, sustain 70%", 26.5, 70],
+      ["Release and sustain", "Release 65 ms, sustain 70%", 87.6, 70],
+      "hidden",
+    ]);
+  });
+
+  it("steps a point with the arrows, a step of undo each: the release's start to the right, a shorter release, then up, the sustain", async () => {
+    await open();
+    await pressOn(envelopePoint("Release and sustain"), "ArrowRight");
+    await pressOn(envelopePoint("Release and sustain"), "ArrowUp");
+    expect(stages()).toStrictEqual([1, 5, 7.1, 2.6]);
+    expect(
+      envelopePoint("Release and sustain").getAttribute("aria-valuetext")
+    ).toBe("Release 50 ms, sustain 71%");
+    await undo();
+    expect(stages()).toStrictEqual([1, 5, 7, 2.6]);
+  });
+
+  it("moves its points as a knob turns and as the agent sets a stage in its unit", async () => {
+    await open();
+    await pressOn(knob("Sustain"), "ArrowUp");
+    await run([{ action: "set", args: ["3 s"], ref: "Release" }]);
+    await act(() => wait(20));
+    expect(envelopeShown()).toStrictEqual([
+      "hidden",
+      ["Attack", "Attack 6 ms", 2.6, 100],
+      ["Decay and sustain", "Decay 173 ms, sustain 71%", 19, 71],
+      ["Release and sustain", "Release 3.04 s, sustain 71%", 72, 71],
+      "hidden",
+    ]);
+  });
+
+  it("keeps the envelope's points where they are when the app's guard refuses a drag", async () => {
+    const sources: string[] = [];
+    await open({ cancel: true }, sources);
+    measureEnvelope();
+    await drag(envelopePoint("Decay and sustain"), [38, 30], [40, 60]);
+    expect(stages()).toStrictEqual([1, 5, 7, 3]);
+    expect(envelopeShown()).toStrictEqual(DEFAULT_ENVELOPE);
+    expect(sources[0]).toBe("mouse");
   });
 
   it("shows on its knob a control the agent sets in its unit", async () => {
@@ -737,6 +891,15 @@ describe("the Instrument's code", () => {
     expect(instrument.code({})).toContain(
       '<XYPad {...pad} valueDisplay="hidden" />'
     );
+    expect(instrument.code({})).toContain(
+      "const envelope = createDeviceEnvelope({"
+    );
+    expect(instrument.code({})).toContain(
+      "<Envelope {...useEnvelope(envelope, history)} />"
+    );
+    expect(instrument.code({ web: true })).toContain(
+      'bindEnvelope(document.querySelector("audio-ui-envelope"), envelope, history);'
+    );
     expect(instrument.code({ web: true })).toContain(
       'bindTrigger(document.querySelector("audio-ui-piano"), keys);'
     );
@@ -772,6 +935,9 @@ describe("the Instrument's code", () => {
     expect(instrument.code({ offscreen: true })).not.toContain("useParameter");
     expect(instrument.code({ offscreen: true })).not.toContain(
       "biquadResponse"
+    );
+    expect(instrument.code({ offscreen: true })).not.toContain(
+      "createDeviceEnvelope"
     );
   });
 });

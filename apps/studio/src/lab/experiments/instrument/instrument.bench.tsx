@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
+import { Envelope } from "@/components/audio-ui/envelope/react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/react";
@@ -27,6 +28,7 @@ import {
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
+  ENVELOPE_CLASS,
   FILTER_CONTROL_CLASS,
   FILTER_PAD_CLASS,
   FILTER_PAD_HEIGHT,
@@ -40,6 +42,7 @@ import {
   KEYBOARD_CLASS,
   KNOB_CLASS,
   movesOf,
+  NO_GRID,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -66,9 +69,11 @@ import {
 import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";
+import type { DeviceEnvelope } from "@/models/device/envelope";
 import type { Parameter } from "@/models/parameter";
 import {
   useChoice,
+  useEnvelope,
   useParameter,
   useToggle,
   useTrigger,
@@ -253,7 +258,16 @@ function FilterControl({
   );
 }
 
-/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, a knob per other control, the chorus's with a detent per option. */
+/** The synth's envelope before its knobs, as in Vue and on the web: its attack, decay, sustain and release drawn, a handle for each point a person moves, a drag one gesture of its parameters, the knobs following. */
+function EnvelopeControl({
+  envelope,
+  history,
+}: { envelope: DeviceEnvelope } & Pick<Synth, "history">) {
+  const bound = useEnvelope(envelope, history);
+  return <Envelope {...bound} className={ENVELOPE_CLASS} grid={NO_GRID} />;
+}
+
+/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, the envelope drawn, a knob per other control, the chorus's with a detent per option. */
 function Panel({ controls, history }: Pick<Synth, "controls" | "history">) {
   const sections = useMemo(() => sectionsOf(controls), [controls]);
   return (
@@ -275,6 +289,9 @@ function Panel({ controls, history }: Pick<Synth, "controls" | "history">) {
           <div className={GROUP_ROW_CLASS}>
             {section.pad ? (
               <FilterControl {...section.pad} history={history} />
+            ) : null}
+            {section.envelope ? (
+              <EnvelopeControl envelope={section.envelope} history={history} />
             ) : null}
             {section.parameters.map((parameter) =>
               parameter.descriptor.kind === "choice" ? (

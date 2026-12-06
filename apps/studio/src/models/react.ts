@@ -7,6 +7,7 @@ import {
 } from "react";
 import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { TimeAxis } from "@/models/axis";
+import type { DeviceEnvelope } from "@/models/device/envelope";
 import { dragStep, viewStep } from "@/models/gesture";
 import type { ModelHistory } from "@/models/history";
 import {
@@ -696,6 +697,62 @@ export function useXY(
       values: { x: xValue, y: yValue },
     };
   }, [onValueChange, onValueCommit, x, xValue, y, yValue]);
+}
+
+/**
+ * A device's envelope in a React view: the props that bind an Envelope to its
+ * four parameters, its points drawn from them, a handle for each point a
+ * person moves and none for its ends. A point dragged, or moved by a key,
+ * sets its parameters on their steps as one gesture, and one step of the
+ * `history` that tracks them; a guard's refusal cancels it; the points move
+ * as the parameters do, whoever changes them.
+ */
+export function useEnvelope(
+  envelope: DeviceEnvelope,
+  history?: Pick<ModelHistory, "batch">
+) {
+  const value = useSyncExternalStore(
+    envelope.subscribe,
+    envelope.points,
+    envelope.points
+  );
+  const onValueChange = useCallback(
+    (
+      points: { x: number; y: number }[],
+      details: {
+        cancel: () => void;
+        index?: number;
+        reason: string;
+        source?: string;
+      }
+    ) => {
+      if (!envelope.change(points, details)) {
+        details.cancel();
+      }
+    },
+    [envelope]
+  );
+  const onValueCommit = useCallback(
+    () => envelope.end(history),
+    [envelope, history]
+  );
+  return useMemo(
+    () => ({
+      "aria-label": envelope.name,
+      curves: false,
+      "data-agent-hidden": "",
+      formatValue: (_point: { x: number; y: number }, index: number) =>
+        envelope.describe(index),
+      getPointLabel: envelope.label,
+      maxPoints: value.length,
+      minPoints: value.length,
+      movePoint: envelope.move,
+      onValueChange,
+      onValueCommit,
+      value,
+    }),
+    [envelope, onValueChange, onValueCommit, value]
+  );
 }
 
 /**

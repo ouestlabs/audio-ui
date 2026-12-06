@@ -1,6 +1,7 @@
 import "@ui-sdk/web/toggle";
 import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
+import "@/components/audio-ui/envelope/web";
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/plot/web";
@@ -15,6 +16,7 @@ import {
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
+  ENVELOPE_CLASS,
   FILTER_CONTROL_CLASS,
   FILTER_PAD_CLASS,
   FILTER_PAD_HEIGHT,
@@ -43,13 +45,20 @@ import {
   TITLE_GLYPH_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { cn } from "@/lib/utils";
+import type { DeviceEnvelope } from "@/models/device/envelope";
 import type { Parameter } from "@/models/parameter";
 import {
   bindComputerKeys,
   computerKeyLetters,
   keyboardLayout,
 } from "@/models/trigger/computer-keys";
-import { bindParameter, bindToggle, bindTrigger, bindXY } from "@/models/web";
+import {
+  bindEnvelope,
+  bindParameter,
+  bindToggle,
+  bindTrigger,
+  bindXY,
+} from "@/models/web";
 
 /** An element of `tag` with `classes`, holding `children`. */
 function tag(name: string, classes: string, children: (Node | string)[] = []) {
@@ -247,6 +256,13 @@ export function mountInstrumentElements(
       values,
     ]);
   };
+  // The envelope drawn before its knobs, with no grid: a person moves its points, its parameters follow.
+  const envelopeControl = (envelope: DeviceEnvelope) => {
+    const element = tag("audio-ui-envelope", ENVELOPE_CLASS);
+    element.style.backgroundImage = "none";
+    unbind.push(bindEnvelope(element, envelope, history));
+    return element;
+  };
   const groups = sectionsOf(controls).map((section) => {
     const title = tag(
       "span",
@@ -263,6 +279,7 @@ export function mountInstrumentElements(
       title,
       tag("div", GROUP_ROW_CLASS, [
         ...(section.pad ? [filterControl(section.pad)] : []),
+        ...(section.envelope ? [envelopeControl(section.envelope)] : []),
         ...section.parameters.map((parameter) => control(parameter, section)),
       ]),
     ]);

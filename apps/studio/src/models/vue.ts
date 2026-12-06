@@ -1,4 +1,5 @@
 import { onScopeDispose, shallowRef } from "vue";
+import type { DeviceEnvelope } from "@/models/device/envelope";
 import { dragStep, viewStep } from "@/models/gesture";
 import type { ModelHistory } from "@/models/history";
 import {
@@ -403,4 +404,50 @@ export function useXY(
     }
   });
   return pad;
+}
+
+/**
+ * A device's envelope in a Vue view, as `useEnvelope` in React: the props that
+ * bind an Envelope to its four parameters, as a reference that follows them
+ * whoever changes them. A point dragged, or moved by a key, sets its
+ * parameters on their steps as one gesture, and one step of the `history`
+ * that tracks them; a guard's refusal cancels it.
+ */
+export function useEnvelope(
+  envelope: DeviceEnvelope,
+  history?: Pick<ModelHistory, "batch">
+) {
+  const onValueChange = (
+    points: { x: number; y: number }[],
+    details: Details & { index?: number }
+  ) => {
+    if (!envelope.change(points, details)) {
+      details.cancel();
+    }
+  };
+  const onValueCommit = () => envelope.end(history);
+  const build = () => {
+    const value = envelope.points();
+    return {
+      "aria-label": envelope.name,
+      curves: false,
+      "data-agent-hidden": "",
+      formatValue: (_point: { x: number; y: number }, index: number) =>
+        envelope.describe(index),
+      getPointLabel: envelope.label,
+      maxPoints: value.length,
+      minPoints: value.length,
+      movePoint: envelope.move,
+      onValueChange,
+      onValueCommit,
+      value,
+    };
+  };
+  const bound = shallowRef(build());
+  onScopeDispose(
+    envelope.subscribe(() => {
+      bound.value = build();
+    })
+  );
+  return bound;
 }

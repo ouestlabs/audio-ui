@@ -122,6 +122,13 @@ export const instrument: Experiment = {
       steps: [{ action: "set", args: ["250 ms"], ref: "Attack" }],
     },
     {
+      description:
+        "In seconds: the release's handle moves left, the release as wide as it lasts.",
+      label: "A long release",
+      settings: working,
+      steps: [{ action: "set", args: ["3 s"], ref: "Release" }],
+    },
+    {
       description: "The wider of the two, its switch with it.",
       label: "Chorus II",
       settings: working,
@@ -174,6 +181,7 @@ export const instrument: Experiment = {
     "The MIDI device is a setting: every device the page reaches, or one alone, by its name, the others switched off, those plugged later too; the names come once the browser lets the page reach them, and the one chosen stays listed while it is not connected.",
     "The synth's seventeen controls sit on a panel by its groups, each titled with its glyph, a knob each but the filter's two, the chorus's with a tick at each of its three detents: each change is heard as it moves, on the notes sounding, and a gesture is one step of undo.",
     "The cutoff and the resonance share a pad over the filter's response, in place of their knobs: the cutoff across on its log scale, 40 Hz to 12 kHz, the resonance up, above 0 dB. A drag is one gesture of both and one step of undo, an arrow one step of either, and the curve's peak sits under the thumb, at the cutoff and as high as the resonance, whoever moves them.",
+    "The attack, the decay, the sustain and the release are drawn before their knobs, on the curves the engine plays: a handle at the attack's peak, one at the decay's end, one at the release's start, the ends fixed. Each time is as wide as it lasts on one log scale, 3 ms to 5 s, so a 3 ms attack and a 5 s release both show, the release ending at the right edge. A drag sets its point's stages in one gesture and one step of undo, the attack's peak taking the points after it along; an arrow moves a point, Home, End and the pages go from one handle to another, and a knob turned or the agent moves the points.",
     "A control takes a value typed in the unit it shows (2 kHz, 250 ms, -12 dB), read back through its own scale.",
     "The preset is a setting: Init or one of the synth's eight, each control to its sound in one step of undo, which puts the name back with them; the bar writes its name under the synth's, a star after it once a control moves, which a screen reader reads as edited, none once it is back. One the agent loads, or an undo puts back, is chosen in the settings in turn.",
     "The agent sees the Keys, the Octave, the Velocity, Hold, the Poly Synth by group, each control by its name and the Presets, and plays, sets and loads them with the views gone too.",
