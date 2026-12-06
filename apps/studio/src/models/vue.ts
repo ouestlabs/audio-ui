@@ -22,7 +22,7 @@ import {
   rollChange,
   rollNotesOf,
   type Sequence,
-  stepEdits,
+  stepChange,
   stepGridOf,
 } from "@/models/sequence";
 import type { Trigger } from "@/models/trigger";
@@ -177,27 +177,26 @@ export function useSequence(sequence: Sequence) {
           ? {
               "aria-label": sequence.label,
               "data-agent-hidden": "",
+              // A stroke's commit ends the gesture its changes began: one step of undo.
               onValueChange: (pattern: boolean[][], details: Details) => {
                 if (
-                  !sequence.edit(
-                    stepEdits(sequence, pattern),
-                    originOf(details)
-                  ).ok
+                  !stepChange(sequence, pattern, undefined, originOf(details))
+                    .ok
                 ) {
                   details.cancel();
                 }
               },
+              onValueCommit: sequence.end,
               onVelocityChange: (velocities: number[][], details: Details) => {
                 const { pattern } = stepGridOf(sequence);
                 if (
-                  !sequence.edit(
-                    stepEdits(sequence, pattern, velocities),
-                    originOf(details)
-                  ).ok
+                  !stepChange(sequence, pattern, velocities, originOf(details))
+                    .ok
                 ) {
                   details.cancel();
                 }
               },
+              onVelocityCommitted: sequence.end,
               rowLabels: grid.rows,
               value: grid.pattern,
               velocities: grid.velocities,

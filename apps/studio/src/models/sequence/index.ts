@@ -1051,6 +1051,30 @@ export function stepEdits(
   return edits;
 }
 
+/** The reasons of a step grid's stroke: a press, the paint it goes on into, a drag across the velocities. */
+const STROKES = new Set(["drag", "paint", "press"]);
+
+/**
+ * What a step grid's change does to a step sequence: a press and the paint
+ * it goes on into, or a drag across a row's velocities, go on as one gesture,
+ * which the grid's commit ends (`sequence.end()`), so a stroke is one commit
+ * and one step of undo; a step refused closes the gesture it opened
+ * (`dragStep`); any other change, a key, a paste or a reset, is one at once.
+ * Without `velocities`, the steps keep theirs.
+ */
+export function stepChange(
+  sequence: Sequence,
+  pattern: readonly (readonly boolean[])[],
+  velocities: readonly (readonly number[])[] | undefined,
+  origin: ChangeOrigin
+): ModelCallResult {
+  const edit = () =>
+    sequence.edit(stepEdits(sequence, pattern, velocities), origin);
+  return STROKES.has(origin.reason ?? "")
+    ? dragStep(sequence, origin, edit)
+    : edit();
+}
+
 /** An item a view asks for: one of the sequence's, by its id, or a new one, without. */
 export type Wanted = Omit<Item, "id"> & { id?: string };
 

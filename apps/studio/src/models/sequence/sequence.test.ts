@@ -11,6 +11,8 @@ import {
   rollChange,
   rollEdits,
   rollNotesOf,
+  stepChange,
+  stepGridOf,
   tracksOf,
 } from "@/models/sequence";
 
@@ -180,6 +182,64 @@ describe("Sequence, its changes", () => {
     expect(pattern.selection()).toStrictEqual(["n1", "n2"]);
     act(pattern, "remove", "n1");
     expect(pattern.selection()).toStrictEqual(["n2"]);
+  });
+});
+
+describe("Sequence, as a grid of steps changes it", () => {
+  /** The grid as it stands, with the step of `row` at `step` turned on. */
+  const withStep = (
+    pattern: ReturnType<typeof drums>,
+    row: number,
+    step: number
+  ) =>
+    stepGridOf(pattern).pattern.map((cells, index) =>
+      cells.map((on, at) => on || (index === row && at === step))
+    );
+
+  it("makes a stroke one commit and one step of undo, ended by the grid's commit; a key one at once", () => {
+    const pattern = drums();
+    const history = createModelHistory();
+    history.track(pattern);
+    const commits: ModelChange[] = [];
+    pattern.subscribe(
+      (change) => change.type === "commit" && commits.push(change)
+    );
+    const pointer = { source: "pointer" as const };
+    stepChange(pattern, withStep(pattern, 0, 0), undefined, {
+      ...pointer,
+      reason: "press",
+    });
+    stepChange(pattern, withStep(pattern, 0, 1), undefined, {
+      ...pointer,
+      reason: "paint",
+    });
+    expect(commits).toStrictEqual([]);
+    pattern.end();
+    expect(commits).toHaveLength(1);
+    stepChange(pattern, withStep(pattern, 1, 4), undefined, {
+      reason: "keyboard",
+      source: "keyboard",
+    });
+    expect(commits).toHaveLength(2);
+    history.undo();
+    expect(pattern.get()).toHaveLength(2);
+    history.undo();
+    expect(pattern.get()).toStrictEqual([]);
+  });
+
+  it("sets a step's velocity as it is dragged, keeping the steps", () => {
+    const pattern = drums();
+    stepChange(pattern, withStep(pattern, 1, 4), undefined, {
+      reason: "keyboard",
+      source: "keyboard",
+    });
+    const { pattern: steps, velocities } = stepGridOf(pattern);
+    const softer = velocities.map((row, index) =>
+      row.map((velocity, at) => (index === 1 && at === 4 ? 0.4 : velocity))
+    );
+    stepChange(pattern, steps, softer, { reason: "drag", source: "pointer" });
+    pattern.end();
+    expect(pattern.get().map((item) => item.velocity)).toStrictEqual([0.4]);
   });
 });
 

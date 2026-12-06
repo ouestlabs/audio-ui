@@ -32,7 +32,7 @@ import {
   rollChange,
   rollNotesOf,
   type Sequence,
-  stepEdits,
+  stepChange,
   stepGridOf,
   tracksOf,
 } from "@/models/sequence";
@@ -317,8 +317,7 @@ export function useSequence(
       details: { cancel: () => void; reason: string; source?: string }
     ) => {
       const origin = { reason: details.reason, source: details.source };
-      const result = sequence.edit(stepEdits(sequence, pattern), origin);
-      if (!result.ok) {
+      if (!stepChange(sequence, pattern, undefined, origin).ok) {
         details.cancel();
       }
     },
@@ -331,11 +330,7 @@ export function useSequence(
     ) => {
       const { pattern } = stepGridOf(sequence);
       const origin = { reason: details.reason, source: details.source };
-      const result = sequence.edit(
-        stepEdits(sequence, pattern, velocities),
-        origin
-      );
-      if (!result.ok) {
+      if (!stepChange(sequence, pattern, velocities, origin).ok) {
         details.cancel();
       }
     },
@@ -426,8 +421,11 @@ export function useSequence(
           ? {
               "aria-label": sequence.label,
               "data-agent-hidden": "",
+              // A stroke's commit ends the gesture its changes began: one step of undo.
               onValueChange,
+              onValueCommit: sequence.end,
               onVelocityChange,
+              onVelocityCommitted: sequence.end,
               rowLabels: grid.rows,
               value: grid.pattern,
               velocities: grid.velocities,

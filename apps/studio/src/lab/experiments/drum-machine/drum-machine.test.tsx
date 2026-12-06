@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { drumMachine } from "@/lab/experiments/drum-machine";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
@@ -111,10 +111,89 @@ const chokes = (audio: ReturnType<typeof fakeAudio>) =>
     .calls("setTargetAtTime")
     .filter(([value, , seconds]) => value === 0 && seconds === 0.01).length;
 
+/** The pattern's steps of the pad named `name`, as the agent reads them: where each starts and how hard it plays. */
+const patternOf = (name: string) =>
+  (
+    (entry("Pattern")?.items ?? []) as unknown as {
+      lane?: string;
+      start: string;
+      velocity?: number;
+    }[]
+  )
+    .filter((each) => each.lane === name)
+    .map((each) => `${each.start}:${each.velocity}`);
+
+/** The grid's rows, by name. */
+const rowsShown = () =>
+  [...document.querySelectorAll('[data-slot="sequencer-row"]')].map((each) =>
+    each.getAttribute("aria-label")
+  );
+
+/** The steps of the row named `name`, in order. */
+const cellsOf = (name: string) => [
+  ...document.querySelectorAll<HTMLElement>(
+    `[data-slot="sequencer-cell"][aria-label^="${name}, step "]`
+  ),
+];
+
+/** The steps the grid shows on in the row named `name`, counted from 1. */
+const stepsShown = (name: string) =>
+  cellsOf(name).flatMap((cell, index) =>
+    cell.closest("[aria-pressed]")?.getAttribute("aria-pressed") === "true"
+      ? [index + 1]
+      : []
+  );
+
+/** The rows whose velocities the grid draws, by name. */
+const velocityRows = () =>
+  [...document.querySelectorAll('[data-slot="sequencer-row"]')]
+    .filter((each) => each.querySelector('[data-slot="sequencer-velocity"]'))
+    .map((each) => each.getAttribute("aria-label"));
+
+/** The pads edged as the one chosen, by name. */
+const chosenShown = () =>
+  [...document.querySelectorAll("[data-chosen]")].map(
+    (each) => each.textContent
+  );
+
+const undo = async () => {
+  await act(async () => {
+    screen.getByRole("button", { name: "Undo" }).click();
+    await wait(20);
+  });
+};
+
 describe("Drum machine, as an agent sees it", () => {
-  it("is the Pads and the Velocity, not their views", () => {
+  it("is the Pads, the Velocity, the Pattern, the Chosen pad and the history, not their views", () => {
     bench();
-    expect(labels()).toStrictEqual(["Pads", "Velocity"]);
+    expect(labels()).toStrictEqual([
+      "Pads",
+      "Velocity",
+      "Pattern",
+      "Chosen pad",
+      "Undo",
+      "Redo",
+      "Revert the agent",
+    ]);
+    expect(entry("Pattern")).toStrictEqual(
+      expect.objectContaining({
+        count: 12,
+        grid: "1/16",
+        lanes: [
+          "Kick",
+          "Rim",
+          "Snare",
+          "Clap",
+          "Closed Hat",
+          "Low Tom",
+          "Open Hat",
+          "Mid Tom",
+          "Crash",
+        ],
+      })
+    );
+    expect(patternOf("Kick")).toStrictEqual(["1.1.1:1", "1.3.1:1"]);
+    expect(patternOf("Snare")).toStrictEqual(["1.2.1:0.8", "1.4.1:0.8"]);
     expect(entry("Pads")?.items?.slice(0, 3) as unknown[]).toStrictEqual([
       { label: "Kick", note: 36, value: "kit-kick" },
       { label: "Rim", note: 37, value: "kit-rim" },
@@ -139,32 +218,56 @@ describe("Drum machine, as an agent sees it", () => {
     expect(sources).toStrictEqual(["agent"]);
   });
 
-  it("sounds what it strikes with the pads gone", async () => {
+  it("sounds what it strikes and edits the pattern with the views gone", async () => {
     const audio = fakeAudio();
     try {
       bench({ offscreen: true });
-      await run([{ action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" }]);
+      await run([
+        { action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" },
+        { action: "add", args: [{ at: "1.1", lane: "Clap" }], ref: "Pattern" },
+      ]);
       expect(audio.started()).toBeGreaterThan(0);
+      expect(patternOf("Clap")).toStrictEqual(["1.1.1:0.8"]);
     } finally {
       audio.remove();
     }
   });
 
-  it("brings the app's refusal back, and nothing sounds", async () => {
+  it("brings the app's refusal back: nothing sounds and the pattern stays", async () => {
     const audio = fakeAudio();
     try {
       bench({ cancel: true });
-      const result = await run([
+      const struck = await run([
         { action: "press", args: ["Snare"], ref: "Pads" },
       ]);
-      expect(result?.ok).toBe(false);
+      const removed = await run([
+        {
+          action: "remove",
+          args: [{ at: "1.1", lane: "Kick" }],
+          ref: "Pattern",
+        },
+      ]);
+      expect(struck?.ok).toBe(false);
+      expect(removed?.error?.message).toBe(
+        "The change was refused: Pattern stays as it was."
+      );
       expect(audio.started()).toBe(0);
+      expect(patternOf("Kick")).toStrictEqual(["1.1.1:1", "1.3.1:1"]);
     } finally {
       audio.remove();
     }
   });
 
-  it("runs each of its examples as written, the pad it has not refused", async () => {
+  it("refuses a row it has not with the rows there are", async () => {
+    bench();
+    const result = await run([
+      { action: "add", args: [{ at: "1.1", lane: "Cowbell" }], ref: "Pattern" },
+    ]);
+    expect(result?.ok).toBe(false);
+    expect(JSON.stringify(result)).toContain("Closed Hat");
+  });
+
+  it("runs each of its examples as written, the pad and the row it has not refused", async () => {
     // One after another, each on a bench of its own.
     const ran = await drumMachine.examples.reduce(
       async (done, example) => {
@@ -181,10 +284,15 @@ describe("Drum machine, as an agent sees it", () => {
     );
     expect(ran).toStrictEqual({
       "A pad it has not": false,
+      "A row it has not": false,
+      "Add hats": true,
+      "Choose the snare": true,
       "Close the hat": true,
       "Hit note 36": true,
       "Hit the snare": true,
       "Hit the snare, no view": true,
+      "Remove a kick": true,
+      "Soften a snare": true,
       "Velocity 60": true,
     });
   });
@@ -295,5 +403,161 @@ describe.each([
     } finally {
       audio.remove();
     }
+  });
+
+  it("draws the pattern beside the pads: a row of sixteen steps per pad, the beat on", async () => {
+    await open();
+    expect(rowsShown()).toStrictEqual([
+      "Kick",
+      "Rim",
+      "Snare",
+      "Clap",
+      "Closed Hat",
+      "Low Tom",
+      "Open Hat",
+      "Mid Tom",
+      "Crash",
+    ]);
+    expect(cellsOf("Kick")).toHaveLength(16);
+    expect(stepsShown("Kick")).toStrictEqual([1, 9]);
+    expect(stepsShown("Snare")).toStrictEqual([5, 13]);
+    expect(stepsShown("Closed Hat")).toStrictEqual([1, 3, 5, 7, 9, 11, 13, 15]);
+  });
+
+  it("turns a step on with a press and off with Space, each one step of undo", async () => {
+    await open();
+    const [first] = cellsOf("Clap");
+    await act(async () => {
+      first?.dispatchEvent(pointer("pointerdown", 10));
+      document.dispatchEvent(pointer("pointerup", 10));
+      await wait(20);
+    });
+    expect(stepsShown("Clap")).toStrictEqual([1]);
+    await act(async () => {
+      cellsOf("Kick")[0]?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: " " })
+      );
+      await wait(20);
+    });
+    expect(stepsShown("Kick")).toStrictEqual([9]);
+    await undo();
+    expect(stepsShown("Kick")).toStrictEqual([1, 9]);
+    await undo();
+    expect(stepsShown("Clap")).toStrictEqual([]);
+  });
+
+  it("paints a stroke across a row as one step of undo", async () => {
+    await open();
+    for (const [index, cell] of cellsOf("Clap").entries()) {
+      const part = cell.closest<HTMLElement>("[data-step]");
+      if (part) {
+        part.getBoundingClientRect = () => new DOMRect(index * 20, 0, 20, 20);
+      }
+    }
+    const [first] = cellsOf("Clap");
+    await act(async () => {
+      first?.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          button: 0,
+          buttons: 1,
+          clientX: 10,
+          clientY: 10,
+          isPrimary: true,
+          pointerId: 1,
+          pointerType: "mouse",
+        })
+      );
+      document.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          buttons: 1,
+          clientX: 70,
+          clientY: 10,
+          pointerId: 1,
+          pointerType: "mouse",
+        })
+      );
+      await wait(50);
+      document.dispatchEvent(
+        new PointerEvent("pointerup", {
+          bubbles: true,
+          clientX: 70,
+          clientY: 10,
+          pointerId: 1,
+          pointerType: "mouse",
+        })
+      );
+      await wait(20);
+    });
+    expect(stepsShown("Clap")).toStrictEqual([1, 2, 3, 4]);
+    await undo();
+    expect(stepsShown("Clap")).toStrictEqual([]);
+  });
+
+  it("shows what the agent adds, removes and softens, each one step of undo", async () => {
+    await open();
+    await run([
+      { action: "add", args: [{ at: "1.1", lane: "Clap" }], ref: "Pattern" },
+      { action: "remove", args: [{ at: "1.3", lane: "Kick" }], ref: "Pattern" },
+      {
+        action: "set",
+        args: [{ at: "1.4", lane: "Snare" }, { velocity: 0.4 }],
+        ref: "Pattern",
+      },
+    ]);
+    await act(() => wait(20));
+    expect(stepsShown("Clap")).toStrictEqual([1]);
+    expect(stepsShown("Kick")).toStrictEqual([1]);
+    expect(
+      Number(
+        cellsOf("Snare")[12]?.style.getPropertyValue("--sequencer-cell-level")
+      )
+    ).toBeCloseTo(0.61);
+    await undo();
+    expect(patternOf("Snare")).toStrictEqual(["1.2.1:0.8", "1.4.1:0.8"]);
+    await undo();
+    expect(stepsShown("Kick")).toStrictEqual([1, 9]);
+  });
+
+  it("draws the velocities under the chosen pad's row: the pad a person strikes on the pads, or the agent's choice", async () => {
+    await open();
+    expect(velocityRows()).toStrictEqual(["Kick"]);
+    expect(chosenShown()).toStrictEqual(["Kick"]);
+    const snare = pad("Snare");
+    await act(async () => {
+      snare.dispatchEvent(pointer("pointerdown", 10));
+      document.dispatchEvent(pointer("pointerup", 10));
+      await wait(20);
+    });
+    expect(velocityRows()).toStrictEqual(["Snare"]);
+    expect(chosenShown()).toStrictEqual(["Snare"]);
+    await computerKey("keydown", "KeyA");
+    await computerKey("keyup", "KeyA");
+    expect(velocityRows()).toStrictEqual(["Snare"]);
+    await run([{ action: "set", args: ["Clap"], ref: "Chosen pad" }]);
+    await act(() => wait(20));
+    expect(velocityRows()).toStrictEqual(["Clap"]);
+    await run([{ action: "press", args: ["Kick"], ref: "Pads" }]);
+    await act(() => wait(20));
+    expect(chosenShown()).toStrictEqual(["Clap"]);
+  });
+
+  it("sets a step's velocity from its bar with the arrows, one step of undo", async () => {
+    await open();
+    await run([{ action: "set", args: ["Snare"], ref: "Chosen pad" }]);
+    await act(() => wait(20));
+    const bar = document
+      .querySelectorAll('[data-slot="sequencer-velocity"]')[4]
+      ?.querySelector("input");
+    await act(async () => {
+      bar?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowDown" })
+      );
+      await wait(20);
+    });
+    expect(patternOf("Snare")).toStrictEqual(["1.2.1:0.75", "1.4.1:0.8"]);
+    await undo();
+    expect(patternOf("Snare")).toStrictEqual(["1.2.1:0.8", "1.4.1:0.8"]);
   });
 });

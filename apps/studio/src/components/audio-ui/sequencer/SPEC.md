@@ -63,6 +63,22 @@ device's notes.
 ### 2. The pattern
 - A row of steps per pad, sixteen steps, beside the pads; a step on or off by a pointer, the keys and the agent, its
   velocity (an accent) set per step. Each change one step of undo.
+- Done (2026-12-06) in the three views. The pattern is a sequence of steps, a lane per pad, starting from a beat (the
+  kick on one and three, the snare on two and four, the closed hat on every eighth, its offbeats softer), tracked by
+  the bench's history; each step is fainter the softer it plays (`shadeByVelocity`).
+- A stroke is one step of undo: `stepChange` (`models/sequence`) holds a press, the cells it paints and a velocity
+  drag in one gesture (`dragStep`), which the grid's commit ends (`sequence.end`, now given as `onValueCommit` and
+  `onVelocityCommitted` by `useSequence` and its Vue twin, and on `velocitycommit` by `bindSequence`); a key, a
+  paste or a reset is one at once. Before, every cell painted was a step of undo of its own.
+- The velocities sit under one row (`velocityRow` on the Sequencer, `velocity-row` on `audio-ui-sequencer`): the pad
+  chosen, a choice the agent sets (Chosen pad) and that a pad struck on the pads by a person chooses (a press, or
+  Enter or Space on it); the computer's keys, a MIDI device and the agent play the pads and choose none. Choosing is
+  no step of undo, and the chosen pad is edged.
+- The web Sequencer caught up with the others: `bindSequence` never bound a velocity change (it does now, refused
+  as a cell is), its bars stacked in a column (they sit in a row of their own under the cells), and it reads
+  `beat-every`, `shade-by-velocity` and `velocity-row`, drawn again when they change.
+- Not yet: the chosen pad is told by its edge alone (no `aria-current`), and a row's name chooses nothing; the web
+  cells keep their names when `row-labels` changes; `stepGridOf` reads the spec's length, for phase 5's 32 steps.
 
 ### 3. Played in time
 - The transport plays the pattern in a loop on the audio clock, the playhead over the steps, the tempo in the bar; a

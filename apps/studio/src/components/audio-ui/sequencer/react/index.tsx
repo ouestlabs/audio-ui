@@ -140,6 +140,8 @@ type SequencerProps = Omit<
   beatEvery?: number;
   /** Draws a bar under each row to set how loud every step plays: press or drag across it; Alt + click returns a step to full. */
   showVelocity?: boolean;
+  /** Draws the bars under this row alone, such as the sound being edited, so many rows fit: `showVelocity` draws them under every row. */
+  velocityRow?: number;
   /** `sm` draws short steps and a thin bar under them, so many rows fit. @default "default" */
   size?: "default" | "sm";
   /** Draws a step that plays fainter the softer it plays, by `velocities`: a ghost note shows as one. @default false */
@@ -153,8 +155,8 @@ type SequencerProps = Omit<
  * drag on to paint the same state across the others; the arrow keys move
  * between steps and Space flips one. Pass `source` with the step being played
  * and its column lights up. With `showVelocity`, a bar under each row sets
- * how loud each step plays; pass `velocities` and `onVelocityChange` to follow
- * them.
+ * how loud each step plays, with `velocityRow` under that row alone; pass
+ * `velocities` and `onVelocityChange` to follow them.
  */
 function Sequencer({
   beatEvery = 4,
@@ -165,6 +167,7 @@ function Sequencer({
   shadeByVelocity = false,
   showVelocity = false,
   size = "default",
+  velocityRow,
   ...props
 }: SequencerProps) {
   const { velocities } = props;
@@ -231,7 +234,7 @@ function Sequencer({
                   </SequencerPrimitive.Cell>
                 ))}
               </div>
-              {showVelocity ? (
+              {showVelocity || row === velocityRow ? (
                 <div
                   className={sequencerParts["sequencer-cells"]}
                   data-slot="sequencer-cells"

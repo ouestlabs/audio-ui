@@ -81,10 +81,19 @@ function labelsOf(el: HTMLElement): string[] | undefined {
   return text ? (JSON.parse(text) as string[]) : undefined;
 }
 
-/** A cell: the wrapper, and the button inside it that is the step. */
-/** Steps between the firmer cells, a beat in sixteenths: the React sequencer's `beatEvery`. */
+/** Steps between the firmer cells by default, a beat in sixteenths: the React sequencer's `beatEvery`. */
 const BEAT_EVERY = 4;
 
+/** The attributes the sequencer draws from, beside its options: a change to one draws it again. */
+const DRAWN_FROM = [
+  "beat-every",
+  "row-labels",
+  "shade-by-velocity",
+  "velocity-bars",
+  "velocity-row",
+];
+
+/** A cell: the wrapper, and the button inside it that is the step. */
 function makeCell(row: number, step: number, name?: string) {
   const element = document.createElement(CELL);
   element.setAttribute("cell", `${row}:${step}`);
@@ -96,16 +105,44 @@ function makeCell(row: number, step: number, name?: string) {
     `${name ?? `Row ${row + 1}`}, step ${step + 1}`
   );
   button.setAttribute("data-slot", "sequencer-cell");
-  const beat = step % BEAT_EVERY === 0;
-  if (beat) {
-    button.setAttribute("data-beat", "");
-  }
-  button.setAttribute(
-    "class",
-    cn(classOf("sequencer-cell"), beat && classOf("sequencer-cell[data-beat]"))
-  );
   element.appendChild(button);
   return element;
+}
+
+/** A step's button as the sequencer's attributes draw it: firmer on the beat, fainter the softer it plays where it is shaded. */
+function drawCell(
+  button: Element,
+  { beat, level }: { beat: boolean; level: number | undefined }
+) {
+  button.toggleAttribute("data-beat", beat);
+  const classes = cn(
+    classOf("sequencer-cell"),
+    beat && classOf("sequencer-cell[data-beat]")
+  );
+  if (button.getAttribute("class") !== classes) {
+    button.setAttribute("class", classes);
+  }
+  const { style } = button as HTMLElement;
+  if (level === undefined) {
+    style.removeProperty("--sequencer-cell-level");
+  } else {
+    style.setProperty("--sequencer-cell-level", String(level));
+  }
+}
+
+/** The row of velocity bars under a row's cells, laid out as the cells are: made when it is not there. */
+function velocityCells(lane: Element) {
+  let found = [...lane.children].find((child) =>
+    child.hasAttribute("data-velocities")
+  );
+  if (!found) {
+    found = document.createElement("div");
+    found.setAttribute("data-slot", "sequencer-cells");
+    found.setAttribute("data-velocities", "");
+    found.setAttribute("class", classOf("sequencer-cells"));
+    lane.appendChild(found);
+  }
+  return found;
 }
 
 /** A velocity bar, and the native range input inside it that takes the keys. */
@@ -139,12 +176,60 @@ function makeVelocity(row: number, step: number) {
 // kernel writing it first re-renders every part from inside the last: a
 // 16-step pattern's bars would run past the call stack.
 
+/** What the sequencer's attributes say of every row: firmer every `beatEvery` steps, fainter the softer a step plays where shaded, and which rows show their velocities. */
+interface RowLook {
+  barred: (row: number) => boolean;
+  beatEvery: number;
+  labels: readonly string[] | undefined;
+  shaded: boolean;
+  steps: number;
+  velocities: readonly (readonly number[] | undefined)[];
+}
+
+/** One row as the sequencer draws it: its name, its cells, and its velocity bars where it shows them. */
+function drawRow(row: Element, look: RowLook) {
+  const index = Number(row.getAttribute("index"));
+  const name = look.labels?.[index];
+  if (name !== undefined) {
+    row.setAttribute("aria-label", name);
+    const label = slotted(row, "sequencer-row-label", row.firstElementChild);
+    label.setAttribute("aria-hidden", "true");
+    label.textContent = name;
+  }
+  const lane = slotted(row, "sequencer-steps");
+  const cells = slotted(lane, "sequencer-cells");
+  syncChildren(cells, CELL, look.steps, (step) => makeCell(index, step, name));
+  for (const cell of cells.querySelectorAll(CELL)) {
+    const step = Number(cell.getAttribute("step"));
+    const button = cell.firstElementChild;
+    if (button) {
+      drawCell(button, {
+        beat: step % look.beatEvery === 0,
+        level: look.shaded
+          ? 0.35 + 0.65 * (look.velocities[index]?.[step] ?? 1)
+          : undefined,
+      });
+    }
+  }
+  if (look.barred(index)) {
+    syncChildren(velocityCells(lane), VELOCITY, look.steps, (step) =>
+      makeVelocity(index, step)
+    );
+    return;
+  }
+  for (const child of lane.querySelectorAll("[data-velocities]")) {
+    child.remove();
+  }
+}
+
 /**
  * What React renders as children, the sequencer draws here: a row for each
- * row of the pattern, a cell for each step, and under the cells a velocity bar
- * for each step when the sequencer has the `velocity-bars` attribute. The
+ * row of the pattern, a cell for each step, firmer every `beat-every` steps
+ * and fainter the softer it plays with `shade-by-velocity`, and under the
+ * cells a velocity bar for each step when the sequencer has the
+ * `velocity-bars` attribute, or under the row `velocity-row` names alone. The
  * sequencer connects before its parts are parsed, so it draws again once they
- * bind.
+ * bind, and again when one of those attributes changes.
  */
 function draw(
   el: HTMLElement,
@@ -157,8 +242,14 @@ function draw(
   el.setAttribute("data-size", size);
   el.setAttribute("class", cn(classOf("sequencer"), el.getAttribute("class")));
   const paint = () => {
-    const { rows, steps } = viewOf(instance.get() as SequencerState);
+    const { rows, steps, velocities } = viewOf(
+      instance.get() as SequencerState
+    );
     const bars = el.hasAttribute("velocity-bars");
+    const barsRow = el.getAttribute("velocity-row");
+    const beatEvery = Number(el.getAttribute("beat-every") ?? BEAT_EVERY);
+    const shaded = el.hasAttribute("shade-by-velocity");
+    el.toggleAttribute("data-shaded", shaded);
     syncChildren(el, ROW, rows, (row) => {
       const element = document.createElement(ROW);
       element.setAttribute("data-slot", "sequencer-row");
@@ -169,30 +260,27 @@ function draw(
     });
     const labels = labelsOf(el);
     el.toggleAttribute("data-labels", Boolean(labels));
+    const look: RowLook = {
+      barred: (row) => bars || barsRow === String(row),
+      beatEvery,
+      labels,
+      shaded,
+      steps,
+      velocities,
+    };
     for (const row of el.querySelectorAll(ROW)) {
-      const index = Number(row.getAttribute("index"));
-      const name = labels?.[index];
-      if (name !== undefined) {
-        row.setAttribute("aria-label", name);
-        const label = slotted(
-          row,
-          "sequencer-row-label",
-          row.firstElementChild
-        );
-        label.setAttribute("aria-hidden", "true");
-        label.textContent = name;
-      }
-      const lane = slotted(row, "sequencer-steps");
-      const cells = slotted(lane, "sequencer-cells");
-      syncChildren(cells, CELL, steps, (step) => makeCell(index, step, name));
-      syncChildren(lane, VELOCITY, bars ? steps : 0, (step) =>
-        makeVelocity(index, step)
-      );
+      drawRow(row, look);
     }
   };
   paint();
   queueMicrotask(paint);
-  return instance.subscribe(paint);
+  const stop = instance.subscribe(paint);
+  const watched = new MutationObserver(paint);
+  watched.observe(el, { attributeFilter: DRAWN_FROM, attributes: true });
+  return () => {
+    stop();
+    watched.disconnect();
+  };
 }
 
 const jsonAttribute = (value: string | null) =>

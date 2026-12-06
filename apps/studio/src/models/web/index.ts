@@ -28,7 +28,7 @@ import {
   rollChange,
   rollNotesOf,
   type Sequence,
-  stepEdits,
+  stepChange,
   stepGridOf,
 } from "@/models/sequence";
 import type { Trigger } from "@/models/trigger";
@@ -353,7 +353,7 @@ function sequenceViewOf(element: Element, sequence: Sequence) {
   }
   return {
     change: (value: unknown, origin: ChangeOrigin) =>
-      sequence.edit(stepEdits(sequence, value as boolean[][]), origin),
+      stepChange(sequence, value as boolean[][], undefined, origin),
     fixed: {},
     show: () => {
       const grid = stepGridOf(sequence);
@@ -405,16 +405,38 @@ export function bindSequence(element: HTMLElement, sequence: Sequence) {
       source: detail.source,
     });
   };
+  // A step grid's velocities, drawn or typed: the steps stay as they are.
+  const onVelocity = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: number[][];
+    }>;
+    const result = stepChange(
+      sequence,
+      stepGridOf(sequence).pattern,
+      detail.value,
+      { reason: detail.reason, source: detail.source }
+    );
+    if (!result.ok) {
+      event.preventDefault();
+      show();
+    }
+  };
   // A drag's commit ends the gesture its changes began: one step of undo.
   const onCommit = () => sequence.end();
   element.addEventListener("input", onChange);
   element.addEventListener("change", onCommit);
   element.addEventListener("selectionchange", onSelect);
+  element.addEventListener("velocitychange", onVelocity);
+  element.addEventListener("velocitycommit", onCommit);
   return () => {
     stop();
     element.removeEventListener("input", onChange);
     element.removeEventListener("change", onCommit);
     element.removeEventListener("selectionchange", onSelect);
+    element.removeEventListener("velocitychange", onVelocity);
+    element.removeEventListener("velocitycommit", onCommit);
   };
 }
 

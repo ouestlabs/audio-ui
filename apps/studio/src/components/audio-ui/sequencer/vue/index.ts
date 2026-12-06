@@ -48,9 +48,10 @@ const indexes = (length: number) => Array.from({ length }, (_, index) => index);
 
 /**
  * The step sequencer, drawn as the React one is: a row of steps per sound,
- * and under them, with `showVelocity`, a bar for each step. Give it
- * `rowLabels`, `beatEvery`, `size`, `showVelocity` and `shadeByVelocity`; the
- * rest, such as `value`, `source` and `onValueChange`, goes to the sequencer.
+ * and under them, with `showVelocity`, a bar for each step, with
+ * `velocityRow` under that row alone. Give it `rowLabels`, `beatEvery`,
+ * `size`, `showVelocity`, `velocityRow` and `shadeByVelocity`; the rest, such
+ * as `value`, `source` and `onValueChange`, goes to the sequencer.
  */
 export const Sequencer = defineComponent(
   (
@@ -60,6 +61,7 @@ export const Sequencer = defineComponent(
       shadeByVelocity?: boolean;
       showVelocity?: boolean;
       size?: "default" | "sm";
+      velocityRow?: number;
     },
     { attrs }
   ) =>
@@ -145,7 +147,7 @@ export const Sequencer = defineComponent(
                             });
                           })
                         ),
-                        props.showVelocity
+                        props.showVelocity || row === props.velocityRow
                           ? h(
                               "div",
                               {
@@ -203,6 +205,7 @@ export const Sequencer = defineComponent(
       "shadeByVelocity",
       "showVelocity",
       "size",
+      "velocityRow",
     ],
   }
 );

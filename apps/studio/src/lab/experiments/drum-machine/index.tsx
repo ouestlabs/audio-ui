@@ -17,7 +17,7 @@ export const drumMachine: Experiment = {
   controls: [
     {
       description:
-        "The pads and the bar leave the page; the pads and the velocity stay for the agent.",
+        "The pads, the grid and the bar leave the page; the pads, the velocity, the pattern and the pad chosen stay for the agent.",
       key: "offscreen",
       label: "no view",
     },
@@ -68,6 +68,65 @@ export const drumMachine: Experiment = {
       steps: [{ action: "playNote", args: ["Cowbell"], ref: "Pads" }],
     },
     {
+      description: "Hats on the offbeat sixteenths of beat one, in one edit.",
+      label: "Add hats",
+      settings: working,
+      steps: [
+        {
+          action: "add",
+          args: [
+            [
+              { at: "1.1.2", lane: "Closed Hat" },
+              { at: "1.1.4", lane: "Closed Hat" },
+            ],
+          ],
+          ref: "Pattern",
+        },
+      ],
+    },
+    {
+      description: "The snare on four, softer: one step of undo.",
+      label: "Soften a snare",
+      settings: working,
+      steps: [
+        {
+          action: "set",
+          args: [{ at: "1.4", lane: "Snare" }, { velocity: 0.4 }],
+          ref: "Pattern",
+        },
+      ],
+    },
+    {
+      description: "The kick on three leaves the pattern.",
+      label: "Remove a kick",
+      settings: working,
+      steps: [
+        {
+          action: "remove",
+          args: [{ at: "1.3", lane: "Kick" }],
+          ref: "Pattern",
+        },
+      ],
+    },
+    {
+      description: "The snare's velocities under its row.",
+      label: "Choose the snare",
+      settings: working,
+      steps: [{ action: "set", args: ["Snare"], ref: "Chosen pad" }],
+    },
+    {
+      description: "Refused, with the rows there are.",
+      label: "A row it has not",
+      settings: working,
+      steps: [
+        {
+          action: "add",
+          args: [{ at: "1.1", lane: "Cowbell" }],
+          ref: "Pattern",
+        },
+      ],
+    },
+    {
       description: "The same, with the pads gone: still heard.",
       label: "Hit the snare, no view",
       settings: { offscreen: true },
@@ -77,6 +136,11 @@ export const drumMachine: Experiment = {
       description: "Lists the pads with their notes and what is held.",
       label: "Read the pads",
       query: { kind: "pads" },
+    },
+    {
+      description: "Reads the pattern's steps, in bars and pad names.",
+      label: "Read the pattern",
+      query: { kind: "sequence" },
     },
   ],
   fill: true,
@@ -88,7 +152,10 @@ export const drumMachine: Experiment = {
     "The hats are a choke group: the closed hat cuts the open one short, and the open one the closed, whoever strikes them, the other's gain closing in 10 ms.",
     "The computer's keys strike the pads from three rows of three from Q, read by each key's place so every layout strikes the same pads, at the velocity set in the bar; each pad shows its letter and says it in its `aria-keyshortcuts`.",
     "The MIDI device is a setting: every device the page reaches, or one alone, by its name; a device strikes the pads by their General MIDI notes (36 the kick, 38 the snare, 42 the closed hat, 46 the open hat).",
-    "The agent sees the Pads and the Velocity, and strikes a pad by its name or its note, with the views gone too; what it holds lights up.",
-    "A guard that cancels a strike fails the step, and nothing sounds or lights up.",
+    "Beside the pads, the pattern: a bar of sixteen steps, a row per pad, starting from a beat (the kick on one and three, the snare on two and four, the closed hat on every eighth). A press turns a step on or off, a stroke across the row paints the same, Space or Enter on a step does it from the keys, each step fainter the softer it plays.",
+    "Under the row of the pad chosen, its velocities: a bar per step, set by a press, a drag or the arrows. A pad struck on the pads by a pointer or Enter is the one chosen, its edge drawn; the computer's keys, a MIDI device and the agent play the pads and choose none.",
+    "Each change of the pattern is one step of undo: a press, a stroke across eight steps, a velocity dragged, a key, or a verb of the agent. Choosing a pad is none.",
+    'The agent sees the Pads, the Velocity, the Pattern and the Chosen pad: it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, and chooses a pad by its name, with the views gone too; what it holds lights up.',
+    "A guard that cancels a strike or an edit fails the step: nothing sounds, lights up or changes.",
   ],
 };
