@@ -8,20 +8,24 @@ import type { PlayedNote } from "@/models/trigger/sustain";
 /** The level the instrument plays at, under the bus's limiter. */
 const LEVEL = 0.8;
 
-/** The instrument as the page hears it: notes to start and end, and how to stop. */
+/** The instrument as the page hears it: notes to start and end, its controls, and how to stop. */
 export interface InstrumentSound {
   dispose: () => void;
   play: (note: PlayedNote) => void;
+  /** Gives the synth its controls, heard on the notes sounding and the next. */
+  update: (state: unknown) => void;
 }
 
 /**
- * The poly synth heard from the page, a voice per note: its audio is made at
- * the first note, which a gesture strikes, since a page sounds only after
- * one. Where there is no audio, as in a test, it stays silent.
+ * The poly synth heard from the page, a voice per note, with the controls
+ * last given: its audio is made at the first note, which a gesture strikes,
+ * since a page sounds only after one. Where there is no audio, as in a test,
+ * it stays silent.
  */
 export function createInstrumentSound(): InstrumentSound {
   let made: { bus: MasterBus; ctx: AudioContext; player: KeysPlayer } | null =
     null;
+  let controls: unknown;
   const ready = () => {
     if (!made && typeof AudioContext !== "undefined") {
       const ctx = new AudioContext({ latencyHint: "interactive" });
@@ -31,6 +35,9 @@ export function createInstrumentSound(): InstrumentSound {
         ctx,
         player: createKeysPlayer(ctx, "poly-synth", bus.input),
       };
+      if (controls !== undefined) {
+        made.player.update(controls);
+      }
     }
     made?.ctx.resume().catch(() => undefined);
     return made;
@@ -53,6 +60,10 @@ export function createInstrumentSound(): InstrumentSound {
       } else {
         sound.player.noteOff(String(target), at);
       }
+    },
+    update: (state) => {
+      controls = state;
+      made?.player.update(state);
     },
   };
 }

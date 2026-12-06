@@ -80,13 +80,23 @@ its place only for a letter outside the Latin alphabet) and on the key going dow
   (`Held` has no source).
 
 ### 2. The panel
-- The poly synth's sixteen controls, a `Parameter` each from its description (its range, default and step, and what
+- The poly synth's seventeen controls, a `Parameter` each from its description (its range, default and step, and what
   it writes: `250 ms`, `1.2 kHz`), drawn as knobs in its five groups (Oscillators, Filter, Envelope, Vibrato, Output),
-  each group titled; the volume a fader.
-- Each change heard as it moves, ramped (`setTargetAtTime`), on the voices sounding and the next.
+  each group titled with its glyph; the chorus a knob of three detents (Off, I, II) with a tick at each, at the head of
+  Output; the volume a knob, its fader coming with the meter (phase 5). Done (2026-12-06) in the three views:
+  `createDeviceControls` (`models/device`) builds the parameters, their groups and the panel's model from the
+  description; a choice binds a knob by its travel (`useChoice` in React and in Vue, `bindParameter(knob, choice,
+  "travel")` on the web), a detent (`detentOf`) and a tick (`marksOf`) per option, a name typed read as the option. The
+  Vue knob takes `marks` as the React one does, and the web knob draws them from its `marks` attribute (JSON, as the
+  meter's), again when it changes. A glyph of `@audio-ui/icons` titles each group, and none names a control: the names
+  say it.
+- Each change heard as it moves, ramped (`setTargetAtTime`), on the voices sounding and the next. Done (2026-12-06).
 - A control's gesture is one change and one step of undo, Undo and Redo in the bar; the agent sets, nudges and resets
-  each control in its unit (`"1.2 kHz"`, `"250 ms"`) and reads the panel by group.
-- The panel fits any width: its groups wrap, the keyboard keeps its height.
+  each control in its unit (`"1.2 kHz"`, `"250 ms"`), a value in another unit refused with the one it takes, and reads
+  the panel by group (`query: { kind: "device" }`). Done (2026-12-06), with the views gone too.
+- The panel fits any width: its groups wrap. Done (2026-12-06): the panel is served first, flat to the bench's edges, and
+  the keyboard takes what it leaves, from 5rem to 14rem; on a laptop's screen with the console open, the panel's two
+  rows and the keys fit with no scroll.
 
 ### 3. The filter on a pad
 - An XYPad over the filter: the cutoff across on its log scale, the resonance up, both the knobs' own parameters (a

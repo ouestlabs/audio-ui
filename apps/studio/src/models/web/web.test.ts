@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import "@/components/audio-ui/knob/web";
 import { CUTOFF } from "@/lab/experiments/parameter/parameter.model";
 import { mountParameterElements } from "@/lab/experiments/parameter/parameter.web";
 import { createModelAgent } from "@/models/agent";
 import type { ModelChange } from "@/models/model";
 import { createParameter, type Parameter } from "@/models/parameter";
+import { bindParameter } from "@/models/web";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -117,5 +119,40 @@ describe("Parameter in custom elements", () => {
     expect((await agent.act(toTwoKilohertz)).ok).toBe(true);
     const second = await mount(cutoff);
     expect(second.shown()).toStrictEqual(["2000", "2 kHz", "2000"]);
+  });
+});
+
+describe("A choice in a custom element", () => {
+  const CHORUS = {
+    default: "I",
+    id: "chorus",
+    kind: "choice" as const,
+    label: "Chorus",
+    options: [
+      { label: "Off", value: "Off" },
+      { label: "I", value: "I" },
+      { label: "II", value: "II" },
+    ],
+  };
+  const ticks = (knob: Element) =>
+    knob.querySelectorAll('[data-slot="knob-mark-tick"]').length;
+
+  it("a knob bound by its travel has a tick at each option, bound before it is on the page or after", async () => {
+    page = document.createElement("div");
+    document.body.append(page);
+    const before = document.createElement("audio-ui-knob");
+    bindParameter(before, createParameter(CHORUS), "travel");
+    page.append(before);
+    const after = document.createElement("audio-ui-knob");
+    page.append(after);
+    await settle();
+    bindParameter(after, createParameter(CHORUS), "travel");
+    await settle();
+    for (const knob of [before, after]) {
+      expect(knob.getAttribute("marks")).toBe("[0,0.5,1]");
+      expect(knob.getAttribute("data-marks")).toBe("ticks");
+      expect(ticks(knob)).toBe(3);
+      expect(knob.querySelector('[data-slot="knob-control"]')).not.toBeNull();
+    }
   });
 });

@@ -83,6 +83,8 @@ export interface KeysPlayer {
   ) => void;
   /** Lets go of every note, as a stop does: one not begun yet as it begins, so it is not heard. */
   release: (at: number) => void;
+  /** Gives every voice the instrument's controls, the ones sounding and the next, each moving as its engine ramps it. */
+  update: (state: unknown) => void;
 }
 
 /**
@@ -130,6 +132,11 @@ export function createKeysPlayer(
     release: (at) => {
       for (const note of [...starts.keys()]) {
         noteOff(note, at);
+      }
+    },
+    update: (state) => {
+      for (const engine of engines) {
+        engine.update(state);
       }
     },
   };

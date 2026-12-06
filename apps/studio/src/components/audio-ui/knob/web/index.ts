@@ -177,10 +177,11 @@ function needle() {
 /**
  * The anatomy of the React knob, for a knob written with none: the body, the
  * arcs, the thumb with its needle, and the readout. The name goes on the
- * thumb, the one control. A knob written with parts of its own is left alone.
+ * thumb, the one control. A knob written with parts of its own is left alone;
+ * the marks drawn from its `marks` are not its own.
  */
 function compose(el: HTMLElement, size: string) {
-  if (el.childElementCount > 0) {
+  if ([...el.children].some((child) => !child.hasAttribute("data-generated"))) {
     return;
   }
   const control = piece("audio-ui-knob-control", "knob-control", size);
@@ -202,6 +203,51 @@ function compose(el: HTMLElement, size: string) {
   el.appendChild(control);
   if (el.getAttribute("value-label") !== "hidden") {
     el.appendChild(piece("audio-ui-knob-value", "knob-value", size));
+  }
+}
+
+/** A graduation around the dial: a value, or a value and its label. */
+type KnobMark = number | { label?: string; value: number };
+
+/**
+ * The graduations the knob was given (`marks`, as JSON: values, or
+ * `{ value, label }`), a mark each with its tick and its label, before the
+ * readout as React draws them; drawn again when they change.
+ */
+function composeMarks(el: HTMLElement, size: string) {
+  const drawn = el.querySelectorAll(
+    ":scope > audio-ui-knob-mark[data-generated]"
+  );
+  if (!el.hasAttribute("marks") && drawn.length === 0) {
+    return;
+  }
+  for (const each of drawn) {
+    each.remove();
+  }
+  const marks = JSON.parse(el.getAttribute("marks") || "[]") as KnobMark[];
+  const labelled = marks.some(
+    (each) => typeof each !== "number" && each.label !== undefined
+  );
+  if (marks.length === 0) {
+    el.removeAttribute("data-marks");
+    return;
+  }
+  el.setAttribute("data-marks", labelled ? "labels" : "ticks");
+  const readout = el.querySelector(":scope > audio-ui-knob-value");
+  for (const each of marks) {
+    const mark = document.createElement("audio-ui-knob-mark");
+    mark.setAttribute("data-generated", "");
+    mark.setAttribute(
+      "value",
+      String(typeof each === "number" ? each : each.value)
+    );
+    mark.append(piece("span", "knob-mark-tick", size));
+    if (typeof each !== "number" && each.label !== undefined) {
+      const label = piece("span", "knob-mark-label", size);
+      label.textContent = each.label;
+      mark.append(label);
+    }
+    el.insertBefore(mark, readout);
   }
 }
 
@@ -266,10 +312,14 @@ function drawParts(
   );
   queueMicrotask(() => {
     compose(el, size);
+    composeMarks(el, size);
     draw();
   });
+  const marks = new MutationObserver(() => composeMarks(el, size));
+  marks.observe(el, { attributeFilter: ["marks"] });
   const unsubscribe = instance.subscribe(draw);
   return () => {
+    marks.disconnect();
     unsubscribe();
   };
 }

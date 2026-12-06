@@ -1,0 +1,66 @@
+import { describe, expect, it } from "bun:test";
+import {
+  type PolySynthState,
+  polySynthDevice,
+} from "@/components/audio-ui/devices/poly-synth/device";
+import { createDeviceControls } from "@/models/device";
+
+const controls = () => createDeviceControls(polySynthDevice);
+
+describe("a device's controls", () => {
+  it("makes a control of each parameter, gathered by the device's groups, each with an id of its own", () => {
+    const made = controls();
+    expect(made.parameters).toHaveLength(polySynthDevice.parameters.length);
+    expect(
+      made.groups.map((group) => [
+        group.label,
+        group.parameters.map((parameter) => parameter.label),
+      ])
+    ).toStrictEqual([
+      ["Oscillators", ["Saw", "Pulse", "Pulse width", "Sub", "Noise"]],
+      ["Filter", ["Cutoff", "Resonance", "Envelope amount", "Key follow"]],
+      ["Envelope", ["Attack", "Decay", "Sustain", "Release"]],
+      ["Vibrato", ["Vibrato rate", "Vibrato depth"]],
+      ["Output", ["Volume"]],
+    ]);
+    expect(made.parameter("keys").id).toBe("audioui.poly-synth.keys");
+    expect(() => made.parameter("drive")).toThrow(
+      "Poly Synth has no parameter drive."
+    );
+  });
+
+  it("makes the state for the engine as a control moves, a gesture's changes each, its commit not again", () => {
+    const made = controls();
+    const states: PolySynthState[] = [];
+    made.subscribe((state) => states.push(state));
+    made.parameter("cutoff").set("4 kHz");
+    const attack = made.parameter("attack");
+    attack.begin({ reason: "drag", source: "mouse" });
+    attack.set(2);
+    attack.set(3);
+    attack.end();
+    expect(states.map((state) => [state.cutoff, state.attack])).toStrictEqual([
+      [8.1, 1],
+      [8.1, 2],
+      [8.1, 3],
+    ]);
+    expect(made.state()).toStrictEqual({
+      ...polySynthDevice.defaults(),
+      attack: 3,
+      cutoff: 8.1,
+    });
+  });
+
+  it("reads the panel group by group, what each control shows, the controls in no group last", () => {
+    const made = controls();
+    made.parameter("attack").set("250 ms");
+    const read = made.panel.agent.read();
+    expect(read.groups).toMatchObject({
+      Envelope: { Attack: "248 ms", Sustain: "70%" },
+      Filter: { Cutoff: "1.2 kHz", Resonance: "2.8 dB" },
+      Output: { Volume: "-14.1 dB" },
+    });
+    expect(read.others).toStrictEqual({ Chorus: "I" });
+    expect(made.panel.agent.actions).toStrictEqual([]);
+  });
+});

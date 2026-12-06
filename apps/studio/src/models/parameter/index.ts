@@ -198,9 +198,46 @@ function factorOf(unit: string, of: string | undefined) {
 }
 
 /**
+ * The value of `parameter` whose readout, read in `unit`, comes nearest
+ * `number`: how a control that writes a unit of its own reads it back, a
+ * cutoff from 0 to 10 that writes `1.2 kHz` taking `"1.2 kHz"` or `"1200 Hz"`.
+ * Each value of its steps is tried, and of the readouts as near, the middle
+ * one is taken; `undefined` when none is written in that unit.
+ */
+function throughFormat(
+  parameter: NumberParameter,
+  format: (value: number) => string,
+  number: number,
+  unit: string
+) {
+  const { max, min } = parameter;
+  const step = parameter.step ?? (max - min) / 1000;
+  const count = Math.round((max - min) / step);
+  let gap = Number.POSITIVE_INFINITY;
+  let nearest: number[] = [];
+  for (let index = 0; index <= count; index += 1) {
+    const value = Math.min(min + index * step, max);
+    const [, digits = "", shownUnit = ""] = UNIT_TEXT.exec(format(value)) ?? [];
+    const shown = parseNumber(digits, "en");
+    const factor = shownUnit ? factorOf(shownUnit, unit) : undefined;
+    if (shown !== null && factor !== undefined) {
+      const distance = Math.abs(shown * factor - number);
+      if (distance < gap) {
+        gap = distance;
+        nearest = [value];
+      } else if (distance === gap) {
+        nearest.push(value);
+      }
+    }
+  }
+  return nearest[Math.floor(nearest.length / 2)];
+}
+
+/**
  * Text read as a value, a host's text to value: `"2 kHz"`, `"2k"` or `"2000"`
  * for a cutoff in Hz, `"1.5 s"` for a time in ms, an option's label or value,
- * `on` or `off`. `undefined` when the text names none.
+ * `on` or `off`; for a control that writes a unit of its own (a `format`), text
+ * in that unit, read back through it. `undefined` when the text names none.
  */
 export function parseOf(
   parameter: ParameterDescriptor,
@@ -221,8 +258,16 @@ export function parseOf(
   }
   const [, digits = "", unit = ""] = UNIT_TEXT.exec(text) ?? [];
   const number = parseNumber(digits, locale);
+  if (number === null) {
+    return;
+  }
   const factor = factorOf(unit, parameter.unit);
-  return number === null || factor === undefined ? undefined : number * factor;
+  if (factor !== undefined) {
+    return number * factor;
+  }
+  return parameter.format
+    ? throughFormat(parameter, parameter.format, number, unit)
+    : undefined;
 }
 
 /**
@@ -235,12 +280,27 @@ export function typedNumber(parameter: Parameter, text: string) {
   return typeof value === "number" ? value : undefined;
 }
 
-/** The same, as a place along the travel from 0 to 1, for a control bound by its travel, like a Fader. */
+/** The same, as a place along the travel from 0 to 1, for a control bound by its travel, like a Fader; for a choice, the place of the option it names. */
 export function typedPosition(parameter: Parameter, text: string) {
-  const value = typedNumber(parameter, text);
+  const value = parameter.parse(text);
   return value === undefined
     ? undefined
     : positionOf(parameter.descriptor, value);
+}
+
+/** The step of a choice on a control bound by its travel: one detent per option. */
+export function detentOf(parameter: ParameterDescriptor) {
+  return parameter.kind === "choice" && parameter.options.length > 1
+    ? 1 / (parameter.options.length - 1)
+    : undefined;
+}
+
+/** The marks of a choice on a control bound by its travel: a tick at each option's detent, so its positions show before it is turned. */
+export function marksOf(parameter: ParameterDescriptor) {
+  if (parameter.kind !== "choice" || parameter.options.length < 2) {
+    return;
+  }
+  return parameter.options.map((option) => positionOf(parameter, option.value));
 }
 
 /** What a parameter takes, in a sentence an agent or a person can act on. */

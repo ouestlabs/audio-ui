@@ -113,12 +113,55 @@ const needle = () =>
     ]
   );
 
+/** A graduation around the dial: a value, or a value and its label. */
+export type KnobMark = number | { label?: string; value: number };
+
+const markValue = (mark: KnobMark) =>
+  typeof mark === "number" ? mark : mark.value;
+const markLabel = (mark: KnobMark) =>
+  typeof mark === "number" ? undefined : mark.label;
+
+/** What the scale holds, for the parts to leave it room: labels, ticks alone, or nothing. */
+function scaleOf(marks: readonly KnobMark[] | undefined) {
+  if (!marks) {
+    return;
+  }
+  return marks.some((mark) => markLabel(mark) !== undefined)
+    ? "labels"
+    : "ticks";
+}
+
+/** A graduation, as the React knob draws it: its tick, and its label if it has one. */
+const graduation = (each: KnobMark) =>
+  h(
+    parts.Mark,
+    { key: markValue(each), value: markValue(each) },
+    {
+      default: () => [
+        h("span", {
+          class: knobParts["knob-mark-tick"],
+          "data-slot": "knob-mark-tick",
+        }),
+        markLabel(each) === undefined
+          ? null
+          : h(
+              "span",
+              {
+                class: knobParts["knob-mark-label"],
+                "data-slot": "knob-mark-label",
+              },
+              markLabel(each)
+            ),
+      ],
+    }
+  );
+
 /**
  * The knob, drawn as the React one is: the body, the arcs, the thumb with its
- * needle and the native input that carries its name, and the readout. Give it
- * `size` (`xs` to `xl`), `valueLabel` (`auto`, `always` or `hidden`) and
- * `editableValue`; the rest, such as `value`, `min`, `max` and `onValueChange`,
- * goes to the knob.
+ * needle and the native input that carries its name, the graduations, and the
+ * readout. Give it `size` (`xs` to `xl`), `marks`, `valueLabel` (`auto`,
+ * `always` or `hidden`) and `editableValue`; the rest, such as `value`, `min`,
+ * `max` and `onValueChange`, goes to the knob.
  */
 export const Knob = defineComponent(
   (
@@ -126,6 +169,8 @@ export const Knob = defineComponent(
       editableValue?: boolean;
       /** Prints the value in the readout, e.g. as `"8.7 kHz"`. Defaults to `format` and `locale`. */
       formatValue?: (value: number) => string;
+      /** Graduations drawn around the dial, on its scale. */
+      marks?: readonly KnobMark[];
       size?: keyof typeof knobSizes.knob;
       valueLabel?: "always" | "auto" | "hidden";
     },
@@ -140,6 +185,7 @@ export const Knob = defineComponent(
         {
           ...rest,
           class: cn(knobParts.knob, knobSizes.knob[size], extra as string),
+          "data-marks": scaleOf(props.marks),
           "data-readout": valueLabel === "hidden" ? undefined : valueLabel,
           "data-size": size,
           "data-slot": "knob",
@@ -194,6 +240,7 @@ export const Knob = defineComponent(
                 ],
               }
             ),
+            ...(props.marks ?? []).map(graduation),
             valueLabel === "hidden"
               ? null
               : h(
@@ -220,6 +267,6 @@ export const Knob = defineComponent(
   {
     inheritAttrs: false,
     name: "Knob",
-    props: ["editableValue", "formatValue", "size", "valueLabel"],
+    props: ["editableValue", "formatValue", "marks", "size", "valueLabel"],
   }
 );

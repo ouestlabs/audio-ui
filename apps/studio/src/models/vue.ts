@@ -1,6 +1,8 @@
 import { onScopeDispose, shallowRef } from "vue";
 import { viewStep } from "@/models/gesture";
 import {
+  detentOf,
+  marksOf,
   numberScaleOf,
   type Parameter,
   positionOf,
@@ -285,4 +287,49 @@ export function useToggle(parameter: Parameter) {
   });
   onScopeDispose(stop);
   return props;
+}
+
+/**
+ * A parameter that is one of a few, in a Vue view, as `useChoice` in React:
+ * the props that bind a Knob by its place (`knob`), a detent per option and a
+ * tick at each, the option's name as its text, as a reference that follows the parameter
+ * whoever changes it, and the options. A drag or a key held is one gesture,
+ * and the guard's refusal cancels the knob's change.
+ */
+export function useChoice(parameter: Parameter) {
+  const { descriptor } = parameter;
+  if (descriptor.kind !== "choice") {
+    throw new Error(
+      `${parameter.label} is no choice: bind it with useParameter or useToggle.`
+    );
+  }
+  const build = () => ({
+    "aria-label": parameter.label,
+    "data-agent-hidden": "",
+    defaultValue: positionOf(descriptor, descriptor.default),
+    formatValue: (at: number) =>
+      parameter.display(valueAtPosition(descriptor, at)),
+    marks: marksOf(descriptor),
+    max: 1,
+    min: 0,
+    onValueChange: (at: number, details: Details) => {
+      if (
+        !viewStep(parameter, originOf(details), () =>
+          parameter.setPosition(at, originOf(details))
+        )
+      ) {
+        details.cancel();
+      }
+    },
+    onValueCommit: () => parameter.end(),
+    parse: (text: string) => typedPosition(parameter, text),
+    step: detentOf(descriptor),
+    value: parameter.position(),
+  });
+  const knob = shallowRef(build());
+  const stop = parameter.subscribe(() => {
+    knob.value = build();
+  });
+  onScopeDispose(stop);
+  return { knob, options: descriptor.options };
 }

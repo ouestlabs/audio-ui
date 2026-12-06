@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { instrument } from "@/lab/experiments/instrument";
 import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
@@ -87,6 +88,52 @@ const computerKey = async (
   });
 };
 
+/** A key as a person presses it, held down with `repeat`: a script's is "programmatic" to ui-sdk. */
+const trusted = (type: "keydown" | "keyup", key: string, repeat = false) => {
+  const event = new KeyboardEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    key,
+    repeat,
+  });
+  Object.defineProperty(event, "isTrusted", { value: true });
+  return event;
+};
+
+/** A key pressed and let go on `element` as a person does, `repeats` more while it is held. */
+const pressOn = async (element: Element, key: string, repeats = 0) => {
+  await act(async () => {
+    element.dispatchEvent(trusted("keydown", key));
+    for (let count = 0; count < repeats; count += 1) {
+      element.dispatchEvent(trusted("keydown", key, true));
+    }
+    element.dispatchEvent(trusted("keyup", key));
+    await wait(50);
+  });
+};
+
+/** The knob of the control named `name`. */
+const knob = (name: string) => {
+  const found = document.querySelector(
+    `[data-slot="knob-input"][aria-label="${name}"]`
+  );
+  if (!found) {
+    throw new Error(`No knob ${name}.`);
+  }
+  return found;
+};
+
+/** The panel's groups, each with the names of its controls, as the page draws them. */
+const panelGroups = () =>
+  [...document.querySelectorAll('[role="group"][aria-label]')]
+    .map((group) => [
+      group.getAttribute("aria-label"),
+      [...group.querySelectorAll('[data-slot="knob-input"]')].map((control) =>
+        control.getAttribute("aria-label")
+      ),
+    ])
+    .filter(([, controls]) => controls?.length);
+
 /** The page's MIDI, one device whose messages the test sends. */
 function fakeMidiDevice() {
   const device: {
@@ -112,14 +159,57 @@ function fakeMidiDevice() {
 }
 
 describe("Instrument, as an agent sees it", () => {
-  it("is the Keys, the Octave, the Velocity and Hold, not their views", () => {
+  it("is the Keys, the Octave, the Velocity, Hold, the Poly Synth and each of its controls, not their views", () => {
     bench();
     expect(
       getAgent()
         .snapshot()
         .filter((each) => each.offPage !== true)
         .map((each) => each.label)
-    ).toStrictEqual(["Keys", "Octave", "Velocity", "Hold"]);
+    ).toStrictEqual([
+      "Keys",
+      "Octave",
+      "Velocity",
+      "Hold",
+      "Poly Synth",
+      ...polySynthDevice.parameters.map((parameter) => parameter.label),
+      "Undo",
+      "Redo",
+      "Revert the agent",
+    ]);
+  });
+
+  it("sets a control in the unit it shows and reads the panel by group, the chorus with the controls in no group", async () => {
+    bench();
+    const result = await run([
+      { action: "set", args: ["2 kHz"], ref: "Cutoff" },
+      { action: "set", args: ["250 ms"], ref: "Attack" },
+      { action: "set", args: ["II"], ref: "Chorus" },
+    ]);
+    expect(result?.ok).toBe(true);
+    expect(entry("Poly Synth")).toMatchObject({
+      actions: [],
+      groups: {
+        Envelope: { Attack: "248 ms" },
+        Filter: { Cutoff: "2.0 kHz" },
+        Output: { Volume: "-14.1 dB" },
+      },
+      others: { Chorus: "II" },
+    });
+  });
+
+  it("refuses a value in a unit the control does not take, with what it takes", async () => {
+    bench();
+    const result = await run([
+      { action: "set", args: ["3 ms"], ref: "Cutoff" },
+    ]);
+    expect(result?.ok).toBe(false);
+    expect(JSON.stringify(result)).toContain(
+      'Cutoff takes a number from 0 to 10, or text such as \\"1.2 kHz\\".'
+    );
+    expect(entry("Poly Synth")).toMatchObject({
+      groups: { Filter: { Cutoff: "1.2 kHz" } },
+    });
   });
 
   it("holds a chord the keys light up, and the app hears each note from the agent", async () => {
@@ -157,22 +247,28 @@ describe("Instrument, as an agent sees it", () => {
       Promise.resolve({} as Record<string, boolean | undefined>)
     );
     expect(ran).toStrictEqual({
+      "A cutoff in milliseconds": false,
       "A note it has no key for": false,
+      "A slow attack": true,
       "An octave down": true,
+      "Chorus II": true,
       "Hold a chord": true,
       "Hold on": true,
+      "Open the filter to 2 kHz": true,
+      "Open the filter, no view": true,
       "Play E4": true,
       "Play E4, no view": true,
       "Release the chord": true,
     });
   });
 
-  it("plays, holds and moves the octave with the keyboard gone, and the keyboard shows it when it comes back", async () => {
+  it("plays, holds, moves the octave and sets a control with the views gone, and the views show it when they come back", async () => {
     const view = bench({ offscreen: true });
     await run([
       { action: "set", args: [3], ref: "Octave" },
       { action: "set", args: [true], ref: "Hold" },
       { action: "press", args: ["G4"], ref: "Keys" },
+      { action: "set", args: ["2 kHz"], ref: "Cutoff" },
     ]);
     expect(entry("Keys")).toBeDefined();
     view.rerender(
@@ -184,6 +280,77 @@ describe("Instrument, as an agent sees it", () => {
     expect(
       screen.getByRole("button", { name: "Hold" }).getAttribute("aria-pressed")
     ).toBe("true");
+    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("2.0 kHz");
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Instrument in %s, set", (_, settings) => {
+  const open = async (more: Settings = {}, sources: string[] = []) => {
+    bench({ ...settings, ...more }, sources);
+    await act(() => wait(400));
+  };
+  const undo = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await wait(50);
+    });
+  };
+
+  it("draws the synth's controls in its sections, a knob each, the chorus's before the volume in the output", async () => {
+    await open();
+    expect(panelGroups()).toStrictEqual([
+      ["Oscillators", ["Saw", "Pulse", "Pulse width", "Sub", "Noise"]],
+      ["Filter", ["Cutoff", "Resonance", "Envelope amount", "Key follow"]],
+      ["Envelope", ["Attack", "Decay", "Sustain", "Release"]],
+      ["Vibrato", ["Vibrato rate", "Vibrato depth"]],
+      ["Output", ["Chorus", "Volume"]],
+    ]);
+    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("1.2 kHz");
+  });
+
+  it("shows on its knob a control the agent sets in its unit", async () => {
+    await open();
+    await run([{ action: "set", args: ["250 ms"], ref: "Attack" }]);
+    await act(() => wait(20));
+    expect(knob("Attack").getAttribute("aria-valuetext")).toBe("248 ms");
+  });
+
+  it("takes a key held on a knob as one step of undo, its repeats taken back at once", async () => {
+    await open();
+    await pressOn(knob("Cutoff"), "ArrowUp", 2);
+    expect(entry("Cutoff")?.value).toBeGreaterThan(6);
+    await undo();
+    expect(entry("Cutoff")?.value).toBe(6);
+    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("1.2 kHz");
+  });
+
+  it("turns the chorus a detent per option, a tick at each, from its knob and from an agent", async () => {
+    await open();
+    expect(
+      knob("Chorus")
+        .closest('[data-slot="knob"]')
+        ?.querySelectorAll('[data-slot="knob-mark-tick"]').length
+    ).toBe(3);
+    expect(knob("Chorus").getAttribute("aria-valuetext")).toBe("I");
+    await pressOn(knob("Chorus"), "ArrowUp");
+    expect(entry("Chorus")?.value).toBe("II");
+    expect(knob("Chorus").getAttribute("aria-valuetext")).toBe("II");
+    await run([{ action: "set", args: ["Off"], ref: "Chorus" }]);
+    await act(() => wait(20));
+    expect(knob("Chorus").getAttribute("aria-valuetext")).toBe("Off");
+  });
+
+  it("keeps a knob where it is when the app's guard refuses its change", async () => {
+    const sources: string[] = [];
+    await open({ cancel: true }, sources);
+    await pressOn(knob("Cutoff"), "ArrowUp");
+    expect(entry("Cutoff")?.value).toBe(6);
+    expect(knob("Cutoff").getAttribute("aria-valuetext")).toBe("1.2 kHz");
+    expect(sources).toStrictEqual(["keyboard"]);
   });
 });
 
@@ -306,16 +473,31 @@ describe("the Instrument's code", () => {
     expect(instrument.code({})).toContain("<Piano {...piano} />");
     expect(instrument.code({})).toContain("bindComputerKeys(panel.current");
     expect(instrument.code({})).toContain("bindSustain(keys, hold");
+    expect(instrument.code({})).toContain(
+      "synth.subscribe((state) => engine.update(state));"
+    );
+    expect(instrument.code({})).toContain("history.track(control);");
+    expect(instrument.code({})).toContain(
+      "const { knob: chorusKnob } = useChoice(chorus);"
+    );
+    expect(instrument.code({})).toContain("<Knob {...knob} editableValue />");
     expect(instrument.code({ web: true })).toContain(
       'bindTrigger(document.querySelector("audio-ui-piano"), keys);'
     );
     expect(instrument.code({ web: true })).toContain(
       'bindToggle(document.querySelector("ui-toggle"), hold);'
     );
+    expect(instrument.code({ web: true })).toContain(
+      'bindParameter(document.querySelector("#chorus"), chorus, "travel");'
+    );
+    expect(instrument.code({ web: true })).toContain(
+      "bindParameter(knob, synth.parameter(knob.dataset.control));"
+    );
     expect(instrument.code({ midi: true })).toContain(
       "bindMidiKeys(midi, { hold, trigger: keys });"
     );
     expect(instrument.code({ cancel: true })).toContain("details.cancel();");
     expect(instrument.code({ offscreen: true })).toContain("return null;");
+    expect(instrument.code({ offscreen: true })).not.toContain("useParameter");
   });
 });

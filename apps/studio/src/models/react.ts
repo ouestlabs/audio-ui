@@ -9,6 +9,8 @@ import { createClipHandlers } from "@/models/arrangement/clip-drag";
 import type { TimeAxis } from "@/models/axis";
 import { dragStep, viewStep } from "@/models/gesture";
 import {
+  detentOf,
+  marksOf,
   numberScaleOf,
   type Parameter,
   positionOf,
@@ -492,6 +494,63 @@ export function useToggle(parameter: Parameter) {
     onPressedChange,
     pressed: value === true,
   };
+}
+
+/**
+ * A parameter that is one of a few, in a React view, on a Knob by its place
+ * (`knob`): a detent per option and a tick at each, the option's name as the text it shows and
+ * says, a name typed in its readout read as the option, and the options. A
+ * drag or a key held is one gesture, and the guard's refusal cancels the
+ * knob's change; it stays out of the page agent's sight.
+ */
+export function useChoice(parameter: Parameter) {
+  const value = useSyncExternalStore(
+    parameter.subscribe,
+    parameter.get,
+    parameter.get
+  );
+  const onValueChange = useCallback(
+    (
+      position: number,
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      const kept = viewStep(parameter, origin, () =>
+        parameter.setPosition(position, origin)
+      );
+      if (!kept) {
+        details.cancel();
+      }
+    },
+    [parameter]
+  );
+  const onValueCommit = useCallback(() => parameter.end(), [parameter]);
+  return useMemo(() => {
+    const { descriptor } = parameter;
+    if (descriptor.kind !== "choice") {
+      throw new Error(
+        `${parameter.label} is no choice: bind it with useParameter or useToggle.`
+      );
+    }
+    return {
+      knob: {
+        "aria-label": parameter.label,
+        "data-agent-hidden": "",
+        defaultValue: positionOf(descriptor, descriptor.default),
+        formatValue: (position: number) =>
+          parameter.display(valueAtPosition(descriptor, position)),
+        marks: marksOf(descriptor),
+        max: 1,
+        min: 0,
+        onValueChange,
+        onValueCommit,
+        parse: (text: string) => typedPosition(parameter, text),
+        step: detentOf(descriptor),
+        value: positionOf(descriptor, value),
+      },
+      options: descriptor.options,
+    };
+  }, [onValueChange, onValueCommit, parameter, value]);
 }
 
 /**

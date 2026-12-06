@@ -1,49 +1,65 @@
+import { glyphs } from "@audio-ui/icons";
+import { iconVNode } from "@audio-ui/icons/vue";
 import { Toggle } from "@ui-sdk/vue/toggle";
 import { computed, createApp, defineComponent, h, shallowRef } from "vue";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
+import { Knob } from "@/components/audio-ui/knob/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/vue";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   COMPUTER_KEY_CLASS,
+  CONTROL_CLASS,
+  CONTROL_LABEL_CLASS,
+  DOCKED_PIANO_CLASS,
+  GROUP_CLASS,
+  GROUP_ROW_CLASS,
+  GROUP_TITLE_CLASS,
   KBD_CLASS,
+  KEYBOARD_CLASS,
+  KNOB_CLASS,
   movesOf,
+  PANEL_AREA_CLASS,
+  PANEL_CLASS,
   type Playing,
+  type Synth,
+  sectionsOf,
+  shortLabel,
+  TITLE_GLYPH_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { cn } from "@/lib/utils";
+import type { Parameter } from "@/models/parameter";
 import {
   bindComputerKeys,
   computerKeyLetters,
   keyboardLayout,
 } from "@/models/trigger/computer-keys";
-import { useParameter, useToggle, useTrigger } from "@/models/vue";
+import { useChoice, useParameter, useToggle, useTrigger } from "@/models/vue";
 
-/**
- * The instrument in Vue, as in React: its bar (the octave and the velocity of
- * the computer's keys, and Hold), what it is, and the keyboard across it, the
- * keys the computer's keys play marked with their letter; the computer's keys
- * play it over the page. Returns how to take it away.
- */
-export function mountInstrumentVue(
-  into: Element,
-  { hold, keys, octave, velocity }: Playing
-) {
-  const panel = document.createElement("div");
-  panel.className = "flex h-full w-full flex-col";
-  into.append(panel);
+/** The page's keyboard layout, filled once the browser tells it. */
+function layoutRef() {
   const layout = shallowRef<ReadonlyMap<string, string>>();
   keyboardLayout().then((found) => {
     layout.value = found;
   });
+  return layout;
+}
+
+/**
+ * The instrument's bar in Vue, as in React: the synth's name, the octave and
+ * the velocity of the computer's keys, each with the letters that move it,
+ * and Hold. Returns how to take it away.
+ */
+export function mountInstrumentBarVue(
+  into: Element,
+  { hold, octave, velocity }: Omit<Playing, "keys">
+) {
+  const layout = layoutRef();
   const app = createApp(
     defineComponent(() => {
       const octaveProps = useParameter(octave);
       const velocityProps = useParameter(velocity);
       const holding = useToggle(hold);
-      const piano = useTrigger(keys);
-      const letters = computed(() =>
-        computerKeyLetters(Number(octaveProps.value.field.value), layout.value)
-      );
       const field = (
         props: (typeof octaveProps.value)["field"],
         moves: readonly string[]
@@ -56,72 +72,166 @@ export function mountInstrumentVue(
         ]);
       return () => {
         const moves = movesOf(layout.value);
-        return [
+        return h("div", { class: "flex flex-wrap items-center gap-4" }, [
+          h("span", { class: "font-medium text-sm" }, polySynthDevice.name),
+          field(octaveProps.value.field, moves.octave),
+          field(velocityProps.value.field, moves.velocity),
           h(
-            "div",
+            Toggle,
             {
-              class:
-                "flex shrink-0 items-center gap-6 border-b bg-background px-3 py-2",
+              ...holding.value,
+              class: cn(toggleVariants({ variant: "outline" })),
             },
-            [
-              h("div", { class: "flex items-center gap-4" }, [
-                field(octaveProps.value.field, moves.octave),
-                field(velocityProps.value.field, moves.velocity),
-                h(
-                  Toggle,
-                  {
-                    ...holding.value,
-                    class: cn(toggleVariants({ variant: "outline" })),
-                  },
-                  () => "Hold"
-                ),
-              ]),
-            ]
+            () => [iconVNode(glyphs.sustain), "Hold"]
           ),
-          h(
-            "div",
-            {
-              class: "flex min-h-0 flex-1 items-center justify-center p-6",
-            },
-            [
-              h("div", { class: "flex max-w-md flex-col gap-1 text-center" }, [
-                h("span", { class: "font-medium" }, polySynthDevice.name),
-                h(
-                  "p",
-                  { class: "text-muted-foreground text-sm" },
-                  polySynthDevice.description
-                ),
-              ]),
-            ]
-          ),
-          h("div", { class: "h-56 shrink-0 border-t p-3" }, [
-            h(
-              PianoPrimitive.Root,
-              {
-                ...piano.value.piano,
-                class: cn(pianoParts.piano, "h-full"),
-                "data-slot": "piano",
-              },
-              {
-                default: ({
-                  state,
-                }: {
-                  state: { pitches: readonly number[] };
-                }) =>
-                  state.pitches.map((pitch) =>
-                    h(PianoPrimitive.Key, {
-                      "aria-keyshortcuts": letters.value.get(pitch),
-                      class: cn(pianoParts["piano-key"], COMPUTER_KEY_CLASS),
-                      "data-computer-key": letters.value.get(pitch),
-                      key: pitch,
-                      pitch,
-                    })
-                  ),
-              }
-            ),
-          ]),
-        ];
+        ]);
       };
+    })
+  );
+  app.mount(into);
+  return { remove: () => app.unmount() };
+}
+
+/** A control of the panel, as in React: its name over its knob, its value under it. */
+const column = (parameter: Parameter, label: string, knob: object) =>
+  h("div", { class: CONTROL_CLASS }, [
+    h(
+      "span",
+      {
+        "aria-hidden": "true",
+        class: CONTROL_LABEL_CLASS,
+        title: parameter.label,
+      },
+      label
+    ),
+    h(Knob, {
+      ...knob,
+      class: KNOB_CLASS,
+      editableValue: true,
+      size: "sm",
+      valueLabel: "always",
+    }),
+  ]);
+
+/** A number of the synth on a knob, by its value on its scale. */
+const NumberControl = defineComponent(
+  (props: { group: string; parameter: Parameter }) => {
+    const bound = useParameter(props.parameter);
+    return () =>
+      column(
+        props.parameter,
+        shortLabel(props.parameter.label, props.group),
+        bound.value.control
+      );
+  },
+  { name: "NumberControl", props: ["group", "parameter"] }
+);
+
+/** A choice of the synth on a knob, a detent and a tick per option: the chorus. */
+const ChoiceControl = defineComponent(
+  (props: { parameter: Parameter }) => {
+    const { knob } = useChoice(props.parameter);
+    return () => column(props.parameter, props.parameter.label, knob.value);
+  },
+  { name: "ChoiceControl", props: ["parameter"] }
+);
+
+/**
+ * The instrument in Vue, as in React: the synth's panel, its controls in its
+ * sections, each titled, its controls knobs, the chorus before the volume, and
+ * the keyboard under it, the keys the computer's keys play marked with their
+ * letter; the computer's keys play it over the page. Returns how to take it
+ * away.
+ */
+export function mountInstrumentVue(
+  into: Element,
+  {
+    controls,
+    keys,
+    octave,
+    velocity,
+  }: Omit<Playing, "hold"> & Pick<Synth, "controls">
+) {
+  const panel = document.createElement("div");
+  panel.className = "flex h-full flex-col";
+  into.append(panel);
+  const layout = layoutRef();
+  const sections = sectionsOf(controls);
+  const app = createApp(
+    defineComponent(() => {
+      const octaveProps = useParameter(octave);
+      const piano = useTrigger(keys);
+      const letters = computed(() =>
+        computerKeyLetters(Number(octaveProps.value.field.value), layout.value)
+      );
+      return () => [
+        h("div", { class: PANEL_AREA_CLASS }, [
+          h(
+            "div",
+            { class: PANEL_CLASS },
+            sections.map((section) =>
+              h(
+                "div",
+                {
+                  "aria-label": section.label,
+                  class: GROUP_CLASS,
+                  key: section.label,
+                  role: "group",
+                  style: { flexGrow: section.parameters.length },
+                },
+                [
+                  h(
+                    "span",
+                    { "aria-hidden": "true", class: GROUP_TITLE_CLASS },
+                    [
+                      section.glyph
+                        ? iconVNode(section.glyph, { class: TITLE_GLYPH_CLASS })
+                        : null,
+                      section.label,
+                    ]
+                  ),
+                  h(
+                    "div",
+                    { class: GROUP_ROW_CLASS },
+                    // A number by its value, a choice by its detents.
+                    section.parameters.map((parameter) =>
+                      parameter.descriptor.kind === "choice"
+                        ? h(ChoiceControl, { key: parameter.id, parameter })
+                        : h(NumberControl, {
+                            group: section.label,
+                            key: parameter.id,
+                            parameter,
+                          })
+                    )
+                  ),
+                ]
+              )
+            )
+          ),
+        ]),
+        h("div", { class: KEYBOARD_CLASS }, [
+          h(
+            PianoPrimitive.Root,
+            {
+              ...piano.value.piano,
+              class: cn(pianoParts.piano, DOCKED_PIANO_CLASS),
+              "data-slot": "piano",
+            },
+            {
+              default: ({ state }: { state: { pitches: readonly number[] } }) =>
+                state.pitches.map((pitch) =>
+                  h(PianoPrimitive.Key, {
+                    "aria-keyshortcuts": letters.value.get(pitch),
+                    class: cn(pianoParts["piano-key"], COMPUTER_KEY_CLASS),
+                    "data-computer-key": letters.value.get(pitch),
+                    key: pitch,
+                    pitch,
+                  })
+                ),
+            }
+          ),
+        ]),
+      ];
     })
   );
   app.mount(panel);

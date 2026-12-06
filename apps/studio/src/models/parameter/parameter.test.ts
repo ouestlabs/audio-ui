@@ -1,6 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
+import type { NumberParameter } from "@/lib/engine/device";
 import type { ModelChange } from "@/models/model";
-import { createParameter, numberScaleOf } from "@/models/parameter";
+import {
+  createParameter,
+  detentOf,
+  marksOf,
+  numberScaleOf,
+} from "@/models/parameter";
 
 const CUTOFF = {
   default: 1000,
@@ -45,6 +52,35 @@ describe("Parameter, its value", () => {
     });
     expect(attack.parse("1.5 s")).toBe(1500);
     expect(attack.parse("20 ms")).toBe(20);
+  });
+
+  it("reads text in the unit its format writes, through the format, for a control from 0 to 10", () => {
+    const byId = (id: string) =>
+      createParameter(
+        polySynthDevice.parameters.find(
+          (parameter) => parameter.id === id
+        ) as NumberParameter
+      );
+    const control = byId("cutoff");
+    expect(control.display()).toBe("1.2 kHz");
+    expect(control.parse("6")).toBe(6);
+    // The two values that write 1.2 kHz, 1157 Hz and 1225 Hz: the middle one of the readouts as near.
+    expect(control.parse("1.2 kHz")).toBe(6);
+    expect(control.parse("300 Hz")).toBeCloseTo(3.5);
+    // 4 kHz falls between 3.8 kHz and 4.1 kHz, the nearer.
+    expect(control.set("4 kHz")).toMatchObject({ ok: true });
+    expect(control.display()).toBe("4.1 kHz");
+    expect(control.parse("3 ms")).toBeUndefined();
+    const attack = byId("attack");
+    expect(attack.parse("250 ms")).toBeCloseTo(6.9);
+    expect(attack.parse("1.5 s")).toBeCloseTo(9.7);
+    const volume = byId("volume");
+    expect(volume.parse("-12 dB")).toBeCloseTo(7.6);
+    const width = byId("width");
+    width.set("50%");
+    expect(width.display()).toBe("50%");
+    // A level writes no unit: a unit typed is no value of it.
+    expect(byId("saw").parse("3 Hz")).toBeUndefined();
   });
 
   it("brings a value outside the range in, and says so", () => {
@@ -207,5 +243,19 @@ describe("Parameter, on a dB scale", () => {
     }
     expect(scale.to(0)).toBeCloseTo(0.7766, 4);
     expect(scale.from(scale.to(-12))).toBeCloseTo(-12, 6);
+  });
+});
+
+describe("Parameter, a choice on a control by its travel", () => {
+  it("has a detent and a mark at each option, a number none", () => {
+    const chorus = polySynthDevice.parameters.find(
+      (each) => each.id === "chorus"
+    );
+    if (!chorus) {
+      throw new Error("The poly synth has no chorus.");
+    }
+    expect(detentOf(chorus)).toBe(0.5);
+    expect(marksOf(chorus)).toStrictEqual([0, 0.5, 1]);
+    expect(marksOf(CUTOFF)).toBeUndefined();
   });
 });

@@ -4,10 +4,13 @@ import {
   bindTypedValue,
   typedValueOf,
 } from "@/components/audio-ui/parameter-field/core";
+import type { NumberParameter } from "@/lib/engine/device";
 import type { TimeAxis } from "@/models/axis";
 import { dragStep, viewStep } from "@/models/gesture";
 import {
   type ChangeOrigin,
+  detentOf,
+  marksOf,
   numberScaleOf,
   type Parameter,
   positionOf,
@@ -38,8 +41,8 @@ interface ChangeEventDetail {
 /**
  * How an element takes the parameter: `"control"` its value on its scale (a
  * knob), `"travel"` its place from 0 to 1 (a fader, any control with no scale
- * of its own), `"field"` its number in the parameter's unit and language (a
- * `ui-number-input`).
+ * of its own, a choice on a knob with a detent per option), `"field"` its
+ * number in the parameter's unit and language (a `ui-number-input`).
  */
 export type ParameterBinding = "control" | "field" | "travel";
 
@@ -48,6 +51,57 @@ const eventsOf = (element: Element) =>
   element.localName.startsWith("ui-")
     ? { change: "valuechange", commit: "valuecommit" }
     : { change: "input", commit: "change" };
+
+/**
+ * A field bound to a number: its number in the parameter's unit and language,
+ * with as many decimals as its step has, as the React field writes them; a
+ * value typed read as the parameter reads it; a double click on its name or
+ * its unit returning it to the parameter's default. Returns how to unbind.
+ */
+function bindField(
+  element: HTMLElement,
+  parameter: Parameter,
+  descriptor: NumberParameter
+) {
+  const target = element as HTMLElement & Record<string, unknown>;
+  const format = {
+    maximumFractionDigits: 6,
+    minimumFractionDigits: decimalsOf(descriptor.step ?? 1),
+    useGrouping: false,
+  };
+  Object.assign(target, {
+    format,
+    locale: parameter.locale,
+    max: descriptor.max,
+    min: descriptor.min,
+    step: descriptor.step,
+  });
+  return [
+    bindTypedValue(element, () =>
+      typedValueOf({
+        format,
+        locale: parameter.locale,
+        max: descriptor.max,
+        min: descriptor.min,
+        parse: (text) => typedNumber(parameter, text),
+        unit: descriptor.unit,
+        value: parameter.get() as number,
+      })
+    ),
+    bindReset(element, () => ({
+      defaultValue: descriptor.default,
+      disabled: Boolean(target.disabled),
+      onValueChange: (next, details) => {
+        const origin = { reason: details.reason, source: details.source };
+        if (!viewStep(parameter, origin, () => parameter.set(next, origin))) {
+          details.cancel();
+        }
+      },
+      onValueCommit: () => parameter.end(),
+      value: parameter.get() as number,
+    })),
+  ];
+}
 
 /**
  * Binds a custom element to a parameter, in any page and any framework: it
@@ -62,68 +116,47 @@ export function bindParameter(
   as: ParameterBinding = "control"
 ): () => void {
   const { descriptor } = parameter;
-  if (descriptor.kind === "toggle" || descriptor.kind === "choice") {
+  const travel = as === "travel";
+  if (
+    descriptor.kind === "toggle" ||
+    (descriptor.kind === "choice" && !travel)
+  ) {
     throw new Error(
-      `${parameter.label} is a ${descriptor.kind}: bind it to a switch or a select.`
+      `${parameter.label} is a ${descriptor.kind}: bind a toggle to a switch, and a choice by its travel.`
     );
   }
   const target = element as HTMLElement & Record<string, unknown>;
-  const travel = as === "travel";
-  Object.assign(target, {
-    max: travel ? 1 : descriptor.max,
-    min: travel ? 0 : descriptor.min,
-    step: travel ? 0.001 : descriptor.step,
-  });
-  // A value typed in the field in its unit, read as the parameter reads it; a double click on its name or its unit resets it.
   let stopField: (() => void)[] = [];
-  if (as === "field") {
-    // As many decimals as the step has, as the React field writes them.
-    const format = {
-      maximumFractionDigits: 6,
-      minimumFractionDigits: decimalsOf(descriptor.step ?? 1),
-      useGrouping: false,
-    };
-    Object.assign(target, { format, locale: parameter.locale });
-    stopField = [
-      bindTypedValue(element, () =>
-        typedValueOf({
-          format,
-          locale: parameter.locale,
-          max: descriptor.max,
-          min: descriptor.min,
-          parse: (text) => typedNumber(parameter, text),
-          unit: descriptor.unit,
-          value: parameter.get() as number,
-        })
-      ),
-      // A double click on its name or its unit returns it to the parameter's default.
-      bindReset(element, () => ({
-        defaultValue: descriptor.default,
-        disabled: Boolean(target.disabled),
-        onValueChange: (next, details) => {
-          const origin = { reason: details.reason, source: details.source };
-          if (!viewStep(parameter, origin, () => parameter.set(next, origin))) {
-            details.cancel();
-          }
-        },
-        onValueCommit: () => parameter.end(),
-        value: parameter.get() as number,
-      })),
-    ];
-  } else {
+  if (travel) {
+    // Its place from 0 to 1, the value there as its text; a choice a detent and a tick per option, its name typed read as the option.
     Object.assign(target, {
-      // What a reset returns to: the parameter's default, in the control's terms.
-      defaultValue: travel
-        ? positionOf(descriptor, descriptor.default)
-        : descriptor.default,
-      format: travel
-        ? (position: number) =>
-            parameter.display(valueAtPosition(descriptor, position))
-        : (value: number) => parameter.display(value),
-      parse: travel
-        ? (text: string) => typedPosition(parameter, text)
-        : (text: string) => typedNumber(parameter, text),
-      scale: travel ? "linear" : numberScaleOf(descriptor),
+      defaultValue: positionOf(descriptor, descriptor.default),
+      format: (position: number) =>
+        parameter.display(valueAtPosition(descriptor, position)),
+      max: 1,
+      min: 0,
+      parse: (text: string) => typedPosition(parameter, text),
+      scale: "linear",
+      step: detentOf(descriptor) ?? 0.001,
+    });
+    const marks = marksOf(descriptor);
+    if (marks) {
+      element.setAttribute("marks", JSON.stringify(marks));
+    }
+  } else if (descriptor.kind === "choice") {
+    // Refused above: a choice is bound by its travel.
+  } else if (as === "field") {
+    stopField = bindField(element, parameter, descriptor);
+  } else {
+    // Its value on its scale; a reset returns it to the parameter's default.
+    Object.assign(target, {
+      defaultValue: descriptor.default,
+      format: (value: number) => parameter.display(value),
+      max: descriptor.max,
+      min: descriptor.min,
+      parse: (text: string) => typedNumber(parameter, text),
+      scale: numberScaleOf(descriptor),
+      step: descriptor.step,
     });
   }
   element.setAttribute("data-agent-hidden", "");
