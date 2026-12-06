@@ -2,7 +2,9 @@ import "@ui-sdk/web/toggle";
 import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
 import "@/components/audio-ui/envelope/web";
+import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
+import "@/components/audio-ui/meter/web";
 import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/plot/web";
 import "@/components/audio-ui/xypad/web";
@@ -29,7 +31,11 @@ import {
   KBD_CLASS,
   KEYBOARD_CLASS,
   KNOB_CLASS,
+  METER_CLASS,
   movesOf,
+  OUTPUT_CLASS,
+  OUTPUT_METER,
+  OUTPUT_STRIP_CLASS,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -43,10 +49,13 @@ import {
   sectionsOf,
   shortLabel,
   TITLE_GLYPH_CLASS,
+  VOLUME_FADER_CLASS,
+  VOLUME_VALUE_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { cn } from "@/lib/utils";
 import type { DeviceEnvelope } from "@/models/device/envelope";
 import type { Parameter } from "@/models/parameter";
+import type { Levels } from "@/models/signal/levels";
 import {
   bindComputerKeys,
   computerKeyLetters,
@@ -163,7 +172,8 @@ export function mountInstrumentBarElements(
  * The instrument as custom elements, as in React: the synth's panel, its
  * controls in its sections, each titled, the filter's cutoff and resonance on
  * an `audio-ui-xypad` over an `audio-ui-plot` of its response, the others as
- * `audio-ui-knob`s, the chorus's with a detent per option, and
+ * `audio-ui-knob`s, the chorus's with a detent per option, the volume on an
+ * `audio-ui-fader` beside an `audio-ui-meter` of the output, and
  * `audio-ui-piano` under it, the keys the computer's keys play marked with
  * their letter; the computer's keys play it over the page. Returns its
  * elements, and how to take it away.
@@ -174,9 +184,11 @@ export function mountInstrumentElements(
     controls,
     history,
     keys,
+    levels,
     octave,
     velocity,
-  }: Omit<Playing, "hold"> & Pick<Synth, "controls" | "history">
+  }: Omit<Playing, "hold"> &
+    Pick<Synth, "controls" | "history"> & { levels: Levels }
 ) {
   let layout: ReadonlyMap<string, string> | undefined;
   const unbind: (() => void)[] = [];
@@ -263,6 +275,40 @@ export function mountInstrumentElements(
     unbind.push(bindEnvelope(element, envelope, history));
     return element;
   };
+  // The output's meter, drawn from the levels' source, beside the volume's fader, its value under them.
+  const volumeControl = (volume: Parameter) => {
+    const meter = tag("audio-ui-meter", METER_CLASS) as HTMLElement & {
+      source?: Levels["source"];
+    };
+    for (const [name, value] of Object.entries({
+      "aria-label": levels.label,
+      "data-agent-hidden": "",
+      max: String(OUTPUT_METER.max),
+      min: String(OUTPUT_METER.min),
+      scale: OUTPUT_METER.scale,
+      size: "sm",
+      "warn-threshold": String(OUTPUT_METER.warnThreshold),
+    })) {
+      meter.setAttribute(name, value);
+    }
+    meter.source = levels.source;
+    const fader = tag("audio-ui-fader", VOLUME_FADER_CLASS);
+    fader.setAttribute("aria-label", volume.label);
+    fader.setAttribute("size", "sm");
+    fader.setAttribute("value-label", "hidden");
+    const value = document.createTextNode("");
+    const show = () => {
+      value.data = volume.display();
+    };
+    show();
+    unbind.push(bindParameter(fader, volume, "travel"), volume.subscribe(show));
+    const written = tag("span", VOLUME_VALUE_CLASS, [value]);
+    written.setAttribute("aria-hidden", "true");
+    return tag("div", OUTPUT_CLASS, [
+      tag("div", OUTPUT_STRIP_CLASS, [meter, fader]),
+      written,
+    ]);
+  };
   const groups = sectionsOf(controls).map((section) => {
     const title = tag(
       "span",
@@ -281,6 +327,7 @@ export function mountInstrumentElements(
         ...(section.pad ? [filterControl(section.pad)] : []),
         ...(section.envelope ? [envelopeControl(section.envelope)] : []),
         ...section.parameters.map((parameter) => control(parameter, section)),
+        ...(section.volume ? [volumeControl(section.volume)] : []),
       ]),
     ]);
     element.setAttribute("role", "group");

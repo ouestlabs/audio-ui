@@ -262,6 +262,153 @@ const measureEnvelope = () => {
     () => new DOMRect(0, 0, 200, 100);
 };
 
+/** The output's meter, channel by channel: its name, what it says, its peak's place in hundredths of its height, and whether it warns and its clip is lit. */
+const metered = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[role="group"][aria-label="Output"] [role="meter"]'
+    ),
+  ].map((channel) => {
+    const peak = channel.querySelector<HTMLElement>('[data-slot="meter-peak"]');
+    return [
+      channel.getAttribute("aria-label"),
+      channel.getAttribute("aria-valuetext"),
+      peak && !peak.hidden
+        ? Math.round(Number.parseFloat(peak.style.bottom))
+        : "no peak",
+      [
+        channel.hasAttribute("data-warning") ? "warning" : "",
+        channel.hasAttribute("data-clipped") ? "clipped" : "",
+      ].join(""),
+    ];
+  });
+
+/** The volume's fader: its thumb's name and what it says, and the value under the meter. */
+const volumeShown = () => {
+  const thumb = inGroup("Output", '[data-slot="fader-input"]');
+  return [
+    thumb.getAttribute("aria-label"),
+    thumb.getAttribute("aria-valuetext"),
+    inGroup("Output", '[data-slot="fader"]').parentElement?.nextElementSibling
+      ?.textContent,
+  ];
+};
+
+/** What an AudioParam of the stand-in takes: anything, as itself. */
+function fakeParam() {
+  const param = {
+    cancelAndHoldAtTime: () => param,
+    cancelScheduledValues: () => param,
+    exponentialRampToValueAtTime: () => param,
+    linearRampToValueAtTime: () => param,
+    setTargetAtTime: () => param,
+    setValueAtTime: () => param,
+    value: 0,
+  };
+  return param;
+}
+
+/**
+ * The page's audio in a test, which has none: a stand-in whose nodes take
+ * whatever the synth asks of them, its analysers giving the samples `heard`
+ * holds, the left channel's first. Gives how to take it away.
+ */
+function fakeAudio() {
+  const heard = [0, 0];
+  const noop = () => undefined;
+  class FakeAudioContext {
+    currentTime = 0;
+    destination = this.node();
+    sampleRate = 48_000;
+    #analysers = 0;
+    close = async () => undefined;
+    resume = async () => undefined;
+    /** A node of any kind: its methods do nothing, each of its params is one. */
+    node(own: Record<string, unknown> = {}) {
+      const params = new Map<string, unknown>();
+      return new Proxy(
+        {
+          connect: (to: unknown) => to,
+          context: this,
+          disconnect: noop,
+          setPeriodicWave: noop,
+          start: noop,
+          stop: noop,
+          ...own,
+        },
+        {
+          get: (target, key) => {
+            if (key in target || typeof key !== "string") {
+              return Reflect.get(target, key);
+            }
+            if (!params.has(key)) {
+              params.set(key, fakeParam());
+            }
+            return params.get(key);
+          },
+        }
+      );
+    }
+    createAnalyser() {
+      const channel = this.#analysers;
+      this.#analysers += 1;
+      return this.node({
+        fftSize: 4,
+        getFloatTimeDomainData: (buffer: Float32Array) =>
+          buffer.fill(heard[channel]),
+      });
+    }
+    createBuffer(channels: number, length: number, sampleRate: number) {
+      const data = Array.from(
+        { length: channels },
+        () => new Float32Array(length)
+      );
+      return {
+        duration: length / sampleRate,
+        getChannelData: (index: number) => data[index],
+        length,
+        numberOfChannels: channels,
+        sampleRate,
+      };
+    }
+    createBiquadFilter() {
+      return this.node();
+    }
+    createBufferSource() {
+      return this.node();
+    }
+    createChannelMerger() {
+      return this.node();
+    }
+    createChannelSplitter() {
+      return this.node();
+    }
+    createDelay() {
+      return this.node();
+    }
+    createDynamicsCompressor() {
+      return this.node();
+    }
+    createGain() {
+      return this.node();
+    }
+    createOscillator() {
+      return this.node();
+    }
+    createPeriodicWave() {
+      return {};
+    }
+  }
+  const before = globalThis.AudioContext;
+  globalThis.AudioContext = FakeAudioContext as unknown as typeof AudioContext;
+  return {
+    heard,
+    remove: () => {
+      globalThis.AudioContext = before;
+    },
+  };
+}
+
 /** The page's MIDI, the devices named `names` (one, Keys, by default), whose messages the test sends. */
 function fakeMidiDevice(...names: string[]) {
   const devices = (names.length > 0 ? names : ["Keys"]).map((name) => ({
@@ -292,7 +439,7 @@ function fakeMidiDevice(...names: string[]) {
 }
 
 describe("Instrument, as an agent sees it", () => {
-  it("is the Keys, the Octave, the Velocity, Hold, the Poly Synth, its presets and each of its controls, not their views", () => {
+  it("is the Keys, the Octave, the Velocity, Hold, the Poly Synth, its presets, its output's level and each of its controls, not their views", () => {
     bench();
     expect(
       getAgent()
@@ -306,6 +453,7 @@ describe("Instrument, as an agent sees it", () => {
       "Hold",
       "Poly Synth",
       "Presets",
+      "Output level",
       ...polySynthDevice.parameters.map((parameter) => parameter.label),
       "Undo",
       "Redo",
@@ -436,6 +584,8 @@ describe("Instrument, as an agent sees it", () => {
       "Play E4": true,
       "Play E4, no view": true,
       "Release the chord": true,
+      "Set the output level": false,
+      "Turn the volume down": true,
     });
   });
 
@@ -459,6 +609,34 @@ describe("Instrument, as an agent sees it", () => {
     ).toBe("true");
     expect(padShown()[0]).toBe("2.0 kHz, 2.8 dB");
   });
+
+  it("reads the output's level in dB with the views gone, silent before a note, and refuses to set it", async () => {
+    const audio = fakeAudio();
+    try {
+      bench({ offscreen: true });
+      expect(entry("Output level")).toMatchObject({
+        actions: [],
+        clipped: [],
+        component: "signal",
+        kind: "levels",
+        levels: { left: "-∞ dB", right: "-∞ dB" },
+        unit: "dBFS",
+      });
+      await run([{ action: "press", args: ["C4"], ref: "Keys" }]);
+      audio.heard.splice(0, 2, 0.5, 0.25);
+      await act(() => wait(80));
+      expect(entry("Output level")).toMatchObject({
+        levels: { left: "-6 dB", right: "-12 dB" },
+        peaks: { left: "-6 dB", right: "-12 dB" },
+      });
+      const result = await run([
+        { action: "set", args: [-6], ref: "Output level" },
+      ]);
+      expect(result?.ok).toBe(false);
+    } finally {
+      audio.remove();
+    }
+  });
 });
 
 describe.each([
@@ -477,15 +655,20 @@ describe.each([
     });
   };
 
-  it("draws the synth's controls in its sections, the cutoff and the resonance on the filter's pad over its response, a knob each for the others, the chorus's before the volume in the output", async () => {
+  it("draws the synth's controls in its sections, the cutoff and the resonance on the filter's pad over its response, a knob each for the others, the chorus's before the volume's fader beside the output's meter", async () => {
     await open();
     expect(panelGroups()).toStrictEqual([
       ["Oscillators", ["Saw", "Pulse", "Pulse width", "Sub", "Noise"]],
       ["Filter", ["Envelope amount", "Key follow"]],
       ["Envelope", ["Attack", "Decay", "Sustain", "Release"]],
       ["Vibrato", ["Vibrato rate", "Vibrato depth"]],
-      ["Output", ["Chorus", "Volume"]],
+      ["Output", ["Chorus"]],
     ]);
+    expect(metered()).toStrictEqual([
+      ["Output level 1", "-∞ dB", "no peak", ""],
+      ["Output level 2", "-∞ dB", "no peak", ""],
+    ]);
+    expect(volumeShown()).toStrictEqual(["Volume", "-14.1 dB", "-14.1 dB"]);
     expect(filterPart("xypad-thumb").getAttribute("aria-label")).toBe(
       "Cutoff and Resonance"
     );
@@ -547,6 +730,70 @@ describe.each([
     expect(padShown()).toStrictEqual(["4.1 kHz, 7.0 dB", "81%", "50%"]);
     expect(padValues()).toStrictEqual(["Cutoff 4.1 kHz", "Resonance 7.0 dB"]);
     expect(responseCurve()).not.toBe(before);
+  });
+
+  it("steps the volume on its fader by one of its steps, a step of undo, the value under the meter following, and moves it as the agent sets it in dB", async () => {
+    await open();
+    await pressOn(inGroup("Output", '[data-slot="fader-input"]'), "ArrowUp");
+    expect(entry("Volume")?.value).toBe(7.1);
+    expect(volumeShown()).toStrictEqual(["Volume", "-13.7 dB", "-13.7 dB"]);
+    await undo();
+    expect(volumeShown()).toStrictEqual(["Volume", "-14.1 dB", "-14.1 dB"]);
+    await run([{ action: "set", args: ["-20 dB"], ref: "Volume" }]);
+    await act(() => wait(20));
+    expect(volumeShown()).toStrictEqual(["Volume", "-20.0 dB", "-20.0 dB"]);
+  });
+
+  it("moves the volume with a drag of its fader, one gesture and one step of undo", async () => {
+    await open();
+    inGroup("Output", '[data-slot="fader-control"]').getBoundingClientRect =
+      () => new DOMRect(0, 0, 6, 100);
+    await drag(inGroup("Output", '[data-slot="fader-thumb"]'), [3, 30], [3, 0]);
+    expect(entry("Volume")?.value).toBe(10);
+    expect(volumeShown()).toStrictEqual(["Volume", "-3.0 dB", "-3.0 dB"]);
+    await undo();
+    expect(entry("Volume")?.value).toBe(7);
+  });
+
+  it("draws each channel's level and peak from what the synth plays, a level 6 dB under full scale warning and a sample at full scale lighting its clip, the peak held once it falls silent, as the agent reads them", async () => {
+    const audio = fakeAudio();
+    try {
+      await open();
+      await run([{ action: "press", args: ["C4"], ref: "Keys" }]);
+      audio.heard.splice(0, 2, 0.6, 0.25);
+      await act(() => wait(80));
+      expect(metered()).toStrictEqual([
+        ["Output level 1", "-4.4 dB", 89, "warning"],
+        ["Output level 2", "-12 dB", 69, ""],
+      ]);
+      audio.heard.splice(0, 2, 1.2, 0.25);
+      await act(() => wait(80));
+      expect(metered()[0]).toStrictEqual([
+        "Output level 1",
+        "1.6 dB",
+        100,
+        "clipped",
+      ]);
+      expect(entry("Output level")).toMatchObject({
+        clipped: ["left"],
+        peaks: { left: "1.6 dB", right: "-12 dB" },
+      });
+      audio.heard.splice(0, 2, 0, 0);
+      await act(() => wait(150));
+      // The left falls under 0 dB, 1.8 dB in 150 ms, still over the warning.
+      expect(metered().map(([, , peak, state]) => [peak, state])).toStrictEqual(
+        [
+          [100, "warningclipped"],
+          [69, ""],
+        ]
+      );
+      expect(entry("Output level")).toMatchObject({
+        clipped: ["left"],
+        peaks: { left: "1.6 dB", right: "-12 dB" },
+      });
+    } finally {
+      audio.remove();
+    }
   });
 
   it("draws the envelope, a handle for each point a person moves, named and read by its stages, one tab stop, Home, End and the pages going from one to another", async () => {
@@ -902,6 +1149,23 @@ describe("the Instrument's code", () => {
     );
     expect(instrument.code({ web: true })).toContain(
       'bindTrigger(document.querySelector("audio-ui-piano"), keys);'
+    );
+    expect(instrument.code({})).toContain(
+      'const levels = createLevels({ id: "output", label: "Output level" });'
+    );
+    expect(instrument.code({})).toContain("levels.listen(engine.output);");
+    expect(instrument.code({})).toContain(
+      "<Meter aria-label={levels.label} max={0} min={-60} source={levels.source} warnThreshold={-6} />"
+    );
+    expect(instrument.code({})).toContain("<Fader {...travel} />");
+    expect(instrument.code({ web: true })).toContain(
+      'document.querySelector("audio-ui-meter").source = levels.source;'
+    );
+    expect(instrument.code({ web: true })).toContain(
+      'bindParameter(document.querySelector("audio-ui-fader"), synth.parameter("volume"), "travel");'
+    );
+    expect(instrument.code({ offscreen: true })).toContain(
+      "levels.listen(engine.output);"
     );
     expect(instrument.code({ web: true })).toContain(
       'bindToggle(document.querySelector("ui-toggle"), hold);'

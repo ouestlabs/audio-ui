@@ -85,14 +85,18 @@ for (const control of synth.parameters) {
 }
 // Init and the synth's eight presets${started ? `, ${preset} loaded` : ""}: one loaded is one step of undo, which puts its name back too, and a control moved since marks it edited.
 const presets = createDevicePresets(synth, POLY_SYNTH_PRESETS${optionsOf(asks, "history", started ? `value: "${preset}"` : "")});
+// The synth's output as it sounds: each channel's level and peak in dBFS, and its clip, held 3 s.
+const levels = createLevels({ id: "output", label: "Output level" });
 ${drawn}${guard}
 // What is struck, heard: a note let go kept while Hold is on.
 bindSustain(keys, hold, (note) => engine.play(note));
 // A control moved, heard on the notes sounding and the next.
 synth.subscribe((state) => engine.update(state));
+// The output measured every animation frame, an analyser per channel, published only when it changes.
+levels.listen(engine.output);
 ${midi.code}
 const agent = createModelAgent({ page: createAgent() });
-for (const model of [keys, octave, velocity, hold, synth.panel, presets, ...synth.parameters]) {
+for (const model of [keys, octave, velocity, hold, synth.panel, presets, levels, ...synth.parameters]) {
   agent.register(model);
 }
 `;
@@ -112,6 +116,7 @@ import { createDeviceEnvelope } from "@/models/device/envelope";`
 import { createDevicePresets } from "@/models/device/presets";
 import { createModelHistory } from "@/models/history";
 import { createParameter${viewed && !web ? ", type Parameter" : ""} } from "@/models/parameter";
+import { createLevels } from "@/models/signal/levels";
 import { createTrigger } from "@/models/trigger";${
     viewed
       ? `
@@ -123,7 +128,9 @@ import { bindSustain } from "@/models/trigger/sustain";`;
   if (web) {
     return `import "@ui-sdk/web/toggle";
 import "@/components/audio-ui/envelope/web";
+import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
+import "@/components/audio-ui/meter/web";
 import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/plot/web";
 import "@/components/audio-ui/xypad/web";
@@ -169,6 +176,9 @@ drawResponse(synth.state());
 synth.subscribe(drawResponse);
 // The envelope: an <audio-ui-envelope> before the envelope's knobs. A drag sets its point's stages in one gesture, and one step of undo.
 bindEnvelope(document.querySelector("audio-ui-envelope"), envelope, history);
+// The output: an <audio-ui-meter max="0" min="-60" scale="iec" warn-threshold="-6"> drawn from the levels' source, never a render, and the volume on an <audio-ui-fader> beside it, by its travel.
+document.querySelector("audio-ui-meter").source = levels.source;
+bindParameter(document.querySelector("audio-ui-fader"), synth.parameter("volume"), "travel");
 bindTrigger(document.querySelector("audio-ui-piano"), keys);
 
 // The row from A plays an octave, Z and X move it, C and V the velocity.
@@ -188,7 +198,9 @@ export function Instrument() {
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Envelope } from "@/components/audio-ui/envelope/react";
+import { Fader } from "@/components/audio-ui/fader/react";
 import { Knob } from "@/components/audio-ui/knob/react";
+import { Meter } from "@/components/audio-ui/meter/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Piano } from "@/components/audio-ui/piano/react";
 import { PlotPrimitive } from "@/components/audio-ui/plot/react";
@@ -200,6 +212,7 @@ import { useChoice, useEnvelope, useParameter, useToggle, useTrigger, useXY } fr
 ${head}
 const cutoff = synth.parameter("cutoff");
 const resonance = synth.parameter("resonance");
+const volume = synth.parameter("volume");
 
 function Control({ control }: { control: Parameter }) {
   const { control: knob } = useParameter(control);
@@ -234,6 +247,17 @@ function EnvelopeControl() {
   return <Envelope {...useEnvelope(envelope, history)} />;
 }
 
+function Output() {
+  // The volume on a fader, by its travel, beside the output's meter: each channel's level and peak drawn from the levels' source, never a render, the clip lit.
+  const { travel } = useParameter(volume);
+  return (
+    <div className="flex h-16 gap-2">
+      <Meter aria-label={levels.label} max={0} min={-60} source={levels.source} warnThreshold={-6} />
+      <Fader {...travel} />
+    </div>
+  );
+}
+
 export function Instrument() {
   const { piano } = useTrigger(keys);
   const { field: octaveField } = useParameter(octave);
@@ -263,10 +287,11 @@ export function Instrument() {
           {group.parameters.includes(cutoff) ? <Filter /> : null}
           {group.parameters.includes(synth.parameter("attack")) ? <EnvelopeControl /> : null}
           {group.parameters
-            .filter((each) => each !== cutoff && each !== resonance)
+            .filter((each) => each !== cutoff && each !== resonance && each !== volume)
             .map((each) => (
               <Control control={each} key={each.id} />
             ))}
+          {group.parameters.includes(volume) ? <Output /> : null}
         </div>
       ))}
       <Piano {...piano} />

@@ -214,6 +214,65 @@ describe("a live source", () => {
     }
   });
 
+  it("shows the clip the frames hold in place of its own latch, and leaves it to the app on a click", () => {
+    const feed = source({ clipped: [false], levels: [-60] });
+    const view = mount(meter, { max: 6, min: -60, source: feed.live }, one);
+    try {
+      const indicator = view.part("indicator", "0");
+      const channel = view.part("channel");
+      feed.push({ clipped: [false], levels: [3] });
+      expect(indicator?.hasAttribute("data-clipping")).toBe(true);
+      expect(indicator?.hasAttribute("data-clipped")).toBe(false);
+      feed.push({ clipped: [true], levels: [-30] });
+      expect(indicator?.hasAttribute("data-clipped")).toBe(true);
+      expect(channel?.hasAttribute("data-clipped")).toBe(true);
+      view.root.click();
+      expect(channel?.hasAttribute("data-clipped")).toBe(true);
+      feed.push({ clipped: [false], levels: [-30] });
+      expect(channel?.hasAttribute("data-clipped")).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("keeps aria-valuenow inside the range on a live frame, silence and a level past the top said by their text", () => {
+    const feed = source({ levels: [-12] });
+    const view = mount(
+      meter,
+      { max: 0, min: -60, source: feed.live },
+      `<root aria-label="Master"><channel index="0"><indicator/><peak/></channel></root>`
+    );
+    try {
+      const channel = view.part("channel");
+      feed.push({ levels: [Number.NEGATIVE_INFINITY] });
+      expect(channel?.getAttribute("aria-valuenow")).toBe("-60");
+      expect(channel?.getAttribute("aria-valuetext")).toBe("-∞");
+      feed.push({ levels: [2.5] });
+      expect(channel?.getAttribute("aria-valuenow")).toBe("0");
+      expect(channel?.getAttribute("aria-valuetext")).toBe("2.5");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("draws no peak at the floor or under it", () => {
+    const feed = source({ levels: [-30], peaks: [-20] });
+    const view = mount(meter, { max: 0, min: -60, source: feed.live }, one);
+    try {
+      const peak = view.part("peak", "0");
+      expect(peak?.hidden).toBe(false);
+      feed.push({ levels: [-70], peaks: [-60] });
+      expect(peak?.hidden).toBe(true);
+      feed.push({
+        levels: [Number.NEGATIVE_INFINITY],
+        peaks: [Number.NEGATIVE_INFINITY],
+      });
+      expect(peak?.hidden).toBe(true);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("follows a frame with more channels by the count it reports", () => {
     const feed = source({ levels: [-60] });
     const view = mount(meter, { max: 0, min: -60, source: feed.live }, one);

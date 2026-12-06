@@ -56,30 +56,28 @@ export function createSignal<Value>(options: {
   };
 }
 
-/** Channel levels and peaks in dBFS, as a meter shows them. */
+/** A level in dB as it is written: silence as `-∞ dB`. */
+const decibels = (level: number | undefined) =>
+  level !== undefined && Number.isFinite(level)
+    ? `${round(level)} dB`
+    : "-∞ dB";
+
+/** Channel levels and peaks in dBFS, as a meter shows them, and the channels that clipped, where the frame says. */
 export function readLevels(
   names: readonly string[] = ["left", "right"]
 ): (frame: {
+  clipped?: readonly boolean[];
   levels: readonly number[];
   peaks?: readonly number[];
 }) => Reading {
-  return ({ levels, peaks }) => ({
-    levels: Object.fromEntries(
-      names.map((name, index) => [
-        name,
-        `${round(levels[index] ?? Number.NEGATIVE_INFINITY)} dB`,
-      ])
-    ),
-    ...(peaks
-      ? {
-          peaks: Object.fromEntries(
-            names.map((name, index) => [
-              name,
-              `${round(peaks[index] ?? Number.NEGATIVE_INFINITY)} dB`,
-            ])
-          ),
-        }
-      : {}),
+  const byName = (values: readonly number[]) =>
+    Object.fromEntries(
+      names.map((name, index) => [name, decibels(values[index])])
+    );
+  return ({ clipped, levels, peaks }) => ({
+    ...(clipped ? { clipped: names.filter((_, index) => clipped[index]) } : {}),
+    levels: byName(levels),
+    ...(peaks ? { peaks: byName(peaks) } : {}),
     unit: "dBFS",
   });
 }

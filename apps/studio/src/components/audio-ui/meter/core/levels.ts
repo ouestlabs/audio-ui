@@ -1,4 +1,9 @@
 export interface MeterFrame {
+  /**
+   * Whether each channel clipped, as the app holds it: given, the meter shows
+   * it in place of the clip it latches itself, which a click clears.
+   */
+  clipped?: readonly boolean[] | undefined;
   levels: readonly number[];
   peaks?: readonly number[] | undefined;
 }

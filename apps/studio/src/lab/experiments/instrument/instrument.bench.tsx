@@ -11,7 +11,9 @@ import {
 } from "react";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { Envelope } from "@/components/audio-ui/envelope/react";
+import { Fader } from "@/components/audio-ui/fader/react";
 import { Knob } from "@/components/audio-ui/knob/react";
+import { Meter } from "@/components/audio-ui/meter/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/react";
 import { PlotPrimitive } from "@/components/audio-ui/plot/react";
@@ -41,8 +43,12 @@ import {
   KBD_CLASS,
   KEYBOARD_CLASS,
   KNOB_CLASS,
+  METER_CLASS,
   movesOf,
   NO_GRID,
+  OUTPUT_CLASS,
+  OUTPUT_METER,
+  OUTPUT_STRIP_CLASS,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -56,6 +62,8 @@ import {
   sectionsOf,
   shortLabel,
   TITLE_GLYPH_CLASS,
+  VOLUME_FADER_CLASS,
+  VOLUME_VALUE_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
 import { Mounted } from "@/lab/experiments/mounted";
@@ -79,6 +87,7 @@ import {
   useTrigger,
   useXY,
 } from "@/models/react";
+import { createLevels, type Levels } from "@/models/signal/levels";
 import {
   bindComputerKeys,
   computerKeyLetters,
@@ -267,8 +276,46 @@ function EnvelopeControl({
   return <Envelope {...bound} className={ENVELOPE_CLASS} grid={NO_GRID} />;
 }
 
-/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, the envelope drawn, a knob per other control, the chorus's with a detent per option. */
-function Panel({ controls, history }: Pick<Synth, "controls" | "history">) {
+/** The output's meter beside the volume's fader, as in Vue and on the web: each channel's level and peak drawn from the levels' source, never a render, the clip lit; the volume's value under them. */
+function VolumeControl({
+  levels,
+  volume,
+}: {
+  levels: Levels;
+  volume: Parameter;
+}) {
+  const { travel, value } = useParameter(volume);
+  return (
+    <div className={OUTPUT_CLASS}>
+      <div className={OUTPUT_STRIP_CLASS}>
+        <Meter
+          {...OUTPUT_METER}
+          aria-label={levels.label}
+          className={METER_CLASS}
+          data-agent-hidden=""
+          size="sm"
+          source={levels.source}
+        />
+        <Fader
+          {...travel}
+          className={VOLUME_FADER_CLASS}
+          size="sm"
+          valueLabel="hidden"
+        />
+      </div>
+      <span aria-hidden="true" className={VOLUME_VALUE_CLASS}>
+        {volume.display(value)}
+      </span>
+    </div>
+  );
+}
+
+/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, the envelope drawn, a knob per other control, the chorus's with a detent per option, the volume's fader beside the output's meter. */
+function Panel({
+  controls,
+  history,
+  levels,
+}: Pick<Synth, "controls" | "history"> & { levels: Levels }) {
   const sections = useMemo(() => sectionsOf(controls), [controls]);
   return (
     <div className={PANEL_CLASS}>
@@ -304,6 +351,9 @@ function Panel({ controls, history }: Pick<Synth, "controls" | "history">) {
                 />
               )
             )}
+            {section.volume ? (
+              <VolumeControl levels={levels} volume={section.volume} />
+            ) : null}
           </div>
         </div>
       ))}
@@ -376,12 +426,13 @@ function Keyboard({
  * the bench, which a pointer, the computer's keys, a MIDI device and an agent
  * play, its controls on a panel by group over it, each change heard as it
  * moves and one step of undo, with the octave and the velocity of the
- * computer's keys and Hold in its bar. The panel is served first and the
- * keyboard takes what it leaves, so a short bench still shows every control.
- * The preset is the settings': one loaded is a step of undo, and the bar
- * marks it edited once a control moves. The agent plays the keys, sets the
- * controls and loads the presets, not their views, so it does with the views
- * gone too.
+ * computer's keys and Hold in its bar, and the synth's output metered beside
+ * its volume. The panel is served first and the keyboard takes what it
+ * leaves, so a short bench still shows every control. The preset is the
+ * settings': one loaded is a step of undo, and the bar marks it edited once a
+ * control moves. The agent plays the keys, sets the controls, loads the
+ * presets and reads the output's level, not their views, so it does with the
+ * views gone too.
  */
 export function InstrumentBench({
   confirm,
@@ -397,7 +448,12 @@ export function InstrumentBench({
   const { hold, keys, octave, velocity } = playing;
   const { controls, history, presets } = synth;
   const layout = useKeyboardLayout();
-  const sound = useMemo(() => createInstrumentSound(), []);
+  // The synth's output, measured as it sounds: its meter draws it, the agent reads it.
+  const levels = useMemo(
+    () => createLevels({ id: "output", label: "Output level" }),
+    []
+  );
+  const sound = useMemo(() => createInstrumentSound(levels), [levels]);
   useEffect(() => () => sound.dispose(), [sound]);
   // Heard as it is played, a note let go kept while Hold is on.
   useEffect(() => bindSustain(keys, hold, sound.play), [hold, keys, sound]);
@@ -477,6 +533,7 @@ export function InstrumentBench({
       agent.register(hold),
       agent.register(controls.panel),
       agent.register(presets),
+      agent.register(levels),
       ...controls.parameters.map((parameter) => agent.register(parameter)),
       keys.guard((_, details) => tell(details)),
       ...controls.parameters.map((parameter) =>
@@ -488,7 +545,7 @@ export function InstrumentBench({
         stop();
       }
     };
-  }, [controls, hold, keys, octave, onChange, presets, velocity]);
+  }, [controls, hold, keys, levels, octave, onChange, presets, velocity]);
 
   const mountVueBar = useCallback(
     async (into: Element) => {
@@ -504,9 +561,14 @@ export function InstrumentBench({
       const { mountInstrumentVue } = await import(
         "@/lab/experiments/instrument/instrument.vue"
       );
-      return mountInstrumentVue(into, { ...playing, controls, history });
+      return mountInstrumentVue(into, {
+        ...playing,
+        controls,
+        history,
+        levels,
+      });
     },
-    [controls, history, playing]
+    [controls, history, levels, playing]
   );
   const mountWebBar = useCallback(
     async (into: Element) => {
@@ -522,9 +584,14 @@ export function InstrumentBench({
       const { mountInstrumentElements } = await import(
         "@/lab/experiments/instrument/instrument.web"
       );
-      return mountInstrumentElements(into, { ...playing, controls, history });
+      return mountInstrumentElements(into, {
+        ...playing,
+        controls,
+        history,
+        levels,
+      });
     },
-    [controls, history, playing]
+    [controls, history, levels, playing]
   );
 
   let bar = (
@@ -539,7 +606,7 @@ export function InstrumentBench({
   let views = (
     <div className="flex h-full flex-col">
       <div className={PANEL_AREA_CLASS}>
-        <Panel controls={controls} history={history} />
+        <Panel controls={controls} history={history} levels={levels} />
       </div>
       <div className={KEYBOARD_CLASS}>
         <Keyboard
@@ -556,8 +623,8 @@ export function InstrumentBench({
     views = (
       <p className="p-6 text-muted-foreground text-sm">
         No view: the keys, the synth's controls and presets, the octave, the
-        velocity and Hold are still there for the agent, and the instrument
-        still sounds.
+        velocity, Hold and the output's level are still there for the agent, and
+        the instrument still sounds.
       </p>
     );
   } else if (settings.vue) {

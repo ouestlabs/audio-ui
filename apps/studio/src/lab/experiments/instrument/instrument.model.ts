@@ -153,7 +153,7 @@ export const EDITED_MARK = {
 /** The synth's control in no group, on the panel at the head of the output, before the volume: the chorus, a knob of three detents (Off, I, II). */
 export const CHORUS = "chorus";
 
-/** The synth's control the chorus comes before, in the output: the volume. */
+/** The synth's control on a fader beside the output's meter, after the chorus: the volume. */
 export const VOLUME = "volume";
 
 /** A control's name under its group's title, without the group's name it starts with: "Rate" for "Vibrato rate" under Vibrato. */
@@ -175,7 +175,7 @@ export interface FilterPad {
   resonance: Parameter;
 }
 
-/** A section of the panel: a group of the synth, the glyph its title is drawn with, the filter's pad where it holds the cutoff, the envelope drawn where it holds the attack, then its controls on knobs, the section as wide as its share of the synth's controls. */
+/** A section of the panel: a group of the synth, the glyph its title is drawn with, the filter's pad where it holds the cutoff, the envelope drawn where it holds the attack, then its controls on knobs, and the volume's fader beside the output's meter where it holds the volume, the section as wide as its share of the synth's controls. */
 export interface Section {
   /** The envelope drawn, before the knobs of its four parameters. */
   envelope?: DeviceEnvelope;
@@ -186,6 +186,8 @@ export interface Section {
   pad?: FilterPad;
   /** Its controls on knobs, after the pad or the envelope. */
   parameters: readonly Parameter[];
+  /** The volume, on a fader beside the output's meter, after the knobs. */
+  volume?: Parameter;
 }
 
 /** The glyphs of the sections' titles, by the synth's groups: a wave for the oscillators, the filter's response, the envelope's shape, the vibrato's LFO, a speaker for the output. */
@@ -203,7 +205,7 @@ const SECTION_GLYPHS: Readonly<Record<string, Glyph>> = {
  * filter's pad, the envelope drawn before its knobs, on the curves the engine
  * plays (the attack and the release head for their level with a time
  * constant of a quarter of their time, the decay a third), the chorus at the
- * head of the one holding the volume.
+ * head of the one holding the volume, whose fader goes beside the meter.
  */
 export function sectionsOf(
   controls: DeviceControls<PolySynthState>
@@ -213,7 +215,8 @@ export function sectionsOf(
   const resonance = controls.parameter(RESONANCE);
   const attack = controls.parameter("attack");
   return controls.groups.map((group) => {
-    const all = group.parameters.includes(volume)
+    const output = group.parameters.includes(volume);
+    const all = output
       ? [controls.parameter(CHORUS), ...group.parameters]
       : group.parameters;
     const pad = group.parameters.includes(cutoff)
@@ -241,12 +244,39 @@ export function sectionsOf(
       grow: all.length + (envelope ? 2 : 0),
       label: group.label,
       pad,
-      parameters: pad
-        ? all.filter((each) => each !== cutoff && each !== resonance)
-        : all,
+      parameters: all.filter(
+        (each) => each !== cutoff && each !== resonance && each !== volume
+      ),
+      volume: output ? volume : undefined,
     };
   });
 }
+
+/** The output's meter: from -60 dBFS to full scale, on the scale a digital peak meter has, a level 6 dB under full scale or louder warning. */
+export const OUTPUT_METER = {
+  max: 0,
+  min: -60,
+  scale: "iec",
+  warnThreshold: -6,
+} as const;
+
+/** The volume beside the output's meter, as tall as a knob with its name over it: the meter's two channels and the fader side by side, the volume's value under them, where a knob's is. */
+export const OUTPUT_CLASS = "flex flex-col items-center gap-1";
+
+/** The meter and the volume's fader side by side, from the knobs' names to their foot. */
+export const OUTPUT_STRIP_CLASS = "flex h-16 gap-2";
+
+/** The output's meter, as tall as the strip, its peak in the ink the panel takes from its values. */
+export const METER_CLASS =
+  "data-[orientation=vertical]:h-full [--audio-readout:var(--foreground)]";
+
+/** The volume's fader, as tall as the strip, its travel short of the ends by half its thumb, so the thumb stays in the strip and off the value under it. */
+export const VOLUME_FADER_CLASS =
+  "py-2.5 data-[orientation=vertical]:h-full [--fader-min-height:0px]";
+
+/** The volume's value under the strip, as a knob's is under it. */
+export const VOLUME_VALUE_CLASS =
+  "font-medium text-[10px] text-muted-foreground tabular-nums leading-none";
 
 /**
  * The axes of the filter's response under its pad: the frequency across on a
