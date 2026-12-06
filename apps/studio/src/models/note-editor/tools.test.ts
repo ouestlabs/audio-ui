@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createNoteTools } from "@/models/clip-view";
+import { createNoteTools } from "@/models/note-editor";
 
 const AGENT = { reason: "agent", source: "agent" } as const;
 

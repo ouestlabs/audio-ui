@@ -7,7 +7,7 @@ import {
   POPUP_CLASS,
   separator,
 } from "@/models/arrangement/menu-parts";
-import type { NoteCommands } from "@/models/clip-view";
+import type { NoteCommands } from "@/models/note-editor";
 import type { ChangeOrigin } from "@/models/parameter";
 import { rollNotesOf, type Sequence } from "@/models/sequence";
 

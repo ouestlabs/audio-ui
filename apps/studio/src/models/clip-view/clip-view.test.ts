@@ -110,7 +110,7 @@ describe("createClipView", () => {
     view.open("Chords");
     view.audition(60, 0.8);
     expect(view.sounding()).toEqual([60]);
-    expect(view.agent.read()).toMatchObject({ sounding: ["C4"] });
+    expect(view.tools.agent.read()).toMatchObject({ sounding: ["C4"] });
     view.audition(60, 0);
     expect(view.sounding()).toEqual([]);
     // Previewing no more, what sounds is let go and a press sounds nothing.

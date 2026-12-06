@@ -29,14 +29,14 @@ import {
   noteShortcuts,
   runNoteCommand,
 } from "@/models/arrangement/note-commands";
+import type { ClipView } from "@/models/clip-view";
 import {
-  type ClipView,
   NOTE_LANES,
   type NoteTools,
   SCALE_NAMES,
   SCALE_ROOTS,
   scaleNameOf,
-} from "@/models/clip-view";
+} from "@/models/note-editor";
 import type { ChangeOrigin } from "@/models/parameter";
 import type { Sources } from "@/models/sources";
 

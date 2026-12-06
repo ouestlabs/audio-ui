@@ -1,16 +1,13 @@
-import { noteName } from "@/lib/engine/pitch";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
-import { createTimeAxis, type TimeAxis } from "@/models/axis";
 import { dragStep } from "@/models/gesture";
-import { createGrid, type GridModel } from "@/models/grid";
 import type {
   AgentFace,
   ModelCallResult,
   ModelChange,
   Source,
 } from "@/models/model";
+import { createNoteEditor, type NoteEditor } from "@/models/note-editor";
 import type { ChangeOrigin } from "@/models/parameter";
-import { createPitchAxis, type PitchAxis } from "@/models/plane";
 import type { NoteEvent } from "@/models/recording";
 import { createSequence, type Item, type Sequence } from "@/models/sequence";
 import {
@@ -21,23 +18,6 @@ import {
   sourcePlaceIn,
 } from "@/models/sources";
 import { type Places, placesOf } from "@/models/time";
-import { createView, selectionOf, type View } from "@/models/view";
-import { createNoteCommands, type NoteCommands } from "./commands";
-import { createNoteTools, type NoteTools } from "./tools";
-
-export { createNoteCommands, type NoteCommands } from "./commands";
-export {
-  createNoteTools,
-  NOTE_LANES,
-  type NoteLane,
-  type NoteMode,
-  type NoteTools,
-  type NoteToolsState,
-  type RollTools,
-  SCALE_NAMES,
-  SCALE_ROOTS,
-  scaleNameOf,
-} from "./tools";
 
 /** Whether the clip view is shown, and the clip it shows: `null` for none. */
 export interface ClipViewState {
@@ -45,19 +25,15 @@ export interface ClipViewState {
   open: boolean;
 }
 
-export interface ClipView {
+/**
+ * The clip view is the note editor of the MIDI clip it shows (`NoteEditor`):
+ * a pitch auditioned sounds through the instrument of the clip's track, and
+ * is let go when the clip view closes or shows another clip too.
+ */
+export interface ClipView extends NoteEditor {
   readonly agent: AgentFace;
-  /**
-   * Sounds a pitch through the instrument of the clip's track, as a key or a
-   * note pressed, drawn or moved on a roll does, while its tools preview;
-   * `velocity` 0 lets it go. A pitch sounding is let go when the clip view
-   * closes, shows another clip, or stops previewing.
-   */
-  audition: (pitch: number, velocity: number) => void;
   /** Hides it: the clip it shows stays the one it shows once opened again. */
   close: (origin?: ChangeOrigin) => ModelCallResult;
-  /** The commands of its notes, its Notes menu's in every view: quantize, legato, reverse, split, chop, fit to the scale, the time deleted or repeated, find… each one step. */
-  readonly commands: NoteCommands;
   readonly confirm?: string;
   /** Stops following the clips and their sources. */
   destroy: () => void;
@@ -86,31 +62,11 @@ export interface ClipView {
    * an edit, saying why.
    */
   readonly notes: Sequence;
-  /**
-   * How the notes spread across a roll's width: the zoom, from the source's
-   * whole length fitting beside the keys, and the grid that follows it. The
-   * roll measures it and zooms it, in every view.
-   */
-  readonly notesAxis: TimeAxis;
-  /** The grid over `notesAxis`, as a person and an agent set it: following the zoom or fixed, in triplets, on or off. */
-  readonly notesGrid: GridModel;
-  /** How tall a roll's rows are: Alt and the wheel zoom them. */
-  readonly notesRows: PitchAxis;
-  /**
-   * What a roll shows of the notes, in bars of the source: an agent reads it
-   * and zooms it, a person on the roll, which reports it back (`asked`,
-   * `report`).
-   */
-  readonly notesView: View;
   /** Shows the clip asked for, by its name or id; none asked, the clip selected, else the one it showed. */
   open: (clip?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** The clip shown, now. */
   shown: () => Item | undefined;
-  /** The pitches a roll sounds now, through `audition`. */
-  sounding: () => readonly number[];
   subscribe: (listener: (change: ModelChange) => void) => () => void;
-  /** The tools of its notes: draw or select, the rows folded, the scale lit, the lanes shown. */
-  readonly tools: NoteTools;
   /**
    * Has the clip shown play `[from, to]` of its source, in beats, as its trim
    * handles do: its sound stays where it is in time, the clip's edges move.
@@ -159,8 +115,6 @@ const EMPTY_LENGTH = 16;
 const NONE: readonly Item[] = [];
 /** The pitches a clip's notes take: a piano's keys. */
 const RANGE = { max: 108, min: 21 };
-/** px a roll's keys take beside its notes: their 3.5rem. */
-const KEYS_WIDTH = 56;
 
 /**
  * What shows the clip selected, under an arrangement, with no framework and no
@@ -221,46 +175,31 @@ export function createClipView(options: {
     },
     { places: { ...places, length: lengthNow } }
   );
-  const notesAxis = createTimeAxis({
-    duration: lengthNow(),
-    header: options.keysWidth ?? KEYS_WIDTH,
-  });
-  const notesGrid = createGrid(notesAxis, {
-    id: `${id}-notes-grid`,
-    label: "Clip notes grid",
-  });
-  const notesRows = createPitchAxis(RANGE);
-  const tools = createNoteTools({
-    id: `${id}-tools`,
-    label: "Clip notes tools",
-  });
-  const notesView = createView({
-    duration: EMPTY_LENGTH,
-    id: `${id}-notes-view`,
-    label: "Clip notes view",
-    look: false,
-    places: { ...places, length: lengthNow },
-    selection: () => selectionOf(notes),
-  });
-
-  const commands = createNoteCommands({
-    axis: notesAxis,
+  // Its notes edited as a melody's are: the axis, the rows, the grid, the tools, the view and the commands, named after them ("Clip notes tools").
+  const editor = createNoteEditor({
+    // A pitch sounds while it shows a clip, through the instrument of the clip's track.
+    audible: () => state.open && shown() !== undefined,
     // A legato's last notes reach where the clip loops, else where its source ends.
     end: () => loopWindow()?.[1] ?? lengthNow(),
-    grid: notesGrid,
-    id: `${id}-commands`,
-    label: "Clip notes commands",
+    id,
+    keysWidth: options.keysWidth,
+    length: lengthNow,
     notes,
     places: { ...places, length: lengthNow },
+    play: (event) => {
+      const clip = shown();
+      options.play?.(event.on && clip ? [clip.lane] : [], event);
+    },
     position: () => {
       const clip = shown();
       return clip && options.beat
         ? sourcePlaceIn(clip, options.beat() - clip.start, sources.loopOf(clip))
         : 0;
     },
+    range: RANGE,
     refusal: () => refusal(),
-    tools,
   });
+  const { notesAxis, notesView } = editor;
 
   /** While the notes are put from the source, or written to it: neither hears the other. */
   let busy = false;
@@ -288,40 +227,6 @@ export function createClipView(options: {
     }
   };
 
-  /** The pitches a roll sounds now. */
-  const held = new Set<number>();
-  const letGo = (pitch: number) => {
-    held.delete(pitch);
-    options.play?.([], { on: false, pitch, velocity: 0 });
-  };
-  /** Lets every pitch sounding go, so none rings on. */
-  const silence = () => {
-    for (const pitch of [...held]) {
-      letGo(pitch);
-    }
-  };
-  const audition: ClipView["audition"] = (pitch, velocity) => {
-    if (held.has(pitch)) {
-      letGo(pitch);
-    }
-    const clip = shown();
-    if (
-      velocity <= 0 ||
-      !(clip && state.open && tools.get().preview) ||
-      refusal()
-    ) {
-      return;
-    }
-    held.add(pitch);
-    options.play?.([clip.lane], { on: true, pitch, velocity });
-  };
-
-  /** What sounds, for an agent: nothing while nothing does. */
-  const soundingRead = () =>
-    held.size > 0
-      ? { sounding: [...held].map((pitch) => noteName(pitch)) }
-      : {};
-
   const tell = (
     next: ClipViewState,
     origin: ChangeOrigin,
@@ -333,7 +238,7 @@ export function createClipView(options: {
     }
     state = next;
     if (previous.clip !== next.clip || (previous.open && !next.open)) {
-      silence();
+      editor.silence();
       // A drag of the notes of the clip shown before, or of the view closed, ends with it, put back, and that clip draws its own notes again.
       busy = true;
       try {
@@ -467,12 +372,6 @@ export function createClipView(options: {
       }
     }),
     sources.subscribe(sync),
-    // Previewing no more, what sounds is let go.
-    tools.subscribe(() => {
-      if (!tools.get().preview) {
-        silence();
-      }
-    }),
   ];
 
   /** The clip shown and its source, or why there is none to `verb` it in. */
@@ -604,7 +503,7 @@ export function createClipView(options: {
   };
 
   return {
-    audition,
+    ...editor,
     agent: {
       actions: ["open", "close", "trim", "loop"],
       call: (action, args, origin) => {
@@ -641,15 +540,13 @@ export function createClipView(options: {
               }
             : {}),
           ...(refusal() && clip ? { editable: false } : {}),
-          ...soundingRead(),
         };
       },
     },
     close,
-    commands,
     confirm: options.confirm,
     destroy: () => {
-      silence();
+      editor.destroy();
       for (const stop of stops) {
         stop();
       }
@@ -660,19 +557,12 @@ export function createClipView(options: {
     loop,
     loopWindow,
     nameOf: places.nameOf,
-    notes,
-    notesAxis,
-    notesGrid,
-    notesRows,
-    notesView,
     open,
     shown,
-    sounding: () => [...held],
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    tools,
     trim,
     window,
   };

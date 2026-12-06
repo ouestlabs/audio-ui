@@ -1,5 +1,6 @@
 import type { RollScale } from "@/components/audio-ui/piano-roll/core";
 import {
+  noteName,
   rollScale,
   SCALES,
   type Scale,
@@ -141,7 +142,12 @@ function scaleAsked(asked: unknown): Scale | undefined {
  * never the notes.
  */
 export function createNoteTools(
-  options: { id?: string; label?: string } = {}
+  options: {
+    id?: string;
+    label?: string;
+    /** The pitches its preview sounds now, which it reads by name. */
+    sounding?: () => readonly number[];
+  } = {}
 ): NoteTools {
   const listeners = new Set<(change: ModelChange) => void>();
   let state: NoteToolsState = {
@@ -160,13 +166,19 @@ export function createNoteTools(
   });
   let roll = rollOf(state);
 
-  const read = () => ({
-    fold: state.fold,
-    lanes: [...state.lanes],
-    mode: state.mode,
-    preview: state.preview,
-    scale: state.scale ? scaleNameOf(state.scale) : null,
-  });
+  const read = () => {
+    const sounding = options.sounding?.() ?? [];
+    return {
+      fold: state.fold,
+      lanes: [...state.lanes],
+      mode: state.mode,
+      preview: state.preview,
+      scale: state.scale ? scaleNameOf(state.scale) : null,
+      ...(sounding.length > 0
+        ? { sounding: sounding.map((pitch) => noteName(pitch)) }
+        : {}),
+    };
+  };
 
   const put = (
     next: Partial<NoteToolsState>,

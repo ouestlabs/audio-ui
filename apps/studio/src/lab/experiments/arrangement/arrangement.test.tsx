@@ -5117,7 +5117,7 @@ describe.each([
         await wait(50);
       });
     };
-    const sounding = () => entry("Clip view")?.sounding;
+    const sounding = () => entry("Clip notes tools")?.sounding;
     await play("keydown");
     expect(sounding()).toEqual(["C4"]);
     await play("keyup");
