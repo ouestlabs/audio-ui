@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { useLab } from "@/lab/context";
 import { Approval } from "@/lab/elements/bench/approval";
 import { observeBounds } from "@/lab/elements/bench/observe-bounds";
@@ -34,16 +34,21 @@ export function BenchView() {
     [log, settings.cancel]
   );
 
-  const bench = (
-    <Suspense>
-      <Bench
-        confirm={settings.confirm ? meta.experiment.confirm : undefined}
-        onChange={onChange}
-        onOptionsChange={setOptions}
-        onSettingsChange={setSettings}
-        settings={settings}
-      />
-    </Suspense>
+  const confirm = settings.confirm ? meta.experiment.confirm : undefined;
+  // The same element while its props are, so the lab reading the agent's snapshot or writing its journal, which renders this view, does not render the whole bench again.
+  const bench = useMemo(
+    () => (
+      <Suspense>
+        <Bench
+          confirm={confirm}
+          onChange={onChange}
+          onOptionsChange={setOptions}
+          onSettingsChange={setSettings}
+          settings={settings}
+        />
+      </Suspense>
+    ),
+    [Bench, confirm, onChange, setOptions, setSettings, settings]
   );
   const guarded = {
     "data-agent-secret": settings.secret ? "" : undefined,

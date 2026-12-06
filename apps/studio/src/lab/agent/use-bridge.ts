@@ -1,5 +1,6 @@
 import type { AgentComponent, AgentStep } from "@ui-sdk/react/agent";
 import {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -64,15 +65,17 @@ function refresh() {
   }
 }
 
-/** Reads the snapshot again shortly after the bench changes, once for a burst of changes. */
+/** The read to come: one for every reader of the snapshot. */
+let timer: ReturnType<typeof setTimeout> | undefined;
+const schedule = () => {
+  clearTimeout(timer);
+  timer = setTimeout(refresh, 50);
+};
+
+/** Reads the snapshot again shortly after the bench changes, once for a burst of changes, however many read it. */
 function subscribeSnapshot(onChange: () => void) {
   snapshotListeners.add(onChange);
   const bench = document.querySelector('main[aria-label="Bench"]');
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const schedule = () => {
-    clearTimeout(timer);
-    timer = setTimeout(refresh, 50);
-  };
   const observer = new MutationObserver(schedule);
   if (bench !== null) {
     observer.observe(bench, {
@@ -86,12 +89,11 @@ function subscribeSnapshot(onChange: () => void) {
   return () => {
     snapshotListeners.delete(onChange);
     observer.disconnect();
-    clearTimeout(timer);
+    if (snapshotListeners.size === 0) {
+      clearTimeout(timer);
+    }
   };
 }
-
-const readSnapshot = () => components;
-const emptySnapshot = () => noComponents;
 
 /**
  * The lab's side of the agent: what it sees (`snapshot`), the journal of
@@ -100,10 +102,14 @@ const emptySnapshot = () => noComponents;
  * It hands the same tools to a browser agent when there is one (WebMCP).
  */
 export function useBridge(policy: Policy) {
-  const snapshot = useSyncExternalStore(
-    subscribeSnapshot,
-    readSnapshot,
-    emptySnapshot
+  // The lab's own views follow the snapshot and the journal in a transition, which React renders in slices: never a frame of the bench held up while it is played.
+  const [snapshot, setSnapshot] = useState(noComponents);
+  useEffect(
+    () =>
+      subscribeSnapshot(() => {
+        startTransition(() => setSnapshot(components));
+      }),
+    []
   );
   const [journal, setJournal] = useState<Entry[]>([]);
   const approvals = useMemo(() => createApprovals(), []);
@@ -125,7 +131,9 @@ export function useBridge(policy: Policy) {
       const id = nextId.current;
       nextId.current += 1;
       const entry = { id, source, time, ...content };
-      setJournal((entries) => [entry, ...entries].slice(0, JOURNAL_LIMIT));
+      startTransition(() => {
+        setJournal((entries) => [entry, ...entries].slice(0, JOURNAL_LIMIT));
+      });
     },
     []
   );
@@ -187,7 +195,7 @@ export function useBridge(policy: Policy) {
           value: show(change.value),
         },
       });
-      setTimeout(refresh, 0);
+      schedule();
     });
     return () => {
       unsubscribe();

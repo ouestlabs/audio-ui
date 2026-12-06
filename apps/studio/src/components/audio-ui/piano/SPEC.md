@@ -228,6 +228,23 @@ Done (2026-12-06), before phases 3 to 5: the settings hold the MIDI device and t
 - A key sounds in the time the context allows (`baseLatency` and `outputLatency`, shown in the settings); a knob turned
   with sixteen voices sounding stays smooth; the meter keeps the display's rate. Measured in a `.bench.ts`, at the
   end.
+- Done (2026-12-06), measured in Chrome on a laptop. A key's note starts about 1 ms after its keydown, at the
+  context's time, then the context's own latency (interactive: 5.3 ms base, 32 ms out); the latency is not shown in
+  the settings, the user's call of the settings' phase.
+- Sixteen voices (`createKeysPlayer` takes how many, the arrangement keeping eight): sixteen notes held, none is
+  let go, and a seventeenth takes the oldest's voice.
+- A knob dragged on sixteen notes held, with pauses: every frame under 18 ms (the 95th percentile 17.6 ms), no long
+  frame. Before, the lab rendered the whole bench each time it read the agent's snapshot or wrote its journal, 83 to
+  97 ms at once in a drag: the bench's element is now the same while its props are, and the lab's own views follow
+  the snapshot and the journal in a transition, read once for a burst of changes.
+- The audio, rendered offline: sixteen voices of the heaviest instruments (the poly synth, the organ) take 0.31 ms of
+  each 2.67 ms quantum, the electric piano 0.12 ms. The meter changes on 111 frames of 121 while the notes sound.
+- `speed.bench.ts` (`bun --no-cache src/lab/experiments/instrument/speed.bench.ts`) measures the script around the
+  audio, per instrument: a key 2 to 7 µs, a knob's step heard on sixteen notes 60 µs at most, a meter's frame
+  about 30 µs, against a frame's 16.7 ms.
+- Not yet: each voice runs its own vibrato and chorus, sixteen of them while silent, where one after the voices
+  would do; the Plot's curve ids (`fnId`) count from the server's process, so a page hydrated from it warns; the
+  lab's journal still renders every view that reads the lab, in a transition.
 
 ### Not here
 - MIDI learn, MPE, microtuning, an arpeggiator, a modulation drawn on the knobs (the parameter's phase 10).

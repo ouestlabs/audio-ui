@@ -378,6 +378,10 @@ function fakeAudio() {
   const start = () => {
     started += 1;
   };
+  let stopped = 0;
+  const stop = () => {
+    stopped += 1;
+  };
   class FakeAudioContext {
     currentTime = 0;
     destination = this.node();
@@ -395,7 +399,7 @@ function fakeAudio() {
           disconnect: noop,
           setPeriodicWave: noop,
           start,
-          stop: noop,
+          stop,
           ...own,
         },
         {
@@ -476,6 +480,8 @@ function fakeAudio() {
     },
     /** How many sources started: an oscillator or a buffer each. */
     started: () => started,
+    /** How many sources were told to stop: a note let go, or its voice taken by another. */
+    stopped: () => stopped,
   };
 }
 
@@ -825,6 +831,41 @@ describe("Instrument, as an agent sees it", () => {
     await computerKey("keydown", "KeyD");
     await act(() => wait(200));
     expect(spoken()).toBe("Held C4, E4 and G4.");
+  });
+
+  it("holds sixteen notes at once, a voice each, the seventeenth taking the oldest's", async () => {
+    const audio = fakeAudio();
+    try {
+      bench({ offscreen: true });
+      const press = (notes: string[]) =>
+        run(
+          notes.map((note) => ({ action: "press", args: [note], ref: "Keys" }))
+        );
+      await run([{ action: "set", args: [true], ref: "Hold" }]);
+      await press([
+        "C3",
+        "D3",
+        "E3",
+        "F3",
+        "G3",
+        "A3",
+        "B3",
+        "C4",
+        "D4",
+        "E4",
+        "F4",
+        "G4",
+        "A4",
+        "B4",
+        "C5",
+        "D5",
+      ]);
+      expect(audio.stopped()).toBe(0);
+      await press(["E5"]);
+      expect(audio.stopped()).toBeGreaterThan(0);
+    } finally {
+      audio.remove();
+    }
   });
 
   it("plays the notes sounding on the instrument chosen at once", async () => {

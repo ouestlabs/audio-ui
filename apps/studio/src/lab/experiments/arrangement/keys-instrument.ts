@@ -69,7 +69,7 @@ export const KEYS_INSTRUMENT_CHOICES = [
   ),
 ];
 
-/** How many notes it plays at once: a voice of the instrument each. */
+/** How many notes it plays at once, unless told: a voice of the instrument each. */
 const VOICES = 8;
 
 /** Plays notes on an instrument, at times of the audio clock, each by an id its note off gives again. */
@@ -89,28 +89,30 @@ export interface KeysPlayer {
 
 /**
  * The instrument `id` of the registry with a voice for each note it holds,
- * into `output`: an engine of it per voice at its defaults, the chords spread
- * over them by the registry's polyphony.
+ * into `output`: an engine of it per voice at its defaults, `voices` of them
+ * (eight unless told), the chords spread over them by the registry's
+ * polyphony.
  */
 export function createKeysPlayer(
   ctx: BaseAudioContext,
   id: KeysInstrumentId,
-  output: AudioNode
+  output: AudioNode,
+  voices = VOICES
 ): KeysPlayer {
   const chosen = KEYS_INSTRUMENTS[id];
-  const engines = Array.from({ length: VOICES }, () => {
+  const engines = Array.from({ length: voices }, () => {
     const engine = chosen.create(ctx);
     engine.output.connect(output);
     return engine;
   });
-  const voices = createPolyphony(engines);
+  const spread = createPolyphony(engines);
   const defaults = Object.fromEntries(
     chosen.note.map((parameter) => [parameter.id, parameter.default])
   );
   // When each note held starts: an instrument let go before its note starts reads its envelope at a negative time.
   const starts = new Map<string, number>();
   const noteOff = (note: string, at: number) => {
-    voices.noteOff(note, Math.max(at, starts.get(note) ?? at));
+    spread.noteOff(note, Math.max(at, starts.get(note) ?? at));
     starts.delete(note);
   };
   return {
@@ -123,7 +125,7 @@ export function createKeysPlayer(
     noteOff,
     noteOn: ({ pitch, velocity }, note, at) => {
       starts.set(note, at);
-      voices.noteOn(
+      spread.noteOn(
         { ...defaults, frequency: midiToHz(pitch), velocity } as Note,
         note,
         at

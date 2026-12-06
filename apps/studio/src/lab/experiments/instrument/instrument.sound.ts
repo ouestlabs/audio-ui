@@ -10,6 +10,9 @@ import type { PlayedNote } from "@/models/trigger/sustain";
 /** The level the instrument plays at, under the bus's limiter. */
 const LEVEL = 0.8;
 
+/** How many notes the instrument holds at once, a voice each: ten fingers and the notes Hold keeps. */
+const VOICES = 16;
+
 /** How long an instrument let go for another fades, in seconds: its notes gone without a click. */
 const FADE_SECONDS = 0.03;
 
@@ -52,7 +55,7 @@ export function createInstrumentSound(levels: Levels): InstrumentSound {
   const voice = (ctx: AudioContext, output: AudioNode): Voicing => {
     const gain = ctx.createGain();
     gain.connect(output);
-    const player = createKeysPlayer(ctx, instrument, gain);
+    const player = createKeysPlayer(ctx, instrument, gain, VOICES);
     if (controls !== undefined) {
       player.update(controls);
     }
