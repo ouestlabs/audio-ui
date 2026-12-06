@@ -128,7 +128,6 @@ import { bindSustain } from "@/models/trigger/sustain";`;
   if (web) {
     return `import "@ui-sdk/web/toggle";
 import "@/components/audio-ui/envelope/web";
-import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/meter/web";
 import "@/components/audio-ui/piano/web";
@@ -176,9 +175,8 @@ drawResponse(synth.state());
 synth.subscribe(drawResponse);
 // The envelope: an <audio-ui-envelope> before the envelope's knobs. A drag sets its point's stages in one gesture, and one step of undo.
 bindEnvelope(document.querySelector("audio-ui-envelope"), envelope, history);
-// The output: an <audio-ui-meter max="0" min="-60" scale="iec" warn-threshold="-6"> drawn from the levels' source, never a render, and the volume on an <audio-ui-fader> beside it, by its travel.
+// The output: an <audio-ui-meter max="0" min="-60" scale="iec" warn-threshold="-6"> beside the volume's knob, drawn from the levels' source, never a render.
 document.querySelector("audio-ui-meter").source = levels.source;
-bindParameter(document.querySelector("audio-ui-fader"), synth.parameter("volume"), "travel");
 bindTrigger(document.querySelector("audio-ui-piano"), keys);
 
 // The row from A plays an octave, Z and X move it, C and V the velocity.
@@ -198,7 +196,6 @@ export function Instrument() {
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Envelope } from "@/components/audio-ui/envelope/react";
-import { Fader } from "@/components/audio-ui/fader/react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { Meter } from "@/components/audio-ui/meter/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
@@ -212,7 +209,6 @@ import { useChoice, useEnvelope, useParameter, useToggle, useTrigger, useXY } fr
 ${head}
 const cutoff = synth.parameter("cutoff");
 const resonance = synth.parameter("resonance");
-const volume = synth.parameter("volume");
 
 function Control({ control }: { control: Parameter }) {
   const { control: knob } = useParameter(control);
@@ -247,15 +243,9 @@ function EnvelopeControl() {
   return <Envelope {...useEnvelope(envelope, history)} />;
 }
 
-function Output() {
-  // The volume on a fader, by its travel, beside the output's meter: each channel's level and peak drawn from the levels' source, never a render, the clip lit.
-  const { travel } = useParameter(volume);
-  return (
-    <div className="flex h-16 gap-2">
-      <Meter aria-label={levels.label} max={0} min={-60} source={levels.source} warnThreshold={-6} />
-      <Fader {...travel} />
-    </div>
-  );
+function OutputMeter() {
+  // Beside the volume's knob: each channel's level and peak drawn from the levels' source, never a render, the clip lit.
+  return <Meter aria-label={levels.label} max={0} min={-60} source={levels.source} warnThreshold={-6} />;
 }
 
 export function Instrument() {
@@ -287,11 +277,11 @@ export function Instrument() {
           {group.parameters.includes(cutoff) ? <Filter /> : null}
           {group.parameters.includes(synth.parameter("attack")) ? <EnvelopeControl /> : null}
           {group.parameters
-            .filter((each) => each !== cutoff && each !== resonance && each !== volume)
+            .filter((each) => each !== cutoff && each !== resonance)
             .map((each) => (
               <Control control={each} key={each.id} />
             ))}
-          {group.parameters.includes(volume) ? <Output /> : null}
+          {group.parameters.includes(synth.parameter("volume")) ? <OutputMeter /> : null}
         </div>
       ))}
       <Piano {...piano} />

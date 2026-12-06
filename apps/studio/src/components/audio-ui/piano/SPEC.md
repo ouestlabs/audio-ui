@@ -144,23 +144,23 @@ its place only for a letter outside the Latin alphabet) and on the key going dow
 ### 5. The output metered
 - A Meter on the output: the level and the peak of each channel, the peak held and the clip lit, from the engine's
   analysis through a source (`createSource`), never React state; the volume's fader beside it. Done (2026-12-06) in the
-  three views: the meter and the fader close Output, after the chorus, the volume's value under them, and the panel
-  keeps its two rows on a laptop with the console open. The levels (`createLevels`, models/signal/levels) are measured
+  three views: the volume stays a knob, the meter beside its dial, from its top to the foot of its value, after the
+  chorus, and the panel keeps its two rows on a laptop with the console open. A fader came first: at a knob's height its
+  travel was 44 px for its hundred steps and its cap overhung the strip, and a knob reads as the panel's other controls
+  (the user's call, 2026-12-06); the two side by side were 12 px too wide for the second row, the meter beside the dial
+  is not. The levels (`createLevels`, models/signal/levels) are measured
   from the synth's own samples, a channel splitter and an analyser per channel read every animation frame, before the
   page's limiter: what the instrument puts out. A channel's level is its loudest sample (the engine's `peakDb`), rising
   at once and falling 20 dB in 1.7 s; its peak is held 1.5 s, then falls as the level does (`holdPeaks`); its clip is
   lit by a sample at full scale or over it and held 3 s; under -100 dB it reads -∞. A frame is published only when it
   changes, so silence costs nothing. The Meter gained what this asked of it: a frame's `clipped`, shown in place of the
   clip the meter latches itself, which a click no longer clears; its `aria-valuenow` kept in its range on a source, its
-  text saying -∞ for silence; no peak drawn at the floor. The volume's Fader is bound by its travel: a drag is one step
-  of undo, an arrow one step of the volume (`travelStepOf`), Home silence and End the top; its cap overhangs the track
-  by half its height, so the track is inset by as much and the cap stays within the meter's height.
+  text saying -∞ for silence; no peak drawn at the floor.
 - The agent reads the levels in dB (a `Signal`). Done (2026-12-06), with the views gone too: "Output level" reads each
   channel's level and peak in dBFS (`"-6 dB"`, `"-∞ dB"`) and the channels that clipped, and a step on it is refused,
   since it is a reading. The volume stays a parameter it sets (`"-20 dB"`).
 - Not yet: a click on the meter does not clear the clip, which goes out by itself after 3 s; no dB scale beside the
-  meter; the volume's value is not typed; the fader's travel is 44 px for its hundred steps, so a drag is coarse and the
-  arrows exact.
+  meter.
 
 ### 6. Presets
 Done (2026-12-06), before phases 3 to 5: the settings hold the MIDI device and the preset.

@@ -11,7 +11,6 @@ import {
 } from "react";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { Envelope } from "@/components/audio-ui/envelope/react";
-import { Fader } from "@/components/audio-ui/fader/react";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { Meter } from "@/components/audio-ui/meter/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
@@ -46,9 +45,7 @@ import {
   METER_CLASS,
   movesOf,
   NO_GRID,
-  OUTPUT_CLASS,
   OUTPUT_METER,
-  OUTPUT_STRIP_CLASS,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -62,8 +59,8 @@ import {
   sectionsOf,
   shortLabel,
   TITLE_GLYPH_CLASS,
-  VOLUME_FADER_CLASS,
-  VOLUME_VALUE_CLASS,
+  VOLUME_CLASS,
+  VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
 import { Mounted } from "@/lab/experiments/mounted";
@@ -167,16 +164,18 @@ function Bar({
 
 /** A control of the panel: its name over its knob, its value under it. */
 function Column({
+  className = CONTROL_CLASS,
   knob,
   label,
   parameter,
 }: {
+  className?: string;
   knob: ComponentProps<typeof Knob>;
   label: string;
   parameter: Parameter;
 }) {
   return (
-    <div className={CONTROL_CLASS}>
+    <div className={className}>
       <span
         aria-hidden="true"
         className={CONTROL_LABEL_CLASS}
@@ -276,7 +275,7 @@ function EnvelopeControl({
   return <Envelope {...bound} className={ENVELOPE_CLASS} grid={NO_GRID} />;
 }
 
-/** The output's meter beside the volume's fader, as in Vue and on the web: each channel's level and peak drawn from the levels' source, never a render, the clip lit; the volume's value under them. */
+/** The volume on a knob with the output's meter beside its dial, as in Vue and on the web: each channel's level and peak drawn from the levels' source, never a render, the clip lit. */
 function VolumeControl({
   levels,
   volume,
@@ -284,33 +283,28 @@ function VolumeControl({
   levels: Levels;
   volume: Parameter;
 }) {
-  const { travel, value } = useParameter(volume);
+  const { control } = useParameter(volume);
   return (
-    <div className={OUTPUT_CLASS}>
-      <div className={OUTPUT_STRIP_CLASS}>
-        <Meter
-          {...OUTPUT_METER}
-          aria-label={levels.label}
-          className={METER_CLASS}
-          data-agent-hidden=""
-          size="sm"
-          source={levels.source}
-        />
-        <Fader
-          {...travel}
-          className={VOLUME_FADER_CLASS}
-          size="sm"
-          valueLabel="hidden"
-        />
-      </div>
-      <span aria-hidden="true" className={VOLUME_VALUE_CLASS}>
-        {volume.display(value)}
-      </span>
+    <div className={VOLUME_CLASS}>
+      <Column
+        className={VOLUME_COLUMN_CLASS}
+        knob={control}
+        label={volume.label}
+        parameter={volume}
+      />
+      <Meter
+        {...OUTPUT_METER}
+        aria-label={levels.label}
+        className={METER_CLASS}
+        data-agent-hidden=""
+        size="sm"
+        source={levels.source}
+      />
     </div>
   );
 }
 
-/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, the envelope drawn, a knob per other control, the chorus's with a detent per option, the volume's fader beside the output's meter. */
+/** The synth's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the filter's pad, the envelope drawn, a knob per other control, the chorus's with a detent per option, the output's meter beside the volume's. */
 function Panel({
   controls,
   history,

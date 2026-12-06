@@ -4,7 +4,6 @@ import { Toggle } from "@ui-sdk/vue/toggle";
 import { computed, createApp, defineComponent, h, shallowRef } from "vue";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
 import { Envelope } from "@/components/audio-ui/envelope/vue";
-import { Fader } from "@/components/audio-ui/fader/vue";
 import { Knob } from "@/components/audio-ui/knob/vue";
 import { Meter } from "@/components/audio-ui/meter/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
@@ -35,9 +34,7 @@ import {
   METER_CLASS,
   movesOf,
   NO_GRID,
-  OUTPUT_CLASS,
   OUTPUT_METER,
-  OUTPUT_STRIP_CLASS,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -50,8 +47,8 @@ import {
   sectionsOf,
   shortLabel,
   TITLE_GLYPH_CLASS,
-  VOLUME_FADER_CLASS,
-  VOLUME_VALUE_CLASS,
+  VOLUME_CLASS,
+  VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { cn } from "@/lib/utils";
 import type { DeviceEnvelope } from "@/models/device/envelope";
@@ -160,8 +157,13 @@ export function mountInstrumentBarVue(
 }
 
 /** A control of the panel, as in React: its name over its knob, its value under it. */
-const column = (parameter: Parameter, label: string, knob: object) =>
-  h("div", { class: CONTROL_CLASS }, [
+const column = (
+  parameter: Parameter,
+  label: string,
+  knob: object,
+  className = CONTROL_CLASS
+) =>
+  h("div", { class: className }, [
     h(
       "span",
       {
@@ -267,33 +269,26 @@ const EnvelopeControl = defineComponent(
   { name: "EnvelopeControl", props: ["envelope", "history"] }
 );
 
-/** The output's meter beside the volume's fader, as in React: each channel's level and peak drawn from the levels' source, never a render, the clip lit; the volume's value under them. */
+/** The volume on a knob with the output's meter beside its dial, as in React: each channel's level and peak drawn from the levels' source, never a render, the clip lit. */
 const VolumeControl = defineComponent(
   (props: { levels: Levels; volume: Parameter }) => {
     const bound = useParameter(props.volume);
     return () =>
-      h("div", { class: OUTPUT_CLASS }, [
-        h("div", { class: OUTPUT_STRIP_CLASS }, [
-          h(Meter, {
-            ...OUTPUT_METER,
-            "aria-label": props.levels.label,
-            class: METER_CLASS,
-            "data-agent-hidden": "",
-            size: "sm",
-            source: props.levels.source,
-          }),
-          h(Fader, {
-            ...bound.value.travel,
-            class: VOLUME_FADER_CLASS,
-            size: "sm",
-            valueLabel: "hidden",
-          }),
-        ]),
-        h(
-          "span",
-          { "aria-hidden": "true", class: VOLUME_VALUE_CLASS },
-          props.volume.display(bound.value.control.value)
+      h("div", { class: VOLUME_CLASS }, [
+        column(
+          props.volume,
+          props.volume.label,
+          bound.value.control,
+          VOLUME_COLUMN_CLASS
         ),
+        h(Meter, {
+          ...OUTPUT_METER,
+          "aria-label": props.levels.label,
+          class: METER_CLASS,
+          "data-agent-hidden": "",
+          size: "sm",
+          source: props.levels.source,
+        }),
       ]);
   },
   { name: "VolumeControl", props: ["levels", "volume"] }
@@ -302,7 +297,7 @@ const VolumeControl = defineComponent(
 /**
  * The instrument in Vue, as in React: the synth's panel, its controls in its
  * sections, each titled, the filter's pad, its other controls knobs, the
- * chorus before the volume's fader beside the output's meter, and the
+ * chorus before the volume, the output's meter beside it, and the
  * keyboard under it, the keys the computer's keys play marked with their
  * letter; the computer's keys play it over the page. Returns how to take it
  * away.

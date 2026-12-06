@@ -283,16 +283,13 @@ const metered = () =>
     ];
   });
 
-/** The volume's fader: its thumb's name and what it says, and the value under the meter. */
-const volumeShown = () => {
-  const thumb = inGroup("Output", '[data-slot="fader-input"]');
-  return [
-    thumb.getAttribute("aria-label"),
-    thumb.getAttribute("aria-valuetext"),
-    inGroup("Output", '[data-slot="fader"]').parentElement?.nextElementSibling
-      ?.textContent,
-  ];
-};
+/** The Output's knobs and its meter, in their order. */
+const outputRow = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[role="group"][aria-label="Output"] [data-slot="knob"], [role="group"][aria-label="Output"] [data-slot="meter"]'
+    ),
+  ].map((part) => part.getAttribute("data-slot"));
 
 /** What an AudioParam of the stand-in takes: anything, as itself. */
 function fakeParam() {
@@ -655,20 +652,20 @@ describe.each([
     });
   };
 
-  it("draws the synth's controls in its sections, the cutoff and the resonance on the filter's pad over its response, a knob each for the others, the chorus's before the volume's fader beside the output's meter", async () => {
+  it("draws the synth's controls in its sections, the cutoff and the resonance on the filter's pad over its response, a knob each for the others, the chorus's and the volume's, the output's meter after them", async () => {
     await open();
     expect(panelGroups()).toStrictEqual([
       ["Oscillators", ["Saw", "Pulse", "Pulse width", "Sub", "Noise"]],
       ["Filter", ["Envelope amount", "Key follow"]],
       ["Envelope", ["Attack", "Decay", "Sustain", "Release"]],
       ["Vibrato", ["Vibrato rate", "Vibrato depth"]],
-      ["Output", ["Chorus"]],
+      ["Output", ["Chorus", "Volume"]],
     ]);
+    expect(outputRow()).toStrictEqual(["knob", "knob", "meter"]);
     expect(metered()).toStrictEqual([
       ["Output level 1", "-∞ dB", "no peak", ""],
       ["Output level 2", "-∞ dB", "no peak", ""],
     ]);
-    expect(volumeShown()).toStrictEqual(["Volume", "-14.1 dB", "-14.1 dB"]);
     expect(filterPart("xypad-thumb").getAttribute("aria-label")).toBe(
       "Cutoff and Resonance"
     );
@@ -730,29 +727,6 @@ describe.each([
     expect(padShown()).toStrictEqual(["4.1 kHz, 7.0 dB", "81%", "50%"]);
     expect(padValues()).toStrictEqual(["Cutoff 4.1 kHz", "Resonance 7.0 dB"]);
     expect(responseCurve()).not.toBe(before);
-  });
-
-  it("steps the volume on its fader by one of its steps, a step of undo, the value under the meter following, and moves it as the agent sets it in dB", async () => {
-    await open();
-    await pressOn(inGroup("Output", '[data-slot="fader-input"]'), "ArrowUp");
-    expect(entry("Volume")?.value).toBe(7.1);
-    expect(volumeShown()).toStrictEqual(["Volume", "-13.7 dB", "-13.7 dB"]);
-    await undo();
-    expect(volumeShown()).toStrictEqual(["Volume", "-14.1 dB", "-14.1 dB"]);
-    await run([{ action: "set", args: ["-20 dB"], ref: "Volume" }]);
-    await act(() => wait(20));
-    expect(volumeShown()).toStrictEqual(["Volume", "-20.0 dB", "-20.0 dB"]);
-  });
-
-  it("moves the volume with a drag of its fader, one gesture and one step of undo", async () => {
-    await open();
-    inGroup("Output", '[data-slot="fader-control"]').getBoundingClientRect =
-      () => new DOMRect(0, 0, 6, 100);
-    await drag(inGroup("Output", '[data-slot="fader-thumb"]'), [3, 30], [3, 0]);
-    expect(entry("Volume")?.value).toBe(10);
-    expect(volumeShown()).toStrictEqual(["Volume", "-3.0 dB", "-3.0 dB"]);
-    await undo();
-    expect(entry("Volume")?.value).toBe(7);
   });
 
   it("draws each channel's level and peak from what the synth plays, a level 6 dB under full scale warning and a sample at full scale lighting its clip, the peak held once it falls silent, as the agent reads them", async () => {
@@ -1157,13 +1131,13 @@ describe("the Instrument's code", () => {
     expect(instrument.code({})).toContain(
       "<Meter aria-label={levels.label} max={0} min={-60} source={levels.source} warnThreshold={-6} />"
     );
-    expect(instrument.code({})).toContain("<Fader {...travel} />");
+    expect(instrument.code({})).toContain(
+      '{group.parameters.includes(synth.parameter("volume")) ? <OutputMeter /> : null}'
+    );
     expect(instrument.code({ web: true })).toContain(
       'document.querySelector("audio-ui-meter").source = levels.source;'
     );
-    expect(instrument.code({ web: true })).toContain(
-      'bindParameter(document.querySelector("audio-ui-fader"), synth.parameter("volume"), "travel");'
-    );
+    expect(instrument.code({ web: true })).not.toContain("audio-ui-fader");
     expect(instrument.code({ offscreen: true })).toContain(
       "levels.listen(engine.output);"
     );
