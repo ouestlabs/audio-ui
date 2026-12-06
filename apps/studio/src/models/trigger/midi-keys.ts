@@ -9,10 +9,10 @@ const SUSTAIN_PEDAL = 64;
  * Plays `trigger` from the page's MIDI devices: a note on strikes its key
  * with its velocity and a note off lets it go, each with the source
  * `"midi"`; the sustain pedal (controller 64) presses and lets go of the
- * toggle `hold`. A note the trigger has no key for stays silent. Given a
- * `device`, only the device of that name plays: the others are switched off,
- * those plugged later too. Returns how to stop, letting go of the notes the
- * devices hold and switching the others on again.
+ * toggle `hold`, if there is one. A note the trigger has no key or pad for
+ * stays silent. Given a `device`, only the device of that name plays: the
+ * others are switched off, those plugged later too. Returns how to stop,
+ * letting go of the notes the devices hold and switching the others on again.
  */
 export function bindMidiKeys(
   midi: MidiInput,
@@ -20,7 +20,7 @@ export function bindMidiKeys(
     device,
     hold,
     trigger,
-  }: { device?: string; hold: Parameter; trigger: Trigger }
+  }: { device?: string; hold?: Parameter; trigger: Trigger }
 ): () => void {
   const origin = { reason: "midi", source: "midi" } as const;
   const held = new Set<number>();
@@ -52,7 +52,7 @@ export function bindMidiKeys(
       message.type === "controlchange" &&
       message.controller === SUSTAIN_PEDAL
     ) {
-      hold.set(message.value >= 0.5, origin);
+      hold?.set(message.value >= 0.5, origin);
     }
   });
   return () => {

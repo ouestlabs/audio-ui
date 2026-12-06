@@ -91,15 +91,10 @@ import {
 } from "@/lab/experiments/instrument/instrument.model";
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
 import { Mounted } from "@/lab/experiments/mounted";
-import {
-  choiceOn,
-  choose,
-  chosen,
-  nameOfSetting,
-  settingValueOf,
-} from "@/lab/lib/search";
+import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
+import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
+import { choiceOn, choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
-import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";
 import type { DeviceEnvelope } from "@/models/device/envelope";
 import { INIT_PRESET } from "@/models/device/presets";
@@ -116,7 +111,6 @@ import { createLevels, type Levels } from "@/models/signal/levels";
 import {
   bindComputerKeys,
   computerKeyLetters,
-  keyboardLayout,
 } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 import { sayNotes } from "@/models/trigger/said";
@@ -581,23 +575,6 @@ function Panel({
   );
 }
 
-/** The page's keyboard layout, once the browser tells it. */
-function useKeyboardLayout() {
-  const [layout, setLayout] = useState<ReadonlyMap<string, string>>();
-  useEffect(() => {
-    let gone = false;
-    keyboardLayout().then((found) => {
-      if (!gone) {
-        setLayout(found);
-      }
-    });
-    return () => {
-      gone = true;
-    };
-  }, []);
-  return layout;
-}
-
 /** The keyboard across the instrument, each key the computer's keys play marked with its letter; the computer's keys play it over the page. */
 function Keyboard({
   keys,
@@ -765,20 +742,7 @@ export function InstrumentBench({
   }, [onOptionsChange, presets]);
   useEffect(() => () => onOptionsChange?.("preset", []), [onOptionsChange]);
   // The page's MIDI devices, every one or one alone, as the settings choose: the browser asks for them first.
-  const midi = useMemo(() => createMidiInput(), []);
-  const midiChoice = choiceOn(settings, "midi");
-  const listening = midiChoice !== undefined;
-  const device =
-    midiChoice === undefined || midiChoice === "all"
-      ? undefined
-      : nameOfSetting(midiChoice);
-  useEffect(() => {
-    if (!listening) {
-      return;
-    }
-    midi.connect().catch(() => undefined);
-    return () => midi.disconnect();
-  }, [listening, midi]);
+  const { device, listening, midi } = useMidiDevices(settings, onOptionsChange);
   useEffect(
     () =>
       listening
@@ -786,26 +750,6 @@ export function InstrumentBench({
         : undefined,
     [device, hold, keys, listening, midi]
   );
-  // The devices the page reaches, in the settings' choice, the one chosen too while it is not connected.
-  const { inputs } = useSyncExternalStore(
-    midi.subscribe,
-    midi.getSnapshot,
-    midi.getServerSnapshot
-  );
-  useEffect(() => {
-    const names =
-      device === undefined || inputs.includes(device)
-        ? inputs
-        : [...inputs, device];
-    onOptionsChange?.(
-      "midi",
-      names.map((name) => ({
-        label: inputs.includes(name) ? name : `${name} (not connected)`,
-        value: settingValueOf(name),
-      }))
-    );
-  }, [device, inputs, onOptionsChange]);
-  useEffect(() => () => onOptionsChange?.("midi", []), [onOptionsChange]);
 
   useEffect(() => {
     const agent = getAgent();

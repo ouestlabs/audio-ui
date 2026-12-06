@@ -1,0 +1,93 @@
+# The drum machine: a kit, its pattern and its pads, played and recorded
+
+The spec is a drum machine as a person plays it and a plugin shows it: a kit of pads that sound at once, struck with
+a pointer, the computer's keys, a MIDI device and an agent; a pattern of steps, a row per pad, played in time from the
+transport; the chosen pad's sound on a panel under the pads; the pads struck during playback written to the pattern.
+The models are the `Trigger` (`models/trigger`, its pads), the `Sequence` of kind `"steps"` (`models/sequence`), the
+`Transport` (`models/transport`), a `Parameter` per control of the chosen pad (`models/parameter`) and a `Signal`
+over the output (`models/signal`); the sound is the registry's synthesized kit (`lib/drum-kit`: a Drum Synth per pad,
+`devices/drum-synth`, the snare and the clap in a small room, the hats in a choke group). The views are the Pad, the
+Sequencer, the transport's bar, the Knob and the Meter, bound to the models in React, in Vue and on the web.
+
+It follows the timeline's rules ([the timeline's SPEC](../timeline/SPEC.md)): every gesture has its keys and its agent
+action, every state a person sees an agent reads, each piece is tested without a browser (the cores and the models)
+and in the three views (`drum-machine.test.tsx`, over React, Vue and web), and looked at in React, Vue and web on
+`/lab/drum-machine`, which takes the whole bench.
+
+The drum machine takes the place of the benches made to prove one model each: Trigger (its pads; its keys went to
+the instrument) and Sequence. Each leaves once what its tests check is tested here.
+
+## Built on ui-sdk
+
+| The drum machine does | ui-sdk's behavior |
+|---|---|
+| A control's drag, keys, value written and typed | the parameter's ([its SPEC](../knob/SPEC.md)) |
+| The velocity, the tempo and the swing, typed or stepped | `NumberInput`, in the ParameterField |
+| The pattern's length, 16 or 32 steps | `SegmentedControl` |
+| Play, stop and record | `Toggle`, `Button` |
+| The keys said | `aria-keyshortcuts`, the letter as `ariaKeyshortcuts` writes one |
+| Undo and redo | `createUndoStack`, in the app (`models/history`) |
+| Said to a screen reader | `announce` |
+
+What ui-sdk does not have, and the drum machine writes: the pads (a strike per pointer, the touch, a choke group),
+the grid of steps and its velocities, the playhead on the audio clock, the computer's keys as pads and a MIDI
+device's notes.
+
+## Phases
+
+### 1. Played
+- The kit's nine pads, three to a row, each a Drum Synth of `DRUM_KIT_PADS` heard from the first strike (the page's
+  audio starts on it): a press sounds a pad, which rings for its decay however long it is held; harder toward the
+  pad's top edge. Each pad sits where the kit puts it (`pan`), the snare and the clap in the room, and the hats cut
+  each other short.
+- The computer's keys strike the pads, three rows of three from Q, by their place on the keyboard (`event.code`), so
+  every layout strikes the same pads, each pad showing its letter, at the velocity set in the bar. A MIDI device
+  strikes them by their General MIDI notes (36 the kick, 38 the snare, 42 the closed hat).
+- The agent strikes a pad by its name or its note (`playNote`, `press`, `release`), reads what is held, and a pad it
+  holds lights up.
+- Done (2026-12-06) in the three views. The bench's sound (`drum-machine.sound.ts`) reads the registry's kit as a
+  rack (`drumKit`): per pad its Drum Synth, a gain its choke group closes in 10 ms, its pan, and for the snare and the
+  clap the room (the registry's reverb engine, installed), into a master bus. The choke is the kit's, both ways: the
+  open hat cuts the closed one too, whoever strikes it, the pads staying lit while held.
+- A pad's note is the trigger's (`PadTriggerSpec` pads take a `note`): the agent and a MIDI device strike `38` as the
+  snare, a refusal names the pads and how to name them, and the agent reads each pad with its note. `bindMidiKeys`
+  takes no Hold for pads, and `bindPadKeys` (`models/trigger/computer-keys`, beside `bindComputerKeys`, sharing its
+  listener) strikes the pads from the keys `padKeysOf` lays out, with no move on C or V, which strikes the crash.
+- The page's limiter starts fully reduced (a compressor lets go at its release): a kick struck as the context was
+  made came out 12 dB under its level. The bus releases at once for its first 30 ms and says when it has settled
+  (`settledAt`), and the first strike waits for it, 36 ms after the gesture (the limiter's lookahead with it); the
+  instrument's first note does too.
+- Not yet: the pads' light does not follow the choke (a held open hat stays lit when the closed hat cuts it); the
+  limiter's fix is the studio's copy of `lib/master-bus`, for the registry when the benches are done.
+
+### 2. The pattern
+- A row of steps per pad, sixteen steps, beside the pads; a step on or off by a pointer, the keys and the agent, its
+  velocity (an accent) set per step. Each change one step of undo.
+
+### 3. Played in time
+- The transport plays the pattern in a loop on the audio clock, the playhead over the steps, the tempo in the bar; a
+  step sounds its pad at its velocity.
+
+### 4. The pad's panel
+- The chosen pad's Drum Synth controls under the pads (its voice, tune, decay, tone, snap, volume) and its pan, each
+  change heard on the next hit and one step of undo; the output metered.
+
+### 5. Length and swing
+- The pattern 16 or 32 steps; swing on the off steps.
+
+### 6. Recorded
+- Record on, the pads struck during playback (pointer, keys, MIDI, agent) written to the nearest step at their
+  velocity, a pass one step of undo.
+
+### 7. Presets
+- Kits and patterns to start from, the link keeping the one playing.
+
+### 8. Readable and reachable
+- Tab through the bar, the pads, the grid and the panel; the grid's steps reached by the arrows; right to left the
+  grid's time still runs left to right.
+
+### 9. Fast
+- A step sounds on time at every tempo, a strike in the time the context allows, measured in a `.bench.ts`.
+
+### Not here
+- Pattern chaining, a song mode, more than one kit at once, samples of the user's own, per-step parameter locks.

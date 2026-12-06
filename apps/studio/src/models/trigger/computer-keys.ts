@@ -1,5 +1,5 @@
 import type { Parameter } from "@/models/parameter";
-import type { Trigger } from "@/models/trigger";
+import type { Target, Trigger } from "@/models/trigger";
 
 /**
  * The keys of a computer's keyboard that play an octave, by their place on it
@@ -89,29 +89,68 @@ export async function keyboardLayout(): Promise<
   return await keyboard?.getLayoutMap?.().catch(() => undefined);
 }
 
+/** The rows of keys that strike a grid of pads, by their place: from Q, from A and from Z, as the pads are laid out. */
+const PAD_KEY_ROWS = [
+  ["KeyQ", "KeyW", "KeyE", "KeyR"],
+  ["KeyA", "KeyS", "KeyD", "KeyF"],
+  ["KeyZ", "KeyX", "KeyC", "KeyV"],
+] as const;
+
 /**
- * Plays `trigger` from the computer's keyboard, anywhere in the page `root` is
- * in: the row from A plays an octave from the C `octave` names, its keys read
- * by their place so every layout plays the same notes, at the `velocity` set
- * (of 127); Z and X move the octave down and up, C and V the velocity. A key
- * held does not strike again, and plays until it is let go, the octave moved
- * meanwhile or not; the keys held are let go when the page loses the focus.
- * They come before the page's shortcuts, as an instrument's keyboard does: a
- * shortcut of the page on D yields while D plays. A field, a menu, a list, a
- * tree, a grid and a dialog keep their keys, and a key with Cmd, Ctrl or Alt
- * is the page's. Returns how to stop, letting go of the keys held.
+ * The pad each key strikes, by the key's place, for `pads` laid out `columns`
+ * to a row: the first row from Q, the next from A, the third from Z, so the
+ * keys sit as the pads do. A pad past the third row or the fourth column has
+ * none.
  */
-export function bindComputerKeys(
+export function padKeysOf(
+  pads: readonly string[],
+  columns: number
+): ReadonlyMap<string, string> {
+  const keys = new Map<string, string>();
+  for (const [index, pad] of pads.entries()) {
+    const code = PAD_KEY_ROWS[Math.floor(index / columns)]?.[index % columns];
+    if (code) {
+      keys.set(code, pad);
+    }
+  }
+  return keys;
+}
+
+/** The letter of the computer's key that strikes each pad of `keys`: what a pad shows and its `aria-keyshortcuts` say. */
+export function padKeyLetters(
+  keys: ReadonlyMap<string, string>,
+  layout?: ReadonlyMap<string, string>
+): ReadonlyMap<string, string> {
+  return new Map([...keys].map(([code, pad]) => [pad, letterOf(code, layout)]));
+}
+
+/**
+ * Strikes `trigger` from the computer's keyboard, anywhere in the page `root`
+ * is in: the target `strike` gives a key, by its place, at the `velocity` set
+ * (of 127), and the move `moves` gives it run once per press. A key held does
+ * not strike again, and holds until it is let go; the keys held are let go
+ * when the page loses the focus. They come before the page's shortcuts, a
+ * field, a menu, a list, a tree, a grid and a dialog keep their keys, and a
+ * key with Cmd, Ctrl or Alt is the page's. Returns how to stop, letting go of
+ * the keys held.
+ */
+function listenKeys(
   root: HTMLElement,
   {
-    octave,
+    moves,
+    strike,
     trigger,
     velocity,
-  }: { octave: Parameter; trigger: Trigger; velocity: Parameter }
+  }: {
+    moves: Readonly<Record<string, () => unknown>>;
+    strike: (code: string) => Target | undefined;
+    trigger: Trigger;
+    velocity: Parameter;
+  }
 ): () => void {
   const page = root.ownerDocument;
-  // The pitch each key held plays, so it lets go of the note it struck.
-  const held = new Map<string, number>();
+  // The target each key held struck, so it lets go of it.
+  const held = new Map<string, Target>();
   const origin = { reason: "computer-key", source: "keyboard" } as const;
 
   const playing = (event: KeyboardEvent) =>
@@ -128,25 +167,22 @@ export function bindComputerKeys(
     if (!playing(event)) {
       return;
     }
-    const at = Number(octave.get());
-    const pitch = pitchOfComputerKey(event.code, at);
-    if (pitch !== undefined) {
+    const target = strike(event.code);
+    if (target !== undefined) {
       event.preventDefault();
       if (event.repeat || held.has(event.code)) {
         return;
       }
-      const result = trigger.press(pitch, Number(velocity.get()) / 127, origin);
+      const result = trigger.press(
+        target,
+        Number(velocity.get()) / 127,
+        origin
+      );
       if (result.ok) {
-        held.set(event.code, pitch);
+        held.set(event.code, target);
       }
       return;
     }
-    const moves: Record<string, () => unknown> = {
-      [COMPUTER_KEY_MOVES.octaveDown]: () => octave.nudge(-1, origin),
-      [COMPUTER_KEY_MOVES.octaveUp]: () => octave.nudge(1, origin),
-      [COMPUTER_KEY_MOVES.softer]: () => velocity.nudge(-VELOCITY_STEP, origin),
-      [COMPUTER_KEY_MOVES.louder]: () => velocity.nudge(VELOCITY_STEP, origin),
-    };
     const move = moves[event.code];
     if (move) {
       event.preventDefault();
@@ -157,10 +193,10 @@ export function bindComputerKeys(
   };
 
   const letGo = (code: string) => {
-    const pitch = held.get(code);
-    if (pitch !== undefined) {
+    const target = held.get(code);
+    if (target !== undefined) {
       held.delete(code);
-      trigger.release(pitch, origin);
+      trigger.release(target, origin);
     }
   };
   const up = (event: KeyboardEvent) => letGo(event.code);
@@ -188,4 +224,65 @@ export function bindComputerKeys(
     view?.removeEventListener("blur", letAllGo);
     letAllGo();
   };
+}
+
+/**
+ * Plays `trigger` from the computer's keyboard, anywhere in the page `root` is
+ * in: the row from A plays an octave from the C `octave` names, its keys read
+ * by their place so every layout plays the same notes, at the `velocity` set
+ * (of 127); Z and X move the octave down and up, C and V the velocity. A key
+ * held does not strike again, and plays until it is let go, the octave moved
+ * meanwhile or not; the keys held are let go when the page loses the focus.
+ * They come before the page's shortcuts, as an instrument's keyboard does: a
+ * shortcut of the page on D yields while D plays. A field, a menu, a list, a
+ * tree, a grid and a dialog keep their keys, and a key with Cmd, Ctrl or Alt
+ * is the page's. Returns how to stop, letting go of the keys held.
+ */
+export function bindComputerKeys(
+  root: HTMLElement,
+  {
+    octave,
+    trigger,
+    velocity,
+  }: { octave: Parameter; trigger: Trigger; velocity: Parameter }
+): () => void {
+  const origin = { reason: "computer-key", source: "keyboard" } as const;
+  return listenKeys(root, {
+    moves: {
+      [COMPUTER_KEY_MOVES.octaveDown]: () => octave.nudge(-1, origin),
+      [COMPUTER_KEY_MOVES.octaveUp]: () => octave.nudge(1, origin),
+      [COMPUTER_KEY_MOVES.softer]: () => velocity.nudge(-VELOCITY_STEP, origin),
+      [COMPUTER_KEY_MOVES.louder]: () => velocity.nudge(VELOCITY_STEP, origin),
+    },
+    strike: (code) => pitchOfComputerKey(code, Number(octave.get())),
+    trigger,
+    velocity,
+  });
+}
+
+/**
+ * Strikes the pads of `trigger` from the computer's keyboard, anywhere in the
+ * page `root` is in: each key of `keys` (by its place, as `padKeysOf` gives
+ * them) its pad, at the `velocity` set (of 127), held until it is let go. The
+ * page's fields and widgets keep their keys, as for `bindComputerKeys`.
+ * Returns how to stop, letting go of the pads held.
+ */
+export function bindPadKeys(
+  root: HTMLElement,
+  {
+    keys,
+    trigger,
+    velocity,
+  }: {
+    keys: ReadonlyMap<string, string>;
+    trigger: Trigger;
+    velocity: Parameter;
+  }
+): () => void {
+  return listenKeys(root, {
+    moves: {},
+    strike: (code) => keys.get(code),
+    trigger,
+    velocity,
+  });
 }

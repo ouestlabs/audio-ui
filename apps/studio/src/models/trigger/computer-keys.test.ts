@@ -3,7 +3,10 @@ import { createParameter } from "@/models/parameter";
 import { createTrigger, type TriggerEvent } from "@/models/trigger";
 import {
   bindComputerKeys,
+  bindPadKeys,
   computerKeyOf,
+  padKeyLetters,
+  padKeysOf,
   pitchOfComputerKey,
 } from "@/models/trigger/computer-keys";
 
@@ -203,5 +206,88 @@ describe("the computer's keys as a keyboard", () => {
     octave.set(5);
     key("keydown", "KeyK");
     expect(held()).toStrictEqual([84]);
+  });
+});
+
+describe("the computer's keys as pads", () => {
+  const PADS = ["kick", "rim", "snare", "clap", "hat", "tom", "open", "mid"];
+
+  function struck() {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const trigger = createTrigger({
+      id: "kit",
+      kind: "pads",
+      label: "Kit",
+      pads: PADS.map((id) => ({ id, label: id })),
+    });
+    const velocity = createParameter({
+      default: 127,
+      id: "velocity",
+      label: "Velocity",
+      max: 127,
+      min: 1,
+      step: 1,
+    });
+    const events: TriggerEvent[] = [];
+    stops.push(
+      trigger.onNote((event) => events.push(event)),
+      bindPadKeys(root, { keys: padKeysOf(PADS, 3), trigger, velocity })
+    );
+    const held = () => trigger.held().map((each) => each.target);
+    return { events, held, velocity };
+  }
+
+  it("lays the keys out as the pads are, three to a row from Q, from A and from Z, and names their letters", () => {
+    expect([...padKeysOf(PADS, 3)]).toStrictEqual([
+      ["KeyQ", "kick"],
+      ["KeyW", "rim"],
+      ["KeyE", "snare"],
+      ["KeyA", "clap"],
+      ["KeyS", "hat"],
+      ["KeyD", "tom"],
+      ["KeyZ", "open"],
+      ["KeyX", "mid"],
+    ]);
+    expect([...padKeysOf(PADS, 4).values()].at(-1)).toBe("mid");
+    const azerty = new Map([
+      ["KeyQ", "a"],
+      ["KeyW", "z"],
+    ]);
+    expect(
+      [...padKeyLetters(padKeysOf(PADS, 3), azerty)].slice(0, 4)
+    ).toStrictEqual([
+      ["kick", "A"],
+      ["rim", "Z"],
+      ["snare", "E"],
+      ["clap", "A"],
+    ]);
+  });
+
+  it("strikes a pad by its key's place at the velocity set, held until the key is let go, a repeat taken from the page", () => {
+    const { events, held, velocity } = struck();
+    velocity.set(64);
+    key("keydown", "KeyE");
+    expect(key("keydown", "KeyE", { repeat: true }).defaultPrevented).toBe(
+      true
+    );
+    expect(held()).toStrictEqual(["snare"]);
+    key("keyup", "KeyE");
+    expect(held()).toStrictEqual([]);
+    expect(
+      events.map((each) => [each.type, each.target, each.velocity])
+    ).toStrictEqual([
+      ["on", "snare", 64 / 127],
+      ["off", "snare", 64 / 127],
+    ]);
+  });
+
+  it("leaves the keys no pad has, and a field its own", () => {
+    const { held } = struck();
+    expect(key("keydown", "KeyC").defaultPrevented).toBe(false);
+    const field = document.createElement("input");
+    document.body.append(field);
+    key("keydown", "KeyQ", {}, field);
+    expect(held()).toStrictEqual([]);
   });
 });

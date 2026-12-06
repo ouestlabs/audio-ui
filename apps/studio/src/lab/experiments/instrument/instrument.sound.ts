@@ -101,7 +101,8 @@ export function createInstrumentSound(levels: Levels): InstrumentSound {
       if (!sound) {
         return;
       }
-      const at = sound.ctx.currentTime;
+      // The first note waits for the bus's limiter, which would take most of its start.
+      const at = Math.max(sound.ctx.currentTime, sound.bus.settledAt);
       if (on) {
         sound.voicing.player.noteOn(
           { pitch: target, velocity },

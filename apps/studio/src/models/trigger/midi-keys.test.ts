@@ -122,6 +122,22 @@ describe("a MIDI device playing the keys", () => {
     expect(hold.get()).toBe(false);
   });
 
+  it("strikes a pad by its note, with no Hold for its pedal", () => {
+    const trigger = createTrigger({
+      id: "kit",
+      kind: "pads",
+      label: "Kit",
+      pads: [{ id: "snare", label: "Snare", note: 38 }],
+    });
+    const { midi, send } = fakeMidi();
+    const stop = bindMidiKeys(midi, { trigger });
+    send(on(38, 0.9));
+    send(pedal(1));
+    expect(trigger.held()).toStrictEqual([{ target: "snare", velocity: 0.9 }]);
+    stop();
+    expect(trigger.held()).toStrictEqual([]);
+  });
+
   it("leaves silent a note the keys have not, and its note off", () => {
     const { events, send } = bound();
     send(on(100));

@@ -22,12 +22,12 @@ export interface NoteTriggerSpec {
   pitches?: readonly number[];
 }
 
-/** Pads, each an id and a name. */
+/** Pads, each an id and a name, and the MIDI note that strikes it, if one does. */
 export interface PadTriggerSpec {
   id: string;
   kind: "pads";
   label: string;
-  pads: readonly { id: string; label: string }[];
+  pads: readonly { id: string; label: string; note?: number }[];
 }
 
 export type TriggerSpec = NoteTriggerSpec | PadTriggerSpec;
@@ -88,7 +88,7 @@ export interface Trigger {
     origin?: ChangeOrigin
   ) => TriggerResult;
   release: (target: unknown, origin?: ChangeOrigin) => TriggerResult;
-  /** The key or pad `text` names, `"C4"`, `60` or a pad's id or name, or `undefined`. */
+  /** The key or pad `text` names, `"C4"`, `60`, a pad's id or name or its MIDI note, or `undefined`. */
   resolve: (text: unknown) => Target | undefined;
   readonly spec: TriggerSpec;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
@@ -125,15 +125,27 @@ export function createTrigger(
     return spec.pads.find((pad) => pad.id === target)?.label ?? String(target);
   };
 
+  // A pad by its id, its name or its MIDI note.
+  const padOf = (pads: PadTriggerSpec["pads"], asked: unknown) => {
+    if (typeof asked === "number") {
+      return pads.find((pad) => pad.note === asked)?.id;
+    }
+    if (typeof asked !== "string") {
+      return;
+    }
+    const wanted = fold(asked);
+    const note = DIGITS.test(wanted) ? Number(wanted) : undefined;
+    return pads.find(
+      (pad) =>
+        fold(pad.id) === wanted ||
+        fold(pad.label) === wanted ||
+        (note !== undefined && pad.note === note)
+    )?.id;
+  };
+
   const resolve = (asked: unknown): Target | undefined => {
     if (spec.kind === "pads") {
-      if (typeof asked !== "string") {
-        return;
-      }
-      const wanted = fold(asked);
-      return spec.pads.find(
-        (pad) => fold(pad.id) === wanted || fold(pad.label) === wanted
-      )?.id;
+      return padOf(spec.pads, asked);
     }
     let pitch: number | undefined;
     if (typeof asked === "number") {
@@ -152,7 +164,11 @@ export function createTrigger(
 
   const takes = () => {
     if (spec.kind === "pads") {
-      return `${spec.label} has the pads ${spec.pads.map((pad) => pad.label).join(", ")}.`;
+      const noted = spec.pads.find((pad) => pad.note !== undefined);
+      const byNote = noted
+        ? `, by name ("${noted.label}") or MIDI note (${noted.note})`
+        : "";
+      return `${spec.label} has the pads ${spec.pads.map((pad) => pad.label).join(", ")}${byNote}.`;
     }
     const pitches = pitchesOf(spec);
     const low = pitches[0] ?? spec.min;
@@ -289,7 +305,11 @@ export function createTrigger(
     if (spec.kind === "pads") {
       return {
         ...base,
-        items: spec.pads.map((pad) => ({ label: pad.label, value: pad.id })),
+        items: spec.pads.map((pad) => ({
+          label: pad.label,
+          value: pad.id,
+          ...(pad.note === undefined ? {} : { note: pad.note }),
+        })),
       };
     }
     const pitches = pitchesOf(spec);

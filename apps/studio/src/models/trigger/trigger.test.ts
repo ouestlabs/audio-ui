@@ -99,6 +99,27 @@ describe("Trigger, its pads", () => {
     expect(trigger.held()).toStrictEqual([{ target: "snare", velocity: 0.8 }]);
     expect(trigger.nameOf("kick")).toBe("Kick");
   });
+
+  it("takes a pad by the MIDI note that strikes it, and says so when it refuses", () => {
+    const trigger = createTrigger({
+      id: "kit",
+      kind: "pads",
+      label: "Kit",
+      pads: [
+        { id: "kick", label: "Kick", note: 36 },
+        { id: "snare", label: "Snare", note: 38 },
+      ],
+    });
+    expect(trigger.resolve(38)).toBe("snare");
+    expect(trigger.resolve("36")).toBe("kick");
+    expect(trigger.resolve(37)).toBeUndefined();
+    expect(pads().resolve(36)).toBeUndefined();
+    expect(trigger.press("Cowbell")).toStrictEqual({
+      error:
+        'Kit has the pads Kick, Snare, by name ("Kick") or MIDI note (36). "Cowbell" is none of them.',
+      ok: false,
+    });
+  });
 });
 
 describe("Trigger, as an agent sees it", () => {
