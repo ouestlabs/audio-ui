@@ -1,23 +1,6 @@
 import type { NumberScale } from "@ui-sdk/core/number";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Toggle } from "@/components/ui/toggle";
-import type {
-  ChoiceParameter,
-  Device,
-  DeviceState,
-  NumberParameter,
-  ParameterDescriptor,
-  ParameterValue,
-  ToggleParameter,
-} from "@/lib/engine/device";
+import { useDeviceFaces } from "@/components/audio-ui/device-faces";
 import {
   FilterTypeSelect,
   isFilterType,
@@ -27,8 +10,25 @@ import {
   isWaveform,
   WaveformSelect,
 } from "@/components/audio-ui/waveform-select";
-import { useDeviceFaces } from "@/components/audio-ui/device-faces";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
 import type { DeviceSignal } from "@/lib/device-signal";
+import type {
+  ChoiceParameter,
+  Device,
+  DeviceState,
+  NumberParameter,
+  ParameterDescriptor,
+  ParameterValue,
+  ToggleParameter,
+} from "@/lib/engine/device";
 import { cn } from "@/lib/utils";
 
 type AnyDevice = Device<readonly ParameterDescriptor[]>;
@@ -221,7 +221,7 @@ function ChoiceControl({
     control = (
       <Select
         disabled={disabled}
-        items={parameter.options}
+        items={[...parameter.options]}
         onValueChange={pickFromList}
         value={typeof current === "string" ? current : parameter.default}
       >

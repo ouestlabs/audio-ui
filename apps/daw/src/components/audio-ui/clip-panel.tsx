@@ -1,4 +1,9 @@
 import {
+  MagicWandIcon,
+  ScissorsIcon,
+  WaveformIcon,
+} from "@phosphor-icons/react";
+import {
   type KeyboardEvent,
   type MouseEvent,
   memo,
@@ -11,37 +16,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { ParameterField } from "@/components/audio-ui/parameter-field";
-import { Button } from "@/components/ui/button";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import type { WarpMode } from "@/lib/engine/playback";
-import {
-  addWarpMarker,
-  moveWarpMarker,
-  removeWarpMarker,
-  scaleWarp,
-  unwarpedTime,
-  type WarpMarker,
-  warpedTime,
-  warpRate,
-} from "@/lib/engine/time";
 import {
   ClipBox,
   type ClipMeter,
@@ -55,6 +29,8 @@ import {
   type ClipSamples,
   ClipWaveform,
 } from "@/components/audio-ui/clip-waveform";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
+import type { Source } from "@/components/audio-ui/primitive";
 import { ProcessMenuItems } from "@/components/audio-ui/process-menu";
 import {
   FLAT,
@@ -80,6 +56,25 @@ import {
   TimelineRangeHandle,
   TimelineViewport,
 } from "@/components/audio-ui/timeline";
+import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLoudest } from "@/hooks/use-loudest";
 import {
   type ClipPeaks,
@@ -87,16 +82,25 @@ import {
   clipPeakCount,
   clipSegments,
 } from "@/lib/arrangement";
+import type { WarpMode } from "@/lib/engine/playback";
+import {
+  addWarpMarker,
+  moveWarpMarker,
+  removeWarpMarker,
+  scaleWarp,
+  unwarpedTime,
+  type WarpMarker,
+  warpedTime,
+  warpRate,
+} from "@/lib/engine/time";
 import {
   type SoundOperation,
   type SoundRange,
   soundOperationTiming,
 } from "@/lib/sound-operations";
 import { cn } from "@/lib/utils";
-import type { Source } from "@/components/audio-ui/primitive";
 import { hasWebGL2 } from "@/lib/webgl/lane";
 import type { WaveformBands } from "@/lib/webgl/waveform";
-import { ScissorsIcon, MagicWandIcon, WaveformIcon } from "@phosphor-icons/react";
 
 /** What the panel sets on a clip. Times are in the source's own time, from its start, or with `warp` on the clip's. */
 export interface ClipSettings {
@@ -1508,8 +1512,7 @@ function SourceEditMenu({ edits }: { edits: SourceEdits }) {
       <DropdownMenuTrigger
         render={<Button size="sm" title="Edit" variant="ghost" />}
       >
-        <ScissorsIcon
-        />
+        <ScissorsIcon />
         Edit
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
@@ -1541,8 +1544,7 @@ function SourceProcessMenu({
           />
         }
       >
-        <MagicWandIcon
-        />
+        <MagicWandIcon />
         Process
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
@@ -1590,15 +1592,14 @@ function SourceViewMenu({
           />
         }
       >
-        <WaveformIcon
-        />
+        <WaveformIcon />
         View
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72">
         <DropdownMenuRadioGroup onValueChange={change} value={view}>
           {SOUND_VIEWS.map((each) => (
             <DropdownMenuRadioItem
-              closeOnClick
+              closeOnSelect
               disabled={
                 (each.value === "bands" && !bands) ||
                 (isSpectrogramView(each.value) && !spectrogram)

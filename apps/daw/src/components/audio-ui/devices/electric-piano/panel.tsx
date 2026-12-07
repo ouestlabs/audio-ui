@@ -1,15 +1,5 @@
 import { type ReactNode, useCallback, useState } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { midiToHz } from "@/lib/engine/pitch";
-import { Piano } from "@/components/audio-ui/piano";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -21,6 +11,16 @@ import {
   electricPianoDevice,
   electricPianoPreset,
 } from "@/components/audio-ui/devices/electric-piano/device";
+import { Piano } from "@/components/audio-ui/piano";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { midiToHz } from "@/lib/engine/pitch";
 import { cn } from "@/lib/utils";
 
 const PRESET_NAMES = ELECTRIC_PIANO_PRESETS.map((preset) => ({

@@ -1,23 +1,5 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { formatFrequency, formatLevel } from "@/lib/engine/format";
-import {
-  Plot,
-  PlotArea,
-  PlotCursor,
-  PlotCurve,
-  PlotGraph,
-  PlotGrid,
-  PlotTraceArea,
-} from "@/components/audio-ui/plot";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -28,7 +10,25 @@ import {
   wahDevice,
   wahReach,
 } from "@/components/audio-ui/devices/wah/device";
+import {
+  Plot,
+  PlotArea,
+  PlotCursor,
+  PlotCurve,
+  PlotGraph,
+  PlotGrid,
+  PlotTraceArea,
+} from "@/components/audio-ui/plot";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { DeviceSignal } from "@/lib/device-signal";
+import { formatFrequency, formatLevel } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
 
 const MIN_HZ = 20;
@@ -43,9 +43,10 @@ const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
 const ALL = wahDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "mode");
-const MODES =
-  wahDevice.parameters.find((parameter) => parameter.id === "mode")?.options ??
-  [];
+const MODES = [
+  ...(wahDevice.parameters.find((parameter) => parameter.id === "mode")
+    ?.options ?? []),
+];
 /** The controls a mode does not use. */
 const UNUSED = {
   envelope: ["rateHz", "sync", "division", "depth"],

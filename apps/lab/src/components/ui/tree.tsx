@@ -1,10 +1,10 @@
+import type { ItemInstance } from "@headless-tree/core";
+import { CaretDownIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import {
   mergeProps,
   type RenderProp,
   renderElement,
 } from "@ui-sdk/react/primitive";
-import type { ItemInstance } from "@headless-tree/core";
-import { CaretDownIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 
 import { cn } from "cn";
 import { createContext, useContext } from "react";

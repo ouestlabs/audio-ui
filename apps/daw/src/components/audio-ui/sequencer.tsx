@@ -1,6 +1,6 @@
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
-import { cn } from "@/lib/utils";
 import { Sequencer as SequencerPrimitive } from "@/components/audio-ui/sequencer/react";
+import { cn } from "@/lib/utils";
 
 /**
  * How each part of the sequencer is drawn, by its `data-slot`. A part's look

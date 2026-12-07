@@ -1,15 +1,5 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { midiToHz } from "@/lib/engine/pitch";
-import { Pad, PadItem } from "@/components/audio-ui/pad";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -22,8 +12,18 @@ import {
   samplerDevice,
   sliceOf,
 } from "@/components/audio-ui/devices/sampler/device";
-import { cn } from "@/lib/utils";
+import { Pad, PadItem } from "@/components/audio-ui/pad";
 import type { PadOnDetails } from "@/components/audio-ui/pad/core";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { midiToHz } from "@/lib/engine/pitch";
+import { cn } from "@/lib/utils";
 
 /** What the title bar holds: the sample, a list. */
 const HEADER_CONTROLS = ["sample"] as const;
@@ -96,7 +96,7 @@ function SamplerPanel({
         value={value}
       >
         <Select
-          items={SAMPLE.options}
+          items={[...SAMPLE.options]}
           onValueChange={pickSample}
           value={value.sample}
         >

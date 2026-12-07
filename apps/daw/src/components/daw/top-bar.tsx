@@ -205,7 +205,6 @@ export function TopBar(props: TopBarProps) {
     <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3">
       <Button
         className="w-fit shrink-0 pl-2"
-        nativeButton={false}
         render={
           <Link
             aria-label="audio/ui daw, home"

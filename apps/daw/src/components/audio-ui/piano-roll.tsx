@@ -10,16 +10,16 @@ import {
   useRef,
   useState,
 } from "react";
+import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
+import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
 import {
   NOTE_HANDLE,
   pianoRollParts,
   STRETCH_HANDLE,
 } from "@/components/audio-ui/piano-roll-parts";
 import { useTimelineValues } from "@/components/audio-ui/timeline";
-import { cn } from "@/lib/utils";
-import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
-import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
+import { cn } from "@/lib/utils";
 
 const pianoRollVariants = cva("", {
   defaultVariants: {

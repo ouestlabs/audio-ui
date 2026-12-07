@@ -1,3 +1,4 @@
+import { CaretDownIcon } from "@phosphor-icons/react";
 import {
   type ComponentProps,
   createContext,
@@ -19,7 +20,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NoteEdit } from "@/lib/note-edits";
 import { cn } from "@/lib/utils";
-import { CaretDownIcon } from "@phosphor-icons/react";
 
 interface NoteEditMenuContextValue {
   isDisabled: (edit: NoteEdit) => boolean;
@@ -78,7 +78,7 @@ function NoteEditMenu({ children, ...props }: NoteEditMenuProps) {
 function NoteEditMenuTrigger({
   children = "Notes",
   ...props
-}: ComponentProps<typeof Button>) {
+}: Omit<ComponentProps<typeof Button>, "children"> & { children?: ReactNode }) {
   return (
     <DropdownMenuTrigger
       render={
@@ -90,8 +90,7 @@ function NoteEditMenuTrigger({
       }
     >
       {children}
-      <CaretDownIcon
-      />
+      <CaretDownIcon />
     </DropdownMenuTrigger>
   );
 }

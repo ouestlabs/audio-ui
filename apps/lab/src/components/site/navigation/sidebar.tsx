@@ -34,7 +34,6 @@ export function LabSidebar() {
         <div className="flex items-center justify-between">
           <Button
             className="w-fit pl-2"
-            nativeButton={false}
             render={
               <Link
                 aria-label="audio/ui lab, home"

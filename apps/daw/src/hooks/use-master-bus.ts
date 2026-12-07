@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  createMasterBus,
-  type MasterBus,
-} from "@/lib/master-bus";
+import { createMasterBus, type MasterBus } from "@/lib/master-bus";
 import { webAudio } from "@/lib/web-audio";
 
 /**

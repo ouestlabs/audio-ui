@@ -1,14 +1,14 @@
+import {
+  DUCKER_WORKLET,
+  type DuckerState,
+  duckerDevice,
+} from "@/components/audio-ui/devices/ducker/device";
 import type {
   DeviceReadings,
   EffectEngine,
   SidechainBinding,
 } from "@/lib/engine/device";
 import { loadWorklet } from "@/lib/engine/worklet";
-import {
-  DUCKER_WORKLET,
-  type DuckerState,
-  duckerDevice,
-} from "@/components/audio-ui/devices/ducker/device";
 
 const RAMP_SECONDS = 0.01;
 

@@ -4,8 +4,8 @@ import {
   type SpectrogramBand,
   SpectrogramLane,
 } from "@/components/audio-ui/clip-spectrogram";
-import { WaveformLane } from "@/components/audio-ui/waveform-lane";
 import { createSource } from "@/components/audio-ui/primitive";
+import { WaveformLane } from "@/components/audio-ui/waveform-lane";
 import type { SpectrogramScale } from "@/lib/webgl/spectrogram";
 import type { WaveformClip, WaveformLayout } from "@/lib/webgl/waveform";
 

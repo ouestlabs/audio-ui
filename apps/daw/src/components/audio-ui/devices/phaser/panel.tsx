@@ -1,21 +1,5 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { DEFAULT_TEMPO, type Tempo } from "@/lib/engine/time";
-import {
-  Plot,
-  PlotCurve,
-  PlotGraph,
-  PlotGrid,
-  PlotTraceArea,
-} from "@/components/audio-ui/plot";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -25,7 +9,23 @@ import {
   phaserDevice,
   phaserSweep,
 } from "@/components/audio-ui/devices/phaser/device";
+import {
+  Plot,
+  PlotCurve,
+  PlotGraph,
+  PlotGrid,
+  PlotTraceArea,
+} from "@/components/audio-ui/plot";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { DeviceSignal } from "@/lib/device-signal";
+import { DEFAULT_TEMPO, type Tempo } from "@/lib/engine/time";
 import { cn } from "@/lib/utils";
 
 /** Two seconds of the oscillator, whatever the rate: the plot shows what it does meanwhile. */
@@ -33,9 +33,10 @@ const WINDOW_SECONDS = 2;
 const TIME_TICKS = [0.5, 1, 1.5];
 const PERCENT_TICKS = [-50, 0, 50];
 const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
-const MODES =
-  phaserDevice.parameters.find((parameter) => parameter.id === "mode")
-    ?.options ?? [];
+const MODES = [
+  ...(phaserDevice.parameters.find((parameter) => parameter.id === "mode")
+    ?.options ?? []),
+];
 const ALL = phaserDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "mode");

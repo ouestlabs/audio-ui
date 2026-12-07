@@ -9,9 +9,9 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { cn } from "@/lib/utils";
 import { type PlotAxis, valueOn } from "@/components/audio-ui/plot/core";
 import { Plot as PlotPrimitive } from "@/components/audio-ui/plot/react";
+import { cn } from "@/lib/utils";
 
 /**
  * How each part of the plot is drawn, by its `data-slot`. A part's look
@@ -34,7 +34,8 @@ export const plotParts = Object.freeze({
   "plot-trace":
     "stroke-primary/40 stroke-1 fill-none [stroke-linecap:round] [stroke-linejoin:round]",
   "plot-trace[data-fill]": "fill-primary/10 stroke-none",
-  "plot-dot": "rounded-full bg-primary ring-4 ring-primary/25 size-2.5 rounded-full",
+  "plot-dot":
+    "rounded-full bg-primary ring-4 ring-primary/25 size-2.5 rounded-full",
   "plot-line": "stroke-border",
   "plot-band": "fill-foreground/5",
   "plot-mark":

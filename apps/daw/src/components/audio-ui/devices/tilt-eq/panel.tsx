@@ -1,15 +1,4 @@
 import { type ReactNode, useMemo } from "react";
-import { formatFrequency, formatLevel } from "@/lib/engine/format";
-import {
-  Plot,
-  PlotArea,
-  PlotCursor,
-  PlotCurve,
-  PlotGraph,
-  PlotGrid,
-  PlotLine,
-  PlotTraceArea,
-} from "@/components/audio-ui/plot";
 import {
   DeviceFrame,
   DeviceHeader,
@@ -20,7 +9,18 @@ import {
   tiltEqCurve,
   tiltEqDevice,
 } from "@/components/audio-ui/devices/tilt-eq/device";
+import {
+  Plot,
+  PlotArea,
+  PlotCursor,
+  PlotCurve,
+  PlotGraph,
+  PlotGrid,
+  PlotLine,
+  PlotTraceArea,
+} from "@/components/audio-ui/plot";
 import type { DeviceSignal } from "@/lib/device-signal";
+import { formatFrequency, formatLevel } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
 
 const MIN_HZ = 20;

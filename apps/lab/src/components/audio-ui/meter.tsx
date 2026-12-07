@@ -3,21 +3,47 @@ import type { ComponentProps } from "react";
 import { Meter as MeterPrimitive } from "@/components/audio-ui/meter/react";
 import { cn } from "@/lib/utils";
 
-const meterVariants = cva("", {
-  defaultVariants: {
-    size: "default",
-  },
-  variants: {
-    size: {
-      default:
-        "data-[orientation=vertical]:h-48 data-[orientation=vertical]:[--meter-thickness:--spacing(3.5)] data-[orientation=horizontal]:[--meter-thickness:--spacing(3)]",
-      lg: "data-[orientation=vertical]:h-64 data-[orientation=vertical]:[--meter-thickness:--spacing(4.5)] data-[orientation=horizontal]:[--meter-thickness:--spacing(4)]",
-      sm: "data-[orientation=vertical]:h-32 data-[orientation=vertical]:[--meter-thickness:--spacing(2.5)] data-[orientation=horizontal]:[--meter-thickness:--spacing(2)]",
-    },
-  },
+/**
+ * How each part of the meter is drawn, by its `data-slot`. A part's look
+ * follows its attributes, never the meter's props: the React meter applies
+ * these classes, and `registry:build` writes them as plain CSS on the parts for
+ * every other framework. The root carries `data-orientation`, `data-size` and
+ * `data-marks` when it has a scale.
+ */
+export const meterParts = Object.freeze({
+  // Room for the scale's labels beside the channels.
+  meter:
+    "relative flex select-none gap-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-fit data-[orientation=horizontal]:flex-col data-marks:data-[orientation=vertical]:me-8 data-marks:data-[orientation=horizontal]:mb-6",
+  "meter-channel":
+    "rounded-[min(var(--radius-sm),6px)] bg-[color:var(--audio-groove,color-mix(in_oklab,var(--input)_70%,transparent))] transition-shadow duration-150 ease-out data-clipping:ring-2 data-clipped:ring-2 data-clipping:ring-destructive data-clipped:ring-destructive relative flex-1 overflow-hidden data-[orientation=horizontal]:h-(--meter-thickness,auto) data-[orientation=horizontal]:flex-none data-[orientation=vertical]:w-(--meter-thickness,auto) data-[orientation=vertical]:flex-none",
+  "meter-indicator":
+    "bg-[color:var(--audio-level,var(--success))] data-warning:bg-[color:var(--audio-warn,var(--warning))] data-clipping:bg-[color:var(--audio-clip,var(--destructive))] data-clipped:bg-[color:var(--audio-clip,var(--destructive))] absolute inset-0",
+  "meter-peak":
+    "bg-[color:var(--audio-readout,var(--foreground))] absolute data-[orientation=horizontal]:top-0 data-[orientation=horizontal]:bottom-0 data-[orientation=horizontal]:w-0.5 data-[orientation=vertical]:right-0 data-[orientation=vertical]:left-0 data-[orientation=vertical]:h-0.5",
+  "meter-mark":
+    "text-[color:var(--audio-print,var(--muted-foreground))] flex items-center gap-1 text-[10px] tabular-nums data-[orientation=vertical]:left-full data-[orientation=vertical]:ms-1 data-[orientation=horizontal]:top-full data-[orientation=horizontal]:mt-1 data-[orientation=horizontal]:-translate-x-1/2 data-[orientation=vertical]:translate-y-1/2 data-[orientation=horizontal]:flex-col",
+  "meter-mark-tick":
+    "bg-current opacity-40 data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-px data-[orientation=vertical]:h-px data-[orientation=vertical]:w-1.5",
+  "meter-mark-label":
+    "min-w-4 text-end data-[orientation=horizontal]:text-center",
 });
 
-interface MeterProps
+/** The parts whose look changes with the meter's `data-size`, by size. */
+export const meterSizes = Object.freeze({
+  meter: Object.freeze({
+    default:
+      "data-[orientation=vertical]:h-48 data-[orientation=vertical]:[--meter-thickness:--spacing(3.5)] data-[orientation=horizontal]:[--meter-thickness:--spacing(3)]",
+    lg: "data-[orientation=vertical]:h-64 data-[orientation=vertical]:[--meter-thickness:--spacing(4.5)] data-[orientation=horizontal]:[--meter-thickness:--spacing(4)]",
+    sm: "data-[orientation=vertical]:h-32 data-[orientation=vertical]:[--meter-thickness:--spacing(2.5)] data-[orientation=horizontal]:[--meter-thickness:--spacing(2)]",
+  }),
+});
+
+const meterVariants = cva(meterParts.meter, {
+  defaultVariants: { size: "default" },
+  variants: { size: meterSizes.meter },
+});
+
+export interface MeterProps
   extends Omit<ComponentProps<typeof MeterPrimitive.Root>, "children">,
     VariantProps<typeof meterVariants> {
   /** Levels graduated along the meter's length, such as `[-48, -24, -12, -6, 0]`, each with its label. */
@@ -40,15 +66,9 @@ export function Meter({
   return (
     <MeterPrimitive.Root
       aria-label={ariaLabel}
-      className={cn(
-        "relative flex select-none data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-fit",
-        "gap-1 data-[orientation=horizontal]:flex-col",
-        // Room for the scale's labels beside the channels.
-        marks &&
-          "data-[orientation=vertical]:me-8 data-[orientation=horizontal]:mb-6",
-        meterVariants({ size }),
-        className
-      )}
+      className={cn(meterVariants({ size }), className)}
+      data-marks={marks ? "labels" : undefined}
+      data-size={size ?? "default"}
       data-slot="meter"
       orientation={orientation}
       scale={scale}
@@ -64,30 +84,36 @@ export function Meter({
                     ? `${ariaLabel} ${index + 1}`
                     : ariaLabel
                 }
-                className="rounded-[min(var(--radius-sm),6px)] bg-input/70 transition-shadow duration-150 ease-out data-clipping:ring-2 data-clipped:ring-2 data-clipping:ring-destructive data-clipped:ring-destructive relative flex-1 overflow-hidden data-[orientation=horizontal]:h-(--meter-thickness,auto) data-[orientation=horizontal]:flex-none data-[orientation=vertical]:w-(--meter-thickness,auto) data-[orientation=vertical]:flex-none"
+                className={meterParts["meter-channel"]}
                 getAriaValueText={decibels}
                 index={index}
                 key={index}
               >
-                <MeterPrimitive.Indicator className="bg-success data-warning:bg-warning data-clipping:bg-destructive data-clipped:bg-destructive absolute inset-0" />
+                <MeterPrimitive.Indicator
+                  className={meterParts["meter-indicator"]}
+                />
                 {peakMarks === "visible" ? (
-                  <MeterPrimitive.Peak className="bg-foreground absolute data-[orientation=horizontal]:top-0 data-[orientation=horizontal]:bottom-0 data-[orientation=horizontal]:w-0.5 data-[orientation=vertical]:right-0 data-[orientation=vertical]:left-0 data-[orientation=vertical]:h-0.5" />
+                  <MeterPrimitive.Peak className={meterParts["meter-peak"]} />
                 ) : null}
               </MeterPrimitive.Channel>
             )
           )}
           {marks?.map((level) => (
             <MeterPrimitive.Mark
-              className="text-muted-foreground flex items-center gap-1 text-[10px] tabular-nums data-[orientation=vertical]:left-full data-[orientation=vertical]:ms-1 data-[orientation=horizontal]:top-full data-[orientation=horizontal]:mt-1 data-[orientation=horizontal]:-translate-x-1/2 data-[orientation=vertical]:translate-y-1/2 data-[orientation=horizontal]:flex-col"
+              className={meterParts["meter-mark"]}
               key={level}
               value={level}
             >
               <span
                 aria-hidden="true"
-                className="bg-current opacity-40 data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-px data-[orientation=vertical]:h-px data-[orientation=vertical]:w-1.5"
+                className={meterParts["meter-mark-tick"]}
                 data-orientation={orientation}
+                data-slot="meter-mark-tick"
               />
-              <span className="min-w-4 text-end data-[orientation=horizontal]:text-center">
+              <span
+                className={meterParts["meter-mark-label"]}
+                data-slot="meter-mark-label"
+              >
                 {level}
               </span>
             </MeterPrimitive.Mark>

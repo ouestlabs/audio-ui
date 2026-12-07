@@ -1,6 +1,6 @@
 import { createParts } from "@ui-sdk/react/primitive";
 import type { ComponentProps } from "react";
-import { meter } from "./meter";
+import { meter } from "./core";
 
 /** Which element each part is. */
 const parts = createParts(meter, {

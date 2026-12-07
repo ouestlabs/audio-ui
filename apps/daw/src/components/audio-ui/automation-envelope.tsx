@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
 import { Envelope as EnvelopePrimitive } from "@/components/audio-ui/envelope/react";
+import { cn } from "@/lib/utils";
 
 /** The numbers 0 to length - 1: a point has no name but its place. */
 const indexes = (length: number) =>

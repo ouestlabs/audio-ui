@@ -19,7 +19,6 @@ export function GitHubLink() {
       <Button
         aria-label="audio/ui on GitHub"
         className="shadow-none"
-        nativeButton={false}
         render={<a href={SITE.repository} rel="noreferrer" target="_blank" />}
         variant="outline"
       >
