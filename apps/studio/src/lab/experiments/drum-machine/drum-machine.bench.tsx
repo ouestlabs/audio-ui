@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -16,22 +17,31 @@ import {
   GRID_AREA_CLASS,
   GRID_CLASS,
   KIT,
-  KIT_NAME,
-  KIT_NAME_CLASS,
   type Kit,
   PAD_CLASS,
   PAD_COLUMNS,
   PAD_KEYS,
   PADS,
   PADS_AREA_CLASS,
+  playheadOf,
   rowOf,
+  TRANSPORT_AREA_CLASS,
+  VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
-import { createKitSound } from "@/lab/experiments/drum-machine/drum-machine.sound";
+import {
+  createKitSound,
+  playPattern,
+} from "@/lab/experiments/drum-machine/drum-machine.sound";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
+import { TransportBar } from "@/lab/experiments/transport-bar";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import type { BenchProps } from "@/lab/types";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/arrangement/transport-keys";
 import type { Parameter } from "@/models/parameter";
 import { useParameter, useSequence, useTrigger } from "@/models/react";
 import { bindPadKeys, padKeyLetters } from "@/models/trigger/computer-keys";
@@ -42,14 +52,24 @@ function useChosen(chosen: Parameter) {
   return useSyncExternalStore(chosen.subscribe, chosen.get, chosen.get);
 }
 
-/** The bar: the kit's name and the velocity the computer's keys strike at. */
-function Bar({ velocity }: Pick<Kit, "velocity">) {
+/** The bar: the velocity the computer's keys strike at, and the transport (play, the loop, the position and the tempo). */
+function Bar({
+  meter,
+  transport,
+  velocity,
+}: Pick<Kit, "meter" | "transport" | "velocity">) {
   const { field } = useParameter(velocity);
   return (
     <div className={BAR_ROW_CLASS}>
-      <span className={KIT_NAME_CLASS}>{KIT_NAME}</span>
-      <div className="w-32" data-agent-hidden>
+      <div className={VELOCITY_AREA_CLASS} data-agent-hidden>
         <ParameterField {...field} />
+      </div>
+      <div className={TRANSPORT_AREA_CLASS} data-agent-hidden>
+        <TransportBar
+          meter={meter}
+          shortcuts={transportSwitchKeys}
+          transport={transport}
+        />
       </div>
     </div>
   );
@@ -94,10 +114,15 @@ function Pads({
   );
 }
 
-/** The pattern's grid: a row of sixteen steps per pad, each fainter the softer it plays, the velocities of the pad chosen under its row. */
-function Grid({ chosen, pattern }: Pick<Kit, "chosen" | "pattern">) {
+/** The pattern's grid: a row of sixteen steps per pad, each fainter the softer it plays, the velocities of the pad chosen under its row, the step the transport plays marked. */
+function Grid({
+  chosen,
+  pattern,
+  transport,
+}: Pick<Kit, "chosen" | "pattern" | "transport">) {
   const { sequencer } = useSequence(pattern);
   const picked = useChosen(chosen);
+  const playhead = useMemo(() => playheadOf(transport), [transport]);
   return (
     <Sequencer
       {...sequencer}
@@ -105,8 +130,39 @@ function Grid({ chosen, pattern }: Pick<Kit, "chosen" | "pattern">) {
       className={GRID_CLASS}
       shadeByVelocity
       size="sm"
+      source={playhead}
       velocityRow={rowOf(picked)}
     />
+  );
+}
+
+/** The pads and the grid side by side, the transport's keys over the page: Space plays and stops, L switches the loop. */
+function Views({
+  layout,
+  ...kit
+}: Pick<
+  Kit,
+  "chosen" | "meter" | "pads" | "pattern" | "transport" | "velocity"
+> & {
+  layout?: ReadonlyMap<string, string>;
+}) {
+  const { chosen, meter, pads, pattern, transport, velocity } = kit;
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = panel.current;
+    return element
+      ? bindTransportKeys(element, { meter, transport })
+      : undefined;
+  }, [meter, transport]);
+  return (
+    <div className="flex h-full" ref={panel}>
+      <div className={PADS_AREA_CLASS}>
+        <Pads chosen={chosen} layout={layout} pads={pads} velocity={velocity} />
+      </div>
+      <div className={GRID_AREA_CLASS}>
+        <Grid chosen={chosen} pattern={pattern} transport={transport} />
+      </div>
+    </div>
   );
 }
 
@@ -128,12 +184,16 @@ export function DrumMachineBench({
   settings,
 }: BenchProps) {
   const kit = useMemo(() => createKit(confirm), [confirm]);
-  const { chosen, history, pads, pattern, velocity } = kit;
+  const { chosen, history, meter, pads, pattern, transport, velocity } = kit;
   const layout = useKeyboardLayout();
   const sound = useMemo(() => createKitSound(KIT), []);
   useEffect(() => () => sound.dispose(), [sound]);
-  // Heard as it is struck.
+  // Heard as it is struck, and as the transport plays the pattern.
   useEffect(() => pads.onNote(sound.play), [pads, sound]);
+  useEffect(
+    () => playPattern(sound, { pattern, transport }),
+    [pattern, sound, transport]
+  );
   // The pad a person strikes on the pads is the one chosen.
   useEffect(() => choosePadsStruck({ chosen, pads }), [chosen, pads]);
   // The page's MIDI devices, every one or one alone, as the settings choose: the browser asks for them first.
@@ -154,16 +214,18 @@ export function DrumMachineBench({
       agent.register(velocity),
       agent.register(pattern),
       agent.register(chosen),
+      agent.register(transport),
       pads.guard((_, details) => tell(details)),
       pattern.guard((_, details) => tell(details)),
       chosen.guard((_, details) => tell(details)),
     ];
     return () => {
+      transport.stop();
       for (const stop of stops) {
         stop();
       }
     };
-  }, [chosen, onChange, pads, pattern, velocity]);
+  }, [chosen, onChange, pads, pattern, transport, velocity]);
 
   const mountVueBar = useCallback(
     async (into: Element) => {
@@ -202,23 +264,26 @@ export function DrumMachineBench({
     [kit]
   );
 
-  let bar = <Bar velocity={velocity} />;
+  let bar: ReactNode = (
+    <Bar meter={meter} transport={transport} velocity={velocity} />
+  );
   let views = (
-    <div className="flex h-full">
-      <div className={PADS_AREA_CLASS}>
-        <Pads chosen={chosen} layout={layout} pads={pads} velocity={velocity} />
-      </div>
-      <div className={GRID_AREA_CLASS}>
-        <Grid chosen={chosen} pattern={pattern} />
-      </div>
-    </div>
+    <Views
+      chosen={chosen}
+      layout={layout}
+      meter={meter}
+      pads={pads}
+      pattern={pattern}
+      transport={transport}
+      velocity={velocity}
+    />
   );
   if (settings.offscreen) {
-    bar = <span className={KIT_NAME_CLASS}>{KIT_NAME}</span>;
+    bar = null;
     views = (
       <p className="p-6 text-muted-foreground text-sm">
-        No view: the pads, the velocity, the pattern and the pad chosen are
-        still there for the agent, and the kit still sounds.
+        No view: the pads, the velocity, the pattern, the pad chosen and the
+        transport are still there for the agent, and the kit still sounds.
       </p>
     );
   } else if (settings.vue) {

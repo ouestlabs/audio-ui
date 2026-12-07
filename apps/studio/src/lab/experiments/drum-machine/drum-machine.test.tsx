@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { drumMachine } from "@/lab/experiments/drum-machine";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
@@ -156,6 +162,17 @@ const chosenShown = () =>
     (each) => each.textContent
   );
 
+/** A key pressed as a person presses it. */
+const trusted = (key: string) => {
+  const event = new KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    key,
+  });
+  Object.defineProperty(event, "isTrusted", { value: true });
+  return event;
+};
+
 const undo = async () => {
   await act(async () => {
     screen.getByRole("button", { name: "Undo" }).click();
@@ -164,13 +181,14 @@ const undo = async () => {
 };
 
 describe("Drum machine, as an agent sees it", () => {
-  it("is the Pads, the Velocity, the Pattern, the Chosen pad and the history, not their views", () => {
+  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Transport and the history, not their views", () => {
     bench();
     expect(labels()).toStrictEqual([
       "Pads",
       "Velocity",
       "Pattern",
       "Chosen pad",
+      "Transport",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -199,6 +217,12 @@ describe("Drum machine, as an agent sees it", () => {
       { label: "Rim", note: 37, value: "kit-rim" },
       { label: "Snare", note: 38, value: "kit-snare" },
     ]);
+    expect(entry("Transport")).toMatchObject({
+      bpm: 120,
+      loop: "1.1.1 to 2.1.1",
+      playing: false,
+      position: "1.1.1",
+    });
   });
 
   it("strikes a pad by its name or its note, and refuses one it has not with the pads there are", async () => {
@@ -228,6 +252,24 @@ describe("Drum machine, as an agent sees it", () => {
       ]);
       expect(audio.started()).toBeGreaterThan(0);
       expect(patternOf("Clap")).toStrictEqual(["1.1.1:0.8"]);
+    } finally {
+      audio.remove();
+    }
+  });
+
+  it("plays the pattern with the views gone, and stops it", async () => {
+    const audio = fakeAudio();
+    try {
+      bench({ offscreen: true });
+      await run([
+        { action: "tempo", args: [90], ref: "Transport" },
+        { action: "play", ref: "Transport" },
+      ]);
+      await act(() => wait(50));
+      expect(entry("Transport")).toMatchObject({ playing: true });
+      expect(audio.started()).toBeGreaterThan(0);
+      await run([{ action: "stop", ref: "Transport" }]);
+      expect(entry("Transport")).toMatchObject({ playing: false });
     } finally {
       audio.remove();
     }
@@ -291,8 +333,11 @@ describe("Drum machine, as an agent sees it", () => {
       "Hit note 36": true,
       "Hit the snare": true,
       "Hit the snare, no view": true,
+      "Play at 90 BPM": true,
+      "Play the beat": true,
       "Remove a kick": true,
       "Soften a snare": true,
+      Stop: true,
       "Velocity 60": true,
     });
   });
@@ -559,5 +604,62 @@ describe.each([
     expect(patternOf("Snare")).toStrictEqual(["1.2.1:0.75", "1.4.1:0.8"]);
     await undo();
     expect(patternOf("Snare")).toStrictEqual(["1.2.1:0.8", "1.4.1:0.8"]);
+  });
+
+  it("plays the pattern round its bar from the transport's bar, Space and the agent, a playhead on the step playing", async () => {
+    const audio = fakeAudio();
+    try {
+      await open();
+      const read = () =>
+        entry("Transport") as unknown as { playing: boolean; position: string };
+      const press = async (name: string) => {
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name }));
+          await wait(80);
+        });
+      };
+      const pressKey = async (key: string) => {
+        await act(async () => {
+          document.body.dispatchEvent(trusted(key));
+          await wait(80);
+        });
+      };
+      expect(read()).toMatchObject({ playing: false, position: "1.1.1" });
+      expect(document.querySelectorAll("[data-current]")).toHaveLength(0);
+      await press("Play");
+      expect(read().playing).toBe(true);
+      // The first step at once: the kick and the closed hat, once the page's output has settled.
+      expect(audio.started()).toBeGreaterThan(0);
+      expect(document.querySelectorAll("[data-current]").length).toBe(9);
+      const cancels = audio.calls("cancelScheduledValues").length;
+      const holds = audio.calls("setValueAtTime").length;
+      await press("Pause");
+      expect(read().playing).toBe(false);
+      expect(document.querySelectorAll("[data-current]")).toHaveLength(0);
+      // The hits not heard yet taken back: every pad's gain, the two told closed at their time.
+      expect(audio.calls("cancelScheduledValues").slice(cancels)).toStrictEqual(
+        Array.from({ length: 9 }, () => [0])
+      );
+      expect(audio.calls("setValueAtTime").slice(holds)).toStrictEqual([
+        [0, 0.03],
+        [0, 0.03],
+      ]);
+      await pressKey(" ");
+      expect(read().playing).toBe(true);
+      await pressKey(" ");
+      expect(read().playing).toBe(false);
+      await run([{ action: "tempo", args: [90], ref: "Transport" }]);
+      await act(() => wait(20));
+      expect(
+        (screen.getByRole("textbox", { name: "Tempo" }) as HTMLInputElement)
+          .value
+      ).toBe("90.00");
+      await run([{ action: "play", ref: "Transport" }]);
+      expect(read().playing).toBe(true);
+      await run([{ action: "stop", ref: "Transport" }]);
+      expect(read().playing).toBe(false);
+    } finally {
+      audio.remove();
+    }
   });
 });

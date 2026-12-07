@@ -5,16 +5,22 @@ import {
   BAR_ROW_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
-  KIT_NAME,
-  KIT_NAME_CLASS,
   type Kit,
   PAD_CLASS,
   PAD_COLUMNS,
   PAD_KEYS,
   PADS,
   PADS_AREA_CLASS,
+  playheadOf,
   rowOf,
+  TRANSPORT_AREA_CLASS,
+  VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
+import { transportBarElement } from "@/lab/experiments/transport-bar.web";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/arrangement/transport-keys";
 import {
   bindPadKeys,
   keyboardLayout,
@@ -30,21 +36,27 @@ function tag(name: string, classes: string, children: (Node | string)[] = []) {
   return element;
 }
 
-/** The bar as custom elements, as the React one is: the kit's name and the velocity. Returns how to take it away. */
+/** The bar as custom elements, as the React one is: the velocity and the transport. Returns how to take it away. */
 export function mountDrumMachineBarElements(
   into: Element,
-  { velocity }: Pick<Kit, "velocity">
+  { meter, transport, velocity }: Pick<Kit, "meter" | "transport" | "velocity">
 ) {
   const input = parameterField(velocity.label);
   const unbind = bindParameter(input, velocity, "field");
+  const transportBar = transportBarElement({
+    meter,
+    shortcuts: transportSwitchKeys,
+    transport,
+  });
   const bar = tag("div", BAR_ROW_CLASS, [
-    tag("span", KIT_NAME_CLASS, [KIT_NAME]),
-    tag("div", "w-32", [input]),
+    tag("div", VELOCITY_AREA_CLASS, [input]),
+    tag("div", TRANSPORT_AREA_CLASS, [transportBar.element]),
   ]);
   into.append(bar);
   return {
     remove: () => {
       unbind();
+      transportBar.remove();
       bar.remove();
     },
   };
@@ -55,11 +67,12 @@ export function mountDrumMachineBarElements(
  * pads three to a row, each with the letter of the computer's key that
  * strikes it, which strike them over the page, the one chosen edged; beside
  * them the grid, a row of steps per pad, the velocities of the pad chosen
- * under its row. Returns them, and how to take them away.
+ * under its row, the step the transport plays marked; the transport's keys
+ * over the page. Returns them, and how to take them away.
  */
 export function mountDrumMachineElements(
   into: Element,
-  { chosen, pads, pattern, velocity }: Kit
+  { chosen, meter, pads, pattern, transport, velocity }: Kit
 ) {
   const pad = document.createElement("audio-ui-pad");
   pad.setAttribute("columns", String(PAD_COLUMNS));
@@ -95,6 +108,8 @@ export function mountDrumMachineElements(
   sequencer.setAttribute("class", GRID_CLASS);
   sequencer.setAttribute("size", "sm");
   sequencer.toggleAttribute("shade-by-velocity", true);
+  // The step the transport plays, a source and not an attribute.
+  Object.assign(sequencer, { source: playheadOf(transport) });
   // The pad chosen, edged on the pads, its velocities under its row.
   const choose = () => {
     const picked = chosen.get();
@@ -113,6 +128,7 @@ export function mountDrumMachineElements(
     bindTrigger(pad, pads),
     bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity }),
     bindSequence(sequencer, pattern),
+    bindTransportKeys(panel, { meter, transport }),
     chosen.subscribe(choose),
   ];
   return {

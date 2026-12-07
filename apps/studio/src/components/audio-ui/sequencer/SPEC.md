@@ -83,6 +83,23 @@ device's notes.
 ### 3. Played in time
 - The transport plays the pattern in a loop on the audio clock, the playhead over the steps, the tempo in the bar; a
   step sounds its pad at its velocity.
+- Done (2026-12-07) in the three views. The bench's transport (over a meter as long as the pattern) loops its bar, in
+  the bar after the velocity: back to the start, play, the position and the tempo, the loop in its ⋯ while the row has
+  no room. The kit's name left the bar so the tempo shows; the kits come back as a menu in phase 7. Space plays and
+  stops, L switches the loop; the agent plays, stops, seeks and sets the tempo (Transport).
+- `createStepPlayer` (`models/player/steps`) tells each step to `play(step, at)` 0.12 s ahead on the audio clock, a
+  tick every 25 ms, at the time the speakers sound it (the output's latency taken off), as the arrangement's player
+  does; a change of the tempo or the loop goes on from what is told, so no step is told twice, and a stop or a seek
+  calls `hush`. `playPattern` (`drum-machine.sound`) strikes each step's pad at its velocity (`strike(pad, velocity,
+  at)`); `hush` takes back every pad's hits not heard yet (its gain's ramps cancelled, closed at the next hit told), a
+  drum ringing now ringing on.
+- The playhead: `stepSourceOf(transport, step)` (`models/transport`) is the step playing, -1 while stopped, given to
+  the Sequencer as its `source`, which marks the step's cells `data-current`.
+- The step a play begins on was skipped, found in the browser: the transport had moved past it by the time the player
+  read it, and making the page's audio on the first play takes about 14 ms. The player starts from the beat read
+  before the audio is made, 5 ms early, and the kit plays a hit already due at once.
+- Not yet: the pads do not light as the pattern plays them; a play within a hushed hit's decay finds its tail; the
+  arrangement's player reads the beat the same way and may skip its first note too.
 
 ### 4. The pad's panel
 - The chosen pad's Drum Synth controls under the pads (its voice, tune, decay, tone, snap, volume) and its pan, each

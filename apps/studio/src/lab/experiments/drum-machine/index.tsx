@@ -17,7 +17,7 @@ export const drumMachine: Experiment = {
   controls: [
     {
       description:
-        "The pads, the grid and the bar leave the page; the pads, the velocity, the pattern and the pad chosen stay for the agent.",
+        "The pads, the grid and the bar leave the page; the pads, the velocity, the pattern, the pad chosen and the transport stay for the agent.",
       key: "offscreen",
       label: "no view",
     },
@@ -109,6 +109,30 @@ export const drumMachine: Experiment = {
       ],
     },
     {
+      description: "The pattern round its bar, from its first step.",
+      label: "Play the beat",
+      settings: working,
+      steps: [
+        { action: "seek", args: ["1.1"], ref: "Transport" },
+        { action: "play", ref: "Transport" },
+      ],
+    },
+    {
+      description: "Slower, then played: the tempo is the bar's.",
+      label: "Play at 90 BPM",
+      settings: working,
+      steps: [
+        { action: "tempo", args: [90], ref: "Transport" },
+        { action: "play", ref: "Transport" },
+      ],
+    },
+    {
+      description: "Stops where it is: the hits not heard yet are taken back.",
+      label: "Stop",
+      settings: working,
+      steps: [{ action: "stop", ref: "Transport" }],
+    },
+    {
       description: "The snare's velocities under its row.",
       label: "Choose the snare",
       settings: working,
@@ -142,6 +166,12 @@ export const drumMachine: Experiment = {
       label: "Read the pattern",
       query: { kind: "sequence" },
     },
+    {
+      description:
+        "Reads the transport: playing or not, where, the loop and the tempo.",
+      label: "Read the transport",
+      query: { kind: "transport" },
+    },
   ],
   fill: true,
   id: "drum-machine",
@@ -155,7 +185,9 @@ export const drumMachine: Experiment = {
     "Beside the pads, the pattern: a bar of sixteen steps, a row per pad, starting from a beat (the kick on one and three, the snare on two and four, the closed hat on every eighth). A press turns a step on or off, a stroke across the row paints the same, Space or Enter on a step does it from the keys, each step fainter the softer it plays.",
     "Under the row of the pad chosen, its velocities: a bar per step, set by a press, a drag or the arrows. A pad struck on the pads by a pointer or Enter is the one chosen, its edge drawn; the computer's keys, a MIDI device and the agent play the pads and choose none.",
     "Each change of the pattern is one step of undo: a press, a stroke across eight steps, a velocity dragged, a key, or a verb of the agent. Choosing a pad is none.",
-    'The agent sees the Pads, the Velocity, the Pattern and the Chosen pad: it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, and chooses a pad by its name, with the views gone too; what it holds lights up.',
+    "The transport plays the pattern round its bar on the audio clock, in the bar beside the velocity: back to the start, play, the position and the tempo, the loop in its ⋯ while the bar has no room for it. Space plays and stops over the page, L switches the loop; a playhead marks the step playing.",
+    "Each step sounds its pad at its velocity, told a little ahead of time so it is heard as the playhead reaches it, the speakers' delay taken off; the step a play begins on sounds at once, though making the page's audio on the first play takes a while. A change of the tempo or the loop goes on from what is told, so no step sounds twice; a stop or a seek takes back the hits not heard yet, a drum ringing now ringing on.",
+    'The agent sees the Pads, the Velocity, the Pattern, the Chosen pad and the Transport: it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, chooses a pad by its name, and plays, stops, seeks and sets the tempo, with the views gone too; what it holds lights up.',
     "A guard that cancels a strike or an edit fails the step: nothing sounds, lights up or changes.",
   ],
 };

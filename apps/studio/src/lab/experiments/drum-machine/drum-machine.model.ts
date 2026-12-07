@@ -1,6 +1,7 @@
 import { drumKit } from "@/lib/drum-kit";
 import type { ChoiceParameter, NumberParameter } from "@/lib/engine/device";
 import { createModelHistory, type ModelHistory } from "@/models/history";
+import { createMeter, type Meter } from "@/models/meter";
 import { createParameter, type Parameter } from "@/models/parameter";
 import {
   createSequence,
@@ -8,6 +9,11 @@ import {
   type Sequence,
   type SequenceSpec,
 } from "@/models/sequence";
+import {
+  createTransport,
+  stepSourceOf,
+  type Transport,
+} from "@/models/transport";
 import {
   createTrigger,
   type PadTriggerSpec,
@@ -92,28 +98,39 @@ export const CHOSEN: ChoiceParameter = {
   options: PADS.pads.map((pad) => ({ label: pad.label, value: pad.id })),
 };
 
-/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, the pad chosen, each the agent's too, and the pattern's history. */
+/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, the pad chosen and the transport, each the agent's too, the pattern's history, and the bar the transport counts in. */
 export interface Kit {
   chosen: Parameter;
   history: ModelHistory;
+  meter: Meter;
   pads: Trigger;
   pattern: Sequence;
+  transport: Transport;
   velocity: Parameter;
 }
 
-/** The pads, the bar's velocity, the pattern at the beat and the pad chosen, each the agent's too; a change of the pattern is a step of its history. */
+/** The pads, the bar's velocity, the pattern at the beat, the pad chosen and the transport looping the pattern's bar, each the agent's too; a change of the pattern is a step of its history. */
 export function createKit(confirm?: string): Kit {
   const pattern = createSequence(PATTERN, { confirm, items: BEAT });
   const history = createModelHistory();
   history.track(pattern);
+  const meter = createMeter({ length: PATTERN.length });
+  const transport = createTransport({ confirm, meter });
+  transport.loop(0, PATTERN.length);
   return {
     chosen: createParameter(CHOSEN, { confirm }),
     history,
+    meter,
     pads: createTrigger(PADS, { confirm }),
     pattern,
+    transport,
     velocity: createParameter(VELOCITY, { confirm }),
   };
 }
+
+/** The step the transport plays, as the grid's playhead reads it: none while it is stopped. */
+export const playheadOf = (transport: Transport) =>
+  stepSourceOf(transport, PATTERN.step);
 
 /**
  * Chooses the pad a person strikes on the pads, by a press or with Enter or
@@ -139,14 +156,14 @@ export function choosePadsStruck({
 export const rowOf = (id: unknown) =>
   PADS.pads.findIndex((pad) => pad.id === id);
 
-/** The bar's row: the kit's name, then the fields. */
+/** The bar's row: the velocity, then the transport. */
 export const BAR_ROW_CLASS = "flex min-w-0 items-center gap-4";
 
-/** The kit's name in the bar, as the instrument's is. */
-export const KIT_NAME_CLASS = "shrink-0 font-medium text-sm leading-4";
+/** The velocity's field in the bar, at its width whatever the bar's. */
+export const VELOCITY_AREA_CLASS = "w-32 shrink-0";
 
-/** The kit's name, as the bar shows it. */
-export const KIT_NAME = "Drum Kit";
+/** The transport in the bar: what the velocity leaves of it, the transport folding into its ⋯ what has no room. */
+export const TRANSPORT_AREA_CLASS = "min-w-0 flex-1";
 
 /** The column of the pads, at the bench's left: as wide as three pads a person strikes with a finger each. */
 export const PADS_AREA_CLASS = "w-72 shrink-0 border-e p-3";

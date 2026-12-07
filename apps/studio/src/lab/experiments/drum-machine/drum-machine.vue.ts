@@ -13,16 +13,22 @@ import {
   BAR_ROW_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
-  KIT_NAME,
-  KIT_NAME_CLASS,
   type Kit,
   PAD_CLASS,
   PAD_COLUMNS,
   PAD_KEYS,
   PADS,
   PADS_AREA_CLASS,
+  playheadOf,
   rowOf,
+  TRANSPORT_AREA_CLASS,
+  VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
+import { TransportBar } from "@/lab/experiments/transport-bar.vue";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/arrangement/transport-keys";
 import type { Parameter } from "@/models/parameter";
 import {
   bindPadKeys,
@@ -31,19 +37,25 @@ import {
 } from "@/models/trigger/computer-keys";
 import { useParameter, useSequence, useTrigger } from "@/models/vue";
 
-/** The bar in Vue, as the React one is: the kit's name and the velocity. Returns how to take it away. */
+/** The bar in Vue, as the React one is: the velocity and the transport. Returns how to take it away. */
 export function mountDrumMachineBarVue(
   into: Element,
-  { velocity }: Pick<Kit, "velocity">
+  { meter, transport, velocity }: Pick<Kit, "meter" | "transport" | "velocity">
 ) {
   const app = createApp(
     defineComponent(() => {
       const velocityProps = useParameter(velocity);
       return () =>
         h("div", { class: BAR_ROW_CLASS }, [
-          h("span", { class: KIT_NAME_CLASS }, KIT_NAME),
-          h("div", { class: "w-32", "data-agent-hidden": "" }, [
+          h("div", { class: VELOCITY_AREA_CLASS, "data-agent-hidden": "" }, [
             h(ParameterField, velocityProps.value.field),
+          ]),
+          h("div", { class: TRANSPORT_AREA_CLASS, "data-agent-hidden": "" }, [
+            h(TransportBar, {
+              meter,
+              shortcuts: transportSwitchKeys,
+              transport,
+            }),
           ]),
         ]);
     })
@@ -67,12 +79,13 @@ function chosenRef(chosen: Parameter) {
  * The pads and the pattern in Vue, as the React ones are: the pads three to
  * a row, each with the letter of the computer's key that strikes it, which
  * strike them over the page, the one chosen edged; beside them the grid, a
- * row of steps per pad, the velocities of the pad chosen under its row.
+ * row of steps per pad, the velocities of the pad chosen under its row, the
+ * step the transport plays marked; the transport's keys over the page.
  * Returns how to take them away.
  */
 export function mountDrumMachineVue(
   into: Element,
-  { chosen, pads, pattern, velocity }: Kit
+  { chosen, meter, pads, pattern, transport, velocity }: Kit
 ) {
   const panel = document.createElement("div");
   panel.className = "flex h-full";
@@ -87,6 +100,7 @@ export function mountDrumMachineVue(
       const grid = useSequence(pattern);
       const picked = chosenRef(chosen);
       const letters = computed(() => padKeyLetters(PAD_KEYS, layout.value));
+      const playhead = playheadOf(transport);
       return () => [
         h("div", { class: PADS_AREA_CLASS }, [
           h(Pad, { columns: PAD_COLUMNS, ...bound.value.pads }, () =>
@@ -113,6 +127,7 @@ export function mountDrumMachineVue(
             class: GRID_CLASS,
             shadeByVelocity: true,
             size: "sm",
+            source: playhead,
             velocityRow: rowOf(picked.value),
           }),
         ]),
@@ -120,10 +135,15 @@ export function mountDrumMachineVue(
     })
   );
   app.mount(panel);
-  const stop = bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity });
+  const stops = [
+    bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity }),
+    bindTransportKeys(panel, { meter, transport }),
+  ];
   return {
     remove: () => {
-      stop();
+      for (const stop of stops) {
+        stop();
+      }
       app.unmount();
       panel.remove();
     },

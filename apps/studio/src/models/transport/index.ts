@@ -895,6 +895,16 @@ export function positionSourceOf(transport: Transport) {
   };
 }
 
+/** The step the transport plays, steps of `step` beats from the start, as a step grid's `source` reads it every frame: none (-1) while it is stopped. */
+export function stepSourceOf(transport: Transport, step: number) {
+  return {
+    getSnapshot: () =>
+      transport.state().playing ? transport.beat() / step : -1,
+    subscribe: (listener: () => void) =>
+      watchPosition(transport, () => listener()),
+  };
+}
+
 /**
  * The transport as a `Player`, for a transport bar that drives one: its
  * position in seconds through the tempo and the meter's tempo changes, how
