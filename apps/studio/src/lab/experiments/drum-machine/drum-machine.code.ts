@@ -4,13 +4,18 @@ import type { Settings } from "@/lab/types";
 /** `text` where `condition` holds, nothing otherwise. */
 const when = (condition: unknown, text: string) => (condition ? text : "");
 
-/** The kit, its pads, how they sound, the pattern and the transport playing it, as an app would write them for these settings. */
+/** The kit, its pads, how they sound, the pattern, the transport playing it and the panel of the pad chosen, as an app would write them for these settings. */
 export function drumMachineCode(settings: Settings) {
   const confirm = when(settings.confirm, ', { confirm: "Strikes the pads" }');
+  const confirmOption = when(settings.confirm, 'confirm: "Strikes the pads", ');
   const guard = when(
     settings.cancel,
     `
-for (const model of [pads, pattern, chosen]) {
+const padControls = [...sounds.values()].flatMap(({ controls, pan }) => [
+  ...controls.parameters,
+  pan,
+]);
+for (const model of [pads, pattern, chosen, ...padControls]) {
   model.guard((target, details) => {
     if (details.source === "agent") {
       details.cancel();
@@ -62,6 +67,24 @@ const pattern = createSequence(
 );
 const history = createModelHistory();
 history.track(pattern);
+// Each pad's sound as controls, from where the kit has it: its Drum Synth's and its pan, each change one step of undo.
+const sounds = new Map(
+  kit.chains.map((chain) => {
+    const controls = createDeviceControls(drumSynthDevice, {
+      ${confirmOption}id: chain.id,
+      label: \`\${chain.name}, Drum Synth\`,
+      state: chain.devices.find((device) => device.instrument).state,
+    });
+    const pan = createParameter(
+      { id: \`\${chain.id}.pan\`, label: "Pan", min: -1, max: 1, step: 0.01, default: 0, anchor: 0, format: formatPan },
+      { ${confirmOption}value: chain.mix?.pan ?? 0 }
+    );
+    for (const parameter of [...controls.parameters, pan]) {
+      history.track(parameter);
+    }
+    return [chain.id, { controls, pan }];
+  })
+);
 // The pad whose velocities the grid draws under its row: the last one a person struck on the pads.
 const chosen = createParameter(
   {
@@ -83,9 +106,14 @@ const meter = createMeter({ length: 4 });
 const transport = createTransport({ meter });
 transport.loop(0, 4);
 ${guard}
-// Each pad's Drum Synth, through its pan and its room, the hats choking each other.
-const sound = createKitSound(kit);
+// Each pad's Drum Synth, through its pan and its room, the hats choking each other, as its controls set it; the pad chosen metered after its pan.
+const levels = createLevels({ id: "pad-level", label: "Pad level" });
+const sound = createKitSound(kit, levels);
 pads.onNote(sound.play);
+followPadSounds(sound, sounds);
+followChoice(chosen, (id) => {
+  sound.meter(id);
+});
 // Each step its pad at its velocity, on the audio clock; a stop takes back the hits not heard yet.
 playPattern(sound, { pattern, transport });
 ${midiCode}
@@ -106,19 +134,27 @@ const keys = padKeysOf(pads.spec.pads.map((pad) => pad.id), 3);
     return `import "@/components/audio-ui/pad/web";
 import "@/components/audio-ui/sequencer/web";
 import { createAgent } from "@ui-sdk/web/agent";
+import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
+import {
+  knobControl,
+  volumeControl,
+} from "@/lab/experiments/panel-controls.web";
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import { drumKit } from "@/lib/drum-kit";
+import { formatPan } from "@/lib/engine/format";
 ${midiImports}import { createModelAgent } from "@/models/agent";
 import { bindTransportKeys } from "@/models/arrangement/transport-keys";
+import { createDeviceControls } from "@/models/device";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
-import { createParameter } from "@/models/parameter";
+import { createParameter, followChoice } from "@/models/parameter";
 import { createSequence } from "@/models/sequence";
+import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
 import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
 ${midiBind}import { bindSequence, bindTrigger } from "@/models/web";
-import { createKitSound, playPattern } from "./kit-sound";
+import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 
 ${head}
 const agent = createModelAgent({ page: createAgent() });
@@ -127,6 +163,15 @@ agent.register(velocity);
 agent.register(pattern);
 agent.register(chosen);
 agent.register(transport);
+agent.register(levels);
+// The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
+followChoice(chosen, (id) => {
+  const { controls, pan } = sounds.get(id);
+  const stops = [controls.panel, ...controls.parameters, pan].map((model) =>
+    agent.register(model)
+  );
+  return () => stops.forEach((stop) => stop());
+});
 
 // The transport bar at the head of the panel, its keys over the page.
 const panel = document.querySelector("#drum-machine");
@@ -135,6 +180,28 @@ panel.prepend(bar.element);
 bindTransportKeys(panel, { meter, transport });
 bindTrigger(document.querySelector("audio-ui-pad"), pads);
 bindPadKeys(document.body, { keys, trigger: pads, velocity });
+// The panel of the pad chosen under the pads, drawn again as another is chosen: a knob a control, its voice by its detents, the pad's meter beside the volume.
+followChoice(chosen, (id) => {
+  const { controls, pan } = sounds.get(id);
+  const made = [
+    ...["voice", "tune", "decay", "tone", "snap"].map((name) =>
+      knobControl(controls.parameter(name))
+    ),
+    knobControl(pan),
+    volumeControl(controls.parameter("volume"), levels),
+  ];
+  const panel = document.createElement("div");
+  panel.setAttribute("role", "group");
+  panel.setAttribute("aria-label", controls.panel.label);
+  panel.append(...made.map((each) => each.element));
+  document.querySelector("audio-ui-pad").after(panel);
+  return () => {
+    for (const each of made) {
+      each.stop();
+    }
+    panel.remove();
+  };
+});
 // The grid, its playhead on the step playing, the velocities under the chosen pad's row.
 const grid = document.querySelector("audio-ui-sequencer");
 bindSequence(grid, pattern);
@@ -152,6 +219,7 @@ chosen.subscribe(choose);
   const { pads: bound } = useTrigger(pads);
   const { sequencer } = useSequence(pattern);
   const picked = useSyncExternalStore(chosen.subscribe, chosen.get);
+  const sound = sounds.get(picked);
   useEffect(() => bindPadKeys(document.body, { keys, trigger: pads, velocity }), []);
   // The transport's keys over the page.
   useEffect(() => {
@@ -165,13 +233,24 @@ chosen.subscribe(choose);
     <div ref={panel}>
       <TransportBar meter={meter} transport={transport} />
       <div className="flex">
-        <Pad {...bound} columns={3}>
-          {pads.spec.pads.map((pad) => (
-            <PadItem data-chosen={pad.id === picked ? "" : undefined} key={pad.id} value={pad.id}>
-              {pad.label}
-            </PadItem>
-          ))}
-        </Pad>
+        <div>
+          <Pad {...bound} columns={3}>
+            {pads.spec.pads.map((pad) => (
+              <PadItem data-chosen={pad.id === picked ? "" : undefined} key={pad.id} value={pad.id}>
+                {pad.label}
+              </PadItem>
+            ))}
+          </Pad>
+          {/* The panel of the pad chosen: a knob a control, its voice by its detents, the pad's meter beside the volume. */}
+          <div aria-label={sound.controls.panel.label} key={picked} role="group">
+            <ChoiceControl parameter={sound.controls.parameter("voice")} />
+            {["tune", "decay", "tone", "snap"].map((name) => (
+              <NumberControl key={name} parameter={sound.controls.parameter(name)} />
+            ))}
+            <NumberControl parameter={sound.pan} />
+            <VolumeControl levels={levels} volume={sound.controls.parameter("volume")} />
+          </div>
+        </div>
         <Sequencer
           {...sequencer}
           beatEvery={4}
@@ -186,19 +265,28 @@ chosen.subscribe(choose);
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Pad, PadItem } from "@/components/audio-ui/pad/react";
 import { Sequencer } from "@/components/audio-ui/sequencer/react";
+import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/lab/experiments/panel-controls";
 import { TransportBar } from "@/lab/experiments/transport-bar";
 import { drumKit } from "@/lib/drum-kit";
+import { formatPan } from "@/lib/engine/format";
 ${midiImports}import { createModelAgent } from "@/models/agent";
 import { bindTransportKeys } from "@/models/arrangement/transport-keys";
+import { createDeviceControls } from "@/models/device";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
-import { createParameter } from "@/models/parameter";
+import { createParameter, followChoice } from "@/models/parameter";
 import { useSequence, useTrigger } from "@/models/react";
 import { createSequence } from "@/models/sequence";
+import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
 import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
-${midiBind}import { createKitSound, playPattern } from "./kit-sound";
+${midiBind}import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 
 ${head}
 const agent = createModelAgent({ page: createAgent() });
@@ -207,6 +295,15 @@ agent.register(velocity);
 agent.register(pattern);
 agent.register(chosen);
 agent.register(transport);
+agent.register(levels);
+// The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
+followChoice(chosen, (id) => {
+  const { controls, pan } = sounds.get(id);
+  const stops = [controls.panel, ...controls.parameters, pan].map((model) =>
+    agent.register(model)
+  );
+  return () => stops.forEach((stop) => stop());
+});
 
 export function DrumMachine() {
 ${views}

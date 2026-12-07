@@ -1,7 +1,6 @@
 import { glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
-  type ComponentProps,
   useCallback,
   useEffect,
   useMemo,
@@ -11,8 +10,6 @@ import {
 } from "react";
 import { Envelope } from "@/components/audio-ui/envelope/react";
 import { Fader } from "@/components/audio-ui/fader/react";
-import { Knob } from "@/components/audio-ui/knob/react";
-import { Meter } from "@/components/audio-ui/meter/react";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/react";
 import { PlotPrimitive } from "@/components/audio-ui/plot/react";
@@ -40,8 +37,6 @@ import {
   BAR_ITEMS,
   BAR_ROW_CLASS,
   COMPUTER_KEY_CLASS,
-  CONTROL_CLASS,
-  CONTROL_LABEL_CLASS,
   createPlaying,
   createSynths,
   DEVICE_NAME_CLASS,
@@ -66,12 +61,9 @@ import {
   INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
-  KNOB_CLASS,
-  METER_CLASS,
   MORE_LABEL,
   movesOf,
   NO_GRID,
-  OUTPUT_METER,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -83,14 +75,21 @@ import {
   RESPONSE_GRID,
   type Synth,
   sectionsOf,
-  shortLabel,
   TITLE_GLYPH_CLASS,
   TOGGLE_CONTROL_CLASS,
-  VOLUME_CLASS,
-  VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
 import { Mounted } from "@/lab/experiments/mounted";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/lab/experiments/panel-controls";
+import {
+  CONTROL_CLASS,
+  CONTROL_LABEL_CLASS,
+  shortLabel,
+} from "@/lab/experiments/panel-look";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import { choiceOn, choose, chosen } from "@/lab/lib/search";
@@ -100,7 +99,6 @@ import type { DeviceEnvelope } from "@/models/device/envelope";
 import { INIT_PRESET } from "@/models/device/presets";
 import type { Parameter } from "@/models/parameter";
 import {
-  useChoice,
   useEnvelope,
   useParameter,
   useToggle,
@@ -293,74 +291,6 @@ function Bar({
   );
 }
 
-/** A control of the panel: its name over its knob, its value under it. */
-function Column({
-  className = CONTROL_CLASS,
-  knob,
-  label,
-  parameter,
-}: {
-  className?: string;
-  knob: ComponentProps<typeof Knob>;
-  label: string;
-  parameter: Parameter;
-}) {
-  return (
-    <div className={className}>
-      <span
-        aria-hidden="true"
-        className={CONTROL_LABEL_CLASS}
-        title={parameter.label}
-      >
-        {label}
-      </span>
-      <Knob
-        {...knob}
-        className={KNOB_CLASS}
-        editableValue
-        size="sm"
-        valueLabel="always"
-      />
-    </div>
-  );
-}
-
-/** A number of the synth on a knob, by its value on its scale. */
-function NumberControl({
-  group,
-  parameter,
-}: {
-  group: string;
-  parameter: Parameter;
-}) {
-  const { control } = useParameter(parameter);
-  return (
-    <Column
-      knob={control}
-      label={shortLabel(parameter.label, group)}
-      parameter={parameter}
-    />
-  );
-}
-
-/** A choice of the instrument on a knob, a detent per option and a tick at each: the poly synth's chorus, the organ's rotary. */
-function ChoiceControl({
-  group,
-  parameter,
-}: {
-  group: string;
-  parameter: Parameter;
-}) {
-  const { knob } = useChoice(parameter);
-  return (
-    <Column
-      knob={knob}
-      label={shortLabel(parameter.label, group)}
-      parameter={parameter}
-    />
-  );
-}
-
 /** The filter's cutoff and resonance on a pad over its response, in place of their knobs: a drag one gesture of both, the curve moving as either does, the peak under the thumb, their values under it. */
 function FilterControl({
   cutoff,
@@ -416,35 +346,6 @@ function EnvelopeControl({
 }: { envelope: DeviceEnvelope } & Pick<Synth, "history">) {
   const bound = useEnvelope(envelope, history);
   return <Envelope {...bound} className={ENVELOPE_CLASS} grid={NO_GRID} />;
-}
-
-/** The volume on a knob with the output's meter beside its dial, as in Vue and on the web: each channel's level and peak drawn from the levels' source, never a render, the clip lit. */
-function VolumeControl({
-  levels,
-  volume,
-}: {
-  levels: Levels;
-  volume: Parameter;
-}) {
-  const { control } = useParameter(volume);
-  return (
-    <div className={VOLUME_CLASS}>
-      <Column
-        className={VOLUME_COLUMN_CLASS}
-        knob={control}
-        label={volume.label}
-        parameter={volume}
-      />
-      <Meter
-        {...OUTPUT_METER}
-        aria-label={levels.label}
-        className={METER_CLASS}
-        data-agent-hidden=""
-        size="sm"
-        source={levels.source}
-      />
-    </div>
-  );
 }
 
 /** A toggle of the instrument on a button, its name over it, as in Vue and on the web: the organ's percussion. */

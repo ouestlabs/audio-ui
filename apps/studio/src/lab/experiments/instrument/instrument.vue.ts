@@ -21,8 +21,6 @@ import {
 } from "vue";
 import { Envelope } from "@/components/audio-ui/envelope/vue";
 import { Fader } from "@/components/audio-ui/fader/vue";
-import { Knob } from "@/components/audio-ui/knob/vue";
-import { Meter } from "@/components/audio-ui/meter/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/vue";
 import { Plot } from "@/components/audio-ui/plot/vue";
@@ -34,8 +32,6 @@ import {
   BAR_ITEMS,
   BAR_ROW_CLASS,
   COMPUTER_KEY_CLASS,
-  CONTROL_CLASS,
-  CONTROL_LABEL_CLASS,
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
@@ -61,12 +57,9 @@ import {
   INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
-  KNOB_CLASS,
-  METER_CLASS,
   MORE_LABEL,
   movesOf,
   NO_GRID,
-  OUTPUT_METER,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -78,12 +71,19 @@ import {
   type Synth,
   type Synths,
   sectionsOf,
-  shortLabel,
   TITLE_GLYPH_CLASS,
   TOGGLE_CONTROL_CLASS,
-  VOLUME_CLASS,
-  VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/lab/experiments/panel-controls.vue";
+import {
+  CONTROL_CLASS,
+  CONTROL_LABEL_CLASS,
+  shortLabel,
+} from "@/lab/experiments/panel-look";
 import { cn } from "@/lib/utils";
 import type { DeviceEnvelope } from "@/models/device/envelope";
 import type { Parameter } from "@/models/parameter";
@@ -95,7 +95,6 @@ import {
 } from "@/models/trigger/computer-keys";
 import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
 import {
-  useChoice,
   useEnvelope,
   useParameter,
   useToggle,
@@ -319,60 +318,6 @@ export function mountInstrumentBarVue(
   };
 }
 
-/** A control of the panel, as in React: its name over its knob, its value under it. */
-const column = (
-  parameter: Parameter,
-  label: string,
-  knob: object,
-  className = CONTROL_CLASS
-) =>
-  h("div", { class: className }, [
-    h(
-      "span",
-      {
-        "aria-hidden": "true",
-        class: CONTROL_LABEL_CLASS,
-        title: parameter.label,
-      },
-      label
-    ),
-    h(Knob, {
-      ...knob,
-      class: KNOB_CLASS,
-      editableValue: true,
-      size: "sm",
-      valueLabel: "always",
-    }),
-  ]);
-
-/** A number of the synth on a knob, by its value on its scale. */
-const NumberControl = defineComponent(
-  (props: { group: string; parameter: Parameter }) => {
-    const bound = useParameter(props.parameter);
-    return () =>
-      column(
-        props.parameter,
-        shortLabel(props.parameter.label, props.group),
-        bound.value.control
-      );
-  },
-  { name: "NumberControl", props: ["group", "parameter"] }
-);
-
-/** A choice of the instrument on a knob, a detent and a tick per option: the poly synth's chorus, the organ's rotary. */
-const ChoiceControl = defineComponent(
-  (props: { group: string; parameter: Parameter }) => {
-    const { knob } = useChoice(props.parameter);
-    return () =>
-      column(
-        props.parameter,
-        shortLabel(props.parameter.label, props.group),
-        knob.value
-      );
-  },
-  { name: "ChoiceControl", props: ["group", "parameter"] }
-);
-
 /** A control's name over it, as a knob's. */
 const nameOf = (parameter: Parameter, group: string) =>
   h(
@@ -492,31 +437,6 @@ const EnvelopeControl = defineComponent(
       h(Envelope, { ...bound.value, class: ENVELOPE_CLASS, grid: NO_GRID });
   },
   { name: "EnvelopeControl", props: ["envelope", "history"] }
-);
-
-/** The volume on a knob with the output's meter beside its dial, as in React: each channel's level and peak drawn from the levels' source, never a render, the clip lit. */
-const VolumeControl = defineComponent(
-  (props: { levels: Levels; volume: Parameter }) => {
-    const bound = useParameter(props.volume);
-    return () =>
-      h("div", { class: VOLUME_CLASS }, [
-        column(
-          props.volume,
-          props.volume.label,
-          bound.value.control,
-          VOLUME_COLUMN_CLASS
-        ),
-        h(Meter, {
-          ...OUTPUT_METER,
-          "aria-label": props.levels.label,
-          class: METER_CLASS,
-          "data-agent-hidden": "",
-          size: "sm",
-          source: props.levels.source,
-        }),
-      ]);
-  },
-  { name: "VolumeControl", props: ["levels", "volume"] }
 );
 
 /**

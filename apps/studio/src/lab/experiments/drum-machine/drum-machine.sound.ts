@@ -11,10 +11,12 @@ import {
   createReverbEngine,
   type ReverbEngine,
 } from "@/components/audio-ui/devices/reverb/engine";
+import type { PadSound } from "@/lab/experiments/drum-machine/drum-machine.model";
 import type { Rack, RackChain } from "@/lib/arrangement";
 import { createMasterBus, type MasterBus } from "@/lib/master-bus";
 import { createStepPlayer } from "@/models/player/steps";
 import type { Sequence } from "@/models/sequence";
+import type { Levels } from "@/models/signal/levels";
 import type { Transport } from "@/models/transport";
 import type { TriggerEvent } from "@/models/trigger";
 
@@ -24,54 +26,61 @@ const LEVEL = 0.8;
 /** How fast a choked pad falls silent, as a time constant in seconds, as the registry's drum rack chokes one. */
 const CHOKE_SECONDS = 0.01;
 
-/** The kit as the page hears it: a pad struck now or at a time of its clock, the hits to come taken back, and how to stop. */
+/** How fast a pad's pan follows its control, as a time constant in seconds, so a move clicks in nothing ringing. */
+const PAN_SECONDS = 0.02;
+
+/** The kit as the page hears it: a pad struck now or at a time of its clock, the hits to come taken back, each pad's sound and pan as its controls set them, the pad metered, and how to stop. */
 export interface KitSound {
   /** The kit's audio clock, made at the first call, which a gesture makes; none where there is no audio. */
   clock: () => AudioContext | undefined;
   dispose: () => void;
   /** Takes back the hits told and not heard yet, as a stop does: a drum ringing now rings on. */
   hush: () => void;
+  /** Measures the pad `target`'s output into the levels, after its pan and before its room: the pad chosen. */
+  meter: (target: string) => void;
+  /** Sets the pad `target` between the speakers, from -1 (left) to 1 (right), what rings now moving with it. */
+  pan: (target: string, value: number) => void;
   /** Sounds a pad struck: a drum rings for its decay, so a pad let go changes nothing. */
   play: (event: TriggerEvent) => void;
   /** Sounds the pad `target` at `velocity` (0 to 1), at `at` on the kit's clock, or now. */
   strike: (target: string, velocity: number, at?: number) => void;
+  /** Sets the pad `target`'s Drum Synth to `state`, heard from its next hit, its volume at once. */
+  update: (target: string, state: DrumSynthState) => void;
 }
 
-/** A pad's sound: its Drum Synth, the gain its choke group closes, its room, if it plays in one, and when its hits to come sound. */
+/** A pad's sound: its Drum Synth, the gain its choke group closes, its pan, its room, if it plays in one, and when its hits to come sound. */
 interface PadVoice {
   choke: GainNode;
   engine: DrumSynthEngine;
+  pan: StereoPannerNode;
   /** The times of the hits told and not heard yet, on the kit's clock. */
   pending: number[];
   room?: ReverbEngine;
 }
 
-/** A pad's chain made on `ctx` into `output`: its Drum Synth, its choke's gain, its pan, then its room. */
+/** A pad's chain made on `ctx` into `output`, its Drum Synth at `state` and its pan at `place`: the Drum Synth, its choke's gain, its pan, then its room. */
 function padVoice(
   ctx: AudioContext,
   chain: RackChain,
-  output: AudioNode
-): PadVoice | undefined {
-  const synth = chain.devices.find((device) => device.instrument);
-  if (!synth) {
-    return;
-  }
-  const engine = createDrumSynthEngine(ctx, synth.state as DrumSynthState);
+  output: AudioNode,
+  { place, state }: { place: number; state: DrumSynthState }
+): PadVoice {
+  const engine = createDrumSynthEngine(ctx, state);
   const choke = ctx.createGain();
   const pan = ctx.createStereoPanner();
-  pan.pan.value = chain.mix?.pan ?? 0;
+  pan.pan.value = place;
   engine.output.connect(choke).connect(pan);
   const roomed = chain.devices.find(
     (device) => device.device === reverbDevice.id
   );
   if (!roomed) {
     pan.connect(output);
-    return { choke, engine, pending: [] };
+    return { choke, engine, pan, pending: [] };
   }
   const room = createReverbEngine(ctx, roomed.state as ReverbState);
   pan.connect(room.input);
   room.output.connect(output);
-  return { choke, engine, pending: [], room };
+  return { choke, engine, pan, pending: [], room };
 }
 
 /**
@@ -79,27 +88,57 @@ function padVoice(
  * through its pan and, for the snare and the clap, its room: its audio is made
  * at the first strike, which a gesture makes, since a page sounds only after
  * one. A hit on a pad of a choke group cuts the others of it short, as the
- * closed hat cuts the open one. Where there is no audio, as in a test, it
- * stays silent.
+ * closed hat cuts the open one. Each pad's Drum Synth and pan start where
+ * the kit has them and follow what `update` and `pan` set, before the audio is
+ * made too; the pad `meter` names is measured into `levels`. Where there is no
+ * audio, as in a test, it stays silent.
  */
-export function createKitSound(rack: Rack): KitSound {
+export function createKitSound(
+  rack: Rack,
+  levels?: Pick<Levels, "listen">
+): KitSound {
   let made: {
     bus: MasterBus;
     ctx: AudioContext;
     voices: Map<string, PadVoice>;
   } | null = null;
+  // Each pad's sound as it is set, what its voice is made with.
+  const states = new Map<string, DrumSynthState>();
+  const places = new Map<string, number>();
+  for (const chain of rack.chains) {
+    const synth = chain.devices.find((device) => device.instrument);
+    if (synth) {
+      states.set(chain.id, synth.state as DrumSynthState);
+      places.set(chain.id, chain.mix?.pan ?? 0);
+    }
+  }
+  let metered: string | undefined;
+  let unmeter: (() => void) | undefined;
+  const listen = () => {
+    unmeter?.();
+    unmeter = undefined;
+    const node = metered ? made?.voices.get(metered)?.pan : undefined;
+    if (node && levels) {
+      unmeter = levels.listen(node);
+    }
+  };
   const ready = () => {
     if (!made && typeof AudioContext !== "undefined") {
       const ctx = new AudioContext({ latencyHint: "interactive" });
       const bus = createMasterBus(ctx, LEVEL);
       const voices = new Map<string, PadVoice>();
       for (const chain of rack.chains) {
-        const voice = padVoice(ctx, chain, bus.input);
-        if (voice) {
-          voices.set(chain.id, voice);
+        const state = states.get(chain.id);
+        if (state) {
+          const place = places.get(chain.id) ?? 0;
+          voices.set(
+            chain.id,
+            padVoice(ctx, chain, bus.input, { place, state })
+          );
         }
       }
       made = { bus, ctx, voices };
+      listen();
     }
     made?.ctx.resume().catch(() => undefined);
     return made;
@@ -132,6 +171,8 @@ export function createKitSound(rack: Rack): KitSound {
   return {
     clock: () => ready()?.ctx,
     dispose: () => {
+      unmeter?.();
+      unmeter = undefined;
       for (const voice of made?.voices.values() ?? []) {
         voice.engine.dispose();
         voice.room?.dispose();
@@ -152,12 +193,50 @@ export function createKitSound(rack: Rack): KitSound {
         }
       }
     },
+    meter: (target) => {
+      metered = target;
+      listen();
+    },
+    pan: (target, value) => {
+      places.set(target, value);
+      const node = made?.voices.get(target)?.pan;
+      node?.pan.setTargetAtTime(value, node.context.currentTime, PAN_SECONDS);
+    },
     play: ({ target, type, velocity }) => {
       if (type === "on") {
         strike(String(target), velocity);
       }
     },
     strike,
+    update: (target, state) => {
+      states.set(target, state);
+      made?.voices.get(target)?.engine.update(state);
+    },
+  };
+}
+
+/**
+ * Keeps the kit's sound on `sounds`: each pad's Drum Synth on its controls,
+ * heard from its next hit, its volume at once, and its place between the
+ * speakers on its pan, as a person, the agent, or an undo moves them.
+ * Returns how to stop.
+ */
+export function followPadSounds(
+  sound: Pick<KitSound, "pan" | "update">,
+  sounds: ReadonlyMap<string, PadSound>
+) {
+  const stops = [...sounds].flatMap(([id, { controls, pan }]) => [
+    controls.subscribe((state) => sound.update(id, state)),
+    pan.subscribe((change) => {
+      if (change.type === "change") {
+        sound.pan(id, Number(pan.get()));
+      }
+    }),
+  ]);
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
   };
 }
 

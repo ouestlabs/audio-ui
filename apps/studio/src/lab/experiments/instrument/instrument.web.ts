@@ -17,8 +17,6 @@ import {
   BAR_ITEM_CLASS,
   BAR_ROW_CLASS,
   COMPUTER_KEY_CLASS,
-  CONTROL_CLASS,
-  CONTROL_LABEL_CLASS,
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
@@ -44,11 +42,8 @@ import {
   INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
-  KNOB_CLASS,
-  METER_CLASS,
   MORE_LABEL,
   movesOf,
-  OUTPUT_METER,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
   type Playing,
@@ -61,12 +56,18 @@ import {
   type Synth,
   type Synths,
   sectionsOf,
-  shortLabel,
   TITLE_GLYPH_CLASS,
   TOGGLE_CONTROL_CLASS,
-  VOLUME_CLASS,
-  VOLUME_COLUMN_CLASS,
 } from "@/lab/experiments/instrument/instrument.model";
+import {
+  knobControl,
+  volumeControl,
+} from "@/lab/experiments/panel-controls.web";
+import {
+  CONTROL_CLASS,
+  CONTROL_LABEL_CLASS,
+  shortLabel,
+} from "@/lab/experiments/panel-look";
 import { cn } from "@/lib/utils";
 import type { DeviceEnvelope } from "@/models/device/envelope";
 import type { Parameter } from "@/models/parameter";
@@ -308,12 +309,7 @@ export function mountInstrumentElements(
   const unbind: (() => void)[] = [];
   const { history } = synth;
 
-  const control = (
-    parameter: Parameter,
-    section: Section,
-    className = CONTROL_CLASS
-  ) => {
-    const label = nameOf(parameter, section);
+  const control = (parameter: Parameter, section: Section) => {
     if (parameter.descriptor.kind === "toggle") {
       // A toggle on a button, its name over it.
       const button = toggleButton([iconElement(glyphs.power)], {
@@ -323,22 +319,15 @@ export function mountInstrumentElements(
       button.firstElementChild?.classList.add(TOGGLE_CONTROL_CLASS);
       button.firstElementChild?.setAttribute("aria-label", parameter.label);
       unbind.push(bindToggle(button, parameter));
-      return tag("div", className, [label, button]);
+      return tag("div", CONTROL_CLASS, [nameOf(parameter, section), button]);
     }
-    const knob = tag("audio-ui-knob", KNOB_CLASS);
-    knob.setAttribute("aria-label", parameter.label);
-    knob.setAttribute("editable", "");
-    knob.setAttribute("size", "sm");
-    knob.setAttribute("value-label", "always");
     // A number by its value, a choice by its detents.
-    unbind.push(
-      bindParameter(
-        knob,
-        parameter,
-        parameter.descriptor.kind === "choice" ? "travel" : "control"
-      )
+    const { element, stop } = knobControl(
+      parameter,
+      shortLabel(parameter.label, section.prefix)
     );
-    return tag("div", className, [label, knob]);
+    unbind.push(stop);
+    return element;
   };
   // The filter's pad over its response: the curve and the values follow both.
   const filterControl = ({ cutoff, resonance }: FilterPad) => {
@@ -402,26 +391,10 @@ export function mountInstrumentElements(
     return element;
   };
   // The volume's knob with the output's meter beside its dial, drawn from the levels' source.
-  const volumeControl = (volume: Parameter, section: Section) => {
-    const meter = tag("audio-ui-meter", METER_CLASS) as HTMLElement & {
-      source?: Levels["source"];
-    };
-    for (const [name, value] of Object.entries({
-      "aria-label": levels.label,
-      "data-agent-hidden": "",
-      max: String(OUTPUT_METER.max),
-      min: String(OUTPUT_METER.min),
-      scale: OUTPUT_METER.scale,
-      size: "sm",
-      "warn-threshold": String(OUTPUT_METER.warnThreshold),
-    })) {
-      meter.setAttribute(name, value);
-    }
-    meter.source = levels.source;
-    return tag("div", VOLUME_CLASS, [
-      control(volume, section, VOLUME_COLUMN_CLASS),
-      meter,
-    ]);
+  const volumeOf = (volume: Parameter) => {
+    const { element, stop } = volumeControl(volume, levels);
+    unbind.push(stop);
+    return element;
   };
   // A control on a fader by its travel, its name over it: the organ's drawbars.
   const faderControl = (parameter: Parameter, section: Section) => {
@@ -452,7 +425,7 @@ export function mountInstrumentElements(
           faderControl(parameter, section)
         ),
         ...section.parameters.map((parameter) => control(parameter, section)),
-        ...(section.volume ? [volumeControl(section.volume, section)] : []),
+        ...(section.volume ? [volumeOf(section.volume)] : []),
       ]),
     ]);
     element.setAttribute("role", "group");

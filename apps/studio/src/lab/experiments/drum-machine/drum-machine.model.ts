@@ -1,5 +1,11 @@
+import {
+  type DrumSynthState,
+  drumSynthDevice,
+} from "@/components/audio-ui/devices/drum-synth/device";
 import { drumKit } from "@/lib/drum-kit";
 import type { ChoiceParameter, NumberParameter } from "@/lib/engine/device";
+import { formatPan } from "@/lib/engine/format";
+import { createDeviceControls, type DeviceControls } from "@/models/device";
 import { createModelHistory, type ModelHistory } from "@/models/history";
 import { createMeter, type Meter } from "@/models/meter";
 import { createParameter, type Parameter } from "@/models/parameter";
@@ -9,6 +15,7 @@ import {
   type Sequence,
   type SequenceSpec,
 } from "@/models/sequence";
+import { createLevels, type Levels } from "@/models/signal/levels";
 import {
   createTransport,
   stepSourceOf,
@@ -98,31 +105,112 @@ export const CHOSEN: ChoiceParameter = {
   options: PADS.pads.map((pad) => ({ label: pad.label, value: pad.id })),
 };
 
-/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, the pad chosen and the transport, each the agent's too, the pattern's history, and the bar the transport counts in. */
+/** Where a pad sits between the speakers, from -1 (left) to 1 (right), written `L30`, `C`, `R15`. */
+export const PAN: NumberParameter = {
+  anchor: 0,
+  default: 0,
+  format: (value) => formatPan(value),
+  id: "pan",
+  label: "Pan",
+  max: 1,
+  min: -1,
+  step: 0.01,
+};
+
+/** A pad's sound as controls: its Drum Synth's, the panel the agent reads them in, and its pan. */
+export interface PadSound {
+  controls: DeviceControls<DrumSynthState>;
+  pan: Parameter;
+}
+
+/** Each pad's sound, by its id, starting where the kit has it: its Drum Synth's state and its pan. */
+function padSoundsOf(confirm?: string) {
+  return new Map(
+    KIT.chains.flatMap((chain): [string, PadSound][] => {
+      const synth = chain.devices.find((device) => device.instrument);
+      if (!synth) {
+        return [];
+      }
+      const controls = createDeviceControls(drumSynthDevice, {
+        confirm,
+        id: chain.id,
+        label: `${chain.name}, ${drumSynthDevice.name}`,
+        state: synth.state as DrumSynthState,
+      });
+      const pan = createParameter(
+        { ...PAN, id: `${chain.id}.${PAN.id}` },
+        { confirm, value: chain.mix?.pan ?? 0 }
+      );
+      return [[chain.id, { controls, pan }]];
+    })
+  );
+}
+
+/** A control of a pad's panel: a number on a knob, a choice on a knob by its detents, or the volume, the pad's meter beside it. */
+export interface PadControl {
+  kind: "choice" | "number" | "volume";
+  parameter: Parameter;
+}
+
+/** The group of the panel the pan joins, before the volume. */
+const OUTPUT_GROUP = "Output";
+
+/** A pad's panel, group by group as its Drum Synth has them: its voice and tune, its decay, tone and snap, then its pan and its volume. */
+export function panelOf({ controls, pan }: PadSound) {
+  const volume = controls.parameter("volume");
+  const controlOf = (parameter: Parameter): PadControl => {
+    if (parameter === volume) {
+      return { kind: "volume", parameter };
+    }
+    return {
+      kind: parameter.descriptor.kind === "choice" ? "choice" : "number",
+      parameter,
+    };
+  };
+  return controls.groups.map((group) => ({
+    controls: [
+      ...(group.label === OUTPUT_GROUP ? [controlOf(pan)] : []),
+      ...group.parameters.map(controlOf),
+    ],
+    label: group.label,
+  }));
+}
+
+/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, the pad chosen, each pad's sound and the transport, each the agent's too, the level of the pad chosen, the kit's history, and the bar the transport counts in. */
 export interface Kit {
   chosen: Parameter;
   history: ModelHistory;
+  levels: Levels;
   meter: Meter;
   pads: Trigger;
   pattern: Sequence;
+  sounds: ReadonlyMap<string, PadSound>;
   transport: Transport;
   velocity: Parameter;
 }
 
-/** The pads, the bar's velocity, the pattern at the beat, the pad chosen and the transport looping the pattern's bar, each the agent's too; a change of the pattern is a step of its history. */
+/** The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bar, each the agent's too; a change of the pattern or of a pad's sound is a step of the kit's history. */
 export function createKit(confirm?: string): Kit {
   const pattern = createSequence(PATTERN, { confirm, items: BEAT });
+  const sounds = padSoundsOf(confirm);
   const history = createModelHistory();
   history.track(pattern);
+  for (const { controls, pan } of sounds.values()) {
+    for (const parameter of [...controls.parameters, pan]) {
+      history.track(parameter);
+    }
+  }
   const meter = createMeter({ length: PATTERN.length });
   const transport = createTransport({ confirm, meter });
   transport.loop(0, PATTERN.length);
   return {
     chosen: createParameter(CHOSEN, { confirm }),
     history,
+    levels: createLevels({ id: "pad-level", label: "Pad level" }),
     meter,
     pads: createTrigger(PADS, { confirm }),
     pattern,
+    sounds,
     transport,
     velocity: createParameter(VELOCITY, { confirm }),
   };
@@ -165,12 +253,26 @@ export const VELOCITY_AREA_CLASS = "w-32 shrink-0";
 /** The transport in the bar: what the velocity leaves of it, the transport folding into its ⋯ what has no room. */
 export const TRANSPORT_AREA_CLASS = "min-w-0 flex-1";
 
-/** The column of the pads, at the bench's left: as wide as three pads a person strikes with a finger each. */
-export const PADS_AREA_CLASS = "w-72 shrink-0 border-e p-3";
+/** The column of the pads and the pad's panel, at the bench's left: as wide as three pads a person strikes with a finger each, the longest name clear of its key's letter, scrolled where the bench is too short for both. */
+export const PADS_AREA_CLASS =
+  "flex w-76 shrink-0 flex-col overflow-y-auto border-e";
 
-/** A pad's look beyond the Pad's own: the letter of the computer's key that strikes it, at its top right, in the pad's ink, and its edge in the foreground's while it is the pad chosen. */
+/** The pads in their column: square while the bench has room, shorter while the panel under them needs it. */
+export const PADS_CLASS = "min-h-32 shrink basis-76 p-3";
+
+/** The pads' grid, three rows filling the room the column leaves them. */
+export const PAD_GRID_CLASS = "h-full grid-rows-3";
+
+/** The pad's panel under the pads: its controls in rows of four, a hairline over them, a value written in the muted ink, without the readout's badge. */
+export const PAD_PANEL_CLASS =
+  "flex shrink-0 flex-wrap justify-around gap-x-1 gap-y-2 border-t px-2 py-2.5 [--audio-readout-ink:var(--muted-foreground)] [--audio-readout:transparent] [&_[data-slot$=-value]]:shadow-none";
+
+/** A group of the pad's panel: its controls among the others', the group named for a screen reader. */
+export const PAD_GROUP_CLASS = "contents";
+
+/** A pad's look beyond the Pad's own: as tall as its row, the letter of the computer's key that strikes it at its top right, in the pad's ink, and its edge in the foreground's while it is the pad chosen. */
 export const PAD_CLASS =
-  "relative after:pointer-events-none after:absolute after:end-2 after:top-2 after:font-mono after:text-[0.625rem] after:opacity-70 after:content-[attr(data-computer-key)] data-chosen:not-data-selected:border-foreground/50";
+  "relative aspect-auto after:pointer-events-none after:absolute after:end-2 after:top-2 after:font-mono after:text-[0.625rem] after:opacity-70 after:content-[attr(data-computer-key)] data-chosen:not-data-selected:border-foreground/50";
 
 /** The pattern's grid, beside the pads: what the pads leave of the bench. */
 export const GRID_AREA_CLASS = "min-w-0 flex-1 overflow-auto p-3";

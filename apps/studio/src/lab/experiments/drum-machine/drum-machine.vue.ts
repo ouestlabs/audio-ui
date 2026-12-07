@@ -16,20 +16,32 @@ import {
   type Kit,
   PAD_CLASS,
   PAD_COLUMNS,
+  PAD_GRID_CLASS,
+  PAD_GROUP_CLASS,
   PAD_KEYS,
+  PAD_PANEL_CLASS,
   PADS,
   PADS_AREA_CLASS,
+  PADS_CLASS,
+  type PadSound,
+  panelOf,
   playheadOf,
   rowOf,
   TRANSPORT_AREA_CLASS,
   VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/lab/experiments/panel-controls.vue";
 import { TransportBar } from "@/lab/experiments/transport-bar.vue";
 import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
 import type { Parameter } from "@/models/parameter";
+import type { Levels } from "@/models/signal/levels";
 import {
   bindPadKeys,
   keyboardLayout,
@@ -75,17 +87,58 @@ function chosenRef(chosen: Parameter) {
   return picked;
 }
 
+/** A pad's panel, as in React: its Drum Synth's controls by its groups, a knob each, its voice by a detent per drum, then its pan and its volume, the pad's meter beside the volume's dial. */
+const PadControls = defineComponent(
+  (props: { levels: Levels; sound: PadSound }) => {
+    const groups = panelOf(props.sound);
+    return () =>
+      h(
+        "div",
+        {
+          "aria-label": props.sound.controls.panel.label,
+          class: PAD_PANEL_CLASS,
+          role: "group",
+        },
+        groups.map((group) =>
+          h(
+            "div",
+            {
+              "aria-label": group.label,
+              class: PAD_GROUP_CLASS,
+              key: group.label,
+              role: "group",
+            },
+            group.controls.map(({ kind, parameter }) => {
+              if (kind === "volume") {
+                return h(VolumeControl, {
+                  key: parameter.id,
+                  levels: props.levels,
+                  volume: parameter,
+                });
+              }
+              return h(kind === "choice" ? ChoiceControl : NumberControl, {
+                key: parameter.id,
+                parameter,
+              });
+            })
+          )
+        )
+      );
+  },
+  { name: "PadControls", props: ["levels", "sound"] }
+);
+
 /**
  * The pads and the pattern in Vue, as the React ones are: the pads three to
  * a row, each with the letter of the computer's key that strikes it, which
- * strike them over the page, the one chosen edged; beside them the grid, a
- * row of steps per pad, the velocities of the pad chosen under its row, the
- * step the transport plays marked; the transport's keys over the page.
- * Returns how to take them away.
+ * strike them over the page, the one chosen edged, its panel under them;
+ * beside them the grid, a row of steps per pad, the velocities of the pad
+ * chosen under its row, the step the transport plays marked; the transport's
+ * keys over the page. Returns how to take them away.
  */
 export function mountDrumMachineVue(
   into: Element,
-  { chosen, meter, pads, pattern, transport, velocity }: Kit
+  { chosen, levels, meter, pads, pattern, sounds, transport, velocity }: Kit
 ) {
   const panel = document.createElement("div");
   panel.className = "flex h-full";
@@ -101,37 +154,52 @@ export function mountDrumMachineVue(
       const picked = chosenRef(chosen);
       const letters = computed(() => padKeyLetters(PAD_KEYS, layout.value));
       const playhead = playheadOf(transport);
-      return () => [
-        h("div", { class: PADS_AREA_CLASS }, [
-          h(Pad, { columns: PAD_COLUMNS, ...bound.value.pads }, () =>
-            PADS.pads.map((pad) =>
+      return () => {
+        const sound = sounds.get(String(picked.value));
+        return [
+          h("div", { class: PADS_AREA_CLASS }, [
+            h("div", { class: PADS_CLASS }, [
               h(
-                PadItem,
+                Pad,
                 {
-                  "aria-keyshortcuts": letters.value.get(pad.id),
-                  class: PAD_CLASS,
-                  "data-chosen": pad.id === picked.value ? "" : undefined,
-                  "data-computer-key": letters.value.get(pad.id),
-                  key: pad.id,
-                  value: pad.id,
+                  class: PAD_GRID_CLASS,
+                  columns: PAD_COLUMNS,
+                  ...bound.value.pads,
                 },
-                () => pad.label
-              )
-            )
-          ),
-        ]),
-        h("div", { class: GRID_AREA_CLASS }, [
-          h(Sequencer, {
-            ...grid.value.sequencer,
-            beatEvery: 4,
-            class: GRID_CLASS,
-            shadeByVelocity: true,
-            size: "sm",
-            source: playhead,
-            velocityRow: rowOf(picked.value),
-          }),
-        ]),
-      ];
+                () =>
+                  PADS.pads.map((pad) =>
+                    h(
+                      PadItem,
+                      {
+                        "aria-keyshortcuts": letters.value.get(pad.id),
+                        class: PAD_CLASS,
+                        "data-chosen": pad.id === picked.value ? "" : undefined,
+                        "data-computer-key": letters.value.get(pad.id),
+                        key: pad.id,
+                        value: pad.id,
+                      },
+                      () => pad.label
+                    )
+                  )
+              ),
+            ]),
+            sound
+              ? h(PadControls, { key: String(picked.value), levels, sound })
+              : null,
+          ]),
+          h("div", { class: GRID_AREA_CLASS }, [
+            h(Sequencer, {
+              ...grid.value.sequencer,
+              beatEvery: 4,
+              class: GRID_CLASS,
+              shadeByVelocity: true,
+              size: "sm",
+              source: playhead,
+              velocityRow: rowOf(picked.value),
+            }),
+          ]),
+        ];
+      };
     })
   );
   app.mount(panel);

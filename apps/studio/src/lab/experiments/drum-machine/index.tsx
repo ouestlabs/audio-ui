@@ -17,7 +17,7 @@ export const drumMachine: Experiment = {
   controls: [
     {
       description:
-        "The pads, the grid and the bar leave the page; the pads, the velocity, the pattern, the pad chosen and the transport stay for the agent.",
+        "The pads, the grid, the pad's panel and the bar leave the page; the pads, the velocity, the pattern, the pad chosen, its sound and the transport stay for the agent.",
       key: "offscreen",
       label: "no view",
     },
@@ -133,6 +133,25 @@ export const drumMachine: Experiment = {
       steps: [{ action: "stop", ref: "Transport" }],
     },
     {
+      description:
+        "The snare chosen, then its Drum Synth three semitones up: the next hit is higher.",
+      label: "Tune the snare up",
+      settings: working,
+      steps: [
+        { action: "set", args: ["Snare"], ref: "Chosen pad" },
+        { action: "set", args: [3], ref: "Tune" },
+      ],
+    },
+    {
+      description: "The closed hat chosen, then halfway to the left.",
+      label: "Pan the hat left",
+      settings: working,
+      steps: [
+        { action: "set", args: ["Closed Hat"], ref: "Chosen pad" },
+        { action: "set", args: [-0.5], ref: "Pan" },
+      ],
+    },
+    {
       description: "The snare's velocities under its row.",
       label: "Choose the snare",
       settings: working,
@@ -172,6 +191,12 @@ export const drumMachine: Experiment = {
       label: "Read the transport",
       query: { kind: "transport" },
     },
+    {
+      description:
+        "Reads the sound of the pad chosen, group by group, as its panel shows it.",
+      label: "Read the pad's sound",
+      query: { kind: "device" },
+    },
   ],
   fill: true,
   id: "drum-machine",
@@ -185,9 +210,11 @@ export const drumMachine: Experiment = {
     "Beside the pads, the pattern: a bar of sixteen steps, a row per pad, starting from a beat (the kick on one and three, the snare on two and four, the closed hat on every eighth). A press turns a step on or off, a stroke across the row paints the same, Space or Enter on a step does it from the keys, each step fainter the softer it plays.",
     "Under the row of the pad chosen, its velocities: a bar per step, set by a press, a drag or the arrows. A pad struck on the pads by a pointer or Enter is the one chosen, its edge drawn; the computer's keys, a MIDI device and the agent play the pads and choose none.",
     "Each change of the pattern is one step of undo: a press, a stroke across eight steps, a velocity dragged, a key, or a verb of the agent. Choosing a pad is none.",
+    "Under the pads, the panel of the pad chosen: its Drum Synth's voice, tune, decay, tone and snap, then its pan and its volume, a knob each, the voice a detent per drum, and the pad's meter beside the volume, read after its pan. Each pad keeps its own sound; a change is heard on its next hit, the volume and the pan at once, and is one step of undo, a drag or an arrow each.",
+    "The pads take what the panel leaves of the column: square while the bench has room, shorter with the console open, the longest name clear of its key's letter.",
     "The transport plays the pattern round its bar on the audio clock, in the bar beside the velocity: back to the start, play, the position and the tempo, the loop in its ⋯ while the bar has no room for it. Space plays and stops over the page, L switches the loop; a playhead marks the step playing.",
     "Each step sounds its pad at its velocity, told a little ahead of time so it is heard as the playhead reaches it, the speakers' delay taken off; the step a play begins on sounds at once, though making the page's audio on the first play takes a while. A change of the tempo or the loop goes on from what is told, so no step sounds twice; a stop or a seek takes back the hits not heard yet, a drum ringing now ringing on.",
-    'The agent sees the Pads, the Velocity, the Pattern, the Chosen pad and the Transport: it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, chooses a pad by its name, and plays, stops, seeks and sets the tempo, with the views gone too; what it holds lights up.',
-    "A guard that cancels a strike or an edit fails the step: nothing sounds, lights up or changes.",
+    'The agent sees the Pads, the Velocity, the Pattern, the Chosen pad, the Transport, the Pad level and the sound of the pad chosen (its panel, named for the pad, as "Snare, Drum Synth", then Voice, Tune, Decay, Tone, Snap, Volume and Pan): it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, chooses a pad by its name and sets its sound in the same call, and plays, stops, seeks and sets the tempo, with the views gone too; what it holds lights up.',
+    "A guard that cancels a strike, an edit or a change of a pad's sound fails the step: nothing sounds, lights up or changes.",
   ],
 };

@@ -44,7 +44,8 @@ export interface DeviceControls<State> {
  * reads it, group by group; `state` is where they start, the defaults where it
  * names none. A control's id is the device's and its own
  * (`audioui.poly-synth.cutoff`), so two devices, or a device and the keys that
- * play it, never share one.
+ * play it, never share one; two of the same device, as a kit's pads, each take
+ * an `id` of their own (`kit-snare.tune`), and their panel a `label`.
  */
 export function createDeviceControls<
   const Parameters extends readonly ParameterDescriptor[],
@@ -52,17 +53,26 @@ export function createDeviceControls<
   device: Device<Parameters>,
   options: {
     confirm?: string;
+    /** What the controls' ids start with, and the panel's id. @default the device's id */
+    id?: string;
+    /** The panel's name, as an agent reads it. @default the device's name */
+    label?: string;
     locale?: string;
     state?: Partial<DeviceState<Parameters>>;
   } = {}
 ): DeviceControls<DeviceState<Parameters>> {
-  const { state: start, ...shared } = options;
+  const {
+    id: prefix = device.id,
+    label = device.name,
+    state: start,
+    ...shared
+  } = options;
   const first = device.sanitize(start ?? {}) as Record<string, unknown>;
   const byId = new Map<string, Parameter>(
     device.parameters.map((descriptor) => [
       descriptor.id,
       createParameter(
-        { ...descriptor, id: `${device.id}.${descriptor.id}` },
+        { ...descriptor, id: `${prefix}.${descriptor.id}` },
         { ...shared, value: first[descriptor.id] }
       ),
     ])
@@ -112,8 +122,8 @@ export function createDeviceControls<
         ...(others.length > 0 ? { others: shown(others) } : {}),
       }),
     },
-    id: device.id,
-    label: device.name,
+    id: prefix,
+    label,
     subscribe: (listener) => each((parameter) => parameter.subscribe(listener)),
   };
 

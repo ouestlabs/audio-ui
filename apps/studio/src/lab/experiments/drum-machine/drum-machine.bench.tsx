@@ -20,9 +20,15 @@ import {
   type Kit,
   PAD_CLASS,
   PAD_COLUMNS,
+  PAD_GRID_CLASS,
+  PAD_GROUP_CLASS,
   PAD_KEYS,
+  PAD_PANEL_CLASS,
   PADS,
   PADS_AREA_CLASS,
+  PADS_CLASS,
+  type PadSound,
+  panelOf,
   playheadOf,
   rowOf,
   TRANSPORT_AREA_CLASS,
@@ -30,10 +36,16 @@ import {
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import {
   createKitSound,
+  followPadSounds,
   playPattern,
 } from "@/lab/experiments/drum-machine/drum-machine.sound";
 import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/lab/experiments/panel-controls";
 import { TransportBar } from "@/lab/experiments/transport-bar";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
@@ -42,7 +54,7 @@ import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
-import type { Parameter } from "@/models/parameter";
+import { followChoice, type Parameter } from "@/models/parameter";
 import { useParameter, useSequence, useTrigger } from "@/models/react";
 import { bindPadKeys, padKeyLetters } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
@@ -95,8 +107,8 @@ function Pads({
       : undefined;
   }, [pads, velocity]);
   return (
-    <div ref={area}>
-      <Pad {...bound} columns={PAD_COLUMNS}>
+    <div className="h-full" ref={area}>
+      <Pad {...bound} className={PAD_GRID_CLASS} columns={PAD_COLUMNS}>
         {PADS.pads.map((pad) => (
           <PadItem
             aria-keyshortcuts={letters.get(pad.id)}
@@ -112,6 +124,59 @@ function Pads({
       </Pad>
     </div>
   );
+}
+
+/** A pad's panel, as in Vue and on the web: its Drum Synth's controls by its groups, a knob each, its voice by a detent per drum, then its pan and its volume, the pad's meter beside the volume's dial. */
+function PadControls({
+  levels,
+  sound,
+}: Pick<Kit, "levels"> & { sound: PadSound }) {
+  const groups = useMemo(() => panelOf(sound), [sound]);
+  return (
+    <div
+      aria-label={sound.controls.panel.label}
+      className={PAD_PANEL_CLASS}
+      role="group"
+    >
+      {groups.map((group) => (
+        <div
+          aria-label={group.label}
+          className={PAD_GROUP_CLASS}
+          key={group.label}
+          role="group"
+        >
+          {group.controls.map(({ kind, parameter }) => {
+            if (kind === "volume") {
+              return (
+                <VolumeControl
+                  key={parameter.id}
+                  levels={levels}
+                  volume={parameter}
+                />
+              );
+            }
+            if (kind === "choice") {
+              return <ChoiceControl key={parameter.id} parameter={parameter} />;
+            }
+            return <NumberControl key={parameter.id} parameter={parameter} />;
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The panel of the pad chosen, under the pads. */
+function PadPanel({
+  chosen,
+  levels,
+  sounds,
+}: Pick<Kit, "chosen" | "levels" | "sounds">) {
+  const picked = String(useChosen(chosen));
+  const sound = sounds.get(picked);
+  return sound ? (
+    <PadControls key={picked} levels={levels} sound={sound} />
+  ) : null;
 }
 
 /** The pattern's grid: a row of sixteen steps per pad, each fainter the softer it plays, the velocities of the pad chosen under its row, the step the transport plays marked. */
@@ -136,17 +201,25 @@ function Grid({
   );
 }
 
-/** The pads and the grid side by side, the transport's keys over the page: Space plays and stops, L switches the loop. */
+/** The pads, the panel of the pad chosen under them, and the grid beside, the transport's keys over the page: Space plays and stops, L switches the loop. */
 function Views({
   layout,
   ...kit
 }: Pick<
   Kit,
-  "chosen" | "meter" | "pads" | "pattern" | "transport" | "velocity"
+  | "chosen"
+  | "levels"
+  | "meter"
+  | "pads"
+  | "pattern"
+  | "sounds"
+  | "transport"
+  | "velocity"
 > & {
   layout?: ReadonlyMap<string, string>;
 }) {
-  const { chosen, meter, pads, pattern, transport, velocity } = kit;
+  const { chosen, levels, meter, pads, pattern, sounds, transport, velocity } =
+    kit;
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = panel.current;
@@ -157,7 +230,15 @@ function Views({
   return (
     <div className="flex h-full" ref={panel}>
       <div className={PADS_AREA_CLASS}>
-        <Pads chosen={chosen} layout={layout} pads={pads} velocity={velocity} />
+        <div className={PADS_CLASS}>
+          <Pads
+            chosen={chosen}
+            layout={layout}
+            pads={pads}
+            velocity={velocity}
+          />
+        </div>
+        <PadPanel chosen={chosen} levels={levels} sounds={sounds} />
       </div>
       <div className={GRID_AREA_CLASS}>
         <Grid chosen={chosen} pattern={pattern} transport={transport} />
@@ -184,12 +265,30 @@ export function DrumMachineBench({
   settings,
 }: BenchProps) {
   const kit = useMemo(() => createKit(confirm), [confirm]);
-  const { chosen, history, meter, pads, pattern, transport, velocity } = kit;
+  const {
+    chosen,
+    history,
+    levels,
+    meter,
+    pads,
+    pattern,
+    sounds,
+    transport,
+    velocity,
+  } = kit;
   const layout = useKeyboardLayout();
-  const sound = useMemo(() => createKitSound(KIT), []);
+  const sound = useMemo(() => createKitSound(KIT, levels), [levels]);
   useEffect(() => () => sound.dispose(), [sound]);
-  // Heard as it is struck, and as the transport plays the pattern.
+  // Heard as it is struck, as the transport plays the pattern, and as each pad's controls set it; the pad chosen metered.
   useEffect(() => pads.onNote(sound.play), [pads, sound]);
+  useEffect(() => followPadSounds(sound, sounds), [sound, sounds]);
+  useEffect(
+    () =>
+      followChoice(chosen, (id) => {
+        sound.meter(id);
+      }),
+    [chosen, sound]
+  );
   useEffect(
     () => playPattern(sound, { pattern, transport }),
     [pattern, sound, transport]
@@ -215,9 +314,31 @@ export function DrumMachineBench({
       agent.register(pattern),
       agent.register(chosen),
       agent.register(transport),
+      agent.register(levels),
+      // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
+      followChoice(chosen, (id) => {
+        const padSound = sounds.get(id);
+        if (!padSound) {
+          return;
+        }
+        const { controls, pan } = padSound;
+        const registered = [controls.panel, ...controls.parameters, pan].map(
+          (model) => agent.register(model)
+        );
+        return () => {
+          for (const stop of registered) {
+            stop();
+          }
+        };
+      }),
       pads.guard((_, details) => tell(details)),
       pattern.guard((_, details) => tell(details)),
       chosen.guard((_, details) => tell(details)),
+      ...[...sounds.values()].flatMap(({ controls, pan }) =>
+        [...controls.parameters, pan].map((parameter) =>
+          parameter.guard((_, details) => tell(details))
+        )
+      ),
     ];
     return () => {
       transport.stop();
@@ -225,7 +346,7 @@ export function DrumMachineBench({
         stop();
       }
     };
-  }, [chosen, onChange, pads, pattern, transport, velocity]);
+  }, [chosen, levels, onChange, pads, pattern, sounds, transport, velocity]);
 
   const mountVueBar = useCallback(
     async (into: Element) => {
@@ -271,9 +392,11 @@ export function DrumMachineBench({
     <Views
       chosen={chosen}
       layout={layout}
+      levels={levels}
       meter={meter}
       pads={pads}
       pattern={pattern}
+      sounds={sounds}
       transport={transport}
       velocity={velocity}
     />
@@ -282,8 +405,9 @@ export function DrumMachineBench({
     bar = null;
     views = (
       <p className="p-6 text-muted-foreground text-sm">
-        No view: the pads, the velocity, the pattern, the pad chosen and the
-        transport are still there for the agent, and the kit still sounds.
+        No view: the pads, the velocity, the pattern, the pad chosen, its sound
+        and the transport are still there for the agent, and the kit still
+        sounds.
       </p>
     );
   } else if (settings.vue) {

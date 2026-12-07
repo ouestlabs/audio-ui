@@ -670,3 +670,30 @@ export function createParameter(
   };
   return parameter;
 }
+
+/**
+ * Calls `use` with `parameter`'s value now, then each time it changes to
+ * another: what `use` returns is called as the next comes, so whatever
+ * follows the choice (an instrument's controls, a pad's) leaves with it. It
+ * runs within the change, so what comes next in the same call finds it.
+ * Returns how to stop.
+ */
+export function followChoice(
+  parameter: Pick<Parameter, "get" | "subscribe">,
+  use: (value: string) => (() => void) | undefined
+) {
+  let now = String(parameter.get());
+  let leave = use(now);
+  const stop = parameter.subscribe(() => {
+    const next = String(parameter.get());
+    if (next !== now) {
+      now = next;
+      leave?.();
+      leave = use(next);
+    }
+  });
+  return () => {
+    stop();
+    leave?.();
+  };
+}

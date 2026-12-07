@@ -8,19 +8,30 @@ import {
   type Kit,
   PAD_CLASS,
   PAD_COLUMNS,
+  PAD_GRID_CLASS,
+  PAD_GROUP_CLASS,
   PAD_KEYS,
+  PAD_PANEL_CLASS,
   PADS,
   PADS_AREA_CLASS,
+  PADS_CLASS,
+  type PadSound,
+  panelOf,
   playheadOf,
   rowOf,
   TRANSPORT_AREA_CLASS,
   VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
+import {
+  knobControl,
+  volumeControl,
+} from "@/lab/experiments/panel-controls.web";
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
+import type { Levels } from "@/models/signal/levels";
 import {
   bindPadKeys,
   keyboardLayout,
@@ -62,19 +73,54 @@ export function mountDrumMachineBarElements(
   };
 }
 
+/** A pad's panel, as in React: its Drum Synth's controls by its groups, a knob each, its voice by a detent per drum, then its pan and its volume, the pad's meter beside the volume's dial. Returns it and how to unbind it. */
+function padControls(sound: PadSound, levels: Levels) {
+  const stops: (() => void)[] = [];
+  const groups = panelOf(sound).map((group) => {
+    const element = tag(
+      "div",
+      PAD_GROUP_CLASS,
+      group.controls.map(({ kind, parameter }) => {
+        const made =
+          kind === "volume"
+            ? volumeControl(parameter, levels)
+            : knobControl(parameter);
+        stops.push(made.stop);
+        return made.element;
+      })
+    );
+    element.setAttribute("role", "group");
+    element.setAttribute("aria-label", group.label);
+    return element;
+  });
+  const element = tag("div", PAD_PANEL_CLASS, groups);
+  element.setAttribute("role", "group");
+  element.setAttribute("aria-label", sound.controls.panel.label);
+  return {
+    element,
+    stop: () => {
+      for (const stop of stops) {
+        stop();
+      }
+    },
+  };
+}
+
 /**
  * The pads and the pattern as custom elements, as the React ones are: the
  * pads three to a row, each with the letter of the computer's key that
- * strikes it, which strike them over the page, the one chosen edged; beside
- * them the grid, a row of steps per pad, the velocities of the pad chosen
- * under its row, the step the transport plays marked; the transport's keys
- * over the page. Returns them, and how to take them away.
+ * strikes it, which strike them over the page, the one chosen edged, its
+ * panel under them; beside them the grid, a row of steps per pad, the
+ * velocities of the pad chosen under its row, the step the transport plays
+ * marked; the transport's keys over the page. Returns them, and how to take
+ * them away.
  */
 export function mountDrumMachineElements(
   into: Element,
-  { chosen, meter, pads, pattern, transport, velocity }: Kit
+  { chosen, levels, meter, pads, pattern, sounds, transport, velocity }: Kit
 ) {
   const pad = document.createElement("audio-ui-pad");
+  pad.setAttribute("class", PAD_GRID_CLASS);
   pad.setAttribute("columns", String(PAD_COLUMNS));
   pad.style.setProperty("--pad-columns", String(PAD_COLUMNS));
   const buttons = PADS.pads.map((each) => {
@@ -110,17 +156,36 @@ export function mountDrumMachineElements(
   sequencer.toggleAttribute("shade-by-velocity", true);
   // The step the transport plays, a source and not an attribute.
   Object.assign(sequencer, { source: playheadOf(transport) });
-  // The pad chosen, edged on the pads, its velocities under its row.
+  const column = tag("div", PADS_AREA_CLASS, [tag("div", PADS_CLASS, [pad])]);
+  // The pad chosen, edged on the pads, its velocities under its row, its panel under the pads.
+  let drawn: { id: unknown; remove: () => void } | undefined;
   const choose = () => {
     const picked = chosen.get();
     sequencer.setAttribute("velocity-row", String(rowOf(picked)));
     for (const { button, id } of buttons) {
       button.toggleAttribute("data-chosen", id === picked);
     }
+    if (drawn?.id === picked) {
+      return;
+    }
+    drawn?.remove();
+    drawn = undefined;
+    const sound = sounds.get(String(picked));
+    if (sound) {
+      const { element, stop } = padControls(sound, levels);
+      column.append(element);
+      drawn = {
+        id: picked,
+        remove: () => {
+          stop();
+          element.remove();
+        },
+      };
+    }
   };
   choose();
   const panel = tag("div", "flex h-full", [
-    tag("div", PADS_AREA_CLASS, [pad]),
+    column,
     tag("div", GRID_AREA_CLASS, [sequencer]),
   ]);
   into.append(panel);
@@ -137,6 +202,7 @@ export function mountDrumMachineElements(
       for (const each of unbind) {
         each();
       }
+      drawn?.remove();
       panel.remove();
     },
   };

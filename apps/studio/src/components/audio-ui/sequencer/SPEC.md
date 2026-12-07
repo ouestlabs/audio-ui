@@ -104,6 +104,22 @@ device's notes.
 ### 4. The pad's panel
 - The chosen pad's Drum Synth controls under the pads (its voice, tune, decay, tone, snap, volume) and its pan, each
   change heard on the next hit and one step of undo; the output metered.
+- Done (2026-12-07) in the three views. Each pad keeps its own sound: its Drum Synth's controls (`createDeviceControls`,
+  which takes an `id` and a `label` now, so nine of the same device never share an id: `kit-snare.tune`, "Snare, Drum
+  Synth") and a pan (-1 to 1, `formatPan`: `L50`, `C`), every one tracked by the kit's history, a drag or an arrow one
+  step of undo. The panel of the pad chosen sits under the pads, a knob a control, the voice a detent per drum, the
+  pan before the volume, the pad's meter beside the volume, read after its pan (`createLevels`, "Pad level").
+- `followPadSounds` keeps the kit's sound on the controls (`update` heard from the next hit, the volume at once, `pan`
+  moving what rings in 20 ms), before the audio is made too; `followChoice` (`models/parameter`, what
+  `followInstrument` is now built on) registers the chosen pad's panel and controls with the agent as it is chosen,
+  so a call that chooses the snare and tunes it reaches the snare's, and moves the meter to it.
+- The Instrument's knob, choice and volume controls moved to `lab/experiments/panel-controls` (React, Vue and web) with
+  their look (`panel-look`), shared by both benches.
+- Found in the browser at 1440x750 with the console open: the panel and square pads left 8 px of the meter hidden, and
+  pads short enough to fit put "Closed Hat" on its key's letter. The column is 16 px wider and the pads shrink to what
+  the panel leaves (rows of a third each, down to 32 px), square again once the console closes.
+- Not yet: Undo of a pad not chosen changes it out of sight (the panel does not follow it); the pads still do not light
+  as the pattern plays them.
 
 ### 5. Length and swing
 - The pattern 16 or 32 steps; swing on the off steps.

@@ -5,6 +5,7 @@ import type { ModelChange } from "@/models/model";
 import {
   createParameter,
   detentOf,
+  followChoice,
   marksOf,
   numberScaleOf,
   travelStepOf,
@@ -272,5 +273,34 @@ describe("Parameter, a choice on a control by its travel", () => {
     expect(step("chorus")).toBe(0.5);
     expect(travelStepOf(CUTOFF)).toBe(0.001);
     expect(travelStepOf({ ...CUTOFF, scale: "linear" })).toBe(0.001);
+  });
+});
+
+describe("Parameter, followed as a choice", () => {
+  it("uses the value now and each other one, leaving the one before as it comes, and leaves at the end", () => {
+    const voice = createParameter({
+      default: "kick",
+      id: "voice",
+      kind: "choice",
+      label: "Voice",
+      options: [
+        { label: "Kick", value: "kick" },
+        { label: "Snare", value: "snare" },
+      ],
+    });
+    const told: string[] = [];
+    const stop = followChoice(voice, (value) => {
+      told.push(`use ${value}`);
+      return () => told.push(`leave ${value}`);
+    });
+    voice.set("snare");
+    voice.set("snare");
+    stop();
+    expect(told).toStrictEqual([
+      "use kick",
+      "leave kick",
+      "use snare",
+      "leave snare",
+    ]);
   });
 });

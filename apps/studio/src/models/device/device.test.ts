@@ -29,6 +29,21 @@ describe("a device's controls", () => {
     );
   });
 
+  it("gives two of the same device ids of their own, and their panels names", () => {
+    const one = createDeviceControls(polySynthDevice, {
+      id: "lead",
+      label: "Lead",
+    });
+    const other = createDeviceControls(polySynthDevice, { id: "pad" });
+    expect(one.parameter("cutoff").id).toBe("lead.cutoff");
+    expect(other.parameter("cutoff").id).toBe("pad.cutoff");
+    expect([one.panel.id, one.panel.label]).toStrictEqual(["lead", "Lead"]);
+    expect([other.panel.id, other.panel.label]).toStrictEqual([
+      "pad",
+      "Poly Synth",
+    ]);
+  });
+
   it("makes the state for the engine as a control moves, a gesture's changes each, its commit not again", () => {
     const made = controls();
     const states: PolySynthState[] = [];

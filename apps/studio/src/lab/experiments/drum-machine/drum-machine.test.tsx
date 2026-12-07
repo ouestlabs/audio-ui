@@ -173,6 +173,58 @@ const trusted = (key: string) => {
   return event;
 };
 
+/** A key pressed and let go on `element` as a person does. */
+const pressOn = async (element: Element, key: string) => {
+  await act(async () => {
+    for (const type of ["keydown", "keyup"]) {
+      const event = new KeyboardEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        key,
+      });
+      Object.defineProperty(event, "isTrusted", { value: true });
+      element.dispatchEvent(event);
+    }
+    await wait(50);
+  });
+};
+
+/** The knob of the pad's control named `name`. */
+const knob = (name: string) => {
+  const found = document.querySelector(
+    `[data-slot="knob-input"][aria-label="${name}"]`
+  );
+  if (!found) {
+    throw new Error(`No knob ${name}.`);
+  }
+  return found;
+};
+
+/** The pad's panel as the page draws it: its name, then each group's knobs by name. */
+const panelShown = () => {
+  const panel = document.querySelector(
+    '[role="group"][aria-label$="Drum Synth"]'
+  );
+  return [
+    panel?.getAttribute("aria-label"),
+    ...[...(panel?.querySelectorAll('[role="group"]') ?? [])]
+      .map((group) => [
+        group.getAttribute("aria-label"),
+        [...group.querySelectorAll('[data-slot="knob-input"]')].map((each) =>
+          each.getAttribute("aria-label")
+        ),
+      ])
+      .filter(([, knobs]) => knobs?.length),
+  ];
+};
+
+/** The frequencies the snare's body fell to, one per hit: 180 Hz untuned, twice that an octave up. */
+const snareBodies = (audio: ReturnType<typeof fakeAudio>) =>
+  audio
+    .calls("exponentialRampToValueAtTime")
+    .map(([value]) => value)
+    .filter((value) => value === 180 || value === 360);
+
 const undo = async () => {
   await act(async () => {
     screen.getByRole("button", { name: "Undo" }).click();
@@ -181,7 +233,7 @@ const undo = async () => {
 };
 
 describe("Drum machine, as an agent sees it", () => {
-  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Transport and the history, not their views", () => {
+  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Transport, the pad chosen's level and sound and the history, not their views", () => {
     bench();
     expect(labels()).toStrictEqual([
       "Pads",
@@ -189,6 +241,15 @@ describe("Drum machine, as an agent sees it", () => {
       "Pattern",
       "Chosen pad",
       "Transport",
+      "Pad level",
+      "Kick, Drum Synth",
+      "Voice",
+      "Tune",
+      "Decay",
+      "Tone",
+      "Snap",
+      "Volume",
+      "Pan",
       "Undo",
       "Redo",
       "Revert the agent",
@@ -223,6 +284,40 @@ describe("Drum machine, as an agent sees it", () => {
       playing: false,
       position: "1.1.1",
     });
+    expect(entry("Kick, Drum Synth")).toMatchObject({
+      groups: {
+        Drum: { Tune: "0.0 st", Voice: "Kick" },
+        Output: { Volume: "0.0 dB" },
+        Sound: { Decay: "5.0", Snap: "5.0", Tone: "5.0" },
+      },
+    });
+    expect(entry("Pan")).toMatchObject({ display: "C", value: 0 });
+    expect(entry("Pad level")).toMatchObject({
+      levels: { left: "-∞ dB", right: "-∞ dB" },
+    });
+  });
+
+  it("sets the sound of the pad it chooses in the same call, each change one step of undo", async () => {
+    bench();
+    const result = await run([
+      { action: "set", args: ["Snare"], ref: "Chosen pad" },
+      { action: "set", args: [12], ref: "Tune" },
+      { action: "set", args: [-0.5], ref: "Pan" },
+    ]);
+    expect(result?.ok).toBe(true);
+    expect(labels()).toContain("Snare, Drum Synth");
+    expect(labels()).not.toContain("Kick, Drum Synth");
+    expect(entry("Snare, Drum Synth")).toMatchObject({
+      groups: { Drum: { Tune: "+12.0 st", Voice: "Snare" } },
+    });
+    expect(entry("Pan")).toMatchObject({ display: "L50", value: -0.5 });
+    await undo();
+    expect(entry("Pan")).toMatchObject({ display: "C" });
+    expect(entry("Tune")).toMatchObject({ display: "+12.0 st" });
+    await run([{ action: "set", args: ["Kick"], ref: "Chosen pad" }]);
+    expect(entry("Kick, Drum Synth")).toMatchObject({
+      groups: { Drum: { Tune: "0.0 st" } },
+    });
   });
 
   it("strikes a pad by its name or its note, and refuses one it has not with the pads there are", async () => {
@@ -249,9 +344,14 @@ describe("Drum machine, as an agent sees it", () => {
       await run([
         { action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" },
         { action: "add", args: [{ at: "1.1", lane: "Clap" }], ref: "Pattern" },
+        { action: "set", args: ["Snare"], ref: "Chosen pad" },
+        { action: "set", args: [12], ref: "Tune" },
+        { action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" },
       ]);
       expect(audio.started()).toBeGreaterThan(0);
       expect(patternOf("Clap")).toStrictEqual(["1.1.1:0.8"]);
+      // The first hit untuned, the second an octave up.
+      expect(snareBodies(audio)).toStrictEqual([180, 360]);
     } finally {
       audio.remove();
     }
@@ -289,10 +389,15 @@ describe("Drum machine, as an agent sees it", () => {
           ref: "Pattern",
         },
       ]);
+      const tuned = await run([{ action: "set", args: [3], ref: "Tune" }]);
       expect(struck?.ok).toBe(false);
       expect(removed?.error?.message).toBe(
         "The change was refused: Pattern stays as it was."
       );
+      expect(tuned?.ok).toBe(false);
+      expect(entry("Kick, Drum Synth")).toMatchObject({
+        groups: { Drum: { Tune: "0.0 st" } },
+      });
       expect(audio.started()).toBe(0);
       expect(patternOf("Kick")).toStrictEqual(["1.1.1:1", "1.3.1:1"]);
     } finally {
@@ -335,9 +440,11 @@ describe("Drum machine, as an agent sees it", () => {
       "Hit the snare, no view": true,
       "Play at 90 BPM": true,
       "Play the beat": true,
+      "Pan the hat left": true,
       "Remove a kick": true,
       "Soften a snare": true,
       Stop: true,
+      "Tune the snare up": true,
       "Velocity 60": true,
     });
   });
@@ -658,6 +765,72 @@ describe.each([
       expect(read().playing).toBe(true);
       await run([{ action: "stop", ref: "Transport" }]);
       expect(read().playing).toBe(false);
+    } finally {
+      audio.remove();
+    }
+  });
+
+  it("draws the panel of the pad chosen under the pads: its Drum Synth's knobs by group, then its pan and its volume, the pad's meter beside it", async () => {
+    await open();
+    expect(panelShown()).toStrictEqual([
+      "Kick, Drum Synth",
+      ["Drum", ["Voice", "Tune"]],
+      ["Sound", ["Decay", "Tone", "Snap"]],
+      ["Output", ["Pan", "Volume"]],
+    ]);
+    expect(
+      document.querySelector('[data-slot="meter"][aria-label="Pad level"]')
+    ).not.toBeNull();
+    const snare = pad("Snare");
+    await act(async () => {
+      snare.dispatchEvent(pointer("pointerdown", 10));
+      document.dispatchEvent(pointer("pointerup", 10));
+      await wait(20);
+    });
+    expect(panelShown()[0]).toBe("Snare, Drum Synth");
+    expect(knob("Voice").getAttribute("aria-valuetext")).toBe("Snare");
+  });
+
+  it("hears a knob turned on the pad's next hit, one step of undo, its pan at once", async () => {
+    const audio = fakeAudio();
+    try {
+      await open();
+      await run([{ action: "set", args: ["Snare"], ref: "Chosen pad" }]);
+      await act(() => wait(20));
+      const hit = () =>
+        run([{ action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" }]);
+      await hit();
+      await pressOn(knob("Tune"), "End");
+      expect(knob("Tune").getAttribute("aria-valuetext")).toBe("+12.0 st");
+      await hit();
+      await undo();
+      expect(knob("Tune").getAttribute("aria-valuetext")).toBe("0.0 st");
+      await hit();
+      expect(snareBodies(audio)).toStrictEqual([180, 360, 180]);
+      // The pan moves what rings, in 20 ms.
+      await pressOn(knob("Pan"), "Home");
+      expect(knob("Pan").getAttribute("aria-valuetext")).toBe("L100");
+      expect(
+        audio
+          .calls("setTargetAtTime")
+          .filter(([, , seconds]) => seconds === 0.02)
+          .map(([value]) => value)
+      ).toStrictEqual([-1]);
+    } finally {
+      audio.remove();
+    }
+  });
+
+  it("meters the pad chosen, read by the agent", async () => {
+    const audio = fakeAudio();
+    try {
+      await open();
+      await run([{ action: "playNote", args: ["Kick", 1, 0.1], ref: "Pads" }]);
+      audio.heard.fill(0.5);
+      await act(() => wait(100));
+      expect(entry("Pad level")).toMatchObject({
+        levels: { left: "-6 dB", right: "-6 dB" },
+      });
     } finally {
       audio.remove();
     }
