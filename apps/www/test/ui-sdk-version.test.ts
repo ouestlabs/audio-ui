@@ -5,17 +5,36 @@ import { lib } from "@/registry/lib/_registry";
 import { primitives } from "@/registry/primitives/_registry";
 
 /**
- * What installs the kernel names the version the site is built and tested with,
- * so the items, the commands of the docs and the site move together. A bare
- * name would install whatever npm's `latest` is that day.
+ * What installs the kernel names the version the apps are built and tested
+ * with, the one of the Bun catalog, so the items, the commands of the docs and
+ * the apps move together. A bare name would install whatever npm's `latest` is
+ * that day.
  */
 
 const APP = `${import.meta.dir}/..`;
+const ROOT = `${APP}/../..`;
 const SDK = /^@ui-sdk\//;
 const NAMED = /@ui-sdk\/(?:[a-z]+|\*)@(\d+\.\d+\.\d+-beta\.\d+)/g;
 
-const { devDependencies } = await Bun.file(`${APP}/package.json`).json();
-const version: string = devDependencies["@ui-sdk/core"];
+const { workspaces } = await Bun.file(`${ROOT}/package.json`).json();
+const version: string = workspaces.catalog["@ui-sdk/core"];
+
+test("every app takes the kernel from the catalog", async () => {
+  const manifests = [
+    ...new Bun.Glob("apps/*/package.json").scanSync({ cwd: ROOT }),
+  ];
+  const pinned = await Promise.all(
+    manifests.map(async (file) => {
+      const { dependencies = {}, devDependencies = {} } = await Bun.file(
+        `${ROOT}/${file}`
+      ).json();
+      return Object.entries<string>({ ...dependencies, ...devDependencies })
+        .filter(([name, range]) => SDK.test(name) && range !== "catalog:")
+        .map(([name, range]) => `${file}: ${name}@${range}`);
+    })
+  );
+  expect(pinned.flat()).toEqual([]);
+});
 
 test("every item that installs the kernel pins the site's version", () => {
   const unpinned = [...audioUi, ...hooks, ...lib, ...primitives].flatMap(
