@@ -1429,7 +1429,14 @@
   },
   {
     "actions": [
-      "setPosition"
+      "setPosition",
+      "setRange",
+      "showAll",
+      "zoomIn",
+      "zoomOut",
+      "scrollTo",
+      "zoomToSelection",
+      "zoomBack"
     ],
     "component": "Timeline",
     "events": [
@@ -1445,7 +1452,7 @@
       },
       {
         "callback": "onClipDragOffsetChange",
-        "event": null,
+        "event": "clipdragoffset",
         "vue": "clip-drag-offset-change"
       },
       {
@@ -1484,9 +1491,14 @@
         "vue": "range-change"
       },
       {
-        "callback": "onRangeCommitted",
-        "event": "rangecommit",
-        "vue": "range-committed"
+        "callback": "onRegionChange",
+        "event": "regionchange",
+        "vue": "region-change"
+      },
+      {
+        "callback": "onRegionCommitted",
+        "event": "regioncommit",
+        "vue": "region-committed"
       },
       {
         "callback": "onSelectionChange",
@@ -1616,16 +1628,22 @@
         "type": "(value: number, details: CommitDetails) => void"
       },
       {
-        "description": "",
+        "description": "The window shown moved: scrolled, zoomed, or set by an agent.",
         "name": "onRangeChange",
         "optional": true,
-        "type": "( value: readonly [number, number], details: RangeChangeDetails ) => void"
+        "type": "(range: TimelineWindow, details: { reason: string }) => void"
       },
       {
         "description": "",
-        "name": "onRangeCommitted",
+        "name": "onRegionChange",
         "optional": true,
-        "type": "( value: readonly [number, number], details: RangeCommitDetails ) => void"
+        "type": "( value: readonly [number, number], details: RegionChangeDetails ) => void"
+      },
+      {
+        "description": "",
+        "name": "onRegionCommitted",
+        "optional": true,
+        "type": "( value: readonly [number, number], details: RegionCommitDetails ) => void"
       },
       {
         "description": "A Shift drag on the ruler, or on a seekable lane, selected a stretch.",
@@ -1664,6 +1682,25 @@
         "type": "number"
       },
       {
+        "description": "A window to bring into view: each new array is shown, the same window too, then the window moves with the person and the page, as `onRangeChange` reports.",
+        "name": "reveal",
+        "optional": true,
+        "type": "TimelineWindow"
+      },
+      {
+        "default": "{ beatsPerBar: 4, beatUnit: 4 }",
+        "description": "The bar the ruler counts in from the start.",
+        "name": "signature",
+        "optional": true,
+        "type": "TimelineSignature"
+      },
+      {
+        "description": "Where the signature changes, in quarter notes: the bars are counted through them.",
+        "name": "signatures",
+        "optional": true,
+        "type": "readonly TimelineSignatureChange[]"
+      },
+      {
         "description": "",
         "name": "snapOffset",
         "optional": true,
@@ -1694,6 +1731,19 @@
         "type": "number"
       },
       {
+        "description": "Where the tempo changes, in quarter notes: the ruler's time is read through them.",
+        "name": "tempi",
+        "optional": true,
+        "type": "readonly TimelineTempoChange[]"
+      },
+      {
+        "default": "120",
+        "description": "Quarter notes a minute from the start, which the ruler's time is read at.",
+        "name": "tempo",
+        "optional": true,
+        "type": "number"
+      },
+      {
         "description": "",
         "name": "zoom",
         "optional": true,
@@ -1701,6 +1751,10 @@
       }
     ],
     "parts": [
+      {
+        "name": "BarTicks",
+        "props": {}
+      },
       {
         "element": "div",
         "name": "Clip",
@@ -1712,6 +1766,7 @@
           "disabled": "boolean",
           "minLength": "number",
           "movable": "boolean",
+          "reversed": "boolean",
           "selected": "boolean",
           "sourceLength": "number",
           "value": "value"
@@ -1730,11 +1785,8 @@
         "props": {}
       },
       {
-        "element": "div",
         "name": "ClipHeader",
-        "props": {
-          "clip": "key"
-        }
+        "props": {}
       },
       {
         "element": "div",
@@ -1757,22 +1809,6 @@
       },
       {
         "element": "div",
-        "name": "Navigator",
-        "props": {
-          "minWindowWidth": "number"
-        }
-      },
-      {
-        "name": "NavigatorHandle",
-        "props": {}
-      },
-      {
-        "element": "div",
-        "name": "NavigatorWindow",
-        "props": {}
-      },
-      {
-        "element": "div",
         "name": "Playhead",
         "props": {
           "id": "id"
@@ -1780,7 +1816,7 @@
       },
       {
         "element": "div",
-        "name": "Range",
+        "name": "Region",
         "props": {
           "defaultValue": "value",
           "disabled": "boolean",
@@ -1788,12 +1824,12 @@
           "minDrawnWidth": "number",
           "minLength": "number",
           "movable": "boolean",
-          "range": "key",
+          "region": "key",
           "value": "value"
         }
       },
       {
-        "name": "RangeHandle",
+        "name": "RegionHandle",
         "props": {}
       },
       {
@@ -1804,6 +1840,19 @@
       {
         "element": "div",
         "name": "Ruler",
+        "props": {}
+      },
+      {
+        "name": "ScrollThumb",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Scrollbar",
+        "props": {}
+      },
+      {
+        "name": "TimeTicks",
         "props": {}
       },
       {
@@ -1820,16 +1869,16 @@
         }
       },
       {
-        "element": "div",
         "name": "TrackHeader",
         "props": {}
       },
       {
-        "element": "div",
         "name": "TrackResizeHandle",
-        "props": {
-          "track": "key"
-        }
+        "props": {}
+      },
+      {
+        "name": "TrackScrollbar",
+        "props": {}
       },
       {
         "element": "div",
@@ -1839,6 +1888,7 @@
     ],
     "tags": [
       "audio-ui-timeline",
+      "audio-ui-timeline-bar-ticks",
       "audio-ui-timeline-clip",
       "audio-ui-timeline-clip-fade-in",
       "audio-ui-timeline-clip-fade-in-handle",
@@ -1854,26 +1904,24 @@
       "audio-ui-timeline-clip-trim-start-input",
       "audio-ui-timeline-lane",
       "audio-ui-timeline-mark",
-      "audio-ui-timeline-navigator",
-      "audio-ui-timeline-navigator-end",
-      "audio-ui-timeline-navigator-end-input",
-      "audio-ui-timeline-navigator-start",
-      "audio-ui-timeline-navigator-start-input",
-      "audio-ui-timeline-navigator-window",
-      "audio-ui-timeline-navigator-window-input",
       "audio-ui-timeline-playhead",
-      "audio-ui-timeline-range",
-      "audio-ui-timeline-range-end",
-      "audio-ui-timeline-range-end-input",
-      "audio-ui-timeline-range-input",
-      "audio-ui-timeline-range-start",
-      "audio-ui-timeline-range-start-input",
+      "audio-ui-timeline-region",
+      "audio-ui-timeline-region-end",
+      "audio-ui-timeline-region-end-input",
+      "audio-ui-timeline-region-input",
+      "audio-ui-timeline-region-start",
+      "audio-ui-timeline-region-start-input",
       "audio-ui-timeline-ruler",
       "audio-ui-timeline-ruler-input",
+      "audio-ui-timeline-scroll-input",
+      "audio-ui-timeline-scroll-thumb",
+      "audio-ui-timeline-scrollbar",
+      "audio-ui-timeline-time-ticks",
       "audio-ui-timeline-track",
       "audio-ui-timeline-track-header",
       "audio-ui-timeline-track-resize-handle",
       "audio-ui-timeline-track-resize-input",
+      "audio-ui-timeline-track-scrollbar",
       "audio-ui-timeline-viewport"
     ]
   },

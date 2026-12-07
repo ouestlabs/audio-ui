@@ -661,7 +661,7 @@ audio-ui-timeline-mark {
   font-size: 10px;
 }
 
-audio-ui-timeline-range {
+audio-ui-timeline-region {
   top: 0;
   bottom: 0;
   background: color-mix(in oklab, var(--primary) 15%, transparent);
@@ -704,7 +704,8 @@ audio-ui-timeline-clip-header {
   cursor: grab;
 }
 
-audio-ui-timeline-clip-handle {
+audio-ui-timeline-clip-trim-start,
+audio-ui-timeline-clip-trim-end {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -713,11 +714,11 @@ audio-ui-timeline-clip-handle {
   cursor: ew-resize;
 }
 
-audio-ui-timeline-clip-handle[edge="start"] {
+audio-ui-timeline-clip-trim-start {
   left: 0;
 }
 
-audio-ui-timeline-clip-handle[edge="end"] {
+audio-ui-timeline-clip-trim-end {
   right: 0;
 }
 
@@ -728,33 +729,15 @@ audio-ui-timeline-playhead {
   background: var(--foreground);
 }
 
-audio-ui-timeline-navigator {
+audio-ui-timeline-scrollbar {
   height: calc(var(--spacing, 0.25rem) * 3);
   margin-top: calc(var(--spacing, 0.25rem) * 2);
   border-radius: calc(var(--radius) - 4px);
   background: var(--muted);
+  cursor: pointer;
 }
 
-audio-ui-timeline-navigator-handle {
-  top: calc(var(--spacing, 0.25rem) * 0.5);
-  bottom: calc(var(--spacing, 0.25rem) * 0.5);
-  width: calc(var(--spacing, 0.25rem) * 2);
-  border: 1px solid var(--ring);
-  /* Concentric with the window: its radius less the gap around the handle. */
-  border-radius: max(calc(var(--radius) - 4px - var(--spacing, 0.25rem) * 0.5), 0px);
-  background: var(--card);
-  cursor: ew-resize;
-}
-
-audio-ui-timeline-navigator-handle[edge="start"] {
-  margin-inline-start: calc(var(--spacing, 0.25rem) * 0.5);
-}
-
-audio-ui-timeline-navigator-handle[edge="end"] {
-  translate: calc(-100% - var(--spacing, 0.25rem) * 0.5) 0;
-}
-
-audio-ui-timeline-navigator-window {
+audio-ui-timeline-scroll-thumb {
   top: 0;
   bottom: 0;
   border-radius: calc(var(--radius) - 4px);
@@ -765,20 +748,21 @@ audio-ui-timeline-navigator-window {
       "audio-ui-timeline": "block w-full max-w-xl",
       "audio-ui-timeline-clip":
         "inset-y-1 overflow-hidden rounded-sm bg-primary/15 data-selected:ring-2 data-selected:ring-ring",
-      "audio-ui-timeline-clip-handle":
-        "absolute inset-y-0 w-1.5 cursor-ew-resize bg-primary/35 [&[edge=end]]:right-0 [&[edge=start]]:left-0",
       "audio-ui-timeline-clip-header":
         "cursor-grab truncate bg-primary px-1.5 text-[10px] text-primary-foreground",
+      "audio-ui-timeline-clip-trim-end":
+        "absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-primary/35",
+      "audio-ui-timeline-clip-trim-start":
+        "absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-primary/35",
       "audio-ui-timeline-mark":
         "h-full border-s ps-1 text-[10px] text-muted-foreground",
-      "audio-ui-timeline-navigator": "mt-2 h-3 rounded-sm bg-muted",
-      "audio-ui-timeline-navigator-handle":
-        "inset-y-0.5 w-2 cursor-ew-resize rounded-[max(calc(var(--radius)-6px),0px)] border border-ring bg-card [&[edge=end]]:-translate-x-[calc(100%+0.125rem)] [&[edge=start]]:ms-0.5",
-      "audio-ui-timeline-navigator-window":
-        "inset-y-0 cursor-grab rounded-sm bg-primary/25",
       "audio-ui-timeline-playhead": "inset-y-0 w-px bg-foreground",
-      "audio-ui-timeline-range": "inset-y-0 bg-primary/15",
+      "audio-ui-timeline-region": "inset-y-0 bg-primary/15",
       "audio-ui-timeline-ruler": "ms-20 h-6 cursor-pointer bg-muted",
+      "audio-ui-timeline-scroll-thumb":
+        "inset-y-0 cursor-grab rounded-sm bg-primary/25",
+      "audio-ui-timeline-scrollbar":
+        "mt-2 h-3 cursor-pointer rounded-sm bg-muted",
       "audio-ui-timeline-track": "h-14 border-t",
       "audio-ui-timeline-track-header":
         "w-20 border-e bg-background p-2 text-xs",

@@ -96,9 +96,9 @@ import {
   Timeline,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
   TimelineRuler,
+  TimelineScrollbar,
   TimelineViewport,
 } from "@/registry/bases/shared/audio-ui/elements/timeline";
 import { TimelineLocator } from "@/registry/bases/shared/audio-ui/elements/timeline-markers";
@@ -1789,7 +1789,7 @@ function ClipLane({
             </ContextMenuTrigger>
             <EditMenu edits={edits} />
           </ContextMenu>
-          <TimelineNavigator className="mt-2" getAriaValueText={formatClock} />
+          <TimelineScrollbar className="mt-2" getAriaValueText={formatClock} />
         </Timeline>
         <DropOverlay dropping={dropping} />
       </div>

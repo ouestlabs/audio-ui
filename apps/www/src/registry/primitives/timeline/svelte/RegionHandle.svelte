@@ -2,7 +2,7 @@
 import type { ComponentProps, Snippet } from "svelte";
 import { type Known, parts } from "./parts";
 
-/** Resizes one edge of a range, by dragging or from the keyboard through its native input. */
+/** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
 let {
   "aria-describedby": describedBy,
   "aria-label": label,
@@ -10,44 +10,44 @@ let {
   children: content,
   edge,
   getAriaValueText,
-  range,
+  region,
   ...rest
-}: Omit<Known<ComponentProps<typeof parts.RangeStart>>, "children"> & {
+}: Omit<Known<ComponentProps<typeof parts.RegionStart>>, "children"> & {
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
   children?: Snippet;
   edge: "end" | "start";
   getAriaValueText?: (value: number, duration: number) => string;
-  /** The name of the range it belongs to. */
-  range: string;
+  /** The name of the region it belongs to. */
+  region: string;
 } = $props();
 </script>
 
 {#if edge === "start"}
-  <parts.RangeStart {...rest} {range}>
+  <parts.RegionStart {...rest} {region}>
     {#snippet children()}
       {@render content?.()}
-      <parts.RangeStartInput
+      <parts.RegionStartInput
         aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         {getAriaValueText}
-        {range}
+        {region}
       />
     {/snippet}
-  </parts.RangeStart>
+  </parts.RegionStart>
 {:else}
-  <parts.RangeEnd {...rest} {range}>
+  <parts.RegionEnd {...rest} {region}>
     {#snippet children()}
       {@render content?.()}
-      <parts.RangeEndInput
+      <parts.RegionEndInput
         aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         {getAriaValueText}
-        {range}
+        {region}
       />
     {/snippet}
-  </parts.RangeEnd>
+  </parts.RegionEnd>
 {/if}

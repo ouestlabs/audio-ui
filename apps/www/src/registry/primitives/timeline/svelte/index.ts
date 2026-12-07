@@ -3,15 +3,16 @@ import ClipFade from "./ClipFade.svelte";
 import ClipFadeHandle from "./ClipFadeHandle.svelte";
 import ClipHandle from "./ClipHandle.svelte";
 import Mark from "./Mark.svelte";
-import NavigatorHandle from "./NavigatorHandle.svelte";
-import NavigatorWindow from "./NavigatorWindow.svelte";
 import { parts } from "./parts";
-import Range from "./Range.svelte";
-import RangeHandle from "./RangeHandle.svelte";
+import Region from "./Region.svelte";
+import RegionHandle from "./RegionHandle.svelte";
 import Ruler from "./Ruler.svelte";
+import Scrollbar from "./Scrollbar.svelte";
 import TrackResizeHandle from "./TrackResizeHandle.svelte";
 
+/** The parts with no look: the styled timeline wears them, and so can a look of your own. */
 export const Timeline = {
+  BarTicks: parts.BarTicks,
   Clip,
   ClipFade,
   ClipFadeHandle,
@@ -19,16 +20,17 @@ export const Timeline = {
   ClipHeader: parts.ClipHeader,
   Lane: parts.Lane,
   Mark,
-  Navigator: parts.Navigator,
-  NavigatorHandle,
-  NavigatorWindow,
   Playhead: parts.Playhead,
-  Range,
-  RangeHandle,
+  Region,
+  RegionHandle,
   Root: parts.Root,
   Ruler,
+  Scrollbar,
+  ScrollThumb: parts.ScrollThumb,
+  TimeTicks: parts.TimeTicks,
   Track: parts.Track,
   TrackHeader: parts.TrackHeader,
   TrackResizeHandle,
+  TrackScrollbar: parts.TrackScrollbar,
   Viewport: parts.Viewport,
 };

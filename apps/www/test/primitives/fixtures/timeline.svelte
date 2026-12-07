@@ -12,24 +12,24 @@ let { tree }: { tree: Record<string, any> } = $props();
   {#if tree.mark}
     <Timeline.Mark {...tree.mark} />
   {/if}
-  {#if tree.range}
-    <Timeline.Range
-      aria-label={tree.range.label}
-      defaultValue={tree.range.defaultValue}
-      drawable={tree.range.drawable}
-      range={tree.range.range}
+  {#if tree.region}
+    <Timeline.Region
+      aria-label={tree.region.label}
+      defaultValue={tree.region.defaultValue}
+      drawable={tree.region.drawable}
+      region={tree.region.region}
     >
-      <Timeline.RangeHandle
+      <Timeline.RegionHandle
         aria-label="Loop start"
         edge="start"
-        range={tree.range.range}
+        region={tree.region.region}
       />
-      <Timeline.RangeHandle
+      <Timeline.RegionHandle
         aria-label="Loop end"
         edge="end"
-        range={tree.range.range}
+        region={tree.region.region}
       />
-    </Timeline.Range>
+    </Timeline.Region>
   {/if}
   {#if tree.clip}
     <Timeline.Clip
@@ -49,12 +49,10 @@ let { tree }: { tree: Record<string, any> } = $props();
 {/snippet}
 
 <Timeline.Root {...tree.options}>
-  {#if tree.navigator}
-    <Timeline.Navigator>
-      <Timeline.NavigatorWindow aria-label={tree.navigator.label} />
-      <Timeline.NavigatorHandle aria-label="Zoom start" edge="start" />
-      <Timeline.NavigatorHandle aria-label="Zoom end" edge="end" />
-    </Timeline.Navigator>
+  {#if tree.scrollbar}
+    <Timeline.Scrollbar aria-label={tree.scrollbar.label}>
+      <Timeline.ScrollThumb />
+    </Timeline.Scrollbar>
   {/if}
   <Timeline.Viewport>
     {#if tree.ruler}

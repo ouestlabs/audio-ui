@@ -1,8 +1,3 @@
-/**
- * The nearest of `points` strictly after `from` (`direction` 1) or strictly
- * before it (`direction` -1), or null when there is none that way: what
- * jumping to the next or the previous locator, or cue, needs.
- */
 export function adjacentPoint(
   points: readonly number[],
   from: number,

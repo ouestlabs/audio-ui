@@ -50,11 +50,11 @@ import {
   Timeline,
   TimelineGridMenuItems,
   TimelineLane,
-  TimelineNavigator,
   TimelinePlayhead,
-  TimelineRange,
-  TimelineRangeHandle,
+  TimelineRegion,
+  TimelineRegionHandle,
   TimelineRuler,
+  TimelineScrollbar,
   TimelineTrack,
   TimelineTrackControls,
   TimelineTrackHeader,
@@ -1051,17 +1051,17 @@ export function ArrangementView({
               lead={<Label>Loop</Label>}
             >
               <TimelineLane className="h-6 cursor-cell border-b-0">
-                <TimelineRange
+                <TimelineRegion
                   aria-label="Loop"
                   drawable
                   getAriaValueText={describe}
                   onValueChange={changeLoop}
-                  onValueCommitted={settle}
+                  onValueCommit={settle}
                   value={loop.range}
                 >
-                  <TimelineRangeHandle aria-label="Loop start" edge="start" />
-                  <TimelineRangeHandle aria-label="Loop end" edge="end" />
-                </TimelineRange>
+                  <TimelineRegionHandle aria-label="Loop start" edge="start" />
+                  <TimelineRegionHandle aria-label="Loop end" edge="end" />
+                </TimelineRegion>
                 <TimelinePlayhead />
               </TimelineLane>
             </Row>
@@ -1419,8 +1419,8 @@ export function ArrangementView({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <TimelineNavigator
-          className="h-auto min-w-0 flex-1 rounded-none"
+        <TimelineScrollbar
+          className="h-auto min-w-0 flex-1 border-y-0"
           getAriaValueText={describe}
         />
       </div>

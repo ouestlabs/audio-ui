@@ -27,13 +27,13 @@ base: base
 
 <ComponentPreview styleName="ui-sdk-nova" name="block-timeline" />
 
-An arrangement is tracks of clips along a song. It comes in two layers that install together and apart. The **timeline** draws and moves the clips on a zoomable ruler: lanes, ranges, a playhead and a navigator, with no notion of tempo. The **arrangement parts** hold what a DAW's arrangement needs around it: the state, the clips, track reordering, locators and time signatures, automation and MIDI playback. Each is a file you own, takes its state as values and reports changes through callbacks, so the arrangement can live in your own store and play through an engine of your own.
+An arrangement is tracks of clips along a song. It comes in two layers that install together and apart. The **timeline** draws and moves the clips on a zoomable ruler: lanes, regions, a playhead, ticks in bars or in time, and scrollbars. The **arrangement parts** hold what a DAW's arrangement needs around it: the state, the clips, track reordering, locators and time signatures, automation and MIDI playback. Each is a file you own, takes its state as values and reports changes through callbacks, so the arrangement can live in your own store and play through an engine of your own.
 
 </ForFrameworks>
 
 <ForFrameworks only="vue svelte web">
 
-The timeline's behavior is a few files, the primitive, written on the UI SDK kernel and copied into your project. It is the surface of an arrangement: a playback position and a zoom in units of your own (seconds, beats, steps), lanes the parts are placed on, tracks, marks, ranges such as a loop, and clips that move, trim and fade. Each framework renders it with a thin adapter that you also own, and one suite of tests runs against each adapter.
+The timeline's behavior is a few files, the primitive, written on the UI SDK kernel and copied into your project. It is the surface of an arrangement: a playback position and a zoom in units of your own (seconds, beats, steps), lanes the parts are placed on, tracks, marks, regions such as a loop, ticks in bars or in time, scrollbars, and clips that move, trim and fade. Each framework renders it with a thin adapter that you also own, and one suite of tests runs against each adapter.
 
 </ForFrameworks>
 
@@ -49,7 +49,7 @@ The primitives are built on the [UI SDK](https://ui-sdk.dev) kernel, in beta. No
 
 <ForFrameworks only="react">
 
-The styled component, with the clips, the tracks and the navigator styled, is one command:
+The styled component, with the clips, the tracks and the scrollbars styled, is one command:
 
 </ForFrameworks>
 
@@ -161,9 +161,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same files for every framework: `timeline.ts`, the timeline itself, with a controller for each of its gestures beside it (the position and the zoom, the tracks, the ranges, the clips, the navigator); `grid.ts`, the grid they snap to, and `frame.ts`, which scrolls a view while a drag is held at its edge, both shared with the piano roll and the waveform; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same files for every framework: `timeline/core.ts`, the timeline itself, with a module for each of its gestures beside it (the position and the zoom, the window shown, the tracks, the regions, the clips, the scrollbars, the ticks and the meter they count in); `grid.ts`, the grid they snap to, and `frame.ts`, which scrolls a view while a drag is held at its edge, both shared with the piano roll and the waveform; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="timeline-react" to={18} />
+<ItemFiles name="timeline-react" to={21} />
 
 ### 3. The adapter
 
@@ -180,13 +180,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="timeline-react" from={18} />
+<ItemFiles name="timeline-react" from={21} />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="timeline-vue" from={18} />
+<ItemFiles name="timeline-vue" from={21} />
 
 </TabsContent>
 
@@ -194,7 +194,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="timeline-svelte" from={18} />
+<ItemFiles name="timeline-svelte" from={21} />
 
 </TabsContent>
 
@@ -202,7 +202,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-timeline` tags.
 
-<ItemFiles name="timeline-web" from={18} />
+<ItemFiles name="timeline-web" from={21} />
 
 </TabsContent>
 
@@ -240,17 +240,18 @@ Optional: size variants and theme styles over the primitive.
 
 ## The timeline
 
-The registry component is written on the timeline primitive, which installs with it. The timeline has no notion of tempo: its units are whatever you count in (seconds, beats, pulses or steps). Musical time comes from the `musical-time` lib.
+The registry component is written on the timeline primitive, which installs with it. Its units are whatever you count in (seconds, beats, pulses or steps). Its ticks read them as quarter notes: in bars and beats through `signature` and `signatures`, or in time through `tempo` and `tempi`. Musical time in seconds comes from `@/lib/engine/time`.
 
 ### Overview
 
 - **Units and zoom:** `duration` is the length in your units, and `zoom` is the number of pixels per unit. Without `zoom`, the timeline fits its width. With it, every lane is as long as the timeline and the viewport scrolls.
-- **Zooming:** Cmd/Ctrl + scroll, or a trackpad pinch, zooms around the pointer. Every zoom change keeps its anchor point in place, or the middle of the view when there is none.
+- **Zooming:** Cmd/Ctrl + scroll, or a trackpad pinch, zooms around the pointer, and `+`, `-` and `0` on the viewport zoom in, out and back to fit. Every zoom change keeps its anchor point in place, or the middle of the view when there is none. A zoom or a scroll writes the lanes' scale straight to them, with no render. `onRangeChange` reports the window shown, and `reveal` brings a window into view.
 - **Grid:** with a `snapStep`, the ruler snaps to the grid. Hold Cmd/Ctrl to place the playhead off the grid, and Shift to scrub four times finer.
 - **Playback:** pass a live `source` and every playhead follows it in the DOM, without a React render per frame.
-- **Ranges:** a `TimelineRange` is a stretch of the timeline, such as a loop, a selection or a clip. Drag it to move it, drag a handle to resize it, or, with `drawable`, drag across an empty lane to draw a new one. Ranges snap to the grid.
-- **Navigator:** `TimelineNavigator` shows the whole timeline as one bar, with the visible part inside it. Drag the window to scroll, drag an edge to zoom, and double-click to show everything. With `scrollbar="hidden"` on the viewport, it replaces the scrollbar.
-- **Accessibility:** the ruler, each range and range handle, and the navigator's window and edges hold a native `<input type="range">`, so every pointer action has a keyboard equivalent. The ruler's input spans the timeline: it takes focus, carries `aria-label` and announces the position (or the text from `getAriaValueText`, such as "Bar 3, beat 2"). The arrow keys move by `step`, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> and Shift by `largeStep`, and <kbd>Home</kbd> / <kbd>End</kbd> go to the ends.
+- **Regions:** a `TimelineRegion` is a stretch of the timeline, such as a loop or a punch. Drag it to move it, drag a handle to resize it, or, with `drawable`, drag across an empty lane to draw a new one. Regions snap to the grid.
+- **Scrollbars:** `TimelineScrollbar` is a thin bar under the tracks with the window shown inside it as a thumb. Drag the thumb to scroll, or press off it to bring the window there. With `scrollbar="hidden"` on the viewport, it replaces the native scrollbar. `TimelineTrackScrollbar` does the same for the tracks, beside them, and hides while they all fit.
+- **Ticks:** `TimelineTicks` draws the bars and beats (`scale="bars"`) or the time (`scale="time"`) of the window shown, painted outside any render, with labels spaced by the zoom.
+- **Accessibility:** the ruler, each region and region handle, and the scrollbar hold a native `<input type="range">`, so every pointer action has a keyboard equivalent. The ruler's input spans the timeline: it takes focus, carries `aria-label` and announces the position (or the text from `getAriaValueText`, such as "Bar 3, beat 2"). The arrow keys move by `step`, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> and Shift by `largeStep`, and <kbd>Home</kbd> / <kbd>End</kbd> go to the ends.
 
 ### Usage
 
@@ -297,20 +298,20 @@ const snapStep = gridInterval("adaptive", zoom, DEFAULT_TEMPO);
 </Timeline>
 ```
 
-### Ranges
+### Regions
 
 ```tsx
 const [loop, setLoop] = useState<readonly [number, number]>([8, 16]);
 
 <TimelineLane>
-  <TimelineRange aria-label="Loop" drawable onValueChange={setLoop} value={loop}>
-    <TimelineRangeHandle aria-label="Loop start" edge="start" />
-    <TimelineRangeHandle aria-label="Loop end" edge="end" />
-  </TimelineRange>
+  <TimelineRegion aria-label="Loop" drawable onValueChange={setLoop} value={loop}>
+    <TimelineRegionHandle aria-label="Loop start" edge="start" />
+    <TimelineRegionHandle aria-label="Loop end" edge="end" />
+  </TimelineRegion>
 </TimelineLane>
 ```
 
-The range's own input moves it with Left and Right, by the timeline's `step`, and with Up and Down by its own length; Cmd/Ctrl + Left and Right shorten or lengthen it by a step, Cmd/Ctrl + Up and Down double or halve it; each handle's input moves its edge, which stops `minLength` short of the other one (the grid step by default). `onValueChange` receives `[start, end]` and `eventDetails` with the `edge` that moved (`"start"`, `"end"` or `"both"`) and the `reason` (`"drag"`, `"draw"`, `"keyboard"` or `"input-change"`). Leave the handles out for a range that only moves, or pass `movable={false}` for one that only resizes.
+The region's own input moves it with Left and Right, by the timeline's `step`, and with Up and Down by its own length; Cmd/Ctrl + Left and Right shorten or lengthen it by a step, Cmd/Ctrl + Up and Down double or halve it; each handle's input moves its edge, which stops `minLength` short of the other one (the grid step by default). `onValueChange` receives `[start, end]` and `eventDetails` with the `edge` that moved (`"start"`, `"end"` or `"both"`) and the `reason` (`"drag"`, `"draw"`, `"keyboard"` or `"input-change"`). Leave the handles out for a region that only moves, or pass `movable={false}` for one that only resizes.
 
 ### Tracks
 
@@ -338,7 +339,7 @@ The block reorders tracks by their grip, the bar at the track's left edge: press
 
 ### Clips
 
-A clip is a stretch of a source (a recording, a pattern) laid on a track. It is a range that knows about its source: trimming its start moves where in the source it begins, so its content stays where it is, and it cannot show more than the source holds.
+A clip is a stretch of a source (a recording, a pattern) laid on a track. It is a region that knows about its source: trimming its start moves where in the source it begins, so its content stays where it is, and it cannot show more than the source holds.
 
 ```tsx
 const [clip, setClip] = useState<Timeline.Clip.Value>({
@@ -389,16 +390,36 @@ The primitive keeps no selection: `selected` and `onSelectedChange` are yours, s
 
 A `Timeline.Lane` with `seekable` puts the position where a press lands on its bare area, as the ruler does, and a drag scrubs it. Presses on the clips in it go to the clips. The cursor can then go anywhere along a track, and your track header selects the whole track. A split is then `splitClip(clip, position)` on the selected clip, or on each clip of the selected track that the cursor is over.
 
-### Navigator
+### Scrollbars
 
 ```tsx
-<Timeline zoom={zoom} onZoomChange={setZoom} duration={32}>
+<Timeline duration={32} onRangeChange={(window) => setShown(window)}>
   <TimelineViewport scrollbar="hidden">…</TimelineViewport>
-  <TimelineNavigator />
+  <TimelineScrollbar />
 </Timeline>
 ```
 
-Place it anywhere inside the timeline, outside the viewport. Dragging an edge zooms while holding the other edge in place, through `onZoomChange` with `reason: "drag"`; a double-click fits the whole timeline with `reason: "double-click"`.
+Place it anywhere inside the timeline, outside the viewport, under the tracks. Its thumb follows the window shown straight in the DOM, so a scroll never renders, and it is hidden while the whole timeline is shown (`data-whole`). Its input takes the keys: Left and Right scroll by a tenth of the window, Page Up and Page Down by a window, Home and End go to the ends. `TimelineTrackScrollbar` scrolls the tracks the same way, beside them, and is hidden from a screen reader, since the focus brings each track into view.
+
+`onRangeChange` reports the window shown as `[start, end]` whenever it moves: scrolled, zoomed, or set by an agent. Give `reveal` a window to bring into view: each new array is shown, then the window moves with the person again.
+
+### Ticks
+
+```tsx
+<Timeline duration={64} signature={{ beatsPerBar: 4, beatUnit: 4 }} tempo={120}>
+  <TimelineViewport>
+    <TimelineRuler aria-label="Playhead">
+      <TimelineTicks />
+    </TimelineRuler>
+    {/* tracks */}
+    <TimelineLane>
+      <TimelineTicks scale="time" />
+    </TimelineLane>
+  </TimelineViewport>
+</Timeline>
+```
+
+The ticks read the timeline's units as quarter notes. `scale="bars"` counts bars and beats through `signature` and the changes in `signatures` (`{ at, beatsPerBar, beatUnit }`, `at` in quarter notes); `scale="time"` reads the time they take at `tempo`, in quarter notes a minute, through the changes in `tempi` (`{ at, bpm, ramp }`). They paint the window shown and half a window either side, outside any render, so a scroll shows no gap.
 
 ### Musical time
 
@@ -795,9 +816,10 @@ A Root owns the position, the zoom and the grid. Everything else is a part you p
 - **Track**, **TrackHeader**, **TrackResizeHandle**: a row with a header that stays at the left edge, and a handle that asks for a new height.
 - **Playhead**: follows the position through its `--timeline-offset` variable, with no render.
 - **Mark**: a point at a `value`. With `movable`, a drag or the arrows move it.
-- **Range**, **RangeHandle**: a stretch laid over a lane, such as a loop.
+- **Region**, **RegionHandle**: a stretch laid over a lane, such as a loop.
 - **Clip**, **ClipHeader**, **ClipHandle**, **ClipFade**, **ClipFadeHandle**: a stretch of a source that moves, trims and fades.
-- **Navigator**, **NavigatorWindow**, **NavigatorHandle**: a bar with the stretch the viewport shows, which a drag scrolls and zooms.
+- **BarTicks**, **TimeTicks**: the ticks of the window shown, in bars and beats or in time, painted with no render.
+- **Scrollbar**, **ScrollThumb**, **TrackScrollbar**: a bar with the stretch the viewport shows, which a drag scrolls, and one for the tracks.
 
 <FrameworkTabs defaultValue="react">
 
@@ -926,7 +948,7 @@ With the latest SvelteKit, import through `#lib` in place of `$lib`: `#lib/compo
 </script>
 ```
 
-In the web adapter, a live `source` is a property, and so is a Grid's `snapPoints` as a JSON attribute. A clip, a range, a track and a mark are named by an attribute (`clip`, `range`, `track`, `mark`) that the parts that belong to it repeat. The inputs, and a fade's curve, are made for you. Each part binds a microtask after it connects: read the element's state after that.
+In the web adapter, a live `source` is a property, and so is a Grid's `snapPoints` as a JSON attribute. A clip, a region, a track and a mark are named by an attribute (`clip`, `region`, `track`, `mark`) that the parts that belong to it repeat. The inputs, and a fade's curve, are made for you. Each part binds a microtask after it connects: read the element's state after that.
 
 </TabsContent>
 
@@ -934,7 +956,7 @@ In the web adapter, a live `source` is a property, and so is a Grid's `snapPoint
 
 ### Named parts
 
-A clip, a range, a track and a mark each hold a controller of their own, and a part that belongs to one carries its name: `clip="take-1"` on the Clip, its header, its handles and its fades. What they report goes through the Root, with the name in the details. A Mark takes its value for a name unless it has one, which is enough for a mark that does not move.
+A clip, a region, a track and a mark each hold a controller of their own, and a part that belongs to one carries its name: `clip="take-1"` on the Clip, its header, its handles and its fades. What they report goes through the Root, with the name in the details. A Mark takes its value for a name unless it has one, which is enough for a mark that does not move.
 
 ### A live position
 
@@ -944,9 +966,10 @@ Give the Root a `source`, a live position in the shape of an external store: `ge
 
 - **Ruler**: a press seeks, a drag scrubs, and the end commits. Shift with a drag selects a stretch instead when the Root has `onSelectionChange`, to loop it.
 - **Clip**: a press on its body selects it and moves the position there. Dragging its header moves it on the grid unless Cmd/Ctrl is held, over other lanes too, and scrolls the viewport near its edges. A handle trims an edge, which moves where in the source the clip begins instead of stretching it; a fade handle sets a fade, and a double click or Enter steps its shape.
-- **Range**: its body moves it, its handles resize it, and with `drawable` a drag across the bare lane draws a new one.
+- **Region**: its body moves it, its handles resize it, and with `drawable` a drag across the bare lane draws a new one.
 - **Track**: its resize handle asks for a height by a drag or the arrows (Down is taller); a double click gives the height up.
-- **Navigator**: dragging the window scrolls, dragging an edge zooms and holds the other edge still, and a double click shows everything.
+- **Viewport**: Cmd/Ctrl with the wheel, or a pinch, zooms under the pointer; Shift with the wheel scrolls through time; `+`, `-` and `0` zoom in, out and back to fit. A position that plays off the window turns the page.
+- **Scrollbar**: dragging the thumb scrolls, and a press off it brings the window there first.
 - The arrows move by `step`, Shift or Page Up and Page Down by `largeStep`, on every input.
 
 A disabled timeline takes none of these.
@@ -987,17 +1010,19 @@ A disabled timeline takes none of these.
 <TypeRow name={"TimelineTrackResizeHandle"}>Sets the track's height, by dragging or with the keys.</TypeRow>
 <TypeRow name={"TimelineMark"}>Something placed at `value`: a bar number, a cue. With `onValueChange` or `onValueCommitted` it moves: a drag takes it along the lane, on the grid unless Cmd/Ctrl is held, landing on a `snapPoints` place within a few px, and Left and Right on something focused inside it move it by `step`. A press that stays one keeps its click; a drag does not click.</TypeRow>
 <TypeRow name={"TimelinePlayhead"}>Follows the position on the lane it sits in.</TypeRow>
-<TypeRow name={"TimelineRange"}>A stretch of the timeline: `value`, `defaultValue`, `minLength`, `movable`, `drawable`, `onValueChange`, `onValueCommitted`. It sets `minDrawnWidth` to 32, and while it is drawn wider than it is long, a line along its bottom shows its true length against the ruler.</TypeRow>
-<TypeRow name={"TimelineRangeHandle"}>Resizes one `edge` of the range.</TypeRow>
+<TypeRow name={"TimelineRegion"}>A stretch of the timeline: `value`, `defaultValue`, `minLength`, `movable`, `drawable`, `onValueChange`, `onValueCommitted`. It sets `minDrawnWidth` to 32, and while it is drawn wider than it is long, a line along its bottom shows its true length against the ruler.</TypeRow>
+<TypeRow name={"TimelineRegionHandle"}>Resizes one `edge` of the region.</TypeRow>
 <TypeRow name={"TimelineClip"}>A stretch of a source: `value`, `sourceLength`, `selected`, `onValueChange`, `onValueCommitted`, `onRemove`. Dragged over other lanes too.</TypeRow>
 <TypeRow name={"TimelineClipHeader"}>The clip's title bar: drag it to move the clip.</TypeRow>
 <TypeRow name={"TimelineClipHandle"}>Trims one `edge` of the clip.</TypeRow>
 <TypeRow name={"TimelineClipFade"}>Draws a fade, as a line with its shading. Takes `edge`.</TypeRow>
-<TypeRow name={"TimelineClipFadeHandle"}>Sets a fade, at the clip's top corner: a square that shows when the clip is hovered or selected. Takes `edge`.</TypeRow>
-<TypeRow name={"TimelineNavigator"}>The whole timeline as one bar, scrolling and zooming the viewport.</TypeRow>
+<TypeRow name={"TimelineClipFadeHandle"}>Sets a fade, at the clip's top corner, under its title bar. Takes `edge`, and `onShapeChange` for a right-click menu of the curves.</TypeRow>
+<TypeRow name={"TimelineTicks"}>The ticks of the window shown: `scale="bars"` (the default) or `scale="time"`.</TypeRow>
+<TypeRow name={"TimelineScrollbar"}>A bar under the tracks with the window shown as a thumb: dragged to scroll. Takes `getAriaValueText`.</TypeRow>
+<TypeRow name={"TimelineTrackScrollbar"}>The tracks' own scrollbar, beside them, hidden while they all fit.</TypeRow>
 </TypeTable>
 
-The `Timeline` primitive that installs with it exposes the same parts as `Timeline.Root`, `Timeline.Viewport`, `Timeline.Ruler`, `Timeline.Lane`, `Timeline.Track` with its `Timeline.TrackHeader` and `Timeline.TrackResizeHandle`, `Timeline.Mark`, `Timeline.Playhead`, `Timeline.Range`, `Timeline.RangeHandle`, `Timeline.Clip`, `Timeline.ClipHeader`, `Timeline.ClipHandle`, `Timeline.ClipFade`, `Timeline.ClipFadeHandle`, and `Timeline.Navigator` with its `Timeline.NavigatorWindow` and `Timeline.NavigatorHandle`. Clips, ranges, tracks and marks are named by a `clip`, `range`, `track` or `mark` prop, which the parts that belong to one repeat, and what they report goes to the Root with that name in the details. Every part accepts a `render` prop and `className` / `style` as functions of state, and exposes `data-disabled`, `data-fitted` and `data-scrubbing`.
+The `Timeline` primitive that installs with it exposes the same parts as `Timeline.Root`, `Timeline.Viewport`, `Timeline.Ruler`, `Timeline.Lane`, `Timeline.Track` with its `Timeline.TrackHeader` and `Timeline.TrackResizeHandle`, `Timeline.Mark`, `Timeline.Playhead`, `Timeline.Region`, `Timeline.RegionHandle`, `Timeline.Clip`, `Timeline.ClipHeader`, `Timeline.ClipHandle`, `Timeline.ClipFade`, `Timeline.ClipFadeHandle`, `Timeline.BarTicks`, `Timeline.TimeTicks`, and `Timeline.Scrollbar` with its `Timeline.ScrollThumb`, beside `Timeline.TrackScrollbar`. Clips, regions, tracks and marks are named by a `clip`, `region`, `track` or `mark` prop, which the parts that belong to one repeat, and what they report goes to the Root with that name in the details. Every part accepts a `render` prop and `className` / `style` as functions of state, and exposes `data-disabled`, `data-fitted` and `data-scrubbing`.
 
 ### ArrangedClip
 
@@ -1087,7 +1112,10 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `minZoom`, `maxZoom` | `number` | `0`, `Infinity` | The zoom's limits. |
 | `duration` | `number` | `1` | The length of the timeline, in your units. |
 | `snapStep`, `snapOffset` | `number` | `0` | The grid every gesture lands on unless Cmd/Ctrl is held. 0 is no grid. |
-| `snapPoints` | `number[]` | | Places that pull a press, or a dragged clip or range, onto them from a few px away. |
+| `snapPoints` | `number[]` | | Places that pull a press, or a dragged clip or region, onto them from a few px away. |
+| `signature`, `signatures` | `{ beatsPerBar, beatUnit }`, `{ at, beatsPerBar, beatUnit }[]` | 4/4 | The bar the ticks count in, and where it changes, in quarter notes. |
+| `tempo`, `tempi` | `number`, `{ at, bpm, ramp }[]` | `120` | Quarter notes a minute, and where the tempo changes: the time ticks are read through them. |
+| `reveal` | `[start, end]` | | A window to bring into view: each new array is shown, then the window moves with the person again. |
 | `step`, `largeStep` | `number` | the grid step, ten steps | The keys' steps. |
 | `disabled` | `boolean` | `false` | Takes no gesture. |
 | `onPositionChange`, `onPositionCommitted` | `(value, details) => void` | | A seek, and its end. |
@@ -1095,27 +1123,28 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `onSelectionChange`, `onSelectionCommitted` | `(range, details) => void` | | A Shift drag on the ruler, or on a seekable lane. |
 | `onClipChange`, `onClipCommitted` | `(clip, details) => void` | | A clip moved, trimmed or faded. `details.clip` names it and `details.target` says what moved. |
 | `onClipSelectedChange`, `onClipRemove`, `onClipDragOffsetChange` | | | A press selects a clip, Delete asks to remove it, a move drags it up or down. |
-| `onRangeChange`, `onRangeCommitted` | `(range, details) => void` | | A range moved, resized or drawn, with `details.range` and `details.edge`. |
+| `onRangeChange` | `(window, details) => void` | | The window shown moved: scrolled, zoomed, or set by an agent. |
+| `onRegionChange`, `onRegionCommitted` | `(value, details) => void` | | A region moved, resized or drawn, with `details.region` and `details.edge`. |
 | `onTrackHeightChange`, `onTrackHeightCommitted` | `(height, details) => void` | | A track's resize handle asks for a height, `undefined` to give it up. |
 | `onMarkChange`, `onMarkCommitted` | `(value, details) => void` | | A movable mark moved. |
 
-A Clip takes `clip`, `value` or `defaultValue` (`{ start, length, offset, fadeIn, fadeOut }`, with the fade shapes), `selected`, `movable`, `minLength` and `sourceLength`. A Range takes `range`, `value`, `drawable`, `movable`, `minLength` and `minDrawnWidth`. A Track takes `track`, `height`, `minHeight`, `maxHeight`, `step`, `largeStep` and `selected`. A Lane takes `seekable`.
+A Clip takes `clip`, `value` or `defaultValue` (`{ start, length, offset, fadeIn, fadeOut }`, with the fade shapes), `selected`, `movable`, `minLength` and `sourceLength`. A Region takes `region`, `value`, `drawable`, `movable`, `minLength` and `minDrawnWidth`. A Track takes `track`, `height`, `minHeight`, `maxHeight`, `step`, `largeStep` and `selected`. A Lane takes `seekable`.
 
 ### What a change reports
 
 `details` carries:
 
 - `reason`: `"press"`, `"drag"`, `"keyboard"`, `"input-change"`, `"wheel"`, `"double-click"` or `"draw"`.
-- `source`: `"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"programmatic"` or `"agent"`.
 - `event` and `cancel()`: the DOM event behind it, and the refusal. A controlled value keeps what you give it.
-- The name of the clip, range, track or mark, and for a clip or a range what moved.
+- The name of the clip, region, track or mark, and for a clip or a region what moved.
 
-In the web adapter, the position is the `input` and `change` events, and the rest are `zoomchange`, `selectionchange`, `clipchange`, `clipcommit`, `clipselect`, `clipremove`, `rangechange`, `rangecommit`, `trackheightchange`, `trackheightcommit`, `markchange` and `markcommit`, each with a `detail` of the value and its reasons. `event.preventDefault()` refuses a change.
+In the web adapter, the position is the `input` and `change` events, and the rest are `zoomchange`, `selectionchange`, `clipchange`, `clipcommit`, `clipselect`, `clipremove`, `clipdragoffset`, `regionchange`, `regioncommit`, `rangechange` (the window shown), `trackheightchange`, `trackheightcommit`, `markchange` and `markcommit`, each with a `detail` of the value and its reasons. `event.preventDefault()` refuses a change.
 
 ### States to style from
 
 - `data-scrubbing` on the Root while a pointer moves the position, `data-fitted` while no zoom is set, `data-disabled` on every part.
-- `data-selected`, `data-dragging` and `data-fading` (`in` or `out`) on a clip and its parts, `data-edge` on a handle, `data-clip`, `data-range`, `data-track` for the name.
+- `data-selected`, `data-dragging` and `data-fading` (`in` or `out`) on a clip and its parts, `data-edge` on a handle, `data-clip`, `data-region`, `data-track` for the name.
+- `data-whole` on the scrollbar while the whole timeline is shown, `data-scale` on the ticks and `data-major` on a tick with a label.
 - A clip sets `--clip-offset`, `--clip-source-length`, `--clip-fade-in`, `--clip-fade-out`, their `-max` and `--clip-unit` for what you draw inside it, such as a waveform.
 
 ### Parts

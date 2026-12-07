@@ -1,0 +1,2 @@
+var P=[0.25,0.5,0.75];function G(M,t,E,S=1){let a=[],p=4096-t.length,b=(e,n,u,s,c)=>{if(c>=8||p<=0)return;let l=0,r=Number.NaN;for(let o of P){let A=M(e+(u-e)*o);if(l=Math.max(l,Math.abs(A-(n+(s-n)*o))),o===0.5)r=A}let h=(s-n)/((u-e)*S);if(l/Math.sqrt(1+h*h)<=E)return;let m=(e+u)/2;p-=1,b(e,n,m,r,c+1),a.push([m,r]),b(m,r,u,s,c+1)},f=t.map(M);return t.forEach((e,n)=>{let u=f[n]??0;a.push([e,u]);let s=t[n+1];if(s!==void 0)b(e,u,s,f[n+1]??0,0)}),a}
+export{G};

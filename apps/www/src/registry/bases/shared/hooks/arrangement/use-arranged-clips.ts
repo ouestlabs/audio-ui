@@ -120,14 +120,16 @@ export function useArrangedClips({
         details.lane instanceof HTMLElement
           ? details.lane.dataset.track
           : undefined;
+      const { event } = details;
       const dragged =
         details.reason === "drag" &&
         details.target === "move" &&
-        "clientY" in details.event;
+        event !== undefined &&
+        "clientY" in event;
       const onto =
         named ??
         (dragged
-          ? nearestTrack(viewportRef.current, details.event.clientY, tracks)
+          ? nearestTrack(viewportRef.current, event.clientY, tracks)
           : undefined);
       const target = tracks.find((track) => track.id === onto);
       const holdsNotes = Boolean(clips.find((clip) => clip.id === id)?.notes);

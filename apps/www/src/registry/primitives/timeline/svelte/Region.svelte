@@ -4,7 +4,7 @@ import { type Known, parts } from "./parts";
 
 /**
  * A stretch laid over a lane, such as a loop or a selection. Its edges take
- * the same `range` name. Its own native `<input type="range">` moves it from
+ * the same `region` name. Its own native `<input type="range">` moves it from
  * the keyboard and carries its name, unless it is not `movable`.
  */
 let {
@@ -14,9 +14,9 @@ let {
   children: content,
   getAriaValueText,
   movable = true,
-  range,
+  region,
   ...rest
-}: Omit<Known<ComponentProps<typeof parts.Range>>, "children"> & {
+}: Omit<Known<ComponentProps<typeof parts.Region>>, "children"> & {
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
@@ -25,17 +25,17 @@ let {
 } = $props();
 </script>
 
-<parts.Range {...rest} {movable} {range}>
+<parts.Region {...rest} {movable} {region}>
   {#snippet children()}
     {@render content?.()}
     {#if movable}
-      <parts.RangeInput
+      <parts.RegionInput
         aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         {getAriaValueText}
-        {range}
+        {region}
       />
     {/if}
   {/snippet}
-</parts.Range>
+</parts.Region>

@@ -147,7 +147,7 @@ function TimelineLocator({
   return (
     <TimelineMark
       className={ON_ITS_TIME}
-      onValueCommitted={handleMoved}
+      onValueCommit={handleMoved}
       step={step}
       value={at}
     >
@@ -277,7 +277,7 @@ function TimelineSignature({
   return (
     <TimelineMark
       className={ON_ITS_TIME}
-      onValueCommitted={handleMoved}
+      onValueCommit={handleMoved}
       step={step}
       value={at}
     >

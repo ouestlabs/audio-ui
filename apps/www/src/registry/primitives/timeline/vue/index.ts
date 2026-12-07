@@ -1,113 +1,186 @@
 import { createParts } from "@ui-sdk/vue/primitive";
-import { defineComponent, h } from "vue";
+import { type Component, defineComponent, h, type VNodeChild } from "vue";
 import { timeline } from "@/primitives/timeline";
 
 /** Which element each part is. */
 const parts = createParts(timeline, {
+  "bar-ticks": "div",
   clip: "div",
-  clipFadeIn: "svg",
-  clipFadeInHandle: "div",
-  clipFadeInInput: "input",
-  clipFadeOut: "svg",
-  clipFadeOutHandle: "div",
-  clipFadeOutInput: "input",
-  clipHeader: "div",
-  clipInput: "input",
-  clipTrimEnd: "div",
-  clipTrimEndInput: "input",
-  clipTrimStart: "div",
-  clipTrimStartInput: "input",
+  "clip-fade-in": "svg",
+  "clip-fade-in-handle": "div",
+  "clip-fade-in-input": "input",
+  "clip-fade-out": "svg",
+  "clip-fade-out-handle": "div",
+  "clip-fade-out-input": "input",
+  "clip-header": "div",
+  "clip-input": "input",
+  "clip-trim-end": "div",
+  "clip-trim-end-input": "input",
+  "clip-trim-start": "div",
+  "clip-trim-start-input": "input",
   lane: "div",
   mark: "div",
-  navigator: "div",
-  navigatorEnd: "div",
-  navigatorEndInput: "input",
-  navigatorStart: "div",
-  navigatorStartInput: "input",
-  navigatorWindow: "div",
-  navigatorWindowInput: "input",
-  range: "div",
-  rangeEnd: "div",
-  rangeEndInput: "input",
-  rangeInput: "input",
-  rangeStart: "div",
-  rangeStartInput: "input",
   playhead: "div",
+  region: "div",
+  "region-end": "div",
+  "region-end-input": "input",
+  "region-input": "input",
+  "region-start": "div",
+  "region-start-input": "input",
   root: "div",
+  "scroll-input": "input",
+  "scroll-thumb": "div",
+  "time-ticks": "div",
+  scrollbar: "div",
   ruler: "div",
-  rulerInput: "input",
+  "ruler-input": "input",
   track: "div",
-  trackHeader: "div",
-  trackResizeHandle: "div",
-  trackResizeInput: "input",
+  "track-header": "div",
+  "track-scrollbar": "div",
+  "track-resize-handle": "div",
+  "track-resize-input": "input",
   viewport: "div",
 });
 
-const NAMING = ["aria-describedby", "aria-label", "aria-labelledby"] as const;
+const NAMING = ["aria-describedby", "aria-label", "aria-labelledby"];
 
-/** The accessible name given to a part goes to the input it holds. */
-const nameOf = (attrs: Record<string, unknown>) => {
+/** The naming attributes among `attrs`, and the rest. */
+function split(attrs: Record<string, unknown>) {
   const naming: Record<string, unknown> = {};
-  const rest: Record<string, unknown> = { ...attrs };
-  for (const key of NAMING) {
-    naming[key] = rest[key];
-    delete rest[key];
+  const rest: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(attrs)) {
+    (NAMING.includes(key) ? naming : rest)[key] = value;
   }
   return { naming, rest };
-};
+}
+
+type Pair = readonly [host: Component, input: Component];
+
+interface HolderOptions {
+  /** The props that name what the part belongs to, which the host and its input both take: `clip`, `region`, `track`. */
+  keys?: readonly string[];
+  /** Whether the input is left out when `movable` is `false`; `movable` is `true` unless given. */
+  movable?: boolean;
+}
+
+/**
+ * A part and the native `<input type="range">` it holds, which takes the
+ * focus, the keys and the name: the naming attributes go to the input, the
+ * keys of the part to both, and `edge` picks which part of a pair it is.
+ */
+function holder(
+  name: string,
+  pick: (edge: string | undefined) => Pair,
+  options: HolderOptions = {}
+) {
+  const keys = options.keys ?? [];
+  return defineComponent(
+    (props: Record<string, unknown>, { attrs, slots }) =>
+      () => {
+        const { naming, rest } = split(attrs);
+        const [Host, Input] = pick(props.edge as string | undefined);
+        const keyed = Object.fromEntries(keys.map((key) => [key, props[key]]));
+        const movable = props.movable ?? true;
+        const hostProps = options.movable
+          ? { ...rest, ...keyed, movable }
+          : { ...rest, ...keyed };
+        return h(Host, hostProps, {
+          default: () => [
+            slots.default?.(),
+            options.movable && movable === false
+              ? null
+              : h(Input, {
+                  ...naming,
+                  ...keyed,
+                  getAriaValueText: props.getAriaValueText,
+                }),
+          ],
+        });
+      },
+    {
+      inheritAttrs: false,
+      name,
+      props: [
+        ...keys,
+        "edge",
+        "getAriaValueText",
+        ...(options.movable ? ["movable"] : []),
+      ],
+    }
+  );
+}
 
 /**
  * The lane that moves the position: a press jumps to the pointer and a drag
  * scrubs, on the grid unless Cmd/Ctrl is held. It holds the native
  * `<input type="range">` that takes focus and the keys and carries the name.
  */
-const Ruler = defineComponent(
-  (
-    props: { getAriaValueText?: (value: number, duration: number) => string },
-    { attrs, slots }
-  ) =>
-    () => {
-      const { naming, rest } = nameOf(attrs);
-      return h(parts.Ruler, rest as never, {
-        default: (scope: object) => [
-          slots.default?.(scope),
-          h(parts.RulerInput, {
-            ...naming,
-            getAriaValueText: props.getAriaValueText,
-          } as never),
-        ],
-      });
-    },
-  { inheritAttrs: false, name: "TimelineRuler", props: ["getAriaValueText"] }
+const Ruler = holder("TimelineRuler", () => [parts.Ruler, parts.RulerInput]);
+
+/** Sets the track's height: by dragging, or from the keyboard through its native input. */
+const TrackResizeHandle = holder(
+  "TimelineTrackResizeHandle",
+  () => [parts.TrackResizeHandle, parts.TrackResizeInput],
+  { keys: ["track"] }
 );
 
-/** Sets the track's height: by dragging, or from the keyboard through its native input. A double-click gives the height up. */
-const TrackResizeHandle = defineComponent(
-  (props: { track: string }, { attrs, slots }) =>
-    () => {
-      const { naming, rest } = nameOf(attrs);
-      return h(
-        parts.TrackResizeHandle,
-        { ...rest, track: props.track } as never,
-        {
-          default: (scope: object) => [
-            slots.default?.(scope),
-            h(parts.TrackResizeInput, {
-              ...naming,
-              track: props.track,
-            } as never),
-          ],
-        }
-      );
-    },
+/**
+ * A stretch of a source laid on a lane: a recording, a pattern. Its own native
+ * `<input type="range">` moves it from the keyboard and carries its name,
+ * unless it is not `movable`.
+ */
+const Clip = holder("TimelineClip", () => [parts.Clip, parts.ClipInput], {
+  keys: ["clip"],
+  movable: true,
+});
+
+/** Trims one edge of the clip, by dragging or from the keyboard through its native input. */
+const ClipHandle = holder(
+  "TimelineClipHandle",
+  (edge) =>
+    edge === "start"
+      ? [parts.ClipTrimStart, parts.ClipTrimStartInput]
+      : [parts.ClipTrimEnd, parts.ClipTrimEndInput],
+  { keys: ["clip"] }
+);
+
+/** Sets one fade of the clip, by dragging or from the keyboard through its native input. */
+const ClipFadeHandle = holder(
+  "TimelineClipFadeHandle",
+  (edge) =>
+    edge === "in"
+      ? [parts.ClipFadeInHandle, parts.ClipFadeInInput]
+      : [parts.ClipFadeOutHandle, parts.ClipFadeOutInput],
+  { keys: ["clip"] }
+);
+
+/** Where the window is in the whole timeline: a drag, a press off its thumb or its native input's keys scroll it. */
+const Scrollbar = holder("TimelineScrollbar", () => [
+  parts.Scrollbar,
+  parts.ScrollInput,
+]);
+
+/** A stretch laid over a lane, such as a loop or a selection. */
+const Region = holder(
+  "TimelineRegion",
+  () => [parts.Region, parts.RegionInput],
   {
-    inheritAttrs: false,
-    name: "TimelineTrackResizeHandle",
-    props: ["track"],
+    keys: ["region"],
+    movable: true,
   }
 );
 
-/** A point of interest at a `value`. With `movable`, a drag or the arrows move it. The `mark` name defaults to the value. */
+/** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
+const RegionHandle = holder(
+  "TimelineRegionHandle",
+  (edge) =>
+    edge === "start"
+      ? [parts.RegionStart, parts.RegionStartInput]
+      : [parts.RegionEnd, parts.RegionEndInput],
+  { keys: ["region"] }
+);
+
+/** A point of interest at a `value`. Its name defaults to its value, which is enough for one that does not move. */
 const Mark = defineComponent(
   (props: { mark?: string; value: number }, { attrs, slots }) =>
     () =>
@@ -117,248 +190,43 @@ const Mark = defineComponent(
           ...attrs,
           mark: props.mark ?? String(props.value),
           value: props.value,
-        } as never,
+        },
         slots
       ),
   { inheritAttrs: false, name: "TimelineMark", props: ["mark", "value"] }
 );
 
-/**
- * A stretch of a source laid on a lane: a recording, a pattern. Its parts
- * (the header, the handles, the fades) take the same `clip` name. Its own
- * native `<input type="range">` moves it from the keyboard and carries its
- * name, unless it is not `movable`.
- */
-const Clip = defineComponent(
-  (
-    props: {
-      clip: string;
-      getAriaValueText?: (value: number, duration: number) => string;
-      movable?: boolean;
-    },
-    { attrs, slots }
-  ) =>
-    () => {
-      const { naming, rest } = nameOf(attrs);
-      const movable = props.movable ?? true;
-      return h(parts.Clip, { ...rest, clip: props.clip, movable } as never, {
-        default: (scope: object) => [
-          slots.default?.(scope),
-          movable
-            ? h(parts.ClipInput, {
-                ...naming,
-                clip: props.clip,
-                getAriaValueText: props.getAriaValueText,
-              } as never)
-            : null,
-        ],
-      });
-    },
-  {
-    inheritAttrs: false,
-    name: "TimelineClip",
-    props: ["clip", "getAriaValueText", "movable"],
-  }
-);
-
-/** An edge of a clip with the input it holds: a trim handle or a fade handle. */
-const edged = (
-  name: string,
-  pick: (edge: string) => { handle: object; input: object }
-) =>
-  defineComponent(
-    (
-      props: {
-        clip: string;
-        edge: string;
-        getAriaValueText?: (value: number, duration: number) => string;
-      },
-      { attrs, slots }
-    ) =>
-      () => {
-        const { naming, rest } = nameOf(attrs);
-        const { handle, input } = pick(props.edge);
-        return h(handle as never, { ...rest, clip: props.clip } as never, {
-          default: (scope: object) => [
-            slots.default?.(scope),
-            h(
-              input as never,
-              {
-                ...naming,
-                clip: props.clip,
-                getAriaValueText: props.getAriaValueText,
-              } as never
-            ),
-          ],
-        });
-      },
-    {
-      inheritAttrs: false,
-      name,
-      props: ["clip", "edge", "getAriaValueText"],
-    }
-  );
-
-/** Trims one edge of the clip, by dragging or from the keyboard through its native input: it moves where in the source the clip begins instead of stretching it. */
-const ClipHandle = edged("TimelineClipHandle", (edge) =>
-  edge === "start"
-    ? { handle: parts.ClipTrimStart, input: parts.ClipTrimStartInput }
-    : { handle: parts.ClipTrimEnd, input: parts.ClipTrimEndInput }
-);
-
-/** Sets one fade of the clip, by dragging or from the keyboard through its native input. A double click, or Enter, steps its shape. */
-const ClipFadeHandle = edged("TimelineClipFadeHandle", (edge) =>
-  edge === "in"
-    ? { handle: parts.ClipFadeInHandle, input: parts.ClipFadeInInput }
-    : { handle: parts.ClipFadeOutHandle, input: parts.ClipFadeOutInput }
-);
-
 /** Shades a fade of the clip: its curve, in a 1 by 1 box. Style its `color` for the line, and `--clip-fade-shade` for the fill. */
 const ClipFade = defineComponent(
-  (props: { clip: string; edge: "in" | "out" }, { attrs }) =>
-    () =>
-      h(
-        props.edge === "in" ? parts.ClipFadeIn : parts.ClipFadeOut,
-        { ...attrs, clip: props.clip } as never,
+  (props: { clip: string; edge?: "in" | "out" }, { attrs }) =>
+    () => {
+      const Fade = props.edge === "in" ? parts.ClipFadeIn : parts.ClipFadeOut;
+      return h(
+        Fade,
+        { ...attrs, clip: props.clip },
         {
-          default: ({ state }: { state: { fill: string; line: string } }) => [
-            h("path", {
-              d: state.fill,
-              style: { fill: "var(--clip-fade-shade, currentColor)" },
-            }),
-            h("path", {
-              d: state.line,
-              fill: "none",
-              stroke: "currentColor",
-              "stroke-width": 1.5,
-              style: { vectorEffect: "non-scaling-stroke" },
-            }),
-          ],
+          default: ({ state }: { state: { fill: string; line: string } }) =>
+            [
+              h("path", {
+                d: state.fill,
+                style: { fill: "var(--clip-fade-shade, currentColor)" },
+              }),
+              h("path", {
+                d: state.line,
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": 1.5,
+                "vector-effect": "non-scaling-stroke",
+              }),
+            ] as VNodeChild,
         }
-      ),
+      );
+    },
   { inheritAttrs: false, name: "TimelineClipFade", props: ["clip", "edge"] }
 );
 
-/** The stretch the viewport shows, inside the navigator: dragging it scrolls. Its native input moves it from the keyboard. */
-const NavigatorWindow = defineComponent(
-  (
-    props: { getAriaValueText?: (value: number, duration: number) => string },
-    { attrs, slots }
-  ) =>
-    () => {
-      const { naming, rest } = nameOf(attrs);
-      return h(parts.NavigatorWindow, rest as never, {
-        default: (scope: object) => [
-          slots.default?.(scope),
-          h(parts.NavigatorWindowInput, {
-            ...naming,
-            getAriaValueText: props.getAriaValueText,
-          } as never),
-        ],
-      });
-    },
-  {
-    inheritAttrs: false,
-    name: "TimelineNavigatorWindow",
-    props: ["getAriaValueText"],
-  }
-);
-
-/** An edge with the input it holds, for the navigator and for a range. */
-const bordered = (
-  name: string,
-  pick: (edge: string) => { handle: object; input: object },
-  keyed?: string
-) =>
-  defineComponent(
-    (
-      props: {
-        edge: string;
-        getAriaValueText?: (value: number, duration: number) => string;
-        range?: string;
-      },
-      { attrs, slots }
-    ) =>
-      () => {
-        const { naming, rest } = nameOf(attrs);
-        const { handle, input } = pick(props.edge);
-        const own = keyed ? { [keyed]: props.range } : {};
-        return h(handle as never, { ...rest, ...own } as never, {
-          default: (scope: object) => [
-            slots.default?.(scope),
-            h(
-              input as never,
-              {
-                ...naming,
-                ...own,
-                getAriaValueText: props.getAriaValueText,
-              } as never
-            ),
-          ],
-        });
-      },
-    {
-      inheritAttrs: false,
-      name,
-      props: ["edge", "getAriaValueText", "range"],
-    }
-  );
-
-/** An edge of the navigator's window: dragging it zooms, holding the other edge still. */
-const NavigatorHandle = bordered("TimelineNavigatorHandle", (edge) =>
-  edge === "start"
-    ? { handle: parts.NavigatorStart, input: parts.NavigatorStartInput }
-    : { handle: parts.NavigatorEnd, input: parts.NavigatorEndInput }
-);
-
-/** Resizes one edge of a range, by dragging or from the keyboard through its native input. */
-const RangeHandle = bordered(
-  "TimelineRangeHandle",
-  (edge) =>
-    edge === "start"
-      ? { handle: parts.RangeStart, input: parts.RangeStartInput }
-      : { handle: parts.RangeEnd, input: parts.RangeEndInput },
-  "range"
-);
-
-/**
- * A stretch laid over a lane, such as a loop or a selection. Its edges take
- * the same `range` name. Its own native `<input type="range">` moves it from
- * the keyboard and carries its name, unless it is not `movable`.
- */
-const Range = defineComponent(
-  (
-    props: {
-      getAriaValueText?: (value: number, duration: number) => string;
-      movable?: boolean;
-      range: string;
-    },
-    { attrs, slots }
-  ) =>
-    () => {
-      const { naming, rest } = nameOf(attrs);
-      const movable = props.movable ?? true;
-      return h(parts.Range, { ...rest, movable, range: props.range } as never, {
-        default: (scope: object) => [
-          slots.default?.(scope),
-          movable
-            ? h(parts.RangeInput, {
-                ...naming,
-                getAriaValueText: props.getAriaValueText,
-                range: props.range,
-              } as never)
-            : null,
-        ],
-      });
-    },
-  {
-    inheritAttrs: false,
-    name: "TimelineRange",
-    props: ["getAriaValueText", "movable", "range"],
-  }
-);
-
 export const Timeline = {
+  BarTicks: parts.BarTicks,
   Clip,
   ClipFade,
   ClipFadeHandle,
@@ -366,14 +234,15 @@ export const Timeline = {
   ClipHeader: parts.ClipHeader,
   Lane: parts.Lane,
   Mark,
-  Navigator: parts.Navigator,
-  NavigatorHandle,
-  NavigatorWindow,
   Playhead: parts.Playhead,
-  Range,
-  RangeHandle,
+  Region,
+  RegionHandle,
   Root: parts.Root,
   Ruler,
+  ScrollThumb: parts.ScrollThumb,
+  TrackScrollbar: parts.TrackScrollbar,
+  Scrollbar,
+  TimeTicks: parts.TimeTicks,
   Track: parts.Track,
   TrackHeader: parts.TrackHeader,
   TrackResizeHandle,

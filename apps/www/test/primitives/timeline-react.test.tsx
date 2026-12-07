@@ -10,24 +10,24 @@ timelineSuite("React", async (tree) => {
     <>
       {tree.playhead ? <Timeline.Playhead /> : null}
       {tree.mark ? <Timeline.Mark {...tree.mark} /> : null}
-      {tree.range ? (
-        <Timeline.Range
-          aria-label={tree.range.label}
-          defaultValue={tree.range.defaultValue as never}
-          drawable={tree.range.drawable}
-          range={tree.range.range}
+      {tree.region ? (
+        <Timeline.Region
+          aria-label={tree.region.label}
+          defaultValue={tree.region.defaultValue as never}
+          drawable={tree.region.drawable}
+          region={tree.region.region}
         >
-          <Timeline.RangeHandle
+          <Timeline.RegionHandle
             aria-label="Loop start"
             edge="start"
-            range={tree.range.range}
+            region={tree.region.region}
           />
-          <Timeline.RangeHandle
+          <Timeline.RegionHandle
             aria-label="Loop end"
             edge="end"
-            range={tree.range.range}
+            region={tree.region.region}
           />
-        </Timeline.Range>
+        </Timeline.Region>
       ) : null}
       {tree.clip ? (
         <Timeline.Clip
@@ -54,12 +54,10 @@ timelineSuite("React", async (tree) => {
   await act(() => {
     root.render(
       <Timeline.Root {...(tree.options as object)}>
-        {tree.navigator ? (
-          <Timeline.Navigator className="navigator">
-            <Timeline.NavigatorWindow aria-label={tree.navigator.label} />
-            <Timeline.NavigatorHandle aria-label="Zoom start" edge="start" />
-            <Timeline.NavigatorHandle aria-label="Zoom end" edge="end" />
-          </Timeline.Navigator>
+        {tree.scrollbar ? (
+          <Timeline.Scrollbar aria-label={tree.scrollbar.label}>
+            <Timeline.ScrollThumb />
+          </Timeline.Scrollbar>
         ) : null}
         <Timeline.Viewport>
           {tree.ruler ? (

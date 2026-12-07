@@ -3,80 +3,97 @@ import {
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
+  type SlotFactory,
 } from "@ui-sdk/core";
-import { flag, sourceOf, VISUALLY_HIDDEN } from "../primitive";
+
 import type {
   DescribePosition,
   TimelineApi,
+  TimelinePrimitiveOptions,
   TimelinePublicState,
   TimelineState,
 } from "./core";
 import { laneOf, placedOver } from "./layout";
 import {
-  createRangeController,
-  type RangeController,
-} from "./range-controller";
+  createRegionController,
+  type RegionController,
+  type RegionOptions,
+} from "./region-controller";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
- * The ranges of the timeline: a stretch laid over a lane, such as a loop or a
- * selection. A range is named by its `range` prop and holds a controller of
+ * The regions of the timeline: a stretch laid over a lane, such as a loop or a
+ * selection. A region is named by its `region` prop and holds a controller of
  * its own; its edges and its input carry the same name, and what they report
- * goes through the Root, `onRangeChange` and `onRangeCommitted`, with the
+ * goes through the Root, `onRegionChange` and `onRegionCommitted`, with the
  * name and the edge in the details.
  */
 
 export type RangeValue = readonly [number, number];
 
-/** The props every part of a range takes. */
-export interface RangeRef {
+/** The props every part of a region takes. */
+export interface RegionRef {
   id?: string;
-  /** The name of the range it belongs to. */
-  range: string;
+  /** The name of the region it belongs to. */
+  region: string;
 }
 
-/** The props of the range part: its name, and what it holds. */
-export interface RangeProps extends RangeRef {
+/** The props of the region part: its name, and what it holds. */
+export interface RegionProps extends RegionRef {
   defaultValue?: RangeValue;
   disabled?: boolean;
-  /** Whether dragging across empty lane draws a new range. @default false */
+  /** Whether dragging across empty lane draws a new region. @default false */
   drawable?: boolean;
-  /** The least room the range is drawn with, in px. @default 0 */
+  /** The least room the region is drawn with, in px. @default 0 */
   minDrawnWidth?: number;
-  /** The shortest the range can be. Defaults to the grid step. */
+  /** The shortest the region can be. Defaults to the grid step. */
   minLength?: number;
-  /** Whether dragging the body, or the keys, moves the range. @default true */
+  /** Whether dragging the body, or the keys, moves the region. @default true */
   movable?: boolean;
   value?: RangeValue;
 }
 
-export interface RangePublicState extends TimelinePublicState {
-  /** Whether a pointer is moving, resizing or drawing the range. */
+export interface RegionPublicState extends TimelinePublicState {
+  /** Whether a pointer is moving, resizing or drawing the region. */
   dragging: boolean;
 }
 
-export interface RangeEdgeState extends RangePublicState {
+export interface RegionEdgeState extends RegionPublicState {
   edge: "end" | "start";
 }
 
-/** What a range's change reports. */
-export interface RangeChangeDetails {
-  cancel: () => void;
+/** What a region's change reports. */
+export interface RegionChangeDetails {
   edge: "both" | "end" | "start";
   event?: Event;
-  /** The name of the range that moved. */
-  range: string;
   reason: string;
+  /** The name of the region that moved. */
+  region: string;
   source?: string;
 }
 
-export interface RangeCommitDetails {
+export interface RegionCommitDetails {
   edge: "both" | "end" | "start";
   event?: Event;
-  range: string;
   reason: string;
+  region: string;
 }
 
-type Slot<Props, Public = RangePublicState> = SlotDefinition<
+type Slot<Props, Public = RegionPublicState> = SlotDefinition<
   TimelineState,
   TimelineApi,
   Props,
@@ -84,36 +101,36 @@ type Slot<Props, Public = RangePublicState> = SlotDefinition<
 >;
 
 type InputSlot = Slot<
-  RangeRef & { getAriaValueText?: DescribePosition },
+  RegionRef & { getAriaValueText?: DescribePosition },
   object
 >;
 
-/** The range slots, by name. */
-export type RangeSlots = {
-  range: Slot<RangeProps>;
-  rangeEnd: Slot<RangeRef, RangeEdgeState>;
-  rangeEndInput: InputSlot;
-  rangeInput: InputSlot;
-  rangeStart: Slot<RangeRef, RangeEdgeState>;
-  rangeStartInput: InputSlot;
+/** The region slots, by name. */
+export type RegionSlots = {
+  region: Slot<RegionProps>;
+  "region-end": Slot<RegionRef, RegionEdgeState>;
+  "region-end-input": InputSlot;
+  "region-input": InputSlot;
+  "region-start": Slot<RegionRef, RegionEdgeState>;
+  "region-start-input": InputSlot;
 };
 
-/** What the timeline's `api` gives the range parts. */
-export interface RangeApi {
-  /** The controller of the range named in `props`; the range part's own props give it its options. */
-  rangeFor: (
+/** What the timeline's `api` gives the region parts. */
+export interface RegionApi {
+  /** The controller of the region named in `props`; the region part's own props give it its options. */
+  regionFor: (
     state: TimelineState,
-    props: RangeProps | RangeRef,
+    props: RegionProps | RegionRef,
     owner?: boolean
-  ) => RangeController;
-  /** What each range was given by its own part. */
-  rangeProps: Map<string, RangeProps>;
+  ) => RegionController;
+  /** What each region was given by its own part. */
+  regionProps: Map<string, RegionProps>;
 }
 
 const describeNumber = (value: number) => String(Math.round(value * 100) / 100);
 
-export function createRangeApi(
-  context: PrimitiveContext<any, any, any>,
+export function createRegionApi(
+  context: PrimitiveContext<TimelinePrimitiveOptions, TimelineState, string>,
   settings: () => {
     duration: number;
     grid: { offset: number; points?: readonly number[]; step: number };
@@ -121,14 +138,18 @@ export function createRangeApi(
     step: number;
   },
   bump: () => void
-): RangeApi {
-  const controllers = new Map<string, RangeController>();
-  const rangeProps = new Map<string, RangeProps>();
+): RegionApi {
+  const controllers = new Map<string, RegionController>();
+  const regionProps = new Map<string, RegionProps>();
   const provisional = new Set<string>();
-  /** The controller of a range: made once, and again when the range itself first binds after a part that started it. */
-  const controllerFor = (name: string, options: object, owner: boolean) => {
+  /** The controller of a region: made once, and again when the region itself first binds after a part that started it. */
+  const controllerFor = (
+    name: string,
+    options: RegionOptions,
+    owner: boolean
+  ) => {
     let controller = controllers.get(name);
-    // A part that binds before the range itself starts the controller without what the range was given: the range starts it again, with it.
+    // A part that binds before the region itself starts the controller without what the region was given: the region starts it again, with it.
     if (controller && owner && provisional.has(name)) {
       provisional.delete(name);
       controller = undefined;
@@ -136,10 +157,15 @@ export function createRangeApi(
     }
     if (controller) {
       if (owner) {
-        controller.setOptions(options as never);
+        const before = controller.getSnapshot();
+        controller.setOptions(options);
+        // What the region was given changes what its other parts show, its handles' inputs: they draw it again, as a view that draws only the part given new props would leave them as they were.
+        if (controller.getSnapshot() !== before) {
+          queueMicrotask(bump);
+        }
       }
     } else {
-      controller = createRangeController(options as never);
+      controller = createRegionController(options);
       controller.subscribe(bump);
       controllers.set(name, controller);
       if (!owner) {
@@ -149,12 +175,12 @@ export function createRangeApi(
     return controller;
   };
   return {
-    rangeFor: (state, props, owner = false) => {
-      const name = String(props.range);
-      const own = props as RangeProps;
+    regionFor: (state, props, owner = false) => {
+      const name = String(props.region);
+      const own = props as RegionProps;
       const { duration, grid, largeStep, step } = settings();
       if (owner) {
-        rangeProps.set(name, own);
+        regionProps.set(name, own);
       }
       const options = {
         defaultValue: own.defaultValue,
@@ -168,27 +194,19 @@ export function createRangeApi(
         movable: own.movable ?? true,
         onValueChange: (
           value: RangeValue,
-          details: { cancel: () => void; event?: Event; reason: string }
-        ) => {
-          const { cancel, ...rest } = details;
-          const source = sourceOf(details.event);
-          if (
-            dispatch(context, "onRangeChange", value, {
-              ...rest,
-              range: name,
-              ...(source ? { source } : {}),
-            })
-          ) {
-            cancel();
-          }
-        },
-        onValueCommitted: (
+          details: { event?: Event; reason: string }
+        ) =>
+          !dispatch(context, "onRegionChange", value, {
+            ...details,
+            region: name,
+          }),
+        onValueCommit: (
           value: RangeValue,
           details: { event?: Event; reason: string }
         ) => {
-          dispatch(context, "onRangeCommitted", value, {
+          dispatch(context, "onRegionCommitted", value, {
             ...details,
-            range: name,
+            region: name,
           });
         },
         step,
@@ -199,31 +217,31 @@ export function createRangeApi(
       };
       return controllerFor(name, options, owner);
     },
-    rangeProps,
+    regionProps,
   };
 }
 
 const publicOf = (
   state: TimelineState,
   api: TimelineApi,
-  props: RangeRef
-): RangePublicState => ({
-  disabled: api.rangeFor(state, props).getSnapshot().disabled,
-  dragging: api.rangeFor(state, props).getSnapshot().dragging,
+  props: RegionRef
+): RegionPublicState => ({
+  disabled: api.regionFor(state, props).getSnapshot().disabled,
+  dragging: api.regionFor(state, props).getSnapshot().dragging,
   fitted: state.view.fitted,
   scrubbing: state.view.scrubbing,
 });
 
-const attrsOf = (state: RangePublicState, range: string) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
-  "data-fitted": flag(state.fitted),
-  "data-range": range,
-  "data-scrubbing": flag(state.scrubbing),
+const attrsOf = (state: RegionPublicState, region: string) => ({
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
+  "data-fitted": state.fitted ? "" : undefined,
+  "data-region": region,
+  "data-scrubbing": state.scrubbing ? "" : undefined,
 });
 
-export function rangeSlots(slot: any) {
-  /** A drag of `edge` from a part of the range: the press stops here, so the lane underneath takes none. */
+export function regionSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
+  /** A drag of `edge` from a part of the region: the press stops here, so the lane underneath takes none. */
   const press =
     (side: "both" | "end" | "start") =>
     (
@@ -236,7 +254,7 @@ export function rangeSlots(slot: any) {
       }: {
         api: TimelineApi;
         el: HTMLElement | undefined;
-        props: RangeRef;
+        props: RegionRef;
         store: { get: () => TimelineState };
       }
     ) => {
@@ -244,8 +262,8 @@ export function rangeSlots(slot: any) {
         return;
       }
       event.stopPropagation();
-      const controller = api.rangeFor(store.get(), props);
-      const own = api.rangeProps.get(String(props.range));
+      const controller = api.regionFor(store.get(), props);
+      const own = api.regionProps.get(String(props.region));
       const enabled =
         !controller.getSnapshot().disabled &&
         (side !== "both" || (own?.movable ?? true));
@@ -265,27 +283,24 @@ export function rangeSlots(slot: any) {
     slot({
       attrs: (
         state: TimelineState,
-        { api, props }: { api: TimelineApi; props: RangeRef }
+        { api, props }: { api: TimelineApi; props: RegionRef }
       ) => ({
-        ...attrsOf(publicOf(state, api, props), String(props.range)),
+        ...attrsOf(publicOf(state, api, props), String(props.region)),
         "data-edge": kind,
         style: css({ "touch-action": "none" }),
       }),
       on: { pointerdown: press(kind) },
-      props: { range: "key" },
+      props: { region: "key" },
       state: (
         state: TimelineState,
-        { api, props }: { api: TimelineApi; props: RangeRef }
+        { api, props }: { api: TimelineApi; props: RegionRef }
       ) => ({ ...publicOf(state, api, props), edge: kind }),
     });
 
   const edgeInput = (kind: "end" | "start") =>
-    slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
-        const controller = api.rangeFor(state, props);
+    slot<RegionRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
+        const controller = api.regionFor(state, props);
         const view = controller.getSnapshot();
         const current = kind === "start" ? view.value[0] : view.value[1];
         const [min, max] = controller.edgeRange(kind);
@@ -294,11 +309,11 @@ export function rangeSlots(slot: any) {
             current,
             state.duration
           ),
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(max),
           min: String(min),
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(current),
         };
@@ -314,12 +329,12 @@ export function rangeSlots(slot: any) {
           }: {
             api: TimelineApi;
             el: HTMLElement | undefined;
-            props: RangeRef;
+            props: RegionRef;
             store: { get: () => TimelineState };
           }
         ) =>
           api
-            .rangeFor(store.get(), props)
+            .regionFor(store.get(), props)
             .edgeTypeAt(kind, Number((el as HTMLInputElement).value), event),
         keydown: (
           event: KeyboardEvent,
@@ -329,25 +344,25 @@ export function rangeSlots(slot: any) {
             store,
           }: {
             api: TimelineApi;
-            props: RangeRef;
+            props: RegionRef;
             store: { get: () => TimelineState };
           }
         ) => {
-          if (api.rangeFor(store.get(), props).edgeKeyDown(kind, event)) {
+          if (api.regionFor(store.get(), props).edgeKeyDown(kind, event)) {
             event.preventDefault();
           }
         },
       },
-      props: { getAriaValueText: "value", range: "key" },
+      props: { getAriaValueText: "value", region: "key" },
     });
 
   return {
-    range: slot({
+    region: slot({
       attrs: (
         state: TimelineState,
-        { api, props }: { api: TimelineApi; props: RangeProps }
+        { api, props }: { api: TimelineApi; props: RegionProps }
       ) => {
-        const view = api.rangeFor(state, props, true).getSnapshot();
+        const view = api.regionFor(state, props, true).getSnapshot();
         const [start, end] = view.value;
         const placed = placedOver(start, end - start);
         const minDrawn = props.minDrawnWidth ?? 0;
@@ -359,7 +374,7 @@ export function rangeSlots(slot: any) {
               fitted: state.view.fitted,
               scrubbing: state.view.scrubbing,
             },
-            String(props.range)
+            String(props.region)
           ),
           style: css({
             ...placed,
@@ -372,11 +387,11 @@ export function rangeSlots(slot: any) {
           }),
         };
       },
-      // Drawing a new range across empty lane: the press is listened for on the lane itself, which the range does not render.
-      bind: (el: HTMLElement, part: any) => {
+      // Drawing a new region across empty lane: the press is listened for on the lane itself, which the region does not render.
+      bind: (el, part) => {
         const handleDown = (event: PointerEvent) => {
-          const given = part.props as RangeProps;
-          const controller = part.api.rangeFor(part.store.get(), given, true);
+          const given = part.props as RegionProps;
+          const controller = part.api.regionFor(part.store.get(), given, true);
           const lane = event.currentTarget as HTMLElement;
           if (given.drawable && !controller.getSnapshot().disabled) {
             controller.pressDraw(event, lane);
@@ -384,7 +399,7 @@ export function rangeSlots(slot: any) {
         };
         let lane: HTMLElement | null = null;
         let disposed = false;
-        // The lane is looked for once the range is in the document: a framework may bind it before.
+        // The lane is looked for once the region is in the document: a framework may bind it before.
         queueMicrotask(() => {
           lane = laneOf(el);
           if (!disposed) {
@@ -404,37 +419,34 @@ export function rangeSlots(slot: any) {
         minDrawnWidth: "number",
         minLength: "number",
         movable: "boolean",
-        range: "key",
+        region: "key",
         value: "value",
       },
       state: (
         state: TimelineState,
-        { api, props }: { api: TimelineApi; props: RangeProps }
+        { api, props }: { api: TimelineApi; props: RegionProps }
       ) => ({
-        disabled: api.rangeFor(state, props, true).getSnapshot().disabled,
-        dragging: api.rangeFor(state, props, true).getSnapshot().dragging,
+        disabled: api.regionFor(state, props, true).getSnapshot().disabled,
+        dragging: api.regionFor(state, props, true).getSnapshot().dragging,
         fitted: state.view.fitted,
         scrubbing: state.view.scrubbing,
       }),
     }),
-    rangeEnd: edge("end"),
-    rangeEndInput: edgeInput("end"),
-    // The range's own native input: it moves the range from the keyboard and carries its name.
-    rangeInput: slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
-        const view = api.rangeFor(state, props).getSnapshot();
+    "region-end": edge("end"),
+    "region-end-input": edgeInput("end"),
+    // The region's own native input: it moves the region from the keyboard and carries its name.
+    "region-input": slot<RegionRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
+        const view = api.regionFor(state, props).getSnapshot();
         const [start, end] = view.value;
         const describe = props.getAriaValueText ?? describeNumber;
         return {
           "aria-valuetext": `${describe(start, state.duration)} to ${describe(end, state.duration)}`,
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(Math.max(0, state.duration - (end - start))),
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(start),
         };
@@ -450,12 +462,12 @@ export function rangeSlots(slot: any) {
           }: {
             api: TimelineApi;
             el: HTMLElement | undefined;
-            props: RangeRef;
+            props: RegionRef;
             store: { get: () => TimelineState };
           }
         ) =>
           api
-            .rangeFor(store.get(), props)
+            .regionFor(store.get(), props)
             .moveTypeAt(Number((el as HTMLInputElement).value), event),
         keydown: (
           event: KeyboardEvent,
@@ -465,18 +477,18 @@ export function rangeSlots(slot: any) {
             store,
           }: {
             api: TimelineApi;
-            props: RangeRef;
+            props: RegionRef;
             store: { get: () => TimelineState };
           }
         ) => {
-          if (api.rangeFor(store.get(), props).keyDown(event)) {
+          if (api.regionFor(store.get(), props).keyDown(event)) {
             event.preventDefault();
           }
         },
       },
-      props: { getAriaValueText: "value", range: "key" },
+      props: { getAriaValueText: "value", region: "key" },
     }),
-    rangeStart: edge("start"),
-    rangeStartInput: edgeInput("start"),
-  } as RangeSlots;
+    "region-start": edge("start"),
+    "region-start-input": edgeInput("start"),
+  } as RegionSlots;
 }

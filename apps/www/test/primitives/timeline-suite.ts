@@ -36,11 +36,10 @@ export interface TimelineTree {
   clip?: { clip: string; defaultValue: ClipValue; label?: string };
   lane?: { seekable?: boolean };
   mark?: { movable?: boolean; value: number };
-  navigator?: { label?: string };
   options: TimelineOptions & {
-    onRangeChange: (
+    onRegionChange: (
       value: number[],
-      details: { edge: string; range: string; reason: string } & ChangeDetails
+      details: { edge: string; region: string; reason: string } & ChangeDetails
     ) => void;
     onClipChange: (
       value: ClipValue,
@@ -65,13 +64,14 @@ export interface TimelineTree {
     onZoomChange: (zoom: number, details: ChangeDetails) => void;
   };
   playhead?: boolean;
-  range?: {
+  region?: {
     defaultValue: number[];
     drawable?: boolean;
     label?: string;
-    range: string;
+    region: string;
   };
   ruler?: { label?: string };
+  scrollbar?: { label?: string };
   track?: { height?: number; label?: string; track: string };
 }
 
@@ -89,7 +89,7 @@ async function render(
   tree: Omit<TimelineTree, "options"> = {},
   options: TimelineOptions = {}
 ) {
-  const positions: [number, string, string | undefined][] = [];
+  const positions: [number, string][] = [];
   const commits: [number, string][] = [];
   const zooms: number[] = [];
   const heights: [number | undefined, string, string][] = [];
@@ -98,7 +98,7 @@ async function render(
   const clips: [ClipValue, string, string | undefined, string][] = [];
   const picked: [boolean, string][] = [];
   const removed: string[] = [];
-  const ranges: [number[], string, string, string][] = [];
+  const regions: [number[], string, string, string][] = [];
   const mounted = await mount({
     ruler: {},
     ...tree,
@@ -119,14 +119,19 @@ async function render(
       onClipSelectedChange: (selected, details) => {
         picked.push([selected, details.clip]);
       },
-      onRangeChange: (value, details) => {
-        ranges.push([[...value], details.range, details.edge, details.reason]);
+      onRegionChange: (value, details) => {
+        regions.push([
+          [...value],
+          details.region,
+          details.edge,
+          details.reason,
+        ]);
       },
       onMarkChange: (value, details) => {
         marks.push([value, details.mark, details.reason]);
       },
       onPositionChange: (value, details) => {
-        positions.push([value, details.reason, details.source]);
+        positions.push([value, details.reason]);
         (
           options.onPositionChange as
             | ((v: number, d: ChangeDetails) => void)
@@ -182,7 +187,7 @@ async function render(
     picked,
     playhead: one("playhead"),
     positions,
-    ranges,
+    regions,
     removed,
     resize: one("trackResizeHandle"),
     resizeInput: inputOf(one("trackResizeInput")),
@@ -240,7 +245,7 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
       await p.act(() => {
         pointer(p.ruler, "pointerdown", { clientX: 30, pointerId: 1 });
       });
-      expect(p.positions.at(-1)).toEqual([30, "press", "mouse"]);
+      expect(p.positions.at(-1)).toEqual([30, "press"]);
       expect(p.root.hasAttribute("data-scrubbing")).toBe(true);
       await p.act(() => {
         pointer(p.ruler, "pointermove", { clientX: 60, pointerId: 1 });
@@ -261,7 +266,7 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
       expect(p.input.getAttribute("aria-label")).toBe("Position");
       expect(p.input.type).toBe("range");
       await p.act(() => key(p.input, "ArrowRight"));
-      expect(p.positions.at(-1)).toEqual([1, "keyboard", "keyboard"]);
+      expect(p.positions.at(-1)).toEqual([1, "keyboard"]);
       await p.act(() => key(p.input, "End"));
       expect(p.positions.at(-1)?.[0]).toBe(100);
       expect(p.input.value).toBe("100");
@@ -367,43 +372,39 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
       });
       p.unmount();
     });
-    test("a navigator shows the stretch the viewport shows, with a window and an edge to zoom by on each side", async () => {
-      const p = await render(mount, { navigator: { label: "Visible" } });
-      const window = p.part("navigatorWindow");
-      expect(styleOf(window)).toContain("left: 0%");
-      expect(styleOf(window)).toContain("width: 100%");
-      expect(
-        p.inputOf(p.part("navigatorWindowInput")).getAttribute("aria-label")
-      ).toBe("Visible");
-      expect(p.part("navigatorStart").getAttribute("data-edge")).toBe("start");
-      expect(p.part("navigatorEnd").getAttribute("data-edge")).toBe("end");
-      expect(
-        p.inputOf(p.part("navigatorStartInput")).getAttribute("aria-label")
-      ).toBe("Zoom start");
-      expect(p.inputOf(p.part("navigatorEndInput")).value).toBe("100");
+    test("a scrollbar shows where the window is, its thumb over the whole timeline while all of it is shown", async () => {
+      const p = await render(mount, { scrollbar: { label: "Scroll" } });
+      const bar = p.part("scrollbar");
+      const thumb = p.part("scrollThumb");
+      expect(bar.hasAttribute("data-whole")).toBe(true);
+      expect(styleOf(thumb)).toContain("left: 0%");
+      expect(styleOf(thumb)).toContain("width: 100%");
+      const input = p.inputOf(p.part("scrollInput"));
+      expect(input.getAttribute("aria-label")).toBe("Scroll");
+      expect(input.type).toBe("range");
       p.unmount();
     });
 
-    describe("a range", () => {
+    describe("a region", () => {
       test("is placed over the stretch it spans, and its body moves it, reporting its name and edge", async () => {
         const p = await render(mount, {
           lane: {},
-          range: { defaultValue: [20, 50], range: "loop" },
+          region: { defaultValue: [20, 50], region: "loop" },
         });
-        const range = p.part("range");
-        expect(styleOf(range)).toContain("--timeline-offset: 20");
-        expect(styleOf(range)).toContain("--timeline-length: 30");
+        const region = p.part("region");
+        expect(styleOf(region)).toContain("--timeline-offset: 20");
+        expect(styleOf(region)).toContain("--timeline-length: 30");
         await p.act(() => {
-          pointer(range, "pointerdown", { clientX: 30, pointerId: 1 });
-          pointer(range, "pointermove", { clientX: 40, pointerId: 1 });
+          pointer(region, "pointerdown", { clientX: 30, pointerId: 1 });
+          pointer(region, "pointermove", { clientX: 40, pointerId: 1 });
         });
         await frame();
         await p.act(() => undefined);
-        expect(p.ranges.at(-1)).toEqual([[30, 60], "loop", "both", "drag"]);
+        expect(p.regions.at(-1)).toEqual([[30, 60], "loop", "both", "drag"]);
         expect(p.positions).toHaveLength(0);
-        expect(styleOf(range)).toContain("--timeline-offset: 30");
+        expect(styleOf(region)).toContain("--timeline-offset: 30");
         await p.act(() => {
-          pointer(range, "pointerup", { clientX: 40, pointerId: 1 });
+          pointer(region, "pointerup", { clientX: 40, pointerId: 1 });
         });
         p.unmount();
       });
@@ -411,21 +412,21 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
       test("is resized by its edges, by dragging or from their own inputs", async () => {
         const p = await render(mount, {
           lane: {},
-          range: { defaultValue: [20, 50], label: "Loop", range: "loop" },
+          region: { defaultValue: [20, 50], label: "Loop", region: "loop" },
         });
-        const end = p.part("rangeEnd");
+        const end = p.part("regionEnd");
         await p.act(() => {
           pointer(end, "pointerdown", { clientX: 50, pointerId: 1 });
           pointer(end, "pointermove", { clientX: 80, pointerId: 1 });
           pointer(end, "pointerup", { clientX: 80, pointerId: 1 });
         });
-        expect(p.ranges.at(-1)).toEqual([[20, 80], "loop", "end", "drag"]);
-        const start = p.inputOf(p.part("rangeStartInput"));
+        expect(p.regions.at(-1)).toEqual([[20, 80], "loop", "end", "drag"]);
+        const start = p.inputOf(p.part("regionStartInput"));
         expect(start.getAttribute("aria-label")).toBe("Loop start");
         await p.act(() => key(start, "ArrowRight"));
-        expect(p.ranges.at(-1)?.[2]).toBe("start");
-        expect(p.ranges.at(-1)?.[3]).toBe("keyboard");
-        const own = p.inputOf(p.part("rangeInput"));
+        expect(p.regions.at(-1)?.[2]).toBe("start");
+        expect(p.regions.at(-1)?.[3]).toBe("keyboard");
+        const own = p.inputOf(p.part("regionInput"));
         expect(own.getAttribute("aria-label")).toBe("Loop");
         p.unmount();
       });
@@ -433,7 +434,7 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
       test("is drawn across the bare lane when it is drawable", async () => {
         const p = await render(mount, {
           lane: {},
-          range: { defaultValue: [20, 50], drawable: true, range: "loop" },
+          region: { defaultValue: [20, 50], drawable: true, region: "loop" },
         });
         await p.act(() => {
           pointer(p.lane, "pointerdown", { clientX: 60, pointerId: 1 });
@@ -441,8 +442,8 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
         });
         await frame();
         await p.act(() => undefined);
-        expect(p.ranges.at(-1)?.[0]).toEqual([60, 75]);
-        expect(p.ranges.at(-1)?.[3]).toBe("draw");
+        expect(p.regions.at(-1)?.[0]).toEqual([60, 75]);
+        expect(p.regions.at(-1)?.[3]).toBe("draw");
         await p.act(() => {
           pointer(p.lane, "pointerup", { clientX: 75, pointerId: 1 });
         });

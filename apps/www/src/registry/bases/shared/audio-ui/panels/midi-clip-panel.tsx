@@ -76,11 +76,11 @@ import {
   Timeline,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
-  TimelineRange,
-  TimelineRangeHandle,
+  TimelineRegion,
+  TimelineRegionHandle,
   TimelineRuler,
+  TimelineScrollbar,
 } from "@/registry/bases/shared/audio-ui/elements/timeline";
 import type {
   ClipScale,
@@ -835,21 +835,21 @@ function ClipRoll({
           <PianoRollStrip className="border-b" sticky="top">
             {/* The loop brace, or what the clip plays: drag it, or its ends. */}
             <TimelineLane className="h-5 bg-background">
-              <TimelineRange
+              <TimelineRegion
                 aria-label={loop ? "Loop" : "Played"}
                 onValueChange={onRegionChange ? setBrace : undefined}
-                onValueCommitted={onNotesCommitted}
+                onValueCommit={onNotesCommitted}
                 value={loop ?? [offset, offset + length]}
               >
-                <TimelineRangeHandle
+                <TimelineRegionHandle
                   aria-label={loop ? "Loop start" : "Clip start"}
                   edge="start"
                 />
-                <TimelineRangeHandle
+                <TimelineRegionHandle
                   aria-label={loop ? "Loop end" : "Clip end"}
                   edge="end"
                 />
-              </TimelineRange>
+              </TimelineRegion>
             </TimelineLane>
             <TimelineRuler
               aria-label="Position in the clip"
@@ -900,7 +900,7 @@ function ClipRoll({
         </PianoRollViewport>
         {/* Under the notes, as the arrangement's and the audio clip's are. */}
         <PianoRollStrip className="border-t">
-          <TimelineNavigator className="rounded-none" />
+          <TimelineScrollbar className="border-y-0" />
         </PianoRollStrip>
       </PianoRoll>
     </Timeline>

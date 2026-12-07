@@ -1127,7 +1127,27 @@
     }
   }
 
-  [data-slot="timeline-range"] {
+  /* The ruler's ticks, drawn by the timeline: a bar or a second labelled, its beats a short line. */
+  :is([data-slot="timeline-bar-ticks"], [data-slot="timeline-time-ticks"]) {
+    font-size: 0.625rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--audio-ui-muted-foreground);
+  }
+
+  [data-slot="timeline-tick"] {
+    bottom: 0;
+    height: 0.25rem;
+    white-space: nowrap;
+    border-left: 1px solid var(--audio-ui-muted-foreground);
+
+    &[data-major] {
+      top: 0;
+      height: auto;
+      padding-left: 0.25rem;
+    }
+  }
+
+  [data-slot="timeline-region"] {
     top: 0;
     bottom: 0;
     cursor: grab;
@@ -1138,20 +1158,20 @@
     );
   }
 
-  :is([data-slot="timeline-range-start"], [data-slot="timeline-range-end"]) {
+  :is([data-slot="timeline-region-start"], [data-slot="timeline-region-end"]) {
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 0.375rem;
+    width: 0.125rem;
     cursor: ew-resize;
     background: var(--audio-ui-foreground);
   }
 
-  [data-slot="timeline-range-start"] {
+  [data-slot="timeline-region-start"] {
     left: 0;
   }
 
-  [data-slot="timeline-range-end"] {
+  [data-slot="timeline-region-end"] {
     right: 0;
   }
 
@@ -1198,23 +1218,47 @@
     right: 0;
   }
 
-  [data-slot="timeline-navigator"] {
-    position: relative;
-    height: 0.75rem;
+  /* Where the window is in the whole timeline, and how much of the tracks is seen: a thumb each, hidden while everything is shown. */
+  [data-slot="timeline-scrollbar"] {
+    height: 0.5rem;
+    cursor: pointer;
     background: var(--audio-ui-muted);
     border: 1px solid var(--audio-ui-input);
-  }
 
-  [data-slot="timeline-navigator-window"] {
-    cursor: grab;
-    background: var(--audio-ui-muted-foreground);
+    &:has(:focus-visible) {
+      outline: 2px solid var(--audio-ui-ring);
+    }
   }
 
   :is(
-    [data-slot="timeline-navigator-start"],
-    [data-slot="timeline-navigator-end"]
+    [data-slot="timeline-scroll-thumb"],
+    [data-slot="timeline-track-scroll-thumb"]
   ) {
-    cursor: ew-resize;
-    background: var(--audio-ui-foreground);
+    background: var(--audio-ui-muted-foreground);
+  }
+
+  [data-slot="timeline-scroll-thumb"] {
+    top: 0;
+    bottom: 0;
+    min-width: 0.5rem;
+
+    [data-whole] > & {
+      visibility: hidden;
+    }
+  }
+
+  [data-slot="timeline-track-scrollbar"] {
+    width: 0.5rem;
+    cursor: pointer;
+    background: var(--audio-ui-muted);
+    border-left: 1px solid var(--audio-ui-input);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  [data-slot="timeline-track-scroll-thumb"] {
+    min-height: 0.5rem;
   }
 }

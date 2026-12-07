@@ -1,4 +1,3 @@
-/** A point held still through a zoom: a value, and how far from the viewport's start it sits, in px. */
 export interface ZoomAnchor {
   offset: number;
   value: number;

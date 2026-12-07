@@ -29,11 +29,11 @@ timelineSuite("custom elements", async (tree: TimelineTree) => {
     (tree.playhead
       ? "<audio-ui-timeline-playhead></audio-ui-timeline-playhead>"
       : "") +
-    (tree.range
-      ? `<audio-ui-timeline-range range='${tree.range.range}' default-value='${JSON.stringify(tree.range.defaultValue)}' ${tree.range.drawable ? "drawable" : ""} ${tree.range.label ? `aria-label='${tree.range.label}'` : ""}>` +
-        `<audio-ui-timeline-range-start range='${tree.range.range}' aria-label='Loop start'></audio-ui-timeline-range-start>` +
-        `<audio-ui-timeline-range-end range='${tree.range.range}' aria-label='Loop end'></audio-ui-timeline-range-end>` +
-        "</audio-ui-timeline-range>"
+    (tree.region
+      ? `<audio-ui-timeline-region region='${tree.region.region}' default-value='${JSON.stringify(tree.region.defaultValue)}' ${tree.region.drawable ? "drawable" : ""} ${tree.region.label ? `aria-label='${tree.region.label}'` : ""}>` +
+        `<audio-ui-timeline-region-start region='${tree.region.region}' aria-label='Loop start'></audio-ui-timeline-region-start>` +
+        `<audio-ui-timeline-region-end region='${tree.region.region}' aria-label='Loop end'></audio-ui-timeline-region-end>` +
+        "</audio-ui-timeline-region>"
       : "") +
     (tree.clip
       ? `<audio-ui-timeline-clip clip='${tree.clip.clip}' default-value='${JSON.stringify(tree.clip.defaultValue)}' ${tree.clip.label ? `aria-label='${tree.clip.label}'` : ""}>` +
@@ -60,7 +60,7 @@ timelineSuite("custom elements", async (tree: TimelineTree) => {
       `<audio-ui-timeline-track-resize-handle track='${tree.track.track}' ${tree.track.label ? `aria-label='${tree.track.label}'` : ""}></audio-ui-timeline-track-resize-handle>` +
       "</audio-ui-timeline-track>"
     : "";
-  container.innerHTML = `<audio-ui-timeline ${attributes(tree.options)}>${tree.navigator ? `<audio-ui-timeline-navigator><audio-ui-timeline-navigator-window ${tree.navigator.label ? `aria-label='${tree.navigator.label}'` : ""}></audio-ui-timeline-navigator-window><audio-ui-timeline-navigator-start aria-label='Zoom start'></audio-ui-timeline-navigator-start><audio-ui-timeline-navigator-end aria-label='Zoom end'></audio-ui-timeline-navigator-end></audio-ui-timeline-navigator>` : ""}<audio-ui-timeline-viewport>${ruler}${lane}${track}</audio-ui-timeline-viewport></audio-ui-timeline>`;
+  container.innerHTML = `<audio-ui-timeline ${attributes(tree.options)}>${tree.scrollbar ? `<audio-ui-timeline-scrollbar ${tree.scrollbar.label ? `aria-label='${tree.scrollbar.label}'` : ""}><audio-ui-timeline-scroll-thumb></audio-ui-timeline-scroll-thumb></audio-ui-timeline-scrollbar>` : ""}<audio-ui-timeline-viewport>${ruler}${lane}${track}</audio-ui-timeline-viewport></audio-ui-timeline>`;
   const root = container.querySelector("audio-ui-timeline") as HTMLElement & {
     source?: unknown;
   };
@@ -81,7 +81,6 @@ timelineSuite("custom elements", async (tree: TimelineTree) => {
     tree.options.onPositionChange(detail.value as number, {
       cancel: () => event.preventDefault(),
       reason: detail.reason as string,
-      source: detail.source as string,
     })
   );
   listen("change", (detail) =>
@@ -124,12 +123,12 @@ timelineSuite("custom elements", async (tree: TimelineTree) => {
   listen("clipremove", (detail) =>
     tree.options.onClipRemove(detail.clip as string)
   );
-  listen("rangechange", (detail, event) =>
-    tree.options.onRangeChange(detail.value as never, {
+  listen("regionchange", (detail, event) =>
+    tree.options.onRegionChange(detail.value as never, {
       cancel: () => event.preventDefault(),
       edge: detail.edge as string,
-      range: detail.range as string,
       reason: detail.reason as string,
+      region: detail.region as string,
     })
   );
   listen("markchange", (detail, event) =>

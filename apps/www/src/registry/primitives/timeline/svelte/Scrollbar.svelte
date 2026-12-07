@@ -2,7 +2,7 @@
 import type { ComponentProps, Snippet } from "svelte";
 import { type Known, parts } from "./parts";
 
-/** The stretch the viewport shows, inside the navigator: dragging it scrolls. Its native input moves it from the keyboard. */
+/** Where the window is in the whole timeline: a drag, a press off its thumb or its native input's keys scroll it. */
 let {
   "aria-describedby": describedBy,
   "aria-label": label,
@@ -10,7 +10,7 @@ let {
   children: content,
   getAriaValueText,
   ...rest
-}: Omit<Known<ComponentProps<typeof parts.NavigatorWindow>>, "children"> & {
+}: Omit<Known<ComponentProps<typeof parts.Scrollbar>>, "children"> & {
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
@@ -19,14 +19,14 @@ let {
 } = $props();
 </script>
 
-<parts.NavigatorWindow {...rest}>
+<parts.Scrollbar {...rest}>
   {#snippet children()}
     {@render content?.()}
-    <parts.NavigatorWindowInput
+    <parts.ScrollInput
       aria-describedby={describedBy}
       aria-label={label}
       aria-labelledby={labelledBy}
       {getAriaValueText}
     />
   {/snippet}
-</parts.NavigatorWindow>
+</parts.Scrollbar>

@@ -1,30 +1,46 @@
 import {
+  type ChangeDetails,
+  type CommitDetails,
   css,
   dispatch,
   type PrimitiveContext,
   type SlotDefinition,
+  type SlotFactory,
 } from "@ui-sdk/core";
-import {
-  createChangeEventDetails,
-  flag,
-  sourceOf,
-  VISUALLY_HIDDEN,
-} from "../primitive";
 import { type ClipValue, clipEnd, type FadeShape, fadeGain } from "./clip";
 import {
   type ClipChangeEventDetails,
   type ClipCommitEventDetails,
   type ClipController,
+  type ClipOptions,
   type ClipTarget,
   createClipController,
+  sameClip,
 } from "./clip-controller";
 import type {
   DescribePosition,
   TimelineApi,
+  TimelinePrimitiveOptions,
   TimelinePublicState,
   TimelineState,
 } from "./core";
+import { screenScale } from "./edge-scroll";
 import { laneOf, placedOver, UNIT_PROPERTY, unitLength } from "./layout";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The clips of the timeline: a stretch of a source laid on a lane. A clip is
@@ -52,6 +68,8 @@ export interface ClipProps extends ClipRef {
   minLength?: number;
   /** Whether dragging the header, or the keys, moves the clip. @default true */
   movable?: boolean;
+  /** Whether it plays its source backwards: its start then trims the end of what it plays, as far as the source goes, and its end the start. @default false */
+  reversed?: boolean;
   selected?: boolean;
   /** How long the source is: trimming stops where it runs out. */
   sourceLength?: number;
@@ -59,6 +77,8 @@ export interface ClipProps extends ClipRef {
 }
 
 export interface ClipPublicState extends TimelinePublicState {
+  /** Whether the move of another clip carries it to another lane. */
+  carried: boolean;
   /** Whether a pointer is moving, trimming or fading the clip. */
   dragging: boolean;
   /** The fade a pointer is dragging, if any. */
@@ -77,14 +97,25 @@ export interface ClipFadeState extends ClipEdgeState {
   line: string;
 }
 
-/** What the clip's change reports: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason, the event, and the clip's name. */
-export type ClipChangeDetails = ClipChangeEventDetails & {
-  clip: string;
-  source?: string;
-};
+/** What the clip's change reports: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason, the event, the clip's name, and `carry`. */
+export type ClipChangeDetails = ChangeDetails<
+  ClipChangeEventDetails["reason"]
+> &
+  Omit<ClipChangeEventDetails, "event" | "reason"> & {
+    /** For a move: draws the clip named on `lane` until the move ends, where the drop takes it with the one moved, or back on its own lane with `null`; on the row `row.index` of `row.rows` the lane is cut into, when the drop makes as many there. Named, the clip moved is drawn there in place of the lane under the pointer. */
+    carry: (
+      clip: string,
+      lane: Element | null,
+      row?: { index: number; rows: number }
+    ) => void;
+    clip: string;
+  };
 
 /** What a clip's gesture ending reports. */
-export type ClipCommitDetails = ClipCommitEventDetails & { clip: string };
+export type ClipCommitDetails = CommitDetails<
+  ClipCommitEventDetails["reason"]
+> &
+  Omit<ClipCommitEventDetails, "event" | "reason"> & { clip: string };
 
 type Slot<Props, Public = ClipPublicState> = SlotDefinition<
   TimelineState,
@@ -96,27 +127,27 @@ type Slot<Props, Public = ClipPublicState> = SlotDefinition<
 /** The clip slots, by name. */
 export type ClipSlots = {
   clip: Slot<ClipProps>;
-  clipFadeIn: Slot<ClipRef, ClipFadeState>;
-  clipFadeInHandle: Slot<ClipRef, ClipEdgeState>;
-  clipFadeInInput: Slot<
+  "clip-fade-in": Slot<ClipRef, ClipFadeState>;
+  "clip-fade-in-handle": Slot<ClipRef, ClipEdgeState>;
+  "clip-fade-in-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
-  clipFadeOut: Slot<ClipRef, ClipFadeState>;
-  clipFadeOutHandle: Slot<ClipRef, ClipEdgeState>;
-  clipFadeOutInput: Slot<
+  "clip-fade-out": Slot<ClipRef, ClipFadeState>;
+  "clip-fade-out-handle": Slot<ClipRef, ClipEdgeState>;
+  "clip-fade-out-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
-  clipHeader: Slot<ClipRef>;
-  clipInput: Slot<ClipRef & { getAriaValueText?: DescribePosition }, object>;
-  clipTrimEnd: Slot<ClipRef, ClipEdgeState>;
-  clipTrimEndInput: Slot<
+  "clip-header": Slot<ClipRef>;
+  "clip-input": Slot<ClipRef & { getAriaValueText?: DescribePosition }, object>;
+  "clip-trim-end": Slot<ClipRef, ClipEdgeState>;
+  "clip-trim-end-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
-  clipTrimStart: Slot<ClipRef, ClipEdgeState>;
-  clipTrimStartInput: Slot<
+  "clip-trim-start": Slot<ClipRef, ClipEdgeState>;
+  "clip-trim-start-input": Slot<
     ClipRef & { getAriaValueText?: DescribePosition },
     object
   >;
@@ -149,6 +180,23 @@ function ramp(shape: FadeShape, edge: "in" | "out") {
   return points;
 }
 
+/** The two paths of a fade, in a 1 by 1 box: the shade under the curve, and the curve. */
+export function fadePaths(shape: FadeShape, edge: "in" | "out") {
+  const points = ramp(shape, edge);
+  return {
+    fill: `M0 0H1L${[...points].reverse().join("L")}Z`,
+    line: `M${points.join("L")}`,
+  };
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A fade's shape, linear when it has none. */
+const shapeOf = (
+  value: { fadeInShape?: FadeShape; fadeOutShape?: FadeShape },
+  edge: "in" | "out"
+) => (edge === "in" ? value.fadeInShape : value.fadeOutShape) ?? "linear";
+
 const TARGETS = {
   end: "trim-end",
   in: "fade-in",
@@ -158,7 +206,7 @@ const TARGETS = {
 
 /** The controllers of the clips, and what each was given. */
 export function createClipApi(
-  context: PrimitiveContext<any, any, any>,
+  context: PrimitiveContext<TimelinePrimitiveOptions, TimelineState, string>,
   settings: () => {
     duration: number;
     grid: { offset: number; points?: readonly number[]; step: number };
@@ -170,8 +218,48 @@ export function createClipApi(
   const controllers = new Map<string, ClipController>();
   const clipProps = new Map<string, ClipProps>();
   const provisional = new Set<string>();
+  // The clips a move carries, drawn on the lanes the drop takes them to: back on their own once it ends.
+  const carried = new Set<string>();
+  const carry = (
+    name: string,
+    lane: Element | null,
+    { index, rows }: { index: number; rows: number } = { index: 0, rows: 1 }
+  ) => {
+    const controller = controllers.get(name);
+    const own = lane
+      ?.closest("[data-timeline-viewport]")
+      ?.querySelector(`[data-timeline-clip][data-clip="${CSS.escape(name)}"]`)
+      ?.closest<HTMLElement>("[data-timeline-lane]");
+    if (!controller) {
+      return;
+    }
+    if (!(lane && own) || lane === own) {
+      controller.carry(0);
+      carried.delete(name);
+      return;
+    }
+    const box = lane.getBoundingClientRect();
+    controller.carry(
+      (box.top +
+        (index * box.height) / rows -
+        own.getBoundingClientRect().top) /
+        screenScale(own),
+      lane.clientHeight / rows
+    );
+    carried.add(name);
+  };
+  const dropCarried = () => {
+    for (const name of carried) {
+      controllers.get(name)?.carry(0);
+    }
+    carried.clear();
+  };
   /** The controller of a clip: made once, and again when the clip itself first binds after a part that started it. */
-  const controllerFor = (name: string, options: object, owner: boolean) => {
+  const controllerFor = (
+    name: string,
+    options: ClipOptions,
+    owner: boolean
+  ) => {
     let controller = controllers.get(name);
     // A part that binds before the clip itself (custom elements make what a clip holds as they connect) starts the controller without what the clip was given: the clip starts it again, with it.
     if (controller && owner && provisional.has(name)) {
@@ -182,10 +270,15 @@ export function createClipApi(
     }
     if (controller) {
       if (owner) {
-        controller.setOptions(options as never);
+        const before = controller.getSnapshot().value;
+        controller.setOptions(options);
+        // The parts inside the clip read its value too (a fade's shape, an input's value): they are told, once this render is done, when it changed.
+        if (!sameClip(before, controller.getSnapshot().value)) {
+          queueMicrotask(bump);
+        }
       }
     } else {
-      controller = createClipController(options as never);
+      controller = createClipController(options);
       controller.subscribe(bump);
       controllers.set(name, controller);
       if (!owner) {
@@ -212,6 +305,7 @@ export function createClipApi(
         largeStep,
         minLength: own.minLength ?? (grid.step > 0 ? grid.step : step),
         movable: own.movable ?? true,
+        onDragEnd: dropCarried,
         onDragOffsetChange: (offset: number) => {
           dispatch(context, "onClipDragOffsetChange", offset, {
             clip: name,
@@ -222,40 +316,31 @@ export function createClipApi(
           dispatch(context, "onClipRemove", name, {
             clip: name,
             event,
-            reason: createChangeEventDetails("keyboard", event).reason,
+            reason: { event, reason: "keyboard" }.reason,
           });
         },
         onSelectedChange: (
           selected: boolean,
           details: { event: PointerEvent; reason: string }
-        ) => {
-          dispatch(context, "onClipSelectedChange", selected, {
+        ) =>
+          !dispatch(context, "onClipSelectedChange", selected, {
             clip: name,
             event: details.event,
             reason: details.reason,
-          });
-        },
+          }),
         onValueChange: (
           value: ClipValue,
           details: {
-            cancel: () => void;
             event?: Event;
             reason: string;
           }
-        ) => {
-          const { cancel, ...rest } = details;
-          const source = sourceOf(details.event);
-          if (
-            dispatch(context, "onClipChange", value, {
-              ...rest,
-              clip: name,
-              ...(source ? { source } : {}),
-            })
-          ) {
-            cancel();
-          }
-        },
-        onValueCommitted: (
+        ) =>
+          !dispatch(context, "onClipChange", value, {
+            ...details,
+            carry,
+            clip: name,
+          }),
+        onValueCommit: (
           value: ClipValue,
           details: { event?: Event; reason: string }
         ) => {
@@ -264,6 +349,7 @@ export function createClipApi(
             clip: name,
           });
         },
+        reversed: own.reversed ?? false,
         selected: own.selected,
         sourceLength: own.sourceLength,
         step,
@@ -296,6 +382,7 @@ function stateOf(
   const view = api.clipFor(state, props).getSnapshot();
   const fading = fadingOf(view.dragTarget);
   return {
+    carried: view.carried,
     disabled: view.disabled,
     dragging: view.dragging,
     fading,
@@ -306,16 +393,17 @@ function stateOf(
 }
 
 const attrsOf = (state: ClipPublicState, clip: string) => ({
+  "data-carried": state.carried ? "" : undefined,
   "data-clip": clip,
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
   "data-fading": state.fading,
-  "data-fitted": flag(state.fitted),
-  "data-selected": flag(state.selected),
+  "data-fitted": state.fitted ? "" : undefined,
+  "data-selected": state.selected ? "" : undefined,
 });
 
 /** The slots of the clip and its parts. */
-export function clipSlots(slot: any) {
+export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
   const focusInput = (el: HTMLElement | undefined) =>
     el
       ?.querySelector<HTMLInputElement>('input[type="range"]')
@@ -360,11 +448,8 @@ export function clipSlots(slot: any) {
   /** A native input of the clip that works on `edge`. */
   const edgeInput = (edge: "end" | "in" | "out" | "start") => {
     const target = TARGETS[edge];
-    return slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    return slot<ClipRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
         const controller = api.clipFor(state, props);
         const view = controller.getSnapshot();
         const { value } = view;
@@ -387,11 +472,11 @@ export function clipSlots(slot: any) {
             : controller.edgeRange(target);
         return {
           "aria-valuetext": describe(current, state.duration),
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(max),
           min: String(min),
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(current),
         };
@@ -431,7 +516,7 @@ export function clipSlots(slot: any) {
             return;
           }
           if ((edge === "in" || edge === "out") && event.key === "Enter") {
-            // Enter steps the shape, as it does on the handle's double click.
+            // Enter steps the shape, as a click on the handle does.
             event.preventDefault();
             controller.cycleFadeShape(edge, "keyboard", event);
             return;
@@ -477,6 +562,9 @@ export function clipSlots(slot: any) {
         return {
           ...attrsOf(view, String(props.clip)),
           "data-edge": edge,
+          "data-shape": fade
+            ? shapeOf(api.clipFor(state, props).getSnapshot().value, edge)
+            : undefined,
           style: css({
             ...place,
             ...(fade ? { position: "absolute" } : {}),
@@ -484,24 +572,38 @@ export function clipSlots(slot: any) {
           }),
         };
       },
+      // A fade's handle draws its curve, as the waveform's does.
+      bind: fade
+        ? (el, part) => {
+            const svg = el.ownerDocument.createElementNS(SVG, "svg");
+            svg.setAttribute("aria-hidden", "true");
+            svg.setAttribute("viewBox", "-0.25 -0.25 1.5 1.5");
+            const path = el.ownerDocument.createElementNS(SVG, "path");
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", "currentColor");
+            path.setAttribute("stroke-linecap", "round");
+            path.setAttribute("stroke-width", "1.5");
+            path.setAttribute("vector-effect", "non-scaling-stroke");
+            svg.appendChild(path);
+            el.appendChild(svg);
+            const paint = () => {
+              const { value } = part.api
+                .clipFor(part.store.get(), part.props)
+                .getSnapshot();
+              const { line } = fadePaths(shapeOf(value, edge), edge);
+              if (path.getAttribute("d") !== line) {
+                path.setAttribute("d", line);
+              }
+            };
+            paint();
+            const off = part.store.subscribe(paint);
+            return () => {
+              off();
+              svg.remove();
+            };
+          }
+        : undefined,
       on: {
-        dblclick: (
-          event: MouseEvent,
-          {
-            api,
-            props,
-            store,
-          }: {
-            api: TimelineApi;
-            props: ClipRef;
-            store: { get: () => TimelineState };
-          }
-        ) => {
-          const controller = api.clipFor(store.get(), props);
-          if (fade && !controller.getSnapshot().disabled) {
-            controller.cycleFadeShape(edge, "double-click", event);
-          }
-        },
         pointerdown: press(TARGETS[edge], "own"),
       },
       props: { clip: "key" },
@@ -556,12 +658,10 @@ export function clipSlots(slot: any) {
         const { value } = api.clipFor(state, props).getSnapshot();
         const shape =
           (edge === "in" ? value.fadeInShape : value.fadeOutShape) ?? "linear";
-        const points = ramp(shape, edge);
         return {
           ...stateOf(state, api, props),
           edge,
-          fill: `M0 0H1L${[...points].reverse().join("L")}Z`,
-          line: `M${points.join("L")}`,
+          ...fadePaths(shape, edge),
         };
       },
     });
@@ -579,6 +679,7 @@ export function clipSlots(slot: any) {
         return {
           ...attrsOf(
             {
+              carried: view.carried,
               disabled: view.disabled,
               dragging: view.dragging,
               fading,
@@ -588,6 +689,7 @@ export function clipSlots(slot: any) {
             },
             String(props.clip)
           ),
+          "data-timeline-clip": "",
           style: css({
             ...placedOver(start, length),
             "--clip-drag-y": `${view.dragOffset}px`,
@@ -605,9 +707,13 @@ export function clipSlots(slot: any) {
               ? {}
               : { "--clip-source-length": String(props.sourceLength) }),
             "touch-action": "none",
-            transform: view.dragging
-              ? "translateY(var(--clip-drag-y))"
-              : undefined,
+            transform:
+              view.dragging || view.carried
+                ? "translateY(var(--clip-drag-y))"
+                : undefined,
+            ...(view.dragHeight === undefined
+              ? {}
+              : { height: `${view.dragHeight}px` }),
           }),
         };
       },
@@ -653,6 +759,7 @@ export function clipSlots(slot: any) {
         disabled: "boolean",
         minLength: "number",
         movable: "boolean",
+        reversed: "boolean",
         selected: "boolean",
         sourceLength: "number",
         value: "value",
@@ -662,19 +769,20 @@ export function clipSlots(slot: any) {
         { api, props }: { api: TimelineApi; props: ClipProps }
       ) => ({ ...stateOf(state, api, props) }),
     }),
-    clipFadeIn: fadeShade("in"),
-    clipFadeInHandle: edgeHandle("in"),
-    clipFadeInInput: edgeInput("in"),
-    clipFadeOut: fadeShade("out"),
-    clipFadeOutHandle: edgeHandle("out"),
-    clipFadeOutInput: edgeInput("out"),
+    "clip-fade-in": fadeShade("in"),
+    "clip-fade-in-handle": edgeHandle("in"),
+    "clip-fade-in-input": edgeInput("in"),
+    "clip-fade-out": fadeShade("out"),
+    "clip-fade-out-handle": edgeHandle("out"),
+    "clip-fade-out-input": edgeInput("out"),
     // The strip of the clip that moves it by dragging.
-    clipHeader: slot({
+    "clip-header": slot({
       attrs: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: ClipRef }
       ) => ({
         ...attrsOf(stateOf(state, api, props), String(props.clip)),
+        "data-timeline-clip-header": "",
         style: css({ "touch-action": "none" }),
       }),
       on: { pointerdown: press("move", "clip") },
@@ -685,22 +793,19 @@ export function clipSlots(slot: any) {
       ) => stateOf(state, api, props),
     }),
     // The clip's own native input: it moves the clip from the keyboard and carries its name.
-    clipInput: slot({
-      attrs: (
-        state: TimelineState,
-        { api, props }: { api: TimelineApi; props: any }
-      ) => {
+    "clip-input": slot<ClipRef & { getAriaValueText?: DescribePosition }>({
+      attrs: (state, { api, props }) => {
         const controller = api.clipFor(state, props);
         const view = controller.getSnapshot();
         const { value } = view;
         const describe = props.getAriaValueText ?? describeNumber;
         return {
           "aria-valuetext": `${describe(value.start, state.duration)} to ${describe(value.start + value.length, state.duration)}`,
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           max: String(Math.max(0, state.duration - value.length)),
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(value.start),
         };
@@ -742,9 +847,9 @@ export function clipSlots(slot: any) {
       },
       props: { clip: "key", getAriaValueText: "value" },
     }),
-    clipTrimEnd: edgeHandle("end"),
-    clipTrimEndInput: edgeInput("end"),
-    clipTrimStart: edgeHandle("start"),
-    clipTrimStartInput: edgeInput("start"),
+    "clip-trim-end": edgeHandle("end"),
+    "clip-trim-end-input": edgeInput("end"),
+    "clip-trim-start": edgeHandle("start"),
+    "clip-trim-start-input": edgeInput("start"),
   } as ClipSlots;
 }

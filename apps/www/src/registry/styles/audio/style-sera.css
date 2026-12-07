@@ -502,12 +502,16 @@
     @apply h-7 border-b bg-background text-muted-foreground text-xs has-focus-visible:bg-muted;
   }
 
+  .cn-timeline-ticks {
+    @apply text-[0.625rem] text-muted-foreground *:border-foreground/30;
+  }
+
   .cn-timeline-lane {
     @apply h-14 border-b bg-muted/30;
   }
 
   .cn-timeline-track-header {
-    @apply w-44 border-e bg-background text-sm data-[selected]:bg-muted;
+    @apply w-(--timeline-header-width,11rem) border-e bg-background text-sm data-[selected]:bg-muted;
   }
 
   .cn-timeline-track-resize-handle {
@@ -522,24 +526,25 @@
     @apply bg-primary;
   }
 
-  .cn-timeline-range {
+  .cn-timeline-region {
     @apply bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
   }
 
-  .cn-timeline-range-extent {
+  .cn-timeline-region-extent {
     @apply bg-primary;
   }
 
-  .cn-timeline-range-handle {
-    @apply rounded-none border-none bg-primary transition-colors hover:ring-2 hover:ring-ring/30 has-focus-visible:ring-2 has-focus-visible:ring-ring/30 active:ring-2 active:ring-ring/30 motion-reduce:transition-none;
+  /* The edge that punches in or out is the recording colour. */
+  .cn-timeline-region-handle {
+    @apply bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none in-data-punch-in:data-[edge=start]:bg-destructive in-data-punch-out:data-[edge=end]:bg-destructive;
   }
 
   .cn-timeline-clip {
-    @apply rounded-none overflow-hidden bg-primary/25 ring-1 ring-primary/60 ring-inset data-[selected]:bg-primary/40 data-[selected]:ring-2 data-[selected]:ring-primary has-focus-visible:ring-2 has-focus-visible:ring-ring;
+    @apply rounded-none overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring;
   }
 
   .cn-timeline-clip-header {
-    @apply bg-primary/30 data-[selected]:bg-primary/50;
+    @apply bg-primary/30 data-[selected]:bg-primary/50 border-primary/60 border-b;
   }
 
   .cn-timeline-clip-handle {
@@ -547,23 +552,23 @@
   }
 
   .cn-timeline-clip-fade {
-    @apply text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)];
+    @apply text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)];
   }
 
   .cn-timeline-clip-fade-handle {
-    @apply rounded-none border-none bg-primary transition-colors hover:ring-2 hover:ring-ring/30 has-focus-visible:ring-2 has-focus-visible:ring-ring/30 active:ring-2 active:ring-ring/30 motion-reduce:transition-none;
+    @apply bg-background/90 text-muted-foreground hover:text-foreground data-dragging:text-foreground has-focus-visible:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
   }
 
-  .cn-timeline-navigator {
-    @apply h-6 rounded-none bg-muted;
+  .cn-timeline-scrollbar {
+    @apply h-2 border-y bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
   }
 
-  .cn-timeline-navigator-window {
-    @apply bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
+  .cn-timeline-scroll-thumb {
+    @apply bg-foreground/25 hover:bg-foreground/40;
   }
 
-  .cn-timeline-navigator-handle {
-    @apply rounded-none border-none bg-primary transition-colors hover:ring-2 hover:ring-ring/30 has-focus-visible:ring-2 has-focus-visible:ring-ring/30 active:ring-2 active:ring-ring/30 motion-reduce:transition-none;
+  .cn-timeline-track-scrollbar {
+    @apply w-2 border-s bg-muted [&>[data-slot=timeline-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=timeline-track-scroll-thumb]]:hover:bg-foreground/40;
   }
 
   /* MARK: Waveform */

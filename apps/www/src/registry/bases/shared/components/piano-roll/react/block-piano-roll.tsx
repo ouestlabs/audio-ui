@@ -63,11 +63,11 @@ import {
   Timeline,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
-  TimelineRange,
-  TimelineRangeHandle,
+  TimelineRegion,
+  TimelineRegionHandle,
   TimelineRuler,
+  TimelineScrollbar,
 } from "@/registry/bases/shared/audio-ui/elements/timeline";
 import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
 import { useUndoHistory } from "@/registry/bases/shared/hooks/arrangement/use-undo-history";
@@ -834,7 +834,7 @@ export default function BlockPianoRoll() {
           value={notes}
         >
           <PianoRollStrip className="border-b">
-            <TimelineNavigator className="mx-2 my-1.5" />
+            <TimelineScrollbar className="border-y-0" />
           </PianoRollStrip>
           <PianoRollViewport ref={viewportRef}>
             <PianoRollStrip
@@ -854,19 +854,19 @@ export default function BlockPianoRoll() {
               sticky="top"
             >
               <TimelineLane className="h-5 cursor-cell bg-background">
-                <TimelineRange
+                <TimelineRegion
                   aria-label="Loop region"
                   className={cn(!looping && "opacity-40")}
                   drawable
                   getAriaValueText={describeStep}
                   onDoubleClick={clearLoopRegion}
                   onValueChange={changeLoopRegion}
-                  onValueCommitted={commitLoopRegion}
+                  onValueCommit={commitLoopRegion}
                   value={loopRange}
                 >
-                  <TimelineRangeHandle aria-label="Loop start" edge="start" />
-                  <TimelineRangeHandle aria-label="Loop end" edge="end" />
-                </TimelineRange>
+                  <TimelineRegionHandle aria-label="Loop start" edge="start" />
+                  <TimelineRegionHandle aria-label="Loop end" edge="end" />
+                </TimelineRegion>
               </TimelineLane>
               <TimelineRuler
                 aria-label="Playhead"

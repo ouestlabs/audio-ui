@@ -302,11 +302,10 @@ export const primitives: RegistryItem[] = [
           "svelte/ClipFadeHandle.svelte",
           "svelte/ClipHandle.svelte",
           "svelte/Mark.svelte",
-          "svelte/NavigatorHandle.svelte",
-          "svelte/NavigatorWindow.svelte",
-          "svelte/Range.svelte",
-          "svelte/RangeHandle.svelte",
+          "svelte/Region.svelte",
+          "svelte/RegionHandle.svelte",
           "svelte/Ruler.svelte",
+          "svelte/Scrollbar.svelte",
           "svelte/TrackResizeHandle.svelte",
           "svelte/index.ts",
           "svelte/parts.ts",
@@ -319,7 +318,7 @@ export const primitives: RegistryItem[] = [
         name: "web",
       },
     ],
-    "An arrangement timeline: a position and a zoom, a viewport that scrolls and zooms around the pointer, a ruler, a navigator, tracks with resizable heights, lanes, marks, ranges such as loops, and clips that move, trim and fade, each with a native input for the keyboard."
+    "An arrangement timeline: a position and a zoom, a viewport that scrolls and zooms around the pointer, a ruler with bars and beats or time ticks through signature and tempo changes, a scrollbar for the window and one for the tracks, tracks with resizable heights, lanes, marks, regions such as loops, and clips that move, trim and fade, each with a native input for the keyboard."
   ),
   ...primitiveItems(
     "piano-roll",

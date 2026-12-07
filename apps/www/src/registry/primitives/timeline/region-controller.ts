@@ -1,3 +1,4 @@
+import { bindDrag } from "@ui-sdk/core";
 import {
   bypassesGrid,
   type Grid,
@@ -10,109 +11,107 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "../grid";
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-  createPointerLock,
-} from "../primitive";
 import { keyTargets } from "./clip-controller";
+import type { ChangeEventDetails, CommitEventDetails } from "./position";
 import { valueAtLane } from "./position";
 
 type Edged<Details> = Details & {
-  /** What moved: one edge, or the whole range with `"both"`. */
+  /** What moved: one edge, or the whole region with `"both"`. */
   edge: RangeEdge;
 };
 
-/** What `onValueChange` receives with each change to a range: which `edge` moved, or `"both"`, the reason (`"drag"`, `"draw"`, `"keyboard"` or `"input-change"`), the event, and `cancel()` to refuse the change. */
-export type RangeChangeEventDetails = Edged<
+/** What `onValueChange` receives with each change to a region: which `edge` moved, or `"both"`, the reason (`"drag"`, `"draw"`, `"keyboard"` or `"input-change"`), the event, and `cancel()` to refuse the change. */
+export type RegionChangeEventDetails = Edged<
   | ChangeEventDetails<"drag" | "draw", PointerEvent>
   | ChangeEventDetails<"keyboard", KeyboardEvent>
   | ChangeEventDetails<"input-change", Event>
 >;
-/** What `onValueCommitted` receives once a gesture on a range ends: which edge moved, the reason and the event behind it. */
-export type RangeCommitEventDetails = Edged<
+/** What `onValueCommit` receives once a gesture on a region ends: which edge moved, the reason and the event behind it. */
+export type RegionCommitEventDetails = Edged<
   | CommitEventDetails<"drag" | "draw", PointerEvent>
   | CommitEventDetails<"keyboard", KeyboardEvent>
   | CommitEventDetails<"input-change", Event>
 >;
 
-/** The options of `createRangeController`: the range, held or controlled, the timeline's length, grid, steps and zoom, the shortest length, whether it can be moved or drawn, and the callbacks. */
-export interface RangeOptions {
+/** The options of `createRegionController`: the region, held or controlled, the timeline's length, grid, steps and zoom, the shortest length, whether it can be moved or drawn, and the callbacks. */
+export interface RegionOptions {
   defaultValue?: RangeValue;
   disabled?: boolean;
-  /** Whether dragging across empty lane draws a new range. */
+  /** Whether dragging across empty lane draws a new region. */
   drawable?: boolean;
   duration: number;
   grid: Grid;
   largeStep: number;
   /** The least room it is drawn with, in px, as `drawnRangeWidth` draws it: a drag of its end follows what is drawn. @default 0 */
   minDrawnWidth?: number;
-  /** The shortest the range can be, in the timeline's units. */
+  /** The shortest the region can be, in the timeline's units. */
   minLength: number;
-  /** Whether dragging the body, or its keys, moves the range. */
+  /** Whether dragging the body, or its keys, moves the region. */
   movable: boolean;
-  onValueChange?: (value: RangeValue, details: RangeChangeEventDetails) => void;
-  onValueCommitted?: (
+  onValueChange?: (
     value: RangeValue,
-    details: RangeCommitEventDetails
+    details: RegionChangeEventDetails
+  ) => boolean | undefined;
+  onValueCommit?: (
+    value: RangeValue,
+    details: RegionCommitEventDetails
   ) => void;
   step: number;
-  /** The controlled range. */
+  /** The controlled region. */
   value?: RangeValue;
   /** The timeline's px per unit, or null while it fits its lane. */
   zoom: number | null;
 }
 
-/** What a view draws a range from. */
-export interface RangeSnapshot {
+/** What a view draws a region from. */
+export interface RegionSnapshot {
   disabled: boolean;
-  /** Whether a pointer is moving, resizing or drawing the range. */
+  /** Whether a pointer is moving, resizing or drawing the region. */
   dragging: boolean;
-  /** The range as displayed: the dragged one while a pointer moves it. */
+  /** The region as displayed: the dragged one while a pointer moves it. */
   value: RangeValue;
 }
 
-/** What `createRangeController` returns: the snapshot to draw from, and the presses, draws, keys and typed values that move and resize the range. */
-export interface RangeController {
+/** What `createRegionController` returns: the snapshot to draw from, and the presses, draws, keys and typed values that move and resize the region. */
+export interface RegionController {
   /** Keys on a handle's input: arrows and Page keys move the edge, Home and End go to its limits. Returns `true` when the handle takes the key. */
   edgeKeyDown: (edge: "end" | "start", event: KeyboardEvent) => boolean;
   /** How far an edge can go, before it meets the other one. */
   edgeRange: (edge: "end" | "start") => readonly [number, number];
   /** An input moves an edge to a position. */
   edgeTypeAt: (edge: "end" | "start", position: number, event: Event) => void;
-  getSnapshot: () => RangeSnapshot;
+  getSnapshot: () => RegionSnapshot;
   /**
-   * Keys on the range's own input. Left and Right move it by a step, Up and
+   * Keys on the region's own input. Left and Right move it by a step, Up and
    * Down by its own length, Page keys by a large step, Home and End to the
    * ends of the timeline. With Cmd/Ctrl, Left and Right shorten or lengthen
    * it by a step and Up and Down double or halve it, its start in place.
-   * Returns `true` when the range takes the key.
+   * Returns `true` when the region takes the key.
    */
   keyDown: (event: KeyboardEvent) => boolean;
-  /** An input moves the range to a start, keeping its length. */
+  /** An input moves the region to a start, keeping its length. */
   moveTypeAt: (start: number, event: Event) => void;
   /**
-   * Starts a drag of `edge` (or the whole range, `"both"`) from `handle`. The
-   * drag is measured on the lane the range sits on, `lane`, in px.
+   * Starts a drag of `edge` (or the whole region, `"both"`) from `handle`. The
+   * drag is measured on the lane the region sits on, `lane`, in px.
    */
   press: (
     edge: RangeEdge,
     event: PointerEvent,
-    handle: Element,
+    handle: HTMLElement,
     lane: Element | null
   ) => void;
   /**
-   * Starts drawing a new range from a press on `lane` itself, where no range is:
+   * Starts drawing a new region from a press on `lane` itself, where no region is:
    * the drag runs from where the press began to where the pointer is.
    */
-  pressDraw: (event: PointerEvent, lane: Element) => void;
-  setOptions: (options: RangeOptions) => void;
+  pressDraw: (event: PointerEvent, lane: HTMLElement) => void;
+  setOptions: (options: RegionOptions) => void;
   subscribe: (listener: () => void) => () => void;
 }
 
 /**
- * How wide a range `width` px long is drawn, so that it keeps `least` px of
+ * How wide a region `width` px long is drawn, so that it keeps `least` px of
  * room for its handles: from `2 * least` px up, as long as it is, and under
  * that it still grows with its length, at half the rate.
  */
@@ -120,34 +119,36 @@ export function drawnRangeWidth(width: number, least: number): number {
   return Math.max(width, least + width / 2);
 }
 
-/** How long a range is, in px, when it is drawn `drawn` px wide. */
+/** How long a region is, in px, when it is drawn `drawn` px wide. */
 export function rangeWidthOfDrawn(drawn: number, least: number): number {
   return drawn >= 2 * least ? drawn : Math.max(0, 2 * (drawn - least));
 }
 
 /** One drag, from press to release. */
-interface RangeGesture {
+interface RegionGesture {
   changed: boolean;
-  /** The range when the pointer went down: the drag is measured from it. */
+  /** The region when the pointer went down: the drag is measured from it. */
   origin: RangeValue;
   startX: number;
 }
 
 /**
- * A range's behavior with no view attached: its span on the timeline, held or
+ * A region's behavior with no view attached: its span on the timeline, held or
  * controlled, moved or resized by its body or its edges, drawn across empty
  * lane, and moved by the keys and inputs.
  */
-export function createRangeController(initial: RangeOptions): RangeController {
+export function createRegionController(
+  initial: RegionOptions
+): RegionController {
   let options = initial;
-  const pointers = createPointerLock();
+  let stop: (() => void) | undefined;
   const limits = () => ({
     duration: options.duration,
     minLength: options.minLength,
   });
 
   let uncontrolled: RangeValue | undefined;
-  // The range as the gesture under way left it: a controlled range that lags
+  // The region as the gesture under way left it: a controlled region that lags
   // behind must not pull it back mid-drag.
   let latest: RangeValue | null = null;
   let dragging = false;
@@ -167,8 +168,8 @@ export function createRangeController(initial: RangeOptions): RangeController {
     );
   const current = (): RangeValue => latest ?? held();
 
-  let snapshot: RangeSnapshot | null = null;
-  const getSnapshot = (): RangeSnapshot => {
+  let snapshot: RegionSnapshot | null = null;
+  const getSnapshot = (): RegionSnapshot => {
     const value = dragging && latest !== null ? latest : held();
     const disabled = options.disabled ?? false;
     if (
@@ -184,14 +185,13 @@ export function createRangeController(initial: RangeOptions): RangeController {
     return snapshot;
   };
 
-  /** Proposes a range; keeps it unless canceled. */
-  const change = (next: RangeValue, details: RangeChangeEventDetails) => {
+  /** Proposes a region; keeps it unless canceled. */
+  const change = (next: RangeValue, details: RegionChangeEventDetails) => {
     const [start, end] = current();
     if (next[0] === start && next[1] === end) {
       return false;
     }
-    options.onValueChange?.(next, details);
-    if (details.isCanceled) {
+    if (options.onValueChange?.(next, details) === false) {
       return false;
     }
     latest = next;
@@ -202,8 +202,8 @@ export function createRangeController(initial: RangeOptions): RangeController {
     return true;
   };
 
-  const commit = (value: RangeValue, details: RangeCommitEventDetails) => {
-    options.onValueCommitted?.(value, details);
+  const commit = (value: RangeValue, details: RegionCommitEventDetails) => {
+    options.onValueCommit?.(value, details);
   };
 
   /** The limits of an edge: how far it can go before it meets the other one. */
@@ -218,7 +218,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
     ];
   };
 
-  /** Moves the whole range so it starts at `target`, keeping its length. */
+  /** Moves the whole region so it starts at `target`, keeping its length. */
   const moveTo = (
     target: number,
     reason: "input-change" | "keyboard",
@@ -230,21 +230,23 @@ export function createRangeController(initial: RangeOptions): RangeController {
     const [start, end] = current();
     const span = end - start;
     const from = Math.min(Math.max(0, target), options.duration - span);
-    const details = Object.assign(createChangeEventDetails(reason, event), {
+    const details = {
+      event,
+      reason,
       edge: "both" as const,
-    }) as RangeChangeEventDetails;
+    } as RegionChangeEventDetails;
     const next: RangeValue = [from, from + span];
     if (change(next, details)) {
-      // The range just proposed: telling a view of it can redraw it from its own props before this reads `current()`.
+      // The region just proposed: telling a view of it can redraw it from its own props before this reads `current()`.
       commit(next, {
         edge: "both",
         event,
         reason,
-      } as RangeCommitEventDetails);
+      } as RegionCommitEventDetails);
     }
   };
 
-  /** Cmd/Ctrl + arrows: the end moves, the start stays, so the range grows or shrinks. */
+  /** Cmd/Ctrl + arrows: the end moves, the start stays, so the region grows or shrinks. */
   const resizeKey = (event: KeyboardEvent) => {
     const [start, end] = current();
     const length = end - start;
@@ -262,7 +264,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
     return true;
   };
 
-  const keyDown: RangeController["keyDown"] = (event) => {
+  const keyDown: RegionController["keyDown"] = (event) => {
     if (options.disabled) {
       return false;
     }
@@ -303,15 +305,13 @@ export function createRangeController(initial: RangeOptions): RangeController {
     const [start, end] = current();
     const next: RangeValue =
       edge === "start" ? [clamped, end] : [start, clamped];
-    const details = Object.assign(createChangeEventDetails(reason, event), {
-      edge,
-    }) as RangeChangeEventDetails;
+    const details = { event, reason, edge } as RegionChangeEventDetails;
     if (change(next, details)) {
-      commit(next, { edge, event, reason } as RangeCommitEventDetails);
+      commit(next, { edge, event, reason } as RegionCommitEventDetails);
     }
   };
 
-  const edgeKeyDown: RangeController["edgeKeyDown"] = (edge, event) => {
+  const edgeKeyDown: RegionController["edgeKeyDown"] = (edge, event) => {
     if (options.disabled) {
       return false;
     }
@@ -331,7 +331,11 @@ export function createRangeController(initial: RangeOptions): RangeController {
     return true;
   };
 
-  const edgeTypeAt: RangeController["edgeTypeAt"] = (edge, position, event) => {
+  const edgeTypeAt: RegionController["edgeTypeAt"] = (
+    edge,
+    position,
+    event
+  ) => {
     if (!options.disabled) {
       setEdge(edge, position, "input-change", event);
     }
@@ -362,29 +366,42 @@ export function createRangeController(initial: RangeOptions): RangeController {
         );
   };
 
-  const press: RangeController["press"] = (edge, event, handle, lane) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+  const press: RegionController["press"] = (edge, event, handle, lane) => {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     if (edge === "both" && !options.movable) {
       return;
     }
     handle.setPointerCapture?.(event.pointerId);
-    const gesture: RangeGesture = {
+    const gesture: RegionGesture = {
       changed: false,
       origin: current(),
       startX: event.clientX,
     };
     dragging = true;
     notify();
-    pointers.follow(
-      handle,
-      event,
-      (move) => {
+    stop?.();
+    stop = bindDrag(handle, event, {
+      onEnd: (end) => {
+        // Read before settling: the region falls back to the known value after.
+        const committed = current();
+        dragging = false;
+        latest = null;
+        notify();
+        if (gesture.changed) {
+          commit(committed, {
+            edge,
+            event: end,
+            reason: "drag",
+          } as RegionCommitEventDetails);
+        }
+      },
+      onMove: ({ event: move }) => {
         // Pixels become units along the lane, the same way a drag reads them.
         const units = perPixel(lane);
         const moved = move.clientX - gesture.startX;
-        // Its end follows the pointer as drawn: a range drawn wider than it is changes faster than its handle moves.
+        // Its end follows the pointer as drawn: a region drawn wider than it is changes faster than its handle moves.
         const least = options.minDrawnWidth ?? 0;
         const length = (gesture.origin[1] - gesture.origin[0]) / units;
         const delta =
@@ -396,7 +413,7 @@ export function createRangeController(initial: RangeOptions): RangeController {
                 length) *
               units
             : moved * units;
-        // Its own edges are not places for the range to snap to.
+        // Its own edges are not places for the region to snap to.
         const grid: Grid = bypassesGrid(move)
           ? { offset: 0, step: 0 }
           : withSnapRadius(
@@ -404,36 +421,23 @@ export function createRangeController(initial: RangeOptions): RangeController {
               units * SNAP_RADIUS_PX
             );
         const next = snapRangeMove(gesture.origin, edge, delta, limits(), grid);
-        const details = Object.assign(createChangeEventDetails("drag", move), {
+        const details = {
+          event: move,
+          reason: "drag",
           edge,
-        }) as RangeChangeEventDetails;
+        } as RegionChangeEventDetails;
         if (change(next, details)) {
           gesture.changed = true;
         }
       },
-      (end) => {
-        // Read before settling: the range falls back to the known value after.
-        const committed = current();
-        dragging = false;
-        latest = null;
-        notify();
-        if (gesture.changed) {
-          commit(committed, {
-            edge,
-            event: end,
-            reason: "drag",
-          } as RangeCommitEventDetails);
-        }
-      }
-    );
+    });
   };
 
-  const pressDraw: RangeController["pressDraw"] = (event, lane) => {
+  const pressDraw: RegionController["pressDraw"] = (event, lane) => {
     if (
       options.disabled ||
       !options.drawable ||
       event.button !== 0 ||
-      !pointers.claim(event) ||
       event.target !== lane
     ) {
       return;
@@ -447,25 +451,18 @@ export function createRangeController(initial: RangeOptions): RangeController {
         [Math.min(from, options.duration - options.minLength), to],
         options.duration
       );
-      return change(
-        next,
-        Object.assign(createChangeEventDetails("draw", pointer), {
-          edge: "both" as const,
-        }) as RangeChangeEventDetails
-      );
+      return change(next, {
+        event: pointer,
+        reason: "draw",
+        edge: "both" as const,
+      } as RegionChangeEventDetails);
     };
     dragging = true;
     notify();
     const gesture = { changed: drawTo(event, anchor) };
-    pointers.follow(
-      lane,
-      event,
-      (move) => {
-        if (drawTo(move, valueAt(lane, move))) {
-          gesture.changed = true;
-        }
-      },
-      (end) => {
+    stop?.();
+    stop = bindDrag(lane, event, {
+      onEnd: (end) => {
         const committed = current();
         dragging = false;
         latest = null;
@@ -475,10 +472,15 @@ export function createRangeController(initial: RangeOptions): RangeController {
             edge: "both",
             event: end,
             reason: "draw",
-          } as RangeCommitEventDetails);
+          } as RegionCommitEventDetails);
         }
-      }
-    );
+      },
+      onMove: ({ event: move }) => {
+        if (drawTo(move, valueAt(lane, move))) {
+          gesture.changed = true;
+        }
+      },
+    });
   };
 
   return {

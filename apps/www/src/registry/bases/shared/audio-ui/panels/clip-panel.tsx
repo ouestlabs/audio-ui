@@ -75,10 +75,10 @@ import {
   Timeline,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
-  TimelineRange,
-  TimelineRangeHandle,
+  TimelineRegion,
+  TimelineRegionHandle,
+  TimelineScrollbar,
   TimelineViewport,
 } from "@/registry/bases/shared/audio-ui/elements/timeline";
 import { useLoudest } from "@/registry/bases/shared/hooks/analysis/use-loudest";
@@ -2164,17 +2164,17 @@ function ClipSource({
           <TimelineLane className="h-6 border-foreground/25 border-b">
             {loop ? (
               <>
-                <TimelineRange
+                <TimelineRegion
                   aria-label="Loop"
                   className={PLAYED_RANGE}
                   getAriaValueText={format}
                   onValueChange={onLoopChange}
-                  onValueCommitted={onValueCommitted}
+                  onValueCommit={onValueCommitted}
                   value={loop}
                 >
-                  <TimelineRangeHandle aria-label="Loop start" edge="start" />
-                  <TimelineRangeHandle aria-label="Loop end" edge="end" />
-                </TimelineRange>
+                  <TimelineRegionHandle aria-label="Loop start" edge="start" />
+                  <TimelineRegionHandle aria-label="Loop end" edge="end" />
+                </TimelineRegion>
                 <TimelineMark className="border-s-0 ps-0" value={offset}>
                   <span className="border-foreground border-s-2 ps-1 text-xs">
                     Start
@@ -2182,17 +2182,17 @@ function ClipSource({
                 </TimelineMark>
               </>
             ) : (
-              <TimelineRange
+              <TimelineRegion
                 aria-label="Played"
                 className={PLAYED_RANGE}
                 getAriaValueText={format}
                 onValueChange={onPlayedChange}
-                onValueCommitted={onValueCommitted}
+                onValueCommit={onValueCommitted}
                 value={[offset, Math.min(span, offset + length)]}
               >
-                <TimelineRangeHandle aria-label="Clip start" edge="start" />
-                <TimelineRangeHandle aria-label="Clip end" edge="end" />
-              </TimelineRange>
+                <TimelineRegionHandle aria-label="Clip start" edge="start" />
+                <TimelineRegionHandle aria-label="Clip end" edge="end" />
+              </TimelineRegion>
             )}
           </TimelineLane>
           {/* Warped, a double-click on the waveform pins what plays there with a new marker. */}
@@ -2258,10 +2258,7 @@ function ClipSource({
         </div>
       </TimelineViewport>
       {/* Under the sound, as the arrangement's and the audio editor's are. */}
-      <TimelineNavigator
-        className="rounded-none border-t"
-        getAriaValueText={format}
-      />
+      <TimelineScrollbar className="border-b-0" getAriaValueText={format} />
     </Timeline>
   );
 }

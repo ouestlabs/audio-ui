@@ -7,25 +7,25 @@ timelineSuite("Vue", async (tree) => {
   const inner = () => [
     tree.playhead ? h(Timeline.Playhead) : null,
     tree.mark ? h(Timeline.Mark, tree.mark as never) : null,
-    tree.range
+    tree.region
       ? h(
-          Timeline.Range,
+          Timeline.Region,
           {
-            "aria-label": tree.range.label,
-            defaultValue: tree.range.defaultValue,
-            drawable: tree.range.drawable,
-            range: tree.range.range,
+            "aria-label": tree.region.label,
+            defaultValue: tree.region.defaultValue,
+            drawable: tree.region.drawable,
+            region: tree.region.region,
           } as never,
           () => [
-            h(Timeline.RangeHandle, {
+            h(Timeline.RegionHandle, {
               "aria-label": "Loop start",
               edge: "start",
-              range: tree.range?.range,
+              region: tree.region?.region,
             } as never),
-            h(Timeline.RangeHandle, {
+            h(Timeline.RegionHandle, {
               "aria-label": "Loop end",
               edge: "end",
-              range: tree.range?.range,
+              region: tree.region?.region,
             } as never),
           ]
         )
@@ -56,20 +56,12 @@ timelineSuite("Vue", async (tree) => {
   const app = createApp({
     render: () =>
       h(Timeline.Root, tree.options as never, () => [
-        tree.navigator
-          ? h(Timeline.Navigator, null, () => [
-              h(Timeline.NavigatorWindow, {
-                "aria-label": tree.navigator?.label,
-              }),
-              h(Timeline.NavigatorHandle, {
-                "aria-label": "Zoom start",
-                edge: "start",
-              }),
-              h(Timeline.NavigatorHandle, {
-                "aria-label": "Zoom end",
-                edge: "end",
-              }),
-            ])
+        tree.scrollbar
+          ? h(
+              Timeline.Scrollbar,
+              { "aria-label": tree.scrollbar.label } as never,
+              () => [h(Timeline.ScrollThumb)]
+            )
           : null,
         h(Timeline.Viewport, null, () => [
           tree.ruler

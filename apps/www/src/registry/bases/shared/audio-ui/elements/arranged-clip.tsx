@@ -550,7 +550,7 @@ const ArrangedClip = memo(function ArrangedClipView({
           onRemove={handleRemove}
           onSelectedChange={handleSelected}
           onValueChange={handleChange}
-          onValueCommitted={handleCommitted}
+          onValueCommit={handleCommitted}
           selected={selected}
           // The clip's reach: the timeline reads it as how long the source is.
           sourceLength={clipReach(clip)}
