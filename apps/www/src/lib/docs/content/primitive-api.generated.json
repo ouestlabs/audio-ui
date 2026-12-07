@@ -276,9 +276,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "knob",
@@ -303,10 +303,16 @@
         "type": "KnobDragMode"
       },
       {
+        "description": "Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the knob.",
+        "name": "editable",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "description": "How the value is written, e.g. `{ maximumFractionDigits: 1 }`.",
         "name": "format",
         "optional": true,
-        "type": "Intl.NumberFormatOptions"
+        "type": "NumberFormat"
       },
       {
         "default": "10",
@@ -349,9 +355,15 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: number, details: CommitDetails) => void"
+      },
+      {
+        "description": "Reads what is typed into the readout, as a parameter's `parse` does: `2 kHz`, `2k`, `1,5 kHz` in French. Text it gives no number for is refused, and the number it gives is taken as it is, held to the range: the app snaps it. Without it, the readout takes a number in the locale.",
+        "name": "parse",
+        "optional": true,
+        "type": "(text: string) => number | undefined"
       },
       {
         "default": "\"linear\"",
@@ -429,7 +441,8 @@
       "audio-ui-knob-mark",
       "audio-ui-knob-thumb",
       "audio-ui-knob-track",
-      "audio-ui-knob-value"
+      "audio-ui-knob-value",
+      "audio-ui-knob-value-input"
     ]
   },
   {

@@ -320,6 +320,7 @@
   background-color: var(--audio-readout,var(--foreground));
   padding-inline: calc(var(--spacing, 0.25rem) * 1.5);
   padding-block: calc(var(--spacing, 0.25rem) * 0.5);
+  text-align: center;
   font-size: 10px;
   --tw-leading: 1;
   line-height: 1;
@@ -373,6 +374,34 @@
   :where(*[data-readout="auto"]) & {
     @media (prefers-reduced-motion: reduce) {
       transition-property: none;
+    }
+  }
+  & input {
+    width: 100%;
+  }
+  & input {
+    min-width: 8ch;
+  }
+  & input {
+    background-color: transparent;
+  }
+  & input {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  & input {
+    &[aria-invalid="true"] {
+      text-decoration-line: underline;
+    }
+  }
+  & input {
+    &[aria-invalid="true"] {
+      text-decoration-color: var(--destructive);
+    }
+  }
+  & input {
+    &[aria-invalid="true"] {
+      text-decoration-style: wavy;
     }
   }
 }

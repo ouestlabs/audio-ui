@@ -386,7 +386,7 @@ function GrooveBox({
           max={1}
           min={0}
           onValueChange={turn}
-          onValueCommitted={onCommit}
+          onValueCommit={onCommit}
           size="sm"
           step={0.01}
           value={swing?.amount ?? 0}

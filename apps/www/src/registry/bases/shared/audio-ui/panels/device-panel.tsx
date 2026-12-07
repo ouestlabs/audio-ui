@@ -113,7 +113,7 @@ function NumberControl({
         max={parameter.max}
         min={parameter.min}
         onValueChange={change}
-        onValueCommitted={commit}
+        onValueCommit={commit}
         scale={numberScale}
         size="sm"
         step={parameter.step}

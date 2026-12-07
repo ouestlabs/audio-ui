@@ -27,7 +27,7 @@ export const knobParts = Object.freeze({
     "cn-knob-mark-label -top-6 absolute left-1/2 -translate-x-1/2 [rotate:calc(var(--knob-mark-angle)*-1)]",
   // The readout hangs under the dial, below the labels at the ends of the sweep. Shown on demand, it appears while the knob is hovered, turned or focused.
   "knob-value":
-    "cn-knob-value pointer-events-none absolute top-full left-1/2 z-10 mt-1 -translate-x-1/2 whitespace-nowrap in-data-[marks=labels]:mt-6 data-editable:pointer-events-auto data-editable:cursor-text in-data-[readout=auto]:opacity-0 in-data-[readout=auto]:transition-opacity in-data-[readout=auto]:duration-150 in-data-[readout=auto]:ease-out in-data-[readout=auto]:motion-reduce:transition-none group-hover/knob:opacity-100 group-has-focus-visible/knob:opacity-100 group-data-dragging/knob:opacity-100 data-editing:opacity-100",
+    "cn-knob-value pointer-events-none absolute top-full left-1/2 z-10 mt-1 -translate-x-1/2 whitespace-nowrap text-center in-data-[marks=labels]:mt-6 data-editable:pointer-events-auto data-editable:cursor-text in-data-[readout=auto]:opacity-0 in-data-[readout=auto]:transition-opacity in-data-[readout=auto]:duration-150 in-data-[readout=auto]:ease-out in-data-[readout=auto]:motion-reduce:transition-none group-hover/knob:opacity-100 group-has-focus-visible/knob:opacity-100 group-data-dragging/knob:opacity-100 data-editing:opacity-100 [&_input]:w-full [&_input]:min-w-[8ch] [&_input]:bg-transparent [&_input]:outline-none [&_input]:aria-invalid:underline [&_input]:aria-invalid:decoration-destructive [&_input]:aria-invalid:decoration-wavy",
 });
 
 /** The parts whose look changes with the knob's `data-size`, by size. */
@@ -67,7 +67,7 @@ export type KnobProps = ComponentProps<typeof KnobPrimitive.Root> &
     formatValue?: (value: number) => string;
     /** Graduations drawn around the dial, on its scale. */
     marks?: readonly KnobMark[];
-    /** Lets you type the value: a double click on the readout, or Enter while it has focus. */
+    /** Lets you type the value: a double click on the readout, or Enter or F2 on the knob. */
     editableValue?: boolean;
     /** When the value shows under the dial: while hovered, turned or focused (`auto`), `always`, or `hidden`. */
     valueLabel?: "always" | "auto" | "hidden";
@@ -109,7 +109,10 @@ function Knob({
       data-size={size ?? "default"}
       data-slot="knob"
       dragMode={dragMode}
+      editable={editableValue}
       {...props}
+      // What the readout prints is what typing starts from.
+      format={formatValue ?? props.format}
     >
       <KnobPrimitive.Control
         className={knobParts["knob-control"]}
@@ -168,9 +171,7 @@ function Knob({
       {valueLabel === "hidden" ? null : (
         <KnobPrimitive.Value
           className={knobParts["knob-value"]}
-          data-editable={editableValue ? "" : undefined}
           data-slot="knob-value"
-          editable={editableValue}
         >
           {({ formatted, value }) =>
             formatValue ? formatValue(value) : formatted

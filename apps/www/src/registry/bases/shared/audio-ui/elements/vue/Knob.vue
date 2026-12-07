@@ -7,7 +7,7 @@ export type KnobMark = number | { label?: string; value: number };
 
 const props = withDefaults(
   defineProps<{
-    /** Lets you type the value: a double click on the readout, or Enter while it has focus. */
+    /** Lets you type the value: a double click on the readout, or Enter or F2 on the knob. */
     editableValue?: boolean;
     /** Prints the value in the readout and in what screen readers announce, e.g. as `"8.7 kHz"`. */
     formatValue?: (value: number) => string;
@@ -59,6 +59,8 @@ const ariaValueText = computed(() => {
     :data-marks="scale"
     :data-readout="valueLabel === 'hidden' ? undefined : valueLabel"
     :data-size="size"
+    :editable="editableValue"
+    :format="formatValue ?? $attrs.format"
   >
     <Knob.Control>
       <div data-slot="knob-body" />
@@ -93,7 +95,7 @@ const ariaValueText = computed(() => {
         markLabel(mark)
       }}</span>
     </Knob.Mark>
-    <Knob.Value v-if="valueLabel !== 'hidden'" :editable="editableValue">
+    <Knob.Value v-if="valueLabel !== 'hidden'">
       <template #default="{ state }">{{
         formatValue ? formatValue(state.value) : state.formatted
       }}</template>

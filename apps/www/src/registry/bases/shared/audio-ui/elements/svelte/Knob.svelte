@@ -10,6 +10,7 @@ let {
   "aria-label": label,
   "aria-labelledby": labelledBy,
   editableValue = false,
+  format,
   formatValue,
   marks,
   size = "default",
@@ -19,7 +20,7 @@ let {
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
-  /** Lets you type the value: a double click on the readout, or Enter while it has focus. */
+  /** Lets you type the value: a double click on the readout, or Enter or F2 on the knob. */
   editableValue?: boolean;
   /** Prints the value in the readout and in what screen readers announce, e.g. as `"8.7 kHz"`. */
   formatValue?: (value: number) => string;
@@ -57,6 +58,8 @@ const ariaValueText = $derived(
   data-marks={scale}
   data-readout={valueLabel === "hidden" ? undefined : valueLabel}
   data-size={size}
+  editable={editableValue}
+  format={formatValue ?? format}
 >
   <Knob.Control>
     <div data-slot="knob-body"></div>
@@ -90,7 +93,7 @@ const ariaValueText = $derived(
     </Knob.Mark>
   {/each}
   {#if valueLabel !== "hidden"}
-    <Knob.Value editable={editableValue}>
+    <Knob.Value>
       {#snippet children(
         state
       )}

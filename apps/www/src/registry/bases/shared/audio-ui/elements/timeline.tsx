@@ -1423,7 +1423,7 @@ function TimelineTrackControls({
               max={1}
               min={-1}
               onValueChange={handlePan}
-              onValueCommitted={handleMixCommit}
+              onValueCommit={handleMixCommit}
               size="sm"
               step={0.01}
               value={mix.pan}

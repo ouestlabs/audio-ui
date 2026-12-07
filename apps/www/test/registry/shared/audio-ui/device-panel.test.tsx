@@ -315,12 +315,13 @@ function hosted() {
 }
 
 describe("the end of a change", () => {
-  test("a key on a knob changes the value, then commits it with the parameter's id", () => {
+  test("a key on a knob changes the value, then commits it with the parameter's id as it is let go", () => {
     const { heard, view } = hosted();
-    fireEvent.keyDown(view.getByRole("slider", { name: "Depth" }), {
-      key: "ArrowDown",
-    });
+    const knob = view.getByRole("slider", { name: "Depth" });
+    fireEvent.keyDown(knob, { key: "ArrowDown" });
     const state = { depth: 49, on: true, rate: 5 };
+    expect(heard).toEqual([["change", state]]);
+    fireEvent.keyUp(knob, { key: "ArrowDown" });
     expect(heard).toEqual([
       ["change", state],
       ["commit", state, "depth"],

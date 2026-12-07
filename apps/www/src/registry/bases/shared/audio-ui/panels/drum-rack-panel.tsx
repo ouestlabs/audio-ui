@@ -320,7 +320,7 @@ function PadMix({
           max={2}
           min={0}
           onValueChange={setGain}
-          onValueCommitted={onMixCommit}
+          onValueCommit={onMixCommit}
           size="sm"
           step={0.01}
           value={mix.gain}
@@ -335,7 +335,7 @@ function PadMix({
           max={1}
           min={-1}
           onValueChange={setPan}
-          onValueCommitted={onMixCommit}
+          onValueCommit={onMixCommit}
           size="sm"
           step={0.01}
           value={mix.pan}
@@ -474,7 +474,7 @@ function PadEditor({
               max={24}
               min={-24}
               onValueChange={tune}
-              onValueCommitted={onPadCommit}
+              onValueCommit={onPadCommit}
               size="sm"
               step={1}
               value={sound.tune}
@@ -488,7 +488,7 @@ function PadEditor({
               max={4}
               min={0.02}
               onValueChange={decay}
-              onValueCommitted={onPadCommit}
+              onValueCommit={onPadCommit}
               scale="log"
               size="sm"
               step={0.001}

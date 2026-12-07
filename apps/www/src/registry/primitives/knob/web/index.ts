@@ -2,7 +2,6 @@ import { createParts, wrappedChild } from "@ui-sdk/web";
 import {
   arcOf,
   DEFAULT_ARC_STROKE_WIDTH,
-  editableReadout,
   indicatorSpan,
   type KnobState,
   knob,
@@ -94,46 +93,36 @@ function drawParts(
     subscribe: (listener: () => void) => () => void;
   }
 ) {
-  // A readout given `editable` lays a field over the text the knob keeps drawing.
-  const editable = new Map<Element, () => void>();
-  const bindEditable = () => {
-    for (const [readout, detach] of editable) {
-      if (!(readout.isConnected && readout.hasAttribute("editable"))) {
-        detach();
-        editable.delete(readout);
-      }
-    }
-    for (const readout of el.querySelectorAll<HTMLElement>(
-      "audio-ui-knob-value[editable]"
-    )) {
-      if (!editable.has(readout)) {
-        editable.set(readout, editableReadout(readout, "knob"));
-      }
-    }
-  };
   const draw = () => {
-    bindEditable();
-    const view = viewOf(instance.get() as KnobState);
+    const state = instance.get() as KnobState;
+    const view = viewOf(state);
     for (const track of el.querySelectorAll("audio-ui-knob-track")) {
       drawArc(track, 0, 1);
     }
     for (const indicator of el.querySelectorAll("audio-ui-knob-indicator")) {
       drawArc(indicator, ...indicatorSpan(view));
     }
+    // While the reader types a value, the readout holds its field in place of the text.
     for (const value of el.querySelectorAll("audio-ui-knob-value")) {
-      writeText(value, view.formatted);
+      const field = value.querySelector("audio-ui-knob-value-input");
+      if (state.editing === null) {
+        field?.remove();
+        writeText(value, view.formatted);
+      } else if (!field) {
+        const part = document.createElement("audio-ui-knob-value-input");
+        const input = document.createElement("input");
+        const label = value.getAttribute("aria-label");
+        if (label) {
+          input.setAttribute("aria-label", label);
+        }
+        part.appendChild(input);
+        value.replaceChildren(part);
+      }
     }
   };
   draw();
   queueMicrotask(draw);
-  const unsubscribe = instance.subscribe(draw);
-  return () => {
-    unsubscribe();
-    for (const detach of editable.values()) {
-      detach();
-    }
-    editable.clear();
-  };
+  return instance.subscribe(draw);
 }
 
 const jsonAttribute = (value: string | null) =>
@@ -153,7 +142,7 @@ export const parts = createParts(knob, {
   root: {
     api: ["setValue"],
     display: "block",
-    events: { onValueChange: "input", onValueCommitted: "change" },
+    events: { onValueChange: "input", onValueCommit: "change" },
     kinds: {
       format: jsonAttribute,
       locale: "string",
@@ -171,4 +160,9 @@ export const parts = createParts(knob, {
   thumb: { display: "block", render: renderThumb, tag: "audio-ui-knob-thumb" },
   track: { display: "block", tag: "audio-ui-knob-track" },
   value: "audio-ui-knob-value",
+  "value-input": {
+    display: "contents",
+    tag: "audio-ui-knob-value-input",
+    target: wrappedChild("input"),
+  },
 });

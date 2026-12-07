@@ -21,13 +21,11 @@ export interface KnobOptions {
 
 /** What the suite asks a framework to render. */
 export interface KnobTree {
-  /** Whether the readout takes a typed value. */
-  editable?: boolean;
   /** A label part's text, which names the knob when the thumb has no name. */
   label?: string;
   options: KnobOptions & {
     onValueChange: (value: number, details: ChangeDetails) => void;
-    onValueCommitted: (value: number, details: { reason: string }) => void;
+    onValueCommit: (value: number, details: { reason: string }) => void;
   };
   /** What a provider around the knob gives it, when there is one. */
   provider?: { dragMode: "circular" | "revolution" | "vertical" };
@@ -59,7 +57,7 @@ async function render(
         changes.push([value, details.reason]);
         options.onValueChange?.(value, details);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([value, details.reason]);
       },
     },
@@ -107,13 +105,12 @@ export function knobSuite(
     test("an editable readout takes a typed value through a field laid over it, and Escape keeps the value", async () => {
       const k = await render(
         mount,
-        { defaultValue: 10, max: 100, min: 0 },
-        { editable: true, thumbLabel: "Cutoff" }
+        { defaultValue: 10, editable: true, max: 100, min: 0 },
+        { thumbLabel: "Cutoff" }
       );
       const readout = k.container.querySelector(
         '[data-slot="knob-value"]'
       ) as HTMLElement;
-      expect(readout.tabIndex).toBe(0);
       await k.act(() => {
         readout.dispatchEvent(
           new MouseEvent("dblclick", { bubbles: true, cancelable: true })
@@ -132,11 +129,11 @@ export function knobSuite(
       expect(k.changes.at(-1)?.[0]).toBe(42);
       expect(readout.querySelector('input[type="text"]')).toBeNull();
       expect(readout.hasAttribute("data-editing")).toBe(false);
+      // The knob is one tab stop: Enter on it opens its readout.
       await k.act(() => {
-        readout.dispatchEvent(
-          new KeyboardEvent("keydown", { bubbles: true, key: "Enter" })
-        );
+        key(k.input, "Enter");
       });
+      await k.act(() => undefined);
       const again = readout.querySelector(
         'input[type="text"]'
       ) as HTMLInputElement;
@@ -255,7 +252,7 @@ export function knobSuite(
       k.unmount();
     });
 
-    test("ArrowUp reports a change and a commit, with a keyboard reason", async () => {
+    test("ArrowUp reports a change, and its release a commit, with a keyboard reason", async () => {
       const k = await render(mount);
       let event: KeyboardEvent | undefined;
       await k.act(() => {
@@ -264,6 +261,13 @@ export function knobSuite(
       expect(event?.defaultPrevented).toBe(true);
       expect(k.input.value).toBe("51");
       expect(k.changes).toEqual([[51, "keyboard"]]);
+      // A key held is one change: it commits as it is let go.
+      expect(k.commits).toEqual([]);
+      await k.act(() => {
+        k.input.dispatchEvent(
+          new KeyboardEvent("keyup", { bubbles: true, key: "ArrowUp" })
+        );
+      });
       expect(k.commits).toEqual([[51, "keyboard"]]);
       k.unmount();
     });
