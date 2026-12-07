@@ -1,4 +1,4 @@
-import { Wordmark } from "@audio-ui/brand/wordmark";
+import { useSway, Wordmark } from "@audio-ui/brand/wordmark";
 import { AutomationIcon } from "@audio-ui/icons/react";
 import {
   ArrowArcLeftIcon,
@@ -169,6 +169,9 @@ export interface TopBarProps
 /** The bar on top: the brand, as the lab has it, the transport, the automation, and the export. */
 export function TopBar(props: TopBarProps) {
   const { automating, onAutomatingChange } = props;
+  // The wordmark's mark shows what the DAW does: it records, plays, or works while an export renders.
+  useSway(props.recording ? "record" : props.playing && "play");
+  useSway(props.exporting && "work");
   const toggleAutomation = useCallback(
     () => onAutomatingChange(!automating),
     [automating, onAutomatingChange]

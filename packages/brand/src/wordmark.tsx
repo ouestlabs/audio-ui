@@ -1,5 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MARK_BOX, MARK_LOBES, MARK_STROKE } from "./index.ts";
+import { listenForSound, tapSpeakers } from "./listen.ts";
+import { addMark, holdSway, type Sway } from "./sway.ts";
+
+// Taps the speakers as the page loads, before anything sounds, so the marks
+// can play while sound comes out (nothing on the server).
+tapSpeakers();
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -23,6 +29,20 @@ const TAG_CLASS =
  * never owns what the module takes apart, and no place makes a second one.
  */
 const made = new Map<string, HTMLSpanElement>();
+
+let listening = false;
+/** The marks play while the page sounds, from the first wordmark on, for as long as the page lasts. */
+function listen() {
+  if (listening) {
+    return;
+  }
+  listening = true;
+  let release: (() => void) | undefined;
+  listenForSound((sounding) => {
+    release?.();
+    release = sounding ? holdSway("play") : undefined;
+  });
+}
 
 /**
  * The wordmark audio.js's module draws on: a `.logo` holding the static `svg`
@@ -110,9 +130,11 @@ function StillWordmark({
  * The audio/ui wordmark with audio.js's mark drawn live by their module:
  * hovered, the mark copies the pointer's sideways moves; dragged, the whole
  * wordmark is its handle and the mark turns; the tab's icon follows it. Where
- * WebGL is missing, the static mark stays. Its size and color are the text's
- * (`className`), `tag` names the app after the word, and `slot` where it
- * sits, a live one each, when a page shows more than one.
+ * WebGL is missing, the static mark stays. It moves with what the page does,
+ * as audio.js's does: it plays while sound comes out, and shows what an app
+ * says it does (`useSway`). Its size and color are the text's (`className`),
+ * `tag` names the app after the word, and `slot` where it sits, a live one
+ * each, when a page shows more than one.
  */
 export function Wordmark({
   className,
@@ -143,8 +165,12 @@ export function Wordmark({
     setLive(true);
     if (first) {
       // Loaded after the page: where WebGL is missing, the static mark stays.
-      import("./audiojs/mark.js").then(({ mark }) => {
-        mark(shown);
+      import("./audiojs/mark.js").then((module) => {
+        const it = module.mark(shown);
+        if (it) {
+          addMark(module, it);
+          listen();
+        }
       });
     }
     return () => {
@@ -156,4 +182,9 @@ export function Wordmark({
       {live ? null : <StillWordmark className={look} tag={tag} />}
     </span>
   );
+}
+
+/** Shows `sway` on every wordmark while it is given, unless something stronger holds: what the app does, such as `play` while its transport runs. */
+export function useSway(sway: Sway | false | null | undefined) {
+  useEffect(() => (sway ? holdSway(sway) : undefined), [sway]);
 }

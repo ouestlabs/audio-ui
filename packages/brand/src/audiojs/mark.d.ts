@@ -1,5 +1,11 @@
+/** Turns a second, a second of sound: how fast a mark turns while sound plays. */
+export declare const PACE: number;
+
 /** How a mark moves with what an editor does, by name. */
-export declare const sways: Record<string, Record<string, unknown>>;
+export declare const sways: Record<
+  "play" | "record" | "rest" | "scrub" | "work",
+  Record<string, unknown>
+>;
 
 /** What a mark answers to: set its motion, or turn it. */
 export interface Mark {

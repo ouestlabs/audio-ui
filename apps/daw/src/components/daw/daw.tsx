@@ -1,3 +1,4 @@
+import { turnMarks } from "@audio-ui/brand/sway";
 import { useAppHotkeys, useHotkeys } from "@tanstack/react-hotkeys";
 import {
   type ChangeEvent,
@@ -710,6 +711,8 @@ export function Daw({
       if (engine.playing) {
         playFrom(seconds);
       } else {
+        // A playhead moved by hand turns the mark as far as the sound it passes.
+        turnMarks(seconds - engine.position.getSnapshot());
         setCursor(seconds);
         engine.position.set(seconds);
       }
