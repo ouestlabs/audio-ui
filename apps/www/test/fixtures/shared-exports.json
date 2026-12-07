@@ -99,6 +99,7 @@
     "CommitDetails",
     "CommitEventDetails",
     "GestureHandlers",
+    "MeasuredBox",
     "Source",
     "Store",
     "VISUALLY_HIDDEN",
@@ -111,8 +112,10 @@
     "createSource",
     "createStore",
     "definePrimitive",
+    "editableReadout",
     "flag",
     "formatPair",
+    "measuredBox",
     "sourceOf"
   ],
   "timeline/clip.ts": [
@@ -136,5 +139,12 @@
     "trimClipEnd",
     "trimClipStart"
   ],
-  "timeline/locators.ts": ["adjacentPoint"]
+  "timeline/locators.ts": ["adjacentPoint"],
+  "typed-value.ts": [
+    "FieldReset",
+    "TypedValue",
+    "bindReset",
+    "bindTypedValue",
+    "typedValueOf"
+  ]
 }

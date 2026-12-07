@@ -1553,6 +1553,9 @@
   "tuner": [
     "components/audio-ui/tuner.tsx"
   ],
+  "typed-value": [
+    "components/audio-ui/typed-value.ts"
+  ],
   "undo-history": [
     "lib/undo-history.ts"
   ],

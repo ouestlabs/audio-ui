@@ -15,7 +15,9 @@ export const audioUi: RegistryItem[] = ["rocker-switch", "parameter-field"].map(
       dependencies: [
         ...SDK,
         ...(item.dependencies ?? []).filter(
-          (dependency) => dependency !== "@base-ui/react"
+          (dependency) =>
+            dependency !== "@base-ui/react" &&
+            !dependency.startsWith("@ui-sdk/")
         ),
       ],
     };

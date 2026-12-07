@@ -645,7 +645,7 @@ function SampleBox({
         max={GAIN_RANGE[1]}
         min={GAIN_RANGE[0]}
         onValueChange={onGain}
-        onValueCommitted={onCommit}
+        onValueCommit={onCommit}
         precision={1}
         shortLabel="Gain"
         size="sm"
@@ -660,7 +660,7 @@ function SampleBox({
         max={TRANSPOSE_RANGE[1]}
         min={TRANSPOSE_RANGE[0]}
         onValueChange={onTranspose}
-        onValueCommitted={onCommit}
+        onValueCommit={onCommit}
         scrub="vertical"
         shortLabel="Transp."
         size="sm"
@@ -677,7 +677,7 @@ function SampleBox({
               max={999}
               min={1}
               onValueChange={onTempo}
-              onValueCommitted={onCommit}
+              onValueCommit={onCommit}
               precision={2}
               shortLabel="BPM"
               size="sm"

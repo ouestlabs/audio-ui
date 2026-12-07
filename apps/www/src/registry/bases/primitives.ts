@@ -132,6 +132,12 @@ export const SHARED_ITEMS: Record<
     files: ["primitive.ts"],
     uiSdk: true,
   },
+  "typed-value": {
+    description:
+      "What a number field adds to the number input under it: a value typed in its unit (2k, 2 kHz), refused with the range it takes and said so, and a return to its default on a double click on its name or its unit.",
+    files: ["typed-value.ts"],
+    uiSdk: true,
+  },
   pitch: {
     description:
       "Note names and black keys from a MIDI pitch: C4 for 60, C# for the pitch class, whether a pitch is a black key.",

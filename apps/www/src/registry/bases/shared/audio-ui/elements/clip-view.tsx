@@ -451,7 +451,7 @@ function PositionField({
       max={max}
       min={min}
       onValueChange={onChange}
-      onValueCommitted={onCommit}
+      onValueCommit={onCommit}
       parseValue={parse}
       shortLabel={shortLabel}
       size="sm"
