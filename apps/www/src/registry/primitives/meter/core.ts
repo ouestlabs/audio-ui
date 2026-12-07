@@ -1,11 +1,11 @@
 import {
   css,
+  definePrimitive,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { numberFormatter } from "@ui-sdk/core/number";
-import { definePrimitive, flag } from "../primitive";
 import { type LevelScale, levelPosition, type MeterFrame } from "./levels";
 
 export type { LevelScale, LevelScaleFunction, MeterFrame } from "./levels";
@@ -114,8 +114,10 @@ function stateOf(options: MeterPrimitiveOptions): MeterState {
 
 /** What one channel shows for a level. */
 export interface MeterChannelView {
+  /** Whether the channel clipped, as its frame holds it; undefined when the frame does not say, and the meter latches a clip itself. */
+  clipped: boolean | undefined;
   clipping: boolean;
-  /** Peak mark position, 0 to 1; undefined when there is no peak for the channel. */
+  /** Peak mark position, 0 to 1; undefined when there is no peak for the channel, or it is at the floor or under it. */
   peakPercent: number | undefined;
   /** Indicator length, 0 to 1. */
   percent: number;
@@ -123,6 +125,20 @@ export interface MeterChannelView {
   valueNow: number;
   /** At or above the warning level, and not yet clipping. */
   warning: boolean;
+}
+
+/** The sides two channels are, in the order an audio context gives them. */
+const SIDES = ["left", "right"];
+
+/**
+ * A channel's name from the meter's: the meter's alone for one channel, its
+ * side for two (`"Output level, left"`), its number past two.
+ */
+export function channelLabel(label: string, index: number, count: number) {
+  if (count === 1) {
+    return label;
+  }
+  return count === 2 ? `${label}, ${SIDES[index]}` : `${label} ${index + 1}`;
 }
 
 /** What channel `index` shows for its reading in `frame`, the state's own unless given: its bar, its peak mark, whether it warns or clips, its text. */
@@ -138,8 +154,9 @@ export function channelView(
   // One decimal keeps a live signal from rewriting the attribute every frame.
   const valueNow = Math.round(level * 10) / 10;
   return {
+    clipped: frame.clipped?.[index] ?? (frame.clipped ? false : undefined),
     clipping: level >= clipThreshold,
-    peakPercent: peak === undefined ? undefined : position(peak),
+    peakPercent: peak === undefined || peak <= min ? undefined : position(peak),
     percent: position(level),
     text: formatter.format(valueNow),
     valueNow,
@@ -182,14 +199,25 @@ function writeText(part: HTMLElement, text: string) {
   part.appendChild(document.createTextNode(text));
 }
 
+/** Shows a clip on `node`: the one the frame holds, or else one latched until a click on the meter clears it. */
+function paintClip(node: Element, view: MeterChannelView) {
+  if (view.clipped !== undefined) {
+    setPresence(node, "data-clipped", view.clipped);
+  } else if (view.clipping) {
+    setPresence(node, "data-clipped", true);
+  }
+}
+
 /** Writes one channel's view straight to its nodes, touching only what changed. */
 function paintChannel(
   nodes: ChannelNodes,
   view: MeterChannelView,
   index: number,
-  orientation: MeterOrientation
+  state: Pick<MeterState, "config" | "orientation">
 ) {
   const { channel, indicator, peak, value } = nodes;
+  const { orientation } = state;
+  const { max, min } = state.config;
   if (indicator) {
     indicator.style.transform =
       orientation === "horizontal"
@@ -197,10 +225,7 @@ function paintChannel(
         : `scaleY(${view.percent})`;
     setPresence(indicator, "data-clipping", view.clipping);
     setPresence(indicator, "data-warning", view.warning);
-    // Latched: it stays until a click on the meter clears it.
-    if (view.clipping) {
-      setPresence(indicator, "data-clipped", true);
-    }
+    paintClip(indicator, view);
   }
   if (peak) {
     peak.hidden = view.peakPercent === undefined;
@@ -210,19 +235,19 @@ function paintChannel(
     }
   }
   if (channel) {
-    const valueNow = String(view.valueNow);
+    const text =
+      nodes.getAriaValueText?.(view.text, view.valueNow, index) ?? view.text;
+    // Inside the range, as the server writes it: a level past either end, or silence, is said by its text.
+    const valueNow = String(Math.min(max, Math.max(min, view.valueNow)));
     if (channel.getAttribute("aria-valuenow") !== valueNow) {
       channel.setAttribute("aria-valuenow", valueNow);
-      channel.setAttribute(
-        "aria-valuetext",
-        nodes.getAriaValueText?.(view.text, view.valueNow, index) ?? view.text
-      );
+    }
+    if (channel.getAttribute("aria-valuetext") !== text) {
+      channel.setAttribute("aria-valuetext", text);
     }
     setPresence(channel, "data-clipping", view.clipping);
     setPresence(channel, "data-warning", view.warning);
-    if (view.clipping) {
-      setPresence(channel, "data-clipped", true);
-    }
+    paintClip(channel, view);
   }
   if (value) {
     writeText(value, view.text);
@@ -284,17 +309,15 @@ function channelState(state: MeterState, index: number): ChannelPublicState {
 
 /** The attributes every part of a channel carries. */
 const channelAttrs = (channel: ChannelPublicState) => ({
-  "data-clipping": flag(channel.clipping),
+  "data-clipping": channel.clipping ? "" : undefined,
   "data-orientation": channel.orientation,
-  "data-warning": flag(channel.warning),
+  "data-warning": channel.warning ? "" : undefined,
 });
 
 /** What a meter's `api` gives an adapter. */
 export interface MeterApi {
   /** The nodes of each channel a live source is painted onto. */
   channels: Map<number, ChannelNodes>;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (index: unknown) => string };
 }
 
 /** The props every part takes. */
@@ -382,7 +405,6 @@ const noop = () => undefined;
 export const meter: MeterPrimitive = definePrimitive({
   api: () => ({
     channels: new Map<number, ChannelNodes>(),
-    internal: { keyOf: (index: unknown) => String(index) },
   }),
   name: "meter",
   options: {
@@ -441,7 +463,7 @@ export const meter: MeterPrimitive = definePrimitive({
         const state = part.store.get();
         if (state.source) {
           const view = channelView(state, index, state.source.getSnapshot());
-          paintChannel(resolve(nodes), view, index, state.orientation);
+          paintChannel(resolve(nodes), view, index, state);
         }
         return () => part.api.channels.delete(index);
       },
@@ -551,7 +573,7 @@ export const meter: MeterPrimitive = definePrimitive({
                 resolve(nodes),
                 channelView(state, index, frame),
                 index,
-                state.orientation
+                state
               );
             }
           }
@@ -573,8 +595,12 @@ export const meter: MeterPrimitive = definePrimitive({
         };
       },
       on: {
-        // A click anywhere on the meter clears what a live source latched, as in a DAW.
-        click: (_event, { el }) => {
+        // A click anywhere on the meter clears what a live source latched, as in a DAW; a clip the frames hold is the app's to clear.
+        click: (_event, { el, store }) => {
+          const { frame, source } = store.get();
+          if ((source?.getSnapshot() ?? frame).clipped) {
+            return;
+          }
           for (const node of el?.querySelectorAll("[data-clipped]") ?? []) {
             setPresence(node, "data-clipped", false);
           }

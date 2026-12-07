@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { ComponentProps } from "svelte";
+import { channelLabel } from "@/primitives/meter";
 import { Meter } from "@/registry/primitives/meter/svelte/index";
 
 let {
@@ -23,9 +24,9 @@ let {
 
 const decibels = (formattedValue: string) => `${formattedValue} dB`;
 
-// Each channel is named after the meter, and numbered when there are several.
-const channelLabel = (index: number, count: number) =>
-  label && count > 1 ? `${label} ${index + 1}` : label;
+// Each channel is named after the meter: its side for two, its number past two.
+const nameOf = (index: number, count: number) =>
+  label && channelLabel(label, index, count);
 </script>
 
 <Meter.Root
@@ -44,7 +45,7 @@ const channelLabel = (index: number, count: number) =>
       (_, index) => index
     ) as index (index)}
       <Meter.Channel
-        aria-label={channelLabel(index, state.channelCount)}
+        aria-label={nameOf(index, state.channelCount)}
         getAriaValueText={decibels}
         {index}
       >

@@ -473,7 +473,7 @@ frame = { levels: [-22.4, -19.8], peaks: [-6, -6] };
 for (const listener of listeners) listener();
 ```
 
-Any object with `getSnapshot()` returning `{ levels, peaks? }` and `subscribe(listener)` works. The levels, the peak marks, `aria-valuenow`, `aria-valuetext` and the Value's text are written on each frame, and a clip is kept: the channel and its Indicator carry `data-clipped` from the first level at or above the clip threshold until a click on the meter clears it, as in a DAW. A source that changes its number of channels renders the channels again, and only then. In the web adapter, `source` is a property, not an attribute.
+Any object with `getSnapshot()` returning `{ levels, peaks?, clipped? }` and `subscribe(listener)` works. The levels, the peak marks, `aria-valuenow`, `aria-valuetext` and the Value's text are written on each frame, and a clip is kept: the channel and its Indicator carry `data-clipped` from the first level at or above the clip threshold until a click on the meter clears it. A frame that carries `clipped`, a flag per channel, says it instead: the app holds the clip and clears it, and a click leaves it. A peak at the floor or under it shows no mark. A source that changes its number of channels renders the channels again, and only then. In the web adapter, `source` is a property, not an attribute.
 
 <ForFrameworks only="react">
 
@@ -485,7 +485,11 @@ A source is any object with the shape of an external store, so you can bring you
 
 ```ts
 interface MeterSource {
-  getSnapshot: () => { levels: readonly number[]; peaks?: readonly number[] };
+  getSnapshot: () => {
+    levels: readonly number[];
+    peaks?: readonly number[];
+    clipped?: readonly boolean[];
+  };
   subscribe: (listener: () => void) => () => void;
 }
 ```
@@ -537,7 +541,7 @@ To read the levels in React as well, for a numeric readout for example, use `use
 <TypeRow name={"clipThreshold"} type={"number"} default={"0"}>Level at or above which a channel is clipping.</TypeRow>
 <TypeRow name={"orientation"} type={"\"vertical\" | \"horizontal\""} default={"\"vertical\""}>Bar direction.</TypeRow>
 <TypeRow name={"format"} type={"Intl.NumberFormatOptions"} default={"one decimal"}>Formats each level for `Meter.Value` and the channels' `aria-valuetext`. Defaults to one decimal.</TypeRow>
-<TypeRow name={"aria-label"} type={"string"}>Accessible name for the meter group and its channels.</TypeRow>
+<TypeRow name={"aria-label"} type={"string"}>Accessible name for the meter group and its channels: the name alone for one channel, with its side for two ("Output, left"), with its number past two.</TypeRow>
 </TypeTable>
 
 #### Layout and display
@@ -576,11 +580,11 @@ The Mark takes a `value` and sits along the length at its level. A Channel takes
 
 - `data-orientation` on the Root, the channels, the Indicators, the Peaks and the Marks.
 - `data-warning` and `data-clipping` on a channel, its Indicator and its Peak, while its level is in the warning zone or at or above the clip threshold.
-- `data-clipped` on a channel and its Indicator, with a live source, from the first clip until a click on the meter.
+- `data-clipped` on a channel and its Indicator, with a live source, from the first clip until a click on the meter, or while the frame's `clipped` says so.
 
 ### Accessibility
 
-Each channel is a `role="meter"` with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and an `aria-valuetext` that reads the level as a number with its unit, not as a share of the range. Name it with `aria-label`, or with a Label part inside it, which sets `aria-labelledby`. The Indicator, the Peak and the Value are hidden from assistive technology: the channel announces its own level.
+Each channel is a `role="meter"` with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and an `aria-valuetext` that reads the level as a number with its unit, not as a share of the range. `aria-valuenow` stays within the range: a level past either end, or silence, is said by the text. `channelLabel(name, index, count)`, exported by the primitive, names a channel as the styled meter does. Name it with `aria-label`, or with a Label part inside it, which sets `aria-labelledby`. The Indicator, the Peak and the Value are hidden from assistive technology: the channel announces its own level.
 
 ### Parts
 

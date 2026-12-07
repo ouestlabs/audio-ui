@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
+import { channelLabel } from "@/primitives/meter";
 import { cn } from "@/registry/lib/utils";
 import { Meter as MeterPrimitive } from "@/registry/primitives/meter/react";
 
@@ -78,9 +79,7 @@ export function Meter({
             (index) => (
               <MeterPrimitive.Channel
                 aria-label={
-                  ariaLabel && channelCount > 1
-                    ? `${ariaLabel} ${index + 1}`
-                    : ariaLabel
+                  ariaLabel && channelLabel(ariaLabel, index, channelCount)
                 }
                 className={meterParts["meter-channel"]}
                 getAriaValueText={decibels}

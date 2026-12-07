@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { channelLabel } from "@/primitives/meter";
 import { Meter } from "@/registry/primitives/meter/vue";
 
 withDefaults(
@@ -21,13 +22,9 @@ withDefaults(
 
 defineOptions({ inheritAttrs: false });
 
-// Each channel is named after the meter, and numbered when there are several.
-const channelLabel = (label: unknown, index: number, count: number) => {
-  if (typeof label !== "string") {
-    return;
-  }
-  return count > 1 ? `${label} ${index + 1}` : label;
-};
+// Each channel is named after the meter: its side for two, its number past two.
+const nameOf = (label: unknown, index: number, count: number) =>
+  typeof label === "string" ? channelLabel(label, index, count) : undefined;
 
 const decibels = (formattedValue: string) => `${formattedValue} dB`;
 </script>
@@ -44,7 +41,7 @@ const decibels = (formattedValue: string) => `${formattedValue} dB`;
       <Meter.Channel
         v-for="index in state.channelCount"
         :key="index"
-        :aria-label="channelLabel($attrs['aria-label'], index - 1, state.channelCount)"
+        :aria-label="nameOf($attrs['aria-label'], index - 1, state.channelCount)"
         :get-aria-value-text="decibels"
         :index="index - 1"
       >
