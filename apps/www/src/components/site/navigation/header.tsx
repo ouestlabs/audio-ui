@@ -1,3 +1,4 @@
+import { Wordmark } from "@audio-ui/brand/wordmark";
 import { Link } from "@tanstack/react-router";
 import { ExpandEditor } from "@/components/site/home/expand-editor";
 import { DawLink } from "@/components/site/navigation/daw-link";
@@ -11,7 +12,6 @@ import {
 import { LabLink } from "@/components/site/navigation/lab-link";
 import { MainNav } from "@/components/site/navigation/main-nav";
 import { SectionSelect } from "@/components/site/navigation/section-select";
-import { Wordmark } from "@/components/site/navigation/wordmark";
 import { Separator } from "@/components/ui/separator";
 import { siteConfig } from "@/lib/config";
 import { buildCommandMenuGroups } from "@/lib/docs/content/command-groups";
@@ -28,8 +28,13 @@ function SiteLogo() {
       // pl-2: the icon's built-in margin plus its round edge make 10px read wider than the right side
       className="pl-2"
       render={
-        <Link aria-label="audio/ui home" className="flex items-center" to="/">
-          <Wordmark className="text-foreground text-xl" />
+        <Link
+          aria-label="audio/ui home"
+          className="flex items-center"
+          draggable={false}
+          to="/"
+        >
+          <Wordmark className="text-foreground text-xl" slot="sidebar" />
         </Link>
       }
       variant="ghost"
@@ -134,9 +139,13 @@ export function SiteHeader({
               <Link
                 aria-label="audio/ui home"
                 className="flex items-center"
+                draggable={false}
                 to="/"
               >
-                <Wordmark className="text-foreground text-xl sm:text-2xl" />
+                <Wordmark
+                  className="text-foreground text-xl sm:text-2xl"
+                  slot="header"
+                />
               </Link>
             }
             variant="ghost"

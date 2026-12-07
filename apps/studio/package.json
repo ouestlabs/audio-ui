@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@audio-ui/brand": "workspace:*",
     "@audio-ui/icons": "workspace:*",
     "@audio/beat-detect": "catalog:",
     "@audio/biquad": "catalog:",
@@ -65,13 +66,11 @@
     "cn": "catalog:",
     "gl-spectrogram": "2.4.0",
     "gl-waveform": "5.3.0",
-    "periodic-function": "2.1.2",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
     "vue": "^3.5.45",
-    "window-function": "3.0.3",
     "zod": "^4.3.6"
   },
   "devDependencies": {

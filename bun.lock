@@ -16,6 +16,7 @@
     "apps/daw": {
       "name": "daw",
       "dependencies": {
+        "@audio-ui/brand": "workspace:*",
         "@audio-ui/icons": "*",
         "@audio/beat-detect": "catalog:",
         "@audio/biquad": "catalog:",
@@ -61,6 +62,7 @@
         "@audio/stretch": "2.3.0",
         "@audio/synth-noise": "catalog:",
         "@audio/weighting-k": "catalog:",
+        "@fontsource-variable/geist": "^5.3.0",
         "@fontsource/bricolage-grotesque": "^5.3.0",
         "@fontsource/instrument-serif": "^5.3.0",
         "@phosphor-icons/react": "catalog:",
@@ -102,6 +104,7 @@
     "apps/lab": {
       "name": "lab",
       "dependencies": {
+        "@audio-ui/brand": "workspace:*",
         "@audio-ui/icons": "workspace:*",
         "@audio/beat-detect": "catalog:",
         "@audio/biquad": "catalog:",
@@ -137,7 +140,9 @@
         "@audio/stft": "2.0.0",
         "@audio/synth-noise": "catalog:",
         "@audio/weighting-k": "catalog:",
+        "@fontsource-variable/geist": "^5.3.0",
         "@fontsource/bricolage-grotesque": "^5.3.0",
+        "@fontsource/geist": "^5.3.0",
         "@fontsource/instrument-serif": "^5.3.0",
         "@headless-tree/core": "^1.8.0",
         "@headless-tree/react": "^1.8.0",
@@ -182,6 +187,7 @@
     "apps/studio": {
       "name": "studio",
       "dependencies": {
+        "@audio-ui/brand": "workspace:*",
         "@audio-ui/icons": "workspace:*",
         "@audio/beat-detect": "catalog:",
         "@audio/biquad": "catalog:",
@@ -235,13 +241,11 @@
         "cn": "catalog:",
         "gl-spectrogram": "2.4.0",
         "gl-waveform": "5.3.0",
-        "periodic-function": "2.1.2",
         "react": "catalog:",
         "react-dom": "catalog:",
         "tailwindcss": "catalog:",
         "tw-animate-css": "catalog:",
         "vue": "^3.5.45",
-        "window-function": "3.0.3",
         "zod": "^4.3.6",
       },
       "devDependencies": {
@@ -287,6 +291,7 @@
       "name": "www",
       "version": "0.0.0",
       "dependencies": {
+        "@audio-ui/brand": "workspace:*",
         "@audio-ui/icons": "*",
         "@audio/beat-detect": "catalog:",
         "@audio/biquad": "catalog:",
@@ -439,6 +444,21 @@
         "wrangler": "catalog:",
       },
     },
+    "packages/brand": {
+      "name": "@audio-ui/brand",
+      "version": "0.0.0",
+      "dependencies": {
+        "periodic-function": "2.1.2",
+        "window-function": "3.0.3",
+      },
+      "devDependencies": {
+        "@types/react": "catalog:",
+        "react": "catalog:",
+      },
+      "peerDependencies": {
+        "react": "*",
+      },
+    },
     "packages/cli": {
       "name": "@audio-ui/cli",
       "version": "0.3.0",
@@ -576,6 +596,8 @@
     "@alloc/quick-lru": ["@alloc/quick-lru@5.3.0", "", {}, "sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA=="],
 
     "@antfu/install-pkg": ["@antfu/install-pkg@2.1.0", "", { "dependencies": { "package-manager-detector": "^1.8.0", "tinyexec": "^1.3.1" } }, "sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw=="],
+
+    "@audio-ui/brand": ["@audio-ui/brand@workspace:packages/brand"],
 
     "@audio-ui/cli": ["@audio-ui/cli@workspace:packages/cli"],
 
@@ -1100,6 +1122,8 @@
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.0", "", {}, "sha512-vBbuwDEo9AkrqADMXOrlAR3DFcJi4/JxeuU43FoiQERnNwsfXNnvxvReZG02cQKmyk4DZkZdBZX3oTDvy2zBAw=="],
 
     "@fontsource/bricolage-grotesque": ["@fontsource/bricolage-grotesque@5.3.0", "", {}, "sha512-MdOVb/5in11IfN/IQJOExMuu6AroCIQbirl0yX7NUvKk+h0HYIKfGaVAXRS/gCPil4aFxWhjZnOw28tUwv7tFw=="],
+
+    "@fontsource/geist": ["@fontsource/geist@5.3.1", "", {}, "sha512-6qMzazwZ7/0dEGlaMOdLrTa79YpWIEs/OLQ7OOD2K2dSnAguZj08gcVa6/6rviX7Gp+OLMaUYRpA8xnW37A0+w=="],
 
     "@fontsource/instrument-serif": ["@fontsource/instrument-serif@5.3.0", "", {}, "sha512-mDiaIg0u67sYV59fie92Wz4sM8UiVlbL7fLxnFPCKkX15DMASEnQTREbaP5S5/3DCcsoAOcQ0sV9E4AeY4QqYQ=="],
 
