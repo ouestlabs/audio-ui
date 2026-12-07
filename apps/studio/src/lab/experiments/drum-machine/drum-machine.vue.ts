@@ -16,7 +16,7 @@ import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { Sequencer } from "@/components/audio-ui/sequencer/vue";
 import { segmentedControlVariants } from "@/components/ui/segmented-control";
 import {
-  BAR_ROW_CLASS,
+  FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
   type Kit,
@@ -33,12 +33,11 @@ import {
   type PadSound,
   panelOf,
   playheadOf,
+  recordedStepsOf,
   rowOf,
   SEGMENT_CLASS,
   SEGMENT_INDICATOR_CLASS,
-  SWING_AREA_CLASS,
   TRANSPORT_AREA_CLASS,
-  VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import {
   ChoiceControl,
@@ -51,6 +50,7 @@ import {
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
 import type { Parameter } from "@/models/parameter";
+import { bindRecordingSteps } from "@/models/sequence/recording-steps";
 import type { Levels } from "@/models/signal/levels";
 import {
   bindPadKeys,
@@ -59,28 +59,27 @@ import {
 } from "@/models/trigger/computer-keys";
 import { useChoice, useParameter, useSequence, useTrigger } from "@/models/vue";
 
-/** The bar in Vue, as the React one is: the velocity and the transport. Returns how to take it away. */
+/** The bar in Vue, as the React one is: the transport. Returns how to take it away. */
 export function mountDrumMachineBarVue(
   into: Element,
-  { meter, transport, velocity }: Pick<Kit, "meter" | "transport" | "velocity">
+  {
+    meter,
+    recording,
+    transport,
+  }: Pick<Kit, "meter" | "recording" | "transport">
 ) {
   const app = createApp(
-    defineComponent(() => {
-      const velocityProps = useParameter(velocity);
-      return () =>
-        h("div", { class: BAR_ROW_CLASS }, [
-          h("div", { class: VELOCITY_AREA_CLASS, "data-agent-hidden": "" }, [
-            h(ParameterField, velocityProps.value.field),
-          ]),
-          h("div", { class: TRANSPORT_AREA_CLASS, "data-agent-hidden": "" }, [
-            h(TransportBar, {
-              meter,
-              shortcuts: transportSwitchKeys,
-              transport,
-            }),
-          ]),
-        ]);
-    })
+    defineComponent(
+      () => () =>
+        h("div", { class: TRANSPORT_AREA_CLASS, "data-agent-hidden": "" }, [
+          h(TransportBar, {
+            meter,
+            recording,
+            shortcuts: transportSwitchKeys,
+            transport,
+          }),
+        ])
+    )
   );
   app.mount(into);
   return { remove: () => app.unmount() };
@@ -138,11 +137,12 @@ const PadControls = defineComponent(
   { name: "PadControls", props: ["levels", "sound"] }
 );
 
-/** The pattern's head over the grid, as in React: its length, 16 or 32 steps, and its swing. */
+/** The pattern's head over the grid, as in React: its length, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. */
 const PatternHead = defineComponent(
-  (props: Pick<Kit, "length" | "swing">) => {
+  (props: Pick<Kit, "length" | "swing" | "velocity">) => {
     const { options, segmented } = useChoice(props.length);
     const swingProps = useParameter(props.swing);
+    const velocityProps = useParameter(props.velocity);
     return () =>
       h("div", { class: PATTERN_HEAD_CLASS }, [
         h(
@@ -167,12 +167,15 @@ const PatternHead = defineComponent(
             ),
           ]
         ),
-        h("div", { class: SWING_AREA_CLASS, "data-agent-hidden": "" }, [
+        h("div", { class: FIELD_AREA_CLASS, "data-agent-hidden": "" }, [
           h(ParameterField, swingProps.value.field),
+        ]),
+        h("div", { class: FIELD_AREA_CLASS, "data-agent-hidden": "" }, [
+          h(ParameterField, velocityProps.value.field),
         ]),
       ]);
   },
-  { name: "PatternHead", props: ["length", "swing"] }
+  { name: "PatternHead", props: ["length", "swing", "velocity"] }
 );
 
 /**
@@ -192,6 +195,7 @@ export function mountDrumMachineVue(
     meter,
     pads,
     pattern,
+    recording,
     sounds,
     swing,
     transport,
@@ -246,7 +250,7 @@ export function mountDrumMachineVue(
               : null,
           ]),
           h("div", { class: GRID_AREA_CLASS }, [
-            h(PatternHead, { length, swing }),
+            h(PatternHead, { length, swing, velocity }),
             h(Sequencer, {
               ...grid.value.sequencer,
               beatEvery: 4,
@@ -264,7 +268,8 @@ export function mountDrumMachineVue(
   app.mount(panel);
   const stops = [
     bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity }),
-    bindTransportKeys(panel, { meter, transport }),
+    bindTransportKeys(panel, { meter, recording, transport }),
+    bindRecordingSteps(panel, recording, recordedStepsOf(pattern)),
   ];
   return {
     remove: () => {

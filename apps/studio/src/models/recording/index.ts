@@ -12,7 +12,7 @@ import {
   type NotePass,
   type NotePasses,
 } from "@/models/recording/note-passes";
-import type { Sequence } from "@/models/sequence";
+import type { Edit, Sequence } from "@/models/sequence";
 import {
   type AudioSource,
   lengthOf,
@@ -989,10 +989,16 @@ export type NoteRecording = Pick<
  * takes them: each pass, its end or a turn of the loop, is written into the
  * sequence as one edit, its notes added to those there (an overdub), so one
  * step of undo each. A note the sequence has no row for, or past its end, is
- * left out. A person's button and key and an agent ask the same.
+ * left out; `editsOf` writes a pass otherwise, as a drum machine puts each hit
+ * on its nearest step, and with `hits` each press is taken alone, its let go
+ * not waited for. A person's button and key and an agent ask the same.
  */
 export function createNoteRecording(options: {
   confirm?: string;
+  /** The edits a pass makes: by default its notes added on their pitches' rows, cut at the sequence's end. */
+  editsOf?: (pass: NotePass) => readonly Edit[];
+  /** Whether each press is taken alone, as a drum's hit: a note where it was struck, however soon it is let go. */
+  hits?: boolean;
   id?: string;
   /** Where the notes come from: the page's MIDI devices, notes made in code. */
   input: NoteInput;
@@ -1051,19 +1057,16 @@ export function createNoteRecording(options: {
     }
   };
 
-  /** Writes a pass into the sequence, one edit: the notes it has a row for, cut at its end. */
-  const write = ({ notes }: NotePass, origin: ChangeOrigin) => {
+  /** The edits of a pass by default: the notes it has a row for, cut at the sequence's end. */
+  const notesAdded = ({ notes }: NotePass): Edit[] => {
     const { max, min } = sequence.spec.range ?? { max: 127, min: 0 };
     const length = sequence.length();
-    const kept = notes.filter(
-      (note) =>
-        note.pitch >= min && note.pitch <= max && note.start < length - LEAST
-    );
-    if (kept.length === 0) {
-      return;
-    }
-    const done = sequence.edit(
-      kept.map((note) => ({
+    return notes
+      .filter(
+        (note) =>
+          note.pitch >= min && note.pitch <= max && note.start < length - LEAST
+      )
+      .map((note) => ({
         item: {
           lane: String(note.pitch),
           length: Math.min(note.end, length) - note.start,
@@ -1071,9 +1074,16 @@ export function createNoteRecording(options: {
           velocity: note.velocity,
         },
         type: "add" as const,
-      })),
-      { ...origin, reason: "record" }
-    );
+      }));
+  };
+
+  /** Writes a pass into the sequence, one edit. */
+  const write = (pass: NotePass, origin: ChangeOrigin) => {
+    const edits = (options.editsOf ?? notesAdded)(pass);
+    if (edits.length === 0) {
+      return;
+    }
+    const done = sequence.edit(edits, { ...origin, reason: "record" });
     state = done.ok
       ? { ...state, passes: state.passes + 1 }
       : { ...state, error: done.error };
@@ -1114,7 +1124,7 @@ export function createNoteRecording(options: {
     const { end, loops, passAt } = placeOf(from, transport.state(), 1);
     const passes = createNotePasses(
       transport,
-      { at: passAt, end, from, loops },
+      { at: passAt, end, from, hits: options.hits, loops },
       {
         closed: (pass) => write(pass, origin),
         // The punch out ends the recording.

@@ -11,7 +11,14 @@ import { createModelHistory, type ModelHistory } from "@/models/history";
 import { createMeter, type Meter } from "@/models/meter";
 import { createParameter, type Parameter } from "@/models/parameter";
 import {
+  createNoteRecording,
+  type NoteInput,
+  type NoteRecording,
+} from "@/models/recording";
+import type { NotePass } from "@/models/recording/note-passes";
+import {
   createSequence,
+  type Edit,
   type Item,
   type Sequence,
   type SequenceSpec,
@@ -206,7 +213,7 @@ export function panelOf({ controls, pan }: PadSound) {
   }));
 }
 
-/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound and the transport, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in. */
+/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound, the transport and the recording of the pads into the pattern, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in. */
 export interface Kit {
   chosen: Parameter;
   history: ModelHistory;
@@ -215,11 +222,68 @@ export interface Kit {
   meter: Meter;
   pads: Trigger;
   pattern: Sequence;
+  recording: NoteRecording;
   sounds: ReadonlyMap<string, PadSound>;
   swing: Parameter;
   transport: Transport;
   velocity: Parameter;
 }
+
+/** The pads struck, as a recording hears them: each by its General MIDI note, from a pointer, the computer's keys, a MIDI device or the agent; what the pattern plays is not heard. */
+export const padInputOf = (pads: Pick<Trigger, "onNote">): NoteInput => ({
+  start: () => {
+    let stop: (() => void) | undefined;
+    return Promise.resolve({
+      listen: (heard) => {
+        stop?.();
+        stop = pads.onNote((event) => {
+          const pitch = PADS.pads.find((pad) => pad.id === event.target)?.note;
+          if (pitch !== undefined) {
+            heard({ on: event.type === "on", pitch, velocity: event.velocity });
+          }
+        });
+      },
+      stop: () => stop?.(),
+    });
+  },
+});
+
+/**
+ * The edits a pass recorded on the pads makes in `pattern`: each hit on the
+ * step nearest it, in its pad's row, at its velocity, one rounding up to the
+ * pattern's end coming round to its start; on a step already on, its
+ * velocity; two hits on one step, the last.
+ */
+export const stepsRecorded =
+  (pattern: Pick<Sequence, "get" | "length">) =>
+  ({ notes }: NotePass): Edit[] => {
+    const length = pattern.length();
+    const hits = new Map<string, Omit<Item, "id">>();
+    for (const note of notes) {
+      const pad = PADS.pads.find((each) => each.note === note.pitch);
+      if (!pad) {
+        continue;
+      }
+      const start =
+        (Math.round(note.start / PATTERN.step) * PATTERN.step) % length;
+      hits.set(`${pad.id}@${start}`, {
+        lane: pad.id,
+        length: PATTERN.step,
+        start,
+        velocity: note.velocity,
+      });
+    }
+    const items = pattern.get();
+    return [...hits.values()].map((hit): Edit => {
+      const there = items.find(
+        (item) =>
+          item.lane === hit.lane && Math.abs(item.start - hit.start) < 1e-9
+      );
+      return there
+        ? { fields: { velocity: hit.velocity }, id: there.id, type: "set" }
+        : { item: hit, type: "add" };
+    });
+  };
 
 /**
  * Keeps the bars on `length`: the meter, so the pattern and the transport end
@@ -287,14 +351,26 @@ export function createKit(confirm?: string): Kit {
   const transport = createTransport({ confirm, meter });
   transport.loop(0, PATTERN.length);
   followLength({ history, length, meter, pattern, transport });
+  const pads = createTrigger(PADS, { confirm });
   return {
     chosen: createParameter(CHOSEN, { confirm }),
     history,
     length,
     levels: createLevels({ id: "pad-level", label: "Pad level" }),
     meter,
-    pads: createTrigger(PADS, { confirm }),
+    pads,
     pattern,
+    // The pads struck while it plays, each pass round the loop written to the pattern as one step of undo.
+    recording: createNoteRecording({
+      confirm,
+      editsOf: stepsRecorded(pattern),
+      hits: true,
+      id: "pattern-recording",
+      input: padInputOf(pads),
+      label: "Pattern recording",
+      sequence: pattern,
+      transport,
+    }),
     sounds,
     swing,
     transport,
@@ -334,13 +410,7 @@ export function choosePadsStruck({
 export const rowOf = (id: unknown) =>
   PADS.pads.findIndex((pad) => pad.id === id);
 
-/** The bar's row: the velocity, then the transport. */
-export const BAR_ROW_CLASS = "flex min-w-0 items-center gap-4";
-
-/** The velocity's field in the bar, at its width whatever the bar's. */
-export const VELOCITY_AREA_CLASS = "w-32 shrink-0";
-
-/** The transport in the bar: what the velocity leaves of it, the transport folding into its ⋯ what has no room. */
+/** The transport in the bar: what the history's buttons leave of it, the transport folding into its ⋯ what has no room. */
 export const TRANSPORT_AREA_CLASS = "min-w-0 flex-1";
 
 /** The column of the pads and the pad's panel, at the bench's left: as wide as three pads a person strikes with a finger each, the longest name clear of its key's letter, scrolled where the bench is too short for both. */
@@ -367,11 +437,11 @@ export const PAD_CLASS =
 /** The pattern's grid, beside the pads: what the pads leave of the bench. */
 export const GRID_AREA_CLASS = "min-w-0 flex-1 overflow-auto p-3";
 
-/** The pattern's head over the grid: its length and its swing on one row. */
+/** The pattern's head over the grid: its length, its swing and the velocity the computer's keys strike at, on one row. */
 export const PATTERN_HEAD_CLASS = "flex items-center gap-3 pb-3";
 
-/** The swing's field in the pattern's head, as wide as the velocity's in the bar. */
-export const SWING_AREA_CLASS = "w-32 shrink-0";
+/** A field in the pattern's head, the swing or the keys' velocity, at its width whatever the head's. */
+export const FIELD_AREA_CLASS = "w-32 shrink-0";
 
 /** The length's indicator in Vue and on the web, as React's ui draws it (`SegmentedControlIndicator`). */
 export const SEGMENT_INDICATOR_CLASS =
@@ -381,5 +451,13 @@ export const SEGMENT_INDICATOR_CLASS =
 export const SEGMENT_CLASS =
   "relative before:absolute before:inset-0 before:-z-10 before:hidden before:rounded-[calc(var(--radius)-3px)] before:bg-background before:shadow-sm before:inset-ring before:inset-ring-foreground/50 dark:before:bg-input group-has-[>[data-slot=segmented-control-indicator]:not([data-visible])]/segmented:data-checked:before:block inline-flex h-full group-data-[orientation=vertical]/segmented:h-6.5 group-data-[orientation=vertical]/segmented:group-data-[size=sm]/segmented:h-6 group-data-[orientation=vertical]/segmented:justify-start items-center justify-center gap-1.5 rounded-[calc(var(--radius)-3px)] px-2 text-sm in-data-[size=sm]:text-xs font-medium text-foreground/60 data-checked:text-foreground transition-[color,box-shadow] ease-out motion-reduce:transition-none outline-none hover:text-foreground focus-visible:inset-ring focus-visible:inset-ring-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
-/** The grid's look beyond the Sequencer's own: its one row of velocities as tall as a step, so an accent reads. */
-export const GRID_CLASS = "[&_[data-slot=sequencer-velocity]]:h-6";
+/** The grid's look beyond the Sequencer's own: its one row of velocities as tall as a step, so an accent reads, and a step being recorded in the recording colour. */
+export const GRID_CLASS =
+  "[&_[data-slot=sequencer-velocity]]:h-6 [&_[data-recorded]]:bg-destructive/70!";
+
+/** How the grid marks the steps being recorded: a note's row is its pad's, a step a sixteenth, as long as the pattern. */
+export const recordedStepsOf = (pattern: Pick<Sequence, "length">) => ({
+  length: pattern.length,
+  rowOf: (pitch: number) => PADS.pads.find((pad) => pad.note === pitch)?.label,
+  step: PATTERN.step,
+});

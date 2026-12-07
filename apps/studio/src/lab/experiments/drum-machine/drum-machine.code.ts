@@ -4,7 +4,7 @@ import type { Settings } from "@/lab/types";
 /** `text` where `condition` holds, nothing otherwise. */
 const when = (condition: unknown, text: string) => (condition ? text : "");
 
-/** The kit, its pads, how they sound, the pattern, its length and its swing, the transport playing it and the panel of the pad chosen, as an app would write them for these settings. */
+/** The kit, its pads, how they sound, the pattern, its length and its swing, the transport playing it, the recording of the pads into it and the panel of the pad chosen, as an app would write them for these settings. */
 export function drumMachineCode(settings: Settings) {
   const confirm = when(settings.confirm, ', { confirm: "Strikes the pads" }');
   const confirmOption = when(settings.confirm, 'confirm: "Strikes the pads", ');
@@ -138,6 +138,21 @@ length.subscribe((change) => {
     );
   }
 });
+// The pads struck while it plays, recorded: each hit on the step nearest it, a pass round the loop one step of undo.
+const recording = createNoteRecording({
+  editsOf: stepsRecorded(pattern),
+  hits: true,
+  input: padInputOf(pads),
+  label: "Pattern recording",
+  sequence: pattern,
+  transport,
+});
+// What marks the hits being recorded on the grid: a note's row is its pad's.
+const recorded = {
+  length: pattern.length,
+  rowOf: (pitch) => pads.spec.pads.find((pad) => pad.note === pitch)?.label,
+  step: 0.25,
+};
 ${guard}
 // Each pad's Drum Synth, through its pan and its room, the hats choking each other, as its controls set it; the pad chosen metered after its pan.
 const levels = createLevels({ id: "pad-level", label: "Pad level" });
@@ -182,7 +197,9 @@ import { createDeviceControls } from "@/models/device";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import { createParameter, followChoice } from "@/models/parameter";
+import { createNoteRecording } from "@/models/recording";
 import { createSequence } from "@/models/sequence";
+import { bindRecordingSteps } from "@/models/sequence/recording-steps";
 import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
@@ -194,6 +211,7 @@ ${midiBind}import {
   bindTrigger,
 } from "@/models/web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
+import { padInputOf, stepsRecorded } from "./kit";
 import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 
 ${head}
@@ -205,6 +223,7 @@ agent.register(chosen);
 agent.register(length);
 agent.register(swing);
 agent.register(transport);
+agent.register(recording);
 agent.register(levels);
 // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
 followChoice(chosen, (id) => {
@@ -217,9 +236,10 @@ followChoice(chosen, (id) => {
 
 // The transport bar at the head of the panel, its keys over the page.
 const panel = document.querySelector("#drum-machine");
-const bar = transportBarElement({ meter, transport });
+const bar = transportBarElement({ meter, recording, transport });
 panel.prepend(bar.element);
-bindTransportKeys(panel, { meter, transport });
+bindTransportKeys(panel, { meter, recording, transport });
+bindRecordingSteps(panel, recording, recorded);
 bindTrigger(document.querySelector("audio-ui-pad"), pads);
 bindPadKeys(document.body, { keys, trigger: pads, velocity });
 // The panel of the pad chosen under the pads, drawn again as another is chosen: a knob a control, its voice by its detents, the pad's meter beside the volume.
@@ -271,10 +291,14 @@ chosen.subscribe(choose);
   const picked = useSyncExternalStore(chosen.subscribe, chosen.get);
   const sound = sounds.get(picked);
   useEffect(() => bindPadKeys(document.body, { keys, trigger: pads, velocity }), []);
-  // The transport's keys over the page.
+  // The transport's keys over the page, and the hits being recorded marked on the grid.
   useEffect(() => {
     if (panel.current) {
-      return bindTransportKeys(panel.current, { meter, transport });
+      const stops = [
+        bindTransportKeys(panel.current, { meter, recording, transport }),
+        bindRecordingSteps(panel.current, recording, recorded),
+      ];
+      return () => stops.forEach((stop) => stop());
     }
   }, []);
   // The playhead, the step playing.
@@ -283,7 +307,7 @@ chosen.subscribe(choose);
   const { field } = useParameter(swing);
   return (
     <div ref={panel}>
-      <TransportBar meter={meter} transport={transport} />
+      <TransportBar meter={meter} recording={recording} transport={transport} />
       <div className="flex">
         <div>
           <Pad {...bound} columns={3}>
@@ -350,6 +374,7 @@ import { createDeviceControls } from "@/models/device";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import { createParameter, followChoice } from "@/models/parameter";
+import { createNoteRecording } from "@/models/recording";
 import {
   useChoice,
   useParameter,
@@ -357,11 +382,13 @@ import {
   useTrigger,
 } from "@/models/react";
 import { createSequence } from "@/models/sequence";
+import { bindRecordingSteps } from "@/models/sequence/recording-steps";
 import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
 import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
-${midiBind}import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
+${midiBind}import { padInputOf, stepsRecorded } from "./kit";
+import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 
 ${head}
 const agent = createModelAgent({ page: createAgent() });
@@ -372,6 +399,7 @@ agent.register(chosen);
 agent.register(length);
 agent.register(swing);
 agent.register(transport);
+agent.register(recording);
 agent.register(levels);
 // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
 followChoice(chosen, (id) => {

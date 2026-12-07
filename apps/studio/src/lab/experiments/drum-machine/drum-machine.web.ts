@@ -4,7 +4,7 @@ import "@/components/audio-ui/sequencer/web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { segmentedControlVariants } from "@/components/ui/segmented-control";
 import {
-  BAR_ROW_CLASS,
+  FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
   type Kit,
@@ -21,13 +21,12 @@ import {
   type PadSound,
   panelOf,
   playheadOf,
+  recordedStepsOf,
   rowOf,
   SEGMENT_CLASS,
   SEGMENT_INDICATOR_CLASS,
   SWING,
-  SWING_AREA_CLASS,
   TRANSPORT_AREA_CLASS,
-  VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import {
   knobControl,
@@ -38,6 +37,7 @@ import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
+import { bindRecordingSteps } from "@/models/sequence/recording-steps";
 import type { Levels } from "@/models/signal/levels";
 import {
   bindPadKeys,
@@ -59,26 +59,25 @@ function tag(name: string, classes: string, children: (Node | string)[] = []) {
   return element;
 }
 
-/** The bar as custom elements, as the React one is: the velocity and the transport. Returns how to take it away. */
+/** The bar as custom elements, as the React one is: the transport. Returns how to take it away. */
 export function mountDrumMachineBarElements(
   into: Element,
-  { meter, transport, velocity }: Pick<Kit, "meter" | "transport" | "velocity">
+  {
+    meter,
+    recording,
+    transport,
+  }: Pick<Kit, "meter" | "recording" | "transport">
 ) {
-  const input = parameterField(velocity.label);
-  const unbind = bindParameter(input, velocity, "field");
   const transportBar = transportBarElement({
     meter,
+    recording,
     shortcuts: transportSwitchKeys,
     transport,
   });
-  const bar = tag("div", BAR_ROW_CLASS, [
-    tag("div", VELOCITY_AREA_CLASS, [input]),
-    tag("div", TRANSPORT_AREA_CLASS, [transportBar.element]),
-  ]);
+  const bar = tag("div", TRANSPORT_AREA_CLASS, [transportBar.element]);
   into.append(bar);
   return {
     remove: () => {
-      unbind();
       transportBar.remove();
       bar.remove();
     },
@@ -118,8 +117,12 @@ function padControls(sound: PadSound, levels: Levels) {
   };
 }
 
-/** The pattern's head over the grid, as in React: its length on ui-sdk's segmented control, 16 or 32 steps, and its swing. Returns it and how to unbind it. */
-function patternHead({ length, swing }: Pick<Kit, "length" | "swing">) {
+/** The pattern's head over the grid, as in React: its length on ui-sdk's segmented control, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. Returns it and how to unbind it. */
+function patternHead({
+  length,
+  swing,
+  velocity,
+}: Pick<Kit, "length" | "swing" | "velocity">) {
   const segmented = tag("ui-segmented-control", segmentedControlVariants(), [
     tag("ui-segmented-control-indicator", SEGMENT_INDICATOR_CLASS),
     ...(length.descriptor.kind === "choice"
@@ -134,15 +137,18 @@ function patternHead({ length, swing }: Pick<Kit, "length" | "swing">) {
     }),
   ]);
   segmented.setAttribute("data-size", "default");
-  const field = parameterField(swing.label, { unit: SWING.unit });
+  const swingField = parameterField(swing.label, { unit: SWING.unit });
+  const velocityField = parameterField(velocity.label);
   const stops = [
     bindChoice(segmented, length),
-    bindParameter(field, swing, "field"),
+    bindParameter(swingField, swing, "field"),
+    bindParameter(velocityField, velocity, "field"),
   ];
   return {
     element: tag("div", PATTERN_HEAD_CLASS, [
       segmented,
-      tag("div", SWING_AREA_CLASS, [field]),
+      tag("div", FIELD_AREA_CLASS, [swingField]),
+      tag("div", FIELD_AREA_CLASS, [velocityField]),
     ]),
     stop: () => {
       for (const stop of stops) {
@@ -170,6 +176,7 @@ export function mountDrumMachineElements(
     meter,
     pads,
     pattern,
+    recording,
     sounds,
     swing,
     transport,
@@ -241,7 +248,7 @@ export function mountDrumMachineElements(
     }
   };
   choose();
-  const head = patternHead({ length, swing });
+  const head = patternHead({ length, swing, velocity });
   const panel = tag("div", "flex h-full", [
     column,
     tag("div", GRID_AREA_CLASS, [head.element, sequencer]),
@@ -252,7 +259,8 @@ export function mountDrumMachineElements(
     bindTrigger(pad, pads),
     bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity }),
     bindSequence(sequencer, pattern),
-    bindTransportKeys(panel, { meter, transport }),
+    bindTransportKeys(panel, { meter, recording, transport }),
+    bindRecordingSteps(panel, recording, recordedStepsOf(pattern)),
     chosen.subscribe(choose),
   ];
   return {

@@ -11,6 +11,8 @@ import { drumMachine } from "@/lab/experiments/drum-machine";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
 import {
   createKit,
+  PATTERN,
+  stepsRecorded,
   swungStart,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import { fakeAudio } from "@/lab/experiments/fake-audio";
@@ -237,7 +239,7 @@ const undo = async () => {
 };
 
 describe("Drum machine, as an agent sees it", () => {
-  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Length, the Swing, the Transport, the pad chosen's level and sound and the history, not their views", () => {
+  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Length, the Swing, the Transport, the Pattern recording, the pad chosen's level and sound and the history, not their views", () => {
     bench();
     expect(labels()).toStrictEqual([
       "Pads",
@@ -247,6 +249,7 @@ describe("Drum machine, as an agent sees it", () => {
       "Length",
       "Swing",
       "Transport",
+      "Pattern recording",
       "Pad level",
       "Kick, Drum Synth",
       "Voice",
@@ -342,6 +345,57 @@ describe("Drum machine, as an agent sees it", () => {
     transport.seek("2.2");
     length.set("16");
     expect(transport.beat()).toBe(1);
+  });
+
+  it("writes a pass recorded on the pads to the steps nearest its hits, at their velocities", () => {
+    const { pattern } = createKit();
+    const hit = (pitch: number, start: number, velocity: number) => ({
+      end: start + 0.1,
+      pitch,
+      start,
+      velocity,
+    });
+    const edits = stepsRecorded(pattern)({
+      at: 0,
+      end: PATTERN.length,
+      notes: [
+        // The clap a hair early on the second sixteenth, then again later and softer: the last.
+        hit(39, 0.2, 0.9),
+        hit(39, 0.3, 0.4),
+        // The kick a little late on three, where a kick is: its velocity.
+        hit(36, 2.05, 0.6),
+        // The rim just before the end: round to the start.
+        hit(37, 3.95, 0.7),
+        // A note no pad answers: none.
+        hit(60, 1, 1),
+      ],
+    });
+    expect(edits).toStrictEqual([
+      {
+        item: { lane: "kit-clap", length: 0.25, start: 0.25, velocity: 0.4 },
+        type: "add",
+      },
+      { fields: { velocity: 0.6 }, id: "beat-kit-kick-8", type: "set" },
+      {
+        item: { lane: "kit-rim", length: 0.25, start: 0, velocity: 0.7 },
+        type: "add",
+      },
+    ]);
+  });
+
+  it("records the pads it strikes while the pattern plays, a pass one step of undo", async () => {
+    bench();
+    await run([{ action: "record", ref: "Pattern recording" }]);
+    await act(() => wait(50));
+    await run([{ action: "playNote", args: ["Clap", 1, 0.05], ref: "Pads" }]);
+    await act(() => wait(100));
+    expect(entry("Pattern recording")).toMatchObject({ recording: true });
+    await run([{ action: "stop", ref: "Pattern recording" }]);
+    expect(patternOf("Clap")).toStrictEqual(["1.1.1:1"]);
+    expect(entry("Transport")).toMatchObject({ playing: true });
+    await run([{ action: "stop", ref: "Transport" }]);
+    await undo();
+    expect(patternOf("Clap")).toStrictEqual([]);
   });
 
   it("swings the off-beat sixteenths: late by up to a third of a step, the others where they are", () => {
@@ -499,9 +553,11 @@ describe("Drum machine, as an agent sees it", () => {
       "Play at 90 BPM": true,
       "Play the beat": true,
       "Pan the hat left": true,
+      Record: true,
       "Remove a kick": true,
       "Soften a snare": true,
       Stop: true,
+      "Stop recording": false,
       "Tune the snare up": true,
       "Velocity 60": true,
     });
@@ -920,5 +976,46 @@ describe.each([
       (input) => input.closest("[data-agent-hidden]") && input.value === "60"
     );
     expect(field).toBeDefined();
+  });
+
+  it("records the pads struck while it plays from its record button and F9, the hits marked as they come, a pass one step of undo", async () => {
+    await open();
+    const pressRecord = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Record" }));
+        await wait(80);
+      });
+    };
+    await pressRecord();
+    expect(entry("Pattern recording")).toMatchObject({ recording: true });
+    const clap = pad("Clap");
+    await act(async () => {
+      clap.dispatchEvent(pointer("pointerdown", 10));
+      document.dispatchEvent(pointer("pointerup", 10));
+      await wait(50);
+    });
+    // Marked on the step nearest it as it comes, written there once the recording stops.
+    const marked = cellsOf("Clap").flatMap((cell, index) =>
+      cell.hasAttribute("data-recorded") ? [index + 1] : []
+    );
+    expect(marked).toHaveLength(1);
+    await pressRecord();
+    expect(entry("Pattern recording")).toMatchObject({ recording: false });
+    expect(stepsShown("Clap")).toStrictEqual(marked);
+    expect(document.querySelectorAll("[data-recorded]")).toHaveLength(0);
+    await undo();
+    expect(stepsShown("Clap")).toStrictEqual([]);
+    // F9 records and stops too.
+    await act(async () => {
+      document.body.dispatchEvent(trusted("F9"));
+      await wait(80);
+    });
+    expect(entry("Pattern recording")).toMatchObject({ recording: true });
+    await act(async () => {
+      document.body.dispatchEvent(trusted("F9"));
+      await wait(80);
+    });
+    expect(entry("Pattern recording")).toMatchObject({ recording: false });
+    await run([{ action: "stop", ref: "Transport" }]);
   });
 });

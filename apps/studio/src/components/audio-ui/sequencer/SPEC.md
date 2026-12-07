@@ -84,7 +84,7 @@ device's notes.
 - The transport plays the pattern in a loop on the audio clock, the playhead over the steps, the tempo in the bar; a
   step sounds its pad at its velocity.
 - Done (2026-12-07) in the three views. The bench's transport (over a meter as long as the pattern) loops its bar, in
-  the bar after the velocity: back to the start, play, the position and the tempo, the loop in its ⋯ while the row has
+  the bar after the velocity (moved over the grid in phase 6): back to the start, play, the position and the tempo, the loop in its ⋯ while the row has
   no room. The kit's name left the bar so the tempo shows; the kits come back as a menu in phase 7. Space plays and
   stops, L switches the loop; the agent plays, stops, seeks and sets the tempo (Transport).
 - `createStepPlayer` (`models/player/steps`) tells each step to `play(step, at)` 0.12 s ahead on the audio clock, a
@@ -147,6 +147,22 @@ device's notes.
 ### 6. Recorded
 - Record on, the pads struck during playback (pointer, keys, MIDI, agent) written to the nearest step at their
   velocity, a pass one step of undo.
+- Done (2026-12-07) in the three views. The kit's recording is `createNoteRecording` over the pattern, its input the
+  pads (`padInputOf`: each pad by its General MIDI note, from a pointer, the computer's keys, a MIDI device or the
+  agent; what the pattern plays strikes the sound, not the pads, so it is not recorded). It takes two new options:
+  `editsOf`, the edits a pass makes (`stepsRecorded`: each hit on the step nearest it in its pad's row, at its
+  velocity, a step already on given the hit's velocity, two hits on one step the last, one rounding up to the end
+  coming round to the start), and `hits`, each press taken alone (`createNotePasses` keeps a hit as long as nothing,
+  its let go not waited for): a pointer's press and let go in the same instant, as a MIDI pad may send them, was no
+  note before. Each pass, a turn of the loop or the stop, is one edit, one step of undo.
+- Record in the bar (the transport's record button, `recording` on the TransportBar), F9 (`bindTransportKeys`) and the
+  agent (Pattern recording: record, stop). The hits of the pass going on are marked on their steps as they come, in
+  the recording colour (`bindRecordingSteps`, `models/sequence/recording-steps`, the same in every view, as
+  `bindRecordingNotes` marks a roll's).
+- Asked (AskUserQuestion): the record button folded the tempo into the transport's ⋯ at 1440x750 with the inspector
+  open, so the velocity moved to the pattern's head, beside the swing; the transport shows its loop, record and tempo.
+- Not yet: the pass is written when the loop turns, not hit by hit; no count-in switch in the bar (the transport's
+  count-in, off, is not shown); recording a pad does not choose it apart from a person's strike, which does.
 
 ### 7. Presets
 - Kits and patterns to start from, the link keeping the one playing.

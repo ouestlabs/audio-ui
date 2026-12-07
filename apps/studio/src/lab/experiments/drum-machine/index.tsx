@@ -17,7 +17,7 @@ export const drumMachine: Experiment = {
   controls: [
     {
       description:
-        "The pads, the grid, the pad's panel and the bar leave the page; the pads, the velocity, the pattern, its length and its swing, the pad chosen, its sound and the transport stay for the agent.",
+        "The pads, the grid, the pad's panel and the bar leave the page; the pads, the velocity, the pattern, its length and its swing, the pad chosen, its sound, the transport and the recording stay for the agent.",
       key: "offscreen",
       label: "no view",
     },
@@ -112,6 +112,20 @@ export const drumMachine: Experiment = {
         { action: "set", args: ["32 steps"], ref: "Length" },
         { action: "add", args: [{ at: "2.1", lane: "Kick" }], ref: "Pattern" },
       ],
+    },
+    {
+      description:
+        "Records the pads struck while the pattern plays, from where it is: each pass round the loop written to the steps nearest its hits.",
+      label: "Record",
+      settings: working,
+      steps: [{ action: "record", ref: "Pattern recording" }],
+    },
+    {
+      description:
+        "Stops recording, the pass so far written; the pattern plays on. Refused when nothing records.",
+      label: "Stop recording",
+      settings: working,
+      steps: [{ action: "stop", ref: "Pattern recording" }],
     },
     {
       description: "The snare on four, softer: one step of undo.",
@@ -234,18 +248,19 @@ export const drumMachine: Experiment = {
     "The registry's kit of nine pads, three to a row: each a Drum Synth heard from the first strike, sitting where the kit puts it, the snare and the clap in a small room. A pad rings for its decay however long it is held, louder toward its top edge.",
     "The first strike waits 30 ms for the page's limiter, which starts fully reduced and would take 12 dB off it.",
     "The hats are a choke group: the closed hat cuts the open one short, and the open one the closed, whoever strikes them, the other's gain closing in 10 ms.",
-    "The computer's keys strike the pads from three rows of three from Q, read by each key's place so every layout strikes the same pads, at the velocity set in the bar; each pad shows its letter and says it in its `aria-keyshortcuts`.",
+    "The computer's keys strike the pads from three rows of three from Q, read by each key's place so every layout strikes the same pads, at the velocity set over the grid; each pad shows its letter and says it in its `aria-keyshortcuts`.",
     "The MIDI device is a setting: every device the page reaches, or one alone, by its name; a device strikes the pads by their General MIDI notes (36 the kick, 38 the snare, 42 the closed hat, 46 the open hat).",
     "Beside the pads, the pattern: a bar of sixteen steps, a row per pad, starting from a beat (the kick on one and three, the snare on two and four, the closed hat on every eighth). A press turns a step on or off, a stroke across the row paints the same, Space or Enter on a step does it from the keys, each step fainter the softer it plays.",
     "Under the row of the pad chosen, its velocities: a bar per step, set by a press, a drag or the arrows. A pad struck on the pads by a pointer or Enter is the one chosen, its edge drawn; the computer's keys, a MIDI device and the agent play the pads and choose none.",
     "Each change of the pattern is one step of undo: a press, a stroke across eight steps, a velocity dragged, a key, or a verb of the agent. Choosing a pad is none.",
     "Under the pads, the panel of the pad chosen: its Drum Synth's voice, tune, decay, tone and snap, then its pan and its volume, a knob each, the voice a detent per drum, and the pad's meter beside the volume, read after its pan. Each pad keeps its own sound; a change is heard on its next hit, the volume and the pan at once, and is one step of undo, a drag or an arrow each.",
     "The pads take what the panel leaves of the column: square while the bench has room, shorter with the console open, the longest name clear of its key's letter.",
-    "Over the grid, the pattern's head: its length, 16 or 32 steps, and its swing. The transport loops the pattern's bars, its thirty-two steps on one row, narrower; a length is one step of undo, shortening it takes the second bar's steps away in the same step, and brings a playhead past the end into the first bar.",
+    "Over the grid, the pattern's head: its length, 16 or 32 steps, its swing, and the velocity the computer's keys strike at, which left the bar so the transport keeps its loop, its record button and its tempo at 1440x750 with the inspector open. The transport loops the pattern's bars, its thirty-two steps on one row, narrower; a length is one step of undo, shortening it takes the second bar's steps away in the same step, and brings a playhead past the end into the first bar.",
     "Swing, from 0 % (straight) to 100 % (a third of a step late, as in a triplet), plays the off-beat sixteenths late and the others where they are; the grid draws each step on its own. The beat it starts from has none: Swing the hats adds some to hear it.",
-    "The transport plays the pattern round its bar on the audio clock, in the bar beside the velocity: back to the start, play, the position and the tempo, the loop in its ⋯ while the bar has no room for it. Space plays and stops over the page, L switches the loop; a playhead marks the step playing.",
+    "The transport plays the pattern round its bars on the audio clock, in the bar: back to the start, play, record, the loop, the position and the tempo, what has no room folding into its ⋯. Space plays and stops over the page, L switches the loop, F9 records; a playhead marks the step playing.",
     "Each step sounds its pad at its velocity, told a little ahead of time so it is heard as the playhead reaches it, the speakers' delay taken off; the step a play begins on sounds at once, though making the page's audio on the first play takes a while. A change of the tempo or the loop goes on from what is told, so no step sounds twice; a stop or a seek takes back the hits not heard yet, a drum ringing now ringing on.",
-    'The agent sees the Pads, the Velocity, the Pattern, its Length ("16 steps" or "32 steps") and its Swing, the Chosen pad, the Transport, the Pad level and the sound of the pad chosen (its panel, named for the pad, as "Snare, Drum Synth", then Voice, Tune, Decay, Tone, Snap, Volume and Pan): it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, chooses a pad by its name and sets its sound in the same call, and plays, stops, seeks and sets the tempo, with the views gone too; what it holds lights up.',
+    'The agent sees the Pads, the Velocity, the Pattern, its Length ("16 steps" or "32 steps") and its Swing, the Chosen pad, the Transport, the Pattern recording (record, stop), the Pad level and the sound of the pad chosen (its panel, named for the pad, as "Snare, Drum Synth", then Voice, Tune, Decay, Tone, Snap, Volume and Pan): it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, chooses a pad by its name and sets its sound in the same call, and plays, stops, seeks and sets the tempo, with the views gone too; what it holds lights up.',
+    "Record in the bar, F9 or the agent records the pads struck while the pattern plays (a pointer, the computer's keys, a MIDI device or the agent), from where it is: each hit marked on the step nearest it as it comes, in the recording colour, then written there at its velocity when the loop turns or the recording stops, one step of undo a pass; on a step already on, its velocity; one rounding up to the end comes round to the start. Each press counts, however soon it is let go; the pattern's own steps are not recorded.",
     "A guard that cancels a strike, an edit or a change of a pad's sound fails the step: nothing sounds, lights up or changes.",
   ],
 };

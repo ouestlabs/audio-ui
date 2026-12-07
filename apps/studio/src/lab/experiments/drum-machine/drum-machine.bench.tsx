@@ -16,9 +16,9 @@ import {
 } from "@/components/ui/segmented-control";
 import { getAgent } from "@/lab/agent/bridge";
 import {
-  BAR_ROW_CLASS,
   choosePadsStruck,
   createKit,
+  FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
   KIT,
@@ -36,10 +36,9 @@ import {
   type PadSound,
   panelOf,
   playheadOf,
+  recordedStepsOf,
   rowOf,
-  SWING_AREA_CLASS,
   TRANSPORT_AREA_CLASS,
-  VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import {
   createKitSound,
@@ -68,6 +67,7 @@ import {
   useSequence,
   useTrigger,
 } from "@/models/react";
+import { bindRecordingSteps } from "@/models/sequence/recording-steps";
 import { bindPadKeys, padKeyLetters } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 
@@ -76,25 +76,20 @@ function useChosen(chosen: Parameter) {
   return useSyncExternalStore(chosen.subscribe, chosen.get, chosen.get);
 }
 
-/** The bar: the velocity the computer's keys strike at, and the transport (play, the loop, the position and the tempo). */
+/** The bar: the transport, play, the loop, record, the position and the tempo. */
 function Bar({
   meter,
+  recording,
   transport,
-  velocity,
-}: Pick<Kit, "meter" | "transport" | "velocity">) {
-  const { field } = useParameter(velocity);
+}: Pick<Kit, "meter" | "recording" | "transport">) {
   return (
-    <div className={BAR_ROW_CLASS}>
-      <div className={VELOCITY_AREA_CLASS} data-agent-hidden>
-        <ParameterField {...field} />
-      </div>
-      <div className={TRANSPORT_AREA_CLASS} data-agent-hidden>
-        <TransportBar
-          meter={meter}
-          shortcuts={transportSwitchKeys}
-          transport={transport}
-        />
-      </div>
+    <div className={TRANSPORT_AREA_CLASS} data-agent-hidden>
+      <TransportBar
+        meter={meter}
+        recording={recording}
+        shortcuts={transportSwitchKeys}
+        transport={transport}
+      />
     </div>
   );
 }
@@ -191,10 +186,15 @@ function PadPanel({
   ) : null;
 }
 
-/** The pattern's head over the grid, as in Vue and on the web: its length, 16 or 32 steps, and its swing. */
-function PatternHead({ length, swing }: Pick<Kit, "length" | "swing">) {
+/** The pattern's head over the grid, as in Vue and on the web: its length, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. */
+function PatternHead({
+  length,
+  swing,
+  velocity,
+}: Pick<Kit, "length" | "swing" | "velocity">) {
   const { options, segmented } = useChoice(length);
-  const { field } = useParameter(swing);
+  const { field: swingField } = useParameter(swing);
+  const { field: velocityField } = useParameter(velocity);
   return (
     <div className={PATTERN_HEAD_CLASS}>
       <SegmentedControl {...segmented}>
@@ -208,8 +208,11 @@ function PatternHead({ length, swing }: Pick<Kit, "length" | "swing">) {
           </SegmentedControlItem>
         ))}
       </SegmentedControl>
-      <div className={SWING_AREA_CLASS} data-agent-hidden>
-        <ParameterField {...field} />
+      <div className={FIELD_AREA_CLASS} data-agent-hidden>
+        <ParameterField {...swingField} />
+      </div>
+      <div className={FIELD_AREA_CLASS} data-agent-hidden>
+        <ParameterField {...velocityField} />
       </div>
     </div>
   );
@@ -237,7 +240,7 @@ function Grid({
   );
 }
 
-/** The pads, the panel of the pad chosen under them, and beside them the grid under its head, the transport's keys over the page: Space plays and stops, L switches the loop. */
+/** The pads, the panel of the pad chosen under them, and beside them the grid under its head, the steps being recorded marked, the transport's keys over the page: Space plays and stops, L switches the loop, F9 records. */
 function Views({
   layout,
   ...kit
@@ -249,6 +252,7 @@ function Views({
   | "meter"
   | "pads"
   | "pattern"
+  | "recording"
   | "sounds"
   | "swing"
   | "transport"
@@ -263,6 +267,7 @@ function Views({
     meter,
     pads,
     pattern,
+    recording,
     sounds,
     swing,
     transport,
@@ -271,10 +276,19 @@ function Views({
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = panel.current;
-    return element
-      ? bindTransportKeys(element, { meter, transport })
-      : undefined;
-  }, [meter, transport]);
+    if (!element) {
+      return;
+    }
+    const stops = [
+      bindTransportKeys(element, { meter, recording, transport }),
+      bindRecordingSteps(element, recording, recordedStepsOf(pattern)),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [meter, pattern, recording, transport]);
   return (
     <div className="flex h-full" ref={panel}>
       <div className={PADS_AREA_CLASS}>
@@ -289,7 +303,7 @@ function Views({
         <PadPanel chosen={chosen} levels={levels} sounds={sounds} />
       </div>
       <div className={GRID_AREA_CLASS}>
-        <PatternHead length={length} swing={swing} />
+        <PatternHead length={length} swing={swing} velocity={velocity} />
         <Grid chosen={chosen} pattern={pattern} transport={transport} />
       </div>
     </div>
@@ -322,6 +336,7 @@ export function DrumMachineBench({
     meter,
     pads,
     pattern,
+    recording,
     sounds,
     swing,
     transport,
@@ -330,6 +345,7 @@ export function DrumMachineBench({
   const layout = useKeyboardLayout();
   const sound = useMemo(() => createKitSound(KIT, levels), [levels]);
   useEffect(() => () => sound.dispose(), [sound]);
+  useEffect(() => () => recording.destroy(), [recording]);
   // Heard as it is struck, as the transport plays the pattern, and as each pad's controls set it; the pad chosen metered.
   useEffect(() => pads.onNote(sound.play), [pads, sound]);
   useEffect(() => followPadSounds(sound, sounds), [sound, sounds]);
@@ -367,6 +383,7 @@ export function DrumMachineBench({
       agent.register(length),
       agent.register(swing),
       agent.register(transport),
+      agent.register(recording),
       agent.register(levels),
       // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
       followChoice(chosen, (id) => {
@@ -408,6 +425,7 @@ export function DrumMachineBench({
     onChange,
     pads,
     pattern,
+    recording,
     sounds,
     swing,
     transport,
@@ -452,7 +470,7 @@ export function DrumMachineBench({
   );
 
   let bar: ReactNode = (
-    <Bar meter={meter} transport={transport} velocity={velocity} />
+    <Bar meter={meter} recording={recording} transport={transport} />
   );
   let views = (
     <Views
@@ -463,6 +481,7 @@ export function DrumMachineBench({
       meter={meter}
       pads={pads}
       pattern={pattern}
+      recording={recording}
       sounds={sounds}
       swing={swing}
       transport={transport}
@@ -474,8 +493,8 @@ export function DrumMachineBench({
     views = (
       <p className="p-6 text-muted-foreground text-sm">
         No view: the pads, the velocity, the pattern, its length and its swing,
-        the pad chosen, its sound and the transport are still there for the
-        agent, and the kit still sounds.
+        the pad chosen, its sound, the transport and the recording are still
+        there for the agent, and the kit still sounds.
       </p>
     );
   } else if (settings.vue) {

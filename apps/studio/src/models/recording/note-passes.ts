@@ -43,11 +43,19 @@ export interface NotePasses {
  * back): it closes the pass, a key held across it split there. `closed`
  * hears each pass that holds a note, `turned` each turn once its pass closed,
  * with the next pass's span, and `ended` the end of a pass that does not
- * loop: the take is over, to `finish`. No framework, no DOM.
+ * loop: the take is over, to `finish`. With `hits`, each press is taken
+ * alone, as a drum's hit: a note where it was struck, as long as nothing, its
+ * let go not waited for. No framework, no DOM.
  */
 export function createNotePasses(
   transport: Pick<Transport, "beat" | "state" | "turns">,
-  place: { at: number; end: number; from: number; loops: boolean },
+  place: {
+    at: number;
+    end: number;
+    from: number;
+    hits?: boolean;
+    loops: boolean;
+  },
   on: {
     closed: (pass: NotePass) => void;
     ended: () => void;
@@ -76,7 +84,7 @@ export function createNotePasses(
     const notes = [
       ...done,
       ...[...held].map(([pitch, note]) => ({ end: until, pitch, ...note })),
-    ].filter((note) => note.end - note.start >= LEAST);
+    ].filter((note) => place.hits || note.end - note.start >= LEAST);
     if (notes.length > 0) {
       on.closed({ at, end: until, notes });
     }
@@ -133,7 +141,18 @@ export function createNotePasses(
       if (over || !open) {
         return false;
       }
-      if (event.on) {
+      if (place.hits) {
+        // A hit, where it was struck: its let go says nothing.
+        if (event.on) {
+          const start = Math.max(now, at);
+          done.push({
+            end: start,
+            pitch: event.pitch,
+            start,
+            velocity: event.velocity,
+          });
+        }
+      } else if (event.on) {
         if (!held.has(event.pitch)) {
           held.set(event.pitch, {
             start: Math.max(now, at),
