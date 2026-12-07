@@ -11,6 +11,8 @@
 /* The default style is part of this sheet; the other seven are sheets of their own (style-*.css), loaded when a style is picked (see lib/design-system/style-css.ts). */
 @import "../registry/styles/style-nova.css" layer(base);
 @import "../registry/styles/audio/style-nova.css" layer(base);
+/* The wordmark's classes, from the brand package (outside this app, so not found on their own). */
+@source "../../../../packages/brand/src";
 
 @custom-variant style-vega (&:where(.style-vega *));
 @custom-variant style-nova (&:where(.style-nova *));
@@ -26,6 +28,7 @@
 
 @theme inline {
   --font-sans: var(--font-sans);
+  --font-wordmark: var(--font-geist-sans);
   --font-heading: var(--font-sans);
   --font-mono: var(--font-mono);
   --radius-sm: calc(var(--radius) - 4px);

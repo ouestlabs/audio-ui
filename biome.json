@@ -22,7 +22,7 @@
       "!apps/www/public/css",
       "!apps/www/public/web",
       "!apps/www/src/registry/styles/skins",
-      "!apps/studio/src/lab/brand/audiojs/**/*.js"
+      "!packages/brand/src/audiojs/*.js"
     ]
   },
   "linter": {

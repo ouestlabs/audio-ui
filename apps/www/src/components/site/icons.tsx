@@ -1,3 +1,4 @@
+import { MARK_LOBES, MARK_STROKE, MARK_VIEWBOX } from "@audio-ui/brand";
 import { SparkleIcon } from "@audio-ui/icons/react";
 import { FileIcon } from "@phosphor-icons/react/ssr";
 
@@ -18,17 +19,22 @@ export const Icons = {
       <path d="M13.966 22.624l-1.69-4.281H8.122l3.892-9.144 5.662 13.425zM8.884 1.376H0v21.248zm15.116 0h-8.884L24 22.624Z" />
     </svg>
   ),
+  // audio.js's mark, the studio's: two lobes of a wave, drawn with a stroke as wide as the studio's.
   audioUi: (props: IconProps) => (
     <svg
       fill="currentColor"
       height="32"
-      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={MARK_STROKE}
+      viewBox={MARK_VIEWBOX}
       width="32"
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
-      <title>Audio UI</title>
-      <path d="M13.799 11.884L18.243 4.188A10 10 0 1 1 15.645 2.688L11.201 10.384Z" />
+      <title>audio/ui</title>
+      {MARK_LOBES.map((d) => (
+        <path d={d} key={d} />
+      ))}
     </svg>
   ),
   uiSdk: (props: IconProps) => (

@@ -6,6 +6,7 @@
  *
  * bun run images:build
  */
+import { MARK_LOBES, MARK_STROKE, MARK_VIEWBOX } from "@audio-ui/brand";
 import { Resvg } from "@resvg/resvg-js";
 import type { ReactElement } from "react";
 import satori from "satori";
@@ -24,9 +25,6 @@ const tokens = {
   frame: "#111111",
   muted: "#8a8a8a",
 };
-
-const KNOB_PATH =
-  "M13.799 11.884L18.243 4.188A10 10 0 1 1 15.645 2.688L11.201 10.384Z";
 
 interface Device {
   category: string;
@@ -48,6 +46,18 @@ const fonts = [
     weight: 400,
   }),
   Object.freeze({
+    data: await font("geist/files/geist-latin-400-normal.woff"),
+    name: "Geist",
+    style: "normal",
+    weight: 400,
+  }),
+  Object.freeze({
+    data: await font("geist/files/geist-latin-600-normal.woff"),
+    name: "Geist",
+    style: "normal",
+    weight: 600,
+  }),
+  Object.freeze({
     data: await font(
       "bricolage-grotesque/files/bricolage-grotesque-latin-400-normal.woff"
     ),
@@ -67,26 +77,34 @@ const fonts = [
 
 function Mark() {
   return (
-    <div style={{ alignItems: "center", display: "flex", gap: "12px" }}>
+    <div style={{ alignItems: "center", display: "flex" }}>
       <svg
         aria-hidden="true"
         fill={tokens.foreground}
         height="32"
-        viewBox="2 2 20 20"
-        width="32"
+        stroke={tokens.foreground}
+        strokeWidth={MARK_STROKE}
+        style={{ marginRight: "12px" }}
+        viewBox={MARK_VIEWBOX}
+        width="31"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <path d={KNOB_PATH} />
+        {MARK_LOBES.map((d) => (
+          <path d={d} key={d} />
+        ))}
       </svg>
       <div
         style={{
           color: tokens.foreground,
           display: "flex",
-          fontFamily: "Instrument Serif",
+          fontFamily: "Geist",
           fontSize: "34px",
+          fontWeight: 600,
+          letterSpacing: "-0.05em",
         }}
       >
-        audio/ui
+        <span>audio</span>
+        <span style={{ fontWeight: 400, letterSpacing: "-0.02em" }}>/ui</span>
       </div>
       <div
         style={{
@@ -96,6 +114,7 @@ function Mark() {
           display: "flex",
           fontFamily: "Bricolage Grotesque",
           fontSize: "20px",
+          marginLeft: "18px",
           padding: "2px 10px",
         }}
       >

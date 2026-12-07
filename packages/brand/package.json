@@ -1,0 +1,23 @@
+{
+  "name": "@audio-ui/brand",
+  "version": "0.0.0",
+  "private": true,
+  "description": "audio/ui's wordmark, with audio.js's mark drawn live, for the apps of this repo. Not published: the apps read its source.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./wordmark": "./src/wordmark.tsx"
+  },
+  "dependencies": {
+    "periodic-function": "2.1.2",
+    "window-function": "3.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "*"
+  }
+}

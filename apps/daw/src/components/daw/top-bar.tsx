@@ -1,3 +1,4 @@
+import { Wordmark } from "@audio-ui/brand/wordmark";
 import { AutomationIcon } from "@audio-ui/icons/react";
 import {
   ArrowArcLeftIcon,
@@ -13,7 +14,6 @@ import { type ComponentProps, type ReactNode, useCallback } from "react";
 import { ParameterField } from "@/components/audio-ui/parameter-field";
 import type { Source } from "@/components/audio-ui/primitive";
 import { Transport } from "@/components/audio-ui/transport";
-import { AudioUiIcon } from "@/components/site/audio-ui-icon";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -207,17 +207,10 @@ export function TopBar(props: TopBarProps) {
           <Link
             aria-label="audio/ui daw, home"
             className="flex items-center"
+            draggable={false}
             to="/"
           >
-            <span aria-hidden className="flex select-none items-center gap-1">
-              <AudioUiIcon className="pointer-events-none size-5 text-foreground" />
-              <span className="mt-[-2.3px] font-medium font-serif text-xl leading-snug">
-                audio/ui
-              </span>
-              <span className="ml-1 rounded-md border px-1.5 py-0.5 text-muted-foreground text-xs">
-                daw
-              </span>
-            </span>
+            <Wordmark className="text-foreground text-xl" tag="daw" />
           </Link>
         }
         variant="ghost"

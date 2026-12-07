@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@audio-ui/brand": "workspace:*",
     "@audio-ui/icons": "*",
     "@audio/beat-detect": "catalog:",
     "@audio/biquad": "catalog:",
@@ -59,6 +60,7 @@
     "@audio/stretch": "2.3.0",
     "@audio/synth-noise": "catalog:",
     "@audio/weighting-k": "catalog:",
+    "@fontsource-variable/geist": "^5.3.0",
     "@fontsource/bricolage-grotesque": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@phosphor-icons/react": "catalog:",

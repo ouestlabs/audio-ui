@@ -26,6 +26,7 @@
     "ui:sync": "bun ./scripts/sync-site-ui.ts"
   },
   "dependencies": {
+    "@audio-ui/brand": "workspace:*",
     "@audio-ui/icons": "*",
     "@audio/beat-detect": "catalog:",
     "@audio/biquad": "catalog:",

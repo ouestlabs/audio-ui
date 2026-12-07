@@ -6,6 +6,7 @@
  *
  * bun run images:build
  */
+import { MARK_LOBES, MARK_STROKE, MARK_VIEWBOX } from "@audio-ui/brand";
 import { Resvg } from "@resvg/resvg-js";
 import type { ReactElement } from "react";
 import satori from "satori";
@@ -42,16 +43,13 @@ async function png(
     .asPng();
 }
 
-const KNOB_PATH =
-  "M13.799 11.884L18.243 4.188A10 10 0 1 1 15.645 2.688L11.201 10.384Z";
-
-/** The knob mark on black, as the favicon, the web app icon and the iOS icon draw it. */
+/** The mark in the studio's light ink on its dark ground, as the favicon, the web app icon and the iOS icon draw it. */
 function icon(glyph: number, rounded = false) {
   return (
     <div
       style={{
         alignItems: "center",
-        background: "black",
+        background: "#141414",
         borderRadius: rounded ? "5px" : "0px",
         display: "flex",
         height: "100%",
@@ -61,13 +59,17 @@ function icon(glyph: number, rounded = false) {
     >
       <svg
         aria-hidden="true"
-        fill="white"
+        fill="#F2F4F8"
         height={glyph}
-        viewBox="2 2 20 20"
+        stroke="#F2F4F8"
+        strokeWidth={MARK_STROKE}
+        viewBox={MARK_VIEWBOX}
         width={glyph}
         xmlns="http://www.w3.org/2000/svg"
       >
-        <path d={KNOB_PATH} />
+        {MARK_LOBES.map((d) => (
+          <path d={d} key={d} />
+        ))}
       </svg>
     </div>
   );
@@ -78,7 +80,7 @@ async function write(path: string, bytes: Uint8Array) {
 }
 
 await write("icon.png", await png(icon(20, true), { height: 32, width: 32 }));
-// Maskable: full-bleed background, the knob inside the 80% safe zone.
+// Maskable: full-bleed background, the mark inside the 80% safe zone.
 await write("icon-512.png", await png(icon(280), { height: 512, width: 512 }));
 await write(
   "apple-icon.png",
