@@ -74,6 +74,7 @@ import {
 import { bindRecordingSteps } from "@/models/sequence/recording-steps";
 import { bindPadKeys, padKeyLetters } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
+import { sayNotes } from "@/models/trigger/said";
 
 /** The pad chosen, as a view follows it. */
 function useChosen(chosen: Parameter) {
@@ -119,7 +120,13 @@ function Pads({
   }, [pads, velocity]);
   return (
     <div className="h-full" ref={area}>
-      <Pad {...bound} className={PAD_GRID_CLASS} columns={PAD_COLUMNS}>
+      {/* Laid out as the computer's keys that strike them, right to left too. */}
+      <Pad
+        {...bound}
+        className={PAD_GRID_CLASS}
+        columns={PAD_COLUMNS}
+        dir="ltr"
+      >
         {PADS.pads.map((pad) => (
           <PadItem
             aria-keyshortcuts={letters.get(pad.id)}
@@ -205,6 +212,7 @@ function PatternHead({
         <SegmentedControlIndicator />
         {options.map((option) => (
           <SegmentedControlItem
+            dir="auto"
             key={String(option.value)}
             value={String(option.value)}
           >
@@ -232,7 +240,9 @@ function Grid({
   const picked = useChosen(chosen);
   const playhead = useMemo(() => playheadOf(transport), [transport]);
   return (
+    // Its time runs left to right, right to left too.
     <Sequencer
+      dir="ltr"
       {...sequencer}
       beatEvery={4}
       className={GRID_CLASS}
@@ -394,6 +404,8 @@ export function DrumMachineBench({
   }, [beatPreset, kitPreset, onSettingsChange]);
   // Heard as it is struck, as the transport plays the pattern, and as each pad's controls set it; the pad chosen metered.
   useEffect(() => pads.onNote(sound.play), [pads, sound]);
+  // What the agent strikes said to a screen reader, the pads struck together at once.
+  useEffect(() => sayNotes(pads), [pads]);
   useEffect(() => followPadSounds(sound, sounds), [sound, sounds]);
   useEffect(
     () =>

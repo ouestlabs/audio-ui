@@ -183,6 +183,8 @@ ${guard}
 const levels = createLevels({ id: "pad-level", label: "Pad level" });
 const sound = createKitSound(kit, levels);
 pads.onNote(sound.play);
+// What the agent strikes said to a screen reader, the pads struck together at once.
+sayNotes(pads);
 followPadSounds(sound, sounds);
 followChoice(chosen, (id) => {
   sound.meter(id);
@@ -229,6 +231,7 @@ import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
 import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
+import { sayNotes } from "@/models/trigger/said";
 ${midiBind}import {
   bindChoice,
   bindParameter,
@@ -337,7 +340,8 @@ chosen.subscribe(choose);
       <TransportBar meter={meter} recording={recording} transport={transport} />
       <div className="flex">
         <div>
-          <Pad {...bound} columns={3}>
+          {/* Laid out as the computer's keys, right to left too. */}
+          <Pad {...bound} columns={3} dir="ltr">
             {pads.spec.pads.map((pad) => (
               <PadItem data-chosen={pad.id === picked ? "" : undefined} key={pad.id} value={pad.id}>
                 {pad.label}
@@ -365,8 +369,10 @@ chosen.subscribe(choose);
             ))}
           </SegmentedControl>
           <ParameterField {...field} />
+          {/* Its time runs left to right, right to left too. */}
           <Sequencer
             {...sequencer}
+            dir="ltr"
             beatEvery={4}
             shadeByVelocity
             source={playhead}
@@ -414,6 +420,7 @@ import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
 import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
+import { sayNotes } from "@/models/trigger/said";
 ${midiBind}import { BEATS, KITS, loadKit, padInputOf, stepsRecorded } from "./kit";
 import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 

@@ -176,7 +176,7 @@ export const Sequencer = defineComponent(
                                         "data-slot": "sequencer-velocity-fill",
                                       }),
                                       h(parts.VelocityInput, {
-                                        "aria-label": `Step ${step + 1}`,
+                                        "aria-label": `${name(row)}, step ${step + 1} velocity`,
                                         cell: `${row}:${step}`,
                                         row,
                                         step,

@@ -233,6 +233,34 @@ const snareBodies = (audio: ReturnType<typeof fakeAudio>) =>
     .map(([value]) => value)
     .filter((value) => value === 180 || value === 360);
 
+/** What the page says to a screen reader now, from ui-sdk's live regions, which take a message 100 ms after it is given. */
+const spoken = () =>
+  [...document.querySelectorAll("[data-ui-sdk-announcer]")]
+    .map((region) => region.textContent ?? "")
+    .join(" ");
+
+/** What a focusable element is. */
+const TABBABLE = "a[href], button, input, select, textarea, [tabindex]";
+
+/** What Tab goes through, in its order, by name: the elements in the tab order, shown and not disabled. */
+const tabStops = () =>
+  [...document.querySelectorAll<HTMLElement>(TABBABLE)]
+    .filter(
+      (element) =>
+        element.tabIndex >= 0 &&
+        !element.hasAttribute("disabled") &&
+        element.getAttribute("aria-disabled") !== "true" &&
+        element.getAttribute("type") !== "hidden" &&
+        !element.closest("[hidden], [inert]")
+    )
+    .map(
+      (element) =>
+        element.getAttribute("aria-label") ?? element.textContent?.trim()
+    );
+
+/** A change the app lets through. */
+const allow = () => true;
+
 const undo = async () => {
   await act(async () => {
     screen.getByRole("button", { name: "Undo" }).click();
@@ -1090,5 +1118,111 @@ describe.each([
     expect(cellsOf("Kick")).toHaveLength(32);
     expect(stepsShown("Kick")).toStrictEqual([1, 9, 17, 25]);
     expect(stepsShown("Crash")).toStrictEqual([1]);
+  });
+});
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Drum machine in %s, reached", (_, settings) => {
+  const open = async () => {
+    bench({ ...settings });
+    await act(() => wait(400));
+  };
+
+  it("goes through the bar, the pads, the pad's panel, the pattern's head, the grid and its velocities with Tab, one stop each", async () => {
+    await open();
+    // The position and the transport's menu are drawn and hidden by CSS: a browser passes them by.
+    expect(tabStops()).toStrictEqual([
+      "Back to the start",
+      "Play",
+      "Record",
+      "Loop",
+      "Position in time",
+      "More",
+      "Tempo",
+      "Kick",
+      "Voice",
+      "Tune",
+      "Decay",
+      "Tone",
+      "Snap",
+      "Pan",
+      "Volume",
+      "16 steps",
+      "Swing",
+      "Velocity",
+      "Kick, step 1",
+      "Kick, step 1 velocity",
+    ]);
+  });
+
+  it("moves along the velocities with the arrows across, the row one stop on the grid's step, up changing one", async () => {
+    await open();
+    const bar = (step: number) =>
+      document.querySelector<HTMLInputElement>(
+        `input[aria-label="Kick, step ${step} velocity"]`
+      );
+    await act(async () => {
+      bar(1)?.focus();
+      await wait(20);
+    });
+    await pressOn(bar(1) as HTMLElement, "ArrowRight");
+    expect(document.activeElement).toBe(bar(2) as Element);
+    await pressOn(bar(2) as HTMLElement, "ArrowRight");
+    expect(document.activeElement).toBe(bar(3) as Element);
+    await pressOn(bar(3) as HTMLElement, "ArrowLeft");
+    expect(document.activeElement).toBe(bar(2) as Element);
+    // The row's stop and the grid's on the step it came to.
+    expect(tabStops().filter((name) => name?.startsWith("Kick"))).toStrictEqual(
+      ["Kick", "Kick, step 2", "Kick, step 2 velocity"]
+    );
+    await pressOn(bar(2) as HTMLElement, "ArrowLeft");
+    await pressOn(bar(1) as HTMLElement, "ArrowDown");
+    expect(patternOf("Kick")).toStrictEqual(["1.1.1:0.95", "1.3.1:1"]);
+  });
+
+  it("keeps the grid's time and the pads left to right, right to left, the length's names in their own direction", async () => {
+    render(
+      <div dir="rtl">
+        <DrumMachineBench onChange={allow} settings={{ ...settings }} />
+      </div>
+    );
+    await act(() => wait(400));
+    expect(
+      document
+        .querySelector('[data-slot="sequencer"]')
+        ?.closest("[dir]")
+        ?.getAttribute("dir")
+    ).toBe("ltr");
+    expect(
+      document
+        .querySelector('[data-slot="pad"]')
+        ?.closest("[dir]")
+        ?.getAttribute("dir")
+    ).toBe("ltr");
+    expect(
+      [
+        ...document.querySelectorAll('[data-slot="segmented-control-item"]'),
+      ].map((item) => item.closest("[dir]")?.getAttribute("dir"))
+    ).toStrictEqual(["auto", "auto"]);
+  });
+
+  it("says what the agent strikes, the pads struck together at once, and not what a person strikes", async () => {
+    await open();
+    await run([
+      { action: "playNote", args: ["Kick", 1, 0.05], ref: "Pads" },
+      { action: "playNote", args: ["Closed Hat", 1, 0.05], ref: "Pads" },
+    ]);
+    await act(() => wait(200));
+    expect(spoken()).toContain("Played Kick and Closed Hat.");
+    const snare = pad("Snare");
+    await act(async () => {
+      snare.dispatchEvent(pointer("pointerdown", 10));
+      document.dispatchEvent(pointer("pointerup", 10));
+      await wait(200);
+    });
+    expect(spoken()).not.toContain("Snare");
   });
 });

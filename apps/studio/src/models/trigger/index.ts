@@ -286,10 +286,11 @@ export function createTrigger(
         `Duration is in seconds, above 0 and up to 30, such as 0.5. ${JSON.stringify(duration)} is not.`
       );
     }
-    const struck = press(asked, velocity, { reason: "play", ...origin });
+    // A note played for a length is one, whoever plays it: its reason is "play".
+    const struck = press(asked, velocity, { ...origin, reason: "play" });
     if (struck.ok) {
       setTimeout(
-        () => release(struck.target, { reason: "play", ...origin }),
+        () => release(struck.target, { ...origin, reason: "play" }),
         duration * 1000
       );
     }

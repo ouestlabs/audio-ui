@@ -145,8 +145,8 @@ function velocityCells(lane: Element) {
   return found;
 }
 
-/** A velocity bar, and the native range input inside it that takes the keys. */
-function makeVelocity(row: number, step: number) {
+/** A velocity bar, and the native range input inside it that takes the keys, named after its row and its step as in React. */
+function makeVelocity(row: number, step: number, name = `Row ${row + 1}`) {
   const element = document.createElement(VELOCITY);
   element.setAttribute("data-slot", "sequencer-velocity");
   element.setAttribute("class", classOf("sequencer-velocity"));
@@ -162,7 +162,7 @@ function makeVelocity(row: number, step: number) {
   part.setAttribute("row", String(row));
   part.setAttribute("step", String(step));
   const input = document.createElement("input");
-  input.setAttribute("aria-label", `Step ${step + 1}`);
+  input.setAttribute("aria-label", `${name}, step ${step + 1} velocity`);
   for (const type of ["input", "change"]) {
     input.addEventListener(type, (event) => event.stopPropagation());
   }
@@ -213,7 +213,7 @@ function drawRow(row: Element, look: RowLook) {
   }
   if (look.barred(index)) {
     syncChildren(velocityCells(lane), VELOCITY, look.steps, (step) =>
-      makeVelocity(index, step)
+      makeVelocity(index, step, name)
     );
     return;
   }

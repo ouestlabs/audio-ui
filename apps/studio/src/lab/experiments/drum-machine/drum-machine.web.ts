@@ -133,6 +133,7 @@ function patternHead({
         option.label,
       ]);
       item.setAttribute("value", String(option.value));
+      item.setAttribute("dir", "auto");
       return item;
     }),
   ]);
@@ -185,6 +186,8 @@ export function mountDrumMachineElements(
 ) {
   const pad = document.createElement("audio-ui-pad");
   pad.setAttribute("class", PAD_GRID_CLASS);
+  // Laid out as the computer's keys that strike them, right to left too.
+  pad.setAttribute("dir", "ltr");
   pad.setAttribute("columns", String(PAD_COLUMNS));
   pad.style.setProperty("--pad-columns", String(PAD_COLUMNS));
   const buttons = PADS.pads.map((each) => {
@@ -215,6 +218,8 @@ export function mountDrumMachineElements(
     JSON.stringify(pattern.lanes().map((lane) => lane.label))
   );
   sequencer.setAttribute("beat-every", "4");
+  // Its time runs left to right, right to left too.
+  sequencer.setAttribute("dir", "ltr");
   sequencer.setAttribute("class", GRID_CLASS);
   sequencer.setAttribute("size", "sm");
   sequencer.toggleAttribute("shade-by-velocity", true);

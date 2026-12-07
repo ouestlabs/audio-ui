@@ -159,6 +159,7 @@ const PatternHead = defineComponent(
                 SegmentedControlItem,
                 {
                   class: SEGMENT_CLASS,
+                  dir: "auto",
                   key: String(option.value),
                   value: String(option.value),
                 },
@@ -226,6 +227,8 @@ export function mountDrumMachineVue(
                 {
                   class: PAD_GRID_CLASS,
                   columns: PAD_COLUMNS,
+                  // Laid out as the computer's keys that strike them, right to left too.
+                  dir: "ltr",
                   ...bound.value.pads,
                 },
                 () =>
@@ -255,6 +258,8 @@ export function mountDrumMachineVue(
               ...grid.value.sequencer,
               beatEvery: 4,
               class: GRID_CLASS,
+              // Its time runs left to right, right to left too.
+              dir: "ltr",
               shadeByVelocity: true,
               size: "sm",
               source: playhead,

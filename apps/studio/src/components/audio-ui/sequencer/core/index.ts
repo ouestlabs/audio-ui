@@ -984,7 +984,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         };
       },
     }),
-    // The native range input of a velocity bar: it takes the keys and carries the name.
+    // The native range input of a velocity bar: it takes the keys and carries the name. A row of bars is one tab stop, on the step the grid's tab stop is on; the arrows across move along it, up and down change it.
     "velocity-input": slot<{
       cell: string;
       getAriaValueText?: (velocity: number) => string;
@@ -1002,11 +1002,13 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           min: "0",
           step: "any",
           style: css(hiddenInput),
+          tabindex: props.step === state.tabStop.step ? "0" : "-1",
           type: "range",
           value: String(velocity),
         };
       },
       on: {
+        focus: (_event, { api, props }) => api.setTabStop(addressOf(props)),
         change: (event, { api, el, props }) =>
           api.setVelocity(
             addressOf(props),
@@ -1024,11 +1026,19 @@ export const sequencer: SequencerPrimitive = definePrimitive({
             api.setVelocity(cell, DEFAULT_VELOCITY, "reset", event);
             return;
           }
+          // Across, to the bar of the step before or after, in the same row.
+          const across = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+          if (across !== undefined) {
+            event.preventDefault();
+            api.velocities
+              .get(cellKey({ row: cell.row, step: cell.step + across }))
+              ?.querySelector<HTMLInputElement>('input[type="range"]')
+              ?.focus();
+            return;
+          }
           const velocity = velocityAt(store.get().velocities, cell);
           const target = {
             ArrowDown: velocity - VELOCITY_STEP,
-            ArrowLeft: velocity - VELOCITY_STEP,
-            ArrowRight: velocity + VELOCITY_STEP,
             ArrowUp: velocity + VELOCITY_STEP,
             End: 1,
             Home: 0,

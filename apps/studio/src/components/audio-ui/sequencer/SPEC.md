@@ -181,6 +181,20 @@ device's notes.
 ### 8. Readable and reachable
 - Tab through the bar, the pads, the grid and the panel; the grid's steps reached by the arrows; right to left the
   grid's time still runs left to right.
+- Done (2026-12-07) in the three views. Tab goes through the bar, the pads (one stop), the pad's panel (a stop a
+  knob), the pattern's head (the length, the swing, the velocity), the grid (one stop) and the chosen pad's
+  velocities, which were a stop each, sixteen or thirty-two: the Sequencer's core makes a row of bars one stop, on
+  the step the grid's stop is on, a bar focused moving it there, the arrows across moving along the row (they changed
+  the velocity before, as up and down still do). The web and Vue bars were named "Step 1": now "Kick, step 1
+  velocity", as in React.
+- Right to left, the grid keeps its time left to right and the pads the computer's keys' places (`dir="ltr"` on
+  both); the panel, the bar and the head mirror, the length's names read in their own direction (`dir="auto"`: "16
+  steps" read "steps 16").
+- What the agent strikes is said (`sayNotes` on the pads): "Played Kick and Closed Hat.". A note the agent played for
+  a length was said held, then let go: the agent's reason overrode the trigger's "play" (`playNote`), the
+  Instrument's notes too.
+- Not yet: a velocity bar of a step that is off changes nothing (it has no velocity); the pads' choke and light are
+  not said.
 
 ### 9. Fast
 - A step sounds on time at every tempo, a strike in the time the context allows, measured in a `.bench.ts`.
