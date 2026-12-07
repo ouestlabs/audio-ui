@@ -39,9 +39,10 @@ const MAX_OUT_DB = 12;
 const DB_TICKS = [-48, -24, 0];
 const UNITY = (inputDb: number) => inputDb;
 const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
-const MODES =
-  expanderDevice.parameters.find((parameter) => parameter.id === "mode")
-    ?.options ?? [];
+const MODES = [
+  ...(expanderDevice.parameters.find((parameter) => parameter.id === "mode")
+    ?.options ?? []),
+];
 const OFF = expanderDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "mode");

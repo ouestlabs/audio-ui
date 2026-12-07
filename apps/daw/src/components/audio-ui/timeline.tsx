@@ -1,4 +1,5 @@
 import { CurveIcon } from "@audio-ui/icons/react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import {
   type ComponentProps,
   type CSSProperties,
@@ -17,6 +18,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Fader } from "@/components/audio-ui/fader";
+import { Knob } from "@/components/audio-ui/knob";
+import { Led } from "@/components/audio-ui/led";
+import {
+  FADE_SHAPES,
+  type FadeShape,
+  fadeGain,
+} from "@/components/audio-ui/timeline/clip";
+import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -38,21 +48,9 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { dbToGain, gainToDb } from "@/lib/engine/analysis";
-import { BareButton } from "@/components/audio-ui/bare-button";
-import { BareInput } from "@/components/audio-ui/bare-input";
-import { Fader } from "@/components/audio-ui/fader";
-import { Knob } from "@/components/audio-ui/knob";
-import { Led } from "@/components/audio-ui/led";
 import type { Mix, TrackColor } from "@/lib/arrangement";
+import { dbToGain, gainToDb } from "@/lib/engine/analysis";
 import { cn } from "@/lib/utils";
-import {
-  FADE_SHAPES,
-  type FadeShape,
-  fadeGain,
-} from "@/components/audio-ui/timeline/clip";
-import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
-import { CaretRightIcon } from "@phosphor-icons/react";
 
 type RootProps = ComponentProps<typeof TimelinePrimitive.Root>;
 
@@ -570,10 +568,7 @@ function TimelinePlayhead({
 }: ComponentProps<typeof TimelinePrimitive.Playhead>) {
   return (
     <TimelinePrimitive.Playhead
-      className={cn(
-        "bg-primary pointer-events-none inset-y-0 w-px",
-        className
-      )}
+      className={cn("bg-primary pointer-events-none inset-y-0 w-px", className)}
       data-slot="timeline-playhead"
       {...props}
     />
@@ -792,7 +787,10 @@ function TimelineClipFade({
   const clip = use(ClipName);
   return (
     <TimelinePrimitive.ClipFade
-      className={cn("text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)]", className)}
+      className={cn(
+        "text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)]",
+        className
+      )}
       clip={clip}
       data-slot="timeline-clip-fade"
       {...props}
@@ -888,7 +886,10 @@ function TimelineNavigator({
 }) {
   return (
     <TimelinePrimitive.Navigator
-      className={cn("h-6 rounded-[min(var(--radius-sm),6px)] bg-muted shrink-0 select-none", className)}
+      className={cn(
+        "h-6 rounded-[min(var(--radius-sm),6px)] bg-muted shrink-0 select-none",
+        className
+      )}
       data-slot="timeline-navigator"
       minWindowWidth={48}
       {...props}
@@ -1327,7 +1328,7 @@ function TimelineTrackControls({
             </Button>
           ) : null}
           {renaming ? (
-            <BareInput
+            <input
               aria-label="Track name"
               autoFocus
               className="min-w-0 flex-1 bg-transparent font-medium outline-none"
@@ -1337,7 +1338,7 @@ function TimelineTrackControls({
               ref={selectText}
             />
           ) : (
-            <BareButton
+            <button
               aria-pressed={selected}
               className={cn(
                 "min-w-0 flex-1 truncate text-left font-medium outline-none hover:underline focus-visible:underline",
@@ -1348,7 +1349,7 @@ function TimelineTrackControls({
               type="button"
             >
               {name}
-            </BareButton>
+            </button>
           )}
           {/* Its switches, one stop of Tab and the arrows between them: each holds its state, pressed or not. */}
           {switches ? (

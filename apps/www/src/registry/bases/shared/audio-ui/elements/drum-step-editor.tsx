@@ -171,7 +171,7 @@ function DrumStepEditor({
   }, [source]);
   const commit = useCallback(() => onNotesCommitted?.(), [onNotesCommitted]);
   const audition = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) =>
+    (event: MouseEvent<HTMLElement>) =>
       onAudition?.(Number(event.currentTarget.dataset.note)),
     [onAudition]
   );

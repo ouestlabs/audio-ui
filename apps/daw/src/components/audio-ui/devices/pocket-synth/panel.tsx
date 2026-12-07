@@ -1,14 +1,6 @@
 import { type ReactNode, useCallback, useId, useMemo, useState } from "react";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { midiToHz } from "@/lib/engine/pitch";
-import { Fader } from "@/components/audio-ui/fader";
-import { WaveformSelect } from "@/components/audio-ui/waveform-select";
-import { XYPad } from "@/components/audio-ui/xypad";
 import { useDeviceFaces } from "@/components/audio-ui/device-faces";
-import {
-  DeviceFrame,
-  DeviceHeader,
-} from "@/components/audio-ui/device-panel";
+import { DeviceFrame, DeviceHeader } from "@/components/audio-ui/device-panel";
 import {
   type PocketSynthNote,
   type PocketSynthState,
@@ -17,6 +9,11 @@ import {
   pocketSynthPitch,
   pocketSynthPosition,
 } from "@/components/audio-ui/devices/pocket-synth/device";
+import { Fader } from "@/components/audio-ui/fader";
+import { WaveformSelect } from "@/components/audio-ui/waveform-select";
+import { XYPad } from "@/components/audio-ui/xypad";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { midiToHz } from "@/lib/engine/pitch";
 import { cn } from "@/lib/utils";
 
 /** Graduations along the fader: ticks only, the readout beside it says the value. */

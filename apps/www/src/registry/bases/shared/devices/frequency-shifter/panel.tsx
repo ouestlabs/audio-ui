@@ -38,9 +38,11 @@ const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
 const ALL = frequencyShifterDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "mode");
-const MODES =
-  frequencyShifterDevice.parameters.find((parameter) => parameter.id === "mode")
-    ?.options ?? [];
+const MODES = [
+  ...(frequencyShifterDevice.parameters.find(
+    (parameter) => parameter.id === "mode"
+  )?.options ?? []),
+];
 /** The controls a mode does not use. */
 const UNUSED = {
   ring: ["shiftHz", "precision"],

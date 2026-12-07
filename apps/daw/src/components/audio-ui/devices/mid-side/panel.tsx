@@ -1,13 +1,13 @@
 import { type ReactNode, useCallback } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { formatLevel } from "@/lib/engine/format";
+  DeviceFrame,
+  DeviceHeader,
+  DevicePanel,
+} from "@/components/audio-ui/device-panel";
+import {
+  type MidSideState,
+  midSideDevice,
+} from "@/components/audio-ui/devices/mid-side/device";
 import {
   Plot,
   PlotGraph,
@@ -17,15 +17,15 @@ import {
 } from "@/components/audio-ui/plot";
 import { StereoFieldLayer } from "@/components/audio-ui/stereo-field";
 import {
-  DeviceFrame,
-  DeviceHeader,
-  DevicePanel,
-} from "@/components/audio-ui/device-panel";
-import {
-  type MidSideState,
-  midSideDevice,
-} from "@/components/audio-ui/devices/mid-side/device";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { DeviceSignal } from "@/lib/device-signal";
+import { formatLevel } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
 
 const MIN_DB = -24;
@@ -35,9 +35,10 @@ const IN_THE_TITLE_BAR = ["enabled", "widen"] as const;
 const OFF = midSideDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "widen");
-const WIDENINGS =
-  midSideDevice.parameters.find((parameter) => parameter.id === "widen")
-    ?.options ?? [];
+const WIDENINGS = [
+  ...(midSideDevice.parameters.find((parameter) => parameter.id === "widen")
+    ?.options ?? []),
+];
 /** The controls a widening does not use. */
 const UNUSED = {
   detune: ["haasMs"],

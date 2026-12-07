@@ -1,3 +1,4 @@
+export { type ContractParameter, contractParams } from "./contract";
 export {
   type ChoiceOption,
   type ChoiceParameter,
@@ -9,6 +10,7 @@ export {
   type DeviceDefinition,
   DeviceDefinitionError,
   type DeviceDescription,
+  type DeviceGroup,
   type DeviceReadings,
   type DeviceRejection,
   type DeviceSignalName,

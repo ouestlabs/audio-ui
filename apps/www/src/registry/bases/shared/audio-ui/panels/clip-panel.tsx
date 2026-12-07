@@ -1613,7 +1613,7 @@ function SourceViewMenu({
         <DropdownMenuRadioGroup onValueChange={change} value={view}>
           {SOUND_VIEWS.map((each) => (
             <DropdownMenuRadioItem
-              closeOnClick
+              closeOnSelect
               disabled={
                 (each.value === "bands" && !bands) ||
                 (isSpectrogramView(each.value) && !spectrogram)

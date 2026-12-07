@@ -9,9 +9,45 @@ import {
   useMemo,
   useRef,
 } from "react";
+import { type PlotAxis, valueOn } from "@/components/audio-ui/plot/core";
 import { Plot as PlotPrimitive } from "@/components/audio-ui/plot/react";
 import { cn } from "@/lib/utils";
-import { type PlotAxis, valueOn } from "./plot/plot";
+
+/**
+ * How each part of the plot is drawn, by its `data-slot`. A part's look
+ * follows its attributes, never the plot's props: the React plot applies these
+ * classes, and `registry:build` writes them as plain CSS on the parts for
+ * every other framework. A curve or a trace given `fillTo` carries
+ * `data-fill`, an area; a mark its `data-axis`; a line of the cursor its
+ * `data-orientation`.
+ */
+export const plotParts = Object.freeze({
+  plot: "rounded-xl border bg-card relative h-48 w-full touch-none select-none data-disabled:opacity-50",
+  "plot-graph":
+    "text-primary absolute inset-0 overflow-hidden! rounded-[inherit]",
+  // The lines at the edges (0 dB, the dry sound) follow the rounded corners of the frame. A halo in the surface colour keeps a label readable over the curve without hiding any of it.
+  "plot-grid":
+    "text-muted-foreground rounded-[inherit] text-[10px] text-muted-foreground tabular-nums leading-none [&>svg]:overflow-hidden! [&>svg]:rounded-[inherit] [&_[data-part=line]]:stroke-border [&_[data-part=line][data-zero]]:stroke-foreground/30 [&_[data-part=label]]:z-1 [&_[data-part=label]]:px-0.5 [&_[data-part=label]]:[text-shadow:0_0_2px_var(--card),0_0_2px_var(--card),0_0_4px_var(--card)] [&_[data-part=label][data-axis=x]]:-translate-x-1/2 [&_[data-part=label][data-axis=x]]:bottom-1.5 [&_[data-part=label][data-axis=y]]:-translate-y-1/2 [&_[data-part=label][data-axis=y]]:left-2",
+  "plot-curve":
+    "stroke-primary stroke-[1.5px] fill-none [stroke-linecap:round] [stroke-linejoin:round]",
+  "plot-curve[data-fill]": "fill-primary/15 stroke-none",
+  "plot-trace":
+    "stroke-primary/40 stroke-1 fill-none [stroke-linecap:round] [stroke-linejoin:round]",
+  "plot-trace[data-fill]": "fill-primary/10 stroke-none",
+  "plot-dot":
+    "rounded-full bg-primary ring-4 ring-primary/25 size-2.5 rounded-full",
+  "plot-line": "stroke-border",
+  "plot-band": "fill-foreground/5",
+  "plot-mark":
+    "bg-card/80 px-0.5 text-muted-foreground text-[10px] tabular-nums leading-none data-[axis=x]:bottom-1.5 data-[axis=y]:left-2 data-[axis=x]:-translate-x-1/2 data-[axis=y]:-translate-y-1/2",
+  "plot-handle":
+    "rounded-full border-2 border-primary bg-background shadow-xs data-selected:bg-primary transition-[box-shadow] duration-150 ease-out hover:ring-4 hover:ring-ring/30 focus-within:ring-3 focus-within:ring-ring/50 data-dragging:ring-4 data-dragging:ring-ring/30 motion-reduce:transition-none size-4 cursor-grab outline-none after:absolute after:-inset-2 pointer-coarse:after:-inset-3.5 data-dragging:cursor-grabbing data-disabled:pointer-events-none",
+  "plot-cursor": "group/plot-cursor",
+  "plot-cursor-line":
+    "bg-foreground/25 absolute opacity-0 data-[orientation=horizontal]:inset-x-0 data-[orientation=vertical]:inset-y-0 data-[orientation=horizontal]:top-(--plot-cursor-y) data-[orientation=vertical]:left-(--plot-cursor-x) data-[orientation=horizontal]:h-px data-[orientation=vertical]:w-px group-data-[selected]/plot-cursor:opacity-100",
+  "plot-cursor-readout":
+    "rounded-sm bg-card/80 px-1 font-mono text-[10px] text-muted-foreground top-1.5! right-2 left-auto! tabular-nums opacity-0 group-data-[selected]/plot-cursor:opacity-100",
+});
 
 type RootProps = ComponentProps<typeof PlotPrimitive.Root>;
 type HandleCallbacks = Pick<RootProps, "onValueChange" | "onValueCommitted">;
@@ -66,10 +102,7 @@ function Plot({
   return (
     <PlotAxes value={context}>
       <PlotPrimitive.Root
-        className={cn(
-          "rounded-xl border bg-card relative h-48 w-full touch-none select-none data-disabled:opacity-50",
-          className
-        )}
+        className={cn(plotParts.plot, className)}
         data-slot="plot"
         onValueChange={change}
         onValueCommitted={commit}
@@ -84,10 +117,7 @@ function Plot({
 function PlotGraph({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={cn(
-        "text-primary absolute inset-0 overflow-hidden! rounded-[inherit]",
-        className
-      )}
+      className={cn(plotParts["plot-graph"], className)}
       data-slot="plot-graph"
       {...props}
     />
@@ -101,10 +131,7 @@ function PlotCurve({
 }: ComponentProps<typeof PlotPrimitive.Curve>) {
   return (
     <PlotPrimitive.Curve
-      className={cn(
-        "stroke-primary stroke-[1.5px] fill-none [stroke-linecap:round] [stroke-linejoin:round]",
-        className
-      )}
+      className={cn(plotParts["plot-curve"], className)}
       data-slot="plot-curve"
       {...props}
     />
@@ -118,8 +145,8 @@ function PlotArea({
 }: ComponentProps<typeof PlotPrimitive.Curve>) {
   return (
     <PlotPrimitive.Curve
-      className={cn("fill-primary/15 stroke-none", className)}
-      data-slot="plot-area"
+      className={cn(plotParts["plot-curve[data-fill]"], className)}
+      data-slot="plot-curve"
       {...props}
     />
   );
@@ -132,10 +159,7 @@ function PlotTrace({
 }: ComponentProps<typeof PlotPrimitive.Trace>) {
   return (
     <PlotPrimitive.Trace
-      className={cn(
-        "stroke-primary/40 stroke-1 fill-none [stroke-linecap:round] [stroke-linejoin:round]",
-        className
-      )}
+      className={cn(plotParts["plot-trace"], className)}
       data-slot="plot-trace"
       {...props}
     />
@@ -149,8 +173,8 @@ function PlotTraceArea({
 }: ComponentProps<typeof PlotPrimitive.Trace>) {
   return (
     <PlotPrimitive.Trace
-      className={cn("fill-primary/10 stroke-none", className)}
-      data-slot="plot-trace-area"
+      className={cn(plotParts["plot-trace[data-fill]"], className)}
+      data-slot="plot-trace"
       {...props}
     />
   );
@@ -163,10 +187,7 @@ function PlotDot({
 }: ComponentProps<typeof PlotPrimitive.Dot>) {
   return (
     <PlotPrimitive.Dot
-      className={cn(
-        "rounded-full bg-primary ring-4 ring-primary/25 size-2.5",
-        className
-      )}
+      className={cn(plotParts["plot-dot"], className)}
       data-slot="plot-dot"
       {...props}
     />
@@ -180,7 +201,7 @@ function PlotLine({
 }: ComponentProps<typeof PlotPrimitive.Line>) {
   return (
     <PlotPrimitive.Line
-      className={cn("stroke-border", className)}
+      className={cn(plotParts["plot-line"], className)}
       data-slot="plot-line"
       {...props}
     />
@@ -199,22 +220,24 @@ type PlotCursorProps = Omit<
 function PlotCursor({ className, format, ...props }: PlotCursorProps) {
   return (
     <PlotPrimitive.Cursor
-      className={cn("group/cursor", className)}
+      className={cn(plotParts["plot-cursor"], className)}
       data-slot="plot-cursor"
       {...props}
     >
       <div
-        className="bg-foreground/25 absolute inset-y-0 w-px opacity-0 group-data-[active]/cursor:opacity-100"
-        style={{ left: "var(--plot-cursor-x)" }}
+        className={plotParts["plot-cursor-line"]}
+        data-orientation="vertical"
+        data-slot="plot-cursor-line"
       />
       <div
-        className="bg-foreground/25 absolute inset-x-0 h-px opacity-0 group-data-[active]/cursor:opacity-100"
-        style={{ top: "var(--plot-cursor-y)" }}
+        className={plotParts["plot-cursor-line"]}
+        data-orientation="horizontal"
+        data-slot="plot-cursor-line"
       />
       <PlotPrimitive.CursorReadout
-        className="rounded-sm bg-card/80 px-1 font-mono text-[10px] text-muted-foreground tabular-nums opacity-0 group-data-[active]/cursor:opacity-100"
+        className={plotParts["plot-cursor-readout"]}
+        data-slot="plot-cursor-readout"
         format={format}
-        style={{ left: "auto", right: "0.5rem", top: "0.375rem" }}
       />
     </PlotPrimitive.Cursor>
   );
@@ -227,17 +250,7 @@ function PlotGrid({
 }: ComponentProps<typeof PlotPrimitive.Grid>) {
   return (
     <PlotPrimitive.Grid
-      className={cn(
-        "text-muted-foreground rounded-[inherit] text-[10px] tabular-nums leading-none",
-        // The lines at the edges (0 dB, the dry sound) follow the rounded corners of the frame.
-        "[&>svg]:overflow-hidden! [&>svg]:rounded-[inherit]",
-        "[&_[data-part=line]]:stroke-border [&_[data-part=line][data-zero]]:stroke-foreground/30",
-        // A halo in the surface colour keeps a label readable over the curve without hiding any of it.
-        "[&_[data-part=label]]:z-1 [&_[data-part=label]]:px-0.5 [&_[data-part=label]]:[text-shadow:0_0_2px_var(--card),0_0_2px_var(--card),0_0_4px_var(--card)]",
-        "[&_[data-part=label][data-axis=x]]:-translate-x-1/2 [&_[data-part=label][data-axis=x]]:bottom-1.5",
-        "[&_[data-part=label][data-axis=y]]:-translate-y-1/2 [&_[data-part=label][data-axis=y]]:left-2",
-        className
-      )}
+      className={cn(plotParts["plot-grid"], className)}
       data-slot="plot-grid"
       {...props}
     />
@@ -253,13 +266,7 @@ function PlotMark({
   return (
     <PlotPrimitive.Mark
       axis={axis}
-      className={cn(
-        "bg-card/80 px-0.5 text-muted-foreground text-[10px] tabular-nums leading-none",
-        axis === "x"
-          ? "bottom-1.5 -translate-x-1/2"
-          : "left-2 -translate-y-1/2",
-        className
-      )}
+      className={cn(plotParts["plot-mark"], className)}
       data-slot="plot-mark"
       {...props}
     />
@@ -273,7 +280,7 @@ function PlotBand({
 }: ComponentProps<typeof PlotPrimitive.Band>) {
   return (
     <PlotPrimitive.Band
-      className={cn("fill-foreground/5", className)}
+      className={cn(plotParts["plot-band"], className)}
       data-slot="plot-band"
       {...props}
     />
@@ -309,10 +316,7 @@ function PlotHandle({
   }, [context, name, onValueChange, onValueCommitted]);
   return (
     <PlotPrimitive.Handle
-      className={cn(
-        "rounded-full border-2 border-primary bg-background shadow-xs data-active:bg-primary transition-[box-shadow] duration-150 ease-out hover:ring-4 hover:ring-ring/30 focus-within:ring-4 focus-within:ring-ring/30 data-dragging:ring-4 data-dragging:ring-ring/30 motion-reduce:transition-none size-4 cursor-grab outline-none after:absolute after:-inset-2 pointer-coarse:after:-inset-3.5 data-dragging:cursor-grabbing data-disabled:pointer-events-none",
-        className
-      )}
+      className={cn(plotParts["plot-handle"], className)}
       data-slot="plot-handle"
       handle={name}
       {...props}

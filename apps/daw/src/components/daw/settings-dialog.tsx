@@ -149,7 +149,7 @@ function Pick({
   return (
     <Select
       disabled={disabled}
-      items={items}
+      items={[...items]}
       onValueChange={pick}
       value={value}
     >

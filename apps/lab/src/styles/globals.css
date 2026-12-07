@@ -1,3 +1,5 @@
+@layer ui-sdk;
+
 @import "@fontsource/bricolage-grotesque/400.css";
 @import "@fontsource/bricolage-grotesque/500.css";
 @import "@fontsource/bricolage-grotesque/600.css";
@@ -5,6 +7,7 @@
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource-variable/geist";
 @import "tailwindcss";
+@import "@ui-sdk/core/layer.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./code.css";

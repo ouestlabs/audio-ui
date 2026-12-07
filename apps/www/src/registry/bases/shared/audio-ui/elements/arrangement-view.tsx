@@ -375,7 +375,7 @@ function MarkerMenu({
           tabler="IconPlus"
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto" finalFocus={false}>
+      <DropdownMenuContent align="end" className="w-auto" finalFocus="none">
         <DropdownMenuItem onClick={onLocator}>
           <IconPlaceholder
             aria-hidden="true"

@@ -24,7 +24,7 @@ import {
   InputGroupButton,
   InputGroupInput,
   InputGroupText,
-} from "@/registry/bases/ui-sdk/ui/input-group";
+} from "@/components/ui/input-group";
 import { cn } from "@/registry/lib/utils";
 
 const parameterFieldVariants = cva("cn-parameter-field", {

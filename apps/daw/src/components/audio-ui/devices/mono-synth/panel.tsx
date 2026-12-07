@@ -1,17 +1,6 @@
 import { SawtoothIcon, SquareIcon, TriangleIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useState } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { midiToHz } from "@/lib/engine/pitch";
-import { Piano } from "@/components/audio-ui/piano";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -23,6 +12,17 @@ import {
   monoSynthDevice,
   monoSynthPreset,
 } from "@/components/audio-ui/devices/mono-synth/device";
+import { Piano } from "@/components/audio-ui/piano";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { midiToHz } from "@/lib/engine/pitch";
 import { cn } from "@/lib/utils";
 
 /** What the title bar holds, next to the presets: the oscillator's wave and the range of the keyboard. */

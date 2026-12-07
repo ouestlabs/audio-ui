@@ -1,21 +1,5 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Plot,
-  PlotGraph,
-  PlotGrid,
-  PlotLine,
-  PlotTrace,
-  PlotTraceArea,
-} from "@/components/audio-ui/plot";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -25,6 +9,22 @@ import {
   frequencyShifterDevice,
   frequencyShifterPartials,
 } from "@/components/audio-ui/devices/frequency-shifter/device";
+import {
+  Plot,
+  PlotGraph,
+  PlotGrid,
+  PlotLine,
+  PlotTrace,
+  PlotTraceArea,
+} from "@/components/audio-ui/plot";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { DeviceSignal } from "@/lib/device-signal";
 import { cn } from "@/lib/utils";
 
@@ -38,9 +38,11 @@ const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
 const ALL = frequencyShifterDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "mode");
-const MODES =
-  frequencyShifterDevice.parameters.find((parameter) => parameter.id === "mode")
-    ?.options ?? [];
+const MODES = [
+  ...(frequencyShifterDevice.parameters.find(
+    (parameter) => parameter.id === "mode"
+  )?.options ?? []),
+];
 /** The controls a mode does not use. */
 const UNUSED = {
   ring: ["shiftHz", "precision"],

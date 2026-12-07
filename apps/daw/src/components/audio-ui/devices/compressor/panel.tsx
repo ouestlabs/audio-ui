@@ -1,21 +1,5 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Plot,
-  PlotCurve,
-  PlotDot,
-  PlotGraph,
-  PlotGrid,
-  PlotLine,
-} from "@/components/audio-ui/plot";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -27,9 +11,22 @@ import {
   compressorUnused,
 } from "@/components/audio-ui/devices/compressor/device";
 import {
-  curveDot,
-  type DeviceSignal,
-} from "@/lib/device-signal";
+  Plot,
+  PlotCurve,
+  PlotDot,
+  PlotGraph,
+  PlotGrid,
+  PlotLine,
+} from "@/components/audio-ui/plot";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { curveDot, type DeviceSignal } from "@/lib/device-signal";
 import { cn } from "@/lib/utils";
 
 const MIN_DB = -60;
@@ -37,9 +34,10 @@ const MAX_DB = 6;
 const DB_TICKS = [-48, -24, 0];
 const UNITY = (inputDb: number) => inputDb;
 const IN_THE_TITLE_BAR = ["enabled", "model"] as const;
-const MODELS =
-  compressorDevice.parameters.find((parameter) => parameter.id === "model")
-    ?.options ?? [];
+const MODELS = [
+  ...(compressorDevice.parameters.find((parameter) => parameter.id === "model")
+    ?.options ?? []),
+];
 
 interface CompressorPanelProps {
   /** Whatever the host puts next to the name: a play button, a reading. */

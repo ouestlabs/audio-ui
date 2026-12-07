@@ -39,7 +39,7 @@ await Bun.write(
   CONFIG,
   original.replace(
     DEPLOYED,
-    `http://localhost:${PORT}/r/styles/{style}/{name}.json`
+    `http://127.0.0.1:${PORT}/r/styles/{style}/{name}.json`
   )
 );
 try {

@@ -96,7 +96,7 @@ function SamplerPanel({
         value={value}
       >
         <Select
-          items={SAMPLE.options}
+          items={[...SAMPLE.options]}
           onValueChange={pickSample}
           value={value.sample}
         >

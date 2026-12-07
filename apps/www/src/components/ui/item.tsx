@@ -1,13 +1,19 @@
+import {
+  mergeProps,
+  type RenderProp,
+  renderElement,
+} from "@ui-sdk/react/primitive";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps } from "react";
-import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
+import * as React from "react";
 
-function ItemGroup({ className, ...props }: ComponentProps<"div">) {
+import { Separator } from "@/components/ui/separator";
+
+function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2 group/item-group flex w-full flex-col",
+        "group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2",
         className
       )}
       data-slot="item-group"
@@ -20,11 +26,11 @@ function ItemGroup({ className, ...props }: ComponentProps<"div">) {
 function ItemSeparator({
   className,
   ...props
-}: ComponentProps<typeof Separator>) {
+}: React.ComponentProps<typeof Separator>) {
   return (
     <Separator
       className={cn("my-2", className)}
-      data-part="item-separator"
+      data-slot="item-separator"
       orientation="horizontal"
       {...props}
     />
@@ -32,23 +38,23 @@ function ItemSeparator({
 }
 
 const itemVariants = cva(
-  "[a]:hover:bg-muted rounded-lg border text-sm group/item flex w-full flex-wrap items-center transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors",
+  "group/item flex w-full flex-wrap items-center rounded-lg border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted",
   {
-    defaultVariants: {
-      size: "default",
-      variant: "default",
-    },
     variants: {
+      variant: {
+        default: "border-transparent",
+        outline: "border-border",
+        muted: "border-transparent bg-muted/50",
+      },
       size: {
         default: "gap-2.5 px-3 py-2.5",
         sm: "gap-2.5 px-3 py-2.5",
-        xs: "gap-2 px-2.5 py-2 in-data-[slot=dropdown-menu-content]:p-0",
+        xs: "gap-2 px-2.5 py-2 in-data-[slot=dropdown-menu-content]:p-0 in-data-[slot=menu-content]:p-0",
       },
-      variant: {
-        default: "border-transparent",
-        muted: "bg-muted/50 border-transparent",
-        outline: "border-border",
-      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
     },
   }
 );
@@ -57,25 +63,27 @@ function Item({
   className,
   variant = "default",
   size = "default",
+  render,
   ...props
-}: ComponentProps<"div"> & VariantProps<typeof itemVariants>) {
-  return (
-    <div
-      className={cn(itemVariants({ className, size, variant }))}
-      data-size={size}
-      data-slot="item"
-      data-variant={variant}
-      {...props}
-    />
+}: React.ComponentProps<"div"> & { render?: RenderProp } & VariantProps<
+    typeof itemVariants
+  >) {
+  return renderElement(
+    "div",
+    mergeProps(
+      { "data-slot": "item", "data-variant": variant, "data-size": size },
+      {
+        className: cn(itemVariants({ variant, size, className })),
+      },
+      props
+    ),
+    render
   );
 }
 
 const itemMediaVariants = cva(
-  "gap-2 group-has-data-[slot=item-description]/item:translate-y-0.5 group-has-data-[slot=item-description]/item:self-start flex shrink-0 items-center justify-center [&_svg]:pointer-events-none",
+  "flex shrink-0 items-center justify-center gap-2 group-has-data-[slot=item-description]/item:translate-y-0.5 group-has-data-[slot=item-description]/item:self-start [&_svg]:pointer-events-none",
   {
-    defaultVariants: {
-      variant: "default",
-    },
     variants: {
       variant: {
         default: "bg-transparent",
@@ -84,6 +92,9 @@ const itemMediaVariants = cva(
           "size-10 overflow-hidden rounded-sm group-data-[size=sm]/item:size-8 group-data-[size=xs]/item:size-6 [&_img]:size-full [&_img]:object-cover",
       },
     },
+    defaultVariants: {
+      variant: "default",
+    },
   }
 );
 
@@ -91,10 +102,10 @@ function ItemMedia({
   className,
   variant = "default",
   ...props
-}: ComponentProps<"div"> & VariantProps<typeof itemMediaVariants>) {
+}: React.ComponentProps<"div"> & VariantProps<typeof itemMediaVariants>) {
   return (
     <div
-      className={cn(itemMediaVariants({ className, variant }))}
+      className={cn(itemMediaVariants({ variant, className }))}
       data-slot="item-media"
       data-variant={variant}
       {...props}
@@ -102,11 +113,11 @@ function ItemMedia({
   );
 }
 
-function ItemContent({ className, ...props }: ComponentProps<"div">) {
+function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "gap-1 group-data-[size=xs]/item:gap-0 flex flex-1 flex-col [&+[data-slot=item-content]]:flex-none",
+        "flex flex-1 flex-col gap-1 group-data-[size=xs]/item:gap-0 [&+[data-slot=item-content]]:flex-none",
         className
       )}
       data-slot="item-content"
@@ -115,11 +126,11 @@ function ItemContent({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function ItemTitle({ className, ...props }: ComponentProps<"div">) {
+function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "gap-2 text-sm leading-snug font-medium underline-offset-4 line-clamp-1 flex w-fit items-center",
+        "line-clamp-1 flex w-fit items-center gap-2 text-sm leading-snug font-medium underline-offset-4",
         className
       )}
       data-slot="item-title"
@@ -128,11 +139,11 @@ function ItemTitle({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function ItemDescription({ className, ...props }: ComponentProps<"p">) {
+function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "text-muted-foreground text-left text-sm leading-normal group-data-[size=xs]/item:text-xs line-clamp-2 font-normal [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
+        "line-clamp-2 text-start text-sm leading-normal font-normal text-muted-foreground group-data-[size=xs]/item:text-xs [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className
       )}
       data-slot="item-description"
@@ -141,21 +152,21 @@ function ItemDescription({ className, ...props }: ComponentProps<"p">) {
   );
 }
 
-function ItemActions({ className, ...props }: ComponentProps<"div">) {
+function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("gap-2 flex items-center", className)}
+      className={cn("flex items-center gap-2", className)}
       data-slot="item-actions"
       {...props}
     />
   );
 }
 
-function ItemHeader({ className, ...props }: ComponentProps<"div">) {
+function ItemHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "gap-2 flex basis-full items-center justify-between",
+        "flex basis-full items-center justify-between gap-2",
         className
       )}
       data-slot="item-header"
@@ -164,11 +175,11 @@ function ItemHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function ItemFooter({ className, ...props }: ComponentProps<"div">) {
+function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "gap-2 flex basis-full items-center justify-between",
+        "flex basis-full items-center justify-between gap-2",
         className
       )}
       data-slot="item-footer"

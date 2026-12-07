@@ -1,16 +1,4 @@
 import { type ReactNode, useCallback, useState } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { midiToHz } from "@/lib/engine/pitch";
-import { Fader } from "@/components/audio-ui/fader";
-import { Piano } from "@/components/audio-ui/piano";
 import { useDeviceFaces } from "@/components/audio-ui/device-faces";
 import {
   DeviceFrame,
@@ -27,6 +15,18 @@ import {
   organDevice,
   organPreset,
 } from "@/components/audio-ui/devices/organ/device";
+import { Fader } from "@/components/audio-ui/fader";
+import { Piano } from "@/components/audio-ui/piano";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { midiToHz } from "@/lib/engine/pitch";
 import { cn } from "@/lib/utils";
 
 /** What the panel draws itself: the drawbars as faders, and the rotary speaker in the title bar. */

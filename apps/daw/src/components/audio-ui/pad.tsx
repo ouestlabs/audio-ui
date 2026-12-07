@@ -1,6 +1,6 @@
 import type { ComponentProps, CSSProperties } from "react";
-import { cn } from "@/lib/utils";
 import { Pad as PadPrimitive } from "@/components/audio-ui/pad/react";
+import { cn } from "@/lib/utils";
 
 /**
  * How each part of the pads is drawn, by its `data-slot`. A part's look

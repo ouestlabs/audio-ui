@@ -35,9 +35,10 @@ const IN_THE_TITLE_BAR = ["enabled", "widen"] as const;
 const OFF = midSideDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "widen");
-const WIDENINGS =
-  midSideDevice.parameters.find((parameter) => parameter.id === "widen")
-    ?.options ?? [];
+const WIDENINGS = [
+  ...(midSideDevice.parameters.find((parameter) => parameter.id === "widen")
+    ?.options ?? []),
+];
 /** The controls a widening does not use. */
 const UNUSED = {
   detune: ["haasMs"],

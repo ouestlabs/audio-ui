@@ -33,9 +33,10 @@ const WINDOW_SECONDS = 2;
 const TIME_TICKS = [0.5, 1, 1.5];
 const PERCENT_TICKS = [-50, 0, 50];
 const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
-const MODES =
-  phaserDevice.parameters.find((parameter) => parameter.id === "mode")
-    ?.options ?? [];
+const MODES = [
+  ...(phaserDevice.parameters.find((parameter) => parameter.id === "mode")
+    ?.options ?? []),
+];
 const ALL = phaserDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "mode");

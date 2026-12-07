@@ -1,13 +1,19 @@
-import { SpinnerIcon } from "@phosphor-icons/react/ssr";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
+
+import { IconPlaceholder } from "@/components/icon-placeholder";
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
   return (
-    <SpinnerIcon
+    <IconPlaceholder
       aria-label="Loading"
       className={cn("size-4 animate-spin", className)}
       data-slot="spinner"
+      hugeicons="Loading03Icon"
+      lucide="Loader2Icon"
+      phosphor="SpinnerIcon"
+      remixicon="RiLoaderLine"
       role="status"
+      tabler="IconLoader"
       {...props}
     />
   );

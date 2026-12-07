@@ -4,6 +4,8 @@
 
 `@audio-ui` is in shadcn's registry directory: there is no namespace to add to `components.json`. Run `npx shadcn@latest add @audio-ui/knob`. Requires React 19 and Tailwind CSS v4.
 
+The `style` of `components.json` picks the base, the library the ui components behave with: `ui-sdk-nova` for ui-sdk, `base-nova` for the other (each in eight looks). The ui components an item uses (button, select, menus, dialog) come from shadcn over that base; audio/ui adds the toolbar. A new project: `npx shadcn@latest init --base ui-sdk`. On ui-sdk, `@import "@ui-sdk/core/layer.css"` goes at the top of the global stylesheet, after `@layer ui-sdk;` and before Tailwind's import.
+
 ## The engine
 
 The audio logic (devices, musical time, analysis, pitch, MIDI, files, playback) is the engine, one registry item per module, installed to `lib/engine/<module>/` and imported from there: `npx shadcn@latest add @audio-ui/engine-time`, then `import { syncedSeconds } from "@/lib/engine/time"`. A component that needs a module installs it with itself.

@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
-import { cn } from "@/lib/utils";
 import { XYPad as XYPadPrimitive } from "@/components/audio-ui/xypad/react";
+import { cn } from "@/lib/utils";
 
 /**
  * How each part of the XY pad is drawn, by its `data-slot`. A part's look
@@ -25,9 +25,12 @@ export const xypadParts = Object.freeze({
   "xypad-thumb": "pointer-events-none absolute size-5",
   "xypad-cursor-glow":
     "rounded-full bg-primary opacity-20 blur-sm absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none",
-  "xypad-cursor-dot": "rounded-[min(var(--radius-md),4px)] bg-primary shadow-sm absolute inset-1",
-  "xypad-cursor-highlight": "rounded-full bg-primary-foreground opacity-30 absolute inset-2",
-  "xypad-value": "rounded-[min(var(--radius-md),10px)] bg-background/90 px-2 py-1 font-mono text-muted-foreground text-xs ring-1 ring-foreground/10 backdrop-blur-md absolute top-2.5 right-2.5 z-10",
+  "xypad-cursor-dot":
+    "rounded-[min(var(--radius-md),4px)] bg-primary shadow-sm absolute inset-1",
+  "xypad-cursor-highlight":
+    "rounded-full bg-primary-foreground opacity-30 absolute inset-2",
+  "xypad-value":
+    "rounded-[min(var(--radius-md),10px)] bg-background/90 px-2 py-1 font-mono text-muted-foreground text-xs ring-1 ring-foreground/10 backdrop-blur-md absolute top-2.5 right-2.5 z-10",
 });
 
 /** The parts whose look changes with the pad's `data-size`, by size. */

@@ -43,9 +43,10 @@ const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
 const ALL = wahDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "mode");
-const MODES =
-  wahDevice.parameters.find((parameter) => parameter.id === "mode")?.options ??
-  [];
+const MODES = [
+  ...(wahDevice.parameters.find((parameter) => parameter.id === "mode")
+    ?.options ?? []),
+];
 /** The controls a mode does not use. */
 const UNUSED = {
   envelope: ["rateHz", "sync", "division", "depth"],

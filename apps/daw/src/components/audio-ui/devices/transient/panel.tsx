@@ -1,14 +1,4 @@
 import { type ReactNode, useCallback, useMemo } from "react";
-import { formatLevel } from "@/lib/engine/format";
-import {
-  Plot,
-  PlotGraph,
-  PlotGrid,
-  PlotHandle,
-  PlotLine,
-  PlotTrace,
-  PlotTraceArea,
-} from "@/components/audio-ui/plot";
 import {
   DeviceFrame,
   DeviceHeader,
@@ -18,7 +8,17 @@ import {
   type TransientState,
   transientDevice,
 } from "@/components/audio-ui/devices/transient/device";
+import {
+  Plot,
+  PlotGraph,
+  PlotGrid,
+  PlotHandle,
+  PlotLine,
+  PlotTrace,
+  PlotTraceArea,
+} from "@/components/audio-ui/plot";
 import type { DeviceSignal } from "@/lib/device-signal";
+import { formatLevel } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
 
 const LIMIT_DB = 12;

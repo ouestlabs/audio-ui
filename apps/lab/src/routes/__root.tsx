@@ -82,7 +82,7 @@ function NotFound() {
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button nativeButton={false} render={<Link to="/" />} variant="outline">
+        <Button render={<Link to="/" />} variant="outline">
           See all devices
         </Button>
       </EmptyContent>

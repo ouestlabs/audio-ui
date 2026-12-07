@@ -1,23 +1,12 @@
 import {
   SliderControl,
   SliderIndicator,
-  Slider as SliderPrimitive,
+  Slider as SliderRoot,
   SliderThumb,
   SliderTrack,
 } from "@ui-sdk/react/slider";
-import type { ComponentProps } from "react";
-
-import { cn } from "@/lib/utils";
-
-function thumbCount(value: unknown, defaultValue: unknown) {
-  if (Array.isArray(value)) {
-    return value.length;
-  }
-  if (Array.isArray(defaultValue)) {
-    return defaultValue.length;
-  }
-  return 2;
-}
+import { cn } from "cn";
+import * as React from "react";
 
 function Slider({
   className,
@@ -25,43 +14,35 @@ function Slider({
   value,
   min = 0,
   max = 100,
-  onValueCommitted,
   ...props
-}: ComponentProps<typeof SliderPrimitive> & {
-  // The shadcn name for `onValueCommit`.
-  onValueCommitted?: ComponentProps<typeof SliderPrimitive>["onValueCommit"];
-}) {
-  const thumbs = Array.from(
-    { length: thumbCount(value, defaultValue) },
-    (_, index) => index
-  );
+}: React.ComponentProps<typeof SliderRoot>) {
+  const _values = Array.isArray(value)
+    ? value
+    : Array.isArray(defaultValue)
+      ? defaultValue
+      : [min, max];
 
   return (
-    <SliderPrimitive
-      className={cn(
-        "data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full",
-        className
-      )}
+    <SliderRoot
+      className={cn("data-horizontal:w-full data-vertical:h-full", className)}
       defaultValue={defaultValue}
       max={max}
       min={min}
-      onValueCommit={onValueCommitted}
       value={value}
       {...props}
     >
-      <SliderControl className="data-[orientation=vertical]:min-h-40 relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col">
-        <SliderTrack className="bg-muted rounded-full data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1 relative grow overflow-hidden select-none">
-          <SliderIndicator className="bg-primary select-none data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full" />
+      <SliderControl className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
+        <SliderTrack className="relative grow overflow-hidden rounded-full bg-muted select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
+          <SliderIndicator className="bg-primary select-none data-horizontal:h-full data-vertical:w-full" />
         </SliderTrack>
-        {thumbs.map((thumb) => (
+        {Array.from({ length: _values.length }, (_, index) => (
           <SliderThumb
-            className="border-ring ring-ring/50 relative size-3 rounded-full border bg-white transition-[color,box-shadow] after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50"
-            index={thumb}
-            key={thumb}
+            className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
+            key={index}
           />
         ))}
       </SliderControl>
-    </SliderPrimitive>
+    </SliderRoot>
   );
 }
 

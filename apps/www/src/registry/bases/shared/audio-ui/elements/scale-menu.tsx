@@ -163,8 +163,8 @@ function ScaleMenuToggle({
 function ScaleMenuRoot() {
   const { onEnabledChange, onScaleChange, scale } = useScaleMenu();
   const changeRoot = useCallback(
-    (root: number) => {
-      onScaleChange({ ...scale, root });
+    (root: string) => {
+      onScaleChange({ ...scale, root: Number(root) });
       onEnabledChange(true);
     },
     [onEnabledChange, onScaleChange, scale]
@@ -175,9 +175,12 @@ function ScaleMenuRoot() {
         Root: {pitchClassName(scale.root)}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
-        <DropdownMenuRadioGroup onValueChange={changeRoot} value={scale.root}>
+        <DropdownMenuRadioGroup
+          onValueChange={changeRoot}
+          value={String(scale.root)}
+        >
           {ROOTS.map((root) => (
-            <DropdownMenuRadioItem key={root} value={root}>
+            <DropdownMenuRadioItem key={root} value={String(root)}>
               {pitchClassName(root)}
             </DropdownMenuRadioItem>
           ))}
@@ -191,9 +194,12 @@ function ScaleMenuRoot() {
 function ScaleMenuName() {
   const { onEnabledChange, onScaleChange, scale } = useScaleMenu();
   const changeName = useCallback(
-    (name: ScaleName) => {
-      onScaleChange({ ...scale, name });
-      onEnabledChange(true);
+    (value: string) => {
+      const name = SCALE_NAMES.find((each) => each === value);
+      if (name) {
+        onScaleChange({ ...scale, name });
+        onEnabledChange(true);
+      }
     },
     [onEnabledChange, onScaleChange, scale]
   );

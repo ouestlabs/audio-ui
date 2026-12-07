@@ -94,9 +94,10 @@ function headSource(tape: Source<Float32Array>, tap: DelayTap) {
 /** In the title bar: the switch and the mode. The grain delay's own knobs show with it alone. */
 const IN_THE_TITLE_BAR = ["enabled", "mode"] as const;
 const NOT_GRAIN = [...IN_THE_TITLE_BAR, ...GRAIN_PARAMETERS] as const;
-const MODES =
-  delayDevice.parameters.find((parameter) => parameter.id === "mode")
-    ?.options ?? [];
+const MODES = [
+  ...(delayDevice.parameters.find((parameter) => parameter.id === "mode")
+    ?.options ?? []),
+];
 const SYNCED_OFF = ["timeMs"] as const;
 const FREE_OFF = ["division"] as const;
 

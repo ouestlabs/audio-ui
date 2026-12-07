@@ -78,7 +78,7 @@ function NoteEditMenu({ children, ...props }: NoteEditMenuProps) {
 function NoteEditMenuTrigger({
   children = "Notes",
   ...props
-}: ComponentProps<typeof Button>) {
+}: Omit<ComponentProps<typeof Button>, "children"> & { children?: ReactNode }) {
   return (
     <DropdownMenuTrigger
       render={

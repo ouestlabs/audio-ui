@@ -88,6 +88,7 @@ export function CommandMenu({
   );
   const [config] = useConfig();
   const [open, setOpen] = React.useState(false);
+  const trigger = React.useRef<HTMLButtonElement>(null);
   const [selectedType, setSelectedType] = React.useState<HighlightType | null>(
     null
   );
@@ -152,8 +153,12 @@ export function CommandMenu({
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || e.key === "/") {
-        // The menu is mounted in several places (header, sidebar, bar): the first to hear the key opens its own, the others leave it.
-        if (e.defaultPrevented || isEditableTarget(e.target)) {
+        // The menu is mounted in several places (header, sidebar, bar): the first shown on the page to hear the key opens its own, the others leave it. A hidden one would open a dialog inside its hidden header.
+        if (
+          e.defaultPrevented ||
+          isEditableTarget(e.target) ||
+          !trigger.current?.checkVisibility()
+        ) {
           return;
         }
 
@@ -177,6 +182,7 @@ export function CommandMenu({
           <Button
             aria-label="Search"
             className="justify-between gap-2 bg-site-foreground/8 pr-1.5 hover:bg-site-foreground/12"
+            ref={trigger}
             variant="secondary"
           >
             <span className="flex min-w-0 items-center gap-2">

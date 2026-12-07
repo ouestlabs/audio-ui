@@ -307,7 +307,6 @@ function BandHandle({
         }}
       >
         <PopoverTrigger
-          nativeButton={false}
           render={
             <span
               aria-hidden="true"

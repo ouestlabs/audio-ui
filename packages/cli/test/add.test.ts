@@ -87,8 +87,8 @@ describe("in Vue", () => {
   test("the kernel's packages are pinned, and what the project has is left out", async () => {
     const cwd = project(VUE);
     const result = await run(cwd, ["knob"]);
-    expect(result.packages).toContain("@ui-sdk/core@0.1.0-beta.17");
-    expect(result.packages).toContain("@ui-sdk/vue@0.1.0-beta.17");
+    expect(result.packages).toContain("@ui-sdk/core@0.1.0-beta.24");
+    expect(result.packages).toContain("@ui-sdk/vue@0.1.0-beta.24");
     expect(result.packages.map(packageName)).not.toContain("vue");
     expect(result.installCommand).toStartWith("npm install ");
   });

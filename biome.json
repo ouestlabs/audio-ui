@@ -61,6 +61,12 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["apps/www/src/components/ui/**"],
+      "linter": { "enabled": false }
+    }
+  ],
   "html": { "experimentalFullSupportEnabled": true },
   "javascript": {
     "globals": ["Bun"]

@@ -37,9 +37,10 @@ const MAX_DB = 6;
 const DB_TICKS = [-48, -24, 0];
 const UNITY = (inputDb: number) => inputDb;
 const IN_THE_TITLE_BAR = ["enabled", "model"] as const;
-const MODELS =
-  compressorDevice.parameters.find((parameter) => parameter.id === "model")
-    ?.options ?? [];
+const MODELS = [
+  ...(compressorDevice.parameters.find((parameter) => parameter.id === "model")
+    ?.options ?? []),
+];
 
 interface CompressorPanelProps {
   /** Whatever the host puts next to the name: a play button, a reading. */

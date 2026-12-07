@@ -52,9 +52,10 @@ const OFF = filterDevice.parameters
   .filter((id) => id !== "enabled");
 /** The SEM has no drive to bend them. */
 const UNDRIVEN_OFF = ["driveDb"] as const;
-const CIRCUITS =
-  filterDevice.parameters.find((parameter) => parameter.id === "circuit")
-    ?.options ?? [];
+const CIRCUITS = [
+  ...(filterDevice.parameters.find((parameter) => parameter.id === "circuit")
+    ?.options ?? []),
+];
 
 const formatDbMark = (db: number) =>
   formatLevel(db, "dB", { decimals: 0, unit: false });

@@ -1,14 +1,5 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Plot,
-  PlotCurve,
-  PlotDot,
-  PlotGraph,
-  PlotGrid,
-  PlotHandle,
-  PlotLine,
-} from "@/components/audio-ui/plot";
-import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -19,9 +10,15 @@ import {
   duckerDevice,
 } from "@/components/audio-ui/devices/ducker/device";
 import {
-  curveDot,
-  type DeviceSignal,
-} from "@/lib/device-signal";
+  Plot,
+  PlotCurve,
+  PlotDot,
+  PlotGraph,
+  PlotGrid,
+  PlotHandle,
+  PlotLine,
+} from "@/components/audio-ui/plot";
+import { curveDot, type DeviceSignal } from "@/lib/device-signal";
 import { cn } from "@/lib/utils";
 
 const MIN_KEY_DB = -60;

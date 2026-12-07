@@ -1,155 +1,258 @@
-import {
-  ToastAction,
-  ToastClose,
-  type ToastData,
-  ToastDescription,
-  Toast as ToastPrimitive,
-  ToastRegion,
-  ToastTitle,
-  toast,
-} from "@ui-sdk/react/toast";
-import type { ComponentProps, ReactNode } from "react";
+import * as ToastPrimitive from "@ui-sdk/react/toast";
+import { cn } from "cn";
+import * as React from "react";
 import { IconPlaceholder } from "@/components/icon-placeholder";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
-type ToasterPosition =
-  | "top-left"
-  | "top-center"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-center"
-  | "bottom-right";
+const toast = ToastPrimitive.toast;
+const createToaster = ToastPrimitive.createToaster;
 
-const ALIGNS = { center: "center", left: "start", right: "end" } as const;
-
-function ToastIcon({ type }: { type: ToastData<ReactNode>["type"] }) {
-  switch (type) {
-    case "success":
-      return (
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4 shrink-0"
-          hugeicons="CheckmarkCircle02Icon"
-          lucide="CircleCheckIcon"
-          phosphor="CheckCircleIcon"
-          remixicon="RiCheckboxCircleLine"
-          tabler="IconCircleCheck"
-        />
-      );
-    case "info":
-      return (
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4 shrink-0"
-          hugeicons="InformationCircleIcon"
-          lucide="InfoIcon"
-          phosphor="InfoIcon"
-          remixicon="RiInformationLine"
-          tabler="IconInfoCircle"
-        />
-      );
-    case "warning":
-      return (
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4 shrink-0"
-          hugeicons="Alert02Icon"
-          lucide="TriangleAlertIcon"
-          phosphor="WarningIcon"
-          remixicon="RiErrorWarningLine"
-          tabler="IconAlertTriangle"
-        />
-      );
-    case "error":
-      return (
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4 shrink-0"
-          hugeicons="MultiplicationSignCircleIcon"
-          lucide="OctagonXIcon"
-          phosphor="XCircleIcon"
-          remixicon="RiCloseCircleLine"
-          tabler="IconAlertOctagon"
-        />
-      );
-    case "loading":
-      return (
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4 shrink-0 animate-spin"
-          hugeicons="Loading03Icon"
-          lucide="Loader2Icon"
-          phosphor="SpinnerIcon"
-          remixicon="RiLoaderLine"
-          tabler="IconLoader"
-        />
-      );
-    default:
-      return null;
-  }
-}
-
-// `position` and `closeButton` are the shadcn API's names: `side` and `align` win when given.
-function Toaster({
-  align,
+function ToastRegion({
   className,
-  closeButton = false,
-  position = "bottom-right",
-  side,
   ...props
-}: Omit<ComponentProps<typeof ToastRegion>, "children"> & {
-  closeButton?: boolean;
-  position?: ToasterPosition;
-}) {
-  const [edge, along] = position.split("-") as [
-    "top" | "bottom",
-    keyof typeof ALIGNS,
-  ];
+}: React.ComponentProps<typeof ToastPrimitive.ToastRegion>) {
   return (
-    <ToastRegion
-      align={align ?? ALIGNS[along]}
+    <ToastPrimitive.ToastRegion
       className={cn(
-        "group/toaster h-(--toast-front-height) w-[356px] max-w-[calc(100vw-2rem)] data-expanded:h-[calc(var(--toast-stack-height)+(var(--toast-count)-1)*--spacing(3))]",
+        "pointer-events-none fixed inset-x-4 top-auto bottom-4 z-50 m-0 mx-auto w-auto max-w-sm overflow-visible border-0 bg-transparent p-0 outline-none sm:end-4 sm:start-auto sm:mx-0 sm:w-full",
         className
       )}
-      side={side ?? edge}
       {...props}
-    >
-      {(data) => (
-        <ToastPrimitive className="rounded-2xl absolute inset-x-0 bottom-0 z-[calc(100-var(--toast-index))] flex h-(--toast-height) [scale:calc(1-var(--toast-index)*0.05)] items-center gap-2 overflow-hidden border bg-popover p-4 text-popover-foreground text-sm shadow-lg transition-[translate,scale,opacity,height] duration-400 [--y:calc(var(--toast-index)*-1*--spacing(3))] [translate:var(--toast-swipe-x,0px)_calc(var(--y)+var(--toast-swipe-y,0px))] select-none not-data-expanded:not-data-front:h-(--toast-front-height) group-data-[side=top]/toaster:top-0 group-data-[side=top]/toaster:bottom-auto group-data-[side=top]/toaster:[--y:calc(var(--toast-index)*--spacing(3))] data-expanded:[--y:calc(-1*(var(--toast-offset)+var(--toast-index)*--spacing(3)))] data-expanded:[scale:1] group-data-[side=top]/toaster:data-expanded:[--y:calc(var(--toast-offset)+var(--toast-index)*--spacing(3))] data-starting-style:transition-none data-starting-style:data-front:[--y:100%] group-data-[side=top]/toaster:data-starting-style:data-front:[--y:-100%] data-starting-style:not-data-front:opacity-0 data-ending-style:opacity-0 data-swiping:transition-none motion-reduce:transition-opacity">
-          <ToastIcon type={data.type} />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <ToastTitle className="font-medium" />
-            <ToastDescription className="text-muted-foreground" />
-          </div>
-          {data.cancel ? (
-            <ToastClose
-              action={data.cancel.onCancel}
-              className={buttonVariants({ size: "xs", variant: "secondary" })}
-            >
-              {data.cancel.label}
-            </ToastClose>
-          ) : null}
-          <ToastAction className={buttonVariants({ size: "xs" })} />
-          {closeButton ? (
-            <ToastClose
-              aria-label="Close"
-              className={buttonVariants({ size: "icon-xs", variant: "ghost" })}
-            >
-              <IconPlaceholder
-                hugeicons="Cancel01Icon"
-                lucide="XIcon"
-                phosphor="XIcon"
-                remixicon="RiCloseLine"
-                tabler="IconX"
-              />
-            </ToastClose>
-          ) : null}
-        </ToastPrimitive>
-      )}
-    </ToastRegion>
+    />
   );
 }
 
-export { Toaster, toast };
+function Toast({
+  className,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.Toast>) {
+  return (
+    <ToastPrimitive.Toast
+      className={cn(
+        "group/toast pointer-events-auto absolute end-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-2xl border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "[--gap:0.75rem] [--height:var(--toast-front-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset,0px)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-y,0px))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]",
+        "h-(--height) [transform:translateX(var(--toast-swipe-x,0px))_translateY(calc(var(--toast-swipe-y,0px)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms] data-swiping:transition-none",
+        "after:absolute after:top-full after:start-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
+        "data-expanded:h-(--toast-height) data-expanded:[transform:translateX(var(--toast-swipe-x,0px))_translateY(var(--offset-y))]",
+        "data-starting-style:[transform:translateY(150%)]",
+        "[&[data-ending-style]:not([data-swipe-direction])]:[transform:translateY(150%)]",
+        "data-ending-style:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-y,0px)+150%))]",
+        "data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-x,0px)-150%))_translateY(var(--offset-y))]",
+        "data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-x,0px)+150%))_translateY(var(--offset-y))]",
+        "data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-y,0px)-150%))]",
+        "data-expanded:data-ending-style:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-y,0px)+150%))]",
+        "data-expanded:data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-x,0px)-150%))_translateY(var(--offset-y))]",
+        "data-expanded:data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-x,0px)+150%))_translateY(var(--offset-y))]",
+        "data-expanded:data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-y,0px)-150%))]",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+function ToastContent({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "flex h-full items-center gap-3 overflow-hidden p-4 transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-not-data-front/toast:opacity-0 group-data-expanded/toast:opacity-100",
+        className
+      )}
+      data-slot="toast-content"
+      {...props}
+    />
+  );
+}
+
+function ToastTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.ToastTitle>) {
+  return (
+    <ToastPrimitive.ToastTitle
+      className={cn("text-sm font-medium", className)}
+      {...props}
+    />
+  );
+}
+
+function ToastDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.ToastDescription>) {
+  return (
+    <ToastPrimitive.ToastDescription
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  );
+}
+
+function ToastAction({
+  className,
+  render = <Button size="sm" variant="outline" />,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.ToastAction>) {
+  return (
+    <ToastPrimitive.ToastAction
+      className={cn("shrink-0", className)}
+      render={render}
+      {...props}
+    />
+  );
+}
+
+function ToastClose({
+  className,
+  children,
+  render = <Button size="icon-sm" variant="ghost" />,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.ToastClose>) {
+  return (
+    <ToastPrimitive.ToastClose
+      aria-label="Close toast"
+      className={cn(
+        "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
+        className
+      )}
+      render={render}
+      {...props}
+    >
+      {children ?? (
+        <IconPlaceholder
+          aria-hidden="true"
+          hugeicons="Cancel01Icon"
+          lucide="XIcon"
+          phosphor="XIcon"
+          remixicon="RiCloseLine"
+          tabler="IconX"
+        />
+      )}
+    </ToastPrimitive.ToastClose>
+  );
+}
+
+function ToastIcon({ type }: { type: string | undefined }) {
+  let icon: React.ReactNode = null;
+
+  if (type === "success") {
+    icon = (
+      <IconPlaceholder
+        aria-hidden="true"
+        hugeicons="CheckmarkCircle02Icon"
+        lucide="CircleCheckIcon"
+        phosphor="CheckCircleIcon"
+        remixicon="RiCheckboxCircleLine"
+        tabler="IconCircleCheck"
+      />
+    );
+  }
+
+  if (type === "info") {
+    icon = (
+      <IconPlaceholder
+        aria-hidden="true"
+        hugeicons="InformationCircleIcon"
+        lucide="InfoIcon"
+        phosphor="InfoIcon"
+        remixicon="RiInformationLine"
+        tabler="IconInfoCircle"
+      />
+    );
+  }
+
+  if (type === "warning") {
+    icon = (
+      <IconPlaceholder
+        aria-hidden="true"
+        hugeicons="Alert02Icon"
+        lucide="TriangleAlertIcon"
+        phosphor="WarningIcon"
+        remixicon="RiErrorWarningLine"
+        tabler="IconAlertTriangle"
+      />
+    );
+  }
+
+  if (type === "error") {
+    icon = (
+      <IconPlaceholder
+        aria-hidden="true"
+        className="text-destructive"
+        hugeicons="MultiplicationSignCircleIcon"
+        lucide="OctagonXIcon"
+        phosphor="XCircleIcon"
+        remixicon="RiCloseCircleLine"
+        tabler="IconAlertOctagon"
+      />
+    );
+  }
+
+  if (type === "loading") {
+    icon = (
+      <IconPlaceholder
+        aria-hidden="true"
+        className="animate-spin"
+        hugeicons="Loading03Icon"
+        lucide="Loader2Icon"
+        phosphor="SpinnerIcon"
+        remixicon="RiLoaderLine"
+        tabler="IconLoader"
+      />
+    );
+  }
+
+  if (!icon) {
+    return null;
+  }
+
+  return (
+    <span
+      className="shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
+      data-slot="toast-icon"
+    >
+      {icon}
+    </span>
+  );
+}
+
+function Toaster({
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof ToastPrimitive.ToastRegion>, "children"> & {
+  children?: React.ReactNode;
+}) {
+  return (
+    <>
+      {children}
+      <ToastRegion {...props}>
+        {(toastItem) => (
+          <Toast>
+            <ToastContent>
+              <ToastIcon type={toastItem.type} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <ToastTitle />
+                <ToastDescription />
+              </div>
+              <ToastAction />
+              <ToastClose />
+            </ToastContent>
+          </Toast>
+        )}
+      </ToastRegion>
+    </>
+  );
+}
+
+export {
+  createToaster,
+  Toast,
+  ToastAction,
+  ToastClose,
+  ToastContent,
+  ToastDescription,
+  Toaster,
+  ToastRegion,
+  ToastTitle,
+  toast,
+};

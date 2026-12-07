@@ -66,7 +66,10 @@ const ITEM_CLASS =
   "h-9 rounded-lg border border-transparent px-3! font-medium data-[selected=true]:border-input data-[selected=true]:bg-input/50";
 
 /** Whether an entry matches what is typed, its keywords included: 1 or 0, as the list ranks. */
-const matchesSearch = (value: string, search: string, keywords?: string[]) =>
+const matchesSearch = (
+  { value, keywords }: { value: string; keywords?: string[] },
+  search: string
+) =>
   `${value} ${keywords?.join(" ") ?? ""}`
     .toLowerCase()
     .includes(search.toLowerCase())
@@ -136,7 +139,7 @@ export function CommandMenu() {
   const { toggleSidebar } = useSidebar();
   const { resolvedTheme, setTheme } = useTheme();
   const navigate = useNavigate();
-  const [highlighted, setHighlighted] = useState("");
+  const [highlighted, setHighlighted] = useState<string | null>(null);
 
   const toggleMenu = useCallback(
     () => setCommandOpen(!state.commandOpen),
@@ -174,10 +177,10 @@ export function CommandMenu() {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
   }, [close, resolvedTheme, setTheme]);
 
-  const kind = kindOf(highlighted);
+  const kind = kindOf(highlighted ?? "");
   const link =
     kind === "device"
-      ? `${typeof window === "undefined" ? "" : window.location.origin}/${highlighted.slice("device:".length)}`
+      ? `${typeof window === "undefined" ? "" : window.location.origin}/${highlighted?.slice("device:".length)}`
       : "";
 
   // ⌘C on a device copies its link, as the docs copy a component's install command.
@@ -229,7 +232,7 @@ export function CommandMenu() {
           </FrameHeader>
           <FrameContent className="flex min-h-0 flex-1 flex-col p-1">
             <CommandList className="min-h-0 flex-1 max-sm:max-h-none sm:min-h-80 sm:flex-none">
-              <CommandEmpty className="flex min-h-80 flex-col items-center justify-center gap-1 text-center">
+              <CommandEmpty className="flex-col items-center justify-center gap-1 p-0 text-center data-empty:flex data-empty:min-h-80">
                 <p className="font-medium">No results found</p>
                 <p className="text-muted-foreground text-sm">
                   Try another word, such as a device or a component.

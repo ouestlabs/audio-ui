@@ -1,13 +1,15 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { formatFrequency, formatLevel } from "@/lib/engine/format";
+  DeviceFrame,
+  DeviceHeader,
+  DevicePanel,
+} from "@/components/audio-ui/device-panel";
+import {
+  type DeesserState,
+  deesserDevice,
+  deesserResponse,
+  deesserUnused,
+} from "@/components/audio-ui/devices/deesser/device";
 import {
   Plot,
   PlotArea,
@@ -19,17 +21,15 @@ import {
   PlotTraceArea,
 } from "@/components/audio-ui/plot";
 import {
-  DeviceFrame,
-  DeviceHeader,
-  DevicePanel,
-} from "@/components/audio-ui/device-panel";
-import {
-  type DeesserState,
-  deesserDevice,
-  deesserResponse,
-  deesserUnused,
-} from "@/components/audio-ui/devices/deesser/device";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { DeviceSignal } from "@/lib/device-signal";
+import { formatFrequency, formatLevel } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
 
 const MIN_HZ = 500;
@@ -42,9 +42,10 @@ const MAX_DB = 6;
 const MAX_RANGE_DB = 24;
 const DB_TICKS = [-24, -12, 0];
 const IN_THE_TITLE_BAR = ["enabled", "model"] as const;
-const MODELS =
-  deesserDevice.parameters.find((parameter) => parameter.id === "model")
-    ?.options ?? [];
+const MODELS = [
+  ...(deesserDevice.parameters.find((parameter) => parameter.id === "model")
+    ?.options ?? []),
+];
 const OFF = deesserDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "model");

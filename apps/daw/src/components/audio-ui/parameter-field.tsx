@@ -1,4 +1,9 @@
 import {
+  ArrowsHorizontalIcon,
+  MinusIcon,
+  PlusIcon,
+} from "@phosphor-icons/react";
+import {
   NumberInput,
   NumberInputControl,
   NumberInputDecrement,
@@ -25,7 +30,6 @@ import {
   InputGroupText,
 } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
-import { ArrowsHorizontalIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 
 const parameterFieldVariants = cva("w-auto min-w-0", {
   defaultVariants: { size: "default" },
@@ -266,10 +270,7 @@ function NumberParameterField({
               />
             }
           >
-            {stepperIcons?.decrement ?? (
-              <MinusIcon
-              />
-            )}
+            {stepperIcons?.decrement ?? <MinusIcon />}
           </NumberInputDecrement>
         </InputGroupAddon>
       ) : null}
@@ -296,10 +297,7 @@ function NumberParameterField({
                 />
               }
             >
-              {stepperIcons?.increment ?? (
-                <PlusIcon
-                />
-              )}
+              {stepperIcons?.increment ?? <PlusIcon />}
             </NumberInputIncrement>
           ) : null}
         </InputGroupAddon>

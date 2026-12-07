@@ -72,7 +72,7 @@ By hand, the headless knob is a few files you copy and paste:
 <Step>Install the kernel:</Step>
 
 ```bash
-npm install @ui-sdk/core@0.1.0-beta.17 @ui-sdk/vue@0.1.0-beta.17 vue
+npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/vue@0.1.0-beta.24 vue
 ```
 
 <Step>Copy each file to its path, under `src/components/audio-ui/`:</Step>
@@ -100,7 +100,7 @@ By hand, the headless knob is a few files you copy and paste:
 <Step>Install the kernel:</Step>
 
 ```bash
-npm install @ui-sdk/core@0.1.0-beta.17 @ui-sdk/svelte@0.1.0-beta.17 svelte
+npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/svelte@0.1.0-beta.24 svelte
 ```
 
 <Step>Copy each file to its path, under `src/lib/components/audio-ui/`:</Step>
@@ -128,7 +128,7 @@ By hand, the headless knob is a few files you copy and paste:
 <Step>Install the kernel:</Step>
 
 ```bash
-npm install @ui-sdk/core@0.1.0-beta.17 @ui-sdk/web@0.1.0-beta.17
+npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 ```
 
 <Step>Copy each file to its path, under `src/components/audio-ui/`:</Step>
@@ -158,12 +158,18 @@ The style you set chooses. Every item installs the same way, `npx shadcn@latest 
 }
 ```
 
-Each base publishes these ui components itself, over its own library: accordion, alert dialog, avatar, badge, button, button group, calendar, carousel, checkbox, collapsible, combobox, command, context menu, dialog, drawer, dropdown menu, empty, hover card, input, input group, input OTP, item, kbd, menubar, navigation menu, pagination, popover, progress, radio group, resizable, scroll area, select, separator, sheet, slider, switch, tabs, textarea, toast (sonner on `base`), toggle, toggle group, toolbar and tooltip. Those with no behavior library of their own (alert, card, field, label, skeleton, table…) come from shadcn. Any other component you add comes from shadcn, over the library of your project.
+The ui components an item uses come from shadcn, which publishes them for both bases: its `ui-sdk-<style>` components on `ui-sdk`, its `base-<style>` ones on `base`. audio/ui adds only what shadcn has none of, the toolbar, and on `ui-sdk` a label over the library's own, which names a slider or a radio group. The items are written with the names of `ui-sdk` (`closeOnSelect`, `finalFocus="none"`, `onValueCommit`): on `base`, the dropdown menu, the popover and the slider are shadcn's, served by audio/ui so they take those names too. Any other component you add comes from shadcn, over the library of your project.
 
-On `ui-sdk`, declare its layer first in your global stylesheet, above Tailwind's import, so your own styles win over its behavior CSS:
+To start a project on a base, let shadcn set it up, then add items as above:
+
+```bash
+npx shadcn@latest init --base ui-sdk
+```
+
+On `ui-sdk`, import its layer first in your global stylesheet, above Tailwind's import, so your own styles win over its behavior CSS and a page rendered on the server keeps closed content hidden before it hydrates:
 
 ```css title="src/styles/globals.css"
-@layer ui-sdk;
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 ```
 
@@ -251,7 +257,7 @@ The page of each component has its parts, its options and an example in your fra
 A plain HTML page can run a primitive with no CLI, no bundler and no `node_modules`: the site serves each web adapter as a script, with its packages inside. Load the one you need, and write its tags:
 
 ```html title="index.html"
-<script type="module" src="https://www.audio-ui.dev/web/0.1.14/knob.js"></script>
+<script type="module" src="https://www.audio-ui.dev/web/0.1.15/knob.js"></script>
 
 <audio-ui-knob value="40">
   <audio-ui-knob-control>

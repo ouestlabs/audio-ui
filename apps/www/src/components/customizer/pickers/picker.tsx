@@ -24,7 +24,6 @@ import {
 } from "react";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { cn } from "@/lib/utils";
-import { usePopupContainer } from "@/registry/bases/ui-sdk/hooks/use-popup-container";
 
 /** Which side a picker's menu opens on: a panel against the right edge opens them leftwards. */
 const PickerSideContext = createContext<"left" | "right">("right");
@@ -35,9 +34,8 @@ function usePickerSide(isMobile: boolean) {
   return isMobile ? "top" : side;
 }
 
-function Picker({ container, ...props }: ComponentProps<typeof Menu>) {
-  const popups = usePopupContainer();
-  return <Menu container={container ?? popups} modal="pointer" {...props} />;
+function Picker(props: ComponentProps<typeof Menu>) {
+  return <Menu modal="pointer" {...props} />;
 }
 
 function PickerTrigger({

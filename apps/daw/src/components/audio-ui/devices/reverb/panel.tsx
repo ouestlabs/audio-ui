@@ -1,12 +1,15 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DeviceFrame,
+  DeviceHeader,
+  DevicePanel,
+} from "@/components/audio-ui/device-panel";
+import {
+  DECAY_DB,
+  type ReverbState,
+  reverbDecay,
+  reverbDevice,
+} from "@/components/audio-ui/devices/reverb/device";
 import {
   Plot,
   PlotArea,
@@ -18,16 +21,13 @@ import {
   PlotTraceArea,
 } from "@/components/audio-ui/plot";
 import {
-  DeviceFrame,
-  DeviceHeader,
-  DevicePanel,
-} from "@/components/audio-ui/device-panel";
-import {
-  DECAY_DB,
-  type ReverbState,
-  reverbDecay,
-  reverbDevice,
-} from "@/components/audio-ui/devices/reverb/device";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { DeviceSignal } from "@/lib/device-signal";
 import { cn } from "@/lib/utils";
 
@@ -39,9 +39,10 @@ const IN_THE_TITLE_BAR = ["enabled", "type"] as const;
 const OFF = reverbDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled");
-const TYPES =
-  reverbDevice.parameters.find((parameter) => parameter.id === "type")
-    ?.options ?? [];
+const TYPES = [
+  ...(reverbDevice.parameters.find((parameter) => parameter.id === "type")
+    ?.options ?? []),
+];
 
 const formatSeconds = (seconds: number) => `${seconds}s`;
 const describePointer = (point: { x: number; y: number }) =>

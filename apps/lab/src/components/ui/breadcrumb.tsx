@@ -1,27 +1,11 @@
+import { CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import {
   mergeProps,
   type RenderProp,
   renderElement,
 } from "@ui-sdk/react/primitive";
-import { CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import { cn } from "cn";
 import type * as React from "react";
-
-/** What a part's state says, as the data attributes the styles read: `slot` is `data-slot`. */
-function part(
-  tag: string,
-  defaults: Record<string, unknown>,
-  props: Record<string, unknown>,
-  render: RenderProp | undefined,
-  state: Record<string, unknown>
-) {
-  const data = Object.fromEntries(
-    Object.entries(state)
-      .filter(([, value]) => value !== false && value !== null && value !== undefined)
-      .map(([key, value]) => [`data-${key}`, value === true ? "" : value])
-  );
-  return renderElement(tag, mergeProps(defaults, data, props), render, state);
-}
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -62,16 +46,16 @@ function BreadcrumbLink({
   render,
   ...props
 }: React.ComponentProps<"a"> & { render?: RenderProp }) {
-  return part(
+  return renderElement(
     "a",
+    mergeProps(
+      { "data-slot": "breadcrumb-link" },
       {
         className: cn("transition-colors hover:text-foreground", className),
       },
-    props,
-    render,
-    {
-      slot: "breadcrumb-link",
-    }
+      props
+    ),
+    render
   );
 }
 
@@ -79,8 +63,10 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       aria-current="page"
+      aria-disabled="true"
       className={cn("font-normal text-foreground", className)}
       data-slot="breadcrumb-page"
+      role="link"
       {...props}
     />
   );
