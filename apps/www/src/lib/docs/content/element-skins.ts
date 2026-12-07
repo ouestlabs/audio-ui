@@ -351,7 +351,7 @@ audio-ui-pad-item:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
 }
 
-audio-ui-pad-item[data-active] {
+audio-ui-pad-item[data-selected] {
   background: var(--primary);
   color: var(--primary-foreground);
 }`,
@@ -359,7 +359,7 @@ audio-ui-pad-item[data-active] {
       "audio-ui-pad":
         "grid w-72 grid-cols-4 gap-[calc(var(--spacing)*2*var(--density,1))]",
       "audio-ui-pad-item":
-        "flex aspect-square select-none items-center justify-center rounded-md bg-muted text-muted-foreground text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-active:bg-primary data-active:text-primary-foreground",
+        "flex aspect-square select-none items-center justify-center rounded-md bg-muted text-muted-foreground text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-selected:bg-primary data-selected:text-primary-foreground",
     },
   },
   piano: {

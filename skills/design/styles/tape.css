@@ -158,7 +158,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-tape .pad[data-active] {
+.skin-tape .pad[data-selected] {
   background: color-mix(
     in oklab,
     var(--accent) calc(30% + var(--pad-velocity, 0.6) * 60%),

@@ -192,7 +192,7 @@ describe("server rendering of the fader and the XY pad", () => {
     );
     expect(html.match(/<button/g)).toHaveLength(2);
     expect(html).toContain('role="group"');
-    expect(html.match(/data-active/g)).toHaveLength(1);
+    expect(html.match(/data-selected/g)).toHaveLength(1);
   });
 
   test("the piano writes a button for each pitch, named by its note, in React", () => {

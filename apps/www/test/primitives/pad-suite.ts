@@ -58,7 +58,8 @@ async function render(
   options: PadOptions = {},
   pads: PadSpec[] = PADS
 ) {
-  const ons: [string, string, number, string | undefined][] = [];
+  // The source is ui-sdk's to say, and a script's event is "programmatic" to it: the core's tests check it with trusted events.
+  const ons: [string, string, number][] = [];
   const offs: [string, string][] = [];
   const mounted = await mount({
     options: {
@@ -68,7 +69,7 @@ async function render(
         offs.push([value, details.reason]);
       },
       onPadOn: (value, details) => {
-        ons.push([value, details.reason, details.velocity, details.source]);
+        ons.push([value, details.reason, details.velocity]);
         options.onPadOn?.(value, details);
       },
     },
@@ -118,8 +119,8 @@ export function padSuite(framework: string, mount: MountPad) {
           pointerId: 1,
         })
       );
-      expect(g.ons).toEqual([["kick", "press", 1, "mouse"]]);
-      expect(g.item("kick").hasAttribute("data-active")).toBe(true);
+      expect(g.ons).toEqual([["kick", "press", 1]]);
+      expect(g.item("kick").hasAttribute("data-selected")).toBe(true);
       expect(g.item("kick").style.getPropertyValue("--pad-velocity")).toBe("1");
       await g.act(() =>
         pointer(g.item("kick"), "pointerup", {
@@ -129,7 +130,7 @@ export function padSuite(framework: string, mount: MountPad) {
         })
       );
       expect(g.offs).toEqual([["kick", "press"]]);
-      expect(g.item("kick").hasAttribute("data-active")).toBe(false);
+      expect(g.item("kick").hasAttribute("data-selected")).toBe(false);
       await g.act(() =>
         pointer(g.item("snare"), "pointerdown", {
           clientX: 50,
@@ -145,8 +146,8 @@ export function padSuite(framework: string, mount: MountPad) {
       const g = await render(mount);
       g.item("hat").focus();
       await g.act(() => key(g.item("hat"), "Enter"));
-      expect(g.ons).toEqual([["hat", "keyboard", 0.8, "keyboard"]]);
-      expect(g.item("hat").hasAttribute("data-active")).toBe(true);
+      expect(g.ons).toEqual([["hat", "keyboard", 0.8]]);
+      expect(g.item("hat").hasAttribute("data-selected")).toBe(true);
       await g.act(() =>
         g
           .item("hat")
@@ -169,14 +170,9 @@ export function padSuite(framework: string, mount: MountPad) {
 
     test("pads lit from elsewhere are active", async () => {
       const g = await render(mount, { activePads: ["snare", "tom"] });
-      expect(g.items.map((item) => item.hasAttribute("data-active"))).toEqual([
-        false,
-        true,
-        false,
-        false,
-        false,
-        true,
-      ]);
+      expect(g.items.map((item) => item.hasAttribute("data-selected"))).toEqual(
+        [false, true, false, false, false, true]
+      );
       g.unmount();
     });
 
@@ -191,7 +187,7 @@ export function padSuite(framework: string, mount: MountPad) {
           pointerId: 1,
         })
       );
-      expect(g.item("kick").hasAttribute("data-active")).toBe(false);
+      expect(g.item("kick").hasAttribute("data-selected")).toBe(false);
       g.unmount();
     });
 
@@ -216,8 +212,8 @@ export function padSuite(framework: string, mount: MountPad) {
         })
       );
       expect(g.offs).toEqual([["hat", "choke"]]);
-      expect(g.item("hat").hasAttribute("data-active")).toBe(false);
-      expect(g.item("open").hasAttribute("data-active")).toBe(true);
+      expect(g.item("hat").hasAttribute("data-selected")).toBe(false);
+      expect(g.item("open").hasAttribute("data-selected")).toBe(true);
       g.unmount();
     });
 
@@ -235,8 +231,8 @@ export function padSuite(framework: string, mount: MountPad) {
           pointerId: 2,
         });
       });
-      expect(g.item("kick").hasAttribute("data-active")).toBe(true);
-      expect(g.item("snare").hasAttribute("data-active")).toBe(true);
+      expect(g.item("kick").hasAttribute("data-selected")).toBe(true);
+      expect(g.item("snare").hasAttribute("data-selected")).toBe(true);
       await g.act(() =>
         pointer(g.item("kick"), "pointerup", {
           clientX: 50,
@@ -244,8 +240,8 @@ export function padSuite(framework: string, mount: MountPad) {
           pointerId: 1,
         })
       );
-      expect(g.item("kick").hasAttribute("data-active")).toBe(false);
-      expect(g.item("snare").hasAttribute("data-active")).toBe(true);
+      expect(g.item("kick").hasAttribute("data-selected")).toBe(false);
+      expect(g.item("snare").hasAttribute("data-selected")).toBe(true);
       g.unmount();
     });
 

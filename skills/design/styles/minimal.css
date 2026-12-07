@@ -138,7 +138,7 @@
     background 80ms,
     color 80ms;
 }
-.skin-minimal .pad[data-active] {
+.skin-minimal .pad[data-selected] {
   color: var(--paper);
   background: var(--ink);
 }

@@ -191,7 +191,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-synth70 .pad[data-active] {
+.skin-synth70 .pad[data-selected] {
   color: var(--accent);
   box-shadow: inset 0 2px 5px #000;
   transform: translateY(2px);

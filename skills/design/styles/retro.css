@@ -240,7 +240,7 @@
     0 5px 8px rgb(0 0 0 / 0.5),
     inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
-.skin-retro .pad[data-active] {
+.skin-retro .pad[data-selected] {
   color: var(--amber);
   background: radial-gradient(
     circle at 50% 40%,

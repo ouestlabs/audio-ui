@@ -308,7 +308,7 @@
   color: var(--ink);
   background: linear-gradient(180deg, #3b4258, #20242f);
 }
-.skin-gunmetal .pad[data-active] {
+.skin-gunmetal .pad[data-selected] {
   color: #111;
   background: color-mix(
     in oklab,
@@ -399,7 +399,7 @@
   display: none;
 }
 .skin-gunmetal .toggle[aria-pressed="true"],
-.skin-gunmetal .pad[data-active] {
+.skin-gunmetal .pad[data-selected] {
   color: #15161a;
   background: radial-gradient(circle at 50% 40%, #fff5e0, #f4b777);
   box-shadow:

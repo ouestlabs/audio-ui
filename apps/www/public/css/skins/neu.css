@@ -86,7 +86,7 @@
   box-shadow: 0 calc(-2px * var(--audio-depth)) calc(4px * var(--audio-depth)) oklch(from var(--audio-shade) calc(l + (1 - l) * 0.75) calc(c * 0.6) h / calc(calc(0.9 * var(--audio-depth)) * (1 - 0.8 * clamp(0, (0.5 - l) * 1000, 1)))), 0 calc(3px * var(--audio-depth)) calc(7px * var(--audio-depth)) oklch(from var(--audio-shade) calc(l * 0.63) calc(c * 1.5) h / calc(0.5 * var(--audio-depth))), 0 0 0 3px color-mix(in oklab, var(--audio-accent) 50%, transparent);
 }
 
-.skin-neu [data-slot=pad-item][data-active] {
+.skin-neu [data-slot=pad-item][data-selected] {
   background-image: none;
   box-shadow: inset 0 calc(2px * var(--audio-depth)) calc(4px * var(--audio-depth)) oklch(from var(--audio-shade) calc(l * 0.63) calc(c * 1.5) h / calc(0.45 * var(--audio-depth))), inset 0 calc(-1px * var(--audio-depth)) calc(2px * var(--audio-depth)) oklch(from var(--audio-shade) calc(l + (1 - l) * 0.75) calc(c * 0.6) h / calc(calc(0.8 * var(--audio-depth)) * (1 - 0.8 * clamp(0, (0.5 - l) * 1000, 1))));
 }

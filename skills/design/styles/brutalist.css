@@ -139,7 +139,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-brutalist .pad[data-active] {
+.skin-brutalist .pad[data-selected] {
   background: var(--accent);
   box-shadow: 0 0 0 #111;
   transform: translate(4px, 4px);

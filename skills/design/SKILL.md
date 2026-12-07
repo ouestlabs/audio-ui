@@ -34,7 +34,7 @@ The headless primitives are headless: they bring behavior, input and ARIA, and n
 - `design-one-light-source` - One light, four or five materials, glow only on lamps
 - `design-print-the-labels` - Uppercase tracked labels, tabular values, printed ticks
 - `design-size-by-importance` - Group by signal flow in labelled sections, three sizes at most
-- `design-feedback-by-state` - Draw `data-dragging`, `data-active`, `data-clipping` and focus, not only hover
+- `design-feedback-by-state` - Draw `data-dragging`, `data-selected`, `data-clipping` and focus, not only hover
 - `design-meter-zones` - Zones on the channel, dimmed, lit by the indicator: a gradient on the indicator squeezes with the level
 
 ## Workflow
@@ -42,7 +42,7 @@ The headless primitives are headless: they bring behavior, input and ARIA, and n
 1. **Choose a visual direction** and say it in one sentence: retro hardware, minimal or modern ([design.md](./design.md)).
 2. **Copy `styles/base.css`**, one skin and the `Panel` markup from [directions.md](./directions.md). Every part needs a size, and the inline position is the part's.
 3. **For a look the skins do not cover**, or any reference the user names, compose it from `styles/materials.css` with [taste.md](./taste.md). For retro, read [hardware.md](./hardware.md): what gives a panel taste, palettes by instrument.
-4. **Group by signal flow** in labelled sections, with three sizes at most, and draw state (`data-dragging`, `data-active`, focus), not only hover.
+4. **Group by signal flow** in labelled sections, with three sizes at most, and draw state (`data-dragging`, `data-selected`, focus), not only hover.
 5. **Verify.** Render the page and look at a screenshot; check the panel at the size it ships.
 
 Outside React the same skins apply, with `styles/dom.css` over the custom elements of the web primitives. Choosing, installing and wiring the components: the `audio-ui` skill.

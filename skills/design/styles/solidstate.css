@@ -309,7 +309,7 @@
   color: var(--ink);
   background: linear-gradient(180deg, #3b4258, #20242f);
 }
-.skin-solidstate .pad[data-active] {
+.skin-solidstate .pad[data-selected] {
   color: #111;
   background: color-mix(
     in oklab,

@@ -157,7 +157,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-blacky .pad[data-active],
+.skin-blacky .pad[data-selected],
 .skin-blacky .toggle[aria-pressed="true"] {
   color: var(--accent);
   box-shadow: inset 0 2px 5px #000;

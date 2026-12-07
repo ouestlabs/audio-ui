@@ -155,7 +155,7 @@
   background: transparent;
   border: 1px solid var(--dim);
 }
-.skin-phosphor .pad[data-active] {
+.skin-phosphor .pad[data-selected] {
   color: var(--panel);
   background: var(--ink);
   border-color: var(--ink);

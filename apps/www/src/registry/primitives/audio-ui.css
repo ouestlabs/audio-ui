@@ -157,7 +157,7 @@
     background: var(--audio-ui-input);
   }
 
-  [data-slot="knob-mark"][data-active]::after {
+  [data-slot="knob-mark"][data-selected]::after {
     background: var(--audio-ui-foreground);
   }
 
@@ -214,7 +214,7 @@
   [data-slot="fader-mark"] {
     background: var(--audio-ui-input);
 
-    &[data-active] {
+    &[data-selected] {
       background: var(--audio-ui-foreground);
     }
 
@@ -397,7 +397,7 @@
     border: 1px solid var(--audio-ui-input);
 
     /* As bright as it was struck hard. */
-    &[data-active] {
+    &[data-selected] {
       color: var(--audio-ui-background);
       background: color-mix(
         in oklch,

@@ -161,7 +161,7 @@
   border-radius: 4px;
   transition: background 60ms;
 }
-.skin-modern .pad[data-active] {
+.skin-modern .pad[data-selected] {
   color: var(--bg);
   background: color-mix(
     in oklab,

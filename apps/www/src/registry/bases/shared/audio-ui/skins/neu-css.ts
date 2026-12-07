@@ -122,7 +122,7 @@ export const NEU_CSS = {
     "box-shadow": RAISED,
   },
   ".skin-neu [data-slot=pad-item]:focus-visible": { "box-shadow": FOCUS },
-  ".skin-neu [data-slot=pad-item][data-active]": {
+  ".skin-neu [data-slot=pad-item][data-selected]": {
     "background-image": "none",
     "box-shadow": SUNKEN,
   },
