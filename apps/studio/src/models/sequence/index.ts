@@ -1,4 +1,4 @@
-import type { NumberParameter, ParameterDescriptor } from "@/lib/engine/device";
+import type { ParameterDescriptor } from "@/lib/engine/device";
 import { noteName, parseNote } from "@/lib/engine/pitch";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { dragStep } from "@/models/gesture";
@@ -8,14 +8,8 @@ import type {
   ModelChange,
   Source,
 } from "@/models/model";
+import type { ChangeOrigin } from "@/models/parameter";
 import {
-  type ChangeOrigin,
-  formatOf,
-  positionOf,
-  valueAtPosition,
-} from "@/models/parameter";
-import {
-  barsOf,
   beatsLong,
   LENGTH_TAKES,
   noteValueOf,
@@ -1226,63 +1220,6 @@ export function rollEdits(
   );
 }
 
-/** An automation point as an envelope holds it: both axes from 0 to 1. */
-export interface EnvelopePoint {
-  curve?: number;
-  x: number;
-  y: number;
-}
-
-/** The points of a point sequence, as an envelope takes them: its time and its range, each from 0 to 1. */
-export function envelopeOf(sequence: Sequence): EnvelopePoint[] {
-  const { length } = sequence.spec;
-  const axis = axisOf(sequence);
-  return sequence.get().map((item) => ({
-    ...(item.curve === undefined ? {} : { curve: item.curve }),
-    x: item.start / length,
-    y: positionOf(axis, item.value ?? axis.min),
-  }));
-}
-
-/** A point sequence's values as a parameter's travel: its range and its scale. */
-function axisOf(sequence: Sequence): NumberParameter {
-  const { range = { max: 1, min: 0 }, scale = "linear", unit } = sequence.spec;
-  return {
-    unit,
-    default: range.min,
-    id: sequence.id,
-    label: sequence.label,
-    max: range.max,
-    min: range.min,
-    scale,
-  };
-}
-
-/**
- * The edits that take a point sequence to the points an envelope reports.
- * An envelope's points have no ids: they match the sequence's in order, and
- * a time lands on the grid.
- */
-export function envelopeEdits(
-  sequence: Sequence,
-  points: readonly EnvelopePoint[]
-): Edit[] {
-  const { length, step } = sequence.spec;
-  const axis = axisOf(sequence);
-  const ids = sequence.get().map((item) => item.id);
-  return itemEdits(
-    sequence,
-    points.map((point, index) => ({
-      ...(point.curve === undefined ? {} : { curve: point.curve }),
-      id: ids[index],
-      lane: "",
-      length: 0,
-      start: Math.round((point.x * length) / step) * step,
-      value: Number((valueAtPosition(axis, point.y) as number).toPrecision(6)),
-    }))
-  );
-}
-
 /** A clip as a timeline holds it: where it is, how long, where in its source it begins. */
 export interface TimelineClipValue {
   fadeIn: number;
@@ -1361,16 +1298,4 @@ export function clipEdits(
         : each
     )
   );
-}
-
-/** A point of an envelope as a person reads it, in bars and in its parameter's unit: `"3.1.1 · 2 kHz"`. */
-export function describePoint(
-  sequence: Sequence,
-  point: EnvelopePoint
-): string {
-  const { length, step } = sequence.spec;
-  const axis = axisOf(sequence);
-  const beat = Math.round((point.x * length) / step) * step;
-  const signature = sequence.spec.signature ?? DEFAULT_TEMPO;
-  return `${barsOf(beat, signature)} · ${formatOf(axis, valueAtPosition(axis, point.y))}`;
 }

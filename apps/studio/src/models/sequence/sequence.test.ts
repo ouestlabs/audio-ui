@@ -5,8 +5,6 @@ import type { ModelChange } from "@/models/model";
 import {
   clipEdits,
   createSequence,
-  envelopeEdits,
-  envelopeOf,
   type RollNote,
   rollChange,
   rollEdits,
@@ -384,67 +382,6 @@ describe("Sequence, as a piano roll and an envelope take it", () => {
       length: third,
       start: third,
     });
-  });
-
-  it("gives an envelope its points in 0 to 1, and lands its moves on the grid", () => {
-    const automation = createSequence({
-      id: "cutoff",
-      kind: "points",
-      label: "Cutoff automation",
-      length: 16,
-      range: { max: 20_000, min: 20 },
-      step: 0.25,
-    });
-    automation.agent.call(
-      "add",
-      [
-        [
-          { at: "1.1", value: 20 },
-          { at: "3.1", value: 20_000 },
-        ],
-      ],
-      { reason: "add", source: "agent" }
-    );
-    expect(envelopeOf(automation)).toStrictEqual([
-      { x: 0, y: 0 },
-      { x: 0.5, y: 1 },
-    ]);
-    const edits = envelopeEdits(automation, [
-      { x: 0, y: 0 },
-      { curve: 0.5, x: 0.51, y: 0.5 },
-      { x: 1, y: 0 },
-    ]);
-    expect(automation.edit(edits).ok).toBe(true);
-    expect(
-      automation.get().map((item) => [item.start, item.value, item.curve])
-    ).toStrictEqual([
-      [0, 20, undefined],
-      [8.25, 10_010, 0.5],
-      [16, 20, undefined],
-    ]);
-    expect(automation.agent.read().items).toStrictEqual([
-      { id: "n1", start: "1.1.1", value: 20 },
-      { curve: 0.5, id: "n2", start: "3.1.2", value: 10_010 },
-      { id: "n3", start: "5.1.1", value: 20 },
-    ]);
-  });
-
-  it("spreads points up an envelope on their parameter's scale", () => {
-    const cutoff = createSequence(
-      {
-        id: "cutoff",
-        kind: "points",
-        label: "Cutoff automation",
-        length: 16,
-        range: { max: 20_000, min: 20 },
-        scale: "log",
-        step: 0.25,
-      },
-      { items: [{ id: "p", lane: "", length: 0, start: 0, value: 2000 }] }
-    );
-    expect(envelopeOf(cutoff)[0]?.y).toBeCloseTo(2 / 3, 6);
-    cutoff.edit(envelopeEdits(cutoff, [{ x: 0, y: 1 / 3 }]));
-    expect(cutoff.get()[0]?.value).toBe(200);
   });
 });
 

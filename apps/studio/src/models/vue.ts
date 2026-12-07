@@ -14,10 +14,6 @@ import {
   valueAtPosition,
 } from "@/models/parameter";
 import {
-  describePoint,
-  type EnvelopePoint,
-  envelopeEdits,
-  envelopeOf,
   type RollNote,
   rollChange,
   rollNotesOf,
@@ -123,30 +119,10 @@ export function useParameter(parameter: Parameter) {
  * cancels it, and what the agent changes shows.
  */
 export function useSequence(sequence: Sequence) {
-  const { kind, length, range, step } = sequence.spec;
+  const { kind, range, step } = sequence.spec;
   const build = () => {
     const grid = stepGridOf(sequence);
     return {
-      envelope:
-        kind === "points"
-          ? {
-              "aria-label": sequence.label,
-              formatValue: (point: EnvelopePoint) =>
-                describePoint(sequence, point),
-              onValueChange: (points: EnvelopePoint[], details: Details) => {
-                if (
-                  !sequence.edit(
-                    envelopeEdits(sequence, points),
-                    originOf(details)
-                  ).ok
-                ) {
-                  details.cancel();
-                }
-              },
-              snap: { x: step / length, y: 0 },
-              value: envelopeOf(sequence),
-            }
-          : undefined,
       pianoRoll:
         kind === "notes"
           ? {

@@ -23,10 +23,6 @@ import {
 } from "@/models/parameter";
 import type { PitchAxis } from "@/models/plane";
 import {
-  describePoint,
-  type EnvelopePoint,
-  envelopeEdits,
-  envelopeOf,
   type Item,
   type RollNote,
   rollChange,
@@ -375,34 +371,10 @@ export function useSequence(
     () => createClipHandlers(sequence, tracks, clipKind, steer),
     [clipKind, sequence, steer, tracks]
   );
-  const onPointsChange = useCallback(
-    (
-      points: EnvelopePoint[],
-      details: { cancel: () => void; reason: string; source?: string }
-    ) => {
-      const origin = { reason: details.reason, source: details.source };
-      if (!sequence.edit(envelopeEdits(sequence, points), origin).ok) {
-        details.cancel();
-      }
-    },
-    [sequence]
-  );
   return useMemo(() => {
     const { kind, range, step } = sequence.spec;
     const grid = stepGridOf(sequence);
     return {
-      /** For an Envelope: the points in 0 to 1, on the sequence's grid. */
-      envelope:
-        kind === "points"
-          ? {
-              "aria-label": sequence.label,
-              formatValue: (point: EnvelopePoint) =>
-                describePoint(sequence, point),
-              onValueChange: onPointsChange,
-              snap: { x: step / length, y: 0 },
-              value: envelopeOf(sequence),
-            }
-          : undefined,
       items,
       /** The lanes, a timeline's tracks: their ids and names, in their order. */
       lanes,
@@ -463,7 +435,6 @@ export function useSequence(
     length,
     onClip,
     onNotesChange,
-    onPointsChange,
     onSelectionChange,
     onValueChange,
     onVelocityChange,

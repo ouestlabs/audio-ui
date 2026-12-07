@@ -3,7 +3,6 @@ import { act, cleanup, render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import { AudioEditorBench } from "@/lab/experiments/audio-editor/audio-editor.bench";
-import { AutomationBench } from "@/lab/experiments/automation/automation.bench";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
 import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
 import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
@@ -81,7 +80,6 @@ function differences(react: Anatomy, web: Anatomy) {
  */
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Arrangement: { onlyReact: [], onlyWeb: [] },
-  Automation: { onlyReact: [], onlyWeb: [] },
   "Drum machine": { onlyReact: [], onlyWeb: [] },
   Instrument: { onlyReact: [], onlyWeb: [] },
   "Piano roll": { onlyReact: [], onlyWeb: [] },
@@ -106,7 +104,6 @@ const BENCHES: [string, ComponentType<BenchProps>][] = [
   ["Parameter", ParameterBench],
   ["Drum machine", DrumMachineBench],
   ["Piano roll", PianoRollBench],
-  ["Automation", AutomationBench],
   ["Audio editor", AudioEditorBench],
   ["Instrument", InstrumentBench],
 ];

@@ -19,7 +19,10 @@ is this bench.
 The instrument takes the place of benches made to prove one model each: Trigger (its keys; its pads go to the drum
 machine), Parameter and XY, then Signal and Automation as the meter and the envelope come here. Each leaves once what
 its tests check is tested here: Trigger and Signal left on 2026-12-07 (with Sequence, the drum machine's), then XY,
-its pad and its response being the filter's pad here, a refusal on it tested here first.
+its pad and its response being the filter's pad here, a refusal on it tested here first, then Automation, with the
+Envelope over a sequence of points it alone drew (`useSequence().envelope`, `envelopeOf`, `envelopeEdits`,
+`describePoint` and the web's `audio-ui-envelope` in `bindSequence`): the automation is the arrangement's lanes, the
+envelope drawn this instrument's (`useEnvelope`).
 
 ## Built on ui-sdk
 

@@ -21,9 +21,6 @@ import {
   valueAtPosition,
 } from "@/models/parameter";
 import {
-  type EnvelopePoint,
-  envelopeEdits,
-  envelopeOf,
   type RollNote,
   rollChange,
   rollNotesOf,
@@ -360,7 +357,7 @@ export function bindTrigger(element: HTMLElement, trigger: Trigger) {
 
 /** What a sequence view takes and reports: its value from the items, and the edits its value asks for. */
 function sequenceViewOf(element: Element, sequence: Sequence) {
-  const { length, range, step } = sequence.spec;
+  const { range, step } = sequence.spec;
   if (element.localName === "audio-ui-piano-roll") {
     return {
       change: (value: unknown, origin: ChangeOrigin) =>
@@ -379,17 +376,6 @@ function sequenceViewOf(element: Element, sequence: Sequence) {
       }),
     };
   }
-  if (element.localName === "audio-ui-envelope") {
-    return {
-      change: (value: unknown, origin: ChangeOrigin) =>
-        sequence.edit(
-          envelopeEdits(sequence, value as EnvelopePoint[]),
-          origin
-        ),
-      fixed: { snap: { x: step / length, y: 0 } },
-      show: () => ({ value: envelopeOf(sequence) }),
-    };
-  }
   return {
     change: (value: unknown, origin: ChangeOrigin) =>
       stepChange(sequence, value as boolean[][], undefined, origin),
@@ -403,8 +389,7 @@ function sequenceViewOf(element: Element, sequence: Sequence) {
 
 /**
  * Binds a custom element of a sequence to it: `audio-ui-sequencer` to steps,
- * `audio-ui-piano-roll` to notes and their selection, `audio-ui-envelope` to
- * automation points. An edit on it is one batch of the sequence's, the
+ * `audio-ui-piano-roll` to notes and their selection. An edit on it is one batch of the sequence's, the
  * guard's refusal cancels it, and what the agent changes shows. Returns how
  * to unbind.
  */
