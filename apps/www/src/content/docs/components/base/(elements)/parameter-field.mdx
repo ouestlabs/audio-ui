@@ -72,7 +72,7 @@ const [bpm, setBpm] = useState(120);
 />
 ```
 
-### In Vue and Svelte
+### In Vue, Svelte and plain HTML
 
 ui-sdk's number input, with the props of the React field but the steppers, `format`, `precision` and the text of its own: `label`, `unit`, `value` or `defaultValue`, `min`, `max`, `step`, `locale`, `parse`, `scrubSensitivity`, `size`, `hideLabel` and `disabled`, its changes as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/parameter-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
 
@@ -81,6 +81,7 @@ ui-sdk's number input, with the props of the React field but the steppers, `form
 <TabsList>
   <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
   <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
 </TabsList>
 
 <TabsContent value="vue">
@@ -116,6 +117,49 @@ ui-sdk's number input, with the props of the React field but the steppers, `form
 ```
 
 <ItemFiles name="parameter-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `data-slot="parameter-field"`, with an `<input>` in the control, and the two binds of `typed-value` (`npx shadcn@latest add @audio-ui/typed-value`) called by the page: a value typed in its unit, and a reset on a double click on the name or the unit.
+
+```html
+<div data-slot="parameter-field">
+  <ui-number-input min="20" max="20000" value="1000">
+    <ui-number-input-group>
+      <ui-number-input-scrub-area pixels-per-step="4">
+        <span data-slot="parameter-field-label">Cutoff</span>
+      </ui-number-input-scrub-area>
+      <ui-number-input-control><input aria-label="Cutoff" /></ui-number-input-control>
+      <ui-number-input-scrub-area pixels-per-step="4">
+        <span data-slot="parameter-field-unit">Hz</span>
+      </ui-number-input-scrub-area>
+    </ui-number-input-group>
+  </ui-number-input>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/number-input";
+  import { bindReset, bindTypedValue, typedValueOf } from "./typed-value";
+
+  const field = document.querySelector('[data-slot="parameter-field"]');
+  const input = field.querySelector("ui-number-input");
+  // 1200 Hz, not 1,200: a property, being an object.
+  input.format = { useGrouping: false };
+  bindTypedValue(field, () =>
+    typedValueOf({ max: 20000, min: 20, parse: parseHz, unit: "Hz", value: input.value })
+  );
+  bindReset(field, () => ({
+    defaultValue: 1000,
+    onValueChange: (value) => {
+      input.value = value;
+    },
+    onValueCommit: (value) => console.log("Committed:", value),
+    value: input.value,
+  }));
+</script>
+```
 
 </TabsContent>
 
