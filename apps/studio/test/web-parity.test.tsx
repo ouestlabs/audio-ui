@@ -5,7 +5,6 @@ import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.benc
 import { AudioEditorBench } from "@/lab/experiments/audio-editor/audio-editor.bench";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
 import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
-import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
 import { PianoRollBench } from "@/lab/experiments/piano-roll/piano-roll.bench";
 import type { BenchProps, Settings } from "@/lab/types";
 
@@ -83,7 +82,6 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   "Drum machine": { onlyReact: [], onlyWeb: [] },
   Instrument: { onlyReact: [], onlyWeb: [] },
   "Piano roll": { onlyReact: [], onlyWeb: [] },
-  Parameter: { onlyReact: [], onlyWeb: [] },
   "Audio editor": { onlyReact: [], onlyWeb: [] },
 };
 
@@ -101,7 +99,6 @@ const FROM_UI_SDK = new Set([
 
 const BENCHES: [string, ComponentType<BenchProps>][] = [
   ["Arrangement", ArrangementBench],
-  ["Parameter", ParameterBench],
   ["Drum machine", DrumMachineBench],
   ["Piano roll", PianoRollBench],
   ["Audio editor", AudioEditorBench],

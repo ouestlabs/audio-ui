@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
-import { CUTOFF } from "@/lab/experiments/parameter/parameter.model";
-import { mountParameterElements } from "@/lab/experiments/parameter/parameter.web";
+import { parameterField } from "@/components/audio-ui/parameter-field/web";
+import type { NumberParameter } from "@/lib/engine/device";
 import { createModelAgent } from "@/models/agent";
 import type { ModelChange } from "@/models/model";
 import { createParameter, type Parameter } from "@/models/parameter";
@@ -13,6 +14,46 @@ let page: HTMLElement | undefined;
 afterEach(() => {
   page?.remove();
 });
+
+/** A filter's cutoff, on a log scale in Hz: a parameter in the three elements. */
+const CUTOFF: NumberParameter = {
+  default: 1000,
+  id: "cutoff",
+  label: "Cutoff",
+  max: 20_000,
+  min: 20,
+  scale: "log",
+  unit: "Hz",
+};
+
+/** The cutoff as custom elements on `into`: audio/ui's knob and fader, and ui-sdk's number input, each bound to it. */
+function mountParameterElements(into: Element, parameter: Parameter) {
+  const knob = document.createElement("audio-ui-knob");
+  knob.setAttribute("aria-label", parameter.label);
+  knob.setAttribute("editable", "");
+  knob.setAttribute("value-label", "always");
+  const fader = document.createElement("audio-ui-fader");
+  fader.setAttribute("aria-label", parameter.label);
+  fader.setAttribute("editable", "");
+  const field = parameterField(parameter.label, { unit: CUTOFF.unit });
+  into.append(knob, fader, field);
+  const unbind = [
+    bindParameter(knob, parameter),
+    bindParameter(fader, parameter, "travel"),
+    bindParameter(field, parameter, "field"),
+  ];
+  return {
+    elements: { fader, field, knob },
+    remove: () => {
+      for (const each of unbind) {
+        each();
+      }
+      knob.remove();
+      fader.remove();
+      field.remove();
+    },
+  };
+}
 
 /** The three elements on a page, bound to `cutoff`. */
 async function mount(cutoff: Parameter) {

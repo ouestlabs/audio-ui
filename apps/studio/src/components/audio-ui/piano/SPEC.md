@@ -22,7 +22,8 @@ its tests check is tested here: Trigger and Signal left on 2026-12-07 (with Sequ
 its pad and its response being the filter's pad here, a refusal on it tested here first, then Automation, with the
 Envelope over a sequence of points it alone drew (`useSequence().envelope`, `envelopeOf`, `envelopeEdits`,
 `describePoint` and the web's `audio-ui-envelope` in `bindSequence`): the automation is the arrangement's lanes, the
-envelope drawn this instrument's (`useEnvelope`).
+envelope drawn this instrument's (`useEnvelope`), and last Parameter, its tests of the bindings running over this
+instrument's controls (the knob SPEC's phase 9).
 
 ## Built on ui-sdk
 

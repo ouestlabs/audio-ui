@@ -1497,6 +1497,346 @@ describe.each([
   });
 });
 
+/** A mouse at a point, its button held but on a release, Alt or Shift held as it says. */
+const mouse = (
+  type: string,
+  {
+    altKey = false,
+    clientX = 5,
+    clientY = 0,
+    shiftKey = false,
+  }: {
+    altKey?: boolean;
+    clientX?: number;
+    clientY?: number;
+    shiftKey?: boolean;
+  }
+) =>
+  new PointerEvent(type, {
+    altKey,
+    bubbles: true,
+    button: 0,
+    buttons: type === "pointerup" || type === "pointercancel" ? 0 : 1,
+    cancelable: true,
+    clientX,
+    clientY,
+    isPrimary: true,
+    pointerId: 1,
+    pointerType: "mouse",
+    shiftKey,
+  });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)(
+  "Instrument in %s, its controls as a person uses them",
+  (_, settings) => {
+    const open = async (more: Settings = {}) => {
+      bench({ ...settings, ...more });
+      await act(() => wait(400));
+    };
+    const undo = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+        await wait(50);
+      });
+    };
+    /** The part `slot` of the control whose input is named `name`: a knob's or a fader's. */
+    const partOf = (name: string, slot: string) => {
+      const input = document.querySelector(
+        `[aria-label="${name}"][data-slot$="-input"]`
+      );
+      const kind = input?.getAttribute("data-slot")?.replace("-input", "");
+      const found = input
+        ?.closest(`[data-slot="${kind}"]`)
+        ?.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+      if (!found) {
+        throw new Error(`No ${slot} of ${name}.`);
+      }
+      return found;
+    };
+    const control = (name: string) =>
+      document.querySelector<HTMLElement>(
+        `[aria-label="${name}"][data-slot$="-input"]`
+      ) as HTMLElement;
+    const wheel = async (element: HTMLElement) => {
+      await act(async () => {
+        for (const deltaY of [-1, -1, -1, -1]) {
+          element.dispatchEvent(
+            new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY })
+          );
+        }
+        await wait(50);
+      });
+    };
+    /** Opens a knob's readout with a double click and returns its field: the input itself, or the one inside the web part. */
+    const readoutOf = async (name: string) => {
+      await act(async () => {
+        fireEvent.doubleClick(partOf(name, "knob-value"));
+        await wait(50);
+      });
+      const part = document.querySelector<HTMLElement>(
+        '[data-slot="knob-value-input"]'
+      );
+      const field =
+        part?.localName === "input" ? part : part?.querySelector("input");
+      if (!(field instanceof HTMLInputElement)) {
+        throw new Error(`No readout field of ${name}.`);
+      }
+      return field;
+    };
+    const type = async (
+      field: HTMLInputElement,
+      text: string,
+      end: "Enter" | "Escape"
+    ) => {
+      await act(async () => {
+        field.value = text;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(trusted("keydown", end));
+        await wait(50);
+      });
+    };
+
+    /** The field of the bar named `name`: its input, inside ui-sdk's element on the web. */
+    const fieldOf = (name: string) => {
+      const named = document.querySelector<HTMLElement>(
+        `[data-slot="number-input-control"][aria-label="${name}"], [data-slot="number-input-control"] [aria-label="${name}"]`
+      );
+      const field =
+        named?.localName === "input" ? named : named?.querySelector("input");
+      if (!(field instanceof HTMLInputElement)) {
+        throw new Error(`No field ${name}.`);
+      }
+      return field;
+    };
+    const typeInField = async (
+      field: HTMLInputElement,
+      text: string,
+      end: "Enter" | "Escape" = "Enter"
+    ) => {
+      await act(async () => {
+        field.focus();
+        fireEvent.input(field, { target: { value: text } });
+        field.dispatchEvent(trusted("keydown", end));
+        await wait(50);
+      });
+    };
+    /** The fader of `name` measured 100 px tall, then dragged from `from` to `to` on it, let go or not. */
+    const dragFader = async (
+      name: string,
+      from: number,
+      to: number,
+      { letGo = true, shiftKey = false, onTrack = false } = {}
+    ) => {
+      partOf(name, "fader-control").getBoundingClientRect = () =>
+        new DOMRect(0, 0, 20, 100);
+      const pressed = partOf(name, onTrack ? "fader-control" : "fader-thumb");
+      await act(async () => {
+        pressed.dispatchEvent(mouse("pointerdown", { clientY: from }));
+        document.dispatchEvent(mouse("pointermove", { clientY: to, shiftKey }));
+        await wait(50);
+        if (letGo) {
+          document.dispatchEvent(mouse("pointerup", { clientY: to }));
+          await wait(50);
+        }
+      });
+    };
+    const undone = () =>
+      screen
+        .getByRole("button", { name: "Undo" })
+        .getAttribute("aria-disabled") === "true";
+
+    it("takes a key held on a knob as one step of undo, its repeats moving it", async () => {
+      await open();
+      const attack = control("Attack");
+      await act(async () => {
+        attack.dispatchEvent(trusted("keydown", "ArrowUp"));
+        attack.dispatchEvent(trusted("keydown", "ArrowUp", true));
+        attack.dispatchEvent(trusted("keydown", "ArrowUp", true));
+        attack.dispatchEvent(trusted("keyup", "ArrowUp"));
+        await wait(50);
+      });
+      expect(entry("Attack")?.value).toBeGreaterThan(1);
+      expect(entry("Attack")).not.toHaveProperty("gesture");
+      await undo();
+      expect(entry("Attack")?.value).toBe(1);
+    });
+
+    it("takes a run of the wheel on a knob as one step of undo, once it rests, the agent reading it while it goes", async () => {
+      await open();
+      await wheel(partOf("Attack", "knob-control"));
+      expect(entry("Attack")).toMatchObject({ gesture: "wheel" });
+      expect(entry("Attack")?.value).toBeGreaterThan(1);
+      await act(() => wait(350));
+      expect(entry("Attack")).not.toHaveProperty("gesture");
+      await undo();
+      expect(entry("Attack")?.value).toBe(1);
+    });
+
+    const knobResets: [string, () => void][] = [
+      [
+        "a double tap",
+        () => {
+          for (const tap of [1, 2]) {
+            partOf("Attack", "knob-control").dispatchEvent(
+              mouse("pointerdown", { clientX: tap })
+            );
+            document.dispatchEvent(mouse("pointerup", {}));
+          }
+        },
+      ],
+      [
+        "Alt and a press",
+        () =>
+          partOf("Attack", "knob-control").dispatchEvent(
+            mouse("pointerdown", { altKey: true })
+          ),
+      ],
+      [
+        "Delete",
+        () => control("Attack").dispatchEvent(trusted("keydown", "Delete")),
+      ],
+    ];
+
+    it.each(knobResets)(
+      "returns a knob to its default on %s, one step of undo",
+      async (_name, gesture) => {
+        await open();
+        await run([{ action: "set", args: [5], ref: "Attack" }]);
+        await act(async () => {
+          gesture();
+          await wait(50);
+        });
+        expect(entry("Attack")?.value).toBe(1);
+        await undo();
+        expect(entry("Attack")?.value).toBe(5);
+      }
+    );
+
+    it("takes a value typed in a knob's readout as one step of undo, and keeps it open on text that is no value until Escape", async () => {
+      await open();
+      await type(await readoutOf("Attack"), "7", "Enter");
+      expect(entry("Attack")?.value).toBe(7);
+      expect(
+        document.querySelector('[data-slot="knob-value-input"]')
+      ).toBeNull();
+      await undo();
+      expect(entry("Attack")?.value).toBe(1);
+      const field = await readoutOf("Attack");
+      await type(field, "open", "Enter");
+      expect(field.isConnected).toBe(true);
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(entry("Attack")?.value).toBe(1);
+      await type(field, "open", "Escape");
+      expect(field.isConnected).toBe(false);
+      expect(entry("Attack")?.value).toBe(1);
+    });
+
+    it("takes a run of the wheel on a fader as one step of undo, once it rests", async () => {
+      await open({ "instrument.organ": true });
+      await wheel(partOf("Drawbar 4'", "fader-control"));
+      expect(entry("Drawbar 4'")).toMatchObject({ gesture: "wheel" });
+      expect(entry("Drawbar 4'")?.value).toBeGreaterThan(0);
+      await act(() => wait(350));
+      expect(entry("Drawbar 4'")).not.toHaveProperty("gesture");
+      await undo();
+      expect(entry("Drawbar 4'")?.value).toBe(0);
+    });
+
+    it("gives a fader's drag up on Escape, nothing to undo, the agent reading the drag while it goes, and commits one let go as one step of undo", async () => {
+      await open({ "instrument.organ": true });
+      await dragFader("Drawbar 4'", 100, 60, { letGo: false });
+      expect(entry("Drawbar 4'")).toMatchObject({ gesture: "drag" });
+      expect(entry("Drawbar 4'")?.value).toBeGreaterThan(0);
+      await act(async () => {
+        document.dispatchEvent(trusted("keydown", "Escape"));
+        await wait(50);
+      });
+      expect(entry("Drawbar 4'")).toMatchObject({ value: 0 });
+      expect(entry("Drawbar 4'")).not.toHaveProperty("gesture");
+      expect(undone()).toBe(true);
+      await dragFader("Drawbar 4'", 100, 60);
+      expect(entry("Drawbar 4'")?.value).toBeGreaterThan(0);
+      await undo();
+      expect(entry("Drawbar 4'")?.value).toBe(0);
+    });
+
+    it("moves a fader a quarter as far with Shift held through a drag", async () => {
+      await open({ "instrument.organ": true });
+      // Pressed on its track at the middle, then 40 px up with Shift: a tenth of the travel, where 40 px is four.
+      await dragFader("Drawbar 4'", 50, 10, { onTrack: true, shiftKey: true });
+      // 0.6 of the travel: 5 of 8, where the same drag without Shift reaches 7.
+      expect(entry("Drawbar 4'")?.value).toBe(5);
+      await undo();
+      expect(entry("Drawbar 4'")?.value).toBe(0);
+    });
+
+    const faderResets: [string, () => void][] = [
+      [
+        "a double click",
+        () =>
+          partOf("Drawbar 4'", "fader-control").dispatchEvent(
+            new MouseEvent("dblclick", { bubbles: true })
+          ),
+      ],
+      [
+        "Alt and a press",
+        () =>
+          partOf("Drawbar 4'", "fader-control").dispatchEvent(
+            mouse("pointerdown", { altKey: true })
+          ),
+      ],
+      [
+        "Backspace",
+        () =>
+          control("Drawbar 4'").dispatchEvent(trusted("keydown", "Backspace")),
+      ],
+    ];
+
+    it.each(faderResets)(
+      "returns a fader to its default on %s, one step of undo",
+      async (_name, gesture) => {
+        await open({ "instrument.organ": true });
+        await run([{ action: "set", args: [6], ref: "Drawbar 4'" }]);
+        await act(async () => {
+          gesture();
+          await wait(50);
+        });
+        expect(entry("Drawbar 4'")?.value).toBe(0);
+        await undo();
+        expect(entry("Drawbar 4'")?.value).toBe(6);
+      }
+    );
+
+    it("takes a value typed in a field of the bar, keeps text that is no value said refused until Escape, and returns to its default on a double click on its name", async () => {
+      await open();
+      const velocity = fieldOf("Velocity");
+      await typeInField(velocity, "90");
+      expect(entry("Velocity")?.value).toBe(90);
+      await typeInField(velocity, "open");
+      expect(velocity.value).toBe("open");
+      expect(velocity.getAttribute("aria-invalid")).toBe("true");
+      expect(entry("Velocity")?.value).toBe(90);
+      await act(async () => {
+        velocity.dispatchEvent(trusted("keydown", "Escape"));
+        await wait(50);
+      });
+      expect(velocity.value).toBe("90");
+      const name = velocity
+        .closest('[data-slot="number-input"]')
+        ?.querySelector<HTMLElement>('[data-slot="number-input-scrub-area"]');
+      await act(async () => {
+        name?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+        await wait(50);
+      });
+      expect(entry("Velocity")?.value).toBe(100);
+    });
+  }
+);
+
 describe("the Instrument's code", () => {
   it("follows the settings", () => {
     expect(instrument.code({})).toContain("<Piano {...piano} />");

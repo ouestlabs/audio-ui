@@ -83,7 +83,7 @@ describe("the lab's link", () => {
 
   it("keeps the view, the policy and the framework on the way to another component, and drops its settings", async () => {
     const router = await open(
-      "/lab/parameter?on=disabled&width=390&tab=code&policy=refuse&framework=web"
+      "/lab/instrument?on=disabled&width=390&tab=code&policy=refuse&framework=web"
     );
     await settled(
       router.navigate({
@@ -98,7 +98,7 @@ describe("the lab's link", () => {
 
   it("never hands the page a value it doesn't know", async () => {
     const router = await open(
-      "/lab/parameter?on=1&width=wide&tab=zzz&policy=root"
+      "/lab/instrument?on=1&width=wide&tab=zzz&policy=root"
     );
     const search: unknown = router.state.matches.at(-1)?.search;
     expect(search).toStrictEqual(
@@ -112,22 +112,22 @@ describe("the lab's link", () => {
   });
 
   it("leaves a default out of the link", async () => {
-    const router = await open("/lab/parameter?tab=code&policy=refuse");
+    const router = await open("/lab/instrument?tab=code&policy=refuse");
     await settled(
       router.navigate({
-        params: { component: "parameter" },
+        params: { component: "instrument" },
         search: (current) => ({ ...current, tab: "settings" as const }),
         to: "/lab/$component",
       })
     );
-    expect(router.state.location.href).toBe("/lab/parameter?policy=refuse");
+    expect(router.state.location.href).toBe("/lab/instrument?policy=refuse");
   });
 
   it("keeps both of two changes made at once", async () => {
-    const router = await open("/lab/parameter?tab=code");
+    const router = await open("/lab/instrument?tab=code");
     const change = (key: string) =>
       router.navigate({
-        params: { component: "parameter" },
+        params: { component: "instrument" },
         replace: true,
         search: (current) => changeSettings(current, { [key]: true }),
         to: "/lab/$component",

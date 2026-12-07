@@ -9,8 +9,8 @@ value: it says what was asked (`onValueChange`, `onValueCommit`), and the model'
 
 It follows the timeline's rules ([the timeline's SPEC](../timeline/SPEC.md)): every gesture has its keys and its agent
 action, every state a person sees an agent reads, each piece is tested without a browser (the cores and the model) and
-in the three views (`parameter.test.tsx`, over React, Vue and web), and looked at in React, Vue and web on
-`/lab/parameter`.
+in the three views (`instrument.test.tsx`, over React, Vue and web, on the instrument's controls: its knobs, the
+organ's drawbars on faders, the bar's fields), and looked at in React, Vue and web on `/lab/instrument`.
 
 ## Built on ui-sdk
 
@@ -124,7 +124,11 @@ prefixes, the reader's language), a gesture by parameter (`begin`, `end`, `cance
 ### 9. Heard (the bench)
 - Heard on the instrument ([its SPEC](../piano/SPEC.md), phase 2): each control a parameter of the poly synth, each
   change ramped (`setTargetAtTime`) so a drag sounds smooth, a typed value and a reset too. The Parameter bench
-  leaves once its tests run over the instrument's controls.
+  leaves once its tests run over the instrument's controls. Done (2026-12-07): what it checked of the bindings runs
+  over the instrument's in the three views, a key held and a run of the wheel one step of undo, a drag given up on
+  Escape and one let go, Shift's fine drag, the resets, a value typed in a readout and in a field and text that is no
+  value refused; what the controls do alone is the cores' own tests; the bench left, the web bindings' test keeping
+  its knob, fader and field of a cutoff in Hz.
 
 ### 10. Modulation shown
 - A second value drawn over the one set: a ring on the knob, a bar beside the fader's cap, from a source the engine
