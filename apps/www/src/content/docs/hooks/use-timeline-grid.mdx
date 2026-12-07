@@ -20,6 +20,6 @@ const grid = useTimelineGrid({ tempo, zoom: view.zoom });
 </Timeline>;
 ```
 
-`useTimelineGrid` is the grid: adaptive or a fixed division, triplet, snapping. `step` is what the lanes draw, `snapStep` what gestures snap to (0 with snapping off), and `label` names it for the button that opens `TimelineGridMenuItems` with `GRID_DIVISION_OPTIONS`. `change` is what Cmd/Ctrl + 1 to 5 do, by the key's place in `GRID_KEYS`: a finer or wider grid, triplets, snapping, and a grid fixed where it is or following the zoom again.
+`useTimelineGrid` is the grid: adaptive or a fixed division, triplet, snapping. `zoom` is a number or the live source of `useTimelineZoom`, which renders it only when the step it draws changes. `step` is what the lanes draw, `snapStep` what gestures snap to (0 with snapping off), and `label` names it for the button that opens `TimelineGridMenuItems` with `GRID_DIVISION_OPTIONS`. `change` is what Cmd/Ctrl + 1 to 5 do, by the key's place in `GRID_KEYS`: a finer or wider grid, triplets, snapping, and a grid fixed where it is or following the zoom again.
 
 It is one of the parts the [Arrangement](/docs/components/base/arrangement) composes.

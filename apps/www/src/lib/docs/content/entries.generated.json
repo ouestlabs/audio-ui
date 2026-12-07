@@ -3126,6 +3126,16 @@
         "kind": "function",
         "name": "useTimelineZoom",
         "summary": "The zoom of an arrangement's timeline, in px per second."
+      },
+      {
+        "kind": "type",
+        "name": "TimelineZoom",
+        "summary": "What `useTimelineZoom` returns."
+      },
+      {
+        "kind": "function",
+        "name": "useTimelineZoomValue",
+        "summary": "What `select` makes of the zoom drawn, for a component that shows it: rendered again only when that changes, such as the share of the fitted view a field shows or the spacing of a ruler's numbers."
       }
     ],
     "files": [

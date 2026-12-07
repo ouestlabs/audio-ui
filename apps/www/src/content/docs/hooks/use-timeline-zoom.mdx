@@ -20,6 +20,6 @@ const grid = useTimelineGrid({ tempo, zoom: view.zoom });
 </Timeline>;
 ```
 
-`useTimelineZoom` fits the whole arrangement in the room beside the track headers until it is zoomed, and never goes wider. A Cmd/Ctrl + scroll zooms around the pointer; `zoomAround(at, factor)` keeps a time where it is on screen, as the + and - keys do around the cursor, `zoomTo(start, end)` fits a stretch (Z on the selection), and `zoomBack()` steps back through the zooms they left (X). `ratio` and `setRatio` read and set it as a share of the fitted view, and `rescale(ratio)` keeps it on the same bars when the tempo changes.
+`useTimelineZoom` fits the whole arrangement in the room beside the track headers until it is zoomed, and never goes wider. The timeline holds the zoom: `zoom` follows it as a live source, so a pinch renders only what reads it, and `useTimelineZoomValue(view, select)` renders a component when what it shows of the zoom changes (`(zoom) => Math.round((zoom / view.fit) * 100)` for a field in percent). A Cmd/Ctrl + scroll zooms around the pointer; `zoomAround(at, factor)` keeps a time where it is on screen, as the + and - keys do around the cursor, `zoomTo(start, end)` fits a stretch (Z on the selection), and `zoomBack()` steps back through the windows they left (X): each shows a window through the timeline's `reveal`. `setRatio` sets the zoom as a share of the fitted view, and `rescale(ratio)` keeps it on the same bars when the tempo changes.
 
 It is one of the parts the [Arrangement](/docs/components/base/arrangement) composes.

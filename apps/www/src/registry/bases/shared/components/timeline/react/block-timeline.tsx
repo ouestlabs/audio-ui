@@ -74,7 +74,11 @@ import {
   useTimelineGrid,
 } from "@/registry/bases/shared/hooks/timeline/use-timeline-grid";
 import { useTimelineMarkers } from "@/registry/bases/shared/hooks/timeline/use-timeline-markers";
-import { useTimelineZoom } from "@/registry/bases/shared/hooks/timeline/use-timeline-zoom";
+import {
+  type TimelineZoom,
+  useTimelineZoom,
+  useTimelineZoomValue,
+} from "@/registry/bases/shared/hooks/timeline/use-timeline-zoom";
 import {
   type Arranged,
   type ArrangementTrack,
@@ -156,6 +160,58 @@ const PERCENT: Intl.NumberFormatOptions = {
   maximumFractionDigits: 0,
   style: "percent",
 };
+
+/** The zoom as a share of the fitted view, in whole percent: what the zoom field and its presets show. */
+const percentOf = (view: TimelineZoom, zoom: number) =>
+  view.fit > 0 ? Math.round((zoom / view.fit) * 100) : 100;
+
+/** The zoom field, rendered alone when a zoom changes the share it shows. */
+function ZoomField({ view }: { view: TimelineZoom }) {
+  const percent = useTimelineZoomValue(view, (at) => percentOf(view, at));
+  return (
+    <ParameterField
+      className="w-44"
+      format={PERCENT}
+      hideLabel
+      label="Zoom"
+      largeStep={1}
+      max={view.maxRatio}
+      min={1}
+      onValueChange={view.setRatio}
+      step={0.25}
+      steppers={ZOOM_STEPPERS}
+      unit="Zoom"
+      value={percent / 100}
+    />
+  );
+}
+
+/** The zoom presets, Fit first, the one shown checked. */
+function ZoomPresets({ view }: { view: TimelineZoom }) {
+  const percent = useTimelineZoomValue(view, (at) => percentOf(view, at));
+  const shown = ZOOM_PRESETS.find((ratio) => ratio * 100 === percent);
+  const { setRatio } = view;
+  const choose = useCallback(
+    (value: string) => setRatio(Number(value)),
+    [setRatio]
+  );
+  return (
+    <DropdownMenuRadioGroup
+      onValueChange={choose}
+      value={shown === undefined ? "" : String(shown)}
+    >
+      {ZOOM_PRESETS.map((ratio) => (
+        <DropdownMenuRadioItem
+          disabled={ratio > view.maxRatio}
+          key={ratio}
+          value={String(ratio)}
+        >
+          {ratio === 1 ? "Fit" : `${ratio * 100} %`}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
 
 const bars = (count: number) => count * BAR;
 
@@ -965,8 +1021,7 @@ export default function BlockTimeline() {
     duration: shownLength(duration, tempo),
     viewportRef,
   });
-  const { zoom } = view;
-  const grid = useTimelineGrid({ tempo, zoom });
+  const grid = useTimelineGrid({ tempo, zoom: view.zoom });
   const { snapStep, step: gridSeconds } = grid;
   // Whether the bar has room for the zoom control; the menu lists the zoom steps only when it does not.
   const zoomSlotRef = useRef<HTMLDivElement>(null);
@@ -1023,15 +1078,6 @@ export default function BlockTimeline() {
     stopEngine();
     clock.set(0);
   }, [clock, stopEngine]);
-  // The zoom as a share of the fitted view: 100% shows everything.
-  const zoomPreset = ZOOM_PRESETS.find(
-    (ratio) => Math.abs(ratio - view.ratio) < 0.01
-  );
-  const { setRatio: changeZoom } = view;
-  const changeZoomPreset = useCallback(
-    (value: string) => changeZoom(Number(value)),
-    [changeZoom]
-  );
   // A press on a track puts the keys back on the panel, which catches them: the lane takes no focus.
   const focusTrack = useCallback(
     (id: string) => {
@@ -1656,20 +1702,7 @@ export default function BlockTimeline() {
             className="hidden items-center gap-2 @7xl/panel:flex"
             ref={zoomSlotRef}
           >
-            <ParameterField
-              className="w-44"
-              format={PERCENT}
-              hideLabel
-              label="Zoom"
-              largeStep={1}
-              max={view.maxRatio}
-              min={1}
-              onValueChange={changeZoom}
-              step={0.25}
-              steppers={ZOOM_STEPPERS}
-              unit="Zoom"
-              value={view.ratio}
-            />
+            <ZoomField view={view} />
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -1743,38 +1776,10 @@ export default function BlockTimeline() {
                     <DropdownMenuSubTrigger>Zoom</DropdownMenuSubTrigger>
                     <DropdownMenuSubContent className="w-auto">
                       <div className="p-2">
-                        <ParameterField
-                          className="w-44"
-                          format={PERCENT}
-                          hideLabel
-                          label="Zoom"
-                          largeStep={1}
-                          max={view.maxRatio}
-                          min={1}
-                          onValueChange={changeZoom}
-                          step={0.25}
-                          steppers={ZOOM_STEPPERS}
-                          unit="Zoom"
-                          value={view.ratio}
-                        />
+                        <ZoomField view={view} />
                       </div>
                       <DropdownMenuSeparator />
-                      <DropdownMenuRadioGroup
-                        onValueChange={changeZoomPreset}
-                        value={
-                          zoomPreset === undefined ? "" : String(zoomPreset)
-                        }
-                      >
-                        {ZOOM_PRESETS.map((ratio) => (
-                          <DropdownMenuRadioItem
-                            disabled={ratio > view.maxRatio}
-                            key={ratio}
-                            value={String(ratio)}
-                          >
-                            {ratio === 1 ? "Fit" : `${ratio * 100} %`}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
+                      <ZoomPresets view={view} />
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
                 </>

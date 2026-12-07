@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import {
   adjacentDivision,
   divisionAt,
@@ -9,6 +9,7 @@ import {
   type Tempo,
   TRIPLET_FACTOR,
 } from "@/engine/time";
+import type { Source } from "@/registry/primitives/primitive";
 
 /** How close an adaptive grid's lines may be, in px: a finer grid halves it, a wider one doubles it. */
 const DENSITIES = [6, 12, 24, 48, 96] as const;
@@ -55,9 +56,11 @@ export interface UseTimelineGridOptions {
     triplet: boolean;
   };
   tempo: Tempo;
-  /** The timeline's zoom, in px per second: an adaptive grid follows it. */
-  zoom: number;
+  /** The timeline's zoom, in px per second, or a live zoom such as `useTimelineZoom`'s: an adaptive grid follows it, and renders only when its step changes. */
+  zoom: number | Source<number>;
 }
+
+const unsubscribed = () => () => undefined;
 
 /**
  * The grid of an arrangement's timeline: adaptive (lines as close as its
@@ -78,10 +81,18 @@ export function useTimelineGrid({
   const [density, setDensity] = useState<number>(initial?.density ?? 24);
   const [triplet, setTriplet] = useState(initial?.triplet ?? false);
   const [snap, setSnap] = useState(initial?.snap ?? true);
-  const step = gridInterval(division, zoom, tempo, {
-    minSpacing: density,
-    triplet,
-  });
+  const stepNow = () =>
+    gridInterval(
+      division,
+      typeof zoom === "number" ? zoom : zoom.getSnapshot(),
+      tempo,
+      { minSpacing: density, triplet }
+    );
+  const step = useSyncExternalStore(
+    typeof zoom === "number" ? unsubscribed : zoom.subscribe,
+    stepNow,
+    stepNow
+  );
   const change = useCallback(
     (kind: GridChange) => {
       if (kind === "triplet") {

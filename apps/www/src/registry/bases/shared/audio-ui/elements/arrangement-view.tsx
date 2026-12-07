@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  barLabelInterval,
   barsBeatsWith,
   secondsPerBar,
   secondsPerBeat,
@@ -93,7 +94,10 @@ import {
   type useTimelineGrid,
 } from "@/registry/bases/shared/hooks/timeline/use-timeline-grid";
 import type { useTimelineMarkers } from "@/registry/bases/shared/hooks/timeline/use-timeline-markers";
-import type { useTimelineZoom } from "@/registry/bases/shared/hooks/timeline/use-timeline-zoom";
+import {
+  type TimelineZoom,
+  useTimelineZoomValue,
+} from "@/registry/bases/shared/hooks/timeline/use-timeline-zoom";
 import {
   type Arranged,
   type ArrangementTrack,
@@ -539,7 +543,7 @@ export interface ArrangementViewProps {
   /** The grid the lanes draw and the clips snap to. */
   timelineGrid: ReturnType<typeof useTimelineGrid>;
   /** The zoom, fitted to the view until it is zoomed. */
-  timelineZoom: ReturnType<typeof useTimelineZoom>;
+  timelineZoom: TimelineZoom;
   /** The stretch of time dragged across bare lanes. */
   timeSelection: ReturnType<typeof useTimeSelection>;
   /** The viewport the zoom fits: the one the tracks scroll in. */
@@ -553,52 +557,81 @@ const ROOM_SHARE = 0.1;
 
 /**
  * The stretch of time the viewport shows, with a viewport's width either side,
- * in steps of half a viewport: it changes only when the scroll or the zoom
- * moves into a new step, so a clip is mounted before it scrolls into view and
- * a scroll or a zoom does not render the arrangement each frame.
+ * in steps of half a viewport. It is held while what is shown, and half a
+ * viewport either side, stays inside it: a clip is mounted before it scrolls
+ * into view, a zoom in renders nothing, and a scroll or a zoom out renders the
+ * arrangement only when it reaches the edge of the span held.
  */
 function useVisibleSpan(
   viewportRef: RefObject<HTMLDivElement | null>,
-  zoom: number
+  view: TimelineZoom
 ): readonly [number, number] {
   const [span, setSpan] = useState<readonly [number, number]>([
     0,
     Number.POSITIVE_INFINITY,
   ]);
-  // The viewport's scroll and width as last read, on a scroll or a resize: a zoom reads them from here, since read as the zoom renders, after it wrote the lanes' width, they made the browser lay the arrangement out on every step of a zoom.
-  const seen = useRef<{ left: number; width: number } | null>(null);
+  const { zoom } = view;
   useLayoutEffect(() => {
     const element = viewportRef.current;
-    if (!(element && zoom > 0)) {
+    if (!element) {
       return;
     }
-    const spanOf = ({ left, width: px }: { left: number; width: number }) => {
-      const width = px / zoom;
-      const step = Math.max(width / 2, 1e-6);
-      const from = Math.max(0, Math.floor((left / zoom - width) / step) * step);
-      const to = Math.ceil((left / zoom + 2 * width) / step) * step;
-      setSpan((held) =>
-        held[0] === from && held[1] === to ? held : [from, to]
-      );
+    // The viewport's scroll and width as last read, on a scroll or a resize: a zoom reads them from here, since read as the zoom is drawn, after it wrote the lanes' width, they made the browser lay the arrangement out on every step of a zoom.
+    let seen = { left: element.scrollLeft, width: element.clientWidth };
+    /** Holds the span while it covers what is shown, or measures it `anew`. */
+    const follow = (anew: boolean) => {
+      const at = zoom.getSnapshot();
+      if (!(at > 0)) {
+        return;
+      }
+      const width = seen.width / at;
+      const left = seen.left / at;
+      setSpan((held) => {
+        if (
+          !anew &&
+          held[0] <= Math.max(0, left - width / 2) &&
+          left + (3 * width) / 2 <= held[1]
+        ) {
+          return held;
+        }
+        const step = Math.max(width / 2, 1e-6);
+        const from = Math.max(0, Math.floor((left - width) / step) * step);
+        const to = Math.ceil((left + 2 * width) / step) * step;
+        return held[0] === from && held[1] === to ? held : [from, to];
+      });
     };
-    const measure = () => {
-      seen.current = { left: element.scrollLeft, width: element.clientWidth };
-      spanOf(seen.current);
+    const measure = (anew: boolean) => {
+      seen = { left: element.scrollLeft, width: element.clientWidth };
+      follow(anew);
     };
-    if (seen.current) {
-      spanOf(seen.current);
-    } else {
-      measure();
-    }
-    element.addEventListener("scroll", measure, { passive: true });
-    const observer = new ResizeObserver(measure);
+    follow(true);
+    const scrolled = () => measure(false);
+    element.addEventListener("scroll", scrolled, { passive: true });
+    const observer = new ResizeObserver(() => measure(true));
     observer.observe(element);
+    const offZoom = zoom.subscribe(() => follow(false));
     return () => {
-      element.removeEventListener("scroll", measure);
+      element.removeEventListener("scroll", scrolled);
       observer.disconnect();
+      offZoom();
     };
   }, [viewportRef, zoom]);
   return span;
+}
+
+/** The ruler's bar numbers, rendered again only when a zoom spaces them differently. */
+function ZoomedBarMarks({
+  tempo,
+  view,
+  ...props
+}: Omit<ComponentProps<typeof TimelineBarMarks>, "zoom"> & {
+  view: TimelineZoom;
+}) {
+  // Rendered when the spacing changes: the zoom read now spaces the numbers so.
+  useTimelineZoomValue(view, (at) => barLabelInterval(at, tempo));
+  return (
+    <TimelineBarMarks tempo={tempo} zoom={view.zoom.getSnapshot()} {...props} />
+  );
 }
 
 /** How long an arrangement's timeline is shown: its length, and room past its end. Give the timeline's zoom the same, so it fits all of it. */
@@ -694,8 +727,7 @@ export function ArrangementView({
     tempo,
     tracks,
   } = doc;
-  const { zoom } = view;
-  const visible = useVisibleSpan(viewportRef, zoom);
+  const visible = useVisibleSpan(viewportRef, view);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const dropLine = useRef<HTMLDivElement>(null);
   const beat = secondsPerBeat(tempo);
@@ -738,13 +770,16 @@ export function ArrangementView({
         return;
       }
       const lane = event.currentTarget.getBoundingClientRect();
-      const at = Math.max(0, (event.clientX - lane.left) / zoom);
+      const at = Math.max(
+        0,
+        (event.clientX - lane.left) / view.zoom.getSnapshot()
+      );
       onAddMidiClip(
         track,
         Math.min(Math.floor(at / bar) * bar, Math.max(0, duration - bar))
       );
     },
-    [bar, duration, onAddMidiClip, zoom]
+    [bar, duration, onAddMidiClip, view.zoom]
   );
 
   // Picking a clip lets go of the time selected, and its menu's Edit shows it in the panel.
@@ -884,12 +919,15 @@ export function ArrangementView({
   const timeAt = useCallback(
     (event: DragEvent<HTMLElement>) => {
       const lane = event.currentTarget.getBoundingClientRect();
-      const at = Math.max(0, (event.clientX - lane.left) / zoom);
+      const at = Math.max(
+        0,
+        (event.clientX - lane.left) / view.zoom.getSnapshot()
+      );
       return grid.snapStep > 0
         ? Math.round(at / grid.snapStep) * grid.snapStep
         : at;
     },
-    [grid.snapStep, zoom]
+    [grid.snapStep, view.zoom]
   );
   // A lane takes a device of the library, and files when `files` (an audio or a MIDI track, or the add-track button).
   const dragOver = useCallback(
@@ -1100,11 +1138,11 @@ export function ArrangementView({
                 className="border-b-0"
                 getAriaValueText={describe}
               >
-                <TimelineBarMarks
+                <ZoomedBarMarks
                   duration={shown}
                   signatures={signatures}
                   tempo={tempo}
-                  zoom={zoom}
+                  view={view}
                 />
                 <TimelinePlayhead />
               </TimelineRuler>
