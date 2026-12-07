@@ -1,6 +1,8 @@
+import "@ui-sdk/web/segmented-control";
 import "@/components/audio-ui/pad/web";
 import "@/components/audio-ui/sequencer/web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
+import { segmentedControlVariants } from "@/components/ui/segmented-control";
 import {
   BAR_ROW_CLASS,
   GRID_AREA_CLASS,
@@ -15,10 +17,15 @@ import {
   PADS,
   PADS_AREA_CLASS,
   PADS_CLASS,
+  PATTERN_HEAD_CLASS,
   type PadSound,
   panelOf,
   playheadOf,
   rowOf,
+  SEGMENT_CLASS,
+  SEGMENT_INDICATOR_CLASS,
+  SWING,
+  SWING_AREA_CLASS,
   TRANSPORT_AREA_CLASS,
   VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
@@ -37,7 +44,12 @@ import {
   keyboardLayout,
   padKeyLetters,
 } from "@/models/trigger/computer-keys";
-import { bindParameter, bindSequence, bindTrigger } from "@/models/web";
+import {
+  bindChoice,
+  bindParameter,
+  bindSequence,
+  bindTrigger,
+} from "@/models/web";
 
 /** An element of `tag` with `classes`, holding `children`. */
 function tag(name: string, classes: string, children: (Node | string)[] = []) {
@@ -106,6 +118,40 @@ function padControls(sound: PadSound, levels: Levels) {
   };
 }
 
+/** The pattern's head over the grid, as in React: its length on ui-sdk's segmented control, 16 or 32 steps, and its swing. Returns it and how to unbind it. */
+function patternHead({ length, swing }: Pick<Kit, "length" | "swing">) {
+  const segmented = tag("ui-segmented-control", segmentedControlVariants(), [
+    tag("ui-segmented-control-indicator", SEGMENT_INDICATOR_CLASS),
+    ...(length.descriptor.kind === "choice"
+      ? length.descriptor.options
+      : []
+    ).map((option) => {
+      const item = tag("ui-segmented-control-item", SEGMENT_CLASS, [
+        option.label,
+      ]);
+      item.setAttribute("value", String(option.value));
+      return item;
+    }),
+  ]);
+  segmented.setAttribute("data-size", "default");
+  const field = parameterField(swing.label, { unit: SWING.unit });
+  const stops = [
+    bindChoice(segmented, length),
+    bindParameter(field, swing, "field"),
+  ];
+  return {
+    element: tag("div", PATTERN_HEAD_CLASS, [
+      segmented,
+      tag("div", SWING_AREA_CLASS, [field]),
+    ]),
+    stop: () => {
+      for (const stop of stops) {
+        stop();
+      }
+    },
+  };
+}
+
 /**
  * The pads and the pattern as custom elements, as the React ones are: the
  * pads three to a row, each with the letter of the computer's key that
@@ -117,7 +163,18 @@ function padControls(sound: PadSound, levels: Levels) {
  */
 export function mountDrumMachineElements(
   into: Element,
-  { chosen, levels, meter, pads, pattern, sounds, transport, velocity }: Kit
+  {
+    chosen,
+    length,
+    levels,
+    meter,
+    pads,
+    pattern,
+    sounds,
+    swing,
+    transport,
+    velocity,
+  }: Kit
 ) {
   const pad = document.createElement("audio-ui-pad");
   pad.setAttribute("class", PAD_GRID_CLASS);
@@ -184,12 +241,14 @@ export function mountDrumMachineElements(
     }
   };
   choose();
+  const head = patternHead({ length, swing });
   const panel = tag("div", "flex h-full", [
     column,
-    tag("div", GRID_AREA_CLASS, [sequencer]),
+    tag("div", GRID_AREA_CLASS, [head.element, sequencer]),
   ]);
   into.append(panel);
   const unbind = [
+    head.stop,
     bindTrigger(pad, pads),
     bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity }),
     bindSequence(sequencer, pattern),

@@ -311,6 +311,12 @@ export function useSequence(
     sequence.lanes,
     sequence.lanes
   );
+  // Its length, a meter's, which a step grid draws its steps to.
+  const length = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.length,
+    sequence.length
+  );
   const onValueChange = useCallback(
     (
       pattern: boolean[][],
@@ -383,7 +389,6 @@ export function useSequence(
   );
   return useMemo(() => {
     const { kind, range, step } = sequence.spec;
-    const length = sequence.length();
     const grid = stepGridOf(sequence);
     return {
       /** For an Envelope: the points in 0 to 1, on the sequence's grid. */
@@ -455,6 +460,7 @@ export function useSequence(
   }, [
     items,
     lanes,
+    length,
     onClip,
     onNotesChange,
     onPointsChange,
@@ -500,9 +506,10 @@ export function useToggle(parameter: Parameter) {
 /**
  * A parameter that is one of a few, in a React view, on a Knob by its place
  * (`knob`): a detent per option and a tick at each, the option's name as the text it shows and
- * says, a name typed in its readout read as the option, and the options. A
- * drag or a key held is one gesture, and the guard's refusal cancels the
- * knob's change; it stays out of the page agent's sight.
+ * says, a name typed in its readout read as the option, and the options; or on
+ * a SegmentedControl (`segmented`), an item per option. A drag or a key held
+ * is one gesture, a press one change, and the guard's refusal cancels the
+ * control's change; it stays out of the page agent's sight.
  */
 export function useChoice(parameter: Parameter) {
   const value = useSyncExternalStore(
@@ -526,6 +533,18 @@ export function useChoice(parameter: Parameter) {
     [parameter]
   );
   const onValueCommit = useCallback(() => parameter.end(), [parameter]);
+  const onSegmentChange = useCallback(
+    (
+      option: string | null,
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      if (option === null || !parameter.set(option, origin).ok) {
+        details.cancel();
+      }
+    },
+    [parameter]
+  );
   return useMemo(() => {
     const { descriptor } = parameter;
     if (descriptor.kind !== "choice") {
@@ -550,8 +569,14 @@ export function useChoice(parameter: Parameter) {
         value: positionOf(descriptor, value),
       },
       options: descriptor.options,
+      segmented: {
+        "aria-label": parameter.label,
+        "data-agent-hidden": "",
+        onValueChange: onSegmentChange,
+        value: String(value),
+      },
     };
-  }, [onValueChange, onValueCommit, parameter, value]);
+  }, [onSegmentChange, onValueChange, onValueCommit, parameter, value]);
 }
 
 /**

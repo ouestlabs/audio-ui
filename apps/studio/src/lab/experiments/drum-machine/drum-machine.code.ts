@@ -4,7 +4,7 @@ import type { Settings } from "@/lab/types";
 /** `text` where `condition` holds, nothing otherwise. */
 const when = (condition: unknown, text: string) => (condition ? text : "");
 
-/** The kit, its pads, how they sound, the pattern, the transport playing it and the panel of the pad chosen, as an app would write them for these settings. */
+/** The kit, its pads, how they sound, the pattern, its length and its swing, the transport playing it and the panel of the pad chosen, as an app would write them for these settings. */
 export function drumMachineCode(settings: Settings) {
   const confirm = when(settings.confirm, ', { confirm: "Strikes the pads" }');
   const confirmOption = when(settings.confirm, 'confirm: "Strikes the pads", ');
@@ -15,7 +15,7 @@ const padControls = [...sounds.values()].flatMap(({ controls, pan }) => [
   ...controls.parameters,
   pan,
 ]);
-for (const model of [pads, pattern, chosen, ...padControls]) {
+for (const model of [pads, pattern, length, swing, chosen, ...padControls]) {
   model.guard((target, details) => {
     if (details.source === "agent") {
       details.cancel();
@@ -54,6 +54,8 @@ const pads = createTrigger(
 const velocity = createParameter(
   { id: "velocity", label: "Velocity", min: 1, max: 127, step: 1, default: 100 }${confirm}
 );
+// The bars the pattern and the transport count in, as long as the pattern.
+const meter = createMeter({ length: 4 });
 // The pattern: a bar of sixteenths, a row per pad; each change is one step of undo.
 const pattern = createSequence(
   {
@@ -63,10 +65,29 @@ const pattern = createSequence(
     lanes: pads.spec.pads.map((pad) => ({ id: pad.id, label: pad.label })),
     length: 4,
     step: 0.25,
+  },
+  { ${confirmOption}lengthChanges: meter.subscribe, places: meter }
+);
+// How long it is, 16 or 32 steps, and how late its off-beat sixteenths play.
+const length = createParameter(
+  {
+    id: "length",
+    kind: "choice",
+    label: "Length",
+    default: "16",
+    options: [
+      { label: "16 steps", value: "16" },
+      { label: "32 steps", value: "32" },
+    ],
   }${confirm}
 );
+const swing = createParameter(
+  { id: "swing", label: "Swing", min: 0, max: 100, step: 1, default: 0, unit: "%" }${confirm}
+);
 const history = createModelHistory();
-history.track(pattern);
+for (const model of [pattern, length, swing]) {
+  history.track(model);
+}
 // Each pad's sound as controls, from where the kit has it: its Drum Synth's and its pan, each change one step of undo.
 const sounds = new Map(
   kit.chains.map((chain) => {
@@ -101,10 +122,22 @@ pads.onNote((event) => {
     chosen.set(event.target);
   }
 });
-// What plays the pattern: a transport looping its bar.
-const meter = createMeter({ length: 4 });
+// What plays the pattern: a transport looping its bars.
 const transport = createTransport({ meter });
 transport.loop(0, 4);
+// The bars follow the length; a shortening takes the second bar's steps away, in the same step of undo.
+length.subscribe((change) => {
+  const beats = Number(length.get()) * 0.25;
+  if (change.type === "change") {
+    meter.set({ ...meter.get(), length: beats });
+    transport.loop(0, beats);
+  } else if (change.reason !== "undo" && change.reason !== "redo") {
+    const past = pattern.get().filter((step) => step.start >= beats);
+    history.join(() =>
+      pattern.edit(past.map((step) => ({ id: step.id, type: "remove" })))
+    );
+  }
+});
 ${guard}
 // Each pad's Drum Synth, through its pan and its room, the hats choking each other, as its controls set it; the pad chosen metered after its pan.
 const levels = createLevels({ id: "pad-level", label: "Pad level" });
@@ -114,8 +147,8 @@ followPadSounds(sound, sounds);
 followChoice(chosen, (id) => {
   sound.meter(id);
 });
-// Each step its pad at its velocity, on the audio clock; a stop takes back the hits not heard yet.
-playPattern(sound, { pattern, transport });
+// Each step its pad at its velocity, on the audio clock, the off-beat sixteenths late by the swing; a stop takes back the hits not heard yet.
+playPattern(sound, { pattern, swing, transport });
 ${midiCode}
 // Three rows of three from Q, by the keys' place.
 const keys = padKeysOf(pads.spec.pads.map((pad) => pad.id), 3);
@@ -134,6 +167,7 @@ const keys = padKeysOf(pads.spec.pads.map((pad) => pad.id), 3);
     return `import "@/components/audio-ui/pad/web";
 import "@/components/audio-ui/sequencer/web";
 import { createAgent } from "@ui-sdk/web/agent";
+import "@ui-sdk/web/segmented-control";
 import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
 import {
   knobControl,
@@ -153,7 +187,13 @@ import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
 import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
-${midiBind}import { bindSequence, bindTrigger } from "@/models/web";
+${midiBind}import {
+  bindChoice,
+  bindParameter,
+  bindSequence,
+  bindTrigger,
+} from "@/models/web";
+import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 
 ${head}
@@ -162,6 +202,8 @@ agent.register(pads);
 agent.register(velocity);
 agent.register(pattern);
 agent.register(chosen);
+agent.register(length);
+agent.register(swing);
 agent.register(transport);
 agent.register(levels);
 // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
@@ -205,6 +247,14 @@ followChoice(chosen, (id) => {
 // The grid, its playhead on the step playing, the velocities under the chosen pad's row.
 const grid = document.querySelector("audio-ui-sequencer");
 bindSequence(grid, pattern);
+// Over it, the pattern's head: its length on ui-sdk's segmented control, its swing in a field.
+const segmented = document.createElement("ui-segmented-control");
+segmented.innerHTML =
+  '<ui-segmented-control-indicator></ui-segmented-control-indicator><ui-segmented-control-item value="16">16 steps</ui-segmented-control-item><ui-segmented-control-item value="32">32 steps</ui-segmented-control-item>';
+bindChoice(segmented, length);
+const swingField = parameterField(swing.label, { unit: "%" });
+bindParameter(swingField, swing, "field");
+grid.before(segmented, swingField);
 grid.source = stepSourceOf(transport, 0.25);
 const choose = (id) => {
   grid.setAttribute("velocity-row", String(pads.spec.pads.findIndex((pad) => pad.id === id)));
@@ -229,6 +279,8 @@ chosen.subscribe(choose);
   }, []);
   // The playhead, the step playing.
   const playhead = useMemo(() => stepSourceOf(transport, 0.25), []);
+  const { options, segmented } = useChoice(length);
+  const { field } = useParameter(swing);
   return (
     <div ref={panel}>
       <TransportBar meter={meter} transport={transport} />
@@ -251,20 +303,38 @@ chosen.subscribe(choose);
             <VolumeControl levels={levels} volume={sound.controls.parameter("volume")} />
           </div>
         </div>
-        <Sequencer
-          {...sequencer}
-          beatEvery={4}
-          shadeByVelocity
-          source={playhead}
-          velocityRow={pads.spec.pads.findIndex((pad) => pad.id === picked)}
-        />
+        <div>
+          {/* The pattern's head: its length, 16 or 32 steps, and its swing. */}
+          <SegmentedControl {...segmented}>
+            <SegmentedControlIndicator />
+            {options.map((option) => (
+              <SegmentedControlItem key={option.value} value={option.value}>
+                {option.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+          <ParameterField {...field} />
+          <Sequencer
+            {...sequencer}
+            beatEvery={4}
+            shadeByVelocity
+            source={playhead}
+            velocityRow={pads.spec.pads.findIndex((pad) => pad.id === picked)}
+          />
+        </div>
       </div>
     </div>
   );`;
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Pad, PadItem } from "@/components/audio-ui/pad/react";
+import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Sequencer } from "@/components/audio-ui/sequencer/react";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control";
 import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
 import {
   ChoiceControl,
@@ -280,7 +350,12 @@ import { createDeviceControls } from "@/models/device";
 import { createModelHistory } from "@/models/history";
 import { createMeter } from "@/models/meter";
 import { createParameter, followChoice } from "@/models/parameter";
-import { useSequence, useTrigger } from "@/models/react";
+import {
+  useChoice,
+  useParameter,
+  useSequence,
+  useTrigger,
+} from "@/models/react";
 import { createSequence } from "@/models/sequence";
 import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
@@ -294,6 +369,8 @@ agent.register(pads);
 agent.register(velocity);
 agent.register(pattern);
 agent.register(chosen);
+agent.register(length);
+agent.register(swing);
 agent.register(transport);
 agent.register(levels);
 // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.

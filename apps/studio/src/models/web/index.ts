@@ -263,6 +263,45 @@ export function bindToggle(
 }
 
 /**
+ * Binds ui-sdk's `ui-segmented-control` to a parameter that is one of a few,
+ * an item per option by its value: it shows the option whoever chooses it, a
+ * press chooses one, the guard's refusal cancels it, and it stays out of the
+ * page agent's sight. Returns how to unbind.
+ */
+export function bindChoice(element: HTMLElement, parameter: Parameter) {
+  if (parameter.descriptor.kind !== "choice") {
+    throw new Error(
+      `${parameter.label} is no choice: bind it to a knob, a fader or a field.`
+    );
+  }
+  const target = element as HTMLElement & { value?: string | null };
+  element.setAttribute("aria-label", parameter.label);
+  element.setAttribute("data-agent-hidden", "");
+  const show = () => {
+    target.value = String(parameter.get());
+  };
+  show();
+  const stop = parameter.subscribe(show);
+  const onValueChange = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: string | null;
+    }>;
+    const origin = { reason: detail.reason, source: detail.source };
+    if (detail.value === null || !parameter.set(detail.value, origin).ok) {
+      event.preventDefault();
+      queueMicrotask(show);
+    }
+  };
+  element.addEventListener("valuechange", onValueChange);
+  return () => {
+    stop();
+    element.removeEventListener("valuechange", onValueChange);
+  };
+}
+
+/**
  * Binds a custom element of keys or pads (`audio-ui-piano`, `audio-ui-pad`)
  * to a trigger: a strike on it strikes the trigger, the guard's refusal
  * cancels it, and what is held lights up. Returns how to unbind.

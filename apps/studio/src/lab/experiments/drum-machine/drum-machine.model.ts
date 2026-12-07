@@ -2,6 +2,7 @@ import {
   type DrumSynthState,
   drumSynthDevice,
 } from "@/components/audio-ui/devices/drum-synth/device";
+import { swungTime } from "@/lib/arrangement";
 import { drumKit } from "@/lib/drum-kit";
 import type { ChoiceParameter, NumberParameter } from "@/lib/engine/device";
 import { formatPan } from "@/lib/engine/format";
@@ -71,6 +72,35 @@ export const PATTERN: SequenceSpec = {
   length: 4,
   step: 0.25,
 };
+
+/** How long the pattern is: a bar of sixteen steps, or two of thirty-two. */
+export const LENGTH: ChoiceParameter = {
+  default: "16",
+  id: "length",
+  kind: "choice",
+  label: "Length",
+  options: [
+    { label: "16 steps", value: "16" },
+    { label: "32 steps", value: "32" },
+  ],
+};
+
+/** How late the off-beat sixteenths play, from 0 % (straight) to 100 % (a third of a step late, as in a triplet). */
+export const SWING: NumberParameter = {
+  default: 0,
+  id: "swing",
+  label: "Swing",
+  max: 100,
+  min: 0,
+  step: 1,
+  unit: "%",
+};
+
+/** The beats a pattern of `steps` steps lasts. */
+const beatsOf = (steps: unknown) => Number(steps) * PATTERN.step;
+
+/** What a history puts back: the steps come back with the length, so none is taken away. */
+const RESTORED = new Set(["cancel", "redo", "undo"]);
 
 /** The pad of the kit named `name`'s id. */
 const padId = (name: string) =>
@@ -176,45 +206,105 @@ export function panelOf({ controls, pan }: PadSound) {
   }));
 }
 
-/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, the pad chosen, each pad's sound and the transport, each the agent's too, the level of the pad chosen, the kit's history, and the bar the transport counts in. */
+/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound and the transport, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in. */
 export interface Kit {
   chosen: Parameter;
   history: ModelHistory;
+  length: Parameter;
   levels: Levels;
   meter: Meter;
   pads: Trigger;
   pattern: Sequence;
   sounds: ReadonlyMap<string, PadSound>;
+  swing: Parameter;
   transport: Transport;
   velocity: Parameter;
 }
 
+/**
+ * Keeps the bars on `length`: the meter, so the pattern and the transport end
+ * where it does, and the transport's loop, the playhead brought into it when
+ * it shortens under it; when a person or the agent shortens it, the steps past
+ * its end are taken away in the same step of undo. Undo and redo put the steps
+ * back with the length, and take none away.
+ */
+function followLength({
+  history,
+  length,
+  meter,
+  pattern,
+  transport,
+}: Pick<Kit, "history" | "length" | "meter" | "pattern" | "transport">) {
+  length.subscribe((change) => {
+    const beats = beatsOf(length.get());
+    const origin = { reason: "length", source: change.source };
+    if (change.type === "change") {
+      if (meter.length() !== beats) {
+        const at = transport.beat();
+        meter.set({ ...meter.get(), length: beats }, origin);
+        transport.loop(0, beats, origin);
+        if (at >= beats) {
+          transport.seek(at % beats, origin);
+        }
+      }
+      return;
+    }
+    const past = pattern.get().filter((item) => item.start >= beats);
+    if (RESTORED.has(change.reason) || past.length === 0) {
+      return;
+    }
+    history.join(() =>
+      pattern.edit(
+        past.map((item) => ({ id: item.id, type: "remove" as const })),
+        origin
+      )
+    );
+  });
+}
+
 /** The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bar, each the agent's too; a change of the pattern or of a pad's sound is a step of the kit's history. */
 export function createKit(confirm?: string): Kit {
-  const pattern = createSequence(PATTERN, { confirm, items: BEAT });
+  // The bars the pattern and the transport count in, as long as the pattern.
+  const meter = createMeter({ length: PATTERN.length });
+  const pattern = createSequence(PATTERN, {
+    confirm,
+    items: BEAT,
+    lengthChanges: meter.subscribe,
+    places: meter,
+  });
+  const length = createParameter(LENGTH, { confirm });
+  const swing = createParameter(SWING, { confirm });
   const sounds = padSoundsOf(confirm);
   const history = createModelHistory();
-  history.track(pattern);
+  for (const model of [pattern, length, swing]) {
+    history.track(model);
+  }
   for (const { controls, pan } of sounds.values()) {
     for (const parameter of [...controls.parameters, pan]) {
       history.track(parameter);
     }
   }
-  const meter = createMeter({ length: PATTERN.length });
   const transport = createTransport({ confirm, meter });
   transport.loop(0, PATTERN.length);
+  followLength({ history, length, meter, pattern, transport });
   return {
     chosen: createParameter(CHOSEN, { confirm }),
     history,
+    length,
     levels: createLevels({ id: "pad-level", label: "Pad level" }),
     meter,
     pads: createTrigger(PADS, { confirm }),
     pattern,
     sounds,
+    swing,
     transport,
     velocity: createParameter(VELOCITY, { confirm }),
   };
 }
+
+/** Where the step `item` is heard, in beats, at `swing` (0 to 100): an off-beat sixteenth late by as much as a third of a step. */
+export const swungStart = (item: Item, swing: unknown) =>
+  swungTime(item.start, PATTERN.step, Number(swing) / 100);
 
 /** The step the transport plays, as the grid's playhead reads it: none while it is stopped. */
 export const playheadOf = (transport: Transport) =>
@@ -276,6 +366,20 @@ export const PAD_CLASS =
 
 /** The pattern's grid, beside the pads: what the pads leave of the bench. */
 export const GRID_AREA_CLASS = "min-w-0 flex-1 overflow-auto p-3";
+
+/** The pattern's head over the grid: its length and its swing on one row. */
+export const PATTERN_HEAD_CLASS = "flex items-center gap-3 pb-3";
+
+/** The swing's field in the pattern's head, as wide as the velocity's in the bar. */
+export const SWING_AREA_CLASS = "w-32 shrink-0";
+
+/** The length's indicator in Vue and on the web, as React's ui draws it (`SegmentedControlIndicator`). */
+export const SEGMENT_INDICATOR_CLASS =
+  "not-data-visible:hidden absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-[calc(var(--radius)-3px)] bg-background shadow-sm inset-ring inset-ring-foreground/50 transition-[top,left,width,height] duration-200 ease-out data-[activation-direction=none]:transition-none motion-reduce:transition-none dark:bg-input";
+
+/** A length in Vue and on the web, as React's ui draws it (`SegmentedControlItem`). */
+export const SEGMENT_CLASS =
+  "relative before:absolute before:inset-0 before:-z-10 before:hidden before:rounded-[calc(var(--radius)-3px)] before:bg-background before:shadow-sm before:inset-ring before:inset-ring-foreground/50 dark:before:bg-input group-has-[>[data-slot=segmented-control-indicator]:not([data-visible])]/segmented:data-checked:before:block inline-flex h-full group-data-[orientation=vertical]/segmented:h-6.5 group-data-[orientation=vertical]/segmented:group-data-[size=sm]/segmented:h-6 group-data-[orientation=vertical]/segmented:justify-start items-center justify-center gap-1.5 rounded-[calc(var(--radius)-3px)] px-2 text-sm in-data-[size=sm]:text-xs font-medium text-foreground/60 data-checked:text-foreground transition-[color,box-shadow] ease-out motion-reduce:transition-none outline-none hover:text-foreground focus-visible:inset-ring focus-visible:inset-ring-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 /** The grid's look beyond the Sequencer's own: its one row of velocities as tall as a step, so an accent reads. */
 export const GRID_CLASS = "[&_[data-slot=sequencer-velocity]]:h-6";

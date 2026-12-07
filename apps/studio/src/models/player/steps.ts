@@ -44,12 +44,13 @@ const latencyOf = (clock: StepClock) =>
  * or of the loop goes on from what is told already, so no step sounds twice;
  * a stop or a jump takes back what is told and not heard yet (`hush`), and a
  * jump plays on from the new place. The steps are read each time the player
- * wakes, so a step changed is heard on the next round. The clock is asked for
- * when the transport first plays, in the gesture that plays. Returns how to
- * stop.
+ * wakes, so a step changed is heard on the next round; `heardAt` places each
+ * one, late on an off-beat as a swing plays it. The clock is asked for when
+ * the transport first plays, in the gesture that plays. Returns how to stop.
  */
 export function createStepPlayer({
   clock,
+  heardAt = (step) => step.start,
   hush,
   play,
   sequence,
@@ -57,6 +58,8 @@ export function createStepPlayer({
 }: {
   /** The clock to tell the steps on, made when it is first asked for; none where there is no audio. */
   clock: () => StepClock | undefined;
+  /** Where a step sounds, in beats: its start, or later, as a swing plays it; never past the next step's. @default its start */
+  heardAt?: (step: Item) => number;
   /** Takes back the steps told and not heard yet. */
   hush: () => void;
   /** Sounds `step` at `at` on the clock, a time that may be a little gone already. */
@@ -118,19 +121,21 @@ export function createStepPlayer({
     if (runs.length === 0) {
       return;
     }
-    const steps = sequence.get().toSorted((a, b) => a.start - b.start);
     const heard = new Map<HeardNote, Item>(
-      steps.map((step) => [
-        {
-          end: step.start + step.length,
-          pitch: 0,
-          start: step.start,
-          velocity: step.velocity ?? 1,
-        },
-        step,
-      ])
+      sequence.get().map((step) => {
+        const start = heardAt(step);
+        return [
+          {
+            end: start + step.length,
+            pitch: 0,
+            start,
+            velocity: step.velocity ?? 1,
+          },
+          step,
+        ];
+      })
     );
-    const notes = [...heard.keys()];
+    const notes = [...heard.keys()].toSorted((a, b) => a.start - b.start);
     for (const run of runs) {
       const stretch = {
         at: run.position / rate,

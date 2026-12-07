@@ -123,6 +123,26 @@ device's notes.
 
 ### 5. Length and swing
 - The pattern 16 or 32 steps; swing on the off steps.
+- Done (2026-12-07) in the three views. Asked (AskUserQuestion): the thirty-two steps on one row, narrower (10 px
+  a step at 1440x750 with the inspector open), and the length and the swing in a head over the grid. The length is a
+  choice (Length, "16 steps" or "32 steps") on a SegmentedControl (`useChoice().segmented` in React and Vue,
+  `bindChoice` on `ui-segmented-control` on the web, new); the swing a number (Swing, 0 to 100 %) in a ParameterField.
+  Both are tracked by the kit's history.
+- The length is the meter's: the pattern takes the meter as its places, so its length, what the agent may add and
+  what the grid draws (`stepGridOf` reads `sequence.length()` now) follow it, and a sequence given `lengthChanges`
+  (the meter's `subscribe`) tells its listeners when its length changes, the items as they are; React's
+  `useSequence` reads the length too. Subscribing every sequence over a meter instead slowed the arrangement's clip
+  view to minutes a test: its notes take the meter's places with the clip's length. The transport loops the pattern's bars. Shortening takes the second bar's steps away in the same step
+  of undo (`history.join` on the length's commit), and a playhead past the new end comes back into the first bar
+  (the transport, its loop shortened under it, played on past it).
+- The swing is the clip's (`swungTime` of `lib/arrangement`): an off-beat sixteenth late by up to a third of a step,
+  as in a triplet, the others where they are; `createStepPlayer` takes `heardAt`, where a step sounds, and the
+  pattern's player gives it the swung start (`swungStart`). Measured in the browser at 60 % and 120 BPM: the off-beat
+  hats at 0.150 s and 0.400 s, the rest on the grid. The beat it starts from has no off-beat sixteenth, so the swing
+  is heard once some are added (the example Swing the hats).
+- Not yet: the bar line between the two bars is drawn as any beat's; the head makes the grid scroll by a row with the
+  console open at 1440x750; the steps of a shortened bar are not kept to come back with a lengthening, only with an
+  undo.
 
 ### 6. Recorded
 - Record on, the pads struck during playback (pointer, keys, MIDI, agent) written to the nearest step at their

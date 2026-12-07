@@ -182,4 +182,32 @@ describe("createStepPlayer", () => {
     ]);
     player.dispose();
   });
+
+  it("tells each step where it is heard: an off-beat late, as a swing plays it", async () => {
+    const time = { now: 10 };
+    const transport = createTransport({ clock: () => time.now });
+    const told: string[] = [];
+    const player = createStepPlayer({
+      clock: () => ({
+        get currentTime() {
+          return time.now;
+        },
+        sampleRate: 48_000,
+      }),
+      // The off-beat sixteenths a tenth of a beat late.
+      heardAt: (played) =>
+        played.start % 0.5 === 0.25 ? played.start + 0.1 : played.start,
+      hush: () => undefined,
+      play: (played, when) => told.push(`${played.lane}@${when.toFixed(3)}`),
+      sequence: {
+        get: () => [step("hat", 0.25), step("kick", 0), step("hat", 0.5)],
+      },
+      transport,
+    });
+    transport.play();
+    time.now = 11;
+    await wait(40);
+    expect(told).toStrictEqual(["kick@10.000", "hat@10.175", "hat@10.250"]);
+    player.dispose();
+  });
 });

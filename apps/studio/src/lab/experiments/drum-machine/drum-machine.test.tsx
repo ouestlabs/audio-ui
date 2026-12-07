@@ -9,6 +9,10 @@ import {
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { drumMachine } from "@/lab/experiments/drum-machine";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
+import {
+  createKit,
+  swungStart,
+} from "@/lab/experiments/drum-machine/drum-machine.model";
 import { fakeAudio } from "@/lab/experiments/fake-audio";
 import { fakeMidiDevice } from "@/lab/experiments/fake-midi";
 import type { BenchChange, Settings } from "@/lab/types";
@@ -233,13 +237,15 @@ const undo = async () => {
 };
 
 describe("Drum machine, as an agent sees it", () => {
-  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Transport, the pad chosen's level and sound and the history, not their views", () => {
+  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Length, the Swing, the Transport, the pad chosen's level and sound and the history, not their views", () => {
     bench();
     expect(labels()).toStrictEqual([
       "Pads",
       "Velocity",
       "Pattern",
       "Chosen pad",
+      "Length",
+      "Swing",
       "Transport",
       "Pad level",
       "Kick, Drum Synth",
@@ -292,9 +298,59 @@ describe("Drum machine, as an agent sees it", () => {
       },
     });
     expect(entry("Pan")).toMatchObject({ display: "C", value: 0 });
+    expect(entry("Length")).toMatchObject({ display: "16 steps", value: "16" });
+    expect(entry("Swing")).toMatchObject({ display: "0%", value: 0 });
     expect(entry("Pad level")).toMatchObject({
       levels: { left: "-∞ dB", right: "-∞ dB" },
     });
+  });
+
+  it("makes the pattern two bars and one again, the second bar's steps taken away in the same step of undo", async () => {
+    bench();
+    const refused = await run([
+      { action: "add", args: [{ at: "2.1", lane: "Kick" }], ref: "Pattern" },
+    ]);
+    expect(refused?.ok).toBe(false);
+    await run([
+      { action: "set", args: ["32 steps"], ref: "Length" },
+      { action: "add", args: [{ at: "2.1", lane: "Kick" }], ref: "Pattern" },
+    ]);
+    expect(entry("Pattern")).toMatchObject({ length: "3.1.1" });
+    expect(entry("Transport")).toMatchObject({ loop: "1.1.1 to 3.1.1" });
+    expect(patternOf("Kick")).toStrictEqual([
+      "1.1.1:1",
+      "1.3.1:1",
+      "2.1.1:0.8",
+    ]);
+    await run([{ action: "set", args: ["16"], ref: "Length" }]);
+    expect(entry("Pattern")).toMatchObject({ length: "2.1.1" });
+    expect(entry("Transport")).toMatchObject({ loop: "1.1.1 to 2.1.1" });
+    expect(patternOf("Kick")).toStrictEqual(["1.1.1:1", "1.3.1:1"]);
+    await undo();
+    expect(entry("Length")).toMatchObject({ value: "32" });
+    expect(patternOf("Kick")).toStrictEqual([
+      "1.1.1:1",
+      "1.3.1:1",
+      "2.1.1:0.8",
+    ]);
+    expect(entry("Transport")).toMatchObject({ loop: "1.1.1 to 3.1.1" });
+  });
+
+  it("brings the playhead into the pattern when it shortens under it", () => {
+    const { length, transport } = createKit();
+    length.set("32");
+    transport.seek("2.2");
+    length.set("16");
+    expect(transport.beat()).toBe(1);
+  });
+
+  it("swings the off-beat sixteenths: late by up to a third of a step, the others where they are", () => {
+    const at = (start: number, swing: number) =>
+      swungStart({ id: "step", lane: "kit-kick", length: 0.25, start }, swing);
+    expect(at(0.25, 0)).toBe(0.25);
+    expect(at(0.25, 100)).toBeCloseTo(0.25 + 0.25 / 3);
+    expect(at(0.75, 50)).toBeCloseTo(0.75 + 0.25 / 6);
+    expect(at(0.5, 100)).toBe(0.5);
   });
 
   it("sets the sound of the pad it chooses in the same call, each change one step of undo", async () => {
@@ -438,6 +494,8 @@ describe("Drum machine, as an agent sees it", () => {
       "Hit note 36": true,
       "Hit the snare": true,
       "Hit the snare, no view": true,
+      "Swing the hats": true,
+      "Two bars": true,
       "Play at 90 BPM": true,
       "Play the beat": true,
       "Pan the hat left": true,
@@ -834,5 +892,33 @@ describe.each([
     } finally {
       audio.remove();
     }
+  });
+
+  it("makes the pattern two bars from its head, thirty-two steps a row, one step of undo, and swings from its field", async () => {
+    await open();
+    expect(cellsOf("Kick")).toHaveLength(16);
+    const item = [
+      ...document.querySelectorAll('[data-slot="segmented-control-item"]'),
+    ].find((each) => each.textContent?.includes("32 steps"));
+    if (!item) {
+      throw new Error("No length of 32 steps.");
+    }
+    await act(async () => {
+      fireEvent.click(item);
+      await wait(50);
+    });
+    expect(entry("Length")).toMatchObject({ value: "32" });
+    expect(cellsOf("Kick")).toHaveLength(32);
+    expect(cellsOf("Kick")[16]?.getAttribute("aria-label")).toBe(
+      "Kick, step 17"
+    );
+    await undo();
+    expect(cellsOf("Kick")).toHaveLength(16);
+    await run([{ action: "set", args: [60], ref: "Swing" }]);
+    await act(() => wait(20));
+    const field = [...document.querySelectorAll("input")].find(
+      (input) => input.closest("[data-agent-hidden]") && input.value === "60"
+    );
+    expect(field).toBeDefined();
   });
 });

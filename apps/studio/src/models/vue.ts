@@ -294,9 +294,11 @@ export function useToggle(parameter: Parameter) {
 /**
  * A parameter that is one of a few, in a Vue view, as `useChoice` in React:
  * the props that bind a Knob by its place (`knob`), a detent per option and a
- * tick at each, the option's name as its text, as a reference that follows the parameter
- * whoever changes it, and the options. A drag or a key held is one gesture,
- * and the guard's refusal cancels the knob's change.
+ * tick at each, the option's name as its text, or a SegmentedControl
+ * (`segmented`), an item per option, each as a reference that follows the
+ * parameter whoever changes it, and the options. A drag or a key held is one
+ * gesture, a press one change, and the guard's refusal cancels the control's
+ * change.
  */
 export function useChoice(parameter: Parameter) {
   const { descriptor } = parameter;
@@ -328,12 +330,24 @@ export function useChoice(parameter: Parameter) {
     step: detentOf(descriptor),
     value: parameter.position(),
   });
+  const segment = () => ({
+    "aria-label": parameter.label,
+    "data-agent-hidden": "",
+    onValueChange: (option: string | null, details: Details) => {
+      if (option === null || !parameter.set(option, originOf(details)).ok) {
+        details.cancel();
+      }
+    },
+    value: String(parameter.get()),
+  });
   const knob = shallowRef(build());
+  const segmented = shallowRef(segment());
   const stop = parameter.subscribe(() => {
     knob.value = build();
+    segmented.value = segment();
   });
   onScopeDispose(stop);
-  return { knob, options: descriptor.options };
+  return { knob, options: descriptor.options, segmented };
 }
 
 /**

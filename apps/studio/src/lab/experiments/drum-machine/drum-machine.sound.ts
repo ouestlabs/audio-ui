@@ -11,9 +11,13 @@ import {
   createReverbEngine,
   type ReverbEngine,
 } from "@/components/audio-ui/devices/reverb/engine";
-import type { PadSound } from "@/lab/experiments/drum-machine/drum-machine.model";
+import {
+  type PadSound,
+  swungStart,
+} from "@/lab/experiments/drum-machine/drum-machine.model";
 import type { Rack, RackChain } from "@/lib/arrangement";
 import { createMasterBus, type MasterBus } from "@/lib/master-bus";
+import type { Parameter } from "@/models/parameter";
 import { createStepPlayer } from "@/models/player/steps";
 import type { Sequence } from "@/models/sequence";
 import type { Levels } from "@/models/signal/levels";
@@ -245,21 +249,25 @@ const STEP_VELOCITY = 0.8;
 
 /**
  * Plays `pattern` through the kit as `transport` goes, round its loop, each
- * step its pad (the row it is in) at its velocity, on the kit's clock; a stop
- * takes back the hits not heard yet. Returns how to stop.
+ * step its pad (the row it is in) at its velocity, on the kit's clock, the
+ * off-beat sixteenths late by `swing`; a stop takes back the hits not heard
+ * yet. Returns how to stop.
  */
 export function playPattern(
   sound: KitSound,
   {
     pattern,
+    swing,
     transport,
   }: {
     pattern: Pick<Sequence, "get">;
+    swing: Pick<Parameter, "get">;
     transport: Pick<Transport, "beat" | "state" | "subscribe" | "tempo">;
   }
 ) {
   return createStepPlayer({
     clock: sound.clock,
+    heardAt: (step) => swungStart(step, swing.get()),
     hush: sound.hush,
     play: (step, at) =>
       sound.strike(step.lane, step.velocity ?? STEP_VELOCITY, at),

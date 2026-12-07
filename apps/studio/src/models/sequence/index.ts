@@ -324,6 +324,8 @@ export function createSequence(
   options: {
     confirm?: string;
     items?: readonly Item[];
+    /** What tells it its places' length may have changed, as a meter's `subscribe` does: the change is told to its listeners, so a step grid draws its steps again. */
+    lengthChanges?: (listener: () => void) => () => void;
     /** What names a place in bars: a meter's, through its changes. */
     places?: Places;
   } = {}
@@ -362,6 +364,25 @@ export function createSequence(
     ]);
   let made = items.length;
   const listeners = new Set<(change: ModelChange) => void>();
+  // A length that follows the places' (a meter's) is told as it changes, the items as they are, so a grid draws its steps again.
+  let lengthKnown = lengthNow();
+  options.lengthChanges?.(() => {
+    const now = lengthNow();
+    if (now === lengthKnown) {
+      return;
+    }
+    lengthKnown = now;
+    for (const listener of listeners) {
+      listener({
+        gesture: false,
+        previous: items,
+        reason: "length",
+        source: "programmatic",
+        type: "change",
+        value: items,
+      });
+    }
+  });
   const guards = new Set<
     (edits: readonly Edit[], details: SequenceDetails) => void
   >();
@@ -995,8 +1016,8 @@ export interface StepGrid {
 
 /** Each lane's step at `index`, from the items: the grid a Sequencer shows. */
 export function stepGridOf(sequence: Sequence): StepGrid {
-  const { lanes = [], length, step } = sequence.spec;
-  const steps = Math.round(length / step);
+  const { lanes = [], step } = sequence.spec;
+  const steps = Math.round(sequence.length() / step);
   const pattern = lanes.map(() => new Array<boolean>(steps).fill(false));
   const velocities = lanes.map(() => new Array<number>(steps).fill(0.8));
   for (const item of sequence.get()) {

@@ -1,4 +1,9 @@
 import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/vue/segmented-control";
+import {
   computed,
   createApp,
   defineComponent,
@@ -9,6 +14,7 @@ import {
 import { Pad, PadItem } from "@/components/audio-ui/pad/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { Sequencer } from "@/components/audio-ui/sequencer/vue";
+import { segmentedControlVariants } from "@/components/ui/segmented-control";
 import {
   BAR_ROW_CLASS,
   GRID_AREA_CLASS,
@@ -23,10 +29,14 @@ import {
   PADS,
   PADS_AREA_CLASS,
   PADS_CLASS,
+  PATTERN_HEAD_CLASS,
   type PadSound,
   panelOf,
   playheadOf,
   rowOf,
+  SEGMENT_CLASS,
+  SEGMENT_INDICATOR_CLASS,
+  SWING_AREA_CLASS,
   TRANSPORT_AREA_CLASS,
   VELOCITY_AREA_CLASS,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
@@ -47,7 +57,7 @@ import {
   keyboardLayout,
   padKeyLetters,
 } from "@/models/trigger/computer-keys";
-import { useParameter, useSequence, useTrigger } from "@/models/vue";
+import { useChoice, useParameter, useSequence, useTrigger } from "@/models/vue";
 
 /** The bar in Vue, as the React one is: the velocity and the transport. Returns how to take it away. */
 export function mountDrumMachineBarVue(
@@ -128,6 +138,43 @@ const PadControls = defineComponent(
   { name: "PadControls", props: ["levels", "sound"] }
 );
 
+/** The pattern's head over the grid, as in React: its length, 16 or 32 steps, and its swing. */
+const PatternHead = defineComponent(
+  (props: Pick<Kit, "length" | "swing">) => {
+    const { options, segmented } = useChoice(props.length);
+    const swingProps = useParameter(props.swing);
+    return () =>
+      h("div", { class: PATTERN_HEAD_CLASS }, [
+        h(
+          SegmentedControl,
+          {
+            ...segmented.value,
+            class: segmentedControlVariants(),
+            "data-size": "default",
+          },
+          () => [
+            h(SegmentedControlIndicator, { class: SEGMENT_INDICATOR_CLASS }),
+            ...options.map((option) =>
+              h(
+                SegmentedControlItem,
+                {
+                  class: SEGMENT_CLASS,
+                  key: String(option.value),
+                  value: String(option.value),
+                },
+                () => option.label
+              )
+            ),
+          ]
+        ),
+        h("div", { class: SWING_AREA_CLASS, "data-agent-hidden": "" }, [
+          h(ParameterField, swingProps.value.field),
+        ]),
+      ]);
+  },
+  { name: "PatternHead", props: ["length", "swing"] }
+);
+
 /**
  * The pads and the pattern in Vue, as the React ones are: the pads three to
  * a row, each with the letter of the computer's key that strikes it, which
@@ -138,7 +185,18 @@ const PadControls = defineComponent(
  */
 export function mountDrumMachineVue(
   into: Element,
-  { chosen, levels, meter, pads, pattern, sounds, transport, velocity }: Kit
+  {
+    chosen,
+    length,
+    levels,
+    meter,
+    pads,
+    pattern,
+    sounds,
+    swing,
+    transport,
+    velocity,
+  }: Kit
 ) {
   const panel = document.createElement("div");
   panel.className = "flex h-full";
@@ -188,6 +246,7 @@ export function mountDrumMachineVue(
               : null,
           ]),
           h("div", { class: GRID_AREA_CLASS }, [
+            h(PatternHead, { length, swing }),
             h(Sequencer, {
               ...grid.value.sequencer,
               beatEvery: 4,
