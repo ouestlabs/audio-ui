@@ -1,5 +1,6 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type * as React from "react";
+import { isValidElement } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -7,8 +8,19 @@ function Popover({ ...props }: PopoverPrimitive.Root.Props) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+/** A trigger that renders an element other than a button, such as a `<span>`, is no native button. */
+function PopoverTrigger({ render, ...props }: PopoverPrimitive.Trigger.Props) {
+  const nativeButton =
+    !(isValidElement(render) && typeof render.type === "string") ||
+    render.type === "button";
+  return (
+    <PopoverPrimitive.Trigger
+      data-slot="popover-trigger"
+      nativeButton={nativeButton}
+      render={render}
+      {...props}
+    />
+  );
 }
 
 function PopoverContent({

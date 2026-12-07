@@ -19,8 +19,12 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  onValueCommit,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderPrimitive.Root.Props & {
+  /** Called once a change ends, as the pointer is released or a key lets go. */
+  onValueCommit?: SliderPrimitive.Root.Props["onValueCommitted"];
+}) {
   // A thumb is known by its place: the first, the second.
   const thumbs = Array.from(
     { length: thumbCount(value, defaultValue) },
@@ -34,6 +38,7 @@ function Slider({
       defaultValue={defaultValue}
       max={max}
       min={min}
+      onValueCommitted={onValueCommit}
       thumbAlignment="edge"
       value={value}
       {...props}

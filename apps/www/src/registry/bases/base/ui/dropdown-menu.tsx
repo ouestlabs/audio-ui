@@ -21,12 +21,16 @@ function DropdownMenuContent({
   side = "bottom",
   sideOffset = 4,
   className,
+  finalFocus,
   ...props
-}: MenuPrimitive.Popup.Props &
+}: Omit<MenuPrimitive.Popup.Props, "finalFocus"> &
   Pick<
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
+  > & {
+    /** Where focus goes when the menu closes: `"none"` leaves it where it is. */
+    finalFocus?: MenuPrimitive.Popup.Props["finalFocus"] | "none";
+  }) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -42,6 +46,7 @@ function DropdownMenuContent({
             className
           )}
           data-slot="dropdown-menu-content"
+          finalFocus={finalFocus === "none" ? false : finalFocus}
           {...props}
         />
       </MenuPrimitive.Positioner>
@@ -74,8 +79,11 @@ function DropdownMenuItem({
   className,
   inset,
   variant = "default",
+  closeOnSelect,
   ...props
 }: MenuPrimitive.Item.Props & {
+  /** Whether choosing the item closes the menu. */
+  closeOnSelect?: boolean;
   inset?: boolean;
   variant?: "default" | "destructive";
 }) {
@@ -85,6 +93,7 @@ function DropdownMenuItem({
         "cn-dropdown-menu-item group/dropdown-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
+      closeOnClick={closeOnSelect}
       data-inset={inset}
       data-slot="dropdown-menu-item"
       data-variant={variant}
@@ -157,8 +166,11 @@ function DropdownMenuCheckboxItem({
   children,
   checked,
   inset,
+  closeOnSelect,
   ...props
 }: MenuPrimitive.CheckboxItem.Props & {
+  /** Whether choosing the item closes the menu. */
+  closeOnSelect?: boolean;
   inset?: boolean;
 }) {
   return (
@@ -168,6 +180,7 @@ function DropdownMenuCheckboxItem({
         "cn-dropdown-menu-checkbox-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
+      closeOnClick={closeOnSelect}
       data-inset={inset}
       data-slot="dropdown-menu-checkbox-item"
       {...props}
@@ -204,8 +217,11 @@ function DropdownMenuRadioItem({
   className,
   children,
   inset,
+  closeOnSelect,
   ...props
 }: MenuPrimitive.RadioItem.Props & {
+  /** Whether choosing the item closes the menu. */
+  closeOnSelect?: boolean;
   inset?: boolean;
 }) {
   return (
@@ -214,6 +230,7 @@ function DropdownMenuRadioItem({
         "cn-dropdown-menu-radio-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
+      closeOnClick={closeOnSelect}
       data-inset={inset}
       data-slot="dropdown-menu-radio-item"
       {...props}
