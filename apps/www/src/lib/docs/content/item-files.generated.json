@@ -1828,7 +1828,6 @@
   "xypad-svelte": [
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/xypad/core.ts",
-    "~/src/lib/components/audio-ui/xypad/svelte/Thumb.svelte",
     "~/src/lib/components/audio-ui/xypad/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/xypad/svelte/index.ts",
     "~/src/lib/components/audio-ui/xypad/svelte/parts.ts"

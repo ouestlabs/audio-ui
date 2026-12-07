@@ -80,17 +80,12 @@ export const primitives: RegistryItem[] = [
       },
       {
         dependencies: ["@ui-sdk/svelte", "svelte"],
-        files: [
-          "svelte/Thumb.svelte",
-          "svelte/Value.svelte",
-          "svelte/index.ts",
-          "svelte/parts.ts",
-        ],
+        files: ["svelte/Value.svelte", "svelte/index.ts", "svelte/parts.ts"],
         name: "svelte",
       },
       { dependencies: ["@ui-sdk/web"], files: ["web/index.ts"], name: "web" },
     ],
-    "A two-axis pad for two parameters at once: a press, a drag, wheel, keys and a native range input per axis, and the change's source for an agent."
+    "A two-axis pad for two parameters at once: a press, a drag, wheel, keys on a thumb that is one slider of two axes, a hidden input per axis for forms, and the change's source for an agent."
   ),
   ...primitiveItems(
     "meter",

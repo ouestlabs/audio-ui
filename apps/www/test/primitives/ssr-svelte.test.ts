@@ -29,7 +29,7 @@ describe.skipIf(process.env.SVELTE_GENERATE !== "server")(
       expect(serverFeatures(body)).toEqual(EVERY_FEATURE);
     });
 
-    test("the fader and the XY pad write their inputs and places", () => {
+    test("the fader writes its input, the XY pad its slider, and both their places", () => {
       const fader = render(FaderFixture, {
         props: {
           options: { max: 100, min: 0, value: 25 },
@@ -44,7 +44,7 @@ describe.skipIf(process.env.SVELTE_GENERATE !== "server")(
           thumbLabel: "Cursor",
         },
       }).body;
-      expect(pad.match(/type="range"/g)).toHaveLength(2);
+      expect(pad).toContain('role="slider"');
       expect(pad).toMatch(LEFT_25);
     });
 

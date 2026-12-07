@@ -165,6 +165,8 @@
   position: absolute;
   width: calc(var(--spacing, 0.25rem) * 5);
   height: calc(var(--spacing, 0.25rem) * 5);
+  --tw-outline-style: none;
+  outline-style: none;
 }
 [data-slot=xypad-cursor-glow] {
   position: absolute;

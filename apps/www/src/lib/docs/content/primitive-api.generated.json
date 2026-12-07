@@ -2125,9 +2125,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "xypad",
@@ -2143,6 +2143,12 @@
         "name": "format",
         "optional": true,
         "type": "Intl.NumberFormatOptions"
+      },
+      {
+        "description": "The text screen readers hear for the point. Defaults to both axes, formatted.",
+        "name": "getAriaValueText",
+        "optional": true,
+        "type": "(value: XYPadPoint) => string"
       },
       {
         "description": "",
@@ -2179,7 +2185,7 @@
         "type": "number"
       },
       {
-        "description": "The form field's name: each axis input is `<name>.x` and `<name>.y`.",
+        "description": "The form field's name: each axis is a hidden input, `<name>.x` and `<name>.y`.",
         "name": "name",
         "optional": true,
         "type": "string"
@@ -2192,7 +2198,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: XYPadPoint, details: CommitDetails) => void"
       },
@@ -2241,8 +2247,6 @@
     "tags": [
       "audio-ui-xypad",
       "audio-ui-xypad-control",
-      "audio-ui-xypad-input-x",
-      "audio-ui-xypad-input-y",
       "audio-ui-xypad-label",
       "audio-ui-xypad-thumb",
       "audio-ui-xypad-value"

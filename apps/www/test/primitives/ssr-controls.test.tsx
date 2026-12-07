@@ -27,13 +27,13 @@ const faderFeatures = (markup: string) => ({
   text: markup.includes(">25<"),
 });
 const padFeatures = (markup: string) => ({
-  inputs: markup.match(/type="range"/g)?.length,
+  slider: markup.includes('role="slider"'),
   place: markup.includes("left:25%") || markup.includes("left: 25%"),
   text: markup.includes("25") && markup.includes("75"),
 });
 
 const FADER = { input: true, place: true, text: true };
-const PAD = { inputs: 2, place: true, text: true };
+const PAD = { place: true, slider: true, text: true };
 
 describe("server rendering of the fader and the XY pad", () => {
   test("React", () => {

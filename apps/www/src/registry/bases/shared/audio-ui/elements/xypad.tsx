@@ -22,7 +22,7 @@ export const xypadParts = Object.freeze({
     "cn-xypad-grid-line absolute data-[orientation=horizontal]:inset-x-0 data-[orientation=vertical]:inset-y-0 data-[orientation=horizontal]:h-px data-[orientation=vertical]:w-px",
   "xypad-crosshair":
     "cn-xypad-crosshair pointer-events-none absolute data-[orientation=horizontal]:inset-x-0 data-[orientation=vertical]:inset-y-0 data-[orientation=vertical]:left-(--xy-pad-x) data-[orientation=horizontal]:top-(--xy-pad-y) data-[orientation=horizontal]:h-px data-[orientation=vertical]:w-px",
-  "xypad-thumb": "pointer-events-none absolute size-5",
+  "xypad-thumb": "pointer-events-none absolute size-5 outline-none",
   "xypad-cursor-glow":
     "cn-xypad-cursor-glow absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none",
   "xypad-cursor-dot": "cn-xypad-cursor-dot absolute inset-1",
