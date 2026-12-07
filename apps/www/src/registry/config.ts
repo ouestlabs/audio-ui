@@ -528,6 +528,7 @@ export function buildRegistryBase(config: DesignSystemConfig) {
   const dependencies = [
     `shadcn@${SHADCN_VERSION}`,
     "class-variance-authority",
+    "cn",
     "tw-animate-css",
     ...(baseItem.dependencies ?? []),
     ...iconLibraryItem.packages,
@@ -561,6 +562,11 @@ export function buildRegistryBase(config: DesignSystemConfig) {
       },
     },
     css: {
+      // ui-sdk's layer is declared first, so every other style wins over its behavior CSS, and its stylesheet adds the rules a page rendered on the server needs.
+      ...(config.base === "ui-sdk" && {
+        "@layer ui-sdk": {},
+        '@import "@ui-sdk/core/layer.css"': {},
+      }),
       '@import "shadcn/tailwind.css"': {},
       '@import "tw-animate-css"': {},
       "@layer base": {
