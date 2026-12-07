@@ -31,6 +31,31 @@ export const drumMachine: Experiment = {
         { label: "Every device", value: "all" },
       ],
     },
+    {
+      description:
+        "The kit's sound to start from: the registry's (Studio), or each pad tighter, deeper or darker. One chosen loads every pad's Drum Synth and pan, one step of undo; the link keeps it.",
+      key: "kit",
+      label: "Kit",
+      options: [
+        { label: "Studio", value: "studio" },
+        { label: "Tight", value: "tight" },
+        { label: "Deep", value: "deep" },
+        { label: "Lo-fi", value: "lo-fi" },
+      ],
+    },
+    {
+      description:
+        "The beat to start from, its length with it: one chosen takes the pattern's place, one step of undo; the link keeps it.",
+      key: "beat",
+      label: "Beat",
+      options: [
+        { label: "Backbeat", value: "backbeat" },
+        { label: "Four on the floor", value: "four-on-the-floor" },
+        { label: "Breakbeat", value: "breakbeat" },
+        { label: "Half time", value: "half-time" },
+        { label: "Two bars", value: "two-bars" },
+      ],
+    },
   ],
   examples: [
     {
@@ -126,6 +151,20 @@ export const drumMachine: Experiment = {
       label: "Stop recording",
       settings: working,
       steps: [{ action: "stop", ref: "Pattern recording" }],
+    },
+    {
+      description:
+        "The Deep kit: every pad lower, longer and darker, one step of undo.",
+      label: "Deep kit",
+      settings: working,
+      steps: [{ action: "set", args: ["Deep"], ref: "Kit" }],
+    },
+    {
+      description:
+        "Four on the floor in the pattern's place: the kick on every beat, the clap on two and four.",
+      label: "Four on the floor",
+      settings: working,
+      steps: [{ action: "set", args: ["Four on the floor"], ref: "Beat" }],
     },
     {
       description: "The snare on four, softer: one step of undo.",
@@ -259,8 +298,9 @@ export const drumMachine: Experiment = {
     "Swing, from 0 % (straight) to 100 % (a third of a step late, as in a triplet), plays the off-beat sixteenths late and the others where they are; the grid draws each step on its own. The beat it starts from has none: Swing the hats adds some to hear it.",
     "The transport plays the pattern round its bars on the audio clock, in the bar: back to the start, play, record, the loop, the position and the tempo, what has no room folding into its ⋯. Space plays and stops over the page, L switches the loop, F9 records; a playhead marks the step playing.",
     "Each step sounds its pad at its velocity, told a little ahead of time so it is heard as the playhead reaches it, the speakers' delay taken off; the step a play begins on sounds at once, though making the page's audio on the first play takes a while. A change of the tempo or the loop goes on from what is told, so no step sounds twice; a stop or a seek takes back the hits not heard yet, a drum ringing now ringing on.",
-    'The agent sees the Pads, the Velocity, the Pattern, its Length ("16 steps" or "32 steps") and its Swing, the Chosen pad, the Transport, the Pattern recording (record, stop), the Pad level and the sound of the pad chosen (its panel, named for the pad, as "Snare, Drum Synth", then Voice, Tune, Decay, Tone, Snap, Volume and Pan): it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, chooses a pad by its name and sets its sound in the same call, and plays, stops, seeks and sets the tempo, with the views gone too; what it holds lights up.',
+    'The agent sees the Pads, the Velocity, the Pattern, its Length ("16 steps" or "32 steps") and its Swing, the Chosen pad, the Kit and the Beat, the Transport, the Pattern recording (record, stop), the Pad level and the sound of the pad chosen (its panel, named for the pad, as "Snare, Drum Synth", then Voice, Tune, Decay, Tone, Snap, Volume and Pan): it strikes a pad by its name or its note, edits the pattern with `add`, `move`, `remove` and `set`, a step named by its id or by `{ lane: "Snare", at: "1.2" }`, chooses a pad by its name and sets its sound in the same call, and plays, stops, seeks and sets the tempo, with the views gone too; what it holds lights up.',
     "Record in the bar, F9 or the agent records the pads struck while the pattern plays (a pointer, the computer's keys, a MIDI device or the agent), from where it is: each hit marked on the step nearest it as it comes, in the recording colour, then written there at its velocity when the loop turns or the recording stops, one step of undo a pass; on a step already on, its velocity; one rounding up to the end comes round to the start. Each press counts, however soon it is let go; the pattern's own steps are not recorded.",
+    "The settings choose the Kit (Studio, the registry's, then Tight, Deep and Lo-fi, each pad's sound moved the same way) and the Beat to start from (Backbeat, Four on the floor, Breakbeat, Half time, Two bars, its length with it); the agent chooses them too. One chosen is one step of undo with what it loads, and the link keeps both: the bench opens on them with nothing to undo.",
     "A guard that cancels a strike, an edit or a change of a pad's sound fails the step: nothing sounds, lights up or changes.",
   ],
 };

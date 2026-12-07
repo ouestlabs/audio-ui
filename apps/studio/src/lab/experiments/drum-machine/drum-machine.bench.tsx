@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { Pad, PadItem } from "@/components/audio-ui/pad/react";
@@ -16,12 +17,14 @@ import {
 } from "@/components/ui/segmented-control";
 import { getAgent } from "@/lab/agent/bridge";
 import {
+  BEAT_IDS,
   choosePadsStruck,
   createKit,
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
   KIT,
+  KIT_IDS,
   type Kit,
   PAD_CLASS,
   PAD_COLUMNS,
@@ -55,6 +58,7 @@ import {
 import { TransportBar } from "@/lab/experiments/transport-bar";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
+import { choose, chosen as chosenIn } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
 import {
   bindTransportKeys,
@@ -325,12 +329,20 @@ export function DrumMachineBench({
   confirm,
   onChange,
   onOptionsChange,
+  onSettingsChange,
   settings,
 }: BenchProps) {
-  const kit = useMemo(() => createKit(confirm), [confirm]);
+  // The link's kit and beat are what the bench starts from, with nothing to undo.
+  const [first] = useState(() => ({
+    beat: chosenIn(settings, "beat", BEAT_IDS),
+    kit: chosenIn(settings, "kit", KIT_IDS),
+  }));
+  const kit = useMemo(() => createKit(confirm, first), [confirm, first]);
   const {
+    beatPreset,
     chosen,
     history,
+    kitPreset,
     length,
     levels,
     meter,
@@ -346,6 +358,40 @@ export function DrumMachineBench({
   const sound = useMemo(() => createKitSound(KIT, levels), [levels]);
   useEffect(() => () => sound.dispose(), [sound]);
   useEffect(() => () => recording.destroy(), [recording]);
+  // The link's kit and beat, loaded once they change there; one chosen by the agent, or an undo, written there in turn.
+  const linkedKit = chosenIn(settings, "kit", KIT_IDS);
+  const linkedBeat = chosenIn(settings, "beat", BEAT_IDS);
+  useEffect(() => {
+    for (const [preset, linked] of [
+      [kitPreset, linkedKit],
+      [beatPreset, linkedBeat],
+    ] as const) {
+      if (preset.get() !== linked) {
+        preset.set(linked, { reason: "settings", source: "user" });
+      }
+    }
+  }, [beatPreset, kitPreset, linkedBeat, linkedKit]);
+  useEffect(() => {
+    const written = (key: string, values: readonly string[], value: unknown) =>
+      onSettingsChange?.(choose(key, values, String(value)));
+    const stops = [
+      kitPreset.subscribe((change) => {
+        if (change.type === "commit") {
+          written("kit", KIT_IDS, kitPreset.get());
+        }
+      }),
+      beatPreset.subscribe((change) => {
+        if (change.type === "commit") {
+          written("beat", BEAT_IDS, beatPreset.get());
+        }
+      }),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [beatPreset, kitPreset, onSettingsChange]);
   // Heard as it is struck, as the transport plays the pattern, and as each pad's controls set it; the pad chosen metered.
   useEffect(() => pads.onNote(sound.play), [pads, sound]);
   useEffect(() => followPadSounds(sound, sounds), [sound, sounds]);
@@ -380,6 +426,8 @@ export function DrumMachineBench({
       agent.register(velocity),
       agent.register(pattern),
       agent.register(chosen),
+      agent.register(kitPreset),
+      agent.register(beatPreset),
       agent.register(length),
       agent.register(swing),
       agent.register(transport),
@@ -404,6 +452,8 @@ export function DrumMachineBench({
       pads.guard((_, details) => tell(details)),
       pattern.guard((_, details) => tell(details)),
       chosen.guard((_, details) => tell(details)),
+      kitPreset.guard((_, details) => tell(details)),
+      beatPreset.guard((_, details) => tell(details)),
       length.guard((_, details) => tell(details)),
       swing.guard((_, details) => tell(details)),
       ...[...sounds.values()].flatMap(({ controls, pan }) =>
@@ -419,7 +469,9 @@ export function DrumMachineBench({
       }
     };
   }, [
+    beatPreset,
     chosen,
+    kitPreset,
     length,
     levels,
     onChange,

@@ -10,7 +10,9 @@ import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { drumMachine } from "@/lab/experiments/drum-machine";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
 import {
+  BEAT_PRESET,
   createKit,
+  KIT_PRESET,
   PATTERN,
   stepsRecorded,
   swungStart,
@@ -239,13 +241,15 @@ const undo = async () => {
 };
 
 describe("Drum machine, as an agent sees it", () => {
-  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Length, the Swing, the Transport, the Pattern recording, the pad chosen's level and sound and the history, not their views", () => {
+  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Kit, the Beat, the Length, the Swing, the Transport, the Pattern recording, the pad chosen's level and sound and the history, not their views", () => {
     bench();
     expect(labels()).toStrictEqual([
       "Pads",
       "Velocity",
       "Pattern",
       "Chosen pad",
+      "Kit",
+      "Beat",
       "Length",
       "Swing",
       "Transport",
@@ -337,6 +341,66 @@ describe("Drum machine, as an agent sees it", () => {
       "2.1.1:0.8",
     ]);
     expect(entry("Transport")).toMatchObject({ loop: "1.1.1 to 3.1.1" });
+  });
+
+  it("loads a kit and a beat as it chooses them, each one step of undo with what it loads, the link told", async () => {
+    const told: Settings[] = [];
+    const props = {
+      onChange: () => true,
+      onSettingsChange: (changes: Settings) => {
+        told.push(changes);
+      },
+      settings: {},
+    };
+    render(<DrumMachineBench {...props} />);
+    await run([{ action: "set", args: ["Deep"], ref: "Kit" }]);
+    expect(entry("Kick, Drum Synth")).toMatchObject({
+      groups: {
+        Drum: { Tune: "-4.0 st" },
+        Sound: { Decay: "6.5", Tone: "3.5" },
+      },
+    });
+    expect(told.at(-1)).toMatchObject({ "kit.deep": true });
+    await run([{ action: "set", args: ["Two bars"], ref: "Beat" }]);
+    expect(entry("Length")).toMatchObject({ value: "32" });
+    expect(patternOf("Kick")).toStrictEqual([
+      "1.1.1:1",
+      "1.3.1:1",
+      "2.1.1:1",
+      "2.3.1:1",
+    ]);
+    expect(told.at(-1)).toMatchObject({ "beat.two-bars": true });
+    await undo();
+    expect(entry("Beat")).toMatchObject({ value: "backbeat" });
+    expect(entry("Length")).toMatchObject({ value: "16" });
+    expect(patternOf("Kick")).toStrictEqual(["1.1.1:1", "1.3.1:1"]);
+    expect(told.at(-1)).toMatchObject({ "beat.two-bars": false });
+    await undo();
+    expect(entry("Kit")).toMatchObject({ value: "studio" });
+    expect(entry("Kick, Drum Synth")).toMatchObject({
+      groups: { Drum: { Tune: "0.0 st" } },
+    });
+  });
+
+  it("opens on the link's kit and beat with nothing to undo, and lists them in its settings", () => {
+    bench({ "beat.four-on-the-floor": true, "kit.tight": true });
+    expect(entry("Kit")).toMatchObject({ value: "tight" });
+    expect(patternOf("Kick")).toStrictEqual([
+      "1.1.1:1",
+      "1.2.1:1",
+      "1.3.1:1",
+      "1.4.1:1",
+    ]);
+    expect(entry("Kick, Drum Synth")).toMatchObject({
+      groups: { Drum: { Tune: "+2.0 st" } },
+    });
+    expect(
+      screen.getByRole("button", { name: "Undo" }).getAttribute("aria-disabled")
+    ).toBe("true");
+    const options = (key: string) =>
+      drumMachine.controls.find((control) => control.key === key)?.options;
+    expect(options("kit")).toStrictEqual([...KIT_PRESET.options]);
+    expect(options("beat")).toStrictEqual([...BEAT_PRESET.options]);
   });
 
   it("brings the playhead into the pattern when it shortens under it", () => {
@@ -545,6 +609,8 @@ describe("Drum machine, as an agent sees it", () => {
       "Add hats": true,
       "Choose the snare": true,
       "Close the hat": true,
+      "Deep kit": true,
+      "Four on the floor": true,
       "Hit note 36": true,
       "Hit the snare": true,
       "Hit the snare, no view": true,
@@ -1017,5 +1083,12 @@ describe.each([
     });
     expect(entry("Pattern recording")).toMatchObject({ recording: false });
     await run([{ action: "stop", ref: "Transport" }]);
+  });
+
+  it("draws the link's beat and two bars of it when the beat is two bars long", async () => {
+    await open({ "beat.two-bars": true });
+    expect(cellsOf("Kick")).toHaveLength(32);
+    expect(stepsShown("Kick")).toStrictEqual([1, 9, 17, 25]);
+    expect(stepsShown("Crash")).toStrictEqual([1]);
   });
 });

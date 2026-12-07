@@ -166,6 +166,17 @@ device's notes.
 
 ### 7. Presets
 - Kits and patterns to start from, the link keeping the one playing.
+- Done (2026-12-07), quickly, in the three views. Four kits (Studio, the registry's, then Tight, Deep and Lo-fi, each
+  pad's Drum Synth moved the same way from it, its pan the registry's) and five beats (Backbeat, Four on the floor,
+  Breakbeat, Half time, Two bars, each with its length), chosen in the settings (Kit, Beat) and by the agent (two
+  choices of the kit, tracked by its history). One chosen is one step of undo with what it loads (`history.join` on
+  its commit: every pad's controls and pan, or the length and the steps); undo and redo load nothing. The link keeps
+  both both ways: the bench opens on them with nothing to undo (`createKit(confirm, { beat, kit })`), and one the
+  agent chooses, or an undo, is written there. `followPadSounds` now gives the sound each pad's controls as they
+  start, so a kit from the link is heard from the first hit.
+- Not yet: no menu in the bench for them (the bar has no room left at 1440x750 with the inspector open: a menu folds
+  the transport's loop and record again); no mark once a pad's sound or a step moves away from what was loaded; no
+  presets of the user's own.
 
 ### 8. Readable and reachable
 - Tab through the bar, the pads, the grid and the panel; the grid's steps reached by the arrows; right to left the

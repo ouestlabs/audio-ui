@@ -133,6 +133,161 @@ export const BEAT: Item[] = [
   ),
 ];
 
+/** A beat to start from, its length with it. */
+interface BeatPreset {
+  items: readonly Item[];
+  label: string;
+  length: "16" | "32";
+  value: string;
+}
+
+/** A beat of `steps`, each its pad by name, its sixteenth from 0 and how hard it plays. */
+const beatOf = (steps: readonly [string, number, number?][]) =>
+  steps.map(([name, sixteenth, velocity]) =>
+    beatStep(name, sixteenth, velocity)
+  );
+
+/** The eighths of a bar of `steps` sixteenths from `from`, the off ones softer, on the closed hat. */
+const hatsOf = (from = 0, steps = 16) =>
+  Array.from({ length: steps / 2 }, (_, index): [string, number, number] => [
+    "Closed Hat",
+    from + index * 2,
+    index % 2 === 0 ? 0.8 : 0.5,
+  ]);
+
+/** The beats to start from, the first the bench's own. */
+export const BEATS: readonly BeatPreset[] = [
+  { items: BEAT, label: "Backbeat", length: "16", value: "backbeat" },
+  {
+    items: beatOf([
+      ["Kick", 0, 1],
+      ["Kick", 4, 1],
+      ["Kick", 8, 1],
+      ["Kick", 12, 1],
+      ["Clap", 4],
+      ["Clap", 12],
+      ["Open Hat", 2, 0.6],
+      ["Open Hat", 6, 0.6],
+      ["Open Hat", 10, 0.6],
+      ["Open Hat", 14, 0.6],
+    ]),
+    label: "Four on the floor",
+    length: "16",
+    value: "four-on-the-floor",
+  },
+  {
+    items: beatOf([
+      ["Kick", 0, 1],
+      ["Kick", 6, 0.8],
+      ["Kick", 10, 1],
+      ["Snare", 4],
+      ["Snare", 12],
+      ["Snare", 15, 0.4],
+      ...hatsOf(),
+    ]),
+    label: "Breakbeat",
+    length: "16",
+    value: "breakbeat",
+  },
+  {
+    items: beatOf([
+      ["Kick", 0, 1],
+      ["Kick", 7, 0.7],
+      ["Snare", 8],
+      ...hatsOf(),
+    ]),
+    label: "Half time",
+    length: "16",
+    value: "half-time",
+  },
+  {
+    items: [
+      ...BEAT,
+      ...beatOf([
+        ["Kick", 16, 1],
+        ["Kick", 24, 1],
+        ["Snare", 20],
+        ["Snare", 28],
+        ["Snare", 29, 0.5],
+        ["Snare", 30, 0.6],
+        ["Snare", 31, 0.7],
+        ["Crash", 0, 0.7],
+        ...hatsOf(16, 12),
+      ]),
+    ],
+    label: "Two bars",
+    length: "32",
+    value: "two-bars",
+  },
+];
+
+/** A kit to start from: the registry's sounds, each pad's moved by `patch` from them. */
+interface KitPreset {
+  label: string;
+  patch: (state: DrumSynthState) => Partial<DrumSynthState>;
+  value: string;
+}
+
+/** The kits to start from, the first the registry's own. */
+export const KITS: readonly KitPreset[] = [
+  { label: "Studio", patch: () => ({}), value: "studio" },
+  {
+    label: "Tight",
+    patch: ({ decay, snap, tune }) => ({
+      decay: decay - 1.5,
+      snap: snap + 2,
+      tune: tune + 2,
+    }),
+    value: "tight",
+  },
+  {
+    label: "Deep",
+    patch: ({ decay, tone, tune }) => ({
+      decay: decay + 1.5,
+      tone: tone - 1.5,
+      tune: tune - 4,
+    }),
+    value: "deep",
+  },
+  {
+    label: "Lo-fi",
+    patch: ({ snap, tone }) => ({ snap: snap - 2, tone: tone - 3 }),
+    value: "lo-fi",
+  },
+];
+
+/** The kit chosen to start from, loaded as it is chosen. */
+export const KIT_PRESET: ChoiceParameter = {
+  default: KITS[0]?.value ?? "",
+  id: "kit",
+  kind: "choice",
+  label: "Kit",
+  options: KITS.map(({ label, value }) => ({ label, value })),
+};
+
+/** The beat chosen to start from, loaded as it is chosen. */
+export const BEAT_PRESET: ChoiceParameter = {
+  default: BEATS[0]?.value ?? "",
+  id: "beat",
+  kind: "choice",
+  label: "Beat",
+  options: BEATS.map(({ label, value }) => ({ label, value })),
+};
+
+/** Each kit's and each beat's value, the link's choices. */
+export const KIT_IDS = KITS.map((each) => each.value);
+export const BEAT_IDS = BEATS.map((each) => each.value);
+
+/** The beat of `value`, the first when it names none. */
+const beatNamed = (value: unknown) =>
+  BEATS.find((each) => each.value === value) ?? (BEATS[0] as BeatPreset);
+
+/** The pad `chain`'s Drum Synth in the kit of `value`: the registry's state, moved as the kit moves it. */
+const padStateIn = (value: unknown, state: DrumSynthState) => ({
+  ...state,
+  ...(KITS.find((each) => each.value === value)?.patch(state) ?? {}),
+});
+
 /** The pad chosen: the one whose velocities the grid draws under its row. */
 export const CHOSEN: ChoiceParameter = {
   default: PADS.pads[0]?.id ?? "",
@@ -161,7 +316,7 @@ export interface PadSound {
 }
 
 /** Each pad's sound, by its id, starting where the kit has it: its Drum Synth's state and its pan. */
-function padSoundsOf(confirm?: string) {
+function padSoundsOf(confirm: string | undefined, kit: string) {
   return new Map(
     KIT.chains.flatMap((chain): [string, PadSound][] => {
       const synth = chain.devices.find((device) => device.instrument);
@@ -172,7 +327,7 @@ function padSoundsOf(confirm?: string) {
         confirm,
         id: chain.id,
         label: `${chain.name}, ${drumSynthDevice.name}`,
-        state: synth.state as DrumSynthState,
+        state: padStateIn(kit, synth.state as DrumSynthState),
       });
       const pan = createParameter(
         { ...PAN, id: `${chain.id}.${PAN.id}` },
@@ -215,8 +370,12 @@ export function panelOf({ controls, pan }: PadSound) {
 
 /** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound, the transport and the recording of the pads into the pattern, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in. */
 export interface Kit {
+  /** The beat chosen to start from. */
+  beatPreset: Parameter;
   chosen: Parameter;
   history: ModelHistory;
+  /** The kit chosen to start from. */
+  kitPreset: Parameter;
   length: Parameter;
   levels: Levels;
   meter: Meter;
@@ -327,20 +486,82 @@ function followLength({
 }
 
 /** The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bar, each the agent's too; a change of the pattern or of a pad's sound is a step of the kit's history. */
-export function createKit(confirm?: string): Kit {
+/**
+ * Loads the kit and the beat as a person or the agent chooses them, in the
+ * same step of undo as the choice: the kit's sound on each pad, its pan the
+ * registry's; the beat's steps and its length. Undo and redo put the sounds
+ * and the steps back with the choice, and load nothing.
+ */
+function followPresets({
+  beatPreset,
+  history,
+  kitPreset,
+  length,
+  pattern,
+  sounds,
+}: Pick<
+  Kit,
+  "beatPreset" | "history" | "kitPreset" | "length" | "pattern" | "sounds"
+>) {
+  kitPreset.subscribe((change) => {
+    if (change.type !== "commit" || RESTORED.has(change.reason)) {
+      return;
+    }
+    const origin = { reason: "kit", source: change.source };
+    history.join(() => {
+      for (const chain of KIT.chains) {
+        const synth = chain.devices.find((device) => device.instrument);
+        const sound = sounds.get(chain.id);
+        if (synth && sound) {
+          sound.controls.load(
+            padStateIn(kitPreset.get(), synth.state as DrumSynthState),
+            origin
+          );
+          sound.pan.set(chain.mix?.pan ?? 0, origin);
+        }
+      }
+      return { ok: true };
+    });
+  });
+  beatPreset.subscribe((change) => {
+    if (change.type !== "commit" || RESTORED.has(change.reason)) {
+      return;
+    }
+    const origin = { reason: "beat", source: change.source };
+    const beat = beatNamed(beatPreset.get());
+    history.join(() => {
+      length.set(beat.length, origin);
+      return pattern.set(beat.items, origin);
+    });
+  });
+}
+
+/** The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, the link's, with nothing to undo; a change of the pattern or of a pad's sound is a step of the kit's history, and so is a kit or a beat chosen, with what it loads. */
+export function createKit(
+  confirm?: string,
+  start: { beat?: string; kit?: string } = {}
+): Kit {
+  const beat = beatNamed(start.beat);
+  const kit = start.kit ?? KIT_PRESET.default;
+  const beats = beatsOf(beat.length);
   // The bars the pattern and the transport count in, as long as the pattern.
-  const meter = createMeter({ length: PATTERN.length });
+  const meter = createMeter({ length: beats });
   const pattern = createSequence(PATTERN, {
     confirm,
-    items: BEAT,
+    items: beat.items,
     lengthChanges: meter.subscribe,
     places: meter,
   });
-  const length = createParameter(LENGTH, { confirm });
+  const length = createParameter(LENGTH, { confirm, value: beat.length });
   const swing = createParameter(SWING, { confirm });
-  const sounds = padSoundsOf(confirm);
+  const kitPreset = createParameter(KIT_PRESET, { confirm, value: kit });
+  const beatPreset = createParameter(BEAT_PRESET, {
+    confirm,
+    value: beat.value,
+  });
+  const sounds = padSoundsOf(confirm, kit);
   const history = createModelHistory();
-  for (const model of [pattern, length, swing]) {
+  for (const model of [pattern, length, swing, kitPreset, beatPreset]) {
     history.track(model);
   }
   for (const { controls, pan } of sounds.values()) {
@@ -349,12 +570,15 @@ export function createKit(confirm?: string): Kit {
     }
   }
   const transport = createTransport({ confirm, meter });
-  transport.loop(0, PATTERN.length);
+  transport.loop(0, beats);
   followLength({ history, length, meter, pattern, transport });
+  followPresets({ beatPreset, history, kitPreset, length, pattern, sounds });
   const pads = createTrigger(PADS, { confirm });
   return {
+    beatPreset,
     chosen: createParameter(CHOSEN, { confirm }),
     history,
+    kitPreset,
     length,
     levels: createLevels({ id: "pad-level", label: "Pad level" }),
     meter,

@@ -221,14 +221,18 @@ export function createKitSound(
 
 /**
  * Keeps the kit's sound on `sounds`: each pad's Drum Synth on its controls,
- * heard from its next hit, its volume at once, and its place between the
- * speakers on its pan, as a person, the agent, or an undo moves them.
- * Returns how to stop.
+ * where they start and heard from its next hit as they move, its volume at
+ * once, and its place between the speakers on its pan, as a person, the
+ * agent, a kit loaded or an undo moves them. Returns how to stop.
  */
 export function followPadSounds(
   sound: Pick<KitSound, "pan" | "update">,
   sounds: ReadonlyMap<string, PadSound>
 ) {
+  for (const [id, { controls, pan }] of sounds) {
+    sound.update(id, controls.state());
+    sound.pan(id, Number(pan.get()));
+  }
   const stops = [...sounds].flatMap(([id, { controls, pan }]) => [
     controls.subscribe((state) => sound.update(id, state)),
     pan.subscribe((change) => {

@@ -138,6 +138,31 @@ length.subscribe((change) => {
     );
   }
 });
+// Kits and beats to start from (./kit): one chosen loads its sounds or its steps, in the same step of undo; the link keeps them.
+const kitPreset = createParameter(
+  { id: "kit", kind: "choice", label: "Kit", default: "studio", options: KITS }${confirm}
+);
+const beatPreset = createParameter(
+  { id: "beat", kind: "choice", label: "Beat", default: "backbeat", options: BEATS }${confirm}
+);
+history.track(kitPreset);
+history.track(beatPreset);
+const loads = (change) =>
+  change.type === "commit" && change.reason !== "undo" && change.reason !== "redo";
+kitPreset.subscribe((change) => {
+  if (loads(change)) {
+    history.join(() => loadKit(sounds, kitPreset.get()));
+  }
+});
+beatPreset.subscribe((change) => {
+  if (loads(change)) {
+    const beat = BEATS.find((each) => each.value === beatPreset.get());
+    history.join(() => {
+      length.set(beat.length);
+      return pattern.set(beat.items);
+    });
+  }
+});
 // The pads struck while it plays, recorded: each hit on the step nearest it, a pass round the loop one step of undo.
 const recording = createNoteRecording({
   editsOf: stepsRecorded(pattern),
@@ -211,7 +236,7 @@ ${midiBind}import {
   bindTrigger,
 } from "@/models/web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
-import { padInputOf, stepsRecorded } from "./kit";
+import { BEATS, KITS, loadKit, padInputOf, stepsRecorded } from "./kit";
 import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 
 ${head}
@@ -220,6 +245,8 @@ agent.register(pads);
 agent.register(velocity);
 agent.register(pattern);
 agent.register(chosen);
+agent.register(kitPreset);
+agent.register(beatPreset);
 agent.register(length);
 agent.register(swing);
 agent.register(transport);
@@ -387,7 +414,7 @@ import { createLevels } from "@/models/signal/levels";
 import { createTransport, stepSourceOf } from "@/models/transport";
 import { createTrigger } from "@/models/trigger";
 import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
-${midiBind}import { padInputOf, stepsRecorded } from "./kit";
+${midiBind}import { BEATS, KITS, loadKit, padInputOf, stepsRecorded } from "./kit";
 import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 
 ${head}
@@ -396,6 +423,8 @@ agent.register(pads);
 agent.register(velocity);
 agent.register(pattern);
 agent.register(chosen);
+agent.register(kitPreset);
+agent.register(beatPreset);
 agent.register(length);
 agent.register(swing);
 agent.register(transport);
