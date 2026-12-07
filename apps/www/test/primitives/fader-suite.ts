@@ -21,14 +21,12 @@ export interface FaderOptions {
 
 /** What the suite asks a framework to render. */
 export interface FaderTree {
-  /** Whether the readout takes a typed value. */
-  editable?: boolean;
   label?: string;
   /** Where the graduations along the track sit. */
   marks?: number[];
   options: FaderOptions & {
     onValueChange: (value: number, details: ChangeDetails) => void;
-    onValueCommitted: (value: number, details: { reason: string }) => void;
+    onValueCommit: (value: number, details: { reason: string }) => void;
   };
   thumbLabel?: string;
 }
@@ -61,7 +59,7 @@ async function render(
         changes.push([value, details.reason]);
         options.onValueChange?.(value, details);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([value, details.reason]);
       },
     },
@@ -116,13 +114,12 @@ export function faderSuite(framework: string, mount: MountFader) {
     test("an editable readout takes a typed value through a field laid over it, and Escape keeps the value", async () => {
       const f = await render(
         mount,
-        { defaultValue: 10, max: 100, min: 0 },
-        { editable: true, thumbLabel: "Level" }
+        { defaultValue: 10, editable: true, max: 100, min: 0 },
+        { thumbLabel: "Level" }
       );
       const readout = f.container.querySelector(
         '[data-slot="fader-value"]'
       ) as HTMLElement;
-      expect(readout.tabIndex).toBe(0);
       await f.act(() => {
         readout.dispatchEvent(
           new MouseEvent("dblclick", { bubbles: true, cancelable: true })
@@ -140,11 +137,11 @@ export function faderSuite(framework: string, mount: MountFader) {
       });
       expect(f.changes.at(-1)?.[0]).toBe(42);
       expect(readout.querySelector('input[type="text"]')).toBeNull();
+      // The fader is one tab stop: Enter on it opens its readout.
       await f.act(() => {
-        readout.dispatchEvent(
-          new KeyboardEvent("keydown", { bubbles: true, key: "Enter" })
-        );
+        key(f.input, "Enter");
       });
+      await f.act(() => undefined);
       const again = readout.querySelector(
         'input[type="text"]'
       ) as HTMLInputElement;
@@ -244,12 +241,12 @@ export function faderSuite(framework: string, mount: MountFader) {
         expect.stringContaining("bottom: 25%"),
         expect.stringContaining("bottom: 75%"),
       ]);
-      expect(f.marks[0]?.hasAttribute("data-active")).toBe(true);
-      expect(f.marks[1]?.hasAttribute("data-active")).toBe(false);
+      expect(f.marks[0]?.hasAttribute("data-selected")).toBe(true);
+      expect(f.marks[1]?.hasAttribute("data-selected")).toBe(false);
       f.unmount();
     });
 
-    test("ArrowUp reports a change and a commit, with a keyboard reason", async () => {
+    test("ArrowUp reports a change, and its release a commit, with a keyboard reason", async () => {
       const f = await render(mount);
       let event: KeyboardEvent | undefined;
       await f.act(() => {
@@ -258,6 +255,13 @@ export function faderSuite(framework: string, mount: MountFader) {
       expect(event?.defaultPrevented).toBe(true);
       expect(f.input.value).toBe("51");
       expect(f.changes).toEqual([[51, "keyboard"]]);
+      // A key held is one change: it commits as it is let go.
+      expect(f.commits).toEqual([]);
+      await f.act(() => {
+        f.input.dispatchEvent(
+          new KeyboardEvent("keyup", { bubbles: true, key: "ArrowUp" })
+        );
+      });
       expect(f.commits).toEqual([[51, "keyboard"]]);
       f.unmount();
     });

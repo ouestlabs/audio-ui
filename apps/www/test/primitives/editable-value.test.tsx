@@ -39,13 +39,14 @@ describe("an editable readout", () => {
       (onChange: (value: number) => void) => (
         <Fader.Root
           defaultValue={10}
+          editable
           max={100}
           min={0}
           onValueChange={onChange}
         >
           <Fader.Control>
             <Fader.Thumb aria-label="Gain">
-              <Fader.Value editable />
+              <Fader.Value />
             </Fader.Thumb>
           </Fader.Control>
         </Fader.Root>

@@ -281,7 +281,7 @@
   transition-duration: 150ms;
   --tw-ease: var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
   transition-timing-function: var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
-  :where(*[data-active]) & {
+  :where(*[data-selected]) & {
     &[data-color] {
       background-color: var(--audio-accent,var(--primary));
     }
@@ -303,7 +303,7 @@
   color: var(--audio-print,var(--muted-foreground));
   --tw-numeric-spacing: tabular-nums;
   font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
-  :where(*[data-active]) & {
+  :where(*[data-selected]) & {
     color: var(--audio-readout,var(--foreground));
   }
 }

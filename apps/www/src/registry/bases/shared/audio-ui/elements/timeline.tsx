@@ -1406,7 +1406,7 @@ function TimelineTrackControls({
               max={TRACK_MAX_DB}
               min={TRACK_MIN_DB}
               onValueChange={handleGain}
-              onValueCommitted={handleMixCommit}
+              onValueCommit={handleMixCommit}
               orientation="horizontal"
               size="sm"
               step={0.5}

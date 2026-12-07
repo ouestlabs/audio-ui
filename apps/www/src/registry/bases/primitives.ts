@@ -31,6 +31,7 @@ export const SHIPPED_PRIMITIVES = new Set([
 /** The files a large primitive keeps beside its own, by subject, and the shared grid it reads. */
 const MORE_FILES: Record<string, string[]> = {
   envelope: ["envelope/geometry.ts"],
+  fader: ["measured-box.ts"],
   meter: ["meter/levels.ts"],
   piano: ["pitch.ts"],
   "piano-roll": [

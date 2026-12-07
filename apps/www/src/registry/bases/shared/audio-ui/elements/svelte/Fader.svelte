@@ -10,6 +10,7 @@ let {
   "aria-label": label,
   "aria-labelledby": labelledBy,
   editableValue = false,
+  format,
   formatValue,
   marks,
   orientation = "vertical",
@@ -21,7 +22,7 @@ let {
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
-  /** Lets you type the value: a double click on the readout, or Enter while it has focus. */
+  /** Lets you type the value: a double click on the readout, or Enter or F2 on the fader. */
   editableValue?: boolean;
   /** Prints the value in the readout and in what screen readers announce, e.g. as `"-6 dB"`. */
   formatValue?: (value: number) => string;
@@ -66,6 +67,8 @@ const ariaValueText = $derived(
   data-marks={scale}
   data-readout={valueLabel === "hidden" ? undefined : valueLabel}
   data-size={size}
+  editable={editableValue}
+  format={formatValue ?? format}
   {orientation}
 >
   <Fader.Control>
@@ -99,7 +102,7 @@ const ariaValueText = $derived(
         {/each}
       </div>
       {#if valueLabel !== "hidden"}
-        <Fader.Value editable={editableValue}>
+        <Fader.Value>
           {#snippet children(
             state
           )}

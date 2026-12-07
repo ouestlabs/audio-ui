@@ -34,7 +34,7 @@ export const faderParts = Object.freeze({
   "fader-thumb-mark": "cn-fader-thumb-mark",
   // Beside the thumb, shown on demand while the fader is hovered, dragged or focused.
   "fader-value":
-    "cn-fader-value pointer-events-none absolute z-20 whitespace-nowrap data-editable:pointer-events-auto data-editable:cursor-text group-data-[orientation=vertical]/fader:start-full group-data-[orientation=vertical]/fader:top-1/2 group-data-[orientation=vertical]/fader:ms-2 group-data-[orientation=vertical]/fader:-translate-y-1/2 group-data-[orientation=horizontal]/fader:bottom-full group-data-[orientation=horizontal]/fader:left-1/2 group-data-[orientation=horizontal]/fader:mb-2 group-data-[orientation=horizontal]/fader:-translate-x-1/2 in-data-[readout=auto]:opacity-0 in-data-[readout=auto]:transition-opacity in-data-[readout=auto]:duration-150 in-data-[readout=auto]:ease-out in-data-[readout=auto]:motion-reduce:transition-none group-hover/fader:opacity-100 group-has-focus-visible/fader:opacity-100 group-has-data-dragging/fader:opacity-100 data-editing:opacity-100",
+    "cn-fader-value pointer-events-none absolute z-20 whitespace-nowrap data-editable:pointer-events-auto data-editable:cursor-text group-data-[orientation=vertical]/fader:start-full group-data-[orientation=vertical]/fader:top-1/2 group-data-[orientation=vertical]/fader:ms-2 group-data-[orientation=vertical]/fader:-translate-y-1/2 group-data-[orientation=horizontal]/fader:bottom-full group-data-[orientation=horizontal]/fader:left-1/2 group-data-[orientation=horizontal]/fader:mb-2 group-data-[orientation=horizontal]/fader:-translate-x-1/2 in-data-[readout=auto]:opacity-0 in-data-[readout=auto]:transition-opacity in-data-[readout=auto]:duration-150 in-data-[readout=auto]:ease-out in-data-[readout=auto]:motion-reduce:transition-none group-hover/fader:opacity-100 group-has-focus-visible/fader:opacity-100 group-has-data-dragging/fader:opacity-100 data-editing:opacity-100 text-center [&_input]:w-full [&_input]:min-w-[8ch] [&_input]:bg-transparent [&_input]:outline-none [&_input]:aria-invalid:underline [&_input]:aria-invalid:decoration-destructive [&_input]:aria-invalid:decoration-wavy",
 });
 
 /** The parts whose look changes with the fader's `data-size`, by size. */
@@ -82,7 +82,7 @@ export type FaderMark = number | { label?: ReactNode; value: number };
 export interface FaderProps
   extends ComponentProps<typeof FaderPrimitive.Root>,
     VariantProps<typeof faderVariants> {
-  /** Lets you type the value: a double click on the readout, or Enter while it has focus. */
+  /** Lets you type the value: a double click on the readout, or Enter or F2 on the fader. */
   editableValue?: boolean;
   /** Prints the value in the readout and in what screen readers announce, e.g. as `"-6 dB"`. Defaults to `format`/`locale`. */
   formatValue?: (value: number) => string;
@@ -128,8 +128,11 @@ export function Fader({
       data-marks={scaleOf(marks)}
       data-readout={valueLabel === "hidden" ? undefined : valueLabel}
       data-size={size ?? "default"}
+      editable={editableValue}
       orientation={orientation}
       {...props}
+      // What the readout prints is what typing starts from.
+      format={formatValue ?? props.format}
     >
       <FaderPrimitive.Control className={faderParts["fader-control"]}>
         <FaderPrimitive.Track
@@ -196,9 +199,7 @@ export function Fader({
           {valueLabel === "hidden" ? null : (
             <FaderPrimitive.Value
               className={faderParts["fader-value"]}
-              data-editable={editableValue ? "" : undefined}
               data-slot="fader-value"
-              editable={editableValue}
             >
               {({ formatted, value }) =>
                 formatValue ? formatValue(value) : formatted

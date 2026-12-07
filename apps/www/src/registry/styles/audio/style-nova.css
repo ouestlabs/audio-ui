@@ -63,11 +63,11 @@
   }
 
   .cn-knob-mark-tick {
-    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[active]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
+    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[selected]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
   }
 
   .cn-knob-mark-label {
-    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[active]:text-[color:var(--audio-readout,var(--foreground))];
+    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[selected]:text-[color:var(--audio-readout,var(--foreground))];
   }
 
   .cn-knob-value {
@@ -100,11 +100,11 @@
   }
 
   .cn-fader-mark-tick {
-    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[active]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
+    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[selected]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
   }
 
   .cn-fader-mark-label {
-    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[active]:text-[color:var(--audio-readout,var(--foreground))];
+    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[selected]:text-[color:var(--audio-readout,var(--foreground))];
   }
 
   .cn-fader-value {

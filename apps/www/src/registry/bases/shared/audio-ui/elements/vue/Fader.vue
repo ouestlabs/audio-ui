@@ -7,7 +7,7 @@ export type FaderMark = number | { label?: string; value: number };
 
 const props = withDefaults(
   defineProps<{
-    /** Lets you type the value: a double click on the readout, or Enter while it has focus. */
+    /** Lets you type the value: a double click on the readout, or Enter or F2 on the fader. */
     editableValue?: boolean;
     /** Prints the value in the readout and in what screen readers announce, e.g. as `"-6 dB"`. */
     formatValue?: (value: number) => string;
@@ -71,6 +71,8 @@ const ariaValueText = computed(() => {
     :data-marks="scale"
     :data-readout="valueLabel === 'hidden' ? undefined : valueLabel"
     :data-size="size"
+    :editable="editableValue"
+    :format="formatValue ?? $attrs.format"
     :orientation="orientation"
   >
     <Fader.Control>
@@ -107,7 +109,7 @@ const ariaValueText = computed(() => {
             :data-orientation="orientation"
           />
         </div>
-        <Fader.Value v-if="valueLabel !== 'hidden'" :editable="editableValue">
+        <Fader.Value v-if="valueLabel !== 'hidden'">
           <template #default="{ state }">{{
             formatValue ? formatValue(state.value) : state.formatted
           }}</template>

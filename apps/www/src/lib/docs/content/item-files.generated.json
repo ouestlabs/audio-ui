@@ -593,6 +593,7 @@
   "fader-react": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/react.tsx"
   ],
   "fader-svelte-demo": [
@@ -601,6 +602,7 @@
   "fader-svelte": [
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/fader/core.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/fader/svelte/Thumb.svelte",
     "~/src/lib/components/audio-ui/fader/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/fader/svelte/index.ts",
@@ -615,6 +617,7 @@
   "fader-vue": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/vue.ts"
   ],
   "fader-web-demo": [
@@ -623,6 +626,7 @@
   "fader-web": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/web.ts"
   ],
   "fader": [
