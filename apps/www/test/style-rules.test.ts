@@ -40,7 +40,7 @@ describe("a style's rules reach a project", () => {
   test("a roll's black keys are black, and a pressed key shows it", async () => {
     const { content } = await served("piano-roll");
     expect(content).toContain("data-[color=black]:bg-foreground/85");
-    expect(content).toContain("data-[active]:data-[color]:bg-primary");
+    expect(content).toContain("data-[selected]:data-[color]:bg-primary");
   });
 
   test("on the ui-sdk base, a pressed key's color reads the attribute its primitive writes", async () => {
@@ -49,7 +49,7 @@ describe("a style's rules reach a project", () => {
         .map((file: { content: string }) => file.content)
         .join("\n") as string;
     expect(await read("piano-react")).toContain(
-      '"data-selected": flag(current.active)'
+      '"data-selected": current.active'
     );
     expect(await read("piano-roll")).toContain(
       "data-[selected]:data-[color]:bg-primary"
