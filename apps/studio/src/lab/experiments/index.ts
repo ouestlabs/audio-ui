@@ -5,9 +5,6 @@ import { drumMachine } from "@/lab/experiments/drum-machine";
 import { instrument } from "@/lab/experiments/instrument";
 import { parameter } from "@/lab/experiments/parameter";
 import { pianoRoll } from "@/lab/experiments/piano-roll";
-import { sequence } from "@/lab/experiments/sequence";
-import { signal } from "@/lab/experiments/signal";
-import { trigger } from "@/lab/experiments/trigger";
 import { xy } from "@/lab/experiments/xy";
 import type { Experiment } from "@/lab/types";
 
@@ -18,10 +15,7 @@ const all: Experiment[] = [
   instrument,
   pianoRoll,
   parameter,
-  sequence,
-  signal,
   audioEditor,
-  trigger,
   xy,
 ];
 

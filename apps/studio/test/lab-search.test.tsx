@@ -87,12 +87,12 @@ describe("the lab's link", () => {
     );
     await settled(
       router.navigate({
-        params: { component: "trigger" },
+        params: { component: "drum-machine" },
         to: "/lab/$component",
       })
     );
     expect(router.state.location.href).toBe(
-      "/lab/trigger?framework=web&tab=code&policy=refuse"
+      "/lab/drum-machine?framework=web&tab=code&policy=refuse"
     );
   });
 

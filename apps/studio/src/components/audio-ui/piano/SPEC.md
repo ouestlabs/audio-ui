@@ -18,7 +18,9 @@ is this bench.
 
 The instrument takes the place of benches made to prove one model each: Trigger (its keys; its pads go to the drum
 machine), Parameter and XY, then Signal and Automation as the meter and the envelope come here. Each leaves once what
-its tests check is tested here.
+its tests check is tested here: Trigger and Signal left on 2026-12-07 (with Sequence, the drum machine's); Parameter
+(typing in a readout, the wheel, Escape, Shift's fine drag), XY (its response plot) and Automation (the Envelope over
+a sequence of points) test what the instruments do not yet.
 
 ## Built on ui-sdk
 

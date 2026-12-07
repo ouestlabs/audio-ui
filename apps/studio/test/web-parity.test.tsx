@@ -4,12 +4,10 @@ import type { ComponentType } from "react";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import { AudioEditorBench } from "@/lab/experiments/audio-editor/audio-editor.bench";
 import { AutomationBench } from "@/lab/experiments/automation/automation.bench";
+import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
 import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
 import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
 import { PianoRollBench } from "@/lab/experiments/piano-roll/piano-roll.bench";
-import { SequenceBench } from "@/lab/experiments/sequence/sequence.bench";
-import { SignalBench } from "@/lab/experiments/signal/signal.bench";
-import { TriggerBench } from "@/lab/experiments/trigger/trigger.bench";
 import { XYBench } from "@/lab/experiments/xy/xy.bench";
 import type { BenchProps, Settings } from "@/lab/types";
 
@@ -85,17 +83,15 @@ function differences(react: Anatomy, web: Anatomy) {
 const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   Arrangement: { onlyReact: [], onlyWeb: [] },
   Automation: { onlyReact: [], onlyWeb: [] },
+  "Drum machine": { onlyReact: [], onlyWeb: [] },
   Instrument: { onlyReact: [], onlyWeb: [] },
   "Piano roll": { onlyReact: [], onlyWeb: [] },
   Parameter: { onlyReact: [], onlyWeb: [] },
-  Sequence: { onlyReact: [], onlyWeb: [] },
-  Signal: { onlyReact: [], onlyWeb: [] },
   "Audio editor": { onlyReact: [], onlyWeb: [] },
-  Trigger: { onlyReact: [], onlyWeb: [] },
   XY: { onlyReact: [], onlyWeb: [] },
 };
 
-// What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, and a menu's content while it is open; the custom element writes them in the markup.
+// What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, and a menu's content while it is open; the custom element writes them in the markup. React's segmented control holds a native input, where the custom element's items take part in the form themselves.
 const FROM_UI_SDK = new Set([
   "menu-checkbox-item",
   "menu-content",
@@ -104,17 +100,16 @@ const FROM_UI_SDK = new Set([
   "menu-radio-item",
   "number-input-hidden-input",
   "number-input-scrub-area-cursor",
+  "segmented-control-input",
 ]);
 
 const BENCHES: [string, ComponentType<BenchProps>][] = [
   ["Arrangement", ArrangementBench],
   ["Parameter", ParameterBench],
-  ["Trigger", TriggerBench],
-  ["Sequence", SequenceBench],
+  ["Drum machine", DrumMachineBench],
   ["Piano roll", PianoRollBench],
   ["Automation", AutomationBench],
   ["XY", XYBench],
-  ["Signal", SignalBench],
   ["Audio editor", AudioEditorBench],
   ["Instrument", InstrumentBench],
 ];

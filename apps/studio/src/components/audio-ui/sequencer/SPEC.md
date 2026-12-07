@@ -15,7 +15,8 @@ and in the three views (`drum-machine.test.tsx`, over React, Vue and web), and l
 `/lab/drum-machine`, which takes the whole bench.
 
 The drum machine takes the place of the benches made to prove one model each: Trigger (its pads; its keys went to
-the instrument) and Sequence. Each leaves once what its tests check is tested here.
+the instrument) and Sequence. Each leaves once what its tests check is tested here: both left on 2026-12-07, with
+Signal (the instrument's meter), the drum machine taking their place in the web's parity test.
 
 ## Built on ui-sdk
 
