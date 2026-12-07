@@ -1,0 +1,37 @@
+{
+  "name": "@audio-ui/icons",
+  "preset": "clean",
+  "grid": 24,
+  "field": [2, 22],
+  "ink": [1.25, 22.75],
+  "strokeLinecap": "round",
+  "strokeLinejoin": "round",
+  "widths": {
+    "hairline": 1.25,
+    "line": 1.5,
+    "subject": 1.75
+  },
+  "dots": [2.5, 3.5],
+  "radii": [1, 2],
+  "softOpacity": 0.45,
+  "snap": 0.25,
+  "weight": [0.1, 0.26],
+  "centre": {
+    "box": 1,
+    "weight": 3.5
+  },
+  "accent": "one, on the part a control sets or a tool does; none on an object or on a symbol drawn whole",
+  "record": "the record ink, only where something records",
+  "marks": {
+    "glyphs": [
+      "arrowdown",
+      "arrowup",
+      "check",
+      "chevron",
+      "minus",
+      "more",
+      "plus"
+    ],
+    "weight": 0.03
+  }
+}

@@ -18,15 +18,15 @@ export function PanelTabs({
   return (
     <TabsList className="relative z-10 shrink-0" onClick={onPress}>
       <TabsTrigger disabled={!clipAvailable} value="clip">
-        <ClipIcon aria-hidden="true" weight="fill" />
+        <ClipIcon aria-hidden="true" />
         Clip
       </TabsTrigger>
       <TabsTrigger value="devices">
-        <KnobIcon aria-hidden="true" weight="fill" />
+        <KnobIcon aria-hidden="true" />
         Devices
       </TabsTrigger>
       <TabsTrigger value="mixer">
-        <FadersIcon aria-hidden="true" weight="fill" />
+        <FadersIcon aria-hidden="true" />
         Mixer
       </TabsTrigger>
     </TabsList>

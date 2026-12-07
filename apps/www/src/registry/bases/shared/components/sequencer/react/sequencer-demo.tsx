@@ -112,7 +112,7 @@ export default function SequencerDemo() {
           size="icon-sm"
           variant="outline"
         >
-          {isPlaying ? <PauseIcon weight="fill" /> : <PlayIcon weight="fill" />}
+          {isPlaying ? <PauseIcon /> : <PlayIcon />}
         </Button>
         <Button
           data-agent-confirm="Clears every step of the pattern"

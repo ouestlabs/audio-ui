@@ -1,4 +1,4 @@
-import { catalog, type IconEntry, type IconWeight } from "@audio-ui/icons";
+import { catalog, type IconEntry } from "@audio-ui/icons";
 import { createContext, use, useMemo, useState } from "react";
 
 /** The sizes an icon is drawn and saved at, in pixels. */
@@ -22,25 +22,22 @@ interface IconsContextValue {
   setQuery: (query: string) => void;
   setSelected: (name: string) => void;
   setSize: (size: number) => void;
-  setWeight: (weight: IconWeight) => void;
   size: number;
   /** The icons the search shows, in the catalog's order. */
   visible: IconEntry[];
-  weight: IconWeight;
 }
 
 const IconsContext = createContext<IconsContextValue | null>(null);
 
 /**
  * What the icons' page is showing, shared by the parts of the frame around it:
- * the search in the bar, the grid, and the panel with the icon picked, its
- * weight and its size.
+ * the search in the bar, the grid, and the panel with the icon picked and its
+ * size.
  */
 export function IconsProvider({ children }: { children: React.ReactNode }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(catalog[0]?.name ?? "");
   const [size, setSize] = useState<number>(24);
-  const [weight, setWeight] = useState<IconWeight>("regular");
   const visible = useMemo(
     () => catalog.filter((entry) => matches(entry, query)),
     [query]
@@ -56,12 +53,10 @@ export function IconsProvider({ children }: { children: React.ReactNode }) {
       setQuery,
       setSelected,
       setSize,
-      setWeight,
       size,
       visible,
-      weight,
     }),
-    [active, query, size, visible, weight]
+    [active, query, size, visible]
   );
   return <IconsContext value={value}>{children}</IconsContext>;
 }

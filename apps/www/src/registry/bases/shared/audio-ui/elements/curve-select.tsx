@@ -68,7 +68,7 @@ function CurveSelect({
           title={option.label}
           value={option.value}
         >
-          <CurveIcon className="size-5" shape={curve} weight="bold" />
+          <CurveIcon className="size-5" shape={curve} />
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

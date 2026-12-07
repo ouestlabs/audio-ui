@@ -1,0 +1,202 @@
+import type Waveform from "gl-waveform";
+import type { Options } from "gl-waveform";
+import { FILL_OPTIONS } from "./fills";
+import type { WaveformWaveLook } from "./look";
+import { groundOf, rgbaOf } from "./page-color";
+import {
+  channelInks,
+  drawPart,
+  laneRows,
+  tonesOf,
+  type WaveformChannels,
+  wipe,
+} from "./paint-gl";
+import { createTints } from "./tints";
+
+/** A stretch of a sound drawn on a canvas of its own: which sound, which seconds of it, and where, in CSS px from the canvas's left. */
+export interface WaveformStretch {
+  /** The sound's samples, a channel each: kept by identity, so a sound drawn again is not read again. */
+  channels: WaveformChannels;
+  /** Seconds of the sound, from and to. */
+  from: number;
+  left: number;
+  /** Samples a second. */
+  rate: number;
+  /** Drawn from its end to its start. */
+  reversed?: boolean;
+  to: number;
+  width: number;
+}
+
+/** Sounds drawn on many canvases through one WebGL2 context. */
+export interface SharedWaveform {
+  destroy: () => void;
+  /**
+   * Draws stretches of sounds on `target`, a 2D canvas whose size is set,
+   * in its text colour, in `look`: what was on it is replaced. Before
+   * `gl-waveform` has loaded, it draws nothing and says so.
+   */
+  paint: (
+    target: HTMLCanvasElement,
+    stretches: readonly WaveformStretch[],
+    look: WaveformWaveLook
+  ) => boolean;
+}
+
+/**
+ * The waveform's painter for many small canvases at once, as the clips of an
+ * arrangement are: every stretch is drawn by `gl-waveform` on one canvas no
+ * page shows, with the waveform's look, then copied into its own canvas, so a
+ * page has one WebGL context whatever the clips it draws. `ready` is called
+ * once it can draw. Where WebGL 2 is missing, it draws nothing.
+ */
+export function createSharedWaveform(ready: () => void): SharedWaveform {
+  let gone = false;
+  let Lane: typeof Waveform | undefined;
+  let canvas: HTMLCanvasElement | undefined;
+  let gl: WebGL2RenderingContext | undefined;
+  /** A wave for each channel drawn, by its samples. */
+  const waves = new Map<ArrayLike<number>, Waveform>();
+  const tints = new WeakMap<WaveformChannels, ReturnType<typeof createTints>>();
+
+  import("gl-waveform")
+    .then(({ default: loaded }) => {
+      if (!gone) {
+        Lane = loaded;
+        ready();
+      }
+    })
+    .catch(() => undefined);
+
+  const waveOf = (channel: ArrayLike<number>) => {
+    const made = waves.get(channel);
+    if (made) {
+      return made;
+    }
+    if (!Lane) {
+      return;
+    }
+    let wave: Waveform;
+    if (gl) {
+      wave = new Lane(gl, { data: channel });
+    } else {
+      canvas ??= document.createElement("canvas");
+      wave = new Lane(canvas, { data: channel });
+      ({ gl } = wave);
+    }
+    waves.set(channel, wave);
+    return wave;
+  };
+  const tintsOf = (stretch: WaveformStretch) => {
+    const made = tints.get(stretch.channels);
+    if (made) {
+      return made;
+    }
+    const next = createTints(stretch.channels, stretch.rate);
+    tints.set(stretch.channels, next);
+    return next;
+  };
+
+  /** Draws a stretch's channels on the shared canvas, from its top left, `height` px tall, in `text` or the look's colours. */
+  const render = (
+    target: HTMLCanvasElement,
+    stretch: WaveformStretch,
+    look: WaveformWaveLook,
+    height: number,
+    ratio: number
+  ) => {
+    const text = getComputedStyle(target).color;
+    const ground = groundOf(target);
+    const count = stretch.channels.length;
+    const merged = look.lanes === "one" && count > 1;
+    const rows = laneRows(height, merged ? 1 : count);
+    const inks = merged ? channelInks(target, count, rgbaOf(text)) : [];
+    stretch.channels.forEach((channel, index) => {
+      const wave = waveOf(channel);
+      const row = rows[merged ? 0 : index];
+      if (!(wave && row)) {
+        return;
+      }
+      wave.update({
+        ...FILL_OPTIONS[look.fill],
+        pixelRatio: ratio,
+        viewport: [0, row[0], stretch.width, row[1]],
+      } satisfies Options);
+      drawPart(
+        [wave, undefined],
+        index,
+        {
+          amplitude: [-1, 1],
+          left: 0,
+          range: [stretch.from * stretch.rate, stretch.to * stretch.rate],
+          row,
+          width: stretch.width,
+        },
+        inks[index] ?? text,
+        {
+          look,
+          stretches: tintsOf(stretch),
+          tones: () => tonesOf(look.map, rgbaOf(text), rgbaOf(ground)),
+        }
+      );
+    });
+  };
+
+  /** Copies what the shared canvas holds, `size` device px from its top left, into `context` where the stretch goes, turned around when it is reversed. */
+  const copy = (
+    context: CanvasRenderingContext2D,
+    stretch: WaveformStretch,
+    [width, tall]: readonly [number, number],
+    ratio: number
+  ) => {
+    if (!canvas) {
+      return;
+    }
+    context.save();
+    if (stretch.reversed) {
+      context.translate((stretch.left + stretch.width) * ratio, 0);
+      context.scale(-1, 1);
+    } else {
+      context.translate(stretch.left * ratio, 0);
+    }
+    context.drawImage(canvas, 0, 0, width, tall, 0, 0, width, tall);
+    context.restore();
+  };
+
+  return {
+    destroy: () => {
+      gone = true;
+      for (const wave of waves.values()) {
+        wave.destroy();
+      }
+      waves.clear();
+    },
+    paint: (target, stretches, look) => {
+      const context = target.getContext("2d");
+      if (!(Lane && context)) {
+        return false;
+      }
+      context.clearRect(0, 0, target.width, target.height);
+      const ratio = window.devicePixelRatio || 1;
+      const height = target.height / ratio;
+      for (const stretch of stretches) {
+        const first = stretch.channels[0] && waveOf(stretch.channels[0]);
+        if (!(first && canvas && gl) || stretch.width * ratio < 1) {
+          continue;
+        }
+        const size = [
+          Math.ceil(stretch.width * ratio),
+          Math.ceil(height * ratio),
+        ] as const;
+        if (canvas.width < size[0] || canvas.height < size[1]) {
+          canvas.width = Math.max(canvas.width, size[0]);
+          canvas.height = Math.max(canvas.height, size[1]);
+        }
+        wipe(gl);
+        render(target, stretch, look, height, ratio);
+        copy(context, stretch, size, ratio);
+      }
+      return true;
+    },
+  };
+}

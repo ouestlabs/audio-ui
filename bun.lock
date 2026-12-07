@@ -179,6 +179,84 @@
         "wrangler": "catalog:",
       },
     },
+    "apps/studio": {
+      "name": "studio",
+      "dependencies": {
+        "@audio-ui/icons": "workspace:*",
+        "@audio/beat-detect": "catalog:",
+        "@audio/biquad": "catalog:",
+        "@audio/dynamics-compand": "catalog:",
+        "@audio/dynamics-compressor": "catalog:",
+        "@audio/dynamics-deesser": "catalog:",
+        "@audio/dynamics-expander": "catalog:",
+        "@audio/dynamics-fet": "catalog:",
+        "@audio/dynamics-limiter": "catalog:",
+        "@audio/dynamics-opto": "catalog:",
+        "@audio/dynamics-unlimit": "catalog:",
+        "@audio/dynamics-varimu": "catalog:",
+        "@audio/dynamics-vca": "catalog:",
+        "@audio/effect-distortion": "catalog:",
+        "@audio/eq-crossover": "catalog:",
+        "@audio/filter-diode-ladder": "catalog:",
+        "@audio/filter-korg35": "catalog:",
+        "@audio/filter-moog-ladder": "catalog:",
+        "@audio/filter-oberheim": "catalog:",
+        "@audio/loudness-lufs": "catalog:",
+        "@audio/loudness-truepeak": "catalog:",
+        "@audio/measure-latency": "catalog:",
+        "@audio/measure-response": "catalog:",
+        "@audio/mir-chroma": "catalog:",
+        "@audio/mir-key": "catalog:",
+        "@audio/note": "catalog:",
+        "@audio/pitch-pyin": "2.1.0",
+        "@audio/pitch-yin": "catalog:",
+        "@audio/reverb-dattorro": "catalog:",
+        "@audio/reverb-fdn": "catalog:",
+        "@audio/reverb-freeverb": "catalog:",
+        "@audio/reverb-schroeder": "catalog:",
+        "@audio/reverb-spring": "catalog:",
+        "@audio/scrub": "1.0.0",
+        "@audio/stft": "^2.1.0",
+        "@audio/synth-noise": "catalog:",
+        "@audio/weighting-a": "catalog:",
+        "@audio/weighting-k": "catalog:",
+        "@fontsource-variable/geist": "^5.3.0",
+        "@fontsource/bricolage-grotesque": "^5.3.0",
+        "@phosphor-icons/react": "catalog:",
+        "@tailwindcss/vite": "catalog:",
+        "@tanstack/highlight": "catalog:",
+        "@tanstack/react-router": "catalog:",
+        "@tanstack/react-start": "catalog:",
+        "@ui-sdk/core": "0.1.0-beta.24",
+        "@ui-sdk/react": "0.1.0-beta.24",
+        "@ui-sdk/vue": "0.1.0-beta.24",
+        "@ui-sdk/web": "0.1.0-beta.24",
+        "class-variance-authority": "catalog:",
+        "cn": "catalog:",
+        "gl-spectrogram": "2.4.0",
+        "gl-waveform": "5.3.0",
+        "periodic-function": "2.1.2",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "tailwindcss": "catalog:",
+        "tw-animate-css": "catalog:",
+        "vue": "^3.5.45",
+        "window-function": "3.0.3",
+        "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "^21.0.4",
+        "@testing-library/react": "^16.3.2",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@vitejs/plugin-react": "catalog:",
+        "shadcn": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+      },
+    },
     "apps/video": {
       "name": "video",
       "version": "0.0.0",
@@ -379,16 +457,20 @@
         "@types/bun": "1.4.2",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",
+        "happy-dom": "21.0.4",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "tsup": "^8.5.0",
         "typescript": "^7.0.2",
+        "vue": "^3.5.45",
       },
       "peerDependencies": {
         "react": "^19.0.0",
+        "vue": "^3.5.0",
       },
       "optionalPeers": [
         "react",
+        "vue",
       ],
     },
   },
@@ -455,6 +537,7 @@
     "@audio/spatial-binaural": "0.2.1",
     "@audio/spatial-microshift": "1.2.1",
     "@audio/synth-noise": "2.0.3",
+    "@audio/weighting-a": "1.3.1",
     "@audio/weighting-k": "1.3.1",
     "@base-ui/react": "^1.9.0",
     "@cloudflare/vite-plugin": "1.64.0",
@@ -698,7 +781,7 @@
 
     "@audio/onset": ["@audio/onset@1.0.3", "", { "dependencies": { "fourier-transform": "^2.2.0", "window-function": "^3.0.0" } }, "sha512-zt/RDdOt6WhSbtd+GCtCg62PvNFynjR3/Sm0suJJfRcRVXM3VDWz3E6Sz27oSOOyEx8Ds6GWJg1XRqY/Wp8J3Q=="],
 
-    "@audio/pitch-pyin": ["@audio/pitch-pyin@1.0.1", "", {}, "sha512-ecBicUx+arjwggUy/p0EbHRB9b28zoU5n3ESp0RRy/udvAT6c1bqCyqxFpaobDPG4oPVFLFEcVfmrOMFHgixqw=="],
+    "@audio/pitch-pyin": ["@audio/pitch-pyin@2.1.0", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-3zrytphqDnqHvPnOjH3/Aha864/qSMBR1YEZXm05wzOPyuK4ajEsiGGRFUEoLKxeettqpAFAesyq/uqY5BwXZg=="],
 
     "@audio/pitch-yin": ["@audio/pitch-yin@1.1.1", "", {}, "sha512-ahAovPe8yLTDOW11nTqcgvx9C2yK05m1ub4AjX5rAyGS1Z/QTqyW8WvKeAfAaCbvof2b62zihsI6YRQcXA6jkw=="],
 
@@ -717,6 +800,8 @@
     "@audio/reverb-schroeder": ["@audio/reverb-schroeder@1.2.1", "", {}, "sha512-bRucsvqQNr9DTmmMGB3gius8hAUh6ukV4gfUGFxOLzmqFbsFJCBd62XSc7qvJuUK9cY4h1FFLWQ4U3VGBO3PgA=="],
 
     "@audio/reverb-spring": ["@audio/reverb-spring@1.2.1", "", {}, "sha512-T332ldl3tvtgoo68BNaOp4mDtYp6a8FwOy6/CHjIv4PzLwosI1N5pm+FgDrl3SRp86qBxsy59doICnjeWHyCLw=="],
+
+    "@audio/scrub": ["@audio/scrub@1.0.0", "", {}, "sha512-0sIfvdI3LXRL1zctoEEMNqAwRreaqLNJNbewfIN1egAD2Bpt4K41RVzPmFjo1hTYcWgK9adlYAWyPjKeKDRlBw=="],
 
     "@audio/shift": ["@audio/shift@1.2.0", "", { "dependencies": { "@audio/shift-delay": "^1.1.0", "@audio/shift-formant": "^1.1.5", "@audio/shift-granular": "^1.1.0", "@audio/shift-hpss": "^1.1.0", "@audio/shift-hybrid": "^1.1.0", "@audio/shift-lpc": "^1.1.0", "@audio/shift-ola": "^1.1.0", "@audio/shift-paulstretch": "^1.1.5", "@audio/shift-psola": "^1.1.0", "@audio/shift-pvoc": "^1.1.5", "@audio/shift-pvoc-lock": "^1.0.3", "@audio/shift-sample": "^1.1.0", "@audio/shift-sms": "^1.1.0", "@audio/shift-transient": "^1.1.0", "@audio/shift-wsola": "^1.1.0" } }, "sha512-MZK+UsnziW5KlLthLsyBAgmCozvFCxuzBvwtB9p+H8VCUxXoXEk6tsu5fAVsXYndk2qGqC5TMjaAWyzt16mewg=="],
 
@@ -785,6 +870,8 @@
     "@audio/synth-noise": ["@audio/synth-noise@2.0.3", "", {}, "sha512-u84oEgkBEJu3k7F9TIL2XllbDbe7k3z8JnzNLlMl59O/m7m13JHUxD96dipctaSaEfZBdNI6USlw24yVrvtyuA=="],
 
     "@audio/vad": ["@audio/vad@2.0.1", "", { "dependencies": { "@audio/noise-estimate": "^2.2.0", "@audio/stft": "^2.0.0", "fourier-transform": "^2.4.0" } }, "sha512-dvzqufPt4B4hjaF3UBK02m5F3yvoorrP9JxMavFOy5DEq2tcPwhQgx65azKOD+AUox77dxXl4YI3uMk90+RxHg=="],
+
+    "@audio/weighting-a": ["@audio/weighting-a@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "digital-filter": "^2.0.0" } }, "sha512-07YV2fvq0cdTkUWpIvPBXHSJMo7IQQ5EIoc0pjtfRsuRj7fOY2/AHvKVC5TSbc8QJ4yGqwx7vi/789r/HtaelQ=="],
 
     "@audio/weighting-k": ["@audio/weighting-k@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-EeCEqsNk6dMBXISgtvM6JmyMg/19LW7oDnHA/f762+HEnilt6X+etQ9cUnPKO75QqiCGGEMrxF51j+3MCyQrXg=="],
 
@@ -2918,6 +3005,8 @@
 
     "pathe": ["pathe@2.0.3", "", {}, "sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w=="],
 
+    "periodic-function": ["periodic-function@2.1.2", "", {}, "sha512-/plcq6tcduzQC4nnjDKv6g4J8wwTfGghWCKC5puj4wPQ4FcDxRmaJ0V8yIoJ1Vd1xE6tYwx0T3qO6V9zsYIyMQ=="],
+
     "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
@@ -3180,6 +3269,8 @@
 
     "strip-json-comments": ["strip-json-comments@2.0.1", "", {}, "sha512-4gB8na07fecVVkOI6Rs4e7T6NOTki5EmL7TUduTs6bu3EdnSycntVJ4re8kgZA+wx9IueI2Y11bfbgwtzuE0KQ=="],
 
+    "studio": ["studio@workspace:apps/studio"],
+
     "style-loader": ["style-loader@4.0.0", "", { "peerDependencies": { "webpack": "^5.27.0" } }, "sha512-1V4WqhhZZgjVAVJyt7TdDPZoPBPNHbekX4fWnCJL1yQukhCeZhJySUL+gL9y6sNdN95uEOS83Y55SqHcP7MzLA=="],
 
     "style-to-js": ["style-to-js@1.1.21", "", { "dependencies": { "style-to-object": "1.0.14" } }, "sha512-RjQetxJrrUJLQPHbLku6U/ocGtzyjbJMP9lCNK7Ag0CNh690nSH8woqWH9u16nMjYBAok+i7JO1NP2pOy8IsPQ=="],
@@ -3414,6 +3505,8 @@
 
     "@audio/denoise-dewind/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
 
+    "@audio/denoise-dewow/@audio/pitch-pyin": ["@audio/pitch-pyin@1.0.1", "", {}, "sha512-ecBicUx+arjwggUy/p0EbHRB9b28zoU5n3ESp0RRy/udvAT6c1bqCyqxFpaobDPG4oPVFLFEcVfmrOMFHgixqw=="],
+
     "@audio/denoise-dewow/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
 
     "@audio/denoise-omlsa/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
@@ -3439,6 +3532,8 @@
     "@audio/dynamics-vca/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
     "@audio/noise-estimate/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/pitch-pyin/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
 
     "@audio/shift-ola/@audio/stretch-wsola": ["@audio/stretch-wsola@1.2.2", "", {}, "sha512-+D+ki44y+zhIl+jvGEYq1Hek54b0zQ0A80NIIGch0ZTGBa/CYrzhg8UQRmNIJrYlInOI+ev3Zc7JPKoh69IgqQ=="],
 
@@ -3659,6 +3754,16 @@
     "shadcn/validate-npm-package-name": ["validate-npm-package-name@7.0.2", "", {}, "sha512-hVDIBwsRruT73PbK7uP5ebUt+ezEtCmzZz3F59BSr2F6OVFnJ/6h8liuvdLrQ88Xmnk6/+xGGuq+pG9WwTuy3A=="],
 
     "source-map-support/source-map": ["source-map@0.6.1", "", {}, "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="],
+
+    "studio/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "studio/@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.24", "", {}, "sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ=="],
+
+    "studio/@ui-sdk/react": ["@ui-sdk/react@0.1.0-beta.24", "", { "peerDependencies": { "@types/react": ">=19.2.10", "@ui-sdk/core": "^0.1.0-beta.24", "react": ">=19", "react-dom": ">=19" }, "optionalPeers": ["@types/react"] }, "sha512-6vYEgrOlZV+pj9JD4+f2WSAgLlq1ILoX6COdzfB0dawks/mnlcOUWGRVlWJd2mFVYkf5YMfMA841D6rrrCPHcA=="],
+
+    "studio/@ui-sdk/vue": ["@ui-sdk/vue@0.1.0-beta.24", "", { "peerDependencies": { "@nuxt/kit": "^4.0.0 || ^5.0.0-0", "@nuxt/schema": "^4.0.0 || ^5.0.0-0", "@ui-sdk/core": "^0.1.0-beta.24", "nuxt": "^4.0.0 || ^5.0.0-0", "vue": ">=3.5" }, "optionalPeers": ["@nuxt/kit", "@nuxt/schema", "nuxt"] }, "sha512-Da9sZh1ljIzIQd8IdNDeyQA9pJ37i7aB3BMUBEvSWRsU7zI6K4Nfn3RZgJL/zHhMbS66ngPLRB+k+s6dRh5qnA=="],
+
+    "studio/@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.24", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.24" } }, "sha512-xP2LkmX+xFFJ/RutTKvtl5lVGIDo/EVg9Jtt2xpGakeiwk2iGJPwic2YWf8ZpTlSfQnKUvf1jeEs6gRPTuAmAA=="],
 
     "style-to-js/style-to-object": ["style-to-object@1.0.14", "", { "dependencies": { "inline-style-parser": "0.2.7" } }, "sha512-LIN7rULI0jBscWQYaSswptyderlarFkjQ+t79nzty8tcIAceVomEVlLzH5VP4Cmsv6MtKhs7qaAiwlcp+Mgaxw=="],
 

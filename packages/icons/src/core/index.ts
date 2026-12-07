@@ -4,13 +4,13 @@ export {
   type IconCategory,
   type IconEntry,
 } from "./catalog.ts";
-export { type DrawnNode, draw, toSvg } from "./draw.ts";
+export { type DrawnNode, draw, svgAttribute, toSvg } from "./draw.ts";
 export {
   type CurveOptions,
   curveGlyph,
   type Glyph,
-  type IconWeight,
+  type Ink,
   type Shape,
-  WEIGHTS,
+  type Stroke,
 } from "./glyph.ts";
 export * as glyphs from "./glyphs.ts";

@@ -1,20 +1,29 @@
 ---
 title: Icons
-description: "The glyphs audio/ui draws for itself: one thin stroke on a 24 grid, in four weights, named for what they draw. Install the package and draw them in React or any framework."
+description: "The glyphs audio/ui draws for itself: one style on a 24 grid, in the color of the text, a soft ink and one accent, named for what they draw. Install the package and draw them in React or any framework."
 ---
 
 Audio has things a general icon set does not draw: a knob, a rack unit, the shape of a sawtooth, the response of a high shelf. These glyphs are audio/ui's own, drawn to sit together and to take the color of the text around them.
 
 <IconCatalog />
 
-## Weights
+## Inks
 
-Each glyph comes in four weights, picked with `weight`.
+Every glyph is drawn in one style: a 1.5 line on the 24 grid, square ends where it draws a sound as bars, filled bodies, and three inks.
 
-- `regular` is the thin line, 1.5 on the 24 grid. It is the default.
-- `bold` is a thicker line, 2.25, for a small size or a state to show.
-- `duotone` is the line over a tint of the same color. Closed shapes take the tint; a glyph made of lines has a soft shape behind it.
-- `fill` is the solid shape, with its details cut out of it. A glyph made of lines only has no body to fill, so it is drawn as the bold line.
+- The ink is the color of the text.
+- The soft ink is the same color at 45% opacity, for what gives context: an axis, a bound, a slot, the sound under a tool.
+- The accent marks the one thing a glyph is about: the value of a knob, the cap being set, the point dragged. It takes `--icon-accent`, and the color of the text where it is not set.
+- Red is for recording only: the record button, the sound a punch records, the dot that writes automation. It takes `--icon-record`, and the color of the text where it is not set.
+
+```css
+:root {
+  --icon-accent: var(--primary);
+  --icon-record: var(--destructive);
+}
+```
+
+The icons of audio.js's modules are the ones [audio.js](https://audio.js.org) drew for them, brought to the 24 grid, and the style of the set is theirs.
 
 ## Use them
 
@@ -31,31 +40,35 @@ An icon is a React component named for what it draws, with `Icon` after: `KnobIc
 ```tsx
 import { KnobIcon } from "@audio-ui/icons/react";
 
-<KnobIcon className="text-muted-foreground" size={20} weight="bold" />;
+<KnobIcon className="text-muted-foreground" size={20} />;
 ```
 
-The package works without React. `@audio-ui/icons` holds the glyphs as data, the catalog and `toSvg`, which gives the text of an SVG file for any glyph in any weight; `draw` gives the same drawing as plain nodes, for a Vue, Svelte or custom element adapter to render. **Copy SVG** and **Download** in the [catalog](/icons) give the same text.
+The package works without React. `@audio-ui/icons` holds the glyphs as data, the catalog and `toSvg`, which gives the text of an SVG file for any glyph at any size; `draw` gives the same drawing as plain nodes, for a Vue, Svelte or custom element adapter to render. **Copy SVG** and **Download** in the [catalog](/icons) give the same text.
 
 </ForFrameworks>
 
 <ForFrameworks only="vue svelte web">
 
-The glyphs are data, under `glyphs`, named for what they draw: `glyphs.knob`, `glyphs.tracks`, `glyphs.sine`, `glyphs.lowpass`. `toSvg` gives the text of an SVG for any glyph, in any weight and size, drawn in the color of its text; `draw` gives the same drawing as plain nodes. **Copy SVG** and **Download** in the [catalog](/icons) give the same text.
+The glyphs are data, under `glyphs`, named for what they draw: `glyphs.knob`, `glyphs.tracks`, `glyphs.sine`, `glyphs.lowpass`. `toSvg` gives the text of an SVG for any glyph, at any size, drawn in the color of its text; `draw` gives the same drawing as plain nodes. **Copy SVG** and **Download** in the [catalog](/icons) give the same text.
 
 ```ts
 import { glyphs, toSvg } from "@audio-ui/icons";
 
-const knob = toSvg(glyphs.knob, { size: 20, weight: "bold" });
+const knob = toSvg(glyphs.knob, { size: 20 });
 ```
 
 </ForFrameworks>
 
 <ForFrameworks only="vue">
 
-```vue
-<template>
-  <span class="text-muted-foreground" v-html="knob" />
-</template>
+`@audio-ui/icons/vue` gives the glyph as a Vue node, for a render function or a functional component:
+
+```ts
+import { glyphs } from "@audio-ui/icons";
+import { iconVNode } from "@audio-ui/icons/vue";
+
+const KnobIcon = () =>
+  iconVNode(glyphs.knob, { class: "text-muted-foreground", size: 20 });
 ```
 
 </ForFrameworks>
@@ -70,12 +83,19 @@ const knob = toSvg(glyphs.knob, { size: 20, weight: "bold" });
 
 <ForFrameworks only="web">
 
+`@audio-ui/icons/dom` gives the glyph as an `<svg>` element, for a custom element or any code that writes the DOM:
+
 ```js
-document.querySelector(".knob-icon").innerHTML = knob;
+import { glyphs } from "@audio-ui/icons";
+import { iconElement } from "@audio-ui/icons/dom";
+
+button.append(iconElement(glyphs.knob, { className: "size-5" }));
 ```
 
 </ForFrameworks>
 
+A glyph can name a shape with `data-part`, as the metronome names its `needle`: every provider takes `parts`, the attributes of those shapes, so an app can animate one.
+
 ## Draw one
 
-A new glyph is a few shapes on a 24 grid with a 2px margin, drawn with one stroke width and round ends. Mark a closed shape as tinted so it has a body in `duotone` and `fill`, and a detail inside it as a knock so `fill` cuts it out. The package's tests draw every glyph in every weight, so a glyph that breaks one fails them.
+A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. The pictures are in `packages/icons/scripts/glyphs`, in the field 2 to 22 of the 24 grid, and `bun scripts/glyphs/build.ts` writes them into the package. A shape is a line, a bar with square ends, a filled body or a dashed bound, in the ink, the soft ink, the accent or red. A ground laid over the shapes drawn before it hides what passes behind, as the waterfall's older spectra stop short of the newer ones. The package's tests draw every glyph, so one that leaves its field or uses the accent twice fails them.

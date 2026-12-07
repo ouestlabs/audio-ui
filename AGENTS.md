@@ -23,7 +23,7 @@ audio-ui/
 │   ├── www/        # TanStack Start docs site + registry (Fumadocs + MDX, prerendered, Cloudflare) → localhost:4000
 │   └── video/      # Remotion videos of the real components (see apps/video/README.md)
 ├── packages/
-│   └── icons/      # @audio-ui/icons, published: audio glyphs (one thin stroke on a 24 grid, in four weights)
+│   └── icons/      # @audio-ui/icons, published: audio glyphs (one style on a 24 grid: the ink, a soft ink, one accent)
 └── skills/         # The agent skills we ship to library users: audio-ui, web-audio, design (npx skills add ouestlabs/audio-ui)
 ```
 
@@ -55,7 +55,7 @@ bun test
 
 ### The primitives (`apps/www/src/registry/primitives/`)
 
-- Envelope, Fader, Knob, Meter, Pad, Piano, PianoRoll, Plot, Sequencer, Timeline, Waveform, XYPad: no package, files of the registry that the CLI copies into a project. `<name>/core.ts` is the primitive written by hand over `primitive.ts` (what every primitive shares), with only `@ui-sdk/*` as dependencies; beside it, the adapters (React, Vue, Svelte, custom elements) in `<name>/<framework>/`
+- Envelope, Fader, Knob, Meter, Pad, Piano, PianoRoll, Plot, Sequencer, Timeline, Waveform, XYPad: no package, files of the registry that the CLI copies into a project. `<name>/core.ts` is the primitive written by hand over `primitive.ts` (what every primitive shares), with only `@ui-sdk/*` and `@audio-ui/icons` (the glyphs a primitive draws, listed in its item's `dependencies`) as dependencies; beside it, the adapters (React, Vue, Svelte, custom elements) in `<name>/<framework>/`
 - A file imports a primitive as `@/primitives/<name>` (a tsconfig path, never installed): the registry build rewrites it to where it installs, `@/components/audio-ui/<name>/core`. No installed file imports by a relative path that leaves its alias folder (`components/`, `hooks/`, `lib/`): `test/install-paths.test.ts` checks it
 - A file shared by several primitives (`primitive.ts`, `grid.ts`, `frame.ts`, `pitch.ts`…) only gains exports once released, since the CLI keeps the copy a project already holds: `test/shared-files.test.ts` fails when one loses an export
 

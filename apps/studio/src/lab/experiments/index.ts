@@ -1,0 +1,19 @@
+import { arrangement } from "@/lab/experiments/arrangement";
+import { audioEditor } from "@/lab/experiments/audio-editor";
+import { drumMachine } from "@/lab/experiments/drum-machine";
+import { instrument } from "@/lab/experiments/instrument";
+import { pianoRoll } from "@/lab/experiments/piano-roll";
+import type { Experiment } from "@/lab/types";
+
+const all: Experiment[] = [
+  arrangement,
+  drumMachine,
+  instrument,
+  pianoRoll,
+  audioEditor,
+];
+
+/** Every component on the bench, in the order of their names. */
+export const experiments = all.toSorted((a, b) =>
+  a.name.localeCompare(b.name, "en")
+);

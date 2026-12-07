@@ -24,7 +24,7 @@ function PlayToggle({
       size="icon-xs"
       variant="outline"
     >
-      {playing ? <PauseIcon weight="fill" /> : <PlayIcon weight="fill" />}
+      {playing ? <PauseIcon /> : <PlayIcon />}
     </Button>
   );
 }

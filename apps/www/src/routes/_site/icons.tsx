@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/lib/config";
 import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo/seo";
 
-const description = `${catalog.length} free audio icons for React and any framework: knobs, faders, transport, filters and waveforms. One thin stroke on a 24 grid, in four weights. Search them, pick a weight and a size, then copy or save the SVG.`;
+const description = `${catalog.length} free audio icons for React and any framework: knobs, faders, transport, filters and waveforms. One style on a 24 grid, in the color of the text, a soft ink and one accent. Search them, pick a size, then copy or save the SVG.`;
 
 export const Route = createFileRoute("/_site/icons")({
-  // The panel at the side is the icons' own: the icon picked, its weight and its size.
+  // The panel at the side is the icons' own: the icon picked and its size.
   staticData: { customizer: "icons" },
   component: IconsPage,
   head: () =>
@@ -60,7 +60,7 @@ function IconsPage() {
           {catalog.length} glyphs in {categories.length} categories, drawn for
           what a general icon set does not draw: a knob, a rack unit, the shape
           of a sawtooth, the response of a high shelf. Pick one to see it in the
-          panel, with its weight and its size, then copy or save its SVG.
+          panel at the size picked, then copy or save its SVG.
         </p>
       </section>
       <div className="px-6 pb-12 sm:px-8 xl:px-10">
