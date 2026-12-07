@@ -193,7 +193,7 @@
 .skin-blackface .piano-key[data-color="black"] {
   background: linear-gradient(180deg, #2a2b2e, #050505);
 }
-.skin-blackface .piano-key[data-active] {
+.skin-blackface .piano-key[data-selected] {
   background: var(--accent);
 }
 

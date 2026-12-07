@@ -377,7 +377,7 @@ export function Keys({ on, off }: { on: (pitch: number, velocity: number) => voi
       {({ pitches }) =>
         pitches.map((pitch) => (
           <Piano.Key
-            className="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-active:bg-primary"
+            className="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-selected:bg-primary"
             key={pitch}
             pitch={pitch}
           />
@@ -412,7 +412,7 @@ const emit = defineEmits<{ on: [pitch: number, velocity: number]; off: [pitch: n
         v-for="pitch in state.pitches"
         :key="pitch"
         :pitch="pitch"
-        class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-active:bg-primary"
+        class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-selected:bg-primary"
       />
     </template>
   </Piano.Root>
@@ -439,7 +439,7 @@ const emit = defineEmits<{ on: [pitch: number, velocity: number]; off: [pitch: n
 >
   {#snippet children(state)}
     {#each state.pitches as pitch (pitch)}
-      <Piano.Key class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-active:bg-primary" {pitch} />
+      <Piano.Key class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-selected:bg-primary" {pitch} />
     {/each}
   {/snippet}
 </Piano.Root>
@@ -456,7 +456,7 @@ With the latest SvelteKit, import through `#lib` in place of `$lib`: `#lib/compo
   audio-ui-piano { position: relative; display: block; width: 24rem; height: 8rem; }
   audio-ui-piano button { border: 1px solid #888; background: #fff; }
   audio-ui-piano button[data-color="black"] { height: 66%; background: #111; z-index: 1; }
-  audio-ui-piano button[data-active] { background: #2f7d4a; }
+  audio-ui-piano button[data-selected] { background: #2f7d4a; }
 </style>
 
 <audio-ui-piano min-pitch="60" max-pitch="72"></audio-ui-piano>
@@ -554,7 +554,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 
 ### States to style from
 
-- `data-active` on a key while it sounds, pressed here or listed in `activeNotes`.
+- `data-selected` on a key while it sounds, pressed here or listed in `activeNotes`.
 - `data-color` on a key, `"black"` or `"white"`, `data-disabled`, `data-layout` and `data-orientation`.
 
 ### Parts

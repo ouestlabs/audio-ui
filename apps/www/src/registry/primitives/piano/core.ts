@@ -1,14 +1,15 @@
 import {
   bindDrag,
   css,
+  definePrimitive,
   dispatch,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
+import { measuredBox } from "../measured-box";
 import { isBlackKey, pitchName } from "../pitch";
-import { definePrimitive, flag, measuredBox, sourceOf } from "../primitive";
 
 /**
  * The piano keyboard: a key sounds while it is pressed, by pointer or from
@@ -269,8 +270,6 @@ export interface PianoApi {
   focus: (pitch: number) => void;
   /** Moves the tab stop to `pitch`, leaving focus where it is. */
   focusKey: (pitch: number) => void;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (pitch: unknown) => string };
   /** Releases a key played from the keyboard. */
   keyOff: (pitch: number, event: FocusEvent | KeyboardEvent) => void;
   /** Plays a key from the keyboard: it sounds until the key is released or loses focus. */
@@ -365,7 +364,7 @@ function keyTargets(
 export const piano: PianoPrimitive = definePrimitive({
   api: (context) => {
     const state = () => context.store.get() as PianoState;
-    const set = (next: Partial<PianoState>) => context.store.set(next as never);
+    const set = (next: Partial<PianoState>) => context.store.set(next);
     const keys = new Map<number, HTMLElement>();
     /** What each pointer holds; a refused note on has nothing to release. */
     const pointers = new Map<
@@ -389,12 +388,10 @@ export const piano: PianoPrimitive = definePrimitive({
       if (state().disabled) {
         return false;
       }
-      const source = sourceOf(event);
       // The kernel makes the details the listener sees: its answer is the cancel.
       const canceled = dispatch(context, "onNoteOn", pitch, {
         event,
         reason,
-        ...(source ? { source } : {}),
         velocity,
       });
       if (canceled) {
@@ -448,7 +445,6 @@ export const piano: PianoPrimitive = definePrimitive({
         keys.get(pitch)?.focus({ preventScroll: true });
       },
       focusKey: (pitch: number) => set({ focused: pitch }),
-      internal: { keyOf: (pitch: unknown) => String(pitch) },
       keyOff: (pitch: number, event: FocusEvent | KeyboardEvent) => {
         if (!heldByKeyboard.get(pitch)) {
           return;
@@ -562,11 +558,11 @@ export const piano: PianoPrimitive = definePrimitive({
         const size = `${(placement?.size ?? 0) * 100}%`;
         return {
           "aria-label": current.name,
-          "data-active": flag(current.active),
+          "data-selected": current.active ? "" : undefined,
           "data-color": current.color,
-          "data-disabled": flag(current.disabled),
+          "data-disabled": current.disabled ? "" : undefined,
           "data-orientation": current.orientation,
-          disabled: flag(current.disabled),
+          disabled: current.disabled ? "" : undefined,
           style: css(
             view.orientation === "vertical"
               ? { bottom: start, height: size, position: "absolute" }
@@ -623,7 +619,7 @@ export const piano: PianoPrimitive = definePrimitive({
     }),
     root: slot<object, PianoRootState>({
       attrs: (state: PianoState) => ({
-        "data-disabled": flag(state.disabled),
+        "data-disabled": state.disabled ? "" : undefined,
         "data-layout": state.layout,
         "data-orientation": state.orientation,
         role: "group",

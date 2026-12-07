@@ -174,7 +174,7 @@
 .skin-blacky .piano-key[data-color="black"] {
   background: linear-gradient(180deg, #2a2b2e, #050505);
 }
-.skin-blacky .piano-key[data-active] {
+.skin-blacky .piano-key[data-selected] {
   background: var(--accent);
 }
 

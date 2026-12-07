@@ -8,7 +8,7 @@ import { Piano as PianoPrimitive } from "@/registry/primitives/piano/react";
  * follows its attributes, never the keyboard's props: the React piano applies
  * these classes, and `registry:build` writes them as plain CSS on the parts
  * for every other framework. The root carries `data-size`; a key, its
- * `data-color` and `data-active`.
+ * `data-color` and `data-selected`.
  */
 export const pianoParts = Object.freeze({
   piano:

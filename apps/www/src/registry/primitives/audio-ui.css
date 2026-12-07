@@ -469,16 +469,16 @@
     }
 
     /* A key sounding darkens, and is marked at its free end. */
-    &[data-active] {
+    &[data-selected] {
       background: oklch(from var(--audio-ui-key-white) calc(l - 0.15) c h);
       box-shadow: inset 0 -3px var(--audio-ui-key-black);
     }
 
-    &[data-orientation="vertical"][data-active] {
+    &[data-orientation="vertical"][data-selected] {
       box-shadow: inset -3px 0 var(--audio-ui-key-black);
     }
 
-    &[data-color="black"][data-active] {
+    &[data-color="black"][data-selected] {
       background: oklch(0.45 0 0);
       box-shadow: none;
     }

@@ -33,7 +33,7 @@ const MORE_FILES: Record<string, string[]> = {
   envelope: ["envelope/geometry.ts"],
   fader: ["measured-box.ts"],
   meter: ["meter/levels.ts"],
-  piano: ["pitch.ts"],
+  piano: ["pitch.ts", "measured-box.ts"],
   "piano-roll": [
     "pitch.ts",
     "grid.ts",

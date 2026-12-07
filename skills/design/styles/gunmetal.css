@@ -329,7 +329,7 @@
 .skin-gunmetal .piano-key[data-color="black"] {
   background: linear-gradient(180deg, #34383c, #0a0b0c);
 }
-.skin-gunmetal .piano-key[data-active] {
+.skin-gunmetal .piano-key[data-selected] {
   background: var(--cap);
 }
 

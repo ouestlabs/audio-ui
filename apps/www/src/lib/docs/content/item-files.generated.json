@@ -991,6 +991,7 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano/react.tsx"
   ],
   "piano-roll-edits": [
@@ -1077,6 +1078,7 @@
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/piano/core.ts",
     "~/src/lib/components/audio-ui/pitch.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/piano/svelte/Label.svelte",
     "~/src/lib/components/audio-ui/piano/svelte/index.ts",
     "~/src/lib/components/audio-ui/piano/svelte/parts.ts"
@@ -1088,6 +1090,7 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano/vue.ts"
   ],
   "piano-web-demo": [
@@ -1097,6 +1100,7 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano/web.ts"
   ],
   "piano": [

@@ -154,7 +154,7 @@
 .skin-minimal .piano-key[data-color="black"] {
   background: var(--ink);
 }
-.skin-minimal .piano-key[data-active] {
+.skin-minimal .piano-key[data-selected] {
   background: var(--accent);
 }
 

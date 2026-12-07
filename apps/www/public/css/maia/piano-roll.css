@@ -97,16 +97,6 @@
   &:focus-visible {
     --tw-ring-inset: inset;
   }
-  &[data-active] {
-    &[data-color] {
-      background-color: var(--primary);
-    }
-  }
-  &[data-active] {
-    &[data-color] {
-      color: var(--primary-foreground);
-    }
-  }
   &[data-color="black"] {
     background-color: var(--foreground);
     @supports (color: color-mix(in lab, red, red)) {
@@ -117,7 +107,7 @@
     color: var(--background);
   }
   &[data-color="black"] {
-    &:not(*[data-active]) {
+    &:not(*[data-selected]) {
       &:hover {
         @media (hover: hover) {
           background-color: var(--foreground);
@@ -126,6 +116,16 @@
           }
         }
       }
+    }
+  }
+  &[data-selected] {
+    &[data-color] {
+      background-color: var(--primary);
+    }
+  }
+  &[data-selected] {
+    &[data-color] {
+      color: var(--primary-foreground);
     }
   }
   @media (prefers-reduced-motion: reduce) {

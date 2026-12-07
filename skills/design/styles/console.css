@@ -223,7 +223,7 @@
 .skin-console .piano-key[data-color="black"] {
   background: linear-gradient(180deg, #34383d, #0a0b0c);
 }
-.skin-console .piano-key[data-active] {
+.skin-console .piano-key[data-selected] {
   background: var(--cap);
 }
 

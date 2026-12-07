@@ -171,7 +171,7 @@
 .skin-phosphor .piano-key[data-color="black"] {
   background: var(--dim);
 }
-.skin-phosphor .piano-key[data-active] {
+.skin-phosphor .piano-key[data-selected] {
   background: var(--ink);
 }
 

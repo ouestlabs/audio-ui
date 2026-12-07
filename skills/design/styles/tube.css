@@ -196,7 +196,7 @@
   background: linear-gradient(180deg, #2a2724, #050505);
   border-radius: 0 0 3px 3px;
 }
-.skin-tube .piano-key[data-active] {
+.skin-tube .piano-key[data-selected] {
   background: var(--accent);
 }
 

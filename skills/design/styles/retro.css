@@ -275,7 +275,7 @@
     0 3px 4px rgb(0 0 0 / 0.6),
     inset 0 -3px 2px rgb(255 255 255 / 0.12);
 }
-.skin-retro .piano-key[data-active] {
+.skin-retro .piano-key[data-selected] {
   filter: brightness(0.82) sepia(0.4);
 }
 

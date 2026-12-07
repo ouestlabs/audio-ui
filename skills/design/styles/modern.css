@@ -185,7 +185,7 @@
   background: var(--bg);
   border: 1px solid var(--line);
 }
-.skin-modern .piano-key[data-active] {
+.skin-modern .piano-key[data-selected] {
   background: var(--signal);
 }
 

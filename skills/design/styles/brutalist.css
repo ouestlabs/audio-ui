@@ -156,7 +156,7 @@
 .skin-brutalist .piano-key[data-color="black"] {
   background: #111;
 }
-.skin-brutalist .piano-key[data-active] {
+.skin-brutalist .piano-key[data-selected] {
   background: var(--accent);
 }
 

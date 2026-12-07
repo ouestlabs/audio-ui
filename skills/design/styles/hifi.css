@@ -193,7 +193,7 @@
 .skin-hifi .piano-key[data-color="black"] {
   background: linear-gradient(180deg, #2c2d30, #050506);
 }
-.skin-hifi .piano-key[data-active] {
+.skin-hifi .piano-key[data-selected] {
   background: var(--accent);
 }
 

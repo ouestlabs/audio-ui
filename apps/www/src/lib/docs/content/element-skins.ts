@@ -390,14 +390,14 @@ audio-ui-piano-key[data-color="black"] {
   background: var(--foreground);
 }
 
-audio-ui-piano-key[data-active] {
+audio-ui-piano-key[data-selected] {
   border-color: var(--primary);
   background: var(--primary);
 }`,
     tailwind: {
       "audio-ui-piano": "relative block h-28 w-full max-w-lg",
       "audio-ui-piano-keys":
-        "*:top-0 *:z-0 *:h-full *:cursor-pointer *:rounded-b-[4px] *:border *:border-border *:bg-background *:outline-none *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-active:border-primary *:data-active:bg-primary",
+        "*:top-0 *:z-0 *:h-full *:cursor-pointer *:rounded-b-[4px] *:border *:border-border *:bg-background *:outline-none *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-selected:border-primary *:data-selected:bg-primary",
     },
   },
   "piano-roll": {
@@ -448,7 +448,7 @@ audio-ui-piano-roll-keys audio-ui-piano-key[data-color="black"] {
   background: var(--foreground);
 }
 
-audio-ui-piano-roll-keys audio-ui-piano-key[data-active] {
+audio-ui-piano-roll-keys audio-ui-piano-key[data-selected] {
   border-color: var(--primary);
   background: var(--primary);
 }
@@ -511,7 +511,7 @@ audio-ui-timeline-playhead {
     tailwind: {
       "audio-ui-piano": "block h-full",
       "audio-ui-piano-keys":
-        "*:inset-x-0 *:top-auto *:z-0 *:h-full *:cursor-pointer *:border-0 *:border-border *:border-b *:bg-background *:outline-none *:data-[color=black]:right-[35%] *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-active:border-primary *:data-active:bg-primary",
+        "*:inset-x-0 *:top-auto *:z-0 *:h-full *:cursor-pointer *:border-0 *:border-border *:border-b *:bg-background *:outline-none *:data-[color=black]:right-[35%] *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-selected:border-primary *:data-selected:bg-primary",
       "audio-ui-piano-roll":
         "grid grid-cols-[3rem_1fr] overflow-hidden rounded-md border",
       "audio-ui-piano-roll-grid": "h-48 outline-none",
