@@ -60,3 +60,22 @@ describe("Transport, over a sound", () => {
     expect(loop.getAttribute("aria-pressed")).toBe("true");
   });
 });
+
+describe.each([
+  ["React", {}],
+  ["Vue", { vue: true }],
+  ["web", { web: true }],
+] as const)("Transport in %s, recording", (_, settings) => {
+  it("records from its own record button, after play, and from no other in the bar", async () => {
+    await bench(settings);
+    await act(() => wait(100));
+    const records = screen.getAllByRole("button", { name: "Record" });
+    expect(records).toHaveLength(1);
+    const transport = records[0]?.closest('[data-slot="transport"]');
+    expect(transport).not.toBeNull();
+    const names = [...(transport?.querySelectorAll("button") ?? [])].map(
+      (button) => button.getAttribute("aria-label")
+    );
+    expect(names.indexOf("Record")).toBe(names.indexOf("Play") + 1);
+  });
+});

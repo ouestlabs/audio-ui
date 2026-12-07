@@ -70,7 +70,7 @@ import { positionOf } from "@/models/player";
 /** Whether an edit is heard while it is made. */
 const AUDITIONS = ["on", "off"] as const;
 
-/** The bar in the framework the bench is set to, over a player. */
+/** The bar in the framework the bench is set to, over a player: back, play, record (a take at the playhead, from the microphone), the loop and the position. */
 function Bar({
   framework,
   loop,
@@ -89,56 +89,64 @@ function Bar({
     },
     [loop]
   );
-  const into = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (framework === "react" || !into.current) {
-      return;
-    }
-    const mounted =
-      framework === "vue"
-        ? mountAudioEditorVue(into.current, sound.player, loop)
-        : mountAudioEditorElement(into.current, sound.player, loop);
-    return mounted.remove;
-  }, [framework, loop, sound]);
-  return framework === "react" ? (
-    <Transport
-      aria-label="Transport"
-      loop={held}
-      onLoopChange={change}
-      player={sound.player}
-      tempo={TEMPO}
-    />
-  ) : (
-    <div ref={into} />
-  );
-}
-
-/** Undo and redo of the edits made on the picture, and a take recorded at the playhead. */
-function EditButtons({ sound }: { sound: Sound }) {
-  const { edits, recorder } = sound;
-  const canUndo = useSyncExternalStore(edits.subscribe, edits.canUndo);
-  const canRedo = useSyncExternalStore(edits.subscribe, edits.canRedo);
+  const { recorder } = sound;
   const recording = useSyncExternalStore(recorder.subscribe, recorder.get);
   const [refused, setRefused] = useState(false);
   const record = useCallback(() => {
     setRefused(false);
     sound.record().catch(() => setRefused(true));
   }, [sound]);
+  const into = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (framework === "react" || !into.current) {
+      return;
+    }
+    const recordOf = {
+      recording: () => recorder.get() !== null,
+      subscribe: recorder.subscribe,
+      toggle: record,
+    };
+    const mounted =
+      framework === "vue"
+        ? mountAudioEditorVue(into.current, sound.player, loop, recordOf)
+        : mountAudioEditorElement(into.current, sound.player, loop, recordOf);
+    return mounted.remove;
+  }, [framework, loop, record, recorder, sound]);
+  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little: a width of its own would fold its loop.
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      {framework === "react" ? (
+        <div className="min-w-0 flex-1">
+          <Transport
+            aria-label="Transport"
+            loop={held}
+            onLoopChange={change}
+            onRecordingChange={record}
+            player={sound.player}
+            recordable
+            recording={recording !== null}
+            tempo={TEMPO}
+          />
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1" ref={into} />
+      )}
       {refused ? (
         <span className="text-muted-foreground text-xs" role="status">
           No microphone
         </span>
       ) : null}
-      <Button
-        aria-pressed={recording !== null}
-        onClick={record}
-        size="sm"
-        variant={recording ? "destructive" : "outline"}
-      >
-        {recording ? "Stop" : "Record"}
-      </Button>
+    </div>
+  );
+}
+
+/** Undo and redo of the edits made on the picture. */
+function EditButtons({ sound }: { sound: Sound }) {
+  const { edits } = sound;
+  const canUndo = useSyncExternalStore(edits.subscribe, edits.canUndo);
+  const canRedo = useSyncExternalStore(edits.subscribe, edits.canRedo);
+  return (
+    <div className="flex items-center gap-2">
       <Button
         disabled={!canUndo}
         onClick={edits.undo}
