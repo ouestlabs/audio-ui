@@ -210,4 +210,48 @@ describe("createStepPlayer", () => {
     expect(told).toStrictEqual(["kick@10.000", "hat@10.175", "hat@10.250"]);
     player.dispose();
   });
+
+  it("tells every step once and on time at every tempo, 20 to 999 BPM, round and round the loop", () => {
+    for (const bpm of [20, 60, 120, 174, 300, 999]) {
+      const time = { now: 10 };
+      const transport = createTransport({ clock: () => time.now });
+      transport.tempo.set(bpm);
+      transport.loop(0, 4);
+      const told: number[] = [];
+      const player = createStepPlayer({
+        clock: () => ({
+          get currentTime() {
+            return time.now;
+          },
+          sampleRate: 48_000,
+        }),
+        hush: () => undefined,
+        play: (_, when) => told.push(when),
+        // Every sixteenth of the bar on.
+        sequence: {
+          get: () =>
+            Array.from({ length: 16 }, (_, index) => step("hat", index * 0.25)),
+        },
+        transport,
+      });
+      const stepSeconds = 15 / bpm;
+      const until = 10 + 2.5 * 16 * stepSeconds;
+      transport.play();
+      // The timer's ticks, every 25 ms, for two turns of the loop and a half.
+      while (time.now < until) {
+        time.now += 0.025;
+        player.tick();
+      }
+      const heard = told.filter((when) => when < until - 1e-6);
+      const expected = heard.map((_, index) => 10 + index * stepSeconds);
+      // Each on its sample, none missed, none twice.
+      expect(
+        Math.max(
+          ...heard.map((when, index) => Math.abs(when - (expected[index] ?? 0)))
+        )
+      ).toBeLessThan(1 / 48_000);
+      expect(heard).toHaveLength(40);
+      player.dispose();
+    }
+  });
 });

@@ -198,6 +198,22 @@ device's notes.
 
 ### 9. Fast
 - A step sounds on time at every tempo, a strike in the time the context allows, measured in a `.bench.ts`.
+- Done (2026-12-07). On time: a test plays a bar of sixteen steps round its loop at 20, 60, 120, 174, 300 and 999
+  BPM, the player's tick driven every 25 ms (`tick` is returned for it): every step told once, on its sample.
+- `speed.bench.ts` (`bun --no-cache src/lab/experiments/drum-machine/speed.bench.ts`, the audio a stand-in shared with
+  the Instrument's, `lab/experiments/stand-in-audio`): a strike 3.9 µs; a tick of the player on a full pattern of
+  thirty-two steps a row, 26 µs at 120 BPM (1.8 hits) and 57 µs at 999 BPM (15 hits), of the 25 ms between ticks; a
+  pad's knob step 14 µs; a pass of sixty-four hits written 52 µs. The kit's own clock must move in such a measure:
+  on one that stood still, the hits to come piled up and a tick seemed to cost 399 µs.
+- Measured in the browser (a laptop, Chrome, the dev server): a strike starts its sound 0.2 to 0.4 ms after its
+  pointerdown, at the clock's present, then the context's latency (5.3 ms base, 32 ms out); a full pattern at 999
+  BPM plays at the display's rate, no long frame. A press on a step of a full pattern took 98 ms of script in React
+  (none over 50 ms in Vue or on the web): the React Sequencer drew every step again for any change, and every step
+  and row carried `data-painting`, which a press turns on and off. Each row is drawn again only when what it shows
+  changes (`RowSteps`), and a paint shows on the root alone: a press now takes about 19 ms then 11 ms, no long frame,
+  as in Vue (10 and 3) and on the web (15 and 5).
+- Not yet: an undo of a full pattern takes a frame of about 51 ms in React and on the web; the lab's agent scans
+  the page after each change (about 7 ms a press), the lab's own cost.
 
 ### Not here
 - Pattern chaining, a song mode, more than one kit at once, samples of the user's own, per-step parameter locks.

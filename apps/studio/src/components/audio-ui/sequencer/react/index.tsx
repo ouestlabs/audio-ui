@@ -1,9 +1,10 @@
 import { createParts } from "@ui-sdk/react/primitive";
-import type {
-  ComponentProps,
-  ComponentType,
-  CSSProperties,
-  ReactNode,
+import {
+  type ComponentProps,
+  type ComponentType,
+  type CSSProperties,
+  memo,
+  type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
 import { sequencer, type VelocityState } from "../core";
@@ -127,6 +128,117 @@ const SequencerPrimitive = {
 /** The numbers 0 to length - 1, to make a part of each row or step from. */
 const indexes = (length: number) => Array.from({ length }, (_, index) => index);
 
+/** What one row of the sequencer draws, as `RowSteps` takes it. */
+interface RowStepsProps {
+  /** Whether it draws its velocity bars. */
+  bars: boolean;
+  beatEvery: number;
+  label: string;
+  /** How loud each step plays, where a step is drawn fainter the softer it plays. */
+  levels: readonly number[] | undefined;
+  renderCell?: (row: number, step: number) => ReactNode;
+  row: number;
+  steps: number;
+}
+
+/** Whether two rows' levels are the same, step by step. */
+const sameLevels = (
+  a: readonly number[] | undefined,
+  b: readonly number[] | undefined
+) =>
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.length === b.length &&
+    a.every((level, index) => level === b[index]));
+
+/**
+ * One row's steps and velocity bars, drawn again only when what it shows
+ * changes (its name, its steps, its levels, its bars): a step flipped in one
+ * row of a full pattern leaves the others as they are, each step following
+ * whether it is on by itself.
+ */
+const RowSteps = memo(
+  function StepsOfRow({
+    bars,
+    beatEvery,
+    label,
+    levels,
+    renderCell,
+    row,
+    steps,
+  }: RowStepsProps) {
+    return (
+      <div
+        className={sequencerParts["sequencer-steps"]}
+        data-slot="sequencer-steps"
+      >
+        <div
+          className={sequencerParts["sequencer-cells"]}
+          data-slot="sequencer-cells"
+        >
+          {indexes(steps).map((step) => (
+            <SequencerPrimitive.Cell
+              aria-label={`${label}, step ${step + 1}`}
+              className={cn(
+                sequencerParts["sequencer-cell"],
+                step % beatEvery === 0 &&
+                  sequencerParts["sequencer-cell[data-beat]"]
+              )}
+              data-beat={step % beatEvery === 0 ? "" : undefined}
+              data-slot="sequencer-cell"
+              data-step={step}
+              key={step}
+              row={row}
+              step={step}
+              style={
+                levels
+                  ? ({
+                      "--sequencer-cell-level":
+                        0.35 + 0.65 * (levels[step] ?? 1),
+                    } as CSSProperties)
+                  : undefined
+              }
+            >
+              {renderCell?.(row, step)}
+            </SequencerPrimitive.Cell>
+          ))}
+        </div>
+        {bars ? (
+          <div
+            className={sequencerParts["sequencer-cells"]}
+            data-slot="sequencer-cells"
+          >
+            {indexes(steps).map((step) => (
+              <SequencerPrimitive.Velocity
+                aria-label={`${label}, step ${step + 1} velocity`}
+                className={sequencerParts["sequencer-velocity"]}
+                data-slot="sequencer-velocity"
+                key={step}
+                row={row}
+                step={step}
+              >
+                <span
+                  className={sequencerParts["sequencer-velocity-fill"]}
+                  data-slot="sequencer-velocity-fill"
+                />
+              </SequencerPrimitive.Velocity>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  },
+  (before, after) =>
+    before.bars === after.bars &&
+    before.beatEvery === after.beatEvery &&
+    before.label === after.label &&
+    before.renderCell === after.renderCell &&
+    before.row === after.row &&
+    before.steps === after.steps &&
+    sameLevels(before.levels, after.levels)
+);
+
 type SequencerProps = Omit<
   ComponentProps<typeof SequencerPrimitive.Root>,
   "children" | "className"
@@ -199,64 +311,15 @@ function Sequencer({
                   {rowLabels[row]}
                 </span>
               ) : null)}
-            <div
-              className={sequencerParts["sequencer-steps"]}
-              data-slot="sequencer-steps"
-            >
-              <div
-                className={sequencerParts["sequencer-cells"]}
-                data-slot="sequencer-cells"
-              >
-                {indexes(steps).map((step) => (
-                  <SequencerPrimitive.Cell
-                    aria-label={`${rowLabels?.[row] ?? `Row ${row + 1}`}, step ${step + 1}`}
-                    className={cn(
-                      sequencerParts["sequencer-cell"],
-                      step % beatEvery === 0 &&
-                        sequencerParts["sequencer-cell[data-beat]"]
-                    )}
-                    data-beat={step % beatEvery === 0 ? "" : undefined}
-                    data-slot="sequencer-cell"
-                    data-step={step}
-                    key={step}
-                    row={row}
-                    step={step}
-                    style={
-                      shadeByVelocity
-                        ? ({
-                            "--sequencer-cell-level":
-                              0.35 + 0.65 * (velocities?.[row]?.[step] ?? 1),
-                          } as CSSProperties)
-                        : undefined
-                    }
-                  >
-                    {renderCell?.(row, step)}
-                  </SequencerPrimitive.Cell>
-                ))}
-              </div>
-              {showVelocity || row === velocityRow ? (
-                <div
-                  className={sequencerParts["sequencer-cells"]}
-                  data-slot="sequencer-cells"
-                >
-                  {indexes(steps).map((step) => (
-                    <SequencerPrimitive.Velocity
-                      aria-label={`${rowLabels?.[row] ?? `Row ${row + 1}`}, step ${step + 1} velocity`}
-                      className={sequencerParts["sequencer-velocity"]}
-                      data-slot="sequencer-velocity"
-                      key={step}
-                      row={row}
-                      step={step}
-                    >
-                      <span
-                        className={sequencerParts["sequencer-velocity-fill"]}
-                        data-slot="sequencer-velocity-fill"
-                      />
-                    </SequencerPrimitive.Velocity>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <RowSteps
+              bars={showVelocity || row === velocityRow}
+              beatEvery={beatEvery}
+              label={rowLabels?.[row] ?? `Row ${row + 1}`}
+              levels={shadeByVelocity ? (velocities?.[row] ?? []) : undefined}
+              renderCell={renderCell}
+              row={row}
+              steps={steps}
+            />
           </SequencerPrimitive.Row>
         ))
       }

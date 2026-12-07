@@ -219,5 +219,7 @@ export function createStepPlayer({
         stop();
       }
     },
+    /** Tells the steps of the next stretch of the clock, as its timer does every 25 ms: what a test or a measure drives. */
+    tick,
   };
 }

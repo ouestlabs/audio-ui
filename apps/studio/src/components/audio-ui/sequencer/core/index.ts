@@ -800,7 +800,6 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           "data-on": on ? "" : undefined,
           "data-range-edge": selected?.["data-range-edge"],
           "data-selected": selected?.["data-selected"],
-          "data-painting": view.painting ? "" : undefined,
           "data-row": String(cell.row),
           "data-step": String(cell.step),
           disabled: view.disabled ? "" : undefined,
@@ -927,10 +926,10 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       },
       state: (state: SequencerState) => rootState(state),
     }),
+    // A paint shows on the root alone (`data-painting`): a row or a step drawn again for it, every one of a full pattern, twice a press, made a press slow.
     row: slot<{ index: number }, SequencerRootState>({
       attrs: (state: SequencerState) => ({
         "data-disabled": state.disabled ? "" : undefined,
-        "data-painting": state.painting ? "" : undefined,
         role: "group",
       }),
       props: { index: "key" },

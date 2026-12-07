@@ -20,112 +20,13 @@ import {
   INSTRUMENT_IDS,
 } from "@/lab/experiments/instrument/instrument.model";
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
+import { installStandInAudio, perCall } from "@/lab/experiments/stand-in-audio";
 import { createLevels } from "@/models/signal/levels";
 
-const ROUNDS = 2000;
 const NOTES = 16;
 const FRAME_SAMPLES = 2048;
 
-const noop = () => undefined;
-
-/** A param that takes every call and does nothing with it. */
-function param() {
-  const own: Record<string, unknown> = { value: 0 };
-  for (const method of [
-    "cancelAndHoldAtTime",
-    "cancelScheduledValues",
-    "exponentialRampToValueAtTime",
-    "linearRampToValueAtTime",
-    "setTargetAtTime",
-    "setValueAtTime",
-  ]) {
-    own[method] = () => own;
-  }
-  return own;
-}
-
-/** The page's audio, with no audio: each node's methods do nothing, each of its params is one. */
-class StandInContext {
-  currentTime = 0;
-  sampleRate = 48_000;
-  destination = this.node();
-  close = async () => undefined;
-  resume = async () => undefined;
-  node() {
-    const params = new Map<string, unknown>();
-    const own: Record<string, unknown> = {
-      connect: (to: unknown) => to,
-      context: this,
-      disconnect: noop,
-      getFloatTimeDomainData: noop,
-      setPeriodicWave: noop,
-      start: noop,
-      stop: noop,
-    };
-    return new Proxy(own, {
-      get: (target, key) => {
-        if (key in target || typeof key !== "string") {
-          return Reflect.get(target, key);
-        }
-        if (!params.has(key)) {
-          params.set(key, param());
-        }
-        return params.get(key);
-      },
-    });
-  }
-  createPeriodicWave() {
-    return {};
-  }
-  createBuffer(channels: number, length: number, sampleRate: number) {
-    const data = Array.from(
-      { length: channels },
-      () => new Float32Array(length)
-    );
-    return {
-      duration: length / sampleRate,
-      getChannelData: (index: number) => data[index],
-      length,
-      numberOfChannels: channels,
-      sampleRate,
-    };
-  }
-}
-for (const kind of [
-  "Analyser",
-  "BiquadFilter",
-  "BufferSource",
-  "ChannelMerger",
-  "ChannelSplitter",
-  "ConstantSource",
-  "Delay",
-  "DynamicsCompressor",
-  "Gain",
-  "Oscillator",
-  "WaveShaper",
-]) {
-  Object.defineProperty(StandInContext.prototype, `create${kind}`, {
-    value(this: StandInContext) {
-      return this.node();
-    },
-  });
-}
-globalThis.AudioContext = StandInContext as unknown as typeof AudioContext;
-// The meter's own frames do not run here: `measure` is called by the bench.
-globalThis.requestAnimationFrame = () => 0;
-globalThis.cancelAnimationFrame = noop;
-
-/** Microseconds per call of `run`, over `ROUNDS` calls after a warm-up. */
-function perCall(run: (round: number) => void) {
-  for (let round = 0; round < ROUNDS / 10; round += 1) {
-    run(round);
-  }
-  const start = Bun.nanoseconds();
-  for (let round = 0; round < ROUNDS; round += 1) {
-    run(round);
-  }
-  return (Bun.nanoseconds() - start) / ROUNDS / 1000;
-}
+installStandInAudio();
 
 const rows: Record<string, string>[] = [];
 for (const id of INSTRUMENT_IDS) {
