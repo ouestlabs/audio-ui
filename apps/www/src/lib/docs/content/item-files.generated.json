@@ -1118,6 +1118,7 @@
   "plot-react": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
+    "components/audio-ui/plot/adaptive-samples.ts",
     "components/audio-ui/plot/react.tsx"
   ],
   "plot-svelte-demo": [
@@ -1126,6 +1127,7 @@
   "plot-svelte": [
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/plot/core.ts",
+    "~/src/lib/components/audio-ui/plot/adaptive-samples.ts",
     "~/src/lib/components/audio-ui/plot/svelte/Band.svelte",
     "~/src/lib/components/audio-ui/plot/svelte/Curve.svelte",
     "~/src/lib/components/audio-ui/plot/svelte/Grid.svelte",
@@ -1143,6 +1145,7 @@
   "plot-vue": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
+    "components/audio-ui/plot/adaptive-samples.ts",
     "components/audio-ui/plot/vue.ts"
   ],
   "plot-web-demo": [
@@ -1151,6 +1154,7 @@
   "plot-web": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
+    "components/audio-ui/plot/adaptive-samples.ts",
     "components/audio-ui/plot/web.ts"
   ],
   "plot": [

@@ -128,7 +128,7 @@ function DuckerPanel({
               aria-label="Threshold"
               getAriaValueText={describeValue}
               onValueChange={change}
-              onValueCommitted={commit}
+              onValueCommit={commit}
               value={{ x: value.thresholdDb, y: curve(value.thresholdDb) }}
             />
           ) : null}

@@ -53,7 +53,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 ### 1. Values & Events (HIGH)
 
 - `values-controlled-or-uncontrolled` - `value` + `onValueChange`, or `defaultValue`, never both
-- `values-commit-for-persistence` - Sound on `onValueChange`, saving and undo on `onValueCommitted`
+- `values-commit-for-persistence` - Sound on `onValueChange`, saving and undo on `onValueCommit`
 - `values-step-fits-range` - Set `step` and `largeStep` to the range; the defaults (1 and 10) assume 0 to 100
 - `values-log-scale-frequency` - `scale="log"` for frequency, Q and ratios
 - `values-cancel-change` - Reject a change with `eventDetails.cancel()`

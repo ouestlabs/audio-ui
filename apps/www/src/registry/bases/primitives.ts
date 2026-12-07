@@ -34,6 +34,7 @@ const MORE_FILES: Record<string, string[]> = {
   fader: ["measured-box.ts"],
   meter: ["meter/levels.ts"],
   piano: ["pitch.ts", "measured-box.ts"],
+  plot: ["plot/adaptive-samples.ts"],
   "piano-roll": [
     "pitch.ts",
     "grid.ts",

@@ -51,7 +51,7 @@ export interface PlotTree {
   mark?: { axis: "x" | "y"; value: number };
   options: PlotOptions & {
     onValueChange: (value: Point, details: ChangeDetails) => void;
-    onValueCommitted: (value: Point, details: { reason: string }) => void;
+    onValueCommit: (value: Point, details: { reason: string }) => void;
   };
   trace?: { fillTo?: number; source: unknown };
 }
@@ -84,7 +84,7 @@ async function render(
         changes.push([{ ...value }, details.handle, details.reason]);
         options.onValueChange?.(value, details);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([{ ...value }, details.reason]);
       },
     },
@@ -425,12 +425,12 @@ export function plotSuite(framework: string, mount: MountPlot) {
       );
       expect(p.cursor.style.getPropertyValue("--plot-cursor-x")).toBe("25%");
       expect(p.cursor.style.getPropertyValue("--plot-cursor-y")).toBe("25%");
-      expect(p.cursor.hasAttribute("data-active")).toBe(true);
+      expect(p.cursor.hasAttribute("data-selected")).toBe(true);
       expect(p.readout?.textContent).toBe("25, 75");
       await p.act(() => {
         p.root.dispatchEvent(new PointerEvent("pointerleave"));
       });
-      expect(p.cursor.hasAttribute("data-active")).toBe(false);
+      expect(p.cursor.hasAttribute("data-selected")).toBe(false);
       expect(p.readout?.textContent).toBe("");
       p.unmount();
     });

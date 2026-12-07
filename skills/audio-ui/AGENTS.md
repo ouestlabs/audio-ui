@@ -161,7 +161,7 @@ With `scale="log"` the keys and the wheel move a share of the travel instead (1%
 
 **Impact: HIGH (one write per gesture instead of hundreds)**
 
-`onValueChange` fires on every step of a drag, wheel tick and key press. `onValueCommitted` fires once when the gesture ends. Writing to storage, undo history or the network on change turns one drag into hundreds of writes.
+`onValueChange` fires on every step of a drag, wheel tick and key press. `onValueCommit` fires once when the gesture ends. Writing to storage, undo history or the network on change turns one drag into hundreds of writes.
 
 **Incorrect:**
 
@@ -184,7 +184,7 @@ With `scale="log"` the keys and the wheel move a share of the travel instead (1%
     setCutoff(v);
     filter.frequency.setTargetAtTime(v, ctx.currentTime, 0.01);
   }}
-  onValueCommitted={(v) => {
+  onValueCommit={(v) => {
     history.push({ cutoff: v });
     savePreset({ cutoff: v });
   }}
@@ -192,15 +192,15 @@ With `scale="log"` the keys and the wheel move a share of the travel instead (1%
 />
 ```
 
-A drag commits once, on release. A wheel tick, a key press and a reset are each a whole interaction (`eventDetails.reason` is `"wheel"`, `"keyboard"`, `"reset"`), so spinning the wheel or holding an arrow key commits on every step. When the write is expensive (a network request), also coalesce the commits:
+A drag commits once, on release. A key held commits once, as it is let go, and a run of wheel steps once, 300 ms after the last (`eventDetails.reason` is `"keyboard"`, `"wheel"`); a reset and a typed value are each a whole interaction. When the write is expensive (a network request), also coalesce the commits of gestures that follow each other:
 
 ```tsx
 const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
 <Knob
-  onValueCommitted={(v) => {
+  onValueCommit={(v) => {
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => savePreset({ cutoff: v }), 300); // once, after a wheel spin stops
+    saveTimer.current = setTimeout(() => savePreset({ cutoff: v }), 300); // once, after a burst of gestures
   }}
 />
 ```

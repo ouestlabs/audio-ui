@@ -260,7 +260,7 @@ export const parts = createParts(plot, {
     tag: "audio-ui-plot-curve",
   },
   cursor: { display: "block", tag: "audio-ui-plot-cursor" },
-  cursorReadout: {
+  "cursor-readout": {
     display: "block",
     properties: ["format"],
     tag: "audio-ui-plot-cursor-readout",
@@ -282,13 +282,13 @@ export const parts = createParts(plot, {
     render: renderHandle,
     tag: "audio-ui-plot-handle",
   },
-  inputX: {
+  "input-x": {
     display: "contents",
     properties: ["getAriaLabel", "getAriaValueText"],
     tag: "audio-ui-plot-input-x",
     target: (el) => el.querySelector("input"),
   },
-  inputY: {
+  "input-y": {
     display: "contents",
     properties: ["getAriaLabel", "getAriaValueText"],
     tag: "audio-ui-plot-input-y",
@@ -298,7 +298,7 @@ export const parts = createParts(plot, {
   mark: { display: "block", tag: "audio-ui-plot-mark" },
   root: {
     display: "block",
-    events: { onValueChange: "input", onValueCommitted: "change" },
+    events: { onValueChange: "input", onValueCommit: "change" },
     kinds: {
       scaleX: (value) => value ?? undefined,
       scaleY: (value) => value ?? undefined,

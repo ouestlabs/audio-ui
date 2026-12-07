@@ -462,7 +462,7 @@ The hook's options are in [Analysis](/docs/guides/analysis#spectrum).
 
 **Cursor**
 
-- It follows a mouse or a pen over the plot, and sets `data-active` while the pointer is on it. It takes no touch, which would scroll.
+- It follows a mouse or a pen over the plot, and sets `data-selected` while the pointer is on it. It takes no touch, which would scroll.
 - Its `--plot-cursor-x` and `--plot-cursor-y` CSS variables hold its place, in percent.
 
 A disabled plot takes none of these.
@@ -487,7 +487,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `scaleX`, `scaleY` | `"linear"`, `"log"` or `{ to, from }` | `"linear"` | How values spread along an axis: a `{ to, from }` pair maps values into an even space and back. |
 | `disabled` | `boolean` | `false` | Takes no gesture. |
 | `onValueChange` | `(value, details) => void` | | A handle moved. `details.cancel()` refuses it. |
-| `onValueCommitted` | `(value, details) => void` | | A handle's gesture, key or input ended. |
+| `onValueCommit` | `(value, details) => void` | | A handle's gesture, key or input ended. |
 
 A Handle takes `handle` (its name), `axis`, `value` or `defaultValue` (`{ x, y }`) and `disabled`. A Grid takes `x` and `y`, each `{ ticks, count, labels, format }`. A Curve takes `fn` and `fillTo`, and a Trace `source`, `min`, `max` and `fillTo`. A Line and a Mark take `axis` and `value`, a Band `axis`, `from` and `to`.
 
@@ -500,7 +500,7 @@ A Handle takes `handle` (its name), `axis`, `value` or `defaultValue` (`{ x, y }
 - `source`: `"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"programmatic"` or `"agent"`.
 - `event` and `cancel()`: the DOM event behind it, and the refusal. A controlled handle keeps the value you give it.
 
-In the web adapter, `onValueChange` is an `input` event and `onValueCommitted` a `change` event, with `detail: { handle, value, reason, source }`, and `event.preventDefault()` refuses a change.
+In the web adapter, `onValueChange` is an `input` event and `onValueCommit` a `change` event, with `detail: { handle, value, reason, source }`, and `event.preventDefault()` refuses a change.
 
 ### Styling
 
@@ -520,7 +520,7 @@ The registry's styled `plot` element already carries these.
 ### States to style from
 
 - `data-dragging` on a handle while it is held, `data-handle` for its name and `data-axis` for the axes it moves on.
-- `data-active` on the Cursor while the pointer is over the plot.
+- `data-selected` on the Cursor while the pointer is over the plot.
 - `data-fill` on a Curve or a Trace given `fillTo`: an area, to draw apart from a line.
 - `data-disabled` on every part.
 
@@ -544,3 +544,6 @@ The tags the web adapter registers: the inputs inside a part are made for you.
 
 <PrimitiveEvents name="plot" />
 
+## For an agent
+
+The plot declares two actions on its handles, found by their names: `setValue(handle, x, y)` moves one to a point, one change and one commit with the reason `"input-change"` (a coordinate along an axis the handle does not move on is ignored), and `reset(handle)` returns it to its default. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) runs them with the source `"agent"`, and an app can refuse a change as it refuses a drag.

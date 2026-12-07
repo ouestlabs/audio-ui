@@ -1102,7 +1102,10 @@
     ]
   },
   {
-    "actions": [],
+    "actions": [
+      "reset",
+      "setValue"
+    ],
     "component": "Plot",
     "events": [
       {
@@ -1111,9 +1114,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "plot",
@@ -1161,7 +1164,7 @@
       },
       {
         "description": "A handle's gesture ended, or a key or input moved it.",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: PlotPoint, details: HandleCommitDetails) => void"
       },
@@ -1196,11 +1199,8 @@
         "props": {}
       },
       {
-        "element": "div",
         "name": "CursorReadout",
-        "props": {
-          "format": "value"
-        }
+        "props": {}
       },
       {
         "element": "svg",

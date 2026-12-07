@@ -1,6 +1,9 @@
 import {
+  bindDrag,
   css,
+  definePrimitive,
   dispatch,
+  type PointerSample,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
@@ -11,14 +14,88 @@ import {
   type NumberScale,
   valueAt,
 } from "@ui-sdk/core/number";
-import {
-  adaptiveSamples,
-  createGestures,
-  definePrimitive,
-  flag,
-  sourceOf,
-  VISUALLY_HIDDEN,
-} from "../primitive";
+import { adaptiveSamples } from "./adaptive-samples";
+
+/** What a gesture hears, from the press that started it to its release. */
+interface GestureHandlers<Data> {
+  /** The pointer lifted, or the browser took it over (`canceled`). */
+  onEnd: (event: PointerEvent, data: Data, canceled: boolean) => void;
+  /** At most once per frame, with the latest pointer event. */
+  onMove: (event: PointerEvent, data: Data, sample: PointerSample) => void;
+}
+
+/**
+ * A primitive's pointer gestures, one at a time. Call `accepts` first, before
+ * the primitive's own guards: another pointer pressing while a gesture runs
+ * is refused, so a second finger does not take the gesture over, and the
+ * same pointer pressing again means its release was missed, so its gesture
+ * ends there, through `onStale`. A gesture carries `data` of its own, read
+ * back by `active`, and stops when the primitive is destroyed.
+ */
+function createGestures<Data>(context: {
+  onDestroy: (cleanup: () => void) => void;
+}) {
+  type Running = { data: Data; pointerId: number; stop: () => void };
+  let running: Running | null = null;
+  context.onDestroy(() => running?.stop());
+  return {
+    /** Whether `event` may start a gesture, ending a stale one of the same pointer first. */
+    accepts(event: PointerEvent, onStale?: (data: Data) => void) {
+      const stale = running;
+      if (!stale) {
+        return true;
+      }
+      if (stale.pointerId !== event.pointerId) {
+        return false;
+      }
+      running = null;
+      stale.stop();
+      onStale?.(stale.data);
+      return true;
+    },
+    /** The data of the gesture that runs, if any. */
+    active: () => running?.data ?? null,
+    /** Follows the press on `el` until it lifts. */
+    start(
+      el: HTMLElement,
+      event: PointerEvent,
+      data: Data,
+      handlers: GestureHandlers<Data>
+    ) {
+      running?.stop();
+      const entry: Running = {
+        data,
+        pointerId: event.pointerId,
+        stop: () => undefined,
+      };
+      running = entry;
+      entry.stop = bindDrag(el, event, {
+        onEnd: (end, canceled) => {
+          if (running === entry) {
+            running = null;
+          }
+          handlers.onEnd(end, data, canceled);
+        },
+        onMove: (sample) => handlers.onMove(sample.event, data, sample),
+      });
+    },
+  };
+}
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The plot: a surface with two axes (a range and a scale each, linear or
@@ -31,7 +108,7 @@ import {
  * is painted straight onto that child, with no render.
  *
  * A handle is keyed by its `handle` name and holds a value of its own. What it
- * reports goes through the Root, `onValueChange` and `onValueCommitted`, with
+ * reports goes through the Root, `onValueChange` and `onValueCommit`, with
  * the handle's name in the details.
  */
 
@@ -221,7 +298,7 @@ export interface PlotPrimitiveOptions {
   /** A handle moved: its name is `details.handle`. `details.cancel()` refuses it. */
   onValueChange?: (value: PlotPoint, details: HandleChangeDetails) => void;
   /** A handle's gesture ended, or a key or input moved it. */
-  onValueCommitted?: (value: PlotPoint, details: HandleCommitDetails) => void;
+  onValueCommit?: (value: PlotPoint, details: HandleCommitDetails) => void;
   /** How x values spread across: `"log"` for frequency, or a `{ to, from }` pair that maps values into an even space and back. @default "linear" */
   scaleX?: NumberScale;
   /** How y values spread up. @default "linear" */
@@ -331,13 +408,13 @@ interface WritableSource<Value> extends PlotSource<Value> {
 export interface PlotApi {
   /** The latest value under the pointer, for a cursor readout. */
   cursor: WritableSource<PlotPoint | null>;
+  /** The names of the handles on the plot, in the order they were drawn. */
+  handles: () => string[];
   /** What the handle named in `props` shows, with the latest props and axes. */
   handleView: (
     state: PlotState,
     props: HandleProps | HandleInputProps
   ) => PlotHandleSnapshot;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (handle: unknown) => string };
   /** Handles a key on a handle's input: arrows move a hundredth of the axis, Shift or Page Up/Down a tenth, Delete or Backspace reset. Returns whether it took the key. */
   keyDown: (name: string, event: KeyboardEvent) => boolean;
   /** The plot's box in the viewport; `fresh` reads it again, for the start of a gesture. */
@@ -345,9 +422,11 @@ export interface PlotApi {
   /** Starts a drag of a handle from where it is (Shift makes it four times finer); an Alt press resets it. */
   press: (name: string, event: PointerEvent, element: HTMLElement) => void;
   /** Returns a handle to its default value, reporting a `"reset"` change and commit. */
-  reset: (name: string, event: Event) => void;
+  reset: (name: string, event?: Event) => void;
   /** The plot's element and what forgets its box, once it binds. */
   root: { el: HTMLElement | undefined; forget: () => void };
+  /** Moves a handle to a point, as typed or as an agent sets it: a coordinate along an axis it does not move along is ignored. Reports an `"input-change"` change and commit. */
+  setValue: (name: string, x: number, y: number, event?: Event) => void;
   /** Moves a handle along one axis to a position, 0 to 1, from an input. */
   typeAt: (
     name: string,
@@ -401,7 +480,7 @@ export type PlotSlots = {
     PathState
   >;
   cursor: SlotDefinition<PlotState, PlotApi, PartProps, PlotPublicState>;
-  cursorReadout: SlotDefinition<
+  "cursor-readout": SlotDefinition<
     PlotState,
     PlotApi,
     PartProps & { format: (value: PlotPoint) => string },
@@ -420,8 +499,8 @@ export type PlotSlots = {
     GridState
   >;
   handle: SlotDefinition<PlotState, PlotApi, HandleProps, HandleState>;
-  inputX: SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
-  inputY: SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
+  "input-x": SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
+  "input-y": SlotDefinition<PlotState, PlotApi, HandleInputProps, object>;
   line: SlotDefinition<
     PlotState,
     PlotApi,
@@ -523,7 +602,7 @@ const DRAWING_STYLE = {
 
 const drawingAttrs = (state: PlotState) => ({
   "aria-hidden": "true",
-  "data-disabled": flag(state.disabled),
+  "data-disabled": state.disabled ? "" : undefined,
   preserveAspectRatio: "none",
   style: css(DRAWING_STYLE),
   viewBox: "0 0 1 1",
@@ -668,6 +747,11 @@ interface HandleRecord {
 }
 
 export const plot: PlotPrimitive = definePrimitive({
+  agent: {
+    actions: ["reset", "setValue"],
+    items: (api: PlotApi) =>
+      api.handles().map((handle) => ({ label: handle, value: handle })),
+  },
   api: (context) => {
     const state = () => context.store.get() as PlotState;
     const records = new Map<string, HandleRecord>();
@@ -757,12 +841,10 @@ export const plot: PlotPrimitive = definePrimitive({
       if (clamped.x === now.x && clamped.y === now.y) {
         return null;
       }
-      const source = sourceOf(event);
       const canceled = dispatch(context, "onValueChange", clamped, {
         event,
         handle: String(record.props.handle),
         reason,
-        ...(source ? { source } : {}),
       });
       if (canceled) {
         return null;
@@ -780,7 +862,7 @@ export const plot: PlotPrimitive = definePrimitive({
       reason: string,
       event: Event
     ) =>
-      dispatch(context, "onValueCommitted", value, {
+      dispatch(context, "onValueCommit", value, {
         event,
         handle: String(record.props.handle),
         reason,
@@ -831,6 +913,7 @@ export const plot: PlotPrimitive = definePrimitive({
 
     return {
       cursor: createWritable<PlotPoint | null>(null),
+      handles: () => [...records.keys()],
       handleView: (now: PlotState, props: HandleProps | HandleInputProps) => {
         const record = recordOf(props);
         const value = held(record);
@@ -845,7 +928,6 @@ export const plot: PlotPrimitive = definePrimitive({
           value,
         };
       },
-      internal: { keyOf: (handle: unknown) => String(handle) },
       keyDown: (name: string, event: KeyboardEvent) => {
         const record = byName(name);
         if (disabledOf(record)) {
@@ -937,8 +1019,29 @@ export const plot: PlotPrimitive = definePrimitive({
           },
         });
       },
-      reset: (name: string, event: Event) => reset(byName(name), event),
+      reset: (name: string, event?: Event) =>
+        reset(byName(name), event ?? new Event("reset")),
       root,
+      setValue: (name: string, x: number, y: number, event?: Event) => {
+        const record = byName(name);
+        if (disabledOf(record)) {
+          return;
+        }
+        const now = current(record);
+        const at = event ?? new Event("change");
+        const applied = change(
+          record,
+          {
+            x: moves(record, "x") ? x : now.x,
+            y: moves(record, "y") ? y : now.y,
+          },
+          "input-change",
+          at
+        );
+        if (applied) {
+          commit(record, applied, "input-change", at);
+        }
+      },
       typeAt: (
         name: string,
         along: "x" | "y",
@@ -967,7 +1070,7 @@ export const plot: PlotPrimitive = definePrimitive({
     minX: "number",
     minY: "number",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     scaleX: "value",
     scaleY: "value",
   },
@@ -983,11 +1086,11 @@ export const plot: PlotPrimitive = definePrimitive({
             "aria-valuetext": props.getAriaValueText
               ? props.getAriaValueText(current, along)
               : String(Math.round(current * 100) / 100),
-            disabled: flag(view.disabled),
+            disabled: view.disabled ? "" : undefined,
             max: "1",
             min: "0",
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             // Only the first input is in the tab order.
             tabindex: along === "x" || view.axis === "y" ? undefined : "-1",
             type: "range",
@@ -1030,7 +1133,7 @@ export const plot: PlotPrimitive = definePrimitive({
       >({
         attrs: (state: PlotState, { props }) => ({
           ...drawingAttrs(state),
-          "data-fill": flag(props.fillTo !== undefined),
+          "data-fill": props.fillTo === undefined ? undefined : "",
           "data-fn": fnId(props.fn),
         }),
         props: { fillTo: "number", fn: "value", samples: "number" },
@@ -1044,7 +1147,7 @@ export const plot: PlotPrimitive = definePrimitive({
       cursor: slot<object, PlotPublicState>({
         attrs: (state: PlotState) => ({
           "aria-hidden": "true",
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           style: css({
             inset: "0",
             "pointer-events": "none",
@@ -1074,7 +1177,7 @@ export const plot: PlotPrimitive = definePrimitive({
               const down = clamp((event.clientY - box.top) / box.height, 0, 1);
               el.style.setProperty("--plot-cursor-x", `${across * 100}%`);
               el.style.setProperty("--plot-cursor-y", `${down * 100}%`);
-              el.setAttribute("data-active", "");
+              el.setAttribute("data-selected", "");
               part.api.cursor.set({
                 x: valueOn(axes.x, across),
                 y: valueOn(axes.y, 1 - down),
@@ -1082,7 +1185,7 @@ export const plot: PlotPrimitive = definePrimitive({
             };
             const handleEnter = () => part.api.measure(true);
             const handleLeave = () => {
-              el.removeAttribute("data-active");
+              el.removeAttribute("data-selected");
               part.api.cursor.set(null);
             };
             plotEl.addEventListener("pointerenter", handleEnter);
@@ -1108,9 +1211,9 @@ export const plot: PlotPrimitive = definePrimitive({
         },
         state: (state: PlotState) => publicState(state),
       }),
-      cursorReadout: slot<{ format: (value: PlotPoint) => string }>({
+      "cursor-readout": slot<{ format: (value: PlotPoint) => string }>({
         attrs: (state: PlotState) => ({
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           style: css({
             left: "var(--plot-cursor-x)",
             position: "absolute",
@@ -1142,7 +1245,7 @@ export const plot: PlotPrimitive = definePrimitive({
             props.value ?? { x: state.axes.x.min, y: state.axes.y.min };
           return {
             "aria-hidden": "true",
-            "data-disabled": flag(state.disabled),
+            "data-disabled": state.disabled ? "" : undefined,
             style: css({
               ...placement(point, state.axes),
               "pointer-events": "none",
@@ -1173,7 +1276,7 @@ export const plot: PlotPrimitive = definePrimitive({
       grid: slot<{ x?: GridAxis; y?: GridAxis }, GridState>({
         attrs: (state: PlotState, { props }) => ({
           "aria-hidden": "true",
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           // Changes when the ticks are given anew, so a part draws them again.
           "data-ticks": `${fnId(props.x)}.${fnId(props.y)}`,
           style: css({
@@ -1194,8 +1297,8 @@ export const plot: PlotPrimitive = definePrimitive({
           const view = api.handleView(state, props);
           return {
             "data-axis": view.axis,
-            "data-disabled": flag(view.disabled),
-            "data-dragging": flag(view.dragging),
+            "data-disabled": view.disabled ? "" : undefined,
+            "data-dragging": view.dragging ? "" : undefined,
             "data-handle": String(props.handle),
             style: css({
               left: `${view.position.x * 100}%`,
@@ -1243,8 +1346,8 @@ export const plot: PlotPrimitive = definePrimitive({
           };
         },
       }),
-      inputX: handleInput("x"),
-      inputY: handleInput("y"),
+      "input-x": handleInput("x"),
+      "input-y": handleInput("y"),
       line: slot<{ axis: "x" | "y"; value: number }, LineState>({
         attrs: drawingAttrs,
         props: { axis: "string", value: "number" },
@@ -1260,7 +1363,7 @@ export const plot: PlotPrimitive = definePrimitive({
         attrs: (state: PlotState, { props }) => ({
           "aria-hidden": "true",
           "data-axis": props.axis,
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           style: css({
             ...(props.axis === "x"
               ? { left: percent(positionOn(state.axes.x, props.value)) }
@@ -1277,7 +1380,7 @@ export const plot: PlotPrimitive = definePrimitive({
       }),
       root: slot<object, PlotPublicState>({
         attrs: (state: PlotState) => ({
-          "data-disabled": flag(state.disabled),
+          "data-disabled": state.disabled ? "" : undefined,
           // Layout containment: what moves inside the plot never makes the page around it lay out again.
           style: css({ contain: "layout style", position: "relative" }),
         }),
@@ -1315,7 +1418,7 @@ export const plot: PlotPrimitive = definePrimitive({
         // An area, filled to `fillTo`, says so: a sheet tells it from the line by it.
         attrs: (state: PlotState, { props }) => ({
           ...liveDrawingAttrs(state),
-          "data-fill": flag(props.fillTo !== undefined),
+          "data-fill": props.fillTo === undefined ? undefined : "",
         }),
         // A live trace is drawn straight onto its path, frame by frame.
         bind: (el, part) => {

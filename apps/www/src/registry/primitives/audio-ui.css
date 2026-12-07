@@ -750,7 +750,7 @@
   [data-slot="plot-cursor"] {
     visibility: hidden;
 
-    &[data-active] {
+    &[data-selected] {
       visibility: visible;
     }
 

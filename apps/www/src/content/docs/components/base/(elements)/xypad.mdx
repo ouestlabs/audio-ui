@@ -587,4 +587,4 @@ Distortion, tone and detune on a synth, with the XY pad and knobs side by side.
 
 ## For an agent
 
-The pad declares one action, `setValue(x, y)`, and the name on its Thumb is what an agent finds it by. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) sets the point with the source `"agent"`. Each axis is a change of its own, so `onValueChange` hears two, and an app can refuse either.
+The pad declares one action, `setValue(x, y)`, and the name on its Thumb is what an agent finds it by. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) sets the point with the source `"agent"`. Both axes are one change and one commit, with the reason `"input-change"`: `onValueChange` hears it once, and an app can refuse it.
