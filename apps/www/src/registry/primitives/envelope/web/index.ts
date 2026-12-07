@@ -112,7 +112,7 @@ export const parts = createParts(envelope, {
   root: {
     api: ["set"],
     display: "block",
-    events: { onValueChange: "input", onValueCommitted: "change" },
+    events: { onValueChange: "input", onValueCommit: "change" },
     kinds: {
       defaultValue: jsonAttribute,
       format: jsonAttribute,

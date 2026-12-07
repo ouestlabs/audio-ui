@@ -31,7 +31,7 @@ export interface EnvelopeOptions {
 export interface EnvelopeTree {
   options: EnvelopeOptions & {
     onValueChange: (value: Breakpoint[], details: ChangeDetails) => void;
-    onValueCommitted: (
+    onValueCommit: (
       value: Breakpoint[],
       details: { index?: number; reason: string }
     ) => void;
@@ -66,7 +66,7 @@ async function render(mount: MountEnvelope, options: EnvelopeOptions = {}) {
         changes.push([value, details.reason, details.index]);
         options.onValueChange?.(value, details);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([value, details.reason, details.index]);
       },
     },
@@ -420,9 +420,15 @@ export function envelopeSuite(framework: string, mount: MountEnvelope) {
       });
       expect(e.changes).toEqual([]);
       expect(e.root.hasAttribute("data-disabled")).toBe(true);
-      expect(e.points().map((point) => point.getAttribute("tabindex"))).toEqual(
-        ["-1", "-1", "-1"]
-      );
+      // Still found from the keyboard, one tab stop, each point saying it is disabled.
+      expect(
+        e.points().filter((point) => point.getAttribute("tabindex") === "0")
+      ).toHaveLength(1);
+      expect(
+        e
+          .points()
+          .every((point) => point.getAttribute("aria-disabled") === "true")
+      ).toBe(true);
       e.unmount();
     });
 

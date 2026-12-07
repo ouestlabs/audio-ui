@@ -331,7 +331,7 @@ function TrackAutomation({
       duration={duration}
       formatValue={formatValue}
       onValueChange={change}
-      onValueCommitted={onCommit}
+      onValueCommit={onCommit}
       snap={{ x: snapStep / duration, y: 0 }}
       value={value}
     />

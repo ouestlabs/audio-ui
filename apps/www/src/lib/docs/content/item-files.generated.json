@@ -509,6 +509,8 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
+    "components/audio-ui/adaptive-samples.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/envelope/react.tsx"
   ],
   "envelope-size-default-demo": [
@@ -521,6 +523,8 @@
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/envelope/core.ts",
     "~/src/lib/components/audio-ui/envelope/geometry.ts",
+    "~/src/lib/components/audio-ui/adaptive-samples.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/envelope/svelte/Fill.svelte",
     "~/src/lib/components/audio-ui/envelope/svelte/Line.svelte",
     "~/src/lib/components/audio-ui/envelope/svelte/Polyline.svelte",
@@ -534,6 +538,8 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
+    "components/audio-ui/adaptive-samples.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/envelope/vue.ts"
   ],
   "envelope-web-demo": [
@@ -543,6 +549,8 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
+    "components/audio-ui/adaptive-samples.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/envelope/web.ts"
   ],
   "envelope": [
@@ -1118,7 +1126,7 @@
   "plot-react": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
-    "components/audio-ui/plot/adaptive-samples.ts",
+    "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/react.tsx"
   ],
   "plot-svelte-demo": [
@@ -1127,7 +1135,7 @@
   "plot-svelte": [
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/plot/core.ts",
-    "~/src/lib/components/audio-ui/plot/adaptive-samples.ts",
+    "~/src/lib/components/audio-ui/adaptive-samples.ts",
     "~/src/lib/components/audio-ui/plot/svelte/Band.svelte",
     "~/src/lib/components/audio-ui/plot/svelte/Curve.svelte",
     "~/src/lib/components/audio-ui/plot/svelte/Grid.svelte",
@@ -1145,7 +1153,7 @@
   "plot-vue": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
-    "components/audio-ui/plot/adaptive-samples.ts",
+    "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/vue.ts"
   ],
   "plot-web-demo": [
@@ -1154,7 +1162,7 @@
   "plot-web": [
     "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
-    "components/audio-ui/plot/adaptive-samples.ts",
+    "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/web.ts"
   ],
   "plot": [

@@ -1,6 +1,9 @@
 [
   {
-    "actions": [],
+    "actions": [
+      "addPoint",
+      "removePoint"
+    ],
     "component": "Envelope",
     "events": [
       {
@@ -9,9 +12,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "envelope",
@@ -41,6 +44,12 @@
         "type": "Intl.LocalesArgument"
       },
       {
+        "description": "Where the points go when a person moves the one at `index`, by a drag or a key, to `to`: the points to hold, as many and in order, or null to leave them as they are. By default the point goes to `to`, between its neighbors. Points that stand for values, such as an ADSR's times and its level, keep a point on its line, put it on its value's step and take the ones after it along.",
+        "name": "movePoint",
+        "optional": true,
+        "type": "( points: Breakpoint[], index: number, to: { x: number; y: number } ) => Breakpoint[] | null"
+      },
+      {
         "description": "",
         "name": "onValueChange",
         "optional": true,
@@ -48,7 +57,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: Breakpoint[], details: CommitDetails) => void"
       },
