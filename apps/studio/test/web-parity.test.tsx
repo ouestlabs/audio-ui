@@ -8,7 +8,6 @@ import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.be
 import { InstrumentBench } from "@/lab/experiments/instrument/instrument.bench";
 import { ParameterBench } from "@/lab/experiments/parameter/parameter.bench";
 import { PianoRollBench } from "@/lab/experiments/piano-roll/piano-roll.bench";
-import { XYBench } from "@/lab/experiments/xy/xy.bench";
 import type { BenchProps, Settings } from "@/lab/types";
 
 /**
@@ -88,7 +87,6 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   "Piano roll": { onlyReact: [], onlyWeb: [] },
   Parameter: { onlyReact: [], onlyWeb: [] },
   "Audio editor": { onlyReact: [], onlyWeb: [] },
-  XY: { onlyReact: [], onlyWeb: [] },
 };
 
 // What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, and a menu's content while it is open; the custom element writes them in the markup. React's segmented control holds a native input, where the custom element's items take part in the form themselves.
@@ -109,7 +107,6 @@ const BENCHES: [string, ComponentType<BenchProps>][] = [
   ["Drum machine", DrumMachineBench],
   ["Piano roll", PianoRollBench],
   ["Automation", AutomationBench],
-  ["XY", XYBench],
   ["Audio editor", AudioEditorBench],
   ["Instrument", InstrumentBench],
 ];

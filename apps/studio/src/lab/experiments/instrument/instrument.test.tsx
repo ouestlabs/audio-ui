@@ -1032,6 +1032,31 @@ describe.each([
     expect(knob("Saw").getAttribute("aria-valuetext")).toBe("7.0");
     expect(sources).toStrictEqual(["keyboard"]);
   });
+
+  it("keeps the filter's pad, its curve and its values where they are when the app's guard refuses a key or a drag", async () => {
+    await open({ cancel: true });
+    const before = responseCurve();
+    const shown = padShown();
+    const values = padValues();
+    await pressOn(filterPart("xypad-thumb"), "ArrowRight");
+    filterPart("xypad-control").getBoundingClientRect = () =>
+      new DOMRect(0, 0, 200, 100);
+    await act(async () => {
+      filterPart("xypad-control").dispatchEvent(
+        pointer("pointerdown", 100, 50)
+      );
+      document.dispatchEvent(pointer("pointermove", 160, 20));
+      await wait(50);
+      document.dispatchEvent(pointer("pointerup", 160, 20));
+      await wait(50);
+    });
+    expect([entry("Cutoff")?.value, entry("Resonance")?.value]).toStrictEqual([
+      6, 2,
+    ]);
+    expect(padShown()).toStrictEqual(shown);
+    expect(padValues()).toStrictEqual(values);
+    expect(responseCurve()).toBe(before);
+  });
 });
 
 describe.each([

@@ -18,9 +18,8 @@ is this bench.
 
 The instrument takes the place of benches made to prove one model each: Trigger (its keys; its pads go to the drum
 machine), Parameter and XY, then Signal and Automation as the meter and the envelope come here. Each leaves once what
-its tests check is tested here: Trigger and Signal left on 2026-12-07 (with Sequence, the drum machine's); Parameter
-(typing in a readout, the wheel, Escape, Shift's fine drag), XY (its response plot) and Automation (the Envelope over
-a sequence of points) test what the instruments do not yet.
+its tests check is tested here: Trigger and Signal left on 2026-12-07 (with Sequence, the drum machine's), then XY,
+its pad and its response being the filter's pad here, a refusal on it tested here first.
 
 ## Built on ui-sdk
 
@@ -107,7 +106,7 @@ its place only for a letter outside the Latin alphabet) and on the key going dow
 ### 3. The filter on a pad
 - An XYPad over the filter: the cutoff across on its log scale, the resonance up, both the knobs' own parameters (a
   drag is one gesture of both); with it, the filter's response on a Plot, its peak at the cutoff and as high as the
-  resonance (the XY bench's `response`), moving as either does. Done (2026-12-06) in the three views: the pad takes the
+  resonance (as the XY bench's `response` drew it, before the bench left), moving as either does. Done (2026-12-06) in the three views: the pad takes the
   place of the cutoff's and the resonance's knobs, since beside the four the Filter would wrap to a third row and the
   panel would scroll on a laptop with the console open. The Plot draws the response the synth plays at middle C,
   before its envelope opens it (the engine's `biquadResponse`, a low-pass whose Q is the resonance in dB), from 40 Hz

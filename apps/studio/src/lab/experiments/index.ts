@@ -5,7 +5,6 @@ import { drumMachine } from "@/lab/experiments/drum-machine";
 import { instrument } from "@/lab/experiments/instrument";
 import { parameter } from "@/lab/experiments/parameter";
 import { pianoRoll } from "@/lab/experiments/piano-roll";
-import { xy } from "@/lab/experiments/xy";
 import type { Experiment } from "@/lab/types";
 
 const all: Experiment[] = [
@@ -16,7 +15,6 @@ const all: Experiment[] = [
   pianoRoll,
   parameter,
   audioEditor,
-  xy,
 ];
 
 /** Every component on the bench, in the order of their names. */
