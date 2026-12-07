@@ -221,7 +221,7 @@ function ChoiceControl({
     control = (
       <Select
         disabled={disabled}
-        items={parameter.options}
+        items={[...parameter.options]}
         onValueChange={pickFromList}
         value={typeof current === "string" ? current : parameter.default}
       >

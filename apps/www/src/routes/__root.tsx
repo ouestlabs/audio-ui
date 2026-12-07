@@ -238,7 +238,7 @@ function RootDocument() {
                 <PreloadErrors />
                 <TranslatedPage />
                 <PresetHandler />
-                <Toaster position="top-center" />
+                <Toaster />
               </JotaiProvider>
             </NuqsAdapter>
           </QueryProvider>

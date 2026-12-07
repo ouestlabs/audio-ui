@@ -39,9 +39,10 @@ const IN_THE_TITLE_BAR = ["enabled", "type"] as const;
 const OFF = reverbDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled");
-const TYPES =
-  reverbDevice.parameters.find((parameter) => parameter.id === "type")
-    ?.options ?? [];
+const TYPES = [
+  ...(reverbDevice.parameters.find((parameter) => parameter.id === "type")
+    ?.options ?? []),
+];
 
 const formatSeconds = (seconds: number) => `${seconds}s`;
 const describePointer = (point: { x: number; y: number }) =>

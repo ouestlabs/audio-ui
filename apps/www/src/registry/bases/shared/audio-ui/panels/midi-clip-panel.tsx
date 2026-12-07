@@ -367,7 +367,7 @@ function GrooveBox({
     [division, onSwingChange]
   );
   const pickDivision = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
+    (event: MouseEvent<HTMLElement>) => {
       const next = Number(event.currentTarget.dataset.division) as 8 | 16;
       if (swing) {
         onSwingChange?.({ ...swing, division: next });

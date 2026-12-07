@@ -351,10 +351,13 @@ const items: RegistryItem[] = [
   {
     dependencies: [],
     description:
-      "Moved: the peaks are in @/engine/analysis and the decoding in @/engine/files, as this lib gave both.",
+      "Moved: the peaks are in @/engine/analysis and the decoding in @/engine/files, as this lib gave both: installs them.",
     files: [],
     name: "waveform-peaks",
-    registryDependencies: [],
+    registryDependencies: [
+      "@audio-ui/engine-analysis",
+      "@audio-ui/engine-files",
+    ],
     type: "registry:lib",
   },
   libItem("sortable-drag", {

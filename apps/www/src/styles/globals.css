@@ -277,3 +277,11 @@
   [data-fw-view="react"] {
   display: none;
 }
+
+/* A translucent menu blurs its own box: shadcn's menus blur a ::before laid over them, which in a scrolling menu scrolls away with the items and leaves the page showing through past the first screenful. */
+[class~="before:backdrop-blur-2xl"] {
+  backdrop-filter: blur(var(--blur-2xl)) saturate(150%);
+}
+[class~="before:backdrop-blur-2xl"]::before {
+  backdrop-filter: none;
+}

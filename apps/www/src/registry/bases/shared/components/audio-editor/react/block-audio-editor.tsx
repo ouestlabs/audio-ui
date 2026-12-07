@@ -793,7 +793,11 @@ function ViewItems({
   return (
     <DropdownMenuRadioGroup onValueChange={change} value={view}>
       {SOUND_VIEWS.map((each) => (
-        <DropdownMenuRadioItem closeOnClick key={each.value} value={each.value}>
+        <DropdownMenuRadioItem
+          closeOnSelect
+          key={each.value}
+          value={each.value}
+        >
           {each.label}
           <span className="ms-auto text-muted-foreground text-xs">
             {each.note}
@@ -1993,7 +1997,7 @@ function HistorySteps({
       <DropdownMenuLabel>History</DropdownMenuLabel>
       <DropdownMenuRadioGroup onValueChange={goTo} value={String(current)}>
         {steps.map(({ label, step }) => (
-          <DropdownMenuRadioItem closeOnClick key={step} value={String(step)}>
+          <DropdownMenuRadioItem closeOnSelect key={step} value={String(step)}>
             <span
               className={cn(
                 "truncate",
@@ -2756,13 +2760,13 @@ export default function BlockAudioEditor() {
                     value={sound?.demo ?? UPLOADED}
                   >
                     {sound && sound.demo === null ? (
-                      <DropdownMenuRadioItem closeOnClick value={UPLOADED}>
+                      <DropdownMenuRadioItem closeOnSelect value={UPLOADED}>
                         <span className="truncate">{sound.name}</span>
                       </DropdownMenuRadioItem>
                     ) : null}
                     {DEMOS.map((name) => (
                       <DropdownMenuRadioItem
-                        closeOnClick
+                        closeOnSelect
                         key={name}
                         value={name}
                       >

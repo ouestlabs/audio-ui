@@ -3164,8 +3164,7 @@
     "kind": "hook",
     "name": "use-track-reorder",
     "registryDependencies": [
-      "sortable-drag",
-      "bare-button"
+      "sortable-drag"
     ],
     "usedBy": [
       "arrangement-editor",

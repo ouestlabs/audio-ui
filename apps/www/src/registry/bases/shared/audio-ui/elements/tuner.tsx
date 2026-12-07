@@ -223,7 +223,7 @@ function Tuner({ className, reference = 440, tolerance = 5 }: TunerProps) {
             onChange={changeA4}
             step={1}
             type="number"
-            value={a4}
+            value={String(a4)}
           />
           Hz
         </label>

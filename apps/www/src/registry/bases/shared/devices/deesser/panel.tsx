@@ -42,9 +42,10 @@ const MAX_DB = 6;
 const MAX_RANGE_DB = 24;
 const DB_TICKS = [-24, -12, 0];
 const IN_THE_TITLE_BAR = ["enabled", "model"] as const;
-const MODELS =
-  deesserDevice.parameters.find((parameter) => parameter.id === "model")
-    ?.options ?? [];
+const MODELS = [
+  ...(deesserDevice.parameters.find((parameter) => parameter.id === "model")
+    ?.options ?? []),
+];
 const OFF = deesserDevice.parameters
   .map((parameter) => parameter.id)
   .filter((id) => id !== "enabled" && id !== "model");

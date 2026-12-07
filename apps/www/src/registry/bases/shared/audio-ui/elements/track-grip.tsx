@@ -1,6 +1,5 @@
 import type { ComponentProps, CSSProperties, Ref } from "react";
 import { createPortal } from "react-dom";
-import { BareButton } from "@/registry/bases/shared/audio-ui/elements/bare-button";
 import type { TrackGhost } from "@/registry/bases/shared/hooks/arrangement/use-track-reorder";
 import { cn } from "@/registry/lib/utils";
 
@@ -19,7 +18,7 @@ function TrackGrip({
   trackName: string;
 }) {
   return (
-    <BareButton
+    <button
       aria-label={`Move ${trackName}`}
       className={cn(
         "absolute inset-y-0 inset-s-1 z-10 flex w-3 cursor-grab items-center justify-center text-muted-foreground/60 transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing",
@@ -44,7 +43,7 @@ function TrackGrip({
         <circle cx="5.5" cy="12.5" r="1.25" />
         <circle cx="10.5" cy="12.5" r="1.25" />
       </svg>
-    </BareButton>
+    </button>
   );
 }
 
