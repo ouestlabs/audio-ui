@@ -1296,7 +1296,11 @@
     ]
   },
   {
-    "actions": [],
+    "actions": [
+      "clearRange",
+      "setVelocity",
+      "toggleCell"
+    ],
     "component": "Sequencer",
     "events": [
       {
@@ -1305,9 +1309,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       },
       {
         "callback": "onVelocityChange",
@@ -1348,7 +1352,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: boolean[][], details: CommitDetails) => void"
       },

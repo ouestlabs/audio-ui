@@ -1,26 +1,39 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  bindDrag,
+  type CellRange,
+  createCellRange,
   createChange,
   createGridFocus,
   css,
+  definePrimitive,
   dispatch,
   type GridCell,
   type GridFocus,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  textToCells,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import {
-  type ChangeDetails,
-  type CommitDetails,
-  createGestures,
-  definePrimitive,
-  flag,
-  sourceOf,
-  VISUALLY_HIDDEN,
-} from "../primitive";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
+/** The pointer gesture that runs: one at a time. */
+type Running = { data: Gesture; pointerId: number; stop: () => void };
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The step sequencer: a grid of steps to switch on and off, one row per
@@ -34,6 +47,9 @@ export type { ChangeDetails, CommitDetails } from "../primitive";
  */
 
 /** Which steps are on: a row per sound, a cell per step. */
+/** The details of a change and of a commit, as the sequencer reports them. */
+export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
+
 export type Pattern = readonly (readonly boolean[])[];
 
 /** Loudness per step, 0 to 1: a row per sound, like the pattern. A step it does not list is at full. */
@@ -134,7 +150,7 @@ export interface SequencerPrimitiveOptions {
   defaultVelocities?: Velocities;
   disabled?: boolean;
   onValueChange?: (value: boolean[][], details: ChangeDetails) => void;
-  onValueCommitted?: (value: boolean[][], details: CommitDetails) => void;
+  onValueCommit?: (value: boolean[][], details: CommitDetails) => void;
   onVelocityChange?: (velocities: number[][], details: ChangeDetails) => void;
   onVelocityCommitted?: (
     velocities: number[][],
@@ -159,6 +175,8 @@ export interface SequencerState {
   draftVelocities: Velocities | null;
   /** Whether a pointer is painting cells. */
   painting: boolean;
+  /** The block of cells selected with Shift and the arrows or a Shift press, or `null`: the active cell alone. */
+  range: CellRange | null;
   /** The step being played, followed without a render. */
   source: StepSource | undefined;
   /** The cell the arrow keys start from: the one tab stop among the cells. */
@@ -237,15 +255,19 @@ export interface VelocityState {
 export interface SequencerApi {
   /** The cells' elements by `row:step`, which a paint reads to find the one under the pointer. */
   cells: Map<string, HTMLElement>;
+  /** Turns off every step of the selected block, committed at once. */
+  clearRange: (event: KeyboardEvent) => void;
+  /** Copies the selected block as text, a tab between steps and a line for each row: `1` for a step that is on. */
+  copy: (event: ClipboardEvent) => void;
   /** The keyboard's way through the cells. A cell joins it as it binds. */
   grid: GridFocus;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (cell: unknown) => string };
   /** Moves the focus and the tab stop from `from` for an arrow, Home, End or Page key: the cell it went to, or null when the key is not the grid's. */
   moveFocusFrom: (
     from: CellAddress,
     event: KeyboardEvent
   ) => CellAddress | null;
+  /** Pastes copied text into the pattern, from the top left of the selection. */
+  paste: (event: ClipboardEvent) => void;
   /** The step being played, kept here so a cell that binds later marks itself. */
   playing: { step: number | null };
   /** Starts a press on a cell: a drag paints the cells the pointer crosses with the opposite of the first one's state. */
@@ -260,6 +282,8 @@ export interface SequencerApi {
     event: PointerEvent,
     root: HTMLElement
   ) => void;
+  /** The selected block of cells, from `createCellRange`. */
+  range: ReturnType<typeof createCellRange>;
   /** Moves the tab stop, without focusing anything. */
   setTabStop: (cell: CellAddress) => void;
   /** Sets one step's velocity and commits it at once: a key, an input or a reset. */
@@ -304,7 +328,7 @@ export type SequencerSlots = {
     SequencerRootState
   >;
   velocity: SlotDefinition<SequencerState, SequencerApi, AtStep, VelocityState>;
-  velocityInput: SlotDefinition<
+  "velocity-input": SlotDefinition<
     SequencerState,
     SequencerApi,
     {
@@ -384,15 +408,16 @@ const optionsState = (options: SequencerPrimitiveOptions) => ({
 });
 
 export const sequencer: SequencerPrimitive = definePrimitive({
+  agent: { actions: ["clearRange", "setVelocity", "toggleCell"] },
   api: (context) => {
     const change = createChange(context);
     const state = () => context.store.get() as SequencerState;
-    const set = (next: Partial<SequencerState>) =>
-      context.store.set(next as never);
+    const set = (next: Partial<SequencerState>) => context.store.set(next);
     const options = () => context.options() as SequencerPrimitiveOptions;
     const cells = new Map<string, HTMLElement>();
     const velocities = new Map<string, HTMLElement>();
-    const gestures = createGestures<Gesture>(context);
+    let running: Running | null = null;
+    context.onDestroy(() => running?.stop());
     // The grid reads its active cell by row and column: the tab stop, by row and step.
     const grid = createGridFocus<{ active: GridCell }>(
       {
@@ -407,15 +432,23 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           set: ({ active }: { active: GridCell }) =>
             context.store.set({
               tabStop: { row: active.row, step: active.col },
-            } as never),
-        },
-      } as never,
+            }),
+          // The grid focus only reads and writes the active cell: the rest of a store is left out.
+        } as never,
+      },
       {
         cols: () => currentValue()[0]?.length ?? 0,
         key: "active",
         rows: () => currentValue().length,
       }
     );
+
+    const range = createCellRange(context, {
+      cols: () => currentValue()[0]?.length ?? 0,
+      grid,
+      key: "range",
+      rows: () => currentValue().length,
+    });
 
     /** The pattern and velocities as the gesture under way left them. */
     const currentValue = () => state().draftValue ?? state().value;
@@ -434,17 +467,11 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         return false;
       }
       const next = setCell(current, cell, on);
-      const source = sourceOf(event);
       if (
-        !change(
-          "value",
-          next as never,
-          {
-            event,
-            reason,
-            ...(source ? { source } : {}),
-          } as never
-        )
+        !change("value", next, {
+          event,
+          reason,
+        })
       ) {
         return false;
       }
@@ -452,8 +479,34 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       return true;
     };
 
+    /** Writes a block of steps from `top` and `left`, as one change and one commit. */
+    const writeBlock = (
+      top: number,
+      left: number,
+      block: boolean[][],
+      reason: string,
+      event: Event
+    ) => {
+      const current = currentValue();
+      const next = current.map((row, rowIndex) =>
+        row.map((on, step) => block[rowIndex - top]?.[step - left] ?? on)
+      );
+      if (
+        next.every((row, rowIndex) =>
+          row.every((on, step) => on === current[rowIndex]?.[step])
+        )
+      ) {
+        return;
+      }
+      if (change("value", next, { event, reason })) {
+        set({ draftValue: next });
+        commitValue(reason, event);
+        set({ draftValue: null });
+      }
+    };
+
     const commitValue = (reason: string, event: Event) =>
-      dispatch(context, "onValueCommitted", currentValue(), { event, reason });
+      dispatch(context, "onValueCommit", currentValue(), { event, reason });
 
     /** Sets one step's velocity, if it differs; says whether the change went through. */
     const changeVelocity = (
@@ -474,13 +527,11 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       if (next[cell.row]?.[cell.step] === velocityAt(current, cell)) {
         return false;
       }
-      const source = sourceOf(event);
       // `createChange` would call `onVelocitiesChange`: this one is named by hand.
       if (
         dispatch(context, "onVelocityChange", next, {
           event,
           reason,
-          ...(source ? { source } : {}),
         })
       ) {
         return false;
@@ -550,10 +601,25 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     };
 
     /** Follows a press on `root` until it lifts, drawing the stroke between moves. */
-    const follow = (root: HTMLElement, event: PointerEvent, gesture: Gesture) =>
-      gestures.start(root, event, gesture, {
-        onEnd: (end) => finish(gesture, end),
-        onMove: (move) => {
+    const follow = (
+      root: HTMLElement,
+      event: PointerEvent,
+      gesture: Gesture
+    ) => {
+      const entry: Running = {
+        data: gesture,
+        pointerId: event.pointerId,
+        stop: () => undefined,
+      };
+      running = entry;
+      entry.stop = bindDrag(root, event, {
+        onEnd: (end) => {
+          if (running === entry) {
+            running = null;
+          }
+          finish(gesture, end);
+        },
+        onMove: ({ event: move }) => {
           for (const point of strokePoints(
             gesture.last,
             move.clientX,
@@ -566,20 +632,76 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           gesture.last = { x: move.clientX, y: move.clientY };
         },
       });
+    };
 
     /** Whether a press may start a gesture, ending a stale one of the same pointer first. */
-    const accepts = (event: PointerEvent) =>
-      !state().disabled &&
-      event.button === 0 &&
-      gestures.accepts(event, (stale) => finish(stale, event));
+    const accepts = (event: PointerEvent) => {
+      if (state().disabled || event.button !== 0) {
+        return false;
+      }
+      if (running) {
+        if (running.pointerId !== event.pointerId) {
+          return false;
+        }
+        const stale = running;
+        running = null;
+        stale.stop();
+        finish(stale.data, event);
+      }
+      return true;
+    };
 
     return {
+      clearRange: (event: KeyboardEvent) => {
+        const bounds = range.bounds(context.store.get());
+        if (!bounds || state().disabled) {
+          return;
+        }
+        writeBlock(
+          bounds.top,
+          bounds.left,
+          Array.from({ length: bounds.bottom - bounds.top + 1 }, () =>
+            Array.from({ length: bounds.right - bounds.left + 1 }, () => false)
+          ),
+          "keyboard",
+          event
+        );
+      },
+      copy: (event: ClipboardEvent) => {
+        if (state().disabled) {
+          return;
+        }
+        event.preventDefault();
+        event.clipboardData?.setData(
+          "text/plain",
+          range.text(context.store.get(), (cell) =>
+            isOn(currentValue(), { row: cell.row, step: cell.col }) ? "1" : "0"
+          )
+        );
+      },
+      paste: (event: ClipboardEvent) => {
+        const bounds = range.bounds(context.store.get());
+        if (!bounds || state().disabled) {
+          return;
+        }
+        event.preventDefault();
+        const rows = textToCells(
+          event.clipboardData?.getData("text/plain") ?? ""
+        );
+        writeBlock(
+          bounds.top,
+          bounds.left,
+          rows.map((row) => row.map((text) => text.trim() === "1")),
+          "paste",
+          event
+        );
+      },
+      range,
       cells,
-      internal: { keyOf: (cell: unknown) => String(cell) },
       grid,
       moveFocusFrom: (from: CellAddress, event: KeyboardEvent) => {
         set({ tabStop: from });
-        if (!grid.keydown(event)) {
+        if (!range.keydown(event)) {
           return null;
         }
         return state().tabStop;
@@ -655,7 +777,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     defaultVelocities: "value",
     disabled: "boolean",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     onVelocityChange: "callback",
     onVelocityCommitted: "callback",
     source: "value",
@@ -664,20 +786,26 @@ export const sequencer: SequencerPrimitive = definePrimitive({
   },
   slots: (slot) => ({
     cell: slot<AtStep, CellState>({
-      attrs: (state: SequencerState, { props }) => {
+      attrs: (state: SequencerState, { api, props }) => {
         const cell = addressOf(props);
         const view = viewOf(state);
         const on = isOn(view.value, cell);
+        const selected = state.range
+          ? (api.range.cellAttrs(state, { col: cell.step, row: cell.row }) as
+              | { "data-range-edge"?: string; "data-selected"?: string }
+              | undefined)
+          : undefined;
         const stop =
           view.tabStop.row === cell.row && view.tabStop.step === cell.step;
         return {
           "aria-pressed": String(on),
-          "data-disabled": flag(view.disabled),
-          "data-on": flag(on),
-          "data-painting": flag(view.painting),
+          "data-disabled": view.disabled ? "" : undefined,
+          "data-on": on ? "" : undefined,
+          "data-range-edge": selected?.["data-range-edge"],
+          "data-selected": selected?.["data-selected"],
           "data-row": String(cell.row),
           "data-step": String(cell.step),
-          disabled: flag(view.disabled),
+          disabled: view.disabled ? "" : undefined,
           tabindex: stop ? "0" : "-1",
           type: "button",
         };
@@ -686,7 +814,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         const cell = addressOf(part.props);
         const key = cellKey(cell);
         part.api.cells.set(key, el);
-        const leave = part.api.grid.bind(el, {
+        const leave = part.api.range.bind(el, {
           col: cell.step,
           row: cell.row,
         });
@@ -703,9 +831,17 @@ export const sequencer: SequencerPrimitive = definePrimitive({
             return;
           }
           const cell = addressOf(props);
-          if (event.key === " " || event.key === "Enter") {
+          if (
+            (event.key === " " || event.key === "Enter") &&
+            !(event.shiftKey || event.ctrlKey || event.metaKey)
+          ) {
             event.preventDefault();
             api.toggleCell(cell, event);
+            return;
+          }
+          if (event.key === "Delete" || event.key === "Backspace") {
+            event.preventDefault();
+            api.clearRange(event);
             return;
           }
           api.moveFocusFrom(cell, event);
@@ -717,6 +853,11 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           }
           event.preventDefault();
           const cell = addressOf(props);
+          // Shift stretches a block from the active cell; a plain press paints.
+          if (event.shiftKey) {
+            api.range.pointerdown(event, { col: cell.step, row: cell.row });
+            return;
+          }
           api.setTabStop(cell);
           el?.focus({ preventScroll: true });
           api.pressCell(cell, event, root);
@@ -729,9 +870,13 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       }),
     }),
     root: slot<object, SequencerRootState>({
+      on: {
+        copy: (event, { api }) => api.copy(event as ClipboardEvent),
+        paste: (event, { api }) => api.paste(event as ClipboardEvent),
+      },
       attrs: (state: SequencerState) => ({
-        "data-disabled": flag(state.disabled),
-        "data-painting": flag(state.painting),
+        "data-disabled": state.disabled ? "" : undefined,
+        "data-painting": state.painting ? "" : undefined,
         role: "group",
         // For a stylesheet to lay each row's cells out in a line.
         style: css({
@@ -784,10 +929,10 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       },
       state: (state: SequencerState) => rootState(state),
     }),
+    // A paint shows on the root alone (`data-painting`): a row or a step drawn again for it, every one of a full pattern, twice a press, made a press slow.
     row: slot<{ index: number }, SequencerRootState>({
       attrs: (state: SequencerState) => ({
-        "data-disabled": flag(state.disabled),
-        "data-painting": flag(state.painting),
+        "data-disabled": state.disabled ? "" : undefined,
         role: "group",
       }),
       props: { index: "key" },
@@ -798,8 +943,8 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         const cell = addressOf(props);
         const velocity = velocityAt(state.velocities, cell);
         return {
-          "data-disabled": flag(state.disabled),
-          "data-on": flag(isOn(state.value, cell)),
+          "data-disabled": state.disabled ? "" : undefined,
+          "data-on": isOn(state.value, cell) ? "" : undefined,
           "data-velocity": String(velocity),
           style: css({
             "--sequencer-velocity": String(velocity),
@@ -841,8 +986,8 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         };
       },
     }),
-    // The native range input of a velocity bar: it takes the keys and carries the name.
-    velocityInput: slot<{
+    // The native range input of a velocity bar: it takes the keys and carries the name. A row of bars is one tab stop, on the step the grid's tab stop is on; the arrows across move along it, up and down change it.
+    "velocity-input": slot<{
       cell: string;
       getAriaValueText?: (velocity: number) => string;
       row: number;
@@ -854,16 +999,18 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           "aria-valuetext": props.getAriaValueText
             ? props.getAriaValueText(velocity)
             : `${Math.round(velocity * 100)}%`,
-          disabled: flag(state.disabled),
+          disabled: state.disabled ? "" : undefined,
           max: "1",
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
+          tabindex: props.step === state.tabStop.step ? "0" : "-1",
           type: "range",
           value: String(velocity),
         };
       },
       on: {
+        focus: (_event, { api, props }) => api.setTabStop(addressOf(props)),
         change: (event, { api, el, props }) =>
           api.setVelocity(
             addressOf(props),
@@ -881,11 +1028,19 @@ export const sequencer: SequencerPrimitive = definePrimitive({
             api.setVelocity(cell, DEFAULT_VELOCITY, "reset", event);
             return;
           }
+          // Across, to the bar of the step before or after, in the same row.
+          const across = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+          if (across !== undefined) {
+            event.preventDefault();
+            api.velocities
+              .get(cellKey({ row: cell.row, step: cell.step + across }))
+              ?.querySelector<HTMLInputElement>('input[type="range"]')
+              ?.focus();
+            return;
+          }
           const velocity = velocityAt(store.get().velocities, cell);
           const target = {
             ArrowDown: velocity - VELOCITY_STEP,
-            ArrowLeft: velocity - VELOCITY_STEP,
-            ArrowRight: velocity + VELOCITY_STEP,
             ArrowUp: velocity + VELOCITY_STEP,
             End: 1,
             Home: 0,
@@ -914,6 +1069,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     draftVelocities: null,
     painting: false,
     source: options.source,
+    range: null,
     tabStop: { row: 0, step: 0 },
     value: options.value ?? options.defaultValue ?? EMPTY,
     velocities: options.velocities ?? options.defaultVelocities ?? EMPTY,

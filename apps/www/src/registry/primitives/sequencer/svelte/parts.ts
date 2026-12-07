@@ -7,7 +7,7 @@ export const parts = createParts(sequencer, {
   root: "div",
   row: "div",
   velocity: "div",
-  velocityInput: "input",
+  "velocity-input": "input",
 });
 
 /** The props a part names, without the open index signature that would turn them into `unknown` under `Omit`. */

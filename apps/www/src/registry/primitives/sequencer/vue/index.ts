@@ -8,7 +8,7 @@ const parts = createParts(sequencer, {
   root: "div",
   row: "div",
   velocity: "div",
-  velocityInput: "input",
+  "velocity-input": "input",
 });
 
 /** One step of a row: a toggle button, pressed when the step is on. */

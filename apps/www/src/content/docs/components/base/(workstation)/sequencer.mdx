@@ -400,6 +400,9 @@ In the web adapter, `source` is a property, not an attribute.
 <KeyRow gesture={"Drag on"}>Paints the new state across every step the pointer crosses.</KeyRow>
 <KeyRow gesture={"Arrow keys, `Home`, `End`, `Page Up`/`Down`"}>Move between steps, left and right following the reading direction; with `Ctrl` or `Cmd`, `Home` and `End` go to the corners.</KeyRow>
 <KeyRow gesture={"`Space`, `Enter`"}>Flip the focused step.</KeyRow>
+<KeyRow gesture={"`Shift` + arrow keys, `Shift` + press"}>Stretch a block of steps from the active one.</KeyRow>
+<KeyRow gesture={"`Delete`, `Backspace`"}>Turn off every step of the block, committed at once.</KeyRow>
+<KeyRow gesture={"Copy, paste"}>Copy the block as text, a tab between steps and a line for each row (`1` for a step that is on), and paste text from the top left of the block, as one change (`reason: "paste"`).</KeyRow>
 <KeyRow gesture={"Press or drag on a velocity bar"}>Sets the velocity where the pointer is, and draws across the steps of the row.</KeyRow>
 <KeyRow gesture={"`Alt` + click, `Delete` on a velocity bar"}>Bring the step back to full.</KeyRow>
 <KeyRow gesture={"Arrow keys, `Page Up`/`Down`, `Home`/`End` on a velocity bar"}>Change the velocity by 5%, by 25%, or to silent or full.</KeyRow>
@@ -438,7 +441,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the gr
 | `source` | `{ getSnapshot, subscribe }` | | The step being played, followed with no render. |
 | `disabled` | `boolean` | `false` | Takes no gesture. |
 | `onValueChange` | `(pattern, details) => void` | | A step is flipped. `details.cancel()` keeps the pattern as it was. |
-| `onValueCommitted` | `(pattern, details) => void` | | A press, a paint or a key that changed the pattern ends. |
+| `onValueCommit` | `(pattern, details) => void` | | A press, a paint, a key or a paste that changed the pattern ends. |
 | `onVelocityChange` | `(velocities, details) => void` | | A velocity is drawn or nudged. |
 | `onVelocityCommitted` | `(velocities, details) => void` | | A drag, a key or a reset that changed a velocity ends. |
 
@@ -452,7 +455,8 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the gr
 ### States to style from
 
 - `data-on` and `aria-pressed` on a cell while its step is on, `data-current` while it is the step being played, `data-row` and `data-step` for its place.
-- `data-painting` on the Root and the cells while a pointer paints.
+- `data-painting` on the Root while a pointer paints.
+- `data-selected` on the cells of the selected block, and `data-range-edge` on its edges.
 - `data-disabled` on every part.
 
 ### Parts
@@ -475,3 +479,6 @@ The tags the web adapter registers: the inputs inside a part are made for you.
 
 <PrimitiveEvents name="sequencer" />
 
+## For an agent
+
+The sequencer declares three actions: `toggleCell({ row, step })` flips a step, `setVelocity({ row, step }, velocity)` sets one's velocity, from 0 to 1, and `clearRange()` turns off the selected block. Each is one change and one commit. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) runs them with the source `"agent"`, and an app can refuse a change as it refuses a press.

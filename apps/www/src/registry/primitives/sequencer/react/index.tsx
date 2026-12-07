@@ -30,7 +30,7 @@ const parts = quietInputs(
     root: "div",
     row: "div",
     velocity: "div",
-    velocityInput: "input",
+    "velocity-input": "input",
   })
 );
 

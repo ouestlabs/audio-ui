@@ -305,7 +305,7 @@ function DrumStepEditor({
             // Every pad on screen at once: short steps, with room around them for the ring of the step being played.
             className="gap-y-1 p-1"
             onValueChange={changePattern}
-            onValueCommitted={commit}
+            onValueCommit={commit}
             renderCell={renderCell}
             renderRowLabel={renderRowLabel}
             rowLabels={pads.map((pad) => pad.name)}

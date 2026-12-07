@@ -49,7 +49,7 @@ sequencerSuite("custom elements", async ({ options, velocityBars }) => {
       reason: string;
       value: boolean[][];
     }>;
-    options.onValueCommitted(detail.value, { reason: detail.reason });
+    options.onValueCommit(detail.value, { reason: detail.reason });
   });
   await Promise.resolve();
   await Promise.resolve();

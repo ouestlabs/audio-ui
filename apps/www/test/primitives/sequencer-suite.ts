@@ -23,7 +23,7 @@ export interface SequencerOptions {
 /** What the suite asks a framework to render. */
 export interface SequencerTree {
   options: SequencerOptions & {
-    onValueCommitted: (value: Pattern, details: { reason: string }) => void;
+    onValueCommit: (value: Pattern, details: { reason: string }) => void;
     onValueChange: (value: Pattern, details: ChangeDetails) => void;
   };
   /** Whether each step has a velocity bar. */
@@ -59,7 +59,7 @@ async function render(
         changes.push([value.map((row) => [...row]), details.reason]);
         options.onValueChange?.(value, details);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([value.map((row) => [...row]), details.reason]);
       },
     },

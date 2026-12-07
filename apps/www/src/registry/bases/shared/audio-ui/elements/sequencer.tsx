@@ -21,7 +21,7 @@ export const sequencerParts = Object.freeze({
   "sequencer-steps": "flex min-w-0 flex-1 flex-col gap-1",
   "sequencer-cells": "grid auto-cols-fr grid-flow-col gap-1",
   "sequencer-cell":
-    "cn-sequencer-cell flex h-9 min-w-0 cursor-pointer touch-none items-center justify-center font-medium text-[9px] tabular-nums outline-none aria-pressed:text-primary-foreground in-data-[size=sm]:h-6 in-data-shaded:aria-pressed:opacity-(--sequencer-cell-level)",
+    "cn-sequencer-cell data-selected:ring-2 data-selected:ring-ring/60 data-selected:not-aria-pressed:bg-ring/20 flex h-9 min-w-0 cursor-pointer touch-none items-center justify-center font-medium text-[9px] tabular-nums outline-none aria-pressed:text-primary-foreground in-data-[size=sm]:h-6 in-data-shaded:aria-pressed:opacity-(--sequencer-cell-level)",
   "sequencer-cell[data-beat]": "cn-sequencer-cell-beat",
   "sequencer-velocity":
     "cn-sequencer-velocity group/sequencer-velocity relative h-8 min-w-0 cursor-ns-resize touch-none outline-none in-data-[size=sm]:h-3",
