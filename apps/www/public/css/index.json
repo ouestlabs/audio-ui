@@ -10,7 +10,8 @@
     "plot",
     "waveform",
     "sequencer",
-    "piano-roll"
+    "piano-roll",
+    "parameter-field"
   ],
   "skins": [
     "hardware",

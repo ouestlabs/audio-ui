@@ -73,6 +73,10 @@ import {
   type Sizes,
   themeSheet,
 } from "./portable-css.ts";
+import {
+  parameterFieldParts,
+  parameterFieldSizes,
+} from "./portable-parameter-field.ts";
 import { plainSkinSheet, skinSheet } from "./skin-css.ts";
 
 // ---------------------------------------------------------------------------
@@ -141,6 +145,8 @@ const APPLY_RULE = /\.([a-zA-Z0-9_-]+)\s*\{\s*@apply\s+([^;]+);\s*\}/g;
 const CN_CLASS = /\bcn-[a-zA-Z0-9_-]+\b/;
 const CN_CLASSES = new RegExp(CN_CLASS.source, "g");
 const EXPORT_DEFAULT = /export default/g;
+// What a file installed beside it is imported as, `@/components/audio-ui/…`: `$lib/…` in Svelte.
+const INSTALLED_AUDIO_UI = /"@\/components\/audio-ui\//g;
 // The state attributes the style hooks are written against, and the ones ui-sdk's parts carry instead.
 const GROUP_ORIENTATION = /group-data-(horizontal|vertical)\//g;
 const ORIENTATION = /(?<![\w\]-])data-(horizontal|vertical):/g;
@@ -498,6 +504,13 @@ async function buildFile(
       file.path.includes("/svelte/") || file.path.endsWith(".svelte")
     );
   }
+  // 7. A Svelte file reads what it installs beside it under `$lib`, where shadcn-svelte puts it.
+  if (file.path.endsWith(".svelte")) {
+    content = content.replace(
+      INSTALLED_AUDIO_UI,
+      '"$$lib/components/audio-ui/'
+    );
+  }
 
   // 7. A module of the engine or of webgl is imported where it installs, `@/lib/engine/<module>`
   content = rewriteModuleImports(content);
@@ -766,7 +779,11 @@ for (const item of [...itemsByBase.values()].flatMap((items) => [
   ...items.values(),
 ])) {
   for (const file of item.files ?? []) {
-    if (!file.target) {
+    // A shared file a Svelte item ships under `$lib` keeps the address its own item gives it: a Svelte file reads it there anyway.
+    if (
+      !file.target ||
+      (SVELTE_ROOT.test(file.target) && !file.path.includes("/svelte/"))
+    ) {
       continue;
     }
     // A Svelte file lands under `$lib/components` (shadcn-svelte).
@@ -866,6 +883,7 @@ const PORTABLE: [
   ["waveform", waveformParts, {}],
   ["sequencer", sequencerParts, {}],
   ["piano-roll", pianoRollParts, {}],
+  ["parameter-field", parameterFieldParts, parameterFieldSizes],
 ];
 await Promise.all(
   STYLES.flatMap((style) =>

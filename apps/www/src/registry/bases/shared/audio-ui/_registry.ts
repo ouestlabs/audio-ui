@@ -62,6 +62,42 @@ export const audioUi: RegistryItem[] = [
     "Sequencer",
     "A step sequencer: a row of steps per sound, the beats marked, and a bar under each row for how loud each step plays."
   ),
+  // The field is ui-sdk's number input in these frameworks, with what typed-value adds: no adapter of ours under it.
+  ...(["vue", "svelte"] as const).map((framework): RegistryItem => {
+    const svelte = framework === "svelte";
+    const type = svelte
+      ? ("registry:component" as const)
+      : ("registry:ui" as const);
+    const file = `ParameterField.${framework}`;
+    return {
+      categories: ["parameter-field", framework],
+      dependencies: [
+        `@ui-sdk/core@${UI_SDK}`,
+        `@ui-sdk/${framework}@${UI_SDK}`,
+        ...(svelte ? [] : ["vue"]),
+      ],
+      description: `A parameter's value as a field: type it, in its unit too (2k, 2 kHz), step it with the arrows, drag its label or unit to scrub it, or double click them to return to its default. Its ${framework} component, ui-sdk's number input drawn by the element's sheet.`,
+      files: [
+        {
+          path: `audio-ui/elements/${framework}/${file}`,
+          target: `${svelte ? "~/src/lib/components/" : "components/"}audio-ui/parameter-field/${file}`,
+          type,
+        },
+        // A Svelte project keeps it under `$lib`: the field ships it, where the Vue one asks for its item.
+        ...(svelte
+          ? [
+              {
+                path: "primitives/typed-value.ts",
+                target: "~/src/lib/components/audio-ui/typed-value.ts",
+                type,
+              },
+            ]
+          : []),
+      ],
+      name: `parameter-field-element-${framework}`,
+      type,
+    };
+  }),
   ...styledItems(
     "piano",
     "Piano",

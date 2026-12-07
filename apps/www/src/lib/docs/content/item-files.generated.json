@@ -974,6 +974,13 @@
   "parameter-field-demo": [
     "components/examples/parameter-field-demo.tsx"
   ],
+  "parameter-field-element-svelte": [
+    "~/src/lib/components/audio-ui/parameter-field/ParameterField.svelte",
+    "~/src/lib/components/audio-ui/typed-value.ts"
+  ],
+  "parameter-field-element-vue": [
+    "components/audio-ui/parameter-field/ParameterField.vue"
+  ],
   "parameter-field": [
     "components/audio-ui/parameter-field.tsx"
   ],

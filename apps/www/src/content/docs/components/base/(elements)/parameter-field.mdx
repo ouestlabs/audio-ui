@@ -72,6 +72,55 @@ const [bpm, setBpm] = useState(120);
 />
 ```
 
+### In Vue and Svelte
+
+ui-sdk's number input, with the props of the React field but the steppers, `format`, `precision` and the text of its own: `label`, `unit`, `value` or `defaultValue`, `min`, `max`, `step`, `locale`, `parse`, `scrubSensitivity`, `size`, `hideLabel` and `disabled`, its changes as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/parameter-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<ParameterField
+  label="Cutoff"
+  unit="Hz"
+  :min="20"
+  :max="20000"
+  :default-value="1000"
+  :parse="parseHz"
+  @value-change="setCutoff"
+/>
+```
+
+<ItemFiles name="parameter-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<ParameterField
+  label="Cutoff"
+  unit="Hz"
+  min={20}
+  max={20000}
+  defaultValue={1000}
+  parse={parseHz}
+  onValueChange={setCutoff}
+/>
+```
+
+<ItemFiles name="parameter-field-element-svelte" />
+
+</TabsContent>
+
+</FrameworkTabs>
+
 ## API reference
 
 <TypeTable>
