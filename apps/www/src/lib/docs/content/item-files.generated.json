@@ -500,14 +500,12 @@
     "components/audio-ui/envelope/Envelope.vue"
   ],
   "envelope-geometry": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/geometry.ts"
   ],
   "envelope-ramp": [
     "lib/envelope-ramp.ts"
   ],
   "envelope-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
     "components/audio-ui/adaptive-samples.ts",
@@ -521,7 +519,6 @@
     "components/examples/envelope-demo.svelte"
   ],
   "envelope-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/envelope/core.ts",
     "~/src/lib/components/audio-ui/envelope/geometry.ts",
     "~/src/lib/components/audio-ui/adaptive-samples.ts",
@@ -536,7 +533,6 @@
     "components/examples/envelope-demo.vue"
   ],
   "envelope-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
     "components/audio-ui/adaptive-samples.ts",
@@ -547,7 +543,6 @@
     "components/examples/envelope-demo.js"
   ],
   "envelope-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
     "components/audio-ui/adaptive-samples.ts",
@@ -600,7 +595,6 @@
     "components/examples/fader-pan-demo.tsx"
   ],
   "fader-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
     "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/react.tsx"
@@ -609,7 +603,6 @@
     "components/examples/fader-demo.svelte"
   ],
   "fader-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/fader/core.ts",
     "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/fader/svelte/Thumb.svelte",
@@ -624,7 +617,6 @@
     "components/examples/fader-demo.vue"
   ],
   "fader-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
     "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/vue.ts"
@@ -633,7 +625,6 @@
     "components/examples/fader-demo.js"
   ],
   "fader-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
     "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/web.ts"
@@ -723,7 +714,6 @@
     "components/examples/knob-filter-control-demo.tsx"
   ],
   "knob-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/knob/core.ts",
     "components/audio-ui/knob/react.tsx"
   ],
@@ -731,7 +721,6 @@
     "components/examples/knob-demo.svelte"
   ],
   "knob-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/knob/core.ts",
     "~/src/lib/components/audio-ui/knob/svelte/Arc.svelte",
     "~/src/lib/components/audio-ui/knob/svelte/Indicator.svelte",
@@ -747,7 +736,6 @@
     "components/examples/knob-demo.vue"
   ],
   "knob-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/knob/core.ts",
     "components/audio-ui/knob/vue.ts"
   ],
@@ -755,7 +743,6 @@
     "components/examples/knob-demo.js"
   ],
   "knob-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/knob/core.ts",
     "components/audio-ui/knob/web.ts"
   ],
@@ -809,7 +796,6 @@
     "components/audio-ui/meter/ballistics.ts"
   ],
   "meter-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
     "components/audio-ui/meter/react.tsx"
@@ -821,7 +807,6 @@
     "components/examples/meter-demo.svelte"
   ],
   "meter-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/meter/core.ts",
     "~/src/lib/components/audio-ui/meter/levels.ts",
     "~/src/lib/components/audio-ui/meter/svelte/Value.svelte",
@@ -832,7 +817,6 @@
     "components/examples/meter-demo.vue"
   ],
   "meter-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
     "components/audio-ui/meter/vue.ts"
@@ -841,7 +825,6 @@
     "components/examples/meter-demo.js"
   ],
   "meter-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
     "components/audio-ui/meter/web.ts"
@@ -940,7 +923,6 @@
     "components/audio-ui/pad/PadItem.vue"
   ],
   "pad-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/pad/core.ts",
     "components/audio-ui/pad/react.tsx"
   ],
@@ -948,7 +930,6 @@
     "components/examples/pad-demo.svelte"
   ],
   "pad-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/pad/core.ts",
     "~/src/lib/components/audio-ui/pad/svelte/index.ts",
     "~/src/lib/components/audio-ui/pad/svelte/parts.ts"
@@ -957,7 +938,6 @@
     "components/examples/pad-demo.vue"
   ],
   "pad-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/pad/core.ts",
     "components/audio-ui/pad/vue.ts"
   ],
@@ -965,7 +945,6 @@
     "components/examples/pad-demo.js"
   ],
   "pad-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/pad/core.ts",
     "components/audio-ui/pad/web.ts"
   ],
@@ -1004,7 +983,6 @@
     "components/audio-ui/piano/Piano.vue"
   ],
   "piano-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/measured-box.ts",
@@ -1022,7 +1000,6 @@
     "components/examples/piano-roll-playback-demo.tsx"
   ],
   "piano-roll-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
@@ -1037,7 +1014,6 @@
     "components/examples/piano-roll-demo.svelte"
   ],
   "piano-roll-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/piano-roll/core.ts",
     "~/src/lib/components/audio-ui/pitch.ts",
     "~/src/lib/components/audio-ui/grid.ts",
@@ -1062,7 +1038,6 @@
     "components/examples/piano-roll-demo.vue"
   ],
   "piano-roll-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
@@ -1077,7 +1052,6 @@
     "components/examples/piano-roll-demo.js"
   ],
   "piano-roll-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
@@ -1099,7 +1073,6 @@
     "components/examples/piano-demo.svelte"
   ],
   "piano-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/piano/core.ts",
     "~/src/lib/components/audio-ui/pitch.ts",
     "~/src/lib/components/audio-ui/measured-box.ts",
@@ -1111,7 +1084,6 @@
     "components/examples/piano-demo.vue"
   ],
   "piano-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/measured-box.ts",
@@ -1121,7 +1093,6 @@
     "components/examples/piano-demo.js"
   ],
   "piano-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/measured-box.ts",
@@ -1140,7 +1111,6 @@
     "components/examples/plot-demo.tsx"
   ],
   "plot-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
     "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/react.tsx"
@@ -1149,7 +1119,6 @@
     "components/examples/plot-demo.svelte"
   ],
   "plot-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/plot/core.ts",
     "~/src/lib/components/audio-ui/adaptive-samples.ts",
     "~/src/lib/components/audio-ui/plot/svelte/Band.svelte",
@@ -1167,7 +1136,6 @@
     "components/examples/plot-demo.vue"
   ],
   "plot-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
     "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/vue.ts"
@@ -1176,7 +1144,6 @@
     "components/examples/plot-demo.js"
   ],
   "plot-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
     "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/web.ts"
@@ -1304,7 +1271,6 @@
     "components/audio-ui/sequencer/Sequencer.vue"
   ],
   "sequencer-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/sequencer/core.ts",
     "components/audio-ui/sequencer/react.tsx"
   ],
@@ -1312,7 +1278,6 @@
     "components/examples/sequencer-demo.svelte"
   ],
   "sequencer-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/sequencer/core.ts",
     "~/src/lib/components/audio-ui/sequencer/svelte/Cell.svelte",
     "~/src/lib/components/audio-ui/sequencer/svelte/Velocity.svelte",
@@ -1323,7 +1288,6 @@
     "components/examples/sequencer-demo.vue"
   ],
   "sequencer-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/sequencer/core.ts",
     "components/audio-ui/sequencer/vue.ts"
   ],
@@ -1331,7 +1295,6 @@
     "components/examples/sequencer-demo.js"
   ],
   "sequencer-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/sequencer/core.ts",
     "components/audio-ui/sequencer/web.ts"
   ],
@@ -1430,8 +1393,8 @@
     "hooks/use-timeline-markers.ts"
   ],
   "timeline-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/timeline/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/timeline/clip-controller.ts",
@@ -1457,8 +1420,8 @@
     "components/examples/timeline-demo.svelte"
   ],
   "timeline-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/timeline/core.ts",
+    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/frame.ts",
     "~/src/lib/components/audio-ui/grid.ts",
     "~/src/lib/components/audio-ui/timeline/clip-controller.ts",
@@ -1495,8 +1458,8 @@
     "components/examples/timeline-demo.vue"
   ],
   "timeline-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/timeline/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/timeline/clip-controller.ts",
@@ -1522,8 +1485,8 @@
     "components/examples/timeline-demo.js"
   ],
   "timeline-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/timeline/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/timeline/clip-controller.ts",
@@ -1571,7 +1534,6 @@
     "components/examples/transport-demo.tsx"
   ],
   "transport-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/transport/core.ts",
     "components/audio-ui/transport/player.ts",
     "components/audio-ui/transport/time.ts",
@@ -1581,7 +1543,6 @@
     "components/examples/transport-demo.svelte"
   ],
   "transport-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/transport/core.ts",
     "~/src/lib/components/audio-ui/transport/player.ts",
     "~/src/lib/components/audio-ui/transport/time.ts",
@@ -1592,7 +1553,6 @@
     "components/examples/transport-demo.vue"
   ],
   "transport-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/transport/core.ts",
     "components/audio-ui/transport/player.ts",
     "components/audio-ui/transport/time.ts",
@@ -1602,7 +1562,6 @@
     "components/examples/transport-demo.js"
   ],
   "transport-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/transport/core.ts",
     "components/audio-ui/transport/player.ts",
     "components/audio-ui/transport/time.ts",
@@ -1793,8 +1752,8 @@
     "components/audio-ui/waveform-lane.tsx"
   ],
   "waveform-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/waveform/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/waveform/aim.ts",
     "components/audio-ui/waveform/audition.ts",
@@ -1835,8 +1794,8 @@
     "components/examples/waveform-demo.svelte"
   ],
   "waveform-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/waveform/core.ts",
+    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/grid.ts",
     "~/src/lib/components/audio-ui/waveform/aim.ts",
     "~/src/lib/components/audio-ui/waveform/audition.ts",
@@ -1882,8 +1841,8 @@
     "components/examples/waveform-demo.vue"
   ],
   "waveform-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/waveform/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/waveform/aim.ts",
     "components/audio-ui/waveform/audition.ts",
@@ -1918,8 +1877,8 @@
     "components/examples/waveform-demo.js"
   ],
   "waveform-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/waveform/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/waveform/aim.ts",
     "components/audio-ui/waveform/audition.ts",
@@ -1991,7 +1950,6 @@
     "components/examples/xypad-live-value-demo.tsx"
   ],
   "xypad-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/xypad/core.ts",
     "components/audio-ui/xypad/react.tsx"
   ],
@@ -1999,7 +1957,6 @@
     "components/examples/xypad-demo.svelte"
   ],
   "xypad-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/xypad/core.ts",
     "~/src/lib/components/audio-ui/xypad/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/xypad/svelte/index.ts",
@@ -2009,7 +1966,6 @@
     "components/examples/xypad-demo.vue"
   ],
   "xypad-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/xypad/core.ts",
     "components/audio-ui/xypad/vue.ts"
   ],
@@ -2017,7 +1973,6 @@
     "components/examples/xypad-demo.js"
   ],
   "xypad-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/xypad/core.ts",
     "components/audio-ui/xypad/web.ts"
   ],

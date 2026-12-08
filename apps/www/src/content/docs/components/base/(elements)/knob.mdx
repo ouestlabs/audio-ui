@@ -76,7 +76,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/knob-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -90,7 +90,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add knob
@@ -155,9 +155,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same two files for every framework: `knob.ts`, the knob's behavior written on the kernel's helpers, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same file for every framework: `knob/core.ts`, the knob's behavior written on the kernel's helpers. Copy it into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="knob-react" to={2} />
+<ItemFiles name="knob-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -174,13 +174,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="knob-react" from={2} />
+<ItemFiles name="knob-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="knob-vue" from={2} />
+<ItemFiles name="knob-vue" part="adapter" />
 
 </TabsContent>
 
@@ -188,7 +188,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="knob-svelte" from={2} />
+<ItemFiles name="knob-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -196,7 +196,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-knob` tags.
 
-<ItemFiles name="knob-web" from={2} />
+<ItemFiles name="knob-web" part="adapter" />
 
 </TabsContent>
 

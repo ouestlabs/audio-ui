@@ -163,7 +163,7 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 The same files for every framework: `timeline/core.ts`, the timeline itself, with a module for each of its gestures beside it (the position and the zoom, the window shown, the tracks, the regions, the clips, the scrollbars, the ticks and the meter they count in); `grid.ts`, the grid they snap to, and `frame.ts`, which scrolls a view while a drag is held at its edge, both shared with the piano roll and the waveform; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="timeline-react" to={21} />
+<ItemFiles name="timeline-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -180,13 +180,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="timeline-react" from={21} />
+<ItemFiles name="timeline-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="timeline-vue" from={21} />
+<ItemFiles name="timeline-vue" part="adapter" />
 
 </TabsContent>
 
@@ -194,7 +194,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="timeline-svelte" from={21} />
+<ItemFiles name="timeline-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -202,7 +202,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-timeline` tags.
 
-<ItemFiles name="timeline-web" from={21} />
+<ItemFiles name="timeline-web" part="adapter" />
 
 </TabsContent>
 

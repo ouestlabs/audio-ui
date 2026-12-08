@@ -1050,6 +1050,21 @@ const formatPan = (pan: number) => {
   return `${pan < 0 ? "L" : "R"}${amount}`;
 };
 
+/** A pan typed as the readout prints it, `C`, `L20` or `R20`, or as a signed percentage, `-20`. */
+const PAN_TEXT = /^\s*(?:(c)|([lr])?\s*(-?\d+(?:[.,]\d+)?)\s*%?)\s*$/i;
+
+const parsePan = (text: string) => {
+  const match = PAN_TEXT.exec(text);
+  if (!match) {
+    return;
+  }
+  if (match[1]) {
+    return 0;
+  }
+  const percent = Number.parseFloat((match[3] ?? "").replace(",", ".")) / 100;
+  return match[2]?.toLowerCase() === "l" ? -percent : percent;
+};
+
 type TrackAction = (trackId: string) => void;
 
 /** An entry of a track's menu, there only when it is given its action. */
@@ -1477,6 +1492,7 @@ function TimelineTrackControls({
               min={-1}
               onValueChange={handlePan}
               onValueCommit={handleMixCommit}
+              parse={parsePan}
               size="sm"
               step={0.01}
               value={mix.pan}

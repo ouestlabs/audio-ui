@@ -18,7 +18,7 @@ The same registry installs the primitive of your framework alone, with no styles
 npx shadcn@latest add @audio-ui/knob-react
 ```
 
-The suffix is the framework: `-react`, `-vue`, `-svelte` or `-web` (in Vue, Svelte and the web, `npx @audio-ui/cli add knob --headless` writes them; by hand, copy each entry of `files` from the item's URL, `https://www.audio-ui.dev/r/styles/ui-sdk-nova/knob-vue.json`, under `components/audio-ui/`). The primitives are unstyled: `Knob`, `Fader`, `XYPad`, `Envelope`, `Meter`, `Plot`, `Waveform`, `Timeline`, `Sequencer`, `Piano`, `PianoRoll` and `Pad`. Each is one file written on the UI SDK kernel (`knob/core.ts`, over `primitive.ts`), copied into your project with its adapter: nothing of ours comes from npm, and the only packages are the kernel's.
+The suffix is the framework: `-react`, `-vue`, `-svelte` or `-web` (in Vue, Svelte and the web, `npx @audio-ui/cli add knob --headless` writes them; by hand, copy each entry of `files` from the item's URL, `https://www.audio-ui.dev/r/styles/ui-sdk-nova/knob-vue.json`, under `components/audio-ui/`). The primitives are unstyled: `Knob`, `Fader`, `XYPad`, `Envelope`, `Meter`, `Plot`, `Waveform`, `Timeline`, `Sequencer`, `Piano`, `PianoRoll`, `Pad` and `Transport`. Each is one file written on the UI SDK kernel (`knob/core.ts`), with the files it reads beside it, copied into your project with its adapter: nothing of ours comes from npm, and the only packages are the kernel's.
 
 ## Another framework
 

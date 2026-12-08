@@ -168,7 +168,7 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 The same files for every framework: `core.ts`, the waveform itself, with the pure modules it reads beside it (the selections, the edits, the markers, the tracks, the levels, the window, the ruler and the rest, each tested without a browser) and `paint.ts`, the contract of the painters it is given; `grid.ts`, the ranges a region moves in, shared with the piano roll and the timeline; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="waveform-react" to={30} />
+<ItemFiles name="waveform-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -185,13 +185,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="waveform-react" from={30} />
+<ItemFiles name="waveform-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="waveform-vue" from={30} />
+<ItemFiles name="waveform-vue" part="adapter" />
 
 </TabsContent>
 
@@ -199,7 +199,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="waveform-svelte" from={30} />
+<ItemFiles name="waveform-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -207,7 +207,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-waveform` tags.
 
-<ItemFiles name="waveform-web" from={30} />
+<ItemFiles name="waveform-web" part="adapter" />
 
 </TabsContent>
 

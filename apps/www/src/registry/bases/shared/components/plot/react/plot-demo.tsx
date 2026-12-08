@@ -292,7 +292,7 @@ function BandHandle({
     <Popover onOpenChange={handleOpenChange} open={editing}>
       <PlotHandle
         aria-label={`Band ${index + 1}`}
-        data-active={active || undefined}
+        data-selected={active || undefined}
         getAriaValueText={describeValue}
         onContextMenu={handleContextMenu}
         onDoubleClick={reset}

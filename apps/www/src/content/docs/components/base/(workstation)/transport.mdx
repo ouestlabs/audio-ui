@@ -85,7 +85,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/transport-react
 ```
 
-It writes the primitive, its player and its time, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages. The optional styles are one more command:
+It writes the primitive, its player and its time, and its adapter into `components/audio-ui/` and installs the kernel's packages. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -99,7 +99,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add transport
@@ -164,9 +164,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same files for every framework: `core.ts`, the transport's behavior written on the kernel's helpers, `player.ts`, the players it reads, `time.ts`, how it names a position and a time, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same files for every framework: `transport/core.ts`, the transport's behavior written on the kernel's helpers, `transport/player.ts`, the players it reads, and `transport/time.ts`, how it names a position and a time. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="transport-react" to={4} />
+<ItemFiles name="transport-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -183,13 +183,13 @@ Your framework's parts, over the primitive. They import it by a relative path, f
 
 <TabsContent value="react">
 
-<ItemFiles name="transport-react" from={4} />
+<ItemFiles name="transport-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="transport-vue" from={4} />
+<ItemFiles name="transport-vue" part="adapter" />
 
 </TabsContent>
 
@@ -197,7 +197,7 @@ Your framework's parts, over the primitive. They import it by a relative path, f
 
 The parts, made from the primitive in `parts.ts`, and an `index.ts` that names them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="transport-svelte" from={4} />
+<ItemFiles name="transport-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -205,7 +205,7 @@ The parts, made from the primitive in `parts.ts`, and an `index.ts` that names t
 
 Import it once, and it registers the `audio-ui-transport` tags.
 
-<ItemFiles name="transport-web" from={4} />
+<ItemFiles name="transport-web" part="adapter" />
 
 </TabsContent>
 

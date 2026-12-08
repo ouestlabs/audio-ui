@@ -77,7 +77,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/fader-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -91,7 +91,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add fader
@@ -156,9 +156,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same two files for every framework: `fader.ts`, the fader's behavior written on the kernel's helpers, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same two files for every framework: `fader/core.ts`, the fader's behavior written on the kernel's helpers, and `measured-box.ts`, which measures its box once for a gesture rather than on each move, which the piano and the envelope share. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="fader-react" to={2} />
+<ItemFiles name="fader-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -175,13 +175,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="fader-react" from={2} />
+<ItemFiles name="fader-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="fader-vue" from={2} />
+<ItemFiles name="fader-vue" part="adapter" />
 
 </TabsContent>
 
@@ -189,7 +189,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="fader-svelte" from={2} />
+<ItemFiles name="fader-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -197,7 +197,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-fader` tags.
 
-<ItemFiles name="fader-web" from={2} />
+<ItemFiles name="fader-web" part="adapter" />
 
 </TabsContent>
 

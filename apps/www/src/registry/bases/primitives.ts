@@ -1,13 +1,14 @@
 /**
  * A primitive as the registry ships it: one file written by hand,
- * `registry/primitives/<name>/core.ts`, over `registry/primitives/primitive.ts`,
+ * `registry/primitives/<name>/core.ts`, with the files it reads beside it,
  * installed with each adapter in the same layout, `components/audio-ui/`
  * (`src/lib/components/audio-ui/` in Svelte). Its relative imports resolve as
  * written, with no alias and no package of ours.
  *
- * `primitive.ts` is the same file in every primitive's items, written at the
- * same path with the same content, which the CLI skips, so a project that
- * installs two primitives holds it once.
+ * A file several primitives read (`primitive.ts`, `grid.ts`, `pitch.ts`…) is
+ * the same file in each of their items, written at the same path with the
+ * same content, which the CLI skips, so a project that installs two
+ * primitives holds it once.
  */
 
 const OUR_PACKAGES = /["'](?:@audio-ui\/core\/|@\/primitives\/)[^"']*["']/g;
@@ -29,7 +30,7 @@ export const SHIPPED_PRIMITIVES = new Set([
   "xypad",
 ]);
 
-/** The files a large primitive keeps beside its own, by subject, and the shared grid it reads. */
+/** The files a primitive reads beside its own, by subject, and the shared ones (`grid.ts`, `primitive.ts`…). */
 const MORE_FILES: Record<string, string[]> = {
   envelope: ["envelope/geometry.ts", "adaptive-samples.ts", "measured-box.ts"],
   fader: ["measured-box.ts"],
@@ -46,6 +47,7 @@ const MORE_FILES: Record<string, string[]> = {
     "piano-roll/scale.ts",
   ],
   timeline: [
+    "primitive.ts",
     "frame.ts",
     "grid.ts",
     "timeline/clip-controller.ts",
@@ -68,6 +70,7 @@ const MORE_FILES: Record<string, string[]> = {
   ],
   transport: ["transport/player.ts", "transport/time.ts"],
   waveform: [
+    "primitive.ts",
     "grid.ts",
     "waveform/aim.ts",
     "waveform/audition.ts",
@@ -101,7 +104,6 @@ const MORE_FILES: Record<string, string[]> = {
 
 /** The files of a primitive, by path from `registry/primitives/`. */
 export const primitiveFiles = (name: string) => [
-  "primitive.ts",
   `${name}/core.ts`,
   ...(MORE_FILES[name] ?? []),
 ];
@@ -190,7 +192,7 @@ export const SHARED_ITEMS: Record<
   "envelope-geometry": {
     description:
       "The points of a breakpoint envelope and how a segment between two of them bends, with no view: the level at a point, where a point is added, the polyline that draws it.",
-    files: ["primitive.ts", "envelope/geometry.ts"],
+    files: ["envelope/geometry.ts"],
     uiSdk: true,
   },
   "meter-levels": {
