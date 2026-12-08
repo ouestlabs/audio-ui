@@ -65,7 +65,7 @@ export const LIB_GROUPS = {
     "audio-export",
     "sound-operations",
   ],
-  demo: ["demo-song", "demo-sound"],
+  demo: ["demo-song", "demo-sound", "demo-samples"],
   devices: [
     "device-library",
     "device-signal",
@@ -92,6 +92,7 @@ export const LIB_GROUPS = {
     "drum-machine",
     "drum-machine-sound",
   ],
+  editing: ["audio-editor", "audio-editor-sound"],
   input: ["input-recorder", "recording", "computer-keyboard", "note-input"],
   notes: ["note-edits", "piano-roll-tools"],
 } as const satisfies Record<string, readonly string[]>;

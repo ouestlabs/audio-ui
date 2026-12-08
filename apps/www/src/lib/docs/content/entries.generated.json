@@ -510,6 +510,286 @@
   },
   {
     "dependencies": [],
+    "description": "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Audio",
+        "summary": "The sound an audio editor edits, as a waveform draws it."
+      },
+      {
+        "kind": "type",
+        "name": "MadeEdit",
+        "summary": "An edit as it is kept: a paste with what it needs of the sound as it was then."
+      },
+      {
+        "kind": "function",
+        "name": "tracksIn",
+        "summary": "The sounds of the mix by name, with the script of each: those given, then those a stretch carried under the last made."
+      },
+      {
+        "kind": "function",
+        "name": "clipOf",
+        "summary": "What was copied of `sound`, a script, as one: its ranges one after the other."
+      },
+      {
+        "kind": "function",
+        "name": "soundSource",
+        "summary": "`source` as an address a script may read, or `null`."
+      },
+      {
+        "kind": "const",
+        "name": "stepOf",
+        "summary": "An edit as a step of the script, as audio.js makes it: what the studio shows of it."
+      },
+      {
+        "kind": "function",
+        "name": "gainLineOf",
+        "summary": "The gain line a track has, while nothing was made over it since: an edit after it holds its gains, and a line begins again."
+      },
+      {
+        "kind": "function",
+        "name": "cuesWith",
+        "summary": "The cues found in a track, with each one moved where it was put: a stretched sound may not be found there again."
+      },
+      {
+        "kind": "const",
+        "name": "cuesBy",
+        "summary": "The cues found in a track, with those put by hand and without those taken off."
+      },
+      {
+        "kind": "function",
+        "name": "handAfter",
+        "summary": "The cues by hand once one is put, or taken off: one put there before goes, one taken off there comes back."
+      },
+      {
+        "kind": "const",
+        "name": "edited",
+        "summary": "The script of a sound with the edits of `track` made, in the order they were asked."
+      },
+      {
+        "kind": "function",
+        "name": "createEdits",
+        "summary": "The edits made to the sound and the markers put over it, a model a history tracks: each edit, and each change of the markers, is one step of undo, with who made it, so what an agent did can be taken back alone."
+      },
+      {
+        "kind": "type",
+        "name": "Edits",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "GUIDED",
+        "summary": "Whose edits are marked over the sound once made: an agent's, anyone's, or no one's."
+      },
+      {
+        "kind": "type",
+        "name": "Guided",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createGuides",
+        "summary": "The marks over the sound: those of the last edit made, until another, an undo or a press, or those an agent asked."
+      },
+      {
+        "kind": "type",
+        "name": "Guides",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "ScriptStep",
+        "summary": "A step of the script: the call audio.js makes, and what it does in words."
+      },
+      {
+        "kind": "const",
+        "name": "stepsOf",
+        "summary": "The steps of the script, in the order they were made."
+      },
+      {
+        "kind": "function",
+        "name": "createScriptModel",
+        "summary": "The script of the edits as an agent reads it, beside the waveform: its steps, and the one pointed at, whose marks are over the sound as a person pointing at it sees them."
+      },
+      {
+        "kind": "interface",
+        "name": "TransportLoop",
+        "summary": "A loop as a transport holds it: where it runs, in beats from the start, and whether it does."
+      },
+      {
+        "kind": "const",
+        "name": "TEMPO",
+        "summary": "The tempo the loop's beats are counted at: the sample's own tempo is not known, so a steady 120."
+      },
+      {
+        "kind": "const",
+        "name": "secondsOf",
+        "summary": "Beats as seconds, at the tempo."
+      },
+      {
+        "kind": "const",
+        "name": "beatsOf",
+        "summary": "Seconds as beats, at the tempo."
+      },
+      {
+        "kind": "const",
+        "name": "FIRST_LOOP",
+        "summary": "The loop to start from: beats 4 to 8, off."
+      },
+      {
+        "kind": "interface",
+        "name": "LoopStore",
+        "summary": "The loop the transport bar and the waveform's region both show, held once: a change to either is the other's."
+      },
+      {
+        "kind": "function",
+        "name": "createLoopStore",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "VIEW",
+        "summary": "What the rows draw: the sound's shape, its frequencies over time, or the notes found in it."
+      },
+      {
+        "kind": "const",
+        "name": "TRACKS",
+        "summary": "Two sounds mixed, a row each, where a press in one edits it."
+      },
+      {
+        "kind": "const",
+        "name": "SOUND_HELD",
+        "summary": "What the caret plays while it is held or dragged: audio.js's ways to hear a moment, or nothing."
+      },
+      {
+        "kind": "const",
+        "name": "EDIT_HEARD",
+        "summary": "Whether an edit is heard while it is made, as it will sound."
+      },
+      {
+        "kind": "const",
+        "name": "GUIDES",
+        "summary": "Whose edits are marked over the sound once made."
+      },
+      {
+        "kind": "const",
+        "name": "MARKERS",
+        "summary": "Places of the sound with a name, in a strip over it."
+      },
+      {
+        "kind": "const",
+        "name": "GAIN_LINE",
+        "summary": "The gain over time, as a line with points to drag."
+      },
+      {
+        "kind": "function",
+        "name": "createAudioEditorSettings",
+        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, one sound or two mixed, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, the markers' strip and the gain line."
+      },
+      {
+        "kind": "type",
+        "name": "AudioEditorSettings",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "scrubMethodOf",
+        "summary": "The way to hear a moment set, or `null` for none."
+      },
+      {
+        "kind": "const",
+        "name": "withoutLine",
+        "summary": "The sound with no gain line to edit: the one it has is in its samples."
+      },
+      {
+        "kind": "const",
+        "name": "withCues",
+        "summary": "The sound with the cues put and taken off by hand."
+      }
+    ],
+    "files": [
+      "lib/audio-editor.ts"
+    ],
+    "from": "@/lib/audio-editor",
+    "kind": "lib",
+    "name": "audio-editor",
+    "registryDependencies": [
+      "waveform-react"
+    ],
+    "usedBy": [
+      "audio-editor-sound"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
+    "exports": [
+      {
+        "kind": "type",
+        "name": "Heard",
+        "summary": "The stretch heard, `[from, to]` in seconds of the sound edited."
+      },
+      {
+        "kind": "function",
+        "name": "stretchOf",
+        "summary": "The stretch to hear of an edit: the one heard until now while the moment held is in it, so a drag goes on sounding in one place."
+      },
+      {
+        "kind": "function",
+        "name": "createAudition",
+        "summary": "Plays an edit while it is being made, as it will sound, by a sound of its own beside the one edited."
+      },
+      {
+        "kind": "interface",
+        "name": "Take",
+        "summary": "A take as it is once stopped: where it began, its samples at their rate, and the track it goes into."
+      },
+      {
+        "kind": "function",
+        "name": "createRecorder",
+        "summary": "Records from the microphone on the page's context, which it never closes: the take as it comes, for the waveform to draw, and its samples once it is stopped."
+      },
+      {
+        "kind": "type",
+        "name": "Recorder",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "listened",
+        "summary": "The samples with what the engine finds in them: where its sounds start, and its silences."
+      },
+      {
+        "kind": "function",
+        "name": "notesIn",
+        "summary": "The notes of a sound, the notes view's alone: they are found only once it is shown, a pYIN pass a track."
+      },
+      {
+        "kind": "interface",
+        "name": "Sound",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createSound",
+        "summary": "A sound to edit, as audio.js makes it from a script: `alone`, or with `several` the mix of `tracks`, a row each, the files they open taken from `sources` (made when the sound is first made)."
+      }
+    ],
+    "files": [
+      "lib/audio-editor-sound.ts"
+    ],
+    "from": "@/lib/audio-editor-sound",
+    "kind": "lib",
+    "name": "audio-editor-sound",
+    "registryDependencies": [
+      "audio-editor",
+      "waveform-react"
+    ],
+    "usedBy": []
+  },
+  {
+    "dependencies": [],
     "description": "Exporting rendered sound to a file: the settings an export picks (format, bit depth or bitrate, a level left as it is, brought to its peak or to a loudness target) and exportSound, which measures, normalizes and encodes, saying how far it is",
     "exports": [
       {
@@ -752,6 +1032,35 @@
       "gate-device",
       "limiter-device"
     ],
+    "usedBy": []
+  },
+  {
+    "dependencies": [],
+    "description": "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
+    "exports": [
+      {
+        "kind": "type",
+        "name": "DemoSampleName",
+        "summary": "A sample of audio.js by name."
+      },
+      {
+        "kind": "const",
+        "name": "DEMO_SAMPLE_FILES",
+        "summary": "The samples there are, by the file name a script opens them by."
+      },
+      {
+        "kind": "function",
+        "name": "demoSample",
+        "summary": "A sample's channels and rate, synthesized the first time it is asked, then the same ones."
+      }
+    ],
+    "files": [
+      "lib/demo-samples.ts"
+    ],
+    "from": "@/lib/demo-samples",
+    "kind": "lib",
+    "name": "demo-samples",
+    "registryDependencies": [],
     "usedBy": []
   },
   {

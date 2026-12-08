@@ -10,7 +10,13 @@
  * are plain TypeScript, shown to every framework. `test/react-libs.test.ts`
  * keeps the list in step with the registry.
  */
-export const REACT_LIBS = ["arrangement-engine", "clip-edits", "dawproject"];
+export const REACT_LIBS = [
+  "arrangement-engine",
+  "audio-editor",
+  "audio-editor-sound",
+  "clip-edits",
+  "dawproject",
+];
 
 /** The addresses only a React app uses: the styled catalog, its guides, its hooks, the libraries that need React and its API. The pages of the primitives it installs (`PRIMITIVE_PAGES`) are every framework's. */
 export const REACT_ADDRESSES = [

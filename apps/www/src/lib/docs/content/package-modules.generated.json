@@ -410,6 +410,7 @@
     "usedBy": [
       "arrangement",
       "arrangement-player",
+      "audio-editor-sound",
       "audio-export",
       "device-signal",
       "instrument-controls",
@@ -758,6 +759,7 @@
     "usedBy": [
       "arrangement",
       "arrangement-engine",
+      "audio-editor",
       "dawproject",
       "device-library",
       "device-signal",
@@ -2004,7 +2006,10 @@
     ],
     "from": "@/lib/engine/scrub",
     "package": "@audio-ui/engine-scrub",
-    "usedBy": []
+    "usedBy": [
+      "audio-editor",
+      "audio-editor-sound"
+    ]
   },
   {
     "audiojs": [],
@@ -2082,7 +2087,9 @@
     ],
     "from": "@/lib/engine/sound",
     "package": "@audio-ui/engine-sound",
-    "usedBy": []
+    "usedBy": [
+      "audio-editor-sound"
+    ]
   },
   {
     "audiojs": [],
@@ -2407,6 +2414,7 @@
     "from": "@/lib/engine/worklet",
     "package": "@audio-ui/engine-worklet",
     "usedBy": [
+      "audio-editor-sound",
       "clip-player",
       "recording"
     ]
@@ -3311,6 +3319,7 @@
     "from": "@/lib/models/history",
     "package": "@audio-ui/models-history",
     "usedBy": [
+      "audio-editor",
       "drum-machine",
       "instrument-controls"
     ]
@@ -3405,7 +3414,9 @@
     ],
     "from": "@/lib/models/model",
     "package": "@audio-ui/models-model",
-    "usedBy": []
+    "usedBy": [
+      "audio-editor"
+    ]
   },
   {
     "audiojs": [],
@@ -3538,6 +3549,7 @@
     "package": "@audio-ui/models-parameter",
     "usedBy": [
       "arrangement-player",
+      "audio-editor",
       "drum-machine",
       "drum-machine-sound",
       "instrument-controls"
@@ -3633,6 +3645,7 @@
     "from": "@/lib/models/player",
     "package": "@audio-ui/models-player",
     "usedBy": [
+      "audio-editor-sound",
       "drum-machine-sound"
     ]
   },

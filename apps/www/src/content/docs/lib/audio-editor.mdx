@@ -1,0 +1,37 @@
+---
+title: audio-editor
+description: "An audio editor as a screen sets it: the edits made to a sound as lines of an audio.js script, the markers and cues over it, the marks of an edit once made, the script's steps, the loop, and the settings of the view, the tracks, the sound held and the edit heard, each edit a step of its undo"
+---
+
+<Entry name="audio-editor" />
+
+## Usage
+
+`createEdits` keeps the edits made to a sound and the markers put over it, a model one history tracks: each edit, and each change of the markers, is one step of undo, with who made it, so what an agent did can be taken back alone.
+
+```ts
+import {
+  createAudioEditorSettings,
+  createEdits,
+  createGuides,
+  createLoopStore,
+  edited,
+} from "@/lib/audio-editor";
+
+const edits = createEdits();
+const cut = { range: [0.5, 1], ranges: [[0.5, 1]], track: null, type: "remove" } as const;
+edits.add(cut, 2, "agent"); // of a sound 2 s long
+const script = edited("audio('chime.wav')", edits.get(), null);
+// "audio('chime.wav').remove({ at: 0.5, d: 0.5, xfade: 0.01 })"
+edits.history.undoSource("agent"); // what the agent did, taken back alone
+
+const guides = createGuides(edits); // the marks of an edit once made
+const settings = createAudioEditorSettings(); // view, tracks, scrub, audition, guides, markers, gainLine
+const loop = createLoopStore(); // in beats, at `TEMPO`
+```
+
+- An edit is a line of the script: `stepOf(edit)` is its text, `edited(script, edits, track)` the script with every edit of `track` made. What the steps show is what audio.js runs.
+- `createScriptModel({ edits, point })` lists the script's steps for a panel and the page's agent; `point(index)` marks what the step sets over the sound.
+- The markers follow what an edit moves (`markersAfter`); cues are put and taken off by hand, one step of undo each.
+- A paste carries the clip copied as it sounded then (`clipOf`), and a track of the mix edited alone keeps its own lines (`tracksIn`).
+- Each setting is a parameter (`VIEW`, `TRACKS`, `SOUND_HELD`, `EDIT_HEARD`, `GUIDES`, `MARKERS`, `GAIN_LINE`) the page's agent can set; `scrubMethodOf(settings.scrub.get())` is the method a held caret plays, `null` when off.

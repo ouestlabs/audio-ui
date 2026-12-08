@@ -110,6 +110,27 @@ const items: RegistryItem[] = [
     description:
       "A drum clip's notes as steps: a row per pad, a step per stretch of the grid, with each step's velocity, chance and shift, and the edits a step sequencer makes on the notes (switch a step, set its level, fill a row every n steps).",
   }),
+  libItem("audio-editor", {
+    categories: ["lib", "audio", "audio-editor", "waveform"],
+    description:
+      "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters",
+    registryDependencies: ["@audio-ui/waveform-react"],
+  }),
+  libItem("audio-editor-sound", {
+    categories: ["lib", "audio", "audio-editor", "waveform"],
+    description:
+      "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
+    registryDependencies: [
+      "@audio-ui/audio-editor",
+      "@audio-ui/waveform-react",
+    ],
+  }),
+  libItem("demo-samples", {
+    categories: ["lib", "audio"],
+    dependencies: [],
+    description:
+      "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
+  }),
   libItem("demo-song", {
     categories: ["lib", "audio"],
     dependencies: [],

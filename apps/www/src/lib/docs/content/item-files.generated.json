@@ -16,6 +16,12 @@
   "arrangement": [
     "lib/arrangement.ts"
   ],
+  "audio-editor-sound": [
+    "lib/audio-editor-sound.ts"
+  ],
+  "audio-editor": [
+    "lib/audio-editor.ts"
+  ],
   "audio-export": [
     "lib/audio-export.ts"
   ],
@@ -301,6 +307,9 @@
   ],
   "delay-panel": [
     "components/audio-ui/devices/delay/panel.tsx"
+  ],
+  "demo-samples": [
+    "lib/demo-samples.ts"
   ],
   "demo-song": [
     "lib/demo-song.ts"

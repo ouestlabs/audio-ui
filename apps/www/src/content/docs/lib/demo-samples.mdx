@@ -1,0 +1,20 @@
+---
+title: demo-samples
+description: "The samples of audio.js as a script opens them by name: a chime and a handpan, synthesized the first time they are asked, so a page plays them with no file to fetch"
+---
+
+<Entry name="demo-samples" />
+
+## Usage
+
+`demoSample(name)` gives a sample's channels and rate, synthesized the first time it is asked, then the same ones. `DEMO_SAMPLE_FILES` is the file name a script opens each by.
+
+```ts
+import { DEMO_SAMPLE_FILES, demoSample } from "@/lib/demo-samples";
+
+const { channels, sampleRate } = demoSample("chime"); // 44.1 kHz, stereo
+const sources = { [DEMO_SAMPLE_FILES.chime]: demoSample("chime") };
+// a script's audio('chime.wav') opens these samples
+```
+
+- `chime` is a struck bell in a hall, `handpan` a phrase of a handpan: the same samples as audio.js's.

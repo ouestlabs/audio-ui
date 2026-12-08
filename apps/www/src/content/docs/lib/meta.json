@@ -41,11 +41,14 @@
     "---Editing---",
     "clip-edits",
     "sound-operations",
+    "audio-editor",
+    "audio-editor-sound",
     "undo-history",
     "sortable-drag",
     "---Demo content---",
     "demo-sound",
     "demo-song",
-    "drum-kit"
+    "drum-kit",
+    "demo-samples"
   ]
 }
