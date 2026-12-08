@@ -31,6 +31,7 @@ let { tree }: { tree: Record<string, any> } = $props();
     <PianoRoll.Marquee />
   </PianoRoll.Grid>
   <PianoRoll.VelocityLane>
+    <PianoRoll.VelocityResizeHandle aria-label="Resize velocity lane" />
     <PianoRoll.Notes>
       {#snippet children(
         note

@@ -28,6 +28,7 @@ pianoRollSuite("React", async (tree) => {
           <PianoRoll.Marquee />
         </PianoRoll.Grid>
         <PianoRoll.VelocityLane>
+          <PianoRoll.VelocityResizeHandle aria-label="Resize velocity lane" />
           <PianoRoll.Notes>
             {(note) => <PianoRoll.Velocity note={note} />}
           </PianoRoll.Notes>

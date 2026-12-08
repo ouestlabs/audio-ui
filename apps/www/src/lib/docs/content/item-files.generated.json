@@ -1025,9 +1025,11 @@
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano-roll/controller.ts",
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts",
+    "components/audio-ui/piano-roll/scale.ts",
     "components/audio-ui/piano-roll/react.tsx"
   ],
   "piano-roll-svelte-demo": [
@@ -1038,9 +1040,11 @@
     "~/src/lib/components/audio-ui/piano-roll/core.ts",
     "~/src/lib/components/audio-ui/pitch.ts",
     "~/src/lib/components/audio-ui/grid.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/piano-roll/controller.ts",
     "~/src/lib/components/audio-ui/piano-roll/edits.ts",
     "~/src/lib/components/audio-ui/piano-roll/rows.ts",
+    "~/src/lib/components/audio-ui/piano-roll/scale.ts",
     "~/src/lib/components/audio-ui/piano-roll/svelte/Note.svelte",
     "~/src/lib/components/audio-ui/piano-roll/svelte/NoteHandle.svelte",
     "~/src/lib/components/audio-ui/piano-roll/svelte/Notes.svelte",
@@ -1061,9 +1065,11 @@
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano-roll/controller.ts",
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts",
+    "components/audio-ui/piano-roll/scale.ts",
     "components/audio-ui/piano-roll/vue.ts"
   ],
   "piano-roll-web-demo": [
@@ -1074,9 +1080,11 @@
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano-roll/controller.ts",
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts",
+    "components/audio-ui/piano-roll/scale.ts",
     "components/audio-ui/piano-roll/web.ts"
   ],
   "piano-roll": [

@@ -824,7 +824,7 @@ function ClipRoll({
         onNoteOn={onNoteOn}
         onSelectionChange={setSelection}
         onValueChange={onNotesChange}
-        onValueCommitted={onNotesCommitted}
+        onValueCommit={onNotesCommitted}
         scale={rolled}
         selection={selection}
         // Its own height, inline: a page that stretches the rolls it shows to fill it leaves this one be.

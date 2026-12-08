@@ -825,6 +825,11 @@
     "component": "PianoRoll",
     "events": [
       {
+        "callback": "onLanesChange",
+        "event": "laneschange",
+        "vue": "lanes-change"
+      },
+      {
         "callback": "onNoteOff",
         "event": "noteoff",
         "vue": "note-off"
@@ -845,9 +850,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "piano-roll",
@@ -863,6 +868,12 @@
         "name": "createNoteId",
         "optional": true,
         "type": "() => NoteId"
+      },
+      {
+        "description": "The lanes' heights to start from.",
+        "name": "defaultLanes",
+        "optional": true,
+        "type": "Record<string, ResizeBox>"
       },
       {
         "description": "",
@@ -908,6 +919,12 @@
         "type": "(note: Note) => string"
       },
       {
+        "description": "The heights of the velocity lanes, by `level`, as boxes (`height` is what matters): controlled when given.",
+        "name": "lanes",
+        "optional": true,
+        "type": "Record<string, ResizeBox>"
+      },
+      {
         "description": "",
         "name": "maxPitch",
         "optional": true,
@@ -932,7 +949,13 @@
         "type": "\"draw\" | \"select\""
       },
       {
-        "description": "A pitch stops sounding, from a key, a note or a gesture on the grid.",
+        "description": "A lane is resized by its handle, by a drag or a key: `details.cancel()` refuses it.",
+        "name": "onLanesChange",
+        "optional": true,
+        "type": "( lanes: Record<string, ResizeBox>, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "",
         "name": "onNoteOff",
         "optional": true,
         "type": "(pitch: number, details: RollNoteOffDetails) => void"
@@ -957,7 +980,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: Note[], details: CommitDetails) => void"
       },
@@ -1066,7 +1089,6 @@
         "props": {}
       },
       {
-        "element": "div",
         "name": "SelectionSpan",
         "props": {}
       },
@@ -1084,11 +1106,12 @@
         }
       },
       {
-        "element": "div",
         "name": "VelocityLane",
-        "props": {
-          "level": "string"
-        }
+        "props": {}
+      },
+      {
+        "name": "VelocityResizeHandle",
+        "props": {}
       }
     ],
     "tags": [
@@ -1107,7 +1130,8 @@
       "audio-ui-piano-roll-stretch-start",
       "audio-ui-piano-roll-velocity",
       "audio-ui-piano-roll-velocity-input",
-      "audio-ui-piano-roll-velocity-lane"
+      "audio-ui-piano-roll-velocity-lane",
+      "audio-ui-piano-roll-velocity-resize-handle"
     ]
   },
   {

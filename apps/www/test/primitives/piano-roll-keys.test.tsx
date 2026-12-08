@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Piano } from "@/registry/primitives/piano/react/index.tsx";
 import { PianoRoll } from "@/registry/primitives/piano-roll/react/index.tsx";
-import { mockRect, pointer } from "./helpers.ts";
+import { flush, mockRect, pointer } from "./helpers.ts";
 
 const notes = [
   { id: "a", length: 1, pitch: 60, start: 0 },
@@ -76,5 +76,42 @@ describe("PianoRoll.Keys over a Piano", () => {
       container.querySelector('[data-note="a"]')?.hasAttribute("data-selected")
     ).toBe(true);
     await unmount();
+  });
+});
+
+describe("an audio-ui-piano in the web roll's keys", () => {
+  test("its keys follow the rows, sound through the roll, and Shift selects a row's notes", async () => {
+    await import("@/registry/primitives/piano/web/index.ts");
+    await import("@/registry/primitives/piano-roll/web/index.ts");
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML =
+      `<audio-ui-piano-roll duration="4" max-pitch="64" min-pitch="60" default-value='${JSON.stringify(notes)}'>` +
+      '<audio-ui-piano-roll-keys><audio-ui-piano layout="even" orientation="vertical"></audio-ui-piano></audio-ui-piano-roll-keys>' +
+      "<audio-ui-piano-roll-grid><audio-ui-piano-roll-notes></audio-ui-piano-roll-notes></audio-ui-piano-roll-grid>" +
+      "</audio-ui-piano-roll>";
+    await flush(6);
+    const roll = container.querySelector("audio-ui-piano-roll") as Element;
+    const piano = container.querySelector("audio-ui-piano") as Element;
+    expect(piano.getAttribute("pitches")).toBe("[64,63,62,61,60]");
+    const sounded: number[] = [];
+    roll.addEventListener("noteon", (event) => {
+      if (event.target === roll) {
+        sounded.push((event as CustomEvent<{ value: number }>).detail.value);
+      }
+    });
+    mockRect(piano, { bottom: 100, height: 100, right: 100, width: 100 });
+    const at = { clientX: 50, clientY: 90, pointerId: 1 };
+    pointer(piano, "pointerdown", at);
+    await flush();
+    expect(sounded).toEqual([60]);
+    expect(piano.getAttribute("active-notes")).toBe("[60]");
+    pointer(piano, "pointerup", at);
+    pointer(piano, "pointerdown", { ...at, shiftKey: true });
+    pointer(piano, "pointerup", { ...at, shiftKey: true });
+    await flush();
+    expect(
+      container.querySelector('[data-note="a"]')?.hasAttribute("data-selected")
+    ).toBe(true);
+    container.remove();
   });
 });

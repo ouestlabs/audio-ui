@@ -1,18 +1,13 @@
+import { bindDrag, type ChangeOptions, createAutoScroll } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import { bypassesGrid, type Grid, snapMove, snapToGrid } from "../grid";
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-  createPointerLock,
-  type MeasuredBox,
-  measuredBox,
-} from "../primitive";
+import { type MeasuredBox, measuredBox } from "../measured-box";
 import {
   cellStart,
   changeLevel,
   duplicateAfter,
   duplicateNotes,
+  holdNote,
   keyboardEdit,
   moveNotes,
   type Note,
@@ -32,6 +27,35 @@ import {
   stretchNotes,
 } from "./edits";
 import { type RollScale, type Rows, rollRows } from "./rows";
+
+/** What a change reports: ui-sdk's `ChangeOptions`, with the reason and the event it was made from. */
+type ChangeEventDetails<Reason extends string, E extends Event> = Required<
+  ChangeOptions<Reason>
+> & { event: E };
+
+/** What a commit reports once a gesture ends. */
+type CommitEventDetails<Reason extends string, E extends Event> = Required<
+  ChangeOptions<Reason>
+> & { event: E };
+
+/** The overflow values of an element that scrolls. */
+const SCROLLS = /auto|scroll|overlay/;
+
+/** The nearest element around `element` that scrolls, along either axis. */
+function scrollerOf(element: Element): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const scrolls = (overflow: string, size: number, room: number) =>
+      SCROLLS.test(overflow) && size > room;
+    if (
+      scrolls(style.overflowY, node.scrollHeight, node.clientHeight) ||
+      scrolls(style.overflowX, node.scrollWidth, node.clientWidth)
+    ) {
+      return node;
+    }
+  }
+  return null;
+}
 
 /** A gesture between two frames is followed in steps this long, in px, so a quick stroke misses no cell. */
 const STROKE_SAMPLE_PX = 4;
@@ -62,6 +86,24 @@ const EMPTY_NOTES: readonly Note[] = [];
 const EMPTY_IDS: readonly NoteId[] = [];
 const NO_GRID: Grid = { offset: 0, step: 0 };
 
+/** Delete or Backspace alone, which no note has taken already: with a modifier, the key is the editor's around the roll. */
+const plainDelete = (event: KeyboardEvent) =>
+  (event.key === "Delete" || event.key === "Backspace") &&
+  !(
+    event.defaultPrevented ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.shiftKey
+  );
+
+const ARROWS = new Set(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]);
+
+/** An arrow no note took, with Shift or none: the grid's, for the selection. */
+const plainArrow = (event: KeyboardEvent) =>
+  ARROWS.has(event.key) &&
+  !(event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey);
+
 /** What a change did to the notes. */
 export type PianoRollEdit =
   | "add"
@@ -73,6 +115,7 @@ export type PianoRollEdit =
   | "quantize"
   | "remove"
   | "resize"
+  | "set"
   | "stretch"
   | "velocity";
 
@@ -86,10 +129,11 @@ export type PianoRollChangeEventDetails =
   | Edited<ChangeEventDetails<"draw" | "drag", PointerEvent>>
   | Edited<ChangeEventDetails<"keyboard", KeyboardEvent>>
   | Edited<ChangeEventDetails<"double-click", MouseEvent>>
-  | Edited<ChangeEventDetails<"input-change", Event>>;
-/** Why the notes changed: `"draw"`, `"drag"`, `"keyboard"`, `"double-click"` or `"input-change"`. */
+  | Edited<ChangeEventDetails<"input-change", Event>>
+  | Edited<ChangeEventDetails<"cancel", Event>>;
+/** Why the notes changed: `"draw"`, `"drag"`, `"keyboard"`, `"double-click"`, `"input-change"`, or `"cancel"` when a drag given up puts them back as they were, which nothing commits. */
 export type PianoRollChangeEventReason = PianoRollChangeEventDetails["reason"];
-/** What `onValueCommitted` receives once a gesture ends: the `edit` it made (one for every change of a gesture), the reason and the event behind it. */
+/** What `onValueCommit` receives once a gesture ends: the `edit` it made (one for every change of a gesture), the reason and the event behind it. */
 export type PianoRollCommitEventDetails =
   | Edited<CommitEventDetails<"draw" | "drag", PointerEvent>>
   | Edited<CommitEventDetails<"keyboard", KeyboardEvent>>
@@ -98,11 +142,12 @@ export type PianoRollCommitEventDetails =
 /** Why the notes were committed: the same reasons as a change. */
 export type PianoRollCommitEventReason = PianoRollCommitEventDetails["reason"];
 
-/** What `onSelectionChange` receives: the reason (`"press"`, `"marquee"`, `"draw"`, `"drag"`, `"keyboard"` or `"double-click"`), the event, and `cancel()` to refuse it. */
+/** What `onSelectionChange` receives: the reason (`"press"`, `"marquee"`, `"draw"`, `"drag"`, `"keyboard"`, `"double-click"`, or `"cancel"` when a drag given up puts it back), the event, and `cancel()` to refuse it. */
 export type PianoRollSelectionEventDetails =
   | ChangeEventDetails<"press" | "marquee" | "draw" | "drag", PointerEvent>
   | ChangeEventDetails<"keyboard", KeyboardEvent>
-  | ChangeEventDetails<"double-click", MouseEvent>;
+  | ChangeEventDetails<"double-click", MouseEvent>
+  | ChangeEventDetails<"cancel", Event>;
 
 type WithVelocity<Details> = Details & {
   /** How hard the note is played, 0…1. */
@@ -169,16 +214,22 @@ export interface PianoRollOptions {
   /** What a press on empty grid does: draw a note, or start a selection rectangle. @default "select" */
   mode?: "draw" | "select";
   onNoteOff?: (pitch: number, details: PianoRollNoteOffEventDetails) => void;
-  onNoteOn?: (pitch: number, details: PianoRollNoteOnEventDetails) => void;
+  /** Returns `false` to keep the pitch from sounding. */
+  onNoteOn?: (
+    pitch: number,
+    details: PianoRollNoteOnEventDetails
+  ) => boolean | undefined;
+  /** Returns `false` to refuse the selection. */
   onSelectionChange?: (
     selection: readonly NoteId[],
     details: PianoRollSelectionEventDetails
-  ) => void;
-  onValueChange?: (value: Note[], details: PianoRollChangeEventDetails) => void;
-  onValueCommitted?: (
+  ) => boolean | undefined;
+  /** Returns `false` to refuse the change. */
+  onValueChange?: (
     value: Note[],
-    details: PianoRollCommitEventDetails
-  ) => void;
+    details: PianoRollChangeEventDetails
+  ) => boolean | undefined;
+  onValueCommit?: (value: Note[], details: PianoRollCommitEventDetails) => void;
   /** Asks the view to move focus to a note, or to the grid with `null`, once it has rendered. */
   requestFocus?: (target: NoteId | null) => void;
   /** The scale whose rows are marked, and which `folded: "scale"` keeps. */
@@ -198,6 +249,8 @@ export interface PianoRollSnapshot {
   /** Whether a pointer is drawing, moving, resizing or selecting notes. */
   editing: boolean;
   folded: boolean;
+  /** The gesture going on, by name: none while the pointer does nothing. */
+  gesture: RollGestureName | null;
   mode: "draw" | "select";
   noteById: ReadonlyMap<NoteId, Note>;
   /** The notes as displayed. */
@@ -213,7 +266,9 @@ export type PianoRollNoteHandle = "end" | "move" | "start";
 export interface PianoRollController {
   /** Adds a note at the playback position, from the keyboard. Returns `true` when the note is added. */
   addAtPlayback: (event: KeyboardEvent) => boolean;
-  doubleClickGrid: (event: MouseEvent, grid: Element) => void;
+  /** Gives up the gesture going on, as its view goes: the notes as they were, never committed. */
+  destroy: () => void;
+  doubleClickGrid: (event: MouseEvent, grid: HTMLElement) => void;
   doubleClickNote: (id: NoteId, event: MouseEvent) => void;
   getSnapshot: () => PianoRollSnapshot;
   /** Handles a key on the grid: a command, Escape clears the selection, Cmd/Ctrl+A selects all. Returns `true` when the grid takes the key. */
@@ -222,7 +277,7 @@ export interface PianoRollController {
   keyNote: (id: NoteId, event: KeyboardEvent) => boolean;
   keyOff: (pitch: number, details: PianoRollNoteOffEventDetails) => void;
   /** A key on the keyboard beside the roll: sounds it, or with Shift selects the notes on its row. */
-  keyOn: (pitch: number, details: PianoRollKeyDetails) => void;
+  keyOn: (pitch: number, details: PianoRollKeyDetails) => boolean;
   /** Handles a key on a velocity's input, or a chance's with `level` "chance". Returns `true` when it takes the key. */
   keyVelocity: (id: NoteId, event: KeyboardEvent, level?: NoteLevel) => boolean;
   /**
@@ -230,23 +285,27 @@ export interface PianoRollController {
    * every bar under the pointer, in the grid cell it is over, to the
    * pointer's height. Does nothing in select mode.
    */
-  paintLevels: (event: PointerEvent, lane: Element, level?: NoteLevel) => void;
+  paintLevels: (
+    event: PointerEvent,
+    lane: HTMLElement,
+    level?: NoteLevel
+  ) => void;
   /** Starts a press on the grid: a draw in draw mode, or a selection rectangle. */
-  pressGrid: (event: PointerEvent, grid: Element) => void;
+  pressGrid: (event: PointerEvent, grid: HTMLElement) => void;
   /** Starts a press on a note: a drag moves it, or resizes it from an edge; Alt copies, Shift toggles its selection. */
   pressNote: (
     id: NoteId,
     handle: PianoRollNoteHandle,
     event: PointerEvent,
-    element: Element,
-    grid: Element
+    element: HTMLElement,
+    grid: HTMLElement
   ) => void;
   /** Starts a press on one edge of the selection's span: a drag stretches the selected notes in time from the other edge. */
   pressStretch: (
     edge: "end" | "start",
     event: PointerEvent,
-    element: Element,
-    grid: Element
+    element: HTMLElement,
+    grid: HTMLElement
   ) => void;
   /**
    * Starts a press on a velocity bar, or a chance bar with `level` "chance": a
@@ -256,13 +315,15 @@ export interface PianoRollController {
   pressVelocity: (
     id: NoteId,
     event: PointerEvent,
-    element: Element,
-    lane: Element | null,
+    element: HTMLElement,
+    lane: HTMLElement | null,
     level?: NoteLevel
   ) => void;
   /** Stops the pitch a key moved a note to, once the key is released. */
   releaseKey: (event: Event) => void;
   setOptions: (options: PianoRollOptions) => void;
+  /** Replaces the notes as typed, or as an agent sets them, each kept on the roll: reports an `"input-change"` change and commit. */
+  setValue: (notes: readonly Note[], event?: Event) => void;
   /** Sets a velocity, or a chance with `level` "chance", from an input, reporting an `"input-change"` change and commit. */
   setVelocity: (
     id: NoteId,
@@ -282,7 +343,10 @@ interface NoteGesture {
   /** Alt was held: the drag carries copies off and leaves the notes. */
   copy: boolean;
   edit: PianoRollEdit;
-  grid: Element;
+  grid: HTMLElement;
+  /** Where the grid was on screen when the gesture began: a scroller moving it since moves the pointer's place in it. */
+  gridLeft: number;
+  gridTop: number;
   handle: PianoRollNoteHandle;
   /** The notes the gesture moves: the selection, or just this note. */
   ids: ReadonlySet<NoteId>;
@@ -300,7 +364,7 @@ interface NoteGesture {
 /** One pointer gesture on the grid: a note drawn to its end, or a selection rectangle. */
 type GridGesture =
   | {
-      grid: Element;
+      grid: HTMLElement;
       id: NoteId;
       kind: "draw";
       sounding: number | null;
@@ -312,7 +376,7 @@ type GridGesture =
   | {
       /** The cells painted, by their start, so a cell is painted once. */
       cells: Set<number>;
-      grid: Element;
+      grid: HTMLElement;
       /** The notes painted, kept selected together. */
       ids: NoteId[];
       kind: "paint";
@@ -323,7 +387,7 @@ type GridGesture =
   | {
       /** What was selected before, kept when Shift started the rectangle. */
       base: readonly NoteId[];
-      grid: Element;
+      grid: HTMLElement;
       kind: "marquee";
       x: number;
       y: number;
@@ -345,7 +409,7 @@ interface VelocityGesture {
 /** One drag across a lane in draw mode, painting the bars under the pointer. */
 interface PaintLevelGesture {
   changed: boolean;
-  lane: Element;
+  lane: HTMLElement;
   level: NoteLevel;
 }
 
@@ -355,12 +419,70 @@ interface StretchGesture {
   anchor: number;
   changed: boolean;
   edge: "end" | "start";
-  grid: Element;
+  grid: HTMLElement;
   ids: ReadonlySet<NoteId>;
   /** Where the dragged edge was. */
   moving: number;
   origin: Note[];
 }
+
+/** What a gesture began from: the notes and the selection, put back when it is given up. */
+interface Before {
+  notes: readonly Note[];
+  selection: readonly NoteId[];
+}
+
+/**
+ * What the pointer does on the roll: one gesture at a time, each with what it
+ * began from. A new press ends the one going on first; Escape, a
+ * pointercancel or the view going give it up.
+ */
+type RollGesture = { before: Before } & (
+  | ({ kind: "note" } & NoteGesture)
+  | GridGesture
+  | ({ kind: "level" } & VelocityGesture)
+  | ({ kind: "levels" } & PaintLevelGesture)
+  | ({ kind: "stretch" } & StretchGesture)
+);
+
+/** What goes on, as the roll says it (`data-gesture`): notes moved, copied or resized, drawn or painted, a marquee, a level dragged, levels painted, the selection stretched. */
+export type RollGestureName =
+  | "chance"
+  | "copy"
+  | "deviation"
+  | "draw"
+  | "levels"
+  | "marquee"
+  | "move"
+  | "paint"
+  | "resize"
+  | "stretch"
+  | "velocity";
+
+/** A gesture's name: pure. */
+function gestureName(gesture: RollGesture | null): RollGestureName | null {
+  if (!gesture) {
+    return null;
+  }
+  if (gesture.kind === "note") {
+    if (gesture.copy) {
+      return "copy";
+    }
+    return gesture.handle === "move" ? "move" : "resize";
+  }
+  if (gesture.kind === "level") {
+    return gesture.deviation ? "deviation" : gesture.level;
+  }
+  return gesture.kind;
+}
+
+/** A gesture on the grid: a note drawn, notes painted or a marquee. */
+const onGrid = (
+  gesture: RollGesture | null
+): gesture is Extract<RollGesture, { kind: "draw" | "marquee" | "paint" }> =>
+  gesture?.kind === "draw" ||
+  gesture?.kind === "marquee" ||
+  gesture?.kind === "paint";
 
 /** The timeline's units under a point of an element, from its box, clamped to the timeline. */
 function timeAt(
@@ -408,6 +530,20 @@ function velocityEdit(gesture: VelocityGesture): PianoRollEdit {
   return gesture.deviation ? "deviation" : gesture.level;
 }
 
+/** What a gesture edits, which its changes and a cancel say. */
+function editOf(gesture: RollGesture): PianoRollEdit {
+  if (gesture.kind === "note") {
+    return gesture.edit;
+  }
+  if (gesture.kind === "level") {
+    return velocityEdit(gesture);
+  }
+  if (gesture.kind === "levels") {
+    return gesture.level;
+  }
+  return gesture.kind === "stretch" ? "stretch" : "add";
+}
+
 /**
  * A piano roll's behavior with no view attached: its notes, held or
  * controlled, its selection and the pitches sounding, and every gesture and
@@ -417,7 +553,8 @@ export function createPianoRollController(
   initial: PianoRollOptions
 ): PianoRollController {
   let options = initial;
-  const pointers = createPointerLock();
+  /** Stops following the gesture going on, without ending it. */
+  let release: (() => void) | undefined;
   // The boxes a gesture measured, kept till it ends: read on each move, after the move wrote, they made the browser lay the page out every frame.
   let measured: Map<Element, MeasuredBox> | null = null;
   const boxOf = (element: Element): DOMRect => {
@@ -431,15 +568,79 @@ export function createPianoRollController(
     }
     return box.get();
   };
-  const follow: (typeof pointers)["follow"] = (target, down, move, end) => {
+  /**
+   * Follows a gesture. Near an edge of a scroller around the roll, the
+   * scroller moves while the pointer is held there, and the gesture is placed
+   * again under the pointer: a note dragged up reaches the rows above the ones
+   * on screen. A gesture that is not about the rows or the time, such as a
+   * velocity bar, does not scroll.
+   */
+  const follow = (
+    target: HTMLElement,
+    down: PointerEvent,
+    move: (event: PointerEvent, from: { x: number; y: number }) => void,
+    end: (event: PointerEvent) => void,
+    scrolls = true
+  ) => {
     measured = new Map();
-    pointers.follow(target, down, move, (event) => {
+    let latest: PointerEvent | null = null;
+    // The scroller is found once, from the grid: a pointer held past its edge still scrolls it, as if it sat on the edge.
+    const scroller = scrolls ? scrollerOf(target) : null;
+    const edgeOf = (event: PointerEvent) => {
+      if (!scroller) {
+        return { x: event.clientX, y: event.clientY };
+      }
+      const box = scroller.getBoundingClientRect();
+      return {
+        x: clamp(event.clientX, box.left + 1, box.right - 1),
+        y: clamp(event.clientY, box.top + 1, box.bottom - 1),
+      };
+    };
+    const scroll = scrolls
+      ? createAutoScroll({
+          ignore: () => target,
+          onScroll: () => {
+            if (latest) {
+              move(latest, { x: latest.clientX, y: latest.clientY });
+            }
+          },
+        })
+      : null;
+    // Where the pointer was at the last move: a gesture that draws along the way reads it.
+    let from = { x: down.clientX, y: down.clientY };
+    letGo();
+    const unbind = bindDrag(target, down, {
+      // Escape, or the browser taking the pointer, gives the gesture up.
+      cancelOnEscape: true,
+      onEnd: (event, canceled) => {
+        letGo();
+        if (canceled) {
+          giveUp(event);
+        } else {
+          end(event);
+        }
+      },
+      onMove: ({ event }) => {
+        latest = event;
+        const at = edgeOf(event);
+        scroll?.update(at.x, at.y);
+        move(event, from);
+        from = { x: event.clientX, y: event.clientY };
+      },
+    });
+    release = () => {
+      unbind();
+      scroll?.stop();
       for (const box of measured?.values() ?? []) {
         box.stop();
       }
       measured = null;
-      end(event);
-    });
+    };
+  };
+  const letGo = () => {
+    const stopping = release;
+    release = undefined;
+    stopping?.();
   };
   const bounds = (): RollBounds => {
     const { duration, grid, step } = options.timeline;
@@ -471,11 +672,7 @@ export function createPianoRollController(
   let sounding = new Set<number>();
   let keySounding: number | null = null;
   let band: PianoRollBand | null = null;
-  let noteGesture: NoteGesture | null = null;
-  let gridGesture: GridGesture | null = null;
-  let velocityGesture: VelocityGesture | null = null;
-  let stretchGesture: StretchGesture | null = null;
-  let paintLevelGesture: PaintLevelGesture | null = null;
+  let gesture: RollGesture | null = null;
   // The length and velocity a drawn note gets: those last drawn or resized.
   let drawTemplate: { length: number; velocity: number } | null = null;
   let lastPitch: number | null = null;
@@ -509,7 +706,7 @@ export function createPianoRollController(
       if (known) {
         return known;
       }
-      const next = sanitizeNote(note, limits);
+      const next = holdNote(note, limits);
       sanitized.set(note, next);
       return next;
     });
@@ -573,8 +770,10 @@ export function createPianoRollController(
     const rows = rowsFor(notes);
     const disabled = options.disabled ?? false;
     const mode = options.mode ?? "select";
+    const going = gestureName(gesture);
     if (
       snapshot &&
+      snapshot.gesture === going &&
       snapshot.notes === notes &&
       snapshot.selection === selection &&
       snapshot.rows === rows &&
@@ -598,6 +797,7 @@ export function createPianoRollController(
       disabled,
       editing,
       folded: rows.folded,
+      gesture: going,
       mode,
       noteById: noteById(notes),
       notes,
@@ -612,8 +812,7 @@ export function createPianoRollController(
     if (sameNotes(next, displayed())) {
       return false;
     }
-    options.onValueChange?.(next, details);
-    if (details.isCanceled) {
+    if (options.onValueChange?.(next, details) === false) {
       return false;
     }
     if (options.value === undefined) {
@@ -626,13 +825,85 @@ export function createPianoRollController(
   };
 
   const commit = (value: Note[], details: PianoRollCommitEventDetails) => {
-    options.onValueCommitted?.(value, details);
+    options.onValueCommit?.(value, details);
   };
 
   /** Ends the editing, dropping the held notes: the controlled value rules again. */
   const endEditing = () => {
     editing = false;
     dragValue = null;
+    notify();
+  };
+
+  /** What a gesture begins from, read as its press comes. */
+  const beforeNow = (): Before => ({
+    notes: displayed(),
+    selection: [...selectedIds()],
+  });
+
+  /** What ends a gesture as its pointer is let go, by its kind. */
+  const endOf = (current: RollGesture) => {
+    if (current.kind === "note") {
+      return endNote;
+    }
+    if (current.kind === "level") {
+      return endVelocity;
+    }
+    if (current.kind === "levels") {
+      return endPaintLevel;
+    }
+    return current.kind === "stretch" ? endStretch : endGrid;
+  };
+
+  /** Ends the gesture going on as if its pointer were let go: a new press, another finger's, ends it first. */
+  const settle = (event: PointerEvent) => {
+    const current = gesture;
+    if (!current) {
+      return;
+    }
+    letGo();
+    endOf(current)(event);
+  };
+
+  /**
+   * Gives the gesture going on up: the notes as they were, told once as a
+   * change with reason `"cancel"` and never committed, the selection as it
+   * was, what it sounded silenced.
+   */
+  const giveUp = (event: Event) => {
+    const current = gesture;
+    if (!current) {
+      return;
+    }
+    gesture = null;
+    band = null;
+    const { notes, selection } = current.before;
+    const changed =
+      current.kind !== "marquee" && !sameNotes(notes, displayed());
+    editing = false;
+    dragValue = null;
+    if (changed) {
+      if (options.value === undefined) {
+        uncontrolled = notes;
+      }
+      options.onValueChange?.([...notes], {
+        cancel: () => undefined,
+        edit: editOf(current),
+        event,
+        reason: "cancel",
+      } as PianoRollChangeEventDetails);
+    }
+    select(selection, {
+      event,
+      reason: "cancel",
+    } as PianoRollSelectionEventDetails);
+    const pitch = "sounding" in current ? current.sounding : null;
+    if (pitch !== null) {
+      silence(pitch, {
+        event,
+        reason: current.kind === "note" ? "drag" : "draw",
+      } as PianoRollNoteOffEventDetails);
+    }
     notify();
   };
 
@@ -645,8 +916,7 @@ export function createPianoRollController(
     if (ids.length === current.size && ids.every((id) => current.has(id))) {
       return false;
     }
-    options.onSelectionChange?.(ids, details);
-    if (details.isCanceled) {
+    if (options.onSelectionChange?.(ids, details) === false) {
       return false;
     }
     if (options.selection === undefined) {
@@ -675,8 +945,7 @@ export function createPianoRollController(
     if (options.disabled) {
       return false;
     }
-    options.onNoteOn?.(pitch, details);
-    if (details.isCanceled) {
+    if (options.onNoteOn?.(pitch, details) === false) {
       return false;
     }
     lastPitch = pitch;
@@ -693,16 +962,17 @@ export function createPianoRollController(
     options.onNoteOff?.(pitch, details);
   };
 
-  /** The velocity a note drawn or played gets, when the roll has none to give it. */
+  /** The length and velocity a note drawn or played gets: the last drawn or resized, else a grid cell, at least the shortest an edit makes. */
   const template = () => {
-    const length = bounds().minLength;
-    return drawTemplate ?? { length, velocity: 1 };
+    const { minLength } = bounds();
+    const cell = options.timeline.grid.step;
+    return drawTemplate ?? { length: Math.max(cell, minLength), velocity: 1 };
   };
 
   const remember = (id: NoteId) => {
     const latest = displayed().find((note) => note.id === id);
     drawTemplate = {
-      length: drawTemplate?.length ?? bounds().minLength,
+      length: template().length,
       velocity: latest?.velocity ?? 1,
     };
   };
@@ -713,9 +983,11 @@ export function createPianoRollController(
     edit: PianoRollEdit,
     event: KeyboardEvent
   ) => {
-    const details = Object.assign(createChangeEventDetails("keyboard", event), {
+    const details = {
+      event,
+      reason: "keyboard",
       edit,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (!change(next, details)) {
       return false;
     }
@@ -739,22 +1011,21 @@ export function createPianoRollController(
       { id: createId(), length, pitch, start, velocity },
       bounds()
     );
-    const details = Object.assign(createChangeEventDetails(reason, event), {
+    const details = {
+      event,
+      reason,
       edit: "add" as const,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     const notes = [...displayed(), note];
     if (!change(notes, details)) {
       return null;
     }
-    select(
-      [note.id],
-      createChangeEventDetails(reason, event) as PianoRollSelectionEventDetails
-    );
+    select([note.id], { event, reason } as PianoRollSelectionEventDetails);
     return { note, notes };
   };
 
   /** The timeline's units per px of the grid, which a drag converts with. */
-  const unitsPerPixel = (grid: Element): number => {
+  const unitsPerPixel = (grid: HTMLElement): number => {
     const { duration, zoom } = options.timeline;
     if (zoom !== null) {
       return 1 / zoom;
@@ -764,7 +1035,7 @@ export function createPianoRollController(
   };
 
   /** How far apart, in px, a stroke is followed over `element`: at most a grid cell, so none is missed. */
-  const cellSpacing = (element: Element) => {
+  const cellSpacing = (element: HTMLElement) => {
     const { step } = options.timeline.grid;
     return step > 0
       ? Math.min(STROKE_SAMPLE_PX, step / unitsPerPixel(element))
@@ -773,7 +1044,7 @@ export function createPianoRollController(
 
   /** Where a note drawn under the pointer starts: the grid cell it is in. */
   const startAt = (
-    grid: Element,
+    grid: HTMLElement,
     event: { clientX: number; ctrlKey?: boolean; metaKey?: boolean }
   ) => {
     const { duration, grid: cells, zoom } = options.timeline;
@@ -782,7 +1053,7 @@ export function createPianoRollController(
   };
 
   /** The pitch of the row under `clientY`. */
-  const pitchAt = (grid: Element, clientY: number): number => {
+  const pitchAt = (grid: HTMLElement, clientY: number): number => {
     const rows = rowsFor(displayed());
     const count = rows.pitches.length;
     const rect = boxOf(grid);
@@ -811,9 +1082,11 @@ export function createPianoRollController(
     const neighbour =
       order.slice(index + 1).find(kept) ?? order.slice(0, index).findLast(kept);
     const next = base.filter(kept);
-    const details = Object.assign(createChangeEventDetails(reason, event), {
+    const details = {
+      event,
+      reason,
       edit: "remove" as const,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (!change(next, details)) {
       return;
     }
@@ -824,7 +1097,7 @@ export function createPianoRollController(
     } as PianoRollCommitEventDetails);
     select(
       [...selectedIds()].filter((id) => !ids.has(id)),
-      createChangeEventDetails(reason, event) as PianoRollSelectionEventDetails
+      { event, reason } as PianoRollSelectionEventDetails
     );
     if (reason === "keyboard") {
       options.requestFocus?.(neighbour?.id ?? null);
@@ -841,10 +1114,7 @@ export function createPianoRollController(
     const next = selection.has(id)
       ? [...selection].filter((other) => other !== id)
       : [...selection, id];
-    select(
-      next,
-      createChangeEventDetails(reason, event) as PianoRollSelectionEventDetails
-    );
+    select(next, { event, reason } as PianoRollSelectionEventDetails);
   };
 
   /** Sounds `pitch` instead of the pitch the gesture was sounding. */
@@ -860,9 +1130,11 @@ export function createPianoRollController(
     if (current.sounding !== null) {
       silence(current.sounding, { event, reason: "drag" });
     }
-    const details = Object.assign(createChangeEventDetails("drag", event), {
+    const details = {
+      event,
+      reason: "drag",
       velocity,
-    }) as PianoRollNoteOnEventDetails;
+    } as PianoRollNoteOnEventDetails;
     current.sounding = sound(pitch, details) ? pitch : null;
   };
 
@@ -873,9 +1145,11 @@ export function createPianoRollController(
       current.ids,
       createId
     );
-    const details = Object.assign(createChangeEventDetails("drag", event), {
+    const details = {
+      event,
+      reason: "drag",
       edit: "duplicate" as const,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (!change(notes, details)) {
       return;
     }
@@ -886,10 +1160,10 @@ export function createPianoRollController(
       id: copyOf.get(current.anchor.id) ?? current.anchor.id,
     };
     current.edit = "duplicate";
-    select(
-      [...current.ids],
-      createChangeEventDetails("drag", event) as PianoRollSelectionEventDetails
-    );
+    select([...current.ids], {
+      event,
+      reason: "drag",
+    } as PianoRollSelectionEventDetails);
   };
 
   /** Moves a note's velocity or chance by `delta`, and that of the selection with it when the note is part of it. */
@@ -901,9 +1175,11 @@ export function createPianoRollController(
     event: Event
   ) => {
     const next = changeLevel(displayed(), targetsOf(id), level, delta);
-    const details = Object.assign(createChangeEventDetails(reason, event), {
+    const details = {
+      event,
+      reason,
       edit: level,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (!change(next, details)) {
       return;
     }
@@ -920,8 +1196,8 @@ export function createPianoRollController(
   // ---- grid
 
   const moveGrid = (event: PointerEvent, from: { x: number; y: number }) => {
-    const current = gridGesture;
-    if (!current) {
+    const current = gesture;
+    if (!onGrid(current)) {
       return;
     }
     if (current.kind === "marquee") {
@@ -957,9 +1233,11 @@ export function createPianoRollController(
       },
       bounds()
     );
-    const details = Object.assign(createChangeEventDetails("draw", event), {
+    const details = {
+      event,
+      reason: "draw",
       edit: "add" as const,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     return change([...displayed(), note], details) ? note : null;
   };
 
@@ -975,9 +1253,11 @@ export function createPianoRollController(
     if (current.sounding !== null) {
       silence(current.sounding, { event, reason: "draw" });
     }
-    const details = Object.assign(createChangeEventDetails("draw", event), {
+    const details = {
+      event,
+      reason: "draw",
       velocity: template().velocity,
-    }) as PianoRollNoteOnEventDetails;
+    } as PianoRollNoteOnEventDetails;
     current.sounding = sound(pitch, details) ? pitch : null;
   };
 
@@ -1001,10 +1281,10 @@ export function createPianoRollController(
     }
     current.cells.add(start);
     current.ids.push(note.id);
-    select(
-      [...current.ids],
-      createChangeEventDetails("draw", event) as PianoRollSelectionEventDetails
-    );
+    select([...current.ids], {
+      event,
+      reason: "draw",
+    } as PianoRollSelectionEventDetails);
     soundPainted(current, pitch, event);
   };
 
@@ -1033,13 +1313,10 @@ export function createPianoRollController(
       },
       rowsFor(displayed()).rowOf
     );
-    select(
-      [...new Set([...current.base, ...within])],
-      createChangeEventDetails(
-        "marquee",
-        event
-      ) as PianoRollSelectionEventDetails
-    );
+    select([...new Set([...current.base, ...within])], {
+      event,
+      reason: "marquee",
+    } as PianoRollSelectionEventDetails);
     notify();
   };
 
@@ -1063,20 +1340,19 @@ export function createPianoRollController(
     const next = displayed().map((note) =>
       note.id === current.id ? { ...note, length } : note
     );
-    change(
-      next,
-      Object.assign(createChangeEventDetails("draw", event), {
-        edit: "add" as const,
-      }) as PianoRollChangeEventDetails
-    );
+    change(next, {
+      event,
+      reason: "draw",
+      edit: "add" as const,
+    } as PianoRollChangeEventDetails);
   };
 
   const endGrid = (event: PointerEvent) => {
-    const current = gridGesture;
-    gridGesture = null;
-    if (!current) {
+    const current = gesture;
+    if (!onGrid(current)) {
       return;
     }
+    gesture = null;
     if (current.kind === "marquee") {
       band = null;
       notify();
@@ -1102,7 +1378,11 @@ export function createPianoRollController(
   };
 
   /** Starts painting: the first note under the pointer, then one per cell the drag crosses. */
-  const paintFrom = (event: PointerEvent, grid: Element) => {
+  const paintFrom = (
+    event: PointerEvent,
+    grid: HTMLElement,
+    before: Before
+  ) => {
     const start = startAt(grid, event);
     const pitch = pitchAt(grid, event.clientY);
     const note = paintNote(start, pitch, event);
@@ -1110,9 +1390,10 @@ export function createPianoRollController(
       endEditing();
       return;
     }
-    select([note.id], createChangeEventDetails("draw", event));
+    select([note.id], { event, reason: "draw" });
     grid.setPointerCapture?.(event.pointerId);
-    const current: Extract<GridGesture, { kind: "paint" }> = {
+    const current: Extract<RollGesture, { kind: "paint" }> = {
+      before,
       cells: new Set([note.start]),
       grid,
       ids: [note.id],
@@ -1120,23 +1401,26 @@ export function createPianoRollController(
       pitch: note.pitch,
       sounding: null,
     };
-    gridGesture = current;
+    gesture = current;
     soundPainted(current, note.pitch, event);
     follow(grid, event, moveGrid, endGrid);
   };
 
   const pressGrid: PianoRollController["pressGrid"] = (event, grid) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
+    settle(event);
+    const before = beforeNow();
     if ((options.mode ?? "select") === "select") {
       if (!event.shiftKey) {
-        select([], createChangeEventDetails("marquee", event));
+        select([], { event, reason: "marquee" });
       }
       grid.setPointerCapture?.(event.pointerId);
       const rect = grid.getBoundingClientRect();
-      gridGesture = {
+      gesture = {
         base: event.shiftKey ? [...selectedIds()] : [],
+        before,
         grid,
         kind: "marquee",
         x: event.clientX - rect.left,
@@ -1148,7 +1432,7 @@ export function createPianoRollController(
     editing = true;
     notify();
     if (options.drawStyle === "paint") {
-      paintFrom(event, grid);
+      paintFrom(event, grid, before);
       return;
     }
     const added = addNote(
@@ -1162,15 +1446,15 @@ export function createPianoRollController(
       return;
     }
     grid.setPointerCapture?.(event.pointerId);
-    const soundingPitch = sound(
-      added.note.pitch,
-      Object.assign(createChangeEventDetails("draw", event), {
-        velocity: added.note.velocity ?? 1,
-      }) as PianoRollNoteOnEventDetails
-    )
+    const soundingPitch = sound(added.note.pitch, {
+      event,
+      reason: "draw",
+      velocity: added.note.velocity ?? 1,
+    } as PianoRollNoteOnEventDetails)
       ? added.note.pitch
       : null;
-    gridGesture = {
+    gesture = {
+      before,
       grid,
       id: added.note.id,
       kind: "draw",
@@ -1209,17 +1493,58 @@ export function createPianoRollController(
       return true;
     }
     if (event.key === "Escape") {
-      select([], createChangeEventDetails("keyboard", event));
+      select([], { event, reason: "keyboard" });
       return true;
     }
     if (event.key === "a" && (event.metaKey || event.ctrlKey)) {
       select(
         displayed().map((note) => note.id),
-        createChangeEventDetails("keyboard", event)
+        { event, reason: "keyboard" }
       );
       return true;
     }
-    return false;
+    if (plainArrow(event)) {
+      return arrowSelection(event);
+    }
+    return plainDelete(event) && deleteSelection(event);
+  };
+
+  /** The selection, Cmd+A's or a marquee's, moved or lengthened by an arrow as a note with the focus moves it: one step, false with nothing selected. */
+  const arrowSelection = (event: KeyboardEvent) => {
+    const chosen = selectedIds();
+    if (chosen.size === 0) {
+      return false;
+    }
+    const result = keyboardEdit(
+      displayed(),
+      chosen,
+      event.key,
+      event.shiftKey,
+      options.timeline.step,
+      bounds()
+    );
+    if (result) {
+      applyKeyboard(result.notes, result.edit, event);
+    }
+    return true;
+  };
+
+  /** The selection, Cmd+A's or a marquee's, taken away in one step: false with nothing selected. */
+  const deleteSelection = (event: KeyboardEvent) => {
+    const chosen = selectedIds();
+    if (chosen.size === 0) {
+      return false;
+    }
+    if (
+      applyKeyboard(
+        displayed().filter((note) => !chosen.has(note.id)),
+        "remove",
+        event
+      )
+    ) {
+      select([], { event, reason: "keyboard" });
+    }
+    return true;
   };
 
   const addAtPlayback: PianoRollController["addAtPlayback"] = (event) => {
@@ -1246,12 +1571,14 @@ export function createPianoRollController(
   // ---- notes
 
   const moveNote = (event: PointerEvent) => {
-    const current = noteGesture;
-    if (!current) {
+    const current = gesture;
+    if (current?.kind !== "note") {
       return;
     }
-    const dx = event.clientX - current.startX;
-    const dy = event.clientY - current.startY;
+    // From where the pointer pressed in the grid to where it is in it now: the grid may have scrolled under a held pointer.
+    const box = boxOf(current.grid);
+    const dx = event.clientX - current.startX + (current.gridLeft - box.left);
+    const dy = event.clientY - current.startY + (current.gridTop - box.top);
     if (!current.started) {
       if (dx * dx + dy * dy < DRAG_THRESHOLD ** 2) {
         return;
@@ -1268,9 +1595,11 @@ export function createPianoRollController(
       bypassesGrid(event) ? NO_GRID : options.timeline.grid,
       bounds()
     );
-    const details = Object.assign(createChangeEventDetails("drag", event), {
+    const details = {
+      event,
+      reason: "drag",
       edit: current.edit,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (change(next, details)) {
       current.changed = true;
     }
@@ -1281,11 +1610,11 @@ export function createPianoRollController(
   };
 
   const endNote = (event: PointerEvent) => {
-    const current = noteGesture;
-    if (!current) {
+    const current = gesture;
+    if (current?.kind !== "note") {
       return;
     }
-    noteGesture = null;
+    gesture = null;
     // Read before settling: the notes fall back to the known value after.
     const committed = [...displayed()];
     endEditing();
@@ -1319,9 +1648,11 @@ export function createPianoRollController(
     element,
     grid
   ) => {
-    if (options.disabled || !pointers.claim(event)) {
+    if (options.disabled) {
       return;
     }
+    settle(event);
+    const before = beforeNow();
     const selection = selectedIds();
     if (handle === "move" && event.shiftKey) {
       toggleSelected(id, event, "press");
@@ -1330,7 +1661,7 @@ export function createPianoRollController(
     let ids = selection;
     if (!selection.has(id)) {
       ids = new Set([id]);
-      select([id], createChangeEventDetails("press", event));
+      select([id], { event, reason: "press" });
     }
     const anchor = displayed().find((note) => note.id === id);
     if (!anchor) {
@@ -1341,23 +1672,28 @@ export function createPianoRollController(
     editing = true;
     notify();
     const rows = rowsFor(displayed());
-    noteGesture = {
+    const current: Extract<RollGesture, { kind: "note" }> = {
       anchor,
+      before,
       changed: false,
       copy: handle === "move" && event.altKey,
       edit: handle === "move" ? "move" : "resize",
       grid,
+      gridLeft: rect.left,
+      gridTop: rect.top,
       handle,
       ids,
       origin: [...displayed()],
       rowHeight: rect.height / rows.pitches.length,
       rows,
       sounding: null,
+      kind: "note",
       started: false,
       startX: event.clientX,
       startY: event.clientY,
     };
-    audition(noteGesture, anchor.pitch, event, anchor.velocity ?? 1);
+    gesture = current;
+    audition(current, anchor.pitch, event, anchor.velocity ?? 1);
     follow(element, event, moveNote, endNote);
   };
 
@@ -1402,12 +1738,11 @@ export function createPianoRollController(
     const after = displayed().find((note) => note.id === id);
     if (after && after.pitch !== before) {
       releaseKey(event);
-      keySounding = sound(
-        after.pitch,
-        Object.assign(createChangeEventDetails("keyboard", event), {
-          velocity: after.velocity ?? 1,
-        }) as PianoRollNoteOnEventDetails
-      )
+      keySounding = sound(after.pitch, {
+        event,
+        reason: "keyboard",
+        velocity: after.velocity ?? 1,
+      } as PianoRollNoteOnEventDetails)
         ? after.pitch
         : null;
     }
@@ -1428,8 +1763,8 @@ export function createPianoRollController(
   // ---- velocity
 
   const moveVelocity = (event: PointerEvent) => {
-    const current = velocityGesture;
-    if (!current?.height) {
+    const current = gesture;
+    if (current?.kind !== "level" || !current.height) {
       return;
     }
     // Up is louder, or likelier: the bar follows the pointer.
@@ -1437,20 +1772,22 @@ export function createPianoRollController(
     const next = current.deviation
       ? setDeviation(current.origin, current.ids, delta)
       : changeLevel(current.origin, current.ids, current.level, delta);
-    const details = Object.assign(createChangeEventDetails("drag", event), {
+    const details = {
+      event,
+      reason: "drag",
       edit: velocityEdit(current),
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (change(next, details)) {
       current.changed = true;
     }
   };
 
   const endVelocity = (event: PointerEvent) => {
-    const current = velocityGesture;
-    if (!current) {
+    const current = gesture;
+    if (current?.kind !== "level") {
       return;
     }
-    velocityGesture = null;
+    gesture = null;
     // Read before settling: the notes fall back to the known value after.
     const committed = [...displayed()];
     endEditing();
@@ -1469,9 +1806,11 @@ export function createPianoRollController(
     lane,
     level = "velocity"
   ) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
+    settle(event);
+    const before = beforeNow();
     const selection = selectedIds();
     if (event.shiftKey) {
       toggleSelected(id, event, "press");
@@ -1489,22 +1828,24 @@ export function createPianoRollController(
     let ids = selection;
     if (!selection.has(id)) {
       ids = new Set([id]);
-      select([id], createChangeEventDetails("press", event));
+      select([id], { event, reason: "press" });
     }
     element.setPointerCapture?.(event.pointerId);
     editing = true;
     notify();
-    velocityGesture = {
+    gesture = {
+      before,
       changed: false,
       deviation: level === "velocity" && (event.metaKey || event.ctrlKey),
       height: lane?.getBoundingClientRect().height ?? 0,
       id,
       ids,
+      kind: "level",
       level,
       origin: [...displayed()],
       startY: event.clientY,
     };
-    follow(element, event, moveVelocity, endVelocity);
+    follow(element, event, moveVelocity, endVelocity, false);
   };
 
   const keyVelocity: PianoRollController["keyVelocity"] = (
@@ -1543,6 +1884,29 @@ export function createPianoRollController(
     nudgeLevel(id, level, value - current, "input-change", event);
   };
 
+  const setValue: PianoRollController["setValue"] = (notes, event) => {
+    if (options.disabled) {
+      return;
+    }
+    const limits = bounds();
+    const next = notes.map((note) => holdNote(note, limits));
+    const at = event ?? new Event("change");
+    if (
+      !change(next, {
+        edit: "set",
+        event: at,
+        reason: "input-change",
+      } as PianoRollChangeEventDetails)
+    ) {
+      return;
+    }
+    commit(next, {
+      edit: "set",
+      event: at,
+      reason: "input-change",
+    } as PianoRollCommitEventDetails);
+  };
+
   // ---- painting a lane
 
   /** Sets the bars in the grid cell under the pointer to its height. */
@@ -1550,8 +1914,8 @@ export function createPianoRollController(
     event: PointerEvent,
     at: { x: number; y: number } = { x: event.clientX, y: event.clientY }
   ) => {
-    const current = paintLevelGesture;
-    if (!current) {
+    const current = gesture;
+    if (current?.kind !== "levels") {
       return;
     }
     const rect = boxOf(current.lane);
@@ -1570,20 +1934,22 @@ export function createPianoRollController(
         ? { ...note, [current.level]: value }
         : note
     );
-    const details = Object.assign(createChangeEventDetails("draw", event), {
+    const details = {
+      event,
+      reason: "draw",
       edit: current.level,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (change(next, details)) {
       current.changed = true;
     }
   };
 
   const endPaintLevel = (event: PointerEvent) => {
-    const current = paintLevelGesture;
-    if (!current) {
+    const current = gesture;
+    if (current?.kind !== "levels") {
       return;
     }
-    paintLevelGesture = null;
+    gesture = null;
     // Read before settling: the notes fall back to the known value after.
     const committed = [...displayed()];
     endEditing();
@@ -1600,16 +1966,17 @@ export function createPianoRollController(
     if (
       options.disabled ||
       event.button !== 0 ||
-      !pointers.claim(event) ||
       (options.mode ?? "select") !== "draw"
     ) {
       return;
     }
+    settle(event);
+    const before = beforeNow();
     event.preventDefault();
     lane.setPointerCapture?.(event.pointerId);
     editing = true;
     notify();
-    paintLevelGesture = { changed: false, lane, level };
+    gesture = { before, changed: false, kind: "levels", lane, level };
     movePaintLevel(event);
     follow(
       lane,
@@ -1632,8 +1999,8 @@ export function createPianoRollController(
   // ---- stretch
 
   const moveStretch = (event: PointerEvent) => {
-    const current = stretchGesture;
-    if (!current) {
+    const current = gesture;
+    if (current?.kind !== "stretch") {
       return;
     }
     const { duration, grid, zoom } = options.timeline;
@@ -1650,20 +2017,22 @@ export function createPianoRollController(
       bounds(),
       current.anchor
     );
-    const details = Object.assign(createChangeEventDetails("drag", event), {
+    const details = {
+      event,
+      reason: "drag",
       edit: "stretch" as const,
-    }) as PianoRollChangeEventDetails;
+    } as PianoRollChangeEventDetails;
     if (change(next, details)) {
       current.changed = true;
     }
   };
 
   const endStretch = (event: PointerEvent) => {
-    const current = stretchGesture;
-    if (!current) {
+    const current = gesture;
+    if (current?.kind !== "stretch") {
       return;
     }
-    stretchGesture = null;
+    gesture = null;
     // Read before settling: the notes fall back to the known value after.
     const committed = [...displayed()];
     endEditing();
@@ -1678,9 +2047,11 @@ export function createPianoRollController(
     element,
     grid
   ) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
+    settle(event);
+    const before = beforeNow();
     const ids = selectedIds();
     const span = selectionSpan(displayed(), ids);
     if (!span || span.end <= span.start) {
@@ -1690,12 +2061,14 @@ export function createPianoRollController(
     element.setPointerCapture?.(event.pointerId);
     editing = true;
     notify();
-    stretchGesture = {
+    gesture = {
       anchor: edge === "end" ? span.start : span.end,
+      before,
       changed: false,
       edge,
       grid,
       ids,
+      kind: "stretch",
       moving: edge === "end" ? span.end : span.start,
       origin: [...displayed()],
     };
@@ -1723,7 +2096,7 @@ export function createPianoRollController(
           "remove",
           event
         );
-        select([], createChangeEventDetails("keyboard", event));
+        select([], { event, reason: "keyboard" });
       }
     };
     const duplicate = () => {
@@ -1734,7 +2107,7 @@ export function createPianoRollController(
         bounds()
       );
       if (result && applyKeyboard(result.notes, "duplicate", event)) {
-        select(result.copies, createChangeEventDetails("keyboard", event));
+        select(result.copies, { event, reason: "keyboard" });
       }
     };
     const paste = () => {
@@ -1746,7 +2119,7 @@ export function createPianoRollController(
         bounds()
       );
       if (result && applyKeyboard(result.notes, "paste", event)) {
-        select(result.pasted, createChangeEventDetails("keyboard", event));
+        select(result.pasted, { event, reason: "keyboard" });
       }
     };
     // As in a DAW: with nothing selected, everything is quantized.
@@ -1786,22 +2159,20 @@ export function createPianoRollController(
 
   const keyOn: PianoRollController["keyOn"] = (pitch, details) => {
     if (!details.event.shiftKey) {
-      sound(
-        pitch,
-        Object.assign(details, { velocity: 1 }) as PianoRollNoteOnEventDetails
-      );
-      return;
+      return sound(pitch, {
+        ...details,
+        velocity: 1,
+      } as PianoRollNoteOnEventDetails);
     }
-    details.cancel();
     if (details.reason === "glide") {
-      return;
+      return false;
     }
     // Takes every note on the row, or gives them all back.
     const row = displayed()
       .filter((note) => note.pitch === pitch)
       .map((note) => note.id);
     if (row.length === 0) {
-      return;
+      return false;
     }
     const selection = selectedIds();
     const all = row.every((id) => selection.has(id));
@@ -1809,11 +2180,12 @@ export function createPianoRollController(
       all
         ? [...selection].filter((id) => !row.includes(id))
         : [...new Set([...selection, ...row])],
-      createChangeEventDetails(
-        details.reason,
-        details.event
-      ) as PianoRollSelectionEventDetails
+      {
+        event: details.event,
+        reason: details.reason,
+      } as PianoRollSelectionEventDetails
     );
+    return false;
   };
 
   const keyOff: PianoRollController["keyOff"] = (pitch, details) => {
@@ -1822,6 +2194,13 @@ export function createPianoRollController(
 
   return {
     addAtPlayback,
+    destroy: () => {
+      const going = gesture;
+      letGo();
+      if (going) {
+        giveUp(new Event("pointercancel"));
+      }
+    },
     doubleClickGrid,
     doubleClickNote,
     getSnapshot,
@@ -1839,6 +2218,7 @@ export function createPianoRollController(
     setOptions: (next) => {
       options = next;
     },
+    setValue,
     setVelocity,
     shortcut,
     subscribe: (listener) => {

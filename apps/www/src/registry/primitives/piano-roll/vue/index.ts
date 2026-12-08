@@ -8,18 +8,19 @@ const parts = createParts(pianoRoll, {
   keys: "div",
   marquee: "div",
   note: "div",
-  noteEnd: "div",
-  noteStart: "div",
+  "note-end": "div",
+  "note-start": "div",
   notes: "div",
   root: "div",
   row: "div",
   rows: "div",
-  selectionSpan: "div",
-  stretchEnd: "div",
-  stretchStart: "div",
+  "selection-span": "div",
+  "stretch-end": "div",
+  "stretch-start": "div",
   velocity: "div",
-  velocityInput: "input",
-  velocityLane: "div",
+  "velocity-input": "input",
+  "velocity-lane": "div",
+  "velocity-resize-handle": "button",
 });
 
 const NAMING = ["aria-describedby", "aria-label", "aria-labelledby"] as const;
@@ -142,4 +143,5 @@ export const PianoRoll = {
   StretchHandle,
   Velocity,
   VelocityLane: parts.VelocityLane,
+  VelocityResizeHandle: parts.VelocityResizeHandle,
 };

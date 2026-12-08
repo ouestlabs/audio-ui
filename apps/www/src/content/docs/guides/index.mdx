@@ -20,7 +20,7 @@ Each installs on its own with `npx shadcn@latest add @audio-ui/<name>`, to `hook
 
 Every component takes its state as values and reports changes through callbacks, so an engine of your own drives it the same way the hooks do:
 
-- **Values that change on a gesture**, such as a gain, a clip or a note, are props: `value` and `onValueChange`, and `onValueCommitted` when the gesture ends.
+- **Values that change on a gesture**, such as a gain, a clip or a note, are props: `value` and `onValueChange`, and `onValueCommit` when the gesture ends.
 - **Values that change every frame**, such as a playhead, a level or a spectrum, are live sources. A component reads one through its `source` prop and repaints without a React render.
 
 `createSource` makes a source you push to from anywhere: an audio callback, a worker, a message from an AudioWorklet.

@@ -61,7 +61,13 @@ pianoRollSuite("custom elements", async (tree: PianoRollTree) => {
     })
   );
   listen("change", (detail) =>
-    tree.options.onValueCommitted(detail.value as never, {
+    tree.options.onValueCommit(detail.value as never, {
+      reason: detail.reason as string,
+    })
+  );
+  listen("laneschange", (detail, event) =>
+    tree.options.onLanesChange(detail.value as never, {
+      cancel: () => event.preventDefault(),
       reason: detail.reason as string,
     })
   );

@@ -225,6 +225,7 @@ const ELEMENTS = [
             <Roll.PianoRollStretchHandle edge="end" />
           </Roll.PianoRollGrid>
           <Roll.PianoRollVelocity />
+          <Roll.PianoRollVelocityScale />
         </Roll.PianoRoll>
       ),
     // The other sizes of the keys and the grid.

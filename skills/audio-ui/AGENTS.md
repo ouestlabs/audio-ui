@@ -449,7 +449,7 @@ Common hooks (check the primitive's page for the exact list, don't invent names)
 
 | Hook | Examples |
 | --- | --- |
-| Data attributes | `data-disabled`, `data-dragging`, `data-orientation` (Fader), `data-active` (live Waveform), `data-clipping` (Meter), `data-selected` (Knob.Mark, Fader.Mark, Pad.Item, Piano.Key), `data-scrubbing`, `data-in-scale`, `data-out-of-scale`, `data-scale-root` (PianoRoll.Row), `data-muted` (PianoRoll.Note), `data-has-selection` (PianoRoll.Root) |
+| Data attributes | `data-disabled`, `data-dragging`, `data-orientation` (Fader), `data-active` (live Waveform), `data-clipping` (Meter), `data-selected` (Knob.Mark, Fader.Mark, Pad.Item, Piano.Key, PianoRoll.Row while its pitch sounds), `data-scrubbing`, `data-in-scale`, `data-out-of-scale`, `data-scale-root` (PianoRoll.Row), `data-muted` (PianoRoll.Note), `data-has-selection`, `data-gesture` (PianoRoll.Root) |
 | CSS variables | `--xy-pad-x` / `--xy-pad-y`, `--knob-mark-angle`, `--waveform-position`, `--waveform-level`, `--timeline-unit`, `--sequencer-velocity`, `--piano-roll-velocity`, `--piano-roll-chance`, `--piano-roll-level`, `--piano-roll-deviation` |
 
 Read the part list on the primitive's page (`https://www.audio-ui.dev/docs/components/base/<name>`, under Usage): a part outside its parent does nothing.

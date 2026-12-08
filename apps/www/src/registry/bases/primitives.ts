@@ -38,9 +38,11 @@ const MORE_FILES: Record<string, string[]> = {
   "piano-roll": [
     "pitch.ts",
     "grid.ts",
+    "measured-box.ts",
     "piano-roll/controller.ts",
     "piano-roll/edits.ts",
     "piano-roll/rows.ts",
+    "piano-roll/scale.ts",
   ],
   timeline: [
     "frame.ts",

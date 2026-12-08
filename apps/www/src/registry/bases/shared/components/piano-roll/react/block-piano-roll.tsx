@@ -828,7 +828,7 @@ export default function BlockPianoRoll() {
           onNoteOn={onNoteOn}
           onSelectionChange={setSelection}
           onValueChange={history.change}
-          onValueCommitted={history.commit}
+          onValueCommit={history.commit}
           scale={rolled}
           selection={selection}
           value={notes}

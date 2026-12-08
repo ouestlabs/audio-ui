@@ -1,0 +1,2 @@
+var f=new Map;function d(t,r={}){let n=`${t??""}|${JSON.stringify(r)}`,i=f.get(n);if(!i)i=new Intl.NumberFormat(t,r),f.set(n,i);return i}function R(t,r,n){if(t===null||!Number.isFinite(t))return"";if(typeof n==="function")return n(t);let i=d(r,n),m=i.format(t);if(t<0&&!i.formatToParts(t).some((e)=>e.type==="integer")){let e=i.formatToParts(-3),u=e.findIndex((o)=>o.type==="minusSign");return`${e.slice(0,u+1).map((o)=>o.value).join("")}${m}`}return m}
+export{d,R};

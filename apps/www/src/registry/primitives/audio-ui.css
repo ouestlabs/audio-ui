@@ -826,7 +826,7 @@
         inset 0 -1px var(--audio-ui-muted);
     }
 
-    &[data-active] {
+    &[data-selected] {
       background: color-mix(
         in oklch,
         var(--audio-ui-foreground) 12%,
@@ -891,9 +891,27 @@
   }
 
   [data-slot="piano-roll-velocity-lane"] {
-    height: 3rem;
     background: var(--audio-ui-muted);
     border: 1px solid var(--audio-ui-input);
+  }
+
+  /* The top edge of a lane resizes it, by a drag or the arrow keys. */
+  [data-slot="piano-roll-velocity-resize-handle"] {
+    position: absolute;
+    inset-inline: 0;
+    top: -0.25rem;
+    z-index: 1;
+    height: 0.5rem;
+    cursor: ns-resize;
+    outline: none;
+
+    &:is(:hover, :focus-visible, [data-resizing]) {
+      background: color-mix(
+        in oklch,
+        var(--audio-ui-foreground) 20%,
+        transparent
+      );
+    }
   }
 
   [data-slot="piano-roll-velocity"] {

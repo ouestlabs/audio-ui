@@ -488,8 +488,15 @@ audio-ui-piano-roll-marquee {
 
 audio-ui-piano-roll-velocity-lane {
   grid-column-start: 2;
-  height: calc(var(--spacing, 0.25rem) * 12);
   border-top: 1px solid var(--border);
+}
+
+audio-ui-piano-roll-velocity-resize-handle {
+  position: absolute;
+  inset-inline: 0;
+  top: -4px;
+  height: 8px;
+  cursor: ns-resize;
 }
 
 audio-ui-piano-roll-velocity {

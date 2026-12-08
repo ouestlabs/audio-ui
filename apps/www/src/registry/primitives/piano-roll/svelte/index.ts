@@ -20,4 +20,5 @@ export const PianoRoll = {
   StretchHandle,
   Velocity,
   VelocityLane: parts.VelocityLane,
+  VelocityResizeHandle: parts.VelocityResizeHandle,
 };
