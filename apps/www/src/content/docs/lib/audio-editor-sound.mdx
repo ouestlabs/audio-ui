@@ -28,6 +28,7 @@ const after = await sound.edit(sound.edits.get()); // `null` when others were as
 - `player` is what plays, for a transport; `dispose` lets go of what it plays through, never of the page's context.
 - `scrub(time, details)` plays the moment held by the method `scrubBy` sets ([scrub](/docs/engine/scrub)), of one track and one band alone; what played waits, and goes on after.
 - `audition(heard)` plays an edit as it is being made, of its track alone, while `auditionBy(true)`.
+- `compare()` plays the sound before its edits at the loudness of the sound after them (BS.1770), in what plays and what is drawn, until the next `edit`: it gives that sound and the gain it took, in dB, or `null` with no edit, for a mix of tracks, or when another edit was asked meanwhile.
 - `record()` records a take from the microphone at the playhead into the track edited (`editTrack`), the others playing; again, stops it and makes it an edit. `recorder` is the take, for the waveform to draw.
 - `guides` marks an edit once made, `point(index)` what a step of the script sets, and `settings` each track's height, colour and whether it is heard.
 - audio.js renders on the main thread: a long sound stretched or pitched takes a moment to make again.

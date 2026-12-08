@@ -987,7 +987,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["audio-editor", "waveform"],
     description:
-      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until another is opened from the sound's name (a file, a recording from the microphone, an empty sound, or one of audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track) or a file is dropped on the editor, and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; Export, the view and the options sit beside it, with undo and redo; the pause under the pointer shows its length; a right-click on the sound offers its edits, with their keys, and audio.js's processes of a stretch (Normalize, the clicks taken out, a stretch rebuilt from around it); the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Export encodes the sound as audio.js made it in WAV, MP3 or FLAC and downloads it. Every edit is a step of undo, and what the agent did is taken back alone",
+      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until another is opened from the sound's name (a file, a recording from the microphone, an empty sound, or one of audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track) or a file is dropped on the editor, and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; the view and the options sit beside it, then undo and redo, Before, Save and the code; the pause under the pointer shows its length; a right-click on the sound offers its edits, with their keys, and audio.js's processes of a stretch (Normalize, the clicks taken out, a stretch rebuilt from around it); the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Before plays the sound as it was, at the loudness of the edits; Save encodes the sound as audio.js made it in WAV, MP3 or FLAC and downloads it; the code shows its script, to copy. Every edit is a step of undo, and what the agent did is taken back alone",
     files: [
       {
         path: "components/audio-editor/react/block-audio-editor.tsx",
@@ -995,7 +995,7 @@ export const components: RegistryItem[] = [
       },
     ],
     meta: {
-      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Right-click the sound for its edits, Normalize and the clicks taken out. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Press the sound's name for a file, a recording, an empty sound or one of audio.js's generators, or drop an audio file on the editor, and Export to download it.",
+      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Right-click the sound for its edits, Normalize and the clicks taken out. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Press the sound's name for a file, a recording, an empty sound or one of audio.js's generators, or drop an audio file on the editor. B hears it before the edits, Save downloads it, the code button shows its script.",
     },
     name: "block-audio-editor",
     dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
@@ -1014,6 +1014,10 @@ export const components: RegistryItem[] = [
       "@shadcn/button",
       "@shadcn/context-menu",
       "@shadcn/dropdown-menu",
+      "@shadcn/kbd",
+      "@shadcn/popover",
+      "@shadcn/toggle",
+      "@shadcn/tooltip",
     ],
     type: "registry:block",
   },

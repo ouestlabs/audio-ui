@@ -135,6 +135,24 @@ describe("a sound to edit, as audio.js makes it", () => {
     sound.dispose();
   });
 
+  it("plays the sound before its edits at the loudness after them, until the next edit", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    expect(await sound.compare()).toBeNull();
+    sound.ask({ db: -6, range: [0, 2], track: null, type: "gain" }, "pointer");
+    await sound.edit(sound.edits.get());
+    const before = await sound.compare();
+    expect(before?.gain).toBeCloseTo(-6, 0);
+    expect(before?.audio.duration).toBe(2);
+    expect(sound.edits.get()).toHaveLength(1);
+    sound.ask(
+      { range: [0, 1], ranges: [[0, 1]], track: null, type: "remove" },
+      "pointer"
+    );
+    expect((await sound.edit(sound.edits.get()))?.duration).toBeCloseTo(1, 2);
+    sound.dispose();
+  });
+
   it("makes several sounds a row each, each as long as its own", async () => {
     const sound = soundOf(true);
     const audio = await sound.ready;

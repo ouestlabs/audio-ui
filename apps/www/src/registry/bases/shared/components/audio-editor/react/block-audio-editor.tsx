@@ -1,5 +1,6 @@
 import {
   BeatIcon,
+  CompareIcon,
   CopyIcon,
   CutIcon,
   DenoiseIcon,
@@ -61,6 +62,18 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Kbd } from "@/components/ui/kbd";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Toggle } from "@/components/ui/toggle";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { decodeAudioChannels, downloadFile } from "@/engine/files";
 import type { SoundSamples } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
@@ -99,6 +112,7 @@ import {
   beatsOf,
   createAudioEditorSettings,
   createLoopStore,
+  edited,
   type Guided,
   type LoopStore,
   type SoundProcess,
@@ -395,6 +409,149 @@ function Bar({
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** The key that hears the sound before its edits, and after them again. */
+const BEFORE_KEY = "B";
+
+/** As wide as it is tall while its glyph is alone, where the bar is narrow: as the history's buttons. */
+const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
+
+/** A gain in dB as a level says it, with its sign. */
+const dbOf = (gain: number) => `${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB`;
+
+/**
+ * Before, as audio.js's: pressed, the sound before its edits, heard and
+ * drawn at their loudness, the gain that took said by its hint; again, or
+ * at the next edit, after them. There once an edit is.
+ */
+function BeforeToggle({
+  edits,
+  gain,
+  onToggle,
+}: {
+  edits: Sound["edits"];
+  /** The gain the sound before its edits is heard at, while it is; `null` after them. */
+  gain: number | null;
+  onToggle: () => void;
+}) {
+  const some = useSyncExternalStore(
+    edits.subscribe,
+    () => edits.get().length > 0,
+    () => false
+  );
+  if (!(some || gain !== null)) {
+    return null;
+  }
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Toggle
+              className={SQUARE_CLASS}
+              onPressedChange={onToggle}
+              pressed={gain !== null}
+              variant="outline"
+            />
+          }
+        >
+          <CompareIcon className="size-4" />
+          <span className="@max-2xl/bar:sr-only">Before</span>
+        </TooltipTrigger>
+        <TooltipContent>
+          {gain === null
+            ? "Hear it before the edits, level-matched"
+            : `Back to the edits. Before them, level-matched: ${dbOf(gain)}`}
+          <Kbd>{BEFORE_KEY}</Kbd>
+        </TooltipContent>
+      </Tooltip>
+      <span className="sr-only" role="status">
+        {gain === null
+          ? ""
+          : `Hearing before the edits, level-matched, ${dbOf(gain)}`}
+      </span>
+    </>
+  );
+}
+
+/** A script as audio.js shows its code: each call of its chain on a line of its own, those inside a call's arguments where they are. */
+function linesOf(script: string) {
+  let depth = 0;
+  let quote = "";
+  let lines = "";
+  for (const [index, char] of [...script].entries()) {
+    if (quote) {
+      quote = char === quote ? "" : quote;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+    } else if ("([{".includes(char)) {
+      depth += 1;
+    } else if (")]}".includes(char)) {
+      depth -= 1;
+    } else if (char === "." && depth === 0 && script[index - 1] === ")") {
+      lines += "\n  ";
+    }
+    lines += char;
+  }
+  return lines;
+}
+
+/** The code of the sound as it stands, the script audio.js makes it from, to read, select and copy. */
+function CodeButton({
+  edits,
+  from,
+}: {
+  edits: Sound["edits"];
+  /** The script the sound was opened from. */
+  from: string;
+}) {
+  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
+  const script = edited(from, made, null);
+  const [said, setSaid] = useState("");
+  const copy = useCallback(() => {
+    navigator.clipboard.writeText(script).then(
+      () => setSaid("Copied"),
+      () => setSaid("Select it and copy")
+    );
+  }, [script]);
+  const opened = useCallback(() => setSaid(""), []);
+  return (
+    <Popover onOpenChange={opened}>
+      <PopoverTrigger
+        aria-label="Code"
+        data-agent-hidden=""
+        render={<Button size="icon" variant="outline" />}
+      >
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="CodeIcon"
+          lucide="CodeIcon"
+          phosphor="CodeIcon"
+          remixicon="RiCodeLine"
+          tabler="IconCode"
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="The code for this sound"
+        className="w-[min(35rem,calc(100vw-1rem))] gap-0 p-0"
+        data-agent-hidden=""
+      >
+        <pre className="max-h-80 overflow-auto p-3 font-mono text-xs leading-relaxed">
+          {linesOf(script)}
+        </pre>
+        <div className="flex items-center justify-end gap-2.5 border-t px-2 py-1.5 text-muted-foreground text-xs">
+          <span role="status">{said}</span>
+          <Button onClick={copy} size="sm" variant="secondary">
+            <CopyIcon className="size-4" />
+            Copy
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -889,9 +1046,11 @@ function Picture({
  * right-click on the sound offers its edits and audio.js's processes; the script's
  * steps under the sound show each edit, its marks over the sound while one
  * is pointed at. Every edit is a step of undo, and what the agent did is
- * taken back alone. Export encodes the sound as audio.js made it, in WAV,
- * MP3 or FLAC, and downloads it under the sound's name. An agent edits the
- * sound, sets the editor and points at the steps through the page's agent.
+ * taken back alone. Before plays the sound as it was, at the loudness of
+ * the edits (B); Save encodes the sound as audio.js made it, in WAV, MP3 or
+ * FLAC, and downloads it under the sound's name; the code shows its script,
+ * to copy. An agent edits the sound, sets the editor and points at the
+ * steps through the page's agent.
  */
 export default function BlockAudioEditor() {
   const settings = useMemo(() => createAudioEditorSettings(), []);
@@ -933,6 +1092,8 @@ export default function BlockAudioEditor() {
   // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one.
   const [opened, setOpened] = useState<Opened>(DEMO_OPENED);
   const [notice, setNotice] = useState<string | null>(null);
+  // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
+  const [before, setBefore] = useState<number | null>(null);
   const open = useCallback(async (file: File) => {
     const context = webAudio.getContext();
     if (!context) {
@@ -1023,15 +1184,17 @@ export default function BlockAudioEditor() {
       made.dispose();
       setSound(null);
       setAudio(null);
+      setBefore(null);
     };
   }, [opened]);
-  // Each edit made again by audio.js, from the sound as it was; markers change no sound.
+  // Each edit made again by audio.js, from the sound as it was, after the edits again where Before was pressed; markers change no sound.
   useEffect(() => {
     if (!sound) {
       return;
     }
     let gone = false;
     const make = async () => {
+      setBefore(null);
       const samples = await sound.edit(sound.edits.get());
       if (samples && !gone) {
         setAudio(samples);
@@ -1121,7 +1284,32 @@ export default function BlockAudioEditor() {
     setNotice(null);
     setOpened(next);
   }, []);
-  // The transport's keys anywhere on the page: Space plays and pauses, Home goes back to the start, L switches the loop, F9 records.
+  // Before: the sound before its edits at their loudness, in what plays and what is drawn; again, after them.
+  const compare = useCallback(async () => {
+    if (!sound) {
+      return;
+    }
+    if (before !== null) {
+      setBefore(null);
+      const samples = await sound.edit(sound.edits.get());
+      if (samples) {
+        setAudio(samples);
+      }
+      return;
+    }
+    const heard = await sound.compare();
+    if (!heard) {
+      setNotice("No edits to hear it before");
+      return;
+    }
+    setNotice(null);
+    setBefore(heard.gain);
+    setAudio(heard.audio);
+  }, [before, sound]);
+  const toggleBefore = useCallback(() => {
+    compare().catch(() => undefined);
+  }, [compare]);
+  // The transport's keys anywhere on the page: Space plays and pauses, Home goes back to the start, L switches the loop, F9 records; B hears the sound before its edits.
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = root.current;
@@ -1140,8 +1328,9 @@ export default function BlockAudioEditor() {
         loop.set({ ...now, on: !now.on });
       },
       [transportShortcuts.record]: record,
+      [BEFORE_KEY]: toggleBefore,
     });
-  }, [loop, record, sound]);
+  }, [loop, record, sound, toggleBefore]);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; File… in the sound's menu opens one from the keys
@@ -1175,7 +1364,25 @@ export default function BlockAudioEditor() {
         ) : null}
         {/* Where the bar is narrow, the settings go under the transport and the history. */}
         <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1 @max-lg/bar:order-last">
-          <Button disabled={!audio} onClick={askExport} variant="outline">
+          <ChoiceMenu parameter={settings.view} />
+          <Options settings={settings} />
+        </div>
+        {/* The history, then Before, Save and the code, as audio.js's head: Before comes with the first edit. */}
+        <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1">
+          {sound ? <HistoryButtons history={sound.edits.history} /> : null}
+          {sound ? (
+            <BeforeToggle
+              edits={sound.edits}
+              gain={before}
+              onToggle={toggleBefore}
+            />
+          ) : null}
+          <Button
+            className={SQUARE_CLASS}
+            disabled={!audio}
+            onClick={askExport}
+            variant="outline"
+          >
             <IconPlaceholder
               aria-hidden="true"
               className="size-4"
@@ -1186,12 +1393,12 @@ export default function BlockAudioEditor() {
               remixicon="RiDownloadLine"
               tabler="IconDownload"
             />
-            Export
+            <span className="@max-2xl/bar:sr-only">Save</span>
           </Button>
-          <ChoiceMenu parameter={settings.view} />
-          <Options settings={settings} />
+          {sound ? (
+            <CodeButton edits={sound.edits} from={opened.script} />
+          ) : null}
         </div>
-        {sound ? <HistoryButtons history={sound.edits.history} /> : null}
       </div>
       <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
         {sound && shown ? (

@@ -1,4 +1,9 @@
-import { detectSilences, detectTransients, findNotes } from "@/engine/analysis";
+import {
+  detectSilences,
+  detectTransients,
+  findNotes,
+  measureLoudness,
+} from "@/engine/analysis";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import { renderScript, ScriptSound, type SoundSamples } from "@/engine/sound";
 import { loadWorklet } from "@/engine/worklet";
@@ -369,6 +374,14 @@ export interface Sound {
   audition: (heard: WaveformAudition | null) => void;
   /** Whether an edit being made is heard. */
   auditionBy: (on: boolean) => void;
+  /**
+   * Plays the sound before its edits, at the loudness of the sound after
+   * them (BS.1770), as audio.js's Before does: what plays and what is drawn
+   * until the next `edit`, which hears them again. Gives it with the gain it
+   * took, in dB; `null` with no edit, for a mix of tracks, or when another
+   * edit was asked meanwhile.
+   */
+  compare: () => Promise<{ audio: Audio; gain: number } | null>;
   /** Keeps what was copied as it sounds now, for the pastes to come. */
   copied: (clip: WaveformClip | null) => void;
   /** Lets go of what it plays through; the context stays the page's. */
@@ -666,6 +679,31 @@ export function createSound({
     audition,
     auditionBy: (on) => {
       auditions = on;
+    },
+    compare: async () => {
+      const all = asked;
+      const after = now;
+      if (several || !after?.duration || all.length === 0) {
+        return null;
+      }
+      const output = await renderScript(scriptOf([], null), sources).catch(
+        () => null
+      );
+      if (!output?.length || asked !== all) {
+        return null;
+      }
+      const rate = (after.channels[0]?.length ?? 0) / after.duration;
+      const heard = measureLoudness(after.channels, rate).lufs;
+      const was = measureLoudness(output.channels, output.sampleRate).lufs;
+      const gain =
+        Number.isFinite(heard) && Number.isFinite(was)
+          ? Math.round((heard - was) * 10) / 10
+          : 0;
+      const range = [0, output.length / output.sampleRate] as const;
+      const audio = await edit(
+        gain ? [{ db: gain, range, track: null, type: "gain" }] : []
+      );
+      return audio && { audio, gain };
     },
     copied: (next) => {
       clip = next ? clipOf(next, scriptOf(edits.get(), next.track)) : "";

@@ -19,7 +19,7 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 
 ## What it is made of
 
-- **Bar.** The sound's name, then the [transport](/docs/components/base/transport) over the sound's player: back to the start, play or pause, record, the loop and the position, at 120 BPM. Beside it, Export, the View menu (wave, spectrogram or notes), the Options menu, and undo and redo with taking back what the agent did, over the edits' [history](/docs/models/history).
+- **Bar.** The sound's name, then the [transport](/docs/components/base/transport) over the sound's player: back to the start, play or pause, record, the loop and the position, at 120 BPM. Beside it, the View menu (wave, spectrogram or notes) and the Options menu; then undo and redo with taking back what the agent did, over the edits' [history](/docs/models/history), Before, Save and the code.
 - **Options.** What a held caret plays (a way to hear a moment of [scrub](/docs/engine/scrub), or nothing), whether an edit is heard as it is made, whose edits are marked over the sound once made (the agent's, every one, or none), the markers' strip (shown to begin with: M puts a marker in it), and, in the wave view, the channels apart (a row each, rather than over each other in one) and the gain line.
 - **Waveform.** The sound's shape, its spectrogram or the notes found in it, with a playhead, a ruler that seeks, a zoom down to the samples and the levels beside it. Every edit of the waveform is one: a level, a fade, a cut, a move, a move into another track, a length, a pitch, a spectral edit, a paste. The loop shows over it while it is on, its ends dragged.
 - **Script.** Under the sound, a step per edit, as audio.js runs it (`.gain(-6, { at: 2, d: 2 })`). A step pointed at, by the pointer or the keys, marks what it did over the sound; pressed, the marks stay until it is pressed again.
@@ -27,14 +27,16 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 - **Right-click.** Over a stretch: Cut, Copy, Paste, Delete, Crop and Mark it, each with its key, then audio.js's processes of the stretch: Normalize, Remove the clicks here, and Rebuild from around it, each a step of the script (`.normalize({ at, d })`, `.declick`, `.repair`). At the caret: Paste and Add a marker. A right-click outside what is selected puts the caret there first. The menu calls the waveform's commands through its [`controller`](/docs/components/base/waveform#a-menu-of-your-own), so each edit is the one its key makes.
 - **The sound's menu.** Its name opens what can take its place: File… (an audio file of your own), Record (a new sound, recorded from the microphone; again, it stops), New (an empty sound), and Generate, audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track or silence, each the script the steps start from (`audio(2).pluck({ freq: 220 })`).
 - **Your own sound.** An audio file opened with File…, or dropped anywhere on the editor, is decoded on the page's audio context and becomes the sound alone, its edits starting over; the editor shows where it lands while it is dragged over. A file that is no sound is said beside the transport.
-- **Export.** The sound as audio.js made it, every edit in it, encoded by the [export dialog](/docs/components/base/export-dialog)'s settings (WAV, MP3 or FLAC, its depth or bitrate, its level) through [audio-export](/docs/lib/audio-export), and downloaded as `<name>-edited.<format>`, under the sound's name.
+- **Before.** There once an edit is: pressed, the sound before its edits, heard and drawn, at the loudness of the sound after them (BS.1770), the gain it took said by its hint; again, or at the next edit, after them. B does it from anywhere on the page.
+- **Save.** The sound as audio.js made it, every edit in it, encoded by the [export dialog](/docs/components/base/export-dialog)'s settings (WAV, MP3 or FLAC, its depth or bitrate, its level) through [audio-export](/docs/lib/audio-export), and downloaded as `<name>-edited.<format>`, under the sound's name.
+- **Code.** The script of the sound as it stands, a call of its chain a line, to read, select and copy.
 - **Recording.** Record asks for the microphone and records a take at the playhead into the track edited, the others playing; Record again stops it and makes it an edit, one step of undo.
 
 The sound is made by [audio-editor-sound](/docs/lib/audio-editor-sound), the edits, the script and the settings kept by [audio-editor](/docs/lib/audio-editor). audio.js renders on the main thread: a long sound stretched or pitched takes a moment to make again.
 
 ## Interaction
 
-The waveform's own keys and gestures are on [its page](/docs/components/base/waveform#interaction). The transport's keys (Space, Home, L, F9) are heard anywhere on the page, but in a field, a menu, or a button the keys brought the focus to.
+The waveform's own keys and gestures are on [its page](/docs/components/base/waveform#interaction). The transport's keys (Space, Home, L, F9) and B are heard anywhere on the page, but in a field, a menu, or a button the keys brought the focus to.
 
 | Key or gesture | Does |
 | --- | --- |
@@ -42,6 +44,7 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 | Home | Back to the start |
 | L | The loop on or off |
 | F9 | Record a take, or stop it |
+| B | Hear it before the edits, level-matched, or after them again |
 | Hold the caret | Hear the moment, by the way set in Options |
 | Drag a corner of the selection | Fade it in, or crossfade over what it goes through |
 | Drag the selection's pill | Its level |
