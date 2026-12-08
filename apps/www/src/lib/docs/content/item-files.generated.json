@@ -495,6 +495,17 @@
   "engine-repair": [
     "lib/engine/repair/index.ts"
   ],
+  "engine-scrub": [
+    "lib/engine/scrub/index.ts",
+    "lib/engine/scrub/protocol.ts",
+    "lib/engine/scrub/worklet-source.ts",
+    "lib/engine/scrub/worklet.ts"
+  ],
+  "engine-sound": [
+    "lib/engine/sound/index.ts",
+    "lib/engine/sound/script.ts",
+    "lib/engine/sound/sound.ts"
+  ],
   "engine-time": [
     "lib/engine/time/grid.ts",
     "lib/engine/time/index.ts",

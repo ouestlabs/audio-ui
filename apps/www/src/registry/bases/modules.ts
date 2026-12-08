@@ -244,6 +244,20 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
     files: ["index.ts"],
     modules: [],
   },
+  scrub: {
+    dependencies: ["@audio/scrub"],
+    description:
+      "Hearing a moment: what the sound under a held or dragged caret plays, eight ways from tape to vocoder and noise, in a band of it alone, by a voice of @audio/scrub in a worklet on the page's context.",
+    files: ["index.ts", "protocol.ts", "worklet-source.ts", "worklet.ts"],
+    modules: ["worklet"],
+  },
+  sound: {
+    dependencies: ["audio"],
+    description:
+      "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture.",
+    files: ["index.ts", "script.ts", "sound.ts"],
+    modules: [],
+  },
   time: {
     dependencies: [],
     description:

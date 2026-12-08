@@ -1,0 +1,43 @@
+---
+title: sound
+description: "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js, several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture."
+---
+
+<Module from="@/lib/engine/sound" />
+
+## Usage
+
+A script is audio.js's chain, `audio(source)` and its calls, as its editor writes it. `readScript` reads it into calls and runs nothing: numbers, texts, lists, objects and other sounds are its only values, and anything else is refused with where it is. Several sounds, a `const` each on a line, are heard together.
+
+```ts
+import { readScript, renderScript, ScriptSound } from "@/lib/engine/sound";
+
+readScript("audio('take.wav').gain(-6, { at: 2, d: 1 })");
+// { sounds: [{ name: null, chain: { source: "take.wav", calls: [{ name: "gain", args: [-6, { at: 2, d: 1 }] }] } }] }
+
+const sources = { "take.wav": { channels, sampleRate: 48_000 } };
+const { channels: edited } = await renderScript(
+  "audio('take.wav').fade(0.5, { curve: 'cos' }).stretch(1.1, { at: 2, d: 1 })",
+  sources
+);
+```
+
+A source a script names is taken from `sources` when it is there, its samples as they are; any other name is an address audio.js opens itself (`blob:`, `https:`). A call that does not edit (`play`, `save`, `read`) is refused, and so is one audio.js does not have.
+
+`ScriptSound` is one sound as `<audio-sound>` is, with no element and nothing to serve: it runs its script, plays it on the context `context` gives, and is a player as a media element is (`play`, `pause`, `time`, `playing`, `duration`, their events), so [`playerOf`](/docs/models/player) makes a transport's player of it. Once it has run, a new script runs again, and what plays gives way to the new sound where it is.
+
+```ts
+import { playerOf } from "@/lib/models/player";
+import { webAudio } from "@/lib/web-audio";
+
+const sound = new ScriptSound({
+  context: () => webAudio.getContext(),
+  script: "audio('take.wav')",
+  sources,
+});
+await sound.run();
+const player = playerOf(sound);
+sound.script = "audio('take.wav').gain(-3)"; // heard where it plays
+```
+
+audio.js loads with the first sound made, so a page that makes none never loads it. Its edits run on the main thread: a long stretch or pitch takes a moment to render.

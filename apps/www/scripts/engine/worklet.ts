@@ -4,7 +4,8 @@
  * (`src/playback/worklet.ts` to `worklet-source.ts`), what a context
  * loads with `audioWorklet.addModule`, and the loader of streamed recordings
  * (`loader-worker.ts` to `loader-worker-source.ts`), what a page starts a
- * Worker from, whatever bundler the project that installs the package uses.
+ * Worker from, whatever bundler the project that installs the package uses;
+ * and the scrub's processor (`scrub/worklet.ts` to `worklet-source.ts`).
  *
  * Each file also keeps a hash of the sources its bundle was made from. A test
  * hashes them again and fails when they changed without `bun run
@@ -32,6 +33,13 @@ export const BUNDLES = [
  * \`RecordingLoaderMessage\`s.`,
     entry: `${PLAYBACK}/loader-worker.ts`,
     output: `${PLAYBACK}/loader-worker-source.ts`,
+  },
+  {
+    constant: "SCRUB_WORKLET",
+    doc: `The scrub's processor, with \`@audio/scrub\` in it, as the source of a
+ * module: \`createScrub\` loads it into its context with \`loadWorklet\`.`,
+    entry: `${ENGINE}/scrub/worklet.ts`,
+    output: `${ENGINE}/scrub/worklet-source.ts`,
   },
 ] as const;
 

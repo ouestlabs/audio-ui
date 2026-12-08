@@ -1957,6 +1957,134 @@
     ]
   },
   {
+    "audiojs": [
+      "@audio/scrub"
+    ],
+    "exports": [
+      {
+        "kind": "const",
+        "name": "SCRUB_METHODS",
+        "summary": "The ways to hear a moment, in audio.js's order, and what each is called; the first is the closest to the sound around the caret."
+      },
+      {
+        "kind": "function",
+        "name": "createScrub",
+        "summary": "Plays the moment under a caret for as long as it is held, and the sound at the caret's speed as it moves: a voice of `@audio/scrub` in a worklet, on the context `context` gives, which it never closes."
+      },
+      {
+        "kind": "type",
+        "name": "Scrub",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "SCRUB_PROCESSOR",
+        "summary": "The name the scrub's processor registers under."
+      },
+      {
+        "kind": "type",
+        "name": "ScrubMessage",
+        "summary": "What the scrub's processor is told: the sound to hear, a moment of it, or to fall silent."
+      },
+      {
+        "kind": "type",
+        "name": "ScrubMethod",
+        "summary": "A way to hear a moment, as `@audio/scrub` names it."
+      },
+      {
+        "kind": "const",
+        "name": "SCRUB_WORKLET",
+        "summary": "The scrub's processor, with `@audio/scrub` in it, as the source of a module: `createScrub` loads it into its context with `loadWorklet`."
+      },
+      {
+        "kind": "const",
+        "name": "SCRUB_WORKLET_INPUTS",
+        "summary": "A hash of the sources this bundle was made from, checked by a test."
+      }
+    ],
+    "from": "@/lib/engine/scrub",
+    "package": "@audio-ui/engine-scrub",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "const",
+        "name": "isChain",
+        "summary": "Whether a value of a script is a sound."
+      },
+      {
+        "kind": "function",
+        "name": "readScript",
+        "summary": "Reads a script of audio.js as its editor writes it: `audio('take.wav')` and a chain of calls, `.gain(-3, { at: 1, d: 2 })`, each taking numbers, texts, lists, objects and other sounds; or several sounds, a `const` each, heard together."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundCall",
+        "summary": "A call of a sound's chain: an op of audio.js and what it takes."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundChain",
+        "summary": "A sound as a script writes it: `audio(source)`, then the calls made on it, in order."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundScript",
+        "summary": "A script: one sound, or several named ones (`const chime = audio(…)`, a line each), heard together."
+      },
+      {
+        "kind": "type",
+        "name": "SoundValue",
+        "summary": "What a call of a script takes: a number, a text, a list, named values, or another sound."
+      },
+      {
+        "kind": "function",
+        "name": "loadAudio",
+        "summary": "audio.js, loaded the first time a sound is made: a page that never makes one never loads it."
+      },
+      {
+        "kind": "function",
+        "name": "outputOf",
+        "summary": "What a sound comes to, its edits made."
+      },
+      {
+        "kind": "function",
+        "name": "renderScript",
+        "summary": "What a script comes to: its samples, as audio.js makes them."
+      },
+      {
+        "kind": "class",
+        "name": "ScriptSound",
+        "summary": "One sound as a script makes it, as audio.js's `<audio-sound>` is, with no element and nothing to serve: the script run by audio.js on the page, played on the context `context` gives, and its samples for a picture."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundOutput",
+        "summary": "What a script came to: its samples, a channel each, and how many there are of each."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundSamples",
+        "summary": "A sound's samples, a channel each, at their rate."
+      },
+      {
+        "kind": "type",
+        "name": "SoundSources",
+        "summary": "The sounds a script opens by name (`audio('chime.wav')`); any other name is an address audio.js opens itself."
+      },
+      {
+        "kind": "function",
+        "name": "soundOf",
+        "summary": "The sound a script makes: one alone, or several heard together, the others over the longest."
+      }
+    ],
+    "from": "@/lib/engine/sound",
+    "package": "@audio-ui/engine-sound",
+    "usedBy": []
+  },
+  {
     "audiojs": [],
     "exports": [
       {

@@ -1,0 +1,34 @@
+---
+title: scrub
+description: "Hearing a moment: what the sound under a held or dragged caret plays, eight ways from tape to vocoder and noise, in a band of it alone, by a voice of @audio/scrub in a worklet on the page's context."
+---
+
+<Module from="@/lib/engine/scrub" />
+
+## Usage
+
+`createScrub` plays the moment under a caret while it is held, and the sound at the caret's speed as it moves. It takes the page's context, loads its processor there on the first press (a browser asks for a gesture before sound) and never closes the context.
+
+```ts
+import { createScrub, SCRUB_METHODS } from "@/lib/engine/scrub";
+import { webAudio } from "@/lib/web-audio";
+
+const scrub = createScrub({ context: () => webAudio.getContext() });
+
+scrub.play({ channels, sampleRate: 48_000 }, 2.4, "hybrid", null); // held at 2.4 s
+scrub.play({ channels, sampleRate: 48_000 }, 2.6, "hybrid", [200, 2000]); // moved, a band alone
+scrub.stop(); // let go, faded out
+scrub.remove(); // when the page is done with it
+```
+
+The sound is sent to the processor once, and again only when it is another one.
+
+| Method | Hears |
+| --- | --- |
+| `hybrid` | Vocoder and noise: the closest to the sound around the caret |
+| `vocoder`, `random` | A phase vocoder frame, its phases held or random |
+| `lines`, `bank` | The frame's peaks as sines, or a bank of them |
+| `grains`, `loop` | Grains around the caret, or a short loop of it |
+| `tape` | The sound at the caret's speed, silent held still |
+
+`SCRUB_METHODS` names each, in that order, for a menu.
