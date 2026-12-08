@@ -28,6 +28,10 @@ import {
 import { decodeAudioChannels, downloadFile } from "@/engine/files";
 import type { SoundSamples } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
+import {
+  bindPageKeys,
+  transportShortcuts,
+} from "@/models/arrangement/transport-keys";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice, useToggle } from "@/models/react";
@@ -115,15 +119,24 @@ function useValue(parameter: Parameter) {
   );
 }
 
+/** What the transport's hints say beside the record button and the loop: the keys the editor answers. */
+const SHORTCUTS = {
+  loop: transportShortcuts.loop,
+  record: transportShortcuts.record,
+};
+
 /** The transport over the sound's player: back, play, record (a take at the playhead, from the microphone), the loop and the position. */
 function Bar({
   loop,
   notice,
+  onRecord,
   sound,
 }: {
   loop: LoopStore;
-  /** What went wrong last, said beside the transport. */
+  /** What went wrong last, or was done, said beside the transport. */
   notice: string | null;
+  /** Record is pressed, to start a take or stop it. */
+  onRecord: () => void;
   sound: Sound;
 }) {
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
@@ -141,12 +154,6 @@ function Bar({
     recorder.get,
     recorder.get
   );
-  const [refused, setRefused] = useState(false);
-  const record = useCallback(() => {
-    setRefused(false);
-    sound.record().catch(() => setRefused(true));
-  }, [sound]);
-  const said = refused ? "No microphone" : notice;
   // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little.
   return (
     <div className="flex min-w-0 flex-1 basis-28 items-center gap-3">
@@ -155,16 +162,17 @@ function Bar({
           aria-label="Transport"
           loop={held}
           onLoopChange={change}
-          onRecordingChange={record}
+          onRecordingChange={onRecord}
           player={sound.player}
           recordable
           recording={recording !== null}
+          shortcuts={SHORTCUTS}
           tempo={TEMPO}
         />
       </div>
-      {said ? (
+      {notice ? (
         <span className="text-muted-foreground text-xs" role="status">
-          {said}
+          {notice}
         </span>
       ) : null}
     </div>
@@ -384,7 +392,7 @@ function Picture({
     [audio, visible]
   );
   const away = useCallback(() => setPause(null), []);
-  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb.
+  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound.
   return (
     <div
       className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]"
@@ -394,7 +402,7 @@ function Picture({
       <Waveform
         aria-label="Song"
         channels={audio.channels}
-        className="h-auto min-h-0 rounded-none"
+        className="h-auto min-h-0 rounded-none has-focus-visible:ring-0"
         cues={audio.cues}
         duration={audio.duration}
         editable
@@ -668,6 +676,31 @@ export default function BlockAudioEditor() {
     [save]
   );
   const askExport = useCallback(() => setExporting(true), []);
+  const record = useCallback(() => {
+    setNotice(null);
+    sound?.record().catch(() => setNotice("No microphone"));
+  }, [sound]);
+  // The transport's keys anywhere on the page: Space plays and pauses, Home goes back to the start, L switches the loop, F9 records.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = root.current;
+    if (!(element && sound)) {
+      return;
+    }
+    const { player } = sound;
+    return bindPageKeys(element, {
+      [transportShortcuts.play]: () =>
+        player.playing ? player.pause() : player.play(),
+      [transportShortcuts.start]: () => {
+        player.time = 0;
+      },
+      [transportShortcuts.loop]: () => {
+        const now = loop.get();
+        loop.set({ ...now, on: !now.on });
+      },
+      [transportShortcuts.record]: record,
+    });
+  }, [loop, record, sound]);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; Open opens one from the keys
@@ -676,6 +709,7 @@ export default function BlockAudioEditor() {
       onDragLeave={left}
       onDragOver={over}
       onDrop={dropped}
+      ref={root}
     >
       <input
         accept="audio/*"
@@ -686,7 +720,9 @@ export default function BlockAudioEditor() {
         type="file"
       />
       <div className="@container/bar flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-3 py-2 @max-2xl/bar:gap-x-2">
-        {sound ? <Bar loop={loop} notice={notice} sound={sound} /> : null}
+        {sound ? (
+          <Bar loop={loop} notice={notice} onRecord={record} sound={sound} />
+        ) : null}
         {/* Where the bar is narrow, the settings go under the transport and the history. */}
         <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1 @max-lg/bar:order-last">
           <Button onClick={choose} variant="outline">

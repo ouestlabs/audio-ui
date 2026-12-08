@@ -231,8 +231,10 @@ export class ScriptSound extends EventTarget {
     return this.#output;
   }
 
+  /** Whether it is playing now: audio.js's sound keeps `playing` through a pause, which `paused` says. */
   get playing() {
-    return Boolean(this.#sound?.playing);
+    const sound = this.#sound;
+    return Boolean(sound?.playing && !sound.paused);
   }
 
   get script() {
@@ -253,14 +255,14 @@ export class ScriptSound extends EventTarget {
 
   /** Where it is, in seconds. Set it to go there. */
   get time() {
-    const sound = this.#sound;
-    return sound?.playing ? sound.currentTime : this.#time;
+    return this.playing ? (this.#sound?.currentTime ?? 0) : this.#time;
   }
 
+  /** Paused, it goes there as it plays again. */
   set time(seconds: number) {
     this.#time = Math.min(Math.max(0, seconds), this.duration);
-    if (this.#sound?.playing) {
-      this.#sound.seek(this.#time);
+    if (this.playing) {
+      this.#sound?.seek(this.#time);
     }
     this.#tell("timeupdate");
   }
@@ -273,13 +275,13 @@ export class ScriptSound extends EventTarget {
 
   pause() {
     const sound = this.#sound;
-    if (sound?.playing) {
+    if (sound && this.playing) {
       this.#time = sound.currentTime;
       sound.pause();
     }
   }
 
-  /** Plays from where it is, the script run first where it has not. */
+  /** Plays from where it is, the script run first where it has not: paused, it goes on from there. */
   async play() {
     const context = this.#context?.() ?? null;
     // Resumed in the gesture that asked for sound, before anything is awaited.
@@ -288,7 +290,7 @@ export class ScriptSound extends EventTarget {
       await this.run();
     }
     const sound = this.#sound;
-    if (!sound || sound.playing) {
+    if (!sound || this.playing) {
       return;
     }
     const audio = await loadAudio();

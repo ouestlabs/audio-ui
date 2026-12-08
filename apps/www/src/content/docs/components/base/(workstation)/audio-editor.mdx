@@ -20,7 +20,7 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 ## What it is made of
 
 - **Bar.** The [transport](/docs/components/base/transport) over the sound's player: back to the start, play or pause, record, the loop and the position, at 120 BPM. Beside it, Open, Export, the View menu (wave, spectrogram or notes), the Options menu, and undo and redo with taking back what the agent did, over the edits' [history](/docs/models/history).
-- **Options.** What a held caret plays (a way to hear a moment of [scrub](/docs/engine/scrub), or nothing), whether an edit is heard as it is made, whose edits are marked over the sound once made (the agent's, every one, or none), the markers' strip, and, in the wave view, the channels apart (a row each, rather than over each other in one) and the gain line.
+- **Options.** What a held caret plays (a way to hear a moment of [scrub](/docs/engine/scrub), or nothing), whether an edit is heard as it is made, whose edits are marked over the sound once made (the agent's, every one, or none), the markers' strip (shown to begin with: M puts a marker in it), and, in the wave view, the channels apart (a row each, rather than over each other in one) and the gain line.
 - **Waveform.** The sound's shape, its spectrogram or the notes found in it, with a playhead, a ruler that seeks, a zoom down to the samples and the levels beside it. Every edit of the waveform is one: a level, a fade, a cut, a move, a move into another track, a length, a pitch, a spectral edit, a paste. The loop shows over it while it is on, its ends dragged.
 - **Script.** Under the sound, a step per edit, as audio.js runs it (`.gain(-6, { at: 2, d: 2 })`). A step pointed at, by the pointer or the keys, marks what it did over the sound; pressed, the marks stay until it is pressed again.
 - **Pauses.** The pause under the pointer shows over the sound with its length, as the waveform found it.
@@ -32,12 +32,14 @@ The sound is made by [audio-editor-sound](/docs/lib/audio-editor-sound), the edi
 
 ## Interaction
 
-The waveform's own keys and gestures are on [its page](/docs/components/base/waveform#interaction).
+The waveform's own keys and gestures are on [its page](/docs/components/base/waveform#interaction). The transport's keys (Space, Home, L, F9) are heard anywhere on the page, but in a field, a menu, or a button the keys brought the focus to.
 
 | Key or gesture | Does |
 | --- | --- |
 | Space | Play or pause |
 | Home | Back to the start |
+| L | The loop on or off |
+| F9 | Record a take, or stop it |
 | Hold the caret | Hear the moment, by the way set in Options |
 | Drag a corner of the selection | Fade it in, or crossfade over what it goes through |
 | Drag the selection's pill | Its level |

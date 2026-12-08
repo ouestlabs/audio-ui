@@ -994,7 +994,7 @@ export const components: RegistryItem[] = [
       },
     ],
     meta: {
-      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Hold the caret to hear a moment. Space plays and pauses, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Press Open, or drop an audio file on the editor, to edit your own, and Export to download it.",
+      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Press Open, or drop an audio file on the editor, to edit your own, and Export to download it.",
     },
     name: "block-audio-editor",
     dependencies: [],

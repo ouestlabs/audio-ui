@@ -758,7 +758,7 @@ export const GUIDES: ChoiceParameter = {
 
 /** Places of the sound with a name, in a strip over it. */
 export const MARKERS: ToggleParameter = {
-  default: false,
+  default: true,
   id: "markers",
   kind: "toggle",
   label: "Markers",

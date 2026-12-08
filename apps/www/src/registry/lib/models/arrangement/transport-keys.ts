@@ -42,38 +42,34 @@ const inField = (target: EventTarget | null) =>
       target instanceof HTMLSelectElement ||
       (target instanceof HTMLElement && target.isContentEditable);
 
+/** The keys a control of a value keeps, to go to its ends. */
+const ENDS = new Set<string>([
+  transportShortcuts.start,
+  transportShortcuts.end,
+]);
+
 /**
- * The transport's keys anywhere in the page `root` is in, as a desk of sound
- * answers them: Space plays and pauses, Home goes to the start and End to the
- * arrangement's end, F9 records and stops (with a `recording`), L switches the
- * loop, N the metronome, Shift+N the count-in and Shift+A the automation arm;
- * Space stops a count-in as it
- * stops a play. A field keeps every key and a control of a value
- * its Home and End; a button keeps Space when the keys brought the focus to it,
- * not when a pointer pressed it, and a menu, a list or a dialog keep it always.
- * What a part of the arrangement answers first stays its own. `root` says the
- * keys. Returns how to stop.
+ * Keys answered anywhere in the page `root` is in, as a desk of sound answers
+ * them: what each of `actions` does, by its shortcut (`Space`, `Home`, `L`).
+ * A field keeps every key and a control of a value its Home and End; a button
+ * keeps Space when the keys brought the focus to it, not when a pointer
+ * pressed it, and a menu, a list or a dialog keep it always. What a part of
+ * the page answers first stays its own, and a key held down does it once.
+ * `root` says the keys. Returns how to stop.
  */
-export function bindTransportKeys(
+export function bindPageKeys(
   root: HTMLElement,
-  {
-    meter,
-    recording,
-    transport,
-  }: {
-    meter: Pick<Meter, "length">;
-    recording?: Pick<Recording, "record">;
-    transport: Transport;
-  }
+  actions: Readonly<Record<string, () => unknown>>
 ) {
-  const { record, ...always } = transportShortcuts;
-  sayKeys(root, recording ? transportShortcuts : always);
+  sayKeys(
+    root,
+    Object.fromEntries(Object.keys(actions).map((keys) => [keys, keys]))
+  );
   const page = root.ownerDocument;
-  const origin = { reason: "keyboard", source: "keyboard" } as const;
   /** The last the person used, the pointer or the keys, and the element it brought the focus to. */
   let lastInput: "keys" | "pointer" = "keys";
   let byPointer: EventTarget | null = null;
-  /** Whether the transport took the Space now held, so its release presses nothing. */
+  /** Whether a Space now held was taken, so its release presses nothing. */
   let tookSpace = false;
   const pointed = () => {
     lastInput = "pointer";
@@ -84,82 +80,37 @@ export function bindTransportKeys(
   const focused = (event: FocusEvent) => {
     byPointer = lastInput === "pointer" ? event.target : null;
   };
-  /** Whether the element the keys are on answers Space itself. */
-  const keepsSpace = (target: EventTarget | null) => {
-    const control =
-      target instanceof Element ? target.closest(PRESSED_BY_SPACE) : null;
-    return (
-      control !== null &&
-      (control.closest(PICKS_WITH_SPACE) !== null || target !== byPointer)
-    );
+  /** Whether the element the keys are on answers `keys` itself. */
+  const keeps = (keys: string, target: EventTarget | null) => {
+    if (!(target instanceof Element)) {
+      return false;
+    }
+    if (keys === transportShortcuts.play) {
+      const control = target.closest(PRESSED_BY_SPACE);
+      return (
+        control !== null &&
+        (control.closest(PICKS_WITH_SPACE) !== null || target !== byPointer)
+      );
+    }
+    return ENDS.has(keys) && target.closest(VALUED) !== null;
   };
-  const keepsEnds = (target: EventTarget | null) =>
-    target instanceof Element && target.closest(VALUED) !== null;
-  /** What each key does, and where the element the keys are on keeps it. */
-  const actions: {
-    keeps?: (target: EventTarget | null) => boolean;
-    keys: string;
-    run: () => unknown;
-  }[] = [
-    {
-      keeps: keepsSpace,
-      keys: transportShortcuts.play,
-      run: () => {
-        const { counting, playing } = transport.state();
-        return playing || counting
-          ? transport.stop(origin)
-          : transport.play(origin);
-      },
-    },
-    {
-      keeps: keepsEnds,
-      keys: transportShortcuts.start,
-      run: () => transport.seek(0, origin),
-    },
-    {
-      keeps: keepsEnds,
-      keys: transportShortcuts.end,
-      run: () => transport.seek(meter.length(), origin),
-    },
-    ...(recording
-      ? [{ keys: record, run: () => recording.record(origin) }]
-      : []),
-    {
-      keys: transportShortcuts.loop,
-      run: () => {
-        const { loop } = transport.state();
-        return transport.loop(loop.on ? false : loop.start, loop.end, origin);
-      },
-    },
-    {
-      keys: transportShortcuts.metronome,
-      run: () => transport.metronome(undefined, origin),
-    },
-    {
-      keys: transportShortcuts.countIn,
-      run: () => transport.countIn(undefined, origin),
-    },
-    {
-      keys: transportShortcuts.automationArm,
-      run: () => transport.automationArm(undefined, origin),
-    },
-  ];
   const down = (event: KeyboardEvent) => {
     if (event.defaultPrevented || inField(event.target)) {
       return;
     }
-    const action = actions.find(({ keys }) => matchesShortcut(event, keys));
-    if (!action || action.keeps?.(event.target)) {
+    const keys = Object.keys(actions).find((each) =>
+      matchesShortcut(event, each)
+    );
+    if (keys === undefined || keeps(keys, event.target)) {
       return;
     }
     event.preventDefault();
-    tookSpace = action.keys === transportShortcuts.play;
-    // A key held down does it once.
+    tookSpace = keys === transportShortcuts.play;
     if (!event.repeat) {
-      action.run();
+      actions[keys]?.();
     }
   };
-  // A button pressed by Space is pressed as the key comes up: the key the transport took presses nothing.
+  // A button pressed by Space is pressed as the key comes up: a Space taken presses nothing.
   const up = (event: KeyboardEvent) => {
     if (tookSpace && event.key === " ") {
       tookSpace = false;
@@ -178,4 +129,49 @@ export function bindTransportKeys(
     page.removeEventListener("keydown", down);
     page.removeEventListener("keyup", up);
   };
+}
+
+/**
+ * The transport's keys anywhere in the page `root` is in, through
+ * `bindPageKeys`: Space plays and pauses, Home goes to the start and End to
+ * the arrangement's end, F9 records and stops (with a `recording`), L
+ * switches the loop, N the metronome, Shift+N the count-in and Shift+A the
+ * automation arm; Space stops a count-in as it stops a play. Returns how to
+ * stop.
+ */
+export function bindTransportKeys(
+  root: HTMLElement,
+  {
+    meter,
+    recording,
+    transport,
+  }: {
+    meter: Pick<Meter, "length">;
+    recording?: Pick<Recording, "record">;
+    transport: Transport;
+  }
+) {
+  const origin = { reason: "keyboard", source: "keyboard" } as const;
+  return bindPageKeys(root, {
+    [transportShortcuts.play]: () => {
+      const { counting, playing } = transport.state();
+      return playing || counting
+        ? transport.stop(origin)
+        : transport.play(origin);
+    },
+    [transportShortcuts.start]: () => transport.seek(0, origin),
+    [transportShortcuts.end]: () => transport.seek(meter.length(), origin),
+    ...(recording
+      ? { [transportShortcuts.record]: () => recording.record(origin) }
+      : {}),
+    [transportShortcuts.loop]: () => {
+      const { loop } = transport.state();
+      return transport.loop(loop.on ? false : loop.start, loop.end, origin);
+    },
+    [transportShortcuts.metronome]: () =>
+      transport.metronome(undefined, origin),
+    [transportShortcuts.countIn]: () => transport.countIn(undefined, origin),
+    [transportShortcuts.automationArm]: () =>
+      transport.automationArm(undefined, origin),
+  });
 }
