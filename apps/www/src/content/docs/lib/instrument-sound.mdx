@@ -1,0 +1,29 @@
+---
+title: instrument-sound
+description: "What an instrument chosen among the five is heard through: its engine over a master bus, its controls heard as they move, the notes sounding going on to the next one chosen, and its output measured for a meter"
+---
+
+<Entry name="instrument-sound" />
+
+## Usage
+
+`createInstrumentSound(levels, context)` plays the notes of an instrument from [instrument-controls](/docs/lib/instrument-controls) through a master bus, on the audio context the first note asks for, and writes the output's level into `levels` for a meter and the agent.
+
+```ts
+import { createLevels } from "@/lib/models/signal/levels";
+import { bindSustain } from "@/lib/models/trigger/sustain";
+import { createInstrumentSound } from "@/lib/instrument-sound";
+import { webAudio } from "@/lib/web-audio";
+
+const levels = createLevels({ id: "output", label: "Output level" });
+const sound = createInstrumentSound(levels, () => webAudio.getContext());
+
+sound.use("poly-synth", synth.controls.state()); // the instrument heard, the notes sounding going on to it
+synth.controls.subscribe(sound.update); // a control moved is heard on the notes sounding and the next
+bindSustain(playing.keys, playing.hold, sound.play); // the keys heard, a note let go kept while Hold is on
+
+sound.dispose(); // leaves the page's context running
+```
+
+- Sixteen voices, the first note waiting for the bus's limiter to settle.
+- An instrument let go for another fades out over 30 ms, its notes gone without a click.

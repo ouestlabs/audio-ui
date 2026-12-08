@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import {
@@ -34,6 +35,7 @@ import type { SourceKind } from "../sources";
 import type { Tracks } from "../tracks";
 import { positionSourceOf, type Transport } from "../transport";
 import type { Trigger } from "../trigger";
+import { keyboardLayout } from "../trigger/computer-keys";
 import type { View } from "../view";
 
 /**
@@ -758,4 +760,21 @@ export function useView(view: View) {
     [view]
   );
   return { onRangeChange, reveal };
+}
+
+/** The page's keyboard layout, once the browser tells it: the letter each key writes, by its place. Undefined until then, and where the browser does not tell it. */
+export function useKeyboardLayout() {
+  const [layout, setLayout] = useState<ReadonlyMap<string, string>>();
+  useEffect(() => {
+    let gone = false;
+    keyboardLayout().then((found) => {
+      if (!gone) {
+        setLayout(found);
+      }
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  return layout;
 }

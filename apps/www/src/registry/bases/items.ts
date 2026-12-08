@@ -75,6 +75,8 @@ export const LIB_GROUPS = {
     "voice-pool",
     "polyphony",
     "keys-instrument",
+    "instrument-controls",
+    "instrument-sound",
     "manifest-worklet",
     "oversampling",
     "synced-rate",

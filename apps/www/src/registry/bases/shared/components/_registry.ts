@@ -27,6 +27,34 @@ export const components: RegistryItem[] = [
     type: "registry:block",
   },
   {
+    categories: ["instrument", "synth", "piano"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "An instrument played and set: one of five chosen by its name, its panel drawn from its description over a keyboard the pointer, the computer's keys, a MIDI device and an agent play, its presets, Hold, the octave and the velocity in its bar, each change one step of its undo.",
+    files: [
+      {
+        path: "components/synth/react/block-instrument.tsx",
+        type: "registry:block",
+      },
+    ],
+    name: "block-instrument",
+    registryDependencies: [
+      "@audio-ui/instrument-panel",
+      "@audio-ui/midi-toggle",
+      "@audio-ui/history-buttons",
+      "@audio-ui/parameter-field",
+      "@audio-ui/piano",
+      "@audio-ui/instrument-controls",
+      "@audio-ui/instrument-sound",
+      "@audio-ui/web-audio",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+      "@shadcn/popover",
+      "@shadcn/toggle",
+    ],
+    type: "registry:block",
+  },
+  {
     categories: ["instrument", "synth", "xypad"],
     dependencies: [],
     description:
@@ -643,6 +671,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/history-buttons",
       "@audio-ui/arrangement-player",
       "@audio-ui/note-input",
+      "@audio-ui/web-audio",
       "@shadcn/select",
     ],
     type: "registry:block",

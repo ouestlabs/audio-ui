@@ -46,6 +46,7 @@ import {
   createDeviceNotes,
   noteInputOf,
 } from "@/registry/lib/input/note-input";
+import { webAudio } from "@/registry/lib/web-audio";
 
 /** Four bars of notes over five octaves, C2 to C7, on a grid of sixteenths. */
 const MELODY: SequenceSpec = {
@@ -104,6 +105,7 @@ function createMelodyPlayer({
       points: () => [],
       subscribe: unchanging,
     },
+    context: () => webAudio.getContext(),
     meter,
     sequence: {
       get: () => [

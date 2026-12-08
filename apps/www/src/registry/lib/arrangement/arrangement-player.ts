@@ -98,14 +98,16 @@ function roomOf(ctx: BaseAudioContext) {
  * instrument of the registry (the electric piano unless told), every track through its low-pass, gain, pan and room as its
  * automation, mute and solo say, into one output with a limiter, at the main
  * volume; with the transport's metronome on, a click a beat, and the
- * count-in's clicks before a recording, the metronome on or off. The page's
- * audio starts on the first play, in the gesture that plays; a page with no
- * Web Audio (a test) hears nothing and nothing fails.
+ * count-in's clicks before a recording, the metronome on or off. Its audio
+ * is made on the `context` the first play asks for, in the gesture that
+ * plays; with no context (a test) it hears nothing and nothing fails.
  */
 export type ArrangementPlayer = ReturnType<typeof createArrangementPlayer>;
 
 export function createArrangementPlayer(models: {
   automation: Pick<Automation, "held" | "points" | "subscribe">;
+  /** The audio context it plays on, asked for on the first play or key, in the gesture that starts it: `() => webAudio.getContext()` for the page's own. Disposed, the player leaves it running. */
+  context: () => AudioContext | null;
   /** What the MIDI tracks play through. @default "electric-piano" */
   instrument?: KeysInstrumentId;
   meter: Pick<Meter, "get" | "subscribe">;
@@ -503,10 +505,10 @@ export function createArrangementPlayer(models: {
   };
 
   const start = () => {
-    if (ctx || disposed || typeof AudioContext === "undefined") {
+    const audio = ctx || disposed ? null : models.context();
+    if (!audio) {
       return;
     }
-    const audio = new AudioContext({ latencyHint: "interactive" });
     ctx = audio;
     bus = createMasterBus(audio, levelOf());
     room = roomOf(audio);
@@ -669,7 +671,6 @@ export function createArrangementPlayer(models: {
     strips.clear();
     room?.disconnect();
     bus?.dispose();
-    ctx?.close().catch(() => undefined);
   };
 
   return { dispose, monitor, setInstrument };

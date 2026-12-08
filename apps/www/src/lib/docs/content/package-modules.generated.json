@@ -412,6 +412,7 @@
       "arrangement-player",
       "audio-export",
       "device-signal",
+      "instrument-controls",
       "models-arrangement",
       "models-signal",
       "sound-operations",
@@ -761,6 +762,7 @@
       "device-library",
       "device-signal",
       "drum-rack",
+      "instrument-controls",
       "instrument-rack",
       "keys-instrument",
       "models-arrangement",
@@ -3091,7 +3093,9 @@
     ],
     "from": "@/lib/models/device",
     "package": "@audio-ui/models-device",
-    "usedBy": []
+    "usedBy": [
+      "instrument-controls"
+    ]
   },
   {
     "audiojs": [],
@@ -3175,7 +3179,9 @@
     ],
     "from": "@/lib/models/history",
     "package": "@audio-ui/models-history",
-    "usedBy": []
+    "usedBy": [
+      "instrument-controls"
+    ]
   },
   {
     "audiojs": [],
@@ -3398,7 +3404,8 @@
     "from": "@/lib/models/parameter",
     "package": "@audio-ui/models-parameter",
     "usedBy": [
-      "arrangement-player"
+      "arrangement-player",
+      "instrument-controls"
     ]
   },
   {
@@ -3549,6 +3556,11 @@
         "kind": "function",
         "name": "useView",
         "summary": "A timeline's window bound to the view: `reveal` asks it for the window the view moved to, `onRangeChange` tells the view what it shows."
+      },
+      {
+        "kind": "function",
+        "name": "useKeyboardLayout",
+        "summary": "The page's keyboard layout, once the browser tells it: the letter each key writes, by its place."
       }
     ],
     "from": "@/lib/models/react",
@@ -3870,7 +3882,9 @@
     ],
     "from": "@/lib/models/signal",
     "package": "@audio-ui/models-signal",
-    "usedBy": []
+    "usedBy": [
+      "instrument-sound"
+    ]
   },
   {
     "audiojs": [],
@@ -4372,7 +4386,10 @@
     ],
     "from": "@/lib/models/trigger",
     "package": "@audio-ui/models-trigger",
-    "usedBy": []
+    "usedBy": [
+      "instrument-controls",
+      "instrument-sound"
+    ]
   },
   {
     "audiojs": [],

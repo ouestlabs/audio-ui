@@ -7,13 +7,15 @@ description: "Plays an arrangement's models as the transport goes: each audio tr
 
 ## Usage
 
-`createArrangementPlayer` hears the models of an arrangement and plays them on the audio clock. It makes its own `AudioContext` on the first play, in the gesture that plays, and a page with no Web Audio hears nothing and fails nothing.
+`createArrangementPlayer` hears the models of an arrangement and plays them on the audio clock. It asks for its audio context on the first play, in the gesture that plays, and leaves it running once disposed; with no context it hears nothing and fails nothing.
 
 ```ts
 import { createArrangementPlayer } from "@/lib/arrangement-player";
+import { webAudio } from "@/lib/web-audio";
 
 const player = createArrangementPlayer({
   automation,
+  context: () => webAudio.getContext(), // the page's one context
   meter,
   sequence,
   sources,
@@ -37,6 +39,7 @@ A model can be given in part: a melody alone is one MIDI track holding one clip,
 ```ts
 const player = createArrangementPlayer({
   automation: { held: () => undefined, points: () => [], subscribe: () => () => undefined },
+  context: () => webAudio.getContext(),
   meter,
   sequence: { get: () => [{ id: "clip", lane: "melody", length: meter.length(), source: notes.id, start: 0 }], subscribe: meter.subscribe },
   sources: { notesOf: () => notes.get(), source: () => undefined, subscribe: notes.subscribe },

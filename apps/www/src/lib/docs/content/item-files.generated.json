@@ -127,6 +127,9 @@
   "block-guitar": [
     "components/examples/block-guitar.tsx"
   ],
+  "block-instrument": [
+    "components/examples/block-instrument.tsx"
+  ],
   "block-limiter": [
     "components/examples/block-limiter.tsx"
   ],
@@ -703,8 +706,17 @@
   "history-buttons": [
     "components/audio-ui/history-buttons.tsx"
   ],
+  "instrument-controls": [
+    "lib/instrument-controls.ts"
+  ],
+  "instrument-panel": [
+    "components/audio-ui/instrument-panel.tsx"
+  ],
   "instrument-rack": [
     "lib/instrument-rack.ts"
+  ],
+  "instrument-sound": [
+    "lib/instrument-sound.ts"
   ],
   "key-detector": [
     "components/audio-ui/devices/key-detector.ts"
@@ -857,6 +869,9 @@
   ],
   "midi-connect-control": [
     "components/audio-ui/midi-connect-control.tsx"
+  ],
+  "midi-toggle": [
+    "components/audio-ui/midi-toggle.tsx"
   ],
   "mixer-engine": [
     "lib/mixer-engine.ts"
@@ -1116,6 +1131,9 @@
   ],
   "pad": [
     "components/audio-ui/pad.tsx"
+  ],
+  "panel-controls": [
+    "components/audio-ui/panel-controls.tsx"
   ],
   "parameter-field-demo": [
     "components/examples/parameter-field-demo.tsx"

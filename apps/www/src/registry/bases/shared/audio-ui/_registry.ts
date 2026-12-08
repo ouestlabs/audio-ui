@@ -1316,4 +1316,57 @@ export const audioUi: RegistryItem[] = [
     registryDependencies: ["@audio-ui/piano-roll", "@audio-ui/timeline"],
     type: "registry:ui",
   },
+  {
+    categories: ["instrument", "synth"],
+    dependencies: [],
+    description:
+      "The controls of a device's panel over its parameters: a number or a choice on a knob, named under its group's title, its value under it, and the volume with the output's meter beside its dial.",
+    files: [
+      {
+        path: "audio-ui/panels/panel-controls.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "panel-controls",
+    registryDependencies: ["@audio-ui/knob", "@audio-ui/meter"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["instrument", "synth"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "An instrument's panel drawn from its description: its sections side by side, each titled with its glyph, the filter on a pad over its response, the envelope drawn, drawbars on faders, a knob for each other control and the output's meter beside the volume, each change one step of its undo.",
+    files: [
+      {
+        path: "audio-ui/panels/instrument-panel.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "instrument-panel",
+    registryDependencies: [
+      "@audio-ui/panel-controls",
+      "@audio-ui/envelope",
+      "@audio-ui/fader",
+      "@audio-ui/plot-react",
+      "@audio-ui/xypad",
+      "@audio-ui/instrument-controls",
+      "@shadcn/toggle",
+    ],
+    type: "registry:ui",
+  },
+  {
+    categories: ["instrument", "piano"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "Whether the page listens to its MIDI devices, on a toggle the caller holds the state of: the devices heard named in its title, or why none is; disabled where the browser has no Web MIDI.",
+    files: [
+      {
+        path: "audio-ui/panels/midi-toggle.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "midi-toggle",
+    registryDependencies: ["@shadcn/toggle"],
+    type: "registry:ui",
+  },
 ];

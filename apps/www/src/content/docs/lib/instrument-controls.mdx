@@ -1,0 +1,37 @@
+---
+title: instrument-controls
+description: "One of the five instruments that hold chords, as a screen plays and sets it: the one chosen, its keys, the octave, the velocity and Hold, its controls and presets with their undo, the sections of its panel drawn from its description, and its filter's response"
+---
+
+<Entry name="instrument-controls" />
+
+## Usage
+
+`createPlaying` makes what is played: the instrument chosen among the five (`INSTRUMENTS`), the keys, and the octave, the velocity and Hold of the computer's keys and a MIDI device, each a model the page's agent can reach. `createSynths` makes each instrument's controls the first time it is chosen and keeps them, so one chosen again sounds as it was left.
+
+```ts
+import {
+  createPlaying,
+  createSynths,
+  followInstrument,
+  INSTRUMENT,
+  sectionsOf,
+} from "@/lib/instrument-controls";
+
+const playing = createPlaying();
+const synths = createSynths(undefined, INSTRUMENT.default);
+
+// The synth playing now, and each one chosen after it, until stop() is called.
+const stop = followInstrument(playing.instrument, synths, (synth) => {
+  sound.use(synth.id, synth.controls.state());
+  return synth.controls.subscribe(sound.update);
+});
+
+const synth = synths.get(String(playing.instrument.get()));
+const sections = sectionsOf(synth); // the panel's groups, by the instrument's description
+```
+
+- A synth holds its `controls`, its `presets` and their `history`: a control's gesture or a preset loaded is one step of undo.
+- `sectionsOf(synth)` gives the panel's sections: the filter's cutoff and resonance as a pad (`pad`), the envelope drawn (`envelope`), the organ's drawbars as `faders`, the volume apart, and the glyph of each title.
+- `filterResponse(cutoff, resonance)` draws the poly synth's filter in dB by frequency, on `RESPONSE_AXES` and `RESPONSE_GRID`.
+- `movesOf(layout)` names the computer's keys that move the octave and the velocity, as the page's keyboard layout writes them.

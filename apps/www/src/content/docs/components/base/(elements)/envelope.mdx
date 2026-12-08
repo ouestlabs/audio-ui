@@ -581,7 +581,9 @@ Each segment has a handle on its curve. The handles share one tab stop:
 <TypeTable>
 <TypeRow name={"size"} type={"\"sm\" | \"default\" | \"lg\""} default={"\"default\""}>Size variant (sets the envelope height).</TypeRow>
 <TypeRow name={"curves"} type={"boolean"} default={"true"}>Whether a handle on each segment bends it.</TypeRow>
-<TypeRow name={"formatValue"} type={"(point: { x: number; y: number }) => string"} default={"from the domains"}>Prints a point's value in its label and its accessible value text.</TypeRow>
+<TypeRow name={"formatValue"} type={"(point: { x: number; y: number }, index: number) => string"} default={"from the domains"}>Prints a point's value in its label and its accessible value text.</TypeRow>
+<TypeRow name={"getPointLabel"} type={"(index: number) => string"} default={"\"Point 2 of 5\""}>The name a point's handle is read by: `"Attack"`.</TypeRow>
+<TypeRow name={"grid"} type={"CSSProperties"} default={"the lines of `snap`"}>A grid of your own for the frame, such as a plane's on a log scale; `{}` draws none.</TypeRow>
 <TypeRow name={"xDomain / yDomain"} type={"[number, number]"} default={"percent"}>The values each axis runs from and to, so the labels read in real units: `xDomain={[0, 2000]}`.</TypeRow>
 <TypeRow name={"xUnit / yUnit"} type={"string"}>The unit written after the value, such as `"ms"` or `"dB"`.</TypeRow>
 <TypeRow name={"className"} type={"string"}>Classes for the graph surface.</TypeRow>

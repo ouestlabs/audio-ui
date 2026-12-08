@@ -216,6 +216,26 @@ const items: RegistryItem[] = [
       "@audio-ui/polyphony",
     ],
   }),
+  libItem("instrument-controls", {
+    categories: ["lib", "audio", "device", "piano"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "One of the five instruments that hold chords, as a screen plays and sets it: the one chosen, its keys, the octave, the velocity and Hold, its controls and presets with their undo, the sections of its panel drawn from its description, and its filter's response",
+    registryDependencies: [
+      "@audio-ui/electric-piano-device",
+      "@audio-ui/organ-device",
+      "@audio-ui/poly-synth-device",
+      "@audio-ui/string-machine-device",
+      "@audio-ui/tape-keys-device",
+      "@audio-ui/keys-instrument",
+    ],
+  }),
+  libItem("instrument-sound", {
+    categories: ["lib", "audio", "device", "piano"],
+    description:
+      "What an instrument chosen among the five is heard through: its engine over a master bus, its controls heard as they move, the notes sounding going on to the next one chosen, and its output measured for a meter",
+    registryDependencies: ["@audio-ui/keys-instrument", "@audio-ui/master-bus"],
+  }),
   libItem("note-input", {
     categories: ["lib", "audio", "midi"],
     description:

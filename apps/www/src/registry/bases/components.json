@@ -6,6 +6,12 @@
     "title": "Block synth panel"
   },
   {
+    "categories": ["instrument", "synth", "piano"],
+    "description": "An instrument played and set: one of five chosen by its name, its panel drawn from its description over a keyboard the pointer, the computer's keys, a MIDI device and an agent play, its presets, Hold, the octave and the velocity in its bar, each change one step of its undo.",
+    "name": "block-instrument",
+    "title": "Block instrument"
+  },
+  {
     "categories": ["instrument", "synth", "xypad"],
     "description": "A synth you can plug in: its state, a panel that draws and plays it and a Web Audio engine that makes the sound, each its own file. Press the pad: pitch goes across, the filter cutoff up",
     "name": "block-pocket-synth",
