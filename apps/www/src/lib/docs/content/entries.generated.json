@@ -516,6 +516,26 @@
         "summary": "The sound an audio editor edits, as a waveform draws it."
       },
       {
+        "kind": "const",
+        "name": "PROCESSES",
+        "summary": "What audio.js does to a stretch in place, its length kept, as a step of the script says it done to that length."
+      },
+      {
+        "kind": "type",
+        "name": "SoundProcess",
+        "summary": "A process of audio.js the editor asks over a stretch: `normalize`, `declick` or `repair`."
+      },
+      {
+        "kind": "interface",
+        "name": "ProcessEdit",
+        "summary": "An edit of the editor's own, beside the waveform's: audio.js's `process` over the range, its length kept."
+      },
+      {
+        "kind": "type",
+        "name": "AskedEdit",
+        "summary": "An edit asked of the editor: one the waveform asks, or a process of a stretch."
+      },
+      {
         "kind": "type",
         "name": "MadeEdit",
         "summary": "An edit as it is kept: a paste with what it needs of the sound as it was then."

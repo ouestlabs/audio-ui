@@ -43,6 +43,38 @@ it("writes the edits of a sound as its script, and leaves another track's out", 
   );
 });
 
+it("writes a process of a stretch as audio.js's call over it, and moves no marker", () => {
+  const edits = createEdits();
+  const marker = { id: "m", time: 3 };
+  edits.mark([marker]);
+  const clean = {
+    process: "declick",
+    range: [1, 1.5],
+    track: null,
+    type: "process",
+  } as const;
+  edits.add(clean, 5);
+  edits.add({ ...clean, process: "normalize", range: [0, 2] }, 5);
+  expect(edited("a", edits.get(), null)).toBe(
+    "a.declick({ at: 1, d: 0.5 }).normalize({ at: 0, d: 2 })"
+  );
+  expect(edits.markers()).toStrictEqual([marker]);
+  expect(stepsOf({ edits }).map(({ words }) => words)).toStrictEqual([
+    "Clicks taken out of 0:00.50",
+    "Normalized 0:02.00",
+  ]);
+  const guides = createGuides(createEdits());
+  guides.by("every");
+  guides.mark({ ...clean, process: "repair" }, "pointer", null);
+  expect(guides.get()).toStrictEqual([
+    {
+      label: "Rebuilt 0:00.50 from around it",
+      range: [1, 1.5],
+      type: "range",
+    },
+  ]);
+});
+
 it("takes an edit back and makes it again", () => {
   const edits = createEdits();
   const seen: number[] = [];

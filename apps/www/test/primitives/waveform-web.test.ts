@@ -59,8 +59,8 @@ waveformSuite("custom elements", async (tree: WaveformTree) => {
         "</audio-ui-waveform-region>"
     );
   }
-  // The samples, the painters and a live source are properties, never attributes.
-  const { channels, paint, source, ...written } = tree.options;
+  // The samples, the painters, a live source and a controller are properties, never attributes.
+  const { channels, controller, paint, source, ...written } = tree.options;
   container.innerHTML = `<audio-ui-waveform ${attributes(written)}>${parts.join("")}</audio-ui-waveform>`;
   const find = (tag: string) =>
     container.querySelector(tag) as
@@ -70,7 +70,7 @@ waveformSuite("custom elements", async (tree: WaveformTree) => {
   Object.assign(
     root,
     Object.fromEntries(
-      Object.entries({ channels, paint, source }).filter(
+      Object.entries({ channels, controller, paint, source }).filter(
         ([, value]) => value !== undefined
       )
     )

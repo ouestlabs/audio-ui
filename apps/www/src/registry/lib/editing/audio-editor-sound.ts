@@ -4,6 +4,7 @@ import { renderScript, ScriptSound, type SoundSamples } from "@/engine/sound";
 import { loadWorklet } from "@/engine/worklet";
 import { type Player, playerOf } from "@/models/player";
 import {
+  type AskedEdit,
   type Audio,
   clipOf,
   createEdits,
@@ -362,8 +363,8 @@ export function notesIn(audio: Audio, view: WaveformViewKind) {
 }
 
 export interface Sound {
-  /** Takes an edit made by `source`, an agent or a hand: it is made, and marked over the sound. */
-  ask: (edit: WaveformEdit, source: string) => void;
+  /** Takes an edit made by `source`, an agent or a hand, the waveform's or a process of a stretch: it is made, and marked over the sound. */
+  ask: (edit: AskedEdit, source: string) => void;
   /** Plays an edit as it is being made, until `null`: of the track edited alone. What played waits, and goes on after. */
   audition: (heard: WaveformAudition | null) => void;
   /** Whether an edit being made is heard. */

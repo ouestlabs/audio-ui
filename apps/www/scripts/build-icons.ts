@@ -25,6 +25,8 @@ const PLACEHOLDER_DIRS = [
   "src/registry/bases",
   "src/registry/bases/shared/components",
   "src/registry/bases/shared/audio-ui",
+  // The ui components, written from shadcn's: the toast's icons.
+  "src/components/ui",
 ].map((dir) => `${PROJECT_ROOT}/${dir}`);
 // Where plain icon arrays (`PREVIEW_ICONS`) live.
 const APP_DIR = `${PROJECT_ROOT}/src/components`;

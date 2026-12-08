@@ -562,6 +562,20 @@ const [loop, setLoop] = useState<readonly [number, number]>([2, 4]);
 
 An agent of the UI SDK (`createAgent`) reads the waveform as one control: its position, `selection` and `selections`, `range`, `levels`, `view`, `markers`, `tracks`, the `aim` of the pointer and a `picture` of the sound, the window cut in 64 columns with the loudest of each as a digit. Every gesture has its action: `setValue`, `setSelection`, `addSelection`, `addCaret`, `extendSelection`, `selectFragment`, `fade`, `crossfade`, `gain`, `move`, `resize`, `moveCue`, `setGainLine`, `copySelection`, `paste`, `removeSelection`, `addMarker`, `setRegion`, `setRange`, `setLevels`, `setView`, `setTrack`, `updateTrack` and the rest. A change it makes is reported with `source: "agent"`, so the app can refuse it.
 
+### A menu of your own
+
+`controller` takes a controller made outside any component, `createController<WaveformApi>()` from `@ui-sdk/core`: its calls go to the waveform's commands, the same as the agent's, for a context menu or a toolbar of the app's own. What they change is reported with `source: "programmatic"`. Before the waveform is there, and once it is gone, a call does nothing.
+
+```tsx
+import { createController } from "@ui-sdk/core";
+import type { WaveformApi } from "@/components/audio-ui/waveform/core";
+
+const commands = createController<WaveformApi>();
+
+<Waveform controller={commands} editable selectable>…</Waveform>
+<button onClick={() => commands.cutSelection()}>Cut</button>
+```
+
 ## Interaction
 
 ### Pointer
@@ -658,6 +672,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the ar
 | `spectrogramLook`, `defaultSpectrogramLook` | `Partial<WaveformSpectrogramLook>` | | How a spectrogram is drawn: `map`, `gamma`, `depth`, `size`, `method`. |
 | `frameLook`, `defaultFrameLook` | `Partial<WaveformFrameLook>` | | What stands around the sound: `ruler`, `grid`, `edges`, `clipping`. |
 | `recording` | `WaveformRecording` or `null` | | A take being recorded. |
+| `controller` | `WaveformApi` | | A controller from `createController<WaveformApi>()`, whose calls go to the waveform's commands. |
 | `onValueChange`, `onValueCommit` | `(value, details) => void` | | The position moved, and a gesture that moved it ended. |
 | `onSelectionChange`, `onSelectionCommitted`, `onSelectionsChange` | `(selection, details) => void` | | The selection changed, a gesture that changed it ended, and every range. |
 | `onRangeChange`, `onLevelsChange`, `onFrequenciesChange` | `(value, details) => void` | | The stretch, the levels or the frequencies shown moved. |

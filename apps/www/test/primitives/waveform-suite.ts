@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { createController } from "@ui-sdk/core";
 import { createSource } from "@/registry/primitives/primitive";
+import type { WaveformApi } from "@/registry/primitives/waveform/core.ts";
 import { key, mockRect, pointer } from "./helpers.ts";
 
 /**
@@ -214,6 +216,19 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
       expect(p.changes).toHaveLength(1);
       expect(styleOf(p.root)).toContain("--waveform-position: 0%");
       p.unmount();
+    });
+
+    test("a controller made outside calls its commands, as the app's own menu does, until the waveform goes", async () => {
+      const controller = createController<WaveformApi>();
+      const p = await render(mount, {}, { controller, selectable: true });
+      await p.act(() => controller.select([20, 40]));
+      expect(p.selections.at(-1)).toEqual([20, 40]);
+      await p.act(() => controller.setValue(60));
+      expect(p.changes.at(-1)?.[0]).toBe(60);
+      p.unmount();
+      await frame();
+      expect(controller.select([50, 70])).toBeUndefined();
+      expect(p.selections.at(-1)).toEqual([20, 40]);
     });
 
     test("a disabled waveform takes no seek and no key", async () => {

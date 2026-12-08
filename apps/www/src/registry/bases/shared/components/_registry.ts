@@ -1,4 +1,5 @@
 import type { RegistryItem } from "shadcn/schema";
+import { UI_SDK } from "../../items";
 
 export const components: RegistryItem[] = [
   {
@@ -986,7 +987,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["audio-editor", "waveform"],
     description:
-      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until a file is opened (Open, or a file dropped on the editor), and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; Open, Export, the view and the options sit beside it, with undo and redo; the pause under the pointer shows its length; the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Export encodes the sound as audio.js made it in WAV, MP3 or FLAC and downloads it. Every edit is a step of undo, and what the agent did is taken back alone",
+      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until a file is opened (Open, or a file dropped on the editor), and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; Open, Export, the view and the options sit beside it, with undo and redo; the pause under the pointer shows its length; a right-click on the sound offers its edits, with their keys, and audio.js's processes of a stretch (Normalize, the clicks taken out, a stretch rebuilt from around it); the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Export encodes the sound as audio.js made it in WAV, MP3 or FLAC and downloads it. Every edit is a step of undo, and what the agent did is taken back alone",
     files: [
       {
         path: "components/audio-editor/react/block-audio-editor.tsx",
@@ -994,10 +995,10 @@ export const components: RegistryItem[] = [
       },
     ],
     meta: {
-      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Press Open, or drop an audio file on the editor, to edit your own, and Export to download it.",
+      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Right-click the sound for its edits, Normalize and the clicks taken out. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Press Open, or drop an audio file on the editor, to edit your own, and Export to download it.",
     },
     name: "block-audio-editor",
-    dependencies: [],
+    dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
     registryDependencies: [
       "@audio-ui/choice-menu",
       "@audio-ui/export-dialog",
@@ -1011,6 +1012,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/demo-samples",
       "@audio-ui/web-audio",
       "@shadcn/button",
+      "@shadcn/context-menu",
       "@shadcn/dropdown-menu",
     ],
     type: "registry:block",

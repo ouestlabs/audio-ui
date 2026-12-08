@@ -522,6 +522,8 @@ export interface WaveformPrimitiveOptions {
   channels?: WaveformChannels;
   /** What was copied, for a paste; `null` for nothing. Held by the app, waveforms can share it. */
   clip?: WaveformClip | null;
+  /** A controller made outside any component, `createController<WaveformApi>()` from `@ui-sdk/core`: its calls go to this waveform's commands (`cutSelection`, `paste`, `addMarker`…), for a menu of the app's own. What they change is reported with `source: "programmatic"`. */
+  controller?: WaveformApi;
   /** Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at. */
   cues?: readonly number[];
   /** The band selected at first, when the waveform holds it. */
@@ -8187,6 +8189,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
   live: ["viewport", "levelView"],
   name: "waveform",
   options: {
+    controller: "value",
     defaultFadeCurve: "string",
     defaultLengthMode: "string",
     defaultTrack: "string",

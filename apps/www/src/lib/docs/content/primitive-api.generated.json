@@ -2492,6 +2492,12 @@
         "type": "WaveformChannels"
       },
       {
+        "description": "A controller made outside any component, `createController<WaveformApi>()` from `",
+        "name": "controller",
+        "optional": true,
+        "type": "WaveformApi"
+      },
+      {
         "description": "Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at.",
         "name": "cues",
         "optional": true,

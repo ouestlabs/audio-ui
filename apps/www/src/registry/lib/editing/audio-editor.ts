@@ -60,8 +60,30 @@ function moveOf(
     : `.cut({ at: ${at}, d: ${length}, xfade: ${SPLICE} }).paste(${to}, ${SPLICE})`;
 }
 
+/** What audio.js does to a stretch in place, its length kept, as a step of the script says it done to that length. */
+export const PROCESSES = {
+  declick: (length: string) => `Clicks taken out of ${length}`,
+  normalize: (length: string) => `Normalized ${length}`,
+  repair: (length: string) => `Rebuilt ${length} from around it`,
+} as const;
+
+/** A process of audio.js the editor asks over a stretch: `normalize`, `declick` or `repair`. */
+export type SoundProcess = keyof typeof PROCESSES;
+
+/** An edit of the editor's own, beside the waveform's: audio.js's `process` over the range, its length kept. */
+export interface ProcessEdit {
+  across?: readonly string[];
+  process: SoundProcess;
+  range: readonly [number, number];
+  track: string | null;
+  type: "process";
+}
+
+/** An edit asked of the editor: one the waveform asks, or a process of a stretch. */
+export type AskedEdit = WaveformEdit | ProcessEdit;
+
 /** An edit as it is kept: a paste with what it needs of the sound as it was then. */
-export type MadeEdit = WaveformEdit & {
+export type MadeEdit = AskedEdit & {
   /** A move into another track made it: it begins with what was carried. */
   made?: boolean;
   /** The silence between the end of a track and a paste past it, in seconds. */
@@ -214,6 +236,14 @@ export const stepOf = (edit: MadeEdit) =>
     ? carriedIn(edit, edit.track)
     : callOf(edit);
 
+/** A gain line drawn over the sound, as audio.js's gain along its points: nothing without one. */
+const gainLineCallOf = (
+  points: Extract<MadeEdit, { type: "gain-line" }>["points"]
+) =>
+  points.length
+    ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
+    : "";
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: MadeEdit) {
   const at = time(edit.range[0]);
@@ -238,10 +268,7 @@ function callOf(edit: MadeEdit) {
       .join("");
   }
   if (edit.type === "gain-line") {
-    const { points } = edit;
-    return points.length
-      ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
-      : "";
+    return gainLineCallOf(edit.points);
   }
   if (
     edit.type === "cue" ||
@@ -259,6 +286,9 @@ function callOf(edit: MadeEdit) {
   }
   if (edit.type === "crop") {
     return `.crop({ at: ${at}, d: ${length} })`;
+  }
+  if (edit.type === "process") {
+    return `.${edit.process}({ at: ${at}, d: ${length} })`;
   }
   if (edit.type === "remove") {
     // From the last back: each time holds for those before it.
@@ -296,7 +326,7 @@ export function gainLineOf(edits: readonly MadeEdit[], track: string | null) {
 const SAME_CUE = 0.03;
 
 /** The edits that put what follows elsewhere. */
-const MOVES: ReadonlySet<WaveformEdit["type"]> = new Set([
+const MOVES: ReadonlySet<AskedEdit["type"]> = new Set([
   "crop",
   "crossfade",
   "length",
@@ -458,23 +488,24 @@ export function createEdits() {
       reason: step.edit ? "edit" : "mark",
       source,
     });
+  /** The step `edit` makes of a sound `duration` long: the markers go with what it moves, and a process moves none. */
+  const stepAfter = (edit: MadeEdit, duration: number): Step => {
+    if (edit.type === "cue") {
+      return { cues: handAfter(cues(), edit), edit: null, markers: markers() };
+    }
+    if (edit.type === "process") {
+      return { cues: cues(), edit, markers: markers() };
+    }
+    return {
+      cues: markersAfter(cues(), edit, duration),
+      edit,
+      markers: markersAfter(markers(), edit, duration),
+    };
+  };
   return {
     /** Makes an edit of a sound `duration` long, asked by `source`: the markers go with what it moves. */
     add: (edit: MadeEdit, duration = 0, source: Source = "programmatic") =>
-      add(
-        edit.type === "cue"
-          ? {
-              cues: handAfter(cues(), edit),
-              edit: null,
-              markers: markers(),
-            }
-          : {
-              cues: markersAfter(cues(), edit, duration),
-              edit,
-              markers: markersAfter(markers(), edit, duration),
-            },
-        source
-      ),
+      add(stepAfter(edit, duration), source),
     canRedo: () => history.canRedo(),
     canUndo: () => history.canUndo(),
     /** The cues put and taken off by hand. */
@@ -507,8 +538,19 @@ export const GUIDED = ["agent", "every", "off"] as const;
 
 export type Guided = (typeof GUIDED)[number];
 
-/** What `edit` sets, over `audio`. */
-function guidesOver(edit: WaveformEdit, audio: Audio | null) {
+/** What an edit says it did, its lengths in `seconds`. */
+const wordsOf = (edit: AskedEdit, seconds: (length: number) => string) =>
+  edit.type === "process"
+    ? PROCESSES[edit.process](seconds(edit.range[1] - edit.range[0]))
+    : describeEdit(edit, seconds);
+
+/** What `edit` sets, over `audio`: a process, the stretch it was made over. */
+function guidesOver(edit: AskedEdit, audio: Audio | null) {
+  if (edit.type === "process") {
+    const label = wordsOf(edit, (length) => formatTime(length, 0.01));
+    const over = edit.track === null ? {} : { track: edit.track };
+    return [{ ...over, label, range: edit.range, type: "range" as const }];
+  }
   const { channels, duration } = audio ?? { channels: [], duration: 0 };
   const track = audio?.tracks?.find(({ name }) => name === edit.track);
   const peak = peakIn(track?.channels ?? channels, edit.range, duration);
@@ -538,14 +580,14 @@ export function createGuides(edits: Pick<Edits, "subscribe">) {
     clear: () => set([]),
     get: () => guides,
     /** Marks `edit`, made by `source` in the sound as `audio` was. */
-    mark: (edit: WaveformEdit, source: string, audio: Audio | null) => {
+    mark: (edit: AskedEdit, source: string, audio: Audio | null) => {
       if (guided === "off" || (guided === "agent" && source !== "agent")) {
         return;
       }
       set(guidesOver(edit, audio));
     },
     /** Marks `edit` over `audio` whoever made it: a step of the script pointed at. */
-    show: (edit: WaveformEdit, audio: Audio | null) =>
+    show: (edit: AskedEdit, audio: Audio | null) =>
       set(guidesOver(edit, audio)),
     set,
     subscribe: (listener: () => void) => {
@@ -584,7 +626,7 @@ export const stepsOf = (sound: { edits: Pick<Edits, "get"> }): ScriptStep[] =>
   sound.edits.get().map((edit) => ({
     call: stepOf(edit),
     id: idOf(edit),
-    words: describeEdit(edit, (seconds) => formatTime(seconds, 0.01)),
+    words: wordsOf(edit, (seconds) => formatTime(seconds, 0.01)),
   }));
 
 /**

@@ -1,7 +1,21 @@
 import {
+  CopyIcon,
+  CutIcon,
+  DenoiseIcon,
+  type IconProps,
+  LocatorIcon,
+  NormalizeIcon,
+  PasteIcon,
+  ProcessIcon,
+  TrashIcon,
+} from "@audio-ui/icons/react";
+import { createController, formatShortcut } from "@ui-sdk/core";
+import {
   type ChangeEvent,
   type ComponentProps,
+  type ComponentType,
   type DragEvent,
+  type MouseEvent,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -12,6 +26,14 @@ import {
 } from "react";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -65,6 +87,7 @@ import {
   createLoopStore,
   type Guided,
   type LoopStore,
+  type SoundProcess,
   scrubMethodOf,
   secondsOf,
   TEMPO,
@@ -80,9 +103,12 @@ import {
 import { webAudio } from "@/registry/lib/web-audio";
 import {
   formatTime,
+  type WaveformApi,
+  type WaveformClip,
   type WaveformViewKind,
   type WaveformWaveLook,
   type WaveformWindow,
+  waveformShortcuts,
 } from "@/registry/primitives/waveform/core";
 
 /** The sound there is before one of the person's own is opened: audio.js's chime. */
@@ -265,16 +291,12 @@ function Options({ settings }: { settings: AudioEditorSettings }) {
   );
 }
 
-/** The pause under the pointer, as the window shows it: none while a button is held or past the sound. */
-function pauseAt(
-  event: PointerEvent,
-  visible: WaveformWindow,
-  pauses: Audio["pauses"]
-) {
+/** The time under the pointer, as the window shows it: none beside the sound. */
+function timeAt(event: MouseEvent, visible: WaveformWindow) {
   const control = event.currentTarget.querySelector(
     '[data-slot="waveform-control"]'
   );
-  if (event.buttons !== 0 || !control) {
+  if (!control) {
     return null;
   }
   const box = control.getBoundingClientRect();
@@ -282,8 +304,144 @@ function pauseAt(
     return null;
   }
   const [from, to] = visible;
-  const at = from + ((event.clientX - box.left) / box.width) * (to - from);
-  return pauses?.find(([start, end]) => at >= start && at <= end) ?? null;
+  return from + ((event.clientX - box.left) / box.width) * (to - from);
+}
+
+/** The pause under the pointer, as the window shows it: none while a button is held or past the sound. */
+function pauseAt(
+  event: PointerEvent,
+  visible: WaveformWindow,
+  pauses: Audio["pauses"]
+) {
+  const at = event.buttons === 0 ? timeAt(event, visible) : null;
+  return at === null
+    ? null
+    : (pauses?.find(([start, end]) => at >= start && at <= end) ?? null);
+}
+
+/** audio.js's processes a right-click offers over a stretch, each named as it does, with its glyph. */
+const PROCESS_ITEMS: readonly {
+  Icon: ComponentType<IconProps>;
+  label: string;
+  process: SoundProcess;
+}[] = [
+  { Icon: NormalizeIcon, label: "Normalize", process: "normalize" },
+  { Icon: DenoiseIcon, label: "Remove the clicks here", process: "declick" },
+  { Icon: ProcessIcon, label: "Rebuild from around it", process: "repair" },
+];
+
+/**
+ * What a right-click on the sound offers, each item with its key: over a
+ * stretch, the waveform's edits of it and audio.js's processes; at the caret,
+ * a paste and a marker. It renders only while open, so it reads the system
+ * then.
+ */
+function EditItems({
+  clip,
+  commands,
+  markers,
+  onProcess,
+  onRefused,
+  selection,
+}: {
+  /** Whether something was copied, to paste. */
+  clip: boolean;
+  commands: WaveformApi;
+  /** Whether there are markers to put. */
+  markers: boolean;
+  onProcess: (process: SoundProcess) => void;
+  /** A command the waveform refused, such as a crop of several ranges, with why. */
+  onRefused: (why: string) => void;
+  selection: readonly [number, number] | null;
+}) {
+  const run = (command: () => unknown) => () => {
+    try {
+      command();
+    } catch (error) {
+      onRefused(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const paste = (
+    <ContextMenuItem disabled={!clip} onClick={run(() => commands.paste())}>
+      <PasteIcon className="size-4" />
+      Paste
+      <ContextMenuShortcut>
+        {formatShortcut(waveformShortcuts.paste)}
+      </ContextMenuShortcut>
+    </ContextMenuItem>
+  );
+  if (!selection) {
+    return (
+      <>
+        {paste}
+        <ContextMenuItem
+          disabled={!markers}
+          onClick={run(() => commands.addMarker())}
+        >
+          <LocatorIcon className="size-4" />
+          Add a marker
+          <ContextMenuShortcut>
+            {formatShortcut(waveformShortcuts.mark)}
+          </ContextMenuShortcut>
+        </ContextMenuItem>
+      </>
+    );
+  }
+  return (
+    <>
+      <ContextMenuItem onClick={run(() => commands.cutSelection())}>
+        <CutIcon className="size-4" />
+        Cut
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.cut)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem onClick={run(() => commands.copySelection())}>
+        <CopyIcon className="size-4" />
+        Copy
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.copy)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      {paste}
+      <ContextMenuItem onClick={run(() => commands.removeSelection())}>
+        <TrashIcon className="size-4" />
+        Delete
+        <ContextMenuShortcut>{formatShortcut("Backspace")}</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem onClick={run(() => commands.cropSelection())}>
+        <IconPlaceholder
+          className="size-4"
+          hugeicons="CropIcon"
+          lucide="CropIcon"
+          phosphor="CropIcon"
+          remixicon="RiCropLine"
+          tabler="IconCrop"
+        />
+        Crop
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.crop)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={!markers}
+        onClick={run(() => commands.addMarker())}
+      >
+        <LocatorIcon className="size-4" />
+        Mark it
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.mark)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      {PROCESS_ITEMS.map(({ Icon, label, process }) => (
+        <ContextMenuItem key={process} onClick={run(() => onProcess(process))}>
+          <Icon className="size-4" />
+          {label}
+        </ContextMenuItem>
+      ))}
+    </>
+  );
 }
 
 /** The shape of the sound, as its samples draw it, with the playhead the player moves, a press that seeks, the loop over it while it is on, and the pause under the pointer with its length. */
@@ -293,6 +451,7 @@ function Picture({
   loop,
   markers,
   onApartChange,
+  onNotice,
   sound,
   view,
   onViewChange,
@@ -305,6 +464,8 @@ function Picture({
   markers: boolean;
   /** The wave's channels go apart or together: an agent asked it. */
   onApartChange: (apart: boolean) => void;
+  /** Something to say beside the transport, such as an edit refused. */
+  onNotice: (notice: string) => void;
   /** The waveform shows something else: an agent asked it. */
   onViewChange: (view: WaveformViewKind) => void;
   sound: Sound;
@@ -392,75 +553,135 @@ function Picture({
     [audio, visible]
   );
   const away = useCallback(() => setPause(null), []);
+  // The right-click's menu calls the waveform's commands, as their keys do.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(
+    null
+  );
+  const [clip, setClip] = useState(false);
+  const copy = useCallback(
+    (next: WaveformClip | null) => {
+      copied(next);
+      setClip(next !== null);
+    },
+    [copied]
+  );
+  // A right-click outside what is selected puts the caret there first, as a press does.
+  const point = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      const on = (event.target as Element).closest(
+        '[data-slot="waveform-control"]'
+      );
+      const at = on ? timeAt(event, visible ?? [0, audio.duration]) : null;
+      if (
+        at !== null &&
+        !(selection && at >= selection[0] && at <= selection[1])
+      ) {
+        commands.select([at, at]);
+        commands.setValue(at);
+      }
+    },
+    [audio.duration, commands, selection, visible]
+  );
+  const process = useCallback(
+    (name: SoundProcess) => {
+      if (selection) {
+        ask(
+          { process: name, range: selection, track: null, type: "process" },
+          "programmatic"
+        );
+      }
+    },
+    [ask, selection]
+  );
   // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound.
   return (
-    <div
-      className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]"
-      onPointerLeave={away}
-      onPointerMove={hover}
-    >
-      <Waveform
-        aria-label="Song"
-        channels={audio.channels}
-        className="h-auto min-h-0 rounded-none has-focus-visible:ring-0"
-        cues={audio.cues}
-        duration={audio.duration}
-        editable
-        gainLine={audio.gainLine}
-        grid
-        guides={marks}
-        levelRuler
-        markers={markers ? places : undefined}
-        notes={found.notes}
-        onAudition={audition}
-        onClipChange={copied}
-        onEdit={edit}
-        onGuidesChange={guides.set}
-        onMarkersChange={mark}
-        onRangeChange={setVisible}
-        onScrub={scrub}
-        onTrackChange={editTrack}
-        onTrackSettingsChange={settings.set}
-        onValueChange={seek}
-        onViewChange={onViewChange}
-        onWaveLookChange={turnLook}
-        pauses={audio.pauses}
-        recording={recording}
-        ruler
-        selectable
-        source={source}
-        trackSettings={tracksSet}
-        tracks={found.tracks}
-        variant="playhead"
-        view={view}
-        waveLook={waveLook}
-        zoomable
+    <ContextMenu>
+      <ContextMenuTrigger
+        className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]"
+        onContextMenu={point}
+        onPointerLeave={away}
+        onPointerMove={hover}
       >
-        {held.on ? (
-          <WaveformRegion
-            onValueChange={move}
-            region="loop"
-            value={[secondsOf(held.start), secondsOf(held.end)]}
-          >
-            <WaveformRegionHandle aria-label="Loop start" edge="start" />
-            <WaveformRegionHandle aria-label="Loop end" edge="end" />
-          </WaveformRegion>
-        ) : null}
-        {pause && !recording ? (
-          <WaveformRegion
-            aria-hidden="true"
-            className="flex items-end justify-center rounded-none border-foreground/25 border-x bg-transparent ring-0 bg-[repeating-linear-gradient(-45deg,color-mix(in_oklab,var(--foreground)_14%,transparent)_0_1px,transparent_1px_6px)]"
-            movable={false}
-            region="silence"
-            value={pause}
-          >
-            <span className="mb-1 shrink-0 whitespace-nowrap bg-background/90 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
-              Silence {formatTime(pause[1] - pause[0], 0.01)}
-            </span>
-          </WaveformRegion>
-        ) : null}
-      </Waveform>
-    </div>
+        <Waveform
+          aria-label="Song"
+          channels={audio.channels}
+          className="h-auto min-h-0 rounded-none has-focus-visible:ring-0"
+          controller={commands}
+          cues={audio.cues}
+          duration={audio.duration}
+          editable
+          gainLine={audio.gainLine}
+          grid
+          guides={marks}
+          levelRuler
+          markers={markers ? places : undefined}
+          notes={found.notes}
+          onAudition={audition}
+          onClipChange={copy}
+          onEdit={edit}
+          onGuidesChange={guides.set}
+          onMarkersChange={mark}
+          onRangeChange={setVisible}
+          onScrub={scrub}
+          onSelectionChange={setSelection}
+          onTrackChange={editTrack}
+          onTrackSettingsChange={settings.set}
+          onValueChange={seek}
+          onViewChange={onViewChange}
+          onWaveLookChange={turnLook}
+          pauses={audio.pauses}
+          recording={recording}
+          ruler
+          selectable
+          source={source}
+          trackSettings={tracksSet}
+          tracks={found.tracks}
+          variant="playhead"
+          view={view}
+          waveLook={waveLook}
+          zoomable
+        >
+          {held.on ? (
+            <WaveformRegion
+              onValueChange={move}
+              region="loop"
+              value={[secondsOf(held.start), secondsOf(held.end)]}
+            >
+              <WaveformRegionHandle aria-label="Loop start" edge="start" />
+              <WaveformRegionHandle aria-label="Loop end" edge="end" />
+            </WaveformRegion>
+          ) : null}
+          {pause && !recording ? (
+            <WaveformRegion
+              aria-hidden="true"
+              className="flex items-end justify-center rounded-none border-foreground/25 border-x bg-transparent ring-0 bg-[repeating-linear-gradient(-45deg,color-mix(in_oklab,var(--foreground)_14%,transparent)_0_1px,transparent_1px_6px)]"
+              movable={false}
+              region="silence"
+              value={pause}
+            >
+              <span className="mb-1 shrink-0 whitespace-nowrap bg-background/90 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+                Silence {formatTime(pause[1] - pause[0], 0.01)}
+              </span>
+            </WaveformRegion>
+          ) : null}
+        </Waveform>
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        aria-label="Edit"
+        className="w-60"
+        data-agent-hidden=""
+      >
+        <EditItems
+          clip={clip}
+          commands={commands}
+          markers={markers}
+          onProcess={process}
+          onRefused={onNotice}
+          selection={selection}
+        />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -764,6 +985,7 @@ export default function BlockAudioEditor() {
             loop={loop}
             markers={markers}
             onApartChange={turnApart}
+            onNotice={setNotice}
             onViewChange={turnView}
             sound={sound}
             view={view}
