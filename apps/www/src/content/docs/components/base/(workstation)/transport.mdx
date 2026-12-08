@@ -291,7 +291,7 @@ import { playerOf } from "@/components/audio-ui/transport/core";
 const player = useMemo(() => playerOf(audioElement), [audioElement]);
 ```
 
-**With your own controls at its end:** give them as children, and `extra` names them. When the bar is too narrow, they fold into its menu under that name and open as a popover.
+**With your own controls at its end:** give them as children, before its ⋯, and `extra` names them. When the bar is too narrow, they fold into its menu under that name and open as a popover.
 
 ```tsx
 <Transport aria-label="Transport" extra="Tempo" metronomable player={player} {...transportTime(tempo)}>
@@ -490,7 +490,7 @@ From anywhere in the transport, unless a field has the key:
 | `extra` | `string` | | Names the children, "Tempo": a bar too narrow for them folds them into its menu under that name. |
 | `menu` | `ReactNode` | | Items of your own at the end of the ⋯ menu, in a `DropdownMenuGroup`: given, the ⋯ is always there. |
 | `shortcuts` | `Partial<Record<string, string>>` | | The keys your app answers for the switches, said in their hints: `{ record: "R" }`. |
-| `children` | `ReactNode` | | What sits at the end of the bar. |
+| `children` | `ReactNode` | | What sits at the end of the bar, before its ⋯. |
 
 `usePlayer({ duration, pause, play, playing, seek, source })` returns a player of an engine's state, and tells the transport when `playing` or `duration` change. `transportTime(tempo, { rhythm, signatures })` returns `tempo`, `beatsPerBar`, `nameOf` and `metronomeBeats` for an engine's `Tempo`. `TransportTempo` takes `tempo` and `onTempoChange`, `TransportRhythm` takes `rhythm`, `onRhythmChange` and `tempo`.
 

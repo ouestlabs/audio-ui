@@ -64,7 +64,8 @@ function Hint({
 /**
  * Undo, redo, and taking back what the agent did, over a model history:
  * buttons a person and the agent can both press, undo and redo by their keys
- * anywhere on the page too (`historyShortcuts`).
+ * anywhere on the page too (`historyShortcuts`). Undo and redo are their
+ * glyph alone, their hint saying their name and key.
  */
 export function HistoryButtons({
   history,
@@ -113,49 +114,41 @@ export function HistoryButtons({
     <div className="flex shrink-0 gap-2 @max-2xl/bar:gap-1" ref={root}>
       <Hint label="Undo" shortcut={historyShortcuts.undo}>
         <Button
-          className={SQUARE_CLASS}
+          aria-label="Undo"
           disabled={!canUndo}
           focusableWhenDisabled
           onClick={undo}
+          size="icon"
           variant="outline"
         >
-          <Named
-            glyph={
-              <IconPlaceholder
-                aria-hidden="true"
-                className="size-4"
-                hugeicons="Undo02Icon"
-                lucide="Undo2Icon"
-                phosphor="ArrowUUpLeftIcon"
-                remixicon="RiArrowGoBackLine"
-                tabler="IconArrowBackUp"
-              />
-            }
-            name="Undo"
+          <IconPlaceholder
+            aria-hidden="true"
+            className="size-4"
+            hugeicons="Undo02Icon"
+            lucide="Undo2Icon"
+            phosphor="ArrowUUpLeftIcon"
+            remixicon="RiArrowGoBackLine"
+            tabler="IconArrowBackUp"
           />
         </Button>
       </Hint>
       <Hint label="Redo" shortcut={historyShortcuts.redo}>
         <Button
-          className={SQUARE_CLASS}
+          aria-label="Redo"
           disabled={!canRedo}
           focusableWhenDisabled
           onClick={redo}
+          size="icon"
           variant="outline"
         >
-          <Named
-            glyph={
-              <IconPlaceholder
-                aria-hidden="true"
-                className="size-4"
-                hugeicons="Redo02Icon"
-                lucide="Redo2Icon"
-                phosphor="ArrowUUpRightIcon"
-                remixicon="RiArrowGoForwardLine"
-                tabler="IconArrowForwardUp"
-              />
-            }
-            name="Redo"
+          <IconPlaceholder
+            aria-hidden="true"
+            className="size-4"
+            hugeicons="Redo02Icon"
+            lucide="Redo2Icon"
+            phosphor="ArrowUUpRightIcon"
+            remixicon="RiArrowGoForwardLine"
+            tabler="IconArrowForwardUp"
           />
         </Button>
       </Hint>

@@ -19,7 +19,7 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 
 ## What it is made of
 
-- **Bar.** One row: the sound's name, then the [transport](/docs/components/base/transport) over the sound's player (back to the start, play or pause, record, the loop and the position, at 120 BPM), then undo and redo over the edits' [history](/docs/models/history), Before, Save and the code. Narrower, the buttons show their glyph alone; where the row has no room for them, they go into the transport's ⋯ menu (its `menu`) as items, Save with its formats, and the code opens under the ⋯.
+- **Bar.** One row: the [transport](/docs/components/base/transport) over the sound's player (back to the start, play or pause, record, the loop and the position, at 120 BPM), the sound's name at its end, before its ⋯, then undo and redo over the edits' [history](/docs/models/history), Before, Save and the code. Narrower, the buttons show their glyph alone; where the row has no room for them, they go into the transport's ⋯ menu (its `menu`) as items, Save with its formats, and the code opens under the ⋯.
 - **Status bar.** Under the sound, as audio.js's, each value a popup: pointed at, a table of its facts; pressed, a menu of what changes it, each change a step of the script ([readingsOf](/docs/lib/audio-editor-sound) reads it).
   - The level (`−16.0LUFS`), or in its place what was done or went wrong. Pointed at: the peak and where it is, the true peak, the RMS, the crest and the loudness (BS.1770). Pressed: whether it reads the peak, the RMS or the loudness.
   - The sample rate (`44.1kHz`). Pointed at: the highest frequency it holds and its size in memory. Pressed: Resample to, the common rates with what each is for, and Another rate…, a rate written in Hz (`.resample(48000)`).
@@ -28,7 +28,7 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 - **Waveform.** The sound's shape, its spectrogram or the notes found in it, with a playhead, a ruler that seeks, a zoom down to the samples and the levels beside it. Every edit of the waveform is one: a level, a fade, a cut, a move, a move into another track, a length, a pitch, a spectral edit, a paste. The loop shows over it while it is on, its ends dragged.
 - **Pauses.** The pause under the pointer shows over the sound with its length, as the waveform found it.
 - **Right-click.** Over a stretch: Cut, Copy, Paste, Delete, Crop and Mark it, each with its key, then audio.js's processes of the stretch: Normalize, Remove the clicks here, and Rebuild from around it, each a step of the script (`.normalize({ at, d })`, `.declick`, `.repair`). At the caret: Paste and Add a marker. A right-click outside what is selected puts the caret there first. The menu calls the waveform's commands through its [`controller`](/docs/components/base/waveform#a-menu-of-your-own), so each edit is the one its key makes.
-- **The sound's menu.** Its name opens what can take its place: File… (an audio file of your own), Record (a new sound, recorded from the microphone; again, it stops), New (an empty sound), and Generate, audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track or silence, each the script the edits start from (`audio(2).pluck({ freq: 220 })`).
+- **The sound's menu.** Its name opens what can take its place: File… (an audio file of your own), New (an empty sound), and Generate, audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track or silence, each the script the edits start from (`audio(2).pluck({ freq: 220 })`).
 - **Your own sound.** An audio file opened with File…, or dropped anywhere on the editor, is decoded on the page's audio context and becomes the sound alone, its edits starting over; the editor shows where it lands while it is dragged over. A file that is no sound is said in the status bar.
 - **Before.** There once an edit is: pressed, the sound before its edits, heard and drawn, at the loudness of the sound after them (BS.1770), the gain it took said by its hint; again, or at the next edit, after them. B does it from anywhere on the page.
 - **Save.** A menu of the formats: WAV (uncompressed), FLAC (lossless, smaller), MP3 (compressed), OGG (compressed, Vorbis) and AIFF (uncompressed, Apple), the one saved in last checked. A format picked, by the pointer or the keys, encodes the sound as audio.js made it, every edit in it, through [audio-export](/docs/lib/audio-export) (24 bits, an MP3 at 320 kbps), and downloads it as `<name>-edited.<format>`, under the sound's name.
@@ -60,7 +60,7 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 | Right-click the sound | The edits of what is selected, or of the caret, and audio.js's processes |
 | Cmd or Ctrl + Z, Shift + Cmd or Ctrl + Z | Undo, redo |
 | Drop an audio file | Open it as the sound |
-| The sound's name | Open a file, record a new sound, an empty one or one of audio.js's generators |
+| The sound's name | Open a file, an empty sound or one of audio.js's generators |
 
 ## Driving it from an agent
 

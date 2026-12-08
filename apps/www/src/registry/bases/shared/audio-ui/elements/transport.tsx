@@ -371,7 +371,7 @@ export type TransportProps = Omit<
 > & {
   /** Shows the automation arm, after the count-in: `automationArm` and `onAutomationArmChange` hold what it shows. */
   automatable?: boolean;
-  /** What sits at the end of the bar: the tempo, say (`TransportTempo`). */
+  /** What sits at the end of the bar, before its ⋯: the tempo, say (`TransportTempo`). */
   children?: ReactNode;
   /** Shows the count-in switch, after the metronome: `countIn` and `onCountInChange` hold what it shows, `countdown` the count going on. */
   countable?: boolean;
@@ -511,6 +511,17 @@ export function Transport({
           <TransportPrimitive.Time
             className={transportParts["transport-time"]}
           />
+          {extra ? (
+            <div
+              className={transportParts["transport-extra"]}
+              data-slot="transport-extra"
+              popover="auto"
+            >
+              {children}
+            </div>
+          ) : (
+            children
+          )}
           <More
             extra={extra}
             menu={menu}
@@ -524,17 +535,6 @@ export function Transport({
             }}
             showing={{ automatable, countable, metronomable, punchable }}
           />
-          {extra ? (
-            <div
-              className={transportParts["transport-extra"]}
-              data-slot="transport-extra"
-              popover="auto"
-            >
-              {children}
-            </div>
-          ) : (
-            children
-          )}
         </>
       )}
     </TransportPrimitive.Root>

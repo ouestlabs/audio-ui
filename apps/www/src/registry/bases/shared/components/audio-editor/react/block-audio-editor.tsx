@@ -16,7 +16,6 @@ import {
   PianoRollIcon,
   PlusIcon,
   ProcessIcon,
-  RecordIcon,
   SineIcon,
   SpectrogramIcon,
   SynthIcon,
@@ -26,6 +25,11 @@ import {
   WaveAreaIcon,
 } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
+import {
+  createTooltipController,
+  type TooltipContentState,
+  type TooltipController,
+} from "@ui-sdk/core/tooltip";
 import {
   type ChangeEvent,
   type ComponentProps,
@@ -184,17 +188,16 @@ function scriptNameOf(name: string) {
   return taken ? `my-${plain}` : plain;
 }
 
-/** The sound the editor opened: its name, shown and saved under, the script it starts from, a file's samples by the name the script opens, and whether a take goes into it once made. */
+/** The sound the editor opened: its name, shown and saved under, the script it starts from, and a file's samples by the name the script opens. */
 interface Opened {
   file?: { name: string; samples: SoundSamples };
   name: string;
-  record?: boolean;
   script: string;
 }
 
 const DEMO_OPENED: Opened = { name: DEMO_SAMPLE_FILES.chime, script: DEMO };
 
-/** An empty sound, for New and for a recording in its place. */
+/** An empty sound, for New. */
 const EMPTY = "audio(0)";
 
 /** audio.js's generators as Generate offers them, each a script on seconds of silence, with its glyph. */
@@ -293,26 +296,19 @@ function GeneratorItem({
 
 /**
  * The sound's name, which opens what the editor can open in its place: a
- * file, a recording, an empty sound, or one of audio.js's generators.
+ * file, an empty sound, or one of audio.js's generators. The transport
+ * records.
  */
 function SoundMenu({
   name,
   onChoose,
   onOpen,
-  onRecord,
-  recorder,
 }: {
   name: string;
   /** File… is pressed: a file is chosen. */
   onChoose: () => void;
   onOpen: (opened: Opened) => void;
-  /** Record is pressed: a new sound, recorded, or the take stopped. */
-  onRecord: () => void;
-  recorder: Sound["recorder"];
 }) {
-  const recording =
-    useSyncExternalStore(recorder.subscribe, recorder.get, recorder.get) !==
-    null;
   const empty = useCallback(
     () => onOpen({ name: "Untitled", script: EMPTY }),
     [onOpen]
@@ -320,11 +316,17 @@ function SoundMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        aria-label={`Sound: ${name}`}
         data-agent-hidden=""
-        render={<Button className="min-w-24 max-w-48" variant="outline" />}
+        render={
+          <Button
+            className="min-w-0 max-w-48 font-mono font-normal text-muted-foreground text-sm hover:text-foreground aria-expanded:text-foreground"
+            size="sm"
+            variant="ghost"
+          />
+        }
       >
         <span className="truncate">{name}</span>
-        <MenuCaret />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
@@ -337,11 +339,6 @@ function SoundMenu({
             <ImportAudioIcon className="size-4" />
             File…
             <Hint>WAV, MP3, FLAC and more</Hint>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onRecord}>
-            <RecordIcon className="size-4" />
-            {recording ? "Stop recording" : "Record"}
-            <Hint>A new sound in its place</Hint>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={empty}>
             <PlusIcon className="size-4" />
@@ -384,13 +381,16 @@ const SHORTCUTS = {
   record: transportShortcuts.record,
 };
 
-/** The transport over the sound's player: back, play, record (a take at the playhead, from the microphone), the loop and the position. */
+/** The transport over the sound's player: back, play, record (a take at the playhead, from the microphone), the loop and the position, then the sound's name. */
 function Bar({
+  children,
   loop,
   menu,
   onRecord,
   sound,
 }: {
+  /** The sound's name, after the position and before the ⋯. */
+  children: ReactNode;
   loop: LoopStore;
   /** What the editor folds into the transport's ⋯ where the bar has no room for it. */
   menu?: ReactNode;
@@ -413,9 +413,9 @@ function Bar({
     recorder.get,
     recorder.get
   );
-  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position and the ⋯.
+  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position, the sound's name and the ⋯.
   return (
-    <div className="min-w-56 flex-1">
+    <div className="min-w-84 flex-1">
       <Transport
         aria-label="Transport"
         loop={held}
@@ -427,7 +427,9 @@ function Bar({
         recording={recording !== null}
         shortcuts={SHORTCUTS}
         tempo={TEMPO}
-      />
+      >
+        {children}
+      </Transport>
     </div>
   );
 }
@@ -951,17 +953,49 @@ function Facts({ rows }: { rows: readonly FactRow[] }) {
   );
 }
 
+/** The one tooltip of the status bar's values, each of them a trigger of it with its facts. */
+type FactTips = TooltipController<readonly FactRow[]>;
+
+/** The tooltip's content: the facts of the value pointed at, its trigger's payload. */
+function factsOf(
+  props: Record<string, unknown>,
+  { payload }: TooltipContentState
+) {
+  return (
+    <div {...props}>
+      <Facts rows={(payload as readonly FactRow[] | undefined) ?? []} />
+      {props.children as ReactNode}
+    </div>
+  );
+}
+
 /**
- * A value of the status bar, as audio.js's: pointed at, its facts; pressed,
- * the menu of what changes it.
+ * The status bar's tooltip, as audio.js's hint: once the pointer rests on a
+ * value, its facts; moved on to another value, the same tooltip shows that
+ * one's at once, never closing in between.
+ */
+function FactsTooltip({ tips }: { tips: FactTips }) {
+  return (
+    <Tooltip closeDelay={150} controller={tips} delay={600}>
+      <TooltipContent
+        className="max-w-none data-instant:animate-none"
+        render={factsOf}
+        side="top"
+      />
+    </Tooltip>
+  );
+}
+
+/**
+ * A value of the status bar, as audio.js's: pointed at, its facts in the
+ * bar's tooltip; pressed, the menu of what changes it.
  */
 function Fact({
   children,
   facts,
   label,
   menu,
-  onOpenChange,
-  open,
+  tips,
   trigger,
 }: {
   children: string;
@@ -969,35 +1003,31 @@ function Fact({
   /** What it is, before its value, in its name. */
   label: string;
   menu: ReactNode;
-  onOpenChange?: (open: boolean) => void;
-  open?: boolean;
+  tips: FactTips;
   trigger?: RefObject<HTMLButtonElement | null>;
 }) {
   return (
-    <DropdownMenu onOpenChange={onOpenChange} open={open}>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <DropdownMenuTrigger
-              aria-label={`${label}: ${children}`}
-              data-agent-hidden=""
-              ref={trigger}
-              render={
-                <Button
-                  className="px-1.5 font-mono font-normal text-muted-foreground tabular-nums"
-                  size="xs"
-                  variant="ghost"
-                />
-              }
-            >
-              {children}
-            </DropdownMenuTrigger>
-          }
-        />
-        <TooltipContent className="max-w-none" side="top">
-          <Facts rows={facts} />
-        </TooltipContent>
-      </Tooltip>
+    <DropdownMenu>
+      <TooltipTrigger
+        controller={tips}
+        payload={facts}
+        render={
+          <DropdownMenuTrigger
+            aria-label={`${label}: ${children}`}
+            data-agent-hidden=""
+            ref={trigger}
+            render={
+              <Button
+                className="px-1.5 font-mono font-normal text-muted-foreground tabular-nums"
+                size="xs"
+                variant="ghost"
+              />
+            }
+          >
+            {children}
+          </DropdownMenuTrigger>
+        }
+      />
       {menu}
     </DropdownMenu>
   );
@@ -1021,7 +1051,13 @@ const readingOf = (readings: SoundReadings, reads: Reads) =>
   })[reads];
 
 /** The level, as audio.js's: the measure chosen from its menu, every level pointed at. */
-function LevelFact({ readings }: { readings: SoundReadings }) {
+function LevelFact({
+  readings,
+  tips,
+}: {
+  readings: SoundReadings;
+  tips: FactTips;
+}) {
   const [reads, setReads] = useState<Reads>("loudness");
   const pick = useCallback((value: string) => setReads(value as Reads), []);
   const facts: readonly FactRow[] = [
@@ -1064,6 +1100,7 @@ function LevelFact({ readings }: { readings: SoundReadings }) {
           </DropdownMenuGroup>
         </DropdownMenuContent>
       }
+      tips={tips}
     >
       {readingOf(readings, reads)}
     </Fact>
@@ -1095,11 +1132,13 @@ function RateFact({
   duration,
   onResample,
   rate,
+  tips,
 }: {
   channels: number;
   duration: number;
   onResample: (hz: number) => void;
   rate: number;
+  tips: FactTips;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [writing, setWriting] = useState(false);
@@ -1176,6 +1215,7 @@ function RateFact({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         }
+        tips={tips}
         trigger={trigger}
       >
         {rateOf(rate)}
@@ -1390,10 +1430,12 @@ function ChannelsFact({
   edits,
   onChange,
   readings,
+  tips,
 }: {
   edits: Sound["edits"];
   onChange: (change: SoundChange, label: string) => void;
   readings: SoundReadings;
+  tips: FactTips;
 }) {
   const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
   const count = readings.levels.length;
@@ -1487,6 +1529,7 @@ function ChannelsFact({
           ) : null}
         </DropdownMenuContent>
       }
+      tips={tips}
     >
       {layout?.name ?? `${count} ch`}
     </Fact>
@@ -1511,6 +1554,7 @@ function StatusBar({
   view: Parameter;
 }) {
   const [readings, setReadings] = useState<SoundReadings | null>(null);
+  const tips = useMemo(() => createTooltipController<readonly FactRow[]>(), []);
   const rate = audio?.duration
     ? Math.round((audio.channels[0]?.length ?? 0) / audio.duration)
     : 0;
@@ -1553,7 +1597,9 @@ function StatusBar({
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 border-t px-1.5 text-muted-foreground text-xs">
       <div className="flex min-w-0 flex-1 items-center">
-        {readings && !notice ? <LevelFact readings={readings} /> : null}
+        {readings && !notice ? (
+          <LevelFact readings={readings} tips={tips} />
+        ) : null}
         <p className="min-w-0 truncate px-1.5 font-mono" role="status">
           {notice ?? ""}
         </p>
@@ -1564,6 +1610,7 @@ function StatusBar({
           duration={audio.duration}
           onResample={resample}
           rate={rate}
+          tips={tips}
         />
       ) : null}
       {readings && sound ? (
@@ -1571,9 +1618,11 @@ function StatusBar({
           edits={sound.edits}
           onChange={change}
           readings={readings}
+          tips={tips}
         />
       ) : null}
       <ViewMenu parameter={view} />
+      <FactsTooltip tips={tips} />
     </div>
   );
 }
@@ -2090,10 +2139,10 @@ export default function BlockAudioEditor() {
     },
     [open]
   );
-  // One sound, made again when another is opened: the page's context plays it, and a recording in its place starts once it is there.
+  // One sound, made again when another is opened: the page's context plays it.
   useEffect(() => {
     let gone = false;
-    const { file, record: recorded, script } = opened;
+    const { file, script } = opened;
     const made = createSound({
       alone: script,
       context: () => webAudio.getContext(),
@@ -2102,21 +2151,13 @@ export default function BlockAudioEditor() {
         : sourcesOf,
     });
     setSound(made);
-    const start = async () => {
-      const samples = await made.ready;
-      if (gone) {
-        return;
-      }
-      setAudio(samples);
-      if (recorded) {
-        try {
-          await made.record();
-        } catch {
-          setNotice("No microphone");
+    made.ready
+      .then((samples) => {
+        if (!gone) {
+          setAudio(samples);
         }
-      }
-    };
-    start().catch(() => undefined);
+      })
+      .catch(() => undefined);
     return () => {
       gone = true;
       made.dispose();
@@ -2205,16 +2246,6 @@ export default function BlockAudioEditor() {
     setNotice(null);
     sound?.record().catch(() => setNotice("No microphone"));
   }, [sound]);
-  // Record in the sound's menu: a new sound, recorded from the start; while a take is recorded, it stops it.
-  const recordNew = useCallback(() => {
-    if (sound?.recorder.get()) {
-      record();
-      return;
-    }
-    setNotice(null);
-    webAudio.resume();
-    setOpened({ name: "Recording", record: true, script: EMPTY });
-  }, [record, sound]);
   const openOther = useCallback((next: Opened) => {
     setNotice(null);
     setOpened(next);
@@ -2308,33 +2339,30 @@ export default function BlockAudioEditor() {
         ref={bar}
       >
         {sound ? (
-          <>
+          <Bar
+            loop={loop}
+            menu={
+              folded ? (
+                <FoldedItems
+                  before={before !== null}
+                  edits={sound.edits}
+                  format={format}
+                  onBefore={toggleBefore}
+                  onCode={showCode}
+                  onSave={saveAs}
+                  saveable={audio !== null}
+                />
+              ) : null
+            }
+            onRecord={record}
+            sound={sound}
+          >
             <SoundMenu
               name={opened.name}
               onChoose={choose}
               onOpen={openOther}
-              onRecord={recordNew}
-              recorder={sound.recorder}
             />
-            <Bar
-              loop={loop}
-              menu={
-                folded ? (
-                  <FoldedItems
-                    before={before !== null}
-                    edits={sound.edits}
-                    format={format}
-                    onBefore={toggleBefore}
-                    onCode={showCode}
-                    onSave={saveAs}
-                    saveable={audio !== null}
-                  />
-                ) : null
-              }
-              onRecord={record}
-              sound={sound}
-            />
-          </>
+          </Bar>
         ) : null}
         {/* The history, then Before, Save and the code, as audio.js's head: Before comes with the first edit. Folded, they stay, for their keys. */}
         <div
