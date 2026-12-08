@@ -1271,4 +1271,49 @@ export const audioUi: RegistryItem[] = [
     ],
     type: "registry:ui",
   },
+  {
+    categories: ["transport"],
+    dependencies: [],
+    description:
+      "The transport bar over the models: play, the loop, the position in the meter's bars and the tempo, with the record button over a recording, and the metronome, the count-in, the punch and the automation arm when asked; a main volume's field beside the tempo.",
+    files: [
+      {
+        path: "audio-ui/panels/transport-bar.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "transport-bar",
+    registryDependencies: ["@audio-ui/transport", "@audio-ui/parameter-field"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["transport"],
+    dependencies: [`@ui-sdk/core@${UI_SDK}`],
+    description:
+      "Undo, redo, and taking back what the agent did, over a model history: buttons a person and the agent can both press, undo and redo by their keys anywhere on the page too, their glyphs alone in a narrow bar.",
+    files: [
+      {
+        path: "audio-ui/panels/history-buttons.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "history-buttons",
+    registryDependencies: ["@shadcn/button", "@shadcn/kbd", "@shadcn/tooltip"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["piano-roll"],
+    dependencies: [],
+    description:
+      "A note editor's notes in a piano roll: in a timeline over the notes' length, zoomed and scrolled in its viewport, the grid following the zoom, the rows opened on the notes, the velocity and chance lanes its tools show, a key pressed or a note drawn auditioned, and a playhead where the transport is.",
+    files: [
+      {
+        path: "audio-ui/panels/note-roll.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "note-roll",
+    registryDependencies: ["@audio-ui/piano-roll", "@audio-ui/timeline"],
+    type: "registry:ui",
+  },
 ];

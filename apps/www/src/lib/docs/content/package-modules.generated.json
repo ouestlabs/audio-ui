@@ -409,6 +409,7 @@
     "package": "@audio-ui/engine-analysis",
     "usedBy": [
       "arrangement",
+      "arrangement-player",
       "audio-export",
       "device-signal",
       "models-arrangement",
@@ -761,6 +762,7 @@
       "device-signal",
       "drum-rack",
       "instrument-rack",
+      "keys-instrument",
       "models-arrangement",
       "models-automation",
       "models-device",
@@ -1513,6 +1515,7 @@
     "package": "@audio-ui/engine-midi",
     "usedBy": [
       "models-trigger",
+      "note-input",
       "use-midi-input"
     ]
   },
@@ -1592,6 +1595,7 @@
     "package": "@audio-ui/engine-pitch",
     "usedBy": [
       "arrangement",
+      "keys-instrument",
       "models-note-editor",
       "models-sequence",
       "models-signal",
@@ -1911,6 +1915,7 @@
     "usedBy": [
       "arrangement",
       "arrangement-engine",
+      "arrangement-player",
       "clip-player",
       "dawproject",
       "mixer-engine",
@@ -2790,6 +2795,11 @@
       },
       {
         "kind": "function",
+        "name": "pageAgent",
+        "summary": "The page's one model agent, made on first use over the page's ui-sdk components: each view registers its models here, so an agent reaches every tool of the page through the same `snapshot`, `act` and `query`."
+      },
+      {
+        "kind": "function",
         "name": "registerModelTools",
         "summary": "Publishes `snapshot`, `act` and `query` to the browser's agent (WebMCP), until the returned function runs."
       }
@@ -2834,7 +2844,9 @@
     ],
     "from": "@/lib/models/arrangement",
     "package": "@audio-ui/models-arrangement",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player"
+    ]
   },
   {
     "audiojs": [],
@@ -2922,7 +2934,9 @@
     ],
     "from": "@/lib/models/automation",
     "package": "@audio-ui/models-automation",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player"
+    ]
   },
   {
     "audiojs": [],
@@ -3147,6 +3161,16 @@
         "kind": "type",
         "name": "ModelHistory",
         "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "historyShortcuts",
+        "summary": "The keys of undo and redo over the whole page, held down to go on; a text field keeps its own."
+      },
+      {
+        "kind": "function",
+        "name": "bindHistoryKeys",
+        "summary": "Undo and redo by their keys anywhere in the page `root` is in (`historyShortcuts`), held down to go on, each with the source `keyboard`; a text field keeps its own."
       }
     ],
     "from": "@/lib/models/history",
@@ -3207,7 +3231,9 @@
     ],
     "from": "@/lib/models/meter",
     "package": "@audio-ui/models-meter",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player"
+    ]
   },
   {
     "audiojs": [],
@@ -3371,7 +3397,9 @@
     ],
     "from": "@/lib/models/parameter",
     "package": "@audio-ui/models-parameter",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player"
+    ]
   },
   {
     "audiojs": [],
@@ -3618,7 +3646,10 @@
     ],
     "from": "@/lib/models/recording",
     "package": "@audio-ui/models-recording",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player",
+      "note-input"
+    ]
   },
   {
     "audiojs": [],
@@ -3794,7 +3825,9 @@
     ],
     "from": "@/lib/models/sequence",
     "package": "@audio-ui/models-sequence",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player"
+    ]
   },
   {
     "audiojs": [],
@@ -3940,7 +3973,9 @@
     ],
     "from": "@/lib/models/sources",
     "package": "@audio-ui/models-sources",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player"
+    ]
   },
   {
     "audiojs": [],
@@ -4160,7 +4195,10 @@
     ],
     "from": "@/lib/models/tracks",
     "package": "@audio-ui/models-tracks",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player",
+      "note-input"
+    ]
   },
   {
     "audiojs": [],
@@ -4273,7 +4311,10 @@
     ],
     "from": "@/lib/models/transport",
     "package": "@audio-ui/models-transport",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-player",
+      "note-input"
+    ]
   },
   {
     "audiojs": [],

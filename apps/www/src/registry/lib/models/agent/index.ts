@@ -3,7 +3,7 @@ import {
   type AgentComponent,
   type AgentStep,
   agentTools,
-  type createAgent,
+  createAgent,
   type ObservedChange,
 } from "@ui-sdk/core/agent";
 import type { Model, ModelChange } from "../model";
@@ -333,6 +333,23 @@ export function createModelAgent(
 }
 
 export type ModelAgent = ReturnType<typeof createModelAgent>;
+
+let shared: ModelAgent | undefined;
+
+/**
+ * The page's one model agent, made on first use over the page's ui-sdk
+ * components: each view registers its models here, so an agent reaches every
+ * tool of the page through the same `snapshot`, `act` and `query`. The first
+ * call's `allow` decides each step; without one, a step on a model that asks
+ * for a person (`confirm`) fails and leaves the change to them.
+ */
+export function pageAgent(options: { allow?: Allow } = {}) {
+  shared ??= createModelAgent({
+    allow: options.allow,
+    page: createAgent({ allow: options.allow }),
+  });
+  return shared;
+}
 
 /** The three tools of a browser's agent (WebMCP), as much of it as is used here. */
 interface ModelContext {

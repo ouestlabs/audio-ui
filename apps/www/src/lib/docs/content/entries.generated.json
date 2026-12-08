@@ -477,6 +477,37 @@
   },
   {
     "dependencies": [],
+    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter",
+    "exports": [
+      {
+        "kind": "type",
+        "name": "ArrangementPlayer",
+        "summary": "Plays the arrangement as the transport goes: each audio track's clips through the registry's clip player, each MIDI track's notes on an instrument of the registry (the electric piano unless told), every track through its low-pass, gain, pan and room as its automation, mute and solo say, into one output with a limiter, at the main volume; with the transport's metronome on, a click a beat, and the count-in's clicks before a recording, the metronome on or off."
+      },
+      {
+        "kind": "function",
+        "name": "createArrangementPlayer",
+        "summary": ""
+      }
+    ],
+    "files": [
+      "lib/arrangement-player.ts"
+    ],
+    "from": "@/lib/arrangement-player",
+    "kind": "lib",
+    "name": "arrangement-player",
+    "registryDependencies": [
+      "clip-player",
+      "drum-synthesis",
+      "keys-instrument",
+      "master-bus"
+    ],
+    "usedBy": [
+      "block-piano-roll"
+    ]
+  },
+  {
+    "dependencies": [],
     "description": "Exporting rendered sound to a file: the settings an export picks (format, bit depth or bitrate, a level left as it is, brought to its peak or to a loudness target) and exportSound, which measures, normalizes and encodes, saying how far it is",
     "exports": [
       {
@@ -658,6 +689,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-engine",
+      "arrangement-player",
       "block-audio-editor",
       "block-device-chain",
       "block-mixer",
@@ -1237,6 +1269,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-engine",
+      "arrangement-player",
       "block-drum-rack",
       "demo-sound",
       "drum-rack",
@@ -1329,6 +1362,64 @@
   },
   {
     "dependencies": [],
+    "description": "Plays notes on an instrument of the registry that holds chords (electric piano, organ, poly synth, string machine, tape keys), a voice each, at times of the audio clock",
+    "exports": [
+      {
+        "kind": "const",
+        "name": "KEYS_INSTRUMENTS",
+        "summary": "The instruments of the registry that play chords, which the keys can play through."
+      },
+      {
+        "kind": "type",
+        "name": "KeysInstrumentId",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "DEFAULT_KEYS_INSTRUMENT",
+        "summary": "What the keys play when nothing is chosen."
+      },
+      {
+        "kind": "const",
+        "name": "KEYS_INSTRUMENT_CHOICES",
+        "summary": "The instruments, the default first, as a bench's choice lists them."
+      },
+      {
+        "kind": "interface",
+        "name": "KeysPlayer",
+        "summary": "Plays notes on an instrument, at times of the audio clock, each by an id its note off gives again."
+      },
+      {
+        "kind": "function",
+        "name": "createKeysPlayer",
+        "summary": "The instrument `id` of the registry with a voice for each note it holds, into `output`: an engine of it per voice at its defaults, `voices` of them (eight unless told), the chords spread over them by the registry's polyphony."
+      }
+    ],
+    "files": [
+      "lib/keys-instrument.ts"
+    ],
+    "from": "@/lib/keys-instrument",
+    "kind": "lib",
+    "name": "keys-instrument",
+    "registryDependencies": [
+      "electric-piano-device",
+      "electric-piano-engine",
+      "organ-device",
+      "organ-engine",
+      "poly-synth-device",
+      "poly-synth-engine",
+      "string-machine-device",
+      "string-machine-engine",
+      "tape-keys-device",
+      "tape-keys-engine",
+      "polyphony"
+    ],
+    "usedBy": [
+      "arrangement-player"
+    ]
+  },
+  {
+    "dependencies": [],
     "description": "The source of an AudioWorklet processor that plays one of several audio.js manifests (the audio.js of an @audio/* package): the model sent by message, a parameter it reads as it plays changed at once, a model made again for one it is made with, warmed on the last 100 ms and faded in, its state brought back to rest on silence, and a meter of the gain it takes off.",
     "exports": [
       {
@@ -1384,6 +1475,7 @@
     "name": "master-bus",
     "registryDependencies": [],
     "usedBy": [
+      "arrangement-player",
       "use-master-bus"
     ]
   },
@@ -1441,6 +1533,47 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-engine"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "Where a recording takes its notes from: the page's MIDI devices or notes made in code, and the armed MIDI tracks hearing them as they come",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "NoteSource",
+        "summary": "Notes as they come, to whoever listens: the page's MIDI devices, or notes made in code."
+      },
+      {
+        "kind": "function",
+        "name": "createCodeNotes",
+        "summary": "Notes made in code, as a person would play them: while the transport plays, a note of an arpeggio on each of its beats, held half a beat."
+      },
+      {
+        "kind": "function",
+        "name": "createDeviceNotes",
+        "summary": "The page's MIDI devices through the registry's MIDI input: each key pressed or let go on any of them."
+      },
+      {
+        "kind": "function",
+        "name": "noteInputOf",
+        "summary": "What a recording takes its notes from: the source `chosen` gives when it starts."
+      },
+      {
+        "kind": "function",
+        "name": "bindMonitor",
+        "summary": "Plays the notes of `source` on the armed MIDI tracks, recording or not, as an instrument is heard while it is played: listened to while a MIDI track is armed, the source got ready when one is (a refusal heard nothing)."
+      }
+    ],
+    "files": [
+      "lib/note-input.ts"
+    ],
+    "from": "@/lib/note-input",
+    "kind": "lib",
+    "name": "note-input",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-piano-roll"
     ]
   },
   {
@@ -1562,6 +1695,7 @@
     "name": "polyphony",
     "registryDependencies": [],
     "usedBy": [
+      "keys-instrument",
       "use-polyphony",
       "voice-pool"
     ]
@@ -2556,7 +2690,6 @@
       "block-organ",
       "block-overdrive",
       "block-phaser",
-      "block-piano-roll",
       "block-pocket-synth",
       "block-poly-synth",
       "block-redux",
@@ -2655,7 +2788,6 @@
       "block-guitar",
       "block-mono-synth",
       "block-organ",
-      "block-piano-roll",
       "block-poly-synth",
       "block-sampler",
       "block-string-machine",
@@ -2733,7 +2865,6 @@
       "web-audio"
     ],
     "usedBy": [
-      "block-piano-roll",
       "piano-roll-playback-demo"
     ]
   },
@@ -3002,7 +3133,6 @@
       "envelope-ramp"
     ],
     "usedBy": [
-      "block-piano-roll",
       "piano-roll-playback-demo",
       "spectrum-analyzer-demo",
       "use-piano-roll-playback"
@@ -3242,9 +3372,7 @@
     "registryDependencies": [
       "undo-history"
     ],
-    "usedBy": [
-      "block-piano-roll"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3321,7 +3449,6 @@
       "block-drum-rack",
       "block-drum-synth",
       "block-mixer",
-      "block-piano-roll",
       "block-sampler",
       "block-synth-panel",
       "block-timeline",

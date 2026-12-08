@@ -628,7 +628,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["piano-roll", "synth"],
     description:
-      "A MIDI clip editor: a scrolling roll with a playable keyboard down its side, a loop brace and a ruler that labels bars, beats and sixteenths as you zoom, and a velocity lane you can drag taller. The transport plays, pauses and stops, loops or plays once through, clicks a metronome and sets the tempo and signature. Draw or select notes, mark a scale and fold onto it, undo and redo, and edit the selection from the Notes menu: split at the playhead, chop, join, legato, reverse, invert, stretch, fit to scale, crescendo and humanize. Drop a MIDI file on it to import one, or export the clip as a .mid file",
+      "A melody in the whole piano roll: the tools of its notes in a bar, their commands in its Notes menu with their keys, a key pressed or a note drawn heard through an instrument, undo and redo, and taking back what the agent did. A transport plays it round its loop with the metronome and a playhead crossing the notes, and records the notes played into it, from the MIDI devices or an arpeggio, each pass a step. The page's agent reaches the melody, its tools, the transport and the recording.",
     files: [
       {
         path: "components/piano-roll/react/block-piano-roll.tsx",
@@ -638,22 +638,12 @@ export const components: RegistryItem[] = [
     name: "block-piano-roll",
     dependencies: [],
     registryDependencies: [
-      "@audio-ui/piano-roll",
-      "@audio-ui/timeline",
-      "@audio-ui/transport",
-      "@audio-ui/fader",
-      "@audio-ui/scale-menu",
-      "@audio-ui/note-find",
-      "@audio-ui/note-edit-menu",
-      "@audio-ui/use-master-bus",
-      "@audio-ui/use-midi-input",
-      "@audio-ui/use-synth-voices",
-      "@audio-ui/use-piano-roll-playback",
-      "@audio-ui/use-undo-history",
-      "@audio-ui/web-audio",
-      "@shadcn/button",
-      "@shadcn/button-group",
-      "@shadcn/dropdown-menu",
+      "@audio-ui/note-roll",
+      "@audio-ui/transport-bar",
+      "@audio-ui/history-buttons",
+      "@audio-ui/arrangement-player",
+      "@audio-ui/note-input",
+      "@shadcn/select",
     ],
     type: "registry:block",
   },

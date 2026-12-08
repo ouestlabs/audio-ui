@@ -18,11 +18,7 @@
     "snapTo",
     "sortPoints"
   ],
-  "frame.ts": [
-    "FrameTask",
-    "createFrameTask",
-    "observeVisibility"
-  ],
+  "frame.ts": ["FrameTask", "createFrameTask", "observeVisibility"],
   "grid.ts": [
     "Grid",
     "RangeEdge",
@@ -104,11 +100,7 @@
     "pitchClassOf",
     "rollRows"
   ],
-  "pitch.ts": [
-    "isBlackKey",
-    "pitchClassName",
-    "pitchName"
-  ],
+  "pitch.ts": ["isBlackKey", "pitchClassName", "pitchName"],
   "primitive.ts": [
     "ChangeDetails",
     "ChangeEventDetails",
@@ -174,9 +166,7 @@
     "placedOver",
     "unitLength"
   ],
-  "timeline/locators.ts": [
-    "adjacentPoint"
-  ],
+  "timeline/locators.ts": ["adjacentPoint"],
   "timeline/meter.ts": [
     "MeterPlace",
     "MeterSection",

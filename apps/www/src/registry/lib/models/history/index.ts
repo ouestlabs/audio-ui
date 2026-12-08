@@ -1,4 +1,4 @@
-import { createUndoStack } from "@ui-sdk/core";
+import { createUndoStack, matchesShortcut } from "@ui-sdk/core";
 import type { Model, ModelChange, Source } from "../model";
 
 type Snapshot = Record<string, unknown>;
@@ -223,3 +223,43 @@ export function createModelHistory(options: { limit?: number } = {}) {
 }
 
 export type ModelHistory = ReturnType<typeof createModelHistory>;
+
+/** The keys of undo and redo over the whole page, held down to go on; a text field keeps its own. */
+export const historyShortcuts = {
+  redo: "mod+shift+z mod+y",
+  undo: "mod+z",
+} as const;
+
+/** Whether a key is for a field, which keeps its own undo. */
+const inField = (target: EventTarget | null) =>
+  target instanceof HTMLInputElement
+    ? !["checkbox", "radio", "range", "button"].includes(target.type)
+    : target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement ||
+      (target instanceof HTMLElement && target.isContentEditable);
+
+/**
+ * Undo and redo by their keys anywhere in the page `root` is in
+ * (`historyShortcuts`), held down to go on, each with the source `keyboard`; a
+ * text field keeps its own. Returns how to stop.
+ */
+export function bindHistoryKeys(root: Element, history: ModelHistory) {
+  const page = root.ownerDocument;
+  const down = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || inField(event.target)) {
+      return;
+    }
+    if (matchesShortcut(event, historyShortcuts.undo) && history.canUndo()) {
+      event.preventDefault();
+      history.undo("keyboard");
+    } else if (
+      matchesShortcut(event, historyShortcuts.redo) &&
+      history.canRedo()
+    ) {
+      event.preventDefault();
+      history.redo("keyboard");
+    }
+  };
+  page.addEventListener("keydown", down);
+  return () => page.removeEventListener("keydown", down);
+}

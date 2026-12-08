@@ -1,0 +1,24 @@
+---
+title: keys-instrument
+description: "Plays notes on an instrument of the registry that holds chords (electric piano, organ, poly synth, string machine, tape keys), a voice each, at times of the audio clock"
+---
+
+<Entry name="keys-instrument" />
+
+## Usage
+
+`createKeysPlayer` builds an instrument of the registry with a voice for each note it holds, eight unless told, into an output. Each note is told by an id its note off gives again, at a time of the audio clock.
+
+```ts
+import { createKeysPlayer, KEYS_INSTRUMENT_CHOICES } from "@/lib/keys-instrument";
+
+const keys = createKeysPlayer(context, "electric-piano", destination);
+keys.noteOn({ pitch: 60, velocity: 0.8 }, "a", context.currentTime);
+keys.noteOff("a", context.currentTime + 0.5);
+keys.release(context.currentTime); // lets go of every note, as a stop does
+keys.dispose();
+```
+
+- `KEYS_INSTRUMENTS` holds the five instruments by id, `KEYS_INSTRUMENT_CHOICES` lists their ids, the default (`electric-piano`) first.
+- A note let go before it starts is let go as it starts, so its envelope is never read at a negative time.
+- `update(state)` gives every voice the instrument's controls.

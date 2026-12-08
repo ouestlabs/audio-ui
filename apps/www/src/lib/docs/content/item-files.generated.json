@@ -7,6 +7,9 @@
     "lib/arrangement-engine.ts",
     "hooks/use-arrangement-engine.ts"
   ],
+  "arrangement-player": [
+    "lib/arrangement-player.ts"
+  ],
   "arrangement-view": [
     "components/audio-ui/arrangement-view.tsx"
   ],
@@ -697,11 +700,17 @@
   "guitar-panel": [
     "components/audio-ui/devices/guitar/panel.tsx"
   ],
+  "history-buttons": [
+    "components/audio-ui/history-buttons.tsx"
+  ],
   "instrument-rack": [
     "lib/instrument-rack.ts"
   ],
   "key-detector": [
     "components/audio-ui/devices/key-detector.ts"
+  ],
+  "keys-instrument": [
+    "lib/keys-instrument.ts"
   ],
   "knob-demo": [
     "components/examples/knob-demo.tsx"
@@ -881,6 +890,7 @@
     "lib/models/arrangement/track-gestures.ts",
     "lib/models/arrangement/track-order.ts",
     "lib/models/arrangement/transport-keys.ts",
+    "lib/models/arrangement/transport-options.ts",
     "lib/models/arrangement/view-keys.ts"
   ],
   "models-automation": [
@@ -1039,6 +1049,12 @@
   ],
   "note-find": [
     "components/audio-ui/note-find.tsx"
+  ],
+  "note-input": [
+    "lib/note-input.ts"
+  ],
+  "note-roll": [
+    "components/audio-ui/note-roll.tsx"
   ],
   "organ-device": [
     "components/audio-ui/devices/organ/device.ts"
@@ -1688,6 +1704,9 @@
   ],
   "transient-panel": [
     "components/audio-ui/devices/transient/panel.tsx"
+  ],
+  "transport-bar": [
+    "components/audio-ui/transport-bar.tsx"
   ],
   "transport-demo": [
     "components/examples/transport-demo.tsx"

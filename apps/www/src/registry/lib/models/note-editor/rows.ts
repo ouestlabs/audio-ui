@@ -6,6 +6,8 @@ const OPEN_FRAMES = 60;
 /** What scrolls a roll's rows: the timeline's viewport around it, or its own scroller. */
 const ROLL_SCROLLER =
   '[data-slot="timeline-viewport"], [data-slot="piano-roll-scroller"]';
+/** The lanes stuck under the rows, inside the same scroller: the rows under them are hidden. */
+const ROLL_LANES = '[data-slot="piano-roll-lanes"]';
 /** How much a turn of the wheel with Alt zooms a row's height. */
 const ROW_ZOOM = 1.15;
 
@@ -35,9 +37,11 @@ export function bindNoteRows(
   const open = () => {
     const at = scroller();
     if (at.scrollHeight > at.clientHeight) {
+      const lanes =
+        at.querySelector<HTMLElement>(ROLL_LANES)?.offsetHeight ?? 0;
       at.scrollTop = rows.scrollToShow(
         notes.get().map((item) => Number(item.lane)),
-        at.clientHeight
+        at.clientHeight - lanes
       );
     } else if (waited < OPEN_FRAMES) {
       waited += 1;

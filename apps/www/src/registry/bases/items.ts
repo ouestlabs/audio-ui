@@ -58,6 +58,7 @@ export const LIB_GROUPS = {
     "arrangement-engine",
     "clip-edits",
     "clip-player",
+    "arrangement-player",
     "undo-history",
     "mixer-engine",
     "dawproject",
@@ -73,6 +74,7 @@ export const LIB_GROUPS = {
     "instrument-rack",
     "voice-pool",
     "polyphony",
+    "keys-instrument",
     "manifest-worklet",
     "oversampling",
     "synced-rate",
@@ -86,7 +88,7 @@ export const LIB_GROUPS = {
     "drum-synthesis",
     "step-player",
   ],
-  input: ["input-recorder", "recording", "computer-keyboard"],
+  input: ["input-recorder", "recording", "computer-keyboard", "note-input"],
   notes: ["note-edits", "piano-roll-tools"],
 } as const satisfies Record<string, readonly string[]>;
 

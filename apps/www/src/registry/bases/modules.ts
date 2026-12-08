@@ -8,16 +8,18 @@
  * with the folders.
  */
 
-const MODULE_IMPORT = /(["'])@\/(engine|webgl|models)\/([a-z-]+)\1/g;
+// A module, or a file of a model's module: `@/engine/time`, `@/models/note-editor/bar`.
+const MODULE_IMPORT =
+  /(["'])@\/(engine|webgl|models)\/([a-z-]+)((?:\/[a-z-]+)*)\1/g;
 const INSTALLED_MODULE_IMPORT =
-  /["']@\/lib\/(engine|webgl|models)\/([a-z-]+)["']/g;
+  /["']@\/lib\/(engine|webgl|models)\/([a-z-]+)(?:\/[a-z-]+)*["']/g;
 
-/** A file of the registry imports a module where it installs: `@/engine/time` becomes `@/lib/engine/time`. */
+/** A file of the registry imports a module where it installs: `@/engine/time` becomes `@/lib/engine/time`, `@/models/note-editor/bar` becomes `@/lib/models/note-editor/bar`. */
 export function rewriteModuleImports(content: string) {
   return content.replace(
     MODULE_IMPORT,
-    (_match, quote: string, set: string, name: string) =>
-      `${quote}@/lib/${set}/${name}${quote}`
+    (_match, quote: string, set: string, name: string, file: string) =>
+      `${quote}@/lib/${set}/${name}${file}${quote}`
   );
 }
 
@@ -348,6 +350,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "track-gestures.ts",
       "track-order.ts",
       "transport-keys.ts",
+      "transport-options.ts",
       "view-keys.ts",
     ],
     modules: [

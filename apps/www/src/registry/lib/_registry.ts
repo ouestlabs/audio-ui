@@ -187,6 +187,40 @@ const items: RegistryItem[] = [
       "A track's player of audio clips on an AudioWorklet: its recordings to the frame on the audio clock, with gain, fades, loops, reverse and warp, in a running or an offline context",
     registryDependencies: [],
   }),
+  libItem("arrangement-player", {
+    categories: ["lib", "audio", "timeline"],
+    description:
+      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter",
+    registryDependencies: [
+      "@audio-ui/clip-player",
+      "@audio-ui/drum-synthesis",
+      "@audio-ui/keys-instrument",
+      "@audio-ui/master-bus",
+    ],
+  }),
+  libItem("keys-instrument", {
+    categories: ["lib", "audio", "device", "piano"],
+    description:
+      "Plays notes on an instrument of the registry that holds chords (electric piano, organ, poly synth, string machine, tape keys), a voice each, at times of the audio clock",
+    registryDependencies: [
+      "@audio-ui/electric-piano-device",
+      "@audio-ui/electric-piano-engine",
+      "@audio-ui/organ-device",
+      "@audio-ui/organ-engine",
+      "@audio-ui/poly-synth-device",
+      "@audio-ui/poly-synth-engine",
+      "@audio-ui/string-machine-device",
+      "@audio-ui/string-machine-engine",
+      "@audio-ui/tape-keys-device",
+      "@audio-ui/tape-keys-engine",
+      "@audio-ui/polyphony",
+    ],
+  }),
+  libItem("note-input", {
+    categories: ["lib", "audio", "midi"],
+    description:
+      "Where a recording takes its notes from: the page's MIDI devices or notes made in code, and the armed MIDI tracks hearing them as they come",
+  }),
   libItem("device-library", {
     categories: ["lib", "audio", "device"],
     dependencies: [],

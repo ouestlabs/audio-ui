@@ -105,10 +105,11 @@ The piano roll and the sequencer, with what plays and undoes them.
 | `use-silence-hover` | `useSilenceHover` from `@/hooks/use-silence-hover` | registry only | The pause under the pointer on a lane, to draw as a zone: `pause`, `onPointerMove`, `onPointerLeave` |
 | `use-status-line` | `useStatusLine` from `@/hooks/use-status-line` | registry only | A status message that clears itself after a few seconds: `[status, say]` |
 | `use-undo-history` | `useUndoHistory` from `@/hooks/use-undo-history` | registry only | Undo and redo over any value you hold: `edit` for a command, `change` and `commit` for a drag that undoes as one |
+| `note-roll` | `NoteRoll` from `@/components/audio-ui/note-roll` | registry only, over the models | A `NoteEditor`'s notes in the whole piano roll: zoomed and scrolled in a timeline, the rows opened on the notes, the lanes its tools show, a key pressed or a note drawn auditioned, and a playhead given a `position` |
 
 ### Piano roll tools
 
-The parts of `block-piano-roll`, each installed on its own.
+Tools around a piano roll, each installed on its own.
 
 | Name | Registry import | Headless item | Use it for |
 | --- | --- | --- | --- |
@@ -124,6 +125,8 @@ The parts of `block-piano-roll`, each installed on its own.
 | `transport` | `Transport`, `usePlayer`, `transportTime`, `TransportTempo`, `TransportRhythm` from `@/components/audio-ui/transport` | registry only | Back to the start, play or pause, record, loop, metronome, count-in and punch, the position in bars, beats and sixteenths, and a seek bar, over a `player`: `usePlayer` makes one of any engine, a native `<audio>` is one. The position is read every frame, so a playing transport does not re-render. Tempo, signature and the metronome's rhythm go in as children (`TransportTempo`, `TransportRhythm`), folded under a menu when the bar is narrow |
 | `bpm-control` | `BpmControl` from `@/components/audio-ui/bpm-control` | registry only | A tempo field on its own: type it, step it with the arrows, or drag its `BPM` unit. `transport` brings it |
 | `scrubber` | `Scrubber` from `@/components/audio-ui/scrubber` | registry only, built on `Timeline` | Play or pause, position, a seek bar and the length |
+| `transport-bar` | `TransportBar` from `@/components/audio-ui/transport-bar` | registry only, over the models | The transport bar over a `Transport` and a `Meter` of the models: play, the loop, the position and the tempo, the record button given a `recording`, and the metronome, count-in, punch and automation arm when asked (`metronomable`, `countable`, `punchable`, `automatable`) |
+| `history-buttons` | `HistoryButtons` from `@/components/audio-ui/history-buttons` | registry only, over the models | Undo, redo and taking back what the agent did over a `ModelHistory`, with Mod+Z and Mod+Shift+Z anywhere on the page (`bindHistoryKeys` from `@/lib/models/history`) |
 
 ### Mixing
 
@@ -200,6 +203,9 @@ What makes the sound, on the Web Audio API: install each on its own, to `hooks/`
 | `use-transport-clock` | `useTransportClock` from `@/hooks/use-transport-clock` | Schedule notes ahead on the audio clock: `onStep(step, time)` on each step, a loop region, seek with `reanchor`, `getPosition` for a playhead |
 | `clip-player` | `loadClipPlayer`, `createClipPlayer` from `@/lib/clip-player` | A track's audio clips played to the frame on the audio clock, in an AudioWorklet: `setClips(playedClips(...), recordings)`, `schedule(state)` with a `PlaybackState` from `@/lib/engine/playback`, `synced()` before an offline render |
 | `arrangement-engine` | `useArrangementEngine` from `@/hooks/use-arrangement-engine`, `renderArrangement` from `@/lib/arrangement-engine` | Play the document of `useArrangement` on the audio clock: audio clips, notes through each MIDI track's instrument, device chains, sends, returns and the main track; `play(from)`, `stop()`, `position` (a live source of seconds), `meter(id)`, `status`, a `metronome` option on the audio clock that an export never has; `renderArrangement` for an offline render |
+| `arrangement-player` | `createArrangementPlayer` from `@/lib/arrangement-player` | Plays the models of an arrangement (`sequence`, `sources`, `tracks`, `automation`, `meter`, `transport`) on the audio clock as the transport goes: audio clips through `clip-player`, MIDI notes through `keys-instrument`, each track's mix as its automation says, the metronome and the count-in; `monitor(tracks, event)` for a key played live, `setInstrument(id)` |
+| `keys-instrument` | `createKeysPlayer`, `KEYS_INSTRUMENTS` from `@/lib/keys-instrument` | An instrument of the registry that holds chords (electric piano, organ, poly synth, string machine, tape keys), a voice per note: `noteOn(note, id, at)`, `noteOff(id, at)`, `release(at)` |
+| `note-input` | `createDeviceNotes`, `createCodeNotes`, `noteInputOf`, `bindMonitor` from `@/lib/note-input` | Where a note recording takes its notes from (the page's MIDI devices, or an arpeggio made in code), and the armed MIDI tracks hearing them as they come |
 | `mixer-engine` | `createMixer` from `@/lib/mixer-engine` | A mixing desk of your own sources: a channel per track and return with a chain, volume, constant-power pan, switch, solo, pre or post-fader sends, delay compensation and meters |
 | `device-library` | `libraryDevice`, `DEVICE_LIBRARY`, `DEVICE_SHELVES` from `@/lib/device-library` | Every device with its engine, by its stable id (`audioui.compressor`): turn a project's device ids into engines, list them in a browser |
 | `device-signal` | `createDeviceSignal`, `deriveSource`, `curveDot`, `peakDots` from `@/lib/device-signal` | A device's live sound from its engine, for its panel's `signal`: `input`, `output`, `key` and the taps its device declares in `signals` (`wet`, `modulator`), each a point with `levels`, `active`, `scope()`, `spectrum()`, `history()` and `stereo`, plus `readings`. Analysers go on only while something watches, one frame loop serves the page, and it follows the engine a host makes again; `ArrangementEngine.signal(id, device)` gives one per device of a project |

@@ -32,13 +32,12 @@ export const PANEL_INSET = "p-4";
 
 /**
  * What a block's panel adds: a block is the page, so the panel is its frame
- * and it brings none of its own (no border, no corners, no tint, no inset),
- * and an editor that takes a screen is capped so the preview is not far
- * taller than the others: it scrolls inside, and opens at full size with the
- * expand button.
+ * and it brings none of its own (no border, no corners, no tint, no inset).
+ * An editor that takes a screen sets its own height, and opens at full size
+ * with the expand button.
  */
 export const blockPanelClassName =
-  "min-h-60 flex-nowrap items-stretch justify-start sm:**:data-[slot=preview]:max-w-none [&_.cn-audio-panel]:w-full [&_.cn-audio-panel]:flex-1 [&_.cn-audio-panel]:rounded-none [&_.cn-audio-panel]:border-0 [&_.cn-audio-panel]:bg-transparent [&_.cn-audio-panel]:p-0 [&_[data-slot=piano-roll]]:max-h-56";
+  "min-h-60 flex-nowrap items-stretch justify-start sm:**:data-[slot=preview]:max-w-none [&_.cn-audio-panel]:w-full [&_.cn-audio-panel]:flex-1 [&_.cn-audio-panel]:rounded-none [&_.cn-audio-panel]:border-0 [&_.cn-audio-panel]:bg-transparent [&_.cn-audio-panel]:p-0";
 
 /** What a preview's panel looks like, on a page and in a card alike. */
 // Isolated: what a preview stacks inside it, such as a timeline's sticky ruler, stays under what the page lays over it, as the outline of the page.

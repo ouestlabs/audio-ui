@@ -156,7 +156,7 @@ const LISTED = /^(?:type\s+)?(\w+)(?:\s+as\s+(\w+))?$/;
 const DEFAULT_EXPORT =
   /(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?export\s+default\s+(?:declare\s+)?(?:async\s+)?(function|class)?/;
 // A module of the engine or of webgl, as the registry's files import it: `@/engine/time`.
-const LIB_MODULE = /^@\/(engine|webgl|models)\/([a-z-]+)$/;
+const LIB_MODULE = /^@\/(engine|webgl|models)\/([a-z-]+)(\/[a-z-]+)?$/;
 const SCRIPT_EXTENSION = /\.[cm]?js$/;
 const SOURCE_FILE = /\.tsx?$/;
 
@@ -224,7 +224,9 @@ async function fileOf(from: string, specifier: string): Promise<string | null> {
   }
   const module = LIB_MODULE.exec(specifier);
   if (module) {
-    return `${LIB}/${module[1]}/${module[2]}/index.ts`;
+    return module[3]
+      ? `${LIB}/${module[1]}/${module[2]}${module[3]}.ts`
+      : `${LIB}/${module[1]}/${module[2]}/index.ts`;
   }
   try {
     const entry = Bun.resolveSync(
@@ -393,8 +395,10 @@ export async function buildPackageModules(): Promise<PackageModule[]> {
           package: `@audio-ui/${set}-${module}`,
           usedBy: itemFiles
             .filter((item) =>
-              item.sources.some((text) =>
-                text.includes(`from "@/${set}/${module}"`)
+              item.sources.some(
+                (text) =>
+                  text.includes(`from "@/${set}/${module}"`) ||
+                  text.includes(`from "@/${set}/${module}/`)
               )
             )
             .map((item) => item.name)
