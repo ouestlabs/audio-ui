@@ -371,7 +371,6 @@
       "arrangement-editor",
       "arrangement-engine",
       "arrangement-view",
-      "block-audio-editor",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
@@ -468,7 +467,6 @@
     ],
     "usedBy": [
       "arrangement-view",
-      "block-audio-editor",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
@@ -679,13 +677,18 @@
       },
       {
         "kind": "const",
+        "name": "CHANNELS",
+        "summary": "A wave's channels in a row each, rather than over each other in one."
+      },
+      {
+        "kind": "const",
         "name": "GAIN_LINE",
         "summary": "The gain over time, as a line with points to drag."
       },
       {
         "kind": "function",
         "name": "createAudioEditorSettings",
-        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, one sound or two mixed, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, the markers' strip and the gain line."
+        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, one sound or two mixed, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, the markers' strip, a wave's channels apart and the gain line."
       },
       {
         "kind": "type",
@@ -718,7 +721,9 @@
       "waveform-react"
     ],
     "usedBy": [
-      "audio-editor-sound"
+      "audio-editor-sound",
+      "block-audio-editor",
+      "script-steps"
     ]
   },
   {
@@ -786,7 +791,9 @@
       "audio-editor",
       "waveform-react"
     ],
-    "usedBy": []
+    "usedBy": [
+      "block-audio-editor"
+    ]
   },
   {
     "dependencies": [],
@@ -831,7 +838,6 @@
     "name": "audio-export",
     "registryDependencies": [],
     "usedBy": [
-      "block-audio-editor",
       "export-dialog",
       "export-dialog-demo"
     ]
@@ -913,7 +919,6 @@
       "use-arrangement"
     ],
     "usedBy": [
-      "block-audio-editor",
       "use-clip-edits"
     ]
   },
@@ -972,7 +977,6 @@
     "usedBy": [
       "arrangement-engine",
       "arrangement-player",
-      "block-audio-editor",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
@@ -1061,7 +1065,9 @@
     "kind": "lib",
     "name": "demo-samples",
     "registryDependencies": [],
-    "usedBy": []
+    "usedBy": [
+      "block-audio-editor"
+    ]
   },
   {
     "dependencies": [],
@@ -1151,7 +1157,6 @@
       "drum-synthesis"
     ],
     "usedBy": [
-      "block-audio-editor",
       "block-auto-pan",
       "block-chorus",
       "block-delay",
@@ -1301,7 +1306,6 @@
     ],
     "usedBy": [
       "arrangement-engine",
-      "block-audio-editor",
       "block-device-browser",
       "block-device-chain",
       "block-mixer",
@@ -2526,9 +2530,7 @@
     "registryDependencies": [
       "arrangement"
     ],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -2641,7 +2643,6 @@
     "name": "sound-operations",
     "registryDependencies": [],
     "usedBy": [
-      "block-audio-editor",
       "clip-panel",
       "process-menu",
       "use-bake"
@@ -2808,7 +2809,6 @@
       "arrangement-editor",
       "arrangement-engine",
       "arrangement-view",
-      "block-audio-editor",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
@@ -2840,7 +2840,6 @@
     "name": "use-audio-levels",
     "registryDependencies": [],
     "usedBy": [
-      "block-audio-editor",
       "block-timeline",
       "mixer-view",
       "needle-meter-demo",
@@ -2977,7 +2976,6 @@
       "sound-operations"
     ],
     "usedBy": [
-      "block-audio-editor",
       "use-sound-report"
     ]
   },
@@ -3003,9 +3001,7 @@
       "clip-edits",
       "use-arrangement"
     ],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3690,9 +3686,7 @@
     "kind": "hook",
     "name": "use-silence-hover",
     "registryDependencies": [],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3739,9 +3733,7 @@
       "clip-player",
       "use-bake"
     ],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3793,9 +3785,7 @@
     "kind": "hook",
     "name": "use-status-line",
     "registryDependencies": [],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3861,7 +3851,6 @@
     "usedBy": [
       "arrangement-editor",
       "arrangement-view",
-      "block-audio-editor",
       "block-timeline"
     ]
   },

@@ -1464,6 +1464,9 @@
   "scale-menu": [
     "components/audio-ui/scale-menu.tsx"
   ],
+  "script-steps": [
+    "components/audio-ui/script-steps.tsx"
+  ],
   "scrubber-demo": [
     "components/examples/scrubber-demo.tsx"
   ],

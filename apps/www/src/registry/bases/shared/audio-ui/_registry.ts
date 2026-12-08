@@ -1370,6 +1370,21 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
+    categories: ["audio-editor"],
+    dependencies: [],
+    description:
+      "The script of the edits made to a sound, a step each, as audio.js runs it: pointed at by the pointer or the keys, a step's marks are over the sound; pressed, they stay until it is pressed again. The page's agent points at one through the script model.",
+    files: [
+      {
+        path: "audio-ui/panels/script-steps.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "script-steps",
+    registryDependencies: ["@audio-ui/audio-editor", "@shadcn/button"],
+    type: "registry:ui",
+  },
+  {
     categories: ["instrument", "sequencer"],
     dependencies: [],
     description:

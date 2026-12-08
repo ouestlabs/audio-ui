@@ -772,6 +772,14 @@ export const MARKERS: ToggleParameter = {
   label: "Markers",
 };
 
+/** A wave's channels in a row each, rather than over each other in one. */
+export const CHANNELS: ToggleParameter = {
+  default: false,
+  id: "channels",
+  kind: "toggle",
+  label: "Channels apart",
+};
+
 /** The gain over time, as a line with points to drag. */
 export const GAIN_LINE: ToggleParameter = {
   default: false,
@@ -784,11 +792,12 @@ export const GAIN_LINE: ToggleParameter = {
  * How an audio editor is set, each a parameter a menu and an agent change:
  * what the rows draw, one sound or two mixed, what a held caret plays,
  * whether an edit is heard as it is made, whose edits are marked, the
- * markers' strip and the gain line.
+ * markers' strip, a wave's channels apart and the gain line.
  */
 export function createAudioEditorSettings() {
   return {
     audition: createParameter(EDIT_HEARD),
+    channels: createParameter(CHANNELS),
     gainLine: createParameter(GAIN_LINE),
     guides: createParameter(GUIDES),
     markers: createParameter(MARKERS),

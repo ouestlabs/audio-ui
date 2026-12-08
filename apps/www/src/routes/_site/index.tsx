@@ -11,6 +11,7 @@ import { JsonLd } from "@/components/site/json-ld";
 import { siteConfig } from "@/lib/config";
 import { getHomeIndex } from "@/lib/docs/content/spaces";
 import { buildPageMetadata, buildSoftwareJsonLd } from "@/lib/seo/seo";
+import { cn } from "@/lib/utils";
 import BlockAudioEditor from "@/registry/bases/shared/components/audio-editor/react/block-audio-editor";
 
 /** The component spaces and the guides, read once on the server. */
@@ -64,17 +65,29 @@ function IndexPage() {
   return (
     <>
       <JsonLd data={buildSoftwareJsonLd()} />
-      {expanded ? null : <HomeHero />}
-      {/* Under the title, the registry's audio editor itself: what a user installs, working. */}
-      <section
-        aria-labelledby="home-editor"
-        className={expanded ? "flex flex-1 flex-col" : "border-t"}
+      {/* The title and the editor under it fill what the frame shows, the editor taking what the title leaves: both in view as the page opens, above the frame's fade at its foot. */}
+      <div
+        className={
+          expanded
+            ? "flex flex-1 flex-col"
+            : "grid h-[calc(100%-2.5rem)] min-h-min shrink-0 grid-rows-[auto_minmax(18rem,1fr)]"
+        }
       >
-        <h2 className="sr-only" id="home-editor">
-          Audio editor
-        </h2>
-        <BlockAudioEditor />
-      </section>
+        {expanded ? null : <HomeHero />}
+        {/* Under the title, the registry's audio editor itself: what a user installs, working, flat against the frame as a preview shows it; its size is the grid's, never the waveform's, whose canvas takes the size it is given. */}
+        <section
+          aria-labelledby="home-editor"
+          className={cn(
+            "flex min-h-0 flex-col contain-size [&_.cn-audio-panel]:flex-1 [&_.cn-audio-panel]:rounded-none [&_.cn-audio-panel]:border-0 [&_.cn-audio-panel]:bg-transparent",
+            expanded ? "flex-1" : "border-t"
+          )}
+        >
+          <h2 className="sr-only" id="home-editor">
+            Audio editor
+          </h2>
+          <BlockAudioEditor />
+        </section>
+      </div>
       {/* A hatched band between the editor and the rest of the page: the editor ends here. */}
       <div
         aria-hidden="true"
