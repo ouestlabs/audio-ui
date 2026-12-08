@@ -13,10 +13,12 @@ import {
   NoteIcon,
   PadIcon,
   PasteIcon,
+  PianoRollIcon,
   PlusIcon,
   ProcessIcon,
   RecordIcon,
   SineIcon,
+  SpectrogramIcon,
   SynthIcon,
   ToneIcon,
   TrashIcon,
@@ -31,6 +33,8 @@ import {
   type DragEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -65,7 +69,7 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -83,6 +87,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { measureLoudness } from "@/engine/analysis";
 import {
   type AudioFileFormat,
   decodeAudioChannels,
@@ -94,21 +99,18 @@ import {
   bindPageKeys,
   transportShortcuts,
 } from "@/models/arrangement/transport-keys";
+import { historyShortcuts } from "@/models/history";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
-import { useChoice, useToggle } from "@/models/react";
+import { useChoice } from "@/models/react";
 import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
 import {
   Waveform,
   WaveformRegion,
   WaveformRegionHandle,
 } from "@/registry/bases/shared/audio-ui/elements/waveform";
-import {
-  ChoiceMenu,
-  MenuCaret,
-} from "@/registry/bases/shared/audio-ui/panels/choice-menu";
+import { MenuCaret } from "@/registry/bases/shared/audio-ui/panels/choice-menu";
 import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
-import { ScriptSteps } from "@/registry/bases/shared/audio-ui/panels/script-steps";
 import { useTanStackHighlightedCode } from "@/registry/bases/shared/hooks/use-tanstack-highlighted-code";
 import {
   DEFAULT_EXPORT_SETTINGS,
@@ -120,7 +122,6 @@ import {
 } from "@/registry/lib/demo/demo-samples";
 import {
   type Audio,
-  type AudioEditorSettings,
   beatsOf,
   createAudioEditorSettings,
   createLoopStore,
@@ -140,6 +141,7 @@ import {
   notesIn,
   type Sound,
 } from "@/registry/lib/editing/audio-editor-sound";
+import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 import {
   formatTime,
@@ -307,7 +309,7 @@ function SoundMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         data-agent-hidden=""
-        render={<Button className="min-w-0 max-w-48" variant="outline" />}
+        render={<Button className="min-w-24 max-w-48" variant="outline" />}
       >
         <span className="truncate">{name}</span>
         <MenuCaret />
@@ -373,13 +375,13 @@ const SHORTCUTS = {
 /** The transport over the sound's player: back, play, record (a take at the playhead, from the microphone), the loop and the position. */
 function Bar({
   loop,
-  notice,
+  menu,
   onRecord,
   sound,
 }: {
   loop: LoopStore;
-  /** What went wrong last, or was done, said beside the transport. */
-  notice: string | null;
+  /** What the editor folds into the transport's ⋯ where the bar has no room for it. */
+  menu?: ReactNode;
   /** Record is pressed, to start a take or stop it. */
   onRecord: () => void;
   sound: Sound;
@@ -401,25 +403,19 @@ function Bar({
   );
   // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position and the ⋯.
   return (
-    <div className="flex flex-1 basis-28 items-center gap-3">
-      <div className="min-w-56 flex-1">
-        <Transport
-          aria-label="Transport"
-          loop={held}
-          onLoopChange={change}
-          onRecordingChange={onRecord}
-          player={sound.player}
-          recordable
-          recording={recording !== null}
-          shortcuts={SHORTCUTS}
-          tempo={TEMPO}
-        />
-      </div>
-      {notice ? (
-        <span className="text-muted-foreground text-xs" role="status">
-          {notice}
-        </span>
-      ) : null}
+    <div className="min-w-56 flex-1">
+      <Transport
+        aria-label="Transport"
+        loop={held}
+        menu={menu}
+        onLoopChange={change}
+        onRecordingChange={onRecord}
+        player={sound.player}
+        recordable
+        recording={recording !== null}
+        shortcuts={SHORTCUTS}
+        tempo={TEMPO}
+      />
     </div>
   );
 }
@@ -512,12 +508,22 @@ function linesOf(script: string) {
 
 /** The code of the sound as it stands, the script audio.js makes it from, highlighted, to read, select and copy. */
 function CodeButton({
+  anchor,
+  container,
   edits,
   from,
+  onOpenChange,
+  open,
 }: {
+  /** What it opens under in place of its button: the ⋯, where the bar folds the button into it. */
+  anchor?: HTMLElement;
+  /** Where it is put in place of beside its button, hidden then: the editor. */
+  container?: HTMLElement;
   edits: Sound["edits"];
   /** The script the sound was opened from. */
   from: string;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
 }) {
   const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
   const code = linesOf(edited(from, made, null));
@@ -532,7 +538,7 @@ function CodeButton({
     });
   }, [code, highlighted]);
   return (
-    <Popover>
+    <Popover onOpenChange={onOpenChange} open={open}>
       <PopoverTrigger
         aria-label="Code"
         data-agent-hidden=""
@@ -550,8 +556,10 @@ function CodeButton({
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        anchor={anchor}
         aria-label="The code for this sound"
         className="w-[min(35rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
+        container={container}
         data-agent-hidden=""
       >
         {/* The code block is the popover itself: its frame is the popover's. */}
@@ -660,89 +668,287 @@ function SaveMenu({
   );
 }
 
-/** A choice of the options as a submenu, the one chosen checked. */
-function ChoiceItems({ parameter }: { parameter: Parameter }) {
-  const { options, segmented } = useChoice(parameter);
+/** An item of the ⋯ that runs a command, reporting whether the keys or the pointer pressed it. */
+const sourceOf = (event: Event) =>
+  event instanceof KeyboardEvent ? "keyboard" : "mouse";
+
+/**
+ * The buttons at the end of the bar as items of the transport's ⋯, where the
+ * bar has no room for them: Undo and Redo, Before, Save and its formats, the
+ * code. Each does what its button does.
+ */
+function FoldedItems({
+  before,
+  edits,
+  format,
+  onBefore,
+  onCode,
+  onSave,
+  saveable,
+}: {
+  /** Whether Before is pressed. */
+  before: boolean;
+  edits: Sound["edits"];
+  format: AudioFileFormat;
+  onBefore: () => void;
+  onCode: () => void;
+  onSave: (format: AudioFileFormat) => void;
+  saveable: boolean;
+}) {
+  const { history } = edits;
+  const some = useSyncExternalStore(
+    edits.subscribe,
+    () => edits.get().length > 0,
+    () => false
+  );
+  const canUndo = useSyncExternalStore(
+    history.subscribe,
+    history.canUndo,
+    history.canUndo
+  );
+  const canRedo = useSyncExternalStore(
+    history.subscribe,
+    history.canRedo,
+    history.canRedo
+  );
+  const undo = useCallback(
+    (event: Event) => history.undo(sourceOf(event)),
+    [history]
+  );
+  const redo = useCallback(
+    (event: Event) => history.redo(sourceOf(event)),
+    [history]
+  );
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>{parameter.label}</DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-44">
+    <DropdownMenuGroup>
+      <DropdownMenuItem disabled={!canUndo} onSelect={undo}>
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="Undo02Icon"
+          lucide="Undo2Icon"
+          phosphor="ArrowUUpLeftIcon"
+          remixicon="RiArrowGoBackLine"
+          tabler="IconArrowBackUp"
+        />
+        Undo
+        <DropdownMenuShortcut>
+          {formatShortcut(historyShortcuts.undo.split(" ")[0] ?? "")}
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!canRedo} onSelect={redo}>
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="Redo02Icon"
+          lucide="Redo2Icon"
+          phosphor="ArrowUUpRightIcon"
+          remixicon="RiArrowGoForwardLine"
+          tabler="IconArrowForwardUp"
+        />
+        Redo
+        <DropdownMenuShortcut>
+          {formatShortcut(historyShortcuts.redo.split(" ")[0] ?? "")}
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuCheckboxItem
+        checked={before}
+        closeOnSelect
+        disabled={!(some || before)}
+        onCheckedChange={onBefore}
+      >
+        <CompareIcon className="size-4" />
+        Before
+        <DropdownMenuShortcut>{BEFORE_KEY}</DropdownMenuShortcut>
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger disabled={!saveable}>
+          <IconPlaceholder
+            aria-hidden="true"
+            className="size-4"
+            hugeicons="Download01Icon"
+            lucide="DownloadIcon"
+            phosphor="DownloadSimpleIcon"
+            remixicon="RiDownloadLine"
+            tabler="IconDownload"
+          />
+          Save
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent aria-label="Save as" className="w-60">
+          <DropdownMenuGroup>
+            {SAVE_FORMATS.map((item) => (
+              <SaveItem
+                checked={item.format === format}
+                key={item.format}
+                onSave={onSave}
+                {...item}
+              />
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuItem onSelect={onCode}>
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="CodeIcon"
+          lucide="CodeIcon"
+          phosphor="CodeIcon"
+          remixicon="RiCodeLine"
+          tabler="IconCode"
+        />
+        Code
+      </DropdownMenuItem>
+    </DropdownMenuGroup>
+  );
+}
+
+/**
+ * Whether the bar has no room left for what is at its end, as the
+ * transport's own fold measures it: the row it takes unfolded, and folded
+ * while the bar is narrower than that. The bar and each of its parts are
+ * watched, again at each render, for what it holds changes too: the sound
+ * there, its name, Before once there is an edit.
+ */
+function useFolded(bar: RefObject<HTMLElement | null>) {
+  const [folded, setFolded] = useState(false);
+  const needed = useRef(0);
+  useEffect(() => {
+    const element = bar.current;
+    if (!element || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const look = () => {
+      if (!folded) {
+        needed.current = element.scrollWidth;
+      }
+      setFolded(element.clientWidth < needed.current);
+    };
+    const observer = new ResizeObserver(look);
+    for (const part of [element, ...element.children]) {
+      observer.observe(part);
+    }
+    return () => observer.disconnect();
+  });
+  return folded;
+}
+
+/** Each view's glyph, in the view's menu and on its button. */
+const VIEW_GLYPHS: Record<string, ComponentType<IconProps>> = {
+  notes: PianoRollIcon,
+  spectrogram: SpectrogramIcon,
+  wave: WaveAreaIcon,
+};
+
+/** The view, as the status bar's last button: its glyph, the views a press away. */
+function ViewMenu({ parameter }: { parameter: Parameter }) {
+  const { options, segmented } = useChoice(parameter);
+  const current = options.find(
+    (option) => String(option.value) === segmented.value
+  );
+  const Glyph = VIEW_GLYPHS[segmented.value] ?? WaveAreaIcon;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`View: ${current?.label ?? ""}`}
+        data-agent-hidden=""
+        render={<Button size="icon-xs" variant="ghost" />}
+      >
+        <Glyph className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="View"
+        className="w-44"
+        data-agent-hidden=""
+      >
         <DropdownMenuRadioGroup
           onValueChange={segmented.onValueChange}
           value={segmented.value}
         >
-          {options.map((option) => (
-            <DropdownMenuRadioItem
-              closeOnSelect
-              key={String(option.value)}
-              value={String(option.value)}
-            >
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
+          {options.map((option) => {
+            const Option = VIEW_GLYPHS[String(option.value)] ?? WaveAreaIcon;
+            return (
+              <DropdownMenuRadioItem
+                closeOnSelect
+                key={String(option.value)}
+                value={String(option.value)}
+              >
+                <Option className="size-4" />
+                {option.label}
+              </DropdownMenuRadioItem>
+            );
+          })}
         </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  );
-}
-
-/** A setting on or off, as an item of the menu. */
-function ToggleItem({
-  disabled,
-  parameter,
-}: {
-  disabled?: boolean;
-  parameter: Parameter;
-}) {
-  const { onPressedChange, pressed } = useToggle(parameter);
-  return (
-    <DropdownMenuCheckboxItem
-      checked={pressed}
-      disabled={disabled}
-      onCheckedChange={onPressedChange}
-    >
-      {parameter.label}
-    </DropdownMenuCheckboxItem>
-  );
-}
-
-/** How the editor is set beyond the view: what a held caret plays, whether an edit is heard as it is made, whose edits are marked, a wave's channels apart, the markers and the gain line. */
-function Options({ settings }: { settings: AudioEditorSettings }) {
-  const view = useValue(settings.view);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        data-agent-hidden=""
-        render={<Button variant="outline" />}
-      >
-        Options
-        <MenuCaret />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        aria-label="Options"
-        className="w-44"
-        data-agent-hidden=""
-      >
-        <DropdownMenuGroup>
-          <ChoiceItems parameter={settings.scrub} />
-          <ChoiceItems parameter={settings.audition} />
-          <ChoiceItems parameter={settings.guides} />
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <ToggleItem
-            disabled={view !== "wave"}
-            parameter={settings.channels}
-          />
-          <ToggleItem parameter={settings.markers} />
-          <ToggleItem
-            disabled={view !== "wave"}
-            parameter={settings.gainLine}
-          />
-        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** A level in dB as audio.js writes it: to a tenth, with a true minus sign. */
+const levelOf = (db: number) =>
+  Number.isFinite(db)
+    ? `${db < 0 ? "\u2212" : ""}${Math.abs(db).toFixed(1)}`
+    : "\u2212\u221e";
+
+/** A sample rate as audio.js writes it: 44.1kHz. */
+const rateOf = (hz: number) => `${Number((hz / 1000).toFixed(3))}kHz`;
+
+/** The channels by the layout's name: mono, stereo, 5.1, 7.1, or how many. */
+const LAYOUTS: Record<number, string> = {
+  1: "mono",
+  2: "stereo",
+  6: "5.1",
+  8: "7.1",
+};
+
+/**
+ * The status bar under the sound, as audio.js's: at the left its loudness
+ * (BS.1770, all of it), or in its place what was done or went wrong; at the
+ * right what the sound is, its rate and its channels, then the view.
+ */
+function StatusBar({
+  audio,
+  notice,
+  view,
+}: {
+  audio: Audio | null;
+  notice: string | null;
+  view: Parameter;
+}) {
+  const [loudness, setLoudness] = useState<number | null>(null);
+  // Measured once the sound is drawn: every sample is read.
+  useEffect(() => {
+    setLoudness(null);
+    if (!audio?.duration) {
+      return;
+    }
+    const rate = (audio.channels[0]?.length ?? 0) / audio.duration;
+    const timer = setTimeout(() => {
+      setLoudness(measureLoudness(audio.channels, rate).lufs);
+    });
+    return () => clearTimeout(timer);
+  }, [audio]);
+  const channels = audio?.channels.length ?? 0;
+  const rate = audio?.duration
+    ? Math.round((audio.channels[0]?.length ?? 0) / audio.duration)
+    : 0;
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-3 border-t px-3 text-muted-foreground text-xs">
+      <p
+        className="min-w-0 flex-1 truncate font-mono tabular-nums"
+        role="status"
+      >
+        {notice ?? (loudness === null ? "" : `${levelOf(loudness)}LUFS`)}
+      </p>
+      {audio ? (
+        <p className="flex shrink-0 items-center gap-3 font-mono tabular-nums">
+          <span>{rateOf(rate)}</span>
+          <span>{LAYOUTS[channels] ?? `${channels} ch`}</span>
+        </p>
+      ) : null}
+      <ViewMenu parameter={view} />
+    </div>
   );
 }
 
@@ -1434,6 +1640,25 @@ export default function BlockAudioEditor() {
       [BEFORE_KEY]: toggleBefore,
     });
   }, [loop, record, sound, toggleBefore]);
+  // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯, and the code opens under it, put in the editor.
+  const bar = useRef<HTMLDivElement>(null);
+  const folded = useFolded(bar);
+  const [code, setCode] = useState<{
+    anchor?: HTMLElement;
+    container?: HTMLElement;
+    open: boolean;
+  }>({ open: false });
+  const turnCode = useCallback((next: boolean) => setCode({ open: next }), []);
+  const showCode = useCallback(() => {
+    const anchor =
+      bar.current?.querySelector<HTMLElement>('[data-part="transport-more"]') ??
+      undefined;
+    const container = root.current ?? undefined;
+    // Once the menu has closed and given the focus back.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setCode({ anchor, container, open: true }))
+    );
+  }, []);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; File… in the sound's menu opens one from the keys
@@ -1452,9 +1677,12 @@ export default function BlockAudioEditor() {
         tabIndex={-1}
         type="file"
       />
-      <div className="@container/bar flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-3 py-2 @max-2xl/bar:gap-x-2">
+      <div
+        className="@container/bar flex shrink-0 items-center gap-2 border-b px-3 py-2"
+        ref={bar}
+      >
         {sound ? (
-          <div className="flex min-w-0 flex-1 basis-72 items-center gap-2">
+          <>
             <SoundMenu
               name={opened.name}
               onChoose={choose}
@@ -1462,17 +1690,36 @@ export default function BlockAudioEditor() {
               onRecord={recordNew}
               recorder={sound.recorder}
             />
-            <Bar loop={loop} notice={notice} onRecord={record} sound={sound} />
-          </div>
+            <Bar
+              loop={loop}
+              menu={
+                folded ? (
+                  <FoldedItems
+                    before={before !== null}
+                    edits={sound.edits}
+                    format={format}
+                    onBefore={toggleBefore}
+                    onCode={showCode}
+                    onSave={saveAs}
+                    saveable={audio !== null}
+                  />
+                ) : null
+              }
+              onRecord={record}
+              sound={sound}
+            />
+          </>
         ) : null}
-        {/* Where the bar is narrow, the settings go under the transport and the history. */}
-        <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1 @max-lg/bar:order-last">
-          <ChoiceMenu parameter={settings.view} />
-          <Options settings={settings} />
-        </div>
-        {/* The history, then Before, Save and the code, as audio.js's head: Before comes with the first edit. */}
-        <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1">
-          {sound ? <HistoryButtons history={sound.edits.history} /> : null}
+        {/* The history, then Before, Save and the code, as audio.js's head: Before comes with the first edit. Folded, they stay, for their keys. */}
+        <div
+          className={cn(
+            "ml-auto flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1",
+            folded && "hidden"
+          )}
+        >
+          {sound ? (
+            <HistoryButtons history={sound.edits.history} revertable={false} />
+          ) : null}
           {sound ? (
             <BeforeToggle
               edits={sound.edits}
@@ -1482,7 +1729,14 @@ export default function BlockAudioEditor() {
           ) : null}
           <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
           {sound ? (
-            <CodeButton edits={sound.edits} from={opened.script} />
+            <CodeButton
+              anchor={folded ? code.anchor : undefined}
+              container={folded ? code.container : undefined}
+              edits={sound.edits}
+              from={opened.script}
+              onOpenChange={turnCode}
+              open={code.open}
+            />
           ) : null}
         </div>
       </div>
@@ -1510,7 +1764,7 @@ export default function BlockAudioEditor() {
           </div>
         ) : null}
       </div>
-      {sound ? <ScriptSteps sound={sound} /> : null}
+      <StatusBar audio={audio} notice={notice} view={settings.view} />
     </div>
   );
 }

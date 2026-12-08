@@ -488,6 +488,7 @@ From anywhere in the transport, unless a field has the key:
 | `countable` | `boolean` | `false` | Shows the count-in, after the metronome. |
 | `automatable` | `boolean` | `false` | Shows the automation arm, after the count-in. |
 | `extra` | `string` | | Names the children, "Tempo": a bar too narrow for them folds them into its menu under that name. |
+| `menu` | `ReactNode` | | Items of your own at the end of the ⋯ menu, in a `DropdownMenuGroup`: given, the ⋯ is always there. |
 | `shortcuts` | `Partial<Record<string, string>>` | | The keys your app answers for the switches, said in their hints: `{ record: "R" }`. |
 | `children` | `ReactNode` | | What sits at the end of the bar. |
 

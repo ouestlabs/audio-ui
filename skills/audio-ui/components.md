@@ -130,7 +130,7 @@ Tools around a piano roll, each installed on its own.
 | `scrubber` | `Scrubber` from `@/components/audio-ui/scrubber` | registry only, built on `Timeline` | Play or pause, position, a seek bar and the length |
 | `transport-bar` | `TransportBar` from `@/components/audio-ui/transport-bar` | registry only, over the models | The transport bar over a `Transport` and a `Meter` of the models: play, the loop, the position and the tempo, the record button given a `recording`, and the metronome, count-in, punch and automation arm when asked (`metronomable`, `countable`, `punchable`, `automatable`) |
 | `script-steps` | `ScriptSteps` from `@/components/audio-ui/script-steps` | registry only, over `audio-editor` | The script of the edits made to a sound, a step each as audio.js runs it: pass `sound` (its `edits` and `point`, as `createSound` gives them); a step pointed at marks what it did over the sound, pressed the marks stay, and the page agent points at one through the `script` model |
-| `history-buttons` | `HistoryButtons` from `@/components/audio-ui/history-buttons` | registry only, over the models | Undo, redo and taking back what the agent did over a `ModelHistory`, with Mod+Z and Mod+Shift+Z anywhere on the page (`bindHistoryKeys` from `@/lib/models/history`) |
+| `history-buttons` | `HistoryButtons` from `@/components/audio-ui/history-buttons` | registry only, over the models | Undo, redo and taking back what the agent did over a `ModelHistory` (`revertable={false}` leaves that one out), with Mod+Z and Mod+Shift+Z anywhere on the page (`bindHistoryKeys` from `@/lib/models/history`) |
 
 ### Mixing
 

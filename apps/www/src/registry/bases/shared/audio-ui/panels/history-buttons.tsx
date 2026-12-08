@@ -66,7 +66,14 @@ function Hint({
  * buttons a person and the agent can both press, undo and redo by their keys
  * anywhere on the page too (`historyShortcuts`).
  */
-export function HistoryButtons({ history }: { history: ModelHistory }) {
+export function HistoryButtons({
+  history,
+  revertable = true,
+}: {
+  history: ModelHistory;
+  /** Shows Revert the agent, after redo: what the agent did, taken back at once. */
+  revertable?: boolean;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const canUndo = useSyncExternalStore(
     history.subscribe,
@@ -152,27 +159,29 @@ export function HistoryButtons({ history }: { history: ModelHistory }) {
           />
         </Button>
       </Hint>
-      <Button
-        className={SQUARE_CLASS}
-        disabled={!fromAgent}
-        onClick={revert}
-        variant="outline"
-      >
-        <Named
-          glyph={
-            <IconPlaceholder
-              aria-hidden="true"
-              className="size-4"
-              hugeicons="HistoryIcon"
-              lucide="HistoryIcon"
-              phosphor="ClockCounterClockwiseIcon"
-              remixicon="RiHistoryLine"
-              tabler="IconHistory"
-            />
-          }
-          name="Revert the agent"
-        />
-      </Button>
+      {revertable ? (
+        <Button
+          className={SQUARE_CLASS}
+          disabled={!fromAgent}
+          onClick={revert}
+          variant="outline"
+        >
+          <Named
+            glyph={
+              <IconPlaceholder
+                aria-hidden="true"
+                className="size-4"
+                hugeicons="HistoryIcon"
+                lucide="HistoryIcon"
+                phosphor="ClockCounterClockwiseIcon"
+                remixicon="RiHistoryLine"
+                tabler="IconHistory"
+              />
+            }
+            name="Revert the agent"
+          />
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
@@ -280,15 +281,18 @@ const shown =
  * the count-in and the automation arm, each item pressing its own part, which
  * the bar hides but keeps, so the part stays what changes and what reports
  * the change. Narrower still, what the app put in the bar is an item too,
- * which opens it.
+ * which opens it; then the app's own items, which keep the menu there.
  */
 function More({
   extra,
+  menu,
   on,
   showing,
 }: {
   /** What names the app's own controls in the menu. */
   extra?: string;
+  /** The app's own items, at the end. */
+  menu?: ReactNode;
   on: Record<Switch, boolean>;
   showing: Shown;
 }) {
@@ -322,7 +326,11 @@ function More({
       <Hint label="More">
         <DropdownMenuTrigger
           aria-label="More"
-          className={MORE_CLASS}
+          className={
+            menu
+              ? buttonVariants({ size: "icon-sm", variant: "ghost" })
+              : MORE_CLASS
+          }
           data-part="transport-more"
           ref={trigger}
           render={<button type="button" />}
@@ -346,6 +354,12 @@ function More({
             {extra}
           </DropdownMenuItem>
         ) : null}
+        {menu ? (
+          <>
+            <DropdownMenuSeparator />
+            {menu}
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -363,6 +377,8 @@ export type TransportProps = Omit<
   countable?: boolean;
   /** Names what is at the end of the bar, "Tempo": a bar too narrow for it folds it into its menu under that name. */
   extra?: string;
+  /** Items of the app's own at the end of the bar's ⋯ menu, in a `DropdownMenuGroup`: given, the ⋯ is always there. */
+  menu?: ReactNode;
   /** Shows the metronome switch, after the loop and the punch: `metronome` and `onMetronomeChange` hold what it shows. */
   metronomable?: boolean;
   /** Shows the punch in and punch out buttons, after the loop. */
@@ -386,6 +402,7 @@ export function Transport({
   className,
   countable = false,
   extra,
+  menu,
   metronomable = false,
   punchable = false,
   recordable = false,
@@ -496,6 +513,7 @@ export function Transport({
           />
           <More
             extra={extra}
+            menu={menu}
             on={{
               "automation-arm": automationArm,
               "count-in": countIn,
