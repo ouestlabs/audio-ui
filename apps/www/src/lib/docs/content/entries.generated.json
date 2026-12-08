@@ -532,8 +532,18 @@
       },
       {
         "kind": "type",
+        "name": "SoundChange",
+        "summary": "What audio.js does to the whole sound, its length kept: resampled to a rate, its channels mixed to a count or some kept in an order (`null` a silent one), or a channel's polarity flipped."
+      },
+      {
+        "kind": "interface",
+        "name": "WholeEdit",
+        "summary": "An edit of the whole sound, beside the waveform's: a change of its rate or its channels, its range all of it."
+      },
+      {
+        "kind": "type",
         "name": "AskedEdit",
-        "summary": "An edit asked of the editor: one the waveform asks, or a process of a stretch."
+        "summary": "An edit asked of the editor: one the waveform asks, a process of a stretch, or a change of the whole sound."
       },
       {
         "kind": "type",
@@ -779,6 +789,16 @@
         "kind": "function",
         "name": "listened",
         "summary": "The samples with what the engine finds in them: where its sounds start, and its silences."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundReadings",
+        "summary": "What a sound reads, as audio.js's status bar says it: its levels, and how its channels sound together."
+      },
+      {
+        "kind": "function",
+        "name": "readingsOf",
+        "summary": "What `channels` at `sampleRate` read: every sample is read, the true peak four times over, so measure it where the page can wait."
       },
       {
         "kind": "function",

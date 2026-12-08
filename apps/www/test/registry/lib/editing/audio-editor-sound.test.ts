@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   createAudition,
   createSound,
+  readingsOf,
   stretchOf,
 } from "@/registry/lib/editing/audio-editor-sound";
 import type { WaveformEdit } from "@/registry/primitives/waveform/core";
@@ -162,5 +163,52 @@ describe("a sound to edit, as audio.js makes it", () => {
       RATE,
     ]);
     sound.dispose();
+  });
+});
+
+describe("readingsOf", () => {
+  const sine = (level: number) =>
+    Float32Array.from(
+      { length: RATE },
+      (_, index) => level * Math.sin((2 * Math.PI * 1000 * index) / RATE)
+    );
+
+  it("reads the levels of a sine: its peak and where, its RMS 3 dB under it", () => {
+    const tone = sine(0.5);
+    tone[RATE / 2] = 0.9;
+    const read = readingsOf([tone], RATE);
+    expect(read.peak).toBeCloseTo(20 * Math.log10(0.9), 3);
+    expect(read.peakAt).toBe(0.5);
+    expect(read.rms).toBeCloseTo(20 * Math.log10(0.5) - 3.01, 1);
+    expect(read.crest).toBeCloseTo(read.peak - read.rms, 6);
+    expect(read.levels).toHaveLength(1);
+    expect(read.correlation).toBeNull();
+    expect(read.balance).toBeNull();
+    expect(read.summed).toBeNull();
+    expect(Number.isFinite(read.loudness)).toBe(true);
+  });
+
+  it("reads how two channels sound together", () => {
+    const tone = sine(0.5);
+    const same = readingsOf([tone, tone], RATE);
+    expect(same.correlation).toBeCloseTo(1, 6);
+    expect(same.balance).toBeCloseTo(0, 6);
+    expect(same.summed).toBeCloseTo(0, 6);
+    const inverted = readingsOf([tone, tone.map((sample) => -sample)], RATE);
+    expect(inverted.correlation).toBeCloseTo(-1, 6);
+    expect(inverted.summed).toBe(Number.NEGATIVE_INFINITY);
+    const quieter = readingsOf([tone, sine(0.25)], RATE);
+    expect(quieter.balance).toBeCloseTo(6.02, 1);
+  });
+
+  it("reads silence as silence", () => {
+    const read = readingsOf(
+      [new Float32Array(RATE), new Float32Array(RATE)],
+      RATE
+    );
+    expect(read.peak).toBe(Number.NEGATIVE_INFINITY);
+    expect(read.rms).toBe(Number.NEGATIVE_INFINITY);
+    expect(read.correlation).toBe(0);
+    expect(read.summed).toBe(0);
   });
 });

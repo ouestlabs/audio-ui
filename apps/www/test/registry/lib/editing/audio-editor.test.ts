@@ -75,6 +75,53 @@ it("writes a process of a stretch as audio.js's call over it, and moves no marke
   ]);
 });
 
+it("writes a change of the whole sound as audio.js's call, and moves no marker", () => {
+  const edits = createEdits();
+  const marker = { id: "m", time: 3 };
+  edits.mark([marker]);
+  const whole = { range: [0, 5], track: null, type: "whole" } as const;
+  edits.add(
+    { ...whole, change: { rate: 22_050, type: "resample" }, label: "22.05kHz" },
+    5
+  );
+  edits.add(
+    { ...whole, change: { channels: 1, type: "remix" }, label: "Mono" },
+    5
+  );
+  edits.add(
+    {
+      ...whole,
+      change: { channels: [1, null], type: "remix" },
+      label: "Right",
+    },
+    5
+  );
+  edits.add(
+    { ...whole, change: { channel: 0, type: "phase" }, label: "Flip left" },
+    5
+  );
+  expect(edited("a", edits.get(), null)).toBe(
+    "a.resample(22050).remix(1).remix([1, null]).phase(180, { channel: 0 })"
+  );
+  expect(edits.markers()).toStrictEqual([marker]);
+  expect(stepsOf({ edits }).map(({ words }) => words)).toStrictEqual([
+    "22.05kHz",
+    "Mono",
+    "Right",
+    "Flip left",
+  ]);
+  const guides = createGuides(createEdits());
+  guides.by("every");
+  guides.mark(
+    { ...whole, change: { channels: 1, type: "remix" }, label: "Mono" },
+    "pointer",
+    null
+  );
+  expect(guides.get()).toStrictEqual([
+    { label: "Mono", range: [0, 5], type: "range" },
+  ]);
+});
+
 it("takes an edit back and makes it again", () => {
   const edits = createEdits();
   const seen: number[] = [];

@@ -31,4 +31,5 @@ const after = await sound.edit(sound.edits.get()); // `null` when others were as
 - `compare()` plays the sound before its edits at the loudness of the sound after them (BS.1770), in what plays and what is drawn, until the next `edit`: it gives that sound and the gain it took, in dB, or `null` with no edit, for a mix of tracks, or when another edit was asked meanwhile.
 - `record()` records a take from the microphone at the playhead into the track edited (`editTrack`), the others playing; again, stops it and makes it an edit. `recorder` is the take, for the waveform to draw.
 - `guides` marks an edit once made, `point(index)` what a step of the script sets, and `settings` each track's height, colour and whether it is heard.
+- `readingsOf(channels, sampleRate)` reads a sound as a status bar says it: its peak and where it is, its true peak, RMS, crest and loudness (BS.1770), each channel's level, and with two channels how alike they are, which side is louder and how much quieter they sum to mono. It reads every sample: call it after the sound is drawn.
 - audio.js renders on the main thread: a long sound stretched or pitched takes a moment to make again.

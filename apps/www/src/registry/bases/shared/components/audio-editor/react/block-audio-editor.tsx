@@ -31,6 +31,7 @@ import {
   type ComponentProps,
   type ComponentType,
   type DragEvent,
+  type FormEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -67,14 +68,22 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import {
   Popover,
@@ -87,7 +96,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { measureLoudness } from "@/engine/analysis";
 import {
   type AudioFileFormat,
   decodeAudioChannels,
@@ -128,6 +136,8 @@ import {
   edited,
   type Guided,
   type LoopStore,
+  type MadeEdit,
+  type SoundChange,
   type SoundProcess,
   scrubMethodOf,
   secondsOf,
@@ -139,7 +149,9 @@ import {
 import {
   createSound,
   notesIn,
+  readingsOf,
   type Sound,
+  type SoundReadings,
 } from "@/registry/lib/editing/audio-editor-sound";
 import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
@@ -887,65 +899,679 @@ function ViewMenu({ parameter }: { parameter: Parameter }) {
 
 /** A level in dB as audio.js writes it: to a tenth, with a true minus sign. */
 const levelOf = (db: number) =>
-  Number.isFinite(db)
-    ? `${db < 0 ? "\u2212" : ""}${Math.abs(db).toFixed(1)}`
-    : "\u2212\u221e";
+  Number.isFinite(db) ? `${db < 0 ? "−" : ""}${Math.abs(db).toFixed(1)}` : "−∞";
+
+/** A change in dB, its sign always written: +1.2dB, −3.0dB. */
+const changeOf = (db: number) => `${db > 0 ? "+" : ""}${levelOf(db)}dB`;
 
 /** A sample rate as audio.js writes it: 44.1kHz. */
 const rateOf = (hz: number) => `${Number((hz / 1000).toFixed(3))}kHz`;
 
-/** The channels by the layout's name: mono, stereo, 5.1, 7.1, or how many. */
-const LAYOUTS: Record<number, string> = {
-  1: "mono",
-  2: "stereo",
-  6: "5.1",
-  8: "7.1",
+/** A size in memory: 1.4MB, 320KB. */
+const bytesOf = (bytes: number) =>
+  bytes >= 1e6
+    ? `${(bytes / 1e6).toFixed(1)}MB`
+    : `${Math.max(1, Math.round(bytes / 1e3))}KB`;
+
+/** The layouts by their count of channels: a name, and what they are. */
+const LAYOUTS: Record<number, { name: string; text: string }> = {
+  1: { name: "mono", text: "One channel, sides summed" },
+  2: { name: "stereo", text: "Left and right" },
+  6: { name: "5.1", text: "Surround with LFE" },
+  8: { name: "7.1", text: "Surround, sides and back" },
 };
 
+/** The channels of a surround sound by their place. */
+const SURROUND_NAMES: Record<number, readonly string[]> = {
+  6: ["L", "R", "C", "LFE", "Ls", "Rs"],
+  8: ["L", "R", "C", "LFE", "Lb", "Rb", "Ls", "Rs"],
+};
+
+/** A row of facts, as a status bar's hint tables them: what, its value, what it means. */
+type FactRow = readonly [name: string, value: string, about: string];
+
+/** The facts of a value of the status bar, pointed at: a row each. */
+function Facts({ rows }: { rows: readonly FactRow[] }) {
+  return (
+    <table className="-my-0.5 border-separate border-spacing-x-2 border-spacing-y-0.5">
+      <tbody>
+        {rows.map(([name, value, about]) => (
+          <tr key={name}>
+            <th className="text-start font-normal opacity-70" scope="row">
+              {name}
+            </th>
+            <td className="whitespace-nowrap font-mono tabular-nums">
+              {value}
+            </td>
+            <td className="opacity-70">{about}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /**
- * The status bar under the sound, as audio.js's: at the left its loudness
- * (BS.1770, all of it), or in its place what was done or went wrong; at the
- * right what the sound is, its rate and its channels, then the view.
+ * A value of the status bar, as audio.js's: pointed at, its facts; pressed,
+ * the menu of what changes it.
+ */
+function Fact({
+  children,
+  facts,
+  label,
+  menu,
+  onOpenChange,
+  open,
+  trigger,
+}: {
+  children: string;
+  facts: readonly FactRow[];
+  /** What it is, before its value, in its name. */
+  label: string;
+  menu: ReactNode;
+  onOpenChange?: (open: boolean) => void;
+  open?: boolean;
+  trigger?: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <DropdownMenu onOpenChange={onOpenChange} open={open}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              aria-label={`${label}: ${children}`}
+              data-agent-hidden=""
+              ref={trigger}
+              render={
+                <Button
+                  className="px-1.5 font-mono font-normal text-muted-foreground tabular-nums"
+                  size="xs"
+                  variant="ghost"
+                />
+              }
+            >
+              {children}
+            </DropdownMenuTrigger>
+          }
+        />
+        <TooltipContent className="max-w-none" side="top">
+          <Facts rows={facts} />
+        </TooltipContent>
+      </Tooltip>
+      {menu}
+    </DropdownMenu>
+  );
+}
+
+/** What the level reads, as its menu offers it. */
+const READS = [
+  { key: "peak", label: "Peak" },
+  { key: "rms", label: "RMS" },
+  { key: "loudness", label: "Loudness" },
+] as const;
+
+type Reads = (typeof READS)[number]["key"];
+
+/** Each reading as the bar writes it. */
+const readingOf = (readings: SoundReadings, reads: Reads) =>
+  ({
+    loudness: `${levelOf(readings.loudness)}LUFS`,
+    peak: `${levelOf(readings.peak)}dBFS`,
+    rms: `${levelOf(readings.rms)}dBFS`,
+  })[reads];
+
+/** The level, as audio.js's: the measure chosen from its menu, every level pointed at. */
+function LevelFact({ readings }: { readings: SoundReadings }) {
+  const [reads, setReads] = useState<Reads>("loudness");
+  const pick = useCallback((value: string) => setReads(value as Reads), []);
+  const facts: readonly FactRow[] = [
+    [
+      "Peak",
+      `${levelOf(readings.peak)}dBFS`,
+      `at ${formatTime(readings.peakAt, 0.001)}`,
+    ],
+    ["True peak", `${levelOf(readings.truePeak)}dBTP`, "between the samples"],
+    ["RMS", `${levelOf(readings.rms)}dBFS`, "its mean level"],
+    [
+      "Crest",
+      Number.isFinite(readings.crest) ? `${readings.crest.toFixed(1)}dB` : "–",
+      "the peak over the RMS",
+    ],
+    ["Loudness", `${levelOf(readings.loudness)}LUFS`, "integrated, BS.1770"],
+  ];
+  return (
+    <Fact
+      facts={facts}
+      label="Level"
+      menu={
+        <DropdownMenuContent
+          align="start"
+          aria-label="The level reads"
+          className="w-56"
+          data-agent-hidden=""
+          side="top"
+        >
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Reads</DropdownMenuLabel>
+            <DropdownMenuRadioGroup onValueChange={pick} value={reads}>
+              {READS.map(({ key, label }) => (
+                <DropdownMenuRadioItem closeOnSelect key={key} value={key}>
+                  {label}
+                  <Hint>{readingOf(readings, key)}</Hint>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      }
+    >
+      {readingOf(readings, reads)}
+    </Fact>
+  );
+}
+
+/** The rates a sound resamples to, as audio.js offers them, each with what it is for. */
+const RATES: readonly (readonly [hz: number, text: string])[] = [
+  [8000, "Telephone, walkie-talkie"],
+  [11_025, "Low-quality PCM"],
+  [16_000, "VoIP, wideband speech"],
+  [22_050, "Low-quality MPEG"],
+  [44_100, "Audio CD, MP3"],
+  [48_000, "Video, professional audio"],
+  [88_200, "Pro recording for CD"],
+  [96_000, "DVD-Audio, Blu-ray"],
+  [176_400, "HDCD, CD production"],
+  [192_000, "Pro video, Blu-ray"],
+  [352_800, "DXD, SACD editing"],
+  [384_000, "Highest in common software"],
+];
+
+/** The rates audio.js resamples to, in Hz. */
+const RATE_RANGE = { max: 768_000, min: 1000 } as const;
+
+/** The rate, as audio.js's: what it holds pointed at; pressed, the rates to resample to, or one written in. */
+function RateFact({
+  channels,
+  duration,
+  onResample,
+  rate,
+}: {
+  channels: number;
+  duration: number;
+  onResample: (hz: number) => void;
+  rate: number;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [writing, setWriting] = useState(false);
+  const [written, setWritten] = useState("");
+  const pick = useCallback(
+    (value: string) => onResample(Number(value)),
+    [onResample]
+  );
+  // Once the menu has closed and given the focus back.
+  const write = useCallback(
+    () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => setWriting(true))
+      ),
+    []
+  );
+  const typed = useCallback(
+    ({ currentTarget }: ChangeEvent<HTMLInputElement>) =>
+      setWritten(currentTarget.value),
+    []
+  );
+  const resample = useCallback(
+    (event: FormEvent) => {
+      event.preventDefault();
+      setWriting(false);
+      onResample(Number(written));
+    },
+    [onResample, written]
+  );
+  const back = useCallback(() => trigger.current, []);
+  const khz = (hz: number) => `${Number((hz / 1000).toFixed(1))}kHz`;
+  const facts: readonly FactRow[] = [
+    ["Rate", rateOf(rate), "samples a second"],
+    ["Holds", `up to ${khz(rate / 2)}`, "half its rate"],
+    [
+      "In memory",
+      bytesOf(duration * rate * channels * 4),
+      "32-bit float, as edited",
+    ],
+  ];
+  return (
+    <>
+      <Fact
+        facts={facts}
+        label="Rate"
+        menu={
+          <DropdownMenuContent
+            align="end"
+            aria-label="Resample to"
+            className="w-72"
+            data-agent-hidden=""
+            side="top"
+          >
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Resample to</DropdownMenuLabel>
+              <DropdownMenuRadioGroup onValueChange={pick} value={String(rate)}>
+                {RATES.map(([hz, text]) => (
+                  <DropdownMenuRadioItem
+                    closeOnSelect
+                    key={hz}
+                    value={String(hz)}
+                  >
+                    {rateOf(hz)}
+                    <Hint>{text}</Hint>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem onSelect={write}>
+                Another rate…
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        }
+        trigger={trigger}
+      >
+        {rateOf(rate)}
+      </Fact>
+      <Popover onOpenChange={setWriting} open={writing}>
+        <PopoverContent
+          align="end"
+          anchor={trigger.current ?? undefined}
+          aria-label="Another rate"
+          className="w-64"
+          data-agent-hidden=""
+          finalFocus={back}
+          side="top"
+        >
+          <form className="flex items-center gap-2" onSubmit={resample}>
+            <InputGroup>
+              <InputGroupInput
+                aria-label="Another rate, in Hz"
+                inputMode="numeric"
+                max={RATE_RANGE.max}
+                min={RATE_RANGE.min}
+                onChange={typed}
+                placeholder={String(rate)}
+                required
+                step={1}
+                type="number"
+                value={written}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupText>Hz</InputGroupText>
+              </InputGroupAddon>
+            </InputGroup>
+            <Button type="submit" variant="outline">
+              Resample
+            </Button>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+}
+
+/** A mix of the channels, as the channels' menu offers it. */
+interface Mix {
+  channels: number | readonly (number | null)[];
+  label: string;
+  text: string;
+}
+
+/** The sound in the centre of a surround layout of `count` channels, the others silent. */
+const centred = (count: number) =>
+  Array.from({ length: count }, (_, channel) => (channel === 2 ? 0 : null));
+
+/**
+ * What a sound of `count` channels mixes to, as audio.js's channels menu
+ * offers it: fewer, each way to get there (mixed down, or some kept), then
+ * more. Stereo spread round to surround is audio.js's `surround()`, an op
+ * of its registry: not offered.
+ */
+function mixesOf(count: number): readonly Mix[] {
+  const fewer: Mix[] = [];
+  if (count > 1) {
+    fewer.push({
+      channels: 1,
+      label: "Mono",
+      text:
+        count === 2
+          ? "Left and right averaged"
+          : "All of them mixed down (ITU)",
+    });
+  }
+  if (count === 2) {
+    fewer.push(
+      {
+        channels: [0],
+        label: "Mono, the left alone",
+        text: "The right dropped",
+      },
+      {
+        channels: [1],
+        label: "Mono, the right alone",
+        text: "The left dropped",
+      }
+    );
+  }
+  if (count > 2) {
+    fewer.push(
+      {
+        channels: 2,
+        label: "Stereo",
+        text: "Mixed down: the centre and surrounds into the sides (ITU)",
+      },
+      {
+        channels: [0, 1],
+        label: "Stereo, the fronts alone",
+        text: "Left and right kept, the rest dropped",
+      }
+    );
+  }
+  if (count === 8) {
+    fewer.push(
+      {
+        channels: 6,
+        label: "5.1",
+        text: "Mixed down: each back into its side",
+      },
+      {
+        channels: [0, 1, 2, 3, 6, 7],
+        label: "5.1, the backs dropped",
+        text: "The sides kept as the surrounds",
+      }
+    );
+  }
+  if (count === 1) {
+    return [
+      { channels: 2, label: "Stereo", text: "The sound in the centre" },
+      { channels: centred(6), label: "5.1", text: "The sound in the centre" },
+      { channels: centred(8), label: "7.1", text: "The sound in the centre" },
+    ];
+  }
+  if (count === 6) {
+    fewer.push({
+      channels: [0, 1, 2, 3, 4, 5, 4, 5],
+      label: "7.1",
+      text: "Spread round, as a matrix upmix does",
+    });
+  }
+  return fewer;
+}
+
+/** A change of the channels, as an item of their menu. */
+function MixItem({
+  change,
+  label,
+  onChange,
+  text,
+}: {
+  change: SoundChange;
+  label: string;
+  onChange: (change: SoundChange, label: string) => void;
+  text: string;
+}) {
+  const run = useCallback(
+    () => onChange(change, label),
+    [change, label, onChange]
+  );
+  return (
+    <DropdownMenuItem onSelect={run}>
+      {label}
+      <Hint>{text}</Hint>
+    </DropdownMenuItem>
+  );
+}
+
+/** A side's polarity, flipped by an item of the channels' menu: checked while it is. */
+function FlipItem({
+  channel,
+  flipped,
+  onChange,
+}: {
+  channel: number;
+  flipped: boolean;
+  onChange: (change: SoundChange, label: string) => void;
+}) {
+  const side = channel === 0 ? "left" : "right";
+  const run = useCallback(
+    () =>
+      onChange(
+        { channel, type: "phase" },
+        `The ${side}'s polarity ${flipped ? "flipped back" : "flipped"}`
+      ),
+    [channel, flipped, onChange, side]
+  );
+  return (
+    <DropdownMenuCheckboxItem
+      checked={flipped}
+      closeOnSelect
+      onCheckedChange={run}
+    >
+      {`Flip the ${side}'s polarity`}
+      <Hint>
+        {flipped ? "Flipped: again, as it was" : "Its samples negated"}
+      </Hint>
+    </DropdownMenuCheckboxItem>
+  );
+}
+
+/** Whether a channel's polarity is flipped by the edits: an odd count of flips. */
+const flippedIn = (made: readonly MadeEdit[], channel: number) =>
+  made.filter(
+    (edit) =>
+      edit.type === "whole" &&
+      edit.change.type === "phase" &&
+      edit.change.channel === channel
+  ).length %
+    2 ===
+  1;
+
+/** What alike reads as, in words. */
+const alikeOf = (correlation: number) => {
+  if (correlation > 0.9) {
+    return "nearly one sound twice";
+  }
+  if (correlation > 0.3) {
+    return "mostly alike, some width";
+  }
+  return correlation > -0.2 ? "wide, apart" : "one inverted? its menu flips it";
+};
+
+/** The channels, as audio.js's: how they sound together pointed at; pressed, what they mix to. */
+function ChannelsFact({
+  edits,
+  onChange,
+  readings,
+}: {
+  edits: Sound["edits"];
+  onChange: (change: SoundChange, label: string) => void;
+  readings: SoundReadings;
+}) {
+  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
+  const count = readings.levels.length;
+  const layout = LAYOUTS[count];
+  const facts: FactRow[] = [
+    ["Channels", layout?.name ?? String(count), layout?.text ?? ""],
+  ];
+  if (readings.correlation !== null && readings.balance !== null) {
+    const { balance, correlation, summed } = readings;
+    facts.push(
+      [
+        "Alike",
+        `${correlation < 0 ? "−" : "+"}${Math.abs(correlation).toFixed(2)}`,
+        alikeOf(correlation),
+      ],
+      [
+        "Balance",
+        Math.abs(balance) < 0.5
+          ? "centred"
+          : `${balance > 0 ? "left" : "right"} ${Math.abs(balance).toFixed(1)}dB`,
+        "the louder side",
+      ],
+      ["To mono", changeOf(summed ?? 0), "summed, how much quieter"]
+    );
+  } else if (count > 2) {
+    facts.push(
+      ...readings.levels.map(
+        (level, channel): FactRow => [
+          SURROUND_NAMES[count]?.[channel] ?? String(channel + 1),
+          Number.isFinite(level) ? `${levelOf(level)}dBFS` : "silent",
+          "its level",
+        ]
+      )
+    );
+  }
+  const remix = useCallback(
+    (change: SoundChange, label: string) =>
+      onChange(
+        change,
+        `Mixed to ${label.charAt(0).toLowerCase()}${label.slice(1)}`
+      ),
+    [onChange]
+  );
+  return (
+    <Fact
+      facts={facts}
+      label="Channels"
+      menu={
+        <DropdownMenuContent
+          align="end"
+          aria-label="Mix to"
+          className="w-96"
+          data-agent-hidden=""
+          side="top"
+        >
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Mix to</DropdownMenuLabel>
+            {mixesOf(count).map(({ channels, label, text }) => (
+              <MixItem
+                change={{ channels, type: "remix" }}
+                key={label}
+                label={label}
+                onChange={remix}
+                text={text}
+              />
+            ))}
+          </DropdownMenuGroup>
+          {count === 2 ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Left and right</DropdownMenuLabel>
+                <MixItem
+                  change={{ channels: [1, 0], type: "remix" }}
+                  label="Swap them"
+                  onChange={onChange}
+                  text="The left the right"
+                />
+                <FlipItem
+                  channel={0}
+                  flipped={flippedIn(made, 0)}
+                  onChange={onChange}
+                />
+                <FlipItem
+                  channel={1}
+                  flipped={flippedIn(made, 1)}
+                  onChange={onChange}
+                />
+              </DropdownMenuGroup>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      }
+    >
+      {layout?.name ?? `${count} ch`}
+    </Fact>
+  );
+}
+
+/**
+ * The status bar under the sound, as audio.js's: at the left its level, or
+ * in its place what was done or went wrong; at the right what the sound is,
+ * its rate and its channels, then the view. Each value is a popup: pointed
+ * at, its facts; pressed, what changes it, each change a step of the script.
  */
 function StatusBar({
   audio,
   notice,
+  sound,
   view,
 }: {
   audio: Audio | null;
   notice: string | null;
+  sound: Sound | null;
   view: Parameter;
 }) {
-  const [loudness, setLoudness] = useState<number | null>(null);
-  // Measured once the sound is drawn: every sample is read.
-  useEffect(() => {
-    setLoudness(null);
-    if (!audio?.duration) {
-      return;
-    }
-    const rate = (audio.channels[0]?.length ?? 0) / audio.duration;
-    const timer = setTimeout(() => {
-      setLoudness(measureLoudness(audio.channels, rate).lufs);
-    });
-    return () => clearTimeout(timer);
-  }, [audio]);
-  const channels = audio?.channels.length ?? 0;
+  const [readings, setReadings] = useState<SoundReadings | null>(null);
   const rate = audio?.duration
     ? Math.round((audio.channels[0]?.length ?? 0) / audio.duration)
     : 0;
+  // Read once the sound is drawn: every sample is read.
+  useEffect(() => {
+    setReadings(null);
+    if (!(audio && rate)) {
+      return;
+    }
+    const timer = setTimeout(() =>
+      setReadings(readingsOf(audio.channels, rate))
+    );
+    return () => clearTimeout(timer);
+  }, [audio, rate]);
+  const change = useCallback(
+    (next: SoundChange, label: string) => {
+      if (audio) {
+        sound?.ask(
+          {
+            change: next,
+            label,
+            range: [0, audio.duration],
+            track: null,
+            type: "whole",
+          },
+          "programmatic"
+        );
+      }
+    },
+    [audio, sound]
+  );
+  const resample = useCallback(
+    (hz: number) => {
+      if (hz >= RATE_RANGE.min && hz <= RATE_RANGE.max && hz !== rate) {
+        change({ rate: hz, type: "resample" }, `Resampled to ${rateOf(hz)}`);
+      }
+    },
+    [change, rate]
+  );
   return (
-    <div className="flex h-8 shrink-0 items-center gap-3 border-t px-3 text-muted-foreground text-xs">
-      <p
-        className="min-w-0 flex-1 truncate font-mono tabular-nums"
-        role="status"
-      >
-        {notice ?? (loudness === null ? "" : `${levelOf(loudness)}LUFS`)}
-      </p>
-      {audio ? (
-        <p className="flex shrink-0 items-center gap-3 font-mono tabular-nums">
-          <span>{rateOf(rate)}</span>
-          <span>{LAYOUTS[channels] ?? `${channels} ch`}</span>
+    <div className="flex h-8 shrink-0 items-center gap-2 border-t px-1.5 text-muted-foreground text-xs">
+      <div className="flex min-w-0 flex-1 items-center">
+        {readings && !notice ? <LevelFact readings={readings} /> : null}
+        <p className="min-w-0 truncate px-1.5 font-mono" role="status">
+          {notice ?? ""}
         </p>
+      </div>
+      {audio && sound ? (
+        <RateFact
+          channels={audio.channels.length}
+          duration={audio.duration}
+          onResample={resample}
+          rate={rate}
+        />
+      ) : null}
+      {readings && sound ? (
+        <ChannelsFact
+          edits={sound.edits}
+          onChange={change}
+          readings={readings}
+        />
       ) : null}
       <ViewMenu parameter={view} />
     </div>
@@ -1764,7 +2390,12 @@ export default function BlockAudioEditor() {
           </div>
         ) : null}
       </div>
-      <StatusBar audio={audio} notice={notice} view={settings.view} />
+      <StatusBar
+        audio={audio}
+        notice={notice}
+        sound={sound}
+        view={settings.view}
+      />
     </div>
   );
 }

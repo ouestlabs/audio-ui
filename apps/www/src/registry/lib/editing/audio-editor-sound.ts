@@ -3,6 +3,8 @@ import {
   detectTransients,
   findNotes,
   measureLoudness,
+  rmsDb,
+  stereoCorrelation,
 } from "@/engine/analysis";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import { renderScript, ScriptSound, type SoundSamples } from "@/engine/sound";
@@ -343,6 +345,89 @@ const notesOfSamples = (
   heardNotes.set(channels, found);
   return found;
 };
+
+/** What a sound reads, as audio.js's status bar says it: its levels, and how its channels sound together. */
+export interface SoundReadings {
+  /** With two channels, how much louder the left is than the right, in dB (the right louder, under 0); otherwise `null`. */
+  balance: number | null;
+  /** With two channels, how alike they are, from -1 to 1 (`stereoCorrelation`); otherwise `null`. */
+  correlation: number | null;
+  /** How far the peak stands over the RMS, in dB. */
+  crest: number;
+  /** Each channel's RMS level, in dBFS. */
+  levels: readonly number[];
+  /** Its integrated loudness, in LUFS (BS.1770). */
+  loudness: number;
+  /** Its loudest sample, in dBFS. */
+  peak: number;
+  /** Where its loudest sample is, in seconds. */
+  peakAt: number;
+  /** Its RMS level over every channel, in dBFS. */
+  rms: number;
+  /** With two channels, how much quieter they are summed to mono, in dB (0 for one sound twice, -3 for two unrelated, -Infinity for one the other inverted); otherwise `null`. */
+  summed: number | null;
+  /** Its loudest point between the samples too, in dBTP. */
+  truePeak: number;
+}
+
+/** The level in dB of a mean square. */
+const powerDb = (power: number) =>
+  power > 0 ? 10 * Math.log10(power) : Number.NEGATIVE_INFINITY;
+
+/** What `channels` at `sampleRate` read: every sample is read, the true peak four times over, so measure it where the page can wait. */
+export function readingsOf(
+  channels: readonly Float32Array[],
+  sampleRate: number
+): SoundReadings {
+  const { lufs, truePeak } = measureLoudness(channels, sampleRate);
+  let loudest = 0;
+  let at = 0;
+  let power = 0;
+  let count = 0;
+  for (const channel of channels) {
+    for (let index = 0; index < channel.length; index += 1) {
+      const sample = channel[index] as number;
+      const size = Math.abs(sample);
+      if (size > loudest) {
+        loudest = size;
+        at = index;
+      }
+      power += sample * sample;
+    }
+    count += channel.length;
+  }
+  const peak =
+    loudest > 0 ? 20 * Math.log10(loudest) : Number.NEGATIVE_INFINITY;
+  const rms = powerDb(power / Math.max(count, 1));
+  const levels = channels.map((channel) => rmsDb(channel));
+  const [left, right] = channels;
+  const stereo =
+    channels.length === 2 && left && right ? { left, right } : null;
+  let summed: number | null = null;
+  if (stereo) {
+    let sum = 0;
+    let apart = 0;
+    for (let index = 0; index < stereo.left.length; index += 1) {
+      const l = stereo.left[index] as number;
+      const r = (stereo.right[index] ?? 0) as number;
+      sum += ((l + r) / 2) ** 2;
+      apart += (l * l + r * r) / 2;
+    }
+    summed = apart > 0 ? powerDb(sum / apart) : 0;
+  }
+  return {
+    balance: stereo ? (levels[0] ?? 0) - (levels[1] ?? 0) : null,
+    correlation: stereo ? stereoCorrelation(stereo.left, stereo.right) : null,
+    crest: peak - rms,
+    levels,
+    loudness: lufs,
+    peak,
+    peakAt: at / sampleRate,
+    rms,
+    summed,
+    truePeak,
+  };
+}
 
 /** The notes of a sound, the notes view's alone: they are found only once it is shown, a pYIN pass a track. */
 export function notesIn(audio: Audio, view: WaveformViewKind) {

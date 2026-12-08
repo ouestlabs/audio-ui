@@ -79,8 +79,28 @@ export interface ProcessEdit {
   type: "process";
 }
 
-/** An edit asked of the editor: one the waveform asks, or a process of a stretch. */
-export type AskedEdit = WaveformEdit | ProcessEdit;
+/**
+ * What audio.js does to the whole sound, its length kept: resampled to a
+ * rate, its channels mixed to a count or some kept in an order (`null` a
+ * silent one), or a channel's polarity flipped.
+ */
+export type SoundChange =
+  | { rate: number; type: "resample" }
+  | { channels: number | readonly (number | null)[]; type: "remix" }
+  | { channel: number; type: "phase" };
+
+/** An edit of the whole sound, beside the waveform's: a change of its rate or its channels, its range all of it. */
+export interface WholeEdit {
+  change: SoundChange;
+  /** What it says it did, as its menu names it. */
+  label: string;
+  range: readonly [number, number];
+  track: null;
+  type: "whole";
+}
+
+/** An edit asked of the editor: one the waveform asks, a process of a stretch, or a change of the whole sound. */
+export type AskedEdit = WaveformEdit | ProcessEdit | WholeEdit;
 
 /** An edit as it is kept: a paste with what it needs of the sound as it was then. */
 export type MadeEdit = AskedEdit & {
@@ -97,7 +117,9 @@ export type MadeEdit = AskedEdit & {
 /** Whether an edit is made in `track`: its own, one a selection through several runs through, or the one a stretch is carried into. */
 const isIn = (edit: MadeEdit, track: string | null) =>
   edit.track === track ||
-  (track !== null && Boolean(edit.across?.includes(track))) ||
+  (track !== null &&
+    "across" in edit &&
+    Boolean(edit.across?.includes(track))) ||
   (edit.type === "move" && edit.into === track && !edit.made);
 
 /** A stretch carried into another track: silence where it was, unless a copy, and over what is there where it goes. */
@@ -244,6 +266,20 @@ const gainLineCallOf = (
     ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
     : "";
 
+/** A change of the whole sound, as audio.js makes it. */
+function changeOf(change: SoundChange) {
+  if (change.type === "resample") {
+    return `.resample(${Math.round(change.rate)})`;
+  }
+  if (change.type === "phase") {
+    return `.phase(180, { channel: ${change.channel} })`;
+  }
+  const { channels } = change;
+  return typeof channels === "number"
+    ? `.remix(${channels})`
+    : `.remix([${channels.map((channel) => channel ?? "null").join(", ")}])`;
+}
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: MadeEdit) {
   const at = time(edit.range[0]);
@@ -289,6 +325,9 @@ function callOf(edit: MadeEdit) {
   }
   if (edit.type === "process") {
     return `.${edit.process}({ at: ${at}, d: ${length} })`;
+  }
+  if (edit.type === "whole") {
+    return changeOf(edit.change);
   }
   if (edit.type === "remove") {
     // From the last back: each time holds for those before it.
@@ -488,12 +527,12 @@ export function createEdits() {
       reason: step.edit ? "edit" : "mark",
       source,
     });
-  /** The step `edit` makes of a sound `duration` long: the markers go with what it moves, and a process moves none. */
+  /** The step `edit` makes of a sound `duration` long: the markers go with what it moves, and a process or a change of the whole sound moves none. */
   const stepAfter = (edit: MadeEdit, duration: number): Step => {
     if (edit.type === "cue") {
       return { cues: handAfter(cues(), edit), edit: null, markers: markers() };
     }
-    if (edit.type === "process") {
+    if (edit.type === "process" || edit.type === "whole") {
       return { cues: cues(), edit, markers: markers() };
     }
     return {
@@ -539,14 +578,18 @@ export const GUIDED = ["agent", "every", "off"] as const;
 export type Guided = (typeof GUIDED)[number];
 
 /** What an edit says it did, its lengths in `seconds`. */
-const wordsOf = (edit: AskedEdit, seconds: (length: number) => string) =>
-  edit.type === "process"
+function wordsOf(edit: AskedEdit, seconds: (length: number) => string) {
+  if (edit.type === "whole") {
+    return edit.label;
+  }
+  return edit.type === "process"
     ? PROCESSES[edit.process](seconds(edit.range[1] - edit.range[0]))
     : describeEdit(edit, seconds);
+}
 
-/** What `edit` sets, over `audio`: a process, the stretch it was made over. */
+/** What `edit` sets, over `audio`: a process or a change of the whole sound, the stretch it was made over. */
 function guidesOver(edit: AskedEdit, audio: Audio | null) {
-  if (edit.type === "process") {
+  if (edit.type === "process" || edit.type === "whole") {
     const label = wordsOf(edit, (length) => formatTime(length, 0.01));
     const over = edit.track === null ? {} : { track: edit.track };
     return [{ ...over, label, range: edit.range, type: "range" as const }];

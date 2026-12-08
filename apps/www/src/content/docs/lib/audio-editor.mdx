@@ -31,7 +31,7 @@ const loop = createLoopStore(); // in beats, at `TEMPO`
 ```
 
 - An edit is a line of the script: `stepOf(edit)` is its text, `edited(script, edits, track)` the script with every edit of `track` made. What the steps show is what audio.js runs.
-- An edit asked (`AskedEdit`) is one the waveform asks, or a `ProcessEdit` of the editor's own: audio.js's `normalize`, `declick` or `repair` over a stretch (`{ process, range, track, type: "process" }`), its length kept, so it moves no marker. `PROCESSES` says each in words for its step.
+- An edit asked (`AskedEdit`) is one the waveform asks, or a `ProcessEdit` of the editor's own: audio.js's `normalize`, `declick` or `repair` over a stretch (`{ process, range, track, type: "process" }`), its length kept, so it moves no marker. `PROCESSES` says each in words for its step. Or a `WholeEdit` of the whole sound (`{ change, label, range, track: null, type: "whole" }`), its `SoundChange` audio.js's `resample(rate)`, `remix(channels)` (a count, or the channels kept in an order, `null` a silent one) or `phase(180, { channel })`, its `label` the words of its step; it moves no marker either.
 - `createScriptModel({ edits, point })` lists the script's steps for a panel and the page's agent; `point(index)` marks what the step sets over the sound.
 - The markers follow what an edit moves (`markersAfter`); cues are put and taken off by hand, one step of undo each.
 - A paste carries the clip copied as it sounded then (`clipOf`), and a track of the mix edited alone keeps its own lines (`tracksIn`).
