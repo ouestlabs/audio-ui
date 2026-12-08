@@ -1,9 +1,12 @@
 import {
+  type ChangeEvent,
   type ComponentProps,
+  type DragEvent,
   type PointerEvent,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -13,6 +16,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -22,6 +26,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Toggle } from "@/components/ui/toggle";
+import { decodeAudioChannels } from "@/engine/files";
+import type { SoundSamples } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
@@ -80,6 +86,23 @@ const TRACKS = {
   Handpan: "audio('handpan.wav')",
 };
 
+const NOT_IN_A_NAME = /[^\w.-]+/g;
+
+/** A file's name as the script opens it: its letters, digits, dots and dashes, never a name the demo or a take holds. */
+function scriptNameOf(name: string) {
+  const plain = name.replace(NOT_IN_A_NAME, "-") || "file";
+  const taken =
+    Object.values(DEMO_SAMPLE_FILES).includes(plain) ||
+    plain.startsWith("take-");
+  return taken ? `my-${plain}` : plain;
+}
+
+/** A sound of the person's own, opened from a file: the name the script opens it by, and its samples. */
+interface OwnSound {
+  name: string;
+  samples: SoundSamples;
+}
+
 /** A setting's value, as a view follows it. */
 function useValue(parameter: Parameter) {
   return useSyncExternalStore(
@@ -90,7 +113,16 @@ function useValue(parameter: Parameter) {
 }
 
 /** The transport over the sound's player: back, play, record (a take at the playhead, from the microphone), the loop and the position. */
-function Bar({ loop, sound }: { loop: LoopStore; sound: Sound }) {
+function Bar({
+  loop,
+  notice,
+  sound,
+}: {
+  loop: LoopStore;
+  /** What went wrong last, said beside the transport. */
+  notice: string | null;
+  sound: Sound;
+}) {
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
   const change = useCallback(
     (next: TransportLoop | null) => {
@@ -111,6 +143,7 @@ function Bar({ loop, sound }: { loop: LoopStore; sound: Sound }) {
     setRefused(false);
     sound.record().catch(() => setRefused(true));
   }, [sound]);
+  const said = refused ? "No microphone" : notice;
   // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little.
   return (
     <div className="flex min-w-0 flex-1 basis-28 items-center gap-3">
@@ -126,9 +159,9 @@ function Bar({ loop, sound }: { loop: LoopStore; sound: Sound }) {
           tempo={TEMPO}
         />
       </div>
-      {refused ? (
+      {said ? (
         <span className="text-muted-foreground text-xs" role="status">
-          No microphone
+          {said}
         </span>
       ) : null}
     </div>
@@ -181,8 +214,15 @@ function ToggleItem({
   );
 }
 
-/** How the editor is set beyond the view: what a held caret plays, whether an edit is heard as it is made, whose edits are marked, a wave's channels apart, the markers and the gain line. */
-function Options({ settings }: { settings: AudioEditorSettings }) {
+/** A file of the person's own to open, then how the editor is set beyond the view: what a held caret plays, whether an edit is heard as it is made, whose edits are marked, a wave's channels apart, the markers and the gain line. */
+function Options({
+  onOpen,
+  settings,
+}: {
+  /** Opens a file of the person's own. */
+  onOpen: () => void;
+  settings: AudioEditorSettings;
+}) {
   const view = useValue(settings.view);
   return (
     <DropdownMenu>
@@ -199,6 +239,10 @@ function Options({ settings }: { settings: AudioEditorSettings }) {
         className="w-44"
         data-agent-hidden=""
       >
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={onOpen}>Open a file…</DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <ChoiceItems parameter={settings.scrub} />
           <ChoiceItems parameter={settings.audition} />
@@ -313,9 +357,9 @@ function Picture({
     },
     [player]
   );
-  // The channels in one row are inked in the theme's own colours, the first over the second.
+  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb.
   return (
-    <div className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
+    <div className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
       <Waveform
         aria-label="Song"
         channels={audio.channels}
@@ -375,8 +419,9 @@ function Picture({
  * and heard. The transport plays, loops, records and seeks it; the script's
  * steps under the sound show each edit, its marks over the sound while one
  * is pointed at. Every edit is a step of undo, and what the agent did is
- * taken back alone. An agent edits the sound, sets the editor and points at
- * the steps through the page's agent.
+ * taken back alone. An audio file dropped on the editor, or opened from
+ * Options, becomes the sound, its edits starting over. An agent edits the
+ * sound, sets the editor and points at the steps through the page's agent.
  */
 export default function BlockAudioEditor() {
   const settings = useMemo(() => createAudioEditorSettings(), []);
@@ -416,14 +461,79 @@ export default function BlockAudioEditor() {
     () => (audio && !lined ? withoutLine(audio) : audio),
     [audio, lined]
   );
-  // One sound, or the mix of two, made again when that changes: the page's context plays it.
+  // A file of the person's own, decoded on the page's context: the sound alone from then on.
+  const [own, setOwn] = useState<OwnSound | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const open = useCallback(
+    async (file: File) => {
+      const context = webAudio.getContext();
+      if (!context) {
+        return;
+      }
+      try {
+        const channels = await decodeAudioChannels(
+          context,
+          await file.arrayBuffer()
+        );
+        setNotice(null);
+        setOwn({
+          name: scriptNameOf(file.name),
+          samples: { channels, sampleRate: context.sampleRate },
+        });
+        settings.tracks.set(false, { reason: "open", source: "pointer" });
+      } catch {
+        setNotice(`${file.name} is no sound to open`);
+      }
+    },
+    [settings]
+  );
+  const input = useRef<HTMLInputElement>(null);
+  const choose = useCallback(() => input.current?.click(), []);
+  const picked = useCallback(
+    ({ currentTarget }: ChangeEvent<HTMLInputElement>) => {
+      const [file] = currentTarget.files ?? [];
+      currentTarget.value = "";
+      if (file) {
+        open(file).catch(() => undefined);
+      }
+    },
+    [open]
+  );
+  const [dropping, setDropping] = useState(false);
+  const over = useCallback((event: DragEvent) => {
+    if (event.dataTransfer.types.includes("Files")) {
+      event.preventDefault();
+      setDropping(true);
+    }
+  }, []);
+  const left = useCallback((event: DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDropping(false);
+    }
+  }, []);
+  const dropped = useCallback(
+    (event: DragEvent) => {
+      event.preventDefault();
+      setDropping(false);
+      const files = [...event.dataTransfer.files];
+      const file =
+        files.find(({ type }) => type.startsWith("audio/")) ?? files[0];
+      if (file) {
+        open(file).catch(() => undefined);
+      }
+    },
+    [open]
+  );
+  // One sound, a file of the person's own or the demo's, or the mix of two, made again when that changes: the page's context plays it.
   useEffect(() => {
     let gone = false;
     const made = createSound({
-      alone: TRACKS.Chime,
+      alone: own ? `audio('${own.name}')` : TRACKS.Chime,
       context: () => webAudio.getContext(),
       several,
-      sources: sourcesOf,
+      sources: own
+        ? () => ({ ...sourcesOf(), [own.name]: own.samples })
+        : sourcesOf,
       tracks: TRACKS,
     });
     setSound(made);
@@ -440,7 +550,7 @@ export default function BlockAudioEditor() {
       setSound(null);
       setAudio(null);
     };
-  }, [several]);
+  }, [own, several]);
   // Each edit made again by audio.js, from the sound as it was; markers change no sound.
   useEffect(() => {
     if (!sound) {
@@ -488,16 +598,30 @@ export default function BlockAudioEditor() {
   const tracks = useToggle(settings.tracks);
 
   return (
-    <div className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card">
+    // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; Options opens one from the keys
+    <div
+      className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
+      onDragLeave={left}
+      onDragOver={over}
+      onDrop={dropped}
+    >
+      <input
+        accept="audio/*"
+        className="sr-only"
+        onChange={picked}
+        ref={input}
+        tabIndex={-1}
+        type="file"
+      />
       <div className="@container/bar flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-3 py-2 @max-2xl/bar:gap-x-2">
-        {sound ? <Bar loop={loop} sound={sound} /> : null}
+        {sound ? <Bar loop={loop} notice={notice} sound={sound} /> : null}
         {/* Where the bar is narrow, the settings go under the transport and the history. */}
         <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1 @max-lg/bar:order-last">
           <ChoiceMenu parameter={settings.view} />
           <Toggle {...tracks} variant="outline">
             Tracks
           </Toggle>
-          <Options settings={settings} />
+          <Options onOpen={choose} settings={settings} />
         </div>
         {sound ? <HistoryButtons history={sound.edits.history} /> : null}
       </div>
@@ -513,6 +637,15 @@ export default function BlockAudioEditor() {
             sound={sound}
             view={view}
           />
+        ) : null}
+        {/* Over the sound, while a file is dragged over the editor: it opens where it lands. */}
+        {dropping ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-primary border-dashed bg-background/80 font-medium text-sm"
+          >
+            Drop to open it
+          </div>
         ) : null}
       </div>
       {sound ? <ScriptSteps sound={sound} /> : null}

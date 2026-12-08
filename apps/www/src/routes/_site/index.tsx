@@ -65,13 +65,14 @@ function IndexPage() {
   return (
     <>
       <JsonLd data={buildSoftwareJsonLd()} />
-      {/* The title and the editor under it fill what the frame shows, the editor taking what the title leaves: both in view as the page opens, above the frame's fade at its foot. */}
+      {/* The title and the editor under it fill what the frame shows, the editor taking what the title leaves: both in view as the page opens, the frame's fade at its foot waiting for a scroll (`data-fills-frame`). */}
       <div
         className={
           expanded
             ? "flex flex-1 flex-col"
-            : "grid h-[calc(100%-2.5rem)] min-h-min shrink-0 grid-rows-[auto_minmax(18rem,1fr)]"
+            : "grid h-full min-h-min shrink-0 grid-rows-[auto_minmax(18rem,1fr)]"
         }
+        data-fills-frame=""
       >
         {expanded ? null : <HomeHero />}
         {/* Under the title, the registry's audio editor itself: what a user installs, working, flat against the frame as a preview shows it; its size is the grid's, never the waveform's, whose canvas takes the size it is given. */}

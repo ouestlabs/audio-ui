@@ -1,13 +1,13 @@
 ---
 title: Audio editor
-description: "An audio editor over a script of audio.js: each edit made on the waveform a line of the script, made again and heard, a transport that plays, loops and records, the script's steps under the sound, and undo that takes back what the agent did alone."
+description: "An audio editor over a script of audio.js, for a sound of your own dropped on it: each edit made on the waveform a line of the script, made again and heard, a transport that plays, loops and records, the script's steps under the sound, and undo that takes back what the agent did alone."
 component: true
 base: base
 ---
 
 <ComponentPreview styleName="ui-sdk-nova" name="block-audio-editor" />
 
-One sound, or two mixed a row each, made by audio.js from a script. Each edit made on the [waveform](/docs/components/base/waveform) is a line of that script: audio.js makes the sound again from it, and the transport plays what it made. The sound is a sample of audio.js ([demo-samples](/docs/lib/demo-samples)), or a take from the microphone.
+One sound, or two mixed a row each, made by audio.js from a script. Each edit made on the [waveform](/docs/components/base/waveform) is a line of that script: audio.js makes the sound again from it, and the transport plays what it made. The sound is a sample of audio.js ([demo-samples](/docs/lib/demo-samples)) to start, then a file of your own dropped on the editor, and takes from the microphone.
 
 ## Installation
 
@@ -23,6 +23,7 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 - **Options.** What a held caret plays (a way to hear a moment of [scrub](/docs/engine/scrub), or nothing), whether an edit is heard as it is made, whose edits are marked over the sound once made (the agent's, every one, or none), the markers' strip, and, in the wave view, the channels apart (a row each, rather than over each other in one) and the gain line.
 - **Waveform.** The sound's shape, its spectrogram or the notes found in it, with a playhead, a ruler that seeks, a zoom down to the samples and the levels beside it. Every edit of the waveform is one: a level, a fade, a cut, a move, a move into another track, a length, a pitch, a spectral edit, a paste. The loop shows over it while it is on, its ends dragged.
 - **Script.** Under the sound, a step per edit, as audio.js runs it (`.gain(-6, { at: 2, d: 2 })`). A step pointed at, by the pointer or the keys, marks what it did over the sound; pressed, the marks stay until it is pressed again.
+- **Your own sound.** An audio file dropped anywhere on the editor, or opened from Open a file… in Options, is decoded on the page's audio context and becomes the sound alone, its edits starting over; the editor shows where it lands while it is dragged over. A file that is no sound is said beside the transport.
 - **Recording.** Record asks for the microphone and records a take at the playhead into the track edited, the others playing; Record again stops it and makes it an edit, one step of undo.
 
 The sound is made by [audio-editor-sound](/docs/lib/audio-editor-sound), the edits, the script and the settings kept by [audio-editor](/docs/lib/audio-editor). audio.js renders on the main thread: a long sound stretched or pitched takes a moment to make again.
@@ -46,6 +47,7 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 | M | A marker at the caret, or over what is selected |
 | Cmd or Ctrl + Z, Shift + Cmd or Ctrl + Z | Undo, redo |
 | Point at a step of the script | Mark what it did over the sound |
+| Drop an audio file | Open it as the sound |
 
 ## Driving it from an agent
 

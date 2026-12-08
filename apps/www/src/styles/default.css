@@ -320,6 +320,23 @@
   }
 }
 
+/*
+ * A page whose first screen fills the frame to its foot (the home, its editor under the title): the bottom fade
+ * comes in only as the page scrolls, so it never lies over the foot of that screen, and goes out at the end.
+ */
+@supports (animation-timeline: scroll()) {
+  [data-scroll-restoration-id="page"]:has(> [data-fills-frame])
+    ~ .frame-fade-b {
+    animation:
+      frame-fade-in linear both,
+      frame-fade-out linear forwards;
+    animation-timeline: --frame-y, --frame-y;
+    animation-range:
+      0 calc(var(--spacing) * 24),
+      calc(100% - var(--spacing) * 24) 100%;
+  }
+}
+
 @keyframes frame-fade-in {
   from {
     opacity: 0;
