@@ -99,8 +99,23 @@ export interface WholeEdit {
   type: "whole";
 }
 
-/** An edit asked of the editor: one the waveform asks, a process of a stretch, or a change of the whole sound. */
-export type AskedEdit = WaveformEdit | ProcessEdit | WholeEdit;
+/**
+ * An edit chosen from the editor's list of edits: audio.js's calls, made in
+ * turn on the whole sound or over a stretch of it, as the list names it.
+ */
+export interface CallEdit {
+  /** The calls, each as the script writes it: `highpass(80)`, `trim(-40, { at: 1, d: 2 })`. */
+  calls: readonly string[];
+  /** What it says it did, as the list names it. */
+  label: string;
+  /** The stretch it was made over: all of the sound where it was made on all of it. */
+  range: readonly [number, number];
+  track: null;
+  type: "calls";
+}
+
+/** An edit asked of the editor: one the waveform asks, a process of a stretch, a change of the whole sound, or one of the list's. */
+export type AskedEdit = WaveformEdit | ProcessEdit | WholeEdit | CallEdit;
 
 /** An edit as it is kept: a paste with what it needs of the sound as it was then. */
 export type MadeEdit = AskedEdit & {
@@ -280,6 +295,20 @@ function changeOf(change: SoundChange) {
     : `.remix([${channels.map((channel) => channel ?? "null").join(", ")}])`;
 }
 
+/** An edit of the editor's own, beside the waveform's, as audio.js makes it: a process of a stretch, a change of the whole sound, or the list's calls. */
+function ownCallOf(
+  edit: ProcessEdit | WholeEdit | CallEdit,
+  at: number,
+  length: number
+) {
+  if (edit.type === "process") {
+    return `.${edit.process}({ at: ${at}, d: ${length} })`;
+  }
+  return edit.type === "whole"
+    ? changeOf(edit.change)
+    : edit.calls.map((call) => `.${call}`).join("");
+}
+
 /** An edit asked on the picture, as audio.js makes it. */
 function callOf(edit: MadeEdit) {
   const at = time(edit.range[0]);
@@ -323,11 +352,12 @@ function callOf(edit: MadeEdit) {
   if (edit.type === "crop") {
     return `.crop({ at: ${at}, d: ${length} })`;
   }
-  if (edit.type === "process") {
-    return `.${edit.process}({ at: ${at}, d: ${length} })`;
-  }
-  if (edit.type === "whole") {
-    return changeOf(edit.change);
+  if (
+    edit.type === "process" ||
+    edit.type === "whole" ||
+    edit.type === "calls"
+  ) {
+    return ownCallOf(edit, at, length);
   }
   if (edit.type === "remove") {
     // From the last back: each time holds for those before it.
@@ -527,12 +557,16 @@ export function createEdits() {
       reason: step.edit ? "edit" : "mark",
       source,
     });
-  /** The step `edit` makes of a sound `duration` long: the markers go with what it moves, and a process or a change of the whole sound moves none. */
+  /** The step `edit` makes of a sound `duration` long: the markers go with what it moves; a process, a change of the whole sound and the list's edits, which audio.js alone knows the times of, move none. */
   const stepAfter = (edit: MadeEdit, duration: number): Step => {
     if (edit.type === "cue") {
       return { cues: handAfter(cues(), edit), edit: null, markers: markers() };
     }
-    if (edit.type === "process" || edit.type === "whole") {
+    if (
+      edit.type === "process" ||
+      edit.type === "whole" ||
+      edit.type === "calls"
+    ) {
       return { cues: cues(), edit, markers: markers() };
     }
     return {
@@ -579,7 +613,7 @@ export type Guided = (typeof GUIDED)[number];
 
 /** What an edit says it did, its lengths in `seconds`. */
 function wordsOf(edit: AskedEdit, seconds: (length: number) => string) {
-  if (edit.type === "whole") {
+  if (edit.type === "whole" || edit.type === "calls") {
     return edit.label;
   }
   return edit.type === "process"
@@ -587,9 +621,13 @@ function wordsOf(edit: AskedEdit, seconds: (length: number) => string) {
     : describeEdit(edit, seconds);
 }
 
-/** What `edit` sets, over `audio`: a process or a change of the whole sound, the stretch it was made over. */
+/** What `edit` sets, over `audio`: a process, a change of the whole sound or one of the list's edits, the stretch it was made over. */
 function guidesOver(edit: AskedEdit, audio: Audio | null) {
-  if (edit.type === "process" || edit.type === "whole") {
+  if (
+    edit.type === "process" ||
+    edit.type === "whole" ||
+    edit.type === "calls"
+  ) {
     const label = wordsOf(edit, (length) => formatTime(length, 0.01));
     const over = edit.track === null ? {} : { track: edit.track };
     return [{ ...over, label, range: edit.range, type: "range" as const }];
@@ -908,3 +946,877 @@ export const withCues = (
     cues: cuesBy(track.cues ?? [], hand, track.name),
   })),
 });
+
+/** The kinds of edit the list of edits offers, in its order: audio.js's. */
+export const EDIT_KINDS = [
+  "Silence",
+  "Level",
+  "Filter",
+  "Dynamics",
+  "Repair",
+  "Time & pitch",
+  "Effect",
+  "Color",
+  "Reverb",
+  "Space",
+] as const;
+
+export type EditKind = (typeof EDIT_KINDS)[number];
+
+/** A value an edit is made with, as audio.js's settings have it: a number in a range, with its unit, or one of a few. */
+export interface EditSetting {
+  /** Its values, where it is one of them. */
+  choices?: readonly (number | string)[];
+  default: number | string;
+  /** Whether its range goes by ratio, as a frequency's. */
+  log?: boolean;
+  max?: number;
+  min?: number;
+  name: string;
+  /** Whether audio.js has no default for it: a press writes this one. */
+  required?: boolean;
+  /** What it moves by. */
+  step?: number;
+  unit?: string;
+}
+
+/** An edit the list offers: one of audio.js's methods, under its kind. */
+export interface ListedEdit {
+  /** What it does, in a line. */
+  about: string;
+  kind: EditKind;
+  /** Its name in the list. */
+  label: string;
+  /** What it learns from, to select first: denoise learns the noise where it plays alone. */
+  learns?: string;
+  /** audio.js's method, as the script calls it. */
+  name: string;
+  /** Its values in the order audio.js takes them, those a press writes first. */
+  settings: readonly EditSetting[];
+}
+
+const setting = (
+  name: string,
+  min: number,
+  max: number,
+  value: number,
+  unit = "",
+  more: Partial<EditSetting> = {}
+): EditSetting => ({ default: value, max, min, name, unit, ...more });
+const hz = (name: string, value: number, min = 20, max = 20_000) =>
+  setting(name, min, max, value, "Hz", { log: true });
+const db = (name: string, min: number, max: number, value: number) =>
+  setting(name, min, max, value, "dB", { step: 0.1 });
+const sec = (name: string, max: number, value: number) =>
+  setting(name, 0, max, value, "s", { step: 0.01 });
+const times = (name: string, min: number, max: number, value: number) =>
+  setting(name, min, max, value, "×", { step: 0.05 });
+const choice = (
+  name: string,
+  choices: readonly (number | string)[],
+  value: number | string = choices[0] ?? ""
+): EditSetting => ({ choices, default: value, name });
+const quality = (value = Math.SQRT1_2) =>
+  setting("Q", 0.1, 30, value, "", { log: true });
+const cutoff = (value: number) => ({ ...hz("freq", value), required: true });
+const ORDER = choice("order", [2, 4, 6, 8]);
+
+/**
+ * audio.js's edits a press makes of the sound as it is: not those of a
+ * range alone, another sound, the clipboard or a model to download, nor a
+ * generator. Each as its kind, what it does, the values it takes first, and
+ * its name in the list where its method's does not say it.
+ */
+const LISTED: readonly (readonly [
+  name: string,
+  kind: EditKind,
+  about: string,
+  settings?: readonly EditSetting[],
+  label?: string,
+])[] = [
+  [
+    "trim",
+    "Silence",
+    "Cut silence from both ends",
+    [db("threshold", -80, 0, -40)],
+    "Trim silence",
+  ],
+  [
+    "shrink",
+    "Silence",
+    "Shorten pauses",
+    [sec("gap", 2, 0.3), db("threshold", -80, 0, -40)],
+    "Shrink pauses",
+  ],
+  [
+    "pad",
+    "Silence",
+    "Add silence before and after",
+    [sec("before", 5, 0.5), sec("after", 5, 0.5)],
+    "Pad with silence",
+  ],
+  ["gain", "Level", "Change volume", [db("value", -36, 12, 0)]],
+  [
+    "normalize",
+    "Level",
+    "Set peak or loudness",
+    [db("target", -36, 0, 0), choice("mode", ["peak", "lufs", "rms"])],
+  ],
+  [
+    "fade",
+    "Level",
+    "Fade in and out",
+    [
+      sec("in", 5, 0.5),
+      sec("out", 5, 0.5),
+      choice("curve", ["linear", "exp", "log", "cos"]),
+    ],
+  ],
+  [
+    "pan",
+    "Level",
+    "Balance left and right",
+    [setting("value", -1, 1, 0, "", { step: 0.01 })],
+  ],
+  ["remix", "Level", "Change channel count", [choice("channels", [1, 2], 2)]],
+  [
+    "dither",
+    "Level",
+    "Add dither for a lower bit depth",
+    [setting("bits", 8, 24, 16, "bit", { step: 1 })],
+  ],
+  ["highpass", "Filter", "Cut lows", [cutoff(80), ORDER]],
+  ["lowpass", "Filter", "Cut highs", [cutoff(8000), ORDER]],
+  ["bandpass", "Filter", "Keep one band", [cutoff(1000), quality()]],
+  ["notch", "Filter", "Remove one frequency", [cutoff(50), quality(30)]],
+  [
+    "allpass",
+    "Filter",
+    "Shift phase around a frequency",
+    [hz("freq", 1000), quality()],
+  ],
+  [
+    "phase",
+    "Filter",
+    "Turn the phase to lower the peaks, or flip polarity",
+    [setting("angle", -180, 180, 0, "°", { step: 1 })],
+  ],
+  [
+    "lowshelf",
+    "Filter",
+    "Boost or cut the lows",
+    [hz("freq", 200), db("gain", -24, 24, 0), quality()],
+  ],
+  [
+    "highshelf",
+    "Filter",
+    "Boost or cut the highs",
+    [hz("freq", 8000), db("gain", -24, 24, 0), quality()],
+  ],
+  [
+    "eq",
+    "Filter",
+    "Boost or cut a band",
+    [hz("freq", 1000), db("gain", -24, 24, 0), quality(1)],
+    "EQ",
+  ],
+  ["crossover", "Filter", "Split into frequency bands", [hz("freq", 1000)]],
+  ["geq", "Filter", "Ten-band graphic EQ", [], "GEQ"],
+  ["tilt", "Filter", "Tilt the tone darker or brighter"],
+  ["baxandall", "Filter", "Bass and treble tone controls"],
+  ["dyneq", "Filter", "EQ band that reacts to level", [], "DynEQ"],
+  [
+    "spectralTilt",
+    "Filter",
+    "Slope the spectrum by dB per octave",
+    [],
+    "Spectral tilt",
+  ],
+  ["moog", "Filter", "Moog ladder low-pass"],
+  ["korg35", "Filter", "Korg MS-20 filter", [], "Korg35"],
+  ["diode", "Filter", "Diode ladder filter (TB-303)"],
+  ["oberheim", "Filter", "Oberheim SEM multimode filter"],
+  ["variable", "Filter", "Smooth variable filter"],
+  ["resonator", "Filter", "Ring at one frequency"],
+  ["comb", "Filter", "Peaks and dips along one pitch's harmonics"],
+  ["dcblocker", "Filter", "Remove DC offset", [], "DC blocker"],
+  ["emphasis", "Filter", "Boost the highs, for de-emphasis to undo"],
+  ["deemphasis", "Filter", "Undo pre-emphasis after decoding"],
+  ["derivative", "Filter", "First difference"],
+  ["integral", "Filter", "Running sum"],
+  ["compressor", "Dynamics", "Even out loud and quiet parts"],
+  ["limiter", "Dynamics", "Hold peaks under a ceiling"],
+  ["gate", "Dynamics", "Silence the quiet parts"],
+  ["expander", "Dynamics", "Push quiet parts further down"],
+  ["deesser", "Dynamics", "Tame harsh s sounds"],
+  ["leveler", "Dynamics", "Ride speech to an even level"],
+  [
+    "transientShaper",
+    "Dynamics",
+    "Shape attacks and sustain",
+    [],
+    "Transient shaper",
+  ],
+  ["softclip", "Dynamics", "Round off peaks"],
+  ["compand", "Dynamics", "Custom level curve"],
+  ["unlimit", "Dynamics", "Restore over-limited peaks"],
+  ["multiband", "Dynamics", "Compress lows, mids, highs apart"],
+  ["fet", "Dynamics", "Fast FET compressor (1176 style)", [], "FET"],
+  ["opto", "Dynamics", "Smooth optical compressor (LA-2A style)"],
+  ["varimu", "Dynamics", "Tube vari-mu compressor"],
+  ["vca", "Dynamics", "Clean bus compressor", [], "VCA"],
+  ["auto", "Dynamics", "Measure and build a chain automatically"],
+  [
+    "denoise",
+    "Repair",
+    "Remove a noise learned where it plays alone",
+    [db("reduction", 0, 40, 12), db("threshold", -10, 10, 0)],
+  ],
+  ["omlsa", "Repair", "Reduce background noise that changes", [], "OMLSA"],
+  ["wiener", "Repair", "Reduce noise, gentle"],
+  ["specsub", "Repair", "Reduce noise by spectral subtraction"],
+  ["dehum", "Repair", "Remove mains hum"],
+  [
+    "roomtone",
+    "Repair",
+    "Fill digital silence with the room tone",
+    [db("threshold", -120, -60, -90)],
+  ],
+  [
+    "azimuth",
+    "Repair",
+    "Line up a stereo pair in time and polarity",
+    [setting("delay", -2, 2, 0, "ms", { step: 0.001 })],
+  ],
+  ["dewow", "Repair", "Correct wow and flutter"],
+  [
+    "deconstruct",
+    "Repair",
+    "Rebalance tones, noise and attacks",
+    [
+      db("tonal", -60, 12, 0),
+      db("noise", -60, 12, 0),
+      db("transient", -60, 12, 0),
+    ],
+  ],
+  [
+    "declick",
+    "Repair",
+    "Remove clicks",
+    [
+      setting("threshold", 2, 30, 8, "×", { step: 0.5 }),
+      setting("longest", 0.5, 20, 6, "ms", { step: 0.5 }),
+    ],
+  ],
+  ["decrackle", "Repair", "Remove vinyl crackle"],
+  ["declip", "Repair", "Rebuild clipped peaks"],
+  [
+    "recover",
+    "Repair",
+    "Rebuild lost highs from a voice's harmonics",
+    [hz("cutoff", 4000, 1000, 20_000)],
+  ],
+  ["deplosive", "Repair", "Soften p and b pops"],
+  ["dewind", "Repair", "Reduce wind rumble"],
+  ["debreath", "Repair", "Lower breaths between words"],
+  ["desqueak", "Repair", "Lower string squeaks, harsh picks, amp hiss"],
+  ["defeedback", "Repair", "Suppress feedback howl"],
+  [
+    "repeat",
+    "Time & pitch",
+    "Play it several times",
+    [setting("times", 1, 16, 2, "×", { step: 1 })],
+  ],
+  ["reverse", "Time & pitch", "Play backwards"],
+  [
+    "speed",
+    "Time & pitch",
+    "Faster or slower, pitch follows",
+    [setting("rate", 0.25, 4, 1, "×", { log: true, step: 0.01 })],
+  ],
+  [
+    "stretch",
+    "Time & pitch",
+    "Longer or shorter, same pitch",
+    [setting("factor", 0.25, 4, 1, "×", { log: true, step: 0.01 })],
+  ],
+  [
+    "pitch",
+    "Time & pitch",
+    "Higher or lower, same length",
+    [setting("semitones", -24, 24, 0, "st", { step: 1 })],
+  ],
+  [
+    "intonation",
+    "Time & pitch",
+    "A voice's rises and falls, wider or flatter",
+    [times("factor", 0, 3, 1)],
+  ],
+  [
+    "modulation",
+    "Time & pitch",
+    "A voice's vibrato in each note, deeper or flatter",
+    [times("factor", -1, 3, 1)],
+  ],
+  [
+    "drift",
+    "Time & pitch",
+    "A voice's slow wander in each note, more or less",
+    [times("factor", 0, 3, 1)],
+  ],
+  [
+    "center",
+    "Time & pitch",
+    "Each note centred on its note, vibrato kept",
+    [times("factor", 0, 2, 1)],
+  ],
+  [
+    "formant",
+    "Time & pitch",
+    "Move a voice's formants, pitch kept",
+    [setting("semitones", -12, 12, 0, "st", { step: 0.5 })],
+  ],
+  ["tune", "Time & pitch", "Snap pitch to a scale"],
+  [
+    "resample",
+    "Time & pitch",
+    "Change the sample rate",
+    [
+      {
+        ...choice(
+          "rate",
+          [8000, 16_000, 22_050, 32_000, 44_100, 48_000, 96_000],
+          48_000
+        ),
+        required: true,
+        unit: "Hz",
+      },
+    ],
+  ],
+  ["delay", "Effect", "Echo"],
+  ["pingpong", "Effect", "Echo bouncing left and right"],
+  ["multitap", "Effect", "Several echoes"],
+  ["chorus", "Effect", "Thicken with detuned copies"],
+  ["flanger", "Effect", "Jet sweep"],
+  ["phaser", "Effect", "Swirling phase sweep"],
+  ["tremolo", "Effect", "Pulse the volume"],
+  ["vibrato", "Effect", "Wobble the pitch"],
+  ["autowah", "Effect", "Wah that follows the level"],
+  ["wah", "Effect", "Swept wah"],
+  ["ringmod", "Effect", "Metallic ring modulation"],
+  ["freqshift", "Effect", "Shift every frequency by Hz"],
+  ["graindelay", "Effect", "Granular echo"],
+  ["stutter", "Effect", "Repeat slices"],
+  ["tapestop", "Effect", "Tape slowing to a stop"],
+  ["bitcrusher", "Effect", "Fewer bits, lower rate"],
+  ["lofi", "Effect", "Worn tape and vinyl", [], "Lo-fi"],
+  ["slew", "Effect", "Limit how fast the wave can move"],
+  ["noiseshaper", "Effect", "Requantize with shaped noise"],
+  [
+    "codec",
+    "Effect",
+    "Hear it through a lossy codec",
+    [
+      choice("format", ["mp3", "aac", "opus", "vorbis"]),
+      choice("bitrate", [32, 48, 64, 96, 128, 160, 192, 256, 320], 128),
+    ],
+  ],
+  ["distortion", "Color", "Saturate by bending the wave non-linearly"],
+  ["tube", "Color", "Warm tube saturation"],
+  ["tape", "Color", "Tape saturation"],
+  ["transistor", "Color", "Console saturation"],
+  ["waveshaper", "Color", "Bend the wave through tanh or your own curve"],
+  ["multisat", "Color", "Saturate bands apart"],
+  ["exciter", "Color", "Add presence and air"],
+  ["subbass", "Color", "Add perceived bass"],
+  ["sbr", "Color", "Rebuild missing highs", [], "SBR"],
+  ["amp", "Color", "Guitar tube amp"],
+  ["cabinet", "Color", "Speaker cabinet"],
+  ["freeverb", "Reverb", "Room reverb"],
+  ["plate", "Reverb", "Plate reverb"],
+  ["fdn", "Reverb", "Dense hall reverb", [], "FDN"],
+  ["spring", "Reverb", "Spring reverb"],
+  ["shimmer", "Reverb", "Reverb with rising octaves"],
+  ["schroeder", "Reverb", "Classic Schroeder reverb"],
+  [
+    "vocals",
+    "Space",
+    "Keep or remove the centre voice",
+    [choice("mode", ["isolate", "remove"])],
+  ],
+  ["isolate", "Space", "Keep the centre of the mix, drop the sides"],
+  ["widener", "Space", "Widen the stereo image"],
+  ["haas", "Space", "Stereo from a short delay"],
+  ["panner", "Space", "Constant-power panner"],
+  ["autopan", "Space", "Pan back and forth"],
+  ["midside", "Space", "Mid/side width"],
+  ["microshift", "Space", "Widen with detuned copies"],
+  ["binaural", "Space", "Place around the head"],
+  ["surround", "Space", "Upmix stereo to 5.1"],
+  [
+    "crossfeed",
+    "Space",
+    "Headphone crossfeed",
+    [
+      hz("freq", 700, 300, 1200),
+      setting("level", 0, 1, 0.3, "", { step: 0.01 }),
+    ],
+  ],
+];
+
+/** A method's name as the list writes it: capitalized, its words apart. */
+const nameOf = (name: string) =>
+  `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+
+/** Every edit the list offers, by kind, in audio.js's order. */
+export const LISTED_EDITS: readonly ListedEdit[] = LISTED.map(
+  ([name, kind, about, settings = [], label]) => ({
+    about,
+    kind,
+    label: label ?? nameOf(name),
+    name,
+    settings,
+    ...(name === "denoise" ? { learns: "where the noise plays alone" } : {}),
+  })
+);
+
+/** A listed edit by its method's name. */
+export const listedEdit = (name: string) =>
+  LISTED_EDITS.find((edit) => edit.name === name);
+
+/** The values a press makes an edit with: what audio.js cannot do without, else its first setting; none for one that learns, or that takes none. */
+export function pressedValues(edit: ListedEdit): readonly (number | string)[] {
+  if (edit.learns) {
+    return [];
+  }
+  const needed = edit.settings.filter(({ required }) => required);
+  if (needed.length) {
+    return needed.map((each) => each.default);
+  }
+  const [first] = edit.settings;
+  return first ? [first.default] : [];
+}
+
+/** A value as the list writes it, its unit right after it: −40dB, 8kHz, 0.5s, 1.25×. */
+export function formatValue(
+  value: number | string,
+  { step, unit = "" }: Pick<EditSetting, "step" | "unit"> = {}
+) {
+  if (typeof value !== "number") {
+    return value;
+  }
+  if (!Number.isFinite(value)) {
+    return `${value < 0 ? "−" : ""}∞${unit}`;
+  }
+  let digits = 2;
+  if ((step !== undefined && step >= 1) || Math.abs(value) >= 100) {
+    digits = 0;
+  } else if (Math.abs(value) >= 10) {
+    digits = 1;
+  }
+  const text =
+    unit === "Hz" && Math.abs(value) >= 1000
+      ? `${Number((value / 1000).toFixed(2))}kHz`
+      : `${Number(value.toFixed(digits))}${unit}`;
+  return value < 0 ? `−${text.slice(1)}` : text;
+}
+
+/** An edit's values as its row says them, each with its unit, parted by commas. */
+export const valuesText = (
+  edit: ListedEdit,
+  values: readonly (number | string)[]
+) =>
+  values
+    .map((value, index) => formatValue(value, edit.settings[index]))
+    .join(", ");
+
+/** A value as a script writes it. */
+const literal = (value: number | string) =>
+  typeof value === "string" ? `'${value}'` : String(value);
+
+/** A stretch as audio.js takes it. */
+const spanOf = ([from, to]: readonly [number, number]) =>
+  `{ at: ${time(from)}, d: ${time(to - from)} }`;
+
+/**
+ * The call an edit of the list makes, with `values`: over `over`, the
+ * stretch selected, where there is one; one that learns learns there, and
+ * acts on all of the sound.
+ */
+export function listedCall(
+  edit: ListedEdit,
+  values: readonly (number | string)[],
+  over: readonly [number, number] | null = null
+) {
+  const written = values.map(literal);
+  if (edit.learns && over) {
+    written.push(`{ noise: ${spanOf(over)} }`);
+  } else if (over) {
+    written.push(spanOf(over));
+  }
+  return `${edit.name}(${written.join(", ")})`;
+}
+
+/** What is known of the sound a list's edit is made on: how long it is, its channels, what is selected and where the caret is. */
+export interface EditedSound {
+  caret: number;
+  channels: number;
+  duration: number;
+  /** The stretch selected; `null` for none, or for all of the sound. */
+  selection: readonly [number, number] | null;
+}
+
+/** The list's edit `edit` with `values`, made on the sound as it is: over what is selected, or all of it. */
+export function listedEditOf(
+  edit: ListedEdit,
+  values: readonly (number | string)[],
+  { duration, selection }: EditedSound
+): CallEdit {
+  const over = edit.learns ? null : selection;
+  const shown = valuesText(edit, values);
+  return {
+    calls: [listedCall(edit, values, edit.learns ? selection : over)],
+    label: shown ? `${edit.label} ${shown}` : edit.label,
+    range: over ?? [0, duration],
+    track: null,
+    type: "calls",
+  };
+}
+
+/** Silence put in at the caret: a second of it, as audio.js's list puts it. */
+export const silenceAt = (
+  seconds: number,
+  { caret, duration }: EditedSound
+): CallEdit => ({
+  calls: [`insert(${seconds}, { at: ${time(caret)} })`],
+  label: `${formatValue(seconds, { unit: "s" })} of silence inserted`,
+  range: [caret, Math.min(duration, caret + seconds)],
+  track: null,
+  type: "calls",
+});
+
+/** A call as an agent or a page writes it, `trim(-40)` or `reverse`, read: the edit it is and its values; `null` for one the list does not offer, or values that are no numbers or words. */
+export function readListedCall(call: string) {
+  const match = CALL.exec(call.trim());
+  const edit = match?.[1] ? listedEdit(match[1]) : undefined;
+  if (!(match && edit)) {
+    return null;
+  }
+  const written = match[2]?.trim() ? match[2].split(",") : [];
+  const values: (number | string)[] = [];
+  for (const each of written) {
+    const text = each.trim();
+    const quoted = QUOTED.exec(text);
+    if (quoted?.[1] !== undefined) {
+      values.push(quoted[1]);
+    } else if (text && Number.isFinite(Number(text))) {
+      values.push(Number(text));
+    } else {
+      return null;
+    }
+  }
+  return { edit, values: values.length ? values : pressedValues(edit) };
+}
+
+const CALL = /^([A-Za-z][\w]*)(?:\(([^(){}[\]]*)\))?$/;
+const QUOTED = /^['"]([\w.-]*)['"]$/;
+
+/** The one automatic edit: audio.js's auto, which measures the sound and builds its chain, a song's at −14 LUFS. */
+export const AUTO_EDIT = {
+  about:
+    "Repairs what it finds, −14 LUFS. One edit: its chain is what it measures",
+  call: "auto('music')",
+  label: "Repair and level this sound",
+  values: "music",
+} as const;
+
+/** A recipe: a goal's whole chain of audio.js's edits, put on the sound at once, one step of undo. */
+export interface EditRecipe {
+  about: string;
+  /** Its calls, in order. */
+  calls: readonly string[];
+  /** The channels a sound must have for it, where it needs them: a stereo trick's two. */
+  channels?: number;
+  /** Its calls for a sound of one channel, where they differ: a record's, which has no sides. */
+  mono?: readonly string[];
+  name: string;
+}
+
+const STAGED = "normalize(-18, 'lufs', { ceiling: false })";
+const GLUED = "vca({ threshold: -24, ratio: 2, attack: 30, release: 300 })";
+const STREAMED = "normalize(-14, 'lufs', { ceiling: -1 })";
+const MID_SIDE = "midside({ mode: 'encode' })";
+const BACK_TO_SIDES = "midside({ mode: 'decode' })";
+
+/**
+ * audio.js's recipes, those the editor makes as they are written: the first
+ * the list offers, then the rest, each a goal's whole chain. Their numbers
+ * and where they come from are audio.js's.
+ */
+export const EDIT_RECIPES: readonly EditRecipe[] = [
+  {
+    about:
+      "Clipped peaks rebuilt, clicks and hum taken out where they are found, the peak at −1 dB",
+    calls: ["declip()", "declick()", "dehum()", "normalize(-1)"],
+    name: "Repair a damaged recording",
+  },
+  {
+    about: "ACX: RMS −23 to −18 dB, peaks under −3 dB, room tone",
+    calls: [
+      "declick()",
+      "deplosive()",
+      "highpass(80)",
+      "dehum()",
+      "omlsa({ gMin: -12 })",
+      "normalize(-20, 'rms', { ceiling: -3.5 })",
+      "trim()",
+      "pad(1.5, 2)",
+      "roomtone()",
+      "resample(44100)",
+    ],
+    name: "Audiobook chapter",
+  },
+  {
+    about: "Clicks, crackle, rumble and wow off a transfer, the bass kept",
+    calls: [
+      "declip()",
+      "declick()",
+      "decrackle()",
+      MID_SIDE,
+      "highpass(100, 4, { channel: 1 })",
+      BACK_TO_SIDES,
+      "highpass(20, 4)",
+      "dewow()",
+    ],
+    mono: [
+      "declip()",
+      "declick()",
+      "decrackle()",
+      "highpass(20, 4)",
+      "dewow()",
+    ],
+    name: "Restore a vinyl record",
+  },
+  {
+    about: "Glued 2:1, at the players' level: −14 LUFS, peaks under −1 dBTP",
+    calls: ["highpass(20, 4)", STAGED, GLUED, STREAMED],
+    name: "Master a song for streaming",
+  },
+  {
+    about:
+      "The lows a decibel up, tape's saturation and soft top, glued 2:1, at the players' level",
+    calls: [
+      "highpass(20, 4)",
+      STAGED,
+      "lowshelf(100, 1)",
+      "tape({ mix: 0.5 })",
+      GLUED,
+      STREAMED,
+    ],
+    name: "Master a song, warm",
+  },
+  {
+    about: "Mouth clicks, plosive thumps, breaths pulled down",
+    calls: ["declick()", "deplosive()", "debreath({ range: -12 })"],
+    name: "Breaths, clicks, pops",
+  },
+  {
+    about:
+      "Corrective EQ, glue, tone, the limiter, 44.1 kHz, then 16-bit dither, last of all",
+    calls: [
+      "highpass(20, 4)",
+      STAGED,
+      "eq(250, -1, 1)",
+      GLUED,
+      "highshelf(10000, 1)",
+      STREAMED,
+      "resample(44100)",
+      "dither(16)",
+    ],
+    name: "Mastering chain, dither last",
+  },
+  {
+    about: "A bus compressor's gentle 2:1, about 1 dB, holding a mix together",
+    calls: [STAGED, GLUED],
+    name: "Mix-bus glue",
+  },
+  {
+    about: "Sibilance around 7.5 kHz pulled down, after the compression",
+    calls: [
+      "normalize(-18, 'lufs')",
+      "deesser({ mode: 'band', fc: 7500, Q: 1 })",
+    ],
+    name: "De-ess a voice",
+  },
+  {
+    about:
+      "Fast peaks caught, then an even level: series compression, as Universal Audio pairs them",
+    calls: [
+      "highpass(80)",
+      STAGED,
+      "fet({ threshold: -12, ratio: 4, attack: 0.2, release: 50 })",
+      "opto({ threshold: -20, ratio: 3 })",
+      "deesser()",
+      "normalize(-18, 'lufs')",
+    ],
+    name: "Vocal, 1176 into LA-2A",
+  },
+  {
+    about:
+      "Lows 50 to 150 Hz up 2 dB, the top rolled off as tape does, after a light 1.4:1 compression",
+    calls: [
+      STAGED,
+      "compressor({ threshold: -24, ratio: 1.4, attack: 10, release: 150 })",
+      "eq(90, 2, 0.9)",
+      "tape({ mix: 0.5 })",
+      "normalize(-18, 'lufs')",
+    ],
+    name: "Warm a vocal",
+  },
+  {
+    about:
+      "Boost and cut the lows at once: weight at 30 Hz, less mud at 120 Hz",
+    calls: ["lowshelf(60, 4)", "eq(120, -2, 1)"],
+    name: "Pultec low end",
+  },
+  {
+    about: "Below 120 Hz the same in both speakers, as vinyl and clubs need",
+    calls: [MID_SIDE, "highpass(120, 4, { channel: 1 })", BACK_TO_SIDES],
+    channels: 2,
+    name: "Mono bass",
+  },
+  {
+    about: "Less mud and fizz, low end in mono, some dynamics back",
+    calls: [
+      MID_SIDE,
+      "highpass(120, { channel: 1 })",
+      BACK_TO_SIDES,
+      "eq(500, -2, 1)",
+      "dyneq({ fc: 6500, threshold: -30, ratio: 3 })",
+      "unlimit({ amount: 3 })",
+      "normalize('spotify')",
+    ],
+    channels: 2,
+    name: "AI track, settled",
+  },
+  {
+    about: "A narrow, worn line: 300 Hz to 3.4 kHz, as ITU-T G.712 has it",
+    calls: [
+      "remix(1)",
+      "highpass(300, 4)",
+      "lowpass(3400, 4)",
+      "distortion({ drive: 0.2 })",
+      "normalize(-18, 'lufs')",
+    ],
+    name: "Telephone",
+  },
+  {
+    about: "Trim the silence, then repeat",
+    calls: ["trim()", "repeat(4)"],
+    name: "Loop",
+  },
+];
+
+/** A recipe's calls for a sound of `channels`: a record's for one channel where it has them. */
+export const recipeCalls = (recipe: EditRecipe, channels: number) =>
+  channels === 1 && recipe.mono ? recipe.mono : recipe.calls;
+
+/** Whether a recipe is for a sound of `channels`. */
+export const recipeFits = (recipe: EditRecipe, channels: number) =>
+  !recipe.channels || recipe.channels === channels;
+
+/** A recipe made on the sound as it is: its whole chain, one step. */
+export const recipeEditOf = (
+  recipe: EditRecipe,
+  { channels, duration }: EditedSound
+): CallEdit => ({
+  calls: recipeCalls(recipe, channels),
+  label: recipe.name,
+  range: [0, duration],
+  track: null,
+  type: "calls",
+});
+
+/** The automatic edit made on the sound as it is. */
+export const autoEditOf = ({ duration }: EditedSound): CallEdit => ({
+  calls: [AUTO_EDIT.call],
+  label: AUTO_EDIT.label,
+  range: [0, duration],
+  track: null,
+  type: "calls",
+});
+
+/**
+ * The list of edits as an agent reads and drives it: every edit a press
+ * makes, by kind, as its row says it, and the recipes; `edit` makes one,
+ * written as a call (`trim(-40)`, `reverse`), over what is selected; `recipe`
+ * puts a recipe on by its name.
+ */
+export function createEditListModel({
+  ask,
+  sound,
+}: {
+  ask: (edit: CallEdit, source: string) => void;
+  /** The sound as it is now; `null` while there is none. */
+  sound: () => EditedSound | null;
+}): Model {
+  const read = () => {
+    const now = sound();
+    return {
+      kinds: EDIT_KINDS.map((kind) => ({
+        edits: LISTED_EDITS.filter((edit) => edit.kind === kind).map((edit) => {
+          const values = pressedValues(edit);
+          return {
+            about: edit.about,
+            call: `${edit.name}${values.length ? `(${values.map(literal).join(", ")})` : ""}`,
+            name: edit.label,
+            value: edit.learns
+              ? `select ${edit.learns} first`
+              : valuesText(edit, values),
+          };
+        }),
+        kind,
+      })),
+      recipes: EDIT_RECIPES.filter((recipe) =>
+        recipeFits(recipe, now?.channels ?? 0)
+      ).map(({ about, calls, name }) => ({ about, edits: calls.length, name })),
+      selection: now?.selection ?? null,
+    };
+  };
+  const call: Model["agent"]["call"] = (action, [what], { source }) => {
+    const now = sound();
+    if (!now) {
+      return { error: "There is no sound yet.", ok: false };
+    }
+    if (action === "recipe") {
+      const recipe = EDIT_RECIPES.find(({ name }) => name === what);
+      if (!(recipe && recipeFits(recipe, now.channels))) {
+        return {
+          error: "No such recipe for this sound: read the list for theirs.",
+          ok: false,
+        };
+      }
+      ask(recipeEditOf(recipe, now), source);
+      return { ok: true };
+    }
+    const asked = action === "edit" ? readListedCall(String(what)) : null;
+    if (!asked) {
+      return {
+        error:
+          "An edit is one the list offers, written as a call: trim(-40), reverse.",
+        ok: false,
+      };
+    }
+    if (asked.edit.learns && !now.selection) {
+      return { error: `Select ${asked.edit.learns} first.`, ok: false };
+    }
+    ask(listedEditOf(asked.edit, asked.values, now), source);
+    return { ok: true };
+  };
+  return {
+    agent: { actions: ["edit", "recipe"], call, component: "edit-list", read },
+    id: "edit-list",
+    label: "Edit list",
+    subscribe: () => () => undefined,
+  };
+}

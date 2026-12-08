@@ -1,28 +1,90 @@
 import {
+  AmpIcon,
+  BandpassIcon,
   BeatIcon,
+  BitcrusherIcon,
+  BotIcon,
+  BusIcon,
+  ChainIcon,
+  ChorusIcon,
   CompareIcon,
+  CompressorIcon,
   CopyIcon,
   CutIcon,
+  DeEsserIcon,
+  DefeedbackIcon,
+  DelayIcon,
   DenoiseIcon,
+  DesilenceIcon,
+  DewowIcon,
+  DistortionIcon,
+  EffectIcon,
+  EncodeIcon,
+  EqIcon,
+  FadeIcon,
+  FilterIcon,
+  FlangerIcon,
+  GateIcon,
+  HeadphonesIcon,
+  HighpassIcon,
+  HighshelfIcon,
   type IconProps,
   ImportAudioIcon,
+  InsertTimeIcon,
+  LfoIcon,
+  LimiterIcon,
   LocatorIcon,
+  LoopIcon,
+  LoudnessIcon,
+  LowpassIcon,
+  LowshelfIcon,
+  MasterIcon,
   MetronomeIcon,
+  MicIcon,
+  MonoIcon,
   MuteIcon,
   NormalizeIcon,
+  NotchIcon,
   NoteIcon,
   PadIcon,
+  PanIcon,
   PasteIcon,
+  PcmConvertIcon,
+  PeakIcon,
+  PhaseIcon,
+  PhaserIcon,
   PianoRollIcon,
+  PitchIcon,
+  PitchTempoIcon,
   PlusIcon,
   ProcessIcon,
+  ResampleIcon,
+  RestoreIcon,
+  ReverbIcon,
+  ReverseIcon,
+  SaturateIcon,
   SineIcon,
+  SparkleIcon,
+  SpatialIcon,
   SpectrogramIcon,
+  StemsIcon,
+  StereoIcon,
+  StretchIcon,
   SynthIcon,
+  TapeIcon,
   ToneIcon,
   TrashIcon,
+  TremoloIcon,
+  TuneIcon,
+  TunerIcon,
   TuningForkIcon,
+  VinylIcon,
+  VocalRemoverIcon,
+  VocalsIcon,
+  VoiceIcon,
+  VolumeIcon,
   WaveAreaIcon,
+  WidthIcon,
 } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
 import {
@@ -36,6 +98,8 @@ import {
   type ComponentType,
   type DragEvent,
   type FormEvent,
+  Fragment,
+  type KeyboardEvent as KeyEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -58,6 +122,15 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -133,20 +206,40 @@ import {
   demoSample,
 } from "@/registry/lib/demo/demo-samples";
 import {
+  type AskedEdit,
+  AUTO_EDIT,
   type Audio,
+  autoEditOf,
   beatsOf,
   createAudioEditorSettings,
+  createEditListModel,
   createLoopStore,
+  EDIT_KINDS,
+  EDIT_RECIPES,
+  type EditedSound,
+  type EditKind,
   edited,
+  formatValue,
   type Guided,
+  LISTED_EDITS,
+  type ListedEdit,
   type LoopStore,
+  listedEdit,
+  listedEditOf,
   type MadeEdit,
+  pressedValues,
+  readListedCall,
+  recipeCalls,
+  recipeEditOf,
+  recipeFits,
   type SoundChange,
   type SoundProcess,
   scrubMethodOf,
   secondsOf,
+  silenceAt,
   TEMPO,
   type TransportLoop,
+  valuesText,
   withCues,
   withoutLine,
 } from "@/registry/lib/editing/audio-editor";
@@ -845,6 +938,666 @@ function useFolded(bar: RefObject<HTMLElement | null>) {
     return () => observer.disconnect();
   });
   return folded;
+}
+
+/** Each kind's glyph, beside its row in the list of edits. */
+const KIND_GLYPHS: Record<EditKind, ComponentType<IconProps>> = {
+  Color: SaturateIcon,
+  Dynamics: CompressorIcon,
+  Effect: EffectIcon,
+  Filter: FilterIcon,
+  Level: VolumeIcon,
+  Repair: RestoreIcon,
+  Reverb: ReverbIcon,
+  Silence: DesilenceIcon,
+  Space: SpatialIcon,
+  "Time & pitch": PitchTempoIcon,
+};
+
+/** An edit's own glyph, where the set has one: the others take their kind's. */
+const EDIT_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
+  allpass: PhaseIcon,
+  amp: AmpIcon,
+  auto: SparkleIcon,
+  autopan: PanIcon,
+  azimuth: PhaseIcon,
+  bandpass: BandpassIcon,
+  bitcrusher: BitcrusherIcon,
+  center: TunerIcon,
+  chorus: ChorusIcon,
+  codec: EncodeIcon,
+  crossfeed: HeadphonesIcon,
+  deconstruct: StemsIcon,
+  deesser: DeEsserIcon,
+  defeedback: DefeedbackIcon,
+  delay: DelayIcon,
+  denoise: DenoiseIcon,
+  dewow: DewowIcon,
+  distortion: DistortionIcon,
+  dither: PcmConvertIcon,
+  dyneq: EqIcon,
+  eq: PeakIcon,
+  expander: GateIcon,
+  fade: FadeIcon,
+  flanger: FlangerIcon,
+  formant: VoiceIcon,
+  gate: GateIcon,
+  geq: EqIcon,
+  haas: WidthIcon,
+  highpass: HighpassIcon,
+  highshelf: HighshelfIcon,
+  isolate: VocalsIcon,
+  leveler: LoudnessIcon,
+  limiter: LimiterIcon,
+  lofi: TapeIcon,
+  lowpass: LowpassIcon,
+  lowshelf: LowshelfIcon,
+  microshift: WidthIcon,
+  midside: WidthIcon,
+  multitap: DelayIcon,
+  normalize: NormalizeIcon,
+  notch: NotchIcon,
+  omlsa: DenoiseIcon,
+  pad: InsertTimeIcon,
+  pan: PanIcon,
+  panner: PanIcon,
+  phase: PhaseIcon,
+  phaser: PhaserIcon,
+  pingpong: DelayIcon,
+  pitch: PitchIcon,
+  remix: StereoIcon,
+  repeat: LoopIcon,
+  resample: ResampleIcon,
+  reverse: ReverseIcon,
+  specsub: DenoiseIcon,
+  stretch: StretchIcon,
+  tape: TapeIcon,
+  tremolo: TremoloIcon,
+  tune: TuneIcon,
+  vibrato: LfoIcon,
+  vocals: VocalRemoverIcon,
+  widener: WidthIcon,
+  wiener: DenoiseIcon,
+};
+
+/** Each recipe's glyph, none an edit's own. */
+const RECIPE_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
+  "AI track, settled": BotIcon,
+  "Audiobook chapter": MicIcon,
+  "Breaths, clicks, pops": VoiceIcon,
+  "De-ess a voice": DeEsserIcon,
+  Loop: LoopIcon,
+  "Master a song for streaming": LoudnessIcon,
+  "Master a song, warm": TapeIcon,
+  "Mastering chain, dither last": MasterIcon,
+  "Mix-bus glue": BusIcon,
+  "Mono bass": MonoIcon,
+  "Pultec low end": LowshelfIcon,
+  "Repair a damaged recording": RestoreIcon,
+  "Restore a vinyl record": VinylIcon,
+  Telephone: BandpassIcon,
+  "Vocal, 1176 into LA-2A": CompressorIcon,
+  "Warm a vocal": SaturateIcon,
+};
+
+/** Crop's glyph, as the right-click's menu has it. */
+function CropGlyph({ className }: IconProps) {
+  return (
+    <IconPlaceholder
+      aria-hidden="true"
+      className={className}
+      hugeicons="CropIcon"
+      lucide="CropIcon"
+      phosphor="CropIcon"
+      remixicon="RiCropLine"
+      tabler="IconCrop"
+    />
+  );
+}
+
+/** What Suggested offers, as audio.js's own editor suggests them for its sound: the silence at its ends cut, its peak at −1 dB, faded in and out, a little longer. */
+const SUGGESTED = ["trim(-40)", "normalize(-1)", "fade(1, 1)", "stretch(1.25)"];
+
+/** How many recipes the list shows before More recipes. */
+const RECIPES_SHOWN = 3;
+
+/** The key that opens the list of edits. */
+const EDIT_KEY = "E";
+
+/** What is selected as the list acts on it: a stretch, not a caret, nor all of the sound. */
+const partOf = (
+  selection: readonly [number, number] | null,
+  duration: number
+) =>
+  selection &&
+  selection[1] - selection[0] > 0.005 &&
+  !(selection[0] <= 0.005 && selection[1] >= duration - 0.005)
+    ? selection
+    : null;
+
+const WORDS = /\s+/;
+
+/** The page's groups, narrowed to the rows holding every word typed in their name, call or values. */
+function groupsOf(
+  page: string | null,
+  typed: string,
+  context: ListContext
+): ListGroup[] {
+  const words = typed.toLowerCase().split(WORDS).filter(Boolean);
+  const groups = listedGroups(page, words.length > 0, context);
+  if (words.length === 0) {
+    return groups;
+  }
+  return groups
+    .map((group) => ({
+      ...group,
+      rows: group.rows.filter((row) => {
+        const text = `${row.label} ${row.id} ${row.values}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+      }),
+    }))
+    .filter(({ rows }) => rows.length > 0);
+}
+
+/** The list narrows itself as the words are typed: the search field's own filter keeps every row. */
+const keepEvery = () => 1;
+
+/** What a row of the list is: an edit, a recipe, or a page of them. */
+interface ListRow {
+  /** What it does, said under the list while it is lit. */
+  about: string;
+  disabled?: boolean;
+  Icon: ComponentType<IconProps>;
+  id: string;
+  label: string;
+  /** The page a press opens: a kind's edits, or the rest of the recipes. */
+  opens?: string;
+  /** What a press does to the sound as it is. */
+  run?: (now: EditedSound) => void;
+  values: string;
+}
+
+/** A group of rows, under its head where it has one. */
+interface ListGroup {
+  head?: string;
+  rows: readonly ListRow[];
+}
+
+/** What the rows need: the sound as it is, where the caret is, what an edit asks of it, and the waveform's commands over what is selected. */
+interface ListContext {
+  ask: (edit: AskedEdit) => void;
+  /** Where the caret is now: the playhead. */
+  caret: () => number;
+  commands: WaveformApi;
+  now: EditedSound;
+  pauses: Audio["pauses"];
+}
+
+/** A row of an edit the list offers, at `values`: one that learns says whether there is a selection to learn from. */
+function listedRow(
+  edit: ListedEdit,
+  { ask, now }: ListContext,
+  values: readonly (number | string)[] = pressedValues(edit)
+): ListRow {
+  const learning = Boolean(edit.learns);
+  let said = valuesText(edit, values);
+  if (learning) {
+    said = now.selection ? "from the selection" : `select ${edit.learns} first`;
+  }
+  return {
+    about: edit.about,
+    disabled: learning && !now.selection,
+    Icon: EDIT_GLYPHS[edit.name] ?? KIND_GLYPHS[edit.kind],
+    id: `edit-${edit.name}`,
+    label: edit.label,
+    run: (sound) => ask(listedEditOf(edit, values, sound)),
+    values: said,
+  };
+}
+
+/** The rows Suggested holds: the edits suggested, at their values. */
+function suggestedRows(context: ListContext) {
+  return SUGGESTED.flatMap((call) => {
+    const asked = readListedCall(call);
+    return asked ? [listedRow(asked.edit, context, asked.values)] : [];
+  });
+}
+
+/** Silence's row of insert: a second of it at the caret. */
+const silenceRow = ({ ask }: ListContext): ListRow => ({
+  about: "A second of silence at the caret",
+  Icon: InsertTimeIcon,
+  id: "edit-insert",
+  label: "Insert silence",
+  run: (now) => ask(silenceAt(1, now)),
+  values: "1s",
+});
+
+/** A kind's rows: its edits, Silence's insert among them. */
+function kindRows(kind: EditKind, context: ListContext) {
+  const rows = LISTED_EDITS.filter((edit) => edit.kind === kind).map((edit) =>
+    listedRow(edit, context)
+  );
+  return kind === "Silence" ? [...rows, silenceRow(context)] : rows;
+}
+
+/** The recipes for a sound of the channels it has, each its whole chain, its edits counted. */
+function recipeRows({ ask, now }: ListContext) {
+  return EDIT_RECIPES.filter((recipe) => recipeFits(recipe, now.channels)).map(
+    (recipe): ListRow => ({
+      about: recipe.about,
+      Icon: RECIPE_GLYPHS[recipe.name] ?? ChainIcon,
+      id: `recipe-${EDIT_RECIPES.indexOf(recipe)}`,
+      label: recipe.name,
+      run: (sound) => ask(recipeEditOf(recipe, sound)),
+      values: `${recipeCalls(recipe, now.channels).length} edits`,
+    })
+  );
+}
+
+/** The one automatic edit, first of the recipes. */
+const autoRow = ({ ask }: ListContext): ListRow => ({
+  about: AUTO_EDIT.about,
+  Icon: SparkleIcon,
+  id: "auto",
+  label: AUTO_EDIT.label,
+  run: (now) => ask(autoEditOf(now)),
+  values: AUTO_EDIT.values,
+});
+
+/**
+ * What one does to the stretch selected, Suggested while there is one, as
+ * audio.js's list has it: crossfaded across, deleted, silenced, cropped to,
+ * faded in or out over its length, reversed; in a pause, its noise learned
+ * and taken out everywhere.
+ */
+function selectionRows(
+  range: readonly [number, number],
+  context: ListContext
+): ListRow[] {
+  const { ask, commands, pauses } = context;
+  const length = range[1] - range[0];
+  const long = formatValue(length, { step: 0.01, unit: "s" });
+  const span = `{ at: ${Number(range[0].toFixed(6))}, d: ${Number(length.toFixed(6))} }`;
+  const said = formatTime(length, 0.01);
+  const pause = pauses.some(
+    ([from, to]) => range[0] >= from - 0.03 && range[1] <= to + 0.03
+  );
+  const denoise = listedEdit("denoise");
+  return [
+    {
+      about:
+        "What is before it fades into what is after it, over its length: it goes, no seam",
+      Icon: FadeIcon,
+      id: "selection-crossfade",
+      label: "Crossfade across it",
+      run: () => {
+        ask({ edge: "in", range, track: null, type: "crossfade" });
+        commands.clearSelection();
+      },
+      values: long,
+    },
+    {
+      about: "Take it out, the gap closed",
+      Icon: TrashIcon,
+      id: "selection-delete",
+      label: "Delete",
+      run: () => commands.removeSelection(),
+      values: long,
+    },
+    {
+      about: "Mute it, its time kept",
+      Icon: MuteIcon,
+      id: "selection-silence",
+      label: "Silence it",
+      run: () =>
+        ask({
+          calls: [`gain(-Infinity, ${span})`],
+          label: `Silenced ${said}`,
+          range,
+          track: null,
+          type: "calls",
+        }),
+      values: "−∞dB",
+    },
+    {
+      about: "Keep it, drop the rest",
+      Icon: CropGlyph,
+      id: "selection-crop",
+      label: "Crop to it",
+      run: () => commands.cropSelection(),
+      values: long,
+    },
+    {
+      about: "From silence up to its level, over its length",
+      Icon: FadeIcon,
+      id: "selection-fade-in",
+      label: "Fade in",
+      run: () => commands.fade("in", length, "linear"),
+      values: long,
+    },
+    {
+      about: "From its level down to silence, over its length",
+      Icon: FadeIcon,
+      id: "selection-fade-out",
+      label: "Fade out",
+      run: () => commands.fade("out", length, "linear"),
+      values: long,
+    },
+    {
+      about: "Play it backwards",
+      Icon: ReverseIcon,
+      id: "selection-reverse",
+      label: "Reverse",
+      run: () =>
+        ask({
+          calls: [`reverse(${span})`],
+          label: `Reversed ${said}`,
+          range,
+          track: null,
+          type: "calls",
+        }),
+      values: long,
+    },
+    ...(pause && denoise
+      ? [
+          {
+            ...listedRow(denoise, context),
+            about:
+              "The noise that plays alone here, learned, taken 12 dB down everywhere",
+            id: "selection-denoise",
+            label: "Take this noise out everywhere",
+            values: "learned here",
+          },
+        ]
+      : []),
+  ];
+}
+
+/**
+ * The groups of a page of the list: with nothing typed, the first page holds
+ * Suggested (what one does to the selection, while there is one), Recipes
+ * (the automatic edit, three recipes and More recipes), then a row a kind;
+ * a kind's page, its edits; More recipes, the rest. Something typed, every
+ * edit and every recipe, for the search to find among.
+ */
+function listedGroups(
+  page: string | null,
+  typed: boolean,
+  context: ListContext
+): ListGroup[] {
+  const { now } = context;
+  const recipes = recipeRows(context);
+  if (page === "Recipes") {
+    return [{ head: "More recipes", rows: recipes.slice(RECIPES_SHOWN) }];
+  }
+  const kind = EDIT_KINDS.find((each) => each === page);
+  if (kind) {
+    return [{ head: kind, rows: kindRows(kind, context) }];
+  }
+  const suggested = suggestedRows(context);
+  if (typed) {
+    const named = new Set(suggested.map(({ id }) => id));
+    const every = EDIT_KINDS.flatMap((each) => kindRows(each, context));
+    return [
+      {
+        rows: [
+          ...(now.selection ? selectionRows(now.selection, context) : []),
+          ...suggested,
+          ...every.filter(({ id }) => !named.has(id)),
+          autoRow(context),
+          ...recipes,
+        ],
+      },
+    ];
+  }
+  return [
+    now.selection
+      ? {
+          head: "For the selection",
+          rows: selectionRows(now.selection, context),
+        }
+      : { head: "Suggested", rows: suggested },
+    {
+      head: "Recipes",
+      rows: [
+        autoRow(context),
+        ...recipes.slice(0, RECIPES_SHOWN),
+        ...(recipes.length > RECIPES_SHOWN
+          ? [
+              {
+                about: `${recipes.length - RECIPES_SHOWN} more, a whole chain each`,
+                Icon: ChainIcon,
+                id: "recipes",
+                label: "More recipes",
+                opens: "Recipes",
+                values: "",
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      rows: EDIT_KINDS.map((each, index) => ({
+        about: `${kindRows(each, context).length} edits`,
+        Icon: KIND_GLYPHS[each],
+        id: `kind-${index}`,
+        label: each,
+        opens: each,
+        values: "",
+      })),
+    },
+  ];
+}
+
+/** A row of the list, its glyph, its name and its values; a page's, a chevron. */
+function EditRow({
+  onPress,
+  row,
+}: {
+  onPress: (row: ListRow) => void;
+  row: ListRow;
+}) {
+  const { about, disabled, Icon, id, label, opens, values } = row;
+  const press = useCallback(() => onPress(row), [onPress, row]);
+  return (
+    <CommandItem
+      className="[&>svg:last-child]:hidden"
+      disabled={disabled}
+      keywords={[label, values, about]}
+      onSelect={press}
+      value={id}
+    >
+      <Icon className="size-4 text-muted-foreground" />
+      <span className="truncate">{label}</span>
+      <span className="ms-auto flex shrink-0 items-center gap-1 ps-3 text-muted-foreground text-xs tabular-nums">
+        {values}
+        {opens ? (
+          <IconPlaceholder
+            aria-hidden="true"
+            className="size-3.5"
+            hugeicons="ArrowRight01Icon"
+            lucide="ChevronRightIcon"
+            phosphor="CaretRightIcon"
+            remixicon="RiArrowRightSLine"
+            tabler="IconChevronRight"
+          />
+        ) : null}
+      </span>
+    </CommandItem>
+  );
+}
+
+/**
+ * Edit…, as audio.js's list of edits: pressed (or E), a search over every
+ * edit audio.js makes of the sound as it is. With nothing typed, Suggested
+ * (or what one does to the selection), then Recipes, each a goal's whole
+ * chain, the automatic edit first and More recipes last, then a row a kind
+ * (Silence, Level, Filter, Dynamics, Repair, Time & pitch, Effect, Color,
+ * Reverb, Space), each opening its edits in the list's place, ← or
+ * Backspace back. Typed in, every edit and recipe that holds the words. A
+ * row says its values at its end and, lit, what it does under the list;
+ * pressed, it is made over what is selected, or all of the sound, one step
+ * of undo.
+ */
+function EditList({
+  context,
+  onOpenChange,
+  open,
+}: {
+  /** The sound as it is and what acts on it; `null` while there is none. */
+  context: ListContext | null;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}) {
+  const [page, setPage] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [lit, setLit] = useState<string | null>(null);
+  // A page opened or left, its search empty.
+  const go = useCallback((next: string | null) => {
+    setPage(next);
+    setTyped("");
+    setLit(null);
+  }, []);
+  const turn = useCallback(
+    (next: boolean) => {
+      onOpenChange(next);
+      if (!next) {
+        go(null);
+      }
+    },
+    [go, onOpenChange]
+  );
+  const groups = useMemo(
+    () => (context ? groupsOf(page, typed, context) : []),
+    [context, page, typed]
+  );
+  // The row lit, or the first, which the list lights on its own.
+  const litRow = useMemo(() => {
+    const shown = groups.flatMap(({ rows }) => rows);
+    return shown.find(({ id }) => id === lit) ?? shown[0];
+  }, [groups, lit]);
+  const press = useCallback(
+    (row: ListRow) => {
+      if (row.opens) {
+        go(row.opens);
+        return;
+      }
+      if (context && row.run) {
+        row.run({ ...context.now, caret: context.caret() });
+        turn(false);
+      }
+    },
+    [context, go, turn]
+  );
+  const input = useCallback(({ target }: FormEvent) => {
+    setTyped((target as HTMLInputElement).value);
+    setLit(null);
+  }, []);
+  // On a page: ←, Backspace or Escape in an empty search, back to the first; → on a row that opens a page opens it.
+  const key = useCallback(
+    (event: KeyEvent<HTMLDivElement>) => {
+      const empty = typed === "";
+      const back =
+        page !== null &&
+        empty &&
+        (event.key === "ArrowLeft" ||
+          event.key === "Backspace" ||
+          event.key === "Escape");
+      if (back) {
+        event.preventDefault();
+        event.stopPropagation();
+        go(null);
+        return;
+      }
+      if (event.key === "ArrowRight" && empty && litRow?.opens) {
+        event.preventDefault();
+        go(litRow.opens);
+      }
+    },
+    [go, litRow, page, typed]
+  );
+  const back = useCallback(() => go(null), [go]);
+  return (
+    <Popover onOpenChange={turn} open={open}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              data-agent-hidden=""
+              disabled={!context}
+              render={<Button className={SQUARE_CLASS} variant="outline" />}
+            />
+          }
+        >
+          <ProcessIcon className="size-4" data-icon="inline-start" />
+          <span className="@max-2xl/bar:sr-only">Edit…</span>
+        </TooltipTrigger>
+        <TooltipContent>
+          Find an edit
+          <Kbd>{EDIT_KEY}</Kbd>
+        </TooltipContent>
+      </Tooltip>
+      <PopoverContent
+        align="start"
+        aria-label="Edits"
+        className="w-90 gap-0 p-0"
+        data-agent-hidden=""
+      >
+        {/* A page is a list of its own, its search empty. */}
+        <Command
+          className="rounded-none"
+          filter={keepEvery}
+          key={page ?? ""}
+          onInput={input}
+          onKeyDown={key}
+          onValueChange={setLit}
+        >
+          <CommandInput autoFocus placeholder="Find an edit" />
+          {page ? (
+            <Button
+              className="mx-1 mt-1 justify-start text-muted-foreground"
+              onClick={back}
+              size="sm"
+              variant="ghost"
+            >
+              <IconPlaceholder
+                aria-hidden="true"
+                className="size-4"
+                data-icon="inline-start"
+                hugeicons="ArrowLeft01Icon"
+                lucide="ChevronLeftIcon"
+                phosphor="CaretLeftIcon"
+                remixicon="RiArrowLeftSLine"
+                tabler="IconChevronLeft"
+              />
+              {page === "Recipes" ? "Recipes" : "Edits"}
+            </Button>
+          ) : null}
+          <CommandList className="max-h-96">
+            {groups.map((group, index) => (
+              <Fragment key={group.head ?? index}>
+                {index ? <CommandSeparator /> : null}
+                <CommandGroup heading={group.head}>
+                  {group.rows.map((row) => (
+                    <EditRow key={row.id} onPress={press} row={row} />
+                  ))}
+                </CommandGroup>
+              </Fragment>
+            ))}
+          </CommandList>
+          {groups.length === 0 ? (
+            <CommandEmpty>No edit found</CommandEmpty>
+          ) : null}
+          {litRow ? (
+            <p className="min-h-8 truncate border-t px-3 py-2 text-muted-foreground text-xs">
+              {litRow.about}
+            </p>
+          ) : null}
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 /** Each view's glyph, in the view's menu and on its button. */
@@ -1786,8 +2539,11 @@ function Picture({
   audio: made,
   loop,
   markers,
+  commands,
   onApartChange,
   onNotice,
+  onSelectionChange,
+  selection,
   sound,
   view,
   onViewChange,
@@ -1795,6 +2551,8 @@ function Picture({
   /** Whether a wave's channels are in a row each, rather than over each other in one. */
   apart: boolean;
   audio: Audio;
+  /** The waveform's commands, which the right-click's menu and the list of edits call, as their keys do. */
+  commands: ReturnType<typeof createController<WaveformApi>>;
   loop: LoopStore;
   /** Whether there are markers to put. */
   markers: boolean;
@@ -1802,6 +2560,10 @@ function Picture({
   onApartChange: (apart: boolean) => void;
   /** Something to say beside the transport, such as an edit refused. */
   onNotice: (notice: string) => void;
+  /** Another stretch is selected, or none. */
+  onSelectionChange: (selection: readonly [number, number] | null) => void;
+  /** The stretch selected; `null` for none. */
+  selection: readonly [number, number] | null;
   /** The waveform shows something else: an agent asked it. */
   onViewChange: (view: WaveformViewKind) => void;
   sound: Sound;
@@ -1889,11 +2651,6 @@ function Picture({
     [audio, visible]
   );
   const away = useCallback(() => setPause(null), []);
-  // The right-click's menu calls the waveform's commands, as their keys do.
-  const commands = useMemo(() => createController<WaveformApi>(), []);
-  const [selection, setSelection] = useState<readonly [number, number] | null>(
-    null
-  );
   const [clip, setClip] = useState(false);
   const copy = useCallback(
     (next: WaveformClip | null) => {
@@ -1960,7 +2717,7 @@ function Picture({
           onMarkersChange={mark}
           onRangeChange={setVisible}
           onScrub={scrub}
-          onSelectionChange={setSelection}
+          onSelectionChange={onSelectionChange}
           onTrackChange={editTrack}
           onTrackSettingsChange={settings.set}
           onValueChange={seek}
@@ -2174,9 +2931,15 @@ export default function BlockAudioEditor() {
     let gone = false;
     const make = async () => {
       setBefore(null);
-      const samples = await sound.edit(sound.edits.get());
-      if (samples && !gone) {
+      const all = sound.edits.get();
+      const samples = await sound.edit(all);
+      if (gone) {
+        return;
+      }
+      if (samples) {
         setAudio(samples);
+      } else if (sound.edits.get() === all) {
+        setNotice("audio.js could not make the last edit: undo it");
       }
     };
     let last = sound.edits.get();
@@ -2295,8 +3058,59 @@ export default function BlockAudioEditor() {
       },
       [transportShortcuts.record]: record,
       [BEFORE_KEY]: toggleBefore,
+      [EDIT_KEY]: () => setListing(true),
     });
   }, [loop, record, sound, toggleBefore]);
+  // The list of edits, over what is selected on the waveform, through its commands as their keys.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(
+    null
+  );
+  const [listing, setListing] = useState(false);
+  const now = useMemo<EditedSound | null>(
+    () =>
+      audio
+        ? {
+            caret: 0,
+            channels: audio.channels.length,
+            duration: audio.duration,
+            selection: partOf(selection, audio.duration),
+          }
+        : null,
+    [audio, selection]
+  );
+  const listContext = useMemo<ListContext | null>(
+    () =>
+      sound && now && audio
+        ? {
+            ask: (edit) => sound.ask(edit, "programmatic"),
+            caret: () => sound.player.time,
+            commands,
+            now,
+            pauses: audio.pauses,
+          }
+        : null,
+    [audio, commands, now, sound]
+  );
+  const nowRef = useRef(now);
+  useEffect(() => {
+    nowRef.current = now;
+  }, [now]);
+  useEffect(() => {
+    if (!sound) {
+      return;
+    }
+    return pageAgent().register(
+      createEditListModel({
+        ask: (edit, source) => sound.ask(edit, source),
+        sound: () =>
+          nowRef.current && {
+            ...nowRef.current,
+            caret: sound.player.time,
+          },
+      })
+    );
+  }, [sound]);
   // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯, and the code opens under it, put in the editor.
   const bar = useRef<HTMLDivElement>(null);
   const folded = useFolded(bar);
@@ -2364,6 +3178,14 @@ export default function BlockAudioEditor() {
             />
           </Bar>
         ) : null}
+        {/* Edit…, beside the transport: there folded too, as the bar's main tool. */}
+        {sound ? (
+          <EditList
+            context={listContext}
+            onOpenChange={setListing}
+            open={listing}
+          />
+        ) : null}
         {/* The history, then Before, Save and the code, as audio.js's head: Before comes with the first edit. Folded, they stay, for their keys. */}
         <div
           className={cn(
@@ -2399,11 +3221,14 @@ export default function BlockAudioEditor() {
           <Picture
             apart={apart}
             audio={shown}
+            commands={commands}
             loop={loop}
             markers={markers}
             onApartChange={turnApart}
             onNotice={setNotice}
+            onSelectionChange={setSelection}
             onViewChange={turnView}
+            selection={selection}
             sound={sound}
             view={view}
           />

@@ -508,7 +508,7 @@
   },
   {
     "dependencies": [],
-    "description": "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters",
+    "description": "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with, its recipes, and the model an agent makes them through",
     "exports": [
       {
         "kind": "interface",
@@ -541,9 +541,14 @@
         "summary": "An edit of the whole sound, beside the waveform's: a change of its rate or its channels, its range all of it."
       },
       {
+        "kind": "interface",
+        "name": "CallEdit",
+        "summary": "An edit chosen from the editor's list of edits: audio.js's calls, made in turn on the whole sound or over a stretch of it, as the list names it."
+      },
+      {
         "kind": "type",
         "name": "AskedEdit",
-        "summary": "An edit asked of the editor: one the waveform asks, a process of a stretch, or a change of the whole sound."
+        "summary": "An edit asked of the editor: one the waveform asks, a process of a stretch, a change of the whole sound, or one of the list's."
       },
       {
         "kind": "type",
@@ -734,6 +739,116 @@
         "kind": "const",
         "name": "withCues",
         "summary": "The sound with the cues put and taken off by hand."
+      },
+      {
+        "kind": "const",
+        "name": "EDIT_KINDS",
+        "summary": "The kinds of edit the list of edits offers, in its order: audio.js's."
+      },
+      {
+        "kind": "type",
+        "name": "EditKind",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "EditSetting",
+        "summary": "A value an edit is made with, as audio.js's settings have it: a number in a range, with its unit, or one of a few."
+      },
+      {
+        "kind": "interface",
+        "name": "ListedEdit",
+        "summary": "An edit the list offers: one of audio.js's methods, under its kind."
+      },
+      {
+        "kind": "const",
+        "name": "LISTED_EDITS",
+        "summary": "Every edit the list offers, by kind, in audio.js's order."
+      },
+      {
+        "kind": "const",
+        "name": "listedEdit",
+        "summary": "A listed edit by its method's name."
+      },
+      {
+        "kind": "function",
+        "name": "pressedValues",
+        "summary": "The values a press makes an edit with: what audio.js cannot do without, else its first setting; none for one that learns, or that takes none."
+      },
+      {
+        "kind": "function",
+        "name": "formatValue",
+        "summary": "A value as the list writes it, its unit right after it: −40dB, 8kHz, 0.5s, 1.25×."
+      },
+      {
+        "kind": "const",
+        "name": "valuesText",
+        "summary": "An edit's values as its row says them, each with its unit, parted by commas."
+      },
+      {
+        "kind": "function",
+        "name": "listedCall",
+        "summary": "The call an edit of the list makes, with `values`: over `over`, the stretch selected, where there is one; one that learns learns there, and acts on all of the sound."
+      },
+      {
+        "kind": "interface",
+        "name": "EditedSound",
+        "summary": "What is known of the sound a list's edit is made on: how long it is, its channels, what is selected and where the caret is."
+      },
+      {
+        "kind": "function",
+        "name": "listedEditOf",
+        "summary": "The list's edit `edit` with `values`, made on the sound as it is: over what is selected, or all of it."
+      },
+      {
+        "kind": "const",
+        "name": "silenceAt",
+        "summary": "Silence put in at the caret: a second of it, as audio.js's list puts it."
+      },
+      {
+        "kind": "function",
+        "name": "readListedCall",
+        "summary": "A call as an agent or a page writes it, `trim(-40)` or `reverse`, read: the edit it is and its values; `null` for one the list does not offer, or values that are no numbers or words."
+      },
+      {
+        "kind": "const",
+        "name": "AUTO_EDIT",
+        "summary": "The one automatic edit: audio.js's auto, which measures the sound and builds its chain, a song's at −14 LUFS."
+      },
+      {
+        "kind": "interface",
+        "name": "EditRecipe",
+        "summary": "A recipe: a goal's whole chain of audio.js's edits, put on the sound at once, one step of undo."
+      },
+      {
+        "kind": "const",
+        "name": "EDIT_RECIPES",
+        "summary": "audio.js's recipes, those the editor makes as they are written: the first the list offers, then the rest, each a goal's whole chain."
+      },
+      {
+        "kind": "const",
+        "name": "recipeCalls",
+        "summary": "A recipe's calls for a sound of `channels`: a record's for one channel where it has them."
+      },
+      {
+        "kind": "const",
+        "name": "recipeFits",
+        "summary": "Whether a recipe is for a sound of `channels`."
+      },
+      {
+        "kind": "const",
+        "name": "recipeEditOf",
+        "summary": "A recipe made on the sound as it is: its whole chain, one step."
+      },
+      {
+        "kind": "const",
+        "name": "autoEditOf",
+        "summary": "The automatic edit made on the sound as it is."
+      },
+      {
+        "kind": "function",
+        "name": "createEditListModel",
+        "summary": "The list of edits as an agent reads and drives it: every edit a press makes, by kind, as its row says it, and the recipes; `edit` makes one, written as a call (`trim(-40)`, `reverse`), over what is selected; `recipe` puts a recipe on by its name."
       }
     ],
     "files": [

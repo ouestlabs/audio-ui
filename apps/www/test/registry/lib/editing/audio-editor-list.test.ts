@@ -1,0 +1,236 @@
+import { describe, expect, it } from "bun:test";
+import audio from "audio";
+import { createModelAgent } from "@/models/agent";
+import {
+  AUTO_EDIT,
+  type CallEdit,
+  createEditListModel,
+  createEdits,
+  EDIT_KINDS,
+  EDIT_RECIPES,
+  type EditedSound,
+  edited,
+  formatValue,
+  LISTED_EDITS,
+  listedEdit,
+  listedEditOf,
+  pressedValues,
+  readListedCall,
+  recipeCalls,
+  recipeEditOf,
+  silenceAt,
+  stepsOf,
+  valuesText,
+} from "@/registry/lib/editing/audio-editor";
+import { readScript } from "@/registry/lib/engine/sound";
+
+const whole: EditedSound = {
+  caret: 1.5,
+  channels: 2,
+  duration: 8,
+  selection: null,
+};
+const selected: EditedSound = { ...whole, selection: [1, 2.5] };
+const edit = (name: string) => {
+  const found = listedEdit(name);
+  if (!found) {
+    throw new Error(`No listed edit ${name}`);
+  }
+  return found;
+};
+
+describe("the list of edits", () => {
+  it("offers each edit under one of its kinds, every kind something", () => {
+    for (const kind of EDIT_KINDS) {
+      expect(LISTED_EDITS.some((each) => each.kind === kind)).toBe(true);
+    }
+    const names = LISTED_EDITS.map(({ name }) => name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("offers only what audio.js makes", () => {
+    const sound = audio.from(1) as unknown as Record<string, unknown>;
+    for (const { name } of LISTED_EDITS) {
+      expect(typeof sound[name]).toBe("function");
+    }
+  });
+
+  it("writes a press as audio.js's list does: what it cannot do without, else its first value", () => {
+    expect(pressedValues(edit("trim"))).toEqual([-40]);
+    expect(pressedValues(edit("highpass"))).toEqual([80]);
+    expect(pressedValues(edit("resample"))).toEqual([48_000]);
+    expect(pressedValues(edit("vocals"))).toEqual(["isolate"]);
+    expect(pressedValues(edit("compressor"))).toEqual([]);
+    expect(pressedValues(edit("denoise"))).toEqual([]);
+  });
+
+  it("says each value with its unit", () => {
+    expect(formatValue(-40, { unit: "dB" })).toBe("−40dB");
+    expect(formatValue(8000, { unit: "Hz" })).toBe("8kHz");
+    expect(formatValue(80, { unit: "Hz" })).toBe("80Hz");
+    expect(formatValue(1.25, { unit: "×" })).toBe("1.25×");
+    expect(formatValue(16, { step: 1, unit: "bit" })).toBe("16bit");
+    expect(formatValue(Number.NEGATIVE_INFINITY, { unit: "dB" })).toBe("−∞dB");
+    expect(formatValue("mp3")).toBe("mp3");
+    expect(valuesText(edit("fade"), [1, 1])).toBe("1s, 1s");
+  });
+
+  it("makes an edit on all of the sound, or over what is selected", () => {
+    expect(listedEditOf(edit("trim"), [-40], whole)).toEqual({
+      calls: ["trim(-40)"],
+      label: "Trim silence −40dB",
+      range: [0, 8],
+      track: null,
+      type: "calls",
+    });
+    expect(listedEditOf(edit("normalize"), [-1, "lufs"], selected)).toEqual({
+      calls: ["normalize(-1, 'lufs', { at: 1, d: 1.5 })"],
+      label: "Normalize −1dB, lufs",
+      range: [1, 2.5],
+      track: null,
+      type: "calls",
+    });
+    expect(listedEditOf(edit("reverse"), [], whole).calls).toEqual([
+      "reverse()",
+    ]);
+  });
+
+  it("learns a noise where it is selected, and takes it out of all of the sound", () => {
+    expect(listedEditOf(edit("denoise"), [], selected)).toMatchObject({
+      calls: ["denoise({ noise: { at: 1, d: 1.5 } })"],
+      range: [0, 8],
+    });
+  });
+
+  it("puts silence in at the caret", () => {
+    expect(silenceAt(1, whole)).toMatchObject({
+      calls: ["insert(1, { at: 1.5 })"],
+      label: "1s of silence inserted",
+    });
+  });
+
+  it("writes its edits into the script, each a step that keeps the markers where they are", () => {
+    const edits = createEdits();
+    const marker = { id: "m", label: "Here", time: 3 };
+    edits.mark([marker]);
+    const made = listedEditOf(edit("highpass"), [80], whole);
+    edits.add(made, 8);
+    expect(edited("audio('a.wav')", edits.get(), null)).toBe(
+      "audio('a.wav').highpass(80)"
+    );
+    expect(edits.markers()).toEqual([marker]);
+    expect(stepsOf({ edits })[0]?.words).toBe("Highpass 80Hz");
+  });
+
+  it("reads a call an agent writes, and nothing else", () => {
+    expect(readListedCall("trim(-40)")).toEqual({
+      edit: edit("trim"),
+      values: [-40],
+    });
+    expect(readListedCall("reverse")).toEqual({
+      edit: edit("reverse"),
+      values: [],
+    });
+    expect(readListedCall("normalize(-1, 'lufs')")?.values).toEqual([
+      -1,
+      "lufs",
+    ]);
+    expect(readListedCall("highpass")?.values).toEqual([80]);
+    expect(readListedCall("play()")).toBeNull();
+    expect(readListedCall("trim(-40).save('x')")).toBeNull();
+    expect(readListedCall("trim(fetch)")).toBeNull();
+    expect(readListedCall("gain({ value: 3 })")).toBeNull();
+  });
+});
+
+describe("the recipes", () => {
+  it("are each a chain audio.js's script reads", () => {
+    for (const recipe of EDIT_RECIPES) {
+      for (const channels of [1, 2]) {
+        const calls = recipeCalls(recipe, channels);
+        expect(calls.length).toBeGreaterThan(1);
+        const script = readScript(
+          `audio('a.wav')${calls.map((call) => `.${call}`).join("")}`
+        );
+        expect(script.sounds[0]?.chain.calls.length).toBe(calls.length);
+      }
+    }
+    expect(readScript(`audio('a.wav').${AUTO_EDIT.call}`).sounds).toHaveLength(
+      1
+    );
+  });
+
+  it("keep a record's sides on two channels, and none on one", () => {
+    const vinyl = EDIT_RECIPES.find(
+      ({ name }) => name === "Restore a vinyl record"
+    );
+    if (!vinyl) {
+      throw new Error("No vinyl recipe");
+    }
+    expect(recipeEditOf(vinyl, whole).calls).toContain(
+      "midside({ mode: 'encode' })"
+    );
+    expect(recipeEditOf(vinyl, { ...whole, channels: 1 }).calls).not.toContain(
+      "midside({ mode: 'encode' })"
+    );
+  });
+});
+
+describe("the list, as an agent drives it", () => {
+  const make = (now: EditedSound | null = whole) => {
+    const asked: { edit: CallEdit; source: string }[] = [];
+    const model = createEditListModel({
+      ask: (made, source) => asked.push({ edit: made, source }),
+      sound: () => now,
+    });
+    const agent = createModelAgent({ allow: () => true });
+    agent.register(model);
+    const act = (action: string, ...args: unknown[]) =>
+      agent.act({ steps: [{ action, args, ref: "Edit list" }] });
+    const entry = () =>
+      agent.snapshot().find(({ label }) => label === "Edit list") as Record<
+        string,
+        unknown
+      >;
+    return { act, asked, entry };
+  };
+
+  it("reads every edit by kind, as its row says it, and the recipes", () => {
+    const { entry } = make();
+    const kinds = entry().kinds as {
+      edits: { call: string; value: string }[];
+      kind: string;
+    }[];
+    expect(kinds.map(({ kind }) => kind)).toEqual([...EDIT_KINDS]);
+    expect(kinds[0]?.edits[0]).toMatchObject({
+      call: "trim(-40)",
+      value: "−40dB",
+    });
+    expect((entry().recipes as unknown[]).length).toBe(EDIT_RECIPES.length);
+  });
+
+  it("makes an edit and a recipe, as the agent's", async () => {
+    const { act, asked } = make(selected);
+    await act("edit", "highpass(120)");
+    expect(asked.at(-1)).toMatchObject({
+      edit: { calls: ["highpass(120, { at: 1, d: 1.5 })"] },
+      source: "agent",
+    });
+    await act("recipe", "Loop");
+    expect(asked.at(-1)?.edit.calls).toEqual(["trim()", "repeat(4)"]);
+  });
+
+  it("refuses what the list does not offer", async () => {
+    const { act, asked } = make();
+    expect((await act("edit", "play()")).error?.message).toContain(
+      "written as a call"
+    );
+    expect((await act("edit", "denoise")).error?.message).toContain(
+      "Select where the noise plays alone"
+    );
+    expect((await act("recipe", "Nothing")).error?.message).toContain(
+      "No such recipe"
+    );
+    expect(asked).toHaveLength(0);
+  });
+});

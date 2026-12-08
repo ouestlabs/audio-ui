@@ -36,3 +36,35 @@ const loop = createLoopStore(); // in beats, at `TEMPO`
 - The markers follow what an edit moves (`markersAfter`); cues are put and taken off by hand, one step of undo each.
 - A paste carries the clip copied as it sounded then (`clipOf`), and a track of the mix edited alone keeps its own lines (`tracksIn`).
 - Each setting is a parameter (`VIEW`, `SOUND_HELD`, `EDIT_HEARD`, `GUIDES`, `CHANNELS`, `MARKERS`, `GAIN_LINE`) the page's agent can set; `scrubMethodOf(settings.scrub.get())` is the method a held caret plays, `null` when off.
+
+## The list of edits
+
+What audio.js's list of edits holds, with no screen: the edits it makes of a sound on the page, by kind, with the values each is pressed with, and its recipes, each a goal's whole chain.
+
+```ts
+import {
+  createEditListModel,
+  EDIT_KINDS,
+  EDIT_RECIPES,
+  listedEdit,
+  listedEditOf,
+  pressedValues,
+  recipeEditOf,
+  valuesText,
+} from "@/lib/audio-editor";
+
+const sound = { caret: 0, channels: 2, duration: 8, selection: [2, 3] } as const;
+const highpass = listedEdit("highpass"); // its kind, its settings and what it does, undefined for a name in no kind
+if (highpass) {
+  valuesText(highpass, pressedValues(highpass)); // "80Hz"
+  listedEditOf(highpass, pressedValues(highpass), sound);
+  // a CallEdit: { calls: ["highpass(80, { at: 2, d: 1 })"], label: "Highpass 80Hz", range: [2, 3], … }
+}
+const recipe = recipeEditOf(EDIT_RECIPES[0], sound); // its whole chain, one edit
+```
+
+- `EDIT_KINDS` names the kinds (`Silence`, `Level`, `Filter`, `Dynamics`, `Repair`, `Time & pitch`, `Effect`, `Color`, `Reverb`, `Space`), `LISTED_EDITS` the edits, each with its `settings` (name, default, range, unit). The edits that need a model to download, a second sound or a stretch of their own are left out.
+- A `CallEdit` (`{ calls, label, range, track: null, type: "calls" }`) is calls of audio.js written as they are, over the selection when there is one (`{ at, d }`), and moves no marker. `silenceAt(seconds, sound)` inserts silence at the caret, `autoEditOf(sound)` is audio.js's automatic edit (`AUTO_EDIT`).
+- `recipeFits(recipe, channels)` says whether a recipe is for a sound of that many channels, `recipeCalls` gives its calls for it.
+- `formatValue(value, { step, unit })` writes a value as audio.js's list does (`−40dB`, `8kHz`, `1.25×`).
+- `createEditListModel({ ask, sound })` is the list as the page's agent reaches it, `Edit list`: read, each kind's edits with their calls and values, the recipes and the selection; `edit` makes a call (`highpass(80)`), `recipe` a recipe by its name. `readListedCall(call)` reads a call back, `null` for one in no kind.
