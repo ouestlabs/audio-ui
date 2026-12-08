@@ -29,7 +29,8 @@ import {
   readMusicXmlFile,
 } from "@/engine/files";
 import { rollScale, type Scale } from "@/engine/pitch";
-import type { Tempo } from "@/engine/time";
+import { secondsPerQuarter, type Tempo } from "@/engine/time";
+import type { TransportLoop } from "@/primitives/transport";
 import { Fader } from "@/registry/bases/shared/audio-ui/elements/fader";
 import {
   NoteEditMenu,
@@ -69,7 +70,12 @@ import {
   TimelineRuler,
   TimelineScrollbar,
 } from "@/registry/bases/shared/audio-ui/elements/timeline";
-import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
+import {
+  Transport,
+  TransportTempo,
+  transportTime,
+  usePlayer,
+} from "@/registry/bases/shared/audio-ui/elements/transport";
 import { useUndoHistory } from "@/registry/bases/shared/hooks/arrangement/use-undo-history";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import {
@@ -119,6 +125,8 @@ const MAX_ZOOM = 64;
 const LABEL_SPACING = 40;
 /** The shortest a note gets from an edit: one step, the grid's. */
 const MIN_LENGTH = 1;
+/** The steps in a beat of the transport, a quarter note: a step is a sixteenth. */
+const STEPS_PER_QUARTER = 4;
 
 const describeStep = (step: number) => `Step ${Math.floor(step) + 1}`;
 /** "C4, step 5, 2 steps": where a note is, in the grid's own terms. */
@@ -400,6 +408,35 @@ export default function BlockPianoRoll() {
 
   const playPause = isPlaying ? pause : play;
 
+  // The transport plays the roll through its own player, in seconds and in quarter notes.
+  const secondsPerStep = secondsPerQuarter(tempo) / STEPS_PER_QUARTER;
+  const seekSeconds = useCallback(
+    (seconds: number) => seek(seconds / secondsPerStep),
+    [secondsPerStep, seek]
+  );
+  const player = usePlayer({
+    duration: meter.duration * secondsPerStep,
+    pause,
+    play,
+    playing: isPlaying,
+    seek: seekSeconds,
+    source: clock,
+  });
+  const time = useMemo(() => transportTime(tempo), [tempo]);
+  const [loopStart, loopEnd] = loopRange;
+  const loop = useMemo(
+    () => ({
+      end: loopEnd / STEPS_PER_QUARTER,
+      on: looping,
+      start: loopStart / STEPS_PER_QUARTER,
+    }),
+    [loopEnd, loopStart, looping]
+  );
+  const changeLoop = useCallback(
+    (next: TransportLoop | null) => setLooping(Boolean(next?.on)),
+    []
+  );
+
   /** A new signature lays the clip out in its own bars: notes past its new end go, and the loop goes back to the whole clip. */
   const changeTempo = useCallback(
     (next: Tempo) => {
@@ -668,18 +705,19 @@ export default function BlockPianoRoll() {
       {/* Narrow, the tools go under the transport rather than over its position. */}
       <div className="flex flex-wrap items-center justify-between gap-2 p-1">
         <Transport
-          className="min-w-0 flex-1 basis-full flex-nowrap @lg/panel:basis-0"
-          looping={looping}
+          aria-label="Transport"
+          className="min-w-0 flex-1 basis-full @lg/panel:basis-0"
+          extra="Tempo"
+          loop={loop}
+          metronomable
           metronome={metronome}
-          onLoopingChange={setLooping}
+          onLoopChange={changeLoop}
           onMetronomeChange={setMetronome}
-          onPlayPause={playPause}
-          onStop={stop}
-          onTempoChange={changeTempo}
-          playing={isPlaying}
-          source={clock}
-          tempo={tempo}
-        />
+          player={player}
+          {...time}
+        >
+          <TransportTempo onTempoChange={changeTempo} tempo={tempo} />
+        </Transport>
         <div className="flex shrink-0 items-center gap-2">
           <ButtonGroup className="hidden @3xl/panel:flex">
             <Button

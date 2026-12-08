@@ -49,6 +49,7 @@ export const PRIMITIVE_PAGES = {
   plot: "/docs/components/base/plot",
   sequencer: "/docs/components/base/sequencer",
   timeline: "/docs/components/base/arrangement",
+  transport: "/docs/components/base/transport",
   waveform: "/docs/components/base/waveform",
   xypad: "/docs/components/base/xypad",
 } as const;

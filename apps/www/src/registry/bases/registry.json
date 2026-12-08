@@ -151,8 +151,8 @@
       "name": "scrubber"
     },
     {
-      "count": 2,
-      "description": "Transport controls: return to start, play, stop, record and loop, with the position in bars and beats and the tempo.",
+      "count": 5,
+      "description": "Transport controls over whatever plays: back to the start, play, record, loop, punch, the metronome and the count-in, with the position in bars and beats, the time and a seek.",
       "label": "Transport",
       "name": "transport"
     },
@@ -181,5 +181,5 @@
       "name": "xypad"
     }
   ],
-  "totalComponents": 124
+  "totalComponents": 127
 }

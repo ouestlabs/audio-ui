@@ -121,7 +121,7 @@ The parts of `block-piano-roll`, each installed on its own.
 
 | Name | Registry import | Headless item | Use it for |
 | --- | --- | --- | --- |
-| `transport` | `Transport` from `@/components/audio-ui/transport` | registry only | Play or pause, stop, the position in bars, beats and sixteenths, tempo and time signature, and loop and metronome toggles when you pass their handlers. The position follows a `source`, so a playing transport does not re-render |
+| `transport` | `Transport`, `usePlayer`, `transportTime`, `TransportTempo`, `TransportRhythm` from `@/components/audio-ui/transport` | registry only | Back to the start, play or pause, record, loop, metronome, count-in and punch, the position in bars, beats and sixteenths, and a seek bar, over a `player`: `usePlayer` makes one of any engine, a native `<audio>` is one. The position is read every frame, so a playing transport does not re-render. Tempo, signature and the metronome's rhythm go in as children (`TransportTempo`, `TransportRhythm`), folded under a menu when the bar is narrow |
 | `bpm-control` | `BpmControl` from `@/components/audio-ui/bpm-control` | registry only | A tempo field on its own: type it, step it with the arrows, or drag its `BPM` unit. `transport` brings it |
 | `scrubber` | `Scrubber` from `@/components/audio-ui/scrubber` | registry only, built on `Timeline` | Play or pause, position, a seek bar and the length |
 

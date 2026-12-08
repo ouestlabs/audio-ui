@@ -24,6 +24,7 @@ export const SHIPPED_PRIMITIVES = new Set([
   "plot",
   "sequencer",
   "timeline",
+  "transport",
   "waveform",
   "xypad",
 ]);
@@ -65,6 +66,7 @@ const MORE_FILES: Record<string, string[]> = {
     "timeline/track-controller.ts",
     "timeline/window.ts",
   ],
+  transport: ["transport/player.ts", "transport/time.ts"],
   waveform: [
     "grid.ts",
     "waveform/aim.ts",

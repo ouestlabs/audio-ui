@@ -1570,6 +1570,44 @@
   "transport-demo": [
     "components/examples/transport-demo.tsx"
   ],
+  "transport-react": [
+    "components/audio-ui/primitive.ts",
+    "components/audio-ui/transport/core.ts",
+    "components/audio-ui/transport/player.ts",
+    "components/audio-ui/transport/time.ts",
+    "components/audio-ui/transport/react.tsx"
+  ],
+  "transport-svelte-demo": [
+    "components/examples/transport-demo.svelte"
+  ],
+  "transport-svelte": [
+    "~/src/lib/components/audio-ui/primitive.ts",
+    "~/src/lib/components/audio-ui/transport/core.ts",
+    "~/src/lib/components/audio-ui/transport/player.ts",
+    "~/src/lib/components/audio-ui/transport/time.ts",
+    "~/src/lib/components/audio-ui/transport/svelte/index.ts",
+    "~/src/lib/components/audio-ui/transport/svelte/parts.ts"
+  ],
+  "transport-vue-demo": [
+    "components/examples/transport-demo.vue"
+  ],
+  "transport-vue": [
+    "components/audio-ui/primitive.ts",
+    "components/audio-ui/transport/core.ts",
+    "components/audio-ui/transport/player.ts",
+    "components/audio-ui/transport/time.ts",
+    "components/audio-ui/transport/vue.ts"
+  ],
+  "transport-web-demo": [
+    "components/examples/transport-demo.js"
+  ],
+  "transport-web": [
+    "components/audio-ui/primitive.ts",
+    "components/audio-ui/transport/core.ts",
+    "components/audio-ui/transport/player.ts",
+    "components/audio-ui/transport/time.ts",
+    "components/audio-ui/transport/web.ts"
+  ],
   "transport": [
     "components/audio-ui/transport.tsx",
     "components/audio-ui/transport-default.tsx"

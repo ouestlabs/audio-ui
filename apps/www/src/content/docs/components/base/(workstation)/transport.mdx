@@ -1,65 +1,560 @@
 ---
 title: Transport
-description: "DAW transport controls: play, pause and stop, the position in bars, beats and sixteenths, loop and metronome toggles, tempo and time signature."
+description: "A transport over whatever plays: back to the start, play and pause, record, a loop, punch in and out, a metronome, a count-in, the position in bars and beats, the time and a seek."
 component: true
 base: base
 ---
 
+<ForFrameworks only="vue">
+
+<ComponentPreview styleName="ui-sdk-nova" name="transport-vue-demo" />
+
+</ForFrameworks>
+
+<ForFrameworks only="svelte">
+
+<ComponentPreview styleName="ui-sdk-nova" name="transport-svelte-demo" />
+
+</ForFrameworks>
+
+<ForFrameworks only="web">
+
+<ComponentPreview styleName="ui-sdk-nova" name="transport-web-demo" />
+
+</ForFrameworks>
+
+<ForFrameworks only="react">
+
 <ComponentPreview styleName="ui-sdk-nova" name="transport-demo" />
+
+Plays, pauses and moves whatever plays: a native `<audio>`, audio.js's `<audio-sound>`, or an engine of your own. The registry component is written on the transport primitive, which installs with it: a bar of buttons, the position and a seek, with your own controls at its end, folded into its menu when the bar is narrow.
+
+</ForFrameworks>
+
+<ForFrameworks only="vue svelte web">
+
+The transport's behavior is a few files, the primitive, written on the UI SDK kernel and copied into your project. It holds no sound and no clock: it reads a player and asks it to play, pause and go elsewhere. Each framework renders it with a thin adapter that you also own, and one suite of tests runs against each adapter.
+
+</ForFrameworks>
+
+## Overview
+
+- **A player, not a clock:** the transport reads a `Player`, the few things a media element has (`playing`, `time`, `duration`, `play`, `pause`, `subscribe`), so a native `<audio>`, audio.js's `<audio-sound>` and an engine of your own all fit it. What it adds is musical: the tempo and the bars, and the loop the position wraps inside.
+- **The position, written as it moves:** the position in bars, beats and sixteenths and the time are written to the page every frame while it plays, never through a render.
+- **Switches the caller holds:** the loop, the punch, the metronome, the count-in, the automation arm and the recording are each a value with its default and its change, so the app decides what each press does, and `details.cancel()` refuses it.
+- **A count-in:** while `countdown` gives one, the position counts the beats left, `-1.3`, and the record button blinks.
+- **Through an app's own meter:** `beatsAt`, `secondsAt`, `nameOf` and `metronomeBeats` count the time through tempo and signature changes. Without them, `tempo` and `beatsPerBar` do.
+- **Accessibility:** each button is a `<button>` with a name and, for a switch, `aria-pressed`. The seek is a native range that the keys move. Space plays and pauses and Home goes back to the start from anywhere in the transport.
 
 ## Installation
 
-<Install name="transport" />
+The primitives are built on the [UI SDK](https://ui-sdk.dev) kernel, in beta. Nothing of ours comes from npm: the primitive and its adapter are files you copy into your project and own, and the only packages are the kernel's. The commands name its version, `@ui-sdk/*@0.1.0-beta.24`.
+
+<ForFrameworks only="react">
+
+The styled bar, with its glyphs, hints and menu, is one command:
+
+</ForFrameworks>
+
+<CodeTabs>
+
+<TabsList>
+  <ForFrameworks only="react">
+    <TabsTrigger value="cli"><Icons.shadcn className="size-3.5" /> CLI</TabsTrigger>
+  </ForFrameworks>
+  <ForFrameworks only="vue svelte web">
+    <TabsTrigger value="cli"><Icons.audioUi className="size-3.5" /> CLI</TabsTrigger>
+  </ForFrameworks>
+  <TabsTrigger value="manual"><Icons.react className="size-3.5" /> Manual</TabsTrigger>
+  <TabsTrigger value="agent"><Icons.sparkle className="size-3.5" /> Agent</TabsTrigger>
+</TabsList>
+
+<ForFrameworks only="react">
+
+<TabsContent value="cli">
+
+The styled bar, with `usePlayer`, `TransportTempo` and `TransportRhythm`:
+
+```bash component
+npx shadcn@latest add @audio-ui/transport
+```
+
+Or the primitive alone, to style yourself:
+
+```bash component
+npx shadcn@latest add @audio-ui/transport-react
+```
+
+It writes the primitive, its player and its time, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages. The optional styles are one more command:
+
+```bash component
+npx shadcn@latest add @audio-ui/primitives-css
+```
+
+</TabsContent>
+
+</ForFrameworks>
+
+<ForFrameworks only="vue svelte web">
+
+<TabsContent value="cli">
+
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+
+```bash
+npx @audio-ui/cli add transport
+```
+
+Or the parts alone, to style yourself:
+
+```bash
+npx @audio-ui/cli add transport --headless
+```
+
+</TabsContent>
+
+</ForFrameworks>
+
+<TabsContent value="manual">
+
+### 1. The kernel
+
+<FrameworkTabs defaultValue="react">
+
+<TabsList>
+  <TabsTrigger value="react"><Icons.reactColor /> React</TabsTrigger>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="react">
+
+```bash
+npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/react@0.1.0-beta.24
+```
+
+</TabsContent>
+
+<TabsContent value="vue">
+
+```bash
+npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/vue@0.1.0-beta.24 vue
+```
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```bash
+npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/svelte@0.1.0-beta.24 svelte
+```
+
+</TabsContent>
+
+<TabsContent value="web">
+
+```bash
+npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+### 2. The primitive
+
+The same files for every framework: `core.ts`, the transport's behavior written on the kernel's helpers, `player.ts`, the players it reads, `time.ts`, how it names a position and a time, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+
+<ItemFiles name="transport-react" to={4} />
+
+### 3. The adapter
+
+Your framework's parts, over the primitive. They import it by a relative path, from the same folder, so keep the files as shown, or update the path.
+
+<FrameworkTabs defaultValue="react">
+
+<TabsList>
+  <TabsTrigger value="react"><Icons.reactColor /> React</TabsTrigger>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="react">
+
+<ItemFiles name="transport-react" from={4} />
+
+</TabsContent>
+
+<TabsContent value="vue">
+
+<ItemFiles name="transport-vue" from={4} />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+The parts, made from the primitive in `parts.ts`, and an `index.ts` that names them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
+
+<ItemFiles name="transport-svelte" from={4} />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+Import it once, and it registers the `audio-ui-transport` tags.
+
+<ItemFiles name="transport-web" from={4} />
+
+</TabsContent>
+
+</FrameworkTabs>
+
+### 4. The styles
+
+Optional, and the same for every framework: the anatomy of the primitives, drawn flat and square, in the look of the UI SDK docs. It reads the tokens of the UI SDK stylesheet (`--ui-*`) when the page has it, and falls back to its own. Every rule is in the `ui-sdk` layer, so a rule of yours outside the layer wins.
+
+<ItemFiles name="primitives-css" />
+
+Import it once.
+
+<ForFrameworks only="react">
+
+### 5. The styled component
+
+Optional: the bar as the registry draws it, its glyphs, its hints and its menu, with `usePlayer`, `transportTime`, `TransportTempo` and `TransportRhythm`.
+
+<ItemFiles name="transport" />
+
+</ForFrameworks>
+
+<ForFrameworks only="vue svelte web">
+
+### 5. The styles
+
+Optional: the transport as the registry draws it in React, with no classes and no Tailwind. Its look is one sheet of plain CSS on the adapter's own parts, a sheet for each style (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`): compose the parts as the example above does, and the sheet draws them. The glyphs are `@audio-ui/icons`'s; give the metronome's needle `data-slot="transport-needle"` and the sheet swings it on the beat.
+
+The [CLI](/docs/cli) writes the adapter, the sheet and an index to import once:
+
+```bash
+npx @audio-ui/cli add transport
+```
+
+By hand:
+
+```html
+<link rel="stylesheet" href="/css/theme.css" />
+<link rel="stylesheet" href="/css/nova/transport.css" />
+```
+
+Both are served at `https://www.audio-ui.dev/css/`.
+
+</ForFrameworks>
+
+</TabsContent>
+
+<TabsContent value="agent">
+
+<InstallAgent name="transport" />
+
+</TabsContent>
+
+</CodeTabs>
 
 ## Usage
 
-```tsx
-import { Transport } from "@/components/audio-ui/transport";
+<ForFrameworks only="react">
 
-<Transport
-  looping={looping}
-  metronome={metronome}
-  onLoopingChange={setLooping}
-  onMetronomeChange={setMetronome}
-  onPlayPause={() => (playing ? engine.pause() : engine.play())}
-  onStop={() => engine.stop()}
-  onTempoChange={setTempo}
-  playing={playing}
-  source={position} // seconds, a live value
-  tempo={tempo} // { bpm, beatsPerBar, beatUnit }
-/>;
+```tsx
+import {
+  Transport,
+  TransportTempo,
+  transportTime,
+  usePlayer,
+} from "@/components/audio-ui/transport";
 ```
 
-The bar has three clusters, with gaps between them and none inside them: play or pause (the one filled button), stop and the position; the loop and the metronome; the tempo and the time signature. The position is three labelled figures, bar, beat and 16th, counted from `tempo` and written to the page as `source` moves, so a playing transport does not re-render. Loop and metronome are filled when on and outlined when off (`aria-pressed`), so the state is not carried by color alone; the metronome's two dots take the beat in turn. The tempo is a number field: type it and press Enter, step it with the arrow keys and the Page keys, or drag the `BPM` unit sideways to scrub it; the wheel never changes it. The loop, the metronome and the tempo clusters show only when you give their handlers.
+**Over an engine of your own:** `usePlayer` makes a player of its state, its play, pause and seek, and its position as a live source.
 
-When the transport is narrower than 42rem, it folds what does not fit into one menu. The tempo becomes a button that reads "120 BPM"; its menu holds the tempo field, a Loop switch, a Metronome submenu (its On switch and the rhythms), and the time signature. Loop and metronome leave the bar at that width. The fold depends on the transport's width, not the page's, so it works wherever the transport is placed. The transport takes the room left beside the controls it sits with, because a container query needs a definite width.
+```tsx
+const player = usePlayer({ duration, pause, play, playing, seek, source: position });
 
-The bar is a toolbar: it takes one tab stop, and the arrow keys move between its buttons, the metronome's menu and the time signature.
+<Transport aria-label="Transport" player={player} tempo={120} />;
+```
 
-### The metronome's rhythm
+**Over a media element:** `playerOf` makes a player of a native `<audio>` or of audio.js's `<audio-sound>`.
 
-Give `onRhythmChange` and a caret beside the metronome opens a menu of how often it clicks: with the beat (`"auto"`), or a bar, a half, a quarter, an eighth, a sixteenth, each straight or as a triplet. Rhythms are named from the interval they work out to, through the same `gridLabel` the timeline's grid uses, so `1/8T` means one thing in both. The metronome's dots follow the rhythm, so they and the click are one pulse. Give `onSoundChange` with `sounds` (`{ value, label }[]`) and `sound` to list sounds in the same menu.
+```tsx
+import { playerOf } from "@/components/audio-ui/transport/core";
+
+const player = useMemo(() => playerOf(audioElement), [audioElement]);
+```
+
+**With your own controls at its end:** give them as children, and `extra` names them. When the bar is too narrow, they fold into its menu under that name and open as a popover.
+
+```tsx
+<Transport aria-label="Transport" extra="Tempo" metronomable player={player} {...transportTime(tempo)}>
+  <TransportTempo onTempoChange={setTempo} tempo={tempo} />
+</Transport>
+```
+
+`transportTime(tempo, { rhythm, signatures })` counts the bar in an engine's `Tempo` (`{ bpm, beatsPerBar, beatUnit }`), through its signature changes: a 6/8 bar reads `1.6.2`, and the metronome's needle swings on the clicks of `rhythm`. `TransportTempo` is the tempo field and the time signature, `TransportRhythm` how often the metronome clicks.
+
+The bar shows back to the start, play, the loop, the position, the seek and the time. `recordable`, `punchable`, `metronomable`, `countable` and `automatable` add the record button, punch in and out, the metronome, the count-in and the automation arm. `shortcuts` names the keys your app answers for them, said in their hints.
+
+</ForFrameworks>
+
+<ForFrameworks only="react">
+
+The primitive alone, part by part:
+
+</ForFrameworks>
+
+A Root holds the transport and reads the player. Write the parts you want, in your own order: each button is a `<button>` that draws what you give it, the Position and the Time are `<output>`s the transport writes to, and the Seek is a native range.
+
+<FrameworkTabs defaultValue="react">
+
+<TabsList>
+  <TabsTrigger value="react"><Icons.reactColor /> React</TabsTrigger>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="react">
+
+```tsx
+import { Transport } from "@/components/audio-ui/transport/react";
+import { playerOf } from "@/components/audio-ui/transport/core";
+
+export function Bar({ audio }: { audio: HTMLAudioElement }) {
+  const player = useMemo(() => playerOf(audio), [audio]);
+  return (
+    <Transport.Root aria-label="Transport" defaultLoop={{ end: 16, on: false, start: 0 }} player={player} tempo={120}>
+      {({ playing }) => (
+        <>
+          <Transport.Rewind>⏮</Transport.Rewind>
+          <Transport.Play>{playing ? "Pause" : "Play"}</Transport.Play>
+          <Transport.Loop>Loop</Transport.Loop>
+          <Transport.Position />
+          <Transport.Seek />
+          <Transport.Time />
+        </>
+      )}
+    </Transport.Root>
+  );
+}
+```
+
+</TabsContent>
+
+<TabsContent value="vue">
+
+```vue
+<script setup lang="ts">
+import { playerOf } from "@/components/audio-ui/transport/core";
+import { Transport } from "@/components/audio-ui/transport/vue";
+
+const props = defineProps<{ audio: HTMLAudioElement }>();
+const player = playerOf(props.audio);
+</script>
+
+<template>
+  <Transport.Root aria-label="Transport" :default-loop="{ end: 16, on: false, start: 0 }" :player="player" :tempo="120">
+    <template #default="{ state }">
+      <Transport.Rewind>⏮</Transport.Rewind>
+      <Transport.Play>{{ state.playing ? "Pause" : "Play" }}</Transport.Play>
+      <Transport.Loop>Loop</Transport.Loop>
+      <Transport.Position />
+      <Transport.Seek />
+      <Transport.Time />
+    </template>
+  </Transport.Root>
+</template>
+```
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<script lang="ts">
+  import { playerOf } from "$lib/components/audio-ui/transport/core";
+  import { Transport } from "$lib/components/audio-ui/transport/svelte";
+
+  let { audio }: { audio: HTMLAudioElement } = $props();
+  const player = playerOf(audio);
+</script>
+
+<Transport.Root aria-label="Transport" defaultLoop={{ end: 16, on: false, start: 0 }} {player} tempo={120}>
+  {#snippet children(state)}
+    <Transport.Rewind>⏮</Transport.Rewind>
+    <Transport.Play>{state.playing ? "Pause" : "Play"}</Transport.Play>
+    <Transport.Loop>Loop</Transport.Loop>
+    <Transport.Position />
+    <Transport.Seek />
+    <Transport.Time />
+  {/snippet}
+</Transport.Root>
+```
+
+With the latest SvelteKit, import through `#lib` in place of `$lib`: `#lib/components/audio-ui/transport/svelte`.
+
+</TabsContent>
+
+<TabsContent value="web">
+
+```html
+<audio src="/loop.wav"></audio>
+
+<audio-ui-transport aria-label="Transport" default-loop='{"end":16,"on":false,"start":0}' tempo="120">
+  <audio-ui-transport-rewind><button>⏮</button></audio-ui-transport-rewind>
+  <audio-ui-transport-play><button>Play</button></audio-ui-transport-play>
+  <audio-ui-transport-loop><button>Loop</button></audio-ui-transport-loop>
+  <audio-ui-transport-position></audio-ui-transport-position>
+  <audio-ui-transport-seek><input /></audio-ui-transport-seek>
+  <audio-ui-transport-time></audio-ui-transport-time>
+</audio-ui-transport>
+
+<script type="module">
+  import "./audio-ui/transport/web.ts";
+  import { playerOf } from "./audio-ui/transport/core.ts";
+
+  const transport = document.querySelector("audio-ui-transport");
+  transport.player = playerOf(document.querySelector("audio"));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+In the web adapter, a button part wraps the `<button>` you write in it, and the Seek wraps an `<input>`. The player and the functions that count the time are properties; the switches' changes are events, `loopchange` and the rest.
+
+### The player
+
+A `Player` is a subset of the web's own media element: `duration`, `playing`, `time` (set it to go elsewhere), `play()`, `pause()`, and `subscribe(listener)`, which tells when one of them may have changed. Four functions of `core.ts` make one:
+
+- `playerOf(element)`: a native `<audio>` or `<video>`, or audio.js's `<audio-sound>`.
+- `createPlayer(engine)`: an engine of your own, from what it reads (`playing()`, `time()`, `duration()`) and what it asks (`play`, `pause`, `seek`). Call its `changed()` when the engine changed by itself, as when it stops at the end. In React, `usePlayer` does this for you.
+- `createSilentPlayer(length)`: a player of nothing, on a clock you step with `advance(seconds)`, for a test or a page with no sound yet.
+- `positionOf(player)`: the player's position as a live source, for a playhead that reads it every frame.
 
 ### Recording
 
-Give `onRecordChange` with `recording` and a Record button follows Stop, its glyph red while it records. `onCountInChange` with `countIn` (0, 1, 2 or 4 bars) and `onPunchChange` with `punch` add a caret beside it, with the count-in and "Punch in the loop". `recordSettings` adds items of your own to that menu, such as an input, Overdub or Monitor. Before the start, as a count-in plays, the position counts back in negative bars (-2.1.1). The transport only shows the state: what a take records, and when, is yours; the `recording` lib (`npx shadcn@latest add @audio-ui/recording`) has an input recorder on an AudioWorklet and the clips a take becomes, the engine's `monitor(track, input)` plays an input through a track for headphones, and `use-computer-keyboard` (`npx shadcn@latest add @audio-ui/use-computer-keyboard`) makes the computer's keys a keyboard of notes.
+Give `recording` and `onRecordingChange` and the record button starts and stops your recording; the transport only shows it. `recordWaiting` makes the button blink while the recording asked waits to begin, for its input, its count-in or the punch in. `punch` says whether a take starts only at the loop's start (`in`) and stops at its end (`out`).
+
+### Counting in
+
+`countIn` and `onCountInChange` hold the count-in's switch. While a count-in goes on, `countdown` gives `{ bar, beats, left }`, read every frame: the beats a bar, the beats in all, and those left now. The transport counts (`data-counting`), the position shows the beats left (`-2.1` to `-1.4` over two bars of four), and Play stops the count as it stops a play.
+
+### Driving it from an agent
+
+The transport's actions are an agent's too: `play`, `pause`, `toggle`, `rewind`, `seek(seconds)`, `setLoop([start, end])` in beats, and each switch's toggle. It reads `playing`, `position` and `time`, at most four times a second while it plays.
+
+## Interaction
+
+### Pointer
+
+<KeyTable title="Behavior">
+<KeyRow gesture={"Press a button"}>Rewinds, plays or pauses, or switches what it names, and reports the change.</KeyRow>
+<KeyRow gesture={"Drag the seek"}>Moves the player as it goes. The seek stops following the player while it is held.</KeyRow>
+</KeyTable>
+
+### Keyboard
+
+From anywhere in the transport, unless a field has the key:
+
+<KeyTable title="Keys">
+<KeyRow gesture={"`Space`"}>Plays or pauses. On a button, Space presses the button.</KeyRow>
+<KeyRow gesture={"`Home`"}>Goes back to the start.</KeyRow>
+<KeyRow gesture={"`ArrowLeft` / `ArrowRight`"}>On the seek, moves the player as a range moves.</KeyRow>
+</KeyTable>
 
 ## API reference
 
-<TypeTable>
-<TypeRow name={"source"} type={"{ getSnapshot, subscribe }"}>The playback position in seconds, a live value.</TypeRow>
-<TypeRow name={"tempo"} type={"{ bpm, beatsPerBar, beatUnit }"}>The tempo and the time signature the position is counted in.</TypeRow>
-<TypeRow name={"signatures"} type={"{ at, beatsPerBar, beatUnit }[]"} default={"[]"}>The time-signature changes along the song, in seconds, which the position's bars follow.</TypeRow>
-<TypeRow name={"onTempoChange"} type={"(tempo) => void"}>The tempo or the signature was changed. Leave it out for a fixed tempo.</TypeRow>
-<TypeRow name={"playing, onPlayPause"} type={"boolean, () => void"}>Whether it plays, and play or pause was pressed.</TypeRow>
-<TypeRow name={"onStop"} type={"() => void"}>Stop was pressed.</TypeRow>
-<TypeRow name={"looping, onLoopingChange"} type={"boolean, (looping) => void"}>Whether the loop is on.</TypeRow>
-<TypeRow name={"recording, onRecordChange"} type={"boolean, (recording) => void"}>Whether it records. Giving the handler adds the Record button.</TypeRow>
-<TypeRow name={"countIn, onCountInChange"} type={"number, (bars) => void"} default={"0"}>How many bars the metronome counts in before a take, in Record's menu.</TypeRow>
-<TypeRow name={"recordSettings"} type={"ReactNode"}>More of Record's menu, after the count-in and Punch: menu items of your own.</TypeRow>
-<TypeRow name={"punch, onPunchChange"} type={"boolean, (punch) => void"} default={"false"}>Whether a take keeps only what falls inside the loop, in Record's menu.</TypeRow>
-<TypeRow name={"metronome, onMetronomeChange"} type={"boolean, (metronome) => void"}>Whether the metronome is on.</TypeRow>
-<TypeRow name={"rhythm, onRhythmChange"} type={"MetronomeRhythm, (rhythm) => void"} default={"\"auto\""}>How often the click sounds, and what the metronome's dots follow. Giving the handler adds the menu.</TypeRow>
-<TypeRow name={"sound, sounds, onSoundChange"} type={"string, { value, label }[], (sound) => void"}>The click's sounds, listed in the menu when `onSoundChange` is given.</TypeRow>
-<TypeRow name={"children"} type={"ReactNode"}>More of the bar after its own clusters, such as a file menu or an output's level and volume.</TypeRow>
-</TypeTable>
+<ForFrameworks only="react">
+
+### Registry component
+
+`Transport` accepts the options below and the props of the primitive's Root, with these of its own:
+
+| Prop | Type | Default | |
+| --- | --- | --- | --- |
+| `recordable` | `boolean` | `false` | Shows the record button, after Play. |
+| `punchable` | `boolean` | `false` | Shows punch in and punch out, after the loop. |
+| `metronomable` | `boolean` | `false` | Shows the metronome, after the punch. |
+| `countable` | `boolean` | `false` | Shows the count-in, after the metronome. |
+| `automatable` | `boolean` | `false` | Shows the automation arm, after the count-in. |
+| `extra` | `string` | | Names the children, "Tempo": a bar too narrow for them folds them into its menu under that name. |
+| `shortcuts` | `Partial<Record<string, string>>` | | The keys your app answers for the switches, said in their hints: `{ record: "R" }`. |
+| `children` | `ReactNode` | | What sits at the end of the bar. |
+
+`usePlayer({ duration, pause, play, playing, seek, source })` returns a player of an engine's state, and tells the transport when `playing` or `duration` change. `transportTime(tempo, { rhythm, signatures })` returns `tempo`, `beatsPerBar`, `nameOf` and `metronomeBeats` for an engine's `Tempo`. `TransportTempo` takes `tempo` and `onTempoChange`, `TransportRhythm` takes `rhythm`, `onRhythmChange` and `tempo`.
+
+</ForFrameworks>
+
+### Options
+
+Set on the Root, as props (an attribute in kebab case in the web adapter; the player and the functions are properties).
+
+| Option | Type | Default | |
+| --- | --- | --- | --- |
+| `player` | `Player` | | What plays: a native `<audio>`, audio.js's `<audio-sound>`, or any `Player`. |
+| `tempo` | `number` | `120` | Beats a minute. |
+| `beatsPerBar` | `number` | `4` | How many beats make a bar. |
+| `beatsAt` | `(seconds) => number` | | The beats `seconds` reach, through your own tempo changes. Defaults to `tempo`. |
+| `secondsAt` | `(beats) => number` | | The seconds from the start to `beats`: `beatsAt` turned round. Defaults to `tempo`. |
+| `nameOf` | `(beats) => string` | | A position in beats as bars, beats and sixteenths, through your own signature changes. Defaults to `beatsPerBar`. |
+| `metronomeBeats` | `(beats) => number` | | The metronome's beats from the start to `beats`: an eighth a beat in 6/8. Its needle swings on them. Defaults to the beats. |
+| `loop` | `{ start, end, on } \| null` | | The loop it plays inside, in beats, held by the caller. With none, the loop button is disabled. |
+| `defaultLoop` | `{ start, end, on } \| null` | `null` | The loop to start from, when the transport holds it. |
+| `onLoopChange` | `(loop, details) => void` | | The loop was switched on or off. |
+| `punch` | `{ in, out }` | | Whether recording starts only at the loop's start and stops at its end, held by the caller. |
+| `defaultPunch` | `{ in, out }` | `{ in: false, out: false }` | The punch to start from. |
+| `onPunchChange` | `(punch, details) => void` | | Punch in or out was switched. |
+| `metronome` | `boolean` | | Whether the metronome clicks, held by the caller. |
+| `defaultMetronome` | `boolean` | `false` | Whether it clicks at first. |
+| `onMetronomeChange` | `(metronome, details) => void` | | The metronome was switched on or off. |
+| `countIn` | `boolean` | | Whether a recording is counted in, held by the caller. |
+| `defaultCountIn` | `boolean` | `false` | Whether it is counted in at first. |
+| `onCountInChange` | `(countIn, details) => void` | | The count-in was switched on or off. |
+| `countdown` | `() => { bar, beats, left } \| undefined` | | The count-in going on, read every frame. |
+| `automationArm` | `boolean` | | Whether a control moved while it records writes its automation, held by the caller. |
+| `defaultAutomationArm` | `boolean` | `false` | Whether it does at first. |
+| `onAutomationArmChange` | `(automationArm, details) => void` | | The automation arm was switched on or off. |
+| `recording` | `boolean` | | Whether it records, held by the caller. |
+| `defaultRecording` | `boolean` | `false` | Whether it records at first. |
+| `onRecordingChange` | `(recording, details) => void` | | The record button was pressed. |
+| `recordWaiting` | `boolean` | `false` | Whether the recording asked waits to begin: the record button blinks. |
+
+### What a change reports
+
+Each change gets the new value and `details`: a `reason` (`"press"`, or `"imperative"` for `setLoop`), a `source` when a gesture made it, and `cancel()`, which refuses it. A value the caller holds changes only when the caller gives it back.
+
+### States to style from
+
+- On the Root and every button: `data-playing`, `data-loop`, `data-metronome`, `data-count-in`, `data-counting`, `data-punch-in`, `data-punch-out`, `data-automation-arm`, `data-recording` and `data-record-waiting`, each while it is so.
+- On a switch: `aria-pressed`. On Play: its `aria-label`, Play or Pause.
+- On the metronome, while it clicks: `--transport-swing`, the angle its needle leans to on the beat.
+
+### Parts
+
+<ForFrameworks only="react vue svelte">
+
+<PrimitiveParts name="transport" />
+
+</ForFrameworks>
+
+<ForFrameworks only="web">
+
+The tags the web adapter registers: a button part wraps your `<button>`, the seek your `<input>`.
+
+<PrimitiveTags name="transport" />
+
+</ForFrameworks>
+
+### Events
+
+<PrimitiveEvents name="transport" />

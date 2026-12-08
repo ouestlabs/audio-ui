@@ -218,7 +218,7 @@ export const categories: CategoryDef[] = [
   },
   {
     description:
-      "Transport controls: return to start, play, stop, record and loop, with the position in bars and beats and the tempo.",
+      "Transport controls over whatever plays: back to the start, play, record, loop, punch, the metronome and the count-in, with the position in bars and beats, the time and a seek.",
     label: "Transport",
     name: "transport",
   },

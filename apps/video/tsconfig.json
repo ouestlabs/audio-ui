@@ -38,6 +38,9 @@
       "@/primitives/timeline": [
         "../www/src/registry/primitives/timeline/core.ts"
       ],
+      "@/primitives/transport": [
+        "../www/src/registry/primitives/transport/core.ts"
+      ],
       "@/primitives/waveform": [
         "../www/src/registry/primitives/waveform/core.ts"
       ],

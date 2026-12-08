@@ -727,9 +727,27 @@
   },
   {
     "categories": ["transport"],
-    "description": "The transport of a DAW as joined clusters: play or pause, stop and the position in bars, beats and sixteenths; loop and metronome toggles; the tempo and the time signature. A clock stands in for the engine",
+    "description": "The transport over a clock standing in for an engine: back to the start, play or pause, a four-bar loop, the metronome's needle swinging on the beat, the position in bars, beats and sixteenths, the time and a seek, with the tempo, the signature and the metronome's rhythm at the end of the bar",
     "name": "transport-demo",
     "title": "Transport demo"
+  },
+  {
+    "categories": ["transport"],
+    "description": "transport example, in the Vue adapter",
+    "name": "transport-vue-demo",
+    "title": "Transport vue demo"
+  },
+  {
+    "categories": ["transport"],
+    "description": "transport example, in the Svelte adapter",
+    "name": "transport-svelte-demo",
+    "title": "Transport svelte demo"
+  },
+  {
+    "categories": ["transport"],
+    "description": "transport example, in the web adapter",
+    "name": "transport-web-demo",
+    "title": "Transport web demo"
   },
   {
     "categories": ["transport"],

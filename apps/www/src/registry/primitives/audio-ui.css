@@ -1324,4 +1324,106 @@
   [data-slot="timeline-track-scroll-thumb"] {
     min-height: 0.5rem;
   }
+
+  /* Transport */
+
+  [data-slot="transport"] {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+  }
+
+  :is(
+    [data-slot="transport-automation-arm"],
+    [data-slot="transport-count-in"],
+    [data-slot="transport-loop"],
+    [data-slot="transport-metronome"],
+    [data-slot="transport-play"],
+    [data-slot="transport-punch-in"],
+    [data-slot="transport-punch-out"],
+    [data-slot="transport-record"],
+    [data-slot="transport-rewind"]
+  ) {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: var(--audio-ui-foreground);
+    cursor: pointer;
+    background: var(--audio-ui-muted);
+    border: 1px solid var(--audio-ui-input);
+
+    &[aria-pressed="true"] {
+      color: var(--audio-ui-background);
+      background: var(--audio-ui-foreground);
+      border-color: var(--audio-ui-foreground);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--audio-ui-ring);
+    }
+  }
+
+  [data-slot="transport-record"] {
+    color: var(--audio-ui-destructive);
+
+    &[aria-pressed="true"] {
+      background: var(--audio-ui-destructive);
+      border-color: var(--audio-ui-destructive);
+    }
+
+    /* It blinks while the recording asked waits to begin, or counts in. */
+    @media (prefers-reduced-motion: no-preference) {
+      &:is([data-record-waiting], [data-counting]) {
+        animation: audio-ui-transport-wait 1s steps(2) infinite;
+      }
+    }
+  }
+
+  @keyframes audio-ui-transport-wait {
+    to {
+      opacity: 0.4;
+    }
+  }
+
+  :is([data-slot="transport-position"], [data-slot="transport-time"]) {
+    flex-shrink: 0;
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-slot="transport-position"] {
+    min-width: 4rem;
+
+    [data-counting] & {
+      color: var(--audio-ui-destructive);
+    }
+  }
+
+  [data-slot="transport-time"] {
+    color: var(--audio-ui-muted-foreground);
+  }
+
+  [data-slot="transport-seek"] {
+    flex: 1;
+    min-width: 6rem;
+    accent-color: var(--audio-ui-foreground);
+  }
+
+  /* The metronome glyph's needle swings on the beat while it plays. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-metronome][data-playing] [data-slot="transport-needle"] {
+      transform: rotate(var(--transport-swing, 0deg));
+      transform-origin: 12.1px 15.1px;
+      transform-box: view-box;
+    }
+  }
 }

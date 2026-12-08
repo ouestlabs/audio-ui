@@ -38,7 +38,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ToolbarButton } from "@/components/ui/toolbar";
 import {
   type AudioPeaks,
   computePeaks,
@@ -60,7 +59,8 @@ import {
   resampleChannels,
 } from "@/engine/files";
 import { formatLevel, formatSampleRate, formatTime } from "@/engine/format";
-import { secondsPerBeat, type Tempo } from "@/engine/time";
+import { secondsPerBeat, secondsPerQuarter, type Tempo } from "@/engine/time";
+import type { TransportCountdown, TransportLoop } from "@/primitives/transport";
 import { ArrangedTake } from "@/registry/bases/shared/audio-ui/elements/arranged-clip";
 import type { SpectrogramBand } from "@/registry/bases/shared/audio-ui/elements/clip-spectrogram";
 import {
@@ -102,7 +102,11 @@ import {
   TimelineViewport,
 } from "@/registry/bases/shared/audio-ui/elements/timeline";
 import { TimelineLocator } from "@/registry/bases/shared/audio-ui/elements/timeline-markers";
-import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
+import {
+  Transport,
+  transportTime,
+  usePlayer,
+} from "@/registry/bases/shared/audio-ui/elements/transport";
 import type { WaveformClip } from "@/registry/bases/shared/audio-ui/elements/waveform-lane";
 import { useAudioLevels } from "@/registry/bases/shared/hooks/analysis/use-audio-levels";
 import { useSilenceHover } from "@/registry/bases/shared/hooks/analysis/use-silence-hover";
@@ -201,6 +205,8 @@ const NO_ANALYSERS: readonly AnalyserNode[] = [];
 const COUNT_IN_LEAD = 0.05;
 /** A take shorter than this, in seconds, is dropped: it ended within the count-in. */
 const SHORTEST_TAKE = 0.1;
+/** The lengths a count-in can have, in bars. */
+const COUNT_IN_BARS = [1, 2, 4] as const;
 /** How long a stretch each level of a take drawn live covers, in seconds, as the workstation draws one. */
 const LEVEL_SECONDS = 0.02;
 /** The shortest view a take records into, in seconds: it doubles whenever the take nears its end. */
@@ -589,6 +595,51 @@ function useTake({
   );
 
   return { clock, countIn, end, levels, record, recording, setCountIn };
+}
+
+const barsName = (bars: number) => `${bars} ${bars === 1 ? "bar" : "bars"}`;
+
+/** How many bars a take counts in, at the bar's end: the count-in's switch is the transport's. */
+function CountInLength({
+  bars,
+  onBarsChange,
+}: {
+  bars: number;
+  onBarsChange: (bars: number) => void;
+}) {
+  const change = useCallback(
+    (value: string) => onBarsChange(Number(value)),
+    [onBarsChange]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label={`Count-in: ${barsName(bars)}`}
+            className="tabular-nums"
+            size="sm"
+            title="Count-in"
+            variant="outline"
+          />
+        }
+      >
+        {barsName(bars)}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-auto min-w-36">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Count-in</DropdownMenuLabel>
+          <DropdownMenuRadioGroup onValueChange={change} value={String(bars)}>
+            {COUNT_IN_BARS.map((item) => (
+              <DropdownMenuRadioItem key={item} value={String(item)}>
+                {barsName(item)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 /** Over the waveform, while a file is dragged over the editor: where it lands. */
@@ -2073,10 +2124,11 @@ function MoreMenu({
     <DropdownMenu onOpenChange={opened}>
       <DropdownMenuTrigger
         render={
-          <ToolbarButton
+          <Button
             aria-label="More"
-            render={<Button size="icon" variant="outline" />}
+            size="icon"
             title="More"
+            variant="outline"
           />
         }
       >
@@ -2349,35 +2401,60 @@ export default function BlockAudioEditor() {
   const { recording } = take;
 
   // Play plays the selection when there is one, to its end or round it with the loop on; else on from the cursor.
-  const toggle = useCallback(() => {
+  const playSelection = useCallback(() => {
+    const range = edits.time?.range ?? null;
+    setPlayed(range);
+    play(playFrom(range, position.getSnapshot(), doc.duration));
+  }, [doc.duration, edits.time, play, position]);
+  // A pause stays where it is; while it records, it ends the take.
+  const pause = useCallback(() => {
     if (recording) {
       take.end();
-    } else if (playing) {
-      stop();
     } else {
-      const range = edits.time?.range ?? null;
-      setPlayed(range);
-      play(playFrom(range, position.getSnapshot(), doc.duration));
+      stop();
     }
-  }, [
-    doc.duration,
-    edits.time,
-    play,
-    playing,
-    position,
-    recording,
-    stop,
-    take,
-  ]);
-  // Stop goes back to the start, as a workstation's does; pause stays where it is.
-  const rewind = useCallback(() => {
-    if (recording) {
-      take.end();
+  }, [recording, stop, take]);
+  const toggle = useCallback(() => {
+    if (recording || playing) {
+      pause();
+    } else {
+      playSelection();
+    }
+  }, [pause, playSelection, playing, recording]);
+  // The count-in is the transport's switch, its length a menu at the bar's end.
+  const { countIn: takeCountIn, setCountIn: setTakeCountIn } = take;
+  const [countInBars, setCountInBars] = useState<number>(COUNT_IN_BARS[0]);
+  const switchCountIn = useCallback(
+    (on: boolean) => setTakeCountIn(on ? countInBars : 0),
+    [countInBars, setTakeCountIn]
+  );
+  const pickCountIn = useCallback(
+    (bars: number) => {
+      setCountInBars(bars);
+      setTakeCountIn((current) => (current > 0 ? bars : 0));
+    },
+    [setTakeCountIn]
+  );
+  // While a take counts in, the bar shows the beats left before it, -1.3, as its clock runs up to 0.
+  const { clock: takeClock } = take;
+  const countdown = useCallback((): TransportCountdown | undefined => {
+    const at = takeClock.getSnapshot();
+    if (!recording || at >= 0 || takeCountIn === 0) {
       return;
     }
-    stop();
-    position.set(0);
-  }, [position, recording, stop, take]);
+    const { beatsPerBar } = doc.tempo;
+    return {
+      bar: beatsPerBar,
+      beats: takeCountIn * beatsPerBar,
+      left: -at / secondsPerBeat(doc.tempo),
+    };
+  }, [doc.tempo, recording, takeClock, takeCountIn]);
+  const record = useCallback(
+    (on: boolean) => {
+      take.record(on);
+    },
+    [take]
+  );
   const setLooping = useCallback(
     (on: boolean) =>
       act(on ? "Loop on" : "Loop off", { loop: { on }, type: "set-loop" }),
@@ -2484,6 +2561,33 @@ export default function BlockAudioEditor() {
     },
     [play, playing, position]
   );
+  // The bar's player: the sound as it plays, or the take's clock while it records.
+  const player = usePlayer({
+    duration: doc.duration,
+    pause,
+    play: playSelection,
+    playing: playing || recording,
+    seek,
+    source: recording ? takeClock : position,
+  });
+  // The loop the sound plays round, in quarter notes; none while a take records, which runs on.
+  const [loopFrom, loopTo] = heard.loop.range;
+  const transportLoop = useMemo(() => {
+    if (recording) {
+      return null;
+    }
+    const quarter = secondsPerQuarter(doc.tempo);
+    return {
+      end: loopTo / quarter,
+      on: heard.loop.on,
+      start: loopFrom / quarter,
+    };
+  }, [doc.tempo, heard.loop.on, loopFrom, loopTo, recording]);
+  const changeLoop = useCallback(
+    (next: TransportLoop | null) => setLooping(Boolean(next?.on)),
+    [setLooping]
+  );
+  const time = useMemo(() => transportTime(doc.tempo), [doc.tempo]);
 
   // The sound as edited, its samples changed and put on the track as a sound of its own: a step of the history.
   const baked = useCallback(
@@ -2714,26 +2818,28 @@ export default function BlockAudioEditor() {
       {/* The transport, with the sound and the output as more of its clusters: one bar, one row of arrow keys. */}
       <div className="px-4 pt-4 sm:px-6">
         <Transport
-          countIn={take.countIn}
-          looping={doc.loop.on}
-          onCountInChange={take.setCountIn}
-          onLoopingChange={setLooping}
-          onPlayPause={toggle}
-          onRecordChange={take.record}
-          onStop={rewind}
-          playing={playing}
+          aria-label="Transport"
+          countable
+          countdown={countdown}
+          countIn={takeCountIn > 0}
+          loop={transportLoop}
+          onCountInChange={switchCountIn}
+          onLoopChange={changeLoop}
+          onRecordingChange={record}
+          player={player}
+          recordable
           recording={recording}
-          source={recording ? take.clock : position}
-          tempo={doc.tempo}
+          {...time}
         >
           <ButtonGroup>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <ToolbarButton
+                  <Button
                     aria-label="Sound"
-                    render={<Button size="icon" variant="outline" />}
+                    size="icon"
                     title="Sound"
+                    variant="outline"
                   />
                 }
               >
@@ -2787,13 +2893,17 @@ export default function BlockAudioEditor() {
               </DropdownMenuContent>
             </DropdownMenu>
           </ButtonGroup>
+          <ButtonGroup className="hidden @xl/transport:flex">
+            <CountInLength bars={countInBars} onBarsChange={pickCountIn} />
+          </ButtonGroup>
           <ButtonGroup className="hidden @2xl/transport:flex">
-            <ToolbarButton
+            <Button
               aria-label="Undo"
               disabled={!arrangement.canUndo}
               onClick={edits.undo}
-              render={<Button size="icon" variant="outline" />}
+              size="icon"
               title="Undo"
+              variant="outline"
             >
               <IconPlaceholder
                 hugeicons="Undo02Icon"
@@ -2802,13 +2912,14 @@ export default function BlockAudioEditor() {
                 remixicon="RiArrowGoBackLine"
                 tabler="IconArrowBackUp"
               />
-            </ToolbarButton>
-            <ToolbarButton
+            </Button>
+            <Button
               aria-label="Redo"
               disabled={!arrangement.canRedo}
               onClick={edits.redo}
-              render={<Button size="icon" variant="outline" />}
+              size="icon"
               title="Redo"
+              variant="outline"
             >
               <IconPlaceholder
                 hugeicons="Redo02Icon"
@@ -2817,15 +2928,16 @@ export default function BlockAudioEditor() {
                 remixicon="RiArrowGoForwardLine"
                 tabler="IconArrowForwardUp"
               />
-            </ToolbarButton>
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <ToolbarButton
+                  <Button
                     aria-label="History"
                     disabled={!(arrangement.canUndo || arrangement.canRedo)}
-                    render={<Button size="icon" variant="outline" />}
+                    size="icon"
                     title="History"
+                    variant="outline"
                   />
                 }
               >
@@ -2852,11 +2964,12 @@ export default function BlockAudioEditor() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <ToolbarButton
+                  <Button
                     aria-label="Process"
                     disabled={!sound}
-                    render={<Button size="icon" variant="outline" />}
+                    size="icon"
                     title="Process"
+                    variant="outline"
                   />
                 }
               >
@@ -2880,11 +2993,12 @@ export default function BlockAudioEditor() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <ToolbarButton
+                  <Button
                     aria-label="View"
                     disabled={!sound}
-                    render={<Button size="icon" variant="outline" />}
+                    size="icon"
                     title="View"
+                    variant="outline"
                   />
                 }
               >
@@ -2902,18 +3016,14 @@ export default function BlockAudioEditor() {
             </DropdownMenu>
           </ButtonGroup>
           <ButtonGroup className="hidden @2xl/transport:flex">
-            <ToolbarButton
+            <Button
               aria-label="Before the edits"
               aria-pressed={comparing !== null}
               disabled={!sound}
               onClick={toggleCompare}
-              render={
-                <Button
-                  size="icon"
-                  variant={comparing ? "default" : "outline"}
-                />
-              }
+              size="icon"
               title="Hear it before the edits (B)"
+              variant={comparing ? "default" : "outline"}
             >
               <IconPlaceholder
                 hugeicons="ArrowLeftRightIcon"
@@ -2922,15 +3032,16 @@ export default function BlockAudioEditor() {
                 remixicon="RiArrowLeftRightLine"
                 tabler="IconArrowsLeftRight"
               />
-            </ToolbarButton>
+            </Button>
           </ButtonGroup>
           <ButtonGroup className="hidden @2xl/transport:flex">
-            <ToolbarButton
+            <Button
               aria-label="Export"
               disabled={!sound}
               onClick={openExport}
-              render={<Button size="icon" variant="outline" />}
+              size="icon"
               title="Export"
+              variant="outline"
             >
               <IconPlaceholder
                 hugeicons="Download01Icon"
@@ -2939,7 +3050,7 @@ export default function BlockAudioEditor() {
                 remixicon="RiDownloadLine"
                 tabler="IconDownload"
               />
-            </ToolbarButton>
+            </Button>
           </ButtonGroup>
           {/* Narrow, the bar's actions are one menu. */}
           <ButtonGroup className="@2xl/transport:hidden">

@@ -108,7 +108,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | A note editor's menus: scale, find, edit commands, MIDI and MusicXML files | `scale-menu`, `note-find`, `note-edit-menu`, `midi-file`, `musicxml-file` |
 | Process a sound: reverse, repeat, normalize, filter, stretch, pitch, speed, repair | `process-menu`, which installs `sound-operations`; `use-bake` for a track's sound as edited |
 | Play a piano roll's notes, with undo and redo | `use-piano-roll-playback`, `use-undo-history` |
-| Play, stop, record, loop, bars and tempo | `transport` |
+| Play, pause, record, loop, bars and tempo | `transport` |
 | Play and pause with a seek bar | `scrubber` |
 | Export to WAV, FLAC or MP3, normalized to a peak or a loudness | `export-dialog`, which installs `exportSound` |
 

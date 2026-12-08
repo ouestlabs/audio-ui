@@ -34,6 +34,7 @@
       "@/primitives/plot": ["./src/registry/primitives/plot/core.ts"],
       "@/primitives/sequencer": ["./src/registry/primitives/sequencer/core.ts"],
       "@/primitives/timeline": ["./src/registry/primitives/timeline/core.ts"],
+      "@/primitives/transport": ["./src/registry/primitives/transport/core.ts"],
       "@/primitives/waveform": ["./src/registry/primitives/waveform/core.ts"],
       "@/primitives/xypad": ["./src/registry/primitives/xypad/core.ts"],
       "@/engine/*": ["./src/registry/lib/engine/*/index.ts"],

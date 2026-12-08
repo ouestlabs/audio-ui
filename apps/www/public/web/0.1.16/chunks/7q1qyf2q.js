@@ -1,2 +1,0 @@
-import{t}from"./ckpfjd2k.js";var s={linear:{to:(n)=>n,from:(n)=>n},log:{to:Math.log,from:Math.exp}};function d(n,o,i="linear"){let{to:m}=typeof i==="string"?s[i]:i,r=m(o.min),f=m(o.max)-r,c=(m(t(n,o.min,o.max))-r)/f;return Number.isFinite(c)?t(c,0,1):0}function I(n,o,i="linear"){let{to:m,from:r}=typeof i==="string"?s[i]:i,f=m(o.min),c=r(f+t(n,0,1)*(m(o.max)-f));return t(c,o.min,o.max)}
-export{d,I};

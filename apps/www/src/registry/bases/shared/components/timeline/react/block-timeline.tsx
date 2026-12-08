@@ -32,15 +32,23 @@ import {
   barsBeatsWith,
   type MetronomeRhythm,
   secondsPerBar,
+  secondsPerQuarter,
   type Tempo,
 } from "@/engine/time";
+import type { TransportLoop } from "@/primitives/transport";
 import {
   ArrangementView,
   shownLength,
 } from "@/registry/bases/shared/audio-ui/elements/arrangement-view";
 import { Meter } from "@/registry/bases/shared/audio-ui/elements/meter";
 import { TRACK_COLORS } from "@/registry/bases/shared/audio-ui/elements/timeline";
-import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
+import {
+  Transport,
+  TransportRhythm,
+  TransportTempo,
+  transportTime,
+  usePlayer,
+} from "@/registry/bases/shared/audio-ui/elements/transport";
 import {
   ClipPanel,
   type ClipSettings,
@@ -817,20 +825,15 @@ function useRecordings() {
   return { keepRecording, recordings, sources };
 }
 
-/** The engine as the transport: play from the playhead or pause where the sound is, and a seek that, while playing, plays from there. */
-function useEngineTransport({
-  play,
-  playing,
-  position,
-  stop,
-}: ReturnType<typeof useArrangementEngine>) {
-  const playPause = useCallback(() => {
-    if (playing) {
-      stop();
-    } else {
-      play(position.getSnapshot());
-    }
-  }, [play, playing, position, stop]);
+/** The engine as the transport's player: play from the playhead or pause where the sound is, and a seek that, while playing, plays from there. */
+function useEngineTransport(
+  { play, playing, position, stop }: ReturnType<typeof useArrangementEngine>,
+  duration: number
+) {
+  const playFromHead = useCallback(
+    () => play(position.getSnapshot()),
+    [play, position]
+  );
   const seek = useCallback(
     (seconds: number) => {
       if (playing) {
@@ -841,7 +844,14 @@ function useEngineTransport({
     },
     [play, playing, position]
   );
-  return { playPause, seek };
+  return usePlayer({
+    duration,
+    pause: stop,
+    play: playFromHead,
+    playing,
+    seek,
+    source: position,
+  });
 }
 
 /**
@@ -927,8 +937,13 @@ export default function BlockTimeline() {
     recordings: sources,
   });
   const clock = engine.position;
-  const { playing } = engine;
-  const { playPause, seek } = useEngineTransport(engine);
+  const player = useEngineTransport(engine, duration);
+  const seek = useCallback(
+    (seconds: number) => {
+      player.time = seconds;
+    },
+    [player]
+  );
   // The clips, as the commands that change them. A split cuts at the playhead, no closer to a clip's edge than a sixteenth of the bar.
   const getPosition = useCallback(() => clock.getSnapshot(), [clock]);
   // A stretch of time on some tracks, drawn by dragging across bare lanes, and what the keys do with it.
@@ -1072,12 +1087,6 @@ export default function BlockTimeline() {
   // Multi-select: a press on a clip adds it to the selection, and a drag on bare lane draws a rectangle. For touch, which has no Shift.
   const [multi, setMulti] = useState(false);
   // A touch screen has no Shift: in multi-select mode every press on a header adds to the tracks picked.
-  // Stop goes back to the top, as a DAW's does.
-  const { stop: stopEngine } = engine;
-  const stop = useCallback(() => {
-    stopEngine();
-    clock.set(0);
-  }, [clock, stopEngine]);
   // A press on a track puts the keys back on the panel, which catches them: the lane takes no focus.
   const focusTrack = useCallback(
     (id: string) => {
@@ -1530,9 +1539,20 @@ export default function BlockTimeline() {
     [dispatch]
   );
   const changeLooping = useCallback(
-    (on: boolean) => dispatch({ type: "set-loop", loop: { on } }),
+    (next: TransportLoop | null) =>
+      dispatch({ type: "set-loop", loop: { on: Boolean(next?.on) } }),
     [dispatch]
   );
+  // The transport counts in quarter notes, through the signature changes, and swings its needle on the clicks.
+  const transportClock = useMemo(
+    () => transportTime(tempo, { rhythm, signatures }),
+    [rhythm, signatures, tempo]
+  );
+  const [loopStart, loopEnd] = loop;
+  const transportLoop = useMemo(() => {
+    const quarter = secondsPerQuarter(tempo);
+    return { end: loopEnd / quarter, on: looping, start: loopStart / quarter };
+  }, [loopEnd, loopStart, looping, tempo]);
   // Z zooms onto the selection, + and - zoom around the cursor, X steps back through the zooms they left behind.
   const { zoomAround, zoomBack, zoomTo } = view;
   const zoomAroundCursor = useCallback(
@@ -1618,21 +1638,26 @@ export default function BlockTimeline() {
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="@3xl/panel:hidden" ref={narrowProbeRef} />
           <Transport
-            className="min-w-0 flex-1 flex-nowrap"
-            looping={looping}
+            aria-label="Transport"
+            className="min-w-0 flex-1"
+            extra="Tempo"
+            loop={transportLoop}
+            metronomable
             metronome={metronome}
-            onLoopingChange={changeLooping}
+            onLoopChange={changeLooping}
             onMetronomeChange={setMetronome}
-            onPlayPause={playPause}
-            onRhythmChange={setRhythm}
-            onStop={stop}
-            onTempoChange={changeTempo}
-            playing={playing}
-            rhythm={rhythm}
-            signatures={signatures}
-            source={clock}
-            tempo={tempo}
-          />
+            player={player}
+            {...transportClock}
+          >
+            <div className="flex items-center gap-2">
+              <TransportTempo onTempoChange={changeTempo} tempo={tempo} />
+              <TransportRhythm
+                onRhythmChange={setRhythm}
+                rhythm={rhythm}
+                tempo={tempo}
+              />
+            </div>
+          </Transport>
           <div className="hidden h-7 w-10 shrink-0 items-center @3xl/panel:flex">
             <MainLevel analysers={engine.meter(doc.main.id)} />
           </div>

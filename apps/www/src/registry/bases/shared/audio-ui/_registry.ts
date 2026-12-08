@@ -1135,7 +1135,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     description:
-      "DAW transport controls: play, pause and stop, the position in bars, beats and sixteenths, loop and metronome toggles, tempo and time signature.",
+      "A transport bar over a player: back to the start, play and pause, record, a loop, punch in and out, a metronome whose needle swings on the beat, a count-in and the automation arm, the position in bars, beats and sixteenths, the time and a seek, with your own controls at its end (the tempo and the signature, the metronome's rhythm), folded into its menu when the bar is narrow. usePlayer makes a player of an engine of your own.",
     files: [
       {
         path: "audio-ui/elements/transport.tsx",
@@ -1150,12 +1150,14 @@ export const audioUi: RegistryItem[] = [
     name: "transport",
     dependencies: ["@audio-ui/icons"],
     registryDependencies: [
-      "@audio-ui/toolbar",
+      "@audio-ui/transport-react",
       "@audio-ui/bpm-control",
       "@shadcn/button",
       "@shadcn/button-group",
       "@shadcn/dropdown-menu",
+      "@shadcn/kbd",
       "@shadcn/select",
+      "@shadcn/tooltip",
     ],
     type: "registry:ui",
   },

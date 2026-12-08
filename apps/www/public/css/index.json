@@ -11,6 +11,7 @@
     "waveform",
     "sequencer",
     "piano-roll",
+    "transport",
     "parameter-field"
   ],
   "skins": [

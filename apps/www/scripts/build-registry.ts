@@ -57,6 +57,7 @@ import {
 import { pianoRollParts } from "../src/registry/bases/shared/audio-ui/elements/piano-roll-parts.ts";
 import { plotParts } from "../src/registry/bases/shared/audio-ui/elements/plot.tsx";
 import { sequencerParts } from "../src/registry/bases/shared/audio-ui/elements/sequencer.tsx";
+import { transportParts } from "../src/registry/bases/shared/audio-ui/elements/transport.tsx";
 import { waveformParts } from "../src/registry/bases/shared/audio-ui/elements/waveform-parts.ts";
 import {
   xypadParts,
@@ -883,6 +884,7 @@ const PORTABLE: [
   ["waveform", waveformParts, {}],
   ["sequencer", sequencerParts, {}],
   ["piano-roll", pianoRollParts, {}],
+  ["transport", transportParts, {}],
   ["parameter-field", parameterFieldParts, parameterFieldSizes],
 ];
 await Promise.all(

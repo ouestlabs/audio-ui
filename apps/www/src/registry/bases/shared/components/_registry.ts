@@ -2321,7 +2321,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["transport"],
     description:
-      "The transport of a DAW as joined clusters: play or pause, stop and the position in bars, beats and sixteenths; loop and metronome toggles; the tempo and the time signature. A clock stands in for the engine",
+      "The transport over a clock standing in for an engine: back to the start, play or pause, a four-bar loop, the metronome's needle swinging on the beat, the position in bars, beats and sixteenths, the time and a seek, with the tempo, the signature and the metronome's rhythm at the end of the bar",
     files: [
       {
         path: "components/transport/react/transport-demo.tsx",
@@ -2331,6 +2331,48 @@ export const components: RegistryItem[] = [
     name: "transport-demo",
     dependencies: [],
     registryDependencies: ["@audio-ui/transport"],
+    type: "registry:example",
+  },
+  {
+    categories: ["transport"],
+    dependencies: ["@audio-ui/icons"],
+    description: "transport example, in the Vue adapter",
+    files: [
+      {
+        path: "components/transport/vue/transport-demo.vue",
+        type: "registry:example",
+      },
+    ],
+    name: "transport-vue-demo",
+    registryDependencies: ["@audio-ui/transport-vue"],
+    type: "registry:example",
+  },
+  {
+    categories: ["transport"],
+    dependencies: ["@audio-ui/icons"],
+    description: "transport example, in the Svelte adapter",
+    files: [
+      {
+        path: "components/transport/svelte/transport-demo.svelte",
+        type: "registry:example",
+      },
+    ],
+    name: "transport-svelte-demo",
+    registryDependencies: ["@audio-ui/transport-svelte"],
+    type: "registry:example",
+  },
+  {
+    categories: ["transport"],
+    dependencies: ["@audio-ui/icons"],
+    description: "transport example, in the web adapter",
+    files: [
+      {
+        path: "components/transport/web/transport-demo.js",
+        type: "registry:example",
+      },
+    ],
+    name: "transport-web-demo",
+    registryDependencies: ["@audio-ui/transport-web"],
     type: "registry:example",
   },
   {

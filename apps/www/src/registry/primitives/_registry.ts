@@ -328,6 +328,32 @@ export const primitives: RegistryItem[] = [
     "An arrangement timeline: a position and a zoom, a viewport that scrolls and zooms around the pointer, a ruler with bars and beats or time ticks through signature and tempo changes, a scrollbar for the window and one for the tracks, tracks with resizable heights, lanes, marks, regions such as loops, and clips that move, trim and fade, each with a native input for the keyboard."
   ),
   ...primitiveItems(
+    "transport",
+    [
+      {
+        dependencies: ["@ui-sdk/react"],
+        files: ["react/index.tsx"],
+        name: "react",
+      },
+      {
+        dependencies: ["@ui-sdk/vue", "vue"],
+        files: ["vue/index.ts"],
+        name: "vue",
+      },
+      {
+        dependencies: ["@ui-sdk/svelte", "svelte"],
+        files: ["svelte/index.ts", "svelte/parts.ts"],
+        name: "svelte",
+      },
+      {
+        dependencies: ["@ui-sdk/web"],
+        files: ["web/index.ts"],
+        name: "web",
+      },
+    ],
+    "A transport over whatever plays: back to the start, play and pause, record, a loop, punch in and out, a metronome whose needle swings on the beat, a count-in, the automation arm, the position in bars, beats and sixteenths, the time and a seek. It holds no sound and no clock: it reads a player (a native <audio>, audio.js's <audio-sound>, an engine of your own) and asks it to play, pause and go elsewhere, and each switch reports its change with the agent's actions for all of it."
+  ),
+  ...primitiveItems(
     "piano-roll",
     [
       {

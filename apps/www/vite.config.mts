@@ -28,6 +28,8 @@ const buildDay = new Date().toISOString().slice(0, 10);
 const SDK_VARIANTS = ["parameter-field", "rocker-switch"];
 // What a demo of Vue, Svelte or the web imports a module of the engine or of webgl as.
 const MODULE_IMPORT = /^@\/(engine|webgl)\/([a-z-]+)$/;
+// What a demo of Vue, Svelte or the web imports a primitive as.
+const PRIMITIVE_IMPORT = /^@\/primitives\/([a-z-]+)$/;
 
 export default defineConfig({
   define: {
@@ -86,6 +88,11 @@ export default defineConfig({
       {
         find: MODULE_IMPORT,
         replacement: `${fileURLToPath(new URL("./src/registry/lib", import.meta.url))}/$1/$2/index.ts`,
+      },
+      // A primitive, `@/primitives/transport`, is its core, as the TypeScript paths have it.
+      {
+        find: PRIMITIVE_IMPORT,
+        replacement: `${fileURLToPath(new URL("./src/registry/primitives", import.meta.url))}/$1/core.ts`,
       },
     ],
     dedupe: ["react", "react-dom"],

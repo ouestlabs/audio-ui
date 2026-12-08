@@ -1089,6 +1089,7 @@
         "props": {}
       },
       {
+        "element": "div",
         "name": "SelectionSpan",
         "props": {}
       },
@@ -1106,12 +1107,18 @@
         }
       },
       {
+        "element": "div",
         "name": "VelocityLane",
-        "props": {}
+        "props": {
+          "level": "string"
+        }
       },
       {
+        "element": "button",
         "name": "VelocityResizeHandle",
-        "props": {}
+        "props": {
+          "level": "string"
+        }
       }
     ],
     "tags": [
@@ -1232,8 +1239,11 @@
         "props": {}
       },
       {
+        "element": "div",
         "name": "CursorReadout",
-        "props": {}
+        "props": {
+          "format": "value"
+        }
       },
       {
         "element": "svg",
@@ -1776,6 +1786,7 @@
     ],
     "parts": [
       {
+        "element": "div",
         "name": "BarTicks",
         "props": {}
       },
@@ -1809,8 +1820,11 @@
         "props": {}
       },
       {
+        "element": "div",
         "name": "ClipHeader",
-        "props": {}
+        "props": {
+          "clip": "key"
+        }
       },
       {
         "element": "div",
@@ -1867,6 +1881,7 @@
         "props": {}
       },
       {
+        "element": "div",
         "name": "ScrollThumb",
         "props": {}
       },
@@ -1876,6 +1891,7 @@
         "props": {}
       },
       {
+        "element": "div",
         "name": "TimeTicks",
         "props": {}
       },
@@ -1893,14 +1909,19 @@
         }
       },
       {
+        "element": "div",
         "name": "TrackHeader",
         "props": {}
       },
       {
+        "element": "div",
         "name": "TrackResizeHandle",
-        "props": {}
+        "props": {
+          "track": "key"
+        }
       },
       {
+        "element": "div",
         "name": "TrackScrollbar",
         "props": {}
       },
@@ -1947,6 +1968,304 @@
       "audio-ui-timeline-track-resize-input",
       "audio-ui-timeline-track-scrollbar",
       "audio-ui-timeline-viewport"
+    ]
+  },
+  {
+    "actions": [
+      "play",
+      "pause",
+      "toggle",
+      "rewind",
+      "seek",
+      "setLoop",
+      "toggleAutomationArm",
+      "toggleCountIn",
+      "toggleLoop",
+      "toggleMetronome",
+      "togglePunch",
+      "toggleRecording"
+    ],
+    "component": "Transport",
+    "events": [
+      {
+        "callback": "onAutomationArmChange",
+        "event": "automationarmchange",
+        "vue": "automation-arm-change"
+      },
+      {
+        "callback": "onCountInChange",
+        "event": "countinchange",
+        "vue": "count-in-change"
+      },
+      {
+        "callback": "onLoopChange",
+        "event": "loopchange",
+        "vue": "loop-change"
+      },
+      {
+        "callback": "onMetronomeChange",
+        "event": "metronomechange",
+        "vue": "metronome-change"
+      },
+      {
+        "callback": "onPunchChange",
+        "event": "punchchange",
+        "vue": "punch-change"
+      },
+      {
+        "callback": "onRecordingChange",
+        "event": "recordingchange",
+        "vue": "recording-change"
+      }
+    ],
+    "name": "transport",
+    "options": [
+      {
+        "description": "Whether a control moved while it records writes its automation, held by the caller: what the automation arm shows.",
+        "name": "automationArm",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The beats `seconds` reach, through an app's own tempo changes. Defaults to `tempo`.",
+        "name": "beatsAt",
+        "optional": true,
+        "type": "(seconds: number) => number"
+      },
+      {
+        "default": "4",
+        "description": "How many beats make a bar.",
+        "name": "beatsPerBar",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "description": "The count-in going on, read every frame, or nothing: while there is one the transport counts (`data-counting`) and the position shows the beats left, `-1.3`.",
+        "name": "countdown",
+        "optional": true,
+        "type": "() => TransportCountdown | undefined"
+      },
+      {
+        "description": "Whether a recording is counted in, held by the caller: what the count-in button shows.",
+        "name": "countIn",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "Whether a control moved while it records writes its automation at first, when the transport holds it.",
+        "name": "defaultAutomationArm",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "Whether a recording is counted in at first, when the transport holds it.",
+        "name": "defaultCountIn",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The loop to start from, when the transport holds it.",
+        "name": "defaultLoop",
+        "optional": true,
+        "type": "TransportLoop | null"
+      },
+      {
+        "description": "Whether the metronome clicks at first, when the transport holds it.",
+        "name": "defaultMetronome",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The punch to start from, when the transport holds it.",
+        "name": "defaultPunch",
+        "optional": true,
+        "type": "TransportPunch"
+      },
+      {
+        "description": "Whether it records at first, when the transport holds it.",
+        "name": "defaultRecording",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The loop it plays inside, held by the caller.",
+        "name": "loop",
+        "optional": true,
+        "type": "TransportLoop | null"
+      },
+      {
+        "description": "Whether the metronome clicks, held by the caller: what the metronome button shows.",
+        "name": "metronome",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The metronome's beats from the start to `beats`, through an app's own signatures: an eighth a beat in 6/8. Its needle swings on them. Defaults to the beats.",
+        "name": "metronomeBeats",
+        "optional": true,
+        "type": "(beats: number) => number"
+      },
+      {
+        "description": "A position in beats as bars, beats and sixteenths, through an app's own signature changes. Defaults to `beatsPerBar`.",
+        "name": "nameOf",
+        "optional": true,
+        "type": "(beats: number) => string"
+      },
+      {
+        "description": "The automation arm switched on or off. `details.cancel()` refuses it.",
+        "name": "onAutomationArmChange",
+        "optional": true,
+        "type": "( automationArm: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The count-in switched on or off. `details.cancel()` refuses it.",
+        "name": "onCountInChange",
+        "optional": true,
+        "type": "( countIn: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The loop changed: it was switched on or off. `details.cancel()` refuses it.",
+        "name": "onLoopChange",
+        "optional": true,
+        "type": "( loop: TransportLoop | null, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The metronome switched on or off. `details.cancel()` refuses it.",
+        "name": "onMetronomeChange",
+        "optional": true,
+        "type": "( metronome: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "Punch in or out switched. `details.cancel()` refuses it.",
+        "name": "onPunchChange",
+        "optional": true,
+        "type": "( punch: TransportPunch, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The record button pressed. `details.cancel()` refuses it.",
+        "name": "onRecordingChange",
+        "optional": true,
+        "type": "( recording: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "What plays: a native `<audio>`, audio.js's `<audio-sound>`, or any `Player`.",
+        "name": "player",
+        "optional": true,
+        "type": "Player"
+      },
+      {
+        "description": "The punch, held by the caller.",
+        "name": "punch",
+        "optional": true,
+        "type": "TransportPunch"
+      },
+      {
+        "description": "Whether it records, held by the caller: what the record button shows.",
+        "name": "recording",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "Whether the recording asked waits to begin, held by the caller: for its input, its count-in or the punch in. The record button blinks (`data-record-waiting`).",
+        "name": "recordWaiting",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The seconds from the start to `beats`: what `beatsAt` gives, turned round. Defaults to `tempo`.",
+        "name": "secondsAt",
+        "optional": true,
+        "type": "(beats: number) => number"
+      },
+      {
+        "default": "120",
+        "description": "Beats a minute.",
+        "name": "tempo",
+        "optional": true,
+        "type": "number"
+      }
+    ],
+    "parts": [
+      {
+        "element": "button",
+        "name": "AutomationArm",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "CountIn",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Loop",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Metronome",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Play",
+        "props": {}
+      },
+      {
+        "element": "output",
+        "name": "Position",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "PunchIn",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "PunchOut",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Record",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Rewind",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Root",
+        "props": {}
+      },
+      {
+        "element": "input",
+        "name": "Seek",
+        "props": {}
+      },
+      {
+        "element": "output",
+        "name": "Time",
+        "props": {}
+      }
+    ],
+    "tags": [
+      "audio-ui-transport",
+      "audio-ui-transport-automation-arm",
+      "audio-ui-transport-count-in",
+      "audio-ui-transport-loop",
+      "audio-ui-transport-metronome",
+      "audio-ui-transport-play",
+      "audio-ui-transport-position",
+      "audio-ui-transport-punch-in",
+      "audio-ui-transport-punch-out",
+      "audio-ui-transport-record",
+      "audio-ui-transport-rewind",
+      "audio-ui-transport-seek",
+      "audio-ui-transport-time"
     ]
   },
   {
@@ -2673,6 +2992,7 @@
         "props": {}
       },
       {
+        "element": "div",
         "name": "GainLine",
         "props": {}
       },
@@ -2699,10 +3019,12 @@
         }
       },
       {
+        "element": "div",
         "name": "LevelLines",
         "props": {}
       },
       {
+        "element": "div",
         "name": "LevelRuler",
         "props": {}
       },
@@ -2714,6 +3036,7 @@
         }
       },
       {
+        "element": "div",
         "name": "MarkerLines",
         "props": {}
       },
@@ -2773,6 +3096,7 @@
         }
       },
       {
+        "element": "div",
         "name": "ScrollThumb",
         "props": {}
       },
@@ -2811,28 +3135,44 @@
         "props": {}
       },
       {
+        "element": "div",
         "name": "TrackFoot",
-        "props": {}
+        "props": {
+          "value": "string"
+        }
       },
       {
+        "element": "button",
         "name": "TrackHead",
-        "props": {}
+        "props": {
+          "value": "string"
+        }
       },
       {
+        "element": "button",
         "name": "TrackLock",
-        "props": {}
+        "props": {
+          "value": "string"
+        }
       },
       {
+        "element": "button",
         "name": "TrackMute",
-        "props": {}
+        "props": {
+          "value": "string"
+        }
       },
       {
+        "element": "div",
         "name": "TrackScrollbar",
         "props": {}
       },
       {
+        "element": "button",
         "name": "TrackSolo",
-        "props": {}
+        "props": {
+          "value": "string"
+        }
       },
       {
         "element": "div",
