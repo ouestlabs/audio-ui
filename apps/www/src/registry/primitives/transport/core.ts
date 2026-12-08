@@ -698,7 +698,7 @@ export const transport: TransportPrimitive = definePrimitive({
       },
       state: publicOf,
     }),
-    // A native range along the length: the keys move it as they move any.
+    // A native range along the length: the keys move it as they move any. `--transport-played` says how much of it is played, a percentage, for a style to fill its track to.
     seek: slot<PartProps, object>({
       attrs: () => ({
         "aria-label": "Position in time",
@@ -726,6 +726,10 @@ export const transport: TransportPrimitive = definePrimitive({
           if (!held) {
             input.value = String(part.api.time());
           }
+          input.style.setProperty(
+            "--transport-played",
+            `${total ? (Number(input.value) / total) * 100 : 0}%`
+          );
           input.setAttribute(
             "aria-valuetext",
             `${part.api.clock(part.api.time())} of ${part.api.clock(total)}`

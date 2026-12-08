@@ -104,7 +104,7 @@ export const transportParts = Object.freeze({
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
-    "h-1 min-w-24 flex-1 cursor-pointer accent-primary @max-2xl/transport:hidden",
+    "cn-transport-seek min-w-24 flex-1 @max-2xl/transport:hidden",
   "transport-time":
     "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });

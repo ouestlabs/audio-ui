@@ -63,6 +63,9 @@ describe("the transport primitive", () => {
       seek.dispatchEvent(new Event("input", { bubbles: true }));
       expect(player.time).toBe(6);
       expect(seek.getAttribute("aria-valuetext")).toBe("0:06 of 0:16");
+      expect(seek.style.getPropertyValue("--transport-played")).toBe("37.5%");
+      player.time = 12;
+      expect(seek.style.getPropertyValue("--transport-played")).toBe("75%");
     } finally {
       view.unmount();
     }
