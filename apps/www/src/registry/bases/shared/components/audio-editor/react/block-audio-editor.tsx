@@ -41,6 +41,15 @@ import {
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
+import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -74,7 +83,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { decodeAudioChannels, downloadFile } from "@/engine/files";
+import {
+  type AudioFileFormat,
+  decodeAudioChannels,
+  downloadFile,
+} from "@/engine/files";
 import type { SoundSamples } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import {
@@ -84,7 +97,6 @@ import {
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice, useToggle } from "@/models/react";
-import { ExportDialog } from "@/registry/bases/shared/audio-ui/elements/export-dialog";
 import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
 import {
   Waveform,
@@ -97,9 +109,9 @@ import {
 } from "@/registry/bases/shared/audio-ui/panels/choice-menu";
 import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { ScriptSteps } from "@/registry/bases/shared/audio-ui/panels/script-steps";
+import { useTanStackHighlightedCode } from "@/registry/bases/shared/hooks/use-tanstack-highlighted-code";
 import {
   DEFAULT_EXPORT_SETTINGS,
-  type ExportSettings,
   exportSound,
 } from "@/registry/lib/arrangement/audio-export";
 import {
@@ -257,7 +269,7 @@ function GeneratorItem({
     [label, onOpen, script]
   );
   return (
-    <DropdownMenuItem onClick={open}>
+    <DropdownMenuItem onSelect={open}>
       <Icon className="size-4" />
       {label}
       <Hint>{hint}</Hint>
@@ -307,17 +319,17 @@ function SoundMenu({
         data-agent-hidden=""
       >
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={onChoose}>
+          <DropdownMenuItem onSelect={onChoose}>
             <ImportAudioIcon className="size-4" />
             File…
             <Hint>WAV, MP3, FLAC and more</Hint>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onRecord}>
+          <DropdownMenuItem onSelect={onRecord}>
             <RecordIcon className="size-4" />
             {recording ? "Stop recording" : "Record"}
             <Hint>A new sound in its place</Hint>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={empty}>
+          <DropdownMenuItem onSelect={empty}>
             <PlusIcon className="size-4" />
             New
             <Hint>An empty sound</Hint>
@@ -387,10 +399,10 @@ function Bar({
     recorder.get,
     recorder.get
   );
-  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little.
+  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position and the ⋯.
   return (
-    <div className="flex min-w-0 flex-1 basis-28 items-center gap-3">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-1 basis-28 items-center gap-3">
+      <div className="min-w-56 flex-1">
         <Transport
           aria-label="Transport"
           loop={held}
@@ -498,7 +510,7 @@ function linesOf(script: string) {
   return lines;
 }
 
-/** The code of the sound as it stands, the script audio.js makes it from, to read, select and copy. */
+/** The code of the sound as it stands, the script audio.js makes it from, highlighted, to read, select and copy. */
 function CodeButton({
   edits,
   from,
@@ -508,17 +520,19 @@ function CodeButton({
   from: string;
 }) {
   const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
-  const script = edited(from, made, null);
-  const [said, setSaid] = useState("");
-  const copy = useCallback(() => {
-    navigator.clipboard.writeText(script).then(
-      () => setSaid("Copied"),
-      () => setSaid("Select it and copy")
-    );
-  }, [script]);
-  const opened = useCallback(() => setSaid(""), []);
+  const code = linesOf(edited(from, made, null));
+  const highlighted = useTanStackHighlightedCode(code, "js");
+  // Each line keyed by where it starts in the code.
+  const rows = useMemo(() => {
+    let start = 0;
+    return code.split("\n").map((line, index) => {
+      const row = { key: start, line: highlighted[index] ?? line };
+      start += line.length + 1;
+      return row;
+    });
+  }, [code, highlighted]);
   return (
-    <Popover onOpenChange={opened}>
+    <Popover>
       <PopoverTrigger
         aria-label="Code"
         data-agent-hidden=""
@@ -537,21 +551,112 @@ function CodeButton({
       <PopoverContent
         align="end"
         aria-label="The code for this sound"
-        className="w-[min(35rem,calc(100vw-1rem))] gap-0 p-0"
+        className="w-[min(35rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
         data-agent-hidden=""
       >
-        <pre className="max-h-80 overflow-auto p-3 font-mono text-xs leading-relaxed">
-          {linesOf(script)}
-        </pre>
-        <div className="flex items-center justify-end gap-2.5 border-t px-2 py-1.5 text-muted-foreground text-xs">
-          <span role="status">{said}</span>
-          <Button onClick={copy} size="sm" variant="secondary">
-            <CopyIcon className="size-4" />
-            Copy
-          </Button>
-        </div>
+        {/* The code block is the popover itself: its frame is the popover's. */}
+        <CodeBlock className="rounded-none border-0 dark:bg-transparent">
+          <CodeBlockHeader>
+            <CodeBlockTitle>audio.js</CodeBlockTitle>
+            <CodeBlockActions>
+              <CodeBlockCopyButton value={code} />
+            </CodeBlockActions>
+          </CodeBlockHeader>
+          <CodeBlockContent className="max-h-80">
+            {rows.map(({ key, line }) => (
+              <CodeBlockLine key={key}>{line}</CodeBlockLine>
+            ))}
+          </CodeBlockContent>
+        </CodeBlock>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** The formats Save writes, as audio.js offers them, each with what it is. */
+const SAVE_FORMATS: readonly { format: AudioFileFormat; hint: string }[] = [
+  { format: "wav", hint: "Uncompressed" },
+  { format: "flac", hint: "Lossless, smaller" },
+  { format: "mp3", hint: "Compressed" },
+  { format: "ogg", hint: "Compressed, Vorbis" },
+  { format: "aiff", hint: "Uncompressed, Apple" },
+];
+
+/** A format of Save's menu, checked while it is the one saved in last: pressed, by the pointer or the keys, the sound is saved in it at once. */
+function SaveItem({
+  checked,
+  format,
+  hint,
+  onSave,
+}: (typeof SAVE_FORMATS)[number] & {
+  checked: boolean;
+  onSave: (format: AudioFileFormat) => void;
+}) {
+  const save = useCallback(() => onSave(format), [format, onSave]);
+  return (
+    <DropdownMenuCheckboxItem
+      checked={checked}
+      closeOnSelect
+      onCheckedChange={save}
+      value={format}
+    >
+      {format.toUpperCase()}
+      <Hint>{hint}</Hint>
+    </DropdownMenuCheckboxItem>
+  );
+}
+
+/** Save, as audio.js's: the formats, the one saved in last checked; one picked saves the sound in it, under its name. */
+function SaveMenu({
+  disabled,
+  format,
+  onSave,
+}: {
+  disabled: boolean;
+  /** The format saved in last. */
+  format: AudioFileFormat;
+  onSave: (format: AudioFileFormat) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-agent-hidden=""
+        disabled={disabled}
+        render={<Button className={SQUARE_CLASS} variant="outline" />}
+      >
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          data-icon="inline-start"
+          hugeicons="Download01Icon"
+          lucide="DownloadIcon"
+          phosphor="DownloadSimpleIcon"
+          remixicon="RiDownloadLine"
+          tabler="IconDownload"
+        />
+        <span className="@max-2xl/bar:sr-only">Save</span>
+        <span className="contents @max-2xl/bar:hidden">
+          <MenuCaret />
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="Save as"
+        className="w-60"
+        data-agent-hidden=""
+      >
+        <DropdownMenuGroup>
+          {SAVE_FORMATS.map((item) => (
+            <SaveItem
+              checked={item.format === format}
+              key={item.format}
+              onSave={onSave}
+              {...item}
+            />
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -712,7 +817,7 @@ function EditItems({
     }
   };
   const paste = (
-    <ContextMenuItem disabled={!clip} onClick={run(() => commands.paste())}>
+    <ContextMenuItem disabled={!clip} onSelect={run(() => commands.paste())}>
       <PasteIcon className="size-4" />
       Paste
       <ContextMenuShortcut>
@@ -726,7 +831,7 @@ function EditItems({
         {paste}
         <ContextMenuItem
           disabled={!markers}
-          onClick={run(() => commands.addMarker())}
+          onSelect={run(() => commands.addMarker())}
         >
           <LocatorIcon className="size-4" />
           Add a marker
@@ -739,14 +844,14 @@ function EditItems({
   }
   return (
     <>
-      <ContextMenuItem onClick={run(() => commands.cutSelection())}>
+      <ContextMenuItem onSelect={run(() => commands.cutSelection())}>
         <CutIcon className="size-4" />
         Cut
         <ContextMenuShortcut>
           {formatShortcut(waveformShortcuts.cut)}
         </ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuItem onClick={run(() => commands.copySelection())}>
+      <ContextMenuItem onSelect={run(() => commands.copySelection())}>
         <CopyIcon className="size-4" />
         Copy
         <ContextMenuShortcut>
@@ -754,12 +859,12 @@ function EditItems({
         </ContextMenuShortcut>
       </ContextMenuItem>
       {paste}
-      <ContextMenuItem onClick={run(() => commands.removeSelection())}>
+      <ContextMenuItem onSelect={run(() => commands.removeSelection())}>
         <TrashIcon className="size-4" />
         Delete
         <ContextMenuShortcut>{formatShortcut("Backspace")}</ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuItem onClick={run(() => commands.cropSelection())}>
+      <ContextMenuItem onSelect={run(() => commands.cropSelection())}>
         <IconPlaceholder
           className="size-4"
           hugeicons="CropIcon"
@@ -775,7 +880,7 @@ function EditItems({
       </ContextMenuItem>
       <ContextMenuItem
         disabled={!markers}
-        onClick={run(() => commands.addMarker())}
+        onSelect={run(() => commands.addMarker())}
       >
         <LocatorIcon className="size-4" />
         Mark it
@@ -785,7 +890,7 @@ function EditItems({
       </ContextMenuItem>
       <ContextMenuSeparator />
       {PROCESS_ITEMS.map(({ Icon, label, process }) => (
-        <ContextMenuItem key={process} onClick={run(() => onProcess(process))}>
+        <ContextMenuItem key={process} onSelect={run(() => onProcess(process))}>
           <Icon className="size-4" />
           {label}
         </ContextMenuItem>
@@ -1047,8 +1152,9 @@ function Picture({
  * steps under the sound show each edit, its marks over the sound while one
  * is pointed at. Every edit is a step of undo, and what the agent did is
  * taken back alone. Before plays the sound as it was, at the loudness of
- * the edits (B); Save encodes the sound as audio.js made it, in WAV, MP3 or
- * FLAC, and downloads it under the sound's name; the code shows its script,
+ * the edits (B); Save encodes the sound as audio.js made it in the format
+ * picked from its menu (WAV, FLAC, MP3, OGG or AIFF), and downloads it under
+ * the sound's name; the code shows its script,
  * to copy. An agent edits the sound, sets the editor and points at the
  * steps through the page's agent.
  */
@@ -1233,23 +1339,21 @@ export default function BlockAudioEditor() {
     [sound]
   );
   // The sound as audio.js made it, encoded in the format picked and downloaded under the file's name.
-  const [exporting, setExporting] = useState(false);
-  const [exportSettings, setExportSettings] = useState<ExportSettings>(
-    DEFAULT_EXPORT_SETTINGS
-  );
+  const [format, setFormat] = useState<AudioFileFormat>("wav");
   const save = useCallback(
-    async (chosen: ExportSettings) => {
+    async (chosen: AudioFileFormat) => {
+      setFormat(chosen);
       if (!audio) {
         return;
       }
       const base = opened.name.replace(EXTENSION, "");
-      const name = `${base}-edited.${chosen.format}`;
+      const name = `${base}-edited.${chosen}`;
       setNotice("Encoding…");
       try {
         const { file } = await exportSound(
           audio.channels,
           Math.round((audio.channels[0]?.length ?? 0) / audio.duration),
-          chosen
+          { ...DEFAULT_EXPORT_SETTINGS, format: chosen }
         );
         downloadFile(file, name);
         setNotice(`Saved ${name}`);
@@ -1259,13 +1363,12 @@ export default function BlockAudioEditor() {
     },
     [audio, opened]
   );
-  const exported = useCallback(
-    (chosen: ExportSettings) => {
+  const saveAs = useCallback(
+    (chosen: AudioFileFormat) => {
       save(chosen).catch(() => undefined);
     },
     [save]
   );
-  const askExport = useCallback(() => setExporting(true), []);
   const record = useCallback(() => {
     setNotice(null);
     sound?.record().catch(() => setNotice("No microphone"));
@@ -1351,7 +1454,7 @@ export default function BlockAudioEditor() {
       />
       <div className="@container/bar flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-3 py-2 @max-2xl/bar:gap-x-2">
         {sound ? (
-          <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-2">
             <SoundMenu
               name={opened.name}
               onChoose={choose}
@@ -1377,24 +1480,7 @@ export default function BlockAudioEditor() {
               onToggle={toggleBefore}
             />
           ) : null}
-          <Button
-            className={SQUARE_CLASS}
-            disabled={!audio}
-            onClick={askExport}
-            variant="outline"
-          >
-            <IconPlaceholder
-              aria-hidden="true"
-              className="size-4"
-              data-icon="inline-start"
-              hugeicons="Download01Icon"
-              lucide="DownloadIcon"
-              phosphor="DownloadSimpleIcon"
-              remixicon="RiDownloadLine"
-              tabler="IconDownload"
-            />
-            <span className="@max-2xl/bar:sr-only">Save</span>
-          </Button>
+          <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
           {sound ? (
             <CodeButton edits={sound.edits} from={opened.script} />
           ) : null}
@@ -1425,18 +1511,6 @@ export default function BlockAudioEditor() {
         ) : null}
       </div>
       {sound ? <ScriptSteps sound={sound} /> : null}
-      <ExportDialog
-        onExport={exported}
-        onOpenChange={setExporting}
-        onSettingsChange={setExportSettings}
-        open={exporting}
-        range={
-          audio
-            ? `The whole sound, ${formatTime(audio.duration, 0.01)}`
-            : undefined
-        }
-        settings={exportSettings}
-      />
     </div>
   );
 }

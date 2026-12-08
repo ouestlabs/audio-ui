@@ -35,7 +35,7 @@ const engine = useArrangementEngine({
 
 ## To a file
 
-`audio-encode` writes rendered sound to a WAV, FLAC or MP3 file. It encodes in chunks with a paint between two, so a long file never freezes the page, and loads each format's encoder (WebAssembly for FLAC and MP3) the first time it is used.
+`audio-encode` writes rendered sound to a WAV, FLAC, MP3, OGG or AIFF file. It encodes in chunks with a paint between two, so a long file never freezes the page, and loads each format's encoder (WebAssembly for FLAC, MP3 and OGG) the first time it is used.
 
 ```bash
 npx shadcn@latest add @audio-ui/audio-encode

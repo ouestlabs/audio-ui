@@ -3839,6 +3839,29 @@
     ]
   },
   {
+    "dependencies": [
+      "@tanstack/highlight"
+    ],
+    "description": "Code highlighted by TanStack Highlight, an element a line for a code block's lines: shadcn's useHighlightedCode by the same call, at once and on the server too, its colors GitHub's light and dark.",
+    "exports": [
+      {
+        "kind": "function",
+        "name": "useTanStackHighlightedCode",
+        "summary": "The lines of `value` highlighted in `language` by TanStack Highlight, an element each, for a code block's lines: what shadcn's `useHighlightedCode` gives, by the same call, but at once, with no grammar to load, so the first render is highlighted, on the server too."
+      }
+    ],
+    "files": [
+      "hooks/use-tanstack-highlighted-code.ts"
+    ],
+    "from": "@/hooks/use-tanstack-highlighted-code",
+    "kind": "hook",
+    "name": "use-tanstack-highlighted-code",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-audio-editor"
+    ]
+  },
+  {
     "dependencies": [],
     "description": "A stretch of time on some tracks of an arrangement, drawn by dragging across bare lanes, with its overlay and what the keyboard does with it: copy, cut, paste, duplicate, consolidate, loop, fade, delete and open time, each one step of undo.",
     "exports": [

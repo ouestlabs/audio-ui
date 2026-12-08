@@ -987,7 +987,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["audio-editor", "waveform"],
     description:
-      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until another is opened from the sound's name (a file, a recording from the microphone, an empty sound, or one of audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track) or a file is dropped on the editor, and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; the view and the options sit beside it, then undo and redo, Before, Save and the code; the pause under the pointer shows its length; a right-click on the sound offers its edits, with their keys, and audio.js's processes of a stretch (Normalize, the clicks taken out, a stretch rebuilt from around it); the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Before plays the sound as it was, at the loudness of the edits; Save encodes the sound as audio.js made it in WAV, MP3 or FLAC and downloads it; the code shows its script, to copy. Every edit is a step of undo, and what the agent did is taken back alone",
+      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until another is opened from the sound's name (a file, a recording from the microphone, an empty sound, or one of audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track) or a file is dropped on the editor, and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; the view and the options sit beside it, then undo and redo, Before, Save and the code; the pause under the pointer shows its length; a right-click on the sound offers its edits, with their keys, and audio.js's processes of a stretch (Normalize, the clicks taken out, a stretch rebuilt from around it); the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Before plays the sound as it was, at the loudness of the edits; Save encodes the sound as audio.js made it in the format picked from its menu (WAV, FLAC, MP3, OGG or AIFF) and downloads it; the code shows its script, highlighted, to copy. Every edit is a step of undo, and what the agent did is taken back alone",
     files: [
       {
         path: "components/audio-editor/react/block-audio-editor.tsx",
@@ -1001,10 +1001,10 @@ export const components: RegistryItem[] = [
     dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
     registryDependencies: [
       "@audio-ui/choice-menu",
-      "@audio-ui/export-dialog",
       "@audio-ui/history-buttons",
       "@audio-ui/script-steps",
       "@audio-ui/transport",
+      "@audio-ui/use-tanstack-highlighted-code",
       "@audio-ui/waveform",
       "@audio-ui/audio-editor",
       "@audio-ui/audio-editor-sound",
@@ -1012,6 +1012,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/demo-samples",
       "@audio-ui/web-audio",
       "@shadcn/button",
+      "@shadcn/code-block",
       "@shadcn/context-menu",
       "@shadcn/dropdown-menu",
       "@shadcn/kbd",

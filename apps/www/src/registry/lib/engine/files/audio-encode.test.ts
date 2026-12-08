@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import decodeAiff from "@audio/decode-aiff";
 import decodeFlac from "@audio/decode-flac";
 import decodeMp3 from "@audio/decode-mp3";
 import decodeWav from "@audio/decode-wav";
@@ -128,5 +129,46 @@ describe("EXP-003: a FLAC and an MP3", () => {
     const decoded = await decodeMp3(await bytesOf(file));
     expect(decoded.sampleRate).toBe(48_000);
     expect(decoded.channelData[0]).toHaveLength(48_000 * 5);
+  });
+});
+
+describe("an AIFF and an OGG", () => {
+  test("an AIFF holds every sample at 24 bits, big-endian as Apple's", async () => {
+    const channels = tones(44_100);
+    const file = await encodeAudio(channels, {
+      bitDepth: 24,
+      format: "aiff",
+      sampleRate: 44_100,
+    });
+    expect(file.type).toBe("audio/aiff");
+    const bytes = await bytesOf(file);
+    expect(String.fromCharCode(...bytes.subarray(8, 12))).toBe("AIFF");
+    const decoded = await decodeAiff(bytes);
+    expect(decoded.sampleRate).toBe(44_100);
+    for (const [index, channel] of channels.entries()) {
+      const back = decoded.channelData[index] as Float32Array;
+      expect(back).toHaveLength(channel.length);
+      expect(largestError(channel, back)).toBeLessThanOrEqual(2 ** -23);
+    }
+  });
+
+  test("an OGG is Vorbis, of the sound's channels and rate, and smaller than a WAV", async () => {
+    const channels = tones(48_000);
+    const file = await encodeAudio(channels, {
+      format: "ogg",
+      sampleRate: 48_000,
+    });
+    expect(file.type).toBe("audio/ogg");
+    const bytes = await bytesOf(file);
+    expect(String.fromCharCode(...bytes.subarray(0, 4))).toBe("OggS");
+    // The identification header: its packet type, "vorbis", a version, then the channels and the rate.
+    const text = String.fromCharCode(...bytes.subarray(0, 64));
+    const at = text.indexOf("\u0001vorbis");
+    expect(at).toBeGreaterThan(0);
+    const view = new DataView(bytes.buffer, bytes.byteOffset + at + 7);
+    expect(view.getUint32(0, true)).toBe(0);
+    expect(view.getUint8(4)).toBe(2);
+    expect(view.getUint32(5, true)).toBe(48_000);
+    expect(file.size).toBeLessThan(48_000 * 5 * 2 * 2);
   });
 });

@@ -1,0 +1,32 @@
+---
+title: useTanStackHighlightedCode
+description: "Code highlighted by TanStack Highlight, an element a line for a code block's lines: shadcn's useHighlightedCode by the same call, at once and on the server too, its colors GitHub's light and dark."
+---
+
+<Entry name="use-tanstack-highlighted-code" />
+
+## Usage
+
+```tsx
+import {
+  CodeBlock,
+  CodeBlockContent,
+  CodeBlockLine,
+} from "@/components/ui/code-block";
+import { useTanStackHighlightedCode } from "@/hooks/use-tanstack-highlighted-code";
+
+const lines = useTanStackHighlightedCode(code, "js");
+
+<CodeBlock>
+  <CodeBlockContent>
+    {lines.map((line, index) => (
+      <CodeBlockLine key={index}>{line}</CodeBlockLine>
+    ))}
+  </CodeBlockContent>
+</CodeBlock>;
+```
+
+- It takes what shadcn's [`useHighlightedCode`](https://ui.shadcn.com/docs/components/base/code-block#syntax-highlighting) takes and gives what it gives, a line each: one import tells them apart, so a code block moves from one to the other by it.
+- It reads CSS, diff, HTML, JavaScript, JSON, JSX, Markdown, Python, shell, SQL, TSX, TypeScript and YAML, by their names and aliases (`javascript`, `bash`, `yml`); any other language shows plain. Add one from `@tanstack/highlight/languages/<name>` to its list.
+- Synchronous: no grammar to load, so the first render is highlighted, on the server too. Shiki, under shadcn's, loads its grammars when a language is first asked for, and colors after.
+- Its colors are classes (`th-keyword`, `th-string`) over the `--th-*` variables the item adds to your CSS, GitHub's light and dark: change them there for a theme of your own.

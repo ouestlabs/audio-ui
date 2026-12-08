@@ -28,6 +28,7 @@ const SHADCN = [
   "button",
   "button-group",
   "checkbox",
+  "code-block",
   "collapsible",
   "command",
   "context-menu",
@@ -53,6 +54,17 @@ const SHADCN = [
   "toggle-group",
   "tooltip",
 ];
+
+// What shadcn's code block brings that the site leaves out: its hook over
+// Shiki, since the site highlights with TanStack Highlight
+// (`use-tanstack-highlighted-code`).
+const LEFT_OUT = {
+  dependencies: new Set(["shiki"]),
+  files: new Set([
+    "src/hooks/use-highlighted-code.ts",
+    "src/lib/highlighter.tsx",
+  ]),
+};
 
 // What this registry publishes for ui-sdk: what shadcn has none of, or what
 // must be ui-sdk's own. Written after shadcn's, so it wins.
@@ -104,7 +116,7 @@ await $`${WEB}/node_modules/.bin/shadcn add ${SHADCN} --yes --overwrite --silent
 
 const added: Manifest = await Bun.file(`${project}/package.json`).json();
 const missing = Object.keys(added.dependencies ?? {}).filter(
-  (name) => !(name in dependencies)
+  (name) => !(name in dependencies || LEFT_OUT.dependencies.has(name))
 );
 if (missing.length > 0) {
   throw new Error(`The site lacks what shadcn's ui needs: ${missing}`);
@@ -115,6 +127,9 @@ const written = await Array.fromAsync(
 );
 const fromShadcn = await Promise.all(
   written.map(async (file) => {
+    if (LEFT_OUT.files.has(file)) {
+      return [];
+    }
     if (!file.startsWith("src/components/ui/")) {
       // A hook or a lib the ui uses: the site has its own.
       if (!(await Bun.file(`${WEB}/${file}`).exists())) {

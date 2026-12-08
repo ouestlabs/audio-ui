@@ -1906,6 +1906,9 @@
   "use-synth-voices": [
     "hooks/use-synth-voices.ts"
   ],
+  "use-tanstack-highlighted-code": [
+    "hooks/use-tanstack-highlighted-code.ts"
+  ],
   "use-time-selection": [
     "hooks/use-time-selection.ts"
   ],

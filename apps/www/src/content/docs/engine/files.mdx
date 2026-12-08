@@ -1,6 +1,6 @@
 ---
 title: files
-description: "Files: an audio file decoded into samples at a context's rate, sound written to WAV, FLAC or MP3, notes read from and written to a MIDI file, and a score read from and written to MusicXML."
+description: "Files: an audio file decoded into samples at a context's rate, sound written to WAV, FLAC, MP3, OGG or AIFF, notes read from and written to a MIDI file, and a score read from and written to MusicXML."
 ---
 
 <Module from="@/lib/engine/files" />
@@ -19,7 +19,7 @@ The samples are at the context's sample rate, so they play as they are and `comp
 
 ## Writing a file
 
-Sound saved as a file: WAV (16 or 24-bit, or 32-bit float), FLAC or MP3 at a bitrate, encoded in chunks with its progress, from what an `OfflineAudioContext` rendered or a recording kept.
+Sound saved as a file: WAV (16 or 24-bit, or 32-bit float), FLAC or AIFF (16 or 24-bit), MP3 at a bitrate or OGG Vorbis, encoded in chunks with its progress, from what an `OfflineAudioContext` rendered or a recording kept.
 
 ```ts
 import { downloadFile, encodeAudio } from "@/lib/engine/files";

@@ -148,7 +148,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "fflate",
     ],
     description:
-      "Files: an audio file decoded into samples at a context's rate, sound written to WAV, FLAC or MP3, notes read from and written to a MIDI file, and a score read from and written to MusicXML.",
+      "Files: an audio file decoded into samples at a context's rate, sound written to WAV, FLAC, MP3, OGG or AIFF, notes read from and written to a MIDI file, and a score read from and written to MusicXML.",
     files: [
       "audio-decode.ts",
       "audio-encode.ts",

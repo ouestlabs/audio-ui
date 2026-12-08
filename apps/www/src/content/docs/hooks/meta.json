@@ -41,6 +41,7 @@
     "use-play-switch",
     "use-demo-source",
     "use-noise-through-eq",
-    "use-status-line"
+    "use-status-line",
+    "use-tanstack-highlighted-code"
   ]
 }
