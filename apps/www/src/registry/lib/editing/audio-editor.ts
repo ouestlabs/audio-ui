@@ -1421,6 +1421,52 @@ export function formatValue(
   return value < 0 ? `−${text.slice(1)}` : text;
 }
 
+/** Whether a drag sets a value of a row: a number, of a setting with a range rather than choices. */
+export const dragsValue = (
+  param: EditSetting | undefined,
+  value: number | string | undefined
+) =>
+  Boolean(
+    param &&
+      !param.choices &&
+      param.min !== undefined &&
+      param.max !== undefined &&
+      typeof value === "number" &&
+      !Number.isNaN(value)
+  );
+
+const clampPlace = (place: number) => Math.min(1, Math.max(0, place));
+
+/** A value's place along its setting's range, 0 to 1, as a drag moves it: by ratio for a frequency's or a Q's. An infinite value stands at its end. */
+export function placeOf(param: EditSetting, value: number) {
+  const { log, max = 1, min = 0 } = param;
+  if (value === Number.POSITIVE_INFINITY) {
+    return 1;
+  }
+  if (value === Number.NEGATIVE_INFINITY) {
+    return 0;
+  }
+  return clampPlace(
+    log && min > 0
+      ? Math.log(value / min) / Math.log(max / min)
+      : (value - min) / (max - min)
+  );
+}
+
+/** The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range. */
+export function valueAt(param: EditSetting, place: number) {
+  const { log, max = 1, min = 0, step } = param;
+  const at = clampPlace(place);
+  const raw = log && min > 0 ? min * (max / min) ** at : min + at * (max - min);
+  const by =
+    step ??
+    (log
+      ? Math.max(0.01, 10 ** (Math.floor(Math.log10(Math.max(raw, 1e-9))) - 2))
+      : (max - min) / 1000);
+  const digits = Math.max(0, Math.min(6, Math.ceil(-Math.log10(by))));
+  return Number((Math.round(raw / by) * by).toFixed(digits));
+}
+
 /** An edit's values as its row says them, each with its unit, parted by commas. */
 export const valuesText = (
   edit: ListedEdit,

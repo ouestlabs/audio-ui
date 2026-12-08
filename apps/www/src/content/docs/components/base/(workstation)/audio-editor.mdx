@@ -25,7 +25,9 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
   - **Recipes**: Repair and level this sound (audio.js's automatic edit, `.auto('music')`), then a goal's whole chain each (a damaged recording, an audiobook chapter, a vinyl record), More recipes opening the rest (mastering, a vocal, a mix bus, a telephone, a loop…). A recipe made for a stereo sound is left out of a mono one.
   - **A row a kind**: Silence, Level, Filter, Dynamics, Repair, Time & pitch, Effect, Color, Reverb, Space, each opening its edits in the list's place, ← or Backspace back.
 
-  Typed in, every edit and recipe holding the words. Pressed, an edit is made over what is selected, or all of the sound, one step of the script and of undo (`.highpass(80)`, `.reverse({ at, d })`). The edits that need a model to download, a second sound or a stretch of their own are not in it. The list, the values and the recipes come from [audio-editor](/docs/lib/audio-editor) (`LISTED_EDITS`, `EDIT_RECIPES`).
+  Typed in, every edit and recipe holding the words. Pressed, an edit is made over what is selected, or all of the sound, one step of the script and of undo (`.highpass(80)`, `.reverse({ at, d })`).
+
+  A value of a row that is a number of a range is dragged across to set it: it follows the pointer over its range, 320 px the whole of it, by ratio for a frequency, a line at the row's foot as far along. Let go, it stays and nothing is made: a press on the row makes the edit with it. Escape puts it back mid-drag; the list shut, every value goes back to its own. The edits that need a model to download, a second sound or a stretch of their own are not in it. The list, the values and the recipes come from [audio-editor](/docs/lib/audio-editor) (`LISTED_EDITS`, `EDIT_RECIPES`).
 - **Status bar.** Under the sound, as audio.js's, each value a popup: pointed at, a table of its facts; pressed, a menu of what changes it, each change a step of the script ([readingsOf](/docs/lib/audio-editor-sound) reads it).
   - The level (`−16.0LUFS`), or in its place what was done or went wrong. Pointed at: the peak and where it is, the true peak, the RMS, the crest and the loudness (BS.1770). Pressed: whether it reads the peak, the RMS or the loudness.
   - The sample rate (`44.1kHz`). Pointed at: the highest frequency it holds and its size in memory. Pressed: Resample to, the common rates with what each is for, and Another rate…, a rate written in Hz (`.resample(48000)`).
@@ -67,6 +69,7 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 | E | Edit…: find any of audio.js's edits or a recipe |
 | ← or Backspace, in an empty search | Back from a kind's edits or More recipes |
 | → | Open the kind or More recipes lit |
+| Drag a row's value across | Set it: let go, a press on the row makes the edit with it; Escape puts it back |
 | Cmd or Ctrl + Z, Shift + Cmd or Ctrl + Z | Undo, redo |
 | Drop an audio file | Open it as the sound |
 | The sound's name | Open a file, an empty sound or one of audio.js's generators |

@@ -6,6 +6,7 @@ import {
   type CallEdit,
   createEditListModel,
   createEdits,
+  dragsValue,
   EDIT_KINDS,
   EDIT_RECIPES,
   type EditedSound,
@@ -14,12 +15,14 @@ import {
   LISTED_EDITS,
   listedEdit,
   listedEditOf,
+  placeOf,
   pressedValues,
   readListedCall,
   recipeCalls,
   recipeEditOf,
   silenceAt,
   stepsOf,
+  valueAt,
   valuesText,
 } from "@/registry/lib/editing/audio-editor";
 import { readScript } from "@/registry/lib/engine/sound";
@@ -140,6 +143,53 @@ describe("the list of edits", () => {
     expect(readListedCall("trim(-40).save('x')")).toBeNull();
     expect(readListedCall("trim(fetch)")).toBeNull();
     expect(readListedCall("gain({ value: 3 })")).toBeNull();
+  });
+});
+
+describe("a value dragged along a row", () => {
+  it("drags a number of a range, not a choice", () => {
+    const [threshold] = edit("trim").settings;
+    const [, mode] = edit("normalize").settings;
+    expect(dragsValue(threshold, -40)).toBe(true);
+    expect(dragsValue(mode, "peak")).toBe(false);
+    expect(dragsValue(threshold, "loud")).toBe(false);
+    expect(dragsValue(undefined, 1)).toBe(false);
+  });
+
+  it("goes along a linear range and back, to its step", () => {
+    const [threshold] = edit("trim").settings;
+    expect(threshold && placeOf(threshold, -40)).toBe(0.5);
+    expect(threshold && valueAt(threshold, 0.5)).toBe(-40);
+    expect(threshold && valueAt(threshold, 0.123_456)).toBe(-70.1);
+    expect(threshold && valueAt(threshold, 2)).toBe(0);
+    expect(threshold && valueAt(threshold, -1)).toBe(-80);
+  });
+
+  it("goes along a frequency by ratio, to three figures", () => {
+    const [freq] = edit("highpass").settings;
+    if (!freq) {
+      throw new Error("No cutoff");
+    }
+    expect(placeOf(freq, 632.455_532)).toBeCloseTo(0.5, 5);
+    expect(valueAt(freq, 0.5)).toBe(632);
+    expect(valueAt(freq, placeOf(freq, 80))).toBe(80);
+    expect(valueAt(freq, 1)).toBe(20_000);
+  });
+
+  it("puts an infinite value at its end", () => {
+    const [value] = edit("gain").settings;
+    expect(value && placeOf(value, Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(value && placeOf(value, Number.POSITIVE_INFINITY)).toBe(1);
+  });
+
+  it("makes the edit with the value dragged to", () => {
+    const highpass = edit("highpass");
+    const [freq] = highpass.settings;
+    const values = freq ? [valueAt(freq, 0.5)] : [];
+    expect(listedEditOf(highpass, values, whole)).toMatchObject({
+      calls: ["highpass(632)"],
+      label: "Highpass 632Hz",
+    });
   });
 });
 

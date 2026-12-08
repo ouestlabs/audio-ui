@@ -214,6 +214,7 @@ import {
   createAudioEditorSettings,
   createEditListModel,
   createLoopStore,
+  dragsValue,
   EDIT_KINDS,
   EDIT_RECIPES,
   type EditedSound,
@@ -227,6 +228,7 @@ import {
   listedEdit,
   listedEditOf,
   type MadeEdit,
+  placeOf,
   pressedValues,
   readListedCall,
   recipeCalls,
@@ -239,6 +241,7 @@ import {
   silenceAt,
   TEMPO,
   type TransportLoop,
+  valueAt,
   valuesText,
   withCues,
   withoutLine,
@@ -1106,7 +1109,11 @@ const keepEvery = () => 1;
 interface ListRow {
   /** What it does, said under the list while it is lit. */
   about: string;
+  /** The values its edit is made with, each a drag's to set where it is a number of a range. */
+  args?: readonly (number | string)[];
   disabled?: boolean;
+  /** The listed edit it makes. */
+  edit?: ListedEdit;
   Icon: ComponentType<IconProps>;
   id: string;
   label: string;
@@ -1145,6 +1152,7 @@ function listedRow(
     said = now.selection ? "from the selection" : `select ${edit.learns} first`;
   }
   return {
+    ...(learning ? {} : { args: values, edit }),
     about: edit.about,
     disabled: learning && !now.selection,
     Icon: EDIT_GLYPHS[edit.name] ?? KIND_GLYPHS[edit.kind],
@@ -1392,14 +1400,37 @@ function listedGroups(
 
 /** A row of the list, its glyph, its name and its values; a page's, a chevron. */
 function EditRow({
+  along,
+  onHold,
   onPress,
   row,
 }: {
+  /** How far along its range the value held is, 0 to 1, while one is dragged. */
+  along?: number;
+  onHold: (
+    row: ListRow,
+    index: number,
+    event: PointerEvent<HTMLSpanElement>
+  ) => void;
   onPress: (row: ListRow) => void;
   row: ListRow;
 }) {
-  const { about, disabled, Icon, id, label, opens, values } = row;
+  const { about, args, disabled, edit, Icon, id, label, opens, values } = row;
   const press = useCallback(() => onPress(row), [onPress, row]);
+  // Each value apart, a number of a range dragged across to set it.
+  const parts =
+    edit && args
+      ? args.map((value, index) => {
+          const setting = edit.settings[index];
+          return {
+            drags: dragsValue(setting, value),
+            hold: (event: PointerEvent<HTMLSpanElement>) =>
+              onHold(row, index, event),
+            key: setting?.name ?? String(index),
+            text: `${formatValue(value, setting)}${index < args.length - 1 ? ", " : ""}`,
+          };
+        })
+      : null;
   return (
     <CommandItem
       className="[&>svg:last-child]:hidden"
@@ -1411,7 +1442,25 @@ function EditRow({
       <Icon className="size-4 text-muted-foreground" />
       <span className="truncate">{label}</span>
       <span className="ms-auto flex shrink-0 items-center gap-1 ps-3 text-muted-foreground text-xs tabular-nums">
-        {values}
+        {parts ? (
+          <span className="whitespace-pre">
+            {parts.map((part) => (
+              <span
+                className={cn(
+                  part.drags &&
+                    "cursor-ew-resize touch-pan-y hover:text-foreground"
+                )}
+                data-drags={part.drags ? "" : undefined}
+                key={part.key}
+                onPointerDown={part.drags ? part.hold : undefined}
+              >
+                {part.text}
+              </span>
+            ))}
+          </span>
+        ) : (
+          values
+        )}
         {opens ? (
           <IconPlaceholder
             aria-hidden="true"
@@ -1424,6 +1473,13 @@ function EditRow({
           />
         ) : null}
       </span>
+      {along === undefined ? null : (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute start-0 bottom-0 h-0.5 bg-primary"
+          style={{ width: `${along * 100}%` }}
+        />
+      )}
     </CommandItem>
   );
 }
@@ -1453,6 +1509,13 @@ function EditList({
   const [page, setPage] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [lit, setLit] = useState<string | null>(null);
+  // The values a drag set, by the edit's name, made by a press on its row; and the row whose value is held, as far along as it is.
+  const [set, setSet] = useState<
+    Readonly<Record<string, readonly (number | string)[]>>
+  >({});
+  const [held, setHeld] = useState<{ along: number; row: ListRow } | null>(
+    null
+  );
   // A page opened or left, its search empty.
   const go = useCallback((next: string | null) => {
     setPage(next);
@@ -1464,14 +1527,24 @@ function EditList({
       onOpenChange(next);
       if (!next) {
         go(null);
+        setSet({});
+        setHeld(null);
       }
     },
     [go, onOpenChange]
   );
-  const groups = useMemo(
-    () => (context ? groupsOf(page, typed, context) : []),
-    [context, page, typed]
-  );
+  const groups = useMemo(() => {
+    if (!context) {
+      return [];
+    }
+    return groupsOf(page, typed, context).map((group) => ({
+      ...group,
+      rows: group.rows.map((row) => {
+        const values = row.edit && set[row.edit.name];
+        return row.edit && values ? listedRow(row.edit, context, values) : row;
+      }),
+    }));
+  }, [context, page, set, typed]);
   // The row lit, or the first, which the list lights on its own.
   const litRow = useMemo(() => {
     const shown = groups.flatMap(({ rows }) => rows);
@@ -1489,6 +1562,102 @@ function EditList({
       }
     },
     [context, go, turn]
+  );
+  /**
+   * A value of a row dragged across, as audio.js's list has it: past 3 px it
+   * follows the pointer over its setting's range, 320 px the whole of it, a
+   * line at the row's foot as far along. Let go, it stays, nothing made: a
+   * press on the row makes the edit with it. Escape puts it back, its
+   * release making nothing; the list shut, every value goes back to its own. A press that does not move is
+   * the row's.
+   */
+  const hold = useCallback(
+    (row: ListRow, index: number, event: PointerEvent<HTMLSpanElement>) => {
+      const { args, edit } = row;
+      const param = edit?.settings[index];
+      const from = args?.[index];
+      if (
+        !(context && edit && args && param && typeof from === "number") ||
+        event.button !== 0 ||
+        !event.isPrimary
+      ) {
+        return;
+      }
+      const value = event.currentTarget;
+      const { clientX: x0, pointerId: id } = event;
+      const start = placeOf(param, from);
+      let moved = false;
+      // Escape puts the value back, and the release after it makes nothing.
+      let cancelled = false;
+      let last: readonly (number | string)[] | null = null;
+      const listeners: [string, (each: Event) => void][] = [];
+      const end = (keep: boolean) => {
+        for (const [type, listener] of listeners) {
+          removeEventListener(type, listener, true);
+        }
+        setHeld(null);
+        if (!moved) {
+          return;
+        }
+        // The click the drag ends with is the drag's: it makes nothing.
+        const stop = (click: Event) => {
+          click.preventDefault();
+          click.stopImmediatePropagation();
+        };
+        addEventListener("click", stop, { capture: true, once: true });
+        setTimeout(() => removeEventListener("click", stop, true));
+        const kept = last;
+        if (keep && kept) {
+          setSet((all) => ({ ...all, [edit.name]: kept }));
+        }
+      };
+      const ours = (each: Event) =>
+        (each as globalThis.PointerEvent).pointerId === id;
+      listeners.push(
+        [
+          "pointermove",
+          (each) => {
+            const dx = (each as globalThis.PointerEvent).clientX - x0;
+            if (!ours(each) || cancelled || (!moved && Math.abs(dx) < 3)) {
+              return;
+            }
+            if (!moved) {
+              moved = true;
+              value.setPointerCapture(id);
+            }
+            const along = Math.min(1, Math.max(0, start + dx / 320));
+            const values = args.map((was, at) =>
+              at === index ? valueAt(param, along) : was
+            );
+            last = values;
+            setHeld({ along, row: listedRow(edit, context, values) });
+          },
+        ],
+        ["pointerup", (each) => ours(each) && end(true)],
+        ["pointercancel", (each) => ours(each) && end(false)],
+        [
+          "keydown",
+          (each) => {
+            if (
+              (each as KeyboardEvent).key === "Escape" &&
+              moved &&
+              !cancelled
+            ) {
+              each.preventDefault();
+              each.stopImmediatePropagation();
+              cancelled = true;
+              last = null;
+              setHeld(null);
+            }
+          },
+        ],
+        ["blur", (each) => each.target === window && end(false)]
+      );
+      for (const [type, listener] of listeners) {
+        addEventListener(type, listener, true);
+      }
+    },
+    [context]
   );
   const input = useCallback(({ target }: FormEvent) => {
     setTyped((target as HTMLInputElement).value);
@@ -1580,7 +1749,13 @@ function EditList({
                 {index ? <CommandSeparator /> : null}
                 <CommandGroup heading={group.head}>
                   {group.rows.map((row) => (
-                    <EditRow key={row.id} onPress={press} row={row} />
+                    <EditRow
+                      along={held?.row.id === row.id ? held.along : undefined}
+                      key={row.id}
+                      onHold={hold}
+                      onPress={press}
+                      row={held?.row.id === row.id ? held.row : row}
+                    />
                   ))}
                 </CommandGroup>
               </Fragment>

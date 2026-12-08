@@ -508,7 +508,7 @@
   },
   {
     "dependencies": [],
-    "description": "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with, its recipes, and the model an agent makes them through",
+    "description": "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
     "exports": [
       {
         "kind": "interface",
@@ -779,6 +779,21 @@
         "kind": "function",
         "name": "formatValue",
         "summary": "A value as the list writes it, its unit right after it: −40dB, 8kHz, 0.5s, 1.25×."
+      },
+      {
+        "kind": "const",
+        "name": "dragsValue",
+        "summary": "Whether a drag sets a value of a row: a number, of a setting with a range rather than choices."
+      },
+      {
+        "kind": "function",
+        "name": "placeOf",
+        "summary": "A value's place along its setting's range, 0 to 1, as a drag moves it: by ratio for a frequency's or a Q's."
+      },
+      {
+        "kind": "function",
+        "name": "valueAt",
+        "summary": "The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range."
       },
       {
         "kind": "const",
