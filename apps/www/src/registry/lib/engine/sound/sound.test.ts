@@ -37,6 +37,30 @@ describe("renderScript", () => {
     expect(peakOf(output.channels[0] ?? new Float32Array(), 0, RATE)).toBe(1);
   });
 
+  test("makes audio.js's generators on seconds of silence, and an empty sound of no seconds", async () => {
+    const scripts = [
+      "audio(2).osc({ freq: 440 })",
+      "audio(3).noise({ color: 'pink' })",
+      "audio(5).chirp()",
+      "audio(2).pluck({ freq: 220 })",
+      "audio(3).modal({ freq: 440 })",
+      "audio(0.6).kick()",
+      "audio(0.6).sfx({ preset: 'coin' })",
+      "audio(4).rhythm({ bpm: 120 })",
+    ];
+    const outputs = await Promise.all(
+      scripts.map((script) => renderScript(script))
+    );
+    for (const [index, output] of outputs.entries()) {
+      const script = scripts[index] ?? "";
+      const seconds = Number(script.slice(6, script.indexOf(")")));
+      expect(output.length / output.sampleRate).toBeCloseTo(seconds, 2);
+      const [first = new Float32Array()] = output.channels;
+      expect(peakOf(first, 0, first.length)).toBeGreaterThan(0.1);
+    }
+    expect((await renderScript("audio(0)")).length).toBe(0);
+  });
+
   test("refuses a call that is not an edit, and one audio.js has not", async () => {
     const sources = { "tone.wav": tone() };
     await expect(

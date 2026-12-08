@@ -27,9 +27,39 @@ export interface SoundOutput {
 
 let loading: Promise<AudioJs> | null = null;
 
-/** audio.js, loaded the first time a sound is made: a page that never makes one never loads it. */
+/**
+ * audio.js, loaded the first time a sound is made, with its generators, which
+ * a script calls on seconds of silence (`audio(2).pluck({ freq: 220 })`): a
+ * tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click
+ * track. A page that never makes a sound never loads it.
+ */
 export function loadAudio(): Promise<AudioJs> {
-  loading ??= import("audio").then((module) => module.default);
+  loading ??= Promise.all([
+    import("audio"),
+    import("@audio/synth-chirp/audio"),
+    import("@audio/synth-drum/audio"),
+    import("@audio/synth-modal/audio"),
+    import("@audio/synth-noise/audio"),
+    import("@audio/synth-osc/audio"),
+    import("@audio/synth-pluck/audio"),
+    import("@audio/synth-rhythm/audio"),
+    import("@audio/synth-sfx/audio"),
+  ]).then(
+    ([
+      { default: audio },
+      { chirp },
+      { kick },
+      { modal },
+      { noise },
+      { osc },
+      { pluck },
+      { rhythm },
+      { sfx },
+    ]) => {
+      audio.use(chirp, kick, modal, noise, osc, pluck, rhythm, sfx);
+      return audio;
+    }
+  );
   return loading;
 }
 

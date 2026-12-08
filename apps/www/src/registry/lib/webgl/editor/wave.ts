@@ -336,10 +336,12 @@ export function drawPart(
   { look, stretches: stretchesOf, tones }: WaveInks
 ) {
   const perPixel = (to - from) / width;
+  // A stretch of no length, as a sound of none shows, has nothing to draw.
+  if (!(perPixel > 0)) {
+    return;
+  }
   // Zoomed out it is as it is heard, zoomed in its samples, one fading into the other.
-  const [asHeard, asIs] = heardFades(
-    twin && perPixel > 0 ? heardShare(perPixel) : 0
-  );
+  const [asHeard, asIs] = heardFades(twin ? heardShare(perPixel) : 0);
   const drawn: [Waveform | undefined, number][] = [
     [lane, asIs],
     [twin, asHeard],
@@ -369,7 +371,7 @@ export function drawPart(
     }
   };
   const { color: way } = look;
-  if (way === "none" || !(perPixel > 0) || !stretchesOf) {
+  if (way === "none" || !stretchesOf) {
     at(from, to);
     return;
   }

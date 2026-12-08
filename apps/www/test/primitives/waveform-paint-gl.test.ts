@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import type Waveform from "gl-waveform";
 import {
+  drawPart,
   pieceShown,
   sampleRange,
   watchColor,
@@ -18,6 +20,47 @@ describe("the real waveform's geometry", () => {
 
   it("asks for nothing of a recording with no length", () => {
     expect(sampleRange([0, 4], 0, 1000)).toStrictEqual([0, 0]);
+  });
+
+  it("draws nothing of a stretch of no length, as an empty sound shows", () => {
+    const drawn: unknown[] = [];
+    const lane = {
+      update: (options: unknown) => {
+        drawn.push(options);
+        return lane;
+      },
+      render: () => lane,
+    } as unknown as Waveform;
+    const look = {
+      color: "none",
+      fill: "solid",
+      lanes: "one",
+      map: "gray",
+      weighting: "none",
+    } as const;
+    const part = {
+      amplitude: [-1, 1],
+      left: 0,
+      row: [0, 20],
+      width: 100,
+    } as const;
+    const inks = { look, tones: () => ({ L: [], tone: () => [0, 0, 0, 1] }) };
+    drawPart(
+      [lane, undefined],
+      0,
+      { ...part, range: [0, 0] },
+      "#000",
+      inks as never
+    );
+    expect(drawn).toHaveLength(0);
+    drawPart(
+      [lane, undefined],
+      0,
+      { ...part, range: [0, 1] },
+      "#000",
+      inks as never
+    );
+    expect(drawn).toHaveLength(1);
   });
 
   it("divides the height among the channels, apart by a gap, with no pixel lost or doubled", () => {

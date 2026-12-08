@@ -1,13 +1,26 @@
 import {
+  BeatIcon,
   CopyIcon,
   CutIcon,
   DenoiseIcon,
   type IconProps,
+  ImportAudioIcon,
   LocatorIcon,
+  MetronomeIcon,
+  MuteIcon,
   NormalizeIcon,
+  NoteIcon,
+  PadIcon,
   PasteIcon,
+  PlusIcon,
   ProcessIcon,
+  RecordIcon,
+  SineIcon,
+  SynthIcon,
+  ToneIcon,
   TrashIcon,
+  TuningForkIcon,
+  WaveAreaIcon,
 } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
 import {
@@ -39,6 +52,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -130,10 +144,189 @@ function scriptNameOf(name: string) {
   return taken ? `my-${plain}` : plain;
 }
 
-/** A sound of the person's own, opened from a file: the name the script opens it by, and its samples. */
-interface OwnSound {
+/** The sound the editor opened: its name, shown and saved under, the script it starts from, a file's samples by the name the script opens, and whether a take goes into it once made. */
+interface Opened {
+  file?: { name: string; samples: SoundSamples };
   name: string;
-  samples: SoundSamples;
+  record?: boolean;
+  script: string;
+}
+
+const DEMO_OPENED: Opened = { name: DEMO_SAMPLE_FILES.chime, script: DEMO };
+
+/** An empty sound, for New and for a recording in its place. */
+const EMPTY = "audio(0)";
+
+/** audio.js's generators as Generate offers them, each a script on seconds of silence, with its glyph. */
+const GENERATORS: readonly {
+  Icon: ComponentType<IconProps>;
+  hint: string;
+  label: string;
+  script: string;
+}[] = [
+  {
+    Icon: SineIcon,
+    hint: "440 Hz",
+    label: "Tone",
+    script: "audio(2).osc({ freq: 440 })",
+  },
+  {
+    Icon: WaveAreaIcon,
+    hint: "Pink",
+    label: "Noise",
+    script: "audio(3).noise({ color: 'pink' })",
+  },
+  {
+    Icon: ToneIcon,
+    hint: "20 Hz to 20 kHz",
+    label: "Sweep",
+    script: "audio(5).chirp()",
+  },
+  {
+    Icon: NoteIcon,
+    hint: "A plucked string",
+    label: "Pluck",
+    script: "audio(2).pluck({ freq: 220 })",
+  },
+  {
+    Icon: TuningForkIcon,
+    hint: "A struck bar",
+    label: "Bell",
+    script: "audio(3).modal({ freq: 440 })",
+  },
+  {
+    Icon: BeatIcon,
+    hint: "A kick drum",
+    label: "Kick",
+    script: "audio(0.6).kick()",
+  },
+  {
+    Icon: PadIcon,
+    hint: "A coin",
+    label: "Game sound",
+    script: "audio(0.6).sfx({ preset: 'coin' })",
+  },
+  {
+    Icon: MetronomeIcon,
+    hint: "120 beats a minute",
+    label: "Click track",
+    script: "audio(4).rhythm({ bpm: 120 })",
+  },
+  {
+    Icon: MuteIcon,
+    hint: "Three seconds",
+    label: "Silence",
+    script: "audio(3)",
+  },
+];
+
+/** What a menu item says at its end, after its name. */
+function Hint({ children }: { children: string }) {
+  return (
+    <span className="ms-auto ps-4 text-muted-foreground text-xs">
+      {children}
+    </span>
+  );
+}
+
+/** A generator, as an item of Generate. */
+function GeneratorItem({
+  generator,
+  onOpen,
+}: {
+  generator: (typeof GENERATORS)[number];
+  onOpen: (opened: Opened) => void;
+}) {
+  const { Icon, hint, label, script } = generator;
+  const open = useCallback(
+    () => onOpen({ name: label, script }),
+    [label, onOpen, script]
+  );
+  return (
+    <DropdownMenuItem onClick={open}>
+      <Icon className="size-4" />
+      {label}
+      <Hint>{hint}</Hint>
+    </DropdownMenuItem>
+  );
+}
+
+/**
+ * The sound's name, which opens what the editor can open in its place: a
+ * file, a recording, an empty sound, or one of audio.js's generators.
+ */
+function SoundMenu({
+  name,
+  onChoose,
+  onOpen,
+  onRecord,
+  recorder,
+}: {
+  name: string;
+  /** File… is pressed: a file is chosen. */
+  onChoose: () => void;
+  onOpen: (opened: Opened) => void;
+  /** Record is pressed: a new sound, recorded, or the take stopped. */
+  onRecord: () => void;
+  recorder: Sound["recorder"];
+}) {
+  const recording =
+    useSyncExternalStore(recorder.subscribe, recorder.get, recorder.get) !==
+    null;
+  const empty = useCallback(
+    () => onOpen({ name: "Untitled", script: EMPTY }),
+    [onOpen]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-agent-hidden=""
+        render={<Button className="min-w-0 max-w-48" variant="outline" />}
+      >
+        <span className="truncate">{name}</span>
+        <MenuCaret />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        aria-label="Sound"
+        className="w-72"
+        data-agent-hidden=""
+      >
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={onChoose}>
+            <ImportAudioIcon className="size-4" />
+            File…
+            <Hint>WAV, MP3, FLAC and more</Hint>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onRecord}>
+            <RecordIcon className="size-4" />
+            {recording ? "Stop recording" : "Record"}
+            <Hint>A new sound in its place</Hint>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={empty}>
+            <PlusIcon className="size-4" />
+            New
+            <Hint>An empty sound</Hint>
+          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <SynthIcon className="size-4" />
+              Generate
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-64">
+              {GENERATORS.map((generator) => (
+                <GeneratorItem
+                  generator={generator}
+                  key={generator.label}
+                  onOpen={onOpen}
+                />
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 /** A setting's value, as a view follows it. */
@@ -687,15 +880,17 @@ function Picture({
 
 /**
  * An audio editor over one sound: audio.js opens it from a script, the chime
- * of its samples until a file is opened (Open, or a file dropped on the
- * editor), and each edit made on the waveform (a level, a fade, a cut, a
- * length, a pitch, a paste, a take from the microphone) is a line of that
- * script, made again and heard. The transport plays, loops, records and
- * seeks it; the pause under the pointer shows its length; the script's
+ * of its samples until another is opened from the sound's name (a file, a
+ * recording, an empty sound, one of audio.js's generators) or a file is
+ * dropped on the editor, and each edit made on the waveform (a level, a
+ * fade, a cut, a length, a pitch, a paste, a take from the microphone) is a
+ * line of that script, made again and heard. The transport plays, loops,
+ * records and seeks it; the pause under the pointer shows its length; a
+ * right-click on the sound offers its edits and audio.js's processes; the script's
  * steps under the sound show each edit, its marks over the sound while one
  * is pointed at. Every edit is a step of undo, and what the agent did is
  * taken back alone. Export encodes the sound as audio.js made it, in WAV,
- * MP3 or FLAC, and downloads it under the file's name. An agent edits the
+ * MP3 or FLAC, and downloads it under the sound's name. An agent edits the
  * sound, sets the editor and points at the steps through the page's agent.
  */
 export default function BlockAudioEditor() {
@@ -735,8 +930,8 @@ export default function BlockAudioEditor() {
     () => (audio && !lined ? withoutLine(audio) : audio),
     [audio, lined]
   );
-  // A file of the person's own, decoded on the page's context: the sound alone from then on.
-  const [own, setOwn] = useState<OwnSound | null>(null);
+  // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one.
+  const [opened, setOpened] = useState<Opened>(DEMO_OPENED);
   const [notice, setNotice] = useState<string | null>(null);
   const open = useCallback(async (file: File) => {
     const context = webAudio.getContext();
@@ -748,10 +943,12 @@ export default function BlockAudioEditor() {
         context,
         await file.arrayBuffer()
       );
+      const name = scriptNameOf(file.name);
       setNotice(null);
-      setOwn({
-        name: scriptNameOf(file.name),
-        samples: { channels, sampleRate: context.sampleRate },
+      setOpened({
+        file: { name, samples: { channels, sampleRate: context.sampleRate } },
+        name: file.name,
+        script: `audio('${name}')`,
       });
     } catch {
       setNotice(`${file.name} is no sound to open`);
@@ -794,31 +991,40 @@ export default function BlockAudioEditor() {
     },
     [open]
   );
-  // One sound, a file of the person's own or the demo's, made again when another is opened: the page's context plays it.
+  // One sound, made again when another is opened: the page's context plays it, and a recording in its place starts once it is there.
   useEffect(() => {
     let gone = false;
+    const { file, record: recorded, script } = opened;
     const made = createSound({
-      alone: own ? `audio('${own.name}')` : DEMO,
+      alone: script,
       context: () => webAudio.getContext(),
-      sources: own
-        ? () => ({ ...sourcesOf(), [own.name]: own.samples })
+      sources: file
+        ? () => ({ ...sourcesOf(), [file.name]: file.samples })
         : sourcesOf,
     });
     setSound(made);
-    made.ready
-      .then((samples) => {
-        if (!gone) {
-          setAudio(samples);
+    const start = async () => {
+      const samples = await made.ready;
+      if (gone) {
+        return;
+      }
+      setAudio(samples);
+      if (recorded) {
+        try {
+          await made.record();
+        } catch {
+          setNotice("No microphone");
         }
-      })
-      .catch(() => undefined);
+      }
+    };
+    start().catch(() => undefined);
     return () => {
       gone = true;
       made.dispose();
       setSound(null);
       setAudio(null);
     };
-  }, [own]);
+  }, [opened]);
   // Each edit made again by audio.js, from the sound as it was; markers change no sound.
   useEffect(() => {
     if (!sound) {
@@ -873,7 +1079,7 @@ export default function BlockAudioEditor() {
       if (!audio) {
         return;
       }
-      const base = own ? own.name.replace(EXTENSION, "") : "chime";
+      const base = opened.name.replace(EXTENSION, "");
       const name = `${base}-edited.${chosen.format}`;
       setNotice("Encoding…");
       try {
@@ -888,7 +1094,7 @@ export default function BlockAudioEditor() {
         setNotice(`${name} could not be encoded`);
       }
     },
-    [audio, own]
+    [audio, opened]
   );
   const exported = useCallback(
     (chosen: ExportSettings) => {
@@ -901,6 +1107,20 @@ export default function BlockAudioEditor() {
     setNotice(null);
     sound?.record().catch(() => setNotice("No microphone"));
   }, [sound]);
+  // Record in the sound's menu: a new sound, recorded from the start; while a take is recorded, it stops it.
+  const recordNew = useCallback(() => {
+    if (sound?.recorder.get()) {
+      record();
+      return;
+    }
+    setNotice(null);
+    webAudio.resume();
+    setOpened({ name: "Recording", record: true, script: EMPTY });
+  }, [record, sound]);
+  const openOther = useCallback((next: Opened) => {
+    setNotice(null);
+    setOpened(next);
+  }, []);
   // The transport's keys anywhere on the page: Space plays and pauses, Home goes back to the start, L switches the loop, F9 records.
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -924,7 +1144,7 @@ export default function BlockAudioEditor() {
   }, [loop, record, sound]);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; Open opens one from the keys
+    // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; File… in the sound's menu opens one from the keys
     <div
       className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
       onDragLeave={left}
@@ -942,23 +1162,19 @@ export default function BlockAudioEditor() {
       />
       <div className="@container/bar flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-3 py-2 @max-2xl/bar:gap-x-2">
         {sound ? (
-          <Bar loop={loop} notice={notice} onRecord={record} sound={sound} />
+          <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+            <SoundMenu
+              name={opened.name}
+              onChoose={choose}
+              onOpen={openOther}
+              onRecord={recordNew}
+              recorder={sound.recorder}
+            />
+            <Bar loop={loop} notice={notice} onRecord={record} sound={sound} />
+          </div>
         ) : null}
         {/* Where the bar is narrow, the settings go under the transport and the history. */}
         <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1 @max-lg/bar:order-last">
-          <Button onClick={choose} variant="outline">
-            <IconPlaceholder
-              aria-hidden="true"
-              className="size-4"
-              data-icon="inline-start"
-              hugeicons="Upload01Icon"
-              lucide="UploadIcon"
-              phosphor="UploadSimpleIcon"
-              remixicon="RiUploadLine"
-              tabler="IconUpload"
-            />
-            Open
-          </Button>
           <Button disabled={!audio} onClick={askExport} variant="outline">
             <IconPlaceholder
               aria-hidden="true"

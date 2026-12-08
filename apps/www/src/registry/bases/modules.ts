@@ -252,9 +252,19 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
     modules: ["worklet"],
   },
   sound: {
-    dependencies: ["audio"],
+    dependencies: [
+      "@audio/synth-chirp",
+      "@audio/synth-drum",
+      "@audio/synth-modal",
+      "@audio/synth-noise",
+      "@audio/synth-osc",
+      "@audio/synth-pluck",
+      "@audio/synth-rhythm",
+      "@audio/synth-sfx",
+      "audio",
+    ],
     description:
-      "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture.",
+      "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs, and its generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click track), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture.",
     files: ["index.ts", "script.ts", "sound.ts"],
     modules: [],
   },

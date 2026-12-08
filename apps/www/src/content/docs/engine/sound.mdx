@@ -40,4 +40,6 @@ const player = playerOf(sound);
 sound.script = "audio('take.wav').gain(-3)"; // heard where it plays
 ```
 
-audio.js loads with the first sound made, so a page that makes none never loads it. Its edits run on the main thread: a long stretch or pitch takes a moment to render.
+A number of seconds is silence to begin from, and audio.js's generators are calls on it: `audio(2).osc({ freq: 440 })`, `audio(3).noise({ color: 'pink' })`, `audio(5).chirp()`, `audio(2).pluck({ freq: 220 })`, `audio(3).modal({ freq: 440 })`, `audio(0.6).kick()`, `audio(0.6).sfx({ preset: 'coin' })`, `audio(4).rhythm({ bpm: 120 })`; `audio(0)` is an empty sound, a take goes into.
+
+audio.js loads with the first sound made, with its generators, so a page that makes none never loads it. Its edits run on the main thread: a long stretch or pitch takes a moment to render.

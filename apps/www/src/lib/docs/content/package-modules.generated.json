@@ -2012,7 +2012,16 @@
     ]
   },
   {
-    "audiojs": [],
+    "audiojs": [
+      "@audio/synth-chirp",
+      "@audio/synth-drum",
+      "@audio/synth-modal",
+      "@audio/synth-noise",
+      "@audio/synth-osc",
+      "@audio/synth-pluck",
+      "@audio/synth-rhythm",
+      "@audio/synth-sfx"
+    ],
     "exports": [
       {
         "kind": "const",
@@ -2047,7 +2056,7 @@
       {
         "kind": "function",
         "name": "loadAudio",
-        "summary": "audio.js, loaded the first time a sound is made: a page that never makes one never loads it."
+        "summary": "audio.js, loaded the first time a sound is made, with its generators, which a script calls on seconds of silence (`audio(2).pluck({ freq: 220 })`): a tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click track."
       },
       {
         "kind": "function",
