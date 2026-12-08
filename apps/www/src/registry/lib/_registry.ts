@@ -80,6 +80,30 @@ const items: RegistryItem[] = [
       "@audio-ui/reverb-device",
     ],
   }),
+  libItem("drum-machine", {
+    categories: ["lib", "audio", "pad", "sequencer"],
+    description:
+      "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+    registryDependencies: [
+      "@audio-ui/arrangement",
+      "@audio-ui/drum-kit",
+      "@audio-ui/drum-synth-device",
+    ],
+  }),
+  libItem("drum-machine-sound", {
+    categories: ["lib", "audio", "pad", "sequencer"],
+    description:
+      "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
+    registryDependencies: [
+      "@audio-ui/drum-machine",
+      "@audio-ui/arrangement",
+      "@audio-ui/drum-synth-device",
+      "@audio-ui/drum-synth-engine",
+      "@audio-ui/reverb-device",
+      "@audio-ui/reverb-engine",
+      "@audio-ui/master-bus",
+    ],
+  }),
   libItem("drum-steps", {
     categories: ["lib", "audio"],
     dependencies: [],

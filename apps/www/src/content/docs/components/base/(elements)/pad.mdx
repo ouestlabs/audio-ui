@@ -525,10 +525,10 @@ The tags the web adapter registers: the inputs inside a part are made for you.
 
 ## Examples
 
-### Drum rack
+### Drum machine
 
-Sixteen pads, each its own sound: strike a pad to play and select it, then shape it with the knobs. The three hihats share a choke group.
+Nine pads, each a [Drum Synth](/docs/components/base/drum-synth), beside the pattern they play on a [Sequencer](/docs/components/base/sequencer), over the [models](/docs/models). A pad struck by the pointer, the computer's keys or a MIDI device sounds and is chosen: its sound on the panel under the pads, its velocities under its row. The transport plays the pattern in a loop with its swing, and records the pads struck while it plays. A kit and a beat are chosen by name, each change is one step of undo, and the page's agent strikes the same pads and edits the same pattern.
 
-<ComponentPreview styleName="ui-sdk-nova" name="block-drum-rack" />
+<ComponentPreview styleName="ui-sdk-nova" name="block-drum-machine" />
 
 </ForFrameworks>

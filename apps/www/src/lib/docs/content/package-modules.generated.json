@@ -761,6 +761,7 @@
       "dawproject",
       "device-library",
       "device-signal",
+      "drum-machine",
       "drum-rack",
       "instrument-controls",
       "instrument-rack",
@@ -1303,6 +1304,7 @@
     "from": "@/lib/engine/format",
     "package": "@audio-ui/engine-format",
     "usedBy": [
+      "drum-machine",
       "sound-operations"
     ]
   },
@@ -3094,6 +3096,7 @@
     "from": "@/lib/models/device",
     "package": "@audio-ui/models-device",
     "usedBy": [
+      "drum-machine",
       "instrument-controls"
     ]
   },
@@ -3180,6 +3183,7 @@
     "from": "@/lib/models/history",
     "package": "@audio-ui/models-history",
     "usedBy": [
+      "drum-machine",
       "instrument-controls"
     ]
   },
@@ -3238,7 +3242,8 @@
     "from": "@/lib/models/meter",
     "package": "@audio-ui/models-meter",
     "usedBy": [
-      "arrangement-player"
+      "arrangement-player",
+      "drum-machine"
     ]
   },
   {
@@ -3405,6 +3410,8 @@
     "package": "@audio-ui/models-parameter",
     "usedBy": [
       "arrangement-player",
+      "drum-machine",
+      "drum-machine-sound",
       "instrument-controls"
     ]
   },
@@ -3497,7 +3504,9 @@
     ],
     "from": "@/lib/models/player",
     "package": "@audio-ui/models-player",
-    "usedBy": []
+    "usedBy": [
+      "drum-machine-sound"
+    ]
   },
   {
     "audiojs": [],
@@ -3660,6 +3669,7 @@
     "package": "@audio-ui/models-recording",
     "usedBy": [
       "arrangement-player",
+      "drum-machine",
       "note-input"
     ]
   },
@@ -3838,7 +3848,9 @@
     "from": "@/lib/models/sequence",
     "package": "@audio-ui/models-sequence",
     "usedBy": [
-      "arrangement-player"
+      "arrangement-player",
+      "drum-machine",
+      "drum-machine-sound"
     ]
   },
   {
@@ -3883,6 +3895,8 @@
     "from": "@/lib/models/signal",
     "package": "@audio-ui/models-signal",
     "usedBy": [
+      "drum-machine",
+      "drum-machine-sound",
       "instrument-sound"
     ]
   },
@@ -4327,6 +4341,8 @@
     "package": "@audio-ui/models-transport",
     "usedBy": [
       "arrangement-player",
+      "drum-machine",
+      "drum-machine-sound",
       "note-input"
     ]
   },
@@ -4387,6 +4403,8 @@
     "from": "@/lib/models/trigger",
     "package": "@audio-ui/models-trigger",
     "usedBy": [
+      "drum-machine",
+      "drum-machine-sound",
       "instrument-controls",
       "instrument-sound"
     ]

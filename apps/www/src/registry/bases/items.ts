@@ -89,6 +89,8 @@ export const LIB_GROUPS = {
     "drum-steps",
     "drum-synthesis",
     "step-player",
+    "drum-machine",
+    "drum-machine-sound",
   ],
   input: ["input-recorder", "recording", "computer-keyboard", "note-input"],
   notes: ["note-edits", "piano-roll-tools"],

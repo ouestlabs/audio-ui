@@ -88,8 +88,8 @@
   "block-distortion": [
     "components/examples/block-distortion.tsx"
   ],
-  "block-drum-rack": [
-    "components/examples/block-drum-rack.tsx"
+  "block-drum-machine": [
+    "components/examples/block-drum-machine.tsx"
   ],
   "block-drum-synth": [
     "components/examples/block-drum-synth.tsx"
@@ -229,6 +229,9 @@
   "channel-eq-panel": [
     "components/audio-ui/devices/channel-eq/panel.tsx"
   ],
+  "choice-menu": [
+    "components/audio-ui/choice-menu.tsx"
+  ],
   "chorus-device": [
     "components/audio-ui/devices/chorus/device.ts"
   ],
@@ -341,6 +344,12 @@
   ],
   "drum-kit": [
     "lib/drum-kit.ts"
+  ],
+  "drum-machine-sound": [
+    "lib/drum-machine-sound.ts"
+  ],
+  "drum-machine": [
+    "lib/drum-machine.ts"
   ],
   "drum-rack-panel": [
     "components/audio-ui/drum-rack-panel.tsx"

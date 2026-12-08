@@ -42,6 +42,10 @@ import { sayNotes } from "@/models/trigger/said";
 import { bindSustain } from "@/models/trigger/sustain";
 import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
 import { pianoParts } from "@/registry/bases/shared/audio-ui/elements/piano";
+import {
+  ChoiceMenu,
+  MenuCaret,
+} from "@/registry/bases/shared/audio-ui/panels/choice-menu";
 import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { InstrumentPanel } from "@/registry/bases/shared/audio-ui/panels/instrument-panel";
 import { MidiToggle } from "@/registry/bases/shared/audio-ui/panels/midi-toggle";
@@ -50,7 +54,6 @@ import {
   createSynths,
   followInstrument,
   INSTRUMENT,
-  INSTRUMENTS,
   movesOf,
   type Playing,
   type Synth,
@@ -66,69 +69,7 @@ const BAR_ITEMS = 4;
 /** What the ⋯ button of the bar is called, and its popover. */
 const MORE_LABEL = "More controls";
 
-/** A name in the bar as the button that opens its menu, as tall as the line it sits on. */
-const MENU_TRIGGER_CLASS =
-  "-mx-1 inline-flex w-fit items-center gap-0.5 rounded-sm px-1 leading-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted";
-
-/** The caret after a name in the bar, pointing down to its menu. */
-function Caret() {
-  return (
-    <IconPlaceholder
-      aria-hidden="true"
-      className="size-3 text-muted-foreground"
-      hugeicons="ArrowDown01Icon"
-      lucide="ChevronDownIcon"
-      phosphor="CaretDownIcon"
-      remixicon="RiArrowDownSLine"
-      tabler="IconChevronDown"
-    />
-  );
-}
-
-/** The instrument's name as a menu of the five: one chosen plays the keys from then on, the notes sounding going on it. */
-function InstrumentMenu({
-  instrument,
-  name,
-}: Pick<Playing, "instrument"> & Pick<Synth, "name">) {
-  const value = useSyncExternalStore(
-    instrument.subscribe,
-    instrument.get,
-    instrument.get
-  );
-  const pick = useCallback(
-    (wanted: string, details?: { cancel?: () => void; reason?: string }) => {
-      const origin = { reason: details?.reason ?? "menu", source: "user" };
-      if (!instrument.set(wanted, origin).ok) {
-        details?.cancel?.();
-      }
-    },
-    [instrument]
-  );
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`${instrument.label}: ${name}`}
-        className={cn(MENU_TRIGGER_CLASS, "font-medium text-sm")}
-        data-agent-hidden=""
-        render={<button type="button" />}
-      >
-        {name}
-        <Caret />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent aria-label={instrument.label} data-agent-hidden="">
-        <DropdownMenuRadioGroup onValueChange={pick} value={String(value)}>
-          {INSTRUMENTS.map(({ device, id }) => (
-            <DropdownMenuRadioItem closeOnSelect key={id} value={id}>
-              {device.name}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** The instrument's preset by name as a menu of its presets, a star after it once a control moved since it was loaded: one loaded is a step of undo. */
+/** The instrument's preset by name as a menu of its presets, on a button as tall as the bar's, a star after it once a control moved since it was loaded: one loaded is a step of undo. */
 function PresetMenu({ presets }: Pick<Synth, "presets">) {
   const preset = useSyncExternalStore(
     presets.subscribe,
@@ -153,9 +94,8 @@ function PresetMenu({ presets }: Pick<Synth, "presets">) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${presets.label}: ${preset}${edited ? ", edited" : ""}`}
-        className={cn(MENU_TRIGGER_CLASS, "text-muted-foreground text-xs")}
         data-agent-hidden=""
-        render={<button type="button" />}
+        render={<Button variant="outline" />}
       >
         {preset}
         {edited ? (
@@ -163,7 +103,7 @@ function PresetMenu({ presets }: Pick<Synth, "presets">) {
             *
           </span>
         ) : null}
-        <Caret />
+        <MenuCaret />
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label={presets.label} data-agent-hidden="">
         <DropdownMenuRadioGroup onValueChange={load} value={preset}>
@@ -180,7 +120,7 @@ function PresetMenu({ presets }: Pick<Synth, "presets">) {
 
 /**
  * The bar over the instrument: its name, a menu of the five, and its preset's
- * under it, a menu of its presets, then the octave and the velocity of the
+ * beside it, a menu of its presets, then the octave and the velocity of the
  * computer's keys, each with the keys that move it, Hold, and whether the
  * MIDI devices play, on one row, the last of them in a ⋯ popover while the
  * row has no room for them. The keys are written as the page's keyboard
@@ -258,10 +198,10 @@ function Bar({
   return (
     <div className="flex min-w-0 items-center gap-4" ref={row}>
       <span
-        className="flex shrink-0 flex-col items-start"
+        className="flex shrink-0 items-center gap-2"
         {...{ [FOLD_HEAD]: "" }}
       >
-        <InstrumentMenu instrument={instrument} name={synth.name} />
+        <ChoiceMenu parameter={instrument} />
         <PresetMenu presets={synth.presets} />
       </span>
       {items.slice(0, kept)}

@@ -380,6 +380,8 @@
       "dawproject",
       "device-view",
       "drum-kit",
+      "drum-machine",
+      "drum-machine-sound",
       "drum-rack",
       "drum-rack-panel",
       "instrument-rack",
@@ -1109,7 +1111,208 @@
       "arrangement-view",
       "block-timeline",
       "demo-song",
-      "device-view"
+      "device-view",
+      "drum-machine"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+    "exports": [
+      {
+        "kind": "const",
+        "name": "KIT",
+        "summary": "The kit the drum machine plays: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group."
+      },
+      {
+        "kind": "const",
+        "name": "PAD_COLUMNS",
+        "summary": "How many pads a row holds, as the pads and the computer's keys lay them out."
+      },
+      {
+        "kind": "const",
+        "name": "PADS",
+        "summary": "The kit's pads, struck by their id, their name or the General MIDI note each answers."
+      },
+      {
+        "kind": "const",
+        "name": "PAD_KEYS",
+        "summary": "The pad each computer's key strikes, by its place: three rows of three from Q."
+      },
+      {
+        "kind": "const",
+        "name": "VELOCITY",
+        "summary": "How hard the computer's keys strike, of 127, as a MIDI velocity reads."
+      },
+      {
+        "kind": "const",
+        "name": "PATTERN",
+        "summary": "The pattern: a bar of sixteenths, a row per pad, in the pads' order."
+      },
+      {
+        "kind": "const",
+        "name": "LENGTH",
+        "summary": "How long the pattern is: a bar of sixteen steps, or two of thirty-two."
+      },
+      {
+        "kind": "const",
+        "name": "SWING",
+        "summary": "How late the off-beat sixteenths play, from 0 % (straight) to 100 % (a third of a step late, as in a triplet)."
+      },
+      {
+        "kind": "const",
+        "name": "BEAT",
+        "summary": "A beat to start from: the kick on one and three, the snare on two and four, the closed hat on every eighth, its offbeats softer."
+      },
+      {
+        "kind": "const",
+        "name": "BEATS",
+        "summary": "The beats to start from, the first the drum machine's own."
+      },
+      {
+        "kind": "const",
+        "name": "KITS",
+        "summary": "The kits to start from, the first the registry's own."
+      },
+      {
+        "kind": "const",
+        "name": "KIT_PRESET",
+        "summary": "The kit chosen to start from, loaded as it is chosen."
+      },
+      {
+        "kind": "const",
+        "name": "BEAT_PRESET",
+        "summary": "The beat chosen to start from, loaded as it is chosen."
+      },
+      {
+        "kind": "const",
+        "name": "CHOSEN",
+        "summary": "The pad chosen: the one whose velocities the grid draws under its row."
+      },
+      {
+        "kind": "const",
+        "name": "PAN",
+        "summary": "Where a pad sits between the speakers, from -1 (left) to 1 (right), written `L30`, `C`, `R15`."
+      },
+      {
+        "kind": "interface",
+        "name": "PadSound",
+        "summary": "A pad's sound as controls: its Drum Synth's, the panel the agent reads them in, and its pan."
+      },
+      {
+        "kind": "interface",
+        "name": "PadControl",
+        "summary": "A control of a pad's panel: a number on a knob, a choice on a knob by its detents, or the volume, the pad's meter beside it."
+      },
+      {
+        "kind": "function",
+        "name": "panelOf",
+        "summary": "A pad's panel, group by group as its Drum Synth has them: its voice and tune, its decay, tone and snap, then its pan and its volume."
+      },
+      {
+        "kind": "interface",
+        "name": "Kit",
+        "summary": "What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound, the transport and the recording of the pads into the pattern, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in."
+      },
+      {
+        "kind": "const",
+        "name": "padInputOf",
+        "summary": "The pads struck, as a recording hears them: each by its General MIDI note, from a pointer, the computer's keys, a MIDI device or the agent; what the pattern plays is not heard."
+      },
+      {
+        "kind": "const",
+        "name": "stepsRecorded",
+        "summary": "The edits a pass recorded on the pads makes in `pattern`: each hit on the step nearest it, in its pad's row, at its velocity, one rounding up to the pattern's end coming round to its start; on a step already on, its velocity; two hits on one step, the last."
+      },
+      {
+        "kind": "function",
+        "name": "createKit",
+        "summary": "The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, with nothing to undo; a change of the pattern or of a pad's sound is a step of the kit's history, and so is a kit or a beat chosen, with what it loads."
+      },
+      {
+        "kind": "const",
+        "name": "swungStart",
+        "summary": "Where the step `item` is heard, in beats, at `swing` (0 to 100): an off-beat sixteenth late by as much as a third of a step."
+      },
+      {
+        "kind": "const",
+        "name": "playheadOf",
+        "summary": "The step the transport plays, as the grid's playhead reads it: none while it is stopped."
+      },
+      {
+        "kind": "function",
+        "name": "choosePadsStruck",
+        "summary": "Chooses the pad a person strikes on the pads, by a press or with Enter or Space on it; the computer's keys, a MIDI device and the agent play the pads and choose none."
+      },
+      {
+        "kind": "const",
+        "name": "rowOf",
+        "summary": "The row of the pattern the pad `id` is."
+      },
+      {
+        "kind": "const",
+        "name": "recordedStepsOf",
+        "summary": "How the grid marks the steps being recorded: a note's row is its pad's, a step a sixteenth, as long as the pattern."
+      }
+    ],
+    "files": [
+      "lib/drum-machine.ts"
+    ],
+    "from": "@/lib/drum-machine",
+    "kind": "lib",
+    "name": "drum-machine",
+    "registryDependencies": [
+      "arrangement",
+      "drum-kit",
+      "drum-synth-device"
+    ],
+    "usedBy": [
+      "block-drum-machine",
+      "drum-machine-sound"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "KitSound",
+        "summary": "The kit as the page hears it: a pad struck now or at a time of its clock, the hits to come taken back, each pad's sound and pan as its controls set them, the pad metered, and how to stop."
+      },
+      {
+        "kind": "function",
+        "name": "createKitSound",
+        "summary": "The kit `rack` heard from the page, a pad's Drum Synth per hit, each through its pan and, for the snare and the clap, its room: its audio is made on the `context` the first strike asks for, which a gesture makes, since a page sounds only after one (`() => webAudio.getContext()` for the page's own)."
+      },
+      {
+        "kind": "function",
+        "name": "followPadSounds",
+        "summary": "Keeps the kit's sound on `sounds`: each pad's Drum Synth on its controls, where they start and heard from its next hit as they move, its volume at once, and its place between the speakers on its pan, as a person, the agent, a kit loaded or an undo moves them."
+      },
+      {
+        "kind": "function",
+        "name": "playPattern",
+        "summary": "Plays `pattern` through the kit as `transport` goes, round its loop, each step its pad (the row it is in) at its velocity, on the kit's clock, the off-beat sixteenths late by `swing`; a stop takes back the hits not heard yet."
+      }
+    ],
+    "files": [
+      "lib/drum-machine-sound.ts"
+    ],
+    "from": "@/lib/drum-machine-sound",
+    "kind": "lib",
+    "name": "drum-machine-sound",
+    "registryDependencies": [
+      "drum-machine",
+      "arrangement",
+      "drum-synth-device",
+      "drum-synth-engine",
+      "reverb-device",
+      "reverb-engine",
+      "master-bus"
+    ],
+    "usedBy": [
+      "block-drum-machine"
     ]
   },
   {
@@ -1270,7 +1473,6 @@
     "usedBy": [
       "arrangement-engine",
       "arrangement-player",
-      "block-drum-rack",
       "demo-sound",
       "drum-rack",
       "pad-demo",
@@ -1658,6 +1860,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-player",
+      "drum-machine-sound",
       "instrument-sound",
       "use-master-bus"
     ]
@@ -2852,7 +3055,6 @@
       "block-deesser",
       "block-delay",
       "block-distortion",
-      "block-drum-rack",
       "block-drum-synth",
       "block-ducker",
       "block-electric-piano",
@@ -3629,7 +3831,7 @@
       "arrangement-engine",
       "block-audio-editor",
       "block-device-chain",
-      "block-drum-rack",
+      "block-drum-machine",
       "block-drum-synth",
       "block-instrument",
       "block-mixer",

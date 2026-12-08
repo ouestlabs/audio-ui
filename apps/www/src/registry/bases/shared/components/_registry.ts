@@ -39,6 +39,7 @@ export const components: RegistryItem[] = [
     ],
     name: "block-instrument",
     registryDependencies: [
+      "@audio-ui/choice-menu",
       "@audio-ui/instrument-panel",
       "@audio-ui/midi-toggle",
       "@audio-ui/history-buttons",
@@ -51,6 +52,33 @@ export const components: RegistryItem[] = [
       "@shadcn/dropdown-menu",
       "@shadcn/popover",
       "@shadcn/toggle",
+    ],
+    type: "registry:block",
+  },
+  {
+    categories: ["sequencer", "pad", "instrument"],
+    description:
+      "A drum machine: nine pads, each a Drum Synth, struck by a pointer, the computer's keys, a MIDI device and an agent, the panel of the pad chosen under them, and beside them its pattern of 16 or 32 steps a pad, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
+    files: [
+      {
+        path: "components/sequencer/react/block-drum-machine.tsx",
+        type: "registry:block",
+      },
+    ],
+    name: "block-drum-machine",
+    registryDependencies: [
+      "@audio-ui/choice-menu",
+      "@audio-ui/history-buttons",
+      "@audio-ui/midi-toggle",
+      "@audio-ui/panel-controls",
+      "@audio-ui/parameter-field",
+      "@audio-ui/pad",
+      "@audio-ui/sequencer",
+      "@audio-ui/transport-bar",
+      "@audio-ui/drum-machine",
+      "@audio-ui/drum-machine-sound",
+      "@audio-ui/web-audio",
+      "@shadcn/toggle-group",
     ],
     type: "registry:block",
   },
@@ -2123,26 +2151,6 @@ export const components: RegistryItem[] = [
       "@audio-ui/use-demo-source",
       "@audio-ui/use-play-switch",
       "@audio-ui/web-audio",
-    ],
-    type: "registry:block",
-  },
-  {
-    categories: ["pad", "knob"],
-    description:
-      "Drum rack: sixteen pads, each its own sound, shaped with tune, decay and level knobs",
-    files: [
-      {
-        path: "components/pad/react/block-drum-rack.tsx",
-        type: "registry:block",
-      },
-    ],
-    name: "block-drum-rack",
-    registryDependencies: [
-      "@audio-ui/pad",
-      "@audio-ui/knob",
-      "@audio-ui/use-master-bus",
-      "@audio-ui/web-audio",
-      "@audio-ui/drum-synthesis",
     ],
     type: "registry:block",
   },

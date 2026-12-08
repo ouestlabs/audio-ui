@@ -1369,4 +1369,19 @@ export const audioUi: RegistryItem[] = [
     registryDependencies: ["@shadcn/toggle"],
     type: "registry:ui",
   },
+  {
+    categories: ["instrument", "sequencer"],
+    dependencies: [],
+    description:
+      "A choice as a menu of its options, the one chosen named on the button that opens it, as tall as the buttons beside it: an instrument, a kit or a beat. One chosen is a step of the choice's history; the page agent reaches the choice itself.",
+    files: [
+      {
+        path: "audio-ui/panels/choice-menu.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "choice-menu",
+    registryDependencies: ["@shadcn/button", "@shadcn/dropdown-menu"],
+    type: "registry:ui",
+  },
 ];

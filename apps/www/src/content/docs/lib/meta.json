@@ -9,6 +9,8 @@
     "keys-instrument",
     "instrument-controls",
     "instrument-sound",
+    "drum-machine",
+    "drum-machine-sound",
     "voice-pool",
     "rack",
     "drum-rack",

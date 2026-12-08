@@ -13,7 +13,7 @@
       "name": "fader"
     },
     {
-      "count": 43,
+      "count": 42,
       "description": "Rotary knob components for continuous parameters like level, cutoff, and pan.",
       "label": "Knob",
       "name": "knob"
@@ -97,7 +97,7 @@
       "name": "utility"
     },
     {
-      "count": 13,
+      "count": 14,
       "description": "Instrument devices: synths played from a pad, by pointer or by an agent.",
       "label": "Instruments",
       "name": "instrument"
@@ -139,7 +139,7 @@
       "name": "synth"
     },
     {
-      "count": 4,
+      "count": 5,
       "description": "Step sequencer components: grids of steps to draw a pattern on, that you can hear.",
       "label": "Sequencer",
       "name": "sequencer"

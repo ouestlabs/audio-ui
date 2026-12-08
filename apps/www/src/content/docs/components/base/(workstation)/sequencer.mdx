@@ -422,6 +422,7 @@ The steps share one tab stop, and each is a toggle button (`aria-pressed`) named
 <TypeRow name={"rowLabels"} type={"string[]"}>Names written beside each row, and its accessible name.</TypeRow>
 <TypeRow name={"beatEvery"} type={"number"} default={"4"}>Highlights every nth step.</TypeRow>
 <TypeRow name={"showVelocity"} type={"boolean"} default={"false"}>Draws a bar under each row to set how loud every step plays.</TypeRow>
+<TypeRow name={"velocityRow"} type={"number"}>Draws the bars under this row alone, such as the sound being edited, so many rows fit.</TypeRow>
 <TypeRow name={"size"} type={'"default" | "sm"'} default={'"default"'}>`sm` draws short steps and a thin bar under them, so many rows fit.</TypeRow>
 <TypeRow name={"shadeByVelocity"} type={"boolean"} default={"false"}>Draws a step that plays fainter the softer it plays, by `velocities`.</TypeRow>
 <TypeRow name={"renderCell"} type={"(row: number, step: number) => ReactNode"}>What a step shows inside it, such as how many times it repeats.</TypeRow>
