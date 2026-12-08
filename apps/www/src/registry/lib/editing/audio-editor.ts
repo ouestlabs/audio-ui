@@ -716,14 +716,6 @@ export const VIEW: ChoiceParameter = {
   ],
 };
 
-/** Two sounds mixed, a row each, where a press in one edits it. */
-export const TRACKS: ToggleParameter = {
-  default: false,
-  id: "tracks",
-  kind: "toggle",
-  label: "Tracks",
-};
-
 /** What the caret plays while it is held or dragged: audio.js's ways to hear a moment, or nothing. */
 export const SOUND_HELD: ChoiceParameter = {
   default: "hybrid",
@@ -790,7 +782,7 @@ export const GAIN_LINE: ToggleParameter = {
 
 /**
  * How an audio editor is set, each a parameter a menu and an agent change:
- * what the rows draw, one sound or two mixed, what a held caret plays,
+ * what the rows draw, what a held caret plays,
  * whether an edit is heard as it is made, whose edits are marked, the
  * markers' strip, a wave's channels apart and the gain line.
  */
@@ -802,7 +794,6 @@ export function createAudioEditorSettings() {
     guides: createParameter(GUIDES),
     markers: createParameter(MARKERS),
     scrub: createParameter(SOUND_HELD),
-    tracks: createParameter(TRACKS),
     view: createParameter(VIEW),
   };
 }

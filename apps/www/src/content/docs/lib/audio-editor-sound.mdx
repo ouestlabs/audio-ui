@@ -7,7 +7,7 @@ description: "What an audio editor's sound is heard through: audio.js making it 
 
 ## Usage
 
-`createSound` makes the sound of an [audio-editor](/docs/lib/audio-editor) from a script, with audio.js ([sound](/docs/engine/sound)): `alone`, or with `several` the mix of `tracks`, a row each. Each edit asked rewrites the script and audio.js makes the sound again.
+`createSound` makes the sound of an [audio-editor](/docs/lib/audio-editor) from a script, with audio.js ([sound](/docs/engine/sound)): `alone`, or with `several` the mix of `tracks` (a script each, by name), a row each. Each edit asked rewrites the script and audio.js makes the sound again.
 
 ```ts
 import { DEMO_SAMPLE_FILES, demoSample } from "@/lib/demo-samples";
@@ -17,11 +17,7 @@ import { webAudio } from "@/lib/web-audio";
 const sound = createSound({
   alone: "audio('chime.wav')",
   context: () => webAudio.getContext(),
-  sources: () => ({
-    [DEMO_SAMPLE_FILES.chime]: demoSample("chime"),
-    [DEMO_SAMPLE_FILES.handpan]: demoSample("handpan"),
-  }),
-  tracks: { Chime: "audio('chime.wav')", Handpan: "audio('handpan.wav')" },
+  sources: () => ({ [DEMO_SAMPLE_FILES.chime]: demoSample("chime") }),
 });
 
 const audio = await sound.ready; // the samples the waveform draws

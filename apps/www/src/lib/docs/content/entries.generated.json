@@ -652,11 +652,6 @@
       },
       {
         "kind": "const",
-        "name": "TRACKS",
-        "summary": "Two sounds mixed, a row each, where a press in one edits it."
-      },
-      {
-        "kind": "const",
         "name": "SOUND_HELD",
         "summary": "What the caret plays while it is held or dragged: audio.js's ways to hear a moment, or nothing."
       },
@@ -688,7 +683,7 @@
       {
         "kind": "function",
         "name": "createAudioEditorSettings",
-        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, one sound or two mixed, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, the markers' strip, a wave's channels apart and the gain line."
+        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, the markers' strip, a wave's channels apart and the gain line."
       },
       {
         "kind": "type",
@@ -838,6 +833,7 @@
     "name": "audio-export",
     "registryDependencies": [],
     "usedBy": [
+      "block-audio-editor",
       "export-dialog",
       "export-dialog-demo"
     ]

@@ -1,6 +1,6 @@
 ---
 title: audio-editor
-description: "An audio editor as a screen sets it: the edits made to a sound as lines of an audio.js script, the markers and cues over it, the marks of an edit once made, the script's steps, the loop, and the settings of the view, the tracks, the sound held and the edit heard, each edit a step of its undo"
+description: "An audio editor as a screen sets it: the edits made to a sound as lines of an audio.js script, the markers and cues over it, the marks of an edit once made, the script's steps, the loop, and the settings of the view, the sound held and the edit heard, each edit a step of its undo"
 ---
 
 <Entry name="audio-editor" />
@@ -26,7 +26,7 @@ const script = edited("audio('chime.wav')", edits.get(), null);
 edits.history.undoSource("agent"); // what the agent did, taken back alone
 
 const guides = createGuides(edits); // the marks of an edit once made
-const settings = createAudioEditorSettings(); // view, tracks, scrub, audition, guides, channels, markers, gainLine
+const settings = createAudioEditorSettings(); // view, scrub, audition, guides, channels, markers, gainLine
 const loop = createLoopStore(); // in beats, at `TEMPO`
 ```
 
@@ -34,4 +34,4 @@ const loop = createLoopStore(); // in beats, at `TEMPO`
 - `createScriptModel({ edits, point })` lists the script's steps for a panel and the page's agent; `point(index)` marks what the step sets over the sound.
 - The markers follow what an edit moves (`markersAfter`); cues are put and taken off by hand, one step of undo each.
 - A paste carries the clip copied as it sounded then (`clipOf`), and a track of the mix edited alone keeps its own lines (`tracksIn`).
-- Each setting is a parameter (`VIEW`, `TRACKS`, `SOUND_HELD`, `EDIT_HEARD`, `GUIDES`, `CHANNELS`, `MARKERS`, `GAIN_LINE`) the page's agent can set; `scrubMethodOf(settings.scrub.get())` is the method a held caret plays, `null` when off.
+- Each setting is a parameter (`VIEW`, `SOUND_HELD`, `EDIT_HEARD`, `GUIDES`, `CHANNELS`, `MARKERS`, `GAIN_LINE`) the page's agent can set; `scrubMethodOf(settings.scrub.get())` is the method a held caret plays, `null` when off.

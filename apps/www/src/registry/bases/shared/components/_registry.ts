@@ -986,7 +986,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["audio-editor", "waveform"],
     description:
-      "An audio editor over a real sound: audio.js makes one of its samples, two mixed a row each, or an audio file dropped on it, from a script, and each edit made on the waveform (a level, a fade, a cut, a move into another track, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; the view, the tracks and the options sit beside it, with undo and redo; the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Every edit is a step of undo, and what the agent did is taken back alone",
+      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until a file is opened (Open, or a file dropped on the editor), and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The transport plays, loops, records and seeks it; Open, Export, the view and the options sit beside it, with undo and redo; the pause under the pointer shows its length; the script's steps under the sound show each edit, its marks over the sound while one is pointed at. Export encodes the sound as audio.js made it in WAV, MP3 or FLAC and downloads it. Every edit is a step of undo, and what the agent did is taken back alone",
     files: [
       {
         path: "components/audio-editor/react/block-audio-editor.tsx",
@@ -994,23 +994,24 @@ export const components: RegistryItem[] = [
       },
     ],
     meta: {
-      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Hold the caret to hear a moment. Space plays and pauses, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Drop an audio file on the editor, or open one from Options, to edit your own.",
+      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Hold the caret to hear a moment. Space plays and pauses, Cmd/Ctrl + Z undoes. Point at a step of the script to see what it did. Press Open, or drop an audio file on the editor, to edit your own, and Export to download it.",
     },
     name: "block-audio-editor",
     dependencies: [],
     registryDependencies: [
       "@audio-ui/choice-menu",
+      "@audio-ui/export-dialog",
       "@audio-ui/history-buttons",
       "@audio-ui/script-steps",
       "@audio-ui/transport",
       "@audio-ui/waveform",
       "@audio-ui/audio-editor",
       "@audio-ui/audio-editor-sound",
+      "@audio-ui/audio-export",
       "@audio-ui/demo-samples",
       "@audio-ui/web-audio",
       "@shadcn/button",
       "@shadcn/dropdown-menu",
-      "@shadcn/toggle",
     ],
     type: "registry:block",
   },

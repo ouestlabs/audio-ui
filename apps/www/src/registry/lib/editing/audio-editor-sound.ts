@@ -416,7 +416,7 @@ export function createSound({
   context,
   several = false,
   sources: sourcesOf,
-  tracks: given,
+  tracks: given = {},
 }: {
   /** The sound's script with no tracks: `audio('chime.wav')`. */
   alone: string;
@@ -426,8 +426,8 @@ export function createSound({
   several?: boolean;
   /** The files its scripts open by name, made once the sound is first made. */
   sources: () => Record<string, SoundSamples>;
-  /** The sounds of the mix, by name, and the script of each. */
-  tracks: Readonly<Record<string, string>>;
+  /** The sounds of the mix, by name, and the script of each; none for a sound alone. */
+  tracks?: Readonly<Record<string, string>>;
 }): Sound {
   const edits = createEdits();
   const guides = createGuides(edits);

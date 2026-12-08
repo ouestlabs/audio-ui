@@ -10,13 +10,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -25,13 +25,13 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Toggle } from "@/components/ui/toggle";
-import { decodeAudioChannels } from "@/engine/files";
+import { decodeAudioChannels, downloadFile } from "@/engine/files";
 import type { SoundSamples } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice, useToggle } from "@/models/react";
+import { ExportDialog } from "@/registry/bases/shared/audio-ui/elements/export-dialog";
 import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
 import {
   Waveform,
@@ -44,6 +44,11 @@ import {
 } from "@/registry/bases/shared/audio-ui/panels/choice-menu";
 import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { ScriptSteps } from "@/registry/bases/shared/audio-ui/panels/script-steps";
+import {
+  DEFAULT_EXPORT_SETTINGS,
+  type ExportSettings,
+  exportSound,
+} from "@/registry/lib/arrangement/audio-export";
 import {
   DEMO_SAMPLE_FILES,
   demoSample,
@@ -69,22 +74,20 @@ import {
   type Sound,
 } from "@/registry/lib/editing/audio-editor-sound";
 import { webAudio } from "@/registry/lib/web-audio";
-import type {
-  WaveformViewKind,
-  WaveformWaveLook,
+import {
+  formatTime,
+  type WaveformViewKind,
+  type WaveformWaveLook,
+  type WaveformWindow,
 } from "@/registry/primitives/waveform/core";
 
-/** The files the scripts open, by name: audio.js's samples. */
-const sourcesOf = () => ({
-  [DEMO_SAMPLE_FILES.chime]: demoSample("chime"),
-  [DEMO_SAMPLE_FILES.handpan]: demoSample("handpan"),
-});
+/** The sound there is before one of the person's own is opened: audio.js's chime. */
+const DEMO = `audio('${DEMO_SAMPLE_FILES.chime}')`;
 
-/** The sounds of the mix, by name, and the script of each. */
-const TRACKS = {
-  Chime: "audio('chime.wav')",
-  Handpan: "audio('handpan.wav')",
-};
+/** The files the scripts open, by name: audio.js's chime. */
+const sourcesOf = () => ({ [DEMO_SAMPLE_FILES.chime]: demoSample("chime") });
+
+const EXTENSION = /\.[^.]*$/;
 
 const NOT_IN_A_NAME = /[^\w.-]+/g;
 
@@ -214,15 +217,8 @@ function ToggleItem({
   );
 }
 
-/** A file of the person's own to open, then how the editor is set beyond the view: what a held caret plays, whether an edit is heard as it is made, whose edits are marked, a wave's channels apart, the markers and the gain line. */
-function Options({
-  onOpen,
-  settings,
-}: {
-  /** Opens a file of the person's own. */
-  onOpen: () => void;
-  settings: AudioEditorSettings;
-}) {
+/** How the editor is set beyond the view: what a held caret plays, whether an edit is heard as it is made, whose edits are marked, a wave's channels apart, the markers and the gain line. */
+function Options({ settings }: { settings: AudioEditorSettings }) {
   const view = useValue(settings.view);
   return (
     <DropdownMenu>
@@ -239,10 +235,6 @@ function Options({
         className="w-44"
         data-agent-hidden=""
       >
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={onOpen}>Open a file…</DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <ChoiceItems parameter={settings.scrub} />
           <ChoiceItems parameter={settings.audition} />
@@ -265,7 +257,28 @@ function Options({
   );
 }
 
-/** The shape of the sound, as its samples draw it, with the playhead the player moves, a press that seeks, and the loop over it while it is on. */
+/** The pause under the pointer, as the window shows it: none while a button is held or past the sound. */
+function pauseAt(
+  event: PointerEvent,
+  visible: WaveformWindow,
+  pauses: Audio["pauses"]
+) {
+  const control = event.currentTarget.querySelector(
+    '[data-slot="waveform-control"]'
+  );
+  if (event.buttons !== 0 || !control) {
+    return null;
+  }
+  const box = control.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right) {
+    return null;
+  }
+  const [from, to] = visible;
+  const at = from + ((event.clientX - box.left) / box.width) * (to - from);
+  return pauses?.find(([start, end]) => at >= start && at <= end) ?? null;
+}
+
+/** The shape of the sound, as its samples draw it, with the playhead the player moves, a press that seeks, the loop over it while it is on, and the pause under the pointer with its length. */
 function Picture({
   apart,
   audio: made,
@@ -357,9 +370,27 @@ function Picture({
     },
     [player]
   );
+  const [visible, setVisible] = useState<WaveformWindow | null>(null);
+  const [pause, setPause] = useState<readonly [number, number] | null>(null);
+  const hover = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const under = pauseAt(
+        event,
+        visible ?? [0, audio.duration],
+        audio.pauses
+      );
+      setPause((now) => (now?.[0] === under?.[0] ? now : under));
+    },
+    [audio, visible]
+  );
+  const away = useCallback(() => setPause(null), []);
   // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb.
   return (
-    <div className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
+    <div
+      className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]"
+      onPointerLeave={away}
+      onPointerMove={hover}
+    >
       <Waveform
         aria-label="Song"
         channels={audio.channels}
@@ -378,6 +409,7 @@ function Picture({
         onEdit={edit}
         onGuidesChange={guides.set}
         onMarkersChange={mark}
+        onRangeChange={setVisible}
         onScrub={scrub}
         onTrackChange={editTrack}
         onTrackSettingsChange={settings.set}
@@ -406,21 +438,35 @@ function Picture({
             <WaveformRegionHandle aria-label="Loop end" edge="end" />
           </WaveformRegion>
         ) : null}
+        {pause && !recording ? (
+          <WaveformRegion
+            aria-hidden="true"
+            className="flex items-end justify-center rounded-none border-foreground/25 border-x bg-transparent ring-0 bg-[repeating-linear-gradient(-45deg,color-mix(in_oklab,var(--foreground)_14%,transparent)_0_1px,transparent_1px_6px)]"
+            movable={false}
+            region="silence"
+            value={pause}
+          >
+            <span className="mb-1 shrink-0 whitespace-nowrap bg-background/90 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+              Silence {formatTime(pause[1] - pause[0], 0.01)}
+            </span>
+          </WaveformRegion>
+        ) : null}
       </Waveform>
     </div>
   );
 }
 
 /**
- * An audio editor over a real sound: audio.js makes one of its samples, or
- * two mixed a row each, from a script, and each edit made on the waveform
- * (a level, a fade, a cut, a move into another track, a length, a pitch, a
- * paste, a take from the microphone) is a line of that script, made again
- * and heard. The transport plays, loops, records and seeks it; the script's
+ * An audio editor over one sound: audio.js opens it from a script, the chime
+ * of its samples until a file is opened (Open, or a file dropped on the
+ * editor), and each edit made on the waveform (a level, a fade, a cut, a
+ * length, a pitch, a paste, a take from the microphone) is a line of that
+ * script, made again and heard. The transport plays, loops, records and
+ * seeks it; the pause under the pointer shows its length; the script's
  * steps under the sound show each edit, its marks over the sound while one
  * is pointed at. Every edit is a step of undo, and what the agent did is
- * taken back alone. An audio file dropped on the editor, or opened from
- * Options, becomes the sound, its edits starting over. An agent edits the
+ * taken back alone. Export encodes the sound as audio.js made it, in WAV,
+ * MP3 or FLAC, and downloads it under the file's name. An agent edits the
  * sound, sets the editor and points at the steps through the page's agent.
  */
 export default function BlockAudioEditor() {
@@ -428,7 +474,6 @@ export default function BlockAudioEditor() {
   const loop = useMemo(() => createLoopStore(), []);
   const [sound, setSound] = useState<Sound | null>(null);
   const [audio, setAudio] = useState<Audio | null>(null);
-  const several = useValue(settings.tracks) === true;
   const lined = useValue(settings.gainLine) === true;
   const view = useValue(settings.view) as WaveformViewKind;
   const markers = useValue(settings.markers) === true;
@@ -464,29 +509,25 @@ export default function BlockAudioEditor() {
   // A file of the person's own, decoded on the page's context: the sound alone from then on.
   const [own, setOwn] = useState<OwnSound | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const open = useCallback(
-    async (file: File) => {
-      const context = webAudio.getContext();
-      if (!context) {
-        return;
-      }
-      try {
-        const channels = await decodeAudioChannels(
-          context,
-          await file.arrayBuffer()
-        );
-        setNotice(null);
-        setOwn({
-          name: scriptNameOf(file.name),
-          samples: { channels, sampleRate: context.sampleRate },
-        });
-        settings.tracks.set(false, { reason: "open", source: "pointer" });
-      } catch {
-        setNotice(`${file.name} is no sound to open`);
-      }
-    },
-    [settings]
-  );
+  const open = useCallback(async (file: File) => {
+    const context = webAudio.getContext();
+    if (!context) {
+      return;
+    }
+    try {
+      const channels = await decodeAudioChannels(
+        context,
+        await file.arrayBuffer()
+      );
+      setNotice(null);
+      setOwn({
+        name: scriptNameOf(file.name),
+        samples: { channels, sampleRate: context.sampleRate },
+      });
+    } catch {
+      setNotice(`${file.name} is no sound to open`);
+    }
+  }, []);
   const input = useRef<HTMLInputElement>(null);
   const choose = useCallback(() => input.current?.click(), []);
   const picked = useCallback(
@@ -524,17 +565,15 @@ export default function BlockAudioEditor() {
     },
     [open]
   );
-  // One sound, a file of the person's own or the demo's, or the mix of two, made again when that changes: the page's context plays it.
+  // One sound, a file of the person's own or the demo's, made again when another is opened: the page's context plays it.
   useEffect(() => {
     let gone = false;
     const made = createSound({
-      alone: own ? `audio('${own.name}')` : TRACKS.Chime,
+      alone: own ? `audio('${own.name}')` : DEMO,
       context: () => webAudio.getContext(),
-      several,
       sources: own
         ? () => ({ ...sourcesOf(), [own.name]: own.samples })
         : sourcesOf,
-      tracks: TRACKS,
     });
     setSound(made);
     made.ready
@@ -550,7 +589,7 @@ export default function BlockAudioEditor() {
       setSound(null);
       setAudio(null);
     };
-  }, [own, several]);
+  }, [own]);
   // Each edit made again by audio.js, from the sound as it was; markers change no sound.
   useEffect(() => {
     if (!sound) {
@@ -595,10 +634,43 @@ export default function BlockAudioEditor() {
     },
     [sound]
   );
-  const tracks = useToggle(settings.tracks);
+  // The sound as audio.js made it, encoded in the format picked and downloaded under the file's name.
+  const [exporting, setExporting] = useState(false);
+  const [exportSettings, setExportSettings] = useState<ExportSettings>(
+    DEFAULT_EXPORT_SETTINGS
+  );
+  const save = useCallback(
+    async (chosen: ExportSettings) => {
+      if (!audio) {
+        return;
+      }
+      const base = own ? own.name.replace(EXTENSION, "") : "chime";
+      const name = `${base}-edited.${chosen.format}`;
+      setNotice("Encoding…");
+      try {
+        const { file } = await exportSound(
+          audio.channels,
+          Math.round((audio.channels[0]?.length ?? 0) / audio.duration),
+          chosen
+        );
+        downloadFile(file, name);
+        setNotice(`Saved ${name}`);
+      } catch {
+        setNotice(`${name} could not be encoded`);
+      }
+    },
+    [audio, own]
+  );
+  const exported = useCallback(
+    (chosen: ExportSettings) => {
+      save(chosen).catch(() => undefined);
+    },
+    [save]
+  );
+  const askExport = useCallback(() => setExporting(true), []);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; Options opens one from the keys
+    // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; Open opens one from the keys
     <div
       className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
       onDragLeave={left}
@@ -617,11 +689,34 @@ export default function BlockAudioEditor() {
         {sound ? <Bar loop={loop} notice={notice} sound={sound} /> : null}
         {/* Where the bar is narrow, the settings go under the transport and the history. */}
         <div className="flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1 @max-lg/bar:order-last">
+          <Button onClick={choose} variant="outline">
+            <IconPlaceholder
+              aria-hidden="true"
+              className="size-4"
+              data-icon="inline-start"
+              hugeicons="Upload01Icon"
+              lucide="UploadIcon"
+              phosphor="UploadSimpleIcon"
+              remixicon="RiUploadLine"
+              tabler="IconUpload"
+            />
+            Open
+          </Button>
+          <Button disabled={!audio} onClick={askExport} variant="outline">
+            <IconPlaceholder
+              aria-hidden="true"
+              className="size-4"
+              data-icon="inline-start"
+              hugeicons="Download01Icon"
+              lucide="DownloadIcon"
+              phosphor="DownloadSimpleIcon"
+              remixicon="RiDownloadLine"
+              tabler="IconDownload"
+            />
+            Export
+          </Button>
           <ChoiceMenu parameter={settings.view} />
-          <Toggle {...tracks} variant="outline">
-            Tracks
-          </Toggle>
-          <Options onOpen={choose} settings={settings} />
+          <Options settings={settings} />
         </div>
         {sound ? <HistoryButtons history={sound.edits.history} /> : null}
       </div>
@@ -649,6 +744,18 @@ export default function BlockAudioEditor() {
         ) : null}
       </div>
       {sound ? <ScriptSteps sound={sound} /> : null}
+      <ExportDialog
+        onExport={exported}
+        onOpenChange={setExporting}
+        onSettingsChange={setExportSettings}
+        open={exporting}
+        range={
+          audio
+            ? `The whole sound, ${formatTime(audio.duration, 0.01)}`
+            : undefined
+        }
+        settings={exportSettings}
+      />
     </div>
   );
 }
