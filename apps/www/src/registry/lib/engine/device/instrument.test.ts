@@ -85,7 +85,7 @@ describe("an instrument's note", () => {
     });
     expect(result?.note?.frequency).toBe(1000);
     expect(result?.duration).toBe(NOTE_DURATION.max);
-    expect(result?.summary).toContain("Pitch: 1000 Hz (brought into range)");
+    expect(result?.summary).toContain("Pitch: 1 kHz (brought into range)");
     expect(result?.summary).toContain("cutoff: refused, not a number");
     expect(result?.summary).toContain("duration: 30 s (brought into range)");
     expect(result?.summary).toContain("volume: refused, unknown parameter");

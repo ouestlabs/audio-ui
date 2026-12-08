@@ -89,7 +89,7 @@ describe("DevicePanel", () => {
     ).toBe("5.0 Hz");
     expect(
       view.getByRole("slider", { name: "Depth" }).getAttribute("aria-valuetext")
-    ).toBe("50 %");
+    ).toBe("50%");
   });
 
   test("draws the state it is given and keeps none of its own", () => {

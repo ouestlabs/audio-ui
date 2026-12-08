@@ -385,6 +385,7 @@
     "lib/engine/analysis/index.ts",
     "lib/engine/analysis/level.ts",
     "lib/engine/analysis/loudness.ts",
+    "lib/engine/analysis/notes.ts",
     "lib/engine/analysis/peaks.ts",
     "lib/engine/analysis/pitch.ts",
     "lib/engine/analysis/recording.ts",
@@ -403,6 +404,7 @@
     "lib/engine/device/index.ts",
     "lib/engine/device/instrument.ts",
     "lib/engine/device/measure.ts",
+    "lib/engine/device/parameter.ts",
     "lib/engine/device/scale.ts",
     "lib/engine/device/tools.ts"
   ],

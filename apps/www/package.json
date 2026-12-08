@@ -78,6 +78,7 @@
     "@audio/mir-key": "catalog:",
     "@audio/musicxml": "catalog:",
     "@audio/note": "catalog:",
+    "@audio/pitch-pyin": "catalog:",
     "@audio/pitch-yin": "catalog:",
     "@audio/resample-sinc": "catalog:",
     "@audio/reverb-dattorro": "catalog:",

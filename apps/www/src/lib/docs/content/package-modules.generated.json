@@ -7,6 +7,7 @@
       "@audio/loudness-lufs",
       "@audio/loudness-truepeak",
       "@audio/mir-chroma",
+      "@audio/pitch-pyin",
       "@audio/pitch-yin",
       "@audio/stft",
       "@audio/weighting-a",
@@ -157,6 +158,16 @@
         "kind": "function",
         "name": "measureLoudness",
         "summary": "Measures whole channels at once."
+      },
+      {
+        "kind": "interface",
+        "name": "FoundNote",
+        "summary": "A note a voice holds: its span, its pitch, and its pitch and level as it goes."
+      },
+      {
+        "kind": "function",
+        "name": "findNotes",
+        "summary": "The notes a voice holds in the samples, monophonic, each with its pitch and level frame by frame."
       },
       {
         "kind": "interface",
@@ -628,6 +639,66 @@
         "summary": "What a measurement of a frequency response found."
       },
       {
+        "kind": "function",
+        "name": "clampOf",
+        "summary": "`value` as the parameter can hold it: clamped and snapped, or its default when it is of the wrong type."
+      },
+      {
+        "kind": "function",
+        "name": "detentOf",
+        "summary": "The step of a choice on a control bound by its travel: one detent per option."
+      },
+      {
+        "kind": "function",
+        "name": "formatOf",
+        "summary": "A value as a readout prints it, with its unit, through `Intl.NumberFormat` for the locale: its decimal mark, and the units Intl knows (`ms`, `s`, `%`) as it writes them."
+      },
+      {
+        "kind": "function",
+        "name": "marksOf",
+        "summary": "The marks of a choice on a control bound by its travel: a tick at each option's detent, so its positions show before it is turned."
+      },
+      {
+        "kind": "function",
+        "name": "numberScaleOf",
+        "summary": "The scale as a ui-sdk control takes it: `\"linear\"`, `\"log\"`, or `to` and `from` into an even space."
+      },
+      {
+        "kind": "function",
+        "name": "parseOf",
+        "summary": "Text read as a value, a host's text to value: `\"2 kHz\"`, `\"2k\"` or `\"2000\"` for a cutoff in Hz, `\"1.5 s\"` for a time in ms, an option's label or value, `on` or `off`; for a control that writes a unit of its own (a `format`), text in that unit, read back through it."
+      },
+      {
+        "kind": "function",
+        "name": "positionOf",
+        "summary": "Where `value` sits along the travel, from 0 to 1: a host's normalized value."
+      },
+      {
+        "kind": "function",
+        "name": "refusalOf",
+        "summary": "Why a value cannot go in a parameter, or `undefined` when it can (it may still be brought into range)."
+      },
+      {
+        "kind": "function",
+        "name": "takesOf",
+        "summary": "What a parameter takes, in a sentence an agent or a person can act on."
+      },
+      {
+        "kind": "function",
+        "name": "travelStepOf",
+        "summary": "The step of a control bound by its travel, from 0 to 1: a choice's detent, a number's own step on a linear scale, so a key moves it by one, and a thousandth of the travel where it has none or its scale bends."
+      },
+      {
+        "kind": "function",
+        "name": "valueAtPosition",
+        "summary": "The value at a position along the travel, snapped and clamped."
+      },
+      {
+        "kind": "const",
+        "name": "DB_SCALE",
+        "summary": "A level in dB, the travel of a mixing fader: the cube root of the amplitude, so 0 dB sits about three quarters up a -60 to +6 range and the bottom of the travel is not spent on levels nobody hears."
+      },
+      {
         "kind": "const",
         "name": "LINEAR_SCALE",
         "summary": "Even steps: the right feel for levels, times and anything heard in differences."
@@ -645,12 +716,12 @@
       {
         "kind": "type",
         "name": "ParameterScaleProp",
-        "summary": "A scale as a parameter takes it: `\"linear\"`, `\"log\"`, or a scale of your own."
+        "summary": "A scale as a parameter takes it: `\"linear\"`, `\"log\"`, `\"db\"`, or a scale of your own."
       },
       {
         "kind": "function",
         "name": "resolveScale",
-        "summary": "The scale a parameter names: `\"linear\"` and `\"log\"` as the two above, a scale of your own as it is."
+        "summary": "The scale a parameter names: `\"linear\"`, `\"log\"` and `\"db\"` as above, a scale of your own as it is."
       },
       {
         "kind": "interface",
@@ -1445,6 +1516,16 @@
         "kind": "function",
         "name": "midiToHz",
         "summary": "A pitch's frequency, A4 at 440 Hz unless told."
+      },
+      {
+        "kind": "function",
+        "name": "noteName",
+        "summary": "A pitch's frequency, A4 at 440 Hz unless told."
+      },
+      {
+        "kind": "function",
+        "name": "parseNote",
+        "summary": "Parse a note name such as A4 or Bb2; throws RangeError for invalid names."
       },
       {
         "kind": "function",

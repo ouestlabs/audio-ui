@@ -281,7 +281,10 @@ export function movedItem(name: string, module: string): RegistryItem {
 export function libModuleItems(): RegistryItem[] {
   return Object.entries(MODULE_SETS).flatMap(([set, modules]) =>
     Object.entries(modules).map(([module, spec]) => ({
-      dependencies: spec.dependencies,
+      // The kernel at the version the site is built with, as a primitive asks for it.
+      dependencies: spec.dependencies.map((name) =>
+        name.startsWith("@ui-sdk/") ? `${name}@${UI_SDK}` : name
+      ),
       description: spec.description,
       files: spec.files.map((file) =>
         fileOf(
