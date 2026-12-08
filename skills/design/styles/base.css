@@ -376,23 +376,20 @@
   }
 }
 
-/* Waveform: the canvas draws the peaks, the playhead sits at --waveform-position (set inline by the part) */
+/* Waveform: the paint draws the samples in the wave's color, the playhead sits at --waveform-position (set inline by the root) */
 .waveform-control {
   --waveform-color: var(--ink-dim, currentColor);
-  --waveform-progress-color: var(
-    --accent,
-    var(--signal, var(--amber, currentColor))
-  );
   position: relative;
   width: 20rem;
   height: 5rem;
   touch-action: none;
   cursor: pointer;
 }
-.waveform-canvas {
+.waveform-wave {
   display: block;
   width: 100%;
   height: 100%;
+  color: var(--waveform-color);
 }
 .waveform-playhead {
   position: absolute;

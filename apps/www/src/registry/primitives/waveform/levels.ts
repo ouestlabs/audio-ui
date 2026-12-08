@@ -1,75 +1,170 @@
-/** `value` kept within 0 and 1. */
-export const clampUnit = (value: number) => Math.max(0.0, Math.min(value, 1.0));
+/** The levels a waveform shows, and the marks of its axis: pure. */
 
-/** Loudest level under which a signal counts as silence. */
-export const SILENCE_THRESHOLD = 0.02;
+import type { laneRows } from "./paint";
+import { rulerStep } from "./ruler";
 
-/** The loudest magnitude in `levels`. */
-export function loudest(levels: ArrayLike<number>): number {
-  let max = 0;
-  // biome-ignore lint/style/useForOf: an ArrayLike is not iterable
-  for (let index = 0; index < levels.length; index += 1) {
-    max = Math.max(max, Math.abs(levels[index] ?? 0));
+/** The sample values at the bottom and the top of a row, `[low, high]`. */
+export type WaveformLevels = readonly [number, number];
+
+/** How the axis writes a level: decibels under full scale, or the sample's own value. */
+export type WaveformLevelUnit = "db" | "linear";
+
+export const FULL_LEVELS: WaveformLevels = [-1, 1];
+/** What full scale is from its bottom to its top: zoom 1. */
+export const FULL_SPAN = 2;
+const LEAST_SPAN = 2e-3;
+const MOST_SPAN = 8;
+export const LEAST_LEVEL_ZOOM = FULL_SPAN / MOST_SPAN;
+export const MOST_LEVEL_ZOOM = FULL_SPAN / LEAST_SPAN;
+
+/** The fewest pixels between two marks of the axis. */
+const MARK_ROOM = 18;
+/** Under this a level is silence, not a number of decibels. */
+const SILENCE_DB = -120;
+
+/** The decibels marked first, halvings before what is between them; the greedy fit takes the rest as there is room. */
+const DECIBELS = [
+  ...[0, -6, -12, -24, -48, -18, -36, -30, -60, -72, 6, 12],
+  ...[-42, -54, -66, -78, -84, -3, 3, -9, -1, -2, -4, -5, -0.5, -1.5],
+];
+
+const decibelsOf = (level: number) => 20 * Math.log10(Math.abs(level));
+const levelOf = (decibels: number) => 10 ** (decibels / 20);
+
+/** `span` of levels around `middle`, held to what a sample can be; past full scale it stays centred on silence. */
+export function levelsAround(middle: number, span: number): WaveformLevels {
+  const length = Math.min(Math.max(span, LEAST_SPAN), MOST_SPAN);
+  if (length >= FULL_SPAN) {
+    return [-length / 2, length / 2];
   }
-  return max;
+  const low = Math.min(Math.max(middle - length / 2, -1), 1 - length);
+  return [low, low + length];
 }
 
-/** Whether `levels` carry a signal, rather than silence. */
-export function isAudible(levels: ArrayLike<number>): boolean {
-  return loudest(levels) >= SILENCE_THRESHOLD;
+/** The levels an app asks for, as they can be shown; full scale when it asks for nothing usable. */
+export function shownLevels(levels: WaveformLevels | undefined) {
+  const [low, high] = levels ?? FULL_LEVELS;
+  return Number.isFinite(low) && Number.isFinite(high) && high > low
+    ? levelsAround((low + high) / 2, high - low)
+    : FULL_LEVELS;
 }
 
-const magnitude = (peaks: ArrayLike<number>, index: number): number =>
-  Math.min(1, Math.abs(peaks[index] ?? 0));
+/** Levels as ui-sdk's viewport holds them, over a row `height` px high where zoom 1 is full scale. */
+export function levelViewport([low, high]: WaveformLevels, height: number) {
+  const zoom = FULL_SPAN / (high - low);
+  return { x: 0, y: ((high - 1) / FULL_SPAN) * height * zoom, zoom };
+}
 
-/** More peaks than bars: each bar keeps the loudest peak in its slice of the data. */
-function reducePeaks(peaks: ArrayLike<number>, levels: Float32Array) {
-  const { length } = peaks;
-  for (let bar = 0; bar < levels.length; bar += 1) {
-    const start = Math.floor((bar * length) / levels.length);
-    const end = Math.max(
-      start + 1,
-      Math.floor(((bar + 1) * length) / levels.length)
-    );
-    let peak = 0;
-    for (let i = start; i < end && i < length; i += 1) {
-      peak = Math.max(peak, magnitude(peaks, i));
+/** The levels a viewport shows. A zoom that would go through full scale stops on it. */
+export function levelsIn(
+  { y, zoom }: { y: number; zoom: number },
+  height: number,
+  before: WaveformLevels
+): WaveformLevels {
+  const span = FULL_SPAN / zoom;
+  if (!(height > 0)) {
+    return before;
+  }
+  const was = before[1] - before[0];
+  if ((was - FULL_SPAN) * (span - FULL_SPAN) < 0) {
+    return FULL_LEVELS;
+  }
+  const high = 1 + (y / (height * zoom)) * FULL_SPAN;
+  return levelsAround(high - span / 2, span);
+}
+
+/** How far down a row a level is: 0 at its top, 1 at its bottom. */
+export const depthOf = ([low, high]: WaveformLevels, level: number) =>
+  (high - level) / (high - low);
+
+/** The channel and the level at `y` px down `rows`; `null` between two. */
+export function levelAt(
+  y: number,
+  rows: ReturnType<typeof laneRows>,
+  [low, high]: WaveformLevels
+) {
+  const channel = rows.findIndex(
+    ([from, length]) => y >= from && y <= from + length
+  );
+  const [top, size] = rows[channel] ?? [0, 0];
+  return size > 0
+    ? { channel, level: high - ((y - top) / size) * (high - low) }
+    : null;
+}
+
+/** A level as the axis writes it: decibels have the digits asked for at most, a sample value exactly those. */
+export function formatLevel(
+  level: number,
+  unit: WaveformLevelUnit,
+  digits: number
+) {
+  if (unit === "linear") {
+    return level.toFixed(digits);
+  }
+  const decibels = decibelsOf(level);
+  if (decibels < SILENCE_DB) {
+    return "-∞";
+  }
+  const rounded = Number(decibels.toFixed(digits)) || 0;
+  return rounded > 0 ? `+${rounded}` : String(rounded);
+}
+
+export interface LevelMark {
+  /** Whether it is full scale, or its mirror. */
+  full: boolean;
+  label: string;
+  /** The sample value. */
+  value: number;
+}
+
+/** The marks of a row `height` px high, from its top: full scale and silence first, the others where there is room. */
+export function levelMarks(
+  levels: WaveformLevels,
+  height: number,
+  unit: WaveformLevelUnit = "db"
+): LevelMark[] {
+  const [low, high] = levels;
+  if (!(height > 0 && high > low)) {
+    return [];
+  }
+  const within = (value: number) => value >= low - 1e-9 && value <= high + 1e-9;
+  if (unit === "linear") {
+    const { step } = rulerStep(high - low, height, MARK_ROOM);
+    const digits = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
+    const marks: LevelMark[] = [];
+    for (let at = Math.floor(high / step + 1e-6); at * step >= low - 1e-9; ) {
+      const value = at * step || 0;
+      marks.push({
+        full: Math.abs(Math.abs(value) - 1) < 1e-9,
+        label: formatLevel(value, unit, digits),
+        value,
+      });
+      at -= 1;
     }
-    levels[bar] = peak;
+    return marks;
   }
+  const pixel = (high - low) / height;
+  const values = within(0) ? [0] : [];
+  for (const decibels of DECIBELS) {
+    const value = levelOf(decibels);
+    for (const each of [value, -value]) {
+      if (
+        within(each) &&
+        values.every((taken) => Math.abs(taken - each) >= MARK_ROOM * pixel)
+      ) {
+        values.push(each);
+      }
+    }
+  }
+  return values
+    .sort((a, b) => b - a)
+    .map((value) => ({
+      full: Math.abs(value) === 1,
+      label: `${formatLevel(value, unit, 1)}${Math.abs(value) === 1 ? "dB" : ""}`,
+      value,
+    }));
 }
 
-/** Fewer peaks than bars: each bar blends its two nearest peaks, aligned on their centers. */
-function stretchPeaks(peaks: ArrayLike<number>, levels: Float32Array) {
-  const last = peaks.length - 1;
-  for (let bar = 0; bar < levels.length; bar += 1) {
-    const at = Math.min(
-      last,
-      Math.max(0, ((bar + 0.5) * peaks.length) / levels.length - 0.5)
-    );
-    const before = Math.floor(at);
-    const from = magnitude(peaks, before);
-    const to = magnitude(peaks, Math.min(last, before + 1));
-    levels[bar] = from + (to - from) * (at - before);
-  }
-}
-
-/**
- * Fit `peaks` to `levels`, one level per bar. With more peaks than bars, each
- * bar takes the loudest peak in its slice, so a short transient never
- * disappears between bars; with fewer, neighbouring peaks are blended so the
- * shape stays smooth instead of stepping. Returns `levels`.
- */
-export function fitPeaks(
-  peaks: ArrayLike<number>,
-  levels: Float32Array
-): Float32Array {
-  if (peaks.length === 0) {
-    levels.fill(0);
-  } else if (peaks.length < levels.length) {
-    stretchPeaks(peaks, levels);
-  } else {
-    reducePeaks(peaks, levels);
-  }
-  return levels;
-}
+/** The levels shown, as they are said: shares of full scale. */
+export const describeLevels = (low: number, high: number) =>
+  `${Number((low * 100).toFixed(1))}% to ${Number((high * 100).toFixed(1))}%`;

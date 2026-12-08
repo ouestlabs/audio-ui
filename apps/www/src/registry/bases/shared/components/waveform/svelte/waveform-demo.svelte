@@ -1,46 +1,63 @@
 <script lang="ts">
+import { createSpectralStretches, weighedLeaves } from "@/engine/analysis";
 import { Waveform } from "@/registry/primitives/waveform/svelte/index";
+import { createWaveformPaint } from "@/webgl/editor";
 
-const DURATION_SECONDS = 180;
+const RATE = 22_050;
+const SECONDS = 8;
 
-// Stand-in for the peaks of a decoded audio file.
-const PEAKS = Array.from({ length: 512 }, (_, index) => {
-  const time = index / 512;
-  const section =
-    0.5 + 0.28 * Math.sin(time * 11 + 0.8) + 0.18 * Math.sin(time * 29);
-  const beat = 0.7 + 0.3 * Math.abs(Math.cos(index * 0.26));
-  const grain = Math.abs((Math.sin(index * 12.9898) * 43_758.5453) % 1);
-  const level = section * beat * (0.45 + 0.55 * grain) + 0.04;
-  return Math.round(Math.min(1, level) * 1000) / 1000;
+/** A made-up sound, in place of a decoded file: a kick every half second under a chord that swells, a little apart left and right. */
+const CHANNELS = [0, 1].map((side) =>
+  Float32Array.from({ length: RATE * SECONDS }, (_, index) => {
+    const time = index / RATE;
+    const beat = time % 0.5;
+    const kick =
+      Math.sin(2 * Math.PI * 50 * beat * (1 + 3 * Math.exp(-beat * 40))) *
+      Math.exp(-beat * 9);
+    const chord =
+      [220, 261.63, 329.63].reduce(
+        (sum, hz) => sum + Math.sin(2 * Math.PI * hz * (time + side / 500)),
+        0
+      ) / 3;
+    const swell = 0.3 + 0.7 * Math.sin((Math.PI * time) / SECONDS) ** 2;
+    return 0.6 * kick + 0.3 * swell * chord;
+  })
+);
+
+/** The wave drawn on the GPU, coloured and weighted by the engine's analysis. */
+const PAINT = createWaveformPaint({
+  stretches: createSpectralStretches,
+  weigh: weighedLeaves,
 });
 
 function formatTime(seconds: number): string {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  return `0:${seconds.toFixed(1).padStart(4, "0")}`;
 }
 
 const describePosition = (value: number, duration: number) =>
   `${formatTime(value)} of ${formatTime(duration)}`;
 
-let loop = $state<readonly [number, number]>([48, 96]);
+let loop = $state<readonly [number, number]>([2, 4]);
 </script>
 
 <div
   style="display: flex; flex-direction: column; gap: 0.5rem; width: 100%; min-width: 0"
 >
-  <Waveform.Root defaultValue={30} duration={DURATION_SECONDS} peaks={PEAKS}>
-    <Waveform.Control
-      aria-label="Track progress"
-      getAriaValueText={describePosition}
-    >
-      <Waveform.Canvas />
-      <Waveform.Region
-        onValueChange={(next) => {
-          loop = next;
-        }}
-        region="loop"
-        value={loop}
-      >
+  <Waveform.Root
+    channels={CHANNELS}
+    defaultValue={1}
+    duration={SECONDS}
+    onRegionChange={(next) => {
+      loop = next;
+    }}
+    paint={PAINT}
+    zoomable
+  >
+    <Waveform.Control aria-label="Loop" getAriaValueText={describePosition}>
+      <Waveform.Grid />
+      <Waveform.Wave />
+      <Waveform.Edges />
+      <Waveform.Region region="loop" value={loop}>
         <Waveform.RegionHandle
           aria-label="Loop start"
           edge="start"
@@ -54,20 +71,20 @@ let loop = $state<readonly [number, number]>([48, 96]);
           region="loop"
         />
       </Waveform.Region>
-      <Waveform.Marker value={20}>
+      <Waveform.Marker value={0.5}>
         <span data-slot="waveform-marker-label">Verse</span>
-      </Waveform.Marker>
-      <Waveform.Marker value={124}>
-        <span data-slot="waveform-marker-label">Chorus</span>
       </Waveform.Marker>
       <Waveform.Hover format={formatTime} />
       <Waveform.Playhead />
-      <Waveform.Thumb />
     </Waveform.Control>
+    <Waveform.Scrollbar aria-label="Scroll">
+      <Waveform.ScrollThumb />
+    </Waveform.Scrollbar>
+    <Waveform.Ruler />
   </Waveform.Root>
   <p
     style="color: var(--muted-foreground); font-size: 0.875rem; font-variant-numeric: tabular-nums"
   >
-    Loop {formatTime(loop[0])} – {formatTime(loop[1])}
+    Loop {formatTime(loop[0])} to {formatTime(loop[1])}
   </p>
 </div>

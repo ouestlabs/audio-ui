@@ -9,6 +9,7 @@
       "@audio/mir-chroma",
       "@audio/pitch-yin",
       "@audio/stft",
+      "@audio/weighting-a",
       "@audio/weighting-k"
     ],
     "exports": [
@@ -313,6 +314,11 @@
         "summary": "How alike the two channels of a sound are, from -1 to 1, as a correlation meter reads it: 1 when both carry the same sound (mono, at any levels), 0 when they have nothing in common or only one side sounds, and -1 when one is the other upside down, which cancels out once the two are summed to mono."
       },
       {
+        "kind": "const",
+        "name": "BAND_SPLIT",
+        "summary": "Where the lows end and the highs begin, in hertz, as DJ software splits a wave's colours."
+      },
+      {
         "kind": "interface",
         "name": "BandShares",
         "summary": "What each slice of a sound is made of: the share of its lows, mids and highs, the loudest of the three being 1."
@@ -333,6 +339,41 @@
         "summary": "Splits a sound in three a stretch at a time, as `splitBands` does: each call takes the stretch that follows the one before and carries the crossover's state over, so stretches split in order are the sound split whole."
       },
       {
+        "kind": "function",
+        "name": "createSpectralStretches",
+        "summary": "Reads the stretches of a sound's channels, each measured once: what colours a wave by its frequencies, a colour every 4 to 8 px on a grid of the sound's own samples, so the colours stay put as the view scrolls."
+      },
+      {
+        "kind": "function",
+        "name": "measureSpectrum",
+        "summary": "What a stretch holds, from its power spectrum in dB, one bin a frame's `size` / `rate` apart up to half the rate (as a Hann frame normalized so a full-scale sine reads 0 dB gives it); `null` where it is silent."
+      },
+      {
+        "kind": "function",
+        "name": "measureStretch",
+        "summary": "What samples `from` to `to` hold in frequency: the spectrum of the 1,024 at their middle, silence past the sound's ends; `null` where it is silent."
+      },
+      {
+        "kind": "const",
+        "name": "octavePlace",
+        "summary": "A frequency's place on the octaves from 100 Hz to 10 kHz, 0 to 1."
+      },
+      {
+        "kind": "const",
+        "name": "SPECTRUM_SIZE",
+        "summary": "The samples a stretch's spectrum is read over, at its middle."
+      },
+      {
+        "kind": "interface",
+        "name": "SpectralMeasure",
+        "summary": "What a stretch holds in frequency: `centroid` and `dominant` placed on the octaves from 100 Hz to 10 kHz, 0 to 1; `tonal`, 1 a tone and 0 noise; `bands`, each band's share of the amplitude, lows, mids, highs."
+      },
+      {
+        "kind": "interface",
+        "name": "SpectralStretch",
+        "summary": "A stretch of a channel, in samples, with what it holds in frequency; `measure` is `null` where it is silent."
+      },
+      {
         "kind": "interface",
         "name": "SplitBands",
         "summary": "A sound as three signals: what it has under 250 Hz, between, and over 2.5 kHz."
@@ -341,6 +382,16 @@
         "kind": "function",
         "name": "splitBands",
         "summary": "The sound's channels mixed to one and split in three by a Linkwitz-Riley crossover (`@audio/eq-crossover`, 24 dB an octave) at 250 Hz and 2.5 kHz: the three bands add back to the mix, level and phase."
+      },
+      {
+        "kind": "const",
+        "name": "WEIGHED_LEAF",
+        "summary": "The samples of a leaf: the lowest, highest, sum of squares and count of each 256 samples, as `gl-waveform` takes its peaks."
+      },
+      {
+        "kind": "function",
+        "name": "weighedLeaves",
+        "summary": "The levels of a channel as `weighting` hears them, `a` as a sound level meter weighs them and `k` as loud as they sound: the lowest, highest, sum of squares and count of each leaf of 256 samples weighted, as `gl-waveform` takes its peaks."
       }
     ],
     "from": "@/lib/engine/analysis",
@@ -2108,6 +2159,124 @@
       "clip-player",
       "recording"
     ]
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "function",
+        "name": "createWaveformPaint",
+        "summary": "The waveform's `paint`: its wave and its spectrogram drawn on the GPU, each on its part's canvas, with one WebGL context a canvas."
+      },
+      {
+        "kind": "const",
+        "name": "colormapCss",
+        "summary": "A colormap as CSS colours, its floor first."
+      },
+      {
+        "kind": "type",
+        "name": "WaveformColormap",
+        "summary": "A named colormap: grey, the screen's ink, or one with stops."
+      },
+      {
+        "kind": "function",
+        "name": "fillShade",
+        "summary": "How much `fill` shades `level` in `column`, from 0 to 1, for a swatch or a picture drawn without the GPU: nothing past its extremes; the RMS band its core; flat all of it."
+      },
+      {
+        "kind": "interface",
+        "name": "WaveformColumn",
+        "summary": "What a pixel column of the wave holds: its extremes and its RMS, as `gl-waveform`'s `pick` gives them."
+      },
+      {
+        "kind": "type",
+        "name": "WaveformFill",
+        "summary": "A fill: `gl-waveform`'s generalized normal at β 2 (density), 1 (cloud) or 4 (body), its RMS band, or the peaks alone in one shade (flat)."
+      },
+      {
+        "kind": "interface",
+        "name": "SpectrogramLook",
+        "summary": "How a spectrogram is drawn."
+      },
+      {
+        "kind": "interface",
+        "name": "WaveLook",
+        "summary": "How the wave is drawn: its colour by frequency, its fill, its channels in a row each or in one, the colormap, and the weighting of its levels."
+      },
+      {
+        "kind": "interface",
+        "name": "SpectralMeasure",
+        "summary": "What a stretch holds in frequency, as the engine's `measureSpectrum` reads it: `centroid` and `dominant` placed on the octaves from 100 Hz to 10 kHz, 0 to 1; `tonal`, 1 a tone and 0 noise; `bands`, each band's share of the amplitude, lows, mids, highs."
+      },
+      {
+        "kind": "interface",
+        "name": "SpectralStretch",
+        "summary": "A stretch of a channel, in samples, with what it holds in frequency; `measure` is `null` where it is silent."
+      },
+      {
+        "kind": "type",
+        "name": "StretchesOf",
+        "summary": "The stretches of a sound's channel over samples `from` to `to`, at `perPixel` samples a CSS px: what the engine's `createSpectralStretches` returns."
+      },
+      {
+        "kind": "type",
+        "name": "WaveformSpectralColor",
+        "summary": "How the wave takes its colour: one colour, its bands as red, green and blue, each band its own layer, where its spectrum centres, or its loudest frequency greyed as it is noisy."
+      },
+      {
+        "kind": "function",
+        "name": "attachSpectrogramGl",
+        "summary": "Draws each row's spectrogram with `gl-spectrogram`, computed on the GPU for what the view shows, in its look: grey from the ground under it to the canvas's text colour, or a colormap."
+      },
+      {
+        "kind": "interface",
+        "name": "SpectrogramGlOptions",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "SpectrogramPainter",
+        "summary": "A spectrogram being painted: told what to show, and stopped."
+      },
+      {
+        "kind": "function",
+        "name": "attachWaveformGl",
+        "summary": "Draws a recording's real shape on a canvas with `gl-waveform`: a row for each channel, and in each row, zoomed out, every column of pixels as the exact lowest and highest of its samples, filled as its look says, and zoomed in, the samples joined by a line."
+      },
+      {
+        "kind": "interface",
+        "name": "PaintedBox",
+        "summary": "A box of a spectrogram: its band in hertz over a stretch of time."
+      },
+      {
+        "kind": "interface",
+        "name": "PaintedPiece",
+        "summary": "A piece of the sound an edit leaves: the stretch `from` it is made of, drawn at `to` for `length`, at `gain`."
+      },
+      {
+        "kind": "interface",
+        "name": "WaveAnalysis",
+        "summary": "What the wave's painter reads besides the samples: how each stretch is coloured, and the levels as a weighting hears them."
+      },
+      {
+        "kind": "interface",
+        "name": "WaveformDraft",
+        "summary": "An edit drawn before the engine made it: the row it is in, or every one, as pieces of the sound."
+      },
+      {
+        "kind": "interface",
+        "name": "WaveformGlOptions",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "WaveformPainter",
+        "summary": "A canvas being painted: told what to show, and stopped."
+      }
+    ],
+    "from": "@/lib/webgl/editor",
+    "package": "@audio-ui/webgl-editor",
+    "usedBy": []
   },
   {
     "audiojs": [],

@@ -93,7 +93,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | Two parameters on one surface | `xypad` |
 | ADSR or any breakpoint shape | `envelope` |
 | Level in dB with peak hold | `meter` |
-| Audio file shape, seeking, live scope | `waveform` |
+| A sound's shape, seeking, editing it | `waveform` |
 | EQ, filter or compressor curve with handles | `plot` |
 | Live spectrum, frequency analyzer | `spectrum-analyzer` |
 | Arrangement view, clips, ruler, playhead | `timeline` |

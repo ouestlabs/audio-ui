@@ -886,12 +886,16 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
-    dependencies: [],
+    dependencies: ["@audio-ui/icons"],
     description:
-      "Draws audio: a seekable waveform with regions and markers, a live waveform that scrolls with the signal, and a bar visualizer.",
+      "A sound as an audio editor shows it: its real shape drawn on the GPU from its samples, or its spectrogram, to seek, zoom down to the samples, select, edit with fades, a level and moves, mark and split in tracks, with a time ruler, a level ruler, a grid, regions and markers.",
     files: [
       {
         path: "audio-ui/elements/waveform.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/waveform-parts.ts",
         type: "registry:ui",
       },
     ],

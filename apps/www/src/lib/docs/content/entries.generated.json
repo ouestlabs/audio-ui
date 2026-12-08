@@ -2088,7 +2088,7 @@
   },
   {
     "dependencies": [],
-    "description": "An AnalyserNode as live signals for a waveform: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
+    "description": "An AnalyserNode as live signals: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
     "exports": [
       {
         "kind": "interface",

@@ -1951,10 +1951,141 @@
   },
   {
     "actions": [
-      "setValue"
+      "setValue",
+      "setSelection",
+      "setSelections",
+      "addSelection",
+      "addCaret",
+      "addNext",
+      "extendSelection",
+      "clearSelection",
+      "fade",
+      "crossfade",
+      "gain",
+      "move",
+      "selectAcross",
+      "pitch",
+      "insertAudio",
+      "setGainLine",
+      "putGainPoint",
+      "removeGainPoint",
+      "addCue",
+      "removeCue",
+      "moveCue",
+      "insertSilence",
+      "resize",
+      "setLengthMode",
+      "setFadeCurve",
+      "selectFragment",
+      "selectPhrase",
+      "aim",
+      "clearAim",
+      "setRange",
+      "showAll",
+      "setTrack",
+      "setLevels",
+      "showAllLevels",
+      "setView",
+      "setFrequencyScale",
+      "setSpectrogramLook",
+      "setWaveLook",
+      "setFrameLook",
+      "setGuides",
+      "addMarker",
+      "updateMarker",
+      "updateTrack",
+      "soloTrack",
+      "scrollTracks",
+      "removeMarker",
+      "selectMarker",
+      "setMarkers",
+      "setFrequencies",
+      "selectBox",
+      "setBand",
+      "addBox",
+      "setBoxes",
+      "clearBand",
+      "removeBand",
+      "removeSelection",
+      "copySelection",
+      "cutSelection",
+      "paste",
+      "cropSelection",
+      "repairBand",
+      "setRegion"
     ],
     "component": "Waveform",
     "events": [
+      {
+        "callback": "onAudition",
+        "event": "audition",
+        "vue": "audition"
+      },
+      {
+        "callback": "onBandChange",
+        "event": "bandchange",
+        "vue": "band-change"
+      },
+      {
+        "callback": "onBoxesChange",
+        "event": "boxeschange",
+        "vue": "boxes-change"
+      },
+      {
+        "callback": "onClipChange",
+        "event": "clipchange",
+        "vue": "clip-change"
+      },
+      {
+        "callback": "onEdit",
+        "event": "edit",
+        "vue": "edit"
+      },
+      {
+        "callback": "onFadeCurveChange",
+        "event": "fadecurvechange",
+        "vue": "fade-curve-change"
+      },
+      {
+        "callback": "onFrameLookChange",
+        "event": "framelookchange",
+        "vue": "frame-look-change"
+      },
+      {
+        "callback": "onFrequenciesChange",
+        "event": "frequencieschange",
+        "vue": "frequencies-change"
+      },
+      {
+        "callback": "onFrequencyScaleChange",
+        "event": "frequencyscalechange",
+        "vue": "frequency-scale-change"
+      },
+      {
+        "callback": "onGuidesChange",
+        "event": "guideschange",
+        "vue": "guides-change"
+      },
+      {
+        "callback": "onLengthModeChange",
+        "event": null,
+        "vue": "length-mode-change"
+      },
+      {
+        "callback": "onLevelsChange",
+        "event": "levelschange",
+        "vue": "levels-change"
+      },
+      {
+        "callback": "onMarkersChange",
+        "event": "markerschange",
+        "vue": "markers-change"
+      },
+      {
+        "callback": "onRangeChange",
+        "event": "rangechange",
+        "vue": "range-change"
+      },
       {
         "callback": "onRegionChange",
         "event": "regionchange",
@@ -1964,6 +2095,11 @@
         "callback": "onRegionCommitted",
         "event": "regioncommit",
         "vue": "region-committed"
+      },
+      {
+        "callback": "onScrub",
+        "event": "scrub",
+        "vue": "scrub"
       },
       {
         "callback": "onSelectionChange",
@@ -1976,23 +2112,195 @@
         "vue": "selection-committed"
       },
       {
+        "callback": "onSelectionsChange",
+        "event": "selectionschange",
+        "vue": "selections-change"
+      },
+      {
+        "callback": "onSpectrogramLookChange",
+        "event": "spectrogramlookchange",
+        "vue": "spectrogram-look-change"
+      },
+      {
+        "callback": "onTrackChange",
+        "event": "trackchange",
+        "vue": "track-change"
+      },
+      {
+        "callback": "onTrackSettingsChange",
+        "event": "tracksettingschange",
+        "vue": "track-settings-change"
+      },
+      {
         "callback": "onValueChange",
         "event": "input",
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
+      },
+      {
+        "callback": "onViewChange",
+        "event": "viewchange",
+        "vue": "view-change"
+      },
+      {
+        "callback": "onWaveLookChange",
+        "event": "wavelookchange",
+        "vue": "wave-look-change"
       }
     ],
     "name": "waveform",
     "options": [
       {
+        "description": "The band of frequencies selected with the selection's time range, `[low, high]` in Hz: a box of the spectrogram, drawn with `mod` held. `null` for none.",
+        "name": "band",
+        "optional": true,
+        "type": "WaveformBand | null"
+      },
+      {
+        "description": "Every box selected, the active one last: Alt and a drag adds one. In place of `selection` and `band`, which are the active one's.",
+        "name": "boxes",
+        "optional": true,
+        "type": "readonly WaveformBox[]"
+      },
+      {
+        "description": "The audio's samples, a channel each, drawn as the real shape of the sound by the `wave` part: the exact highest and lowest of each column, their RMS inside, a row a channel.",
+        "name": "channels",
+        "optional": true,
+        "type": "WaveformChannels"
+      },
+      {
+        "description": "Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at.",
+        "name": "cues",
+        "optional": true,
+        "type": "readonly number[]"
+      },
+      {
+        "description": "The band selected at first, when the waveform holds it.",
+        "name": "defaultBand",
+        "optional": true,
+        "type": "WaveformBand | null"
+      },
+      {
+        "description": "The boxes selected at first, when the waveform holds them.",
+        "name": "defaultBoxes",
+        "optional": true,
+        "type": "readonly WaveformBox[]"
+      },
+      {
+        "description": "What was copied at first, when the waveform holds it.",
+        "name": "defaultClip",
+        "optional": true,
+        "type": "WaveformClip | null"
+      },
+      {
+        "default": "\"linear\"",
+        "description": "The curve of the fades at first, when the waveform holds it.",
+        "name": "defaultFadeCurve",
+        "optional": true,
+        "type": "WaveformFadeCurve"
+      },
+      {
+        "description": "The frame at first, when the waveform holds it.",
+        "name": "defaultFrameLook",
+        "optional": true,
+        "type": "Partial<WaveformFrameLook>"
+      },
+      {
+        "description": "The part of the frequency axis shown at first, when the waveform holds it.",
+        "name": "defaultFrequencies",
+        "optional": true,
+        "type": "WaveformFrequencies"
+      },
+      {
+        "default": "\"log\"",
+        "description": "How a spectrogram spaces its frequencies at first, when the waveform holds it.",
+        "name": "defaultFrequencyScale",
+        "optional": true,
+        "type": "WaveformFrequencyScale"
+      },
+      {
+        "description": "The guides shown at first, when the waveform holds them.",
+        "name": "defaultGuides",
+        "optional": true,
+        "type": "readonly WaveformGuide[]"
+      },
+      {
+        "default": "\"stretch\"",
+        "description": "How a range's length changes at first, when the waveform holds it.",
+        "name": "defaultLengthMode",
+        "optional": true,
+        "type": "WaveformLengthMode"
+      },
+      {
+        "description": "The levels shown at first, when the waveform holds them.",
+        "name": "defaultLevels",
+        "optional": true,
+        "type": "WaveformLevels"
+      },
+      {
+        "description": "The markers at first, when the waveform holds them.",
+        "name": "defaultMarkers",
+        "optional": true,
+        "type": "readonly WaveformMarker[]"
+      },
+      {
+        "description": "The stretch shown at first, when the waveform holds it.",
+        "name": "defaultRange",
+        "optional": true,
+        "type": "WaveformWindow"
+      },
+      {
+        "description": "The selection at first, when the waveform holds it.",
+        "name": "defaultSelection",
+        "optional": true,
+        "type": "Stretch | null"
+      },
+      {
+        "description": "The ranges and carets at first, when the waveform holds them.",
+        "name": "defaultSelections",
+        "optional": true,
+        "type": "readonly Stretch[]"
+      },
+      {
+        "description": "How a spectrogram is drawn at first, when the waveform holds it: the keys given over audio.js's look.",
+        "name": "defaultSpectrogramLook",
+        "optional": true,
+        "type": "Partial<WaveformSpectrogramLook>"
+      },
+      {
+        "description": "The track edited at first, when the waveform holds it. Defaults to the first.",
+        "name": "defaultTrack",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "description": "What is set of each track at first, when the waveform holds it.",
+        "name": "defaultTrackSettings",
+        "optional": true,
+        "type": "WaveformTracksSettings"
+      },
+      {
         "description": "",
         "name": "defaultValue",
         "optional": true,
         "type": "number"
+      },
+      {
+        "default": "\"wave\"",
+        "description": "What the rows show at first, when the waveform holds it.",
+        "name": "defaultView",
+        "optional": true,
+        "type": "WaveformViewKind"
+      },
+      {
+        "description": "How the wave is drawn at first, when the waveform holds it: the keys given over audio.js's look.",
+        "name": "defaultWaveLook",
+        "optional": true,
+        "type": "Partial<WaveformWaveLook>"
       },
       {
         "description": "",
@@ -2008,16 +2316,68 @@
         "type": "number"
       },
       {
+        "default": "false",
+        "description": "Whether the sound can be edited from its picture: the selection's handles fade it and set its level, and `onEdit` says it to the engine.",
+        "name": "editable",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The curve of the fades made from the selection's corners.",
+        "name": "fadeCurve",
+        "optional": true,
+        "type": "WaveformFadeCurve"
+      },
+      {
+        "description": "What stands around the sound: how its ruler and its grid mark it, its edges, where it clips. A key left out is audio.js's.",
+        "name": "frameLook",
+        "optional": true,
+        "type": "Partial<WaveformFrameLook>"
+      },
+      {
+        "default": "[0, 1]",
+        "description": "The part of a spectrogram's frequency axis shown, `[low, high]` as shares of it: 0 is its floor, 1 half the sample rate.",
+        "name": "frequencies",
+        "optional": true,
+        "type": "WaveformFrequencies"
+      },
+      {
+        "description": "How a spectrogram spaces its frequencies: by octave from 20 Hz, mel, auditory filter or hertz.",
+        "name": "frequencyScale",
+        "optional": true,
+        "type": "WaveformFrequencyScale"
+      },
+      {
+        "description": "Marks over the sound of what a step or an edit sets, drawn in the guides part.",
+        "name": "guides",
+        "optional": true,
+        "type": "readonly WaveformGuide[]"
+      },
+      {
         "description": "Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`.",
         "name": "largeStep",
         "optional": true,
         "type": "number"
       },
       {
-        "description": "A live signal drawn outside any render, instead of `peaks`.",
+        "description": "How a range's length changes, by Alt at its end.",
+        "name": "lengthMode",
+        "optional": true,
+        "type": "WaveformLengthMode"
+      },
+      {
+        "default": "[-1, 1]",
+        "description": "The sample values at the bottom and the top of each row: under full scale a quiet sound is magnified, over it what clips is seen.",
         "name": "levels",
         "optional": true,
-        "type": "LevelsSource"
+        "type": "WaveformLevels"
+      },
+      {
+        "default": "\"db\"",
+        "description": "How levels are written: decibels under full scale, or sample values.",
+        "name": "levelUnit",
+        "optional": true,
+        "type": "WaveformLevelUnit"
       },
       {
         "default": "false",
@@ -2033,6 +2393,84 @@
         "type": "string"
       },
       {
+        "description": "The edit being made, each time it is another one, and `null` once it is let go or dropped: the engine plays it as it will sound.",
+        "name": "onAudition",
+        "optional": true,
+        "type": "(heard: WaveformAudition | null) => void"
+      },
+      {
+        "description": "A band was selected with the time range, moved or let go (`null`).",
+        "name": "onBandChange",
+        "optional": true,
+        "type": "(band: WaveformBand | null, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The boxes selected changed: one drawn, added, moved or let go.",
+        "name": "onBoxesChange",
+        "optional": true,
+        "type": "( boxes: readonly WaveformBox[], details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Something was copied, or cut: the engine keeps its audio, which the sound may not have by the time it is pasted.",
+        "name": "onClipChange",
+        "optional": true,
+        "type": "(clip: WaveformClip | null, details: ChangeDetails) => void"
+      },
+      {
+        "description": "An edit to make: the engine makes it and gives its new samples back, and the waveform draws it until they come. `details.cancel()` drops it.",
+        "name": "onEdit",
+        "optional": true,
+        "type": "(edit: WaveformEdit, details: ChangeDetails) => void"
+      },
+      {
+        "description": "Another curve for the fades, by a click on a corner.",
+        "name": "onFadeCurveChange",
+        "optional": true,
+        "type": "( curve: WaveformFadeCurve, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "An agent asked for another frame.",
+        "name": "onFrameLookChange",
+        "optional": true,
+        "type": "(look: WaveformFrameLook, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The frequencies shown moved: by the wheel, a drag, a pinch or a key on their axis.",
+        "name": "onFrequenciesChange",
+        "optional": true,
+        "type": "( frequencies: WaveformFrequencies, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Another spacing of the frequencies, asked by an agent.",
+        "name": "onFrequencyScaleChange",
+        "optional": true,
+        "type": "( scale: WaveformFrequencyScale, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "An agent asked for other guides, or for none.",
+        "name": "onGuidesChange",
+        "optional": true,
+        "type": "( guides: readonly WaveformGuide[], details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Another way of changing a range's length, by an Alt-click at its end.",
+        "name": "onLengthModeChange",
+        "optional": true,
+        "type": "( mode: WaveformLengthMode, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "The levels shown moved: by the wheel, a drag, a pinch or a key on their axis.",
+        "name": "onLevelsChange",
+        "optional": true,
+        "type": "(levels: WaveformLevels, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The stretch shown moved: by the wheel, a pinch, a key, the scrollbar, or following the position.",
+        "name": "onRangeChange",
+        "optional": true,
+        "type": "(range: WaveformWindow, details: ChangeDetails) => void"
+      },
+      {
         "description": "A Shift + drag moved the selection: `[start, end]`, with `details.cancel()` to keep it.",
         "name": "onRegionChange",
         "optional": true,
@@ -2045,16 +2483,40 @@
         "type": "( value: WaveformRegionValue, details: RegionCommitDetails ) => void"
       },
       {
-        "description": "",
+        "description": "The moment under the caret or an edge as it is held, and `null` on release: the engine plays it.",
+        "name": "onScrub",
+        "optional": true,
+        "type": "(time: number | null, heard: ScrubDetails) => void"
+      },
+      {
+        "description": "A selection was made, moved or cleared (`null`).",
         "name": "onSelectionChange",
         "optional": true,
-        "type": "( range: readonly [number, number], details: ChangeDetails ) => void"
+        "type": "(range: Stretch | null, details: ChangeDetails) => void"
       },
       {
         "description": "",
         "name": "onSelectionCommitted",
         "optional": true,
-        "type": "( range: readonly [number, number], details: CommitDetails ) => void"
+        "type": "( range: Stretch | null, details: CommitDetails ) => void"
+      },
+      {
+        "description": "Another look of the spectrogram, asked by an agent, whole.",
+        "name": "onSpectrogramLookChange",
+        "optional": true,
+        "type": "( look: WaveformSpectrogramLook, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Another track is edited, by a press in it, its name or a key: nothing is selected in it.",
+        "name": "onTrackChange",
+        "optional": true,
+        "type": "(name: string, details: ChangeDetails) => void"
+      },
+      {
+        "description": "Called with what is set of every track, as one is changed.",
+        "name": "onTrackSettingsChange",
+        "optional": true,
+        "type": "( settings: WaveformTracksSettings, details: ChangeDetails ) => void"
       },
       {
         "description": "",
@@ -2064,21 +2526,64 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: number, details: CommitDetails) => void"
       },
       {
-        "description": "The audio's shape: a level per slice, or `{ min, max }` samples per slice.",
-        "name": "peaks",
+        "description": "The rows show the other thing, asked by an agent.",
+        "name": "onViewChange",
         "optional": true,
-        "type": "WaveformPeaks"
+        "type": "(view: WaveformViewKind, details: ChangeDetails) => void"
+      },
+      {
+        "description": "Another look of the wave, asked by an agent, whole.",
+        "name": "onWaveLookChange",
+        "optional": true,
+        "type": "(look: WaveformWaveLook, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The painters of the sound: `wave` draws the `wave` part's canvas, `spectrogram` the `spectrogram` part's. `createWaveformPaint` from `@/lib/webgl/editor` paints both on the GPU. Left out, the sound is not drawn.",
+        "name": "paint",
+        "optional": true,
+        "type": "WaveformPaint"
+      },
+      {
+        "description": "The silences the engine found: what a triple-click stops at.",
+        "name": "pauses",
+        "optional": true,
+        "type": "readonly Stretch[]"
       },
       {
         "description": "The stretch of the audio shown, `[start, end]` in `duration` units.",
         "name": "range",
         "optional": true,
-        "type": "readonly [number, number]"
+        "type": "WaveformWindow"
+      },
+      {
+        "description": "A take the app is recording: drawn over what it replaces as it comes, the window following it. Nothing is pressed or edited meanwhile.",
+        "name": "recording",
+        "optional": true,
+        "type": "WaveformRecording | null"
+      },
+      {
+        "default": "false",
+        "description": "Whether a press puts the caret and a drag selects, as in an audio editor, in place of a drag scrubbing.",
+        "name": "selectable",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The selected stretch, or `null` for none: the active one among several.",
+        "name": "selection",
+        "optional": true,
+        "type": "Stretch | null"
+      },
+      {
+        "description": "How a spectrogram is drawn: its colours, gamma, depth in dB, FFT size and method, the keys given over audio.js's look.",
+        "name": "spectrogramLook",
+        "optional": true,
+        "type": "Partial<WaveformSpectrogramLook>"
       },
       {
         "description": "Step for the arrow keys. Defaults to a hundredth of `duration`.",
@@ -2087,51 +2592,103 @@
         "type": "number"
       },
       {
+        "description": "The name of the track edited, which holds the selection.",
+        "name": "track",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "description": "Sounds side by side in time, a row each under its name, in place of `channels`.",
+        "name": "tracks",
+        "optional": true,
+        "type": "readonly WaveformTrack[]"
+      },
+      {
+        "description": "What is set of each track, by its name: its colour, its height, whether it is muted or locked.",
+        "name": "trackSettings",
+        "optional": true,
+        "type": "WaveformTracksSettings"
+      },
+      {
         "description": "",
         "name": "value",
         "optional": true,
         "type": "number"
+      },
+      {
+        "description": "What the rows show: the sound's shape, or its frequencies over time.",
+        "name": "view",
+        "optional": true,
+        "type": "WaveformViewKind"
+      },
+      {
+        "description": "How the wave is drawn: its colour by frequency, its fill, the colormap, its channels in a row each or in one, and the weighting of its levels, the keys given over audio.js's look.",
+        "name": "waveLook",
+        "optional": true,
+        "type": "Partial<WaveformWaveLook>"
+      },
+      {
+        "default": "false",
+        "description": "Whether the person can zoom and scroll through time, and through the levels or the frequencies on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar.",
+        "name": "zoomable",
+        "optional": true,
+        "type": "boolean"
       }
     ],
     "parts": [
       {
-        "element": "span",
-        "name": "Bar",
-        "props": {
-          "index": "key"
-        }
+        "element": "div",
+        "name": "Box",
+        "props": {}
       },
       {
         "element": "div",
-        "name": "Bars",
-        "props": {
-          "count": "number",
-          "gain": "number",
-          "idle": "string",
-          "minLevel": "number",
-          "mirrored": "boolean"
-        }
-      },
-      {
-        "element": "canvas",
-        "name": "Canvas",
-        "props": {
-          "barGap": "number",
-          "barRadius": "number",
-          "barWidth": "number",
-          "gain": "number",
-          "idle": "string",
-          "lineWidth": "number",
-          "minBarHeight": "number",
-          "mirrored": "boolean",
-          "mode": "string",
-          "scrollSpeed": "number",
-          "variant": "string"
-        }
+        "name": "Clipping",
+        "props": {}
       },
       {
         "element": "div",
         "name": "Control",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Cues",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Edges",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Edit",
+        "props": {
+          "describe": "value"
+        }
+      },
+      {
+        "name": "EditHandle",
+        "props": {}
+      },
+      {
+        "name": "GainLine",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Gaps",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Grid",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Guides",
         "props": {}
       },
       {
@@ -2142,11 +2699,45 @@
         }
       },
       {
+        "name": "LevelLines",
+        "props": {}
+      },
+      {
+        "name": "LevelRuler",
+        "props": {}
+      },
+      {
         "element": "div",
         "name": "Marker",
         "props": {
           "value": "number"
         }
+      },
+      {
+        "name": "MarkerLines",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Markers",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Measure",
+        "props": {
+          "format": "value"
+        }
+      },
+      {
+        "element": "canvas",
+        "name": "Notes",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Others",
+        "props": {}
       },
       {
         "element": "div",
@@ -2176,26 +2767,146 @@
       },
       {
         "element": "div",
+        "name": "Ruler",
+        "props": {
+          "format": "value"
+        }
+      },
+      {
+        "name": "ScrollThumb",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Scrollbar",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Selection",
+        "props": {}
+      },
+      {
+        "name": "SelectionHandle",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Snap",
+        "props": {}
+      },
+      {
+        "element": "canvas",
+        "name": "Spectrogram",
+        "props": {}
+      },
+      {
+        "element": "canvas",
+        "name": "Take",
+        "props": {}
+      },
+      {
+        "element": "div",
         "name": "Thumb",
+        "props": {}
+      },
+      {
+        "name": "TrackFoot",
+        "props": {}
+      },
+      {
+        "name": "TrackHead",
+        "props": {}
+      },
+      {
+        "name": "TrackLock",
+        "props": {}
+      },
+      {
+        "name": "TrackMute",
+        "props": {}
+      },
+      {
+        "name": "TrackScrollbar",
+        "props": {}
+      },
+      {
+        "name": "TrackSolo",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Warp",
+        "props": {}
+      },
+      {
+        "element": "canvas",
+        "name": "Wave",
         "props": {}
       }
     ],
     "tags": [
       "audio-ui-waveform",
-      "audio-ui-waveform-bar",
-      "audio-ui-waveform-bars",
-      "audio-ui-waveform-canvas",
+      "audio-ui-waveform-box",
+      "audio-ui-waveform-box-input",
+      "audio-ui-waveform-clipping",
       "audio-ui-waveform-control",
+      "audio-ui-waveform-cues",
+      "audio-ui-waveform-edges",
+      "audio-ui-waveform-edit",
+      "audio-ui-waveform-fade-in",
+      "audio-ui-waveform-fade-in-input",
+      "audio-ui-waveform-fade-out",
+      "audio-ui-waveform-fade-out-input",
+      "audio-ui-waveform-gain",
+      "audio-ui-waveform-gain-input",
+      "audio-ui-waveform-gain-line",
+      "audio-ui-waveform-gain-line-input",
+      "audio-ui-waveform-gaps",
+      "audio-ui-waveform-grid",
+      "audio-ui-waveform-guides",
       "audio-ui-waveform-hover",
       "audio-ui-waveform-input",
+      "audio-ui-waveform-level-input",
+      "audio-ui-waveform-level-lines",
+      "audio-ui-waveform-level-ruler",
       "audio-ui-waveform-marker",
+      "audio-ui-waveform-marker-lines",
+      "audio-ui-waveform-markers",
+      "audio-ui-waveform-markers-input",
+      "audio-ui-waveform-measure",
+      "audio-ui-waveform-move",
+      "audio-ui-waveform-move-input",
+      "audio-ui-waveform-notes",
+      "audio-ui-waveform-others",
       "audio-ui-waveform-playhead",
       "audio-ui-waveform-region",
       "audio-ui-waveform-region-end",
       "audio-ui-waveform-region-end-input",
       "audio-ui-waveform-region-start",
       "audio-ui-waveform-region-start-input",
-      "audio-ui-waveform-thumb"
+      "audio-ui-waveform-ruler",
+      "audio-ui-waveform-scroll-input",
+      "audio-ui-waveform-scroll-thumb",
+      "audio-ui-waveform-scrollbar",
+      "audio-ui-waveform-selection",
+      "audio-ui-waveform-selection-end",
+      "audio-ui-waveform-selection-end-input",
+      "audio-ui-waveform-selection-start",
+      "audio-ui-waveform-selection-start-input",
+      "audio-ui-waveform-snap",
+      "audio-ui-waveform-spectrogram",
+      "audio-ui-waveform-take",
+      "audio-ui-waveform-thumb",
+      "audio-ui-waveform-track-foot",
+      "audio-ui-waveform-track-head",
+      "audio-ui-waveform-track-lock",
+      "audio-ui-waveform-track-mute",
+      "audio-ui-waveform-track-scrollbar",
+      "audio-ui-waveform-track-solo",
+      "audio-ui-waveform-warp",
+      "audio-ui-waveform-warp-input",
+      "audio-ui-waveform-wave"
     ]
   },
   {

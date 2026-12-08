@@ -29,6 +29,9 @@ const { Piano, pianoParts } = await import(
 );
 const Plot = await import("@/registry/bases/shared/audio-ui/elements/plot");
 const Wave = await import("@/registry/bases/shared/audio-ui/elements/waveform");
+const WaveParts = await import(
+  "@/registry/bases/shared/audio-ui/elements/waveform-parts"
+);
 const { createSource } = await import("@/registry/primitives/primitive");
 const Roll = await import(
   "@/registry/bases/shared/audio-ui/elements/piano-roll"
@@ -164,14 +167,24 @@ const ELEMENTS = [
   },
   {
     name: "waveform",
-    parts: Wave.waveformParts,
+    parts: WaveParts.waveformParts,
     root: {},
+    // An editor with every tool, its rulers and two tracks, which draws each part the sheet styles.
     render: () =>
       render(
         <Wave.Waveform
           aria-label="Track"
+          defaultMarkers={[{ id: "verse", label: "Verse", time: 5 }]}
           duration={10}
-          values={[0.2, 0.6, 0.4]}
+          editable
+          grid
+          levelRuler
+          ruler
+          selectable
+          tracks={[
+            { channels: [[0, 0.5]], name: "Chime" },
+            { channels: [[0, 0.5]], name: "Pan" },
+          ]}
           variant="playhead"
         >
           <Wave.WaveformRegion value={[2, 4]}>
@@ -179,16 +192,7 @@ const ELEMENTS = [
             <Wave.WaveformRegionHandle aria-label="End" edge="end" />
           </Wave.WaveformRegion>
           <Wave.WaveformMarker value={5}>Verse</Wave.WaveformMarker>
-          <Wave.WaveformHover />
         </Wave.Waveform>
-      ),
-    // The live waveform and the bars are the same root as the waveform, in the same sheet.
-    also: () =>
-      render(
-        <>
-          <Wave.LiveWaveform aria-label="Input" />
-          <Wave.BarVisualizer aria-label="Bands" orientation="vertical" />
-        </>
       ),
   },
   {

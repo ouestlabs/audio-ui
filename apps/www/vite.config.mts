@@ -26,6 +26,8 @@ const deploymentId =
 const buildDay = new Date().toISOString().slice(0, 10);
 
 const SDK_VARIANTS = ["parameter-field", "rocker-switch"];
+// What a demo of Vue, Svelte or the web imports a module of the engine or of webgl as.
+const MODULE_IMPORT = /^@\/(engine|webgl)\/([a-z-]+)$/;
 
 export default defineConfig({
   define: {
@@ -79,6 +81,11 @@ export default defineConfig({
       {
         find: "@/registry",
         replacement: fileURLToPath(new URL("./src/registry", import.meta.url)),
+      },
+      // A module of the engine or of webgl, `@/engine/analysis`, is its index, as the TypeScript paths have it.
+      {
+        find: MODULE_IMPORT,
+        replacement: `${fileURLToPath(new URL("./src/registry/lib", import.meta.url))}/$1/$2/index.ts`,
       },
     ],
     dedupe: ["react", "react-dom"],

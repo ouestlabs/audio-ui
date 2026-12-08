@@ -269,9 +269,16 @@ export const primitives: RegistryItem[] = [
       {
         dependencies: ["@ui-sdk/svelte", "svelte"],
         files: [
-          "svelte/Bars.svelte",
+          "svelte/Box.svelte",
           "svelte/Control.svelte",
+          "svelte/EditHandle.svelte",
+          "svelte/GainLine.svelte",
+          "svelte/LevelRuler.svelte",
+          "svelte/Markers.svelte",
           "svelte/RegionHandle.svelte",
+          "svelte/Scrollbar.svelte",
+          "svelte/SelectionHandle.svelte",
+          "svelte/Warp.svelte",
           "svelte/index.ts",
           "svelte/parts.ts",
         ],
@@ -279,7 +286,7 @@ export const primitives: RegistryItem[] = [
       },
       { dependencies: ["@ui-sdk/web"], files: ["web/index.ts"], name: "web" },
     ],
-    "A waveform of audio: bars or a canvas drawn from peaks or a live signal, a seekable control with a native input, a playhead and thumb that follow a live position, a hover readout, markers, and named regions with draggable edges."
+    "A sound as an audio editor shows it: its shape or its spectrogram painted outside any render by the paint it is given, a position to seek with a native input, a window to zoom and scroll down to the samples, selections, carets and boxes, edits with fades, a level, moves and a gain line, cues, markers, guides, tracks with their heads, time and level rulers, a grid, regions, and an agent's actions for all of it."
   ),
   ...primitiveItems(
     "timeline",

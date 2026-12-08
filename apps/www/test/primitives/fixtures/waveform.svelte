@@ -21,11 +21,8 @@ let { tree }: { tree: Record<string, any> } = $props();
   {#if tree.hover}
     <Waveform.Hover {...tree.hover} />
   {/if}
-  {#if tree.bars}
-    <Waveform.Bars {...tree.bars} />
-  {/if}
-  {#if tree.canvas}
-    <Waveform.Canvas />
+  {#if tree.wave}
+    <Waveform.Wave />
   {/if}
   {#if tree.region}
     <Waveform.Region

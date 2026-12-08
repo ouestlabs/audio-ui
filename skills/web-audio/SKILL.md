@@ -48,7 +48,7 @@ Sound and live data for audio/ui controls. Getting sound out takes an AudioConte
 - `live-midi-input` - `use-midi-input` for the page's one MIDI input, connected from a click
 - `live-pitch-detection` - A YIN period search (`use-pitch`) for a tuner, never the loudest FFT bin
 - `live-playhead-source` - Playback position through a source updated every frame
-- `live-decode-once` - Decode and reduce waveform peaks once per file
+- `live-decode-once` - Decode a waveform's samples once per file
 - `live-leaf-subscription` - Subscribe to a source only in the leaf that prints it
 - `live-spectrum-hook` - `use-spectrum` for a log-axis spectrum on a Plot
 

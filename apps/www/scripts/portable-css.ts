@@ -111,6 +111,11 @@ const COLORS = [
   "border",
   "input",
   "ring",
+  "chart-1",
+  "chart-2",
+  "chart-3",
+  "chart-4",
+  "chart-5",
 ];
 
 const THEME = `@theme inline {

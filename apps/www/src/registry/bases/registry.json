@@ -169,7 +169,7 @@
       "name": "timeline"
     },
     {
-      "count": 6,
+      "count": 5,
       "description": "Seekable waveform components for scrubbing and visualizing audio playback.",
       "label": "Waveform",
       "name": "waveform"
@@ -181,5 +181,5 @@
       "name": "xypad"
     }
   ],
-  "totalComponents": 125
+  "totalComponents": 124
 }

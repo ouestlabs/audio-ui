@@ -2,12 +2,7 @@
 import type { ComponentProps, Snippet } from "svelte";
 import { type Known, parts } from "./parts";
 
-/**
- * The seekable surface: a press jumps to the pointer and a drag scrubs. It
- * holds the native `<input type="range">` that takes focus, handles the
- * keyboard and carries the accessible name. Leave it out for a waveform that
- * is only shown.
- */
+/** The seekable surface: a press jumps to the pointer and a drag scrubs. It holds the native `<input type="range">` that takes focus, handles the keyboard and carries the accessible name. Leave it out for a waveform that is only shown. */
 let {
   "aria-describedby": describedBy,
   "aria-label": label,

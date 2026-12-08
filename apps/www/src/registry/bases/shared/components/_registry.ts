@@ -1095,7 +1095,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["waveform"],
     description:
-      "Waveform with a resizable loop region, markers and a hover time",
+      "A waveform drawn from its samples to seek, with a loop region to drag, markers and the time under the pointer.",
     files: [
       {
         path: "components/waveform/react/waveform-region-demo.tsx",
@@ -1109,29 +1109,15 @@ export const components: RegistryItem[] = [
   {
     categories: ["waveform"],
     description:
-      "A live waveform, scrolling with a made-up voice: no microphone, no sound.",
+      "A sound as an audio editor shows it: select, zoom down to the samples, the time and level rulers, a grid, markers to drag and rename, and its spectrogram.",
     files: [
       {
-        path: "components/waveform/react/waveform-live-demo.tsx",
+        path: "components/waveform/react/waveform-editor-demo.tsx",
         type: "registry:example",
       },
     ],
-    name: "waveform-live-demo",
-    registryDependencies: ["@audio-ui/waveform"],
-    type: "registry:example",
-  },
-  {
-    categories: ["waveform"],
-    description:
-      "A live waveform in the Vue adapter, drawn by the waveform's sheet, scrolling with a made-up voice.",
-    files: [
-      {
-        path: "components/waveform/vue/waveform-live-demo.vue",
-        type: "registry:example",
-      },
-    ],
-    name: "waveform-live-vue-demo",
-    registryDependencies: ["@audio-ui/waveform-vue"],
+    name: "waveform-editor-demo",
+    registryDependencies: ["@audio-ui/waveform", "@shadcn/button"],
     type: "registry:example",
   },
   {

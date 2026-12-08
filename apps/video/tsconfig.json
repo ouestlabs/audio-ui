@@ -42,7 +42,8 @@
         "../www/src/registry/primitives/waveform/core.ts"
       ],
       "@/primitives/xypad": ["../www/src/registry/primitives/xypad/core.ts"],
-      "@/engine/*": ["../www/src/registry/lib/engine/*/index.ts"]
+      "@/engine/*": ["../www/src/registry/lib/engine/*/index.ts"],
+      "@/webgl/*": ["../www/src/registry/lib/webgl/*/index.ts"]
     },
     "types": ["bun", "react", "react-dom"]
   },

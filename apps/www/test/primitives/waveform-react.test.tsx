@@ -17,8 +17,7 @@ waveformSuite("React", async (tree) => {
         {tree.thumb ? <Waveform.Thumb /> : null}
         {tree.marker ? <Waveform.Marker {...tree.marker} /> : null}
         {tree.hover ? <Waveform.Hover {...tree.hover} /> : null}
-        {tree.bars ? <Waveform.Bars {...tree.bars} /> : null}
-        {tree.canvas ? <Waveform.Canvas /> : null}
+        {tree.wave ? <Waveform.Wave /> : null}
         {region ? (
           <Waveform.Region
             defaultValue={region.defaultValue as never}

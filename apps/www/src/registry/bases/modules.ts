@@ -50,10 +50,11 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "@audio/mir-chroma",
       "@audio/pitch-yin",
       "@audio/stft",
+      "@audio/weighting-a",
       "@audio/weighting-k",
     ],
     description:
-      "Reading a signal: levels in dB, a spectrum on a log axis and its held peaks, the curves of a filter, an equalizer and a compressor, waveform peaks, transients, pauses and auto-warp. Plain functions, for the main thread, a worker or a worklet.",
+      "Reading a signal: levels in dB, a spectrum on a log axis and its held peaks, the curves of a filter, an equalizer and a compressor, waveform peaks, what each stretch holds in frequency and the levels weighted as heard, transients, pauses and auto-warp. Plain functions, for the main thread, a worker or a worklet.",
     files: [
       "beat.ts",
       "compressor.ts",
@@ -70,6 +71,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "spectrum.ts",
       "stereo.ts",
       "tint.ts",
+      "weighting.ts",
     ],
     modules: ["pitch", "time", "worklet"],
   },
@@ -259,6 +261,24 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
 };
 
 export const WEBGL_MODULES: Record<string, LibModule> = {
+  editor: {
+    dependencies: ["gl-spectrogram", "gl-waveform"],
+    description:
+      "The waveform's pictures on the GPU, its paint: the wave drawn by gl-waveform, exact peaks and the RMS inside, a line through the samples zoomed in, coloured by what each stretch holds in frequency and weighted as it is heard, and the spectrogram computed by gl-spectrogram on one of four frequency axes, a row a channel or a track.",
+    files: [
+      "colormaps.ts",
+      "fills.ts",
+      "frequencies.ts",
+      "index.ts",
+      "look.ts",
+      "oklab.ts",
+      "page-color.ts",
+      "spectral-color.ts",
+      "spectrogram.ts",
+      "wave.ts",
+    ],
+    modules: [],
+  },
   lane: {
     dependencies: [],
     description:

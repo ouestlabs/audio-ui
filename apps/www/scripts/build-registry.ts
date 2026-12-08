@@ -57,7 +57,7 @@ import {
 import { pianoRollParts } from "../src/registry/bases/shared/audio-ui/elements/piano-roll-parts.ts";
 import { plotParts } from "../src/registry/bases/shared/audio-ui/elements/plot.tsx";
 import { sequencerParts } from "../src/registry/bases/shared/audio-ui/elements/sequencer.tsx";
-import { waveformParts } from "../src/registry/bases/shared/audio-ui/elements/waveform.tsx";
+import { waveformParts } from "../src/registry/bases/shared/audio-ui/elements/waveform-parts.ts";
 import {
   xypadParts,
   xypadSizes,

@@ -45,13 +45,8 @@ waveformSuite("custom elements", async (tree: WaveformTree) => {
   if (tree.hover) {
     parts.push("<audio-ui-waveform-hover></audio-ui-waveform-hover>");
   }
-  if (tree.bars) {
-    parts.push(
-      `<audio-ui-waveform-bars ${attributes(tree.bars)}></audio-ui-waveform-bars>`
-    );
-  }
-  if (tree.canvas) {
-    parts.push("<audio-ui-waveform-canvas></audio-ui-waveform-canvas>");
+  if (tree.wave) {
+    parts.push("<audio-ui-waveform-wave></audio-ui-waveform-wave>");
   }
   if (tree.region) {
     const { label, ...region } = tree.region;
@@ -64,21 +59,22 @@ waveformSuite("custom elements", async (tree: WaveformTree) => {
         "</audio-ui-waveform-region>"
     );
   }
-  container.innerHTML = `<audio-ui-waveform ${attributes(tree.options)}>${parts.join("")}</audio-ui-waveform>`;
+  // The samples, the painters and a live source are properties, never attributes.
+  const { channels, paint, source, ...written } = tree.options;
+  container.innerHTML = `<audio-ui-waveform ${attributes(written)}>${parts.join("")}</audio-ui-waveform>`;
   const find = (tag: string) =>
     container.querySelector(tag) as
       | (HTMLElement & Record<string, unknown>)
       | null;
-  const root = find("audio-ui-waveform") as HTMLElement & {
-    levels?: unknown;
-    source?: unknown;
-  };
-  if (tree.options.source) {
-    root.source = tree.options.source;
-  }
-  if (tree.options.levels) {
-    root.levels = tree.options.levels;
-  }
+  const root = find("audio-ui-waveform") as HTMLElement;
+  Object.assign(
+    root,
+    Object.fromEntries(
+      Object.entries({ channels, paint, source }).filter(
+        ([, value]) => value !== undefined
+      )
+    )
+  );
   const hover = find("audio-ui-waveform-hover");
   if (hover && tree.hover) {
     hover.format = tree.hover.format;
@@ -106,7 +102,7 @@ waveformSuite("custom elements", async (tree: WaveformTree) => {
       reason: string;
       value: number;
     }>;
-    tree.options.onValueCommitted(detail.value, { reason: detail.reason });
+    tree.options.onValueCommit(detail.value, { reason: detail.reason });
   });
   root.addEventListener("regionchange", (event) => {
     const { detail } = event as Event as CustomEvent<{

@@ -91,6 +91,7 @@
     "@audio/stft": "2.1.0",
     "@audio/stretch": "2.6.0",
     "@audio/synth-noise": "catalog:",
+    "@audio/weighting-a": "catalog:",
     "@audio/weighting-k": "catalog:",
     "@base-ui/react": "catalog:",
     "@fontsource-variable/geist": "^5.3.0",

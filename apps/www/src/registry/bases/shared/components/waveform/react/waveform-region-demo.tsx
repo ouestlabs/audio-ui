@@ -7,38 +7,45 @@ import {
   WaveformRegionHandle,
 } from "@/registry/bases/shared/audio-ui/elements/waveform";
 
-const DURATION_SECONDS = 180;
+const RATE = 22_050;
+const SECONDS = 8;
 
-// Stand-in for the peaks of a decoded audio file.
-const VALUES = Array.from({ length: 512 }, (_, index) => {
-  const time = index / 512;
-  const section =
-    0.5 + 0.28 * Math.sin(time * 11 + 0.8) + 0.18 * Math.sin(time * 29);
-  const beat = 0.7 + 0.3 * Math.abs(Math.cos(index * 0.26));
-  const grain = Math.abs((Math.sin(index * 12.9898) * 43_758.5453) % 1);
-  const level = section * beat * (0.45 + 0.55 * grain) + 0.04;
-  return Math.round(Math.min(1, level) * 1000) / 1000;
-});
+/** A made-up sound, in place of a decoded file: a kick every half second under a chord that swells, a little apart left and right. */
+const CHANNELS = [0, 1].map((side) =>
+  Float32Array.from({ length: RATE * SECONDS }, (_, index) => {
+    const time = index / RATE;
+    const beat = time % 0.5;
+    const kick =
+      Math.sin(2 * Math.PI * 50 * beat * (1 + 3 * Math.exp(-beat * 40))) *
+      Math.exp(-beat * 9);
+    const chord =
+      [220, 261.63, 329.63].reduce(
+        (sum, hz) => sum + Math.sin(2 * Math.PI * hz * (time + side / 500)),
+        0
+      ) / 3;
+    const swell = 0.3 + 0.7 * Math.sin((Math.PI * time) / SECONDS) ** 2;
+    return 0.6 * kick + 0.3 * swell * chord;
+  })
+);
 
 function formatTime(seconds: number): string {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  return `0:${seconds.toFixed(1).padStart(4, "0")}`;
 }
 
 const describePosition = (value: number, duration: number) =>
   `${formatTime(value)} of ${formatTime(duration)}`;
 
 export default function WaveformRegionDemo() {
-  const [loop, setLoop] = useState<readonly [number, number]>([48, 96]);
+  const [loop, setLoop] = useState<readonly [number, number]>([2, 4]);
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
       <Waveform
-        aria-label="Track progress"
-        defaultValue={30}
-        duration={DURATION_SECONDS}
+        aria-label="Loop"
+        channels={CHANNELS}
+        defaultValue={1}
+        duration={SECONDS}
         getAriaValueText={describePosition}
-        values={VALUES}
         variant="playhead"
       >
         <WaveformRegion onValueChange={setLoop} value={loop}>
@@ -53,12 +60,12 @@ export default function WaveformRegionDemo() {
             getAriaValueText={formatTime}
           />
         </WaveformRegion>
-        <WaveformMarker value={20}>Verse</WaveformMarker>
-        <WaveformMarker value={124}>Chorus</WaveformMarker>
+        <WaveformMarker value={0.5}>Verse</WaveformMarker>
+        <WaveformMarker value={5}>Chorus</WaveformMarker>
         <WaveformHover format={formatTime} />
       </Waveform>
       <p className="text-muted-foreground text-sm tabular-nums">
-        Loop {formatTime(loop[0])} – {formatTime(loop[1])}
+        Loop {formatTime(loop[0])} to {formatTime(loop[1])}
       </p>
     </div>
   );

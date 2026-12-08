@@ -252,10 +252,10 @@ export const hooks: RegistryItem[] = [
     type: "registry:hook",
   },
   hookItem("use-audio-signal", {
-    categories: ["audio", "waveform"],
+    categories: ["audio", "plot"],
     dependencies: [],
     description:
-      "An AnalyserNode as live signals for a waveform: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
+      "An AnalyserNode as live signals: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
   }),
   hookItem("use-demo-source", {
     categories: ["hooks", "audio"],

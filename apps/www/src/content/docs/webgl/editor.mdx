@@ -1,0 +1,52 @@
+---
+title: editor
+description: "The waveform primitive's pictures on the GPU: its wave, coloured by frequency and weighted as it is heard, and its spectrogram on one of four frequency axes, given to the primitive as its paint."
+---
+
+<Module from="@/lib/webgl/editor" />
+
+## Usage
+
+The [waveform](/docs/components/base/waveform) primitive draws no picture of the sound itself: it lays out the rows, follows the zoom and the edits, and asks its `paint` for a painter on the canvas of its `Wave` and `Spectrogram` parts. `createWaveformPaint` gives that `paint`, with the engine's analysis to colour and weigh the wave:
+
+```ts
+import { createSpectralStretches, weighedLeaves } from "@/lib/engine/analysis";
+import { createWaveformPaint } from "@/lib/webgl/editor";
+
+const paint = createWaveformPaint({
+  stretches: createSpectralStretches, // what each stretch holds in frequency, for the wave's colour
+  weigh: weighedLeaves, // a channel's levels as A or K weighting hears them
+});
+```
+
+```tsx
+<Waveform.Root channels={channels} duration={seconds} paint={paint}>
+  <Waveform.Control aria-label="Take">
+    <Waveform.Wave />
+  </Waveform.Control>
+</Waveform.Root>
+```
+
+Each canvas gets its own WebGL context. The samples go to the GPU once, when `channels` change: a zoom, a scroll, a change of levels or an edit being dragged only tell the painter what to `show`, and a change of look what to `wear`. Where WebGL 2 is missing, or on a server, the canvases stay empty. Both halves of `analysis` are optional: without `stretches` the wave takes one colour, without `weigh` its levels are drawn as they are.
+
+## The wave
+
+`attachWaveformGl` draws the wave over [`gl-waveform`](https://github.com/dy/gl-waveform): every pixel column the exact lowest and highest of its samples, with the RMS inside, and a line through the samples once they are far enough apart. Its colour is the canvas's text colour, or a row's own (`color`) for tracks.
+
+A `WaveLook` says how it is drawn:
+
+- `color`: `"none"` (one colour), `"bands"` (lows, mids and highs as red, green and blue), `"layers"` (each band drawn over the others), `"centroid"` (where the spectrum centres) or `"dominant"` (the loudest frequency, greyed as it is noisy). A colour other than `"none"` reads `stretches`.
+- `fill`: `"body"`, `"cloud"`, `"density"`, `"flat"` or `"rms"`, how the inside of the shape is shaded. `fillShade` gives the same shade without the GPU, for a swatch.
+- `lanes`: `"split"` draws a row for each channel, `"one"` draws them in one.
+- `map`: the colormap of `"centroid"` and `"dominant"`, as for the spectrogram.
+- `weighting`: `"a"` or `"k"` draws the levels as that curve hears them (it reads `weigh`), `"none"` as they are.
+
+## The spectrogram
+
+`attachSpectrogramGl` computes and draws the spectrogram over [`gl-spectrogram`](https://github.com/dy/gl-spectrogram), on the frequency axis the primitive's `frequencyScale` gives, between the shares of it its `frequencies` shows. Its quiet is the ground under the canvas and its loudest the canvas's text colour, with the `"grey"` map. `read(time, hz, row)` gives the level drawn at a point in dB, for a readout under the pointer.
+
+A `SpectrogramLook` says how it is drawn: `depth`, the dB from the loudest down to the floor; `gamma`, under 1 to show the quiet parts brighter; `map`, `"grey"`, `"magma"`, `"inferno"`, `"viridis"` or `"temperature"` (`colormapCss` writes a map as a CSS gradient, for a legend); `method`, `"frames"`, `"bands"` or `"reassigned"`; and `size`, the FFT size, `null` to fit it to the view.
+
+## A painter of your own
+
+`paint` is a contract, not this module: a `wave` or a `spectrogram` function takes the canvas and what to draw, and returns an object with `show`, `wear` and `destroy` (and `read` for a spectrogram). A painter on a 2D canvas, or one of your own engine's, works as well as this one.

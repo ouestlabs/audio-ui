@@ -32,4 +32,4 @@ useEffect(() => {
 }, [audio, position]);
 ```
 
-Commit seeks (the user dropping the playhead) through `onValueCommitted`, then set `audio.currentTime`.
+Commit seeks (the user dropping the playhead) through the waveform's `onValueCommit` or the timeline's `onPositionCommitted`, then set `audio.currentTime`.

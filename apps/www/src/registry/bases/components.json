@@ -373,21 +373,15 @@
   },
   {
     "categories": ["waveform"],
-    "description": "Waveform with a resizable loop region, markers and a hover time",
+    "description": "A waveform drawn from its samples to seek, with a loop region to drag, markers and the time under the pointer.",
     "name": "waveform-region-demo",
     "title": "Waveform region demo"
   },
   {
     "categories": ["waveform"],
-    "description": "A live waveform, scrolling with a made-up voice: no microphone, no sound.",
-    "name": "waveform-live-demo",
-    "title": "Waveform live demo"
-  },
-  {
-    "categories": ["waveform"],
-    "description": "A live waveform in the Vue adapter, drawn by the waveform's sheet, scrolling with a made-up voice.",
-    "name": "waveform-live-vue-demo",
-    "title": "Waveform live vue demo"
+    "description": "A sound as an audio editor shows it: select, zoom down to the samples, the time and level rulers, a grid, markers to drag and rename, and its spectrogram.",
+    "name": "waveform-editor-demo",
+    "title": "Waveform editor demo"
   },
   {
     "categories": ["waveform"],

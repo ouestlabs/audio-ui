@@ -793,10 +793,11 @@ audio-ui-waveform-control {
   cursor: pointer;
 }
 
-audio-ui-waveform-canvas {
-  position: absolute;
-  inset: 0;
-  --waveform-progress-color: var(--primary);
+audio-ui-waveform-wave {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
   color: var(--muted-foreground);
 }
 
@@ -806,7 +807,8 @@ audio-ui-waveform-region {
   background: color-mix(in oklab, var(--primary) 10%, transparent);
 }
 
-audio-ui-waveform-region-handle {
+audio-ui-waveform-region-start,
+audio-ui-waveform-region-end {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -815,11 +817,11 @@ audio-ui-waveform-region-handle {
   cursor: ew-resize;
 }
 
-audio-ui-waveform-region-handle[edge="start"] {
+audio-ui-waveform-region-start {
   left: 0;
 }
 
-audio-ui-waveform-region-handle[edge="end"] {
+audio-ui-waveform-region-end {
   right: 0;
 }
 
@@ -842,16 +844,18 @@ audio-ui-waveform-hover {
 }`,
     tailwind: {
       "audio-ui-waveform": "block w-full max-w-xl",
-      "audio-ui-waveform-canvas":
-        "absolute inset-0 text-muted-foreground [--waveform-progress-color:var(--primary)]",
       "audio-ui-waveform-control":
         "relative block h-20 cursor-pointer rounded-md bg-muted",
       "audio-ui-waveform-hover":
         "pointer-events-none -top-6 -translate-x-1/2 rounded bg-popover px-1 font-mono text-[10px]",
       "audio-ui-waveform-playhead": "inset-y-0 w-0.5 bg-foreground",
       "audio-ui-waveform-region": "inset-y-0 bg-primary/10",
-      "audio-ui-waveform-region-handle":
-        "absolute inset-y-0 w-1 cursor-ew-resize bg-primary [&[edge=end]]:right-0 [&[edge=start]]:left-0",
+      "audio-ui-waveform-region-end":
+        "absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-primary",
+      "audio-ui-waveform-region-start":
+        "absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-primary",
+      "audio-ui-waveform-wave":
+        "relative block size-full text-muted-foreground",
     },
   },
   xypad: {
