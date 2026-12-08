@@ -120,6 +120,8 @@ export const parts = createParts(envelope, {
       snap: jsonAttribute,
       value: jsonAttribute,
     },
+    // `format` is also a property, over the attribute: Intl options as JSON in HTML, a function from a script.
+    properties: ["format"],
     render: draw,
     state: {
       value: {

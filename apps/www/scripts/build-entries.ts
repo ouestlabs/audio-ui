@@ -113,11 +113,11 @@ async function loadItems(folders: readonly string[]): Promise<RegistryItem[]> {
 
 export async function buildEntries(): Promise<Entry[]> {
   const all = await loadItems(FOLDERS);
-  // A module of the engine or of webgl has its page in its own section, headed by its module.
+  // A module of the engine, of webgl or of the models has its page in its own section, headed by its module.
   const own = (await loadItems(["hooks", "lib"])).filter(
     (item) =>
       (item.files?.length ?? 0) > 0 &&
-      !(item.name.startsWith("engine-") || item.name.startsWith("webgl-"))
+      !Object.keys(MODULE_SETS).some((set) => item.name.startsWith(`${set}-`))
   );
   const entries = await Promise.all(
     own.map(async (item): Promise<Entry> => {
@@ -156,7 +156,7 @@ const LISTED = /^(?:type\s+)?(\w+)(?:\s+as\s+(\w+))?$/;
 const DEFAULT_EXPORT =
   /(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?export\s+default\s+(?:declare\s+)?(?:async\s+)?(function|class)?/;
 // A module of the engine or of webgl, as the registry's files import it: `@/engine/time`.
-const LIB_MODULE = /^@\/(engine|webgl)\/([a-z-]+)$/;
+const LIB_MODULE = /^@\/(engine|webgl|models)\/([a-z-]+)$/;
 const SCRIPT_EXTENSION = /\.[cm]?js$/;
 const SOURCE_FILE = /\.tsx?$/;
 

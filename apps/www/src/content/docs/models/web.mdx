@@ -1,0 +1,24 @@
+---
+title: web
+description: "The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of audio/ui or ui-sdk to a model, with no framework."
+---
+
+<Module from="@/lib/models/web" />
+
+## Usage
+
+Each function binds an element written in the page to a model, and returns what unbinds it.
+
+```ts
+import { createParameter } from "@/lib/models/parameter";
+import { bindParameter } from "@/lib/models/web";
+
+const cutoff = createParameter(descriptor);
+const unbind = [
+  bindParameter(document.querySelector("audio-ui-knob")!, cutoff),
+  bindParameter(document.querySelector("audio-ui-fader")!, cutoff, "travel"),
+  bindParameter(document.querySelector("ui-number-input")!, cutoff, "field"),
+];
+```
+
+Bound by its travel, a choice gets a mark part at each option, so its positions show before it is turned.

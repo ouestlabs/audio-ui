@@ -28,7 +28,7 @@ import {
   selectionSpan,
   spatialOrder,
 } from "./edits";
-import type { RollScale, Rows } from "./rows";
+import { ROW_PROPERTY, ROWS_PROPERTY, type RollScale, type Rows } from "./rows";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -70,8 +70,7 @@ export interface PositionSource {
 export const UNIT_PROPERTY = "--timeline-unit";
 export const OFFSET_PROPERTY = "--timeline-offset";
 export const LENGTH_PROPERTY = "--timeline-length";
-export const ROWS_PROPERTY = "--piano-roll-rows";
-export const ROW_PROPERTY = "--piano-roll-row";
+export { ROW_PROPERTY, ROWS_PROPERTY };
 export const VELOCITY_PROPERTY = "--piano-roll-velocity";
 export const CHANCE_PROPERTY = "--piano-roll-chance";
 export const DEVIATION_PROPERTY = "--piano-roll-deviation";

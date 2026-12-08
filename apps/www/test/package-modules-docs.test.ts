@@ -7,6 +7,7 @@ const DOCS = `${import.meta.dir}/../src/content/docs`;
 const SECTIONS = [
   { folder: "engine", from: "@/lib/engine", guides: [] },
   { folder: "webgl", from: "@/lib/webgl", guides: [] },
+  { folder: "models", from: "@/lib/models", guides: [] },
 ] as const;
 
 /** The section a module is in, by what it is imported from. */

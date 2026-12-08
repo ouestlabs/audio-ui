@@ -1,0 +1,22 @@
+---
+title: svelte
+description: "The Svelte bindings, on runes: a function for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it."
+---
+
+<Module from="@/lib/models/svelte" />
+
+## Usage
+
+Each function gives the props that bind a primitive to a model as `current`: a template or an effect that reads it runs again when the model changes, whoever changes it.
+
+```svelte
+<script lang="ts">
+  import type { Parameter } from "$lib/models/parameter";
+  import { useParameter } from "$lib/models/svelte";
+
+  let { cutoff }: { cutoff: Parameter } = $props();
+  const bound = useParameter(cutoff);
+</script>
+
+<Knob {...bound.current.control} />
+```

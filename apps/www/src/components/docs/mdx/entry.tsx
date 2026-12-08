@@ -136,7 +136,7 @@ function Exports({ exports }: { exports: EntryData["exports"] }) {
   );
 }
 
-const ITEM_PREFIX = /^(engine|webgl)-/;
+const ITEM_PREFIX = /^(engine|webgl|models)-/;
 
 /** Where an item the reader also copies is documented: a hook's or a lib's page, or a module's. */
 function itemUrl(name: string): string | undefined {
@@ -249,7 +249,7 @@ export function Entry({ name }: { name: string }) {
   );
 }
 
-const MODULE_FROM = /^@\/lib\/(engine|webgl)\/([a-z-]+)$/;
+const MODULE_FROM = /^@\/lib\/(engine|webgl|models)\/([a-z-]+)$/;
 
 /** The install of a module of the engine or of webgl, from the registry's list of them. */
 function ModuleInstall({ from }: { from: string }) {

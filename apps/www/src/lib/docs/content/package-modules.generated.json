@@ -411,6 +411,8 @@
       "arrangement",
       "audio-export",
       "device-signal",
+      "models-arrangement",
+      "models-signal",
       "sound-operations",
       "use-audio-levels",
       "use-audio-signal",
@@ -759,6 +761,18 @@
       "device-signal",
       "drum-rack",
       "instrument-rack",
+      "models-arrangement",
+      "models-automation",
+      "models-device",
+      "models-parameter",
+      "models-plane",
+      "models-react",
+      "models-sequence",
+      "models-svelte",
+      "models-time-commands",
+      "models-tracks",
+      "models-vue",
+      "models-web",
       "polyphony",
       "rack",
       "use-device-engines",
@@ -1498,6 +1512,7 @@
     "from": "@/lib/engine/midi",
     "package": "@audio-ui/engine-midi",
     "usedBy": [
+      "models-trigger",
       "use-midi-input"
     ]
   },
@@ -1577,6 +1592,11 @@
     "package": "@audio-ui/engine-pitch",
     "usedBy": [
       "arrangement",
+      "models-note-editor",
+      "models-sequence",
+      "models-signal",
+      "models-sources",
+      "models-trigger",
       "use-pitch",
       "use-synth-voices",
       "voice-pool"
@@ -1894,6 +1914,8 @@
       "clip-player",
       "dawproject",
       "mixer-engine",
+      "models-arrangement",
+      "models-player",
       "rack",
       "use-piano-roll-playback"
     ]
@@ -2217,6 +2239,17 @@
       "dawproject",
       "demo-song",
       "demo-sound",
+      "models-arrangement",
+      "models-axis",
+      "models-clip-view",
+      "models-clips",
+      "models-grid",
+      "models-markers",
+      "models-note-editor",
+      "models-sequence",
+      "models-sources",
+      "models-time",
+      "models-transport",
       "synced-rate",
       "use-arrangement",
       "use-device-loop",
@@ -2283,6 +2316,21 @@
         "kind": "interface",
         "name": "WaveLook",
         "summary": "How the wave is drawn: its colour by frequency, its fill, its channels in a row each or in one, the colormap, and the weighting of its levels."
+      },
+      {
+        "kind": "function",
+        "name": "createSharedWaveform",
+        "summary": "The waveform's painter for many small canvases at once, as the clips of an arrangement are: every stretch is drawn by `gl-waveform` on one canvas no page shows, with the waveform's look, then copied into its own canvas, so a page has one WebGL context whatever the clips it draws."
+      },
+      {
+        "kind": "interface",
+        "name": "SharedWaveform",
+        "summary": "Sounds drawn on many canvases through one WebGL2 context."
+      },
+      {
+        "kind": "interface",
+        "name": "WaveformStretch",
+        "summary": "A stretch of a sound drawn on a canvas of its own: which sound, which seconds of it, and where, in CSS px from the canvas's left."
       },
       {
         "kind": "interface",
@@ -2353,11 +2401,18 @@
         "kind": "interface",
         "name": "WaveformPainter",
         "summary": "A canvas being painted: told what to show, and stopped."
+      },
+      {
+        "kind": "function",
+        "name": "watchColor",
+        "summary": "Calls `changed` when the text colour of `element` is no longer the one it had: a canvas keeps what was drawn, so a theme switched on an element around it, or by the system, has to be seen."
       }
     ],
     "from": "@/lib/webgl/editor",
     "package": "@audio-ui/webgl-editor",
-    "usedBy": []
+    "usedBy": [
+      "models-arrangement"
+    ]
   },
   {
     "audiojs": [],
@@ -2719,5 +2774,1687 @@
     "usedBy": [
       "use-loudest"
     ]
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "function",
+        "name": "createModelAgent",
+        "summary": "One agent for a whole audio interface: the models (parameters, transport, sequences), reached whether a view shows them or not, and the ui-sdk components of the page, through `page`."
+      },
+      {
+        "kind": "type",
+        "name": "ModelAgent",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "registerModelTools",
+        "summary": "Publishes `snapshot`, `act` and `query` to the browser's agent (WebMCP), until the returned function runs."
+      }
+    ],
+    "from": "@/lib/models/agent",
+    "package": "@audio-ui/models-agent",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "MarkerKeyEvent",
+        "summary": "What a key on a marker needs of its event: a React one has it as well as a DOM one."
+      },
+      {
+        "kind": "interface",
+        "name": "MarkerLaneEvent",
+        "summary": "What a double-click on the markers' band needs of its event: a React one has it as well as a DOM one."
+      },
+      {
+        "kind": "function",
+        "name": "markerOnLane",
+        "summary": "A double-click on the markers' band, off a marker: one is put there, on the grid."
+      },
+      {
+        "kind": "function",
+        "name": "keyOnMarker",
+        "summary": "A key on a marker: arrows move it, Delete takes it away, Enter or F2 starts naming it."
+      },
+      {
+        "kind": "function",
+        "name": "createArrangementHandlers",
+        "summary": "What an arrangement does with what a view reports, with no framework and no DOM: the clips, the selection, the loop, the markers and the track heights, each through its model, so a React, a Vue and a custom-element view move them the same way and the agent, Undo and the guard see one kind of change."
+      },
+      {
+        "kind": "type",
+        "name": "ArrangementHandlers",
+        "summary": ""
+      }
+    ],
+    "from": "@/lib/models/arrangement",
+    "package": "@audio-ui/models-arrangement",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "const",
+        "name": "AUTOMATION_HEIGHT",
+        "summary": "An automation lane's height in px when none is set by hand."
+      },
+      {
+        "kind": "interface",
+        "name": "AutomationLane",
+        "summary": "An automation lane: the lane of the points' sequence, the track it is under and the parameter its points are values of."
+      },
+      {
+        "kind": "type",
+        "name": "StretchCommand",
+        "summary": "What is done to a stretch selected on automation lanes."
+      },
+      {
+        "kind": "type",
+        "name": "AutomationHand",
+        "summary": "How a lane plays: its line, a value by hand in place of it until it is re-enabled (`override`), a control held that writes it (`writing`), or one let go latched that writes on (`latched`)."
+      },
+      {
+        "kind": "function",
+        "name": "handOf",
+        "summary": "A lane's hand from what holds it: a value played by hand, a control held while it writes, and whether that one was let go latched."
+      },
+      {
+        "kind": "interface",
+        "name": "Automation",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "movedClips",
+        "summary": "The clips a change moved: each from where it was to where it is now, as long as it was and from the same place in its source."
+      },
+      {
+        "kind": "function",
+        "name": "createAutomation",
+        "summary": "The automation of an arrangement's tracks, with no framework and no DOM: a lane per parameter under its track, shown and hidden, its parameter chosen, and its points put, moved, bent and taken off."
+      },
+      {
+        "kind": "const",
+        "name": "AUTOMATION_SHAPES",
+        "summary": "The shapes a stretch of automation can be given."
+      },
+      {
+        "kind": "type",
+        "name": "AutomationShape",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "curveThrough",
+        "summary": "The curve that bends a segment through a height `y` at a share `t` of its length, from -1 to 1, both in the travel's heights: where a line taken there with Alt goes."
+      },
+      {
+        "kind": "const",
+        "name": "numberAtPosition",
+        "summary": "The number a point holds at a height of the lane, from 0 to 1: on the parameter's grid."
+      },
+      {
+        "kind": "function",
+        "name": "positionAt",
+        "summary": "Where the line is at a place, from 0 to 1 of the parameter's travel: flat past its ends, at the default with no points."
+      },
+      {
+        "kind": "const",
+        "name": "positionOfNumber",
+        "summary": "Where a point's number sits along the parameter's travel, from 0 to 1: the height a lane draws it at."
+      },
+      {
+        "kind": "const",
+        "name": "stepped",
+        "summary": "Whether the line goes by steps, from a point's value to the next's: a switch's, a choice's."
+      },
+      {
+        "kind": "const",
+        "name": "textOfNumber",
+        "summary": "A point's number as a person reads it: `\"2 kHz\"`, `\"-6 dB\"`, `\"On\"`."
+      }
+    ],
+    "from": "@/lib/models/automation",
+    "package": "@audio-ui/models-automation",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "AxisMark",
+        "summary": "One number on a ruler: where it sits, in beats, and what it reads."
+      },
+      {
+        "kind": "interface",
+        "name": "AxisState",
+        "summary": "What an axis is now: its zoom and everything that follows from it."
+      },
+      {
+        "kind": "interface",
+        "name": "AxisGrid",
+        "summary": "How an axis divides its time."
+      },
+      {
+        "kind": "interface",
+        "name": "TimeAxis",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "marksAt",
+        "summary": "The ruler's numbers at a zoom: every bar, or every few bars when bars are narrow, and each beat as `bar.beat` once beats have room."
+      },
+      {
+        "kind": "function",
+        "name": "createTimeAxis",
+        "summary": "A time axis: how a duration in beats spreads across a width, with no framework and no DOM."
+      }
+    ],
+    "from": "@/lib/models/axis",
+    "package": "@audio-ui/models-axis",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "ClipViewState",
+        "summary": "Whether the clip view is shown, and the clip it shows: `null` for none."
+      },
+      {
+        "kind": "interface",
+        "name": "ClipView",
+        "summary": "The clip view is the note editor of the MIDI clip it shows (`NoteEditor`): a pitch auditioned sounds through the instrument of the clip's track, and is let go when the clip view closes or shows another clip too."
+      },
+      {
+        "kind": "function",
+        "name": "sourceBeatOf",
+        "summary": "Where in its source a beat of the arrangement falls, for a clip: held to the stretch it plays, read from its end when it plays backwards."
+      },
+      {
+        "kind": "function",
+        "name": "beatOfSource",
+        "summary": "The beat of the arrangement that plays a place of a clip's source: held to the clip."
+      },
+      {
+        "kind": "function",
+        "name": "trimmedTo",
+        "summary": "The start, length and offset of a clip that plays `[from, to]` of its source, its sound where it was in time."
+      },
+      {
+        "kind": "function",
+        "name": "createClipView",
+        "summary": "What shows the clip selected, under an arrangement, with no framework and no DOM: open or closed, and the clip shown, the selection's first while it is open."
+      }
+    ],
+    "from": "@/lib/models/clip-view",
+    "package": "@audio-ui/models-clip-view",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Copied",
+        "summary": "What was copied: clips, or a stretch of time with what it holds, each from its start."
+      },
+      {
+        "kind": "function",
+        "name": "tracksFor",
+        "summary": "The track each of a copy's tracks lands on, among `lanes`: a copy through every track lands on its own tracks, any other with its first on `first`, the others below it as they were, and on its own when `first` is none of `lanes`."
+      },
+      {
+        "kind": "function",
+        "name": "joinCopies",
+        "summary": "One copy of several, each from where it was: the later ones moved by their distance from the first, as a command over several stretches selected copies them, the stretch between them empty."
+      },
+      {
+        "kind": "interface",
+        "name": "Clipboard",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createClipboard",
+        "summary": "What was copied in an arrangement, with no framework and no DOM: clips, or a stretch of time with its clips, markers and meter changes."
+      }
+    ],
+    "from": "@/lib/models/clipboard",
+    "package": "@audio-ui/models-clipboard",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "ClipEdit",
+        "summary": "What was asked of which clips: what an engine or a log hears."
+      },
+      {
+        "kind": "interface",
+        "name": "Clips",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createClips",
+        "summary": "What is done to an arrangement's clips, with no framework and no DOM: each is asked of the clips named or of what is selected, a stretch of time cutting the clips at its ends, and is one change of the sequence, one step of undo, that a guard can refuse."
+      }
+    ],
+    "from": "@/lib/models/clips",
+    "package": "@audio-ui/models-clips",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "ControlGroup",
+        "summary": "A group of a device's controls as its panel draws them: its label, and its controls in the device's order."
+      },
+      {
+        "kind": "interface",
+        "name": "DeviceControls",
+        "summary": "A device's controls as models, with no sound and no view."
+      },
+      {
+        "kind": "function",
+        "name": "createDeviceControls",
+        "summary": "A device's controls as models: a `Parameter` for each of its parameters, from its description (its range, its default, its step, and what it writes, `1.2 kHz` or `250 ms`, read back in that unit), gathered by its groups; the state they make for its engine, as they move; and the panel as an agent reads it, group by group; `state` is where they start, the defaults where it names none."
+      }
+    ],
+    "from": "@/lib/models/device",
+    "package": "@audio-ui/models-device",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Gestured",
+        "summary": "A model whose changes a gesture holds as one: a drag's, opened by its first step and ended by the commit a primitive reports at its end."
+      },
+      {
+        "kind": "function",
+        "name": "dragStep",
+        "summary": "One step of a drag a primitive reports, on the models whose gesture its first step opens and its commit ends."
+      },
+      {
+        "kind": "function",
+        "name": "viewStep",
+        "summary": "A change a view reports to the models it shows: a step of their gesture, as `dragStep` takes it, or the gesture given up (reason `\"cancel\"`: Escape, a pointercancel, the view gone in the middle of a drag), the models back as they were at its start with no commit."
+      }
+    ],
+    "from": "@/lib/models/gesture",
+    "package": "@audio-ui/models-gesture",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "const",
+        "name": "divisionName",
+        "summary": "A division as a person reads it: `\"4-bars\"` is 4 bars."
+      },
+      {
+        "kind": "const",
+        "name": "DIVISIONS",
+        "summary": "What a grid can be, coarsest first once it is fixed."
+      },
+      {
+        "kind": "interface",
+        "name": "GridModel",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createGrid",
+        "summary": "The grid of a time axis as a person and an agent set it, with no framework and no DOM: following the zoom or fixed, in triplets, on or off."
+      }
+    ],
+    "from": "@/lib/models/grid",
+    "package": "@audio-ui/models-grid",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "HistoryEntry",
+        "summary": "One committed change, as the history keeps it."
+      },
+      {
+        "kind": "function",
+        "name": "createModelHistory",
+        "summary": "Undo and redo over models, as `createHistory` does over a page's components: each commit is one step (a whole drag, an agent's set), on ui-sdk's `createUndoStack`, and `undoSource(\"agent\")` takes back what one source did and keeps what the others did after it."
+      },
+      {
+        "kind": "type",
+        "name": "ModelHistory",
+        "summary": ""
+      }
+    ],
+    "from": "@/lib/models/history",
+    "package": "@audio-ui/models-history",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Marker",
+        "summary": "A named place in the song: where a section begins, in beats from the start."
+      },
+      {
+        "kind": "interface",
+        "name": "Markers",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createMarkers",
+        "summary": "The markers of a song, with no framework and no DOM: named places a person jumps between and an agent arranges by name, in bars."
+      }
+    ],
+    "from": "@/lib/models/markers",
+    "package": "@audio-ui/models-markers",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "MeterValue",
+        "summary": "The arrangement's signatures, its tempo changes and its length, in beats (quarter notes) from the start."
+      },
+      {
+        "kind": "type",
+        "name": "MeterKind",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "Meter",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createMeter",
+        "summary": "An arrangement's meter, with no framework and no DOM: its signatures, its tempo changes and its length, in beats from the start."
+      },
+      {
+        "kind": "function",
+        "name": "lengthenTo",
+        "summary": "Makes the arrangement last until `end` at least, as a recording that went past its end asks: the meter's length to the bar line at or after it, in the last signature's bars, one change."
+      }
+    ],
+    "from": "@/lib/models/meter",
+    "package": "@audio-ui/models-meter",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "type",
+        "name": "Source",
+        "summary": "Who made a change: ui-sdk's sources (`\"mouse\"`, `\"keyboard\"`, `\"agent\"`...), or a host's own, like `\"automation\"`."
+      },
+      {
+        "kind": "type",
+        "name": "ModelChange",
+        "summary": "What a model tells its listeners."
+      },
+      {
+        "kind": "type",
+        "name": "ModelCallResult",
+        "summary": "What a call did, as an agent reads it: `ok`, or `ok: false` and why."
+      },
+      {
+        "kind": "interface",
+        "name": "AgentFace",
+        "summary": "What an agent sees of a model and may call, the way a primitive's `agent` key says it for ui-sdk."
+      },
+      {
+        "kind": "interface",
+        "name": "Model",
+        "summary": "A model an agent can reach: an id that stays, a label, its face."
+      }
+    ],
+    "from": "@/lib/models/model",
+    "package": "@audio-ui/models-model",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "NoteEditor",
+        "summary": "What edits a sequence of notes in a piano roll, with no framework and no DOM, the same wherever the roll is: the arrangement's clip view, a melody on its own."
+      },
+      {
+        "kind": "function",
+        "name": "createNoteEditor",
+        "summary": "The parts that edit `notes` in a piano roll, named after its label (the notes `\"Melody\"` give `\"Melody tools\"`, `\"Melody grid\"`, `\"Melody commands\"`, `\"Melody view\"`): the axis and the rows a roll spreads them over, the grid, the tools, the view and the commands, each an agent's too, and the audition of a pitch through `play`."
+      },
+      {
+        "kind": "function",
+        "name": "createNoteCommands",
+        "summary": "The commands of the clip view's notes, with no framework and no DOM: what its Notes menu does in every view, and an agent asks for."
+      },
+      {
+        "kind": "interface",
+        "name": "NoteCommands",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createNoteTools",
+        "summary": "The tools of the clip view's notes, with no framework and no DOM: draw or select, the rows folded, the scale lit on them, the lanes shown under them, and whether a press on the roll sounds."
+      },
+      {
+        "kind": "const",
+        "name": "NOTE_LANES",
+        "summary": "The lanes under the notes, in the order they are drawn."
+      },
+      {
+        "kind": "type",
+        "name": "NoteLane",
+        "summary": "A lane under the notes: their velocities, or their chances."
+      },
+      {
+        "kind": "type",
+        "name": "NoteMode",
+        "summary": "What a press on the notes does: selects, a drag drawing a marquee; or draws a note, a drag painting notes along the time."
+      },
+      {
+        "kind": "interface",
+        "name": "NoteTools",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "NoteToolsState",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "RollTools",
+        "summary": "What a piano roll is given for the tools."
+      },
+      {
+        "kind": "const",
+        "name": "SCALE_NAMES",
+        "summary": "The scales a roll lights, as the engine names them."
+      },
+      {
+        "kind": "const",
+        "name": "SCALE_ROOTS",
+        "summary": "The pitch classes, 0 (C) to 11 (B), by name."
+      },
+      {
+        "kind": "const",
+        "name": "scaleNameOf",
+        "summary": "A scale as a person reads it: `\"C major\"`, `\"F# harmonic minor\"`."
+      }
+    ],
+    "from": "@/lib/models/note-editor",
+    "package": "@audio-ui/models-note-editor",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "function",
+        "name": "typedNumber",
+        "summary": "What a person typed into a control's readout, read as the parameter reads text, in its unit and its language (`2 kHz`, `2k`, `1,5 kHz` in French): a number, or `undefined` for text that is none, which the control refuses."
+      },
+      {
+        "kind": "function",
+        "name": "typedPosition",
+        "summary": "The same, as a place along the travel from 0 to 1, for a control bound by its travel, like a Fader; for a choice, the place of the option it names."
+      },
+      {
+        "kind": "interface",
+        "name": "ChangeOrigin",
+        "summary": "What a change asks for: who makes it and why."
+      },
+      {
+        "kind": "interface",
+        "name": "ParameterChangeDetails",
+        "summary": "What a guard is told of a change before it is made, and how to refuse it."
+      },
+      {
+        "kind": "type",
+        "name": "ParameterResult",
+        "summary": "What a set did: the value it holds now, and whether it had to bring it in."
+      },
+      {
+        "kind": "type",
+        "name": "ParameterReading",
+        "summary": "A parameter as an agent reads it."
+      },
+      {
+        "kind": "interface",
+        "name": "Parameter",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createParameter",
+        "summary": "A parameter: one value in its domain's units, with no framework and no DOM."
+      },
+      {
+        "kind": "function",
+        "name": "followChoice",
+        "summary": "Calls `use` with `parameter`'s value now, then each time it changes to another: what `use` returns is called as the next comes, so whatever follows the choice (an instrument's controls, a pad's) leaves with it."
+      }
+    ],
+    "from": "@/lib/models/parameter",
+    "package": "@audio-ui/models-parameter",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "PitchAxisState",
+        "summary": "What a pitch axis is now."
+      },
+      {
+        "kind": "interface",
+        "name": "PitchAxis",
+        "summary": "Pitches up a plane, one row each, the highest on top, as a piano roll lays them: a row's height zooms between bounds, and a pitch's place, or the pitch at a place, is read from it."
+      },
+      {
+        "kind": "function",
+        "name": "createPitchAxis",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "GridLine",
+        "summary": "A line of a plot's grid: where it sits from 0 at the bottom to 1 at the top, and whether it is a major one, a decade."
+      },
+      {
+        "kind": "interface",
+        "name": "Tick",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "ValueAxis",
+        "summary": "A value up a plane, on its parameter's scale: a cutoff on log, a gain in dB."
+      },
+      {
+        "kind": "function",
+        "name": "createValueAxis",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "PlanePoint",
+        "summary": "A point of a plane: when, and how high, a pitch or a value."
+      },
+      {
+        "kind": "function",
+        "name": "createPlane",
+        "summary": "A plane: time across, a pitch or a value up."
+      },
+      {
+        "kind": "type",
+        "name": "Plane",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "gridBackground",
+        "summary": "A plane's grid as a CSS background over its plot: a line across at each graduation, on the value axis' own scale, a line up every `1 / columns` of the width, and a line on each edge of the plot."
+      }
+    ],
+    "from": "@/lib/models/plane",
+    "package": "@audio-ui/models-plane",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Player",
+        "summary": "What a transport reads of whatever plays, and asks of it: a subset of the web's own media element, so a native `<audio>`, audio.js's `<audio-sound>` or an engine of an app's own all fit it with no framework involved."
+      },
+      {
+        "kind": "function",
+        "name": "playerOf",
+        "summary": "Makes a player of an element that plays: a native `<audio>` (`currentTime`, `paused`) or audio.js's `<audio-sound>` (`time`, `playing`)."
+      },
+      {
+        "kind": "function",
+        "name": "createSilentPlayer",
+        "summary": "A player that plays nothing, on a clock the caller steps: for tests, and for a page with no sound yet."
+      },
+      {
+        "kind": "function",
+        "name": "positionOf",
+        "summary": "A live position of a player, in seconds, for what draws it every frame (a playhead): it tells its listeners at each frame while the player plays, and when the player changes, so it is read where it is needed and never pushed through a render."
+      }
+    ],
+    "from": "@/lib/models/player",
+    "package": "@audio-ui/models-player",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "function",
+        "name": "useParameter",
+        "summary": "A parameter in a React view: its value, and the props that bind a Knob, a Fader (`travel`) or a ParameterField (`field`) to it."
+      },
+      {
+        "kind": "function",
+        "name": "useTrigger",
+        "summary": "A trigger in a React view: what is held, and the props that bind a Piano (`piano`) or a Pad (`pads`) to it."
+      },
+      {
+        "kind": "function",
+        "name": "useTransport",
+        "summary": "A transport in a React view: its state, a play button's and a loop toggle's callbacks, each passing on who pressed it."
+      },
+      {
+        "kind": "function",
+        "name": "useSequence",
+        "summary": "A step sequence in a React view: the props that bind a Sequencer to it."
+      },
+      {
+        "kind": "function",
+        "name": "useToggle",
+        "summary": "A parameter that is on or off, in a React view: the props of a Toggle or a Switch, pressed while it is on."
+      },
+      {
+        "kind": "function",
+        "name": "useChoice",
+        "summary": "A parameter that is one of a few, in a React view, on a Knob by its place (`knob`): a detent per option and a tick at each, the option's name as the text it shows and says, a name typed in its readout read as the option, and the options; or on a SegmentedControl (`segmented`), an item per option."
+      },
+      {
+        "kind": "function",
+        "name": "useTimeAxis",
+        "summary": "A time axis in a React view: a ref for the element it is drawn across, whose width it follows, its state (the grid, the ruler's numbers) and the props that bound a Timeline's zoom to it."
+      },
+      {
+        "kind": "function",
+        "name": "usePitchAxis",
+        "summary": "A pitch axis in a React view: a ref for the element that scrolls the rows, opened on `pitches` (the notes there are), the rows' height, and Alt + wheel zooming a row's height around the pointer."
+      },
+      {
+        "kind": "function",
+        "name": "useXY",
+        "summary": "Two parameters on one plane, in a React view: the props that bind an XYPad to them, `x` across and `y` up."
+      },
+      {
+        "kind": "function",
+        "name": "useEnvelope",
+        "summary": "A device's envelope in a React view: the props that bind an Envelope to its four parameters, its points drawn from them, a handle for each point a person moves and none for its ends."
+      },
+      {
+        "kind": "function",
+        "name": "useView",
+        "summary": "A timeline's window bound to the view: `reveal` asks it for the window the view moved to, `onRangeChange` tells the view what it shows."
+      }
+    ],
+    "from": "@/lib/models/react",
+    "package": "@audio-ui/models-react",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "RecordStream",
+        "summary": "Samples coming in, a channel each: what an input gives as it records."
+      },
+      {
+        "kind": "interface",
+        "name": "RecordInput",
+        "summary": "Where a recording's sound comes from: the microphone in a page, a sound made in code in a test."
+      },
+      {
+        "kind": "interface",
+        "name": "NoteEvent",
+        "summary": "A key of an instrument pressed (`on`) or let go, as a recording hears it."
+      },
+      {
+        "kind": "interface",
+        "name": "NoteStream",
+        "summary": "Notes coming in as they are played."
+      },
+      {
+        "kind": "interface",
+        "name": "NoteInput",
+        "summary": "Where a recording's notes come from: the page's MIDI devices, notes made in code in a test."
+      },
+      {
+        "kind": "interface",
+        "name": "LiveNotes",
+        "summary": "The notes being recorded, as they come: what a view draws over the lanes of the MIDI tracks they go into."
+      },
+      {
+        "kind": "interface",
+        "name": "LiveTake",
+        "summary": "The take being recorded, as it comes: what a view draws over the lanes of the tracks it goes into."
+      },
+      {
+        "kind": "type",
+        "name": "RecordingPhase",
+        "summary": "What a recording is doing: nothing (`idle`), its inputs starting, the count-in going on, waiting for the punch in or the loop's next turn, or taking its takes."
+      },
+      {
+        "kind": "function",
+        "name": "phaseOf",
+        "summary": "The phase of a recording from what it holds: whether it was asked, whether the transport counts in, and each input placed, taking or still waiting for its take to begin."
+      },
+      {
+        "kind": "const",
+        "name": "waitsToBegin",
+        "summary": "Whether a recording in this phase was asked and has not begun to take: what makes a record button blink."
+      },
+      {
+        "kind": "interface",
+        "name": "RecordingState",
+        "summary": "What a recording is doing, as its listeners and an agent read it."
+      },
+      {
+        "kind": "interface",
+        "name": "Recording",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "MAX_OFFSET",
+        "summary": "How far a take's offset goes either way, in milliseconds."
+      },
+      {
+        "kind": "function",
+        "name": "placeOf",
+        "summary": "Where a recording begun at `position` takes its passes, `beat` the beats a sample lasts: from the position, or with punch in from the loop's start, the samples up to it (or round the loop to it) passed over; each pass to the loop's end when it loops or punches out there, else on and on."
+      },
+      {
+        "kind": "function",
+        "name": "createRecording",
+        "summary": "Recording into an arrangement's tracks, with no framework and no DOM: an input's sound and the notes played written as takes."
+      },
+      {
+        "kind": "type",
+        "name": "NoteRecording",
+        "summary": "What records the notes played into a sequence of notes: a recording with no sound and no takes."
+      },
+      {
+        "kind": "function",
+        "name": "createNoteRecording",
+        "summary": "Recording the notes played into a sequence of notes, a piano roll's, with no framework and no DOM: from where the transport is (from the start when it is at its end), or the punch in, after the count-in when it is on, until a stop, the transport stopping or coming to its end, or the punch out."
+      }
+    ],
+    "from": "@/lib/models/recording",
+    "package": "@audio-ui/models-recording",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Place",
+        "summary": "A place on a track, in beats."
+      },
+      {
+        "kind": "interface",
+        "name": "Selected",
+        "summary": "What is selected on the tracks: the insert marker alone, or a stretch of time through the tracks."
+      },
+      {
+        "kind": "interface",
+        "name": "Stretch",
+        "summary": "A stretch of time selected, and the rows it is on."
+      },
+      {
+        "kind": "interface",
+        "name": "Selection",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createSelection",
+        "summary": "What is selected in an arrangement, with no framework and no DOM: the insert marker, a stretch of time through the tracks, or clips, which are the sequence's own."
+      }
+    ],
+    "from": "@/lib/models/selection",
+    "package": "@audio-ui/models-selection",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "const",
+        "name": "CLIP_COLORS",
+        "summary": "What a clip is drawn in: a hue, the screen's own ink when it has none."
+      },
+      {
+        "kind": "type",
+        "name": "ClipColor",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "pieceOf",
+        "summary": "The piece of a clip from `from` to `to`, two beats of the arrangement, its source following the cut: a reversed one plays it from the other end."
+      },
+      {
+        "kind": "function",
+        "name": "resolveOverlaps",
+        "summary": "A track plays one clip at a time: each clip just placed (`placed`) wins, and the clips it lands on are trimmed, split around it, or taken off, their source following the cut."
+      },
+      {
+        "kind": "type",
+        "name": "SequenceKind",
+        "summary": "What a sequence holds: steps on rows, notes on pitches, automation points on one lane, or clips on tracks."
+      },
+      {
+        "kind": "type",
+        "name": "FadeShape",
+        "summary": "How a fade rises or falls: evenly, quick then slow, slow then quick, or eased at both ends."
+      },
+      {
+        "kind": "interface",
+        "name": "Item",
+        "summary": "One dated item."
+      },
+      {
+        "kind": "interface",
+        "name": "Lane",
+        "summary": "A row of steps or a track of clips: the id its items hold, and the name a person and an agent use."
+      },
+      {
+        "kind": "function",
+        "name": "rangeOfParameter",
+        "summary": "The values a lane's points take, from its parameter: a switch's 0 and 1, a choice's indexes; `undefined` without one."
+      },
+      {
+        "kind": "interface",
+        "name": "SequenceSpec",
+        "summary": ""
+      },
+      {
+        "kind": "type",
+        "name": "Edit",
+        "summary": "One change of a sequence: every verb is one or several of these, applied at once."
+      },
+      {
+        "kind": "interface",
+        "name": "SequenceDetails",
+        "summary": "What a guard is told of a batch of edits before it is applied, and how to refuse it."
+      },
+      {
+        "kind": "interface",
+        "name": "Sequence",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createSequence",
+        "summary": "A sequence: dated items on lanes, steps, notes, automation points or clips, with no framework and no DOM."
+      },
+      {
+        "kind": "interface",
+        "name": "StepGrid",
+        "summary": "A step sequence as a step grid takes it: a row per lane, a cell per step."
+      },
+      {
+        "kind": "function",
+        "name": "stepGridOf",
+        "summary": "Each lane's step at `index`, from the items: the grid a Sequencer shows."
+      },
+      {
+        "kind": "function",
+        "name": "stepEdits",
+        "summary": "The edits that take the sequence to `pattern`: a step on is an item, a step off none."
+      },
+      {
+        "kind": "function",
+        "name": "stepChange",
+        "summary": "What a step grid's change does to a step sequence: a press and the paint it goes on into, or a drag across a row's velocities, go on as one gesture, which the grid's commit ends (`sequence.end()`), so a stroke is one commit and one step of undo; a step refused closes the gesture it opened (`dragStep`); any other change, a key, a paste or a reset, is one at once."
+      },
+      {
+        "kind": "type",
+        "name": "Wanted",
+        "summary": "An item a view asks for: one of the sequence's, by its id, or a new one, without."
+      },
+      {
+        "kind": "function",
+        "name": "itemEdits",
+        "summary": "The edits that take the sequence to `wanted`: what is gone removed, what is new added, what moved set."
+      },
+      {
+        "kind": "interface",
+        "name": "RollNote",
+        "summary": "A note as a piano roll holds it."
+      },
+      {
+        "kind": "function",
+        "name": "rollNotesOf",
+        "summary": "The notes of a note sequence, as a piano roll takes them: in beats, by MIDI pitch."
+      },
+      {
+        "kind": "function",
+        "name": "rollChange",
+        "summary": "What a piano roll's change does to a note sequence: a drag or a draw goes on as one gesture, which the roll's commit ends (`sequence.end()`), so it is one commit and one step of undo; a step refused closes the gesture it opened (`dragStep`); a drag given up (`\"cancel\"`) puts the notes back as they were before it, nothing committed; any other change is one at once."
+      },
+      {
+        "kind": "function",
+        "name": "rollEdits",
+        "summary": "The edits that take a note sequence to the notes a piano roll reports."
+      },
+      {
+        "kind": "interface",
+        "name": "TimelineClipValue",
+        "summary": "A clip as a timeline holds it: where it is, how long, where in its source it begins."
+      },
+      {
+        "kind": "function",
+        "name": "tracksOf",
+        "summary": "A clip sequence's tracks and their clips, as a timeline draws them."
+      },
+      {
+        "kind": "function",
+        "name": "clipEdits",
+        "summary": "The edit a clip's new place asks for: its start, its length and its offset."
+      }
+    ],
+    "from": "@/lib/models/sequence",
+    "package": "@audio-ui/models-sequence",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "SignalSource",
+        "summary": "A value that changes on its own, read outside any render: what an engine publishes."
+      },
+      {
+        "kind": "type",
+        "name": "Reading",
+        "summary": "What a reading says to an agent: a few values in their units, never raw buffers."
+      },
+      {
+        "kind": "interface",
+        "name": "Signal",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createSignal",
+        "summary": "A signal: a reading that changes on its own, levels, a spectrum, a pitch, with no framework and no DOM."
+      },
+      {
+        "kind": "function",
+        "name": "readLevels",
+        "summary": "Channel levels and peaks in dBFS, as a meter shows them, and the channels that clipped, where the frame says."
+      },
+      {
+        "kind": "function",
+        "name": "readPitch",
+        "summary": "A detected pitch as a note, how far off it is in cents, and its frequency."
+      },
+      {
+        "kind": "function",
+        "name": "readSpectrum",
+        "summary": "A spectrum, in dB per bin up to half the sample rate, as its loudest frequency and a few bands."
+      }
+    ],
+    "from": "@/lib/models/signal",
+    "package": "@audio-ui/models-signal",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "type",
+        "name": "SourceKind",
+        "summary": "What a clip plays: a sound, or notes."
+      },
+      {
+        "kind": "type",
+        "name": "SoundEdit",
+        "summary": "An edit made to a sound, as a waveform asks it: a paste carries what it puts in, as a script of the engine."
+      },
+      {
+        "kind": "interface",
+        "name": "AudioSource",
+        "summary": "A sound, as the engine decoded or made it."
+      },
+      {
+        "kind": "interface",
+        "name": "MidiSource",
+        "summary": "Notes, in beats from the start: `lane` holds each one's MIDI pitch, as a sequence of notes has it."
+      },
+      {
+        "kind": "type",
+        "name": "ClipSource",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "lengthOf",
+        "summary": "Beats a source lasts: a sound's at its tempo, notes' as they were given."
+      },
+      {
+        "kind": "const",
+        "name": "secondsOf",
+        "summary": "Seconds of a sound a number of its beats is, through its tempo changes."
+      },
+      {
+        "kind": "const",
+        "name": "beatsOf",
+        "summary": "Beats of a sound a number of its seconds is, through its tempo changes: what `secondsOf` gives, turned round."
+      },
+      {
+        "kind": "interface",
+        "name": "Sources",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createSources",
+        "summary": "What the clips of an arrangement play, with no framework and no DOM: the app's sounds and notes, by id, which a clip's `source` names (its name without one)."
+      },
+      {
+        "kind": "interface",
+        "name": "Kinds",
+        "summary": "What a clip plays and what a lane takes, as the sources and the tracks say."
+      },
+      {
+        "kind": "function",
+        "name": "holdKinds",
+        "summary": "Refuses a clip put on a lane of the other kind: a sound on a MIDI track, notes on an audio one, whoever puts it there, a drag, a paste, a comp or an agent, saying why."
+      },
+      {
+        "kind": "function",
+        "name": "loopTurns",
+        "summary": "Where in a clip, in its own time, each turn of its loop begins again: none when it does not loop."
+      },
+      {
+        "kind": "interface",
+        "name": "NoteShown",
+        "summary": "A note as a clip shows it: where in the clip, how long, its pitch and how hard."
+      },
+      {
+        "kind": "function",
+        "name": "notesIn",
+        "summary": "The notes of a MIDI source a stretch plays, in the clip's time: a note begun before the stretch is not played, one past its end is cut there; backwards, each ends where it began."
+      },
+      {
+        "kind": "interface",
+        "name": "Played",
+        "summary": "A stretch of a source a clip plays: from `at` in the clip for `length` beats, its source from `offset`, backwards when `reversed`."
+      },
+      {
+        "kind": "function",
+        "name": "playedIn",
+        "summary": "What a clip plays, in its own time from 0 to its length: a stretch of its source, or, joined, the stretches of its parts, each cut where the clip's `offset` and `length` leave it."
+      },
+      {
+        "kind": "const",
+        "name": "sourceIdOf",
+        "summary": "What a clip names as its source: its `source`, else its name."
+      },
+      {
+        "kind": "function",
+        "name": "sourcePlaceIn",
+        "summary": "Where in its source a clip plays `into` beats into it, held to what it plays: looped, past the loop's end, in the loop again; reversed, from the end of its stretch."
+      }
+    ],
+    "from": "@/lib/models/sources",
+    "package": "@audio-ui/models-sources",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "function",
+        "name": "useParameter",
+        "summary": "A parameter in a Svelte view, as `useParameter` in React: the props that bind a Knob (`control`, the value in its unit), a Fader (`travel`, the place along it from 0 to 1, as a host drives a parameter) or a ParameterField (`field`) to it, as `current`, which follows the parameter whoever changes it."
+      },
+      {
+        "kind": "function",
+        "name": "useSequence",
+        "summary": "A sequence in a Svelte view: the props that bind a Sequencer, a PianoRoll or an Envelope to it, as `current`, which follows the sequence whoever changes it."
+      },
+      {
+        "kind": "function",
+        "name": "useTrigger",
+        "summary": "A trigger in a Svelte view: the props of a Piano or a Pad grid, with what is held lit."
+      },
+      {
+        "kind": "function",
+        "name": "useToggle",
+        "summary": "A toggle parameter in a Svelte view, as `useToggle` in React: the props of ui-sdk's Toggle, pressed while the parameter is on, as a reference that follows it whoever changes it."
+      },
+      {
+        "kind": "function",
+        "name": "useChoice",
+        "summary": "A parameter that is one of a few, in a Svelte view, as `useChoice` in React: the props that bind a Knob by its place (`knob`), a detent per option and a tick at each, the option's name as its text, or a SegmentedControl (`segmented`), an item per option, each as `current`, which follows the parameter whoever changes it, and the options."
+      },
+      {
+        "kind": "function",
+        "name": "useXY",
+        "summary": "Two parameters on one plane in a Svelte view, as `useXY` in React: the props that bind an XYPad to them, `x` across and `y` up, as a reference that follows both whoever changes them."
+      },
+      {
+        "kind": "function",
+        "name": "useEnvelope",
+        "summary": "A device's envelope in a Svelte view, as `useEnvelope` in React: the props that bind an Envelope to its four parameters, as `current`, which follows them whoever changes them."
+      }
+    ],
+    "from": "@/lib/models/svelte",
+    "package": "@audio-ui/models-svelte",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Takes",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createTakes",
+        "summary": "The take lanes of an arrangement's tracks, with no framework and no DOM: shown and hidden, inserted, duplicated with their clips, renamed, moved and deleted with them, and a comp, what is selected on them copied into their track's lane, or the take before or after put in its place."
+      },
+      {
+        "kind": "interface",
+        "name": "CompEdge",
+        "summary": "Where two pieces of a track's comp meet, played from two take clips."
+      }
+    ],
+    "from": "@/lib/models/takes",
+    "package": "@audio-ui/models-takes",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "type",
+        "name": "Signature",
+        "summary": "A meter: beats in a bar, and the note value of a beat."
+      },
+      {
+        "kind": "function",
+        "name": "barsOf",
+        "summary": "A position in beats as bars, beats and sixteenths, each from one: `\"3.2.1\"`."
+      },
+      {
+        "kind": "function",
+        "name": "beatsAt",
+        "summary": "The beats a position names: `\"3.2.1\"`, `\"3.2\"` or `\"3\"` in bars, or a number of beats from the start."
+      },
+      {
+        "kind": "function",
+        "name": "beatsLong",
+        "summary": "The beats a length names: a note value such as `\"1/16\"`, or a number of beats."
+      },
+      {
+        "kind": "function",
+        "name": "noteValueOf",
+        "summary": "A length in beats as the note value it is, `\"1/16\"`, or as beats."
+      },
+      {
+        "kind": "const",
+        "name": "POSITION_TAKES",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "LENGTH_TAKES",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "Places",
+        "summary": "What names a place in bars and finds it again: a signature's bars, or a meter's through its changes, up to the arrangement's length."
+      },
+      {
+        "kind": "const",
+        "name": "placesOf",
+        "summary": "The places of one signature, from the start to the end."
+      }
+    ],
+    "from": "@/lib/models/time",
+    "package": "@audio-ui/models-time",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "type",
+        "name": "TimeCommand",
+        "summary": "What a time command is: each acts upon every track."
+      },
+      {
+        "kind": "interface",
+        "name": "TimeCommands",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createTimeCommands",
+        "summary": "The time commands of an arrangement, with no framework and no DOM: insert silence, and cut, copy, paste, duplicate and delete time, through every track."
+      }
+    ],
+    "from": "@/lib/models/time-commands",
+    "package": "@audio-ui/models-time-commands",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Take",
+        "summary": "A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own."
+      },
+      {
+        "kind": "interface",
+        "name": "Track",
+        "summary": "A track of the arrangement: its lane in the sequence, its name, how it is drawn and whether it is heard."
+      },
+      {
+        "kind": "const",
+        "name": "playedLane",
+        "summary": "The lane a track plays: the take lane it auditions, else its own."
+      },
+      {
+        "kind": "const",
+        "name": "takeLabel",
+        "summary": "How a take lane is named in the sequence, where every lane's name is its own: `\"Keys, Take 2\"`."
+      },
+      {
+        "kind": "const",
+        "name": "lanesFor",
+        "summary": "The lanes of the sequence the tracks make: each track's, then its take lanes, hidden unless shown."
+      },
+      {
+        "kind": "const",
+        "name": "parametersOf",
+        "summary": "What a track's automation can be of: the parameters every track has, then its own."
+      },
+      {
+        "kind": "const",
+        "name": "automationLaneId",
+        "summary": "The lane of the automation's sequence that holds a track's points for a parameter, shown as a lane or not."
+      },
+      {
+        "kind": "const",
+        "name": "automationLabel",
+        "summary": "How an automation lane is named, as every lane's name is its own: `\"Keys, Cutoff\"`."
+      },
+      {
+        "kind": "const",
+        "name": "automationLanesFor",
+        "summary": "The lanes of the automation's sequence the tracks make: one per parameter of each track, the ones its lanes show first and in their order, hidden unless shown, so the points of a parameter no lane shows are named still."
+      },
+      {
+        "kind": "const",
+        "name": "laneIdsOf",
+        "summary": "Every lane the tracks have: their own and their take lanes'."
+      },
+      {
+        "kind": "const",
+        "name": "TRACK_HEIGHT",
+        "summary": "How short and how tall a track goes, in px, and by what it steps."
+      },
+      {
+        "kind": "interface",
+        "name": "Tracks",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "heightOf",
+        "summary": "A height held to `TRACK_HEIGHT`'s limits and step: a track's, a take lane's or an automation lane's."
+      },
+      {
+        "kind": "function",
+        "name": "createTracks",
+        "summary": "The tracks of an arrangement, with no framework and no DOM: their order, their names, their colours, their heights, and whether each is folded, armed, muted or soloed."
+      }
+    ],
+    "from": "@/lib/models/tracks",
+    "package": "@audio-ui/models-tracks",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Loop",
+        "summary": "Where the loop runs, in beats from the start, and whether it does."
+      },
+      {
+        "kind": "interface",
+        "name": "Punch",
+        "summary": "Whether recording starts only at the loop's start (`in`) and stops at its end (`out`)."
+      },
+      {
+        "kind": "interface",
+        "name": "CountIn",
+        "summary": "The count-in a recording plays first: its clicks alone for `bars` bars, the transport waiting, when it is on."
+      },
+      {
+        "kind": "interface",
+        "name": "Countdown",
+        "summary": "A count-in going on, read per frame: it counts the beats of the signature at the position, as the metronome clicks them (an eighth in 6/8)."
+      },
+      {
+        "kind": "const",
+        "name": "COUNT_IN_BARS",
+        "summary": "The lengths a count-in has, in bars."
+      },
+      {
+        "kind": "interface",
+        "name": "CountingIn",
+        "summary": "A count-in as the transport holds it while it goes on: what it counts, when it began and how long it lasts, on the clock, and the timer that plays at its end."
+      },
+      {
+        "kind": "type",
+        "name": "TransportRun",
+        "summary": "What the transport's run is: stopped, counting a count-in before it plays, or playing."
+      },
+      {
+        "kind": "function",
+        "name": "runOnPlay",
+        "summary": "The run `play` makes: stopped, it counts in first with `countIn`, the count from `count`, and plays at once otherwise; counting or playing, it goes on, endless once either asked it."
+      },
+      {
+        "kind": "function",
+        "name": "runOnCounted",
+        "summary": "The run once its count-in ends: it plays, endless as it counted."
+      },
+      {
+        "kind": "function",
+        "name": "runAtEnd",
+        "summary": "The run at the arrangement's end: playing to it, it stops there; endless, it goes on."
+      },
+      {
+        "kind": "function",
+        "name": "runBounded",
+        "summary": "The run once what made it endless is over: it stops at the arrangement's end again."
+      },
+      {
+        "kind": "interface",
+        "name": "TransportState",
+        "summary": "What the transport is doing, as its listeners and an agent read it."
+      },
+      {
+        "kind": "interface",
+        "name": "Transport",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createTransport",
+        "summary": "A transport: play, stop, the position, the loop and the tempo, with no framework and no DOM."
+      },
+      {
+        "kind": "interface",
+        "name": "LoopEdges",
+        "summary": "The loop's edges, in beats."
+      },
+      {
+        "kind": "interface",
+        "name": "LoopModel",
+        "summary": "The loop's edges as a history keeps them: a move of them is a step of undo, a drag of them one at its end."
+      },
+      {
+        "kind": "function",
+        "name": "loopOf",
+        "summary": "The transport's loop as a model a history tracks: each move of its edges, by a person, an agent or a time command, is a step of undo, a drag of them one at its end."
+      },
+      {
+        "kind": "function",
+        "name": "watchPosition",
+        "summary": "Calls `write` with the position, as bars.beats.sixteenths and in beats, on every frame while the transport plays and once on each change, for a readout or a playhead to draw with no framework render."
+      },
+      {
+        "kind": "function",
+        "name": "positionSourceOf",
+        "summary": "The position as a source a playhead reads every frame: what a Timeline's `source` takes."
+      },
+      {
+        "kind": "function",
+        "name": "stepSourceOf",
+        "summary": "The step the transport plays, steps of `step` beats from the start, as a step grid's `source` reads it every frame: none (-1) while it is stopped."
+      },
+      {
+        "kind": "function",
+        "name": "playerOfTransport",
+        "summary": "The transport as a `Player`, for a transport bar that drives one: its position in seconds through the tempo and the meter's tempo changes, how long `length` beats last, play and pause as its own play and stop."
+      }
+    ],
+    "from": "@/lib/models/transport",
+    "package": "@audio-ui/models-transport",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "NoteTriggerSpec",
+        "summary": "Keys over a range of MIDI pitches, 60 is middle C; or only `pitches`."
+      },
+      {
+        "kind": "interface",
+        "name": "PadTriggerSpec",
+        "summary": "Pads, each an id and a name, and the MIDI note that strikes it, if one does."
+      },
+      {
+        "kind": "type",
+        "name": "TriggerSpec",
+        "summary": ""
+      },
+      {
+        "kind": "type",
+        "name": "Target",
+        "summary": "A key or a pad: a MIDI pitch for notes, a pad's id for pads."
+      },
+      {
+        "kind": "interface",
+        "name": "Held",
+        "summary": "One key or pad held, and how hard it was struck, from 0 to 1."
+      },
+      {
+        "kind": "interface",
+        "name": "TriggerEvent",
+        "summary": "What an engine hears: a note or a pad going on or off."
+      },
+      {
+        "kind": "interface",
+        "name": "TriggerDetails",
+        "summary": "What a guard is told before a strike, and how to refuse it."
+      },
+      {
+        "kind": "type",
+        "name": "TriggerResult",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "Trigger",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createTrigger",
+        "summary": "A trigger: keys or pads that sound while held, with no framework and no DOM."
+      }
+    ],
+    "from": "@/lib/models/trigger",
+    "package": "@audio-ui/models-trigger",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "const",
+        "name": "CLIP_LOOKS",
+        "summary": "What an audio clip's sound can look like: the waveform's looks but its weighting, which its clips do not draw."
+      },
+      {
+        "kind": "interface",
+        "name": "View",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createView",
+        "summary": "The window of the song a timeline shows, with no framework and no DOM: an agent reads it in bars and moves it, a person scrolls and zooms it on the timeline, which reports it back."
+      },
+      {
+        "kind": "function",
+        "name": "selectionOf",
+        "summary": "What a sequence has selected, from the first selected item's start to the last one's end, or `null`."
+      }
+    ],
+    "from": "@/lib/models/view",
+    "package": "@audio-ui/models-view",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "function",
+        "name": "useParameter",
+        "summary": "A parameter in a Vue view, as `useParameter` in React: the props that bind a Knob (`control`, the value in its unit), a Fader (`travel`, the place along it from 0 to 1, as a host drives a parameter) or a ParameterField (`field`) to it, as a reference that follows the parameter whoever changes it."
+      },
+      {
+        "kind": "function",
+        "name": "useSequence",
+        "summary": "A sequence in a Vue view: the props that bind a Sequencer, a PianoRoll or an Envelope to it, as a reference that follows the sequence whoever changes it."
+      },
+      {
+        "kind": "function",
+        "name": "useTrigger",
+        "summary": "A trigger in a Vue view: the props of a Piano or a Pad grid, with what is held lit."
+      },
+      {
+        "kind": "function",
+        "name": "useToggle",
+        "summary": "A toggle parameter in a Vue view, as `useToggle` in React: the props of ui-sdk's Toggle, pressed while the parameter is on, as a reference that follows it whoever changes it."
+      },
+      {
+        "kind": "function",
+        "name": "useChoice",
+        "summary": "A parameter that is one of a few, in a Vue view, as `useChoice` in React: the props that bind a Knob by its place (`knob`), a detent per option and a tick at each, the option's name as its text, or a SegmentedControl (`segmented`), an item per option, each as a reference that follows the parameter whoever changes it, and the options."
+      },
+      {
+        "kind": "function",
+        "name": "useXY",
+        "summary": "Two parameters on one plane in a Vue view, as `useXY` in React: the props that bind an XYPad to them, `x` across and `y` up, as a reference that follows both whoever changes them."
+      },
+      {
+        "kind": "function",
+        "name": "useEnvelope",
+        "summary": "A device's envelope in a Vue view, as `useEnvelope` in React: the props that bind an Envelope to its four parameters, as a reference that follows them whoever changes them."
+      }
+    ],
+    "from": "@/lib/models/vue",
+    "package": "@audio-ui/models-vue",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "type",
+        "name": "ParameterBinding",
+        "summary": "How an element takes the parameter: `\"control\"` its value on its scale (a knob), `\"travel\"` its place from 0 to 1 (a fader, any control with no scale of its own, a choice on a knob with a detent per option), `\"field\"` its number in the parameter's unit and language (a `ui-number-input`)."
+      },
+      {
+        "kind": "function",
+        "name": "bindParameter",
+        "summary": "Binds a custom element to a parameter, in any page and any framework: it shows the parameter's value whoever changes it, a drag on it is one gesture of the parameter, the parameter's guard refuses its change, and it stays out of the page agent's sight, since the agent reaches the parameter itself."
+      },
+      {
+        "kind": "function",
+        "name": "bindToggle",
+        "summary": "Binds ui-sdk's `ui-toggle` to a toggle parameter: pressed while the parameter is on, whoever changes it; a press sets it with its source, and the guard's refusal cancels the press."
+      },
+      {
+        "kind": "function",
+        "name": "bindChoice",
+        "summary": "Binds ui-sdk's `ui-segmented-control` to a parameter that is one of a few, an item per option by its value: it shows the option whoever chooses it, a press chooses one, the guard's refusal cancels it, and it stays out of the page agent's sight."
+      },
+      {
+        "kind": "function",
+        "name": "bindTrigger",
+        "summary": "Binds a custom element of keys or pads (`audio-ui-piano`, `audio-ui-pad`) to a trigger: a strike on it strikes the trigger, the guard's refusal cancels it, and what is held lights up."
+      },
+      {
+        "kind": "function",
+        "name": "bindSequence",
+        "summary": "Binds a custom element of a sequence to it: `audio-ui-sequencer` to steps, `audio-ui-piano-roll` to notes and their selection."
+      },
+      {
+        "kind": "function",
+        "name": "bindTimeAxis",
+        "summary": "Binds `audio-ui-timeline` to a time axis: the axis follows the element's width, and the timeline's zoom stays between the fit and the closest zoom, its grid and its snap following it."
+      },
+      {
+        "kind": "function",
+        "name": "bindXY",
+        "summary": "Binds `audio-ui-xypad` to two parameters, `x` across and `y` up, each on its own travel and scale, by its own step: a drag is one gesture of both, and one step of the `history` that tracks them, and either guard's refusal cancels the point."
+      },
+      {
+        "kind": "function",
+        "name": "bindEnvelope",
+        "summary": "Binds `audio-ui-envelope` to a device's envelope, as `useEnvelope` binds the React one: its points drawn from the four parameters, a handle for each point a person moves, named and read in their units, and none for its ends or its segments."
+      }
+    ],
+    "from": "@/lib/models/web",
+    "package": "@audio-ui/models-web",
+    "usedBy": []
   }
 ]

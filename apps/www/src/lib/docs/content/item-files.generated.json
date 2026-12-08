@@ -855,6 +855,154 @@
   "mixer-view": [
     "components/audio-ui/mixer-view.tsx"
   ],
+  "models-agent": [
+    "lib/models/agent/index.ts"
+  ],
+  "models-arrangement": [
+    "lib/models/arrangement/automation-control.ts",
+    "lib/models/arrangement/automation-gestures.ts",
+    "lib/models/arrangement/automation-lane.ts",
+    "lib/models/arrangement/clip-content.ts",
+    "lib/models/arrangement/clip-drag.ts",
+    "lib/models/arrangement/clip-gestures.ts",
+    "lib/models/arrangement/clip-look.ts",
+    "lib/models/arrangement/clip-panel.ts",
+    "lib/models/arrangement/gestures.ts",
+    "lib/models/arrangement/grid-menu.ts",
+    "lib/models/arrangement/index.ts",
+    "lib/models/arrangement/locators.ts",
+    "lib/models/arrangement/menu-parts.ts",
+    "lib/models/arrangement/meter-lane.ts",
+    "lib/models/arrangement/picture.ts",
+    "lib/models/arrangement/playback.ts",
+    "lib/models/arrangement/recording-take.ts",
+    "lib/models/arrangement/selection-gestures.ts",
+    "lib/models/arrangement/take-gestures.ts",
+    "lib/models/arrangement/track-gestures.ts",
+    "lib/models/arrangement/track-order.ts",
+    "lib/models/arrangement/transport-keys.ts",
+    "lib/models/arrangement/view-keys.ts"
+  ],
+  "models-automation": [
+    "lib/models/automation/index.ts",
+    "lib/models/automation/line.ts",
+    "lib/models/automation/shift.ts"
+  ],
+  "models-axis": [
+    "lib/models/axis/index.ts"
+  ],
+  "models-clip-view": [
+    "lib/models/clip-view/index.ts"
+  ],
+  "models-clipboard": [
+    "lib/models/clipboard/index.ts"
+  ],
+  "models-clips": [
+    "lib/models/clips/fades.ts",
+    "lib/models/clips/index.ts"
+  ],
+  "models-device": [
+    "lib/models/device/envelope.ts",
+    "lib/models/device/index.ts",
+    "lib/models/device/presets.ts"
+  ],
+  "models-gesture": [
+    "lib/models/gesture/index.ts"
+  ],
+  "models-grid": [
+    "lib/models/grid/index.ts"
+  ],
+  "models-history": [
+    "lib/models/history/index.ts"
+  ],
+  "models-markers": [
+    "lib/models/markers/index.ts"
+  ],
+  "models-meter": [
+    "lib/models/meter/index.ts"
+  ],
+  "models-model": [
+    "lib/models/model/index.ts"
+  ],
+  "models-note-editor": [
+    "lib/models/note-editor/bar.ts",
+    "lib/models/note-editor/commands.ts",
+    "lib/models/note-editor/index.ts",
+    "lib/models/note-editor/menu.ts",
+    "lib/models/note-editor/recording-notes.ts",
+    "lib/models/note-editor/rows.ts",
+    "lib/models/note-editor/tools.ts"
+  ],
+  "models-parameter": [
+    "lib/models/parameter/index.ts"
+  ],
+  "models-plane": [
+    "lib/models/plane/index.ts"
+  ],
+  "models-player": [
+    "lib/models/player/index.ts",
+    "lib/models/player/steps.ts"
+  ],
+  "models-react": [
+    "lib/models/react/index.ts"
+  ],
+  "models-recording": [
+    "lib/models/recording/index.ts",
+    "lib/models/recording/note-passes.ts"
+  ],
+  "models-selection": [
+    "lib/models/selection/index.ts"
+  ],
+  "models-sequence": [
+    "lib/models/sequence/crossfades.ts",
+    "lib/models/sequence/index.ts",
+    "lib/models/sequence/recording-steps.ts"
+  ],
+  "models-signal": [
+    "lib/models/signal/index.ts",
+    "lib/models/signal/levels.ts"
+  ],
+  "models-sources": [
+    "lib/models/sources/index.ts",
+    "lib/models/sources/played.ts"
+  ],
+  "models-svelte": [
+    "lib/models/svelte/index.ts"
+  ],
+  "models-takes": [
+    "lib/models/takes/comp.ts",
+    "lib/models/takes/index.ts"
+  ],
+  "models-time-commands": [
+    "lib/models/time-commands/index.ts",
+    "lib/models/time-commands/shift.ts"
+  ],
+  "models-time": [
+    "lib/models/time/index.ts"
+  ],
+  "models-tracks": [
+    "lib/models/tracks/index.ts"
+  ],
+  "models-transport": [
+    "lib/models/transport/index.ts"
+  ],
+  "models-trigger": [
+    "lib/models/trigger/computer-keys.ts",
+    "lib/models/trigger/index.ts",
+    "lib/models/trigger/midi-keys.ts",
+    "lib/models/trigger/said.ts",
+    "lib/models/trigger/sustain.ts"
+  ],
+  "models-view": [
+    "lib/models/view/fold.ts",
+    "lib/models/view/index.ts"
+  ],
+  "models-vue": [
+    "lib/models/vue/index.ts"
+  ],
+  "models-web": [
+    "lib/models/web/index.ts"
+  ],
   "mono-synth-device": [
     "components/audio-ui/devices/mono-synth/device.ts"
   ],
@@ -1390,9 +1538,18 @@
     "components/audio-ui/timeline/clip.ts",
     "components/audio-ui/timeline/locators.ts"
   ],
+  "timeline-layout": [
+    "components/audio-ui/frame.ts",
+    "components/audio-ui/timeline/layout.ts",
+    "components/audio-ui/timeline/window.ts",
+    "components/audio-ui/timeline/edge-scroll.ts"
+  ],
   "timeline-markers": [
     "components/audio-ui/timeline-markers.tsx",
     "hooks/use-timeline-markers.ts"
+  ],
+  "timeline-meter": [
+    "components/audio-ui/timeline/meter.ts"
   ],
   "timeline-react": [
     "components/audio-ui/timeline/core.ts",
@@ -1750,8 +1907,24 @@
   "waveform-editor-demo": [
     "components/examples/waveform-editor-demo.tsx"
   ],
+  "waveform-edits": [
+    "components/audio-ui/waveform/boxes.ts",
+    "components/audio-ui/waveform/clip.ts",
+    "components/audio-ui/waveform/cues.ts",
+    "components/audio-ui/waveform/edits.ts",
+    "components/audio-ui/waveform/frequencies.ts",
+    "components/audio-ui/waveform/gain-line.ts",
+    "components/audio-ui/waveform/length.ts",
+    "components/audio-ui/waveform/markers.ts",
+    "components/audio-ui/waveform/notes.ts",
+    "components/audio-ui/waveform/warp.ts"
+  ],
   "waveform-lane": [
     "components/audio-ui/waveform-lane.tsx"
+  ],
+  "waveform-look": [
+    "components/audio-ui/waveform/look.ts",
+    "components/audio-ui/waveform/ruler.ts"
   ],
   "waveform-react": [
     "components/audio-ui/waveform/core.ts",
@@ -1838,6 +2011,9 @@
     "~/src/lib/components/audio-ui/waveform/svelte/Warp.svelte",
     "~/src/lib/components/audio-ui/waveform/svelte/index.ts",
     "~/src/lib/components/audio-ui/waveform/svelte/parts.ts"
+  ],
+  "waveform-take": [
+    "components/audio-ui/waveform/paint-take.ts"
   ],
   "waveform-vue-demo": [
     "components/examples/waveform-demo.vue"
@@ -1926,6 +2102,7 @@
     "lib/webgl/editor/look.ts",
     "lib/webgl/editor/oklab.ts",
     "lib/webgl/editor/page-color.ts",
+    "lib/webgl/editor/shared.ts",
     "lib/webgl/editor/spectral-color.ts",
     "lib/webgl/editor/spectrogram.ts",
     "lib/webgl/editor/wave.ts"

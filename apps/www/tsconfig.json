@@ -39,6 +39,7 @@
       "@/primitives/xypad": ["./src/registry/primitives/xypad/core.ts"],
       "@/engine/*": ["./src/registry/lib/engine/*/index.ts"],
       "@/webgl/*": ["./src/registry/lib/webgl/*/index.ts"],
+      "@/models/*": ["./src/registry/lib/models/*/index.ts"],
       "@audio-ui/icons": ["../../packages/icons/src/core/index.ts"],
       "@audio-ui/icons/react": [
         "../../packages/icons/src/providers/react/index.tsx"

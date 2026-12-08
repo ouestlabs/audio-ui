@@ -1,0 +1,24 @@
+---
+title: vue
+description: "The Vue bindings: a composable for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it."
+---
+
+<Module from="@/lib/models/vue" />
+
+## Usage
+
+Each composable gives the props that bind a primitive to a model, as a reference that follows it whoever changes it.
+
+```vue
+<script setup lang="ts">
+import type { Parameter } from "@/lib/models/parameter";
+import { useParameter } from "@/lib/models/vue";
+
+const props = defineProps<{ cutoff: Parameter }>();
+const bound = useParameter(props.cutoff);
+</script>
+
+<template>
+  <Knob v-bind="bound.control" />
+</template>
+```

@@ -148,6 +148,8 @@ export const parts = createParts(knob, {
       locale: "string",
       scale: (value) => value ?? undefined,
     },
+    // `format` is also a property, over the attribute: Intl options as JSON in HTML, a function from a script.
+    properties: ["format"],
     render: drawParts,
     state: {
       value: {

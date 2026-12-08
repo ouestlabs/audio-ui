@@ -8,8 +8,9 @@
  * with the folders.
  */
 
-const MODULE_IMPORT = /(["'])@\/(engine|webgl)\/([a-z-]+)\1/g;
-const INSTALLED_MODULE_IMPORT = /["']@\/lib\/(engine|webgl)\/([a-z-]+)["']/g;
+const MODULE_IMPORT = /(["'])@\/(engine|webgl|models)\/([a-z-]+)\1/g;
+const INSTALLED_MODULE_IMPORT =
+  /["']@\/lib\/(engine|webgl|models)\/([a-z-]+)["']/g;
 
 /** A file of the registry imports a module where it installs: `@/engine/time` becomes `@/lib/engine/time`. */
 export function rewriteModuleImports(content: string) {
@@ -277,6 +278,7 @@ export const WEBGL_MODULES: Record<string, LibModule> = {
       "look.ts",
       "oklab.ts",
       "page-color.ts",
+      "shared.ts",
       "spectral-color.ts",
       "spectrogram.ts",
       "wave.ts",
@@ -306,8 +308,412 @@ export const WEBGL_MODULES: Record<string, LibModule> = {
   },
 };
 
+/**
+ * The models, as the registry ships them: what a person, a host and an agent
+ * act on, with no view, bound to the primitives by the bindings of each
+ * framework (`react`, `vue`, `svelte`, `web`).
+ */
+export const MODELS_MODULES: Record<string, LibModule> = {
+  agent: {
+    dependencies: ["@ui-sdk/core"],
+    description:
+      "One agent for the models and the page: `createModelAgent` reaches every model registered, shown or not, through the actions its agent face declares, and `registerModelTools` offers them as WebMCP tools.",
+    files: ["index.ts"],
+    modules: ["model"],
+  },
+  arrangement: {
+    dependencies: ["@audio-ui/icons", "@ui-sdk/core"],
+    description:
+      "The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the transport and the view.",
+    files: [
+      "automation-control.ts",
+      "automation-gestures.ts",
+      "automation-lane.ts",
+      "clip-content.ts",
+      "clip-drag.ts",
+      "clip-gestures.ts",
+      "clip-look.ts",
+      "clip-panel.ts",
+      "gestures.ts",
+      "grid-menu.ts",
+      "index.ts",
+      "locators.ts",
+      "menu-parts.ts",
+      "meter-lane.ts",
+      "picture.ts",
+      "playback.ts",
+      "recording-take.ts",
+      "selection-gestures.ts",
+      "take-gestures.ts",
+      "track-gestures.ts",
+      "track-order.ts",
+      "transport-keys.ts",
+      "view-keys.ts",
+    ],
+    modules: [
+      "automation",
+      "axis",
+      "clip-view",
+      "clips",
+      "gesture",
+      "grid",
+      "markers",
+      "meter",
+      "model",
+      "parameter",
+      "recording",
+      "selection",
+      "sequence",
+      "sources",
+      "takes",
+      "time-commands",
+      "tracks",
+      "transport",
+      "view",
+    ],
+  },
+  automation: {
+    dependencies: [],
+    description:
+      "A parameter's automation: its points over time and the line through them, read at a beat, drawn, thinned, cut, copied and pasted, and carried with the clips they belong to.",
+    files: ["index.ts", "line.ts", "shift.ts"],
+    modules: [
+      "clipboard",
+      "model",
+      "parameter",
+      "selection",
+      "sequence",
+      "time",
+      "tracks",
+    ],
+  },
+  axis: {
+    dependencies: [],
+    description:
+      "A time axis: the stretch of beats a view shows, zoomed and scrolled, and the marks of its ruler at any zoom.",
+    files: ["index.ts"],
+    modules: ["time"],
+  },
+  "clip-view": {
+    dependencies: [],
+    description:
+      "The clip view: whether it is shown, the clip it shows, and a beat of the clip's source against the arrangement's, trimmed to the clip.",
+    files: ["index.ts"],
+    modules: [
+      "gesture",
+      "model",
+      "note-editor",
+      "parameter",
+      "recording",
+      "sequence",
+      "sources",
+      "time",
+    ],
+  },
+  clipboard: {
+    dependencies: [],
+    description:
+      "What was copied, clips or a stretch of time with what it holds, and the tracks it is pasted on.",
+    files: ["index.ts"],
+    modules: ["model", "parameter", "sequence", "time"],
+  },
+  clips: {
+    dependencies: [],
+    description:
+      "The clips of an arrangement as one model: moved, trimmed, split, faded and duplicated, each change said to an engine or a log.",
+    files: ["fades.ts", "index.ts"],
+    modules: [
+      "clipboard",
+      "model",
+      "parameter",
+      "selection",
+      "sequence",
+      "time",
+    ],
+  },
+  device: {
+    dependencies: ["@ui-sdk/core"],
+    description:
+      "A device as models: a parameter for each of its controls, grouped as its panel draws them, its envelope, and its presets, read from the device's description.",
+    files: ["envelope.ts", "index.ts", "presets.ts"],
+    modules: ["gesture", "history", "model", "parameter"],
+  },
+  gesture: {
+    dependencies: [],
+    description:
+      "A model whose changes a gesture holds as one, opened by its first step and closed by the commit a primitive reports, and the steps a drag and a view take.",
+    files: ["index.ts"],
+    modules: ["model"],
+  },
+  grid: {
+    dependencies: [],
+    description:
+      "The grid as a model: its division, fixed or adaptive to the zoom, its triplets, and whether it snaps.",
+    files: ["index.ts"],
+    modules: ["axis", "model", "parameter"],
+  },
+  history: {
+    dependencies: ["@ui-sdk/core"],
+    description:
+      "Undo and redo over models: each committed change kept once, a gesture as one step.",
+    files: ["index.ts"],
+    modules: ["model"],
+  },
+  markers: {
+    dependencies: [],
+    description:
+      "Named places in the song, where a section begins: added, moved, renamed and removed.",
+    files: ["index.ts"],
+    modules: ["model", "parameter", "time", "transport"],
+  },
+  meter: {
+    dependencies: [],
+    description:
+      "The arrangement's meter: its time signatures, its tempo changes and its length in beats, and the seconds at a beat and back.",
+    files: ["index.ts"],
+    modules: ["model", "parameter", "time"],
+  },
+  model: {
+    dependencies: ["@ui-sdk/core"],
+    description:
+      "What every model is: its id and label, its changes and commits as a `ModelChange`, who made them, and the face it shows an agent.",
+    files: ["index.ts"],
+    modules: [],
+  },
+  "note-editor": {
+    dependencies: ["@audio-ui/icons", "@ui-sdk/core"],
+    description:
+      "The note editor of a clip: its tools, its commands (quantize, legato, transpose, fit to a scale), its rows and its scale, and the notes being recorded.",
+    files: [
+      "bar.ts",
+      "commands.ts",
+      "index.ts",
+      "menu.ts",
+      "recording-notes.ts",
+      "rows.ts",
+      "tools.ts",
+    ],
+    modules: [
+      "arrangement",
+      "axis",
+      "grid",
+      "model",
+      "parameter",
+      "plane",
+      "recording",
+      "sequence",
+      "time",
+      "view",
+    ],
+  },
+  parameter: {
+    dependencies: ["@ui-sdk/core"],
+    description:
+      "A parameter as a model: its value set by a person, a host or an agent, refused or brought into range with the reason said, a gesture committed once, and a choice followed.",
+    files: ["index.ts"],
+    modules: ["model"],
+  },
+  plane: {
+    dependencies: [],
+    description:
+      "A plane of two axes, a pitch axis and a value axis, zoomed and scrolled together, with the grid drawn behind them.",
+    files: ["index.ts"],
+    modules: ["axis"],
+  },
+  player: {
+    dependencies: [],
+    description:
+      "What a transport plays: a subset of the media element that any player fits (an `<audio>`, an engine of your own), a silent one, and one that plays steps.",
+    files: ["index.ts", "steps.ts"],
+    modules: ["arrangement", "sequence", "transport"],
+  },
+  react: {
+    dependencies: ["react"],
+    description:
+      "The React bindings: a hook for each model (`useParameter`, `useTrigger`, `useTransport`, `useSequence`...) that gives its value and the props that bind a primitive to it.",
+    files: ["index.ts"],
+    modules: [
+      "arrangement",
+      "axis",
+      "device",
+      "gesture",
+      "history",
+      "parameter",
+      "plane",
+      "sequence",
+      "sources",
+      "tracks",
+      "transport",
+      "trigger",
+      "view",
+    ],
+  },
+  recording: {
+    dependencies: [],
+    description:
+      "Recording: the tracks armed, the count-in and the punch, the samples or notes coming in, and the take or the notes they leave when it stops.",
+    files: ["index.ts", "note-passes.ts"],
+    modules: [
+      "meter",
+      "model",
+      "parameter",
+      "sequence",
+      "sources",
+      "takes",
+      "tracks",
+      "transport",
+    ],
+  },
+  selection: {
+    dependencies: [],
+    description:
+      "The selection of an arrangement: places on tracks in beats, a range of time over tracks, and the clips picked, extended by key and by pointer.",
+    files: ["index.ts"],
+    modules: [
+      "clipboard",
+      "model",
+      "parameter",
+      "sequence",
+      "time",
+      "transport",
+      "view",
+    ],
+  },
+  sequence: {
+    dependencies: [],
+    description:
+      "A sequence: the items of its lanes in beats (clips, notes, steps, points), edited, crossfaded where they overlap, and bound to a step grid, a piano roll or a timeline.",
+    files: ["crossfades.ts", "index.ts", "recording-steps.ts"],
+    modules: ["gesture", "model", "parameter", "recording", "time"],
+  },
+  signal: {
+    dependencies: [],
+    description:
+      "A value that changes on its own, as an engine publishes it, read outside any render: levels, a pitch and a spectrum from an analyser.",
+    files: ["index.ts", "levels.ts"],
+    modules: ["model"],
+  },
+  sources: {
+    dependencies: [],
+    description:
+      "What clips play, a sound or notes: their length in beats and in seconds at the tempo, where a looped clip turns, and the notes a clip plays.",
+    files: ["index.ts", "played.ts"],
+    modules: ["model", "parameter", "sequence", "time"],
+  },
+  svelte: {
+    dependencies: ["svelte"],
+    description:
+      "The Svelte bindings, on runes: a function for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it.",
+    files: ["index.ts"],
+    modules: [
+      "device",
+      "gesture",
+      "history",
+      "parameter",
+      "sequence",
+      "trigger",
+    ],
+  },
+  takes: {
+    dependencies: [],
+    description:
+      "Take lanes: the takes recorded on a track, the comp that plays a stretch of each, and its edges moved.",
+    files: ["comp.ts", "index.ts"],
+    modules: ["model", "parameter", "selection", "sequence", "time", "tracks"],
+  },
+  time: {
+    dependencies: [],
+    description:
+      "Time in beats: the bars of a meter, the beats at a position, a length in bars, beats and sixteenths, and the places a ruler reads.",
+    files: ["index.ts"],
+    modules: [],
+  },
+  "time-commands": {
+    dependencies: [],
+    description:
+      "Commands over time on every track: insert, delete, cut, copy and paste a stretch of time, with the clips, the meter, the markers and the loop in it.",
+    files: ["index.ts", "shift.ts"],
+    modules: [
+      "automation",
+      "clipboard",
+      "markers",
+      "meter",
+      "model",
+      "parameter",
+      "selection",
+      "sequence",
+      "time",
+      "transport",
+    ],
+  },
+  tracks: {
+    dependencies: [],
+    description:
+      "The tracks: their lanes, takes and automation lanes, their heights, names and colours, and mute, solo and arm.",
+    files: ["index.ts"],
+    modules: ["model", "parameter", "selection", "sequence", "sources"],
+  },
+  transport: {
+    dependencies: [],
+    description:
+      "The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, and the player it drives.",
+    files: ["index.ts"],
+    modules: ["meter", "model", "parameter", "player", "time"],
+  },
+  trigger: {
+    dependencies: ["@ui-sdk/core"],
+    description:
+      "A trigger of notes: pitches pressed and released by the pointer, the computer's keys, MIDI keys or a sustain pedal, and said to an agent.",
+    files: [
+      "computer-keys.ts",
+      "index.ts",
+      "midi-keys.ts",
+      "said.ts",
+      "sustain.ts",
+    ],
+    modules: ["model", "parameter"],
+  },
+  view: {
+    dependencies: [],
+    description:
+      "The arrangement's view: the stretch of time and the tracks shown, the zoom, the tracks folded, and the clip it follows.",
+    files: ["fold.ts", "index.ts"],
+    modules: ["model", "parameter", "sequence", "time"],
+  },
+  vue: {
+    dependencies: ["vue"],
+    description:
+      "The Vue bindings: a composable for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it.",
+    files: ["index.ts"],
+    modules: [
+      "device",
+      "gesture",
+      "history",
+      "parameter",
+      "sequence",
+      "trigger",
+    ],
+  },
+  web: {
+    dependencies: ["@ui-sdk/core"],
+    description:
+      "The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of audio/ui or ui-sdk to a model, with no framework.",
+    files: ["index.ts"],
+    modules: [
+      "axis",
+      "device",
+      "gesture",
+      "history",
+      "parameter",
+      "sequence",
+      "trigger",
+    ],
+  },
+};
+
 /** Each set of modules, by the folder it is in and the prefix of its items. */
 export const MODULE_SETS = {
   engine: ENGINE_MODULES,
   webgl: WEBGL_MODULES,
+  models: MODELS_MODULES,
 } as const;

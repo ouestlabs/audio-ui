@@ -1,0 +1,19 @@
+---
+title: history
+description: "Undo and redo over models: each committed change kept once, a gesture as one step."
+---
+
+<Module from="@/lib/models/history" />
+
+## Usage
+
+```ts
+import { createModelHistory } from "@/lib/models/history";
+
+const history = createModelHistory({ limit: 100 });
+history.track(cutoff);
+history.track(resonance);
+
+history.undo(); // the last commit of either, a gesture as one step
+history.redo();
+```

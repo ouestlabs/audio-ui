@@ -17,6 +17,11 @@ import {
 export { colormapCss, type WaveformColormap } from "./colormaps";
 export { fillShade, type WaveformColumn, type WaveformFill } from "./fills";
 export type { SpectrogramLook, WaveLook } from "./look";
+export {
+  createSharedWaveform,
+  type SharedWaveform,
+  type WaveformStretch,
+} from "./shared";
 export type {
   SpectralMeasure,
   SpectralStretch,
@@ -36,6 +41,7 @@ export {
   type WaveformDraft,
   type WaveformGlOptions,
   type WaveformPainter,
+  watchColor,
 } from "./wave";
 
 /**

@@ -1,0 +1,27 @@
+---
+title: react
+description: "The React bindings: a hook for each model (`useParameter`, `useTrigger`, `useTransport`, `useSequence`...) that gives its value and the props that bind a primitive to it."
+---
+
+<Module from="@/lib/models/react" />
+
+## Usage
+
+Each hook gives the props that bind a primitive to a model. Every view of one model shows the same value, and the agent reaches the model itself, shown or not.
+
+```tsx
+import { Fader } from "@/components/audio-ui/fader";
+import { Knob } from "@/components/audio-ui/knob";
+import type { Parameter } from "@/lib/models/parameter";
+import { useParameter } from "@/lib/models/react";
+
+function Cutoff({ cutoff }: { cutoff: Parameter }) {
+  const { control, travel } = useParameter(cutoff);
+  return (
+    <>
+      <Knob {...control} />
+      <Fader {...travel} />
+    </>
+  );
+}
+```

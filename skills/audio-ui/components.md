@@ -239,6 +239,47 @@ The audio logic under the components and the devices, and the GPU drawing of a l
 | `webgl-spectrogram` | `@/lib/webgl/spectrogram` | The spectrograms of a lane's clips on one canvas and one WebGL context, computed on the GPU by gl-spectrogram on one of four frequency axes, with the band zoom, the pointer's cell and the frequency axis laid out for a lane. |
 | `webgl-waveform` | `@/lib/webgl/waveform` | The waveforms of a lane's clips on one canvas and one WebGL context, drawn on the GPU by gl-waveform: exact peaks and the RMS inside, a line through the samples zoomed in, plain or as the three bands of the sound. |
 
+## The models
+
+What a person, a host and an agent act on, with no view: a parameter, a trigger, a transport, a sequence, an arrangement's tracks and clips, one item per module, installed to `lib/models/<module>/`. A binding for each framework (`models-react`, `models-vue`, `models-svelte`, `models-web`) gives a primitive the props of a model, so every view of one model shows the same value and an agent reaches it shown or not.
+
+| Name | Import | Use it for |
+| --- | --- | --- |
+| `models-model` | `@/lib/models/model` | What every model is: its id and label, its changes and commits as a `ModelChange`, who made them, and the face it shows an agent. |
+| `models-parameter` | `@/lib/models/parameter` | A parameter as a model: its value set by a person, a host or an agent, refused or brought into range with the reason said, a gesture committed once, and a choice followed. |
+| `models-trigger` | `@/lib/models/trigger` | A trigger of notes: pitches pressed and released by the pointer, the computer's keys, MIDI keys or a sustain pedal, and said to an agent. |
+| `models-transport` | `@/lib/models/transport` | The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, and the player it drives. |
+| `models-player` | `@/lib/models/player` | What a transport plays: a subset of the media element that any player fits (an `<audio>`, an engine of your own), a silent one, and one that plays steps. |
+| `models-sequence` | `@/lib/models/sequence` | A sequence: the items of its lanes in beats (clips, notes, steps, points), edited, crossfaded where they overlap, and bound to a step grid, a piano roll or a timeline. |
+| `models-signal` | `@/lib/models/signal` | A value that changes on its own, as an engine publishes it, read outside any render: levels, a pitch and a spectrum from an analyser. |
+| `models-history` | `@/lib/models/history` | Undo and redo over models: each committed change kept once, a gesture as one step. |
+| `models-agent` | `@/lib/models/agent` | One agent for the models and the page: `createModelAgent` reaches every model registered, shown or not, through the actions its agent face declares, and `registerModelTools` offers them as WebMCP tools. |
+| `models-gesture` | `@/lib/models/gesture` | A model whose changes a gesture holds as one, opened by its first step and closed by the commit a primitive reports, and the steps a drag and a view take. |
+| `models-react` | `@/lib/models/react` | The React bindings: a hook for each model (`useParameter`, `useTrigger`, `useTransport`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
+| `models-vue` | `@/lib/models/vue` | The Vue bindings: a composable for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
+| `models-svelte` | `@/lib/models/svelte` | The Svelte bindings, on runes: a function for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
+| `models-web` | `@/lib/models/web` | The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of audio/ui or ui-sdk to a model, with no framework. |
+| `models-time` | `@/lib/models/time` | Time in beats: the bars of a meter, the beats at a position, a length in bars, beats and sixteenths, and the places a ruler reads. |
+| `models-meter` | `@/lib/models/meter` | The arrangement's meter: its time signatures, its tempo changes and its length in beats, and the seconds at a beat and back. |
+| `models-grid` | `@/lib/models/grid` | The grid as a model: its division, fixed or adaptive to the zoom, its triplets, and whether it snaps. |
+| `models-axis` | `@/lib/models/axis` | A time axis: the stretch of beats a view shows, zoomed and scrolled, and the marks of its ruler at any zoom. |
+| `models-plane` | `@/lib/models/plane` | A plane of two axes, a pitch axis and a value axis, zoomed and scrolled together, with the grid drawn behind them. |
+| `models-view` | `@/lib/models/view` | The arrangement's view: the stretch of time and the tracks shown, the zoom, the tracks folded, and the clip it follows. |
+| `models-markers` | `@/lib/models/markers` | Named places in the song, where a section begins: added, moved, renamed and removed. |
+| `models-tracks` | `@/lib/models/tracks` | The tracks: their lanes, takes and automation lanes, their heights, names and colours, and mute, solo and arm. |
+| `models-clips` | `@/lib/models/clips` | The clips of an arrangement as one model: moved, trimmed, split, faded and duplicated, each change said to an engine or a log. |
+| `models-sources` | `@/lib/models/sources` | What clips play, a sound or notes: their length in beats and in seconds at the tempo, where a looped clip turns, and the notes a clip plays. |
+| `models-selection` | `@/lib/models/selection` | The selection of an arrangement: places on tracks in beats, a range of time over tracks, and the clips picked, extended by key and by pointer. |
+| `models-clipboard` | `@/lib/models/clipboard` | What was copied, clips or a stretch of time with what it holds, and the tracks it is pasted on. |
+| `models-time-commands` | `@/lib/models/time-commands` | Commands over time on every track: insert, delete, cut, copy and paste a stretch of time, with the clips, the meter, the markers and the loop in it. |
+| `models-takes` | `@/lib/models/takes` | Take lanes: the takes recorded on a track, the comp that plays a stretch of each, and its edges moved. |
+| `models-recording` | `@/lib/models/recording` | Recording: the tracks armed, the count-in and the punch, the samples or notes coming in, and the take or the notes they leave when it stops. |
+| `models-automation` | `@/lib/models/automation` | A parameter's automation: its points over time and the line through them, read at a beat, drawn, thinned, cut, copied and pasted, and carried with the clips they belong to. |
+| `models-clip-view` | `@/lib/models/clip-view` | The clip view: whether it is shown, the clip it shows, and a beat of the clip's source against the arrangement's, trimmed to the clip. |
+| `models-note-editor` | `@/lib/models/note-editor` | The note editor of a clip: its tools, its commands (quantize, legato, transpose, fit to a scale), its rows and its scale, and the notes being recorded. |
+| `models-device` | `@/lib/models/device` | A device as models: a parameter for each of its controls, grouped as its panel draws them, its envelope, and its presets, read from the device's description. |
+| `models-arrangement` | `@/lib/models/arrangement` | The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the transport and the view. |
+
 ## More pieces
 
 | Name | Import | Use it for |

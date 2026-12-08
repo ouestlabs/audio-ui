@@ -201,6 +201,52 @@ export const SHARED_ITEMS: Record<
     files: ["meter/levels.ts", "meter/ballistics.ts"],
     uiSdk: false,
   },
+  "timeline-meter": {
+    description:
+      "A timeline's meter, with no view: its time signatures and tempo changes, the bars and sections they make, and the seconds at a beat and back.",
+    files: ["timeline/meter.ts"],
+    uiSdk: false,
+  },
+  "timeline-layout": {
+    description:
+      "Where a timeline places what it draws, with no view: the CSS properties of a beat's width and a part's offset and length, the stretch in view, and the scroll at its edges during a drag.",
+    files: [
+      "frame.ts",
+      "timeline/layout.ts",
+      "timeline/window.ts",
+      "timeline/edge-scroll.ts",
+    ],
+    uiSdk: false,
+  },
+  "waveform-edits": {
+    description:
+      "The edits of a waveform and its markers, with no view: the pieces a cut, a gain, a fade or a warp leaves, the boxes of a spectral edit, the cues and the notes found in a sound.",
+    files: [
+      "waveform/boxes.ts",
+      "waveform/clip.ts",
+      "waveform/cues.ts",
+      "waveform/edits.ts",
+      "waveform/frequencies.ts",
+      "waveform/gain-line.ts",
+      "waveform/length.ts",
+      "waveform/markers.ts",
+      "waveform/notes.ts",
+      "waveform/warp.ts",
+    ],
+    uiSdk: false,
+  },
+  "waveform-look": {
+    description:
+      "How a waveform looks, with no view: its wave and its spectrogram, their colours and their scales, and the ruler beside them.",
+    files: ["waveform/look.ts", "waveform/ruler.ts"],
+    uiSdk: false,
+  },
+  "waveform-take": {
+    description:
+      "A take being recorded drawn as it comes in: its samples' peaks on a canvas of its own, growing at its end.",
+    files: ["waveform/paint-take.ts"],
+    uiSdk: false,
+  },
 };
 
 const INSTALLED_IMPORT = /from "@\/components\/audio-ui\/([a-z/-]+)"/g;

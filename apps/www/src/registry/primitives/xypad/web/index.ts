@@ -52,6 +52,8 @@ export const parts = createParts(xypad, {
       locale: "string",
       value: jsonAttribute,
     },
+    // `format` is also a property, over the attribute: Intl options as JSON in HTML, a function from a script.
+    properties: ["format"],
     render: drawValue,
     state: {
       value: {

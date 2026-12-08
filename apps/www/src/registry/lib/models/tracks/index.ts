@@ -1,0 +1,1004 @@
+import type { ParameterDescriptor } from "@/engine/device";
+import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
+import type { ChangeOrigin } from "../parameter";
+import type { Selection } from "../selection";
+import {
+  CLIP_COLORS,
+  type ClipColor,
+  type Edit,
+  type Item,
+  type Lane,
+  type Sequence,
+} from "../sequence";
+import type { SourceKind } from "../sources";
+
+/** A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own. */
+export interface Take {
+  /** Its row's height in px, set by hand: without one, as tall as the shortest track. */
+  height?: number;
+  id: string;
+  name: string;
+}
+
+/** A track of the arrangement: its lane in the sequence, its name, how it is drawn and whether it is heard. */
+export interface Track {
+  /** Armed: what is recorded goes into it. */
+  armed?: boolean;
+  /** The take lane it plays in place of its own lane, by id: that take heard alone. */
+  audition?: string;
+  /** The parameters its automation lanes show, by id, in their order: each one's points are a lane of the automation's sequence. */
+  automation?: readonly string[];
+  /** Its automation lanes' heights in px, by parameter, set by hand: without one, a lane is as tall as `AUTOMATION_HEIGHT`. */
+  automationHeights?: Readonly<Record<string, number>>;
+  /** Its automation lanes shown under it: hidden otherwise, and while it is folded. */
+  automationShown?: boolean;
+  /** Its colour, one of the clips': its clips with none of their own wear it. */
+  color?: ClipColor;
+  /** Folded to a thin row. */
+  folded?: boolean;
+  /** Its height in px, set by hand: without one, it shares the room the others leave. */
+  height?: number;
+  /** Its lane in the sequence: what its clips' `lane` holds. */
+  id: string;
+  /** What its clips play: sounds, or notes. A clip of the other kind is refused on it. @default "audio" */
+  kind?: SourceKind;
+  muted?: boolean;
+  name: string;
+  /** Parameters of its own, beside the ones every track has: what its device gives, which a copy keeps. */
+  parameters?: readonly ParameterDescriptor[];
+  /** While one track is soloed, only the soloed ones are heard. */
+  soloed?: boolean;
+  /** Its take lanes, in their order: what is copied from them into its lane is what it plays. */
+  takes?: readonly Take[];
+  /** Its take lanes shown under it: hidden lanes of the sequence otherwise, and while it is folded. */
+  takesShown?: boolean;
+}
+
+/** The lane a track plays: the take lane it auditions, else its own. */
+export const playedLane = (track: Pick<Track, "audition" | "id" | "takes">) =>
+  track.audition !== undefined &&
+  track.takes?.some((take) => take.id === track.audition)
+    ? track.audition
+    : track.id;
+
+/** How a take lane is named in the sequence, where every lane's name is its own: `"Keys, Take 2"`. */
+export const takeLabel = (
+  track: Pick<Track, "name">,
+  take: Pick<Take, "name">
+) => `${track.name}, ${take.name}`;
+
+/** The lanes of the sequence the tracks make: each track's, then its take lanes, hidden unless shown. */
+export const lanesFor = (list: readonly Track[]): Lane[] =>
+  list.flatMap((track) => [
+    { id: track.id, label: track.name },
+    ...(track.takes ?? []).map((take) => ({
+      ...(track.takesShown && !track.folded ? {} : { hidden: true }),
+      id: take.id,
+      label: takeLabel(track, take),
+    })),
+  ]);
+
+/** What a track's automation can be of: the parameters every track has, then its own. */
+export const parametersOf = (
+  track: Pick<Track, "parameters">,
+  common: readonly ParameterDescriptor[]
+): readonly ParameterDescriptor[] => [
+  ...common,
+  ...(track.parameters ?? []).filter(
+    (own) => !common.some((each) => each.id === own.id)
+  ),
+];
+
+/** The lane of the automation's sequence that holds a track's points for a parameter, shown as a lane or not. */
+export const automationLaneId = (track: string, parameter: string) =>
+  `${track}/${parameter}`;
+
+/** How an automation lane is named, as every lane's name is its own: `"Keys, Cutoff"`. */
+export const automationLabel = (
+  track: Pick<Track, "name">,
+  parameter: Pick<ParameterDescriptor, "label">
+) => `${track.name}, ${parameter.label}`;
+
+/**
+ * The lanes of the automation's sequence the tracks make: one per parameter
+ * of each track, the ones its lanes show first and in their order, hidden
+ * unless shown, so the points of a parameter no lane shows are named still.
+ */
+export const automationLanesFor = (
+  list: readonly Track[],
+  common: readonly ParameterDescriptor[]
+): Lane[] =>
+  list.flatMap((track) => {
+    const own = parametersOf(track, common);
+    const listed = (track.automation ?? []).flatMap((id) =>
+      own.filter((each) => each.id === id)
+    );
+    const shown = track.automationShown === true && !track.folded;
+    return [...listed, ...own.filter((each) => !listed.includes(each))].map(
+      (parameter) => ({
+        ...(shown && listed.includes(parameter) ? {} : { hidden: true }),
+        id: automationLaneId(track.id, parameter.id),
+        label: automationLabel(track, parameter),
+        of: track.id,
+        parameter,
+      })
+    );
+  });
+
+/** Every lane the tracks have: their own and their take lanes'. */
+export const laneIdsOf = (list: readonly Track[]) =>
+  new Set(
+    list.flatMap((track) => [
+      track.id,
+      ...(track.takes ?? []).map((take) => take.id),
+    ])
+  );
+
+/** How short and how tall a track goes, in px, and by what it steps. */
+export const TRACK_HEIGHT = { max: 240, min: 48, step: 8 } as const;
+
+/** The tracks a call acts on: one named, by its name or its id, several, or the ones selected when it names none. */
+type Which = unknown;
+
+export interface Tracks {
+  /** Puts a new track after the one named, else after the tracks selected, else at the end, and selects it: an audio track unless `kind` says MIDI. */
+  add: (
+    name?: unknown,
+    after?: Which,
+    origin?: ChangeOrigin,
+    kind?: unknown
+  ) => ModelCallResult;
+  readonly agent: AgentFace;
+  /** Arms the tracks, or disarms them when every one is armed; alone, unless `add` or not `exclusive`. */
+  arm: (
+    which?: Which,
+    on?: boolean,
+    add?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Makes one step of what `change` does to the tracks and to their clips, and none of it when it answers `ok: false`. */
+  readonly batch: <T>(change: () => T) => T;
+  /** Opens a gesture, a drag of a track's edge: its changes are told as they come, and it commits once, at `end`. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
+  /** Drops the gesture: the tracks back as they were at `begin`, and no commit. */
+  cancel: () => void;
+  /** Gives the tracks a colour, one of the clips', or `"none"`. */
+  color: (
+    color: unknown,
+    which?: Which,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  readonly confirm?: string;
+  /** Puts a copy of each track after it, with copies of its clips, in one step. */
+  duplicate: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
+  /** Closes the gesture, committing what it changed from where it began. */
+  end: () => void;
+  /**
+   * Fits every track in the height there is: the heights set by hand are given
+   * up, and the tracks unfold when they all are folded. Asked again, it gives
+   * back what it took; `on` says which.
+   */
+  fit: (on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
+  /** Folds the tracks, or unfolds them when every one is folded; `folded` says which. */
+  fold: (
+    which?: Which,
+    folded?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  get: () => readonly Track[];
+  /** Whether a track is heard: not muted, and soloed while any is. */
+  heard: (track: string) => boolean;
+  readonly id: string;
+  /** The track a lane is of, its own, one of its take lanes and that take, or one of its automation lanes and that parameter. */
+  /** What a lane takes, its track's kind: none for a lane the tracks do not have. */
+  kindOf: (lane: string) => SourceKind | undefined;
+  readonly label: string;
+  laneOf: (
+    lane: string
+  ) =>
+    | { parameter?: ParameterDescriptor; take?: Take; track: Track }
+    | undefined;
+  /**
+   * Moves the tracks, in their order, to a place from 1, or to the place of a
+   * track named. `"up"` and `"down"` move each of them by one, the tracks
+   * between them staying between them.
+   */
+  move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Mutes the tracks, or unmutes them when every one is muted. */
+  mute: (which?: Which, on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
+  /** What a track's automation can be of: the parameters every track has, then its own. */
+  parameters: (
+    track: Pick<Track, "parameters">
+  ) => readonly ParameterDescriptor[];
+  /** Deletes the tracks and their clips, in one step: one track at least stays. */
+  remove: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
+  rename: (
+    track: unknown,
+    name: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Gives the tracks a height in px, held to `TRACK_HEIGHT`, or `"auto"`: a share of the room. */
+  resize: (
+    which: Which,
+    height: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The tracks selected: those of the clips selected, else the ones the time selection runs through, a take lane's being its track's. */
+  selected: () => readonly string[];
+  /** Puts a list in place of the one there is: what a history does, and the takes. */
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Solos the tracks, or unsolos them when every one is soloed; alone, unless `add` or not `exclusive`. */
+  solo: (
+    which?: Which,
+    on?: boolean,
+    add?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** A track, by its id or its name. */
+  trackOf: (asked: unknown) => Track | undefined;
+}
+
+const refuse = (error: string) => ({ error, ok: false as const });
+
+/** A number a copy's name ends with: "Drums 2". */
+const TRAILING_NUMBER = / \d+$/;
+
+/** The switches, each a flag of a track that a press turns on and off. */
+type Flag = "armed" | "folded" | "muted" | "soloed";
+
+/** A height held to `TRACK_HEIGHT`'s limits and step: a track's, a take lane's or an automation lane's. */
+export const heightOf = (height: number) => {
+  const { max, min, step } = TRACK_HEIGHT;
+  return Math.min(
+    max,
+    Math.max(min, min + Math.round((height - min) / step) * step)
+  );
+};
+
+/** The tracks with each of `ids` moved by one, up or down: none goes past another of them, so what is between them stays there. */
+const movedByOne = (
+  tracks: readonly Track[],
+  ids: readonly string[],
+  by: -1 | 1
+) => {
+  const next = [...tracks];
+  const places = next.flatMap((track, place) =>
+    ids.includes(track.id) ? [place] : []
+  );
+  // The one in front first, so the next takes the place it leaves.
+  for (const place of by < 0 ? places : places.reverse()) {
+    const beside = next[place + by];
+    if (!beside) {
+      return tracks;
+    }
+    next[place + by] = next[place] as Track;
+    next[place] = beside;
+  }
+  return next;
+};
+
+/** Whether two lists say the same of the same tracks. */
+const sameTracks = (a: readonly Track[], b: readonly Track[]) =>
+  a.length === b.length &&
+  a.every((track, index) => {
+    const other = b[index] as Track;
+    const names = new Set([...Object.keys(track), ...Object.keys(other)]);
+    return [...names].every(
+      (name) => track[name as keyof Track] === other[name as keyof Track]
+    );
+  });
+
+/**
+ * The tracks of an arrangement, with no framework and no DOM: their order,
+ * their names, their colours, their heights, and whether each is folded,
+ * armed, muted or soloed. The sequence's lanes follow them, so a track renamed,
+ * moved, added or deleted keeps its clips, or takes them with it. A person and
+ * an agent name tracks the same way; each change is one step of undo.
+ */
+export function createTracks(options: {
+  /** The automation's points: a lane per parameter of each track, which a track deleted or copied takes with it. */
+  automation?: Sequence;
+  /** Makes the commits of several models one step: a history's `batch`. */
+  batch?: <T>(run: () => T) => T;
+  confirm?: string;
+  /** Whether a press on solo or arm keeps its track alone, `add` keeping the others. @default true */
+  exclusive?: boolean;
+  id?: string;
+  /** What each track starts with beside its lane: its colour, its switches. */
+  initial?: readonly (Partial<Track> & { id: string })[];
+  label?: string;
+  /** The parameters every track's automation can be of: a track's own `parameters` come after. */
+  parameters?: readonly ParameterDescriptor[];
+  /** What a call naming no track acts on, and what a new track is selected by. */
+  selection?: Pick<Selection, "get" | "place">;
+  /** The clips: its lanes are the tracks. */
+  sequence: Sequence;
+}): Tracks {
+  const { automation, selection, sequence } = options;
+  const common = options.parameters ?? [];
+  const exclusive = options.exclusive ?? true;
+  const batch = options.batch ?? (<T>(run: () => T) => run());
+  const listeners = new Set<(change: ModelChange) => void>();
+  const given = new Set(
+    options.initial?.flatMap((each) => each.takes?.map((take) => take.id) ?? [])
+  );
+  let tracks: readonly Track[] = sequence
+    .lanes()
+    .filter((lane) => !given.has(lane.id))
+    .map((lane) => ({
+      ...options.initial?.find((each) => each.id === lane.id),
+      id: lane.id,
+      name: lane.label,
+    }));
+  // Tracks with take lanes from the start: the sequence has them too.
+  if (tracks.some((track) => track.takes?.length)) {
+    sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
+  }
+  automation?.setLanes(automationLanesFor(tracks, common), {
+    reason: "lanes",
+  });
+  let made = 0;
+  /** What `fit` took from each track: its height, and its fold when they all were folded. */
+  let taken: readonly Pick<Track, "folded" | "height" | "id">[] = [];
+  let gesture:
+    | { from: readonly Track[]; told: { reason: string; source: Source } }
+    | undefined;
+
+  const toldAs = (origin: ChangeOrigin, reason: string) => ({
+    reason: origin.reason ?? reason,
+    source: origin.source ?? ("programmatic" as Source),
+  });
+
+  const signatureOf = (lanes: readonly Lane[]) =>
+    lanes
+      .map(
+        (lane) => `${lane.id}\u0000${lane.label}\u0000${lane.hidden === true}`
+      )
+      .join("\u0001");
+  const lanesOf = (list: readonly Track[]) => signatureOf(lanesFor(list));
+
+  /** Puts `next` in, told as a change: committed too unless a gesture holds it or `commit` is false. */
+  const replace = (
+    next: readonly Track[],
+    told: { reason: string; source: Source },
+    commit = true
+  ) => {
+    const previous = tracks;
+    tracks = next;
+    // The clips' lanes first, so what hears the tracks finds their clips there.
+    if (lanesOf(previous) !== lanesOf(next)) {
+      sequence.setLanes(lanesFor(next), told);
+    }
+    if (automation) {
+      const lanes = automationLanesFor(next, common);
+      if (
+        signatureOf(lanes) !== signatureOf(automation.lanes({ hidden: true }))
+      ) {
+        automation.setLanes(lanes, told);
+      }
+    }
+    const change = { ...told, previous, value: tracks };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: gesture !== undefined, type: "change" });
+      if (!gesture && commit) {
+        listener({ ...change, type: "commit" });
+      }
+    }
+  };
+
+  const begin: Tracks["begin"] = (origin = {}) => {
+    if (gesture) {
+      return false;
+    }
+    gesture = { from: tracks, told: toldAs(origin, "resize") };
+    return true;
+  };
+  const cancel: Tracks["cancel"] = () => {
+    const ended = gesture;
+    gesture = undefined;
+    if (ended && ended.from !== tracks) {
+      // The gesture over, what it changed put back: told as a change, never committed.
+      replace(
+        ended.from,
+        { reason: "cancel", source: ended.told.source },
+        false
+      );
+    }
+  };
+  const end: Tracks["end"] = () => {
+    const ended = gesture;
+    gesture = undefined;
+    if (ended && !sameTracks(ended.from, tracks)) {
+      for (const listener of listeners) {
+        listener({
+          ...ended.told,
+          previous: ended.from,
+          type: "commit",
+          value: tracks,
+        });
+      }
+    }
+  };
+
+  const trackOf: Tracks["trackOf"] = (asked) => {
+    const byId = tracks.find((track) => track.id === asked);
+    if (byId || typeof asked !== "string") {
+      return byId;
+    }
+    const wanted = asked.trim().toLowerCase();
+    return tracks.find((track) => track.name.toLowerCase() === wanted);
+  };
+  const noTrack = (asked: unknown) =>
+    refuse(
+      `No track is ${JSON.stringify(asked)}. There are ${tracks.map((track) => track.name).join(", ")}.`
+    );
+
+  const laneOf: Tracks["laneOf"] = (lane) => {
+    for (const track of tracks) {
+      if (track.id === lane) {
+        return { track };
+      }
+      const take = track.takes?.find((each) => each.id === lane);
+      if (take) {
+        return { take, track };
+      }
+      const parameter = parametersOf(track, common).find(
+        (each) => automationLaneId(track.id, each.id) === lane
+      );
+      if (parameter) {
+        return { parameter, track };
+      }
+    }
+  };
+
+  const selected: Tracks["selected"] = () => {
+    const chosen = new Set(sequence.selection());
+    const ofClips = new Set(
+      sequence
+        .get()
+        .filter((item) => chosen.has(item.id))
+        .map((item) => item.lane)
+    );
+    const from =
+      ofClips.size > 0 ? ofClips : new Set(selection?.get().tracks ?? []);
+    const owners = new Set([...from].map((lane) => laneOf(lane)?.track.id));
+    return tracks
+      .filter((track) => owners.has(track.id))
+      .map((track) => track.id);
+  };
+
+  /** The ids of the tracks asked for, in their order, or why not. */
+  const which = (asked: Which): { error: string } | { ids: string[] } => {
+    if (asked === undefined || asked === null) {
+      const ids = selected();
+      return ids.length > 0
+        ? { ids: [...ids] }
+        : { error: "No track is selected: name one." };
+    }
+    const wanted = new Set<string>();
+    for (const each of [asked].flat()) {
+      const track = trackOf(each);
+      if (!track) {
+        return noTrack(each);
+      }
+      wanted.add(track.id);
+    }
+    return {
+      ids: tracks
+        .filter((track) => wanted.has(track.id))
+        .map((track) => track.id),
+    };
+  };
+
+  const namesOf = (ids: readonly string[]) =>
+    ids.map((id) => trackOf(id)?.name ?? id);
+
+  const nameTaken = (name: string, but?: string, among = tracks) =>
+    among.some(
+      (track) =>
+        track.id !== but && track.name.toLowerCase() === name.toLowerCase()
+    );
+  /** The first `base N`, from `from`, that no track of `among` has. */
+  const freeName = (base: string, from: number, among = tracks) => {
+    let n = from;
+    while (nameTaken(`${base} ${n}`, undefined, among)) {
+      n += 1;
+    }
+    return `${base} ${n}`;
+  };
+  /** A lane id no track and no take lane of `among` has. */
+  const freeId = (prefix = "track", among = tracks) => {
+    const used = laneIdsOf(among);
+    let id: string;
+    do {
+      made += 1;
+      id = `${prefix}-${made}`;
+    } while (used.has(id));
+    return id;
+  };
+
+  /** Sets a flag on the tracks: on, or off when every one has it; `alone` turns it off on the others when it goes on. */
+  const flag = (
+    name: Flag,
+    asked: Which,
+    on: boolean | undefined,
+    alone: boolean,
+    origin: ChangeOrigin
+  ): ModelCallResult => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const ids = new Set(found.ids);
+    const now =
+      on ?? !tracks.filter((track) => ids.has(track.id)).every((t) => t[name]);
+    const next = tracks.map((track) => {
+      if (ids.has(track.id)) {
+        return { ...track, [name]: now };
+      }
+      return alone && now && track[name] ? { ...track, [name]: false } : track;
+    });
+    if (next.some((track, index) => track[name] !== tracks[index]?.[name])) {
+      replace(next, toldAs(origin, name));
+    }
+    return {
+      [name]: now,
+      ok: true,
+      tracks: namesOf(found.ids),
+    };
+  };
+
+  const rename: Tracks["rename"] = (asked, name, origin = {}) => {
+    const track = trackOf(asked);
+    if (!track) {
+      return noTrack(asked);
+    }
+    if (typeof name !== "string" || !name.trim()) {
+      return refuse(`A track's name is text. ${JSON.stringify(name)} is not.`);
+    }
+    const wanted = name.trim();
+    if (nameTaken(wanted, track.id)) {
+      return refuse(
+        `Another track is named ${wanted}: a name is a track's own.`
+      );
+    }
+    if (wanted !== track.name) {
+      replace(
+        tracks.map((each) =>
+          each.id === track.id ? { ...each, name: wanted } : each
+        ),
+        toldAs(origin, "rename")
+      );
+    }
+    return { ok: true, track: wanted };
+  };
+
+  const color: Tracks["color"] = (wanted, asked, origin = {}) => {
+    if (!(wanted === "none" || CLIP_COLORS.includes(wanted as ClipColor))) {
+      return refuse(
+        `A track's colour is one of ${CLIP_COLORS.join(", ")} or none. ${JSON.stringify(wanted)} is not.`
+      );
+    }
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const next = tracks.map((track) => {
+      if (!found.ids.includes(track.id)) {
+        return track;
+      }
+      const { color: _, ...rest } = track;
+      return wanted === "none" ? rest : { ...rest, color: wanted as ClipColor };
+    });
+    replace(next, toldAs(origin, "color"));
+    return { color: wanted, ok: true, tracks: namesOf(found.ids) };
+  };
+
+  const resize: Tracks["resize"] = (asked, height, origin = {}) => {
+    const auto = height === "auto";
+    if (!(auto || (typeof height === "number" && Number.isFinite(height)))) {
+      return refuse(
+        `A height is a number of px from ${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max}, or "auto", not ${JSON.stringify(height)}.`
+      );
+    }
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const wanted = auto ? undefined : heightOf(height as number);
+    const next = tracks.map((track) => {
+      if (!found.ids.includes(track.id) || track.height === wanted) {
+        return track;
+      }
+      const { height: _, ...rest } = track;
+      return wanted === undefined ? rest : { ...rest, height: wanted };
+    });
+    if (next.some((track, index) => track !== tracks[index])) {
+      replace(next, toldAs(origin, "resize"));
+    }
+    return {
+      height: wanted ?? "auto",
+      ok: true,
+      tracks: namesOf(found.ids),
+    };
+  };
+
+  const fitAll: Tracks["fit"] = (on, origin = {}) => {
+    const closed = tracks.every((track) => track.folded);
+    const fitted = !(
+      closed || tracks.some((track) => track.height !== undefined)
+    );
+    const now = on ?? !fitted;
+    if (now === fitted) {
+      return { fitted, ok: true };
+    }
+    const back = taken;
+    taken = now
+      ? tracks.map(({ height, id }) => ({
+          id,
+          ...(closed ? { folded: true } : {}),
+          ...(height === undefined ? {} : { height }),
+        }))
+      : [];
+    const next = tracks.map((track): Track => {
+      const { height: _, ...rest } = track;
+      return now
+        ? { ...rest, ...(closed ? { folded: false } : {}) }
+        : { ...track, ...back.find((each) => each.id === track.id) };
+    });
+    if (!sameTracks(next, tracks)) {
+      replace(next, toldAs(origin, "fit"));
+    }
+    return { fitted: now, ok: true };
+  };
+
+  const add: Tracks["add"] = (name, after, from, kind) => {
+    const origin = from ?? {};
+    if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+      return refuse(`A track's name is text. ${JSON.stringify(name)} is not.`);
+    }
+    if (kind !== undefined && kind !== "audio" && kind !== "midi") {
+      return refuse(
+        `A track is "audio" or "midi". ${JSON.stringify(kind)} is not.`
+      );
+    }
+    const wanted =
+      typeof name === "string"
+        ? name.trim()
+        : freeName("Track", tracks.length + 1);
+    if (nameTaken(wanted)) {
+      return refuse(
+        `Another track is named ${wanted}: a name is a track's own.`
+      );
+    }
+    // After the track named, else after the tracks selected, else at the end.
+    const found = after === undefined ? { ids: [...selected()] } : which(after);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const last = found.ids.at(-1);
+    const index =
+      last === undefined
+        ? tracks.length
+        : tracks.findIndex((each) => each.id === last) + 1;
+    const fresh: Track = {
+      id: freeId(),
+      ...(kind === "midi" ? { kind } : {}),
+      name: wanted,
+    };
+    replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
+    selection?.place(selection.get().marker, fresh.id, toldAs(origin, "add"));
+    return { ok: true, place: index + 1, track: wanted };
+  };
+
+  /** Edits the clips, then the automation's points, each item asking for its edits: the first refused stops there. */
+  const editEach = (
+    editsOf: (item: Item) => Edit[],
+    told: { reason: string; source: Source }
+  ): ModelCallResult => {
+    for (const each of automation ? [sequence, automation] : [sequence]) {
+      const edits = each.get().flatMap(editsOf);
+      if (edits.length > 0) {
+        const done = each.edit(edits, told);
+        if (!done.ok) {
+          return done;
+        }
+      }
+    }
+    return { ok: true };
+  };
+
+  /**
+   * A copy of `track` among `among`, named and with lane ids none of them has,
+   * its take lanes' too; `copyOf` hears each lane copied, to its copy's.
+   */
+  const copyTrack = (
+    track: Track,
+    among: readonly Track[],
+    copyOf: Map<string, string>
+  ): Track => {
+    const id = freeId("track", among);
+    copyOf.set(track.id, id);
+    const takes = track.takes?.map((take) => {
+      const copy = { ...take, id: freeId("take", among) };
+      copyOf.set(take.id, copy.id);
+      return copy;
+    });
+    for (const parameter of parametersOf(track, common)) {
+      copyOf.set(
+        automationLaneId(track.id, parameter.id),
+        automationLaneId(id, parameter.id)
+      );
+    }
+    return {
+      ...track,
+      armed: false,
+      id,
+      // Among the copies made already, so two get two names.
+      name: freeName(track.name.replace(TRAILING_NUMBER, ""), 2, among),
+      soloed: false,
+      ...(takes ? { takes } : {}),
+      // The copy auditions its copy of the take.
+      ...(track.audition === undefined
+        ? {}
+        : { audition: copyOf.get(track.audition) }),
+    };
+  };
+
+  const duplicate: Tracks["duplicate"] = (asked, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const told = toldAs(origin, "duplicate");
+    return batch(() => {
+      const before = tracks;
+      /** Each lane copied, the track's and its take lanes', to its copy's. */
+      const copyOf = new Map<string, string>();
+      const copies: string[] = [];
+      let next = tracks;
+      for (const id of found.ids) {
+        const track = next.find((each) => each.id === id) as Track;
+        const copy = copyTrack(track, next, copyOf);
+        next = next.toSpliced(next.indexOf(track) + 1, 0, copy);
+        copies.push(copy.id);
+      }
+      replace(next, told);
+      // The clips and the automation's points of each lane copied, on the copy's.
+      const done = editEach((item) => {
+        const lane = copyOf.get(item.lane);
+        if (lane === undefined) {
+          return [];
+        }
+        const { id: _, ...rest } = item;
+        return [{ item: { ...rest, lane }, type: "add" as const }];
+      }, told);
+      if (!done.ok) {
+        replace(before, { reason: "cancel", source: told.source });
+        return done;
+      }
+      // The copy is the track selected, so another duplicate copies it.
+      const [first] = copies;
+      if (first !== undefined) {
+        selection?.place(selection.get().marker, first, told);
+      }
+      return { ok: true, tracks: namesOf(copies) };
+    });
+  };
+
+  const remove: Tracks["remove"] = (asked, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    if (found.ids.length >= tracks.length) {
+      return refuse("An arrangement keeps one track at least.");
+    }
+    const told = toldAs(origin, "remove");
+    const removed = namesOf(found.ids);
+    // Their take lanes' clips and their automation go with them.
+    const removing = tracks.filter((track) => found.ids.includes(track.id));
+    const gone = new Set([
+      ...laneIdsOf(removing),
+      ...removing.flatMap((track) =>
+        parametersOf(track, common).map((each) =>
+          automationLaneId(track.id, each.id)
+        )
+      ),
+    ]);
+    return batch(() => {
+      const done = editEach(
+        (item) =>
+          gone.has(item.lane) ? [{ id: item.id, type: "remove" as const }] : [],
+        told
+      );
+      if (!done.ok) {
+        return done;
+      }
+      replace(
+        tracks.filter((track) => !found.ids.includes(track.id)),
+        told
+      );
+      return { ok: true, removed };
+    });
+  };
+
+  /** The tracks with `ids` put together at a place from 1, or at a track's, or none when there is no such place. */
+  const movedTo = (ids: readonly string[], to: unknown) => {
+    const target = typeof to === "number" ? undefined : trackOf(to);
+    if (
+      !(target || (typeof to === "number" && Number.isInteger(to) && to >= 1))
+    ) {
+      return;
+    }
+    const place = target ? tracks.indexOf(target) : (to as number) - 1;
+    const moving = tracks.filter((track) => ids.includes(track.id));
+    const rest = tracks.filter((track) => !ids.includes(track.id));
+    return rest.toSpliced(Math.min(place, rest.length), 0, ...moving);
+  };
+
+  const move: Tracks["move"] = (asked, to, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const next =
+      to === "up" || to === "down"
+        ? movedByOne(tracks, found.ids, to === "up" ? -1 : 1)
+        : movedTo(found.ids, to);
+    if (!next) {
+      return refuse(
+        `A track goes to a place from 1 to ${tracks.length}, to a track's, "up" or "down", not ${JSON.stringify(to)}.`
+      );
+    }
+    if (next.some((track, index) => track !== tracks[index])) {
+      replace(next, toldAs(origin, "move"));
+    }
+    return {
+      ok: true,
+      order: next.map((track) => track.name),
+    };
+  };
+
+  const set: Tracks["set"] = (value, origin = {}) => {
+    if (!Array.isArray(value)) {
+      return refuse("A list of tracks is an array.");
+    }
+    const next = value.filter(
+      (each): each is Track =>
+        typeof each?.id === "string" && typeof each.name === "string"
+    );
+    replace(next, toldAs(origin, "set"));
+    return { ok: true };
+  };
+
+  const heard: Tracks["heard"] = (id) => {
+    const track = tracks.find((each) => each.id === id);
+    if (!track || track.muted) {
+      return false;
+    }
+    return track.soloed === true || !tracks.some((each) => each.soloed);
+  };
+
+  const fold: Tracks["fold"] = (asked, folded, origin = {}) =>
+    flag("folded", asked, folded, false, origin);
+  const mute: Tracks["mute"] = (asked, on, origin = {}) =>
+    flag("muted", asked, on, false, origin);
+  const solo: Tracks["solo"] = (asked, on, also = false, origin = {}) =>
+    flag("soloed", asked, on, exclusive && !also, origin);
+  const arm: Tracks["arm"] = (asked, on, also = false, origin = {}) =>
+    flag("armed", asked, on, exclusive && !also, origin);
+
+  const all = () => tracks.map((track) => track.id);
+
+  return {
+    add,
+    agent: {
+      actions: [
+        "add",
+        "duplicate",
+        "remove",
+        "rename",
+        "move",
+        "color",
+        "resize",
+        "fit",
+        "fold",
+        "unfold",
+        "mute",
+        "solo",
+        "arm",
+      ],
+      call: (action, args, origin) => {
+        switch (action) {
+          case "add":
+            return add(args[0], args[1], origin, args[2]);
+          case "duplicate":
+            return duplicate(args[0], origin);
+          case "remove":
+            return remove(args[0], origin);
+          case "rename":
+            return rename(args[0], args[1], origin);
+          case "move":
+            return move(args[0], args[1], origin);
+          case "color":
+            return color(args[0], args[1], origin);
+          case "resize":
+            return resize(args[0], args[1], origin);
+          case "fit":
+            return fitAll(args[0] as boolean | undefined, origin);
+          case "fold":
+            return fold(args[0] ?? all(), true, origin);
+          case "unfold":
+            return fold(args[0] ?? all(), false, origin);
+          case "mute":
+            return mute(args[0], args[1] as boolean | undefined, origin);
+          case "solo":
+            return solo(
+              args[0],
+              args[1] as boolean | undefined,
+              args[2] === true,
+              origin
+            );
+          default:
+            return arm(
+              args[0],
+              args[1] as boolean | undefined,
+              args[2] === true,
+              origin
+            );
+        }
+      },
+      component: "tracks",
+      read: () => ({
+        colors: [...CLIP_COLORS, "none"],
+        heights: `${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max} px, by ${TRACK_HEIGHT.step}, or "auto", a share of the room`,
+        tracks: tracks.map((track) => ({
+          armed: track.armed === true,
+          color: track.color ?? "none",
+          folded: track.folded === true,
+          heard: heard(track.id),
+          height: track.height ?? "auto",
+          kind: track.kind ?? "audio",
+          muted: track.muted === true,
+          name: track.name,
+          soloed: track.soloed === true,
+        })),
+      }),
+    },
+    arm,
+    batch,
+    begin,
+    cancel,
+    color,
+    confirm: options.confirm,
+    duplicate,
+    end,
+    fit: fitAll,
+    fold,
+    get: () => tracks,
+    heard,
+    id: options.id ?? "tracks",
+    kindOf: (lane) => {
+      const owned = laneOf(lane);
+      return owned ? (owned.track.kind ?? "audio") : undefined;
+    },
+    label: options.label ?? "Tracks",
+    laneOf,
+    move,
+    mute,
+    parameters: (track) => parametersOf(track, common),
+    remove,
+    rename,
+    resize,
+    selected,
+    set,
+    solo,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    trackOf,
+  };
+}
