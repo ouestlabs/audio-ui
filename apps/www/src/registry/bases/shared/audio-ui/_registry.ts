@@ -385,6 +385,7 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "rack-panel",
     registryDependencies: [
+      "@audio-ui/value-commit",
       "@audio-ui/menu-select",
       "@audio-ui/knob",
       "@shadcn/button",
@@ -955,7 +956,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "choice-menu",
-    registryDependencies: ["@shadcn/button", "@shadcn/dropdown-menu"],
+    registryDependencies: [
+      "@audio-ui/menu-select",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+    ],
     type: "registry:ui",
   },
 ];

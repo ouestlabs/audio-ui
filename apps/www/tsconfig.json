@@ -25,6 +25,9 @@
       "@/components/audio-ui/rocker-switch": [
         "./src/registry/bases/ui-sdk/audio-ui/elements/rocker-switch.tsx"
       ],
+      "@/components/audio-ui/value-commit": [
+        "./src/registry/bases/ui-sdk/audio-ui/elements/value-commit.tsx"
+      ],
       "@/primitives/envelope": ["./src/registry/primitives/envelope/core.ts"],
       "@/primitives/fader": ["./src/registry/primitives/fader/core.ts"],
       "@/primitives/knob": ["./src/registry/primitives/knob/core.ts"],

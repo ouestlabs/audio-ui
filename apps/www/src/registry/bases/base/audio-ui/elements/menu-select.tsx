@@ -9,3 +9,6 @@ export function selectProps(run: (event: Event) => unknown) {
     onClick: (event: { nativeEvent: Event }) => run(event.nativeEvent),
   };
 }
+
+/** What a menu item takes to close its menu once it is chosen, a checkbox's or a radio's too: `<DropdownMenuRadioItem {...closeOnChoice}>`. */
+export const closeOnChoice = { closeOnClick: true } as const;

@@ -5,7 +5,7 @@ import { UI_SDK } from "../../items";
 export const audioUi: RegistryItem[] = [
   {
     description:
-      "What a menu item takes to run a command once it is chosen, with the pointer or the keys: selectProps(run), spread on the item, in each base's own terms.",
+      "What a menu item takes to run a command once it is chosen, with the pointer or the keys, selectProps(run), and to close its menu then, closeOnChoice: spread on the item, in each base's own terms.",
     files: [
       {
         path: "audio-ui/elements/menu-select.tsx",
@@ -13,6 +13,18 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "menu-select",
+    type: "registry:ui",
+  },
+  {
+    description:
+      "What a control of a value, such as a slider, takes to run a command once a change ends: commitProps(run), spread on the control, in each base's own terms.",
+    files: [
+      {
+        path: "audio-ui/elements/value-commit.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "value-commit",
     type: "registry:ui",
   },
   {

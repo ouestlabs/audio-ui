@@ -308,9 +308,11 @@ function BandHandle({
       >
         <PopoverTrigger
           render={
-            <span
+            <button
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
+              tabIndex={-1}
+              type="button"
             />
           }
         />

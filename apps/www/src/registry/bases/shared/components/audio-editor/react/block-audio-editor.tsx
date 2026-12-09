@@ -111,7 +111,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { selectProps } from "@/components/audio-ui/menu-select";
+import { closeOnChoice, selectProps } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -720,7 +720,7 @@ function SaveItem({
   return (
     <DropdownMenuCheckboxItem
       checked={checked}
-      closeOnSelect
+      {...closeOnChoice}
       onCheckedChange={save}
       value={format}
     >
@@ -818,7 +818,7 @@ function FoldedItems({
       <DropdownMenuGroup>
         <DropdownMenuCheckboxItem
           checked={before}
-          closeOnSelect
+          {...closeOnChoice}
           disabled={!(some || before)}
           onCheckedChange={onBefore}
         >
@@ -1738,7 +1738,7 @@ function ViewMenu({ parameter }: { parameter: Parameter }) {
             const Option = VIEW_GLYPHS[String(option.value)] ?? WaveAreaIcon;
             return (
               <DropdownMenuRadioItem
-                closeOnSelect
+                {...closeOnChoice}
                 key={String(option.value)}
                 value={String(option.value)}
               >
@@ -1945,7 +1945,7 @@ function LevelFact({
             <DropdownMenuLabel>Reads</DropdownMenuLabel>
             <DropdownMenuRadioGroup onValueChange={pick} value={reads}>
               {READS.map(({ key, label }) => (
-                <DropdownMenuRadioItem closeOnSelect key={key} value={key}>
+                <DropdownMenuRadioItem {...closeOnChoice} key={key} value={key}>
                   {label}
                   <Hint>{readingOf(readings, key)}</Hint>
                 </DropdownMenuRadioItem>
@@ -2051,7 +2051,7 @@ function RateFact({
               <DropdownMenuRadioGroup onValueChange={pick} value={String(rate)}>
                 {RATES.map(([hz, text]) => (
                   <DropdownMenuRadioItem
-                    closeOnSelect
+                    {...closeOnChoice}
                     key={hz}
                     value={String(hz)}
                   >
@@ -2246,7 +2246,7 @@ function FlipItem({
   return (
     <DropdownMenuCheckboxItem
       checked={flipped}
-      closeOnSelect
+      {...closeOnChoice}
       onCheckedChange={run}
     >
       {`Flip the ${side}'s polarity`}

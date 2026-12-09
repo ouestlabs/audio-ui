@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { closeOnChoice } from "@/components/audio-ui/menu-select";
 import {
   DropdownMenuGroup,
   DropdownMenuRadioGroup,
@@ -291,7 +292,7 @@ export default function BlockPianoRoll() {
                         >
                           {INPUTS.map((item) => (
                             <DropdownMenuRadioItem
-                              closeOnSelect
+                              {...closeOnChoice}
                               key={item.value}
                               value={item.value}
                             >

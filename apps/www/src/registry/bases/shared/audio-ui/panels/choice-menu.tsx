@@ -1,3 +1,4 @@
+import { closeOnChoice } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,7 +69,7 @@ export function ChoiceMenu({
         >
           {options.map((option) => (
             <DropdownMenuRadioItem
-              closeOnSelect
+              {...closeOnChoice}
               key={String(option.value)}
               value={String(option.value)}
             >
@@ -105,7 +106,7 @@ export function ChoiceSubmenu({ parameter }: { parameter: Parameter }) {
         >
           {options.map((option) => (
             <DropdownMenuRadioItem
-              closeOnSelect
+              {...closeOnChoice}
               key={String(option.value)}
               value={String(option.value)}
             >
