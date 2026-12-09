@@ -786,6 +786,9 @@
   "master-bus": [
     "lib/master-bus.ts"
   ],
+  "menu-select": [
+    "components/audio-ui/menu-select.tsx"
+  ],
   "meter-element-svelte": [
     "~/src/lib/components/audio-ui/meter/Meter.svelte"
   ],

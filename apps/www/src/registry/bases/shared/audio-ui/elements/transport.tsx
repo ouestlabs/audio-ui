@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -358,7 +359,7 @@ function More({
           />
         ))}
         {extra && folded ? (
-          <DropdownMenuItem onClick={show}>
+          <DropdownMenuItem {...selectProps(show)}>
             <Glyph name="controls" />
             {extra}
           </DropdownMenuItem>

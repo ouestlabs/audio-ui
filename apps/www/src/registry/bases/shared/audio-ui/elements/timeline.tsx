@@ -17,6 +17,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -1094,16 +1095,38 @@ function TimelineTrackMenuItem({
   trackId: string;
   variant?: "destructive";
 }) {
-  const handleClick = useCallback(() => action?.(trackId), [action, trackId]);
+  const select = useCallback(() => action?.(trackId), [action, trackId]);
   return action ? (
     <ContextMenuItem
       data-agent-confirm={confirm}
-      onClick={handleClick}
+      {...selectProps(select)}
       variant={variant}
     >
       {children}
     </ContextMenuItem>
   ) : null;
+}
+
+/** A color of the palette, in a track's menu. */
+function TimelineColorItem({
+  index,
+  onColor,
+  swatch,
+}: {
+  index: number;
+  onColor: (color: number) => void;
+  swatch: (typeof TRACK_COLORS)[number];
+}) {
+  const select = useCallback(() => onColor(index), [index, onColor]);
+  return (
+    <ContextMenuItem data-color={index} {...selectProps(select)}>
+      <span
+        aria-hidden="true"
+        className={cn("size-2.5 rounded-full", swatch.dot)}
+      />
+      {swatch.name}
+    </ContextMenuItem>
+  );
 }
 
 /** A track's context menu: an entry for each action it is given, then the colors. */
@@ -1123,7 +1146,7 @@ function TimelineTrackMenu({
 }: {
   folded?: boolean;
   name: string;
-  onColor: (event: MouseEvent<HTMLElement>) => void;
+  onColor: (color: number) => void;
   onCustomColor: () => void;
   onDuplicate?: TrackAction;
   onFold?: TrackAction;
@@ -1137,7 +1160,7 @@ function TimelineTrackMenu({
   return (
     <ContextMenuContent className="w-auto min-w-36">
       {onRename ? (
-        <ContextMenuItem onClick={onRename}>Rename</ContextMenuItem>
+        <ContextMenuItem {...selectProps(onRename)}>Rename</ContextMenuItem>
       ) : null}
       <TimelineTrackMenuItem action={onDuplicate} trackId={trackId}>
         Duplicate
@@ -1170,19 +1193,14 @@ function TimelineTrackMenu({
         <ContextMenuSubTrigger>Color</ContextMenuSubTrigger>
         <ContextMenuSubContent className="w-auto min-w-36">
           {TRACK_COLORS.map((swatch, index) => (
-            <ContextMenuItem
-              data-color={index}
+            <TimelineColorItem
+              index={index}
               key={swatch.name}
-              onClick={onColor}
-            >
-              <span
-                aria-hidden="true"
-                className={cn("size-2.5 rounded-full", swatch.dot)}
-              />
-              {swatch.name}
-            </ContextMenuItem>
+              onColor={onColor}
+              swatch={swatch}
+            />
           ))}
-          <ContextMenuItem onClick={onCustomColor}>
+          <ContextMenuItem {...selectProps(onCustomColor)}>
             <span aria-hidden="true" className="size-2.5 rounded-full border" />
             Custom…
           </ContextMenuItem>
@@ -1293,8 +1311,7 @@ function TimelineTrackControls({
     [onMixCommit, trackId]
   );
   const handleColor = useCallback(
-    (event: MouseEvent<HTMLElement>) =>
-      onMix(trackId, { color: Number(event.currentTarget.dataset.color) }),
+    (color: number) => onMix(trackId, { color }),
     [onMix, trackId]
   );
   const picker = useRef<HTMLInputElement>(null);

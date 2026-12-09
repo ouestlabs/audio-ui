@@ -1,8 +1,20 @@
 import type { RegistryItem } from "shadcn/schema";
 import { UI_SDK } from "../../items";
 
-/** The audio items whose files name Base UI: the ui-sdk base has its own of each, by the same name and path. */
+/** The audio items whose files name Base UI, or follow its conventions: the ui-sdk base has its own of each, by the same name and path. */
 export const audioUi: RegistryItem[] = [
+  {
+    description:
+      "What a menu item takes to run a command once it is chosen, with the pointer or the keys: selectProps(run), spread on the item, in each base's own terms.",
+    files: [
+      {
+        path: "audio-ui/elements/menu-select.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "menu-select",
+    type: "registry:ui",
+  },
   {
     dependencies: [
       "@base-ui/react",

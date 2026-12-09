@@ -111,6 +111,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -382,7 +383,7 @@ function GeneratorItem({
     [label, onOpen, script]
   );
   return (
-    <DropdownMenuItem onSelect={open}>
+    <DropdownMenuItem {...selectProps(open)}>
       <Icon className="size-4" />
       {label}
       <Hint>{hint}</Hint>
@@ -431,12 +432,12 @@ function SoundMenu({
         data-agent-hidden=""
       >
         <DropdownMenuGroup>
-          <DropdownMenuItem onSelect={onChoose}>
+          <DropdownMenuItem {...selectProps(onChoose)}>
             <ImportAudioIcon className="size-4" />
             File…
             <Hint>WAV, MP3, FLAC and more</Hint>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={empty}>
+          <DropdownMenuItem {...selectProps(empty)}>
             <PlusIcon className="size-4" />
             New
             <Hint>An empty sound</Hint>
@@ -831,7 +832,7 @@ function FoldedItems({
   );
   return (
     <DropdownMenuGroup>
-      <DropdownMenuItem disabled={!canUndo} onSelect={undo}>
+      <DropdownMenuItem disabled={!canUndo} {...selectProps(undo)}>
         <IconPlaceholder
           aria-hidden="true"
           className="size-4"
@@ -846,7 +847,7 @@ function FoldedItems({
           {formatShortcut(historyShortcuts.undo.split(" ")[0] ?? "")}
         </DropdownMenuShortcut>
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={!canRedo} onSelect={redo}>
+      <DropdownMenuItem disabled={!canRedo} {...selectProps(redo)}>
         <IconPlaceholder
           aria-hidden="true"
           className="size-4"
@@ -897,7 +898,7 @@ function FoldedItems({
           </DropdownMenuGroup>
         </DropdownMenuSubContent>
       </DropdownMenuSub>
-      <DropdownMenuItem onSelect={onCode}>
+      <DropdownMenuItem {...selectProps(onCode)}>
         <IconPlaceholder
           aria-hidden="true"
           className="size-4"
@@ -2137,7 +2138,7 @@ function RateFact({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onSelect={write}>
+              <DropdownMenuItem {...selectProps(write)}>
                 Another rate…
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -2291,7 +2292,7 @@ function MixItem({
     [change, label, onChange]
   );
   return (
-    <DropdownMenuItem onSelect={run}>
+    <DropdownMenuItem {...selectProps(run)}>
       {label}
       <Hint>{text}</Hint>
     </DropdownMenuItem>
@@ -2626,7 +2627,10 @@ function EditItems({
     }
   };
   const paste = (
-    <ContextMenuItem disabled={!clip} onSelect={run(() => commands.paste())}>
+    <ContextMenuItem
+      disabled={!clip}
+      {...selectProps(run(() => commands.paste()))}
+    >
       <PasteIcon className="size-4" />
       Paste
       <ContextMenuShortcut>
@@ -2640,7 +2644,7 @@ function EditItems({
         {paste}
         <ContextMenuItem
           disabled={!markers}
-          onSelect={run(() => commands.addMarker())}
+          {...selectProps(run(() => commands.addMarker()))}
         >
           <LocatorIcon className="size-4" />
           Add a marker
@@ -2653,14 +2657,14 @@ function EditItems({
   }
   return (
     <>
-      <ContextMenuItem onSelect={run(() => commands.cutSelection())}>
+      <ContextMenuItem {...selectProps(run(() => commands.cutSelection()))}>
         <CutIcon className="size-4" />
         Cut
         <ContextMenuShortcut>
           {formatShortcut(waveformShortcuts.cut)}
         </ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuItem onSelect={run(() => commands.copySelection())}>
+      <ContextMenuItem {...selectProps(run(() => commands.copySelection()))}>
         <CopyIcon className="size-4" />
         Copy
         <ContextMenuShortcut>
@@ -2668,12 +2672,12 @@ function EditItems({
         </ContextMenuShortcut>
       </ContextMenuItem>
       {paste}
-      <ContextMenuItem onSelect={run(() => commands.removeSelection())}>
+      <ContextMenuItem {...selectProps(run(() => commands.removeSelection()))}>
         <TrashIcon className="size-4" />
         Delete
         <ContextMenuShortcut>{formatShortcut("Backspace")}</ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuItem onSelect={run(() => commands.cropSelection())}>
+      <ContextMenuItem {...selectProps(run(() => commands.cropSelection()))}>
         <IconPlaceholder
           className="size-4"
           hugeicons="CropIcon"
@@ -2689,7 +2693,7 @@ function EditItems({
       </ContextMenuItem>
       <ContextMenuItem
         disabled={!markers}
-        onSelect={run(() => commands.addMarker())}
+        {...selectProps(run(() => commands.addMarker()))}
       >
         <LocatorIcon className="size-4" />
         Mark it
@@ -2699,7 +2703,10 @@ function EditItems({
       </ContextMenuItem>
       <ContextMenuSeparator />
       {PROCESS_ITEMS.map(({ Icon, label, process }) => (
-        <ContextMenuItem key={process} onSelect={run(() => onProcess(process))}>
+        <ContextMenuItem
+          key={process}
+          {...selectProps(run(() => onProcess(process)))}
+        >
           <Icon className="size-4" />
           {label}
         </ContextMenuItem>

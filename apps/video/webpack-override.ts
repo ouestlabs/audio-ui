@@ -99,6 +99,10 @@ export const webpackOverride: WebpackOverrideFn = (config) => ({
       // whole registry through Vite's `import.meta.glob`.
       "@/lib/seo/seo$": path.resolve("src/seo.ts"),
       // The elements that name a behavior library: a video draws the ui-sdk ones, as the site does.
+      "@/components/audio-ui/menu-select$": path.join(
+        www,
+        "registry/bases/ui-sdk/audio-ui/elements/menu-select.tsx"
+      ),
       "@/components/audio-ui/parameter-field$": path.join(
         www,
         "registry/bases/ui-sdk/audio-ui/elements/parameter-field.tsx"

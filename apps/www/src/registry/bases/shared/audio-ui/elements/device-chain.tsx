@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -605,13 +606,13 @@ function SlotMenu() {
     <ContextMenuContent className="w-auto min-w-40">
       {move ? (
         <>
-          <ContextMenuItem disabled={index <= 0} onClick={moveBack}>
+          <ContextMenuItem disabled={index <= 0} {...selectProps(moveBack)}>
             Move left
             <ContextMenuShortcut>←</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem
             disabled={index === order.length - 1}
-            onClick={moveOn}
+            {...selectProps(moveOn)}
           >
             Move right
             <ContextMenuShortcut>→</ContextMenuShortcut>
@@ -622,7 +623,7 @@ function SlotMenu() {
       {remove ? (
         <ContextMenuItem
           data-agent-confirm={`Removes ${title} from the chain`}
-          onClick={removeIt}
+          {...selectProps(removeIt)}
           variant="destructive"
         >
           Remove
