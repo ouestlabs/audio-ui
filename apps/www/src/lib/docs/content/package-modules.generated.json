@@ -418,11 +418,9 @@
       "models-signal",
       "sound-operations",
       "use-audio-levels",
-      "use-audio-signal",
       "use-loudness",
       "use-noise-through-eq",
       "use-pitch",
-      "use-sound-report",
       "use-spectrum"
     ]
   },
@@ -1609,7 +1607,6 @@
       "models-sources",
       "models-trigger",
       "use-pitch",
-      "use-synth-voices",
       "voice-pool"
     ]
   },
@@ -1928,8 +1925,7 @@
       "mixer-engine",
       "models-arrangement",
       "models-player",
-      "rack",
-      "use-piano-roll-playback"
+      "rack"
     ]
   },
   {
@@ -2408,9 +2404,7 @@
       "synced-rate",
       "use-arrangement",
       "use-device-loop",
-      "use-piano-roll-playback",
-      "use-timeline-grid",
-      "use-transport-clock"
+      "use-timeline-grid"
     ]
   },
   {
@@ -4056,6 +4050,7 @@
     "from": "@/lib/models/signal",
     "package": "@audio-ui/models-signal",
     "usedBy": [
+      "arrangement-player",
       "drum-machine",
       "drum-machine-sound",
       "instrument-sound"
@@ -4113,6 +4108,11 @@
         "kind": "function",
         "name": "createSources",
         "summary": "What the clips of an arrangement play, with no framework and no DOM: the app's sounds and notes, by id, which a clip's `source` names (its name without one)."
+      },
+      {
+        "kind": "type",
+        "name": "TrackKind",
+        "summary": "What a track holds: sounds, notes, the tracks of a group, or what the others send it."
       },
       {
         "kind": "interface",
@@ -4320,6 +4320,11 @@
       },
       {
         "kind": "interface",
+        "name": "TrackDevice",
+        "summary": "A device on a track's chain: the device of the library it is, by its id, its own id on the track, its state, and whether it plays."
+      },
+      {
+        "kind": "interface",
         "name": "Track",
         "summary": "A track of the arrangement: its lane in the sequence, its name, how it is drawn and whether it is heard."
       },
@@ -4340,8 +4345,28 @@
       },
       {
         "kind": "const",
+        "name": "sendId",
+        "summary": "The parameter of a track's send to the return track `id`."
+      },
+      {
+        "kind": "const",
+        "name": "returnOfSend",
+        "summary": "The return track a send parameter goes to, by its id; none for a parameter that is no send."
+      },
+      {
+        "kind": "const",
+        "name": "SEND_OFF",
+        "summary": "The lowest a send goes, in dB: there, nothing is sent."
+      },
+      {
+        "kind": "const",
+        "name": "sendsFor",
+        "summary": "A send to each return track of `list`, in dB, off until it is raised: what every track but a return can send."
+      },
+      {
+        "kind": "const",
         "name": "parametersOf",
-        "summary": "What a track's automation can be of: the parameters every track has, then its own."
+        "summary": "What a track's automation can be of: the parameters every track has, its sends unless it is a return, then its own."
       },
       {
         "kind": "const",

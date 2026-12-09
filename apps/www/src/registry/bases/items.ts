@@ -56,7 +56,6 @@ export const LIB_GROUPS = {
     "arrangement",
     "arrangement-state",
     "arrangement-engine",
-    "clip-edits",
     "clip-player",
     "arrangement-player",
     "undo-history",
@@ -80,7 +79,6 @@ export const LIB_GROUPS = {
     "manifest-worklet",
     "oversampling",
     "synced-rate",
-    "envelope-ramp",
     "simulated-levels",
   ],
   drums: [
@@ -100,39 +98,31 @@ export const LIB_GROUPS = {
     "note-input",
     "record-input",
   ],
-  notes: ["note-edits", "piano-roll-tools"],
+  notes: ["note-edits"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The folders of `bases/shared/hooks/`, by use, with the hooks each holds. A hook installs to `hooks/<name>.ts` whichever folder it is written in. */
 export const HOOK_GROUPS = {
   analysis: [
     "use-audio-levels",
-    "use-audio-signal",
     "use-loudness",
     "use-loudest",
     "use-pitch",
     "use-spectrum",
-    "use-silence-hover",
-    "use-sound-report",
   ],
   arrangement: [
     "use-arrangement",
     "use-arrangement-engine",
     "use-arranged-clips",
-    "use-clip-edits",
-    "use-undo-history",
     "use-track-automation",
     "use-track-reorder",
-    "use-bake",
   ],
   devices: [
     "use-device-controls",
     "use-device-engines",
     "use-device-loop",
     "use-device-signal",
-    "use-synth-voices",
     "use-polyphony",
-    "use-piano-roll-playback",
     "use-play-switch",
     "use-noise-through-eq",
     "use-master-bus",
@@ -150,7 +140,6 @@ export const HOOK_GROUPS = {
     "use-timeline-zoom",
     "use-time-selection",
     "use-marquee-selection",
-    "use-transport-clock",
   ],
 } as const satisfies Record<string, readonly string[]>;
 

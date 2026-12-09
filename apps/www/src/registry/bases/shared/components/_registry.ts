@@ -2086,7 +2086,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["mixer", "fader", "meter", "knob"],
     description:
-      "Mixing console over an arrangement: a channel for each track with pan, sends, fader, meter, peak, solo and mute, a return track after them and the main track in sight at the right, every meter reading its real signal. It is the view a workstation shows under its tracks",
+      "A mixing console over the models: a channel for each track with its send to the reverb, its pan, its fader beside its meter, solo and mute, the reverb's return and the main channel, every meter reading its channel's own signal from the arrangement's player. An agent sets the mix and plays the loop",
     files: [
       {
         path: "components/mixer/react/block-mixer.tsx",
@@ -2096,15 +2096,10 @@ export const components: RegistryItem[] = [
     name: "block-mixer",
     dependencies: [],
     registryDependencies: [
-      "@audio-ui/mixer-view",
-      "@audio-ui/arrangement",
-      "@audio-ui/arrangement-engine",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/track-automation",
+      "@audio-ui/mixer",
+      "@audio-ui/arrangement-player",
+      "@audio-ui/demo-arrangement",
       "@audio-ui/use-play-switch",
-      "@audio-ui/clip-player",
-      "@audio-ui/demo-sound",
-      "@audio-ui/device-library",
       "@audio-ui/web-audio",
     ],
     type: "registry:block",

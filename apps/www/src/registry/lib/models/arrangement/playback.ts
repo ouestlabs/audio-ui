@@ -19,7 +19,12 @@ import {
   type Sources,
   secondsOf,
 } from "../sources";
-import { automationLaneId, type Track } from "../tracks";
+import {
+  automationLaneId,
+  returnOfSend,
+  SEND_OFF,
+  type Track,
+} from "../tracks";
 
 /** Two times closer than this are one, in seconds or beats. */
 const NEAR = 1e-6;
@@ -240,17 +245,20 @@ export interface TrackMix {
   pan: number;
   /** How much goes to the room, from 0 to 1. */
   room?: number;
+  /** What goes to each return track, by its id, as a gain after the fader: nothing at the send's bottom. */
+  sends?: Readonly<Record<string, number>>;
 }
 
 /**
  * How `track` is heard at `beat`: its volume as a gain, nothing when it is
  * not `heard` (muted, or another soloed), its pan, and its cutoff and room
- * when it has them, each where its automation stands there, at its default
- * with no points, or the value played by hand in place of its line
- * (`handPlayed`). Pure.
+ * when it has them, and what it sends to each return after its fader, each
+ * where its automation stands there, where the track
+ * holds it with no points (its `values`), else at its default, or the value
+ * played by hand in place of its line (`handPlayed`). Pure.
  */
 export function mixAt(
-  track: Pick<Track, "id">,
+  track: Pick<Track, "id" | "values">,
   parameters: readonly ParameterDescriptor[],
   pointsOf: (lane: string) => readonly Item[],
   heard: boolean,
@@ -269,16 +277,24 @@ export function mixAt(
         parameter.id,
         points.length > 0
           ? numberAt(points, beat, parameter)
-          : defaultNumber(parameter),
+          : (track.values?.[parameter.id] ?? defaultNumber(parameter)),
       ];
     })
   );
   const volume = values.volume ?? 0;
+  const sends = parameters.flatMap((parameter) => {
+    const to = returnOfSend(parameter.id);
+    const level = values[parameter.id] ?? SEND_OFF;
+    return to === undefined
+      ? []
+      : [[to, level > SEND_OFF ? dbToGain(level) : 0] as const];
+  });
   return {
     gain: heard && volume > SILENT_DB ? dbToGain(volume) : 0,
     pan: Math.max(-1, Math.min(1, (values.pan ?? 0) / PAN_RANGE)),
     ...(values.cutoff === undefined ? {} : { cutoff: values.cutoff }),
     ...(values.room === undefined ? {} : { room: values.room }),
+    ...(sends.length > 0 ? { sends: Object.fromEntries(sends) } : {}),
   };
 }
 

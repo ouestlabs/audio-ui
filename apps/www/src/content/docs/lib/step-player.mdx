@@ -22,4 +22,4 @@ player.start();
 player.stop();
 ```
 
-It ticks with a timer, so it is not sample accurate. For a transport that keeps time under load, use [`useTransportClock`](/docs/hooks/use-transport-clock), over the scheduler of `@/lib/engine/time`.
+It ticks with a timer, so it is not sample accurate. For a transport that keeps time under load, use a [transport](/docs/models/transport) and `createStepPlayer` of [player](/docs/models/player), which tell each step on the audio clock.

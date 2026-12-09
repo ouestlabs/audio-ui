@@ -37,7 +37,7 @@ A styled registry wrapper over a primitive, copied into user projects via the re
 _Avoid_: styled component, wrapper
 
 **TransportClock**:
-The seam between musical time (tempo, steps, loop region, seek) and Web Audio scheduling. A drift-free look-ahead clock: it advances a stepping cursor against `AudioContext.currentTime` and emits `(step, audioTime)` boundaries so a caller schedules synthesis sample-accurately, and it exposes a continuous playhead position, but it knows nothing about *what* is played (drum hits, note-pairs). It owns start, stop and seek, plays inside the loop region it is given, and fires a reset on every re-anchor so the caller can flush its scheduled-ahead sound. `use-transport-clock` is a thin adapter over its pure, framework-agnostic core in `@/lib/engine/time`.
+The seam between musical time (tempo, steps, loop region, seek) and Web Audio scheduling. A drift-free look-ahead clock: it advances a stepping cursor against `AudioContext.currentTime` and emits `(step, audioTime)` boundaries so a caller schedules synthesis sample-accurately, and it exposes a continuous playhead position, but it knows nothing about *what* is played (drum hits, note-pairs). It owns start, stop and seek, plays inside the loop region it is given, and fires a reset on every re-anchor so the caller can flush its scheduled-ahead sound. Its pure, framework-agnostic core is in `@/lib/engine/time`; over the models, `createStepPlayer` of `@/lib/models/player` plays a sequence's steps this way as a Transport goes.
 _Avoid_: scheduler (bare: say the core or the clock), timer, metronome
 
 **Voice**:

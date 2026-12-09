@@ -372,8 +372,6 @@
       "arrangement-engine",
       "arrangement-view",
       "block-device-chain",
-      "block-mixer",
-      "clip-edits",
       "clip-waveform",
       "dawproject",
       "device-view",
@@ -391,9 +389,6 @@
       "timeline",
       "track-automation",
       "use-arrangement",
-      "use-bake",
-      "use-clip-edits",
-      "use-sound-report",
       "use-time-selection",
       "use-timeline-cursor"
     ]
@@ -467,15 +462,13 @@
     "usedBy": [
       "arrangement-view",
       "block-device-chain",
-      "block-mixer",
       "mixer-view",
-      "use-bake",
       "use-midi-playback"
     ]
   },
   {
     "dependencies": [],
-    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter",
+    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its devices, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
     "exports": [
       {
         "kind": "type",
@@ -501,11 +494,13 @@
     "name": "arrangement-player",
     "registryDependencies": [
       "clip-player",
+      "device-library",
       "drum-synthesis",
       "keys-instrument",
       "master-bus"
     ],
     "usedBy": [
+      "block-mixer",
       "block-piano-roll",
       "block-timeline",
       "piano-roll-playback-demo"
@@ -1097,86 +1092,6 @@
   },
   {
     "dependencies": [],
-    "description": "The pure parts of editing one sound on a track of an arrangement: taking time out and the crossfade at its seam, the fades and level of a stretch of time, how far a pause is shrunk, and which keys are a field's own",
-    "exports": [
-      {
-        "kind": "const",
-        "name": "SPLICE",
-        "summary": "The crossfade of an edit's seam: half of it each side of the cut, in seconds."
-      },
-      {
-        "kind": "const",
-        "name": "EDGE_EPS",
-        "summary": "How near an edge a pause has to start or end to be the silence at the start or the end of the sound, in seconds."
-      },
-      {
-        "kind": "const",
-        "name": "SHRINK_GAP",
-        "summary": "The length a shrunk pause keeps, in seconds, as audio.js's `shrink` does by default."
-      },
-      {
-        "kind": "const",
-        "name": "SHRINK_GAPS",
-        "summary": "The lengths a pause can be shrunk to: 0 takes it out whole."
-      },
-      {
-        "kind": "function",
-        "name": "typing",
-        "summary": "Whether a key went to a field you type in, where its keys are its own."
-      },
-      {
-        "kind": "const",
-        "name": "removing",
-        "summary": "Taking the time from `from` to `to` out, the time after it moving in: nothing when it is empty."
-      },
-      {
-        "kind": "const",
-        "name": "splice",
-        "summary": "The crossfade of an edit's seam at `at`, in a sound `length` long: the clip that ends there and the one that starts there play through each other."
-      },
-      {
-        "kind": "const",
-        "name": "clipEnd",
-        "summary": ""
-      },
-      {
-        "kind": "const",
-        "name": "near",
-        "summary": "Two times the same, to the frame."
-      },
-      {
-        "kind": "function",
-        "name": "shapeOf",
-        "summary": "What the selection has now: the shape of the one clip it covers exactly, or none."
-      },
-      {
-        "kind": "function",
-        "name": "pieceOf",
-        "summary": "A clip's piece from `from` to `to` on the timeline, the source following, with no fades of its own."
-      },
-      {
-        "kind": "function",
-        "name": "shapeStretch",
-        "summary": "The track's clips with the stretch from `from` to `to` cut out of them as clips of their own, the shape on those: the fade-in on the first, the fade-out on the last, the level on all."
-      }
-    ],
-    "files": [
-      "lib/clip-edits.ts"
-    ],
-    "from": "@/lib/clip-edits",
-    "kind": "lib",
-    "name": "clip-edits",
-    "registryDependencies": [
-      "selection-frame",
-      "arrangement",
-      "use-arrangement"
-    ],
-    "usedBy": [
-      "use-clip-edits"
-    ]
-  },
-  {
-    "dependencies": [],
     "description": "A track's player of audio clips on an AudioWorklet: its recordings to the frame on the audio clock, with gain, fades, loops, reverse and warp, in a running or an offline context",
     "exports": [
       {
@@ -1230,10 +1145,7 @@
     "usedBy": [
       "arrangement-engine",
       "arrangement-player",
-      "block-device-chain",
-      "block-mixer",
-      "use-bake",
-      "use-sound-report"
+      "block-device-chain"
     ]
   },
   {
@@ -1308,6 +1220,7 @@
     "name": "demo-arrangement",
     "registryDependencies": [],
     "usedBy": [
+      "block-mixer",
       "block-timeline"
     ]
   },
@@ -1396,7 +1309,6 @@
       "block-chorus",
       "block-delay",
       "block-device-chain",
-      "block-mixer",
       "block-phaser",
       "block-vibe",
       "use-demo-source"
@@ -1541,9 +1453,9 @@
     ],
     "usedBy": [
       "arrangement-engine",
+      "arrangement-player",
       "block-device-browser",
       "block-device-chain",
-      "block-mixer",
       "device-view",
       "instrument-rack",
       "rack",
@@ -2032,46 +1944,7 @@
       "pad-web-demo",
       "sequencer-svelte-demo",
       "sequencer-vue-demo",
-      "sequencer-web-demo",
-      "use-piano-roll-playback"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "Envelope curves to gain automation: slicing an envelope at its sustain and scheduling its ramps on a GainNode's AudioParam, for synth voices",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "EnvelopePoint",
-        "summary": ""
-      },
-      {
-        "kind": "const",
-        "name": "SUSTAIN_SPLIT_X",
-        "summary": "Where an envelope's attack/decay phase ends and its release phase begins, as a fraction of the 0-1 curve."
-      },
-      {
-        "kind": "function",
-        "name": "sliceEnvelope",
-        "summary": "Extracts the [fromX, toX] slice of an envelope curve, interpolating exact boundary values, and remaps it to its own local 0-1 x range."
-      },
-      {
-        "kind": "function",
-        "name": "scheduleEnvelopeRamp",
-        "summary": "Schedules a gain ramp through `points` (local 0-1 x) starting at `startTime`, stretched over `durationSeconds`, scaled by `peakGain`."
-      }
-    ],
-    "files": [
-      "lib/envelope-ramp.ts"
-    ],
-    "from": "@/lib/envelope-ramp",
-    "kind": "lib",
-    "name": "envelope-ramp",
-    "registryDependencies": [],
-    "usedBy": [
-      "synth-voice",
-      "use-piano-roll-playback",
-      "use-synth-voices"
+      "sequencer-web-demo"
     ]
   },
   {
@@ -2555,57 +2428,6 @@
     ]
   },
   {
-    "dependencies": [
-      "zod"
-    ],
-    "description": "AI-native tool surface for a piano roll, createPianoRollTools builds typed, agent-agnostic tools (setNotes/addNotes/removeNotes/transpose/clear/setTempo) an LLM calls to compose melodies and basslines from natural language, parameterized by the roll's pitch range and grid",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "PianoRollNote",
-        "summary": "A grid-snapped, pitched note."
-      },
-      {
-        "kind": "interface",
-        "name": "NoteInput",
-        "summary": "A note as the model supplies it, no id (the tools assign one), length/velocity optional."
-      },
-      {
-        "kind": "interface",
-        "name": "PianoRollState",
-        "summary": "What the tools read and write, the notes plus the tempo."
-      },
-      {
-        "kind": "function",
-        "name": "clampNoteToDomain",
-        "summary": "Normalizes a model-supplied note into the roll's domain, the same clamping the primitive does on its controlled value."
-      },
-      {
-        "kind": "interface",
-        "name": "PianoRollToolsConfig",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "createPianoRollTools",
-        "summary": "Builds the tool set for a specific roll."
-      },
-      {
-        "kind": "type",
-        "name": "PianoRollTools",
-        "summary": ""
-      }
-    ],
-    "files": [
-      "lib/piano-roll-tools.ts"
-    ],
-    "from": "@/lib/piano-roll-tools",
-    "kind": "lib",
-    "name": "piano-roll-tools",
-    "registryDependencies": [],
-    "usedBy": []
-  },
-  {
     "dependencies": [],
     "description": "Chords on an instrument whose engine plays one voice: a note takes the voice that holds it, else a free one, else the one held longest, whose note is let go first. No sound and no engine of its own: it plays the engines it is given.",
     "exports": [
@@ -2913,8 +2735,7 @@
     "registryDependencies": [],
     "usedBy": [
       "clip-panel",
-      "process-menu",
-      "use-bake"
+      "process-menu"
     ]
   },
   {
@@ -3043,8 +2864,7 @@
     "registryDependencies": [],
     "usedBy": [
       "history",
-      "use-arrangement",
-      "use-undo-history"
+      "use-arrangement"
     ]
   },
   {
@@ -3079,14 +2899,11 @@
       "arrangement-engine",
       "arrangement-view",
       "block-device-chain",
-      "block-mixer",
-      "clip-edits",
       "dawproject",
       "device-view",
       "mixer-view",
       "timeline-markers",
       "track-automation",
-      "use-clip-edits",
       "use-time-selection"
     ]
   },
@@ -3180,95 +2997,6 @@
       "use-microphone",
       "use-play-switch"
     ]
-  },
-  {
-    "dependencies": [],
-    "description": "An AnalyserNode as live signals: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "AudioSignalSource",
-        "summary": "A live signal of levels, 0-1 each, in the shape of an external store."
-      },
-      {
-        "kind": "interface",
-        "name": "AudioSignal",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "UseAudioSignalOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useAudioSignal",
-        "summary": "Reads an AnalyserNode every animation frame (paused automatically while the tab is in the background) into three live signals: `level`, the loudest sample of the moment; `bands`, the spectrum as log-spaced frequency bands; and `samples`, the raw waveform."
-      }
-    ],
-    "files": [
-      "hooks/use-audio-signal.ts"
-    ],
-    "from": "@/hooks/use-audio-signal",
-    "kind": "hook",
-    "name": "use-audio-signal",
-    "registryDependencies": [],
-    "usedBy": []
-  },
-  {
-    "dependencies": [],
-    "description": "Changes the samples of a sound as edited: renders what a track's clips play, hands the channels to an operation and puts the result back as one step of undo; process(operation) bakes one of the Process menu's operations, named after it",
-    "exports": [
-      {
-        "kind": "function",
-        "name": "renderEdited",
-        "summary": "What the track's clips play over the whole arrangement, as plain channels: the cuts, fades and gains made, not the track's devices."
-      },
-      {
-        "kind": "function",
-        "name": "useBake",
-        "summary": "Changes the samples of the sound as edited."
-      }
-    ],
-    "files": [
-      "hooks/use-bake.ts"
-    ],
-    "from": "@/hooks/use-bake",
-    "kind": "hook",
-    "name": "use-bake",
-    "registryDependencies": [
-      "arrangement",
-      "arrangement-engine",
-      "clip-player",
-      "sound-operations"
-    ],
-    "usedBy": [
-      "use-sound-report"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "The edits of one sound on a track, each one step of undo: Cut, Copy, Paste, Delete, Crop, Mark, Louder and Quieter on a time selection, Trim silence and Shrink pauses from the pauses it is given, and the keyboard of all of them with Undo and Redo",
-    "exports": [
-      {
-        "kind": "function",
-        "name": "useClipEdits",
-        "summary": "The edits of the sound, as an audio editor makes them, each one step of undo: on the time selected, Cut and Copy; Paste makes room for what it lays down, over the selection if there is one; Delete and Crop close the gap they leave; Mark puts a locator at the selection's start, or at the cursor; Louder and Quieter move the selection's level by 3 dB."
-      }
-    ],
-    "files": [
-      "hooks/use-clip-edits.ts"
-    ],
-    "from": "@/hooks/use-clip-edits",
-    "kind": "hook",
-    "name": "use-clip-edits",
-    "registryDependencies": [
-      "selection-frame",
-      "arrangement",
-      "clip-edits",
-      "use-arrangement"
-    ],
-    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3843,51 +3571,6 @@
   },
   {
     "dependencies": [],
-    "description": "Plays a piano roll's notes, which you own: play, pause and stop, a loop or once through, a metronome, seeking, and the notes the roll auditions, with a playhead for the timeline and a clock for the transport.",
-    "exports": [
-      {
-        "kind": "const",
-        "name": "DEFAULT_NOTE_ENVELOPE",
-        "summary": "ADSR-shaped, matching the Envelope primitive's own default."
-      },
-      {
-        "kind": "interface",
-        "name": "Meter",
-        "summary": "Where bars and beats fall, in steps, for a signature: 6/8 has beats of two steps and bars of twelve."
-      },
-      {
-        "kind": "function",
-        "name": "meterOf",
-        "summary": "The meter of a clip `bars` long in `tempo`'s signature."
-      },
-      {
-        "kind": "interface",
-        "name": "UsePianoRollPlaybackOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "usePianoRollPlayback",
-        "summary": "Plays a piano roll's notes: play on from where it stopped, stop back at the start, the loop or once through, and the metronome."
-      }
-    ],
-    "files": [
-      "hooks/use-piano-roll-playback.ts"
-    ],
-    "from": "@/hooks/use-piano-roll-playback",
-    "kind": "hook",
-    "name": "use-piano-roll-playback",
-    "registryDependencies": [
-      "drum-synthesis",
-      "use-transport-clock",
-      "use-synth-voices",
-      "envelope-ramp",
-      "web-audio"
-    ],
-    "usedBy": []
-  },
-  {
-    "dependencies": [],
     "description": "The pitch of a signal as a live source: the note nearest the sound and its offset in cents, steadied by a median and held a moment after the sound stops, with no React render per reading",
     "exports": [
       {
@@ -3994,30 +3677,6 @@
   },
   {
     "dependencies": [],
-    "description": "The pause under the pointer on a lane, to draw as a zone while it is there: give the lane its pointer handlers and the zoom it is drawn at",
-    "exports": [
-      {
-        "kind": "type",
-        "name": "Pause",
-        "summary": "A stretch of time with nothing in it, as `[from, to]` in the timeline's units."
-      },
-      {
-        "kind": "function",
-        "name": "useSilenceHover",
-        "summary": "The pause the pointer is over on a lane, to draw as a zone while it is there."
-      }
-    ],
-    "files": [
-      "hooks/use-silence-hover.ts"
-    ],
-    "from": "@/hooks/use-silence-hover",
-    "kind": "hook",
-    "name": "use-silence-hover",
-    "registryDependencies": [],
-    "usedBy": []
-  },
-  {
-    "dependencies": [],
     "description": "Levels that move on their own, with a peak that holds and falls, in the shape a Meter paints from: a demo meter that is never at rest",
     "exports": [
       {
@@ -4039,29 +3698,6 @@
       "meter-size-default-demo",
       "needle-meter-demo"
     ]
-  },
-  {
-    "dependencies": [],
-    "description": "Reads the sound of a track as edited, to tell what it is: its loudness, key and tempo, and whether it meets ACX's audiobook requirements, held as a report until it is cleared",
-    "exports": [
-      {
-        "kind": "function",
-        "name": "useSoundReport",
-        "summary": "Reads the sound as edited, to tell what it is: its loudness, key and tempo, and whether it meets ACX's audiobook requirements."
-      }
-    ],
-    "files": [
-      "hooks/use-sound-report.ts"
-    ],
-    "from": "@/hooks/use-sound-report",
-    "kind": "hook",
-    "name": "use-sound-report",
-    "registryDependencies": [
-      "arrangement",
-      "clip-player",
-      "use-bake"
-    ],
-    "usedBy": []
   },
   {
     "dependencies": [],
@@ -4094,58 +3730,6 @@
       "plot-demo",
       "spectrum-analyzer",
       "spectrum-analyzer-demo"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "A line of status an editor says things on, what it is doing and what an action had nothing to do on, which clears itself after a few seconds",
-    "exports": [
-      {
-        "kind": "function",
-        "name": "useStatusLine",
-        "summary": "A line of status an editor says things on: what it is doing (\"Rendering…\") and what an action had nothing to do on."
-      }
-    ],
-    "files": [
-      "hooks/use-status-line.ts"
-    ],
-    "from": "@/hooks/use-status-line",
-    "kind": "hook",
-    "name": "use-status-line",
-    "registryDependencies": [],
-    "usedBy": []
-  },
-  {
-    "dependencies": [],
-    "description": "Polyphonic synth voices on the Web Audio API: start and release notes with an envelope, a velocity and a pitch bend.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "UseSynthVoicesOptions",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "UseSynthVoicesReturn",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useSynthVoices",
-        "summary": "A polyphonic pool of oscillator+gain voices, one per held note, each shaped by an Envelope's points: attack/decay plays up to `SUSTAIN_SPLIT_X` and holds there while the note is down, release plays the rest on note-off."
-      }
-    ],
-    "files": [
-      "hooks/use-synth-voices.ts"
-    ],
-    "from": "@/hooks/use-synth-voices",
-    "kind": "hook",
-    "name": "use-synth-voices",
-    "registryDependencies": [
-      "envelope-ramp"
-    ],
-    "usedBy": [
-      "use-piano-roll-playback"
     ]
   },
   {
@@ -4341,67 +3925,6 @@
   },
   {
     "dependencies": [],
-    "description": "A look-ahead transport clock on the audio clock: it calls back with the audio time of each step so notes are scheduled sample-accurately, with a loop region, seek and tempo changes.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "TransportRegion",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "UseTransportClockOptions",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "UseTransportClockReturn",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useTransportClock",
-        "summary": "The region-aware {@link https://web.dev/audio-scheduling | look-ahead} transport clock, the seam between musical time (tempo, steps, loop region, seek) and Web Audio scheduling."
-      }
-    ],
-    "files": [
-      "hooks/use-transport-clock.ts"
-    ],
-    "from": "@/hooks/use-transport-clock",
-    "kind": "hook",
-    "name": "use-transport-clock",
-    "registryDependencies": [
-      "web-audio"
-    ],
-    "usedBy": [
-      "use-piano-roll-playback",
-      "use-playback-clock",
-      "use-simulated-clock"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "Undo and redo over a value you own: an edit made in one go, or a gesture that undoes as one.",
-    "exports": [
-      {
-        "kind": "function",
-        "name": "useUndoHistory",
-        "summary": "Undo and redo over a value you own, such as a clip's notes or an envelope's points."
-      }
-    ],
-    "files": [
-      "hooks/use-undo-history.ts"
-    ],
-    "from": "@/hooks/use-undo-history",
-    "kind": "hook",
-    "name": "use-undo-history",
-    "registryDependencies": [
-      "undo-history"
-    ],
-    "usedBy": []
-  },
-  {
-    "dependencies": [],
     "description": "Note players: what a MIDI track plays through, all taking notes the same way, and the voice pool that plays an instrument of the library with a voice for each note it holds, the oldest given up first.",
     "exports": [
       {
@@ -4496,8 +4019,6 @@
       "use-master-bus",
       "use-microphone",
       "use-noise-through-eq",
-      "use-piano-roll-playback",
-      "use-transport-clock",
       "use-web-audio",
       "web"
     ]

@@ -14,24 +14,9 @@ const items: RegistryItem[] = [
   }),
   movedItem("device-engine", "device"),
   movedItem("audio-worklet", "worklet"),
-  libItem("envelope-ramp", {
-    categories: ["lib", "audio", "synth", "piano", "envelope"],
-    description:
-      "Envelope curves to gain automation: slicing an envelope at its sustain and scheduling its ramps on a GainNode's AudioParam, for synth voices",
-  }),
   movedItem("audio-decode", "files"),
   movedItem("audio-encode", "files"),
   movedItem("loudness", "analysis"),
-  libItem("clip-edits", {
-    categories: ["lib", "audio", "timeline"],
-    description:
-      "The pure parts of editing one sound on a track of an arrangement: taking time out and the crossfade at its seam, the fades and level of a stretch of time, how far a pause is shrunk, and which keys are a field's own",
-    registryDependencies: [
-      "@audio-ui/selection-frame",
-      "@audio-ui/arrangement",
-      "@audio-ui/use-arrangement",
-    ],
-  }),
   libItem("sound-operations", {
     categories: ["lib", "audio"],
     dependencies: [],
@@ -244,9 +229,10 @@ const items: RegistryItem[] = [
   libItem("arrangement-player", {
     categories: ["lib", "audio", "timeline"],
     description:
-      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter",
+      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its devices, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
     registryDependencies: [
       "@audio-ui/clip-player",
+      "@audio-ui/device-library",
       "@audio-ui/drum-synthesis",
       "@audio-ui/keys-instrument",
       "@audio-ui/master-bus",
@@ -441,12 +427,6 @@ const items: RegistryItem[] = [
     ],
     type: "registry:lib",
   },
-  libItem("piano-roll-tools", {
-    categories: ["lib", "audio", "piano", "ai"],
-    dependencies: ["zod"],
-    description:
-      "AI-native tool surface for a piano roll, createPianoRollTools builds typed, agent-agnostic tools (setNotes/addNotes/removeNotes/transpose/clear/setTempo) an LLM calls to compose melodies and basslines from natural language, parameterized by the roll's pitch range and grid",
-  }),
   libItem("simulated-levels", {
     categories: ["lib", "audio", "meter"],
     description:
@@ -491,7 +471,6 @@ const renamed: [from: string, to: string][] = [
   ["web", "web-audio"],
   ["waveform-dsp", "waveform-peaks"],
   ["history", "undo-history"],
-  ["synth-voice", "envelope-ramp"],
 ];
 
 /** Libs that moved into the engine: its module installs in their place. */

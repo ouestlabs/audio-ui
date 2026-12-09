@@ -269,6 +269,18 @@ describe("how a track is heard", () => {
     ).toEqual({ gain: 1, pan: 0, room: 0 });
   });
 
+  it("is where the track holds a parameter with no line, its line where there is one", () => {
+    const held = { id: "drums", values: { pan: -25, volume: -6 } };
+    const mix = mixAt(held, PARAMETERS, pointsOf, true, 2);
+    expect(mix.gain).toBeCloseTo(0.501, 3);
+    expect(mix.pan).toBe(-0.5);
+    // The keys' pan has a line: what the track holds waits under it.
+    expect(
+      mixAt({ id: "keys", values: { pan: -50 } }, PARAMETERS, pointsOf, true, 2)
+        .pan
+    ).toBe(0.5);
+  });
+
   it("plays a value played by hand in place of its line", () => {
     const hand = (lane: string) => (lane === "keys/cutoff" ? 1000 : undefined);
     expect(

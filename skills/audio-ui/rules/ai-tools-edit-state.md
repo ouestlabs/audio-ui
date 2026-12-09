@@ -26,7 +26,7 @@ execute: async ({ selector, value }) => {
 **Correct (a call becomes the next state):**
 
 ```tsx
-const [state, setState] = useState<PianoRollState>({ bpm: 120, notes: [] });
+const [state, setState] = useState<RollState>({ bpm: 120, notes: [] });
 // The latest state, for calls that arrive before the next render: a model can
 // call two tools in one step, and a state variable is stale until then.
 const stateRef = useRef(state);

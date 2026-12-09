@@ -5,9 +5,21 @@ description: "A transport clock that schedules notes ahead on the audio clock, w
 
 ## The transport clock
 
-A timer in JavaScript drifts and stalls when the page is busy or in the background; the audio clock does not. `useTransportClock` looks a little ahead on the audio clock and calls you back with the exact audio time of each step, so you schedule the sound at that time and it plays on the beat whatever the page is doing.
+A timer in JavaScript drifts and stalls when the page is busy or in the background; the audio clock does not. A [transport](/docs/models/transport) says whether the song plays, where, and round which loop; `createStepPlayer` plays a [sequence](/docs/models/sequence) of steps as it goes, each told a little ahead with the exact time it sounds on the audio clock, so the sound is scheduled at that time and plays on the beat whatever the page is doing. A change of tempo or loop goes on from what is told; a stop or a seek takes back what is not heard yet.
 
-Usage and API: [`useTransportClock`](/docs/hooks/use-transport-clock).
+```ts
+import { createStepPlayer } from "@/lib/models/player/steps";
+
+const stop = createStepPlayer({
+  clock: () => webAudio.getContext() ?? undefined, // asked for on the first play, in its gesture
+  hush: () => kit.hush(), // takes back the hits told and not heard yet
+  play: (step, at) => kit.strike(step.lane, step.velocity ?? 0.8, at),
+  sequence: pattern,
+  transport,
+}).dispose;
+```
+
+Usage and API: [player](/docs/models/player), [transport](/docs/models/transport). The [drum machine](/docs/lib/drum-machine-sound) plays its pattern this way.
 
 ## Musical time
 

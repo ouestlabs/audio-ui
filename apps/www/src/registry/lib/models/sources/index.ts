@@ -448,9 +448,14 @@ export function createSources(options: {
 /** The number a copy's id ends with, which the next copy's replaces. */
 const TRAILING_COPY = /-\d+$/;
 
-const KIND_NAMES: Record<SourceKind, string> = {
+/** What a track holds: sounds, notes, the tracks of a group, or what the others send it. */
+export type TrackKind = SourceKind | "group" | "return";
+
+const KIND_NAMES: Record<TrackKind, string> = {
   audio: "an audio track",
+  group: "a group track",
   midi: "a MIDI track",
+  return: "a return track",
 };
 const PLAYS: Record<SourceKind, string> = {
   audio: "plays a sound",
@@ -461,8 +466,8 @@ const PLAYS: Record<SourceKind, string> = {
 export interface Kinds {
   /** What a clip plays. */
   clip: (clip: Item) => SourceKind | undefined;
-  /** What a lane takes: its track's kind. */
-  lane: (lane: string) => SourceKind | undefined;
+  /** What a lane takes: its track's kind. A group or a return takes no clip. */
+  lane: (lane: string) => TrackKind | undefined;
 }
 
 /**

@@ -326,9 +326,7 @@ The notes are a sequence, edited in the roll through a note editor, and a transp
 
 ### Undo and redo
 
-`useUndoHistory` undoes and redoes any value you hold.
-
-Usage and API: [`useUndoHistory`](/docs/hooks/use-undo-history).
+A [history](/docs/models/history) tracks the notes' sequence: an edit, a drag or a command is one step of undo, as in the preview above, whose `HistoryButtons` undo and redo it.
 
 ### MIDI files
 
@@ -360,30 +358,21 @@ const { bpm, notes, title } = await readMusicXmlFile(file, { duration: 64 });
 
 ### Driving it from an agent
 
-`createPianoRollTools` gives a language model the tools to write on the roll from what a user asks ("a walking bassline in C minor", "up an octave"): `setNotes`, `addNotes`, `removeNotes`, `transpose`, `clear` and `setTempo`, each a description, a zod schema and an `apply` that returns the next state. `npx shadcn@latest add @audio-ui/piano-roll-tools`.
+The roll's models are what an agent drives. Registered with the page's agent, the notes' sequence takes its edits by name, and the note editor's commands take theirs: quantize, legato, reverse, join, split, chop, stretch, fit to a scale, humanize, ramp, chance, the time deleted, inserted or repeated, find. `registerModelTools` offers the same to the browser's agent as WebMCP tools. The preview above registers its models this way.
 
-```tsx
-import { tool } from "ai";
-import { createPianoRollTools } from "@/lib/piano-roll-tools";
+```ts
+import { pageAgent } from "@/lib/models/agent";
 
-const roll = createPianoRollTools({ maxPitch: 72, minPitch: 48, stepCount: 16 });
-
-const tools = Object.fromEntries(
-  Object.entries(roll).map(([name, t]) => [
-    name,
-    tool({
-      description: t.description,
-      execute: (args) => {
-        setState((state) => t.apply(state, args as never));
-        return `applied ${name}`;
-      },
-      inputSchema: t.schema,
-    }),
-  ])
+const agent = pageAgent();
+const stops = [notes, editor.commands, transport].map((model) =>
+  agent.register(model)
 );
+
+await agent.act({ steps: [{ action: "quantize", args: [], ref: "Melody commands" }] });
+agent.snapshot(); // every model registered, as an agent reads it
 ```
 
-The pitch range and the grid are in the schemas, and every note a model writes is clamped into them, so whatever it answers lands on the roll's rows and steps. The tools read and write `{ notes, bpm }` and depend on no agent library: the example wires them to the AI SDK, and any tool-calling API takes the same description and schema.
+Usage and API: [agent](/docs/models/agent), [note-editor](/docs/models/note-editor).
 
 </ForFrameworks>
 

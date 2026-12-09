@@ -26,6 +26,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import type { NoteEvent } from "@/models/recording";
 import type { Sequence } from "@/models/sequence";
+import type { Levels } from "@/models/signal/levels";
 import type { AudioSource, Sources } from "@/models/sources";
 import { notesIn } from "@/models/sources/played";
 import { playedLane, type Track, type Tracks } from "@/models/tracks";
@@ -37,6 +38,11 @@ import {
   loadClipPlayer,
   type RecordingSource,
 } from "@/registry/lib/arrangement/clip-player";
+import {
+  type AnyDeviceState,
+  type LibraryEngine,
+  libraryDevice,
+} from "@/registry/lib/devices/device-library";
 import {
   createKeysPlayer,
   DEFAULT_KEYS_INSTRUMENT,
@@ -64,7 +70,11 @@ const ROOM_SECONDS = 1.6;
 const ROOM_SEND = 0.45;
 /** A track's way to the output: what plays into it, its low-pass, gain and pan, and its send to the room. */
 interface Strip {
+  /** Its chain as it was made: the devices that play, in order. A change makes the strip again. */
+  chain: string;
   cutoff?: BiquadFilterNode;
+  /** Its devices' engines, by their id on the track, each with the state it was given last. */
+  engines: Map<string, { engine: LibraryEngine; state: unknown }>;
   gain: GainNode;
   input: GainNode;
   /** A MIDI track's instrument. */
@@ -73,7 +83,16 @@ interface Strip {
   pan: StereoPannerNode;
   player?: ClipPlayer;
   room?: GainNode;
+  /** What it sends to each return track, by its id, after its fader. */
+  sends: Map<string, GainNode>;
 }
+
+/** A track's chain as a strip is made with it: the devices that play, in order. */
+const chainOf = (track: Pick<Track, "devices">) =>
+  (track.devices ?? [])
+    .filter((each) => each.on !== false)
+    .map((each) => `${each.id}:${each.device}`)
+    .join(",");
 
 /** A room made of decaying noise, the same each time. */
 function roomOf(ctx: BaseAudioContext) {
@@ -184,6 +203,28 @@ export function createArrangementPlayer(models: {
     const gain = audio.createGain();
     const pan = audio.createStereoPanner();
     let last: AudioNode = input;
+    // Its effects, in order, from the library: an instrument has no input here.
+    const engines = new Map<
+      string,
+      { engine: LibraryEngine; state: unknown }
+    >();
+    for (const each of track.devices ?? []) {
+      const found = each.on === false ? undefined : libraryDevice(each.device);
+      if (!found) {
+        continue;
+      }
+      const engine = found.create(
+        audio,
+        found.device.sanitize(each.state) as AnyDeviceState
+      );
+      if (!engine.input) {
+        engine.dispose();
+        continue;
+      }
+      last.connect(engine.input);
+      last = engine.output;
+      engines.set(each.id, { engine, state: each.state });
+    }
     let cutoff: BiquadFilterNode | undefined;
     if (parameters.some((parameter) => parameter.id === "cutoff")) {
       cutoff = audio.createBiquadFilter();
@@ -191,21 +232,18 @@ export function createArrangementPlayer(models: {
       cutoff.Q.value = 0.7;
       last = last.connect(cutoff);
     }
-    last
-      .connect(gain)
-      .connect(pan)
-      .connect(bus?.input ?? audio.destination);
+    // Where it plays into is wired once every strip is made: the main output, its group or nowhere yet.
+    last.connect(gain).connect(pan);
     let send: GainNode | undefined;
     if (room && parameters.some((parameter) => parameter.id === "room")) {
       send = audio.createGain();
       send.gain.value = 0;
-      pan.connect(send).connect(room);
     }
     let player: ClipPlayer | undefined;
     let keys: KeysPlayer | undefined;
     if (track.kind === "midi") {
       keys = createKeysPlayer(audio, instrument, input);
-    } else if (players) {
+    } else if (players && (track.kind ?? "audio") === "audio") {
       player = createClipPlayer(audio);
       player.output.connect(input);
       player.schedule(state);
@@ -219,16 +257,120 @@ export function createArrangementPlayer(models: {
       pan,
       player,
       room: send,
+      sends: new Map(),
+      engines,
+      chain: chainOf(track),
     };
   };
 
   const dropStrip = (strip: Strip) => {
+    // The levels listening to it stop first, while their analysers are still connected.
+    for (const each of metered.values()) {
+      if (each.node === strip.pan) {
+        each.stop?.();
+        each.stop = undefined;
+        each.node = undefined;
+      }
+    }
     strip.player?.dispose();
     strip.keys?.dispose();
     for (const node of [strip.input, strip.cutoff, strip.gain, strip.pan]) {
       node?.disconnect();
     }
     strip.room?.disconnect();
+    for (const send of strip.sends.values()) {
+      send.disconnect();
+    }
+    for (const { engine } of strip.engines.values()) {
+      engine.output.disconnect();
+      engine.dispose();
+    }
+  };
+
+  /** The levels measured, by track, the main output's under `null`: what each listens to, and how to stop. */
+  const metered = new Map<
+    string | null,
+    { levels: Pick<Levels, "listen">; node?: AudioNode; stop?: () => void }
+  >();
+  /** Each levels listening to its track's strip after its fader and pan, or to the main output: again when a strip is made anew. */
+  const remeter = () => {
+    for (const [track, each] of metered) {
+      const node = track === null ? bus?.input : strips.get(track)?.pan;
+      if (node !== each.node) {
+        each.stop?.();
+        each.stop = node ? each.levels.listen(node) : undefined;
+        each.node = node;
+      }
+    }
+  };
+
+  // How the strips were wired last: a track's group and the returns there are.
+  let wired = "";
+  /**
+   * Each strip into where it plays: its group's strip, else the main output;
+   * its room send into the room; and, unless it is a return, a send after its
+   * fader into each return's strip, silent until the mix raises it. Done again
+   * only when a group or the returns change.
+   */
+  const wire = (audio: AudioContext) => {
+    const list = tracks.get();
+    const returns = list.filter((track) => track.kind === "return");
+    const routing = JSON.stringify([
+      list.map((track) => [track.id, track.group ?? ""]),
+      returns.map((track) => track.id),
+    ]);
+    if (routing === wired) {
+      return;
+    }
+    wired = routing;
+    // The levels on the strips stop before their outputs are taken off, and listen again once they are wired.
+    for (const each of metered.values()) {
+      if (each.node && each.node !== bus?.input) {
+        each.stop?.();
+        each.stop = undefined;
+        each.node = undefined;
+      }
+    }
+    const out = bus?.input ?? audio.destination;
+    for (const track of list) {
+      const strip = strips.get(track.id);
+      if (!strip) {
+        continue;
+      }
+      strip.pan.disconnect();
+      const group = track.group ? strips.get(track.group) : undefined;
+      strip.pan.connect(group && group !== strip ? group.input : out);
+      if (strip.room && room) {
+        strip.pan.connect(strip.room);
+        strip.room.connect(room);
+      }
+      for (const [to, send] of strip.sends) {
+        if (
+          track.kind === "return" ||
+          !returns.some((each) => each.id === to)
+        ) {
+          send.disconnect();
+          strip.sends.delete(to);
+        }
+      }
+      if (track.kind === "return") {
+        continue;
+      }
+      for (const each of returns) {
+        const into = strips.get(each.id);
+        if (!into) {
+          continue;
+        }
+        let send = strip.sends.get(each.id);
+        if (!send) {
+          send = audio.createGain();
+          send.gain.value = 0;
+          strip.sends.set(each.id, send);
+        }
+        send.disconnect();
+        strip.pan.connect(send).connect(into.input);
+      }
+    }
   };
 
   /** The strips as the tracks are: one each, made again when a track changes kind. */
@@ -237,9 +379,14 @@ export function createArrangementPlayer(models: {
       return;
     }
     const list = tracks.get();
+    const before = new Set(strips.values());
     for (const [id, strip] of strips) {
       const track = list.find((each) => each.id === id);
-      if (!track || track.kind !== strip.kind) {
+      if (
+        !track ||
+        track.kind !== strip.kind ||
+        chainOf(track) !== strip.chain
+      ) {
         dropStrip(strip);
         strips.delete(id);
       }
@@ -247,6 +394,29 @@ export function createArrangementPlayer(models: {
     for (const track of list) {
       if (!strips.has(track.id)) {
         strips.set(track.id, makeStrip(ctx, track));
+      }
+    }
+    // A strip made or dropped is wired again, even under the same id.
+    if (
+      strips.size !== before.size ||
+      [...strips.values()].some((strip) => !before.has(strip))
+    ) {
+      wired = "";
+    }
+    wire(ctx);
+    remeter();
+    // A device's state changed is heard on its engine, the chain kept.
+    for (const track of list) {
+      const strip = strips.get(track.id);
+      for (const each of track.devices ?? []) {
+        const made = strip?.engines.get(each.id);
+        const found = made && libraryDevice(each.device);
+        if (made && found && made.state !== each.state) {
+          made.engine.update(
+            found.device.sanitize(each.state) as AnyDeviceState
+          );
+          made.state = each.state;
+        }
       }
     }
   };
@@ -333,6 +503,9 @@ export function createArrangementPlayer(models: {
       }
       if (strip.room && levels.room !== undefined) {
         strip.room.gain.setTargetAtTime(levels.room * ROOM_SEND, now, GLIDE);
+      }
+      for (const [to, send] of strip.sends) {
+        send.gain.setTargetAtTime(levels.sends?.[to] ?? 0, now, GLIDE);
       }
     }
   };
@@ -670,11 +843,29 @@ export function createArrangementPlayer(models: {
       dropStrip(strip);
     }
     strips.clear();
+    for (const each of metered.values()) {
+      each.stop?.();
+    }
+    metered.clear();
     room?.disconnect();
     bus?.dispose();
   };
 
-  return { dispose, monitor, setInstrument };
+  /** Measures a track's output after its fader and pan into `levels`, or the main output's with `null`, from the first play, until the returned function runs. */
+  const listen = (track: string | null, levels: Pick<Levels, "listen">) => {
+    metered.get(track)?.stop?.();
+    metered.set(track, { levels });
+    remeter();
+    return () => {
+      const each = metered.get(track);
+      if (each?.levels === levels) {
+        each.stop?.();
+        metered.delete(track);
+      }
+    };
+  };
+
+  return { dispose, listen, monitor, setInstrument };
 }
 
 const unchanging = () => () => undefined;

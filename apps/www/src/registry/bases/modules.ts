@@ -676,9 +676,16 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   tracks: {
     dependencies: [],
     description:
-      "The tracks: their lanes, takes and automation lanes, their heights, names and colours, and mute, solo and arm.",
+      "The tracks: their lanes, takes and automation lanes, their heights, names and colours, mute, solo and arm, and where each parameter stands with no automation line, as a mixer sets it.",
     files: ["index.ts"],
-    modules: ["model", "parameter", "selection", "sequence", "sources"],
+    modules: [
+      "automation",
+      "model",
+      "parameter",
+      "selection",
+      "sequence",
+      "sources",
+    ],
   },
   transport: {
     dependencies: [],

@@ -250,9 +250,6 @@
   "clip-editor": [
     "lib/clip-editor.ts"
   ],
-  "clip-edits": [
-    "lib/clip-edits.ts"
-  ],
   "clip-panel": [
     "components/audio-ui/clip-panel.tsx"
   ],
@@ -541,9 +538,6 @@
   ],
   "envelope-geometry": [
     "components/audio-ui/envelope/geometry.ts"
-  ],
-  "envelope-ramp": [
-    "lib/envelope-ramp.ts"
   ],
   "envelope-react": [
     "components/audio-ui/envelope/core.ts",
@@ -911,6 +905,9 @@
   "mixer-view": [
     "components/audio-ui/mixer-view.tsx"
   ],
+  "mixer": [
+    "components/audio-ui/mixer.tsx"
+  ],
   "models-agent": [
     "lib/models/agent/index.ts"
   ],
@@ -1246,9 +1243,6 @@
     "~/src/lib/components/audio-ui/piano-roll/svelte/Velocity.svelte",
     "~/src/lib/components/audio-ui/piano-roll/svelte/index.ts",
     "~/src/lib/components/audio-ui/piano-roll/svelte/parts.ts"
-  ],
-  "piano-roll-tools": [
-    "lib/piano-roll-tools.ts"
   ],
   "piano-roll-vue-demo": [
     "components/examples/piano-roll-demo.vue"
@@ -1836,15 +1830,6 @@
   "use-audio-session": [
     "hooks/use-audio-session.tsx"
   ],
-  "use-audio-signal": [
-    "hooks/use-audio-signal.ts"
-  ],
-  "use-bake": [
-    "hooks/use-bake.ts"
-  ],
-  "use-clip-edits": [
-    "hooks/use-clip-edits.ts"
-  ],
   "use-computer-keyboard": [
     "hooks/use-computer-keyboard.ts",
     "lib/computer-keyboard.ts"
@@ -1885,9 +1870,6 @@
   "use-noise-through-eq": [
     "hooks/use-noise-through-eq.ts"
   ],
-  "use-piano-roll-playback": [
-    "hooks/use-piano-roll-playback.ts"
-  ],
   "use-pitch": [
     "hooks/use-pitch.ts"
   ],
@@ -1897,23 +1879,11 @@
   "use-polyphony": [
     "hooks/use-polyphony.ts"
   ],
-  "use-silence-hover": [
-    "hooks/use-silence-hover.ts"
-  ],
   "use-simulated-levels": [
     "hooks/use-simulated-levels.ts"
   ],
-  "use-sound-report": [
-    "hooks/use-sound-report.ts"
-  ],
   "use-spectrum": [
     "hooks/use-spectrum.ts"
-  ],
-  "use-status-line": [
-    "hooks/use-status-line.ts"
-  ],
-  "use-synth-voices": [
-    "hooks/use-synth-voices.ts"
   ],
   "use-tanstack-highlighted-code": [
     "hooks/use-tanstack-highlighted-code.ts"
@@ -1933,12 +1903,6 @@
   "use-track-reorder": [
     "hooks/use-track-reorder.ts",
     "components/audio-ui/track-grip.tsx"
-  ],
-  "use-transport-clock": [
-    "hooks/use-transport-clock.ts"
-  ],
-  "use-undo-history": [
-    "hooks/use-undo-history.ts"
   ],
   "utility-device": [
     "components/audio-ui/devices/utility/device.ts"
