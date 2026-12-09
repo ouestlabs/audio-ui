@@ -12,7 +12,22 @@ import { BaseLogo } from "@/components/site/built-on";
 import { useConfig } from "@/hooks/use-config";
 import { useMounted } from "@/hooks/use-mounted";
 import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
-import { BASES } from "@/registry/config";
+import { BASES, type Base } from "@/registry/config";
+
+/** A base's name beside its logo. UI SDK's logo spells its name, so a Beta label takes the name's place there, the name left to screen readers. */
+function BaseLabel({ base }: { base: Base }) {
+  if (base.name !== "ui-sdk") {
+    return base.title;
+  }
+  return (
+    <>
+      <span className="sr-only">{base.title}</span>
+      <span className="site-rounded-sm border border-site-border px-1.5 py-0.5 font-medium text-[10px] text-site-muted-foreground leading-none">
+        Beta
+      </span>
+    </>
+  );
+}
 
 export function BasePicker({
   isMobile,
@@ -51,7 +66,7 @@ export function BasePicker({
             Component Library
           </div>
           <div className="font-medium text-site-foreground text-sm">
-            {mounted ? currentBase?.title : "..."}
+            {mounted && currentBase ? <BaseLabel base={currentBase} /> : "..."}
           </div>
         </div>
         {mounted && currentBase ? (
@@ -76,7 +91,7 @@ export function BasePicker({
                   className="size-auto h-4 w-auto shrink-0 text-site-foreground"
                   name={base.name}
                 />
-                {base.title}
+                <BaseLabel base={base} />
               </PickerRadioItem>
             ))}
           </PickerGroup>
