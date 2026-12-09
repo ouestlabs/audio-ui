@@ -69,8 +69,8 @@ export function bindPageKeys(
   /** The last the person used, the pointer or the keys, and the element it brought the focus to. */
   let lastInput: "keys" | "pointer" = "keys";
   let byPointer: EventTarget | null = null;
-  /** Whether a Space now held was taken, so its release presses nothing. */
-  let tookSpace = false;
+  /** A Space the page took is taken until its own release, which then presses nothing; any other key leaves it so. */
+  let space: "free" | "taken" = "free";
   const pointed = () => {
     lastInput = "pointer";
   };
@@ -105,15 +105,17 @@ export function bindPageKeys(
       return;
     }
     event.preventDefault();
-    tookSpace = keys === transportShortcuts.play;
+    if (keys === transportShortcuts.play) {
+      space = "taken";
+    }
     if (!event.repeat) {
       actions[keys]?.();
     }
   };
   // A button pressed by Space is pressed as the key comes up: a Space taken presses nothing.
   const up = (event: KeyboardEvent) => {
-    if (tookSpace && event.key === " ") {
-      tookSpace = false;
+    if (space === "taken" && event.key === " ") {
+      space = "free";
       event.preventDefault();
     }
   };

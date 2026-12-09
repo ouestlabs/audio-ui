@@ -28,7 +28,7 @@ body:
     attributes:
       label: Affected component/components
       description: Which audio/ui components, hooks or primitives are affected?
-      placeholder: ex. Knob, Timeline, use-transport-clock...
+      placeholder: ex. Knob, Timeline, use-audio-levels...
     validations:
       required: true
 

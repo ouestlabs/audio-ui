@@ -19,12 +19,21 @@ interface Shown {
 }
 
 /** What is being named: a change, or a new one at a place. */
-type Naming = {
+interface Named {
   at: number;
   /** Put with Alt: a signature there cuts the bar it is inside short. */
-  cut?: boolean;
+  cut: boolean;
   kind: MeterKind | "new";
-} | null;
+}
+
+/**
+ * Where naming is: none; asked, its field opened where the lane is drawn
+ * next; or open, its field in the lane until it hands back what was typed.
+ */
+type Naming =
+  | { phase: "none" }
+  | (Named & { phase: "asked" })
+  | (Named & { field: HTMLElement; phase: "open" });
 
 /** A place of the changes, as small as the ruler's numbers: after the bar's number on a bar line, else marked by its own line. */
 const PLACE_CLASS =
@@ -73,8 +82,12 @@ export function bindMeterLane(
   const { meter, transport } = models;
   const nodes = new Map<string, HTMLElement>();
   const shownBy = new WeakMap<HTMLElement, Shown>();
-  let naming: Naming = null;
-  let field: HTMLElement | null = null;
+  let naming: Naming = { phase: "none" };
+  /** The field open, if one is. */
+  const openField = () => (naming.phase === "open" ? naming.field : null);
+  /** Whether a change of `kind` at `at`, or a new one there, is being named. */
+  const isNamed = (kind: MeterKind | "new", at: number) =>
+    naming.phase !== "none" && naming.kind === kind && same(naming.at, at);
 
   const startTempo = () => transport.tempo.get() as number;
 
@@ -153,31 +166,42 @@ export function bindMeterLane(
   };
 
   const nameHere = (host: HTMLElement, at: number, text: string) => {
-    const was = naming;
-    field = nameField(
+    if (naming.phase === "none") {
+      return;
+    }
+    const { cut, kind } = naming;
+    const field = nameField(
       host,
       text,
       (kept) => {
-        field = null;
-        naming = null;
+        // A field the lane let go of for another hands back nothing.
+        if (openField() !== field) {
+          return;
+        }
+        naming = { phase: "none" };
         if (kept !== undefined && kept.trim() !== text) {
-          typed(at, kept.trim(), was?.cut);
+          typed(at, kept.trim(), cut);
         }
         show();
-        focusOn(was?.kind, at);
+        focusOn(kind, at);
       },
       "Signature or tempo"
     );
+    naming = { at, cut, field, kind, phase: "open" };
   };
 
   const startNaming = (at: number, kind: MeterKind | "new", cut = false) => {
-    naming = { at, cut, kind };
+    naming = { at, cut, kind, phase: "asked" };
     show();
   };
 
   const press = (node: HTMLElement, event: PointerEvent) => {
     const shown = shownBy.get(node);
-    if (!shown || event.button !== 0 || field?.contains(event.target as Node)) {
+    if (
+      !shown ||
+      event.button !== 0 ||
+      openField()?.contains(event.target as Node)
+    ) {
       return;
     }
     event.stopPropagation();
@@ -300,12 +324,13 @@ export function bindMeterLane(
     node.setAttribute("aria-label", describe(shown));
     // A signature inside a bar: the bar before it is cut short, its line dashed.
     node.toggleAttribute("data-cut", cuts(shown));
-    const named = naming?.kind === shown.kind && same(naming.at, shown.at);
-    if (named && field?.parentElement !== node) {
+    const named = isNamed(shown.kind, shown.at);
+    const open = openField();
+    if (named && open?.parentElement !== node) {
       nameHere(node, shown.at, shown.text);
     } else if (
       !named &&
-      (node.textContent !== shown.text || field?.parentElement === node)
+      (node.textContent !== shown.text || open?.parentElement === node)
     ) {
       node.textContent = shown.text;
     }
@@ -314,14 +339,18 @@ export function bindMeterLane(
 
   /** The field of a new change, at its place: what it holds at first is the tempo there. */
   const newField = (at: number) => {
-    if (field?.parentElement) {
-      return field.parentElement as HTMLElement;
+    const open = openField()?.parentElement;
+    if (open) {
+      return open as HTMLElement;
     }
     const host = document.createElement("span");
     host.className = FIELD_CLASS;
-    queueMicrotask(() =>
-      nameHere(host, at, String(meter.tempoAt(at, startTempo())))
-    );
+    // Once in the lane, where a field can take the focus; a place drawn again since is let go of.
+    queueMicrotask(() => {
+      if (host.isConnected && naming.phase === "asked") {
+        nameHere(host, at, String(meter.tempoAt(at, startTempo())));
+      }
+    });
     return host;
   };
 
@@ -350,7 +379,7 @@ export function bindMeterLane(
 
   const placesOf = (all: readonly Shown[]) => {
     const places = all.map((each) => each.at);
-    if (naming?.kind === "new") {
+    if (naming.phase !== "none" && naming.kind === "new") {
       places.push(naming.at);
     }
     return [...new Set(places)].sort((a, b) => a - b);
@@ -375,7 +404,7 @@ export function bindMeterLane(
       const wanted = placed
         .filter((each) => same(each.at, at))
         .map((each) => nodeFor(each));
-      if (naming?.kind === "new" && same(naming.at, at)) {
+      if (isNamed("new", at)) {
         wanted.push(newField(at));
       }
       if (
@@ -404,7 +433,7 @@ export function bindMeterLane(
     if (
       !(
         target.closest?.('[data-slot="timeline-meter-change"]') ||
-        field?.contains(target)
+        openField()?.contains(target)
       )
     ) {
       // With Alt, at the grid's line there: a signature cuts the bar short.

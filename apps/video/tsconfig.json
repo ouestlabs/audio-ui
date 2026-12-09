@@ -14,6 +14,9 @@
     "paths": {
       "@/components/icon-placeholder": ["./src/icon-placeholder.tsx"],
       "@/*": ["../www/src/*"],
+      "@/components/audio-ui/menu-select": [
+        "../www/src/registry/bases/ui-sdk/audio-ui/elements/menu-select.tsx"
+      ],
       "@/components/audio-ui/parameter-field": [
         "../www/src/registry/bases/ui-sdk/audio-ui/elements/parameter-field.tsx"
       ],

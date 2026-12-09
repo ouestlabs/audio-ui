@@ -48,6 +48,15 @@ export const CLIP_COLORS = [
   "purple",
 ] as const;
 export type ClipColor = (typeof CLIP_COLORS)[number];
+/** A colour of the user's own, as a CSS hex such as `#3e63dd`. */
+export type OwnColor = `#${string}`;
+
+const OWN_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** Whether a clip or a track can wear `wanted`: one of the hues, or a colour of the user's own as a hex such as `#3e63dd`. */
+export const wearable = (wanted: unknown): wanted is ClipColor | OwnColor =>
+  typeof wanted === "string" &&
+  (CLIP_COLORS.includes(wanted as ClipColor) || OWN_COLOR.test(wanted));
 
 /**
  * The piece of a clip from `from` to `to`, two beats of the arrangement, its
@@ -142,8 +151,8 @@ const FADE_SHAPES: readonly string[] = ["fast", "linear", "slow", "smooth"];
 export interface Item {
   /** How likely a note is to play each time it comes round, above 0 and up to 1: left out, it always plays. */
   chance?: number;
-  /** The colour a clip is drawn in. */
-  color?: ClipColor;
+  /** The colour a clip is drawn in: one of the hues, or the user's own. */
+  color?: ClipColor | OwnColor;
   /** Beats a clip shares with the one before it on its track, both fading over them. */
   crossfade?: number;
   /** How an automation point bends toward the next, from -1 to 1. */

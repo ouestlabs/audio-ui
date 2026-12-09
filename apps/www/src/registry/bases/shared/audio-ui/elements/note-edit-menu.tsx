@@ -6,6 +6,7 @@ import {
   useCallback,
   useMemo,
 } from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -116,33 +117,27 @@ function NoteEditMenuContent({
   );
 }
 
-/** A menu item per edit, with its key beside it. */
-function NoteEditMenuItems({ edits }: { edits: readonly NoteEdit[] }) {
+/** An edit's menu item, with its key beside it. */
+function NoteEditMenuItem({ edit }: { edit: NoteEdit }) {
   const { isDisabled, onEdit } = useNoteEditMenu();
-  const handleClick = useCallback(
-    (event: { currentTarget: HTMLElement }) => {
-      const item = edits.find(
-        (edit) => edit.id === event.currentTarget.dataset.edit
-      );
-      if (item) {
-        onEdit(item);
-      }
-    },
-    [edits, onEdit]
-  );
-  return edits.map((item) => (
+  const select = useCallback(() => onEdit(edit), [edit, onEdit]);
+  return (
     <DropdownMenuItem
-      data-edit={item.id}
-      disabled={isDisabled(item)}
-      key={item.id}
-      onClick={handleClick}
+      data-edit={edit.id}
+      disabled={isDisabled(edit)}
+      {...selectProps(select)}
     >
-      {item.label}
-      {item.shortcut ? (
-        <DropdownMenuShortcut>{item.shortcut}</DropdownMenuShortcut>
+      {edit.label}
+      {edit.shortcut ? (
+        <DropdownMenuShortcut>{edit.shortcut}</DropdownMenuShortcut>
       ) : null}
     </DropdownMenuItem>
-  ));
+  );
+}
+
+/** A menu item per edit. */
+function NoteEditMenuItems({ edits }: { edits: readonly NoteEdit[] }) {
+  return edits.map((edit) => <NoteEditMenuItem edit={edit} key={edit.id} />);
 }
 
 /** A submenu named `label`, holding a menu item per edit. */

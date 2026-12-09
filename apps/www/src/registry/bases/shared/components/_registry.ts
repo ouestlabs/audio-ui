@@ -806,6 +806,7 @@ export const components: RegistryItem[] = [
     ],
     name: "note-edit-menu-demo",
     registryDependencies: [
+      "@audio-ui/menu-select",
       "@audio-ui/note-edit-menu",
       "@audio-ui/piano-roll",
       "@audio-ui/timeline",
@@ -1010,6 +1011,7 @@ export const components: RegistryItem[] = [
     name: "block-audio-editor",
     dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
     registryDependencies: [
+      "@audio-ui/menu-select",
       "@audio-ui/choice-menu",
       "@audio-ui/history-buttons",
       "@audio-ui/transport",

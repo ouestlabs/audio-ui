@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useState } from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,7 +82,7 @@ function MacroItem<Value>({
   value: Value;
 }) {
   const pick = useCallback(() => onPick(index, value), [index, onPick, value]);
-  return <DropdownMenuItem onClick={pick}>{children}</DropdownMenuItem>;
+  return <DropdownMenuItem {...selectProps(pick)}>{children}</DropdownMenuItem>;
 }
 
 function Macro({

@@ -3,13 +3,18 @@ import { audioUi as baseAudio } from "../../base/audio-ui/_registry";
 
 const SDK = ["@ui-sdk/core", "@ui-sdk/react"];
 
-/** The items whose files name a behavior library: the base's, over ui-sdk. */
-export const audioUi: RegistryItem[] = ["rocker-switch", "parameter-field"].map(
-  (name) => {
-    const item = baseAudio.find((each) => each.name === name);
-    if (!item) {
-      throw new Error(`${name} is not an item of the base`);
-    }
+const sameAs = (name: string) => {
+  const item = baseAudio.find((each) => each.name === name);
+  if (!item) {
+    throw new Error(`${name} is not an item of the base`);
+  }
+  return item;
+};
+
+/** The items whose files name a behavior library, or follow its conventions: the base's, over ui-sdk. */
+export const audioUi: RegistryItem[] = [
+  ...["rocker-switch", "parameter-field"].map((name) => {
+    const item = sameAs(name);
     return {
       ...item,
       dependencies: [
@@ -21,5 +26,7 @@ export const audioUi: RegistryItem[] = ["rocker-switch", "parameter-field"].map(
         ),
       ],
     };
-  }
-);
+  }),
+  // A file of no library's: only its own words differ.
+  sameAs("menu-select"),
+];

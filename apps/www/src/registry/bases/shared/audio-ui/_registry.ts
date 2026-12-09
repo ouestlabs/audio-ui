@@ -241,7 +241,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "scale-menu",
-    registryDependencies: ["@shadcn/button", "@shadcn/dropdown-menu"],
+    registryDependencies: [
+      "@audio-ui/menu-select",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+    ],
     type: "registry:ui",
   },
   {
@@ -296,7 +300,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "note-edit-menu",
-    registryDependencies: ["@shadcn/button", "@shadcn/dropdown-menu"],
+    registryDependencies: [
+      "@audio-ui/menu-select",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+    ],
     type: "registry:ui",
   },
   {
@@ -357,6 +365,7 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "device-chain",
     registryDependencies: [
+      "@audio-ui/menu-select",
       "@audio-ui/sortable-drag",
       "@shadcn/button",
       "@shadcn/context-menu",
@@ -376,6 +385,7 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "rack-panel",
     registryDependencies: [
+      "@audio-ui/menu-select",
       "@audio-ui/knob",
       "@shadcn/button",
       "@shadcn/dropdown-menu",
@@ -659,17 +669,7 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "timeline",
-    registryDependencies: [
-      "@audio-ui/timeline-react",
-      "@audio-ui/fader",
-      "@audio-ui/knob",
-      "@audio-ui/led",
-      "@shadcn/button",
-      "@shadcn/button-group",
-      "@shadcn/context-menu",
-      "@shadcn/dropdown-menu",
-      "@shadcn/toggle-group",
-    ],
+    registryDependencies: ["@audio-ui/timeline-react", "@shadcn/context-menu"],
     type: "registry:ui",
   },
   {
@@ -785,6 +785,7 @@ export const audioUi: RegistryItem[] = [
     name: "transport",
     dependencies: ["@audio-ui/icons"],
     registryDependencies: [
+      "@audio-ui/menu-select",
       "@audio-ui/transport-react",
       "@audio-ui/bpm-control",
       "@shadcn/button",
@@ -823,7 +824,13 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "history-buttons",
-    registryDependencies: ["@shadcn/button", "@shadcn/kbd", "@shadcn/tooltip"],
+    registryDependencies: [
+      "@audio-ui/menu-select",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+      "@shadcn/kbd",
+      "@shadcn/tooltip",
+    ],
     type: "registry:ui",
   },
   {

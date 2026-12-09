@@ -327,7 +327,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     modules: ["model"],
   },
   arrangement: {
-    dependencies: ["@audio-ui/icons", "@ui-sdk/core"],
+    dependencies: ["@audio-ui/icons", "@ui-sdk/core", "@ui-sdk/web"],
     description:
       "The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the transport and the view.",
     files: [

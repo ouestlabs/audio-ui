@@ -17,7 +17,7 @@ import type { Selection } from "../selection";
 import type { Sequence } from "../sequence";
 import type { CompEdge, Takes } from "../takes";
 import { type Take, TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
-import { CLIP_HUES } from "./clip-look";
+import { hueOf } from "./clip-look";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
@@ -367,7 +367,7 @@ export function bindTakes(
     const owned = tracks.laneOf(lane.getAttribute("data-track") ?? "");
     const take = owned?.take;
     const color = owned?.track.color;
-    const hue = color ? CLIP_HUES[color] : "var(--primary)";
+    const hue = color ? hueOf(color) : "var(--primary)";
     const stretches = take
       ? (takes.played(owned.track.id).get(take.id) ?? [])
       : [];

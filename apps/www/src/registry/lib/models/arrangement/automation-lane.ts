@@ -35,7 +35,7 @@ import {
   runStretch,
   stretchShortcuts,
 } from "./automation-gestures";
-import { CLIP_HUES } from "./clip-look";
+import { hueOf } from "./clip-look";
 import {
   heightStepOf,
   nameBeside,
@@ -369,7 +369,7 @@ export function bindAutomation(
     const { color } = lane.track;
     element.style.setProperty(
       "--automation-color",
-      color ? CLIP_HUES[color] : "var(--foreground)"
+      color ? hueOf(color) : "var(--foreground)"
     );
     const { curves, fill, hit, input, line, points } = drawnIn(element);
     input.setAttribute(

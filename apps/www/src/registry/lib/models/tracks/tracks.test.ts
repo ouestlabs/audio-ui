@@ -94,6 +94,14 @@ describe("the tracks, named and drawn", () => {
     expect(tracks.color("teal", "Bass")).toMatchObject({ ok: false });
   });
 
+  it("colour a track in a hex of the user's own, and refuse one that is not six digits", () => {
+    const { tracks } = song();
+    expect(tracks.color("#3E63DD", "Keys").ok).toBe(true);
+    expect(tracks.trackOf("keys")?.color).toBe("#3e63dd");
+    expect(tracks.color("#3e63d", "Keys")).toMatchObject({ ok: false });
+    expect(tracks.trackOf("keys")?.color).toBe("#3e63dd");
+  });
+
   it("fold the tracks, unfold them when every one is folded, and unfold them all", () => {
     const { tracks } = song();
     tracks.fold(["Drums", "Bass"]);

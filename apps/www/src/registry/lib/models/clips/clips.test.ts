@@ -288,7 +288,10 @@ describe("the clips, dressed", () => {
       expect.objectContaining({ color: "blue", length: 16, name: "Loop" }),
     ]);
     expect(errorOf(clips.rename("  "))).toContain("A clip's name is text");
-    expect(errorOf(clips.color("teal"))).toContain("red, orange");
+    expect(errorOf(clips.color("teal"))).toContain("a hex such as #3e63dd");
+    clips.color("#A0522D");
+    expect(sequence.get()[0]?.color).toBe("#a0522d");
+    expect(errorOf(clips.color("#a0522"))).toContain("red, orange");
     clips.color("none");
     expect(sequence.get()[0]?.color).toBeUndefined();
   });

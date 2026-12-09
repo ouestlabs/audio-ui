@@ -23,6 +23,16 @@ interface Held {
 }
 
 /**
+ * Where a drag of a header is: none; held, the rows drawn in the order a drop
+ * there would give; or dropped, the rows still drawn in the order dropped until
+ * a view has drawn it, then none again.
+ */
+type Drag =
+  | { phase: "idle" }
+  | { held: Held; phase: "held" }
+  | { phase: "dropped" };
+
+/**
  * The tracks put in another order by a drag of a header, over ui-sdk's
  * reorder: a copy of the header follows the pointer, the view scrolls near its
  * top and its bottom, and the rows show the order the drop would give, the ones
@@ -115,19 +125,17 @@ export function bindTrackOrder(
     }
   };
 
-  let held: Held | undefined;
-  /** Whether the rows are drawn in another order than the page's: in the drag, then until a view has drawn the one dropped. */
-  let arranged = false;
+  let drag: Drag = { phase: "idle" };
   let slides: Animation[] = [];
   const still = () =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /** Puts the rows in the order there is, over the page's own. */
+  /** Puts the rows in the order there is, over the page's own. Says whether they are drawn in another order than the page's. */
   const arrange = () => {
     const { moving } = store.get();
     const ids = api.order(store.get());
     const rows = rowsNow();
-    arranged = rows.some(({ id }, index) => ids[index] !== id);
+    const arranged = rows.some(({ id }, index) => ids[index] !== id);
     // A take lane's row has its track's place: the same order keeps it under its track, as the page has it.
     for (const { id, row } of [
       ...rows,
@@ -143,6 +151,7 @@ export function bindTrackOrder(
       under.style.order = arranged ? String(ids.length + 1) : "";
       under = under.nextElementSibling;
     }
+    return arranged;
   };
 
   /** The same, each row going to its place from where it is seen. */
@@ -155,7 +164,7 @@ export function bindTrackOrder(
     for (const each of slides) {
       each.finish();
     }
-    arrange();
+    const arranged = arrange();
     const scale = screenScale(root);
     slides = rows.flatMap((row, index) => {
       const by =
@@ -164,6 +173,7 @@ export function bindTrackOrder(
         ? []
         : [row.animate({ translate: [`0 ${by}px`, "0 0"] }, SLIDE)];
     });
+    return arranged;
   };
 
   const lift = (id: string) => {
@@ -184,7 +194,7 @@ export function bindTrackOrder(
         document.documentElement.style.cursor = "";
       },
     };
-    held = own;
+    drag = { held: own, phase: "held" };
     // The copy is made a moment after the drag has begun, at the end of the page: in the arrangement, it is laid out as the header is, by its width.
     queueMicrotask(() => {
       const copy = document.querySelector<HTMLElement>("[data-drag-preview]");
@@ -228,15 +238,16 @@ export function bindTrackOrder(
   const stops = [
     store.subscribe(() => {
       const { moving } = store.get();
-      if (moving && !held) {
+      if (moving && drag.phase !== "held") {
         lift(moving.key);
       }
-      if (held) {
-        slide();
+      if (drag.phase !== "held") {
+        return;
       }
-      if (held && !moving) {
-        land(held);
-        held = undefined;
+      const arranged = slide();
+      if (!moving) {
+        land(drag.held);
+        drag = arranged ? { phase: "dropped" } : { phase: "idle" };
       }
     }),
     tracks.subscribe(() => {
@@ -247,11 +258,14 @@ export function bindTrackOrder(
     }),
     // A view has drawn the tracks in their new order, or a new one while a drag goes on.
     watchRows(root, () => {
-      if (held) {
+      if (drag.phase === "held") {
         join();
       }
-      if (held || arranged) {
-        arrange();
+      if (drag.phase !== "idle") {
+        const arranged = arrange();
+        if (drag.phase === "dropped" && !arranged) {
+          drag = { phase: "idle" };
+        }
       }
     }),
   ];

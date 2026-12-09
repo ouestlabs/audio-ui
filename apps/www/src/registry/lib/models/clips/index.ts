@@ -8,8 +8,10 @@ import {
   type ClipColor,
   type Edit,
   type Item,
+  type OwnColor,
   pieceOf,
   type Sequence,
+  wearable,
 } from "../sequence";
 import { beatsLong, LENGTH_TAKES, type Places, POSITION_TAKES } from "../time";
 import { faded, unfaded } from "./fades";
@@ -637,12 +639,15 @@ export function createClips(options: {
       : refuse(`A clip's name is text. ${JSON.stringify(name)} is not.`);
 
   const color: Clips["color"] = (wanted, asked, origin = {}) =>
-    wanted === "none" || CLIP_COLORS.includes(wanted as ClipColor)
+    wanted === "none" || wearable(wanted)
       ? dress("color", asked, origin, {
-          color: wanted === "none" ? undefined : (wanted as ClipColor),
+          color:
+            wanted === "none"
+              ? undefined
+              : (wanted.toLowerCase() as ClipColor | OwnColor),
         })
       : refuse(
-          `A clip's colour is one of ${CLIP_COLORS.join(", ")} or none. ${JSON.stringify(wanted)} is not.`
+          `A clip's colour is one of ${CLIP_COLORS.join(", ")}, a hex such as #3e63dd, or none. ${JSON.stringify(wanted)} is not.`
         );
 
   return {
@@ -698,7 +703,9 @@ export function createClips(options: {
         }
       },
       component: "clips",
-      read: () => ({ colors: [...CLIP_COLORS, "none"] }),
+      read: () => ({
+        colors: [...CLIP_COLORS, "none", "a hex such as #3e63dd"],
+      }),
     },
     clipboard,
     color,

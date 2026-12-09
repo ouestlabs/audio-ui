@@ -6,6 +6,7 @@ import {
   useCallback,
   useMemo,
 } from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -231,7 +232,9 @@ function ScaleMenuDetected({
 }) {
   const pick = useCallback(() => onPick(scale), [onPick, scale]);
   return (
-    <DropdownMenuItem onClick={pick}>{scaleLabel(scale)}</DropdownMenuItem>
+    <DropdownMenuItem {...selectProps(pick)}>
+      {scaleLabel(scale)}
+    </DropdownMenuItem>
   );
 }
 

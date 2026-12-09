@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -86,7 +87,7 @@ export default function NoteEditMenuDemo() {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               data-agent-confirm="Puts the phrase back as it was, without the edits"
-              onClick={reset}
+              {...selectProps(reset)}
             >
               Reset
             </DropdownMenuItem>

@@ -10,7 +10,9 @@ import {
   type Edit,
   type Item,
   type Lane,
+  type OwnColor,
   type Sequence,
+  wearable,
 } from "../sequence";
 import type { TrackKind } from "../sources";
 
@@ -34,8 +36,8 @@ export interface Track {
   automationHeights?: Readonly<Record<string, number>>;
   /** Its automation lanes shown under it: hidden otherwise, and while it is folded. */
   automationShown?: boolean;
-  /** Its colour, one of the clips': its clips with none of their own wear it. */
-  color?: ClipColor;
+  /** Its colour, one of the clips' hues or the user's own: its clips with none of their own wear it. */
+  color?: ClipColor | OwnColor;
   /** The devices its sound goes through, in order, before its fader: a return's reverb. */
   devices?: readonly TrackDevice[];
   /** Folded to a thin row. */
@@ -205,7 +207,7 @@ export interface Tracks {
   begin: (origin?: ChangeOrigin) => boolean;
   /** Drops the gesture: the tracks back as they were at `begin`, and no commit. */
   cancel: () => void;
-  /** Gives the tracks a colour, one of the clips', or `"none"`. */
+  /** Gives the tracks a colour, one of the clips' hues or a hex of the user's own such as `#3e63dd`, or `"none"`. */
   color: (
     color: unknown,
     which?: Which,
@@ -636,9 +638,9 @@ export function createTracks(options: {
   };
 
   const color: Tracks["color"] = (wanted, asked, origin = {}) => {
-    if (!(wanted === "none" || CLIP_COLORS.includes(wanted as ClipColor))) {
+    if (!(wanted === "none" || wearable(wanted))) {
       return refuse(
-        `A track's colour is one of ${CLIP_COLORS.join(", ")} or none. ${JSON.stringify(wanted)} is not.`
+        `A track's colour is one of ${CLIP_COLORS.join(", ")}, a hex such as #3e63dd, or none. ${JSON.stringify(wanted)} is not.`
       );
     }
     const found = which(asked);
@@ -650,7 +652,9 @@ export function createTracks(options: {
         return track;
       }
       const { color: _, ...rest } = track;
-      return wanted === "none" ? rest : { ...rest, color: wanted as ClipColor };
+      return wanted === "none"
+        ? rest
+        : { ...rest, color: wanted.toLowerCase() as ClipColor | OwnColor };
     });
     replace(next, toldAs(origin, "color"));
     return { color: wanted, ok: true, tracks: namesOf(found.ids) };
@@ -1113,7 +1117,7 @@ export function createTracks(options: {
       },
       component: "tracks",
       read: () => ({
-        colors: [...CLIP_COLORS, "none"],
+        colors: [...CLIP_COLORS, "none", "a hex such as #3e63dd"],
         heights: `${TRACK_HEIGHT.min} to ${TRACK_HEIGHT.max} px, by ${TRACK_HEIGHT.step}, or "auto", a share of the room`,
         tracks: tracks.map((track) => ({
           armed: track.armed === true,

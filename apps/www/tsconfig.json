@@ -16,6 +16,9 @@
     "incremental": true,
     "paths": {
       "@/*": ["./src/*"],
+      "@/components/audio-ui/menu-select": [
+        "./src/registry/bases/ui-sdk/audio-ui/elements/menu-select.tsx"
+      ],
       "@/components/audio-ui/parameter-field": [
         "./src/registry/bases/ui-sdk/audio-ui/elements/parameter-field.tsx"
       ],

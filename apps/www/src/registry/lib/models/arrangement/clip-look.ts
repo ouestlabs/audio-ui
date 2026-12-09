@@ -1,4 +1,4 @@
-import type { ClipColor, Item } from "../sequence";
+import type { ClipColor, Item, OwnColor } from "../sequence";
 import type { Sources } from "../sources";
 
 /** Each clip colour, light enough to read on a dark screen and dark enough on a light one. */
@@ -11,20 +11,24 @@ export const CLIP_HUES: Record<ClipColor, string> = {
   yellow: "oklch(0.76 0.15 90)",
 };
 
+/** The CSS colour a clip or a track is drawn in: its hue's, or its own. */
+export const hueOf = (color: ClipColor | OwnColor) =>
+  color.startsWith("#") ? color : CLIP_HUES[color as ClipColor];
+
 /** What a clip wears once deactivated: the screen's greys, its name struck through. */
 export const CLIP_LOOK_CLASS =
   "data-[muted]:[--primary:var(--muted-foreground)] data-[muted]:[&_[data-slot=timeline-clip-header]]:line-through";
 
 /** How a clip shows its colour, that it is deactivated, and that it plays backwards: the same in every view. */
 export function clipLook(clip: {
-  color?: ClipColor;
+  color?: ClipColor | OwnColor;
   muted: boolean;
   name: string;
   reversed: boolean;
 }) {
   const style: Record<`--${string}`, string> = {};
   if (clip.color && !clip.muted) {
-    style["--primary"] = CLIP_HUES[clip.color];
+    style["--primary"] = hueOf(clip.color);
   }
   return {
     "data-muted": clip.muted ? "" : undefined,
