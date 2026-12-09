@@ -27,15 +27,15 @@ import {
 import type {
   ScrubDetails,
   WaveformAudition,
-  WaveformClip,
-  WaveformEdit,
-  WaveformMarker,
-  WaveformNote,
-  WaveformRecording,
-  WaveformTrack,
-  WaveformTracksSettings,
-  WaveformViewKind,
-} from "@/registry/primitives/waveform/core";
+} from "@/registry/primitives/waveform/audition";
+import type { WaveformClip } from "@/registry/primitives/waveform/clip";
+import type { WaveformEdit } from "@/registry/primitives/waveform/edits";
+import type { WaveformViewKind } from "@/registry/primitives/waveform/look";
+import type { WaveformMarker } from "@/registry/primitives/waveform/markers";
+import type { WaveformNote } from "@/registry/primitives/waveform/notes";
+import type { WaveformRecording } from "@/registry/primitives/waveform/paint-take";
+import type { WaveformTracksSettings } from "@/registry/primitives/waveform/track-settings";
+import type { WaveformTrack } from "@/registry/primitives/waveform/tracks";
 
 /** The most that is heard of an edit at once, in seconds: audio.js's. */
 const HEARD = 2;

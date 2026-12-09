@@ -195,3 +195,6 @@ export function describeFrequencies(
 /** A band in words: `1k to 4k Hz`. */
 export const bandText = ([low, high]: readonly [number, number]) =>
   `${formatFrequency(low)} to ${formatFrequency(high)} Hz`;
+
+/** A band of frequencies, `[low, high]` in Hz: with the selection's time range, a box of a spectrogram. */
+export type WaveformBand = readonly [number, number];

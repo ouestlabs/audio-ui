@@ -20,8 +20,6 @@
     "device-browser",
     "rack",
     "---Export---",
-    "export-dialog",
-    "sound-readouts",
-    "sound-report"
+    "sound-readouts"
   ]
 }

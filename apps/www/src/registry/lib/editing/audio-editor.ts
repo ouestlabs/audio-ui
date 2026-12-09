@@ -8,18 +8,24 @@ import type {
   Source,
 } from "@/models/model";
 import { createParameter } from "@/models/parameter";
+import type { WaveformClip } from "@/registry/primitives/waveform/clip";
 import {
-  formatTime,
-  markersAfter,
-  type WaveformClip,
+  describeEdit,
+  overOf,
   type WaveformEdit,
-  type WaveformGainPoint,
+} from "@/registry/primitives/waveform/edits";
+import type { WaveformGainPoint } from "@/registry/primitives/waveform/gain-line";
+import {
+  guidesOf,
+  peakIn,
   type WaveformGuide,
+} from "@/registry/primitives/waveform/guides";
+import {
+  markersAfter,
   type WaveformMarker,
-  type WaveformTrack,
-} from "@/registry/primitives/waveform/core";
-import { describeEdit, overOf } from "@/registry/primitives/waveform/edits";
-import { guidesOf, peakIn } from "@/registry/primitives/waveform/guides";
+} from "@/registry/primitives/waveform/markers";
+import { formatTime } from "@/registry/primitives/waveform/ruler";
+import type { WaveformTrack } from "@/registry/primitives/waveform/tracks";
 
 /** The sound an audio editor edits, as a waveform draws it. */
 export interface Audio {

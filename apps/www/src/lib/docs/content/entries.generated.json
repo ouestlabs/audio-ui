@@ -411,14 +411,11 @@
     "from": "@/lib/audio-editor",
     "kind": "lib",
     "name": "audio-editor",
-    "registryDependencies": [
-      "waveform-react"
-    ],
+    "registryDependencies": [],
     "usedBy": [
       "audio-editor-sound",
       "block-audio-editor",
-      "clip-editor",
-      "script-steps"
+      "clip-editor"
     ]
   },
   {
@@ -493,8 +490,7 @@
     "kind": "lib",
     "name": "audio-editor-sound",
     "registryDependencies": [
-      "audio-editor",
-      "waveform-react"
+      "audio-editor"
     ],
     "usedBy": [
       "block-audio-editor",
@@ -544,9 +540,7 @@
     "name": "audio-export",
     "registryDependencies": [],
     "usedBy": [
-      "block-audio-editor",
-      "export-dialog",
-      "export-dialog-demo"
+      "block-audio-editor"
     ]
   },
   {
@@ -622,8 +616,7 @@
     "name": "clip-editor",
     "registryDependencies": [
       "audio-editor",
-      "audio-editor-sound",
-      "waveform-react"
+      "audio-editor-sound"
     ],
     "usedBy": [
       "block-timeline"
@@ -2662,7 +2655,6 @@
       "block-sampler",
       "block-string-machine",
       "block-tape-keys",
-      "midi-connect-control",
       "piano-size-default-demo",
       "spectrum-analyzer-demo"
     ]

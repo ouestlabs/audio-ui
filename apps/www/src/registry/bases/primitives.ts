@@ -247,6 +247,31 @@ export const SHARED_ITEMS: Record<
     files: ["waveform/paint-take.ts"],
     uiSdk: false,
   },
+  "waveform-editing": {
+    description:
+      "The waveform as an editor reads it, with no view and no framework: its edits and markers, the guides it snaps to, its tracks and their settings, what is auditioned, its look and its ruler, and the painter of its rows.",
+    files: [
+      "waveform/audition.ts",
+      "waveform/boxes.ts",
+      "waveform/clip.ts",
+      "waveform/cues.ts",
+      "waveform/edits.ts",
+      "waveform/frequencies.ts",
+      "waveform/gain-line.ts",
+      "waveform/guides.ts",
+      "waveform/length.ts",
+      "waveform/look.ts",
+      "waveform/markers.ts",
+      "waveform/notes.ts",
+      "waveform/paint-take.ts",
+      "waveform/paint.ts",
+      "waveform/ruler.ts",
+      "waveform/track-settings.ts",
+      "waveform/tracks.ts",
+      "waveform/warp.ts",
+    ],
+    uiSdk: false,
+  },
 };
 
 const INSTALLED_IMPORT = /from "@\/components\/audio-ui\/([a-z/-]+)"/g;

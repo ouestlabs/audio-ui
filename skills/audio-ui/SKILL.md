@@ -100,7 +100,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | Step pattern | `sequencer` |
 | Drum pads, sample triggers | `pad` |
 | Playable keyboard | `piano` |
-| Play from a MIDI keyboard | `use-midi-input` hook, `midi-connect-control` |
+| Play from a MIDI keyboard | `use-midi-input` hook, its `requestAccess` from a click |
 | A track's effects in a row, reordered, with a library to add one from | `device-chain`, `device-browser`, `block-device-chain` |
 | A compressor, or any effect, as a state a host and an agent can drive | `block-compressor`, `block-equalizer`, `block-delay`, `block-reverb`, `block-filter`, `block-distortion`, `block-chorus`, or `defineDevice` and `device-panel` |
 | Tune an instrument, name the note of a sound | `tuner` (it installs `use-microphone` and `use-pitch`) |
@@ -109,7 +109,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | Play a piano roll's notes, with undo and redo | `block-piano-roll`: a sequence and a transport played by `arrangement-player` (`createMelodyPlayer`), their `models-history` |
 | Play, pause, record, loop, bars and tempo | `transport` |
 | Play and pause with a seek bar | `scrubber` |
-| Export to WAV, FLAC, MP3, OGG or AIFF, normalized to a peak or a loudness | `export-dialog`, which installs `exportSound` |
+| Export to WAV, FLAC, MP3, OGG or AIFF, normalized to a peak or a loudness | `exportSound` from `@/lib/audio-export` |
 
 Installed components import from `@/components/audio-ui/<name>`. Every import, install name and ready block: [components.md](./components.md).
 

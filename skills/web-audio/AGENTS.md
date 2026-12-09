@@ -624,12 +624,12 @@ useEffect(() => {
 **Correct (the registry hook, and a connect button anywhere on the page):**
 
 ```bash
-npx shadcn@latest add @audio-ui/use-midi-input @audio-ui/midi-connect-control
+npx shadcn@latest add @audio-ui/use-midi-input
 ```
 
 ```tsx
-import { MidiConnectControl } from "@/components/audio-ui/midi-connect-control";
 import { Piano } from "@/components/audio-ui/piano";
+import { Button } from "@/components/ui/button";
 import { useMidiInput } from "@/hooks/use-midi-input";
 
 const midi = useMidiInput({
@@ -641,11 +641,11 @@ const midi = useMidiInput({
   },
 });
 
-<MidiConnectControl /> {/* asks for access on click; renders nothing without Web MIDI */}
+<Button onClick={midi.requestAccess}>Connect MIDI</Button> {/* asks for access on click */}
 <Piano activeNotes={midi.activeNotes} aria-label="Piano" />
 ```
 
-Every component that calls `useMidiInput` hears the same devices, and one `MidiConnectControl` (or `midi.requestAccess` from a click) connects them all. Held keys are released when the device goes away. Without React, `createMidiInput()` from `@/lib/engine/midi` is the same input as a source, and `parseMidiMessage` reads a raw message (channel, velocity from 0 to 1, pitch bend from -1 to 1).
+Every component that calls `useMidiInput` hears the same devices, and one `midi.requestAccess` from a click connects them all. Held keys are released when the device goes away. Without React, `createMidiInput()` from `@/lib/engine/midi` is the same input as a source, and `parseMidiMessage` reads a raw message (channel, velocity from 0 to 1, pitch bend from -1 to 1).
 
 ### 2.6 Playheads and playback position
 

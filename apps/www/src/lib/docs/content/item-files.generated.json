@@ -571,12 +571,6 @@
   "expander-panel": [
     "components/audio-ui/devices/expander/panel.tsx"
   ],
-  "export-dialog-demo": [
-    "components/examples/export-dialog-demo.tsx"
-  ],
-  "export-dialog": [
-    "components/audio-ui/export-dialog.tsx"
-  ],
   "fader-element-svelte": [
     "~/src/lib/components/audio-ui/fader/Fader.svelte"
   ],
@@ -847,9 +841,6 @@
   ],
   "mid-side-panel": [
     "components/audio-ui/devices/mid-side/panel.tsx"
-  ],
-  "midi-connect-control": [
-    "components/audio-ui/midi-connect-control.tsx"
   ],
   "midi-toggle": [
     "components/audio-ui/midi-toggle.tsx"
@@ -1267,9 +1258,6 @@
   "pitch": [
     "components/audio-ui/pitch.ts"
   ],
-  "play-toggle": [
-    "components/audio-ui/play-toggle.tsx"
-  ],
   "plot-demo": [
     "components/examples/plot-demo.tsx"
   ],
@@ -1413,9 +1401,6 @@
   "scale-menu": [
     "components/audio-ui/scale-menu.tsx"
   ],
-  "script-steps": [
-    "components/audio-ui/script-steps.tsx"
-  ],
   "scrubber-demo": [
     "components/examples/scrubber-demo.tsx"
   ],
@@ -1481,9 +1466,6 @@
   ],
   "sound-readouts": [
     "components/audio-ui/sound-readouts.tsx"
-  ],
-  "sound-report": [
-    "components/audio-ui/sound-report.tsx"
   ],
   "spectrum-analyzer-demo": [
     "components/examples/spectrum-analyzer-demo.tsx"
@@ -1844,6 +1826,26 @@
   ],
   "wave-shaper-panel": [
     "components/audio-ui/devices/wave-shaper/panel.tsx"
+  ],
+  "waveform-editing": [
+    "components/audio-ui/waveform/audition.ts",
+    "components/audio-ui/waveform/boxes.ts",
+    "components/audio-ui/waveform/clip.ts",
+    "components/audio-ui/waveform/cues.ts",
+    "components/audio-ui/waveform/edits.ts",
+    "components/audio-ui/waveform/frequencies.ts",
+    "components/audio-ui/waveform/gain-line.ts",
+    "components/audio-ui/waveform/guides.ts",
+    "components/audio-ui/waveform/length.ts",
+    "components/audio-ui/waveform/look.ts",
+    "components/audio-ui/waveform/markers.ts",
+    "components/audio-ui/waveform/notes.ts",
+    "components/audio-ui/waveform/paint-take.ts",
+    "components/audio-ui/waveform/paint.ts",
+    "components/audio-ui/waveform/ruler.ts",
+    "components/audio-ui/waveform/track-settings.ts",
+    "components/audio-ui/waveform/tracks.ts",
+    "components/audio-ui/waveform/warp.ts"
   ],
   "waveform-editor-demo": [
     "components/examples/waveform-editor-demo.tsx"

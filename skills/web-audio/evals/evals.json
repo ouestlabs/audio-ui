@@ -75,7 +75,7 @@
       "files": [],
       "expectations": [
         "Uses `useMidiInput` (registry `@audio-ui/use-midi-input`) or `createMidiInput` and `parseMidiMessage` from `@/lib/engine/midi`, not its own `onmidimessage` handlers on each component",
-        "Asks for MIDI access from a click (a connect button such as `MidiConnectControl`), never on mount",
+        "Asks for MIDI access from a click (a connect button calling `requestAccess`), never on mount",
         "Scales a voice's gain by the note's velocity from 0 to 1, not a fixed gain",
         "Treats a note on with velocity 0 as a note off",
         "Applies the pitch bend as a number of semitones to the sounding voices (a bend range of 2 by default), with a ramp",
