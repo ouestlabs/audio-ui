@@ -32,6 +32,13 @@ const MODULE_IMPORT = /^@\/(engine|webgl|models)\/([a-z-]+)$/;
 const MODEL_FILE_IMPORT = /^@\/models\/([a-z-]+)\/([a-z-]+)$/;
 // What a demo of Vue, Svelte or the web imports a primitive as.
 const PRIMITIVE_IMPORT = /^@\/primitives\/([a-z-]+)$/;
+// Each entry of the icons, as its source in packages/icons: the deploy builds no dist of the package.
+const ICON_SOURCES = {
+  "@audio-ui/icons": "core/index.ts",
+  "@audio-ui/icons/dom": "providers/dom/index.ts",
+  "@audio-ui/icons/react": "providers/react/index.tsx",
+  "@audio-ui/icons/vue": "providers/vue/index.ts",
+};
 
 export default defineConfig({
   define: {
@@ -100,6 +107,13 @@ export default defineConfig({
         find: PRIMITIVE_IMPORT,
         replacement: `${fileURLToPath(new URL("./src/registry/primitives", import.meta.url))}/$1/core.ts`,
       },
+      // The icons from every file, the plain-JS demos and the entries the TypeScript paths leave out (dom, vue) among them.
+      ...Object.entries(ICON_SOURCES).map(([name, file]) => ({
+        find: new RegExp(`^${name}$`),
+        replacement: fileURLToPath(
+          new URL(`../../packages/icons/src/${file}`, import.meta.url)
+        ),
+      })),
     ],
     dedupe: ["react", "react-dom"],
     tsconfigPaths: true,
