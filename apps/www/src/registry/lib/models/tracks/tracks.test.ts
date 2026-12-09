@@ -553,6 +553,15 @@ describe("return tracks and the sends to them", () => {
     expect(tracks.add("Odd", undefined, {}, "bus").ok).toBe(false);
   });
 
+  it("stay heard while another track is soloed, unless muted", () => {
+    const { tracks } = withReturn();
+    tracks.solo("drums");
+    expect(tracks.heard("drums")).toBe(true);
+    expect(tracks.heard("verb")).toBe(true);
+    tracks.mute("verb");
+    expect(tracks.heard("verb")).toBe(false);
+  });
+
   it("take no clip", () => {
     const { sequence, tracks } = withReturn();
     holdKinds(sequence, { clip: () => "audio", lane: tracks.kindOf });

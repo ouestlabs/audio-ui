@@ -233,7 +233,7 @@ export interface Tracks {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   get: () => readonly Track[];
-  /** Whether a track is heard: not muted, and soloed while any is. */
+  /** Whether a track is heard: not muted, and soloed while any is, unless it is a return, which plays what the soloed tracks send it. */
   heard: (track: string) => boolean;
   readonly id: string;
   /** The track a lane is of, its own, one of its take lanes and that take, or one of its automation lanes and that parameter. */
@@ -937,7 +937,12 @@ export function createTracks(options: {
     if (!track || track.muted) {
       return false;
     }
-    return track.soloed === true || !tracks.some((each) => each.soloed);
+    // A return plays what the soloed tracks send it: another's solo leaves it heard.
+    return (
+      track.soloed === true ||
+      track.kind === "return" ||
+      !tracks.some((each) => each.soloed)
+    );
   };
 
   const fold: Tracks["fold"] = (asked, folded, origin = {}) =>

@@ -264,6 +264,14 @@ export function createArrangementPlayer(models: {
   };
 
   const dropStrip = (strip: Strip) => {
+    // The levels listening to it stop first, while their analysers are still connected.
+    for (const each of metered.values()) {
+      if (each.node === strip.pan) {
+        each.stop?.();
+        each.stop = undefined;
+        each.node = undefined;
+      }
+    }
     strip.player?.dispose();
     strip.keys?.dispose();
     for (const node of [strip.input, strip.cutoff, strip.gain, strip.pan]) {
@@ -315,6 +323,14 @@ export function createArrangementPlayer(models: {
       return;
     }
     wired = routing;
+    // The levels on the strips stop before their outputs are taken off, and listen again once they are wired.
+    for (const each of metered.values()) {
+      if (each.node && each.node !== bus?.input) {
+        each.stop?.();
+        each.stop = undefined;
+        each.node = undefined;
+      }
+    }
     const out = bus?.input ?? audio.destination;
     for (const track of list) {
       const strip = strips.get(track.id);

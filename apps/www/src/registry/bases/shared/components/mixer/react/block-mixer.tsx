@@ -1,213 +1,228 @@
-import { useEffect, useState } from "react";
-import { MixerView } from "@/registry/bases/shared/audio-ui/elements/mixer-view";
-import { useArrangement } from "@/registry/bases/shared/hooks/arrangement/use-arrangement";
-import { useArrangementEngine } from "@/registry/bases/shared/hooks/arrangement/use-arrangement-engine";
-import { useTrackAutomation } from "@/registry/bases/shared/hooks/arrangement/use-track-automation";
+import { useEffect, useMemo } from "react";
+import type { ParameterDescriptor } from "@/engine/device";
+import { pageAgent } from "@/models/agent";
+import { createMeter } from "@/models/meter";
+import { createParameter } from "@/models/parameter";
+import {
+  createSequence,
+  type Item,
+  type SequenceSpec,
+} from "@/models/sequence";
+import { createLevels, type Levels } from "@/models/signal/levels";
+import { createSources } from "@/models/sources";
+import { createTracks, sendId } from "@/models/tracks";
+import { createTransport } from "@/models/transport";
+import { Mixer } from "@/registry/bases/shared/audio-ui/panels/mixer";
 import { usePlaySwitch } from "@/registry/bases/shared/hooks/devices/use-play-switch";
-import {
-  type Arranged,
-  type ArrangementTrack,
-  UNITY_MIX,
-} from "@/registry/lib/arrangement/arrangement";
-import type { RecordingSource } from "@/registry/lib/arrangement/clip-player";
-import {
-  DEMO_TEMPO,
-  type DemoSourceName,
-  renderDemoSource,
-} from "@/registry/lib/demo/demo-sound";
-import { libraryDevice } from "@/registry/lib/devices/device-library";
+import { createArrangementPlayer } from "@/registry/lib/arrangement/arrangement-player";
+import { demoArrangementSources } from "@/registry/lib/demo/demo-arrangement";
 import { webAudio } from "@/registry/lib/web-audio";
 
-/** The tracks, each playing one of the demo's sounds round and round, at a level that leaves the main track under 0 dB. */
-const SOUNDS: {
-  gain: number;
-  id: string;
-  name: string;
-  pan: number;
-  send: number;
-  source: DemoSourceName;
-}[] = [
-  { gain: 0.4, id: "kick", name: "Kick", pan: 0, send: 0, source: "kick" },
+/** Eight bars on three tracks, and a return the others send to. */
+const SONG: SequenceSpec = {
+  id: "song",
+  kind: "clips",
+  label: "Song",
+  lanes: [
+    { id: "drums", label: "Drums" },
+    { id: "bass", label: "Bass" },
+    { id: "keys", label: "Keys" },
+    { id: "verb", label: "A Reverb" },
+  ],
+  length: 32,
+  step: 0.25,
+};
+
+/** What the tracks play, round the loop. */
+const CLIPS: Item[] = [
   {
-    gain: 0.4,
+    id: "beat",
+    lane: "drums",
+    length: 32,
+    name: "Beat",
+    source: "beat",
+    start: 0,
+  },
+  {
     id: "groove",
+    lane: "bass",
+    length: 24,
     name: "Groove",
-    pan: -0.25,
-    send: 0.35,
     source: "groove",
+    start: 8,
   },
   {
-    gain: 0.25,
-    id: "drone",
-    name: "Drone",
-    pan: 0.3,
-    send: 0.5,
-    source: "chord",
+    id: "chords-a",
+    lane: "keys",
+    length: 16,
+    name: "Chords",
+    source: "chords-2",
+    start: 0,
+  },
+  {
+    id: "chords-b",
+    lane: "keys",
+    length: 16,
+    name: "Chords",
+    source: "chords-2",
+    start: 16,
   },
 ];
 
-const REVERB = "return-1";
-
-const reverb = libraryDevice("audioui.reverb");
-
-const TRACKS: ArrangementTrack[] = SOUNDS.map(
-  ({ gain, id, name, pan, send }, index) => ({
-    color: index,
-    id,
-    mix: { ...UNITY_MIX, color: index, gain, pan },
-    name,
-    // A share of the groove and of the drone goes to the reverb.
-    sends: send > 0 ? { [REVERB]: send } : undefined,
-  })
-);
-
-const RETURNS: ArrangementTrack[] = [
+/** What every track's channel has: its volume and its pan. */
+const PARAMETERS: readonly ParameterDescriptor[] = [
   {
-    color: 0,
-    devices: reverb
-      ? [
-          {
-            device: "audioui.reverb",
-            id: "reverb",
-            state: reverb.device.defaults(),
-          },
-        ]
-      : [],
-    id: REVERB,
-    name: "A Reverb",
+    default: 0,
+    id: "volume",
+    label: "Volume",
+    max: 6,
+    min: -70,
+    step: 0.1,
+    unit: "dB",
+  },
+  {
+    anchor: 0,
+    default: 0,
+    format: (value) => {
+      if (value === 0) {
+        return "C";
+      }
+      return value < 0 ? `${-value}L` : `${value}R`;
+    },
+    id: "pan",
+    label: "Pan",
+    max: 50,
+    min: -50,
+    step: 1,
   },
 ];
 
-/** The metronome stays off: the loops are the only thing that plays. */
-const NO_METRONOME = { on: false, rhythm: "auto" } as const;
-
-/** The clip of a track: its sound, round and round for the whole length. */
-function loopClip(
-  id: string,
-  name: string,
-  own: number,
-  length: number
-): Arranged {
-  return {
-    id: `clip-${id}`,
-    loop: [0, own],
-    name,
-    recording: id,
-    sourceLength: own,
-    track: id,
-    value: { fadeIn: 0, fadeOut: 0, length, offset: 0, start: 0 },
-  };
-}
+/** The whole mix's volume, into the output: at its bottom, silence. */
+const MAIN_VOLUME: ParameterDescriptor = {
+  default: 0,
+  id: "main-volume",
+  label: "Main volume",
+  max: 6,
+  min: -70,
+  step: 0.1,
+  unit: "dB",
+};
 
 /**
- * A mixing console over an arrangement: a channel for each track with its
- * pan, its sends, its fader, its meter and its peak, Solo and Mute, then a
- * return track, and the main track, which stays in sight at the right while
- * the channels scroll. Play the loops: every meter reads the real signal of
- * its channel. It is the same view a workstation shows under its tracks.
+ * A mixing console over the models: a channel for each track with its send
+ * to the reverb, its pan, its fader beside its meter, and Solo and Mute;
+ * the reverb's return; and the main channel. Play the loop from the bar
+ * above: each meter reads its channel's own signal, measured after its
+ * fader by the arrangement's player. An agent sets the faders, the pans and
+ * the sends, mutes and solos, and plays the loop through the page's agent.
  */
 export default function BlockMixer() {
-  const arrangement = useArrangement({
-    duration: 1,
-    initialReturns: RETURNS,
-    initialTracks: TRACKS,
-    tempo: DEMO_TEMPO,
-  });
-  const { dispatch, doc } = arrangement;
-  const automation = useTrackAutomation({ dispatch, tracks: doc.tracks });
-  const { playing } = usePlaySwitch();
-  const [selected, setSelected] = useState<string | null>(null);
-
-  // The sounds, as the tracks' recordings, and a clip on each that loops it.
-  const [sources, setSources] = useState<ReadonlyMap<string, RecordingSource>>(
-    () => new Map()
-  );
-  useEffect(() => {
-    const context = webAudio.getContext();
-    if (!context) {
-      return;
-    }
-    let cancelled = false;
-    Promise.all(
-      SOUNDS.map(({ source }) => renderDemoSource(source, context.sampleRate))
-    ).then((buffers) => {
-      if (cancelled) {
-        return;
-      }
-      const length = Math.max(...buffers.map((buffer) => buffer.duration));
-      setSources(
-        new Map(
-          SOUNDS.map(({ id }, index) => {
-            const buffer = buffers[index];
-            return [
-              id,
-              {
-                channels: Array.from(
-                  { length: buffer?.numberOfChannels ?? 0 },
-                  (_, channel) =>
-                    buffer?.getChannelData(channel) ?? new Float32Array()
-                ),
-                sampleRate: buffer?.sampleRate ?? context.sampleRate,
-              },
-            ];
-          })
-        )
-      );
-      dispatch({
-        commands: [
-          { duration: length, type: "set-duration" },
-          { loop: { on: true, range: [0, length] }, type: "set-loop" },
-          ...SOUNDS.flatMap(({ id, name }, index) => [
-            { id: `clip-${id}`, type: "remove-clip" } as const,
-            {
-              clip: loopClip(
-                id,
-                name,
-                buffers[index]?.duration ?? length,
-                length
-              ),
-              type: "add-clip",
-            } as const,
-          ]),
-        ],
-        type: "batch",
+  const { levels, main, meter, sequence, sources, tracks, transport } =
+    useMemo(() => {
+      const bars = createMeter({ length: SONG.length });
+      const song = createSequence(SONG, { items: CLIPS, places: bars });
+      const heard = createSources({
+        initial: demoArrangementSources(),
+        places: bars,
+        sequence: song,
       });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [dispatch]);
-
-  const engine = useArrangementEngine({
-    doc,
-    metronome: NO_METRONOME,
-    overridden: automation.overridden,
-    recordings: sources,
-  });
-  const { engine: running, play, stop } = engine;
-  const ready = running !== null && sources.size > 0;
-  // The play switch of the preview's bar plays the loops, from their start.
+      const made = createTracks({
+        initial: [
+          { id: "drums", values: { volume: -10 } },
+          {
+            id: "bass",
+            values: { pan: -20, volume: -6, [sendId("verb")]: -14 },
+          },
+          {
+            id: "keys",
+            kind: "midi",
+            values: { pan: 15, volume: -6, [sendId("verb")]: -6 },
+          },
+          {
+            devices: [{ device: "audioui.reverb", id: "reverb", state: {} }],
+            id: "verb",
+            kind: "return",
+          },
+        ],
+        parameters: PARAMETERS,
+        sequence: song,
+      });
+      const looped = createTransport({ meter: bars });
+      looped.loop(0, SONG.length);
+      const byTrack = new Map<string | null, Levels>();
+      const levelsOf = (track: string | null) => {
+        let found = byTrack.get(track);
+        if (!found) {
+          const name =
+            track === null ? "Main" : (made.trackOf(track)?.name ?? track);
+          found = createLevels({
+            id: `${track ?? "main"}-level`,
+            label: `${name} level`,
+          });
+          byTrack.set(track, found);
+        }
+        return found;
+      };
+      return {
+        levels: levelsOf,
+        main: createParameter(MAIN_VOLUME),
+        meter: bars,
+        sequence: song,
+        sources: heard,
+        tracks: made,
+        transport: looped,
+      };
+    }, []);
+  // Heard through the arrangement's player, each channel and the main output measured; nothing rings on once it goes.
   useEffect(() => {
-    if (!ready) {
-      return;
-    }
+    const player = createArrangementPlayer({
+      automation: {
+        held: () => undefined,
+        points: () => [],
+        subscribe: () => () => undefined,
+      },
+      context: () => webAudio.getContext(),
+      meter,
+      sequence,
+      sources,
+      tracks,
+      transport,
+      volume: main,
+    });
+    const stops = [null, ...tracks.get().map((track) => track.id)].map(
+      (track) => player.listen(track, levels(track))
+    );
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+      player.dispose();
+    };
+  }, [levels, main, meter, sequence, sources, tracks, transport]);
+  // The play switch of the preview's bar plays the loop.
+  const { playing } = usePlaySwitch();
+  useEffect(() => {
     if (playing) {
-      play(0);
+      transport.play();
     } else {
-      stop();
+      transport.stop();
     }
-  }, [play, playing, ready, stop]);
+  }, [playing, transport]);
+  useEffect(() => {
+    const agent = pageAgent();
+    const stops = [tracks, transport, main].map((model) =>
+      agent.register(model)
+    );
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [main, tracks, transport]);
 
   return (
     <div className="cn-audio-panel h-96 w-full min-w-0 overflow-hidden border bg-card">
-      <MixerView
-        arrangement={arrangement}
-        engine={engine}
-        onMix={automation.changeMix}
-        onSelectTrack={setSelected}
-        overridden={automation.overridden}
-        selectedTrack={selected}
-      />
+      <Mixer levelsOf={levels} main={main} tracks={tracks} />
     </div>
   );
 }

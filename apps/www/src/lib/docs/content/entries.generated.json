@@ -372,7 +372,6 @@
       "arrangement-engine",
       "arrangement-view",
       "block-device-chain",
-      "block-mixer",
       "clip-waveform",
       "dawproject",
       "device-view",
@@ -463,7 +462,6 @@
     "usedBy": [
       "arrangement-view",
       "block-device-chain",
-      "block-mixer",
       "mixer-view",
       "use-midi-playback"
     ]
@@ -502,6 +500,7 @@
       "master-bus"
     ],
     "usedBy": [
+      "block-mixer",
       "block-piano-roll",
       "block-timeline",
       "piano-roll-playback-demo"
@@ -1146,8 +1145,7 @@
     "usedBy": [
       "arrangement-engine",
       "arrangement-player",
-      "block-device-chain",
-      "block-mixer"
+      "block-device-chain"
     ]
   },
   {
@@ -1222,6 +1220,7 @@
     "name": "demo-arrangement",
     "registryDependencies": [],
     "usedBy": [
+      "block-mixer",
       "block-timeline"
     ]
   },
@@ -1310,7 +1309,6 @@
       "block-chorus",
       "block-delay",
       "block-device-chain",
-      "block-mixer",
       "block-phaser",
       "block-vibe",
       "use-demo-source"
@@ -1458,7 +1456,6 @@
       "arrangement-player",
       "block-device-browser",
       "block-device-chain",
-      "block-mixer",
       "device-view",
       "instrument-rack",
       "rack",
@@ -2902,7 +2899,6 @@
       "arrangement-engine",
       "arrangement-view",
       "block-device-chain",
-      "block-mixer",
       "dawproject",
       "device-view",
       "mixer-view",

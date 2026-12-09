@@ -905,6 +905,9 @@
   "mixer-view": [
     "components/audio-ui/mixer-view.tsx"
   ],
+  "mixer": [
+    "components/audio-ui/mixer.tsx"
+  ],
   "models-agent": [
     "lib/models/agent/index.ts"
   ],

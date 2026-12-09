@@ -1,13 +1,13 @@
 ---
 title: Mixer
-description: "The mixer of an arrangement, controlled: a channel for each track and return with pan, sends, fader, meter, peak, solo and mute, then the main track, every meter reading the real signal of its channel."
+description: "A mixing console over the models: a channel for each track and each return with its sends, its pan, its fader beside its meter, Solo and Mute, then the main channel, every meter reading its channel's own signal."
 component: true
 base: base
 ---
 
 <ComponentPreview styleName="ui-sdk-nova" name="block-mixer" />
 
-A channel for each track and each return track, then the main track. Each channel has its pan, its sends, its fader, its meter and its loudest peak, and Solo, Mute and, for a track that records, an Arm light. It is built from the [Knob](/docs/components/base/knob), [Fader](/docs/components/base/fader) and [Meter](/docs/components/base/meter), and it is the mixer a workstation shows under its tracks: the state is an [arrangement](/docs/components/base/arrangement), and every change is one of its commands.
+A channel for each track, then each return track, then the main channel. Each channel has its sends, its pan, its fader beside its meter, and Solo and Mute. It is built from the [Knob](/docs/components/base/knob), [Fader](/docs/components/base/fader) and [Meter](/docs/components/base/meter), over the [models](/docs/models): the tracks hold where each parameter stands, and the arrangement's player plays them and measures each channel.
 
 ## Installation
 
@@ -40,7 +40,7 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/react@0.1.0-beta.24
 <Step>Add the components and hooks it is made of:</Step>
 
 ```bash
-npx shadcn@latest add @audio-ui/mixer-view @audio-ui/arrangement @audio-ui/use-arrangement @audio-ui/arrangement-engine @audio-ui/track-automation @audio-ui/use-play-switch @audio-ui/demo-sound @audio-ui/device-library @audio-ui/web-audio @audio-ui/clip-player
+npx shadcn@latest add @audio-ui/mixer @audio-ui/arrangement-player @audio-ui/demo-arrangement @audio-ui/use-play-switch @audio-ui/web-audio
 ```
 
 <Step>Copy and paste the following code into your project.</Step>
@@ -63,53 +63,52 @@ npx shadcn@latest add @audio-ui/mixer-view @audio-ui/arrangement @audio-ui/use-a
 
 ## Usage
 
-`mixer-view` (`npx shadcn@latest add @audio-ui/mixer-view`) is the view on its own. It is controlled: the arrangement comes in through `useArrangement`, and every change goes out as a command or through `onMix`.
+`mixer` is the console on its own. It takes the [tracks](/docs/models/tracks), the main volume as a [parameter](/docs/models/parameter), and a [levels](/docs/models/signal) model for each channel:
 
 ```tsx
-import { MixerView } from "@/components/audio-ui/mixer-view";
+import { Mixer } from "@/components/audio-ui/mixer";
 
-<MixerView
-  arrangement={arrangement} // useArrangement
-  engine={engine} // useArrangementEngine: the position and each channel's meter
-  onMix={automation.changeMix} // a fader, a pan or a switch of a channel
-  onSelectTrack={setSelected}
-  overridden={automation.overridden} // what was moved by hand, by track
-  selectedTrack={selected}
+<Mixer
+  levelsOf={(track) => levels(track)} // a track's levels by its id, the main output's for null
+  main={mainVolume} // a parameter, the one the player's `volume` reads
+  tracks={tracks}
 />;
 ```
 
-`armed` and `onArm` add an Arm light to the channels of tracks that record. Leave them out and no channel has one.
+A return track is a track of `kind: "return"`; every other track gets a send to it, a parameter named after it (`Send A Reverb`). What a return plays its sends through is its `devices`, played in order:
+
+```ts
+import { createTracks, sendId } from "@/lib/models/tracks";
+
+const tracks = createTracks({
+  initial: [
+    { id: "bass", values: { pan: -20, [sendId("verb")]: -14 } },
+    { devices: [{ device: "audioui.reverb", id: "reverb", state: {} }], id: "verb", kind: "return" },
+  ],
+  parameters, // what every track has: its volume and its pan
+  sequence,
+});
+```
+
+[arrangement-player](/docs/lib/arrangement-player) plays the tracks, their sends into the returns after the faders, and measures a channel with `listen(track, levels)`, the main output with `listen(null, levels)`.
 
 ## A channel
 
-- **Pan and sends** are knobs, dragged up and down; a send is a small knob for each return track. A channel with no output, such as a MIDI track with no instrument, has none of them, nor a fader or a peak.
-- **The fader** runs from silence to +6 dB, 0 dB by default, and a double-click sets it back to 0. It is the same fader as the track's in the arrangement: one moves the other.
-- **The meter** shows the channel's peak and its level, after its fader and its switches; the main track has a scale beside its own.
-- **The peak** is the loudest sample the channel has played, in dB, in a pill over its pan. It turns red past 0 dBFS, and a click clears it.
-- **The loudness** of the mix, in the main track's channel under its fader: its integrated loudness in LUFS since it was last cleared, what streaming services and broadcasters hold a file to (-14 LUFS for streaming). A click clears it.
-- **Solo, Mute and Arm** are the same state as the track's header in the arrangement, in one group.
+- **Sends and pan** are knobs, dragged up and down: a send for each return track, off at its bottom, then the pan.
+- **The fader** runs from silence to +6 dB, 0 dB by default, beside the meter.
+- **The meter** shows the channel's level and peak after its fader, from the levels' source, so a channel costs no React render per frame.
+- **Solo and Mute** are the track's switches, the same as in the arrangement.
 
-The main track stays in sight at the right, apart from the channels by a line, while the channels scroll; the return tracks follow the tracks' channels and scroll with them. A channel moves by its name: dragged, or picked up with Space or Enter, moved with the arrows, Home and End, dropped with Space or Enter and put back with Escape. Each step is announced, a group moves with its tracks, and the arrangement's rows follow once it lands. A track in a group names the group it plays into.
-
-## Meters
-
-The meters read the engine's channels: `engine.meter(id)` gives the `AnalyserNode`s of a track, and a meter takes a live `source`, so a channel costs no React render per frame. `useAudioLevels` makes one from the analysers:
-
-```tsx
-import { Meter } from "@/components/audio-ui/meter";
-import { useAudioLevels } from "@/hooks/use-audio-levels";
-
-const levels = useAudioLevels(analysers); // memoize the array: a new one restarts sampling
-
-<Meter aria-label="Drums level" peakMarks="hidden" source={levels} />;
-```
-
-The level is the RMS of the time-domain samples in dB. It rises at once and falls back at 30 dB a second, so a drum hit reads as a hit and does not flicker. Nothing is published while the signal is silent. The analysers are never connected to `ctx.destination`, so reading a level plays nothing.
+Each control sets where its track holds the parameter (`tracks.setValue`), a drag one step of undo, and follows it: an undo, an agent's `setValue` or the arrangement's own controls move it too. Where a parameter is automated, its line plays over what the track holds. The main channel stays at the right while the channels scroll; the returns follow the tracks.
 
 ## Over an engine of your own
 
-The view asks three things of the engine: `position`, a live source of seconds, `meter(id)`, the analysers of a track by its id, or `null` when there are none yet, and `tap(id)`, the node the main track's sound passes through after its volume, which its loudness is read from (`useLoudness`), or `null`. Any engine that gives those, an AudioWorklet or WASM one, drives the view; the commands of the arrangement tell it what to play.
+The console asks nothing of an engine: it reads and sets the tracks, and draws the levels it is given. An engine of your own (an AudioWorklet, WASM) plays the tracks as they say, and feeds each channel's levels, with `levels.listen(node)` on a node of its graph or `levels.measure(samples, elapsed)` from samples it reads.
+
+## The arrangement document's mixer
+
+`mixer-view` is the mixer of the older arrangement document (`useArrangement`, `useArrangementEngine`), with groups, the main track's loudness and channels moved by their names. It stays for the apps built on that document until they move to the models.
 
 ## Accessibility
 
-Every control is a native input behind its own role: the pan is a slider named "Drums pan" and the volume "Drums volume", and mute and solo are toggle buttons, "Mute Drums" and "Solo Drums". A channel is a group with the track's name, so a screen reader reads "Drums, group" then each control, and tabbing goes through its pan, sends, volume, then its switches, then the next track. The faders and knobs take the arrow keys, Home and End.
+A channel is a group named after its track, so a screen reader reads "Drums, group", then its sends, its pan and its volume, each a slider named after its parameter, then "Solo Drums" and "Mute Drums", toggle buttons. The faders and knobs take the arrow keys, Home and End.
