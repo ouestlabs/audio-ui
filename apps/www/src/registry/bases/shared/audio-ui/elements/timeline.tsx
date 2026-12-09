@@ -3,9 +3,6 @@ import {
   type ComponentProps,
   type CSSProperties,
   createContext,
-  type FocusEvent,
-  type KeyboardEvent,
-  type MouseEvent,
   type ReactNode,
   type RefObject,
   use,
@@ -14,23 +11,15 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
 } from "react";
-import { selectProps } from "@/components/audio-ui/menu-select";
-import { IconPlaceholder } from "@/components/icon-placeholder";
-import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,
-  ContextMenuItem,
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import {
@@ -39,11 +28,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { dbToGain, gainToDb } from "@/engine/analysis";
-import { Fader } from "@/registry/bases/shared/audio-ui/elements/fader";
-import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
-import { Led } from "@/registry/bases/shared/audio-ui/elements/led";
+import { dbToGain } from "@/engine/analysis";
 import { cn } from "@/registry/lib/utils";
 import {
   FADE_SHAPES,
@@ -662,7 +647,7 @@ function TimelineRegionHandle({
 }
 
 /** A track header's switch: as small as its other buttons, a letter or a light in it. */
-const TRACK_SWITCH = "h-6 min-w-6 px-0";
+const _TRACK_SWITCH = "h-6 min-w-6 px-0";
 
 /**
  * What a pressed Solo and Mute look like, wherever a track's switches are: a
@@ -675,7 +660,7 @@ export const SWITCH_TONES = {
 } as const;
 
 /** Which of a track's switches are on, as its toggle group holds them. */
-function switchesOn(mix: Pick<Mix, "muted" | "soloed">, armed?: boolean) {
+function _switchesOn(mix: Pick<Mix, "muted" | "soloed">, armed?: boolean) {
   return [
     ...(mix.soloed ? ["solo"] : []),
     ...(mix.muted ? ["mute"] : []),
@@ -977,13 +962,13 @@ function TimelineTrackScrollbar({
   );
 }
 
-const selectText = (element: HTMLInputElement | null) => element?.select();
+const _selectText = (element: HTMLInputElement | null) => element?.select();
 
 /** A track's volume, in dB as a mixer's channel has it: at the bottom, silence. */
 const TRACK_MIN_DB = -60;
-const TRACK_MAX_DB = 6;
-const gainOfDb = (db: number) => (db <= TRACK_MIN_DB ? 0 : dbToGain(db));
-const formatGainDb = (db: number) =>
+const _TRACK_MAX_DB = 6;
+const _gainOfDb = (db: number) => (db <= TRACK_MIN_DB ? 0 : dbToGain(db));
+const _formatGainDb = (db: number) =>
   db <= TRACK_MIN_DB ? "-inf dB" : `${db.toFixed(1)} dB`;
 
 /** A track is never shorter than its full header needs: to go smaller, fold it. */
@@ -1054,505 +1039,6 @@ export function trackSwatch(color: TrackColor): TrackSwatch {
     };
   }
   return TRACK_COLORS[color] ?? {};
-}
-
-const formatPan = (pan: number) => {
-  const amount = Math.round(Math.abs(pan) * 100);
-  if (amount === 0) {
-    return "C";
-  }
-  return `${pan < 0 ? "L" : "R"}${amount}`;
-};
-
-/** A pan typed as the readout prints it, `C`, `L20` or `R20`, or as a signed percentage, `-20`. */
-const PAN_TEXT = /^\s*(?:(c)|([lr])?\s*(-?\d+(?:[.,]\d+)?)\s*%?)\s*$/i;
-
-const parsePan = (text: string) => {
-  const match = PAN_TEXT.exec(text);
-  if (!match) {
-    return;
-  }
-  if (match[1]) {
-    return 0;
-  }
-  const percent = Number.parseFloat((match[3] ?? "").replace(",", ".")) / 100;
-  return match[2]?.toLowerCase() === "l" ? -percent : percent;
-};
-
-type TrackAction = (trackId: string) => void;
-
-/** An entry of a track's menu, there only when it is given its action. */
-function TimelineTrackMenuItem({
-  action,
-  children,
-  confirm,
-  trackId,
-  variant,
-}: {
-  action?: TrackAction;
-  children: ReactNode;
-  confirm?: string;
-  trackId: string;
-  variant?: "destructive";
-}) {
-  const select = useCallback(() => action?.(trackId), [action, trackId]);
-  return action ? (
-    <ContextMenuItem
-      data-agent-confirm={confirm}
-      {...selectProps(select)}
-      variant={variant}
-    >
-      {children}
-    </ContextMenuItem>
-  ) : null;
-}
-
-/** A color of the palette, in a track's menu. */
-function TimelineColorItem({
-  index,
-  onColor,
-  swatch,
-}: {
-  index: number;
-  onColor: (color: number) => void;
-  swatch: (typeof TRACK_COLORS)[number];
-}) {
-  const select = useCallback(() => onColor(index), [index, onColor]);
-  return (
-    <ContextMenuItem data-color={index} {...selectProps(select)}>
-      <span
-        aria-hidden="true"
-        className={cn("size-2.5 rounded-full", swatch.dot)}
-      />
-      {swatch.name}
-    </ContextMenuItem>
-  );
-}
-
-/** A track's context menu: an entry for each action it is given, then the colors. */
-function TimelineTrackMenu({
-  folded,
-  name,
-  onColor,
-  onCustomColor,
-  onDuplicate,
-  onFold,
-  onGroup,
-  onInsert,
-  onRemove,
-  onRename,
-  onUngroup,
-  trackId,
-}: {
-  folded?: boolean;
-  name: string;
-  onColor: (color: number) => void;
-  onCustomColor: () => void;
-  onDuplicate?: TrackAction;
-  onFold?: TrackAction;
-  onGroup?: TrackAction;
-  onInsert?: TrackAction;
-  onRemove?: TrackAction;
-  onRename?: () => void;
-  onUngroup?: TrackAction;
-  trackId: string;
-}) {
-  return (
-    <ContextMenuContent className="w-auto min-w-36">
-      {onRename ? (
-        <ContextMenuItem {...selectProps(onRename)}>Rename</ContextMenuItem>
-      ) : null}
-      <TimelineTrackMenuItem action={onDuplicate} trackId={trackId}>
-        Duplicate
-      </TimelineTrackMenuItem>
-      <TimelineTrackMenuItem action={onFold} trackId={trackId}>
-        {folded ? "Unfold" : "Fold"}
-      </TimelineTrackMenuItem>
-      <TimelineTrackMenuItem action={onGroup} trackId={trackId}>
-        Group
-      </TimelineTrackMenuItem>
-      <TimelineTrackMenuItem action={onUngroup} trackId={trackId}>
-        Ungroup
-      </TimelineTrackMenuItem>
-      {onRemove ? <ContextMenuSeparator /> : null}
-      <TimelineTrackMenuItem
-        action={onRemove}
-        confirm={`Deletes the track ${name} and its clips`}
-        trackId={trackId}
-        variant="destructive"
-      >
-        Delete
-      </TimelineTrackMenuItem>
-      {onInsert ? <ContextMenuSeparator /> : null}
-      <TimelineTrackMenuItem action={onInsert} trackId={trackId}>
-        Insert track
-      </TimelineTrackMenuItem>
-      <ContextMenuSeparator />
-      {/* The palette in a submenu of its own: the menu itself is the track's actions. */}
-      <ContextMenuSub>
-        <ContextMenuSubTrigger>Color</ContextMenuSubTrigger>
-        <ContextMenuSubContent className="w-auto min-w-36">
-          {TRACK_COLORS.map((swatch, index) => (
-            <TimelineColorItem
-              index={index}
-              key={swatch.name}
-              onColor={onColor}
-              swatch={swatch}
-            />
-          ))}
-          <ContextMenuItem {...selectProps(onCustomColor)}>
-            <span aria-hidden="true" className="size-2.5 rounded-full border" />
-            Custom…
-          </ContextMenuItem>
-        </ContextMenuSubContent>
-      </ContextMenuSub>
-    </ContextMenuContent>
-  );
-}
-
-/**
- * What a track's header holds: its name, which selects the track (its content
- * is where the cursor goes), solo, mute and gain. The lower edge resizes it.
- */
-function TimelineTrackControls({
-  armed,
-  children,
-  compact,
-  folded,
-  mix,
-  output = true,
-  name,
-  onMix,
-  onMixCommit,
-  onArm,
-  onDuplicate,
-  onGroup,
-  onInsert,
-  onRemove,
-  onRename,
-  onSelect,
-  onToggleFold,
-  onUngroup,
-  meter,
-  mixControls = true,
-  selected,
-  switches = true,
-  trackId,
-}: {
-  /** Whether the track is armed to record. */
-  armed?: boolean;
-  /** Gives the header an Arm button. `exclusive` is false when Cmd or Ctrl is held: the other tracks stay armed (REC-001). */
-  onArm?: (trackId: string, exclusive: boolean) => void;
-  /** More rows under the mix, such as the automation's parameter chooser. A short track leaves them out. */
-  children?: ReactNode;
-  /** A level meter drawn down the header's right edge, such as a vertical `Meter` sized to fill it. */
-  meter?: ReactNode;
-  /** Whether the track is short: one row, with no gain. */
-  compact: boolean;
-  /** Whether the track has an output. One without, such as a MIDI track with no instrument, has no gain or pan to set. Defaults to `true`. */
-  output?: boolean;
-  /** Whether the header has its gain and pan. Leave them to a mixer with `false`: the header keeps its name, solo, mute and arm. Defaults to `true`. */
-  mixControls?: boolean;
-  /** Whether the track is folded to a strip: the caret opens it. */
-  folded?: boolean;
-  /** Gives the header a caret that folds the track. */
-  onToggleFold?: (trackId: string) => void;
-  mix: Mix;
-  name: string;
-  onMix: (trackId: string, patch: Partial<Mix>) => void;
-  /** Called when a drag of the gain or the pan ends, to close it as one undo step. */
-  onMixCommit?: (trackId: string) => void;
-  /** Gives the menu a "Duplicate" entry. */
-  onDuplicate?: (trackId: string) => void;
-  /** Gives the menu a "Group" entry: the track, with the tracks picked, into a new group. */
-  onGroup?: (trackId: string) => void;
-  /** Gives the menu an "Insert track" entry: a new track after this one. */
-  onInsert?: (trackId: string) => void;
-  /** Gives the menu an "Ungroup" entry, for a group track: its tracks out of it, and the group removed. */
-  onUngroup?: (trackId: string) => void;
-  /** Lets the name be edited in place: a double-click, or "Rename" in the menu. */
-  onRename?: (trackId: string, name: string) => void;
-  /** Gives the menu a "Delete track" entry. Leave it out for tracks that cannot be removed. */
-  onRemove?: (trackId: string) => void;
-  /** `additive` when Shift, Cmd or Ctrl is held: add the track to the tracks picked. */
-  onSelect: (trackId: string, additive: boolean) => void;
-  selected: boolean;
-  /** Whether the header has its solo and mute. The main track has neither: everything plays through it. Defaults to `true`. */
-  switches?: boolean;
-  trackId: string;
-}) {
-  const handleMute = useCallback(
-    () => onMix(trackId, { muted: !mix.muted }),
-    [mix.muted, onMix, trackId]
-  );
-  const handleSolo = useCallback(
-    () => onMix(trackId, { soloed: !mix.soloed }),
-    [mix.soloed, onMix, trackId]
-  );
-  const handleArm = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) =>
-      onArm?.(trackId, !(event.metaKey || event.ctrlKey)),
-    [onArm, trackId]
-  );
-  const handleGain = useCallback(
-    (value: number | readonly number[]) =>
-      onMix(trackId, {
-        gain: gainOfDb(Array.isArray(value) ? value[0] : value),
-      }),
-    [onMix, trackId]
-  );
-  const handlePan = useCallback(
-    (value: number | readonly number[]) =>
-      onMix(trackId, { pan: Array.isArray(value) ? value[0] : Number(value) }),
-    [onMix, trackId]
-  );
-  const handleMixCommit = useCallback(
-    () => onMixCommit?.(trackId),
-    [onMixCommit, trackId]
-  );
-  const handleColor = useCallback(
-    (color: number) => onMix(trackId, { color }),
-    [onMix, trackId]
-  );
-  const picker = useRef<HTMLInputElement>(null);
-  const customColor = typeof mix.color === "string" ? mix.color : "#3e63dd";
-  const openPicker = useCallback(() => {
-    if (picker.current) {
-      picker.current.value = customColor;
-      picker.current.showPicker();
-    }
-  }, [customColor]);
-  // The picker's change fires once it is closed with a color, not along its drag: one edit, one undo.
-  useEffect(() => {
-    const input = picker.current;
-    const pick = () => input && onMix(trackId, { color: input.value });
-    input?.addEventListener("change", pick);
-    return () => input?.removeEventListener("change", pick);
-  }, [onMix, trackId]);
-  const swatch = trackSwatch(mix.color);
-  const [renaming, setRenaming] = useState(false);
-  const startRenaming = useCallback(() => setRenaming(true), []);
-  // The menu hands focus back as it closes, which would end the edit: open the field after it.
-  const renameWhenClosed = useRef(false);
-  const handleMenuClosed = useCallback((open: boolean) => {
-    if (!open && renameWhenClosed.current) {
-      renameWhenClosed.current = false;
-      setRenaming(true);
-    }
-  }, []);
-  const handleRenameItem = useCallback(() => {
-    renameWhenClosed.current = true;
-  }, []);
-  const handleNameKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLInputElement>) => {
-      event.stopPropagation();
-      if (event.key === "Enter") {
-        onRename?.(trackId, event.currentTarget.value);
-        setRenaming(false);
-      } else if (event.key === "Escape") {
-        setRenaming(false);
-      }
-    },
-    [onRename, trackId]
-  );
-  const handleNameBlur = useCallback(
-    (event: FocusEvent<HTMLInputElement>) => {
-      onRename?.(trackId, event.currentTarget.value);
-      setRenaming(false);
-    },
-    [onRename, trackId]
-  );
-  const handleFold = useCallback(
-    () => onToggleFold?.(trackId),
-    [onToggleFold, trackId]
-  );
-  const handleClick = useCallback(
-    (event: MouseEvent<HTMLElement>) =>
-      onSelect(trackId, event.shiftKey || event.metaKey || event.ctrlKey),
-    [onSelect, trackId]
-  );
-  // The whole header picks the track, but not through a control that has its own job.
-  const handleHeaderClick = useCallback(
-    (event: MouseEvent<HTMLElement>) => {
-      const target = event.target as Element;
-      if (
-        !target.closest(
-          "button, input, [data-slot^=fader], [data-slot=knob], [data-slot=timeline-track-resize-handle]"
-        )
-      ) {
-        handleClick(event);
-      }
-    },
-    [handleClick]
-  );
-  return (
-    <ContextMenu onOpenChangeComplete={handleMenuClosed}>
-      <ContextMenuTrigger
-        render={
-          // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a larger target for the name button, which carries the keyboard and the accessible name
-          <div
-            className={cn(
-              "@container/header relative flex w-full cursor-default flex-col justify-center border-s-4",
-              // A strip is as tall as its buttons plus an equal margin all round, so they sit concentric with its corners.
-              compact ? "ps-4 pe-4 py-0" : "gap-1.5 ps-4 pe-5 py-2.5",
-              swatch.edge
-            )}
-            onClick={handleHeaderClick}
-            style={swatch.style}
-          />
-        }
-      >
-        <input
-          aria-label={`${name} custom color`}
-          className="sr-only"
-          defaultValue={customColor}
-          ref={picker}
-          tabIndex={-1}
-          type="color"
-        />
-        <div className="flex items-center gap-1">
-          {onToggleFold ? (
-            <Button
-              aria-expanded={!folded}
-              aria-label={`${folded ? "Unfold" : "Fold"} ${name}`}
-              onClick={handleFold}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <IconPlaceholder
-                className={cn(!folded && "rotate-90")}
-                hugeicons="ArrowRight01Icon"
-                lucide="ChevronRightIcon"
-                phosphor="CaretRightIcon"
-                remixicon="RiArrowRightSLine"
-                tabler="IconChevronRight"
-              />
-            </Button>
-          ) : null}
-          {renaming ? (
-            <input
-              aria-label="Track name"
-              autoFocus
-              className="min-w-0 flex-1 bg-transparent font-medium outline-none"
-              defaultValue={name}
-              onBlur={handleNameBlur}
-              onKeyDown={handleNameKeyDown}
-              ref={selectText}
-            />
-          ) : (
-            <button
-              aria-pressed={selected}
-              className={cn(
-                "min-w-0 flex-1 truncate text-left font-medium outline-none hover:underline focus-visible:underline",
-                compact && "ps-1.5"
-              )}
-              onClick={handleClick}
-              onDoubleClick={onRename ? startRenaming : undefined}
-              type="button"
-            >
-              {name}
-            </button>
-          )}
-          {/* Its switches, one stop of Tab and the arrows between them: each holds its state, pressed or not. */}
-          {switches ? (
-            <ToggleGroup
-              aria-label={`${name} switches`}
-              multiple
-              size="sm"
-              spacing={1}
-              value={switchesOn(mix, armed)}
-            >
-              <ToggleGroupItem
-                aria-label={`Solo ${name}`}
-                className={cn(TRACK_SWITCH, SWITCH_TONES.solo)}
-                onClick={handleSolo}
-                value="solo"
-              >
-                S
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                aria-label={`Mute ${name}`}
-                className={cn(TRACK_SWITCH, SWITCH_TONES.mute)}
-                onClick={handleMute}
-                value="mute"
-              >
-                M
-              </ToggleGroupItem>
-              {onArm ? (
-                <ToggleGroupItem
-                  aria-label={`Arm ${name}`}
-                  className={TRACK_SWITCH}
-                  onClick={handleArm}
-                  value="arm"
-                >
-                  {/* A light, as on a console: lit red while the track is armed, a dim dot when not. */}
-                  <span aria-hidden="true" className="contents">
-                    <Led label="Armed" on={Boolean(armed)} tone="destructive" />
-                  </span>
-                </ToggleGroupItem>
-              ) : null}
-            </ToggleGroup>
-          ) : null}
-        </div>
-        {compact || !(output && mixControls) ? null : (
-          <div className="flex h-7 items-center gap-6 pe-1">
-            <Fader
-              aria-label={`${name} gain`}
-              className="ms-2.5 min-w-0 flex-1 **:data-[orientation=horizontal]:min-w-0 **:data-[slot=fader-value]:top-full **:data-[slot=fader-value]:bottom-auto **:data-[slot=fader-value]:mt-1 **:data-[slot=fader-value]:mb-0"
-              editableValue
-              formatValue={formatGainDb}
-              max={TRACK_MAX_DB}
-              min={TRACK_MIN_DB}
-              onValueChange={handleGain}
-              onValueCommit={handleMixCommit}
-              orientation="horizontal"
-              size="sm"
-              step={0.5}
-              thumbMarks={false}
-              value={Math.max(TRACK_MIN_DB, gainToDb(mix.gain))}
-              valueLabel="auto"
-            />
-            <Knob
-              anchor={0}
-              aria-label={`${name} pan`}
-              className="mb-0 size-7 shrink-0"
-              editableValue
-              formatValue={formatPan}
-              max={1}
-              min={-1}
-              onValueChange={handlePan}
-              onValueCommit={handleMixCommit}
-              parse={parsePan}
-              size="sm"
-              step={0.01}
-              value={mix.pan}
-            />
-          </div>
-        )}
-        {compact ? null : <div className="contents">{children}</div>}
-        {meter ? (
-          <div className="pointer-events-none absolute inset-y-1.5 end-1.5 w-2">
-            {meter}
-          </div>
-        ) : null}
-        <TimelineTrackResizeHandle aria-label={`${name} height`} />
-      </ContextMenuTrigger>
-      <TimelineTrackMenu
-        folded={folded}
-        name={name}
-        onColor={handleColor}
-        onCustomColor={openPicker}
-        onDuplicate={onDuplicate}
-        onFold={onToggleFold}
-        onGroup={onGroup}
-        onInsert={onInsert}
-        onRemove={onRemove}
-        onRename={onRename ? handleRenameItem : undefined}
-        onUngroup={onUngroup}
-        trackId={trackId}
-      />
-    </ContextMenu>
-  );
 }
 
 /** The menu items of the grid, for a context menu or a dropdown menu. */
@@ -1636,7 +1122,6 @@ export {
   TimelineScrollbar,
   TimelineTicks,
   TimelineTrack,
-  TimelineTrackControls,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,
   TimelineTrackScrollbar,
