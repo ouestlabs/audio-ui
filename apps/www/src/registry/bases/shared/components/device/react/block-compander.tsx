@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type CompanderState,
-  companderDevice,
-} from "@/registry/bases/shared/devices/compander/device";
+import { companderDevice } from "@/registry/bases/shared/devices/compander/device";
 import { createCompanderEngine } from "@/registry/bases/shared/devices/compander/engine";
 import { CompanderPanel } from "@/registry/bases/shared/devices/compander/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * straight line of a clean sound they turn it down, over it up.
  */
 export default function BlockCompander() {
-  const [state, setState] = useState<CompanderState>(() =>
-    companderDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(companderDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

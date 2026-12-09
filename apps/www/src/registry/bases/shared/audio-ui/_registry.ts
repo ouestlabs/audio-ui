@@ -1106,10 +1106,9 @@ export const audioUi: RegistryItem[] = [
     name: "sequencer",
     registryDependencies: [
       "@audio-ui/sequencer-react",
-      "@audio-ui/use-master-bus",
-      "@audio-ui/use-transport-clock",
+      "@audio-ui/drum-machine",
+      "@audio-ui/drum-machine-sound",
       "@audio-ui/web-audio",
-      "@audio-ui/drum-synthesis",
       "@shadcn/button",
     ],
     type: "registry:ui",

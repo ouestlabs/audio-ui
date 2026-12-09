@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type DelayState,
-  delayDevice,
-} from "@/registry/bases/shared/devices/delay/device";
+import { delayDevice } from "@/registry/bases/shared/devices/delay/device";
 import { createDelayEngine } from "@/registry/bases/shared/devices/delay/engine";
 import { DelayPanel } from "@/registry/bases/shared/devices/delay/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -21,9 +18,7 @@ const START = { division: "1/8d", sync: true };
  * It starts synced to the loop's tempo, on a dotted eighth.
  */
 export default function BlockDelay() {
-  const [state, setState] = useState<DelayState>(
-    () => delayDevice.apply(delayDevice.defaults(), START).state
-  );
+  const [state, setState] = useDeviceControls(delayDevice, { state: START });
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine, tempo } = useDeviceLoop({

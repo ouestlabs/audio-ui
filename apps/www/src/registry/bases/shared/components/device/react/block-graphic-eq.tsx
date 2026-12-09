@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type GraphicEqState,
-  graphicEqDevice,
-} from "@/registry/bases/shared/devices/graphic-eq/device";
+import { graphicEqDevice } from "@/registry/bases/shared/devices/graphic-eq/device";
 import { createGraphicEqEngine } from "@/registry/bases/shared/devices/graphic-eq/engine";
 import { GraphicEqPanel } from "@/registry/bases/shared/devices/graphic-eq/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * knowing the others. Play the loop and pull the faders.
  */
 export default function BlockGraphicEq() {
-  const [state, setState] = useState<GraphicEqState>(() =>
-    graphicEqDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(graphicEqDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

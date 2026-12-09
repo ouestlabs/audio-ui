@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type MultibandState,
-  multibandDevice,
-} from "@/registry/bases/shared/devices/multiband/device";
+import { multibandDevice } from "@/registry/bases/shared/devices/multiband/device";
 import { createMultibandEngine } from "@/registry/bases/shared/devices/multiband/engine";
 import { MultibandPanel } from "@/registry/bases/shared/devices/multiband/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * band is held down.
  */
 export default function BlockMultiband() {
-  const [state, setState] = useState<MultibandState>(() =>
-    multibandDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(multibandDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

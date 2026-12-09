@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type SaturatorState,
-  saturatorDevice,
-} from "@/registry/bases/shared/devices/saturator/device";
+import { saturatorDevice } from "@/registry/bases/shared/devices/saturator/device";
 import { createSaturatorEngine } from "@/registry/bases/shared/devices/saturator/engine";
 import { SaturatorPanel } from "@/registry/bases/shared/devices/saturator/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * the sound does.
  */
 export default function BlockSaturator() {
-  const [state, setState] = useState<SaturatorState>(() =>
-    saturatorDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(saturatorDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

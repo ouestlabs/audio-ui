@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type ReduxState,
-  reduxDevice,
-} from "@/registry/bases/shared/devices/redux/device";
+import { reduxDevice } from "@/registry/bases/shared/devices/redux/device";
 import { createReduxEngine } from "@/registry/bases/shared/devices/redux/engine";
 import { ReduxPanel } from "@/registry/bases/shared/devices/redux/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,7 +16,7 @@ const MASTER_VOLUME = 0.7;
  * roughens.
  */
 export default function BlockRedux() {
-  const [state, setState] = useState<ReduxState>(() => reduxDevice.defaults());
+  const [state, setState] = useDeviceControls(reduxDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

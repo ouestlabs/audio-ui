@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type ChorusState,
-  chorusDevice,
-} from "@/registry/bases/shared/devices/chorus/device";
+import { chorusDevice } from "@/registry/bases/shared/devices/chorus/device";
 import { createChorusEngine } from "@/registry/bases/shared/devices/chorus/engine";
 import { ChorusPanel } from "@/registry/bases/shared/devices/chorus/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * others. Play the loop and turn the rate and the depth.
  */
 export default function BlockChorus() {
-  const [state, setState] = useState<ChorusState>(() =>
-    chorusDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(chorusDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine, tempo } = useDeviceLoop({

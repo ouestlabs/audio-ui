@@ -322,9 +322,7 @@ The toolbar of the preview above is three menus that install on their own: the [
 
 <ComponentPreview styleName="ui-sdk-nova" name="piano-roll-playback-demo" />
 
-`usePianoRollPlayback` plays the notes you hold through a synth: play, pause and stop, a loop or once through, a metronome, and the notes the roll auditions.
-
-Usage and API: [`usePianoRollPlayback`](/docs/hooks/use-piano-roll-playback).
+The notes are a sequence, edited in the roll through a note editor, and a transport plays them round a loop through the arrangement's player: `createMelodyPlayer` of [arrangement-player](/docs/lib/arrangement-player), which also sounds a note drawn or moved. An edit is heard on the next pass. See the [models](/docs/models).
 
 ### Undo and redo
 

@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type StringMachineNote,
-  type StringMachineState,
   stringMachineDevice,
 } from "@/registry/bases/shared/devices/string-machine/device";
 import { createStringMachineEngine } from "@/registry/bases/shared/devices/string-machine/engine";
 import { StringMachinePanel } from "@/registry/bases/shared/devices/string-machine/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import { usePolyphony } from "@/registry/bases/shared/hooks/devices/use-polyphony";
 import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
@@ -21,9 +21,7 @@ const PANEL_NOTE = "panel";
  * connect a MIDI keyboard and play chords on it.
  */
 export default function BlockStringMachine() {
-  const [state, setState] = useState<StringMachineState>(() =>
-    stringMachineDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(stringMachineDevice);
   const master = useMasterBus(1);
   const { noteOff, noteOn } = usePolyphony({
     create: createStringMachineEngine,

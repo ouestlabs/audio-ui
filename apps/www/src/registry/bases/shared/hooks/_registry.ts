@@ -234,6 +234,12 @@ export const hooks: RegistryItem[] = [
       "The engines of a device on a page: as many as asked, made on a destination's context from the state of the moment, each following the state and the host's tempo, disposed when the destination changes and on unmount, never updated once disposed. One for an effect, one per voice for an instrument.",
     registryDependencies: [],
   }),
+  hookItem("use-device-controls", {
+    categories: ["hooks", "audio", "device"],
+    dependencies: [],
+    description:
+      "A device's state held by its controls as models, where a useState would hold it: the state for its panel's value and its engine, the setter for its onValueChange, and the controls, which the page's agent reads and sets by name.",
+  }),
   hookItem("use-device-signal", {
     categories: ["hooks", "audio", "device"],
     dependencies: [],

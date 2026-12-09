@@ -1,0 +1,35 @@
+---
+title: useDeviceControls
+description: "A device's state held by its controls as models, where a useState would hold it: the state for its panel and its engine, the setter for the panel, and the controls an agent reads and sets"
+---
+
+<Entry name="use-device-controls" />
+
+## Usage
+
+```tsx
+import { compressorDevice } from "@/components/audio-ui/devices/compressor/device";
+import { createCompressorEngine } from "@/components/audio-ui/devices/compressor/engine";
+import { CompressorPanel } from "@/components/audio-ui/devices/compressor/panel";
+import { useDeviceControls } from "@/hooks/use-device-controls";
+import { useDeviceEngines } from "@/hooks/use-device-engines";
+
+const [state, setState] = useDeviceControls(compressorDevice);
+const [engine = null] = useDeviceEngines({
+  create: createCompressorEngine,
+  destination,
+  state,
+});
+
+<CompressorPanel onValueChange={setState} value={state} />;
+```
+
+`useDeviceControls(device, { state })` makes the device's controls once, a [parameter](/docs/models/parameter) for each of its parameters at `state` or its default ([createDeviceControls](/docs/models/device)), and returns:
+
+| Value | What it is |
+| --- | --- |
+| `state` | The state the controls make, for the panel's `value` and the engine. A new object at each change. |
+| `setState` | Sets the controls to a state, for the panel's `onValueChange`. |
+| `controls` | The controls themselves, for a preset menu or a view of one control. |
+
+While the component is mounted, the [page's agent](/docs/models/agent) reaches the panel, which it reads group by group, and each control, which it sets by name. What it sets moves the panel and the engine as a hand does.

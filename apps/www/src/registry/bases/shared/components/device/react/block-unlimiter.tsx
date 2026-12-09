@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type UnlimiterState,
-  unlimiterDevice,
-} from "@/registry/bases/shared/devices/unlimiter/device";
+import { unlimiterDevice } from "@/registry/bases/shared/devices/unlimiter/device";
 import { createUnlimiterEngine } from "@/registry/bases/shared/devices/unlimiter/engine";
 import { UnlimiterPanel } from "@/registry/bases/shared/devices/unlimiter/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * what they are missing.
  */
 export default function BlockUnlimiter() {
-  const [state, setState] = useState<UnlimiterState>(() =>
-    unlimiterDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(unlimiterDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

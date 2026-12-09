@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type FilterState,
-  filterDevice,
-} from "@/registry/bases/shared/devices/filter/device";
+import { filterDevice } from "@/registry/bases/shared/devices/filter/device";
 import { createFilterEngine } from "@/registry/bases/shared/devices/filter/engine";
 import { FilterPanel } from "@/registry/bases/shared/devices/filter/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * the cutoff, up for the resonance; the spectrum behind is what comes out.
  */
 export default function BlockFilter() {
-  const [state, setState] = useState<FilterState>(() =>
-    filterDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(filterDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

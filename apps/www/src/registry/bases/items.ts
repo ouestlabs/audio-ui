@@ -126,6 +126,7 @@ export const HOOK_GROUPS = {
     "use-bake",
   ],
   devices: [
+    "use-device-controls",
     "use-device-engines",
     "use-device-loop",
     "use-device-signal",

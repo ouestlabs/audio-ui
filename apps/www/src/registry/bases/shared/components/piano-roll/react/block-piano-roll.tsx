@@ -28,7 +28,6 @@ import {
   type Item,
   type SequenceSpec,
 } from "@/models/sequence";
-import { notesIn } from "@/models/sources/played";
 import { placesOf } from "@/models/time";
 import type { Track } from "@/models/tracks";
 import {
@@ -39,7 +38,7 @@ import {
 import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { NoteRoll } from "@/registry/bases/shared/audio-ui/panels/note-roll";
 import { TransportBar } from "@/registry/bases/shared/audio-ui/panels/transport-bar";
-import { createArrangementPlayer } from "@/registry/lib/arrangement/arrangement-player";
+import { createMelodyPlayer } from "@/registry/lib/arrangement/arrangement-player";
 import {
   bindMonitor,
   createCodeNotes,
@@ -80,70 +79,6 @@ const INPUTS: { label: string; value: InputId }[] = [
   { label: "Arpeggio", value: "code" },
   { label: "MIDI devices", value: "midi" },
 ];
-
-const unchanging = () => () => undefined;
-
-/**
- * What the melody is heard through: the arrangement's player, given the
- * melody as one MIDI track holding one clip as long as its meter, so its
- * notes play through the electric piano on the audio clock as the transport
- * plays, round the loop, with the metronome's clicks and the count-in's. A
- * key played live is heard through the same instrument (`play`).
- */
-function createMelodyPlayer({
-  meter,
-  notes,
-  transport,
-}: {
-  meter: Meter;
-  notes: ReturnType<typeof createSequence>;
-  transport: Transport;
-}) {
-  const player = createArrangementPlayer({
-    automation: {
-      held: () => undefined,
-      points: () => [],
-      subscribe: unchanging,
-    },
-    context: () => webAudio.getContext(),
-    meter,
-    sequence: {
-      get: () => [
-        {
-          id: "melody-clip",
-          lane: TRACK.id,
-          length: meter.length(),
-          source: notes.id,
-          start: 0,
-        },
-      ],
-      subscribe: meter.subscribe,
-    },
-    sources: {
-      notesOf: () =>
-        notesIn(notes.get(), {
-          at: 0,
-          length: meter.length(),
-          offset: 0,
-          reversed: false,
-          source: notes.id,
-        }),
-      source: () => undefined,
-      subscribe: notes.subscribe,
-    },
-    tracks: {
-      get: () => [TRACK],
-      heard: () => true,
-      parameters: () => [],
-      subscribe: unchanging,
-    },
-    transport,
-  });
-  return {
-    dispose: player.dispose,
-    play: (event: NoteEvent) => player.monitor([TRACK.id], event),
-  };
-}
 
 /** The melody's head and its roll: its name, the tools of its notes, their keys and the transport's over the page, the playhead where the transport is, the notes being recorded as they come. */
 function Views({
@@ -234,7 +169,12 @@ export default function BlockPianoRoll() {
   }, []);
   // Heard through the arrangement's player; nothing rings on once the melody goes.
   useEffect(() => {
-    const player = createMelodyPlayer({ meter, notes: sequence, transport });
+    const player = createMelodyPlayer({
+      context: () => webAudio.getContext(),
+      meter,
+      notes: sequence,
+      transport,
+    });
     played.current = player.play;
     return () => {
       played.current = undefined;

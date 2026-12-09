@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type ElectricPianoNote,
-  type ElectricPianoState,
   electricPianoDevice,
 } from "@/registry/bases/shared/devices/electric-piano/device";
 import { createElectricPianoEngine } from "@/registry/bases/shared/devices/electric-piano/engine";
 import { ElectricPianoPanel } from "@/registry/bases/shared/devices/electric-piano/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import { usePolyphony } from "@/registry/bases/shared/hooks/devices/use-polyphony";
 import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
@@ -21,9 +21,7 @@ const PANEL_NOTE = "panel";
  * connect a MIDI keyboard and play chords on it: a hard key barks and pings.
  */
 export default function BlockElectricPiano() {
-  const [state, setState] = useState<ElectricPianoState>(() =>
-    electricPianoDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(electricPianoDevice);
   const master = useMasterBus(1);
   const { noteOff, noteOn } = usePolyphony({
     create: createElectricPianoEngine,

@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type DistortionState,
-  distortionDevice,
-} from "@/registry/bases/shared/devices/distortion/device";
+import { distortionDevice } from "@/registry/bases/shared/devices/distortion/device";
 import { createDistortionEngine } from "@/registry/bases/shared/devices/distortion/engine";
 import { DistortionPanel } from "@/registry/bases/shared/devices/distortion/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * others. Play the loop and turn the drive: the curve bends as the sound does.
  */
 export default function BlockDistortion() {
-  const [state, setState] = useState<DistortionState>(() =>
-    distortionDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(distortionDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

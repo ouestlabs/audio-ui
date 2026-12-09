@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 
 // happy-dom lacks the popover and layout APIs the ui-sdk popups read.
@@ -72,7 +72,11 @@ describe("the drum machine demo, for an agent", () => {
     expect(refused.ok).toBe(false);
 
     approved = true;
-    const done = await agent.act(clear);
-    expect(done.ok, done.error?.message).toBe(true);
+    // The pattern cleared renders the grid again.
+    let done: Awaited<ReturnType<typeof agent.act>> | undefined;
+    await act(async () => {
+      done = await agent.act(clear);
+    });
+    expect(done?.ok, done?.error?.message).toBe(true);
   });
 });

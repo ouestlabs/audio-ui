@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type CompressorState,
-  compressorDevice,
-} from "@/registry/bases/shared/devices/compressor/device";
+import { compressorDevice } from "@/registry/bases/shared/devices/compressor/device";
 import { createCompressorEngine } from "@/registry/bases/shared/devices/compressor/engine";
 import { CompressorPanel } from "@/registry/bases/shared/devices/compressor/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -21,9 +18,7 @@ const MASTER_VOLUME = 0.7;
  * off and what comes out.
  */
 export default function BlockCompressor() {
-  const [state, setState] = useState<CompressorState>(() =>
-    compressorDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(compressorDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

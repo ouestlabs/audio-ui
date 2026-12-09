@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type TapeKeysNote,
-  type TapeKeysState,
   tapeKeysDevice,
 } from "@/registry/bases/shared/devices/tape-keys/device";
 import { createTapeKeysEngine } from "@/registry/bases/shared/devices/tape-keys/engine";
 import { TapeKeysPanel } from "@/registry/bases/shared/devices/tape-keys/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import { usePolyphony } from "@/registry/bases/shared/hooks/devices/use-polyphony";
 import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
@@ -21,9 +21,7 @@ const PANEL_NOTE = "panel";
  * keyboard, or connect a MIDI keyboard and play chords on it, from G2 to F5.
  */
 export default function BlockTapeKeys() {
-  const [state, setState] = useState<TapeKeysState>(() =>
-    tapeKeysDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(tapeKeysDevice);
   const master = useMasterBus(1);
   const { noteOff, noteOn } = usePolyphony({
     create: createTapeKeysEngine,

@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type FrequencyShifterState,
-  frequencyShifterDevice,
-} from "@/registry/bases/shared/devices/frequency-shifter/device";
+import { frequencyShifterDevice } from "@/registry/bases/shared/devices/frequency-shifter/device";
 import { createFrequencyShifterEngine } from "@/registry/bases/shared/devices/frequency-shifter/engine";
 import { FrequencyShifterPanel } from "@/registry/bases/shared/devices/frequency-shifter/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * file and none knowing the others. Play the loop and turn the shift.
  */
 export default function BlockFrequencyShifter() {
-  const [state, setState] = useState<FrequencyShifterState>(() =>
-    frequencyShifterDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(frequencyShifterDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

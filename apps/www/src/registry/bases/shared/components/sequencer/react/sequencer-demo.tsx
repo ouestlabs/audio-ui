@@ -1,122 +1,68 @@
 import { PauseIcon, PlayIcon } from "@audio-ui/icons/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { pageAgent } from "@/models/agent";
+import { useSequence, useTransport } from "@/models/react";
 import { Sequencer } from "@/registry/bases/shared/audio-ui/elements/sequencer";
-import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
-import { useTransportClock } from "@/registry/bases/shared/hooks/timeline/use-transport-clock";
+import { createKit, KIT, playheadOf } from "@/registry/lib/drums/drum-machine";
 import {
-  triggerHihat,
-  triggerKick,
-  triggerSnare,
-} from "@/registry/lib/drums/drum-synthesis";
+  createKitSound,
+  playPattern,
+} from "@/registry/lib/drums/drum-machine-sound";
 import { webAudio } from "@/registry/lib/web-audio";
-import { createSource } from "@/registry/primitives/primitive";
 
-const STEPS = 16;
-const STEPS_PER_BEAT = 4;
-const BPM = 112;
-const VOLUME = 0.7;
-const ROWS = ["Kick", "Snare", "Hihat"];
-const TRIGGERS = [triggerKick, triggerSnare, triggerHihat];
-
-const VELOCITIES = [
-  [1, 0.5, 0.7, 0.5, 0.9, 0.5, 0.7, 0.5, 1, 0.5, 0.7, 0.5, 0.9, 0.5, 0.7, 0.6],
-  [1, 1, 1, 1, 0.8, 1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 0.4],
-  [
-    0.55, 0.6, 0.9, 0.6, 0.55, 0.6, 0.9, 0.6, 0.55, 0.6, 0.9, 0.6, 0.55, 0.6,
-    0.9, 0.6,
-  ],
-];
-
-const x = (steps: number[]) =>
-  Array.from({ length: STEPS }, (_, step) => steps.includes(step));
-const BEAT = [x([0, 4, 8, 12]), x([4, 12]), x([2, 6, 10, 14])];
-
-/** A drum machine: draw a pattern and hear it. Press a step, or drag across several; the playing column lights up. */
+/**
+ * A drum pattern over the models: a row of sixteen steps per pad of the drum
+ * machine's kit, each step fainter the softer it plays, held by a sequence
+ * and played in a loop by a transport. Press a step, or drag across several;
+ * the step playing is marked. An agent edits the pattern and plays it through
+ * the page's agent.
+ */
 export default function SequencerDemo() {
-  const [pattern, setPattern] = useState(BEAT);
-  const patternRef = useRef(pattern);
-  patternRef.current = pattern;
-  const [velocities, setVelocities] = useState(VELOCITIES);
-  const velocitiesRef = useRef(velocities);
-  velocitiesRef.current = velocities;
-  const [step] = useState(() => createSource(-1));
-  const master = useMasterBus(VOLUME);
-
-  const playStep = useCallback(
-    (index: number, time: number) => {
-      const ctx = webAudio.getContext();
-      if (!(ctx && master)) {
-        return;
-      }
-      patternRef.current.forEach((row, at) => {
-        if (!row[index]) {
-          return;
-        }
-        // Each hit goes through a gain of its own: the step's velocity.
-        const hit = ctx.createGain();
-        hit.gain.value = velocitiesRef.current[at]?.[index] ?? 1;
-        hit.connect(master);
-        TRIGGERS[at]?.(ctx, hit, time);
-      });
-    },
-    [master]
-  );
-  const { getPosition, isPlaying, start, stop } = useTransportClock({
-    bpm: BPM,
-    onStep: playStep,
-    stepsPerBeat: STEPS_PER_BEAT,
-    totalSteps: STEPS,
-  });
-
-  useEffect(() => {
-    if (!isPlaying) {
-      step.set(-1);
-      return;
-    }
-    let frame = 0;
-    const tick = () => {
-      step.set(Math.floor(getPosition()) % STEPS);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [getPosition, isPlaying, step]);
-
-  const toggle = useCallback(
-    () => (isPlaying ? stop() : start()),
-    [isPlaying, start, stop]
-  );
-  const clear = useCallback(
-    () =>
-      setPattern(ROWS.map(() => Array.from({ length: STEPS }, () => false))),
+  const { pattern, swing, transport } = useMemo(() => createKit(), []);
+  const sound = useMemo(
+    () => createKitSound(KIT, { context: () => webAudio.getContext() }),
     []
   );
+  useEffect(() => () => sound.dispose(), [sound]);
+  useEffect(
+    () => playPattern(sound, { pattern, swing, transport }),
+    [pattern, sound, swing, transport]
+  );
+  useEffect(() => {
+    const agent = pageAgent();
+    const stops = [pattern, transport].map((model) => agent.register(model));
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [pattern, transport]);
+  const { sequencer } = useSequence(pattern);
+  const playhead = useMemo(() => playheadOf(transport), [transport]);
+  const { state, togglePlay } = useTransport(transport);
 
   return (
     <div className="flex w-full flex-col gap-3">
       <Sequencer
+        {...sequencer}
         aria-label="Drum pattern"
-        onValueChange={setPattern}
-        onVelocityChange={setVelocities}
-        rowLabels={ROWS}
-        showVelocity
-        source={step}
-        value={pattern}
-        velocities={velocities}
+        beatEvery={4}
+        shadeByVelocity
+        source={playhead}
       />
       <div className="flex items-center justify-between gap-2">
         <Button
-          aria-label={isPlaying ? "Stop" : "Play"}
-          onClick={toggle}
+          aria-label={state.playing ? "Stop" : "Play"}
+          onClick={() => togglePlay(undefined, { source: "mouse" })}
           size="icon-sm"
           variant="outline"
         >
-          {isPlaying ? <PauseIcon /> : <PlayIcon />}
+          {state.playing ? <PauseIcon /> : <PlayIcon />}
         </Button>
         <Button
           data-agent-confirm="Clears every step of the pattern"
-          onClick={clear}
+          onClick={() => pattern.set([], { source: "mouse" })}
           size="sm"
           variant="ghost"
         >

@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type DeesserState,
-  deesserDevice,
-} from "@/registry/bases/shared/devices/deesser/device";
+import { deesserDevice } from "@/registry/bases/shared/devices/deesser/device";
 import { createDeesserEngine } from "@/registry/bases/shared/devices/deesser/engine";
 import { DeesserPanel } from "@/registry/bases/shared/devices/deesser/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * the threshold and the highs sit back, switch Listen on to hear the highs alone.
  */
 export default function BlockDeesser() {
-  const [state, setState] = useState<DeesserState>(() =>
-    deesserDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(deesserDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

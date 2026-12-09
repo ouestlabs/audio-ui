@@ -34,16 +34,18 @@ player.dispose();
 - With the transport's metronome on, a click a beat; before a recording, the count-in's clicks, the metronome on or off.
 - A change to the tempo, the meter, the clips or the tracks is heard at once, round the loop too.
 
-A model can be given in part: a melody alone is one MIDI track holding one clip, with no automation.
+A melody alone is one MIDI track holding one clip, with no automation: `createMelodyPlayer` gives the player that, from a sequence of notes, a meter and a transport.
 
 ```ts
-const player = createArrangementPlayer({
-  automation: { held: () => undefined, points: () => [], subscribe: () => () => undefined },
+import { createMelodyPlayer } from "@/lib/arrangement-player";
+
+const player = createMelodyPlayer({
   context: () => webAudio.getContext(),
   meter,
-  sequence: { get: () => [{ id: "clip", lane: "melody", length: meter.length(), source: notes.id, start: 0 }], subscribe: meter.subscribe },
-  sources: { notesOf: () => notes.get(), source: () => undefined, subscribe: notes.subscribe },
-  tracks: { get: () => [{ id: "melody", kind: "midi", name: "Melody" }], heard: () => true, parameters: () => [], subscribe: () => () => undefined },
+  notes, // a sequence of notes, kind "notes"
   transport,
 });
+
+player.play({ on: true, pitch: 60, velocity: 0.8 }); // a key played live, through the same instrument
+player.dispose();
 ```

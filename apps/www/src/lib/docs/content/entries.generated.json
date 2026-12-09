@@ -486,6 +486,11 @@
         "kind": "function",
         "name": "createArrangementPlayer",
         "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createMelodyPlayer",
+        "summary": "A melody heard as a transport plays it: the arrangement's player, given `notes` as one MIDI track holding one clip as long as the meter, so they play through the electric piano on the audio clock, round the loop, with the metronome's clicks and the count-in's, and an edit is heard on the next pass."
       }
     ],
     "files": [
@@ -502,7 +507,8 @@
     ],
     "usedBy": [
       "block-piano-roll",
-      "block-timeline"
+      "block-timeline",
+      "piano-roll-playback-demo"
     ]
   },
   {
@@ -1808,7 +1814,10 @@
     ],
     "usedBy": [
       "block-drum-machine",
-      "drum-machine-sound"
+      "drum-machine-sound",
+      "pad-demo",
+      "sequencer",
+      "sequencer-demo"
     ]
   },
   {
@@ -1852,7 +1861,10 @@
       "master-bus"
     ],
     "usedBy": [
-      "block-drum-machine"
+      "block-drum-machine",
+      "pad-demo",
+      "sequencer",
+      "sequencer-demo"
     ]
   },
   {
@@ -2015,11 +2027,9 @@
       "arrangement-player",
       "demo-sound",
       "drum-rack",
-      "pad-demo",
       "pad-svelte-demo",
       "pad-vue-demo",
       "pad-web-demo",
-      "sequencer",
       "sequencer-svelte-demo",
       "sequencer-vue-demo",
       "sequencer-web-demo",
@@ -2059,7 +2069,6 @@
     "name": "envelope-ramp",
     "registryDependencies": [],
     "usedBy": [
-      "spectrum-analyzer-demo",
       "synth-voice",
       "use-piano-roll-playback",
       "use-synth-voices"
@@ -2340,7 +2349,8 @@
       "arrangement-player",
       "block-timeline",
       "instrument-controls",
-      "instrument-sound"
+      "instrument-sound",
+      "spectrum-analyzer-demo"
     ]
   },
   {
@@ -3354,6 +3364,73 @@
   },
   {
     "dependencies": [],
+    "description": "A device's state held by its controls as models, where a useState would hold it: the state for its panel's value and its engine, the setter for its onValueChange, and the controls, which the page's agent reads and sets by name.",
+    "exports": [
+      {
+        "kind": "function",
+        "name": "useDeviceControls",
+        "summary": "A device's state held by its controls as models, where a `useState` would hold it: the state for its panel's `value` and its engine, and the setter for the panel's `onValueChange`, which sets every control, to its default where the state names none."
+      }
+    ],
+    "files": [
+      "hooks/use-device-controls.ts"
+    ],
+    "from": "@/hooks/use-device-controls",
+    "kind": "hook",
+    "name": "use-device-controls",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-auto-pan",
+      "block-bass-enhancer",
+      "block-binaural-panner",
+      "block-channel-eq",
+      "block-chorus",
+      "block-compander",
+      "block-compressor",
+      "block-deesser",
+      "block-delay",
+      "block-distortion",
+      "block-drum-synth",
+      "block-ducker",
+      "block-electric-piano",
+      "block-equalizer",
+      "block-exciter",
+      "block-expander",
+      "block-filter",
+      "block-fm-synth",
+      "block-frequency-shifter",
+      "block-gate",
+      "block-graphic-eq",
+      "block-guitar",
+      "block-limiter",
+      "block-lofi",
+      "block-mid-side",
+      "block-mono-synth",
+      "block-multiband",
+      "block-organ",
+      "block-overdrive",
+      "block-phaser",
+      "block-pocket-synth",
+      "block-poly-synth",
+      "block-redux",
+      "block-reverb",
+      "block-rotary",
+      "block-sampler",
+      "block-saturator",
+      "block-string-machine",
+      "block-stutter",
+      "block-tape-keys",
+      "block-tilt-eq",
+      "block-transient",
+      "block-unlimiter",
+      "block-utility",
+      "block-vibe",
+      "block-wah",
+      "block-wave-shaper"
+    ]
+  },
+  {
+    "dependencies": [],
     "description": "The engines of a device on a page: as many as asked, made on a destination's context from the state of the moment, each following the state and the host's tempo, disposed when the destination changes and on unmount, never updated once disposed. One for an effect, one per voice for an instrument.",
     "exports": [
       {
@@ -3654,9 +3731,6 @@
       "block-vibe",
       "block-wah",
       "block-wave-shaper",
-      "pad-demo",
-      "piano-roll-playback-demo",
-      "sequencer",
       "spectrum-analyzer-demo"
     ]
   },
@@ -3810,9 +3884,7 @@
       "envelope-ramp",
       "web-audio"
     ],
-    "usedBy": [
-      "piano-roll-playback-demo"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -4073,8 +4145,6 @@
       "envelope-ramp"
     ],
     "usedBy": [
-      "piano-roll-playback-demo",
-      "spectrum-analyzer-demo",
       "use-piano-roll-playback"
     ]
   },
@@ -4304,7 +4374,6 @@
       "web-audio"
     ],
     "usedBy": [
-      "sequencer",
       "use-piano-roll-playback",
       "use-playback-clock",
       "use-simulated-clock"
@@ -4415,7 +4484,9 @@
       "pad-svelte-demo",
       "pad-vue-demo",
       "pad-web-demo",
+      "piano-roll-playback-demo",
       "sequencer",
+      "sequencer-demo",
       "sequencer-svelte-demo",
       "sequencer-vue-demo",
       "sequencer-web-demo",

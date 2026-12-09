@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type PhaserState,
-  phaserDevice,
-} from "@/registry/bases/shared/devices/phaser/device";
+import { phaserDevice } from "@/registry/bases/shared/devices/phaser/device";
 import { createPhaserEngine } from "@/registry/bases/shared/devices/phaser/engine";
 import { PhaserPanel } from "@/registry/bases/shared/devices/phaser/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -16,9 +13,7 @@ const MASTER_VOLUME = 0.7;
  * A phaser and flanger you can plug in: its state, a panel that draws the sweep and an engine that plays it, each its own file. Play the loop, switch the mode and turn the rate and the feedback.
  */
 export default function BlockPhaser() {
-  const [state, setState] = useState<PhaserState>(() =>
-    phaserDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(phaserDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine, tempo } = useDeviceLoop({
