@@ -24,6 +24,8 @@ let {
   "aria-labelledby"?: string;
   /** Lets you type the value: a double click on the readout, or Enter or F2 on the fader. */
   editableValue?: boolean;
+  /** How the readout writes the value, where `formatValue` is not given. */
+  format?: Intl.NumberFormatOptions | ((value: number) => string);
   /** Prints the value in the readout and in what screen readers announce, e.g. as `"-6 dB"`. */
   formatValue?: (value: number) => string;
   /** Graduations drawn beside the track: a ruler for the value. */

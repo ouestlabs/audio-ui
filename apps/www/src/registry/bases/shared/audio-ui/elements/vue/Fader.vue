@@ -57,6 +57,14 @@ const grips = computed(() =>
   props.thumbMarks === false ? 0 : props.thumbMarks
 );
 
+// The readout's format: formatValue, else a `format` given as an attribute.
+const valueFormat = ({ format }: Record<string, unknown>) =>
+  props.formatValue ??
+  (format as
+    | Intl.NumberFormatOptions
+    | ((value: number) => string)
+    | undefined);
+
 const ariaValueText = computed(() => {
   const format = props.formatValue;
   return format
@@ -72,7 +80,7 @@ const ariaValueText = computed(() => {
     :data-readout="valueLabel === 'hidden' ? undefined : valueLabel"
     :data-size="size"
     :editable="editableValue"
-    :format="formatValue ?? $attrs.format"
+    :format="valueFormat($attrs)"
     :orientation="orientation"
   >
     <Fader.Control>

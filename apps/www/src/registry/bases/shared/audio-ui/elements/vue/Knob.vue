@@ -45,6 +45,14 @@ const scale = computed(() => {
     : "ticks";
 });
 
+// The readout's format: formatValue, else a `format` given as an attribute.
+const valueFormat = ({ format }: Record<string, unknown>) =>
+  props.formatValue ??
+  (format as
+    | Intl.NumberFormatOptions
+    | ((value: number) => string)
+    | undefined);
+
 const ariaValueText = computed(() => {
   const format = props.formatValue;
   return format
@@ -60,7 +68,7 @@ const ariaValueText = computed(() => {
     :data-readout="valueLabel === 'hidden' ? undefined : valueLabel"
     :data-size="size"
     :editable="editableValue"
-    :format="formatValue ?? $attrs.format"
+    :format="valueFormat($attrs)"
   >
     <Knob.Control>
       <div data-slot="knob-body" />
