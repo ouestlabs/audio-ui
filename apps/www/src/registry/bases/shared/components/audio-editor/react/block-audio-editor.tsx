@@ -422,7 +422,7 @@ function SoundMenu({
         data-agent-hidden=""
         render={
           <Button
-            className="min-w-0 max-w-48 font-mono font-normal text-muted-foreground text-sm hover:text-foreground aria-expanded:text-foreground"
+            className="min-w-0 max-w-48 shrink font-mono font-normal text-muted-foreground text-sm hover:text-foreground aria-expanded:text-foreground @max-sm/bar:px-1"
             size="sm"
             variant="ghost"
           />
@@ -486,6 +486,7 @@ const SHORTCUTS = {
 /** The transport over the sound's player: back, play, record (a take at the playhead, from the microphone), the loop and the position, then the sound's name. */
 function Bar({
   children,
+  folded,
   loop,
   menu,
   onRecord,
@@ -493,6 +494,8 @@ function Bar({
 }: {
   /** The sound's name, after the position and before the ⋯. */
   children: ReactNode;
+  /** Whether the bar has folded what is at its end: the name then gives way too. */
+  folded: boolean;
   loop: LoopStore;
   /** What the editor folds into the transport's ⋯ where the bar has no room for it. */
   menu?: ReactNode;
@@ -515,9 +518,9 @@ function Bar({
     recorder.get,
     recorder.get
   );
-  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position, the sound's name and the ⋯.
+  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position, the sound's name and the ⋯. Once the bar has folded too, the name gives way, down to a few letters.
   return (
-    <div className="min-w-84 flex-1">
+    <div className={cn("flex-1", folded ? "min-w-66" : "min-w-84")}>
       <Transport
         aria-label="Transport"
         loop={held}
@@ -3261,6 +3264,7 @@ export default function BlockAudioEditor() {
       >
         {sound ? (
           <Bar
+            folded={folded}
             loop={loop}
             menu={
               folded ? (
