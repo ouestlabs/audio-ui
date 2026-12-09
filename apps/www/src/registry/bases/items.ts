@@ -65,7 +65,7 @@ export const LIB_GROUPS = {
     "audio-export",
     "sound-operations",
   ],
-  demo: ["demo-song", "demo-sound", "demo-samples", "demo-arrangement"],
+  demo: ["demo-sound", "demo-samples", "demo-arrangement"],
   devices: [
     "device-library",
     "device-signal",

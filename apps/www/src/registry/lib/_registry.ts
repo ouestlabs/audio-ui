@@ -147,13 +147,6 @@ const items: RegistryItem[] = [
     description:
       "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
   }),
-  libItem("demo-song", {
-    categories: ["lib", "audio"],
-    dependencies: [],
-    description:
-      "A chill song at 80 BPM on one two-bar loop, E minor seven, G and A, all of it notes for MIDI tracks: its drums on a drum kit's pads, one part each with a fill, and an organ, a pad, a bass and a lead hook. What the arrangement's demo plays.",
-    registryDependencies: ["@audio-ui/drum-kit"],
-  }),
   libItem("arrangement", {
     categories: ["lib", "audio", "timeline"],
     dependencies: [],

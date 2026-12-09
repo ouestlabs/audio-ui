@@ -317,9 +317,6 @@
   "demo-samples": [
     "lib/demo-samples.ts"
   ],
-  "demo-song": [
-    "lib/demo-song.ts"
-  ],
   "demo-sound": [
     "lib/demo-sound.ts"
   ],

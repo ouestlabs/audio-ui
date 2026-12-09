@@ -1338,42 +1338,6 @@
   },
   {
     "dependencies": [],
-    "description": "A chill song at 80 BPM on one two-bar loop, E minor seven, G and A, all of it notes for MIDI tracks: its drums on a drum kit's pads, one part each with a fill, and an organ, a pad, a bass and a lead hook. What the arrangement's demo plays.",
-    "exports": [
-      {
-        "kind": "const",
-        "name": "SONG_TEMPO",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "SongNote",
-        "summary": "A note of the song, as a MIDI clip holds it: its pitch, and its start and length in beats."
-      },
-      {
-        "kind": "const",
-        "name": "SONG_SCORE",
-        "summary": "The song's notes by part, for MIDI tracks to play, each as long as its loop."
-      },
-      {
-        "kind": "type",
-        "name": "SongScorePart",
-        "summary": ""
-      }
-    ],
-    "files": [
-      "lib/demo-song.ts"
-    ],
-    "from": "@/lib/demo-song",
-    "kind": "lib",
-    "name": "demo-song",
-    "registryDependencies": [
-      "drum-kit"
-    ],
-    "usedBy": []
-  },
-  {
-    "dependencies": [],
     "description": "The sounds the previews play, by name: Boom bap and Drone, with the kick that goes with the first. Drawn once in code and looped as a buffer, no samples.",
     "exports": [
       {
@@ -1687,7 +1651,6 @@
     ],
     "usedBy": [
       "arrangement-view",
-      "demo-song",
       "device-view",
       "drum-machine"
     ]

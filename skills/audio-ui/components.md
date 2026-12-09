@@ -341,7 +341,6 @@ What a person, a host and an agent act on, with no view: a parameter, a trigger,
 | `drum-steps` | from `@/lib/drum-steps` | A drum clip's notes as steps, a row per pad: `stepsOf` reads each step's velocity, chance, shift and repeats, and `withStep`, `withStepLevel`, `withStepRepeats` (a roll) and `filledEvery` edit the notes as a step sequencer does |
 | `demo-samples` | `demoSample`, `DEMO_SAMPLE_FILES` from `@/lib/demo-samples` | The samples of audio.js by the file name a script opens them by (`chime.wav`, `handpan.wav`), synthesized the first time they are asked: pass them as `sources` to `createSound` |
 | `demo-arrangement` | `demoArrangementSources` from `@/lib/demo-arrangement` | What an arrangement's demo clips play, made in code: a drum beat and a bass groove as sounds, and three passes at four chords as notes; pass them as `initial` to `createSources` |
-| `demo-song` | from `@/lib/demo-song` | The arrangement demo's song: a chill song at 80 BPM on one two-bar loop (intro, verse, chorus, outro), every part notes (`SONG_SCORE`): its drums on a drum kit's pads (`drum-kit`), one part each with a fill, an organ, a pad, a bass and a lead |
 | `piano-roll-tools` | `createPianoRollTools` from `@/lib/piano-roll-tools` | Typed tools an AI model uses to edit a piano roll |
 
 ## Ready blocks
