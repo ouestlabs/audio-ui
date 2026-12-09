@@ -394,3 +394,96 @@ describe("the tracks, read and called by an agent", () => {
     });
   });
 });
+
+describe("where a track's parameters stand with no automation line", () => {
+  const VOLUME = {
+    default: 0,
+    id: "volume",
+    label: "Volume",
+    max: 6,
+    min: -70,
+    step: 0.1,
+    unit: "dB",
+  } as const;
+  const PAN = {
+    default: 0,
+    id: "pan",
+    label: "Pan",
+    max: 50,
+    min: -50,
+    step: 1,
+  } as const;
+
+  function mixed() {
+    const sequence = createSequence(
+      {
+        id: "song",
+        kind: "clips",
+        label: "Song",
+        lanes: [
+          { id: "drums", label: "Drums" },
+          { id: "bass", label: "Bass" },
+        ],
+        length: 32,
+        step: 1,
+      },
+      { items: [] }
+    );
+    const history = createModelHistory();
+    const tracks = createTracks({
+      batch: history.batch,
+      parameters: [VOLUME, PAN],
+      sequence,
+    });
+    history.track(tracks);
+    return { history, tracks };
+  }
+
+  it("is the parameter's default until the track holds a value", () => {
+    const { tracks } = mixed();
+    expect(tracks.value("drums", "volume")).toBe(0);
+    expect(tracks.value("Drums", "pan")).toBe(0);
+    expect(tracks.value("drums", "cutoff")).toBeUndefined();
+    expect(tracks.value("nowhere", "volume")).toBeUndefined();
+  });
+
+  it("is set by id or by name, from a number or text, held to the range, one step of undo", () => {
+    const { history, tracks } = mixed();
+    expect(tracks.setValue("Drums", "Volume", "-6 dB", AGENT)).toMatchObject({
+      ok: true,
+      track: "Drums",
+      volume: "-6.0 dB",
+    });
+    expect(tracks.value("drums", "volume")).toBe(-6);
+    tracks.setValue("drums", "pan", 80);
+    expect(tracks.value("drums", "pan")).toBe(50);
+    history.undo();
+    expect(tracks.value("drums", "pan")).toBe(0);
+    history.undo();
+    expect(tracks.value("drums", "volume")).toBe(0);
+  });
+
+  it("refuses a track, a parameter or a value it does not have, saying why", () => {
+    const { tracks } = mixed();
+    expect(tracks.setValue("Guitar", "volume", 0).ok).toBe(false);
+    const parameter = tracks.setValue("drums", "cutoff", 0);
+    expect(parameter.ok).toBe(false);
+    expect(parameter.error).toContain("Volume, Pan");
+    expect(tracks.setValue("drums", "volume", "loud").ok).toBe(false);
+  });
+
+  it("is set by an agent and read by one", () => {
+    const { tracks } = mixed();
+    expect(tracks.agent.actions).toContain("setValue");
+    expect(tracks.agent.call("setValue", ["Bass", "Pan", -20], AGENT).ok).toBe(
+      true
+    );
+    const read = tracks.agent.read() as {
+      tracks: { name: string; values: Record<string, string> }[];
+    };
+    expect(read.tracks.find((track) => track.name === "Bass")?.values).toEqual({
+      Pan: "-20",
+      Volume: "0.0 dB",
+    });
+  });
+});

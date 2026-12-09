@@ -1,4 +1,5 @@
 import type { ParameterDescriptor } from "@/engine/device";
+import { defaultNumber, numberOfAsked, textOfNumber } from "../automation/line";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
 import type { Selection } from "../selection";
@@ -52,6 +53,8 @@ export interface Track {
   takes?: readonly Take[];
   /** Its take lanes shown under it: hidden lanes of the sequence otherwise, and while it is folded. */
   takesShown?: boolean;
+  /** Where its parameters stand where no automation line runs, by parameter id, as a point holds them: a mixer's fader, its pan and its sends. One it names none of is at its default. */
+  values?: Readonly<Record<string, number>>;
 }
 
 /** The lane a track plays: the take lane it auditions, else its own. */
@@ -227,6 +230,13 @@ export interface Tracks {
   selected: () => readonly string[];
   /** Puts a list in place of the one there is: what a history does, and the takes. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Sets where a track's parameter stands where no automation line runs (a mixer's fader, its pan, a send), the track and the parameter by id or by name, to a number or text (`"-6 dB"`), held to its range: one step, or a change of the gesture open. */
+  setValue: (
+    track: unknown,
+    parameter: unknown,
+    value: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Solos the tracks, or unsolos them when every one is soloed; alone, unless `add` or not `exclusive`. */
   solo: (
     which?: Which,
@@ -237,6 +247,8 @@ export interface Tracks {
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** A track, by its id or its name. */
   trackOf: (asked: unknown) => Track | undefined;
+  /** Where a track's parameter stands where no automation line runs: the value it holds, else the parameter's default; none for a track or a parameter it does not have. */
+  value: (track: unknown, parameter: string) => number | undefined;
 }
 
 const refuse = (error: string) => ({ error, ok: false as const });
@@ -883,6 +895,85 @@ export function createTracks(options: {
 
   const fold: Tracks["fold"] = (asked, folded, origin = {}) =>
     flag("folded", asked, folded, false, origin);
+  /** A track's parameter, by its id or its name. */
+  const parameterOf = (track: Track, asked: unknown) => {
+    const wanted = String(asked).trim().toLowerCase();
+    return parametersOf(track, common).find(
+      (each) => each.id === asked || each.label.toLowerCase() === wanted
+    );
+  };
+
+  const value: Tracks["value"] = (asked, parameter) => {
+    const track = trackOf(asked);
+    const descriptor = track ? parameterOf(track, parameter) : undefined;
+    if (!(track && descriptor)) {
+      return;
+    }
+    return track.values?.[descriptor.id] ?? defaultNumber(descriptor);
+  };
+
+  const setValue: Tracks["setValue"] = (
+    asked,
+    parameter,
+    wanted,
+    origin = {}
+  ) => {
+    const track = trackOf(asked);
+    if (!track) {
+      return noTrack(asked);
+    }
+    const descriptor = parameterOf(track, parameter);
+    if (!descriptor) {
+      return refuse(
+        `${track.name} has no parameter ${JSON.stringify(parameter)}: it has ${parametersOf(
+          track,
+          common
+        )
+          .map((each) => each.label)
+          .join(", ")}.`
+      );
+    }
+    const number = numberOfAsked(descriptor, wanted);
+    if (number === undefined) {
+      return refuse(
+        `${descriptor.label} takes a value of its range. ${JSON.stringify(wanted)} is not one.`
+      );
+    }
+    if (track.values?.[descriptor.id] !== number) {
+      replace(
+        tracks.map((each) =>
+          each.id === track.id
+            ? { ...each, values: { ...each.values, [descriptor.id]: number } }
+            : each
+        ),
+        toldAs(origin, "value")
+      );
+    }
+    return {
+      ok: true,
+      track: track.name,
+      [descriptor.id]: textOfNumber(descriptor, number),
+    };
+  };
+
+  /** Where a track's parameters stand, as an agent reads them (`"-6.0 dB"`), for a track that has any. */
+  const valuesRead = (track: Track) => {
+    const parameters = parametersOf(track, common);
+    return parameters.length === 0
+      ? {}
+      : {
+          values: Object.fromEntries(
+            parameters.map((each) => [
+              each.label,
+              textOfNumber(
+                each,
+                track.values?.[each.id] ?? defaultNumber(each)
+              ),
+            ])
+          ),
+        };
+  };
+
   const mute: Tracks["mute"] = (asked, on, origin = {}) =>
     flag("muted", asked, on, false, origin);
   const solo: Tracks["solo"] = (asked, on, also = false, origin = {}) =>
@@ -909,6 +1000,7 @@ export function createTracks(options: {
         "mute",
         "solo",
         "arm",
+        "setValue",
       ],
       call: (action, args, origin) => {
         switch (action) {
@@ -934,6 +1026,8 @@ export function createTracks(options: {
             return fold(args[0] ?? all(), false, origin);
           case "mute":
             return mute(args[0], args[1] as boolean | undefined, origin);
+          case "setValue":
+            return setValue(args[0], args[1], args[2], origin);
           case "solo":
             return solo(
               args[0],
@@ -964,6 +1058,7 @@ export function createTracks(options: {
           muted: track.muted === true,
           name: track.name,
           soloed: track.soloed === true,
+          ...valuesRead(track),
         })),
       }),
     },
@@ -994,11 +1089,13 @@ export function createTracks(options: {
     resize,
     selected,
     set,
+    setValue,
     solo,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     trackOf,
+    value,
   };
 }

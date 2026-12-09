@@ -245,12 +245,12 @@ export interface TrackMix {
 /**
  * How `track` is heard at `beat`: its volume as a gain, nothing when it is
  * not `heard` (muted, or another soloed), its pan, and its cutoff and room
- * when it has them, each where its automation stands there, at its default
- * with no points, or the value played by hand in place of its line
- * (`handPlayed`). Pure.
+ * when it has them, each where its automation stands there, where the track
+ * holds it with no points (its `values`), else at its default, or the value
+ * played by hand in place of its line (`handPlayed`). Pure.
  */
 export function mixAt(
-  track: Pick<Track, "id">,
+  track: Pick<Track, "id" | "values">,
   parameters: readonly ParameterDescriptor[],
   pointsOf: (lane: string) => readonly Item[],
   heard: boolean,
@@ -269,7 +269,7 @@ export function mixAt(
         parameter.id,
         points.length > 0
           ? numberAt(points, beat, parameter)
-          : defaultNumber(parameter),
+          : (track.values?.[parameter.id] ?? defaultNumber(parameter)),
       ];
     })
   );
