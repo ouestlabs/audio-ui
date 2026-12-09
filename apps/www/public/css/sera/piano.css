@@ -120,11 +120,6 @@
   &:focus-visible {
     --tw-ring-inset: inset;
   }
-  &[data-active] {
-    &[data-color] {
-      background-color: var(--primary);
-    }
-  }
   &[data-color="black"] {
     z-index: 10;
   }
@@ -155,6 +150,11 @@
   }
   &[data-color="white"] {
     background-color: var(--piano-key-white);
+  }
+  &[data-selected] {
+    &[data-color] {
+      background-color: var(--primary);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     transition-property: none;

@@ -1,19 +1,136 @@
 import {
+  AmpIcon,
+  BandpassIcon,
+  BeatIcon,
+  BitcrusherIcon,
+  BotIcon,
+  BusIcon,
+  ChainIcon,
+  ChorusIcon,
+  CompareIcon,
+  CompressorIcon,
+  CopyIcon,
+  CutIcon,
+  DeEsserIcon,
+  DefeedbackIcon,
+  DelayIcon,
+  DenoiseIcon,
+  DesilenceIcon,
+  DewowIcon,
+  DistortionIcon,
+  EffectIcon,
+  EncodeIcon,
+  EqIcon,
+  FadeIcon,
+  FilterIcon,
+  FlangerIcon,
+  GateIcon,
+  HeadphonesIcon,
+  HighpassIcon,
+  HighshelfIcon,
+  type IconProps,
+  ImportAudioIcon,
+  InsertTimeIcon,
+  LfoIcon,
+  LimiterIcon,
+  LocatorIcon,
+  LoopIcon,
+  LoudnessIcon,
+  LowpassIcon,
+  LowshelfIcon,
+  MasterIcon,
+  MetronomeIcon,
+  MicIcon,
+  MonoIcon,
+  MuteIcon,
+  NormalizeIcon,
+  NotchIcon,
+  NoteIcon,
+  PadIcon,
+  PanIcon,
+  PasteIcon,
+  PcmConvertIcon,
+  PeakIcon,
+  PhaseIcon,
+  PhaserIcon,
+  PianoRollIcon,
+  PitchIcon,
+  PitchTempoIcon,
+  PlusIcon,
+  ProcessIcon,
+  ResampleIcon,
+  RestoreIcon,
+  ReverbIcon,
+  ReverseIcon,
+  SaturateIcon,
+  SineIcon,
+  SparkleIcon,
+  SpatialIcon,
+  SpectrogramIcon,
+  StemsIcon,
+  StereoIcon,
+  StretchIcon,
+  SynthIcon,
+  TapeIcon,
+  ToneIcon,
+  TrashIcon,
+  TremoloIcon,
+  TuneIcon,
+  TunerIcon,
+  TuningForkIcon,
+  VinylIcon,
+  VocalRemoverIcon,
+  VocalsIcon,
+  VoiceIcon,
+  VolumeIcon,
+  WaveAreaIcon,
+  WidthIcon,
+} from "@audio-ui/icons/react";
+import { createController, formatShortcut } from "@ui-sdk/core";
+import {
+  createTooltipController,
+  type TooltipContentState,
+  type TooltipController,
+} from "@ui-sdk/core/tooltip";
+import {
   type ChangeEvent,
-  type KeyboardEvent,
+  type ComponentProps,
+  type ComponentType,
+  type DragEvent,
+  type FormEvent,
+  Fragment,
+  type KeyboardEvent as KeyEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -38,3010 +155,3275 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ToolbarButton } from "@/components/ui/toolbar";
 import {
-  type AudioPeaks,
-  computePeaks,
-  dbToGain,
-  detectSilences,
-  detectTransients,
-  measureLoudness,
-  normalizePeaks,
-  rmsDb,
-  type SplitBands,
-  splitBands,
-} from "@/engine/analysis";
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group";
+import { Kbd } from "@/components/ui/kbd";
 import {
-  type ChannelLayout,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Toggle } from "@/components/ui/toggle";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  type AudioFileFormat,
   decodeAudioChannels,
   downloadFile,
-  LAYOUT_CHANNELS,
-  mixChannels,
-  resampleChannels,
 } from "@/engine/files";
-import { formatLevel, formatSampleRate, formatTime } from "@/engine/format";
-import { secondsPerBeat, type Tempo } from "@/engine/time";
-import { ArrangedTake } from "@/registry/bases/shared/audio-ui/elements/arranged-clip";
-import type { SpectrogramBand } from "@/registry/bases/shared/audio-ui/elements/clip-spectrogram";
+import type { SoundSamples } from "@/engine/sound";
+import { pageAgent } from "@/models/agent";
 import {
-  type ClipSamples,
-  ClipWaveform,
-} from "@/registry/bases/shared/audio-ui/elements/clip-waveform";
-import { DeviceBrowser } from "@/registry/bases/shared/audio-ui/elements/device-browser";
-import { DeviceView } from "@/registry/bases/shared/audio-ui/elements/device-view";
-import { ExportDialog } from "@/registry/bases/shared/audio-ui/elements/export-dialog";
-import { Meter } from "@/registry/bases/shared/audio-ui/elements/meter";
-import { ProcessMenuItems } from "@/registry/bases/shared/audio-ui/elements/process-menu";
-import {
-  FadeShade,
-  formatDb,
-  SelectionFrame,
-} from "@/registry/bases/shared/audio-ui/elements/selection-frame";
-import {
-  isSoundView,
-  isSpectrogramView,
-  SOUND_VIEWS,
-  SoundLane,
-  type SoundView,
-} from "@/registry/bases/shared/audio-ui/elements/sound-lane";
-import {
-  SoundChannels,
-  SoundLevel,
-  SoundRate,
-  SoundReadout,
-  SoundReadouts,
-} from "@/registry/bases/shared/audio-ui/elements/sound-readouts";
-import { SoundReport } from "@/registry/bases/shared/audio-ui/elements/sound-report";
-import {
-  Timeline,
-  TimelineLane,
-  TimelineMark,
-  TimelineNavigator,
-  TimelinePlayhead,
-  TimelineRuler,
-  TimelineViewport,
-} from "@/registry/bases/shared/audio-ui/elements/timeline";
-import { TimelineLocator } from "@/registry/bases/shared/audio-ui/elements/timeline-markers";
+  bindPageKeys,
+  transportShortcuts,
+} from "@/models/arrangement/transport-keys";
+import { historyShortcuts } from "@/models/history";
+import type { Parameter } from "@/models/parameter";
+import { positionOf } from "@/models/player";
+import { useChoice } from "@/models/react";
 import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
-import type { WaveformClip } from "@/registry/bases/shared/audio-ui/elements/waveform-lane";
-import { useAudioLevels } from "@/registry/bases/shared/hooks/analysis/use-audio-levels";
-import { useSilenceHover } from "@/registry/bases/shared/hooks/analysis/use-silence-hover";
-import { useSoundReport } from "@/registry/bases/shared/hooks/analysis/use-sound-report";
-import { useArrangement } from "@/registry/bases/shared/hooks/arrangement/use-arrangement";
-import { useArrangementEngine } from "@/registry/bases/shared/hooks/arrangement/use-arrangement-engine";
-import { useBake } from "@/registry/bases/shared/hooks/arrangement/use-bake";
-import { useClipEdits } from "@/registry/bases/shared/hooks/arrangement/use-clip-edits";
-import { useStatusLine } from "@/registry/bases/shared/hooks/use-status-line";
 import {
-  type Arranged,
-  type ArrangementTrack,
-  clipSegments,
-  type TimeSelection,
-  type TrackDevice,
-} from "@/registry/lib/arrangement/arrangement";
-import { renderArrangement } from "@/registry/lib/arrangement/arrangement-engine";
-import type {
-  ArrangementCommand,
-  ArrangementDoc,
-  ArrangementLocator,
-} from "@/registry/lib/arrangement/arrangement-state";
+  Waveform,
+  WaveformRegion,
+  WaveformRegionHandle,
+} from "@/registry/bases/shared/audio-ui/elements/waveform";
+import { MenuCaret } from "@/registry/bases/shared/audio-ui/panels/choice-menu";
+import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
+import { useTanStackHighlightedCode } from "@/registry/bases/shared/hooks/use-tanstack-highlighted-code";
 import {
   DEFAULT_EXPORT_SETTINGS,
-  type ExportSettings,
   exportSound,
 } from "@/registry/lib/arrangement/audio-export";
 import {
-  near,
-  SHRINK_GAPS,
-  typing,
-} from "@/registry/lib/arrangement/clip-edits";
-import type { RecordingSource } from "@/registry/lib/arrangement/clip-player";
-import type { SoundOperation } from "@/registry/lib/arrangement/sound-operations";
+  DEMO_SAMPLE_FILES,
+  demoSample,
+} from "@/registry/lib/demo/demo-samples";
 import {
-  DEMO_SOURCES,
-  type DemoSource,
-  type DemoSourceName,
-  demoTempo,
-  renderDemoSource,
-} from "@/registry/lib/demo/demo-sound";
+  type AskedEdit,
+  AUTO_EDIT,
+  type Audio,
+  autoEditOf,
+  beatsOf,
+  createAudioEditorSettings,
+  createEditListModel,
+  createLoopStore,
+  dragsValue,
+  EDIT_KINDS,
+  EDIT_RECIPES,
+  type EditedSound,
+  type EditKind,
+  edited,
+  formatValue,
+  type Guided,
+  LISTED_EDITS,
+  type ListedEdit,
+  type LoopStore,
+  listedEdit,
+  listedEditOf,
+  type MadeEdit,
+  placeOf,
+  pressedValues,
+  readListedCall,
+  recipeCalls,
+  recipeEditOf,
+  recipeFits,
+  type SoundChange,
+  type SoundProcess,
+  scrubMethodOf,
+  secondsOf,
+  silenceAt,
+  TEMPO,
+  type TransportLoop,
+  valueAt,
+  valuesText,
+  withCues,
+  withoutLine,
+} from "@/registry/lib/editing/audio-editor";
 import {
-  DEVICE_SHELVES,
-  libraryDevice,
-} from "@/registry/lib/devices/device-library";
-import {
-  createInputRecorder,
-  type InputRecorder,
-  playCountIn,
-} from "@/registry/lib/input/input-recorder";
-import {
-  blockPeak,
-  type RecordedBlock,
-  sliceBlocks,
-} from "@/registry/lib/input/recording";
+  createSound,
+  notesIn,
+  readingsOf,
+  type Sound,
+  type SoundReadings,
+} from "@/registry/lib/editing/audio-editor-sound";
 import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
-import { createSource, type Source } from "@/registry/primitives/primitive";
-import { hasWebGL2 } from "@/webgl/lane";
+import {
+  formatTime,
+  type WaveformApi,
+  type WaveformClip,
+  type WaveformViewKind,
+  type WaveformWaveLook,
+  type WaveformWindow,
+  waveformShortcuts,
+} from "@/registry/primitives/waveform/core";
 
-const TRACK = "track-1";
-/** What the editor's recordings are named after, apart from those of other demos on the same context. */
-const RECORDING = "audio-editor-sound";
-const DEMO: DemoSourceName = "groove";
-/** The demo sounds the menu offers: those to listen through, not the keys a gate follows. */
-const DEMOS = (Object.keys(DEMO_SOURCES) as DemoSourceName[]).filter(
-  (name) => !(DEMO_SOURCES[name] as DemoSource).isKey
-);
-/** The menu's value for a sound of your own. */
-const UPLOADED = "uploaded";
-/** Enough peaks for a pixel each, zoomed in as far as it goes. */
-const PEAK_COUNT = 8192;
-/** How far in the view zooms: to the samples themselves, this many px apart, as the clip editor goes. */
-const FRAME_PX = 40;
-/** The widest a lane can be laid out, in px. */
-const MOST_LANE_PX = 16_000_000;
-/** How long a view following the playhead takes to bring it back to its middle, in seconds: of its lead past the middle, e^(-dt / GLIDE) is left after dt. */
-const GLIDE = 0.3;
-/** A jump of the playhead, as a share of what a second of playing moves it: a seek, not a frame late. */
-const JUMP_SECONDS = 8;
-/** Pixels in a line and a page of wheel delta, for a wheel that counts in those. */
-const WHEEL_PX = [1, 16, 400] as const;
-/** The steps a time reads well in, 1-2-5 and then minutes': the labels and the ticks between them fall on these. */
-const LABEL_STEPS = [
-  0.000_02, 0.000_05, 0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02,
-  0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600,
-];
-/** The least room between two labels, in px: a label and its tick take a good part of it. */
-const MIN_LABEL_GAP_PX = 72;
-/** The room a label's text takes after its tick, at most: the ticks between the labels keep clear of it. */
-const LABEL_TEXT_PX = 44;
-/** Narrower than this, the editor starts with its library folded, leaving the chain the room. */
-const LIBRARY_PX = 600;
-const NO_ANALYSERS: readonly AnalyserNode[] = [];
-/** How far ahead of now a take (or its count-in) starts, in seconds: room for the first click to be scheduled. */
-const COUNT_IN_LEAD = 0.05;
-/** A take shorter than this, in seconds, is dropped: it ended within the count-in. */
-const SHORTEST_TAKE = 0.1;
-/** How long a stretch each level of a take drawn live covers, in seconds, as the workstation draws one. */
-const LEVEL_SECONDS = 0.02;
-/** The shortest view a take records into, in seconds: it doubles whenever the take nears its end. */
-const MIN_TAKE_SPAN = 8;
-/** How far along the view a take goes before the view doubles, as a share of it. */
-const TAKE_SPAN_ROOM = 0.9;
-/** A file name's extension, which an export replaces with its own. */
-const EXTENSION = /\.[a-z0-9]+$/i;
-/** What a file name keeps of a sound's name: letters and digits, the rest joined by dashes. */
-const NOT_NAME = /[^a-z0-9]+/g;
-/** How long an export's last word stays under the waveform, in ms. */
-const STATUS_MS = 5000;
-/** The systems whose shortcuts take Command. */
-const APPLE = /Mac|iPhone|iPad/;
-/** How near a snap point a press lands on it, in px, as the timeline's own gestures do. */
-const SNAP_PX = 8;
-/** What the zoom keys do to the zoom: in twice, out by half, or 0 for the whole sound. */
-const ZOOM_KEYS: Record<string, number | undefined> = {
-  "+": 2,
-  "-": 0.5,
-  "0": 0,
-  "=": 2,
-  _: 0.5,
-};
-/** Which way the arrows move the cursor. */
-const CARET_KEYS: Record<string, number | undefined> = {
-  ArrowLeft: -1,
-  ArrowRight: 1,
-};
-/** How far the arrows move a locator, in seconds. */
-const LOCATOR_STEP = 0.1;
+/** The sound there is before one of the person's own is opened: audio.js's chime. */
+const DEMO = `audio('${DEMO_SAMPLE_FILES.chime}')`;
 
-/** The chain the sound starts through: an equalizer, then a compressor. */
-const START = ["audioui.equalizer", "audioui.compressor"].flatMap(
-  (device, index) => {
-    const entry = libraryDevice(device);
-    return entry
-      ? [{ device, id: `start-${index}`, state: entry.device.defaults() }]
-      : [];
-  }
-);
-const TRACKS = [{ color: 0, devices: START, id: TRACK, name: "Sound" }];
+/** The files the scripts open, by name: audio.js's chime. */
+const sourcesOf = () => ({ [DEMO_SAMPLE_FILES.chime]: demoSample("chime") });
 
-/** The library's effects, by shelf: the track plays a sound, so it takes no instrument. */
-const SHELVES = DEVICE_SHELVES.map((shelf) => ({
-  items: shelf.devices
-    .map((entry) => entry.device)
-    .filter((device) => device.kind !== "instrument"),
-  label: shelf.label,
-})).filter((shelf) => shelf.items.length > 0);
+const EXTENSION = /\.[^.]*$/;
 
-/** The metronome stays off: the sound is the only thing that plays. */
-const NO_METRONOME = { on: false, rhythm: "auto" } as const;
-/** Nothing moved by hand: no envelope is drawn, so none is overridden. */
-const NOT_MOVED = {};
-/** What the chain asks of a host with notes and pads: a sound has neither. */
-const IGNORE = () => undefined;
+const NOT_IN_A_NAME = /[^\w.-]+/g;
 
-/** A sound the editor plays: its name, its length, and its peaks for the waveform. */
-interface Sound {
-  /** Its mix split in lows, mids and highs, made when a view first asks for it. */
-  bands: () => SplitBands;
-  /** Each channel's samples, for a waveform drawn a row a channel: only for a sound with several. */
-  channelSamples: ClipSamples[];
-  /** How many channels it has: 1 is mono, 2 stereo. */
-  channels: number;
-  /** The demo it is, or null for a file of yours. */
-  demo: DemoSourceName | null;
-  duration: number;
-  /** Its integrated loudness, in LUFS, as it came in. */
-  lufs: number;
+/** A file's name as the script opens it: its letters, digits, dots and dashes, never a name the demo or a take holds. */
+function scriptNameOf(name: string) {
+  const plain = name.replace(NOT_IN_A_NAME, "-") || "file";
+  const taken =
+    Object.values(DEMO_SAMPLE_FILES).includes(plain) ||
+    plain.startsWith("take-");
+  return taken ? `my-${plain}` : plain;
+}
+
+/** The sound the editor opened: its name, shown and saved under, the script it starts from, and a file's samples by the name the script opens. */
+interface Opened {
+  file?: { name: string; samples: SoundSamples };
   name: string;
-  /** Where its sounds start, in seconds of it: what an edge snaps to and a double-click stops at. */
-  onsets: number[];
-  /** Its pauses between sounds, as [from, to] in seconds of it: what a triple-click stops at. */
-  pauses: [number, number][];
-  /** Its loudest sample, in dBFS, as it came in. */
-  peak: number;
-  peaks: AudioPeaks;
-  /** Its level as a whole, the root mean square of its samples, in dBFS, as it came in. */
-  rms: number;
-  sampleRate: number;
-  /** Its samples, mixed to one channel, for a zoom closer than the peaks have detail for. */
-  samples: ClipSamples;
+  script: string;
 }
 
-/** The clip that plays the recording `recording` on the track, over `length` seconds, round and round. */
-function loopClip(recording: string, length: number): Arranged {
-  return {
-    id: "loop",
-    loop: [0, length],
-    name: "Loop",
-    recording,
-    sourceLength: length,
-    track: TRACK,
-    value: { fadeIn: 0, fadeOut: 0, length, offset: 0, start: 0 },
-  };
-}
+const DEMO_OPENED: Opened = { name: DEMO_SAMPLE_FILES.chime, script: DEMO };
 
-/** The channels mixed to one, as the waveform draws the sound. */
-function mixOf(channels: readonly Float32Array[]) {
-  const [first] = channels;
-  const mix = new Float32Array(first?.length ?? 0);
-  for (const channel of channels) {
-    for (let index = 0; index < mix.length; index += 1) {
-      mix[index] = (mix[index] ?? 0) + (channel[index] ?? 0) / channels.length;
-    }
-  }
-  return mix;
-}
+/** An empty sound, for New. */
+const EMPTY = "audio(0)";
 
-/** `make`, run once, the first time it is called. */
-function lazily<T>(make: () => T): () => T {
-  let made: { value: T } | null = null;
-  return () => {
-    made ??= { value: make() };
-    return made.value;
-  };
-}
+/** audio.js's generators as Generate offers them, each a script on seconds of silence, with its glyph. */
+const GENERATORS: readonly {
+  Icon: ComponentType<IconProps>;
+  hint: string;
+  label: string;
+  script: string;
+}[] = [
+  {
+    Icon: SineIcon,
+    hint: "440 Hz",
+    label: "Tone",
+    script: "audio(2).osc({ freq: 440 })",
+  },
+  {
+    Icon: WaveAreaIcon,
+    hint: "Pink",
+    label: "Noise",
+    script: "audio(3).noise({ color: 'pink' })",
+  },
+  {
+    Icon: ToneIcon,
+    hint: "20 Hz to 20 kHz",
+    label: "Sweep",
+    script: "audio(5).chirp()",
+  },
+  {
+    Icon: NoteIcon,
+    hint: "A plucked string",
+    label: "Pluck",
+    script: "audio(2).pluck({ freq: 220 })",
+  },
+  {
+    Icon: TuningForkIcon,
+    hint: "A struck bar",
+    label: "Bell",
+    script: "audio(3).modal({ freq: 440 })",
+  },
+  {
+    Icon: BeatIcon,
+    hint: "A kick drum",
+    label: "Kick",
+    script: "audio(0.6).kick()",
+  },
+  {
+    Icon: PadIcon,
+    hint: "A coin",
+    label: "Game sound",
+    script: "audio(0.6).sfx({ preset: 'coin' })",
+  },
+  {
+    Icon: MetronomeIcon,
+    hint: "120 beats a minute",
+    label: "Click track",
+    script: "audio(4).rhythm({ bpm: 120 })",
+  },
+  {
+    Icon: MuteIcon,
+    hint: "Three seconds",
+    label: "Silence",
+    script: "audio(3)",
+  },
+];
 
-function soundOf(
-  channels: Float32Array[],
-  sampleRate: number,
-  name: string,
-  demo: DemoSourceName | null = null
-): Sound {
-  const mix = mixOf(channels);
-  const { lufs, peak } = measureLoudness(channels, sampleRate);
-  return {
-    channels: channels.length,
-    demo,
-    duration: mix.length / sampleRate,
-    lufs,
-    name,
-    onsets: detectTransients(channels, sampleRate),
-    pauses: detectSilences(channels, sampleRate),
-    peak,
-    sampleRate,
-    peaks: normalizePeaks(computePeaks(channels, PEAK_COUNT)),
-    bands: lazily(() => splitBands(channels, sampleRate)),
-    rms: rmsDb(mix),
-    samples: { frames: mix.length, read: (from, to) => mix.subarray(from, to) },
-    channelSamples:
-      channels.length > 1
-        ? channels.map((channel) => ({
-            frames: channel.length,
-            read: (from, to) => channel.subarray(from, to),
-          }))
-        : [],
-  };
-}
-
-/**
- * The step between the ruler's labels: the smallest at least `MIN_LABEL_GAP_PX`
- * apart at this zoom that has ticks to put between them, else the smallest
- * that is apart enough. In pixels per second.
- */
-const labelStep = (zoom: number) => {
-  const apart = LABEL_STEPS.filter(
-    (candidate) => candidate * zoom >= MIN_LABEL_GAP_PX
-  );
+/** What a menu item says at its end, after its name. */
+function Hint({ children }: { children: string }) {
   return (
-    apart.find((candidate) => minorStep(candidate, zoom) !== null) ??
-    apart[0] ??
-    LABEL_STEPS.at(-1) ??
-    1
-  );
-};
-
-/**
- * The step of the ticks between the labels: the finest of the steps that
- * divides the labels' evenly and leaves room after each label for its text,
- * or none.
- */
-const minorStep = (step: number, zoom: number) =>
-  LABEL_STEPS.find(
-    (candidate) =>
-      candidate < step * (1 - 1e-9) &&
-      Math.abs(step / candidate - Math.round(step / candidate)) < 1e-6 &&
-      candidate * zoom >= LABEL_TEXT_PX
-  ) ?? null;
-
-/** The times of the ticks between the labels around what shows, none on a label. */
-function rulerTicks(
-  duration: number,
-  minor: number,
-  step: number,
-  [from, to]: readonly [number, number]
-) {
-  const first = Math.max(0, Math.floor(from / minor) - 1);
-  const last = Math.min(
-    Math.floor(duration / minor),
-    Math.ceil(to / minor) + 1
-  );
-  const ticks: number[] = [];
-  for (let index = first; index <= last; index += 1) {
-    const ratio = (index * minor) / step;
-    if (Math.abs(ratio - Math.round(ratio)) > 1e-6) {
-      ticks.push(Number((index * minor).toFixed(6)));
-    }
-  }
-  return ticks;
-}
-
-/** The seconds the ruler labels around what shows, from `from` to `to`, at this zoom. */
-function rulerLabels(
-  duration: number,
-  zoom: number,
-  [from, to]: readonly [number, number]
-) {
-  const step = labelStep(zoom);
-  // Only those around what shows: zoomed to the samples, the whole sound would be tens of thousands.
-  const first = Math.max(0, Math.floor(from / step) - 1);
-  const last = Math.min(Math.floor(duration / step), Math.ceil(to / step) + 1);
-  // As many decimals as the step has itself: a quarter second reads 0:00.25, not 0:00.3.
-  const decimals = String(step).split(".")[1]?.length ?? 0;
-  return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => {
-    const at = Number(((first + index) * step).toFixed(6));
-    return { at, text: formatMark(at, decimals) };
-  });
-}
-
-/** A ruler mark: whole seconds as m:ss, finer ones with as many decimals as the step has. */
-/** A time as a clock to the second, a second only when it has passed. */
-const formatClock = (seconds: number) => formatTime(Math.floor(seconds));
-
-const formatMark = (seconds: number, decimals: number) =>
-  decimals === 0
-    ? formatClock(seconds)
-    : formatTime(seconds, "precise", { decimals });
-
-/**
- * The levels of a take as its blocks come in, from the clock frame
- * `gate.from` on: the loudest of each `LEVEL_SECONDS`, published as they fill.
- */
-function liveLevels(rate: number) {
-  const list: number[] = [];
-  const levels = createSource<readonly number[]>(list);
-  const gate = { from: Number.POSITIVE_INFINITY };
-  const span = Math.round(LEVEL_SECONDS * rate);
-  let peak = 0;
-  let filled = 0;
-  const hear = (block: RecordedBlock) => {
-    if (block.frame < gate.from) {
-      return;
-    }
-    peak = Math.max(peak, blockPeak(block));
-    filled += block.channels[0]?.length ?? 0;
-    if (filled >= span) {
-      list.push(peak);
-      peak = 0;
-      filled = 0;
-      levels.set([...list]);
-    }
-  };
-  return { gate, hear, levels };
-}
-
-/**
- * A take from the microphone: `record(true)` asks for it and starts after the
- * count-in, `end` (or `record(false)`) stops and hands the take to `onTake`,
- * in channels at the context's rate. `onStart` stops what plays first, so the
- * speakers never come back in through the microphone. `clock` counts the take
- * in seconds, negative through the count-in, for a transport to read, and
- * `levels` what came in so far, for the take to be drawn as it records.
- */
-function useTake({
-  onStart,
-  onTake,
-  tempo,
-}: {
-  onStart: () => void;
-  onTake: (channels: Float32Array[], sampleRate: number) => void;
-  tempo: Tempo;
-}) {
-  const [recording, setRecording] = useState(false);
-  const [countIn, setCountIn] = useState(0);
-  const [clock] = useState(() => createSource(0));
-  const [levels, setLevels] = useState<Source<readonly number[]> | null>(null);
-  const take = useRef<{
-    from: number;
-    recorder: InputRecorder;
-    source: MediaStreamAudioSourceNode;
-    stream: MediaStream;
-  } | null>(null);
-
-  const start = useCallback(async () => {
-    const ctx = webAudio.resume();
-    if (!ctx || take.current) {
-      return;
-    }
-    onStart();
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          autoGainControl: false,
-          echoCancellation: false,
-          noiseSuppression: false,
-        },
-      });
-    } catch {
-      return;
-    }
-    const drawn = liveLevels(ctx.sampleRate);
-    const recorder = await createInputRecorder(ctx, drawn.hear);
-    if (!recorder) {
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-      return;
-    }
-    const source = ctx.createMediaStreamSource(stream);
-    source.connect(recorder.input);
-    const beatSeconds = secondsPerBeat(tempo);
-    const { beatsPerBar } = tempo;
-    const beats = countIn * beatsPerBar;
-    const at = ctx.currentTime + COUNT_IN_LEAD;
-    playCountIn(ctx, { at, beatSeconds, beats, beatsPerBar });
-    recorder.start();
-    const from = at + beats * beatSeconds;
-    // Drawn from the take's first frame on, after the count-in.
-    drawn.gate.from = Math.round(from * ctx.sampleRate);
-    take.current = { from, recorder, source, stream };
-    setLevels(drawn.levels);
-    setRecording(true);
-  }, [countIn, onStart, tempo]);
-
-  const end = useCallback(async () => {
-    const { current } = take;
-    const ctx = webAudio.getContext();
-    take.current = null;
-    setRecording(false);
-    setLevels(null);
-    clock.set(0);
-    if (!(current && ctx)) {
-      return;
-    }
-    const { currentTime: to, sampleRate } = ctx;
-    const blocks = await current.recorder.stop();
-    current.source.disconnect();
-    for (const track of current.stream.getTracks()) {
-      track.stop();
-    }
-    current.recorder.dispose();
-    const channels = sliceBlocks(
-      blocks,
-      [Math.round(current.from * sampleRate), Math.round(to * sampleRate)],
-      2
-    );
-    // Ended within the count-in, or as good as: there is nothing to keep.
-    if ((channels[0]?.length ?? 0) >= sampleRate * SHORTEST_TAKE) {
-      onTake(channels, sampleRate);
-    }
-  }, [clock, onTake]);
-
-  const record = useCallback(
-    (on: boolean) => (on ? start() : end()),
-    [end, start]
-  );
-
-  // The take's clock, read from the audio clock while it records.
-  useEffect(() => {
-    const ctx = webAudio.getContext();
-    if (!(recording && ctx)) {
-      return;
-    }
-    let frame = 0;
-    const tick = () => {
-      clock.set(ctx.currentTime - (take.current?.from ?? 0));
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [clock, recording]);
-
-  // The microphone goes when the page does, mid-take or not.
-  useEffect(
-    () => () => {
-      for (const track of take.current?.stream.getTracks() ?? []) {
-        track.stop();
-      }
-      take.current?.recorder.dispose();
-    },
-    []
-  );
-
-  return { clock, countIn, end, levels, record, recording, setCountIn };
-}
-
-/** Over the waveform, while a file is dragged over the editor: where it lands. */
-function DropOverlay({ dropping }: { dropping: boolean }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        "pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-primary border-dashed bg-background/85 font-medium text-sm opacity-0 transition-opacity duration-150 motion-reduce:transition-none",
-        dropping && "opacity-100"
-      )}
-    >
-      Drop an audio file to play it
-    </div>
-  );
-}
-
-/** The width of an element, measured on the next frame, outside the layout pass that resized it. */
-function useWidth(ref: RefObject<HTMLElement | null>) {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    let measure = 0;
-    const observer = new ResizeObserver(([entry]) => {
-      cancelAnimationFrame(measure);
-      measure = requestAnimationFrame(() =>
-        setWidth(entry?.contentRect.width ?? 0)
-      );
-    });
-    observer.observe(element);
-    return () => {
-      cancelAnimationFrame(measure);
-      observer.disconnect();
-    };
-  }, [ref]);
-  return width;
-}
-
-/** Where the sound's gestures stop, on the timeline: the points an edge snaps to and a double-click stops at, and the pauses a triple-click stops at. */
-interface Cues {
-  /** The pauses between its sounds, in order, as [from, to]. */
-  pauses: [number, number][];
-  /** Its onsets, its clips' edges, the locators, its start and its end, in order. */
-  points: number[];
-}
-
-/** The cues of the clips as they lie: each one's onsets and pauses, from its sound, where it plays them. */
-function cuesOf(
-  clips: readonly Arranged[],
-  sounds: ReadonlyMap<string, Sound>,
-  locators: readonly ArrangementLocator[],
-  duration: number
-): Cues {
-  const points = [0, duration, ...locators.map((locator) => locator.at)];
-  const pauses: [number, number][] = [];
-  for (const clip of clips) {
-    const { length, offset, start } = clip.value;
-    points.push(start, start + length);
-    const sound = sounds.get(clip.recording ?? "");
-    for (const onset of sound?.onsets ?? []) {
-      if (onset >= offset && onset <= offset + length) {
-        points.push(start + onset - offset);
-      }
-    }
-    for (const [a, b] of sound?.pauses ?? []) {
-      const from = Math.max(a, offset);
-      const to = Math.min(b, offset + length);
-      if (to > from) {
-        pauses.push([start + from - offset, start + to - offset]);
-      }
-    }
-  }
-  pauses.sort((p, q) => p[0] - q[0]);
-  // Pauses that meet across a seam are one.
-  const joined: [number, number][] = [];
-  for (const pause of pauses) {
-    const last = joined.at(-1);
-    if (last && pause[0] <= last[1] + 1e-6) {
-      last[1] = Math.max(last[1], pause[1]);
-    } else {
-      joined.push([pause[0], pause[1]]);
-    }
-  }
-  const inside = points
-    .filter((point) => point >= 0 && point <= duration)
-    .map((point) => Number(point.toFixed(6)));
-  return {
-    pauses: joined,
-    points: [...new Set(inside)].sort((a, b) => a - b),
-  };
-}
-
-/** The pause `at` is in, if it is in one. */
-const pauseAt = (cues: Cues, at: number) =>
-  cues.pauses.find(([from, to]) => at >= from && at <= to);
-
-/** What a double-click selects at `at`, as a text's word: the pause it is in, else the stretch between the cues either side. */
-function fragmentAt(
-  cues: Cues,
-  at: number,
-  duration: number
-): [number, number] {
-  const pause = pauseAt(cues, at);
-  if (pause) {
-    return [pause[0], pause[1]];
-  }
-  const edges = [...cues.points, ...cues.pauses.flat()].sort((a, b) => a - b);
-  return [
-    edges.filter((edge) => edge <= at).at(-1) ?? 0,
-    edges.find((edge) => edge > at) ?? duration,
-  ];
-}
-
-/** What a triple-click selects at `at`, as a text's line: the pause it is in, else the sound between the pauses either side. */
-function soundAt(cues: Cues, at: number, duration: number): [number, number] {
-  const pause = pauseAt(cues, at);
-  if (pause) {
-    return [pause[0], pause[1]];
-  }
-  return [
-    cues.pauses.filter(([, to]) => to <= at).at(-1)?.[1] ?? 0,
-    cues.pauses.find(([from]) => from > at)?.[0] ?? duration,
-  ];
-}
-
-/** The key that goes with the others on this system: Command on Apple's, Control elsewhere. */
-const modKey = () => (APPLE.test(navigator.userAgent) ? "⌘" : "Ctrl+");
-
-/** One length a pause can be shrunk to. */
-function ShrinkItem({
-  edits,
-  gap,
-}: {
-  edits: ReturnType<typeof useClipEdits>;
-  gap: number;
-}) {
-  const shrink = useCallback(() => edits.shrinkPauses(gap), [edits, gap]);
-  return (
-    <DropdownMenuItem onClick={shrink}>
-      {gap === 0 ? "Remove them" : `To ${gap} s`}
-    </DropdownMenuItem>
-  );
-}
-
-/** The Process menu: the edits that clean a sound up, the operations on its samples, and its analysis. */
-function ProcessItems({
-  disabled,
-  edits,
-  onAnalyze,
-  onProcess,
-}: {
-  disabled: boolean;
-  edits: ReturnType<typeof useClipEdits>;
-  onAnalyze: () => void;
-  onProcess: (operation: SoundOperation) => void;
-}) {
-  return (
-    <>
-      <ProcessMenuItems disabled={disabled} onProcess={onProcess}>
-        <DropdownMenuItem disabled={disabled} onClick={edits.trimSilence}>
-          Trim silence
-          <span className="ms-auto text-muted-foreground text-xs">
-            Start and end
-          </span>
-        </DropdownMenuItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger disabled={disabled}>
-            Shrink pauses
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-48">
-            {SHRINK_GAPS.map((gap) => (
-              <ShrinkItem edits={edits} gap={gap} key={gap} />
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-      </ProcessMenuItems>
-      <DropdownMenuSeparator />
-      <AnalyzeItems disabled={disabled} onAnalyze={onAnalyze} />
-    </>
-  );
-}
-
-/** The ways to draw the sound, as radio items. */
-function ViewItems({
-  onViewChange,
-  view,
-}: {
-  onViewChange: (view: SoundView) => void;
-  view: SoundView;
-}) {
-  const change = useCallback(
-    (value: string) => {
-      if (isSoundView(value)) {
-        onViewChange(value);
-      }
-    },
-    [onViewChange]
-  );
-  return (
-    <DropdownMenuRadioGroup onValueChange={change} value={view}>
-      {SOUND_VIEWS.map((each) => (
-        <DropdownMenuRadioItem
-          closeOnSelect
-          key={each.value}
-          value={each.value}
-        >
-          {each.label}
-          <span className="ms-auto text-muted-foreground text-xs">
-            {each.note}
-          </span>
-        </DropdownMenuRadioItem>
-      ))}
-    </DropdownMenuRadioGroup>
-  );
-}
-
-/** The Process menu's last group: what the sound is, read and told. */
-function AnalyzeItems({
-  disabled,
-  onAnalyze,
-}: {
-  disabled: boolean;
-  onAnalyze: () => void;
-}) {
-  return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Analysis</DropdownMenuLabel>
-      <DropdownMenuItem disabled={disabled} onClick={onAnalyze}>
-        Analyze sound
-        <span className="ms-auto text-muted-foreground text-xs">
-          Key, tempo, ACX
-        </span>
-      </DropdownMenuItem>
-    </DropdownMenuGroup>
-  );
-}
-
-/** The waveform's menu: the edits, each with its key. It renders only while open, so it reads the system then. */
-function EditMenu({ edits }: { edits: ReturnType<typeof useClipEdits> }) {
-  const mod = modKey();
-  const selected = edits.time !== null;
-  return (
-    <ContextMenuContent className="w-52">
-      <ContextMenuItem disabled={!selected} onClick={edits.cut}>
-        Cut
-        <ContextMenuShortcut>{mod}X</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuItem disabled={!selected} onClick={edits.copy}>
-        Copy
-        <ContextMenuShortcut>{mod}C</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuItem disabled={!edits.clipboard} onClick={edits.paste}>
-        Paste
-        <ContextMenuShortcut>{mod}V</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuItem
-        data-agent-confirm="Deletes the selected part of the sound"
-        disabled={!selected}
-        onClick={edits.remove}
-      >
-        Delete
-        <ContextMenuShortcut>⌫</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuItem disabled={!selected} onClick={edits.crop}>
-        Crop
-        <ContextMenuShortcut>K</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem disabled={!selected} onClick={edits.louder}>
-        Louder
-        <ContextMenuShortcut>⇧↑</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuItem disabled={!selected} onClick={edits.quieter}>
-        Quieter
-        <ContextMenuShortcut>⇧↓</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem onClick={edits.mark}>
-        Mark
-        <ContextMenuShortcut>M</ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuItem onClick={edits.selectAll}>
-        Select all
-        <ContextMenuShortcut>{mod}A</ContextMenuShortcut>
-      </ContextMenuItem>
-    </ContextMenuContent>
-  );
-}
-
-/** What a locator's own gestures ask of the arrangement and the transport. */
-interface LocatorActions {
-  onJump: (at: number) => void;
-  onMove: (id: string, to: number) => void;
-  onPlay: (at: number) => void;
-  onRemove: (id: string) => void;
-  onRename: (id: string, name: string) => void;
-}
-
-/**
- * The lane's zoom, in px per second: fitted to the width at least, as far in
- * as the samples go, a few px apart, and as wide as a lane can be laid out; a
- * take recording stays fitted to the view it records into.
- */
-function laneZoom({
-  duration,
-  sound,
-  takeSpan,
-  width,
-  zoomPx,
-}: {
-  duration: number;
-  sound: Sound | null;
-  takeSpan: number | null;
-  width: number;
-  zoomPx: number | null;
-}) {
-  const shownDuration = takeSpan ?? duration;
-  const fitPx = width > 0 && shownDuration > 0 ? width / shownDuration : 0;
-  const rate =
-    sound && sound.duration > 0 ? sound.samples.frames / sound.duration : 0;
-  const deepest =
-    takeSpan === null && duration > 0
-      ? Math.min(rate * FRAME_PX, MOST_LANE_PX / duration)
-      : 0;
-  const zoom = takeSpan === null ? Math.max(zoomPx ?? fitPx, fitPx) : fitPx;
-  return {
-    fitPx,
-    maxZoom: Math.max(fitPx, deepest),
-    shownDuration,
-    zoom,
-    zoomed: fitPx > 0 && zoom > fitPx * 1.001,
-  };
-}
-
-/**
- * Where a view `width` px wide, scrolled to `left`, goes for a playhead now at
- * `x` that was at `from` a frame `dt` seconds ago, in px: centred on it when
- * it was out of sight, else drawn to the middle once past it, its lead
- * shrinking by e^(-dt / GLIDE); null to stay as it is.
- */
-function followScroll(
-  x: number,
-  from: number,
-  left: number,
-  width: number,
-  dt: number
-): number | null {
-  const middle = left + width / 2;
-  if (from < left || from > left + width) {
-    return x - width / 2;
-  }
-  return x > middle
-    ? x - width / 2 - Math.max(0, from - middle) * Math.exp(-dt / GLIDE)
-    : null;
-}
-
-/**
- * Zoomed in, the view glides with the playhead as it plays, holding it in the
- * middle: from the start the playhead walks to the middle, and at the end on
- * past it. Played from past the middle, it glides there. One out of sight (a
- * seek, the loop come round) is centred at once. A view moved by hand stays
- * where it is put till the playhead, seen in it, passes its right edge; then
- * it glides to the middle from there.
- */
-function useFollowPlayhead({
-  playing,
-  position,
-  px,
-  viewport,
-  zoomed,
-}: {
-  playing: boolean;
-  position: Source<number>;
-  px: number;
-  viewport: RefObject<HTMLDivElement | null>;
-  zoomed: boolean;
-}) {
-  const view = useRef({ px, zoomed });
-  view.current = { px, zoomed };
-  useEffect(() => {
-    const element = viewport.current;
-    if (!(playing && element)) {
-      return;
-    }
-    let then = performance.now();
-    // Where the playhead was the frame before, in px, and the scroll this set last.
-    let was: number | null = null;
-    let placed = element.scrollLeft;
-    let steered = false;
-    // Measures kept as they were last seen: reading them each frame, after the frame's other writes, makes the browser lay the page out on the spot.
-    let { clientWidth: width, scrollLeft: left, scrollWidth } = element;
-    const measured = () => {
-      ({ clientWidth: width, scrollWidth } = element);
-    };
-    const resize = new ResizeObserver(measured);
-    resize.observe(element);
-    if (element.firstElementChild) {
-      resize.observe(element.firstElementChild);
-    }
-    const scrolled = () => {
-      left = element.scrollLeft;
-      if (Math.abs(left - placed) > 1) {
-        steered = true;
-      }
-    };
-    element.addEventListener("scroll", scrolled, { passive: true });
-    const unsubscribe = position.subscribe(() => {
-      const now = performance.now();
-      const dt = (now - then) / 1000;
-      then = now;
-      const { px: zoom, zoomed: on } = view.current;
-      const x = position.getSnapshot() * zoom;
-      const jumped =
-        was === null || x < was || x - was > JUMP_SECONDS * dt * zoom;
-      const from = jumped ? x : (was ?? x);
-      was = x;
-      // Moved by hand, the view waits for the playhead to pass its right edge in sight.
-      const seen = from >= left && from <= left + width;
-      if (steered && !(seen && x > left + width)) {
-        return;
-      }
-      steered = false;
-      const target = on ? followScroll(x, from, left, width, dt) : null;
-      if (target !== null) {
-        placed = Math.min(scrollWidth - width, Math.max(0, target));
-        left = placed;
-        element.scrollLeft = placed;
-      }
-    });
-    return () => {
-      unsubscribe();
-      resize.disconnect();
-      element.removeEventListener("scroll", scrolled);
-    };
-  }, [playing, position, viewport]);
-}
-
-/** Over a zoomed view, the plain wheel scrolls time, as Shift and the wheel do, rather than the page under it. */
-function useWheelScrollsTime(
-  viewport: RefObject<HTMLDivElement | null>,
-  zoomed: boolean
-) {
-  const on = useRef(zoomed);
-  on.current = zoomed;
-  useEffect(() => {
-    const element = viewport.current;
-    if (!element) {
-      return;
-    }
-    const wheel = (event: WheelEvent) => {
-      if (
-        !on.current ||
-        event.ctrlKey ||
-        event.metaKey ||
-        Math.abs(event.deltaX) >= Math.abs(event.deltaY)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      element.scrollLeft += event.deltaY * (WHEEL_PX[event.deltaMode] ?? 1);
-    };
-    element.addEventListener("wheel", wheel, { passive: false });
-    return () => element.removeEventListener("wheel", wheel);
-  }, [viewport]);
-}
-
-/**
- * The ruler's marks around what shows, read as the view scrolls. Kept to whole
- * steps of the labels, a scroll renders them only as one comes into view or
- * leaves it, and nothing else of the lane.
- */
-function RulerMarks({
-  duration,
-  viewport,
-  zoom,
-}: {
-  duration: number;
-  viewport: RefObject<HTMLDivElement | null>;
-  zoom: number;
-}) {
-  const step = labelStep(zoom);
-  const minor = minorStep(step, zoom);
-  // The time under the pointer: its tick and time over the ruler, the labels near it giving way.
-  const [hover, setHover] = useState<number | null>(null);
-  useEffect(() => {
-    const element = viewport.current;
-    if (!(element && zoom > 0)) {
-      return;
-    }
-    const moved = (event: Event) => {
-      if (!(event instanceof window.PointerEvent)) {
-        return;
-      }
-      const box = element.getBoundingClientRect();
-      const at = (event.clientX - box.left + element.scrollLeft) / zoom;
-      setHover(Math.min(duration, Math.max(0, at)));
-    };
-    const left = () => setHover(null);
-    element.addEventListener("pointermove", moved, { passive: true });
-    element.addEventListener("pointerleave", left);
-    return () => {
-      element.removeEventListener("pointermove", moved);
-      element.removeEventListener("pointerleave", left);
-    };
-  }, [duration, viewport, zoom]);
-  const [shown, setShown] = useState<readonly [number, number]>([0, 0]);
-  useEffect(() => {
-    const element = viewport.current;
-    if (!(element && zoom > 0)) {
-      return;
-    }
-    let pending = 0;
-    const measure = () => {
-      pending = 0;
-      const from = Math.floor(element.scrollLeft / zoom / step) * step;
-      const to =
-        Math.ceil((element.scrollLeft + element.clientWidth) / zoom / step) *
-        step;
-      setShown((current) =>
-        current[0] === from && current[1] === to ? current : [from, to]
-      );
-    };
-    const onScroll = () => {
-      pending ||= requestAnimationFrame(measure);
-    };
-    measure();
-    element.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(pending);
-      element.removeEventListener("scroll", onScroll);
-    };
-  }, [step, viewport, zoom]);
-  const labels = rulerLabels(duration, zoom, shown).filter(
-    (mark) =>
-      hover === null ||
-      Math.abs(mark.at - hover) * zoom >= MIN_LABEL_GAP_PX * 0.8
-  );
-  const ticks = minor
-    ? rulerTicks(duration, minor, step, shown).filter(
-        (at) => hover === null || Math.abs(at - hover) * zoom >= 4
-      )
-    : [];
-  return (
-    <>
-      {ticks.map((at) => (
-        <TimelineMark
-          className="inset-y-auto bottom-0 h-1.5 items-end border-border ps-0"
-          key={`tick-${at}`}
-          value={at}
-        />
-      ))}
-      {labels.map((mark) => (
-        // The first one has the viewport's own edge for its tick.
-        <TimelineMark
-          className={mark.at === 0 ? "border-s-0" : undefined}
-          key={mark.at}
-          value={mark.at}
-        >
-          {mark.text}
-        </TimelineMark>
-      ))}
-      {hover === null ? null : (
-        <TimelineMark
-          className="z-10 border-foreground font-medium text-foreground"
-          value={hover}
-        >
-          {formatPrecise(hover)}
-        </TimelineMark>
-      )}
-    </>
-  );
-}
-
-/** While a take records, the view it records into, in seconds: MIN_TAKE_SPAN to start, doubled as the take nears its end; null otherwise. */
-function useTakeSpan(recording: boolean, clock: Source<number>) {
-  const [span, setSpan] = useState<number | null>(null);
-  useEffect(() => {
-    if (!recording) {
-      setSpan(null);
-      return;
-    }
-    let current = MIN_TAKE_SPAN;
-    setSpan(current);
-    return clock.subscribe(() => {
-      if (clock.getSnapshot() > current * TAKE_SPAN_ROOM) {
-        current *= 2;
-        setSpan(current);
-      }
-    });
-  }, [clock, recording]);
-  return span;
-}
-
-/** A time to the millisecond, as an edge being dragged shows it: m:ss.mmm. */
-const formatPrecise = (seconds: number) => formatTime(seconds, "precise");
-
-/** The pause under the pointer, as a band across the waveform with how long it lasts: a silence an edit can take out. */
-function SilenceZone({ pause }: { pause: readonly [number, number] | null }) {
-  if (!pause) {
-    return null;
-  }
-  const [from, to] = pause;
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 z-1 flex items-start justify-center border-foreground/25 border-x bg-[repeating-linear-gradient(-45deg,color-mix(in_oklab,var(--foreground)_14%,transparent)_0_1px,transparent_1px_6px)]"
-      data-slot="silence-zone"
-      style={{
-        left: `calc(var(--timeline-unit) * ${from})`,
-        width: `calc(var(--timeline-unit) * ${to - from})`,
-      }}
-    >
-      <span className="mt-1 shrink-0 whitespace-nowrap rounded-sm bg-background/90 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
-        Silence {formatPrecise(to - from)}
-      </span>
-    </div>
-  );
-}
-
-/**
- * The selection as a frame over the waveform (`selection-frame`): its fades
- * and level take effect as a gesture ends, one step of undo each, what is in
- * the selection becoming clips of its own, shaped.
- */
-function EditsSelection({
-  duration,
-  edits,
-}: {
-  duration: number;
-  edits: ReturnType<typeof useClipEdits>;
-}) {
-  const { setTime, shape, shapeNow, time } = edits;
-  const reach = useCallback(
-    (range: readonly [number, number]) =>
-      setTime({ range: [range[0], range[1]], tracks: [TRACK] }),
-    [setTime]
-  );
-  if (!time) {
-    return null;
-  }
-  return (
-    <SelectionFrame
-      duration={duration}
-      onRangeChange={reach}
-      onShapeCommit={shape}
-      range={time.range}
-      shape={shapeNow}
-    />
-  );
-}
-
-/** Whether the GPU draws a clip: any but a reversed one, which reads its recording backwards and which the renderers have no range for. */
-const isDrawnByGpu = (clip: Arranged) => !clip.reversed;
-
-/** The track's clips on the lane, each drawing its part of the sound it plays: on one canvas and one WebGL context, the waveform by `gl-waveform` or the spectrogram by `gl-spectrogram`; the canvas waveform where WebGL 2 is missing or a clip is looped, reversed or warped. */
-function SoundClips({
-  band,
-  clips,
-  hidden,
-  sounds,
-  view,
-  zoom,
-}: {
-  band: SpectrogramBand;
-  clips: readonly Arranged[];
-  /** What each clip draws. */
-  view: SoundView;
-  /** While a take records over them: kept in place, unseen. */
-  hidden: boolean;
-  sounds: ReadonlyMap<string, Sound>;
-  /** The lane's pixels a second. */
-  zoom: number;
-}) {
-  const spectrogram = isSpectrogramView(view);
-  const [webgl] = useState(hasWebGL2);
-  // A waveform is drawn on the GPU when it can be, for the clips as they lie.
-  const gpuWaveform = !spectrogram && webgl && clips.every(isDrawnByGpu);
-  // The clips the GPU draws, on one canvas.
-  const drawn = useMemo<WaveformClip[]>(
-    () =>
-      spectrogram || gpuWaveform
-        ? clips.flatMap((clip) => {
-            const sound = sounds.get(clip.recording ?? "");
-            if (!sound) {
-              return [];
-            }
-            const reading = {
-              loop: clip.loop,
-              reversed: clip.reversed,
-              sourceLength: clip.sourceLength ?? sound.duration,
-              value: {
-                length: clip.value.length,
-                offset: clip.value.offset,
-              },
-              warp: clip.warp,
-            };
-            return [
-              {
-                bands: sound.bands,
-                channels:
-                  sound.channelSamples.length > 0
-                    ? sound.channelSamples
-                    : undefined,
-                gain: dbToGain(clip.gain ?? 0),
-                id: clip.id,
-                length: clip.value.length,
-                peak: dbToGain(sound.peak),
-                sampleRate: sound.sampleRate,
-                samples: sound.samples,
-                // How the clip reads its recording: a stretch for each turn of a loop and each stretch between warp markers.
-                segments: (from: number, to: number) =>
-                  clipSegments(reading, sound.samples.frames, [from, to]),
-                source: clip.recording ?? clip.id,
-                start: clip.value.start,
-              },
-            ];
-          })
-        : [],
-    [clips, gpuWaveform, sounds, spectrogram]
-  );
-  const parts = clips.map((clip) => {
-    const sound = sounds.get(clip.recording ?? "");
-    return sound ? (
-      <div
-        // Presses go through to the lane, which seeks and selects: a clip here takes no gesture of its own.
-        className={cn(
-          "pointer-events-none absolute inset-y-0 overflow-hidden",
-          hidden && "invisible"
-        )}
-        key={clip.id}
-        style={{
-          left: `calc(var(--timeline-unit) * ${clip.value.start})`,
-          width: `calc(var(--timeline-unit) * ${clip.value.length})`,
-        }}
-      >
-        {spectrogram || gpuWaveform ? null : (
-          // Its level scales what it draws, as it scales what it plays.
-          <div
-            className="absolute inset-0"
-            style={{ transform: `scaleY(${dbToGain(clip.gain ?? 0)})` }}
-          >
-            <ClipWaveform
-              aria-label={`${sound.name}, waveform`}
-              className="inset-y-0 h-full text-foreground"
-              clip={{
-                sourceLength: clip.sourceLength ?? sound.duration,
-                value: { length: clip.value.length, offset: clip.value.offset },
-              }}
-              peaks={sound.peaks}
-              role="img"
-              samples={sound.samples}
-            />
-          </div>
-        )}
-        <FadeShade value={clip.value} />
-      </div>
-    ) : null;
-  });
-  const lane = hidden ? "invisible" : undefined;
-  return (
-    <>
-      {(spectrogram || gpuWaveform) && drawn.length > 0 ? (
-        <SoundLane
-          aria-label={spectrogram ? "Spectrogram" : "Waveform"}
-          band={band}
-          className={cn("h-full text-foreground", lane)}
-          clips={drawn}
-          role="img"
-          view={view}
-          zoom={zoom}
-        />
-      ) : null}
-      {parts}
-    </>
-  );
-}
-
-/** The locators, on a strip of their own over the sound, once there is one: Mark puts them there. */
-function LocatorLane({
-  actions,
-  locators,
-}: {
-  actions: LocatorActions;
-  locators: readonly ArrangementLocator[];
-}) {
-  return locators.length > 0 ? (
-    <TimelineLane aria-label="Locators" className="h-6 border-b">
-      {locators.map((locator) => (
-        <TimelineLocator
-          key={locator.id}
-          locator={locator}
-          step={LOCATOR_STEP}
-          {...actions}
-        />
-      ))}
-    </TimelineLane>
-  ) : null;
-}
-
-/** A selection from `a` to `b`, either way round, or none when they meet. */
-const spanOf = (a: number, b: number): TimeSelection | null =>
-  near(a, b)
-    ? null
-    : { range: [Math.min(a, b), Math.max(a, b)], tracks: [TRACK] };
-
-/** The edge of `range` farther from `at`: what a Shift + click keeps. */
-const farEdge = (range: readonly [number, number], at: number) =>
-  Math.abs(at - range[0]) > Math.abs(at - range[1]) ? range[0] : range[1];
-
-/**
- * What Shift and the arrows move: the selection's free end (`head`), the other
- * kept (`fixed`, the one kept last, else its start); with no selection, both
- * at the cursor `now`.
- */
-function keyedEdges(
-  range: readonly [number, number] | null,
-  kept: number | null,
-  now: number
-) {
-  if (!range) {
-    return { fixed: now, head: now };
-  }
-  const fixed = kept !== null && near(kept, range[1]) ? range[1] : range[0];
-  return { fixed, head: fixed === range[0] ? range[1] : range[0] };
-}
-
-/** `at`, or the cue within `SNAP_PX` of it at this zoom, as a press lands. */
-function snapNear(cues: Cues, at: number, zoom: number) {
-  const reach = SNAP_PX / zoom;
-  let found = at;
-  for (const point of cues.points) {
-    if (
-      Math.abs(point - at) <= reach &&
-      Math.abs(point - at) < Math.abs(found - at || reach)
-    ) {
-      found = point;
-    }
-  }
-  return found;
-}
-
-/** Where an arrow takes the cursor from `head`: a step of `unit` seconds, or with `toCue`, the next cue that way, three px past it at least. */
-function stepCaret({
-  cues,
-  direction,
-  duration,
-  head,
-  toCue,
-  unit,
-  zoom,
-}: {
-  cues: Cues;
-  direction: number;
-  duration: number;
-  head: number;
-  toCue: boolean;
-  unit: number;
-  zoom: number;
-}) {
-  if (!toCue) {
-    return head + direction * unit;
-  }
-  const past = 3 / zoom;
-  return direction > 0
-    ? (cues.points.find((point) => point > head + past) ?? duration)
-    : (cues.points.filter((point) => point < head - past).at(-1) ?? 0);
-}
-
-/** Scrolls the view to `x` px when it is out of sight, to the middle of it. */
-function reveal(element: HTMLElement, x: number) {
-  if (x < element.scrollLeft || x > element.scrollLeft + element.clientWidth) {
-    element.scrollLeft = x - element.clientWidth / 2;
-  }
-}
-
-/**
- * The sound's lane: the waveform on a timeline, fitted to the width, zoomed
- * with a pinch or Cmd or Ctrl + wheel down to the samples, the wheel and the
- * navigator moving the view, which glides with the playhead as it plays. A
- * press seeks, a drag selects, a double-click selects between two cues and a
- * triple-click the sound between two pauses, and Shift + click extends the
- * selection; presses and edges snap to the onsets, the seams and the
- * locators. Its keys move the cursor and zoom, and pass the rest to the edits.
- * While a take records, the lane is the take's, drawn as it comes in a view
- * that fits it; while a file is dragged over the editor, it shows where it
- * lands.
- */
-function ClipLane({
-  clips,
-  dropping,
-  duration,
-  edits,
-  locatorActions,
-  locators,
-  onSeek,
-  playing,
-  position,
-  sounds,
-  take,
-  takeName,
-  view,
-}: {
-  /** The track's clips: one for the sound, several once it is cut. */
-  clips: readonly Arranged[];
-  dropping: boolean;
-  /** How long the sound is, in seconds: the arrangement's length. */
-  duration: number;
-  edits: ReturnType<typeof useClipEdits>;
-  locatorActions: LocatorActions;
-  locators: readonly ArrangementLocator[];
-  onSeek: (seconds: number) => void;
-  playing: boolean;
-  position: Source<number>;
-  /** Every sound placed, by its recording's id: what each clip draws. */
-  sounds: ReadonlyMap<string, Sound>;
-  take: ReturnType<typeof useTake>;
-  takeName: string;
-  /** What the lane draws: the waveform or a spectrogram. */
-  view: SoundView;
-}) {
-  const { clock: takeClock, levels: takeLevels, recording } = take;
-  const sound = sounds.get(clips[0]?.recording ?? "") ?? null;
-  const surface = useRef<HTMLDivElement>(null);
-  const lane = useRef<HTMLDivElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
-  const width = useWidth(lane);
-  // Pixels per second; null while the whole sound fits the width it is given, and back to null for each new sound.
-  const [zoomPx, setZoomPx] = useState<number | null>(null);
-  const [zoomedSound, setZoomedSound] = useState(sound);
-  if (zoomedSound !== sound) {
-    setZoomedSound(sound);
-    setZoomPx(null);
-  }
-  const takeSpan = useTakeSpan(recording, takeClock);
-  const { fitPx, maxZoom, shownDuration, zoom, zoomed } = laneZoom({
-    duration,
-    sound,
-    takeSpan,
-    width,
-    zoomPx,
-  });
-  const changeZoom = useCallback((next: number) => setZoomPx(next), []);
-  useFollowPlayhead({ playing, position, px: zoom, viewport, zoomed });
-  useWheelScrollsTime(viewport, zoomed);
-  const cues = useMemo(
-    () => cuesOf(clips, sounds, locators, duration),
-    [clips, duration, locators, sounds]
-  );
-
-  // A press on the bare lane lets go of the selection, and gives the lane the keys; a drag from there selects.
-  // With Shift, the selection reaches the press instead, from its far edge or the cursor, and a drag carries it on.
-  const { clear, handleKey, setTime, time } = edits;
-  const extending = useRef<{ fixed: number; pressed: number } | null>(null);
-  const press = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      surface.current?.focus({ preventScroll: true });
-      if (event.button !== 0 || event.target !== event.currentTarget || !zoom) {
-        return;
-      }
-      if (!event.shiftKey) {
-        extending.current = null;
-        clear();
-        return;
-      }
-      const box = event.currentTarget.getBoundingClientRect();
-      const raw = Math.min(
-        duration,
-        Math.max(0, (event.clientX - box.left) / zoom)
-      );
-      const pressed =
-        event.metaKey || event.ctrlKey ? raw : snapNear(cues, raw, zoom);
-      const fixed = time
-        ? farEdge(time.range, pressed)
-        : position.getSnapshot();
-      extending.current = { fixed, pressed };
-      setTime(spanOf(fixed, pressed));
-    },
-    [clear, cues, duration, position, setTime, time, zoom]
-  );
-  // The silence the pointer is over, shown as a zone while it is there.
-  const silence = useSilenceHover({ pauses: cues.pauses, zoom });
-  // The frequencies a spectrogram shows, as shares of its axis: a zoom is a change of it, not of the render.
-  const [band] = useState(() =>
-    createSource<readonly [number, number]>([0, 1])
-  );
-  const select = useCallback(
-    (range: readonly [number, number]) => {
-      const from = extending.current;
-      if (!from) {
-        setTime({ range: [range[0], range[1]], tracks: [TRACK] });
-        return;
-      }
-      // The drag's own end, the one that is not where it was pressed.
-      setTime(
-        spanOf(from.fixed, near(range[0], from.pressed) ? range[1] : range[0])
-      );
-    },
-    [setTime]
-  );
-
-  // A zoom by a key holds the selection's middle, or the cursor, where it is on the screen, or brings it to the middle.
-  const zoomAnchor = useRef<{ at: number; x: number } | null>(null);
-  useLayoutEffect(() => {
-    const anchor = zoomAnchor.current;
-    const element = viewport.current;
-    zoomAnchor.current = null;
-    if (anchor && element) {
-      element.scrollLeft = anchor.at * zoom - anchor.x;
-    }
-  }, [zoom]);
-  const zoomBy = useCallback(
-    (factor: number) => {
-      const element = viewport.current;
-      const next =
-        factor === 0
-          ? fitPx
-          : Math.min(maxZoom, Math.max(fitPx, zoom * factor));
-      if (!element || Math.abs(next - zoom) < 1e-9) {
-        return;
-      }
-      const at =
-        time && !playing
-          ? (time.range[0] + time.range[1]) / 2
-          : position.getSnapshot();
-      const x = at * zoom - element.scrollLeft;
-      zoomAnchor.current = {
-        at,
-        x: x >= 0 && x <= element.clientWidth ? x : element.clientWidth / 2,
-      };
-      setZoomPx(factor === 0 ? null : next);
-    },
-    [fitPx, maxZoom, playing, position, time, zoom]
-  );
-
-  // The arrows move the cursor a hundredth of the view, Alt from cue to cue, Home and End to the ends; with Shift, the selection's free end.
-  const anchorEdge = useRef<number | null>(null);
-  const moveCaret = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
-      const element = viewport.current;
-      const direction = CARET_KEYS[event.key];
-      const ends = event.key === "Home" || event.key === "End";
-      if (!(element && zoom && (direction || ends))) {
-        return false;
-      }
-      const { fixed, head } = keyedEdges(
-        event.shiftKey ? (time?.range ?? null) : null,
-        anchorEdge.current,
-        position.getSnapshot()
-      );
-      const target = ends
-        ? Number(event.key === "End") * duration
-        : stepCaret({
-            cues,
-            direction: direction ?? 0,
-            duration,
-            head,
-            toCue: event.altKey,
-            unit: element.clientWidth / zoom / 100,
-            zoom,
-          });
-      const to = Math.min(duration, Math.max(0, target));
-      if (event.shiftKey) {
-        anchorEdge.current = fixed;
-        setTime(spanOf(fixed, to));
-        // The cursor goes with the free end, but a playing sound is not sent there.
-        if (!playing) {
-          onSeek(to);
-        }
-      } else {
-        onSeek(to);
-      }
-      reveal(element, to * zoom);
-      return true;
-    },
-    [cues, duration, onSeek, playing, position, setTime, time, zoom]
-  );
-  const keyDown = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
-      if (typing(event.target)) {
-        return;
-      }
-      // The view's own keys, from the waveform itself: a part in it, such as the ruler, keeps its arrows.
-      const own = event.target === event.currentTarget;
-      const plain = !(event.metaKey || event.ctrlKey || event.altKey);
-      const factor = plain ? ZOOM_KEYS[event.key] : undefined;
-      if (own && factor !== undefined) {
-        event.preventDefault();
-        zoomBy(factor);
-        return;
-      }
-      if (own && !(event.metaKey || event.ctrlKey) && moveCaret(event)) {
-        event.preventDefault();
-        return;
-      }
-      handleKey(event);
-    },
-    [handleKey, moveCaret, zoomBy]
-  );
-  // A double-click on the bare lane selects between the cues either side, a triple-click the sound between pauses.
-  const pick = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      if (event.detail < 2 || event.target !== event.currentTarget || !zoom) {
-        return;
-      }
-      const box = event.currentTarget.getBoundingClientRect();
-      const at = Math.min(
-        duration,
-        Math.max(0, (event.clientX - box.left) / zoom)
-      );
-      const range =
-        event.detail === 2
-          ? fragmentAt(cues, at, duration)
-          : soundAt(cues, at, duration);
-      if (range[1] > range[0]) {
-        setTime({ range, tracks: [TRACK] });
-      }
-    },
-    [cues, duration, setTime, zoom]
-  );
-
-  return (
-    // Given a height, the waveform takes what the rest leaves; in the flow of a page it keeps its own.
-    <div className="flex flex-1 flex-col px-4 py-4 sm:px-6">
-      <div className="relative flex flex-1 flex-col" ref={lane}>
-        <Timeline
-          className="flex-1"
-          disabled={!sound || recording}
-          duration={shownDuration || 1}
-          maxZoom={Math.max(maxZoom, 1)}
-          minZoom={fitPx || 0}
-          onPositionChange={onSeek}
-          onZoomChange={changeZoom}
-          // Presses and edges land on the sound's onsets, its seams and the locators from a few px away; Cmd or Ctrl lets go of them.
-          snapPoints={recording ? undefined : cues.points}
-          source={recording ? takeClock : position}
-          zoom={fitPx > 0 ? zoom : undefined}
-        >
-          {/* Right-click for the edits; pressed, it takes the keys they answer to. */}
-          <ContextMenu>
-            <ContextMenuTrigger
-              aria-label="Sound, waveform: drag to select, right-click to edit"
-              className="flex flex-1 flex-col rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              onKeyDown={keyDown}
-              ref={surface}
-              role="group"
-              tabIndex={0}
-            >
-              <TimelineViewport
-                className="flex flex-1 flex-col overflow-y-hidden rounded-lg border"
-                ref={viewport}
-                scrollbar="hidden"
-              >
-                <TimelineRuler aria-label="Time" getAriaValueText={formatClock}>
-                  <RulerMarks
-                    duration={shownDuration}
-                    viewport={viewport}
-                    zoom={zoom}
-                  />
-                </TimelineRuler>
-                <LocatorLane actions={locatorActions} locators={locators} />
-                {/* A press seeks and a drag selects; the clip editor's waveform draws the peaks, then the samples, then a line through them with a dot each. */}
-                <TimelineLane
-                  className="min-h-28 flex-1"
-                  onClick={pick}
-                  onPointerDown={press}
-                  onPointerLeave={silence.onPointerLeave}
-                  onPointerMove={silence.onPointerMove}
-                  onSelectionChange={select}
-                  seekable
-                >
-                  {/* A take recording draws itself as it comes, as the workstation draws one; then it is the sound. */}
-                  {recording && takeLevels ? (
-                    <ArrangedTake
-                      from={0}
-                      levels={takeLevels}
-                      name={takeName}
-                      position={takeClock}
-                    />
-                  ) : null}
-                  <SoundClips
-                    band={band}
-                    clips={clips}
-                    hidden={recording}
-                    sounds={sounds}
-                    view={view}
-                    zoom={zoom}
-                  />
-                  {recording ? null : <SilenceZone pause={silence.pause} />}
-                  {recording ? null : (
-                    <EditsSelection duration={duration} edits={edits} />
-                  )}
-                  <TimelinePlayhead />
-                </TimelineLane>
-              </TimelineViewport>
-            </ContextMenuTrigger>
-            <EditMenu edits={edits} />
-          </ContextMenu>
-          <TimelineNavigator className="mt-2" getAriaValueText={formatClock} />
-        </Timeline>
-        <DropOverlay dropping={dropping} />
-      </div>
-    </div>
-  );
-}
-
-/** The time where `source` is, to the millisecond, written into its text as it moves, without a render. */
-function LiveTime({ source }: { source: Source<number> }) {
-  const text = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const node = text.current?.firstChild;
-    if (!(node instanceof Text)) {
-      return;
-    }
-    const write = () => {
-      node.data = formatPrecise(Math.max(0, source.getSnapshot()));
-    };
-    write();
-    return source.subscribe(write);
-  }, [source]);
-  return (
-    <span className="text-foreground" ref={text}>
-      0:00.000
+    <span className="ms-auto ps-4 text-muted-foreground text-xs">
+      {children}
     </span>
   );
 }
 
-/**
- * Under the waveform, as an audio editor shows them: where the playhead is to
- * the millisecond and how long the selection is, or the sound; on the right
- * how loud the sound came in, its peak, its rate and its channels. An
- * export's progress shows here too.
- */
-function Readouts({
-  duration,
-  onMix,
-  onResample,
-  position,
-  sound,
-  status,
-  time,
+/** A generator, as an item of Generate. */
+function GeneratorItem({
+  generator,
+  onOpen,
 }: {
-  duration: number;
-  onMix: (layout: ChannelLayout) => void;
-  onResample: (rate: number) => void;
-  position: Source<number>;
-  sound: Sound | null;
-  status: string;
-  time: TimeSelection | null;
+  generator: (typeof GENERATORS)[number];
+  onOpen: (opened: Opened) => void;
 }) {
+  const { Icon, hint, label, script } = generator;
+  const open = useCallback(
+    () => onOpen({ name: label, script }),
+    [label, onOpen, script]
+  );
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-3 font-mono text-[11px] text-muted-foreground tabular-nums sm:px-6">
-      <div className="flex items-center gap-3">
-        <LiveTime source={position} />
-        <span>
-          {time
-            ? `Selection ${formatPrecise(time.range[1] - time.range[0])}`
-            : formatPrecise(duration)}
-        </span>
-        <span aria-live="polite">{status}</span>
-      </div>
-      {sound ? (
-        <SoundReadouts>
-          <SoundLevel
-            levels={{ loudness: sound.lufs, peak: sound.peak, rms: sound.rms }}
-          />
-          <SoundReadout>{formatLevel(sound.peak, "dBFS")}</SoundReadout>
-          <SoundRate onResample={onResample} sampleRate={sound.sampleRate} />
-          <SoundChannels channels={sound.channels} onMix={onMix} />
-        </SoundReadouts>
-      ) : null}
-    </div>
+    <DropdownMenuItem onSelect={open}>
+      <Icon className="size-4" />
+      {label}
+      <Hint>{hint}</Hint>
+    </DropdownMenuItem>
   );
 }
 
 /**
- * What B plays: the sound as it was before the edits, its recording whole
- * through no device, at `gain` dB to match the loudness the edits give it.
- * It holds while the clips and the tracks it was matched for are the ones
- * there are.
+ * The sound's name, which opens what the editor can open in its place: a
+ * file, an empty sound, or one of audio.js's generators. The transport
+ * records.
  */
-interface Comparison {
-  clips: readonly Arranged[];
-  gain: number;
-  length: number;
-  recording: string;
-  tracks: readonly ArrangementTrack[];
-}
-
-/** A track with every device of it switched off: the sound passes through as it comes. */
-const unprocessed = (track: ArrangementTrack): ArrangementTrack => ({
-  ...track,
-  devices: track.devices?.map((device) => ({ ...device, on: false })),
-});
-
-/** The document B plays: the recording whole, matched, through no device. */
-function beforeEdits(
-  doc: ArrangementDoc,
-  { gain, length, recording }: Comparison
-): ArrangementDoc {
-  return {
-    ...doc,
-    clips: [{ ...loopClip(recording, length), gain }],
-    duration: length,
-    loop: { ...doc.loop, range: [0, length] },
-    main: unprocessed(doc.main),
-    tracks: doc.tracks.map(unprocessed),
-  };
-}
-
-/** Where Play starts: in a selection, from the cursor if it is inside it, else its start; else from the cursor, or the start once at the end. */
-function playFrom(
-  range: readonly [number, number] | null,
-  at: number,
-  duration: number
-) {
-  if (range) {
-    return at > range[0] && at < range[1] ? at : range[0];
-  }
-  return at >= duration ? 0 : at;
-}
-
-/** A device's name, as the library gives it. */
-const deviceName = (device: TrackDevice) =>
-  libraryDevice(device.device)?.device.name ?? "Device";
-
-/** What a change to the chain did: a device added or taken away, or the one whose settings changed. */
-function chainStepName(before: ArrangementDoc, after: ArrangementDoc) {
-  const was = before.tracks.find((track) => track.id === TRACK)?.devices ?? [];
-  const now = after.tracks.find((track) => track.id === TRACK)?.devices ?? [];
-  const added = now.find((device) => !was.some((old) => old.id === device.id));
-  const gone = was.find((device) => !now.some((kept) => kept.id === device.id));
-  if (added) {
-    return `Add ${deviceName(added)}`;
-  }
-  if (gone) {
-    return `Remove ${deviceName(gone)}`;
-  }
-  const changed = now.find((device, index) => device !== was[index]);
-  return changed ? deviceName(changed) : "Devices";
-}
-
-/** A step of the history in a few words: the name it was sent with, else what changed from `before` to `after`. */
-function stepName(
-  before: ArrangementDoc,
-  after: ArrangementDoc,
-  named: WeakMap<ArrangementDoc, string>
-) {
-  const own = named.get(after);
-  if (own) {
-    return own;
-  }
-  if (after.loop.on !== before.loop.on) {
-    return after.loop.on ? "Loop on" : "Loop off";
-  }
-  if (after.locators !== before.locators) {
-    return "Locators";
-  }
-  return after.tracks === before.tracks ? "Edit" : chainStepName(before, after);
-}
-
-/** The history's steps, the latest first, each to go back or forward to; only while the menu is open. */
-function HistorySteps({
-  dispatch,
-  doc,
-  history,
-  named,
+function SoundMenu({
+  name,
+  onChoose,
+  onOpen,
 }: {
-  dispatch: ReturnType<typeof useArrangement>["dispatch"];
-  doc: ArrangementDoc;
-  history: ReturnType<typeof useArrangement>["history"];
-  named: WeakMap<ArrangementDoc, string>;
+  name: string;
+  /** File… is pressed: a file is chosen. */
+  onChoose: () => void;
+  onOpen: (opened: Opened) => void;
 }) {
-  const entries = [
-    ...history.past,
-    ...(history.pending ? [history.pending] : []),
-    doc,
-    ...[...history.future].reverse(),
-  ];
-  const current = entries.length - 1 - history.future.length;
-  const steps = entries
-    .map((entry, step) => ({
-      label:
-        step === 0
-          ? (named.get(entry) ?? (entry.clips.length ? "Earlier" : "No sound"))
-          : stepName(entries[step - 1] as ArrangementDoc, entry, named),
-      step,
-    }))
-    .reverse();
-  const goTo = useCallback(
-    (value: unknown) => {
-      const target = Number(value);
-      for (let step = current; step > target; step -= 1) {
-        dispatch({ type: "undo" });
-      }
-      for (let step = current; step < target; step += 1) {
-        dispatch({ type: "redo" });
-      }
-    },
-    [current, dispatch]
+  const empty = useCallback(
+    () => onOpen({ name: "Untitled", script: EMPTY }),
+    [onOpen]
   );
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>History</DropdownMenuLabel>
-      <DropdownMenuRadioGroup onValueChange={goTo} value={String(current)}>
-        {steps.map(({ label, step }) => (
-          <DropdownMenuRadioItem closeOnSelect key={step} value={String(step)}>
-            <span
-              className={cn(
-                "truncate",
-                step > current && "text-muted-foreground"
-              )}
-            >
-              {label}
-            </span>
-            {step > current ? (
-              <span className="ms-auto text-muted-foreground text-xs">
-                Undone
-              </span>
-            ) : null}
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
-  );
-}
-
-/**
- * The bar's actions as one menu, where the bar has no room for them: Undo and
- * Redo with the history, Loop when the transport has no room for its own
- * either, Before the edits and Export, each with its key.
- */
-function MoreMenu({
-  arrangement,
-  comparing,
-  edits,
-  frame,
-  named,
-  onCompare,
-  onExport,
-  onAnalyze,
-  onLoopingChange,
-  onProcess,
-  onViewChange,
-  sound,
-  view,
-}: {
-  arrangement: ReturnType<typeof useArrangement>;
-  comparing: boolean;
-  edits: ReturnType<typeof useClipEdits>;
-  onAnalyze: () => void;
-  onProcess: (operation: SoundOperation) => void;
-  /** The editor, whose transport tells whether its own Loop shows. */
-  frame: RefObject<HTMLDivElement | null>;
-  named: WeakMap<ArrangementDoc, string>;
-  onCompare: () => void;
-  onExport: () => void;
-  onLoopingChange: (on: boolean) => void;
-  onViewChange: (view: SoundView) => void;
-  /** Whether there is a sound to compare and export. */
-  sound: boolean;
-  view: SoundView;
-}) {
-  const { canRedo, canUndo, dispatch, doc, history } = arrangement;
-  // Read as it opens: the transport hides its Loop on a bar this narrow.
-  const [loopHidden, setLoopHidden] = useState(false);
-  const opened = useCallback(
-    (open: boolean) => {
-      if (open) {
-        const loop = frame.current?.querySelector<HTMLElement>(
-          '[data-part="transport"] button[aria-label="Loop"]'
-        );
-        setLoopHidden(loop?.offsetParent === null);
-      }
-    },
-    [frame]
-  );
-  const mod = modKey();
-  return (
-    <DropdownMenu onOpenChange={opened}>
+    <DropdownMenu>
       <DropdownMenuTrigger
+        aria-label={`Sound: ${name}`}
+        data-agent-hidden=""
         render={
-          <ToolbarButton
-            aria-label="More"
-            render={<Button size="icon" variant="outline" />}
-            title="More"
+          <Button
+            className="min-w-0 max-w-48 font-mono font-normal text-muted-foreground text-sm hover:text-foreground aria-expanded:text-foreground"
+            size="sm"
+            variant="ghost"
           />
         }
       >
-        <IconPlaceholder
-          hugeicons="MoreHorizontalIcon"
-          lucide="EllipsisIcon"
-          phosphor="DotsThreeIcon"
-          remixicon="RiMoreLine"
-          tabler="IconDots"
-        />
+        <span className="truncate">{name}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuItem disabled={!canUndo} onClick={edits.undo}>
-          Undo
-          <DropdownMenuShortcut className="tracking-normal">
-            {mod}Z
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={!canRedo} onClick={edits.redo}>
-          Redo
-          <DropdownMenuShortcut className="tracking-normal">
-            ⇧{mod}Z
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger disabled={!(canUndo || canRedo)}>
-            History
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="max-h-80 w-60 overflow-y-auto">
-            <HistorySteps
-              dispatch={dispatch}
-              doc={doc}
-              history={history}
-              named={named}
-            />
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger disabled={!sound}>
-            View
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-72">
-            <ViewItems onViewChange={onViewChange} view={view} />
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger disabled={!sound}>
-            Process
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-64">
-            <ProcessItems
-              disabled={!sound}
-              edits={edits}
-              onAnalyze={onAnalyze}
-              onProcess={onProcess}
-            />
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSeparator />
-        {loopHidden ? (
-          <DropdownMenuCheckboxItem
-            checked={doc.loop.on}
-            onCheckedChange={onLoopingChange}
-          >
-            Loop
-            <DropdownMenuShortcut className="tracking-normal">
-              L
-            </DropdownMenuShortcut>
-          </DropdownMenuCheckboxItem>
-        ) : null}
-        <DropdownMenuCheckboxItem
-          checked={comparing}
-          disabled={!sound}
-          onCheckedChange={onCompare}
-        >
-          Before the edits
-          <DropdownMenuShortcut className="tracking-normal">
-            B
-          </DropdownMenuShortcut>
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={!sound} onClick={onExport}>
-          Export…
-        </DropdownMenuItem>
+      <DropdownMenuContent
+        align="start"
+        aria-label="Sound"
+        className="w-72"
+        data-agent-hidden=""
+      >
+        <DropdownMenuGroup>
+          <DropdownMenuItem onSelect={onChoose}>
+            <ImportAudioIcon className="size-4" />
+            File…
+            <Hint>WAV, MP3, FLAC and more</Hint>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={empty}>
+            <PlusIcon className="size-4" />
+            New
+            <Hint>An empty sound</Hint>
+          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <SynthIcon className="size-4" />
+              Generate
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-64">
+              {GENERATORS.map((generator) => (
+                <GeneratorItem
+                  generator={generator}
+                  key={generator.label}
+                  onOpen={onOpen}
+                />
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
+/** A setting's value, as a view follows it. */
+function useValue(parameter: Parameter) {
+  return useSyncExternalStore(
+    parameter.subscribe,
+    parameter.get,
+    parameter.get
+  );
+}
+
+/** What the transport's hints say beside the record button and the loop: the keys the editor answers. */
+const SHORTCUTS = {
+  loop: transportShortcuts.loop,
+  record: transportShortcuts.record,
+};
+
+/** The transport over the sound's player: back, play, record (a take at the playhead, from the microphone), the loop and the position, then the sound's name. */
+function Bar({
+  children,
+  loop,
+  menu,
+  onRecord,
+  sound,
+}: {
+  /** The sound's name, after the position and before the ⋯. */
+  children: ReactNode;
+  loop: LoopStore;
+  /** What the editor folds into the transport's ⋯ where the bar has no room for it. */
+  menu?: ReactNode;
+  /** Record is pressed, to start a take or stop it. */
+  onRecord: () => void;
+  sound: Sound;
+}) {
+  const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
+  const change = useCallback(
+    (next: TransportLoop | null) => {
+      if (next) {
+        loop.set(next);
+      }
+    },
+    [loop]
+  );
+  const { recorder } = sound;
+  const recording = useSyncExternalStore(
+    recorder.subscribe,
+    recorder.get,
+    recorder.get
+  );
+  // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position, the sound's name and the ⋯.
+  return (
+    <div className="min-w-84 flex-1">
+      <Transport
+        aria-label="Transport"
+        loop={held}
+        menu={menu}
+        onLoopChange={change}
+        onRecordingChange={onRecord}
+        player={sound.player}
+        recordable
+        recording={recording !== null}
+        shortcuts={SHORTCUTS}
+        tempo={TEMPO}
+      >
+        {children}
+      </Transport>
+    </div>
+  );
+}
+
+/** The key that hears the sound before its edits, and after them again. */
+const BEFORE_KEY = "B";
+
+/** As wide as it is tall while its glyph is alone, where the bar is narrow: as the history's buttons. */
+const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
+
+/** A gain in dB as a level says it, with its sign. */
+const dbOf = (gain: number) => `${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB`;
+
 /**
- * An audio editor for one sound: a demo loop, a file of yours (uploaded or
- * dropped) or a take from the microphone, on a track of an arrangement. The
- * transport plays, loops and records; the waveform seeks and zooms down to the
- * samples; the output's meter closes the bar, whose actions fold into one
- * menu when it is narrow; under it, the track's device chain, an equalizer
- * and a compressor to start, with the library beside it to add any effect.
+ * Before, as audio.js's: pressed, the sound before its edits, heard and
+ * drawn at their loudness, the gain that took said by its hint; again, or
+ * at the next edit, after them. There once an edit is.
  */
-export default function BlockAudioEditor() {
-  const arrangement = useArrangement({
-    duration: 1,
-    initialTracks: TRACKS,
-    tempo: demoTempo(DEMO),
-  });
-  const { dispatch, doc, history } = arrangement;
-  // Each step's name, by the document it made: what the history menu lists. The first name a document is given stays.
-  const named = useRef(new WeakMap<ArrangementDoc, string>());
-  const act = useCallback(
-    (label: string, command: ArrangementCommand) => {
-      const next = dispatch(command).doc;
-      if (!named.current.has(next)) {
-        named.current.set(next, label);
-      }
-    },
-    [dispatch]
+function BeforeToggle({
+  edits,
+  gain,
+  onToggle,
+}: {
+  edits: Sound["edits"];
+  /** The gain the sound before its edits is heard at, while it is; `null` after them. */
+  gain: number | null;
+  onToggle: () => void;
+}) {
+  const some = useSyncExternalStore(
+    edits.subscribe,
+    () => edits.get().length > 0,
+    () => false
   );
-  // Every sound placed stays, by its recording's id, so an undo past a new sound brings the old one back whole.
-  const [sounds, setSounds] = useState<ReadonlyMap<string, Sound>>(
-    () => new Map()
+  if (!(some || gain !== null)) {
+    return null;
+  }
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Toggle
+              className={SQUARE_CLASS}
+              onPressedChange={onToggle}
+              pressed={gain !== null}
+              variant="outline"
+            />
+          }
+        >
+          <CompareIcon className="size-4" />
+          <span className="@max-2xl/bar:sr-only">Before</span>
+        </TooltipTrigger>
+        <TooltipContent>
+          {gain === null
+            ? "Hear it before the edits, level-matched"
+            : `Back to the edits. Before them, level-matched: ${dbOf(gain)}`}
+          <Kbd>{BEFORE_KEY}</Kbd>
+        </TooltipContent>
+      </Tooltip>
+      <span className="sr-only" role="status">
+        {gain === null
+          ? ""
+          : `Hearing before the edits, level-matched, ${dbOf(gain)}`}
+      </span>
+    </>
   );
-  const [recordings, setRecordings] = useState<
-    ReadonlyMap<string, RecordingSource>
-  >(() => new Map());
-  const clips = useMemo(
-    () => doc.clips.filter((clip) => clip.track === TRACK),
-    [doc.clips]
-  );
-  const latestClips = useRef(clips);
-  latestClips.current = clips;
-  const sound = sounds.get(clips[0]?.recording ?? "") ?? null;
-  // What Play was pressed over: the selection then, played to its end, or round it with the loop on.
-  const [played, setPlayed] = useState<readonly [number, number] | null>(null);
-  // B: the sound before the edits, while the clips and the chain are the ones it was matched for.
-  const [compare, setCompare] = useState<Comparison | null>(null);
-  const comparing =
-    compare && compare.clips === doc.clips && compare.tracks === doc.tracks
-      ? compare
-      : null;
-  const heard = useMemo(() => {
-    if (comparing) {
-      return beforeEdits(doc, comparing);
-    }
-    if (!played) {
-      return doc;
-    }
-    const end = Math.min(doc.duration, played[1]);
-    return {
-      ...doc,
-      duration: end,
-      loop: { ...doc.loop, range: [played[0], end] as const },
-    };
-  }, [comparing, doc, played]);
-  const {
-    engine: running,
-    meter,
-    play,
-    playing,
-    position,
-    stop,
-  } = useArrangementEngine({
-    doc: heard,
-    metronome: NO_METRONOME,
-    overridden: NOT_MOVED,
-    recordings,
-  });
-  // Stopped, the next Play looks at the selection again.
-  useEffect(() => {
-    if (!playing) {
-      setPlayed(null);
-    }
-  }, [playing]);
-  const fileInput = useRef<HTMLInputElement>(null);
-  // What the status line says, for a few seconds.
-  const [status, setStatus] = useStatusLine(STATUS_MS);
-  const say = setStatus;
-  const cueList = useMemo(
-    () => cuesOf(clips, sounds, doc.locators, doc.duration),
-    [clips, doc.duration, doc.locators, sounds]
-  );
-  const edits = useClipEdits({
-    act,
-    arrangement,
-    notify: say,
-    pauses: cueList.pauses,
-    position,
-    track: TRACK,
-  });
-  const { clear: clearSelection } = edits;
+}
 
-  // The engine keeps a recording by its id once it has it: each sound placed takes an id of its own.
-  const placed = useRef(0);
-  /** Puts a sound on the track, as the step `label`: its recording, a clip that loops it from its start to its end, and the tempo it plays at, if it has one. */
-  const place = useCallback(
-    (decoded: RecordingSource, next: Sound, label: string, tempo?: Tempo) => {
-      placed.current += 1;
-      const id = `${RECORDING}-${placed.current}`;
-      setSounds((current) => new Map(current).set(id, next));
-      setRecordings((current) => new Map(current).set(id, decoded));
-      clearSelection();
-      act(label, {
-        commands: [
-          ...latestClips.current.map((clip) => ({
-            id: clip.id,
-            type: "remove-clip" as const,
-          })),
-          { clip: loopClip(id, next.duration), type: "add-clip" },
-          { duration: next.duration, type: "set-duration" },
-          {
-            loop: { on: true, range: [0, next.duration] },
-            type: "set-loop",
-          },
-          ...(tempo ? [{ tempo, type: "set-tempo" as const }] : []),
-        ],
-        type: "batch",
-      });
-    },
-    [act, clearSelection]
-  );
-
-  /** Puts a demo sound on the track, at its own tempo, for a delay synced to it. */
-  const placeDemo = useCallback(
-    (buffer: AudioBuffer, name: DemoSourceName) => {
-      const channels = Array.from(
-        { length: buffer.numberOfChannels },
-        (_, channel) => buffer.getChannelData(channel)
-      );
-      const { title } = DEMO_SOURCES[name];
-      place(
-        buffer,
-        soundOf(channels, buffer.sampleRate, title, name),
-        `Open ${title}`,
-        demoTempo(name)
-      );
-    },
-    [place]
-  );
-
-  // The demo loop, rendered once the page's context is there.
-  useEffect(() => {
-    const ctx = webAudio.getContext();
-    if (!ctx) {
-      return;
+/** A script as audio.js shows its code: each call of its chain on a line of its own, those inside a call's arguments where they are. */
+function linesOf(script: string) {
+  let depth = 0;
+  let quote = "";
+  let lines = "";
+  for (const [index, char] of [...script].entries()) {
+    if (quote) {
+      quote = char === quote ? "" : quote;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+    } else if ("([{".includes(char)) {
+      depth += 1;
+    } else if (")]}".includes(char)) {
+      depth -= 1;
+    } else if (char === "." && depth === 0 && script[index - 1] === ")") {
+      lines += "\n  ";
     }
-    let live = true;
-    renderDemoSource(DEMO, ctx.sampleRate).then((buffer) => {
-      if (live) {
-        placeDemo(buffer, DEMO);
-      }
+    lines += char;
+  }
+  return lines;
+}
+
+/** The code of the sound as it stands, the script audio.js makes it from, highlighted, to read, select and copy. */
+function CodeButton({
+  anchor,
+  container,
+  edits,
+  from,
+  onOpenChange,
+  open,
+}: {
+  /** What it opens under in place of its button: the ⋯, where the bar folds the button into it. */
+  anchor?: HTMLElement;
+  /** Where it is put in place of beside its button, hidden then: the editor. */
+  container?: HTMLElement;
+  edits: Sound["edits"];
+  /** The script the sound was opened from. */
+  from: string;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}) {
+  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
+  const code = linesOf(edited(from, made, null));
+  const highlighted = useTanStackHighlightedCode(code, "js");
+  // Each line keyed by where it starts in the code.
+  const rows = useMemo(() => {
+    let start = 0;
+    return code.split("\n").map((line, index) => {
+      const row = { key: start, line: highlighted[index] ?? line };
+      start += line.length + 1;
+      return row;
     });
-    return () => {
-      live = false;
-    };
-  }, [placeDemo]);
+  }, [code, highlighted]);
+  return (
+    <Popover onOpenChange={onOpenChange} open={open}>
+      <PopoverTrigger
+        aria-label="Code"
+        data-agent-hidden=""
+        render={<Button size="icon" variant="outline" />}
+      >
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="CodeIcon"
+          lucide="CodeIcon"
+          phosphor="CodeIcon"
+          remixicon="RiCodeLine"
+          tabler="IconCode"
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        anchor={anchor}
+        aria-label="The code for this sound"
+        className="w-[min(35rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
+        container={container}
+        data-agent-hidden=""
+      >
+        {/* The code block is the popover itself: its frame is the popover's. */}
+        <CodeBlock className="rounded-none border-0 dark:bg-transparent">
+          <CodeBlockHeader>
+            <CodeBlockTitle>audio.js</CodeBlockTitle>
+            <CodeBlockActions>
+              <CodeBlockCopyButton value={code} />
+            </CodeBlockActions>
+          </CodeBlockHeader>
+          <CodeBlockContent className="max-h-80">
+            {rows.map(({ key, line }) => (
+              <CodeBlockLine key={key}>{line}</CodeBlockLine>
+            ))}
+          </CodeBlockContent>
+        </CodeBlock>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
-  // A take from the microphone becomes the sound, as a file opened would.
-  const takes = useRef(0);
-  const takeDone = useCallback(
-    (channels: Float32Array[], sampleRate: number) => {
-      takes.current += 1;
-      position.set(0);
-      const name = `Take ${takes.current}`;
-      place(
-        { channels, sampleRate },
-        soundOf(channels, sampleRate, name),
-        `Record ${name}`
-      );
-    },
-    [place, position]
-  );
-  const take = useTake({ onStart: stop, onTake: takeDone, tempo: doc.tempo });
-  const { recording } = take;
+/** The formats Save writes, as audio.js offers them, each with what it is. */
+const SAVE_FORMATS: readonly { format: AudioFileFormat; hint: string }[] = [
+  { format: "wav", hint: "Uncompressed" },
+  { format: "flac", hint: "Lossless, smaller" },
+  { format: "mp3", hint: "Compressed" },
+  { format: "ogg", hint: "Compressed, Vorbis" },
+  { format: "aiff", hint: "Uncompressed, Apple" },
+];
 
-  // Play plays the selection when there is one, to its end or round it with the loop on; else on from the cursor.
-  const toggle = useCallback(() => {
-    if (recording) {
-      take.end();
-    } else if (playing) {
-      stop();
-    } else {
-      const range = edits.time?.range ?? null;
-      setPlayed(range);
-      play(playFrom(range, position.getSnapshot(), doc.duration));
-    }
-  }, [
-    doc.duration,
-    edits.time,
-    play,
-    playing,
-    position,
-    recording,
-    stop,
-    take,
-  ]);
-  // Stop goes back to the start, as a workstation's does; pause stays where it is.
-  const rewind = useCallback(() => {
-    if (recording) {
-      take.end();
-      return;
-    }
-    stop();
-    position.set(0);
-  }, [position, recording, stop, take]);
-  const setLooping = useCallback(
-    (on: boolean) =>
-      act(on ? "Loop on" : "Loop off", { loop: { on }, type: "set-loop" }),
-    [act]
+/** A format of Save's menu, checked while it is the one saved in last: pressed, by the pointer or the keys, the sound is saved in it at once. */
+function SaveItem({
+  checked,
+  format,
+  hint,
+  onSave,
+}: (typeof SAVE_FORMATS)[number] & {
+  checked: boolean;
+  onSave: (format: AudioFileFormat) => void;
+}) {
+  const save = useCallback(() => onSave(format), [format, onSave]);
+  return (
+    <DropdownMenuCheckboxItem
+      checked={checked}
+      closeOnSelect
+      onCheckedChange={save}
+      value={format}
+    >
+      {format.toUpperCase()}
+      <Hint>{hint}</Hint>
+    </DropdownMenuCheckboxItem>
   );
+}
 
-  // The export: the selection, or else the whole sound, rendered through the chain as it plays, then encoded and saved.
-  const [view, setView] = useState<SoundView>("wave");
-  const [exporting, setExporting] = useState(false);
-  const [exportSettings, setExportSettings] = useState(DEFAULT_EXPORT_SETTINGS);
-  const exportRange = edits.time?.range ?? [0, doc.duration];
-  const openExport = useCallback(() => setExporting(true), []);
-  const runExport = useCallback(
-    async (settings: ExportSettings) => {
-      const [from, to] = exportRange;
-      const name = `${(sound?.name ?? "sound").replace(EXTENSION, "").toLowerCase().replace(NOT_NAME, "-")}.${settings.format}`;
-      setStatus("Rendering…");
-      const rendered = await renderArrangement(doc, recordings, {
-        from,
-        sampleRate: sound?.sampleRate,
-        to,
-      });
-      if (!rendered) {
-        setStatus("This browser cannot render offline");
-        return;
-      }
-      const channels = Array.from(
-        { length: rendered.numberOfChannels },
-        (_, channel) => rendered.getChannelData(channel)
-      );
-      setStatus("Encoding…");
-      const { file, loudness } = await exportSound(
-        channels,
-        rendered.sampleRate,
-        settings
-      );
-      downloadFile(file, name);
-      setStatus(`Saved ${name}, ${formatLevel(loudness.lufs, "LUFS")}`);
-    },
-    [doc, exportRange, recordings, sound, setStatus]
+/** Save, as audio.js's: the formats, the one saved in last checked; one picked saves the sound in it, under its name. */
+function SaveMenu({
+  disabled,
+  format,
+  onSave,
+}: {
+  disabled: boolean;
+  /** The format saved in last. */
+  format: AudioFileFormat;
+  onSave: (format: AudioFileFormat) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-agent-hidden=""
+        disabled={disabled}
+        render={<Button className={SQUARE_CLASS} variant="outline" />}
+      >
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          data-icon="inline-start"
+          hugeicons="Download01Icon"
+          lucide="DownloadIcon"
+          phosphor="DownloadSimpleIcon"
+          remixicon="RiDownloadLine"
+          tabler="IconDownload"
+        />
+        <span className="@max-2xl/bar:sr-only">Save</span>
+        <span className="contents @max-2xl/bar:hidden">
+          <MenuCaret />
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="Save as"
+        className="w-60"
+        data-agent-hidden=""
+      >
+        <DropdownMenuGroup>
+          {SAVE_FORMATS.map((item) => (
+            <SaveItem
+              checked={item.format === format}
+              key={item.format}
+              onSave={onSave}
+              {...item}
+            />
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
+}
 
-  // B: the sound as it was before the edits, matched to the loudness the edits give it, or the edits again.
-  const toggleCompare = useCallback(async () => {
-    const source = clips[0]?.recording;
-    if (comparing || !(sound && source)) {
-      setCompare(null);
-      return;
-    }
-    setStatus("Matching the loudness…");
-    const rendered = await renderArrangement(doc, recordings, {
-      from: 0,
-      sampleRate: sound.sampleRate,
-      to: doc.duration,
-    });
-    if (!rendered) {
-      setStatus("This browser cannot render offline");
-      return;
-    }
-    const { lufs } = measureLoudness(
-      Array.from({ length: rendered.numberOfChannels }, (_, channel) =>
-        rendered.getChannelData(channel)
-      ),
-      rendered.sampleRate
-    );
-    setStatus("");
-    setCompare({
-      clips: doc.clips,
-      gain:
-        Number.isFinite(lufs) && Number.isFinite(sound.lufs)
-          ? lufs - sound.lufs
-          : 0,
-      length: sound.duration,
-      recording: source,
-      tracks: doc.tracks,
-    });
-  }, [clips, comparing, doc, recordings, sound, setStatus]);
+/** An item of the ⋯ that runs a command, reporting whether the keys or the pointer pressed it. */
+const sourceOf = (event: Event) =>
+  event instanceof KeyboardEvent ? "keyboard" : "mouse";
 
-  // A locator's own gestures: press to put the cursor there, double-click to play from there, drag, rename, delete.
-  const locatorActions = useMemo<LocatorActions>(
-    () => ({
-      onJump: (at) => position.set(at),
-      onMove: (id, to) =>
-        act("Move a locator", { id, to, type: "move-locator" }),
-      onPlay: (at) => {
-        setPlayed(null);
-        play(at);
-      },
-      onRemove: (id) => act("Delete a locator", { id, type: "remove-locator" }),
-      onRename: (id, name) =>
-        act(`Rename ${name}`, { id, name, type: "rename-locator" }),
-    }),
-    [act, play, position]
+/**
+ * The buttons at the end of the bar as items of the transport's ⋯, where the
+ * bar has no room for them: Undo and Redo, Before, Save and its formats, the
+ * code. Each does what its button does.
+ */
+function FoldedItems({
+  before,
+  edits,
+  format,
+  onBefore,
+  onCode,
+  onSave,
+  saveable,
+}: {
+  /** Whether Before is pressed. */
+  before: boolean;
+  edits: Sound["edits"];
+  format: AudioFileFormat;
+  onBefore: () => void;
+  onCode: () => void;
+  onSave: (format: AudioFileFormat) => void;
+  saveable: boolean;
+}) {
+  const { history } = edits;
+  const some = useSyncExternalStore(
+    edits.subscribe,
+    () => edits.get().length > 0,
+    () => false
   );
-  // A seek while it plays plays on from there, the whole sound.
-  const seek = useCallback(
-    (value: number) => {
-      if (playing) {
-        setPlayed(null);
-        play(value);
-      } else {
-        position.set(value);
-      }
-    },
-    [play, playing, position]
+  const canUndo = useSyncExternalStore(
+    history.subscribe,
+    history.canUndo,
+    history.canUndo
   );
+  const canRedo = useSyncExternalStore(
+    history.subscribe,
+    history.canRedo,
+    history.canRedo
+  );
+  const undo = useCallback(
+    (event: Event) => history.undo(sourceOf(event)),
+    [history]
+  );
+  const redo = useCallback(
+    (event: Event) => history.redo(sourceOf(event)),
+    [history]
+  );
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuItem disabled={!canUndo} onSelect={undo}>
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="Undo02Icon"
+          lucide="Undo2Icon"
+          phosphor="ArrowUUpLeftIcon"
+          remixicon="RiArrowGoBackLine"
+          tabler="IconArrowBackUp"
+        />
+        Undo
+        <DropdownMenuShortcut>
+          {formatShortcut(historyShortcuts.undo.split(" ")[0] ?? "")}
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!canRedo} onSelect={redo}>
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="Redo02Icon"
+          lucide="Redo2Icon"
+          phosphor="ArrowUUpRightIcon"
+          remixicon="RiArrowGoForwardLine"
+          tabler="IconArrowForwardUp"
+        />
+        Redo
+        <DropdownMenuShortcut>
+          {formatShortcut(historyShortcuts.redo.split(" ")[0] ?? "")}
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuCheckboxItem
+        checked={before}
+        closeOnSelect
+        disabled={!(some || before)}
+        onCheckedChange={onBefore}
+      >
+        <CompareIcon className="size-4" />
+        Before
+        <DropdownMenuShortcut>{BEFORE_KEY}</DropdownMenuShortcut>
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger disabled={!saveable}>
+          <IconPlaceholder
+            aria-hidden="true"
+            className="size-4"
+            hugeicons="Download01Icon"
+            lucide="DownloadIcon"
+            phosphor="DownloadSimpleIcon"
+            remixicon="RiDownloadLine"
+            tabler="IconDownload"
+          />
+          Save
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent aria-label="Save as" className="w-60">
+          <DropdownMenuGroup>
+            {SAVE_FORMATS.map((item) => (
+              <SaveItem
+                checked={item.format === format}
+                key={item.format}
+                onSave={onSave}
+                {...item}
+              />
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuItem onSelect={onCode}>
+        <IconPlaceholder
+          aria-hidden="true"
+          className="size-4"
+          hugeicons="CodeIcon"
+          lucide="CodeIcon"
+          phosphor="CodeIcon"
+          remixicon="RiCodeLine"
+          tabler="IconCode"
+        />
+        Code
+      </DropdownMenuItem>
+    </DropdownMenuGroup>
+  );
+}
 
-  // The sound as edited, its samples changed and put on the track as a sound of its own: a step of the history.
-  const baked = useCallback(
-    (next: { channels: Float32Array[]; sampleRate: number }, label: string) => {
-      if (sound) {
-        place(
-          next,
-          soundOf(next.channels, next.sampleRate, sound.name, sound.demo),
-          label
-        );
-      }
-    },
-    [place, sound]
-  );
-  const baking = useBake({
-    doc,
-    onBaked: baked,
-    recordings,
-    sampleRate: sound?.sampleRate ?? 48_000,
-    setStatus,
-    stop,
-    track: TRACK,
-  });
-  const { bake } = baking;
-  const {
-    analyze,
-    clear: clearReport,
-    report,
-  } = useSoundReport({
-    doc,
-    recordings,
-    sampleRate: sound?.sampleRate ?? 48_000,
-    setStatus,
-    track: TRACK,
-  });
-  const closeReport = useCallback(
-    (shown: boolean) => {
-      if (!shown) {
-        clearReport();
-      }
-    },
-    [clearReport]
-  );
-  const resampleTo = useCallback(
-    (rate: number) => {
-      if (rate === sound?.sampleRate) {
-        return;
-      }
-      bake(`Resample to ${formatSampleRate(rate)}`, (from) => ({
-        channels: resampleChannels(from.channels, from.sampleRate, rate),
-        sampleRate: rate,
-      }));
-    },
-    [bake, sound?.sampleRate]
-  );
-  const mixTo = useCallback(
-    (layout: ChannelLayout) => {
-      if (LAYOUT_CHANNELS[layout] === sound?.channels) {
-        return;
-      }
-      bake(`Mix to ${layout}`, (from) => ({
-        channels: mixChannels(from.channels, layout),
-        sampleRate: from.sampleRate,
-      }));
-    },
-    [bake, sound?.channels]
-  );
-
-  const load = useCallback(
-    async (file: File) => {
-      const ctx = webAudio.getContext();
-      if (!ctx) {
-        return;
-      }
-      const channels = await decodeAudioChannels(ctx, await file.arrayBuffer());
-      if (!channels[0]) {
-        return;
-      }
-      stop();
-      position.set(0);
-      place(
-        { channels, sampleRate: ctx.sampleRate },
-        soundOf(channels, ctx.sampleRate, file.name),
-        `Open ${file.name}`
-      );
-    },
-    [place, position, stop]
-  );
-  // A demo picked in the menu, drawn for the context's rate, from its start.
-  const chooseSound = useCallback(
-    (value: string) => {
-      const ctx = webAudio.getContext();
-      if (!(ctx && value in DEMO_SOURCES)) {
-        return;
-      }
-      const name = value as DemoSourceName;
-      renderDemoSource(name, ctx.sampleRate).then((buffer) => {
-        stop();
-        position.set(0);
-        placeDemo(buffer, name);
-      });
-    },
-    [placeDemo, position, stop]
-  );
-
-  const pick = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (file) {
-        load(file);
-      }
-      event.target.value = "";
-    },
-    [load]
-  );
-  // A sound file dropped anywhere on the editor opens in it, and the waveform shows where while it is dragged over;
-  // a device dragged from the library goes to the chain.
-  const frame = useRef<HTMLDivElement>(null);
-  const [dropping, setDropping] = useState(false);
+/**
+ * Whether the bar has no room left for what is at its end, as the
+ * transport's own fold measures it: the row it takes unfolded, and folded
+ * while the bar is narrower than that. The bar and each of its parts are
+ * watched, again at each render, for what it holds changes too: the sound
+ * there, its name, Before once there is an edit.
+ */
+function useFolded(bar: RefObject<HTMLElement | null>) {
+  const [folded, setFolded] = useState(false);
+  const needed = useRef(0);
   useEffect(() => {
-    const element = frame.current;
-    if (!element) {
+    const element = bar.current;
+    if (!element || typeof ResizeObserver === "undefined") {
       return;
     }
-    const allow = (event: DragEvent) => {
-      if (event.dataTransfer?.types.includes("Files")) {
-        event.preventDefault();
-        setDropping(true);
+    const look = () => {
+      if (!folded) {
+        needed.current = element.scrollWidth;
       }
+      setFolded(element.clientWidth < needed.current);
     };
-    const leave = (event: DragEvent) => {
-      if (!element.contains(event.relatedTarget as Node | null)) {
-        setDropping(false);
-      }
-    };
-    const receive = (event: DragEvent) => {
-      setDropping(false);
-      const [file] = event.dataTransfer?.files ?? [];
-      if (file?.type.startsWith("audio/")) {
-        event.preventDefault();
-        load(file);
-      }
-    };
-    element.addEventListener("dragover", allow);
-    element.addEventListener("dragleave", leave);
-    element.addEventListener("drop", receive);
-    return () => {
-      element.removeEventListener("dragover", allow);
-      element.removeEventListener("dragleave", leave);
-      element.removeEventListener("drop", receive);
-    };
-  }, [load]);
-  const open = useCallback(() => fileInput.current?.click(), []);
+    const observer = new ResizeObserver(look);
+    for (const part of [element, ...element.children]) {
+      observer.observe(part);
+    }
+    return () => observer.disconnect();
+  });
+  return folded;
+}
 
-  // The library: picked, a device goes at the end of the chain; the chain's end opens it, ready to search.
-  const [libraryOpen, setLibraryOpen] = useState<boolean | null>(null);
-  const width = useWidth(frame);
-  const search = useRef<HTMLInputElement>(null);
-  const openLibrary = useCallback(() => {
-    setLibraryOpen(true);
-    requestAnimationFrame(() => search.current?.focus());
-  }, []);
-  const addDevice = useCallback(
-    (device: string) => {
-      const entry = libraryDevice(device);
-      if (entry) {
-        act(`Add ${entry.device.name}`, {
-          device,
-          state: entry.device.defaults(),
-          track: TRACK,
-          type: "add-device",
-        });
-      }
-    },
-    [act]
+/** Each kind's glyph, beside its row in the list of edits. */
+const KIND_GLYPHS: Record<EditKind, ComponentType<IconProps>> = {
+  Color: SaturateIcon,
+  Dynamics: CompressorIcon,
+  Effect: EffectIcon,
+  Filter: FilterIcon,
+  Level: VolumeIcon,
+  Repair: RestoreIcon,
+  Reverb: ReverbIcon,
+  Silence: DesilenceIcon,
+  Space: SpatialIcon,
+  "Time & pitch": PitchTempoIcon,
+};
+
+/** An edit's own glyph, where the set has one: the others take their kind's. */
+const EDIT_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
+  allpass: PhaseIcon,
+  amp: AmpIcon,
+  auto: SparkleIcon,
+  autopan: PanIcon,
+  azimuth: PhaseIcon,
+  bandpass: BandpassIcon,
+  bitcrusher: BitcrusherIcon,
+  center: TunerIcon,
+  chorus: ChorusIcon,
+  codec: EncodeIcon,
+  crossfeed: HeadphonesIcon,
+  deconstruct: StemsIcon,
+  deesser: DeEsserIcon,
+  defeedback: DefeedbackIcon,
+  delay: DelayIcon,
+  denoise: DenoiseIcon,
+  dewow: DewowIcon,
+  distortion: DistortionIcon,
+  dither: PcmConvertIcon,
+  dyneq: EqIcon,
+  eq: PeakIcon,
+  expander: GateIcon,
+  fade: FadeIcon,
+  flanger: FlangerIcon,
+  formant: VoiceIcon,
+  gate: GateIcon,
+  geq: EqIcon,
+  haas: WidthIcon,
+  highpass: HighpassIcon,
+  highshelf: HighshelfIcon,
+  isolate: VocalsIcon,
+  leveler: LoudnessIcon,
+  limiter: LimiterIcon,
+  lofi: TapeIcon,
+  lowpass: LowpassIcon,
+  lowshelf: LowshelfIcon,
+  microshift: WidthIcon,
+  midside: WidthIcon,
+  multitap: DelayIcon,
+  normalize: NormalizeIcon,
+  notch: NotchIcon,
+  omlsa: DenoiseIcon,
+  pad: InsertTimeIcon,
+  pan: PanIcon,
+  panner: PanIcon,
+  phase: PhaseIcon,
+  phaser: PhaserIcon,
+  pingpong: DelayIcon,
+  pitch: PitchIcon,
+  remix: StereoIcon,
+  repeat: LoopIcon,
+  resample: ResampleIcon,
+  reverse: ReverseIcon,
+  specsub: DenoiseIcon,
+  stretch: StretchIcon,
+  tape: TapeIcon,
+  tremolo: TremoloIcon,
+  tune: TuneIcon,
+  vibrato: LfoIcon,
+  vocals: VocalRemoverIcon,
+  widener: WidthIcon,
+  wiener: DenoiseIcon,
+};
+
+/** Each recipe's glyph, none an edit's own. */
+const RECIPE_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
+  "AI track, settled": BotIcon,
+  "Audiobook chapter": MicIcon,
+  "Breaths, clicks, pops": VoiceIcon,
+  "De-ess a voice": DeEsserIcon,
+  Loop: LoopIcon,
+  "Master a song for streaming": LoudnessIcon,
+  "Master a song, warm": TapeIcon,
+  "Mastering chain, dither last": MasterIcon,
+  "Mix-bus glue": BusIcon,
+  "Mono bass": MonoIcon,
+  "Pultec low end": LowshelfIcon,
+  "Repair a damaged recording": RestoreIcon,
+  "Restore a vinyl record": VinylIcon,
+  Telephone: BandpassIcon,
+  "Vocal, 1176 into LA-2A": CompressorIcon,
+  "Warm a vocal": SaturateIcon,
+};
+
+/** Crop's glyph, as the right-click's menu has it. */
+function CropGlyph({ className }: IconProps) {
+  return (
+    <IconPlaceholder
+      aria-hidden="true"
+      className={className}
+      hugeicons="CropIcon"
+      lucide="CropIcon"
+      phosphor="CropIcon"
+      remixicon="RiCropLine"
+      tabler="IconCrop"
+    />
   );
+}
 
-  // The editor's own keys, wherever its focus is but in a field: Space plays and pauses, L loops, R records, B compares.
-  const keys = useRef<Record<string, (() => void) | undefined>>({});
-  keys.current = {
-    " ": toggle,
-    b: toggleCompare,
-    l: () => setLooping(!doc.loop.on),
-    r: () => take.record(!recording),
+/** What Suggested offers, as audio.js's own editor suggests them for its sound: the silence at its ends cut, its peak at −1 dB, faded in and out, a little longer. */
+const SUGGESTED = ["trim(-40)", "normalize(-1)", "fade(1, 1)", "stretch(1.25)"];
+
+/** How many recipes the list shows before More recipes. */
+const RECIPES_SHOWN = 3;
+
+/** The key that opens the list of edits. */
+const EDIT_KEY = "E";
+
+/** What is selected as the list acts on it: a stretch, not a caret, nor all of the sound. */
+const partOf = (
+  selection: readonly [number, number] | null,
+  duration: number
+) =>
+  selection &&
+  selection[1] - selection[0] > 0.005 &&
+  !(selection[0] <= 0.005 && selection[1] >= duration - 0.005)
+    ? selection
+    : null;
+
+const WORDS = /\s+/;
+
+/** The page's groups, narrowed to the rows holding every word typed in their name, call or values. */
+function groupsOf(
+  page: string | null,
+  typed: string,
+  context: ListContext
+): ListGroup[] {
+  const words = typed.toLowerCase().split(WORDS).filter(Boolean);
+  const groups = listedGroups(page, words.length > 0, context);
+  if (words.length === 0) {
+    return groups;
+  }
+  return groups
+    .map((group) => ({
+      ...group,
+      rows: group.rows.filter((row) => {
+        const text = `${row.label} ${row.id} ${row.values}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+      }),
+    }))
+    .filter(({ rows }) => rows.length > 0);
+}
+
+/** The list narrows itself as the words are typed: the search field's own filter keeps every row. */
+const keepEvery = () => 1;
+
+/** What a row of the list is: an edit, a recipe, or a page of them. */
+interface ListRow {
+  /** What it does, said under the list while it is lit. */
+  about: string;
+  /** The values its edit is made with, each a drag's to set where it is a number of a range. */
+  args?: readonly (number | string)[];
+  disabled?: boolean;
+  /** The listed edit it makes. */
+  edit?: ListedEdit;
+  Icon: ComponentType<IconProps>;
+  id: string;
+  label: string;
+  /** The page a press opens: a kind's edits, or the rest of the recipes. */
+  opens?: string;
+  /** What a press does to the sound as it is. */
+  run?: (now: EditedSound) => void;
+  values: string;
+}
+
+/** A group of rows, under its head where it has one. */
+interface ListGroup {
+  head?: string;
+  rows: readonly ListRow[];
+}
+
+/** What the rows need: the sound as it is, where the caret is, what an edit asks of it, and the waveform's commands over what is selected. */
+interface ListContext {
+  ask: (edit: AskedEdit) => void;
+  /** Where the caret is now: the playhead. */
+  caret: () => number;
+  commands: WaveformApi;
+  now: EditedSound;
+  pauses: Audio["pauses"];
+}
+
+/** A row of an edit the list offers, at `values`: one that learns says whether there is a selection to learn from. */
+function listedRow(
+  edit: ListedEdit,
+  { ask, now }: ListContext,
+  values: readonly (number | string)[] = pressedValues(edit)
+): ListRow {
+  const learning = Boolean(edit.learns);
+  let said = valuesText(edit, values);
+  if (learning) {
+    said = now.selection ? "from the selection" : `select ${edit.learns} first`;
+  }
+  return {
+    ...(learning ? {} : { args: values, edit }),
+    about: edit.about,
+    disabled: learning && !now.selection,
+    Icon: EDIT_GLYPHS[edit.name] ?? KIND_GLYPHS[edit.kind],
+    id: `edit-${edit.name}`,
+    label: edit.label,
+    run: (sound) => ask(listedEditOf(edit, values, sound)),
+    values: said,
   };
-  useEffect(() => {
-    const element = frame.current;
-    if (!element) {
-      return;
+}
+
+/** The rows Suggested holds: the edits suggested, at their values. */
+function suggestedRows(context: ListContext) {
+  return SUGGESTED.flatMap((call) => {
+    const asked = readListedCall(call);
+    return asked ? [listedRow(asked.edit, context, asked.values)] : [];
+  });
+}
+
+/** Silence's row of insert: a second of it at the caret. */
+const silenceRow = ({ ask }: ListContext): ListRow => ({
+  about: "A second of silence at the caret",
+  Icon: InsertTimeIcon,
+  id: "edit-insert",
+  label: "Insert silence",
+  run: (now) => ask(silenceAt(1, now)),
+  values: "1s",
+});
+
+/** A kind's rows: its edits, Silence's insert among them. */
+function kindRows(kind: EditKind, context: ListContext) {
+  const rows = LISTED_EDITS.filter((edit) => edit.kind === kind).map((edit) =>
+    listedRow(edit, context)
+  );
+  return kind === "Silence" ? [...rows, silenceRow(context)] : rows;
+}
+
+/** The recipes for a sound of the channels it has, each its whole chain, its edits counted. */
+function recipeRows({ ask, now }: ListContext) {
+  return EDIT_RECIPES.filter((recipe) => recipeFits(recipe, now.channels)).map(
+    (recipe): ListRow => ({
+      about: recipe.about,
+      Icon: RECIPE_GLYPHS[recipe.name] ?? ChainIcon,
+      id: `recipe-${EDIT_RECIPES.indexOf(recipe)}`,
+      label: recipe.name,
+      run: (sound) => ask(recipeEditOf(recipe, sound)),
+      values: `${recipeCalls(recipe, now.channels).length} edits`,
+    })
+  );
+}
+
+/** The one automatic edit, first of the recipes. */
+const autoRow = ({ ask }: ListContext): ListRow => ({
+  about: AUTO_EDIT.about,
+  Icon: SparkleIcon,
+  id: "auto",
+  label: AUTO_EDIT.label,
+  run: (now) => ask(autoEditOf(now)),
+  values: AUTO_EDIT.values,
+});
+
+/**
+ * What one does to the stretch selected, Suggested while there is one, as
+ * audio.js's list has it: crossfaded across, deleted, silenced, cropped to,
+ * faded in or out over its length, reversed; in a pause, its noise learned
+ * and taken out everywhere.
+ */
+function selectionRows(
+  range: readonly [number, number],
+  context: ListContext
+): ListRow[] {
+  const { ask, commands, pauses } = context;
+  const length = range[1] - range[0];
+  const long = formatValue(length, { step: 0.01, unit: "s" });
+  const span = `{ at: ${Number(range[0].toFixed(6))}, d: ${Number(length.toFixed(6))} }`;
+  const said = formatTime(length, 0.01);
+  const pause = pauses.some(
+    ([from, to]) => range[0] >= from - 0.03 && range[1] <= to + 0.03
+  );
+  const denoise = listedEdit("denoise");
+  return [
+    {
+      about:
+        "What is before it fades into what is after it, over its length: it goes, no seam",
+      Icon: FadeIcon,
+      id: "selection-crossfade",
+      label: "Crossfade across it",
+      run: () => {
+        ask({ edge: "in", range, track: null, type: "crossfade" });
+        commands.clearSelection();
+      },
+      values: long,
+    },
+    {
+      about: "Take it out, the gap closed",
+      Icon: TrashIcon,
+      id: "selection-delete",
+      label: "Delete",
+      run: () => commands.removeSelection(),
+      values: long,
+    },
+    {
+      about: "Mute it, its time kept",
+      Icon: MuteIcon,
+      id: "selection-silence",
+      label: "Silence it",
+      run: () =>
+        ask({
+          calls: [`gain(-Infinity, ${span})`],
+          label: `Silenced ${said}`,
+          range,
+          track: null,
+          type: "calls",
+        }),
+      values: "−∞dB",
+    },
+    {
+      about: "Keep it, drop the rest",
+      Icon: CropGlyph,
+      id: "selection-crop",
+      label: "Crop to it",
+      run: () => commands.cropSelection(),
+      values: long,
+    },
+    {
+      about: "From silence up to its level, over its length",
+      Icon: FadeIcon,
+      id: "selection-fade-in",
+      label: "Fade in",
+      run: () => commands.fade("in", length, "linear"),
+      values: long,
+    },
+    {
+      about: "From its level down to silence, over its length",
+      Icon: FadeIcon,
+      id: "selection-fade-out",
+      label: "Fade out",
+      run: () => commands.fade("out", length, "linear"),
+      values: long,
+    },
+    {
+      about: "Play it backwards",
+      Icon: ReverseIcon,
+      id: "selection-reverse",
+      label: "Reverse",
+      run: () =>
+        ask({
+          calls: [`reverse(${span})`],
+          label: `Reversed ${said}`,
+          range,
+          track: null,
+          type: "calls",
+        }),
+      values: long,
+    },
+    ...(pause && denoise
+      ? [
+          {
+            ...listedRow(denoise, context),
+            about:
+              "The noise that plays alone here, learned, taken 12 dB down everywhere",
+            id: "selection-denoise",
+            label: "Take this noise out everywhere",
+            values: "learned here",
+          },
+        ]
+      : []),
+  ];
+}
+
+/**
+ * The groups of a page of the list: with nothing typed, the first page holds
+ * Suggested (what one does to the selection, while there is one), Recipes
+ * (the automatic edit, three recipes and More recipes), then a row a kind;
+ * a kind's page, its edits; More recipes, the rest. Something typed, every
+ * edit and every recipe, for the search to find among.
+ */
+function listedGroups(
+  page: string | null,
+  typed: boolean,
+  context: ListContext
+): ListGroup[] {
+  const { now } = context;
+  const recipes = recipeRows(context);
+  if (page === "Recipes") {
+    return [{ head: "More recipes", rows: recipes.slice(RECIPES_SHOWN) }];
+  }
+  const kind = EDIT_KINDS.find((each) => each === page);
+  if (kind) {
+    return [{ head: kind, rows: kindRows(kind, context) }];
+  }
+  const suggested = suggestedRows(context);
+  if (typed) {
+    const named = new Set(suggested.map(({ id }) => id));
+    const every = EDIT_KINDS.flatMap((each) => kindRows(each, context));
+    return [
+      {
+        rows: [
+          ...(now.selection ? selectionRows(now.selection, context) : []),
+          ...suggested,
+          ...every.filter(({ id }) => !named.has(id)),
+          autoRow(context),
+          ...recipes,
+        ],
+      },
+    ];
+  }
+  return [
+    now.selection
+      ? {
+          head: "For the selection",
+          rows: selectionRows(now.selection, context),
+        }
+      : { head: "Suggested", rows: suggested },
+    {
+      head: "Recipes",
+      rows: [
+        autoRow(context),
+        ...recipes.slice(0, RECIPES_SHOWN),
+        ...(recipes.length > RECIPES_SHOWN
+          ? [
+              {
+                about: `${recipes.length - RECIPES_SHOWN} more, a whole chain each`,
+                Icon: ChainIcon,
+                id: "recipes",
+                label: "More recipes",
+                opens: "Recipes",
+                values: "",
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      rows: EDIT_KINDS.map((each, index) => ({
+        about: `${kindRows(each, context).length} edits`,
+        Icon: KIND_GLYPHS[each],
+        id: `kind-${index}`,
+        label: each,
+        opens: each,
+        values: "",
+      })),
+    },
+  ];
+}
+
+/** A row of the list, its glyph, its name and its values; a page's, a chevron. */
+function EditRow({
+  along,
+  onHold,
+  onPress,
+  row,
+}: {
+  /** How far along its range the value held is, 0 to 1, while one is dragged. */
+  along?: number;
+  onHold: (
+    row: ListRow,
+    index: number,
+    event: PointerEvent<HTMLSpanElement>
+  ) => void;
+  onPress: (row: ListRow) => void;
+  row: ListRow;
+}) {
+  const { about, args, disabled, edit, Icon, id, label, opens, values } = row;
+  const press = useCallback(() => onPress(row), [onPress, row]);
+  // Each value apart, a number of a range dragged across to set it.
+  const parts =
+    edit && args
+      ? args.map((value, index) => {
+          const setting = edit.settings[index];
+          return {
+            drags: dragsValue(setting, value),
+            hold: (event: PointerEvent<HTMLSpanElement>) =>
+              onHold(row, index, event),
+            key: setting?.name ?? String(index),
+            text: `${formatValue(value, setting)}${index < args.length - 1 ? ", " : ""}`,
+          };
+        })
+      : null;
+  return (
+    <CommandItem
+      className="[&>svg:last-child]:hidden"
+      disabled={disabled}
+      keywords={[label, values, about]}
+      onSelect={press}
+      value={id}
+    >
+      <Icon className="size-4 text-muted-foreground" />
+      <span className="truncate">{label}</span>
+      <span className="ms-auto flex shrink-0 items-center gap-1 ps-3 text-muted-foreground text-xs tabular-nums">
+        {parts ? (
+          <span className="whitespace-pre">
+            {parts.map((part) => (
+              <span
+                className={cn(
+                  part.drags &&
+                    "cursor-ew-resize touch-pan-y hover:text-foreground"
+                )}
+                data-drags={part.drags ? "" : undefined}
+                key={part.key}
+                onPointerDown={part.drags ? part.hold : undefined}
+              >
+                {part.text}
+              </span>
+            ))}
+          </span>
+        ) : (
+          values
+        )}
+        {opens ? (
+          <IconPlaceholder
+            aria-hidden="true"
+            className="size-3.5"
+            hugeicons="ArrowRight01Icon"
+            lucide="ChevronRightIcon"
+            phosphor="CaretRightIcon"
+            remixicon="RiArrowRightSLine"
+            tabler="IconChevronRight"
+          />
+        ) : null}
+      </span>
+      {along === undefined ? null : (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute start-0 bottom-0 h-0.5 bg-primary"
+          style={{ width: `${along * 100}%` }}
+        />
+      )}
+    </CommandItem>
+  );
+}
+
+/**
+ * Edit…, as audio.js's list of edits: pressed (or E), a search over every
+ * edit audio.js makes of the sound as it is. With nothing typed, Suggested
+ * (or what one does to the selection), then Recipes, each a goal's whole
+ * chain, the automatic edit first and More recipes last, then a row a kind
+ * (Silence, Level, Filter, Dynamics, Repair, Time & pitch, Effect, Color,
+ * Reverb, Space), each opening its edits in the list's place, ← or
+ * Backspace back. Typed in, every edit and recipe that holds the words. A
+ * row says its values at its end and, lit, what it does under the list;
+ * pressed, it is made over what is selected, or all of the sound, one step
+ * of undo.
+ */
+function EditList({
+  context,
+  onOpenChange,
+  open,
+}: {
+  /** The sound as it is and what acts on it; `null` while there is none. */
+  context: ListContext | null;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}) {
+  const [page, setPage] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [lit, setLit] = useState<string | null>(null);
+  // The values a drag set, by the edit's name, made by a press on its row; and the row whose value is held, as far along as it is.
+  const [set, setSet] = useState<
+    Readonly<Record<string, readonly (number | string)[]>>
+  >({});
+  const [held, setHeld] = useState<{ along: number; row: ListRow } | null>(
+    null
+  );
+  // A page opened or left, its search empty.
+  const go = useCallback((next: string | null) => {
+    setPage(next);
+    setTyped("");
+    setLit(null);
+  }, []);
+  const turn = useCallback(
+    (next: boolean) => {
+      onOpenChange(next);
+      if (!next) {
+        go(null);
+        setSet({});
+        setHeld(null);
+      }
+    },
+    [go, onOpenChange]
+  );
+  const groups = useMemo(() => {
+    if (!context) {
+      return [];
     }
-    const keydown = (event: globalThis.KeyboardEvent) => {
-      const command = keys.current[event.key.toLowerCase()];
-      // A button or a link takes Space for itself.
-      const control =
-        event.key === " " &&
-        event.target instanceof Element &&
-        event.target.closest("button, a") !== null;
+    return groupsOf(page, typed, context).map((group) => ({
+      ...group,
+      rows: group.rows.map((row) => {
+        const values = row.edit && set[row.edit.name];
+        return row.edit && values ? listedRow(row.edit, context, values) : row;
+      }),
+    }));
+  }, [context, page, set, typed]);
+  // The row lit, or the first, which the list lights on its own.
+  const litRow = useMemo(() => {
+    const shown = groups.flatMap(({ rows }) => rows);
+    return shown.find(({ id }) => id === lit) ?? shown[0];
+  }, [groups, lit]);
+  const press = useCallback(
+    (row: ListRow) => {
+      if (row.opens) {
+        go(row.opens);
+        return;
+      }
+      if (context && row.run) {
+        row.run({ ...context.now, caret: context.caret() });
+        turn(false);
+      }
+    },
+    [context, go, turn]
+  );
+  /**
+   * A value of a row dragged across, as audio.js's list has it: past 3 px it
+   * follows the pointer over its setting's range, 320 px the whole of it, a
+   * line at the row's foot as far along. Let go, it stays, nothing made: a
+   * press on the row makes the edit with it. Escape puts it back, its
+   * release making nothing; the list shut, every value goes back to its own. A press that does not move is
+   * the row's.
+   */
+  const hold = useCallback(
+    (row: ListRow, index: number, event: PointerEvent<HTMLSpanElement>) => {
+      const { args, edit } = row;
+      const param = edit?.settings[index];
+      const from = args?.[index];
       if (
-        !command ||
-        control ||
-        event.repeat ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        typing(event.target)
+        !(context && edit && args && param && typeof from === "number") ||
+        event.button !== 0 ||
+        !event.isPrimary
       ) {
         return;
       }
+      const value = event.currentTarget;
+      const { clientX: x0, pointerId: id } = event;
+      const start = placeOf(param, from);
+      let moved = false;
+      // Escape puts the value back, and the release after it makes nothing.
+      let cancelled = false;
+      let last: readonly (number | string)[] | null = null;
+      const listeners: [string, (each: Event) => void][] = [];
+      const end = (keep: boolean) => {
+        for (const [type, listener] of listeners) {
+          removeEventListener(type, listener, true);
+        }
+        setHeld(null);
+        if (!moved) {
+          return;
+        }
+        // The click the drag ends with is the drag's: it makes nothing.
+        const stop = (click: Event) => {
+          click.preventDefault();
+          click.stopImmediatePropagation();
+        };
+        addEventListener("click", stop, { capture: true, once: true });
+        setTimeout(() => removeEventListener("click", stop, true));
+        const kept = last;
+        if (keep && kept) {
+          setSet((all) => ({ ...all, [edit.name]: kept }));
+        }
+      };
+      const ours = (each: Event) =>
+        (each as globalThis.PointerEvent).pointerId === id;
+      listeners.push(
+        [
+          "pointermove",
+          (each) => {
+            const dx = (each as globalThis.PointerEvent).clientX - x0;
+            if (!ours(each) || cancelled || (!moved && Math.abs(dx) < 3)) {
+              return;
+            }
+            if (!moved) {
+              moved = true;
+              value.setPointerCapture(id);
+            }
+            const along = Math.min(1, Math.max(0, start + dx / 320));
+            const values = args.map((was, at) =>
+              at === index ? valueAt(param, along) : was
+            );
+            last = values;
+            setHeld({ along, row: listedRow(edit, context, values) });
+          },
+        ],
+        ["pointerup", (each) => ours(each) && end(true)],
+        ["pointercancel", (each) => ours(each) && end(false)],
+        [
+          "keydown",
+          (each) => {
+            if (
+              (each as KeyboardEvent).key === "Escape" &&
+              moved &&
+              !cancelled
+            ) {
+              each.preventDefault();
+              each.stopImmediatePropagation();
+              cancelled = true;
+              last = null;
+              setHeld(null);
+            }
+          },
+        ],
+        ["blur", (each) => each.target === window && end(false)]
+      );
+      for (const [type, listener] of listeners) {
+        addEventListener(type, listener, true);
+      }
+    },
+    [context]
+  );
+  const input = useCallback(({ target }: FormEvent) => {
+    setTyped((target as HTMLInputElement).value);
+    setLit(null);
+  }, []);
+  // On a page: ←, Backspace or Escape in an empty search, back to the first; → on a row that opens a page opens it.
+  const key = useCallback(
+    (event: KeyEvent<HTMLDivElement>) => {
+      const empty = typed === "";
+      const back =
+        page !== null &&
+        empty &&
+        (event.key === "ArrowLeft" ||
+          event.key === "Backspace" ||
+          event.key === "Escape");
+      if (back) {
+        event.preventDefault();
+        event.stopPropagation();
+        go(null);
+        return;
+      }
+      if (event.key === "ArrowRight" && empty && litRow?.opens) {
+        event.preventDefault();
+        go(litRow.opens);
+      }
+    },
+    [go, litRow, page, typed]
+  );
+  const back = useCallback(() => go(null), [go]);
+  return (
+    <Popover onOpenChange={turn} open={open}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              data-agent-hidden=""
+              disabled={!context}
+              render={<Button className={SQUARE_CLASS} variant="outline" />}
+            />
+          }
+        >
+          <ProcessIcon className="size-4" data-icon="inline-start" />
+          <span className="@max-2xl/bar:sr-only">Edit…</span>
+        </TooltipTrigger>
+        <TooltipContent>
+          Find an edit
+          <Kbd>{EDIT_KEY}</Kbd>
+        </TooltipContent>
+      </Tooltip>
+      <PopoverContent
+        align="start"
+        aria-label="Edits"
+        className="w-90 gap-0 p-0"
+        data-agent-hidden=""
+      >
+        {/* A page is a list of its own, its search empty. */}
+        <Command
+          className="rounded-none"
+          filter={keepEvery}
+          key={page ?? ""}
+          onInput={input}
+          onKeyDown={key}
+          onValueChange={setLit}
+        >
+          <CommandInput autoFocus placeholder="Find an edit" />
+          {page ? (
+            <Button
+              className="mx-1 mt-1 justify-start text-muted-foreground"
+              onClick={back}
+              size="sm"
+              variant="ghost"
+            >
+              <IconPlaceholder
+                aria-hidden="true"
+                className="size-4"
+                data-icon="inline-start"
+                hugeicons="ArrowLeft01Icon"
+                lucide="ChevronLeftIcon"
+                phosphor="CaretLeftIcon"
+                remixicon="RiArrowLeftSLine"
+                tabler="IconChevronLeft"
+              />
+              {page === "Recipes" ? "Recipes" : "Edits"}
+            </Button>
+          ) : null}
+          <CommandList className="max-h-96">
+            {groups.map((group, index) => (
+              <Fragment key={group.head ?? index}>
+                {index ? <CommandSeparator /> : null}
+                <CommandGroup heading={group.head}>
+                  {group.rows.map((row) => (
+                    <EditRow
+                      along={held?.row.id === row.id ? held.along : undefined}
+                      key={row.id}
+                      onHold={hold}
+                      onPress={press}
+                      row={held?.row.id === row.id ? held.row : row}
+                    />
+                  ))}
+                </CommandGroup>
+              </Fragment>
+            ))}
+          </CommandList>
+          {groups.length === 0 ? (
+            <CommandEmpty>No edit found</CommandEmpty>
+          ) : null}
+          {litRow ? (
+            <p className="min-h-8 truncate border-t px-3 py-2 text-muted-foreground text-xs">
+              {litRow.about}
+            </p>
+          ) : null}
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Each view's glyph, in the view's menu and on its button. */
+const VIEW_GLYPHS: Record<string, ComponentType<IconProps>> = {
+  notes: PianoRollIcon,
+  spectrogram: SpectrogramIcon,
+  wave: WaveAreaIcon,
+};
+
+/** The view, as the status bar's last button: its glyph, the views a press away. */
+function ViewMenu({ parameter }: { parameter: Parameter }) {
+  const { options, segmented } = useChoice(parameter);
+  const current = options.find(
+    (option) => String(option.value) === segmented.value
+  );
+  const Glyph = VIEW_GLYPHS[segmented.value] ?? WaveAreaIcon;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`View: ${current?.label ?? ""}`}
+        data-agent-hidden=""
+        render={<Button size="icon-xs" variant="ghost" />}
+      >
+        <Glyph className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="View"
+        className="w-44"
+        data-agent-hidden=""
+      >
+        <DropdownMenuRadioGroup
+          onValueChange={segmented.onValueChange}
+          value={segmented.value}
+        >
+          {options.map((option) => {
+            const Option = VIEW_GLYPHS[String(option.value)] ?? WaveAreaIcon;
+            return (
+              <DropdownMenuRadioItem
+                closeOnSelect
+                key={String(option.value)}
+                value={String(option.value)}
+              >
+                <Option className="size-4" />
+                {option.label}
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A level in dB as audio.js writes it: to a tenth, with a true minus sign. */
+const levelOf = (db: number) =>
+  Number.isFinite(db) ? `${db < 0 ? "−" : ""}${Math.abs(db).toFixed(1)}` : "−∞";
+
+/** A change in dB, its sign always written: +1.2dB, −3.0dB. */
+const changeOf = (db: number) => `${db > 0 ? "+" : ""}${levelOf(db)}dB`;
+
+/** A sample rate as audio.js writes it: 44.1kHz. */
+const rateOf = (hz: number) => `${Number((hz / 1000).toFixed(3))}kHz`;
+
+/** A size in memory: 1.4MB, 320KB. */
+const bytesOf = (bytes: number) =>
+  bytes >= 1e6
+    ? `${(bytes / 1e6).toFixed(1)}MB`
+    : `${Math.max(1, Math.round(bytes / 1e3))}KB`;
+
+/** The layouts by their count of channels: a name, and what they are. */
+const LAYOUTS: Record<number, { name: string; text: string }> = {
+  1: { name: "mono", text: "One channel, sides summed" },
+  2: { name: "stereo", text: "Left and right" },
+  6: { name: "5.1", text: "Surround with LFE" },
+  8: { name: "7.1", text: "Surround, sides and back" },
+};
+
+/** The channels of a surround sound by their place. */
+const SURROUND_NAMES: Record<number, readonly string[]> = {
+  6: ["L", "R", "C", "LFE", "Ls", "Rs"],
+  8: ["L", "R", "C", "LFE", "Lb", "Rb", "Ls", "Rs"],
+};
+
+/** A row of facts, as a status bar's hint tables them: what, its value, what it means. */
+type FactRow = readonly [name: string, value: string, about: string];
+
+/** The facts of a value of the status bar, pointed at: a row each. */
+function Facts({ rows }: { rows: readonly FactRow[] }) {
+  return (
+    <table className="-my-0.5 border-separate border-spacing-x-2 border-spacing-y-0.5">
+      <tbody>
+        {rows.map(([name, value, about]) => (
+          <tr key={name}>
+            <th className="text-start font-normal opacity-70" scope="row">
+              {name}
+            </th>
+            <td className="whitespace-nowrap font-mono tabular-nums">
+              {value}
+            </td>
+            <td className="opacity-70">{about}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The one tooltip of the status bar's values, each of them a trigger of it with its facts. */
+type FactTips = TooltipController<readonly FactRow[]>;
+
+/** The tooltip's content: the facts of the value pointed at, its trigger's payload. */
+function factsOf(
+  props: Record<string, unknown>,
+  { payload }: TooltipContentState
+) {
+  return (
+    <div {...props}>
+      <Facts rows={(payload as readonly FactRow[] | undefined) ?? []} />
+      {props.children as ReactNode}
+    </div>
+  );
+}
+
+/**
+ * The status bar's tooltip, as audio.js's hint: once the pointer rests on a
+ * value, its facts; moved on to another value, the same tooltip shows that
+ * one's at once, never closing in between.
+ */
+function FactsTooltip({ tips }: { tips: FactTips }) {
+  return (
+    <Tooltip closeDelay={150} controller={tips} delay={600}>
+      <TooltipContent
+        className="max-w-none data-instant:animate-none"
+        render={factsOf}
+        side="top"
+      />
+    </Tooltip>
+  );
+}
+
+/**
+ * A value of the status bar, as audio.js's: pointed at, its facts in the
+ * bar's tooltip; pressed, the menu of what changes it.
+ */
+function Fact({
+  children,
+  facts,
+  label,
+  menu,
+  tips,
+  trigger,
+}: {
+  children: string;
+  facts: readonly FactRow[];
+  /** What it is, before its value, in its name. */
+  label: string;
+  menu: ReactNode;
+  tips: FactTips;
+  trigger?: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <DropdownMenu>
+      <TooltipTrigger
+        controller={tips}
+        payload={facts}
+        render={
+          <DropdownMenuTrigger
+            aria-label={`${label}: ${children}`}
+            data-agent-hidden=""
+            ref={trigger}
+            render={
+              <Button
+                className="px-1.5 font-mono font-normal text-muted-foreground tabular-nums"
+                size="xs"
+                variant="ghost"
+              />
+            }
+          >
+            {children}
+          </DropdownMenuTrigger>
+        }
+      />
+      {menu}
+    </DropdownMenu>
+  );
+}
+
+/** What the level reads, as its menu offers it. */
+const READS = [
+  { key: "peak", label: "Peak" },
+  { key: "rms", label: "RMS" },
+  { key: "loudness", label: "Loudness" },
+] as const;
+
+type Reads = (typeof READS)[number]["key"];
+
+/** Each reading as the bar writes it. */
+const readingOf = (readings: SoundReadings, reads: Reads) =>
+  ({
+    loudness: `${levelOf(readings.loudness)}LUFS`,
+    peak: `${levelOf(readings.peak)}dBFS`,
+    rms: `${levelOf(readings.rms)}dBFS`,
+  })[reads];
+
+/** The level, as audio.js's: the measure chosen from its menu, every level pointed at. */
+function LevelFact({
+  readings,
+  tips,
+}: {
+  readings: SoundReadings;
+  tips: FactTips;
+}) {
+  const [reads, setReads] = useState<Reads>("loudness");
+  const pick = useCallback((value: string) => setReads(value as Reads), []);
+  const facts: readonly FactRow[] = [
+    [
+      "Peak",
+      `${levelOf(readings.peak)}dBFS`,
+      `at ${formatTime(readings.peakAt, 0.001)}`,
+    ],
+    ["True peak", `${levelOf(readings.truePeak)}dBTP`, "between the samples"],
+    ["RMS", `${levelOf(readings.rms)}dBFS`, "its mean level"],
+    [
+      "Crest",
+      Number.isFinite(readings.crest) ? `${readings.crest.toFixed(1)}dB` : "–",
+      "the peak over the RMS",
+    ],
+    ["Loudness", `${levelOf(readings.loudness)}LUFS`, "integrated, BS.1770"],
+  ];
+  return (
+    <Fact
+      facts={facts}
+      label="Level"
+      menu={
+        <DropdownMenuContent
+          align="start"
+          aria-label="The level reads"
+          className="w-56"
+          data-agent-hidden=""
+          side="top"
+        >
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Reads</DropdownMenuLabel>
+            <DropdownMenuRadioGroup onValueChange={pick} value={reads}>
+              {READS.map(({ key, label }) => (
+                <DropdownMenuRadioItem closeOnSelect key={key} value={key}>
+                  {label}
+                  <Hint>{readingOf(readings, key)}</Hint>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      }
+      tips={tips}
+    >
+      {readingOf(readings, reads)}
+    </Fact>
+  );
+}
+
+/** The rates a sound resamples to, as audio.js offers them, each with what it is for. */
+const RATES: readonly (readonly [hz: number, text: string])[] = [
+  [8000, "Telephone, walkie-talkie"],
+  [11_025, "Low-quality PCM"],
+  [16_000, "VoIP, wideband speech"],
+  [22_050, "Low-quality MPEG"],
+  [44_100, "Audio CD, MP3"],
+  [48_000, "Video, professional audio"],
+  [88_200, "Pro recording for CD"],
+  [96_000, "DVD-Audio, Blu-ray"],
+  [176_400, "HDCD, CD production"],
+  [192_000, "Pro video, Blu-ray"],
+  [352_800, "DXD, SACD editing"],
+  [384_000, "Highest in common software"],
+];
+
+/** The rates audio.js resamples to, in Hz. */
+const RATE_RANGE = { max: 768_000, min: 1000 } as const;
+
+/** The rate, as audio.js's: what it holds pointed at; pressed, the rates to resample to, or one written in. */
+function RateFact({
+  channels,
+  duration,
+  onResample,
+  rate,
+  tips,
+}: {
+  channels: number;
+  duration: number;
+  onResample: (hz: number) => void;
+  rate: number;
+  tips: FactTips;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [writing, setWriting] = useState(false);
+  const [written, setWritten] = useState("");
+  const pick = useCallback(
+    (value: string) => onResample(Number(value)),
+    [onResample]
+  );
+  // Once the menu has closed and given the focus back.
+  const write = useCallback(
+    () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => setWriting(true))
+      ),
+    []
+  );
+  const typed = useCallback(
+    ({ currentTarget }: ChangeEvent<HTMLInputElement>) =>
+      setWritten(currentTarget.value),
+    []
+  );
+  const resample = useCallback(
+    (event: FormEvent) => {
       event.preventDefault();
+      setWriting(false);
+      onResample(Number(written));
+    },
+    [onResample, written]
+  );
+  const back = useCallback(() => trigger.current, []);
+  const khz = (hz: number) => `${Number((hz / 1000).toFixed(1))}kHz`;
+  const facts: readonly FactRow[] = [
+    ["Rate", rateOf(rate), "samples a second"],
+    ["Holds", `up to ${khz(rate / 2)}`, "half its rate"],
+    [
+      "In memory",
+      bytesOf(duration * rate * channels * 4),
+      "32-bit float, as edited",
+    ],
+  ];
+  return (
+    <>
+      <Fact
+        facts={facts}
+        label="Rate"
+        menu={
+          <DropdownMenuContent
+            align="end"
+            aria-label="Resample to"
+            className="w-72"
+            data-agent-hidden=""
+            side="top"
+          >
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Resample to</DropdownMenuLabel>
+              <DropdownMenuRadioGroup onValueChange={pick} value={String(rate)}>
+                {RATES.map(([hz, text]) => (
+                  <DropdownMenuRadioItem
+                    closeOnSelect
+                    key={hz}
+                    value={String(hz)}
+                  >
+                    {rateOf(hz)}
+                    <Hint>{text}</Hint>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem onSelect={write}>
+                Another rate…
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        }
+        tips={tips}
+        trigger={trigger}
+      >
+        {rateOf(rate)}
+      </Fact>
+      <Popover onOpenChange={setWriting} open={writing}>
+        <PopoverContent
+          align="end"
+          anchor={trigger.current ?? undefined}
+          aria-label="Another rate"
+          className="w-64"
+          data-agent-hidden=""
+          finalFocus={back}
+          side="top"
+        >
+          <form className="flex items-center gap-2" onSubmit={resample}>
+            <InputGroup>
+              <InputGroupInput
+                aria-label="Another rate, in Hz"
+                inputMode="numeric"
+                max={RATE_RANGE.max}
+                min={RATE_RANGE.min}
+                onChange={typed}
+                placeholder={String(rate)}
+                required
+                step={1}
+                type="number"
+                value={written}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupText>Hz</InputGroupText>
+              </InputGroupAddon>
+            </InputGroup>
+            <Button type="submit" variant="outline">
+              Resample
+            </Button>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+}
+
+/** A mix of the channels, as the channels' menu offers it. */
+interface Mix {
+  channels: number | readonly (number | null)[];
+  label: string;
+  text: string;
+}
+
+/** The sound in the centre of a surround layout of `count` channels, the others silent. */
+const centred = (count: number) =>
+  Array.from({ length: count }, (_, channel) => (channel === 2 ? 0 : null));
+
+/**
+ * What a sound of `count` channels mixes to, as audio.js's channels menu
+ * offers it: fewer, each way to get there (mixed down, or some kept), then
+ * more. Stereo spread round to surround is audio.js's `surround()`, an op
+ * of its registry: not offered.
+ */
+function mixesOf(count: number): readonly Mix[] {
+  const fewer: Mix[] = [];
+  if (count > 1) {
+    fewer.push({
+      channels: 1,
+      label: "Mono",
+      text:
+        count === 2
+          ? "Left and right averaged"
+          : "All of them mixed down (ITU)",
+    });
+  }
+  if (count === 2) {
+    fewer.push(
+      {
+        channels: [0],
+        label: "Mono, the left alone",
+        text: "The right dropped",
+      },
+      {
+        channels: [1],
+        label: "Mono, the right alone",
+        text: "The left dropped",
+      }
+    );
+  }
+  if (count > 2) {
+    fewer.push(
+      {
+        channels: 2,
+        label: "Stereo",
+        text: "Mixed down: the centre and surrounds into the sides (ITU)",
+      },
+      {
+        channels: [0, 1],
+        label: "Stereo, the fronts alone",
+        text: "Left and right kept, the rest dropped",
+      }
+    );
+  }
+  if (count === 8) {
+    fewer.push(
+      {
+        channels: 6,
+        label: "5.1",
+        text: "Mixed down: each back into its side",
+      },
+      {
+        channels: [0, 1, 2, 3, 6, 7],
+        label: "5.1, the backs dropped",
+        text: "The sides kept as the surrounds",
+      }
+    );
+  }
+  if (count === 1) {
+    return [
+      { channels: 2, label: "Stereo", text: "The sound in the centre" },
+      { channels: centred(6), label: "5.1", text: "The sound in the centre" },
+      { channels: centred(8), label: "7.1", text: "The sound in the centre" },
+    ];
+  }
+  if (count === 6) {
+    fewer.push({
+      channels: [0, 1, 2, 3, 4, 5, 4, 5],
+      label: "7.1",
+      text: "Spread round, as a matrix upmix does",
+    });
+  }
+  return fewer;
+}
+
+/** A change of the channels, as an item of their menu. */
+function MixItem({
+  change,
+  label,
+  onChange,
+  text,
+}: {
+  change: SoundChange;
+  label: string;
+  onChange: (change: SoundChange, label: string) => void;
+  text: string;
+}) {
+  const run = useCallback(
+    () => onChange(change, label),
+    [change, label, onChange]
+  );
+  return (
+    <DropdownMenuItem onSelect={run}>
+      {label}
+      <Hint>{text}</Hint>
+    </DropdownMenuItem>
+  );
+}
+
+/** A side's polarity, flipped by an item of the channels' menu: checked while it is. */
+function FlipItem({
+  channel,
+  flipped,
+  onChange,
+}: {
+  channel: number;
+  flipped: boolean;
+  onChange: (change: SoundChange, label: string) => void;
+}) {
+  const side = channel === 0 ? "left" : "right";
+  const run = useCallback(
+    () =>
+      onChange(
+        { channel, type: "phase" },
+        `The ${side}'s polarity ${flipped ? "flipped back" : "flipped"}`
+      ),
+    [channel, flipped, onChange, side]
+  );
+  return (
+    <DropdownMenuCheckboxItem
+      checked={flipped}
+      closeOnSelect
+      onCheckedChange={run}
+    >
+      {`Flip the ${side}'s polarity`}
+      <Hint>
+        {flipped ? "Flipped: again, as it was" : "Its samples negated"}
+      </Hint>
+    </DropdownMenuCheckboxItem>
+  );
+}
+
+/** Whether a channel's polarity is flipped by the edits: an odd count of flips. */
+const flippedIn = (made: readonly MadeEdit[], channel: number) =>
+  made.filter(
+    (edit) =>
+      edit.type === "whole" &&
+      edit.change.type === "phase" &&
+      edit.change.channel === channel
+  ).length %
+    2 ===
+  1;
+
+/** What alike reads as, in words. */
+const alikeOf = (correlation: number) => {
+  if (correlation > 0.9) {
+    return "nearly one sound twice";
+  }
+  if (correlation > 0.3) {
+    return "mostly alike, some width";
+  }
+  return correlation > -0.2 ? "wide, apart" : "one inverted? its menu flips it";
+};
+
+/** The channels, as audio.js's: how they sound together pointed at; pressed, what they mix to. */
+function ChannelsFact({
+  edits,
+  onChange,
+  readings,
+  tips,
+}: {
+  edits: Sound["edits"];
+  onChange: (change: SoundChange, label: string) => void;
+  readings: SoundReadings;
+  tips: FactTips;
+}) {
+  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
+  const count = readings.levels.length;
+  const layout = LAYOUTS[count];
+  const facts: FactRow[] = [
+    ["Channels", layout?.name ?? String(count), layout?.text ?? ""],
+  ];
+  if (readings.correlation !== null && readings.balance !== null) {
+    const { balance, correlation, summed } = readings;
+    facts.push(
+      [
+        "Alike",
+        `${correlation < 0 ? "−" : "+"}${Math.abs(correlation).toFixed(2)}`,
+        alikeOf(correlation),
+      ],
+      [
+        "Balance",
+        Math.abs(balance) < 0.5
+          ? "centred"
+          : `${balance > 0 ? "left" : "right"} ${Math.abs(balance).toFixed(1)}dB`,
+        "the louder side",
+      ],
+      ["To mono", changeOf(summed ?? 0), "summed, how much quieter"]
+    );
+  } else if (count > 2) {
+    facts.push(
+      ...readings.levels.map(
+        (level, channel): FactRow => [
+          SURROUND_NAMES[count]?.[channel] ?? String(channel + 1),
+          Number.isFinite(level) ? `${levelOf(level)}dBFS` : "silent",
+          "its level",
+        ]
+      )
+    );
+  }
+  const remix = useCallback(
+    (change: SoundChange, label: string) =>
+      onChange(
+        change,
+        `Mixed to ${label.charAt(0).toLowerCase()}${label.slice(1)}`
+      ),
+    [onChange]
+  );
+  return (
+    <Fact
+      facts={facts}
+      label="Channels"
+      menu={
+        <DropdownMenuContent
+          align="end"
+          aria-label="Mix to"
+          className="w-96"
+          data-agent-hidden=""
+          side="top"
+        >
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Mix to</DropdownMenuLabel>
+            {mixesOf(count).map(({ channels, label, text }) => (
+              <MixItem
+                change={{ channels, type: "remix" }}
+                key={label}
+                label={label}
+                onChange={remix}
+                text={text}
+              />
+            ))}
+          </DropdownMenuGroup>
+          {count === 2 ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Left and right</DropdownMenuLabel>
+                <MixItem
+                  change={{ channels: [1, 0], type: "remix" }}
+                  label="Swap them"
+                  onChange={onChange}
+                  text="The left the right"
+                />
+                <FlipItem
+                  channel={0}
+                  flipped={flippedIn(made, 0)}
+                  onChange={onChange}
+                />
+                <FlipItem
+                  channel={1}
+                  flipped={flippedIn(made, 1)}
+                  onChange={onChange}
+                />
+              </DropdownMenuGroup>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      }
+      tips={tips}
+    >
+      {layout?.name ?? `${count} ch`}
+    </Fact>
+  );
+}
+
+/**
+ * The status bar under the sound, as audio.js's: at the left its level, or
+ * in its place what was done or went wrong; at the right what the sound is,
+ * its rate and its channels, then the view. Each value is a popup: pointed
+ * at, its facts; pressed, what changes it, each change a step of the script.
+ */
+function StatusBar({
+  audio,
+  notice,
+  sound,
+  view,
+}: {
+  audio: Audio | null;
+  notice: string | null;
+  sound: Sound | null;
+  view: Parameter;
+}) {
+  const [readings, setReadings] = useState<SoundReadings | null>(null);
+  const tips = useMemo(() => createTooltipController<readonly FactRow[]>(), []);
+  const rate = audio?.duration
+    ? Math.round((audio.channels[0]?.length ?? 0) / audio.duration)
+    : 0;
+  // Read once the sound is drawn: every sample is read.
+  useEffect(() => {
+    setReadings(null);
+    if (!(audio && rate)) {
+      return;
+    }
+    const timer = setTimeout(() =>
+      setReadings(readingsOf(audio.channels, rate))
+    );
+    return () => clearTimeout(timer);
+  }, [audio, rate]);
+  const change = useCallback(
+    (next: SoundChange, label: string) => {
+      if (audio) {
+        sound?.ask(
+          {
+            change: next,
+            label,
+            range: [0, audio.duration],
+            track: null,
+            type: "whole",
+          },
+          "programmatic"
+        );
+      }
+    },
+    [audio, sound]
+  );
+  const resample = useCallback(
+    (hz: number) => {
+      if (hz >= RATE_RANGE.min && hz <= RATE_RANGE.max && hz !== rate) {
+        change({ rate: hz, type: "resample" }, `Resampled to ${rateOf(hz)}`);
+      }
+    },
+    [change, rate]
+  );
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-2 border-t px-1.5 text-muted-foreground text-xs">
+      <div className="flex min-w-0 flex-1 items-center">
+        {readings && !notice ? (
+          <LevelFact readings={readings} tips={tips} />
+        ) : null}
+        <p className="min-w-0 truncate px-1.5 font-mono" role="status">
+          {notice ?? ""}
+        </p>
+      </div>
+      {audio && sound ? (
+        <RateFact
+          channels={audio.channels.length}
+          duration={audio.duration}
+          onResample={resample}
+          rate={rate}
+          tips={tips}
+        />
+      ) : null}
+      {readings && sound ? (
+        <ChannelsFact
+          edits={sound.edits}
+          onChange={change}
+          readings={readings}
+          tips={tips}
+        />
+      ) : null}
+      <ViewMenu parameter={view} />
+      <FactsTooltip tips={tips} />
+    </div>
+  );
+}
+
+/** The time under the pointer, as the window shows it: none beside the sound. */
+function timeAt(event: MouseEvent, visible: WaveformWindow) {
+  const control = event.currentTarget.querySelector(
+    '[data-slot="waveform-control"]'
+  );
+  if (!control) {
+    return null;
+  }
+  const box = control.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right) {
+    return null;
+  }
+  const [from, to] = visible;
+  return from + ((event.clientX - box.left) / box.width) * (to - from);
+}
+
+/** The pause under the pointer, as the window shows it: none while a button is held or past the sound. */
+function pauseAt(
+  event: PointerEvent,
+  visible: WaveformWindow,
+  pauses: Audio["pauses"]
+) {
+  const at = event.buttons === 0 ? timeAt(event, visible) : null;
+  return at === null
+    ? null
+    : (pauses?.find(([start, end]) => at >= start && at <= end) ?? null);
+}
+
+/** audio.js's processes a right-click offers over a stretch, each named as it does, with its glyph. */
+const PROCESS_ITEMS: readonly {
+  Icon: ComponentType<IconProps>;
+  label: string;
+  process: SoundProcess;
+}[] = [
+  { Icon: NormalizeIcon, label: "Normalize", process: "normalize" },
+  { Icon: DenoiseIcon, label: "Remove the clicks here", process: "declick" },
+  { Icon: ProcessIcon, label: "Rebuild from around it", process: "repair" },
+];
+
+/**
+ * What a right-click on the sound offers, each item with its key: over a
+ * stretch, the waveform's edits of it and audio.js's processes; at the caret,
+ * a paste and a marker. It renders only while open, so it reads the system
+ * then.
+ */
+function EditItems({
+  clip,
+  commands,
+  markers,
+  onProcess,
+  onRefused,
+  selection,
+}: {
+  /** Whether something was copied, to paste. */
+  clip: boolean;
+  commands: WaveformApi;
+  /** Whether there are markers to put. */
+  markers: boolean;
+  onProcess: (process: SoundProcess) => void;
+  /** A command the waveform refused, such as a crop of several ranges, with why. */
+  onRefused: (why: string) => void;
+  selection: readonly [number, number] | null;
+}) {
+  const run = (command: () => unknown) => () => {
+    try {
       command();
+    } catch (error) {
+      onRefused(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const paste = (
+    <ContextMenuItem disabled={!clip} onSelect={run(() => commands.paste())}>
+      <PasteIcon className="size-4" />
+      Paste
+      <ContextMenuShortcut>
+        {formatShortcut(waveformShortcuts.paste)}
+      </ContextMenuShortcut>
+    </ContextMenuItem>
+  );
+  if (!selection) {
+    return (
+      <>
+        {paste}
+        <ContextMenuItem
+          disabled={!markers}
+          onSelect={run(() => commands.addMarker())}
+        >
+          <LocatorIcon className="size-4" />
+          Add a marker
+          <ContextMenuShortcut>
+            {formatShortcut(waveformShortcuts.mark)}
+          </ContextMenuShortcut>
+        </ContextMenuItem>
+      </>
+    );
+  }
+  return (
+    <>
+      <ContextMenuItem onSelect={run(() => commands.cutSelection())}>
+        <CutIcon className="size-4" />
+        Cut
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.cut)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={run(() => commands.copySelection())}>
+        <CopyIcon className="size-4" />
+        Copy
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.copy)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      {paste}
+      <ContextMenuItem onSelect={run(() => commands.removeSelection())}>
+        <TrashIcon className="size-4" />
+        Delete
+        <ContextMenuShortcut>{formatShortcut("Backspace")}</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={run(() => commands.cropSelection())}>
+        <IconPlaceholder
+          className="size-4"
+          hugeicons="CropIcon"
+          lucide="CropIcon"
+          phosphor="CropIcon"
+          remixicon="RiCropLine"
+          tabler="IconCrop"
+        />
+        Crop
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.crop)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={!markers}
+        onSelect={run(() => commands.addMarker())}
+      >
+        <LocatorIcon className="size-4" />
+        Mark it
+        <ContextMenuShortcut>
+          {formatShortcut(waveformShortcuts.mark)}
+        </ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      {PROCESS_ITEMS.map(({ Icon, label, process }) => (
+        <ContextMenuItem key={process} onSelect={run(() => onProcess(process))}>
+          <Icon className="size-4" />
+          {label}
+        </ContextMenuItem>
+      ))}
+    </>
+  );
+}
+
+/** The shape of the sound, as its samples draw it, with the playhead the player moves, a press that seeks, the loop over it while it is on, and the pause under the pointer with its length. */
+function Picture({
+  apart,
+  audio: made,
+  loop,
+  markers,
+  commands,
+  onApartChange,
+  onNotice,
+  onSelectionChange,
+  selection,
+  sound,
+  view,
+  onViewChange,
+}: {
+  /** Whether a wave's channels are in a row each, rather than over each other in one. */
+  apart: boolean;
+  audio: Audio;
+  /** The waveform's commands, which the right-click's menu and the list of edits call, as their keys do. */
+  commands: ReturnType<typeof createController<WaveformApi>>;
+  loop: LoopStore;
+  /** Whether there are markers to put. */
+  markers: boolean;
+  /** The wave's channels go apart or together: an agent asked it. */
+  onApartChange: (apart: boolean) => void;
+  /** Something to say beside the transport, such as an edit refused. */
+  onNotice: (notice: string) => void;
+  /** Another stretch is selected, or none. */
+  onSelectionChange: (selection: readonly [number, number] | null) => void;
+  /** The stretch selected; `null` for none. */
+  selection: readonly [number, number] | null;
+  /** The waveform shows something else: an agent asked it. */
+  onViewChange: (view: WaveformViewKind) => void;
+  sound: Sound;
+  view: WaveformViewKind;
+}) {
+  const {
+    ask,
+    audition,
+    copied,
+    edits,
+    editTrack,
+    guides,
+    mark,
+    player,
+    recorder,
+    scrub,
+    settings,
+  } = sound;
+  const tracksSet = useSyncExternalStore(
+    settings.subscribe,
+    settings.get,
+    settings.get
+  );
+  const recording = useSyncExternalStore(
+    recorder.subscribe,
+    recorder.get,
+    recorder.get
+  );
+  const places = useSyncExternalStore(
+    edits.subscribe,
+    edits.markers,
+    edits.markers
+  );
+  const hand = useSyncExternalStore(edits.subscribe, edits.cues, edits.cues);
+  const audio = useMemo(() => withCues(made, hand), [made, hand]);
+  const found = notesIn(audio, view);
+  const marks = useSyncExternalStore(guides.subscribe, guides.get, guides.get);
+  const edit = useCallback<
+    NonNullable<ComponentProps<typeof Waveform>["onEdit"]>
+  >((next, details) => ask(next, details.source), [ask]);
+  const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
+  const move = useCallback(
+    (value: readonly [number, number]) => {
+      loop.set({
+        ...loop.get(),
+        end: beatsOf(value[1]),
+        start: beatsOf(value[0]),
+      });
+    },
+    [loop]
+  );
+  // The rest of the wave's look is the agent's to change: its channels are the setting's.
+  const [look, setLook] = useState<Partial<WaveformWaveLook>>({});
+  const waveLook = useMemo(
+    () => ({ ...look, lanes: apart ? ("split" as const) : ("one" as const) }),
+    [apart, look]
+  );
+  const turnLook = useCallback(
+    (next: WaveformWaveLook) => {
+      setLook(next);
+      if ((next.lanes === "split") !== apart) {
+        onApartChange(next.lanes === "split");
+      }
+    },
+    [apart, onApartChange]
+  );
+  const source = useMemo(() => positionOf(player), [player]);
+  const seek = useCallback(
+    (value: number) => {
+      player.time = value;
+    },
+    [player]
+  );
+  const [visible, setVisible] = useState<WaveformWindow | null>(null);
+  const [pause, setPause] = useState<readonly [number, number] | null>(null);
+  const hover = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const under = pauseAt(
+        event,
+        visible ?? [0, audio.duration],
+        audio.pauses
+      );
+      setPause((now) => (now?.[0] === under?.[0] ? now : under));
+    },
+    [audio, visible]
+  );
+  const away = useCallback(() => setPause(null), []);
+  const [clip, setClip] = useState(false);
+  const copy = useCallback(
+    (next: WaveformClip | null) => {
+      copied(next);
+      setClip(next !== null);
+    },
+    [copied]
+  );
+  // A right-click outside what is selected puts the caret there first, as a press does.
+  const point = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      const on = (event.target as Element).closest(
+        '[data-slot="waveform-control"]'
+      );
+      const at = on ? timeAt(event, visible ?? [0, audio.duration]) : null;
+      if (
+        at !== null &&
+        !(selection && at >= selection[0] && at <= selection[1])
+      ) {
+        commands.select([at, at]);
+        commands.setValue(at);
+      }
+    },
+    [audio.duration, commands, selection, visible]
+  );
+  const process = useCallback(
+    (name: SoundProcess) => {
+      if (selection) {
+        ask(
+          { process: name, range: selection, track: null, type: "process" },
+          "programmatic"
+        );
+      }
+    },
+    [ask, selection]
+  );
+  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound.
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]"
+        onContextMenu={point}
+        onPointerLeave={away}
+        onPointerMove={hover}
+      >
+        <Waveform
+          aria-label="Song"
+          channels={audio.channels}
+          className="h-auto min-h-0 rounded-none has-focus-visible:ring-0"
+          controller={commands}
+          cues={audio.cues}
+          duration={audio.duration}
+          editable
+          gainLine={audio.gainLine}
+          grid
+          guides={marks}
+          levelRuler
+          markers={markers ? places : undefined}
+          notes={found.notes}
+          onAudition={audition}
+          onClipChange={copy}
+          onEdit={edit}
+          onGuidesChange={guides.set}
+          onMarkersChange={mark}
+          onRangeChange={setVisible}
+          onScrub={scrub}
+          onSelectionChange={onSelectionChange}
+          onTrackChange={editTrack}
+          onTrackSettingsChange={settings.set}
+          onValueChange={seek}
+          onViewChange={onViewChange}
+          onWaveLookChange={turnLook}
+          pauses={audio.pauses}
+          recording={recording}
+          ruler
+          selectable
+          source={source}
+          trackSettings={tracksSet}
+          tracks={found.tracks}
+          variant="playhead"
+          view={view}
+          waveLook={waveLook}
+          zoomable
+        >
+          {held.on ? (
+            <WaveformRegion
+              onValueChange={move}
+              region="loop"
+              value={[secondsOf(held.start), secondsOf(held.end)]}
+            >
+              <WaveformRegionHandle aria-label="Loop start" edge="start" />
+              <WaveformRegionHandle aria-label="Loop end" edge="end" />
+            </WaveformRegion>
+          ) : null}
+          {pause && !recording ? (
+            <WaveformRegion
+              aria-hidden="true"
+              className="flex items-end justify-center rounded-none border-foreground/25 border-x bg-transparent ring-0 bg-[repeating-linear-gradient(-45deg,color-mix(in_oklab,var(--foreground)_14%,transparent)_0_1px,transparent_1px_6px)]"
+              movable={false}
+              region="silence"
+              value={pause}
+            >
+              <span className="mb-1 shrink-0 whitespace-nowrap bg-background/90 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+                Silence {formatTime(pause[1] - pause[0], 0.01)}
+              </span>
+            </WaveformRegion>
+          ) : null}
+        </Waveform>
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        aria-label="Edit"
+        className="w-60"
+        data-agent-hidden=""
+      >
+        <EditItems
+          clip={clip}
+          commands={commands}
+          markers={markers}
+          onProcess={process}
+          onRefused={onNotice}
+          selection={selection}
+        />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/**
+ * An audio editor over one sound: audio.js opens it from a script, the chime
+ * of its samples until another is opened from the sound's name (a file, a
+ * recording, an empty sound, one of audio.js's generators) or a file is
+ * dropped on the editor, and each edit made on the waveform (a level, a
+ * fade, a cut, a length, a pitch, a paste, a take from the microphone) is a
+ * line of that script, made again and heard. The transport plays, loops,
+ * records and seeks it; the pause under the pointer shows its length; a
+ * right-click on the sound offers its edits and audio.js's processes; the script's
+ * steps under the sound show each edit, its marks over the sound while one
+ * is pointed at. Every edit is a step of undo, and what the agent did is
+ * taken back alone. Before plays the sound as it was, at the loudness of
+ * the edits (B); Save encodes the sound as audio.js made it in the format
+ * picked from its menu (WAV, FLAC, MP3, OGG or AIFF), and downloads it under
+ * the sound's name; the code shows its script,
+ * to copy. An agent edits the sound, sets the editor and points at the
+ * steps through the page's agent.
+ */
+export default function BlockAudioEditor() {
+  const settings = useMemo(() => createAudioEditorSettings(), []);
+  const loop = useMemo(() => createLoopStore(), []);
+  const [sound, setSound] = useState<Sound | null>(null);
+  const [audio, setAudio] = useState<Audio | null>(null);
+  const lined = useValue(settings.gainLine) === true;
+  const view = useValue(settings.view) as WaveformViewKind;
+  const markers = useValue(settings.markers) === true;
+  const apart = useValue(settings.channels) === true;
+  const turnApart = useCallback(
+    (next: boolean) => {
+      settings.channels.set(next, { reason: "look", source: "agent" });
+    },
+    [settings]
+  );
+  const scrubbed = useValue(settings.scrub);
+  useEffect(() => {
+    sound?.scrubBy(scrubMethodOf(scrubbed));
+  }, [scrubbed, sound]);
+  const auditioned = useValue(settings.audition) === "on";
+  useEffect(() => {
+    sound?.auditionBy(auditioned);
+  }, [auditioned, sound]);
+  const guided = useValue(settings.guides) as Guided;
+  useEffect(() => {
+    sound?.guides.by(guided);
+  }, [guided, sound]);
+  const turnView = useCallback(
+    (next: WaveformViewKind) => {
+      settings.view.set(next, { reason: "view", source: "agent" });
+    },
+    [settings]
+  );
+  const shown = useMemo(
+    () => (audio && !lined ? withoutLine(audio) : audio),
+    [audio, lined]
+  );
+  // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one.
+  const [opened, setOpened] = useState<Opened>(DEMO_OPENED);
+  const [notice, setNotice] = useState<string | null>(null);
+  // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
+  const [before, setBefore] = useState<number | null>(null);
+  const open = useCallback(async (file: File) => {
+    const context = webAudio.getContext();
+    if (!context) {
+      return;
+    }
+    try {
+      const channels = await decodeAudioChannels(
+        context,
+        await file.arrayBuffer()
+      );
+      const name = scriptNameOf(file.name);
+      setNotice(null);
+      setOpened({
+        file: { name, samples: { channels, sampleRate: context.sampleRate } },
+        name: file.name,
+        script: `audio('${name}')`,
+      });
+    } catch {
+      setNotice(`${file.name} is no sound to open`);
+    }
+  }, []);
+  const input = useRef<HTMLInputElement>(null);
+  const choose = useCallback(() => input.current?.click(), []);
+  const picked = useCallback(
+    ({ currentTarget }: ChangeEvent<HTMLInputElement>) => {
+      const [file] = currentTarget.files ?? [];
+      currentTarget.value = "";
+      if (file) {
+        open(file).catch(() => undefined);
+      }
+    },
+    [open]
+  );
+  const [dropping, setDropping] = useState(false);
+  const over = useCallback((event: DragEvent) => {
+    if (event.dataTransfer.types.includes("Files")) {
+      event.preventDefault();
+      setDropping(true);
+    }
+  }, []);
+  const left = useCallback((event: DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDropping(false);
+    }
+  }, []);
+  const dropped = useCallback(
+    (event: DragEvent) => {
+      event.preventDefault();
+      setDropping(false);
+      const files = [...event.dataTransfer.files];
+      const file =
+        files.find(({ type }) => type.startsWith("audio/")) ?? files[0];
+      if (file) {
+        open(file).catch(() => undefined);
+      }
+    },
+    [open]
+  );
+  // One sound, made again when another is opened: the page's context plays it.
+  useEffect(() => {
+    let gone = false;
+    const { file, script } = opened;
+    const made = createSound({
+      alone: script,
+      context: () => webAudio.getContext(),
+      sources: file
+        ? () => ({ ...sourcesOf(), [file.name]: file.samples })
+        : sourcesOf,
+    });
+    setSound(made);
+    made.ready
+      .then((samples) => {
+        if (!gone) {
+          setAudio(samples);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+      made.dispose();
+      setSound(null);
+      setAudio(null);
+      setBefore(null);
     };
-    element.addEventListener("keydown", keydown);
-    return () => element.removeEventListener("keydown", keydown);
+  }, [opened]);
+  // Each edit made again by audio.js, from the sound as it was, after the edits again where Before was pressed; markers change no sound.
+  useEffect(() => {
+    if (!sound) {
+      return;
+    }
+    let gone = false;
+    const make = async () => {
+      setBefore(null);
+      const all = sound.edits.get();
+      const samples = await sound.edit(all);
+      if (gone) {
+        return;
+      }
+      if (samples) {
+        setAudio(samples);
+      } else if (sound.edits.get() === all) {
+        setNotice("audio.js could not make the last edit: undo it");
+      }
+    };
+    let last = sound.edits.get();
+    const stop = sound.edits.subscribe(() => {
+      if (sound.edits.get() !== last) {
+        last = sound.edits.get();
+        make().catch(() => undefined);
+      }
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [sound]);
+  useEffect(() => {
+    const agent = pageAgent();
+    const stops = Object.values(settings).map((parameter) =>
+      agent.register(parameter)
+    );
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [settings]);
+  /** A press on the sound goes on to something else: what is marked was seen. */
+  const seen = useCallback(
+    ({ target }: PointerEvent) => {
+      if ((target as Element).closest('[data-slot="waveform-control"]')) {
+        sound?.guides.clear();
+      }
+    },
+    [sound]
+  );
+  // The sound as audio.js made it, encoded in the format picked and downloaded under the file's name.
+  const [format, setFormat] = useState<AudioFileFormat>("wav");
+  const save = useCallback(
+    async (chosen: AudioFileFormat) => {
+      setFormat(chosen);
+      if (!audio) {
+        return;
+      }
+      const base = opened.name.replace(EXTENSION, "");
+      const name = `${base}-edited.${chosen}`;
+      setNotice("Encoding…");
+      try {
+        const { file } = await exportSound(
+          audio.channels,
+          Math.round((audio.channels[0]?.length ?? 0) / audio.duration),
+          { ...DEFAULT_EXPORT_SETTINGS, format: chosen }
+        );
+        downloadFile(file, name);
+        setNotice(`Saved ${name}`);
+      } catch {
+        setNotice(`${name} could not be encoded`);
+      }
+    },
+    [audio, opened]
+  );
+  const saveAs = useCallback(
+    (chosen: AudioFileFormat) => {
+      save(chosen).catch(() => undefined);
+    },
+    [save]
+  );
+  const record = useCallback(() => {
+    setNotice(null);
+    sound?.record().catch(() => setNotice("No microphone"));
+  }, [sound]);
+  const openOther = useCallback((next: Opened) => {
+    setNotice(null);
+    setOpened(next);
+  }, []);
+  // Before: the sound before its edits at their loudness, in what plays and what is drawn; again, after them.
+  const compare = useCallback(async () => {
+    if (!sound) {
+      return;
+    }
+    if (before !== null) {
+      setBefore(null);
+      const samples = await sound.edit(sound.edits.get());
+      if (samples) {
+        setAudio(samples);
+      }
+      return;
+    }
+    const heard = await sound.compare();
+    if (!heard) {
+      setNotice("No edits to hear it before");
+      return;
+    }
+    setNotice(null);
+    setBefore(heard.gain);
+    setAudio(heard.audio);
+  }, [before, sound]);
+  const toggleBefore = useCallback(() => {
+    compare().catch(() => undefined);
+  }, [compare]);
+  // The transport's keys anywhere on the page: Space plays and pauses, Home goes back to the start, L switches the loop, F9 records; B hears the sound before its edits.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = root.current;
+    if (!(element && sound)) {
+      return;
+    }
+    const { player } = sound;
+    return bindPageKeys(element, {
+      [transportShortcuts.play]: () =>
+        player.playing ? player.pause() : player.play(),
+      [transportShortcuts.start]: () => {
+        player.time = 0;
+      },
+      [transportShortcuts.loop]: () => {
+        const now = loop.get();
+        loop.set({ ...now, on: !now.on });
+      },
+      [transportShortcuts.record]: record,
+      [BEFORE_KEY]: toggleBefore,
+      [EDIT_KEY]: () => setListing(true),
+    });
+  }, [loop, record, sound, toggleBefore]);
+  // The list of edits, over what is selected on the waveform, through its commands as their keys.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(
+    null
+  );
+  const [listing, setListing] = useState(false);
+  const now = useMemo<EditedSound | null>(
+    () =>
+      audio
+        ? {
+            caret: 0,
+            channels: audio.channels.length,
+            duration: audio.duration,
+            selection: partOf(selection, audio.duration),
+          }
+        : null,
+    [audio, selection]
+  );
+  const listContext = useMemo<ListContext | null>(
+    () =>
+      sound && now && audio
+        ? {
+            ask: (edit) => sound.ask(edit, "programmatic"),
+            caret: () => sound.player.time,
+            commands,
+            now,
+            pauses: audio.pauses,
+          }
+        : null,
+    [audio, commands, now, sound]
+  );
+  const nowRef = useRef(now);
+  useEffect(() => {
+    nowRef.current = now;
+  }, [now]);
+  useEffect(() => {
+    if (!sound) {
+      return;
+    }
+    return pageAgent().register(
+      createEditListModel({
+        ask: (edit, source) => sound.ask(edit, source),
+        sound: () =>
+          nowRef.current && {
+            ...nowRef.current,
+            caret: sound.player.time,
+          },
+      })
+    );
+  }, [sound]);
+  // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯, and the code opens under it, put in the editor.
+  const bar = useRef<HTMLDivElement>(null);
+  const folded = useFolded(bar);
+  const [code, setCode] = useState<{
+    anchor?: HTMLElement;
+    container?: HTMLElement;
+    open: boolean;
+  }>({ open: false });
+  const turnCode = useCallback((next: boolean) => setCode({ open: next }), []);
+  const showCode = useCallback(() => {
+    const anchor =
+      bar.current?.querySelector<HTMLElement>('[data-part="transport-more"]') ??
+      undefined;
+    const container = root.current ?? undefined;
+    // Once the menu has closed and given the focus back.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setCode({ anchor, container, open: true }))
+    );
   }, []);
 
-  const levels = useAudioLevels(meter(doc.main.id) ?? NO_ANALYSERS);
-
   return (
-    <div className="@container flex w-full min-w-0 flex-1 flex-col" ref={frame}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; File… in the sound's menu opens one from the keys
+    <div
+      className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
+      onDragLeave={left}
+      onDragOver={over}
+      onDrop={dropped}
+      ref={root}
+    >
       <input
         accept="audio/*"
         className="sr-only"
-        onChange={pick}
-        ref={fileInput}
+        onChange={picked}
+        ref={input}
         tabIndex={-1}
         type="file"
       />
-      {/* The transport, with the sound and the output as more of its clusters: one bar, one row of arrow keys. */}
-      <div className="px-4 pt-4 sm:px-6">
-        <Transport
-          countIn={take.countIn}
-          looping={doc.loop.on}
-          onCountInChange={take.setCountIn}
-          onLoopingChange={setLooping}
-          onPlayPause={toggle}
-          onRecordChange={take.record}
-          onStop={rewind}
-          playing={playing}
-          recording={recording}
-          source={recording ? take.clock : position}
-          tempo={doc.tempo}
-        >
-          <ButtonGroup>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <ToolbarButton
-                    aria-label="Sound"
-                    render={<Button size="icon" variant="outline" />}
-                    title="Sound"
-                  />
-                }
-              >
-                <IconPlaceholder
-                  hugeicons="Upload01Icon"
-                  lucide="UploadIcon"
-                  phosphor="UploadIcon"
-                  remixicon="RiUploadLine"
-                  tabler="IconUpload"
+      <div
+        className="@container/bar flex shrink-0 items-center gap-2 border-b px-3 py-2"
+        ref={bar}
+      >
+        {sound ? (
+          <Bar
+            loop={loop}
+            menu={
+              folded ? (
+                <FoldedItems
+                  before={before !== null}
+                  edits={sound.edits}
+                  format={format}
+                  onBefore={toggleBefore}
+                  onCode={showCode}
+                  onSave={saveAs}
+                  saveable={audio !== null}
                 />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-72">
-                <DropdownMenuItem onClick={open}>
-                  Upload a file…
-                  <span className="ms-auto text-muted-foreground text-xs">
-                    WAV, MP3, FLAC and more
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Sound</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    onValueChange={chooseSound}
-                    value={sound?.demo ?? UPLOADED}
-                  >
-                    {sound && sound.demo === null ? (
-                      <DropdownMenuRadioItem closeOnSelect value={UPLOADED}>
-                        <span className="truncate">{sound.name}</span>
-                      </DropdownMenuRadioItem>
-                    ) : null}
-                    {DEMOS.map((name) => (
-                      <DropdownMenuRadioItem
-                        closeOnSelect
-                        key={name}
-                        value={name}
-                      >
-                        <span className="flex flex-col gap-0.5">
-                          {DEMO_SOURCES[name].title}
-                          <span className="text-muted-foreground text-xs">
-                            {DEMO_SOURCES[name].about}
-                          </span>
-                        </span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <p className="px-2 py-1.5 text-muted-foreground text-xs">
-                  Or drop an audio file on the waveform.
-                </p>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </ButtonGroup>
-          <ButtonGroup className="hidden @2xl/transport:flex">
-            <ToolbarButton
-              aria-label="Undo"
-              disabled={!arrangement.canUndo}
-              onClick={edits.undo}
-              render={<Button size="icon" variant="outline" />}
-              title="Undo"
-            >
-              <IconPlaceholder
-                hugeicons="Undo02Icon"
-                lucide="Undo2Icon"
-                phosphor="ArrowUUpLeftIcon"
-                remixicon="RiArrowGoBackLine"
-                tabler="IconArrowBackUp"
-              />
-            </ToolbarButton>
-            <ToolbarButton
-              aria-label="Redo"
-              disabled={!arrangement.canRedo}
-              onClick={edits.redo}
-              render={<Button size="icon" variant="outline" />}
-              title="Redo"
-            >
-              <IconPlaceholder
-                hugeicons="Redo02Icon"
-                lucide="Redo2Icon"
-                phosphor="ArrowUUpRightIcon"
-                remixicon="RiArrowGoForwardLine"
-                tabler="IconArrowForwardUp"
-              />
-            </ToolbarButton>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <ToolbarButton
-                    aria-label="History"
-                    disabled={!(arrangement.canUndo || arrangement.canRedo)}
-                    render={<Button size="icon" variant="outline" />}
-                    title="History"
-                  />
-                }
-              >
-                <IconPlaceholder
-                  hugeicons="HistoryIcon"
-                  lucide="HistoryIcon"
-                  phosphor="ClockCounterClockwiseIcon"
-                  remixicon="RiHistoryLine"
-                  tabler="IconHistory"
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="max-h-80 w-60 overflow-y-auto"
-              >
-                <HistorySteps
-                  dispatch={dispatch}
-                  doc={doc}
-                  history={history}
-                  named={named.current}
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <ToolbarButton
-                    aria-label="Process"
-                    disabled={!sound}
-                    render={<Button size="icon" variant="outline" />}
-                    title="Process"
-                  />
-                }
-              >
-                <IconPlaceholder
-                  hugeicons="MagicWand01Icon"
-                  lucide="WandSparklesIcon"
-                  phosphor="MagicWandIcon"
-                  remixicon="RiMagicLine"
-                  tabler="IconWand"
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64">
-                <ProcessItems
-                  disabled={!sound}
-                  edits={edits}
-                  onAnalyze={analyze}
-                  onProcess={baking.process}
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <ToolbarButton
-                    aria-label="View"
-                    disabled={!sound}
-                    render={<Button size="icon" variant="outline" />}
-                    title="View"
-                  />
-                }
-              >
-                <IconPlaceholder
-                  hugeicons="AudioWave01Icon"
-                  lucide="AudioLinesIcon"
-                  phosphor="WaveformIcon"
-                  remixicon="RiPulseLine"
-                  tabler="IconWaveSine"
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-72">
-                <ViewItems onViewChange={setView} view={view} />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </ButtonGroup>
-          <ButtonGroup className="hidden @2xl/transport:flex">
-            <ToolbarButton
-              aria-label="Before the edits"
-              aria-pressed={comparing !== null}
-              disabled={!sound}
-              onClick={toggleCompare}
-              render={
-                <Button
-                  size="icon"
-                  variant={comparing ? "default" : "outline"}
-                />
-              }
-              title="Hear it before the edits (B)"
-            >
-              <IconPlaceholder
-                hugeicons="ArrowLeftRightIcon"
-                lucide="ArrowLeftRightIcon"
-                phosphor="ArrowsLeftRightIcon"
-                remixicon="RiArrowLeftRightLine"
-                tabler="IconArrowsLeftRight"
-              />
-            </ToolbarButton>
-          </ButtonGroup>
-          <ButtonGroup className="hidden @2xl/transport:flex">
-            <ToolbarButton
-              aria-label="Export"
-              disabled={!sound}
-              onClick={openExport}
-              render={<Button size="icon" variant="outline" />}
-              title="Export"
-            >
-              <IconPlaceholder
-                hugeicons="Download01Icon"
-                lucide="DownloadIcon"
-                phosphor="DownloadSimpleIcon"
-                remixicon="RiDownloadLine"
-                tabler="IconDownload"
-              />
-            </ToolbarButton>
-          </ButtonGroup>
-          {/* Narrow, the bar's actions are one menu. */}
-          <ButtonGroup className="@2xl/transport:hidden">
-            <MoreMenu
-              arrangement={arrangement}
-              comparing={comparing !== null}
-              edits={edits}
-              frame={frame}
-              named={named.current}
-              onAnalyze={analyze}
-              onCompare={toggleCompare}
-              onExport={openExport}
-              onLoopingChange={setLooping}
-              onProcess={baking.process}
-              onViewChange={setView}
-              sound={sound !== null}
-              view={view}
+              ) : null
+            }
+            onRecord={record}
+            sound={sound}
+          >
+            <SoundMenu
+              name={opened.name}
+              onChoose={choose}
+              onOpen={openOther}
             />
-          </ButtonGroup>
-          {/* The output closes the bar, at its end: the level of what comes out, framed as the position is; on the narrowest bar, the room goes to the controls. */}
-          <ButtonGroup className="ms-auto hidden self-stretch @md/transport:flex">
-            <ButtonGroupText>
-              <div className="w-20">
-                <Meter
-                  aria-label="Output"
-                  orientation="horizontal"
-                  peakMarks="hidden"
-                  size="sm"
-                  source={levels}
-                />
-              </div>
-            </ButtonGroupText>
-          </ButtonGroup>
-        </Transport>
-      </div>
-      <ClipLane
-        clips={clips}
-        dropping={dropping}
-        duration={doc.duration}
-        edits={edits}
-        locatorActions={locatorActions}
-        locators={doc.locators}
-        onSeek={seek}
-        playing={playing}
-        position={position}
-        sounds={sounds}
-        take={take}
-        takeName={`Take ${takes.current + 1}`}
-        view={view}
-      />
-      <Readouts
-        duration={doc.duration}
-        onMix={mixTo}
-        onResample={resampleTo}
-        position={recording ? take.clock : position}
-        sound={sound}
-        status={
-          comparing
-            ? `Before the edits, ${formatDb(comparing.gain)} to match`
-            : status
-        }
-        time={edits.time}
-      />
-      <SoundReport onOpenChange={closeReport} report={report} />
-      <ExportDialog
-        onExport={runExport}
-        onOpenChange={setExporting}
-        onSettingsChange={setExportSettings}
-        open={exporting}
-        range={
-          edits.time
-            ? `The selection, ${formatPrecise(exportRange[0])} to ${formatPrecise(exportRange[1])}`
-            : `The whole sound, ${formatPrecise(doc.duration)}`
-        }
-        settings={exportSettings}
-      />
-      {/* The track's chain, from one edge of the inset to the other, the library beside it as in a workstation. */}
-      <div className="flex h-96 shrink-0 border-t">
-        <DeviceBrowser
-          className="h-full"
-          onOpenChange={setLibraryOpen}
-          onPick={addDevice}
-          open={libraryOpen ?? (width === 0 || width >= LIBRARY_PX)}
-          searchRef={search}
-          shelves={SHELVES}
-        />
-        <div className="min-w-0 flex-1 bg-muted/30">
-          <DeviceView
-            arrangement={arrangement}
-            onDeviceMoved={IGNORE}
-            onHoldNote={IGNORE}
-            onNoteOff={IGNORE}
-            onNoteOn={IGNORE}
-            onOpenLibrary={openLibrary}
-            onPadFiles={IGNORE}
-            overridden={NOT_MOVED}
-            position={position}
-            signalOf={running?.signal}
-            track={TRACK}
+          </Bar>
+        ) : null}
+        {/* Edit…, beside the transport: there folded too, as the bar's main tool. */}
+        {sound ? (
+          <EditList
+            context={listContext}
+            onOpenChange={setListing}
+            open={listing}
           />
+        ) : null}
+        {/* The history, then Before, Save and the code, as audio.js's head: Before comes with the first edit. Folded, they stay, for their keys. */}
+        <div
+          className={cn(
+            "ml-auto flex shrink-0 items-center gap-2 @max-2xl/bar:gap-1",
+            folded && "hidden"
+          )}
+        >
+          {sound ? (
+            <HistoryButtons history={sound.edits.history} revertable={false} />
+          ) : null}
+          {sound ? (
+            <BeforeToggle
+              edits={sound.edits}
+              gain={before}
+              onToggle={toggleBefore}
+            />
+          ) : null}
+          <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
+          {sound ? (
+            <CodeButton
+              anchor={folded ? code.anchor : undefined}
+              container={folded ? code.container : undefined}
+              edits={sound.edits}
+              from={opened.script}
+              onOpenChange={turnCode}
+              open={code.open}
+            />
+          ) : null}
         </div>
       </div>
+      <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
+        {sound && shown ? (
+          <Picture
+            apart={apart}
+            audio={shown}
+            commands={commands}
+            loop={loop}
+            markers={markers}
+            onApartChange={turnApart}
+            onNotice={setNotice}
+            onSelectionChange={setSelection}
+            onViewChange={turnView}
+            selection={selection}
+            sound={sound}
+            view={view}
+          />
+        ) : null}
+        {/* Over the sound, while a file is dragged over the editor: it opens where it lands. */}
+        {dropping ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-primary border-dashed bg-background/80 font-medium text-sm"
+          >
+            Drop to open it
+          </div>
+        ) : null}
+      </div>
+      <StatusBar
+        audio={audio}
+        notice={notice}
+        sound={sound}
+        view={settings.view}
+      />
     </div>
   );
 }

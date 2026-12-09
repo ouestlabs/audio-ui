@@ -20,11 +20,17 @@ describe("an editable readout", () => {
     [
       "knob",
       (onChange: (value: number) => void) => (
-        <Knob.Root defaultValue={10} max={100} min={0} onValueChange={onChange}>
+        <Knob.Root
+          defaultValue={10}
+          editable
+          max={100}
+          min={0}
+          onValueChange={onChange}
+        >
           <Knob.Control>
             <Knob.Thumb aria-label="Gain" />
           </Knob.Control>
-          <Knob.Value editable />
+          <Knob.Value />
         </Knob.Root>
       ),
     ],
@@ -33,13 +39,14 @@ describe("an editable readout", () => {
       (onChange: (value: number) => void) => (
         <Fader.Root
           defaultValue={10}
+          editable
           max={100}
           min={0}
           onValueChange={onChange}
         >
           <Fader.Control>
             <Fader.Thumb aria-label="Gain">
-              <Fader.Value editable />
+              <Fader.Value />
             </Fader.Thumb>
           </Fader.Control>
         </Fader.Root>
@@ -81,11 +88,11 @@ describe("an editable readout", () => {
     const changes: number[] = [];
     const record = (value: number) => changes.push(value);
     const { container, unmount } = await mount(
-      <Knob.Root defaultValue={10} onValueChange={record}>
+      <Knob.Root defaultValue={10} editable onValueChange={record}>
         <Knob.Control>
           <Knob.Thumb aria-label="Gain" />
         </Knob.Control>
-        <Knob.Value editable />
+        <Knob.Value />
       </Knob.Root>
     );
     const readout = container.querySelector("output") as HTMLElement;

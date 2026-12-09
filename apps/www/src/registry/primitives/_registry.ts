@@ -80,17 +80,12 @@ export const primitives: RegistryItem[] = [
       },
       {
         dependencies: ["@ui-sdk/svelte", "svelte"],
-        files: [
-          "svelte/Thumb.svelte",
-          "svelte/Value.svelte",
-          "svelte/index.ts",
-          "svelte/parts.ts",
-        ],
+        files: ["svelte/Value.svelte", "svelte/index.ts", "svelte/parts.ts"],
         name: "svelte",
       },
       { dependencies: ["@ui-sdk/web"], files: ["web/index.ts"], name: "web" },
     ],
-    "A two-axis pad for two parameters at once: a press, a drag, wheel, keys and a native range input per axis, and the change's source for an agent."
+    "A two-axis pad for two parameters at once: a press, a drag, wheel, keys on a thumb that is one slider of two axes, a hidden input per axis for forms, and the change's source for an agent."
   ),
   ...primitiveItems(
     "meter",
@@ -274,9 +269,16 @@ export const primitives: RegistryItem[] = [
       {
         dependencies: ["@ui-sdk/svelte", "svelte"],
         files: [
-          "svelte/Bars.svelte",
+          "svelte/Box.svelte",
           "svelte/Control.svelte",
+          "svelte/EditHandle.svelte",
+          "svelte/GainLine.svelte",
+          "svelte/LevelRuler.svelte",
+          "svelte/Markers.svelte",
           "svelte/RegionHandle.svelte",
+          "svelte/Scrollbar.svelte",
+          "svelte/SelectionHandle.svelte",
+          "svelte/Warp.svelte",
           "svelte/index.ts",
           "svelte/parts.ts",
         ],
@@ -284,7 +286,7 @@ export const primitives: RegistryItem[] = [
       },
       { dependencies: ["@ui-sdk/web"], files: ["web/index.ts"], name: "web" },
     ],
-    "A waveform of audio: bars or a canvas drawn from peaks or a live signal, a seekable control with a native input, a playhead and thumb that follow a live position, a hover readout, markers, and named regions with draggable edges."
+    "A sound as an audio editor shows it: its shape or its spectrogram painted outside any render by the paint it is given, a position to seek with a native input, a window to zoom and scroll down to the samples, selections, carets and boxes, edits with fades, a level, moves and a gain line, cues, markers, guides, tracks with their heads, time and level rulers, a grid, regions, and an agent's actions for all of it."
   ),
   ...primitiveItems(
     "timeline",
@@ -307,11 +309,10 @@ export const primitives: RegistryItem[] = [
           "svelte/ClipFadeHandle.svelte",
           "svelte/ClipHandle.svelte",
           "svelte/Mark.svelte",
-          "svelte/NavigatorHandle.svelte",
-          "svelte/NavigatorWindow.svelte",
-          "svelte/Range.svelte",
-          "svelte/RangeHandle.svelte",
+          "svelte/Region.svelte",
+          "svelte/RegionHandle.svelte",
           "svelte/Ruler.svelte",
+          "svelte/Scrollbar.svelte",
           "svelte/TrackResizeHandle.svelte",
           "svelte/index.ts",
           "svelte/parts.ts",
@@ -324,7 +325,33 @@ export const primitives: RegistryItem[] = [
         name: "web",
       },
     ],
-    "An arrangement timeline: a position and a zoom, a viewport that scrolls and zooms around the pointer, a ruler, a navigator, tracks with resizable heights, lanes, marks, ranges such as loops, and clips that move, trim and fade, each with a native input for the keyboard."
+    "An arrangement timeline: a position and a zoom, a viewport that scrolls and zooms around the pointer, a ruler with bars and beats or time ticks through signature and tempo changes, a scrollbar for the window and one for the tracks, tracks with resizable heights, lanes, marks, regions such as loops, and clips that move, trim and fade, each with a native input for the keyboard."
+  ),
+  ...primitiveItems(
+    "transport",
+    [
+      {
+        dependencies: ["@ui-sdk/react"],
+        files: ["react/index.tsx"],
+        name: "react",
+      },
+      {
+        dependencies: ["@ui-sdk/vue", "vue"],
+        files: ["vue/index.ts"],
+        name: "vue",
+      },
+      {
+        dependencies: ["@ui-sdk/svelte", "svelte"],
+        files: ["svelte/index.ts", "svelte/parts.ts"],
+        name: "svelte",
+      },
+      {
+        dependencies: ["@ui-sdk/web"],
+        files: ["web/index.ts"],
+        name: "web",
+      },
+    ],
+    "A transport over whatever plays: back to the start, play and pause, record, a loop, punch in and out, a metronome whose needle swings on the beat, a count-in, the automation arm, the position in bars, beats and sixteenths, the time and a seek. It holds no sound and no clock: it reads a player (a native <audio>, audio.js's <audio-sound>, an engine of your own) and asks it to play, pause and go elsewhere, and each switch reports its change with the agent's actions for all of it."
   ),
   ...primitiveItems(
     "piano-roll",

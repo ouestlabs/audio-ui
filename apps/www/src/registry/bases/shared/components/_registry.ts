@@ -1,4 +1,5 @@
 import type { RegistryItem } from "shadcn/schema";
+import { UI_SDK } from "../../items";
 
 export const components: RegistryItem[] = [
   {
@@ -23,6 +24,62 @@ export const components: RegistryItem[] = [
       "@audio-ui/waveform-select",
       "@audio-ui/use-master-bus",
       "@audio-ui/web-audio",
+    ],
+    type: "registry:block",
+  },
+  {
+    categories: ["instrument", "synth", "piano"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "An instrument played and set: one of five chosen by its name, its panel drawn from its description over a keyboard the pointer, the computer's keys, a MIDI device and an agent play, its presets, Hold, the octave and the velocity in its bar, each change one step of its undo.",
+    files: [
+      {
+        path: "components/synth/react/block-instrument.tsx",
+        type: "registry:block",
+      },
+    ],
+    name: "block-instrument",
+    registryDependencies: [
+      "@audio-ui/choice-menu",
+      "@audio-ui/instrument-panel",
+      "@audio-ui/midi-toggle",
+      "@audio-ui/history-buttons",
+      "@audio-ui/parameter-field",
+      "@audio-ui/piano",
+      "@audio-ui/instrument-controls",
+      "@audio-ui/instrument-sound",
+      "@audio-ui/web-audio",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+      "@shadcn/popover",
+      "@shadcn/toggle",
+    ],
+    type: "registry:block",
+  },
+  {
+    categories: ["sequencer", "pad", "instrument"],
+    description:
+      "A drum machine: nine pads, each a Drum Synth, struck by a pointer, the computer's keys, a MIDI device and an agent, the panel of the pad chosen under them, and beside them its pattern of 16 or 32 steps a pad, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
+    files: [
+      {
+        path: "components/sequencer/react/block-drum-machine.tsx",
+        type: "registry:block",
+      },
+    ],
+    name: "block-drum-machine",
+    registryDependencies: [
+      "@audio-ui/choice-menu",
+      "@audio-ui/history-buttons",
+      "@audio-ui/midi-toggle",
+      "@audio-ui/panel-controls",
+      "@audio-ui/parameter-field",
+      "@audio-ui/pad",
+      "@audio-ui/sequencer",
+      "@audio-ui/transport-bar",
+      "@audio-ui/drum-machine",
+      "@audio-ui/drum-machine-sound",
+      "@audio-ui/web-audio",
+      "@shadcn/toggle-group",
     ],
     type: "registry:block",
   },
@@ -628,7 +685,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["piano-roll", "synth"],
     description:
-      "A MIDI clip editor: a scrolling roll with a playable keyboard down its side, a loop brace and a ruler that labels bars, beats and sixteenths as you zoom, and a velocity lane you can drag taller. The transport plays, pauses and stops, loops or plays once through, clicks a metronome and sets the tempo and signature. Draw or select notes, mark a scale and fold onto it, undo and redo, and edit the selection from the Notes menu: split at the playhead, chop, join, legato, reverse, invert, stretch, fit to scale, crescendo and humanize. Drop a MIDI file on it to import one, or export the clip as a .mid file",
+      "A melody in the whole piano roll: the tools of its notes in a bar, their commands in its Notes menu with their keys, a key pressed or a note drawn heard through an instrument, undo and redo, and taking back what the agent did. A transport plays it round its loop with the metronome and a playhead crossing the notes, and records the notes played into it, from the MIDI devices or an arpeggio, each pass a step. The page's agent reaches the melody, its tools, the transport and the recording.",
     files: [
       {
         path: "components/piano-roll/react/block-piano-roll.tsx",
@@ -638,22 +695,13 @@ export const components: RegistryItem[] = [
     name: "block-piano-roll",
     dependencies: [],
     registryDependencies: [
-      "@audio-ui/piano-roll",
-      "@audio-ui/timeline",
-      "@audio-ui/transport",
-      "@audio-ui/fader",
-      "@audio-ui/scale-menu",
-      "@audio-ui/note-find",
-      "@audio-ui/note-edit-menu",
-      "@audio-ui/use-master-bus",
-      "@audio-ui/use-midi-input",
-      "@audio-ui/use-synth-voices",
-      "@audio-ui/use-piano-roll-playback",
-      "@audio-ui/use-undo-history",
+      "@audio-ui/note-roll",
+      "@audio-ui/transport-bar",
+      "@audio-ui/history-buttons",
+      "@audio-ui/arrangement-player",
+      "@audio-ui/note-input",
       "@audio-ui/web-audio",
-      "@shadcn/button",
-      "@shadcn/button-group",
-      "@shadcn/dropdown-menu",
+      "@shadcn/select",
     ],
     type: "registry:block",
   },
@@ -937,9 +985,9 @@ export const components: RegistryItem[] = [
     type: "registry:example",
   },
   {
-    categories: ["audio-editor"],
+    categories: ["audio-editor", "waveform"],
     description:
-      "An audio editor for one sound: a demo loop, a file uploaded or dropped on it, or a take from the microphone after a count-in, drawn live as it records. The transport plays, loops and records, the sound menu picks or uploads, Undo and Redo follow, the meter and the main volume close the bar; the waveform seeks, zooms down to the samples and selects, its menu cuts, copies, pastes, deletes, crops and marks with their shortcuts, and the selection's corners fade it and its grip sets its level; Export renders the selection, or the whole sound, through the chain and saves it as WAV, MP3 or FLAC, and the readouts under the waveform give the time to the millisecond, the selection's length, the sound's loudness, peak, rate and channels; under it the track's device chain, an equalizer and a compressor to start, with the library beside it to add any effect. It plays on the audio clock through the arrangement engine",
+      "An audio editor over one sound: audio.js opens it from a script, a sample of its own until another is opened from the sound's name (a file, an empty sound, or one of audio.js's generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound, a click track) or a file is dropped on the editor, and each edit made on the waveform (a level, a fade, a cut, a length, a pitch, a paste, a take from the microphone) is a line of that script, made again and heard. The bar is one row: the transport plays, loops and records it, the sound's name at its end, then Edit…, undo and redo, Before, Save and the code, which go into the transport's ⋯ where the row has no room for them, Edit… staying; Edit… is audio.js's list of edits, a search over every edit audio.js makes, each with its glyph and its values: Suggested (or what one does to the selection), Recipes (the automatic edit, then a goal's whole chain each) and a row a kind (silence, level, filter, dynamics, repair, time and pitch, effect, color, reverb, space) opening its edits, a row's value dragged across to set it, each pressed made over the selection or all of the sound; the pause under the pointer shows its length; a right-click on the sound offers its edits, with their keys, and audio.js's processes of a stretch (Normalize, the clicks taken out, a stretch rebuilt from around it). Before plays the sound as it was, at the loudness of the edits; Save encodes the sound as audio.js made it in the format picked from its menu (WAV, FLAC, MP3, OGG or AIFF) and downloads it; the code shows its script, highlighted, to copy. Under the sound, a status bar as audio.js's, each value a popup: its level (peak, RMS or loudness), its rate (resampled to a common rate or one written in) and its channels (mixed down or up, swapped, a side's polarity flipped), their facts pointed at, then the view. Every edit is a step of undo",
     files: [
       {
         path: "components/audio-editor/react/block-audio-editor.tsx",
@@ -947,49 +995,31 @@ export const components: RegistryItem[] = [
       },
     ],
     meta: {
-      hint: "Drag over the waveform to select, right-click it to edit: Cmd/Ctrl + X, C, V, Delete, K to crop, M to mark, Cmd/Ctrl + Z to undo. Pick a sound or upload one from its menu, or drop an audio file. Double-click selects a hit, triple-click a sound between pauses. Space plays the selection, B plays it before the edits, the arrows move the cursor, = and - zoom. A pinch or Cmd/Ctrl + scroll zooms to the samples. Add an effect from the library to the chain.",
+      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Right-click the sound for its edits, Normalize and the clicks taken out; E or Edit… finds any of audio.js's edits, a recipe or a kind's edits, over the selection or all of the sound; drag a row's value across to set it before pressing the row. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Press the sound's name for a file, an empty sound or one of audio.js's generators, or drop an audio file on the editor. B hears it before the edits, Save downloads it, the code button shows its script. Point at the level, the rate or the channels for their facts, press them to change them; the glyph at the end of the status bar switches the view.",
     },
     name: "block-audio-editor",
-    dependencies: [],
+    dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
     registryDependencies: [
-      "@audio-ui/toolbar",
-      "@audio-ui/arranged-clip",
-      "@audio-ui/clip-spectrogram",
-      "@audio-ui/sound-lane",
-      "@audio-ui/clip-waveform",
-      "@audio-ui/device-browser",
-      "@audio-ui/device-view",
-      "@audio-ui/export-dialog",
-      "@audio-ui/meter",
-      "@audio-ui/sound-readouts",
-      "@audio-ui/timeline",
-      "@audio-ui/timeline-markers",
+      "@audio-ui/choice-menu",
+      "@audio-ui/history-buttons",
       "@audio-ui/transport",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/use-time-selection",
-      "@audio-ui/use-bake",
-      "@audio-ui/process-menu",
-      "@audio-ui/sound-operations",
-      "@audio-ui/selection-frame",
-      "@audio-ui/sound-report",
-      "@audio-ui/use-clip-edits",
-      "@audio-ui/use-sound-report",
-      "@audio-ui/use-silence-hover",
-      "@audio-ui/use-status-line",
-      "@audio-ui/clip-edits",
-      "@audio-ui/arrangement-engine",
-      "@audio-ui/use-audio-levels",
-      "@audio-ui/arrangement",
+      "@audio-ui/use-tanstack-highlighted-code",
+      "@audio-ui/waveform",
+      "@audio-ui/audio-editor",
+      "@audio-ui/audio-editor-sound",
       "@audio-ui/audio-export",
-      "@audio-ui/clip-player",
-      "@audio-ui/demo-sound",
-      "@audio-ui/device-library",
-      "@audio-ui/recording",
+      "@audio-ui/demo-samples",
       "@audio-ui/web-audio",
       "@shadcn/button",
-      "@shadcn/button-group",
+      "@shadcn/code-block",
+      "@shadcn/command",
       "@shadcn/context-menu",
       "@shadcn/dropdown-menu",
+      "@shadcn/input-group",
+      "@shadcn/kbd",
+      "@shadcn/popover",
+      "@shadcn/toggle",
+      "@shadcn/tooltip",
     ],
     type: "registry:block",
   },
@@ -1095,7 +1125,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["waveform"],
     description:
-      "Waveform with a resizable loop region, markers and a hover time",
+      "A waveform drawn from its samples to seek, with a loop region to drag, markers and the time under the pointer.",
     files: [
       {
         path: "components/waveform/react/waveform-region-demo.tsx",
@@ -1109,29 +1139,15 @@ export const components: RegistryItem[] = [
   {
     categories: ["waveform"],
     description:
-      "A live waveform, scrolling with a made-up voice: no microphone, no sound.",
+      "A sound as an audio editor shows it: select, zoom down to the samples, the time and level rulers, a grid, markers to drag and rename, and its spectrogram.",
     files: [
       {
-        path: "components/waveform/react/waveform-live-demo.tsx",
+        path: "components/waveform/react/waveform-editor-demo.tsx",
         type: "registry:example",
       },
     ],
-    name: "waveform-live-demo",
-    registryDependencies: ["@audio-ui/waveform"],
-    type: "registry:example",
-  },
-  {
-    categories: ["waveform"],
-    description:
-      "A live waveform in the Vue adapter, drawn by the waveform's sheet, scrolling with a made-up voice.",
-    files: [
-      {
-        path: "components/waveform/vue/waveform-live-demo.vue",
-        type: "registry:example",
-      },
-    ],
-    name: "waveform-live-vue-demo",
-    registryDependencies: ["@audio-ui/waveform-vue"],
+    name: "waveform-editor-demo",
+    registryDependencies: ["@audio-ui/waveform", "@shadcn/button"],
     type: "registry:example",
   },
   {
@@ -2122,26 +2138,6 @@ export const components: RegistryItem[] = [
     type: "registry:block",
   },
   {
-    categories: ["pad", "knob"],
-    description:
-      "Drum rack: sixteen pads, each its own sound, shaped with tune, decay and level knobs",
-    files: [
-      {
-        path: "components/pad/react/block-drum-rack.tsx",
-        type: "registry:block",
-      },
-    ],
-    name: "block-drum-rack",
-    registryDependencies: [
-      "@audio-ui/pad",
-      "@audio-ui/knob",
-      "@audio-ui/use-master-bus",
-      "@audio-ui/web-audio",
-      "@audio-ui/drum-synthesis",
-    ],
-    type: "registry:block",
-  },
-  {
     categories: ["pad"],
     description:
       "Four drum pads that play harder near the top; the closed hat cuts the open one short",
@@ -2335,7 +2331,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["transport"],
     description:
-      "The transport of a DAW as joined clusters: play or pause, stop and the position in bars, beats and sixteenths; loop and metronome toggles; the tempo and the time signature. A clock stands in for the engine",
+      "The transport over a clock standing in for an engine: back to the start, play or pause, a four-bar loop, the metronome's needle swinging on the beat, the position in bars, beats and sixteenths, the time and a seek, with the tempo, the signature and the metronome's rhythm at the end of the bar",
     files: [
       {
         path: "components/transport/react/transport-demo.tsx",
@@ -2345,6 +2341,48 @@ export const components: RegistryItem[] = [
     name: "transport-demo",
     dependencies: [],
     registryDependencies: ["@audio-ui/transport"],
+    type: "registry:example",
+  },
+  {
+    categories: ["transport"],
+    dependencies: ["@audio-ui/icons"],
+    description: "transport example, in the Vue adapter",
+    files: [
+      {
+        path: "components/transport/vue/transport-demo.vue",
+        type: "registry:example",
+      },
+    ],
+    name: "transport-vue-demo",
+    registryDependencies: ["@audio-ui/transport-vue"],
+    type: "registry:example",
+  },
+  {
+    categories: ["transport"],
+    dependencies: ["@audio-ui/icons"],
+    description: "transport example, in the Svelte adapter",
+    files: [
+      {
+        path: "components/transport/svelte/transport-demo.svelte",
+        type: "registry:example",
+      },
+    ],
+    name: "transport-svelte-demo",
+    registryDependencies: ["@audio-ui/transport-svelte"],
+    type: "registry:example",
+  },
+  {
+    categories: ["transport"],
+    dependencies: ["@audio-ui/icons"],
+    description: "transport example, in the web adapter",
+    files: [
+      {
+        path: "components/transport/web/transport-demo.js",
+        type: "registry:example",
+      },
+    ],
+    name: "transport-web-demo",
+    registryDependencies: ["@audio-ui/transport-web"],
     type: "registry:example",
   },
   {

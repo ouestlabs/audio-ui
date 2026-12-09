@@ -76,7 +76,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/sequencer-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -90,7 +90,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` (under `src/lib/` in SvelteKit). It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the primitive and its adapter into `components/audio-ui/` (under `src/lib/` in SvelteKit). It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add sequencer
@@ -155,9 +155,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same two files for every framework: `sequencer.ts`, the sequencer's behavior written on the kernel's helpers, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same file for every framework: `sequencer/core.ts`, the sequencer's behavior written on the kernel's helpers. Copy it into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="sequencer-react" to={2} />
+<ItemFiles name="sequencer-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -174,13 +174,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="sequencer-react" from={2} />
+<ItemFiles name="sequencer-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="sequencer-vue" from={2} />
+<ItemFiles name="sequencer-vue" part="adapter" />
 
 </TabsContent>
 
@@ -188,7 +188,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="sequencer-svelte" from={2} />
+<ItemFiles name="sequencer-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -196,7 +196,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-sequencer` tags.
 
-<ItemFiles name="sequencer-web" from={2} />
+<ItemFiles name="sequencer-web" part="adapter" />
 
 </TabsContent>
 
@@ -400,6 +400,9 @@ In the web adapter, `source` is a property, not an attribute.
 <KeyRow gesture={"Drag on"}>Paints the new state across every step the pointer crosses.</KeyRow>
 <KeyRow gesture={"Arrow keys, `Home`, `End`, `Page Up`/`Down`"}>Move between steps, left and right following the reading direction; with `Ctrl` or `Cmd`, `Home` and `End` go to the corners.</KeyRow>
 <KeyRow gesture={"`Space`, `Enter`"}>Flip the focused step.</KeyRow>
+<KeyRow gesture={"`Shift` + arrow keys, `Shift` + press"}>Stretch a block of steps from the active one.</KeyRow>
+<KeyRow gesture={"`Delete`, `Backspace`"}>Turn off every step of the block, committed at once.</KeyRow>
+<KeyRow gesture={"Copy, paste"}>Copy the block as text, a tab between steps and a line for each row (`1` for a step that is on), and paste text from the top left of the block, as one change (`reason: "paste"`).</KeyRow>
 <KeyRow gesture={"Press or drag on a velocity bar"}>Sets the velocity where the pointer is, and draws across the steps of the row.</KeyRow>
 <KeyRow gesture={"`Alt` + click, `Delete` on a velocity bar"}>Bring the step back to full.</KeyRow>
 <KeyRow gesture={"Arrow keys, `Page Up`/`Down`, `Home`/`End` on a velocity bar"}>Change the velocity by 5%, by 25%, or to silent or full.</KeyRow>
@@ -419,6 +422,7 @@ The steps share one tab stop, and each is a toggle button (`aria-pressed`) named
 <TypeRow name={"rowLabels"} type={"string[]"}>Names written beside each row, and its accessible name.</TypeRow>
 <TypeRow name={"beatEvery"} type={"number"} default={"4"}>Highlights every nth step.</TypeRow>
 <TypeRow name={"showVelocity"} type={"boolean"} default={"false"}>Draws a bar under each row to set how loud every step plays.</TypeRow>
+<TypeRow name={"velocityRow"} type={"number"}>Draws the bars under this row alone, such as the sound being edited, so many rows fit.</TypeRow>
 <TypeRow name={"size"} type={'"default" | "sm"'} default={'"default"'}>`sm` draws short steps and a thin bar under them, so many rows fit.</TypeRow>
 <TypeRow name={"shadeByVelocity"} type={"boolean"} default={"false"}>Draws a step that plays fainter the softer it plays, by `velocities`.</TypeRow>
 <TypeRow name={"renderCell"} type={"(row: number, step: number) => ReactNode"}>What a step shows inside it, such as how many times it repeats.</TypeRow>
@@ -438,7 +442,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the gr
 | `source` | `{ getSnapshot, subscribe }` | | The step being played, followed with no render. |
 | `disabled` | `boolean` | `false` | Takes no gesture. |
 | `onValueChange` | `(pattern, details) => void` | | A step is flipped. `details.cancel()` keeps the pattern as it was. |
-| `onValueCommitted` | `(pattern, details) => void` | | A press, a paint or a key that changed the pattern ends. |
+| `onValueCommit` | `(pattern, details) => void` | | A press, a paint, a key or a paste that changed the pattern ends. |
 | `onVelocityChange` | `(velocities, details) => void` | | A velocity is drawn or nudged. |
 | `onVelocityCommitted` | `(velocities, details) => void` | | A drag, a key or a reset that changed a velocity ends. |
 
@@ -452,7 +456,8 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the gr
 ### States to style from
 
 - `data-on` and `aria-pressed` on a cell while its step is on, `data-current` while it is the step being played, `data-row` and `data-step` for its place.
-- `data-painting` on the Root and the cells while a pointer paints.
+- `data-painting` on the Root while a pointer paints.
+- `data-selected` on the cells of the selected block, and `data-range-edge` on its edges.
 - `data-disabled` on every part.
 
 ### Parts
@@ -475,3 +480,6 @@ The tags the web adapter registers: the inputs inside a part are made for you.
 
 <PrimitiveEvents name="sequencer" />
 
+## For an agent
+
+The sequencer declares three actions: `toggleCell({ row, step })` flips a step, `setVelocity({ row, step }, velocity)` sets one's velocity, from 0 to 1, and `clearRange()` turns off the selected block. Each is one change and one commit. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) runs them with the source `"agent"`, and an app can refuse a change as it refuses a press.

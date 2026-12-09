@@ -169,7 +169,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-y2k .pad[data-active] {
+.skin-y2k .pad[data-selected] {
   background:
     linear-gradient(180deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 50%),
     var(--accent);
@@ -194,7 +194,7 @@
   background: linear-gradient(180deg, #2b5d68, #0c2f38);
   border-radius: 0 0 6px 6px;
 }
-.skin-y2k .piano-key[data-active] {
+.skin-y2k .piano-key[data-selected] {
   background: var(--accent);
 }
 

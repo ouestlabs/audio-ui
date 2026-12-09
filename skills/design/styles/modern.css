@@ -161,7 +161,7 @@
   border-radius: 4px;
   transition: background 60ms;
 }
-.skin-modern .pad[data-active] {
+.skin-modern .pad[data-selected] {
   color: var(--bg);
   background: color-mix(
     in oklab,
@@ -185,7 +185,7 @@
   background: var(--bg);
   border: 1px solid var(--line);
 }
-.skin-modern .piano-key[data-active] {
+.skin-modern .piano-key[data-selected] {
   background: var(--signal);
 }
 

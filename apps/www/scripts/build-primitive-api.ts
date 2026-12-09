@@ -77,7 +77,7 @@ const PARTS_OBJECT_BODY = /export const \w+ = \{([\s\S]*?)\};/;
 const CREATE_PARTS = /createParts\(\s*\w+,\s*\{([\s\S]*?)\}\s*\)/;
 const EVENTS_BLOCK = /events:\s*\{([^}]*)\}/;
 /** A key and its string: `onValueChange: "input"`, `control: "div"`. */
-const STRING_ENTRY = /(\w+):\s*"([^"]+)"/g;
+const STRING_ENTRY = /"?([\w-]+)"?:\s*"([^"]+)"/g;
 const WEB_TAG = /"(audio-ui-[a-z0-9-]+)"/g;
 const AGENT_ACTIONS = /agent:\s*\{\s*actions:\s*\[([^\]]*)\]/;
 const QUOTED = /"([^"]+)"/g;
@@ -289,14 +289,16 @@ async function apiOf(
   );
   const exported = exportsOf(vue);
   const parts: ApiPart[] = exported.map((part) => {
-    const slot = slots[part.charAt(0).toLowerCase() + part.slice(1)];
+    // A part's slot is its name in kebab case: `AutomationArm` fills `automation-arm`.
+    const key = kebab(part);
+    const slot = slots[key];
     const props = Object.fromEntries(
       Object.entries((slot?.props ?? {}) as Record<string, string>).filter(
-        ([key]) => key !== "data-slot"
+        ([attribute]) => attribute !== "data-slot"
       )
     );
     return {
-      element: elements.get(part.charAt(0).toLowerCase() + part.slice(1)),
+      element: elements.get(key),
       name: part,
       props,
     };

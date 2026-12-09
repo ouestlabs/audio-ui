@@ -13,7 +13,7 @@
       "name": "fader"
     },
     {
-      "count": 43,
+      "count": 42,
       "description": "Rotary knob components for continuous parameters like level, cutoff, and pan.",
       "label": "Knob",
       "name": "knob"
@@ -97,7 +97,7 @@
       "name": "utility"
     },
     {
-      "count": 12,
+      "count": 14,
       "description": "Instrument devices: synths played from a pad, by pointer or by an agent.",
       "label": "Instruments",
       "name": "instrument"
@@ -121,7 +121,7 @@
       "name": "pad"
     },
     {
-      "count": 13,
+      "count": 14,
       "description": "Virtual piano keyboard components with MIDI note ranges and glissando.",
       "label": "Piano",
       "name": "piano"
@@ -133,13 +133,13 @@
       "name": "piano-roll"
     },
     {
-      "count": 13,
+      "count": 14,
       "description": "Synth control patterns combining knobs, XY pads, and toggles.",
       "label": "Synth",
       "name": "synth"
     },
     {
-      "count": 4,
+      "count": 5,
       "description": "Step sequencer components: grids of steps to draw a pattern on, that you can hear.",
       "label": "Sequencer",
       "name": "sequencer"
@@ -151,8 +151,8 @@
       "name": "scrubber"
     },
     {
-      "count": 2,
-      "description": "Transport controls: return to start, play, stop, record and loop, with the position in bars and beats and the tempo.",
+      "count": 5,
+      "description": "Transport controls over whatever plays: back to the start, play, record, loop, punch, the metronome and the count-in, with the position in bars and beats, the time and a seek.",
       "label": "Transport",
       "name": "transport"
     },
@@ -181,5 +181,5 @@
       "name": "xypad"
     }
   ],
-  "totalComponents": 125
+  "totalComponents": 128
 }

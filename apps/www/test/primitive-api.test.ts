@@ -16,6 +16,7 @@ const PAGES: Record<string, string> = {
   plot: "(elements)/plot.mdx",
   sequencer: "(workstation)/sequencer.mdx",
   timeline: "(workstation)/arrangement.mdx",
+  transport: "(workstation)/transport.mdx",
   waveform: "(elements)/waveform.mdx",
   xypad: "(elements)/xypad.mdx",
 };

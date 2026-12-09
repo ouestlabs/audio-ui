@@ -114,7 +114,7 @@ plotSuite("custom elements", async (tree: PlotTree) => {
       reason: string;
       value: { x: number; y: number };
     }>;
-    tree.options.onValueCommitted(detail.value, { reason: detail.reason });
+    tree.options.onValueCommit(detail.value, { reason: detail.reason });
   });
   await flush(3);
   return {

@@ -97,16 +97,6 @@
   &:focus-visible {
     --tw-ring-inset: inset;
   }
-  &[data-active] {
-    &[data-color] {
-      background-color: var(--primary);
-    }
-  }
-  &[data-active] {
-    &[data-color] {
-      color: var(--primary-foreground);
-    }
-  }
   &[data-color="black"] {
     background-color: var(--foreground);
     @supports (color: color-mix(in lab, red, red)) {
@@ -117,7 +107,7 @@
     color: var(--background);
   }
   &[data-color="black"] {
-    &:not(*[data-active]) {
+    &:not(*[data-selected]) {
       &:hover {
         @media (hover: hover) {
           background-color: var(--foreground);
@@ -126,6 +116,16 @@
           }
         }
       }
+    }
+  }
+  &[data-selected] {
+    &[data-color] {
+      background-color: var(--primary);
+    }
+  }
+  &[data-selected] {
+    &[data-color] {
+      color: var(--primary-foreground);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -228,7 +228,7 @@
 [data-slot=piano-roll-row][data-in-scale][data-color="black"] {
   background-color: transparent;
 }
-[data-slot=piano-roll-row]:where([data-state="active"]), [data-slot=piano-roll-row]:where([data-active]:not([data-active="false"])) {
+[data-slot=piano-roll-row]:where([data-selected="true"]) {
   background-color: var(--primary);
   @supports (color: color-mix(in lab, red, red)) {
     background-color: color-mix(in oklab, var(--primary) 10%, transparent);
@@ -371,6 +371,64 @@
   @supports (color: color-mix(in lab, red, red)) {
     background-color: color-mix(in oklab, var(--primary) 10%, transparent);
   }
+}
+[data-slot=piano-roll-velocity-resize-handle] {
+  position: absolute;
+  inset-inline: 0px;
+  top: calc(var(--spacing, 0.25rem) * -1);
+  z-index: 10;
+  height: calc(var(--spacing, 0.25rem) * 2);
+  cursor: ns-resize;
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)));
+  transition-duration: var(--tw-duration, var(--default-transition-duration, 150ms));
+  --tw-outline-style: none;
+  outline-style: none;
+  &:hover {
+    @media (hover: hover) {
+      background-color: var(--primary);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+      }
+    }
+  }
+  &:focus-visible {
+    background-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &[data-resizing] {
+    background-color: var(--primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+    }
+  }
+}
+[data-slot=piano-roll-velocity-scale] {
+  position: relative;
+  margin-block: calc(var(--spacing, 0.25rem) * 1.5);
+  flex: 1;
+  font-size: 10px;
+  --tw-leading: 1;
+  line-height: 1;
+  color: var(--muted-foreground);
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+}
+[data-slot=piano-roll-velocity-scale-mark] {
+  position: absolute;
+  inset-inline-end: calc(var(--spacing, 0.25rem) * 1.5);
+  display: flex;
+  --tw-translate-y: calc(1 / 2 * 100%);
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+  align-items: center;
+  gap: var(--spacing, 0.25rem);
+}
+[data-slot=piano-roll-velocity-scale-tick] {
+  height: 1px;
+  width: var(--spacing, 0.25rem);
+  background-color: var(--muted-foreground);
 }
 [data-slot=piano-roll-velocity-lane] {
   touch-action: none;
@@ -621,9 +679,28 @@
   inherits: false;
   initial-value: 100%;
 }
-@property --tw-content {
+@property --tw-leading {
   syntax: "*";
-  initial-value: "";
+  inherits: false;
+}
+@property --tw-ordinal {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-slashed-zero {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-figure {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-spacing {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-fraction {
+  syntax: "*";
   inherits: false;
 }
 @property --tw-translate-x {
@@ -640,6 +717,11 @@
   syntax: "*";
   inherits: false;
   initial-value: 0;
+}
+@property --tw-content {
+  syntax: "*";
+  initial-value: "";
+  inherits: false;
 }
 @layer properties {
   @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
@@ -671,10 +753,16 @@
       --tw-gradient-from-position: 0%;
       --tw-gradient-via-position: 50%;
       --tw-gradient-to-position: 100%;
-      --tw-content: "";
+      --tw-leading: initial;
+      --tw-ordinal: initial;
+      --tw-slashed-zero: initial;
+      --tw-numeric-figure: initial;
+      --tw-numeric-spacing: initial;
+      --tw-numeric-fraction: initial;
       --tw-translate-x: 0;
       --tw-translate-y: 0;
       --tw-translate-z: 0;
+      --tw-content: "";
     }
   }
 }

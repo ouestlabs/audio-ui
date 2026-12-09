@@ -31,7 +31,7 @@ base: base
   styleName="ui-sdk-nova"
 />
 
-A piano roll for writing a phrase: a keyboard down the side, notes on a grid, and a velocity bar under each note. It sits inside a [Timeline](/docs/components/base/arrangement), so notes use the timeline's units, snap to its grid and follow its zoom.
+A melody in the whole piano roll, over the [models](/docs/models): the tools of its notes in a bar, a transport that plays and records it, undo and redo. It sits inside a [Timeline](/docs/components/base/arrangement), so notes use the timeline's units, snap to its grid and follow its zoom, and the page's agent edits the same melody.
 
 </ForFrameworks>
 
@@ -45,7 +45,7 @@ The piano roll's behavior is a few files, the primitive, written on the UI SDK k
 
 - **Notes:** press on the grid to draw a note or to start a selection rectangle, depending on the mode. Drag a note to move it, drag an edge to resize it, and double-click to delete it. Selected notes move and resize together.
 - **Keys:** pressing a key on the side plays its note. The rows light up for the pitches playing.
-- **Velocity:** each note has a bar in its own lane, drawn from the bottom.
+- **Velocity:** each note has a bar in its own lane, drawn from the bottom. The lane's top edge drags it taller or shorter.
 - **Keyboard:** every edit works without a pointer, including copy, paste, duplicate and quantize.
 - **Accessibility:** each note is a toggle button named after its pitch and span. Each velocity bar holds a native `<input type="range">`.
 
@@ -88,7 +88,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/piano-roll-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -102,7 +102,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add piano-roll
@@ -167,9 +167,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same files for every framework: `piano-roll.ts`, the roll itself, beside its controller, the edits it makes and its rows; `pitch.ts`, the note names of its rows, which the piano shares; `grid.ts`, the grid it snaps to, which the timeline shares; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same files for every framework: `piano-roll/core.ts`, the roll itself, beside its controller, the edits it makes, its rows and its scale; `pitch.ts`, the note names of its rows, which the piano shares; `grid.ts`, the grid it snaps to, which the timeline shares; and `measured-box.ts`, which measures its box once for a gesture rather than on each move, which the piano shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="piano-roll-react" to={7} />
+<ItemFiles name="piano-roll-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -186,13 +186,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="piano-roll-react" from={7} />
+<ItemFiles name="piano-roll-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="piano-roll-vue" from={7} />
+<ItemFiles name="piano-roll-vue" part="adapter" />
 
 </TabsContent>
 
@@ -200,7 +200,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="piano-roll-svelte" from={7} />
+<ItemFiles name="piano-roll-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -208,7 +208,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-piano-roll` tags.
 
-<ItemFiles name="piano-roll-web" from={7} />
+<ItemFiles name="piano-roll-web" part="adapter" />
 
 </TabsContent>
 
@@ -278,7 +278,7 @@ const [notes, setNotes] = useState<Note[]>([]);
 ```
 
 ```tsx
-import { Timeline, TimelineNavigator } from "@/components/audio-ui/timeline";
+import { Timeline } from "@/components/audio-ui/timeline";
 import {
   PianoRoll,
   PianoRollGrid,
@@ -310,7 +310,7 @@ import {
 </Timeline>;
 ```
 
-A note is `{ id, pitch, start, length, velocity?, deviation?, muted?, chance? }`: `pitch` is a MIDI number (60 is middle C), `start` and `length` are in the timeline's units, `velocity` is 0 to 1 (full when left out), `deviation` is how far the velocity may stray each time it plays (-1 to 1, up or down), `muted` deactivates it (it stays on the roll, silent) and `chance` is how likely it is to play each time round, 0 to 1. The roll draws them; playing them is yours, so a sequencer skips a muted note, rolls the dice for its chance and strays its velocity by up to its deviation. `value` and `selection` are controlled; `defaultValue` and `defaultSelection` leave them to the roll. The roll reports every edit through `onValueChange` and, when a gesture or a key press ends, `onValueCommitted`; `eventDetails.edit` tells what happened (`"add"`, `"move"`, `"resize"`, `"remove"`, `"duplicate"`, `"paste"`, `"quantize"`, `"stretch"`, `"velocity"`, `"chance"` or `"deviation"`) and `eventDetails.cancel()` keeps the notes as they were.
+A note is `{ id, pitch, start, length, velocity?, deviation?, muted?, chance? }`: `pitch` is a MIDI number (60 is middle C), `start` and `length` are in the timeline's units, `velocity` is 0 to 1 (full when left out), `deviation` is how far the velocity may stray each time it plays (-1 to 1, up or down), `muted` deactivates it (it stays on the roll, silent) and `chance` is how likely it is to play each time round, 0 to 1. The roll draws them; playing them is yours, so a sequencer skips a muted note, rolls the dice for its chance and strays its velocity by up to its deviation. `value` and `selection` are controlled; `defaultValue` and `defaultSelection` leave them to the roll. The roll reports every edit through `onValueChange` and, when a gesture or a key press ends, `onValueCommit`; `eventDetails.edit` tells what happened (`"add"`, `"move"`, `"resize"`, `"remove"`, `"duplicate"`, `"paste"`, `"quantize"`, `"stretch"`, `"velocity"`, `"chance"` or `"deviation"`) and `eventDetails.cancel()` keeps the notes as they were.
 
 `onNoteOn` and `onNoteOff` say when a pitch should sound or stop: a key pressed, a note drawn, picked up or moved to a new pitch.
 
@@ -398,10 +398,10 @@ The primitive alone, part by part:
 A Root holds the notes and their selection. The roll is a column of parts you place in it:
 
 - **Grid**: the surface the notes are drawn on, a lane of the timeline. A press draws a note in draw mode, or starts a marquee in select mode; a double click adds or removes a note; Enter adds one at the playback position.
-- **Rows** and **Row**: a row for each pitch drawn, to style from `data-color`, `data-in-scale`, `data-scale-root`, `data-octave` and `data-active`.
+- **Rows** and **Row**: a row for each pitch drawn, to style from `data-color`, `data-in-scale`, `data-scale-root`, `data-octave` and `data-selected` (its pitch sounding).
 - **Notes** and **Note**: a note for each note of the roll, in reading order. A press selects it and a drag moves it. A **NoteHandle** resizes an edge.
 - **Marquee**: the box a drag across the bare grid draws. **SelectionSpan** shows the stretch the selection covers, and a **StretchHandle** in it stretches the selected notes.
-- **VelocityLane** and **Velocity**: a bar under each note, whose height is its velocity (or its chance, with `level="chance"`), set by a drag or through its native input.
+- **VelocityLane** and **Velocity**: a bar under each note, whose height is its velocity (or its chance, with `level="chance"`), set by a drag or through its native input. A **VelocityResizeHandle** on the lane's top edge resizes it, by a drag or the arrow keys, from 32 to 240 px; a double click gives it back its 56 px. The heights are `lanes`, by level, controlled or not, and `onLanesChange` reports each one asked.
 - **Keys**: gives the pitches drawn, the ones sounding and the audition calls, to draw a vertical [piano](/docs/components/base/piano#installation) beside the grid. The part is a grid of one cell, so the piano drawn inside takes its whole height and width: stretch the part beside the grid, and the keys line up with the rows.
 
 <FrameworkTabs defaultValue="react">
@@ -556,7 +556,7 @@ With the latest SvelteKit, import through `#lib` in place of `$lib`: `#lib/compo
 </script>
 ```
 
-In the web adapter the rows, the notes (with a handle for each edge, with the `handles` attribute) and the velocity bars are made for you, one for each pitch or note, and style from their tags and `data-*` attributes. A note keeps its place among the others while it is dragged. The Keys part gives nothing in the web adapter: draw an `audio-ui-piano` beside the grid and set its `pitches` from the roll's.
+In the web adapter the rows, the notes (with a handle for each edge, with the `handles` attribute) and the velocity bars are made for you, one for each pitch or note, and style from their tags and `data-*` attributes. A note keeps its place among the others while it is dragged. Each velocity lane gets its resize handle. Put an `audio-ui-piano` in `audio-ui-piano-roll-keys`: its keys follow the rows, light the pitches sounding and play through the roll, so `noteon` fires on the roll and `Shift` on a key selects its row's notes.
 
 </TabsContent>
 
@@ -588,6 +588,7 @@ The Grid and the VelocityLane are lanes the Timeline's viewport finds in its DOM
 <KeyRow gesture={"Drag across a velocity or chance lane"}>With `mode="draw"`, paints every bar under the pointer to its height.</KeyRow>
 <KeyRow gesture={"Drag a stretch handle"}>Stretches the selection in time from its other edge.</KeyRow>
 <KeyRow gesture={"Press a key"}>Plays it; with `Shift`, selects every note on its row.</KeyRow>
+<KeyRow gesture={"Drag a lane's top edge"}>Makes the velocity or chance lane taller or shorter. A double click gives it back its height.</KeyRow>
 </KeyTable>
 
 ### Keyboard
@@ -602,6 +603,8 @@ The Grid and the VelocityLane are lanes the Timeline's viewport finds in its DOM
 <KeyRow gesture={"`Cmd` / `Ctrl` + `C`, `X`, `V`"}>Copy, cut, and paste at the playback position.</KeyRow>
 <KeyRow gesture={"`Q`"}>Snap the starts of the selection (every note, with none selected) to the grid.</KeyRow>
 <KeyRow gesture={"Arrow keys, `Page Up` / `Down`, `Home` / `End` on a velocity bar"}>Change the velocity by 5%, by 25%, or to silent or full.</KeyRow>
+<KeyRow gesture={"`Up` / `Down` on a lane's resize handle"}>Make the lane 8 px taller or shorter, 32 px with `Shift`.</KeyRow>
+<KeyRow gesture={"`Escape` during a drag"}>Gives the drag up: the notes go back to where they were, reported once with reason `"cancel"` and never committed.</KeyRow>
 </KeyTable>
 
 ## API reference
@@ -613,11 +616,12 @@ The Grid and the VelocityLane are lanes the Timeline's viewport finds in its DOM
 `PianoRoll` takes the `Root` props. The rest lay the editor out on two columns, the keys' and the timeline's:
 
 <TypeTable title="Components">
-<TypeRow name={"PianoRollViewport"}>Scrolls the roll both ways, without scrollbars: put a `TimelineNavigator` above it to scroll and zoom across.</TypeRow>
+<TypeRow name={"PianoRollViewport"}>Scrolls the roll both ways, without scrollbars: put a `TimelineScrollbar` under it to scroll across.</TypeRow>
 <TypeRow name={"PianoRollStrip"}>A row of the editor: `lead` in the keys' column, stuck to the left edge, the lanes in `children` beside it. `sticky` keeps it at the `"top"` or `"bottom"` of the viewport.</TypeRow>
 <TypeRow name={"PianoRollKeys"}>The keyboard down the side, one key per row. `size` is `"sm"`, `"default"` or `"lg"`; `names`, by pitch, writes a name on a key in place of its note's, such as a drum rack's pads.</TypeRow>
 <TypeRow name={"PianoRollGrid"}>The notes, on their rows. `gridStep` draws a line every step, `accentStep` a firmer one, such as each beat; anything placed on the timeline, such as a `TimelinePlayhead`, goes in `children`.</TypeRow>
-<TypeRow name={"PianoRollVelocity"}>Each note's velocity as a bar.</TypeRow>
+<TypeRow name={"PianoRollVelocity"}>Each note's velocity as a bar, or its chance with `level="chance"`. Its top edge resizes the lane.</TypeRow>
+<TypeRow name={"PianoRollLanes"}>The lanes under the grid, stuck to the bottom of the viewport as the rows scroll: a `PianoRollStrip` in it for each, such as the velocities and the chances.</TypeRow>
 <TypeRow name={"PianoRollVelocityScale"}>The scale beside the velocity lane, for the `lead` of its strip.</TypeRow>
 </TypeTable>
 
@@ -636,17 +640,19 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the ar
 | `minPitch`, `maxPitch` | `number` | `48`, `72` | The pitches the rows cover. |
 | `folded` | `boolean` or `"scale"` | `false` | Draw only the pitches carrying notes, and with `"scale"` those in the scale too. |
 | `scale` | `{ root, scale }` | | Marks the rows in a scale. |
-| `minLength` | `number` | the grid step | The shortest note. |
+| `minLength` | `number` | the grid step | The shortest note an edit makes. A note given shorter keeps its length. |
 | `activePitches` | `number[]` | | Pitches sounding from elsewhere: they light their rows and keys. |
 | `getNoteLabel` | `(note) => string` | pitch name and span | Names a note for assistive technology. |
 | `createNoteId` | `() => NoteId` | `"note-<n>"` | Makes the id of a note drawn, added or duplicated. |
 | `disabled` | `boolean` | `false` | Takes no gesture. |
 | `duration`, `snapStep`, `snapOffset`, `snapPoints`, `zoom`, `source`, `position`, `step` | | | The timeline's values, above. |
-| `onValueChange`, `onValueCommitted` | `(notes, details) => void` | | The notes changed, and a gesture that changed them ended. |
+| `lanes`, `defaultLanes` | `Record<string, ResizeBox>` | `56` px each | The heights of the velocity and chance lanes, by level (`height` is what counts). Controlled, or the starting ones. |
+| `onValueChange`, `onValueCommit` | `(notes, details) => void` | | The notes changed, and a gesture that changed them ended. |
+| `onLanesChange` | `(lanes, details) => void` | | A lane's handle asked for a height. |
 | `onSelectionChange` | `(ids, details) => void` | | The selection changed. |
 | `onNoteOn`, `onNoteOff` | `(pitch, details) => void` | | A key or a note auditioned a pitch. |
 
-A Note, a NoteHandle and a Velocity take the `note` they belong to. A Velocity takes `level` (`"velocity"` or `"chance"`), and so does the VelocityLane.
+A Note, a NoteHandle and a Velocity take the `note` they belong to. A Velocity takes `level` (`"velocity"` or `"chance"`), and so do the VelocityLane and its VelocityResizeHandle.
 
 ### What a change reports
 
@@ -656,13 +662,16 @@ A Note, a NoteHandle and a Velocity take the `note` they belong to. A Velocity t
 - `source`: `"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"programmatic"` or `"agent"`.
 - `event` and `cancel()`: the DOM event behind it, and the refusal. A controlled roll keeps the notes you give it.
 
-In the web adapter, the notes are the `input` and `change` events, and the selection and the keys are `selectionchange`, `noteon` and `noteoff`, with a `detail` of the value and its reason. `event.preventDefault()` refuses a change.
+In the web adapter, the notes are the `input` and `change` events, and the selection, the keys and the lanes are `selectionchange`, `noteon`, `noteoff` and `laneschange`, with a `detail` of the value and its reason. `event.preventDefault()` refuses a change.
+
+An agent of the UI SDK (`createAgent`) reads the roll as one control, its notes and its selection, and its `setValue` action replaces the notes: the roll keeps them on its rows and in its length, and reports them with `source: "agent"`, so the app can refuse them.
 
 ### States to style from
 
-- On the Root and every part: `data-mode`, `data-editing` while a pointer edits, `data-folded`, `data-disabled`; on the Root `data-has-selection`.
+- On the Root and every part: `data-mode`, `data-editing` while a pointer edits, `data-gesture` for the gesture going on (`move`, `copy`, `resize`, `draw`, `paint`, `marquee`, `velocity`, `deviation`, `chance`, `levels` or `stretch`), `data-folded`, `data-disabled`; on the Root `data-has-selection`.
 - On a note and its parts: `data-selected`, `data-muted`, `data-note` for its id. A note sets `--piano-roll-velocity` and `--piano-roll-chance`, a bar `--piano-roll-level` and `--piano-roll-deviation`, for what you draw inside them.
-- On a row: `data-color` (`black` or `white`), `data-in-scale`, `data-out-of-scale`, `data-scale-root`, `data-octave`, `data-active`, and `data-pitch`.
+- On a row: `data-color` (`black` or `white`), `data-in-scale`, `data-out-of-scale`, `data-scale-root`, `data-octave`, `data-selected` while its pitch sounds, and `data-pitch`.
+- On a lane's resize handle: `data-resizing` while a pointer drags it.
 
 ### Parts
 

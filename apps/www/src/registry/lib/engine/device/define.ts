@@ -1,9 +1,12 @@
-import { type ParameterScaleProp, resolveScale } from "./scale";
-
-const clamp = (value: number, min: number, max: number) =>
-  Math.max(min, Math.min(value, max));
-
 import type { Tempo } from "../time/tempo";
+import {
+  clampOf,
+  formatOf,
+  positionOf,
+  refusalOf,
+  valueAtPosition,
+} from "./parameter";
+import type { ParameterScaleProp } from "./scale";
 
 /**
  * A device: an effect or an instrument as a set of named parameters, with no
@@ -157,7 +160,7 @@ export interface ParameterDescription {
   /** The values a choice takes. */
   options?: ChoiceOption[];
   /** `"custom"` for a scale given as functions: the range alone does not say how it travels. */
-  scale?: "custom" | "linear" | "log";
+  scale?: "custom" | "db" | "linear" | "log";
   step?: number;
   type: "boolean" | "number" | "string";
   unit?: string;
@@ -381,30 +384,6 @@ function check(parameter: ParameterDescriptor, device: string) {
   }
 }
 
-/** Why a value cannot go in a parameter, or `undefined` when it can (it may still be brought into range). */
-function refusal(
-  parameter: ParameterDescriptor,
-  asked: unknown
-): DeviceRejection["reason"] | undefined {
-  if (parameter.kind === "toggle") {
-    return typeof asked === "boolean" ? undefined : "not a boolean";
-  }
-  if (parameter.kind === "choice") {
-    return parameter.options.some((option) => option.value === asked)
-      ? undefined
-      : "not one of the options";
-  }
-  return isNumber(asked) ? undefined : "not a number";
-}
-
-/** Decimals a step prints: 0.1 is one, 0.25 is two, 1 is none. */
-function decimalsOf(step: number | undefined) {
-  if (!step || Number.isInteger(step)) {
-    return 0;
-  }
-  return Math.min(6, (String(step).split(".")[1] ?? "").length);
-}
-
 /** A parameter as an agent or a catalog reads it. */
 function describeParameter(
   parameter: ParameterDescriptor
@@ -518,39 +497,7 @@ export function defineDevice<
 
   const clampValue = (id: string, value: unknown): ParameterValue => {
     const parameter = byId.get(id);
-    if (!parameter) {
-      return Number.NaN;
-    }
-    if (parameter.kind === "toggle") {
-      return typeof value === "boolean" ? value : parameter.default;
-    }
-    if (parameter.kind === "choice") {
-      return parameter.options.some((option) => option.value === value)
-        ? (value as string)
-        : parameter.default;
-    }
-    if (!isNumber(value)) {
-      return parameter.default;
-    }
-    let next = clamp(value, parameter.min, parameter.max);
-    if (parameter.step) {
-      // The last step of the grid that is still within max: a grid that does
-      // not end on max still ends inside it, on a step.
-      const last = Math.floor(
-        (parameter.max - parameter.min) / parameter.step + 1e-9
-      );
-      const steps = Math.min(
-        last,
-        Math.round((next - parameter.min) / parameter.step)
-      );
-      // Undo the float drift of `0.1 * 3`.
-      next = Number(
-        (parameter.min + steps * parameter.step).toFixed(
-          decimalsOf(parameter.step) + 2
-        )
-      );
-    }
-    return next;
+    return parameter ? clampOf(parameter, value) : Number.NaN;
   };
 
   const defaults = () =>
@@ -564,48 +511,11 @@ export function defineDevice<
     description: definition.description,
     denormalize: (id, position) => {
       const parameter = byId.get(id);
-      if (!parameter) {
-        return Number.NaN;
-      }
-      if (parameter.kind === "toggle") {
-        return position >= 0.5;
-      }
-      if (parameter.kind === "choice") {
-        const last = parameter.options.length - 1;
-        const index = Math.round(
-          clamp(isNumber(position) ? position : 0, 0, 1) * last
-        );
-        return parameter.options[index]?.value ?? parameter.default;
-      }
-      const raw = resolveScale(parameter.scale ?? "linear").toValue(
-        isNumber(position) ? position : 0,
-        parameter.min,
-        parameter.max
-      );
-      return clampValue(id, raw);
+      return parameter ? valueAtPosition(parameter, position) : Number.NaN;
     },
     format: (id, value) => {
       const parameter = byId.get(id);
-      if (!parameter) {
-        return "";
-      }
-      if (parameter.kind === "toggle") {
-        return value ? "On" : "Off";
-      }
-      if (parameter.kind === "choice") {
-        return (
-          parameter.options.find((option) => option.value === value)?.label ??
-          ""
-        );
-      }
-      if (!isNumber(value)) {
-        return "";
-      }
-      if (parameter.format) {
-        return parameter.format(value);
-      }
-      const text = value.toFixed(decimalsOf(parameter.step));
-      return parameter.unit ? `${text} ${parameter.unit}` : text;
+      return parameter ? formatOf(parameter, value) : "";
     },
     groups,
     id: definition.id,
@@ -615,23 +525,7 @@ export function defineDevice<
     name: definition.name,
     normalize: (id, value) => {
       const parameter = byId.get(id);
-      if (!parameter) {
-        return Number.NaN;
-      }
-      if (parameter.kind === "toggle") {
-        return value ? 1 : 0;
-      }
-      if (parameter.kind === "choice") {
-        const index = parameter.options.findIndex(
-          (option) => option.value === value
-        );
-        return index < 0 ? 0 : index / (parameter.options.length - 1);
-      }
-      return resolveScale(parameter.scale ?? "linear").toPosition(
-        isNumber(value) ? value : parameter.default,
-        parameter.min,
-        parameter.max
-      );
+      return parameter ? positionOf(parameter, value) : Number.NaN;
     },
     note,
     parameters,
@@ -647,7 +541,7 @@ export function defineDevice<
           rejected.push({ id, reason: "unknown parameter" });
           continue;
         }
-        const reason = refusal(parameter, asked);
+        const reason = refusalOf(parameter, asked);
         if (reason) {
           rejected.push({ id, reason });
           continue;

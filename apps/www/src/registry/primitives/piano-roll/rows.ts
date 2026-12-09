@@ -1,3 +1,7 @@
+/** How many rows a piano roll draws, and the row a part is on: the CSS properties its parts are placed by. */
+export const ROWS_PROPERTY = "--piano-roll-rows";
+export const ROW_PROPERTY = "--piano-roll-row";
+
 /**
  * A scale as a piano roll reads it: the pitch classes it keeps and the one it
  * starts on, each from 0 (C) to 11 (B). C major is

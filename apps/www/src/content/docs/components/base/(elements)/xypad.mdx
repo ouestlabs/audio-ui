@@ -42,7 +42,7 @@ The XY pad's behavior is one file, the primitive, written on the UI SDK kernel a
 - **Input:** press or drag on the pad, or use the mouse wheel, a trackpad or the keyboard, on both axes.
 - **Axes:** X and Y have their own range and step (`minX`, `maxX`, `stepX`; `minY`, `maxY`, `stepY`).
 - **Display:** grid lines, a crosshair, a cursor and an optional value display. The position is exposed as the CSS variables `--xy-pad-x` (from the left) and `--xy-pad-y` (from the top).
-- **Accessibility:** the cursor holds one native `<input type="range">` per axis. Both carry the accessible name (`aria-label` becomes "… X" and "… Y", or set each with `getAriaLabel` on the primitive's `Thumb`). The X input takes focus, and the arrow keys move both axes.
+- **Accessibility:** the cursor is one slider of two axes (`role="slider"`, `aria-roledescription="2D slider"`), the pad's one tab stop, named by its `aria-label`. Its `aria-valuetext` says both axes, or what `getAriaValueText` returns, and the arrow keys move both.
 
 ## Installation
 
@@ -83,7 +83,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/xypad-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -97,7 +97,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add xypad
@@ -162,9 +162,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same two files for every framework: `xypad.ts`, the XY pad's behavior written on the kernel's helpers, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same file for every framework: `xypad/core.ts`, the XY pad's behavior written on the kernel's helpers. Copy it into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="xypad-react" to={2} />
+<ItemFiles name="xypad-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -181,13 +181,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="xypad-react" from={2} />
+<ItemFiles name="xypad-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="xypad-vue" from={2} />
+<ItemFiles name="xypad-vue" part="adapter" />
 
 </TabsContent>
 
@@ -195,7 +195,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="xypad-svelte" from={2} />
+<ItemFiles name="xypad-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -203,7 +203,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-xypad` tags.
 
-<ItemFiles name="xypad-web" from={2} />
+<ItemFiles name="xypad-web" part="adapter" />
 
 </TabsContent>
 
@@ -329,7 +329,7 @@ const [position, setPosition] = useState({ x: 50, y: 50 });
   minX={0}
   minY={0}
   onValueChange={setPosition}
-  onValueCommitted={(value, details) => console.log("Committed:", value, details.reason)}
+  onValueCommit={(value, details) => console.log("Committed:", value, details.reason)}
   value={position}
 />
 ```
@@ -342,7 +342,7 @@ The primitive alone, part by part:
 
 </ForFrameworks>
 
-The parts are a Root that owns the point, a Control that takes the pointer and the wheel, a Thumb that marks the point and holds the two inputs, a Value for the text, and an optional Label. The Thumb is placed for you, from the left edge and the top edge of the Control, and the Root carries the same place as two CSS variables, `--xy-pad-x` and `--xy-pad-y`, for a crosshair or a guide. Give the Control its size.
+The parts are a Root that owns the point, a Control that takes the pointer and the wheel, a Thumb that marks the point and takes the focus and the keys, a Value for the text, and an optional Label. The Thumb is placed for you, from the left edge and the top edge of the Control, and the Root carries the same place as two CSS variables, `--xy-pad-x` and `--xy-pad-y`, for a crosshair or a guide. Give the Control its size.
 
 <FrameworkTabs defaultValue="react">
 
@@ -442,31 +442,33 @@ The point is JSON in an attribute. Each part binds a microtask after it connects
 
 </FrameworkTabs>
 
-### Two inputs, one name
+### One slider, two axes
 
-The Thumb holds a native `<input type="range">` for each axis. Both carry the name, which is the Thumb's `aria-label` followed by "X" or "Y" (`getAriaLabel(axis)` on the Thumb says it in your own words), and the form names `<name>.x` and `<name>.y`. Only the X input is in the tab order, and the arrow keys move both axes from it.
+The Thumb is the pad's one focusable part: a slider of two axes, named by its own `aria-label` (or by a Label part). `aria-valuenow` is the X axis, and `aria-valuetext` says both, formatted, or the text `getAriaValueText(point)` on the Root returns, like `"Cutoff 2 kHz, resonance 40%"`. Given a `name`, the Root holds a hidden input for each axis, `<name>.x` and `<name>.y`, so the point goes with the form.
 
 ## Interaction
 
 ### Pointer
 
 <KeyTable title="Behavior">
-<KeyRow gesture={"Press / drag on pad"}>A press jumps the value to the pointer; a drag follows it. Reported as `eventDetails.reason` `"press"` then `"drag"`.</KeyRow>
+<KeyRow gesture={"Press / drag on pad"}>A press jumps the value to the pointer; a drag follows it. Reported as `eventDetails.reason` `"track-press"` then `"drag"`.</KeyRow>
 <KeyRow gesture={"Clamping"}>Values always clamp to the configured axis ranges and snap to `stepX` / `stepY`.</KeyRow>
-<KeyRow gesture={"Commit event"}>`onValueCommitted` fires when a gesture that changed the value ends.</KeyRow>
+<KeyRow gesture={"Commit event"}>`onValueCommit` fires when a gesture that changed the value ends.</KeyRow>
+<KeyRow gesture={"Alt + press"}>Returns to `defaultValue`, as a `"reset"`. A double click is two presses, and moves the point.</KeyRow>
 <KeyRow gesture={"Lagging value"}>While dragging, the cursor follows the pointer even if a controlled `value` updates late. Reject a value with `eventDetails.cancel()`.</KeyRow>
 </KeyTable>
 
 ### Keyboard
 
-On the focused pad:
+On the focused Thumb, each key a change and a commit with reason `"step-key"`:
 
 <KeyTable title="Keys">
 <KeyRow gesture={"`ArrowLeft` / `ArrowRight`"}>Decrease / increase X by `stepX`</KeyRow>
 <KeyRow gesture={"`ArrowUp` / `ArrowDown`"}>Increase / decrease Y by `stepY`</KeyRow>
 <KeyRow gesture={"`Shift` + arrow"}>Move by 10 steps</KeyRow>
-<KeyRow gesture={"`PageUp` / `PageDown`"}>Increase / decrease Y by `stepY × 10`</KeyRow>
+<KeyRow gesture={"`PageUp` / `PageDown`"}>Increase / decrease Y by a tenth of its range</KeyRow>
 <KeyRow gesture={"`Home` / `End`"}>X to `minX` / `maxX`</KeyRow>
+<KeyRow gesture={"`Delete` / `Backspace`"}>Back to `defaultValue`</KeyRow>
 </KeyTable>
 
 ### Wheel
@@ -479,7 +481,7 @@ Wheel and trackpad input over the pad moves the point by the scrolled distance: 
 
 ### Registry component
 
-`XYPad` accepts style props (`size`, `formatValue`, `valueDisplay`, `className`) plus the props of the `XYPad` primitive's Root. `aria-label`, `aria-labelledby`, and `aria-describedby` are forwarded to the axis inputs.
+`XYPad` accepts style props (`size`, `formatValue`, `valueDisplay`, `className`) plus the props of the `XYPad` primitive's Root. `aria-label`, `aria-labelledby`, and `aria-describedby` are forwarded to the Thumb, the pad's slider.
 
 #### Value and state
 
@@ -490,11 +492,12 @@ Wheel and trackpad input over the pad moves the point by the scrolled distance: 
 <TypeRow name={"minY / maxY"} type={"number"} default={"0 / 100"}>Y range.</TypeRow>
 <TypeRow name={"stepX / stepY"} type={"number"} default={"1"}>Step per axis.</TypeRow>
 <TypeRow name={"disabled"} type={"boolean"} default={"false"}>Disables pointer, wheel, and keyboard.</TypeRow>
-<TypeRow name={"format"} type={"Intl.NumberFormatOptions"}>Formats each axis for `XYPad.Value` and the inputs' `aria-valuetext`.</TypeRow>
+<TypeRow name={"format"} type={"Intl.NumberFormatOptions"}>Formats each axis for `XYPad.Value` and the Thumb's `aria-valuetext`.</TypeRow>
+<TypeRow name={"getAriaValueText"} type={"(value: { x: number; y: number }) => string"}>What screen readers hear for the point. Defaults to both axes, formatted.</TypeRow>
 <TypeRow name={"locale"} type={"Intl.LocalesArgument"} default={"runtime"}>Locale used by `format`.</TypeRow>
-<TypeRow name={"onValueChange"} type={"(value, eventDetails) => void"}>Fires on every change: press, drag, keyboard, wheel and input changes.</TypeRow>
-<TypeRow name={"onValueCommitted"} type={"(value, eventDetails) => void"}>Fires when an interaction ends with a new value.</TypeRow>
-<TypeRow name={"aria-label"} type={"string"}>Accessible name for the pad's inputs.</TypeRow>
+<TypeRow name={"onValueChange"} type={"(value, eventDetails) => void"}>Fires on every change: press, drag, keys, wheel and reset.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(value, eventDetails) => void"}>Fires when an interaction ends with a new value.</TypeRow>
+<TypeRow name={"aria-label"} type={"string"}>Accessible name of the pad's slider.</TypeRow>
 <TypeRow name={"aria-labelledby"} type={"string"}>ID of a labeling element.</TypeRow>
 </TypeTable>
 
@@ -507,7 +510,7 @@ Wheel and trackpad input over the pad moves the point by the scrolled distance: 
 <TypeRow name={"className"} type={"string"}>Classes for the pad surface.</TypeRow>
 </TypeTable>
 
-The `XYPad` primitive that installs with it exposes `XYPad.Root`, `XYPad.Control` (the pad surface), `XYPad.Thumb` (positioned at the value, holds the axis inputs), `XYPad.Value` (formatted `<output>`), and `XYPad.Label`. Every part accepts a `render` prop, `className` / `style` as functions of state, and exposes `data-disabled` / `data-dragging`. Draw grids and crosshairs with your own elements and the `--xy-pad-x` / `--xy-pad-y` variables.
+The `XYPad` primitive that installs with it exposes `XYPad.Root`, `XYPad.Control` (the pad surface), `XYPad.Thumb` (positioned at the value, the pad's slider), `XYPad.Value` (formatted `<output>`), and `XYPad.Label`. Every part accepts a `render` prop, `className` / `style` as functions of state, and exposes `data-disabled` / `data-dragging`. Draw grids and crosshairs with your own elements and the `--xy-pad-x` / `--xy-pad-y` variables.
 
 </ForFrameworks>
 
@@ -520,11 +523,12 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `value`, `defaultValue` | `{ x, y }` | the center | The controlled point, or the starting one. `defaultValue` is also where a reset returns. |
 | `minX`, `maxX`, `minY`, `maxY` | `number` | `0`, `100` | The range of each axis. |
 | `stepX`, `stepY` | `number` | `1` | The grid each axis snaps to. |
-| `format`, `locale` | `Intl.NumberFormat` options, a locale | | How each axis is written, for the Value and the inputs' `aria-valuetext`. |
+| `format`, `locale` | `Intl.NumberFormat` options, a locale | | How each axis is written, for the Value and the Thumb's `aria-valuetext`. |
+| `getAriaValueText` | `(point) => string` | | What screen readers hear for the point. Defaults to both axes, formatted. |
 | `disabled` | `boolean` | `false` | Takes no key, wheel or press. |
-| `name` | `string` | | The form field's name. |
+| `name` | `string` | | The form field's name: a hidden input per axis, `<name>.x` and `<name>.y`. |
 | `onValueChange` | `(point, details) => void` | | Every change, which `details.cancel()` refuses. |
-| `onValueCommitted` | `(point, details) => void` | | The end of a gesture. |
+| `onValueCommit` | `(point, details) => void` | | The end of a gesture, or each key. |
 
 The Value shows both axes as one text, with the separator of the locale. Its content can read `formatted.x`, `formatted.y` and `value` from the state.
 
@@ -532,12 +536,12 @@ The Value shows both axes as one text, with the separator of the locale. Its con
 
 `details` carries what moved the point and how:
 
-- `reason`: `"press"`, `"drag"`, `"keyboard"`, `"wheel"`, `"input-change"` (a typed value) or `"reset"`.
+- `reason`: `"track-press"`, `"drag"`, `"step-key"`, `"wheel"` or `"reset"`.
 - `source`: `"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"programmatic"` or `"agent"`.
 - `event`: the DOM event behind it, when there is one.
 - `cancel()`: refuses the change. A controlled pad keeps the point you give it.
 
-In the web adapter, `onValueChange` is an `input` event and `onValueCommitted` a `change` event, both with `detail: { value, reason, source }`, where `value` is the point, and `event.preventDefault()` refuses a change.
+In the web adapter, `onValueChange` is an `input` event and `onValueCommit` a `change` event, both with `detail: { value, reason, source }`, where `value` is the point, and `event.preventDefault()` refuses a change.
 
 ### Parts
 
@@ -549,7 +553,7 @@ In the web adapter, `onValueChange` is an `input` event and `onValueCommitted` a
 
 <ForFrameworks only="web">
 
-The tags the web adapter registers: the inputs inside a part are made for you.
+The tags the web adapter registers. `getAriaValueText` is set as a property of `audio-ui-xypad`, being a function.
 
 <PrimitiveTags name="xypad" />
 
@@ -583,4 +587,4 @@ Distortion, tone and detune on a synth, with the XY pad and knobs side by side.
 
 ## For an agent
 
-The pad declares one action, `setValue(x, y)`, and the name on its Thumb is what an agent finds it by. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) sets the point with the source `"agent"`. Each axis is a change of its own, so `onValueChange` hears two, and an app can refuse either.
+The pad declares one action, `setValue(x, y)`, and the name on its Thumb is what an agent finds it by. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) sets the point with the source `"agent"`. Both axes are one change and one commit, with the reason `"input-change"`: `onValueChange` hears it once, and an app can refuse it.

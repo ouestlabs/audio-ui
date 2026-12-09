@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { createController } from "@ui-sdk/core";
 import { createSource } from "@/registry/primitives/primitive";
+import type { WaveformApi } from "@/registry/primitives/waveform/core.ts";
 import { key, mockRect, pointer } from "./helpers.ts";
 
 /**
@@ -25,8 +27,6 @@ export interface WaveformOptions {
 
 /** What the suite asks a framework to render, besides the waveform itself. */
 export interface WaveformTree {
-  bars?: { count?: number };
-  canvas?: boolean;
   control?: { label?: string };
   hover?: { format: (value: number) => string };
   marker?: { value: number };
@@ -35,7 +35,7 @@ export interface WaveformTree {
     onRegionCommitted: (value: number[], details: RegionDetails) => void;
     onSelectionChange: (value: number[], details: ChangeDetails) => void;
     onValueChange: (value: number, details: ChangeDetails) => void;
-    onValueCommitted: (value: number, details: { reason: string }) => void;
+    onValueCommit: (value: number, details: { reason: string }) => void;
   };
   playhead?: boolean;
   region?: {
@@ -45,6 +45,7 @@ export interface WaveformTree {
     value?: number[];
   };
   thumb?: boolean;
+  wave?: boolean;
 }
 
 /** A waveform a framework rendered. */
@@ -99,7 +100,7 @@ async function render(
             | undefined
         )?.(value, details);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([value, details.reason]);
       },
     },
@@ -119,8 +120,6 @@ async function render(
   }
   return {
     ...mounted,
-    bars: one("bars"),
-    canvas: one("canvas"),
     changes,
     commits,
     control,
@@ -136,6 +135,7 @@ async function render(
     root,
     selections,
     thumb: one("thumb"),
+    wave: one("wave"),
   };
 }
 
@@ -216,6 +216,19 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
       expect(p.changes).toHaveLength(1);
       expect(styleOf(p.root)).toContain("--waveform-position: 0%");
       p.unmount();
+    });
+
+    test("a controller made outside calls its commands, as the app's own menu does, until the waveform goes", async () => {
+      const controller = createController<WaveformApi>();
+      const p = await render(mount, {}, { controller, selectable: true });
+      await p.act(() => controller.select([20, 40]));
+      expect(p.selections.at(-1)).toEqual([20, 40]);
+      await p.act(() => controller.setValue(60));
+      expect(p.changes.at(-1)?.[0]).toBe(60);
+      p.unmount();
+      await frame();
+      expect(controller.select([50, 70])).toBeUndefined();
+      expect(p.selections.at(-1)).toEqual([20, 40]);
     });
 
     test("a disabled waveform takes no seek and no key", async () => {
@@ -357,29 +370,41 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
       p.unmount();
     });
 
-    test("bars are made one for each of the count", async () => {
-      const p = await render(mount, { bars: { count: 6 } });
-      expect(
-        p.bars.querySelectorAll('[data-slot="waveform-bar"]')
-      ).toHaveLength(6);
-      expect(
-        (
-          p.bars.querySelector('[data-slot="waveform-bar"]') as HTMLElement
-        ).getAttribute("data-index")
-      ).toBe("0");
+    test("the wave is a canvas the painter it is given draws the samples on", async () => {
+      const painted: { canvas: HTMLCanvasElement; duration: number }[] = [];
+      const shown: (readonly number[])[] = [];
+      let destroyed = 0;
+      const channels = [new Float32Array(100), new Float32Array(100)];
+      const paint = {
+        wave: (
+          target: HTMLCanvasElement,
+          options: { duration: number; range: readonly number[] }
+        ) => {
+          painted.push({ canvas: target, duration: options.duration });
+          shown.push(options.range);
+          return {
+            destroy: () => {
+              destroyed += 1;
+            },
+            show: (range: readonly number[]) => {
+              shown.push(range);
+            },
+            wear: () => undefined,
+          };
+        },
+      };
+      const p = await render(mount, { wave: true }, { channels, paint });
+      const canvas = p.wave.matches("canvas")
+        ? p.wave
+        : p.wave.querySelector("canvas");
+      expect(canvas).toBeTruthy();
+      expect(painted).toHaveLength(1);
+      expect(painted[0]?.canvas).toBe(canvas as HTMLCanvasElement);
+      expect(painted[0]?.duration).toBe(100);
+      expect(shown.at(-1)).toEqual([0, 100]);
       p.unmount();
-    });
-
-    test("a canvas is drawn on, and a live signal that is audible marks the root", async () => {
-      const levels = createSource<ArrayLike<number>>([0, 0]);
-      const p = await render(mount, { canvas: true }, { levels });
-      expect(
-        p.canvas.matches("canvas") || p.canvas.querySelector("canvas")
-      ).toBeTruthy();
-      expect(p.root.hasAttribute("data-active")).toBe(false);
-      await p.act(() => levels.set([0.8, 0.4]));
-      expect(p.root.hasAttribute("data-active")).toBe(true);
-      p.unmount();
+      await frame();
+      expect(destroyed).toBe(1);
     });
   });
 }

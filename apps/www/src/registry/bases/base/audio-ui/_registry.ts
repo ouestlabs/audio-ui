@@ -1,11 +1,16 @@
 import type { RegistryItem } from "shadcn/schema";
+import { UI_SDK } from "../../items";
 
 /** The audio items whose files name Base UI: the ui-sdk base has its own of each, by the same name and path. */
 export const audioUi: RegistryItem[] = [
   {
-    dependencies: ["@base-ui/react", "class-variance-authority"],
+    dependencies: [
+      "@base-ui/react",
+      `@ui-sdk/core@${UI_SDK}`,
+      "class-variance-authority",
+    ],
     description:
-      "A parameter's value as a field: type it, step it with the arrows (Shift for large steps, Alt for small), or drag its label or unit to scrub it, sideways or up and down, with a unit, precision and steppers.",
+      "A parameter's value as a field: type it, in its unit too (2k, 2 kHz), step it with the arrows (Shift for large steps, Alt for small), drag its label or unit to scrub it, sideways or up and down, or double click them to return to its default, with a unit, precision and steppers.",
     files: [
       {
         path: "audio-ui/elements/parameter-field.tsx",

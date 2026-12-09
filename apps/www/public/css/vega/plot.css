@@ -237,11 +237,11 @@
       inset: calc(var(--spacing, 0.25rem) * -3.5);
     }
   }
+  &:where([data-selected="true"]) {
+    background-color: var(--primary);
+  }
   &:where([data-disabled="true"]), &:where([data-disabled]:not([data-disabled="false"])) {
     pointer-events: none;
-  }
-  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
-    background-color: var(--primary);
   }
 }
 [data-slot=plot-cursor-line] {
@@ -251,7 +251,7 @@
     background-color: color-mix(in oklab, var(--foreground) 25%, transparent);
   }
   opacity: 0%;
-  :is(:where([data-slot=plot-cursor])[data-active] &) {
+  :is(:where([data-slot=plot-cursor])[data-selected] &) {
     opacity: 100%;
   }
   &[data-orientation="horizontal"] {
@@ -290,7 +290,7 @@
   --tw-numeric-spacing: tabular-nums;
   font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   opacity: 0%;
-  :is(:where([data-slot=plot-cursor])[data-active] &) {
+  :is(:where([data-slot=plot-cursor])[data-selected] &) {
     opacity: 100%;
   }
 }

@@ -20,7 +20,7 @@ import { Timeline } from "@/registry/primitives/timeline/svelte/index";
       />
       <Timeline.Clip
         aria-label="Kick"
-        class="cn-timeline-clip group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed"
+        class="cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-dragging:z-10 data-disabled:cursor-not-allowed"
         clip="kick"
         defaultValue={{
           start: 2,
@@ -31,7 +31,7 @@ import { Timeline } from "@/registry/primitives/timeline/svelte/index";
         }}
       >
         <Timeline.ClipHeader
-          class="cn-timeline-clip-header flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
+          class="cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
           clip="kick"
           >Kick</Timeline.ClipHeader
         >
@@ -50,7 +50,7 @@ import { Timeline } from "@/registry/primitives/timeline/svelte/index";
       </Timeline.Clip>
       <Timeline.Clip
         aria-label="Fill"
-        class="cn-timeline-clip group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed"
+        class="cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-dragging:z-10 data-disabled:cursor-not-allowed"
         clip="fill"
         defaultValue={{
           start: 14,
@@ -61,7 +61,7 @@ import { Timeline } from "@/registry/primitives/timeline/svelte/index";
         }}
       >
         <Timeline.ClipHeader
-          class="cn-timeline-clip-header flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
+          class="cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
           clip="fill"
           >Fill</Timeline.ClipHeader
         >
@@ -85,7 +85,7 @@ import { Timeline } from "@/registry/primitives/timeline/svelte/index";
       />
       <Timeline.Clip
         aria-label="Bass"
-        class="cn-timeline-clip group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed"
+        class="cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-dragging:z-10 data-disabled:cursor-not-allowed"
         clip="bass"
         defaultValue={{
           start: 6,
@@ -96,7 +96,7 @@ import { Timeline } from "@/registry/primitives/timeline/svelte/index";
         }}
       >
         <Timeline.ClipHeader
-          class="cn-timeline-clip-header flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
+          class="cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
           clip="bass"
           >Bass</Timeline.ClipHeader
         >

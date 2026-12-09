@@ -39,18 +39,20 @@ const FORMATS: SettingItem[] = [
   { label: "WAV", value: "wav" },
   { label: "FLAC", value: "flac" },
   { label: "MP3", value: "mp3" },
+  { label: "OGG", value: "ogg" },
+  { label: "AIFF", value: "aiff" },
 ];
 
-const BIT_DEPTHS: Record<"flac" | "wav", SettingItem[]> = {
-  flac: [
-    { label: "16-bit", value: "16" },
-    { label: "24-bit", value: "24" },
-  ],
-  wav: [
-    { label: "16-bit", value: "16" },
-    { label: "24-bit", value: "24" },
-    { label: "32-bit float", value: "32" },
-  ],
+/** What a file of whole numbers holds: 16 or 24 bits. */
+const WHOLE_DEPTHS: SettingItem[] = [
+  { label: "16-bit", value: "16" },
+  { label: "24-bit", value: "24" },
+];
+
+const BIT_DEPTHS: Record<"aiff" | "flac" | "wav", SettingItem[]> = {
+  aiff: WHOLE_DEPTHS,
+  flac: WHOLE_DEPTHS,
+  wav: [...WHOLE_DEPTHS, { label: "32-bit float", value: "32" }],
 };
 
 const BITRATES: SettingItem[] = [128, 192, 256, 320].map((kbps) => ({
@@ -135,8 +137,8 @@ interface ExportDialogProps
 }
 
 /**
- * The settings of an export: the file's format, its bit depth (WAV, FLAC) or
- * its bitrate (MP3), and its level, left as it is, brought to its peak, or
+ * The settings of an export: the file's format, its bit depth (WAV, FLAC,
+ * AIFF) or its bitrate (MP3; an OGG is Vorbis at its own quality), and its level, left as it is, brought to its peak, or
  * to a loudness target. Controlled: it renders and writes nothing itself.
  */
 function ExportDialog({
@@ -151,11 +153,9 @@ function ExportDialog({
       const format = value as AudioFileFormat;
       onSettingsChange({
         ...settings,
-        // A FLAC holds whole numbers only: a WAV's 32-bit floats become 24 bits.
+        // A FLAC or an AIFF holds whole numbers only: a WAV's 32-bit floats become 24 bits.
         bitDepth:
-          format === "flac" && settings.bitDepth === 32
-            ? 24
-            : settings.bitDepth,
+          format !== "wav" && settings.bitDepth === 32 ? 24 : settings.bitDepth,
         format,
       });
     },
@@ -210,7 +210,8 @@ function ExportDialog({
                 onValueChange={pickBitrate}
                 value={String(settings.bitrate)}
               />
-            ) : (
+            ) : null}
+            {settings.format === "mp3" || settings.format === "ogg" ? null : (
               <SettingSelect
                 items={BIT_DEPTHS[settings.format]}
                 label="Bit depth"

@@ -28,6 +28,7 @@ import { Plot } from "@/components/audio-ui/plot/react";
 import { Sequencer } from "@/components/audio-ui/sequencer/react";
 import { Waveform } from "@/components/audio-ui/waveform/react";
 import { XYPad } from "@/components/audio-ui/xypad/react";
+import { createWaveformPaint } from "@/lib/webgl/editor";
 
 // The class names are the contract with styles/base.css and every skin.
 // Keep them, change the skin: a part without its class has no size and draws nothing.
@@ -37,7 +38,8 @@ const PADS = ["Kick", "Snare", "Hat", "Clap"];
 const STEPS = Array.from({ length: 16 }, (_, step) => step % 4 === 0);
 const PATTERN = [STEPS, STEPS.map((on) => !on)];
 const WAVES = ["Sine", "Saw", "Square"];
-const PEAKS = Array.from({ length: 160 }, (_, i) => 0.2 + 0.7 * Math.abs(Math.sin(i / 9) * Math.cos(i / 23)));
+const SAMPLES = [Float32Array.from({ length: 48_000 }, (_, i) => Math.sin(i / 20) * (0.2 + 0.7 * Math.abs(Math.sin(i / 4000))))];
+const paint = createWaveformPaint();
 const DB_LINES = [-24, -48, -72];
 const HZ_LINES = [100, 1000, 10_000];
 const spectrum = createSource(Float32Array.from({ length: 64 }, (_, i) => -20 - i * 1.1));
@@ -128,13 +130,13 @@ function EnvelopeControl({ label }: { label: string }) {
   );
 }
 
-// A seekable waveform: `peaks` are amplitudes 0 to 1 (computed once), the canvas draws them,
-// `value` is the position (a fraction by default). Colors come from --waveform-color and --waveform-progress-color.
+// A seekable waveform: `channels` are the samples (decoded once), `paint` draws them on the GPU
+// in the wave's text color, `value` is the position (a fraction by default).
 function WaveformControl({ label }: { label: string }) {
   return (
-    <Waveform.Root defaultValue={0.4} peaks={PEAKS}>
+    <Waveform.Root channels={SAMPLES} defaultValue={0.4} paint={paint}>
       <Waveform.Control aria-label={label} className="waveform-control">
-        <Waveform.Canvas className="waveform-canvas" />
+        <Waveform.Wave className="waveform-wave" />
         <Waveform.Playhead className="waveform-playhead" />
         <Waveform.Thumb className="waveform-thumb" />
       </Waveform.Control>
@@ -354,7 +356,7 @@ Read [hardware.md](./hardware.md) before composing a retro panel: it explains wh
 
 Most are built from `styles/materials.css` and the shared tokens (tape, phosphor, console and hifi lean on them most; y2k and synth70 set only the light and dark tokens and draw the rest by hand, since candy gloss and wood are not in the materials), so each is about sixty lines: read the closest one before writing your own. `.lamp` and `.screw` (with `screw-tl`, `screw-tr`, `screw-bl`, `screw-br`) come from `materials.css`; the rocker and the lamp rim are retro's.
 
-With shadcn and a distinct look, install the headless primitives (`npx shadcn@latest add @audio-ui/knob-react`, one item per primitive) for the kit's skins, and the registry only for the engine items (`web-audio`, `drum-synthesis`): the registry components take `size` and `marks`, not these class names.
+With shadcn and a distinct look, install the headless primitives (`npx shadcn@latest add @audio-ui/knob-react`, one item per primitive, and `@audio-ui/webgl-editor` for the waveform's painter) for the kit's skins, and the registry only for the engine items (`web-audio`, `drum-synthesis`): the registry components take `size` and `marks`, not these class names.
 
 Minimal, modern and brutalist hide the knob ticks (`.knob-tick { display: none }`). Delete that rule to print a scale: an EQ's bipolar knob wants its marks. Each skin styles the panel, not the page: set the page background and `color-scheme` yourself. The kit covers knob, fader, meter, XY pad, pad, piano and a toggle; read the component page of Envelope, Plot, Waveform, Timeline and the rest (an ADSR can also be four faders), and style them with the same tokens and the part's own `className`.
 
@@ -366,11 +368,11 @@ A plugin window or a rack unit has a header with a name display and prev/next bu
 
 | Part | Props and signals |
 | --- | --- |
-| `Knob.Root` | `dragMode` (`"vertical"` drags up and down like a fader; the default `"circular"` needs a gesture around the dial), `min`, `max`, `step`, `largeStep`, `defaultValue` or `value` with `onValueChange(value, details)`, `onValueCommitted`, `scale="log"`, `anchor`, `format`, `locale` |
-| `Fader.Root` | `orientation`, `min`, `max`, `step`, `largeStep`, `defaultValue` or `value` with `onValueChange(value, details)`, `onValueCommitted`, `anchor`, `format`. No `scale`: for a log law, map a linear fader yourself |
+| `Knob.Root` | `dragMode` (`"vertical"` drags up and down like a fader; the default `"circular"` needs a gesture around the dial), `min`, `max`, `step`, `largeStep`, `defaultValue` or `value` with `onValueChange(value, details)`, `onValueCommit`, `scale="log"`, `anchor`, `format`, `locale` |
+| `Fader.Root` | `orientation`, `min`, `max`, `step`, `largeStep`, `defaultValue` or `value` with `onValueChange(value, details)`, `onValueCommit`, `anchor`, `format`. No `scale`: for a log law, map a linear fader yourself |
 | `Fader.Label`, `Fader.Value`, `Knob.Label`, `Knob.Value` | The name and the formatted value, announced and drawn from the same state. `editable` on a value lets people type an exact number (double-click, or Enter while it has focus; Enter commits, Escape drops, a unit or a decimal comma is fine and the result is clamped; your own render function's unit is ignored when parsing: typing `5.5 s` or `70%` works), as in the kit. `Intl` has no Hz, ms or dB unit: pass a render function, `<Knob.Value>{(formatted, value) => `${Math.round(value)} Hz`}</Knob.Value>`, and put the unit in `getAriaValueText` on the thumb. `format` and `locale` on the Root set the number format, so set `locale` to keep one decimal mark |
 | `Meter.Root` | `value` and `peak` (one level per channel, in dB) or a live `source` (`createSource` of `{ levels, peaks }`, where `peaks` is optional), `min`, `max`, `clipThreshold` (default 0 dB: `data-clipping` never fires if the range stops below it), `warnThreshold`; `data-clipping` and `data-warning` on a channel |
-| `Pad.Root`, `Pad.Item` | `columns`, `value`, `onPadOn(value, { velocity })` and `onPadOff(value)` for the strike; `data-active` and `--pad-velocity` while struck |
+| `Pad.Root`, `Pad.Item` | `columns`, `value`, `onPadOn(value, { velocity })` and `onPadOff(value)` for the strike; `data-selected` and `--pad-velocity` while struck |
 | `XYPad.Root` | `defaultValue={{ x, y }}` or `value`, `onValueChange`; `--xy-pad-x` and `--xy-pad-y` |
 
 Signatures: `Knob.Value` and `Fader.Value` take a render function `(formatted, value) => ReactNode` (the Fader's receives arrays, one entry per thumb: `<Fader.Value>{(_formatted, [value]) => `${value.toFixed(1)} dB`}</Fader.Value>`), and `getAriaValueText(formatted, value) => string` goes on `Knob.Thumb`. To keep the readout and the announced text equal, write one `format(value)` and use it in both, and set `locale` on the Root (a French browser would announce "3,6" beside a readout of "3.6"). `Meter.Root` sets `data-clipping` from the level, not from the peak: style `.meter-channel[data-clipping] .meter-indicator`. The slider takes its name from `Knob.Label` or `Fader.Label` (the kit has one, so its Roots carry no `aria-label`), or from `aria-label` on `Knob.Thumb` or `Fader.Thumb`. An `aria-label` on the Root alone names a group, not the slider, so a test that looks for `getByRole("slider", { name })` finds nothing. Tests read the value with `inputValue()`.
@@ -411,9 +413,8 @@ The kit covers Knob, Fader, Meter, XYPad, Pad, Piano, Envelope, Sequencer, Wavef
 ## Controls beyond the kit's parts
 
 - **Plot.Trace:** `source` holds one value per point, spread evenly across `minX` to `maxX`; without `fillTo` it is a line, with it an area. A linear axis works for any curve (a decay, an envelope), the log axis for a spectrum.
-- **computePeaks(channels, bucketCount)** from `@/lib/engine/analysis` takes the decoded channels (`audioBuffer.getChannelData(i)` for each) and returns `{ min, max }` Float32Arrays; `normalizePeaks` scales them to full height. Give the Waveform `peaks={normalizePeaks(computePeaks(channels, 2048))}`.
-- **Waveform.Root:** `peaks` (amplitudes 0 to 1, or the `AudioPeaks` of `computePeaks`, optional: a waveform draws nothing until it has them; keep the state `undefined` until a file loads, since an empty array does not type-check), `value` (a fraction, or seconds with `duration`), `onValueChange(position, details)` to seek your audio, `onValueCommitted`, `range`, `source` is the position of a playhead that follows playback, in the unit of `duration` (a seekable waveform moves its progress with it, and `onValueCommitted` seeks). For a start marker that stays put while a playhead moves, keep `value` as the marker and overlay your own playhead element driven by a source. The canvas reads `--waveform-color` and `--waveform-progress-color` as plain colors (a `color-mix()` or a gradient does not work there). Parts: `Control > Canvas`, `Playhead`, `Thumb`, `Region`, `Marker`, `Hover`. The `Bars` part is the DOM alternative to `Canvas`, with `count` (default 24) and `mirrored`.
-- **Plot.Handle** (a draggable point: an EQ band, a crossover): a direct child of `Plot.Root`. Props: `handle` (its name), `axis` (`"x"`, `"y"` or `"both"`), a controlled `value={{ x, y }}` in data units (an `x`-only handle still needs a `y`, which sets where the grabber sits), `onValueChange(value, details)`, `onValueCommitted`, `getAriaLabel(axis)` and `getAriaValueText(value, axis)` with a plain number. It renders a positioned `div` holding a native range input, so widen its hit area with a `::before` and draw its focus ring with `:has(:focus-visible)`. **Plot.Band:** `axis`, `from` and `to` in data units, a direct child of `Plot.Root`.
+- **Waveform.Root:** `channels`, the decoded samples, a `Float32Array` a channel (`audioBuffer.getChannelData(i)` for each, or `decodeAudioChannels` from `@/lib/engine/files`), `paint`, what draws them (`createWaveformPaint()` from `@/lib/webgl/editor`, `npx shadcn@latest add @audio-ui/webgl-editor`; without it the wave stays empty), `value` (a fraction, or seconds with `duration`), `onValueChange(position, details)` to seek your audio, `onValueCommit`, `range`, and `source`, the position of a playhead that follows playback, in the unit of `duration`. The wave is drawn in the CSS `color` of `Waveform.Wave`, a plain color (a `color-mix()` resolves, a gradient does not). Parts: `Control > Wave`, `Playhead`, `Thumb`, `Region`, `Marker`, `Hover`, and the editor's (`Ruler`, `Selection`, `Markers`...) on the component page. `selectable` and `editable` turn it into an audio editor.
+- **Plot.Handle** (a draggable point: an EQ band, a crossover): a direct child of `Plot.Root`. Props: `handle` (its name), `axis` (`"x"`, `"y"` or `"both"`), a controlled `value={{ x, y }}` in data units (an `x`-only handle still needs a `y`, which sets where the grabber sits), `onValueChange(value, details)`, `onValueCommit`, `getAriaLabel(axis)` and `getAriaValueText(value, axis)` with a plain number. It renders a positioned `div` holding a native range input, so widen its hit area with a `::before` and draw its focus ring with `:has(:focus-visible)`. **Plot.Band:** `axis`, `from` and `to` in data units, a direct child of `Plot.Root`.
 - **Plot.Root:** `minX`, `maxX`, `minY`, `maxY`, `scaleX="log"`. Parts, all direct children of the Root: `Grid` (`x` and `y`, each with `ticks` and `labels`), `Line axis value`, `Trace source fillTo`, `Curve fn`, `Band`, `Handle`, `Mark`, `Dot`. `Plot.Root` has an inline `position: relative`, so size it with `height`.
 - **Computer keys on pads:** `activePads` on `Pad.Root` lights the pads (a list of their values) that something else is striking, so map `keydown` and `keyup` to your own strike and pass the held values there.
 - **Envelope.Root keyboard:** the points share one tab stop. The arrow keys move the focused point's value, and Page Up and Page Down (or Home and End) move focus between points.

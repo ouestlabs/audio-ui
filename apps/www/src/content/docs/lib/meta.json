@@ -6,6 +6,11 @@
     "device-signal",
     "master-bus",
     "polyphony",
+    "keys-instrument",
+    "instrument-controls",
+    "instrument-sound",
+    "drum-machine",
+    "drum-machine-sound",
     "voice-pool",
     "rack",
     "drum-rack",
@@ -13,7 +18,9 @@
     "mixer-engine",
     "arrangement-engine",
     "clip-player",
+    "arrangement-player",
     "recording",
+    "note-input",
     "---Arrangement and notes---",
     "arrangement",
     "drum-steps",
@@ -34,11 +41,14 @@
     "---Editing---",
     "clip-edits",
     "sound-operations",
+    "audio-editor",
+    "audio-editor-sound",
     "undo-history",
     "sortable-drag",
     "---Demo content---",
     "demo-sound",
     "demo-song",
-    "drum-kit"
+    "drum-kit",
+    "demo-samples"
   ]
 }

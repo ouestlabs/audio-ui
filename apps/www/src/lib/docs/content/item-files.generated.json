@@ -7,11 +7,20 @@
     "lib/arrangement-engine.ts",
     "hooks/use-arrangement-engine.ts"
   ],
+  "arrangement-player": [
+    "lib/arrangement-player.ts"
+  ],
   "arrangement-view": [
     "components/audio-ui/arrangement-view.tsx"
   ],
   "arrangement": [
     "lib/arrangement.ts"
+  ],
+  "audio-editor-sound": [
+    "lib/audio-editor-sound.ts"
+  ],
+  "audio-editor": [
+    "lib/audio-editor.ts"
   ],
   "audio-export": [
     "lib/audio-export.ts"
@@ -85,8 +94,8 @@
   "block-distortion": [
     "components/examples/block-distortion.tsx"
   ],
-  "block-drum-rack": [
-    "components/examples/block-drum-rack.tsx"
+  "block-drum-machine": [
+    "components/examples/block-drum-machine.tsx"
   ],
   "block-drum-synth": [
     "components/examples/block-drum-synth.tsx"
@@ -123,6 +132,9 @@
   ],
   "block-guitar": [
     "components/examples/block-guitar.tsx"
+  ],
+  "block-instrument": [
+    "components/examples/block-instrument.tsx"
   ],
   "block-limiter": [
     "components/examples/block-limiter.tsx"
@@ -223,6 +235,9 @@
   "channel-eq-panel": [
     "components/audio-ui/devices/channel-eq/panel.tsx"
   ],
+  "choice-menu": [
+    "components/audio-ui/choice-menu.tsx"
+  ],
   "chorus-device": [
     "components/audio-ui/devices/chorus/device.ts"
   ],
@@ -293,6 +308,9 @@
   "delay-panel": [
     "components/audio-ui/devices/delay/panel.tsx"
   ],
+  "demo-samples": [
+    "lib/demo-samples.ts"
+  ],
   "demo-song": [
     "lib/demo-song.ts"
   ],
@@ -335,6 +353,12 @@
   ],
   "drum-kit": [
     "lib/drum-kit.ts"
+  ],
+  "drum-machine-sound": [
+    "lib/drum-machine-sound.ts"
+  ],
+  "drum-machine": [
+    "lib/drum-machine.ts"
   ],
   "drum-rack-panel": [
     "components/audio-ui/drum-rack-panel.tsx"
@@ -385,6 +409,7 @@
     "lib/engine/analysis/index.ts",
     "lib/engine/analysis/level.ts",
     "lib/engine/analysis/loudness.ts",
+    "lib/engine/analysis/notes.ts",
     "lib/engine/analysis/peaks.ts",
     "lib/engine/analysis/pitch.ts",
     "lib/engine/analysis/recording.ts",
@@ -393,7 +418,8 @@
     "lib/engine/analysis/spectra.ts",
     "lib/engine/analysis/spectrum.ts",
     "lib/engine/analysis/stereo.ts",
-    "lib/engine/analysis/tint.ts"
+    "lib/engine/analysis/tint.ts",
+    "lib/engine/analysis/weighting.ts"
   ],
   "engine-device": [
     "lib/engine/device/contract.ts",
@@ -402,6 +428,7 @@
     "lib/engine/device/index.ts",
     "lib/engine/device/instrument.ts",
     "lib/engine/device/measure.ts",
+    "lib/engine/device/parameter.ts",
     "lib/engine/device/scale.ts",
     "lib/engine/device/tools.ts"
   ],
@@ -477,6 +504,17 @@
   "engine-repair": [
     "lib/engine/repair/index.ts"
   ],
+  "engine-scrub": [
+    "lib/engine/scrub/index.ts",
+    "lib/engine/scrub/protocol.ts",
+    "lib/engine/scrub/worklet-source.ts",
+    "lib/engine/scrub/worklet.ts"
+  ],
+  "engine-sound": [
+    "lib/engine/sound/index.ts",
+    "lib/engine/sound/script.ts",
+    "lib/engine/sound/sound.ts"
+  ],
   "engine-time": [
     "lib/engine/time/grid.ts",
     "lib/engine/time/index.ts",
@@ -499,16 +537,16 @@
     "components/audio-ui/envelope/Envelope.vue"
   ],
   "envelope-geometry": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/geometry.ts"
   ],
   "envelope-ramp": [
     "lib/envelope-ramp.ts"
   ],
   "envelope-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
+    "components/audio-ui/adaptive-samples.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/envelope/react.tsx"
   ],
   "envelope-size-default-demo": [
@@ -518,9 +556,10 @@
     "components/examples/envelope-demo.svelte"
   ],
   "envelope-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/envelope/core.ts",
     "~/src/lib/components/audio-ui/envelope/geometry.ts",
+    "~/src/lib/components/audio-ui/adaptive-samples.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/envelope/svelte/Fill.svelte",
     "~/src/lib/components/audio-ui/envelope/svelte/Line.svelte",
     "~/src/lib/components/audio-ui/envelope/svelte/Polyline.svelte",
@@ -531,18 +570,20 @@
     "components/examples/envelope-demo.vue"
   ],
   "envelope-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
+    "components/audio-ui/adaptive-samples.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/envelope/vue.ts"
   ],
   "envelope-web-demo": [
     "components/examples/envelope-demo.js"
   ],
   "envelope-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/envelope/core.ts",
     "components/audio-ui/envelope/geometry.ts",
+    "components/audio-ui/adaptive-samples.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/envelope/web.ts"
   ],
   "envelope": [
@@ -591,16 +632,16 @@
     "components/examples/fader-pan-demo.tsx"
   ],
   "fader-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/react.tsx"
   ],
   "fader-svelte-demo": [
     "components/examples/fader-demo.svelte"
   ],
   "fader-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/fader/core.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/fader/svelte/Thumb.svelte",
     "~/src/lib/components/audio-ui/fader/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/fader/svelte/index.ts",
@@ -613,16 +654,16 @@
     "components/examples/fader-demo.vue"
   ],
   "fader-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/vue.ts"
   ],
   "fader-web-demo": [
     "components/examples/fader-demo.js"
   ],
   "fader-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/fader/core.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/fader/web.ts"
   ],
   "fader": [
@@ -691,11 +732,26 @@
   "guitar-panel": [
     "components/audio-ui/devices/guitar/panel.tsx"
   ],
+  "history-buttons": [
+    "components/audio-ui/history-buttons.tsx"
+  ],
+  "instrument-controls": [
+    "lib/instrument-controls.ts"
+  ],
+  "instrument-panel": [
+    "components/audio-ui/instrument-panel.tsx"
+  ],
   "instrument-rack": [
     "lib/instrument-rack.ts"
   ],
+  "instrument-sound": [
+    "lib/instrument-sound.ts"
+  ],
   "key-detector": [
     "components/audio-ui/devices/key-detector.ts"
+  ],
+  "keys-instrument": [
+    "lib/keys-instrument.ts"
   ],
   "knob-demo": [
     "components/examples/knob-demo.tsx"
@@ -710,7 +766,6 @@
     "components/examples/knob-filter-control-demo.tsx"
   ],
   "knob-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/knob/core.ts",
     "components/audio-ui/knob/react.tsx"
   ],
@@ -718,7 +773,6 @@
     "components/examples/knob-demo.svelte"
   ],
   "knob-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/knob/core.ts",
     "~/src/lib/components/audio-ui/knob/svelte/Arc.svelte",
     "~/src/lib/components/audio-ui/knob/svelte/Indicator.svelte",
@@ -734,7 +788,6 @@
     "components/examples/knob-demo.vue"
   ],
   "knob-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/knob/core.ts",
     "components/audio-ui/knob/vue.ts"
   ],
@@ -742,7 +795,6 @@
     "components/examples/knob-demo.js"
   ],
   "knob-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/knob/core.ts",
     "components/audio-ui/knob/web.ts"
   ],
@@ -796,7 +848,6 @@
     "components/audio-ui/meter/ballistics.ts"
   ],
   "meter-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
     "components/audio-ui/meter/react.tsx"
@@ -808,7 +859,6 @@
     "components/examples/meter-demo.svelte"
   ],
   "meter-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/meter/core.ts",
     "~/src/lib/components/audio-ui/meter/levels.ts",
     "~/src/lib/components/audio-ui/meter/svelte/Value.svelte",
@@ -819,7 +869,6 @@
     "components/examples/meter-demo.vue"
   ],
   "meter-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
     "components/audio-ui/meter/vue.ts"
@@ -828,7 +877,6 @@
     "components/examples/meter-demo.js"
   ],
   "meter-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
     "components/audio-ui/meter/web.ts"
@@ -851,11 +899,163 @@
   "midi-connect-control": [
     "components/audio-ui/midi-connect-control.tsx"
   ],
+  "midi-toggle": [
+    "components/audio-ui/midi-toggle.tsx"
+  ],
   "mixer-engine": [
     "lib/mixer-engine.ts"
   ],
   "mixer-view": [
     "components/audio-ui/mixer-view.tsx"
+  ],
+  "models-agent": [
+    "lib/models/agent/index.ts"
+  ],
+  "models-arrangement": [
+    "lib/models/arrangement/automation-control.ts",
+    "lib/models/arrangement/automation-gestures.ts",
+    "lib/models/arrangement/automation-lane.ts",
+    "lib/models/arrangement/clip-content.ts",
+    "lib/models/arrangement/clip-drag.ts",
+    "lib/models/arrangement/clip-gestures.ts",
+    "lib/models/arrangement/clip-look.ts",
+    "lib/models/arrangement/clip-panel.ts",
+    "lib/models/arrangement/gestures.ts",
+    "lib/models/arrangement/grid-menu.ts",
+    "lib/models/arrangement/index.ts",
+    "lib/models/arrangement/locators.ts",
+    "lib/models/arrangement/menu-parts.ts",
+    "lib/models/arrangement/meter-lane.ts",
+    "lib/models/arrangement/picture.ts",
+    "lib/models/arrangement/playback.ts",
+    "lib/models/arrangement/recording-take.ts",
+    "lib/models/arrangement/selection-gestures.ts",
+    "lib/models/arrangement/take-gestures.ts",
+    "lib/models/arrangement/track-gestures.ts",
+    "lib/models/arrangement/track-order.ts",
+    "lib/models/arrangement/transport-keys.ts",
+    "lib/models/arrangement/transport-options.ts",
+    "lib/models/arrangement/view-keys.ts"
+  ],
+  "models-automation": [
+    "lib/models/automation/index.ts",
+    "lib/models/automation/line.ts",
+    "lib/models/automation/shift.ts"
+  ],
+  "models-axis": [
+    "lib/models/axis/index.ts"
+  ],
+  "models-clip-view": [
+    "lib/models/clip-view/index.ts"
+  ],
+  "models-clipboard": [
+    "lib/models/clipboard/index.ts"
+  ],
+  "models-clips": [
+    "lib/models/clips/fades.ts",
+    "lib/models/clips/index.ts"
+  ],
+  "models-device": [
+    "lib/models/device/envelope.ts",
+    "lib/models/device/index.ts",
+    "lib/models/device/presets.ts"
+  ],
+  "models-gesture": [
+    "lib/models/gesture/index.ts"
+  ],
+  "models-grid": [
+    "lib/models/grid/index.ts"
+  ],
+  "models-history": [
+    "lib/models/history/index.ts"
+  ],
+  "models-markers": [
+    "lib/models/markers/index.ts"
+  ],
+  "models-meter": [
+    "lib/models/meter/index.ts"
+  ],
+  "models-model": [
+    "lib/models/model/index.ts"
+  ],
+  "models-note-editor": [
+    "lib/models/note-editor/bar.ts",
+    "lib/models/note-editor/commands.ts",
+    "lib/models/note-editor/index.ts",
+    "lib/models/note-editor/menu.ts",
+    "lib/models/note-editor/recording-notes.ts",
+    "lib/models/note-editor/rows.ts",
+    "lib/models/note-editor/tools.ts"
+  ],
+  "models-parameter": [
+    "lib/models/parameter/index.ts"
+  ],
+  "models-plane": [
+    "lib/models/plane/index.ts"
+  ],
+  "models-player": [
+    "lib/models/player/index.ts",
+    "lib/models/player/steps.ts"
+  ],
+  "models-react": [
+    "lib/models/react/index.ts"
+  ],
+  "models-recording": [
+    "lib/models/recording/index.ts",
+    "lib/models/recording/note-passes.ts"
+  ],
+  "models-selection": [
+    "lib/models/selection/index.ts"
+  ],
+  "models-sequence": [
+    "lib/models/sequence/crossfades.ts",
+    "lib/models/sequence/index.ts",
+    "lib/models/sequence/recording-steps.ts"
+  ],
+  "models-signal": [
+    "lib/models/signal/index.ts",
+    "lib/models/signal/levels.ts"
+  ],
+  "models-sources": [
+    "lib/models/sources/index.ts",
+    "lib/models/sources/played.ts"
+  ],
+  "models-svelte": [
+    "lib/models/svelte/index.ts"
+  ],
+  "models-takes": [
+    "lib/models/takes/comp.ts",
+    "lib/models/takes/index.ts"
+  ],
+  "models-time-commands": [
+    "lib/models/time-commands/index.ts",
+    "lib/models/time-commands/shift.ts"
+  ],
+  "models-time": [
+    "lib/models/time/index.ts"
+  ],
+  "models-tracks": [
+    "lib/models/tracks/index.ts"
+  ],
+  "models-transport": [
+    "lib/models/transport/index.ts"
+  ],
+  "models-trigger": [
+    "lib/models/trigger/computer-keys.ts",
+    "lib/models/trigger/index.ts",
+    "lib/models/trigger/midi-keys.ts",
+    "lib/models/trigger/said.ts",
+    "lib/models/trigger/sustain.ts"
+  ],
+  "models-view": [
+    "lib/models/view/fold.ts",
+    "lib/models/view/index.ts"
+  ],
+  "models-vue": [
+    "lib/models/vue/index.ts"
+  ],
+  "models-web": [
+    "lib/models/web/index.ts"
   ],
   "mono-synth-device": [
     "components/audio-ui/devices/mono-synth/device.ts"
@@ -894,6 +1094,12 @@
   "note-find": [
     "components/audio-ui/note-find.tsx"
   ],
+  "note-input": [
+    "lib/note-input.ts"
+  ],
+  "note-roll": [
+    "components/audio-ui/note-roll.tsx"
+  ],
   "organ-device": [
     "components/audio-ui/devices/organ/device.ts"
   ],
@@ -927,7 +1133,6 @@
     "components/audio-ui/pad/PadItem.vue"
   ],
   "pad-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/pad/core.ts",
     "components/audio-ui/pad/react.tsx"
   ],
@@ -935,7 +1140,6 @@
     "components/examples/pad-demo.svelte"
   ],
   "pad-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/pad/core.ts",
     "~/src/lib/components/audio-ui/pad/svelte/index.ts",
     "~/src/lib/components/audio-ui/pad/svelte/parts.ts"
@@ -944,7 +1148,6 @@
     "components/examples/pad-demo.vue"
   ],
   "pad-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/pad/core.ts",
     "components/audio-ui/pad/vue.ts"
   ],
@@ -952,15 +1155,24 @@
     "components/examples/pad-demo.js"
   ],
   "pad-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/pad/core.ts",
     "components/audio-ui/pad/web.ts"
   ],
   "pad": [
     "components/audio-ui/pad.tsx"
   ],
+  "panel-controls": [
+    "components/audio-ui/panel-controls.tsx"
+  ],
   "parameter-field-demo": [
     "components/examples/parameter-field-demo.tsx"
+  ],
+  "parameter-field-element-svelte": [
+    "~/src/lib/components/audio-ui/parameter-field/ParameterField.svelte",
+    "~/src/lib/components/audio-ui/typed-value.ts"
+  ],
+  "parameter-field-element-vue": [
+    "components/audio-ui/parameter-field/ParameterField.vue"
   ],
   "parameter-field": [
     "components/audio-ui/parameter-field.tsx"
@@ -984,9 +1196,9 @@
     "components/audio-ui/piano/Piano.vue"
   ],
   "piano-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano/react.tsx"
   ],
   "piano-roll-edits": [
@@ -1001,26 +1213,28 @@
     "components/examples/piano-roll-playback-demo.tsx"
   ],
   "piano-roll-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano-roll/controller.ts",
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts",
+    "components/audio-ui/piano-roll/scale.ts",
     "components/audio-ui/piano-roll/react.tsx"
   ],
   "piano-roll-svelte-demo": [
     "components/examples/piano-roll-demo.svelte"
   ],
   "piano-roll-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/piano-roll/core.ts",
     "~/src/lib/components/audio-ui/pitch.ts",
     "~/src/lib/components/audio-ui/grid.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/piano-roll/controller.ts",
     "~/src/lib/components/audio-ui/piano-roll/edits.ts",
     "~/src/lib/components/audio-ui/piano-roll/rows.ts",
+    "~/src/lib/components/audio-ui/piano-roll/scale.ts",
     "~/src/lib/components/audio-ui/piano-roll/svelte/Note.svelte",
     "~/src/lib/components/audio-ui/piano-roll/svelte/NoteHandle.svelte",
     "~/src/lib/components/audio-ui/piano-roll/svelte/Notes.svelte",
@@ -1037,26 +1251,28 @@
     "components/examples/piano-roll-demo.vue"
   ],
   "piano-roll-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano-roll/controller.ts",
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts",
+    "components/audio-ui/piano-roll/scale.ts",
     "components/audio-ui/piano-roll/vue.ts"
   ],
   "piano-roll-web-demo": [
     "components/examples/piano-roll-demo.js"
   ],
   "piano-roll-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano-roll/core.ts",
     "components/audio-ui/pitch.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano-roll/controller.ts",
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts",
+    "components/audio-ui/piano-roll/scale.ts",
     "components/audio-ui/piano-roll/web.ts"
   ],
   "piano-roll": [
@@ -1070,9 +1286,9 @@
     "components/examples/piano-demo.svelte"
   ],
   "piano-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/piano/core.ts",
     "~/src/lib/components/audio-ui/pitch.ts",
+    "~/src/lib/components/audio-ui/measured-box.ts",
     "~/src/lib/components/audio-ui/piano/svelte/Label.svelte",
     "~/src/lib/components/audio-ui/piano/svelte/index.ts",
     "~/src/lib/components/audio-ui/piano/svelte/parts.ts"
@@ -1081,18 +1297,18 @@
     "components/examples/piano-demo.vue"
   ],
   "piano-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano/vue.ts"
   ],
   "piano-web-demo": [
     "components/examples/piano-demo.js"
   ],
   "piano-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/piano/core.ts",
     "components/audio-ui/pitch.ts",
+    "components/audio-ui/measured-box.ts",
     "components/audio-ui/piano/web.ts"
   ],
   "piano": [
@@ -1108,16 +1324,16 @@
     "components/examples/plot-demo.tsx"
   ],
   "plot-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
+    "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/react.tsx"
   ],
   "plot-svelte-demo": [
     "components/examples/plot-demo.svelte"
   ],
   "plot-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/plot/core.ts",
+    "~/src/lib/components/audio-ui/adaptive-samples.ts",
     "~/src/lib/components/audio-ui/plot/svelte/Band.svelte",
     "~/src/lib/components/audio-ui/plot/svelte/Curve.svelte",
     "~/src/lib/components/audio-ui/plot/svelte/Grid.svelte",
@@ -1133,16 +1349,16 @@
     "components/examples/plot-demo.vue"
   ],
   "plot-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
+    "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/vue.ts"
   ],
   "plot-web-demo": [
     "components/examples/plot-demo.js"
   ],
   "plot-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/plot/core.ts",
+    "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/plot/web.ts"
   ],
   "plot": [
@@ -1248,6 +1464,9 @@
   "scale-menu": [
     "components/audio-ui/scale-menu.tsx"
   ],
+  "script-steps": [
+    "components/audio-ui/script-steps.tsx"
+  ],
   "scrubber-demo": [
     "components/examples/scrubber-demo.tsx"
   ],
@@ -1268,7 +1487,6 @@
     "components/audio-ui/sequencer/Sequencer.vue"
   ],
   "sequencer-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/sequencer/core.ts",
     "components/audio-ui/sequencer/react.tsx"
   ],
@@ -1276,7 +1494,6 @@
     "components/examples/sequencer-demo.svelte"
   ],
   "sequencer-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/sequencer/core.ts",
     "~/src/lib/components/audio-ui/sequencer/svelte/Cell.svelte",
     "~/src/lib/components/audio-ui/sequencer/svelte/Velocity.svelte",
@@ -1287,7 +1504,6 @@
     "components/examples/sequencer-demo.vue"
   ],
   "sequencer-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/sequencer/core.ts",
     "components/audio-ui/sequencer/vue.ts"
   ],
@@ -1295,7 +1511,6 @@
     "components/examples/sequencer-demo.js"
   ],
   "sequencer-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/sequencer/core.ts",
     "components/audio-ui/sequencer/web.ts"
   ],
@@ -1389,13 +1604,22 @@
     "components/audio-ui/timeline/clip.ts",
     "components/audio-ui/timeline/locators.ts"
   ],
+  "timeline-layout": [
+    "components/audio-ui/frame.ts",
+    "components/audio-ui/timeline/layout.ts",
+    "components/audio-ui/timeline/window.ts",
+    "components/audio-ui/timeline/edge-scroll.ts"
+  ],
   "timeline-markers": [
     "components/audio-ui/timeline-markers.tsx",
     "hooks/use-timeline-markers.ts"
   ],
+  "timeline-meter": [
+    "components/audio-ui/timeline/meter.ts"
+  ],
   "timeline-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/timeline/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/timeline/clip-controller.ts",
@@ -1404,22 +1628,25 @@
     "components/audio-ui/timeline/edge-scroll.ts",
     "components/audio-ui/timeline/layout.ts",
     "components/audio-ui/timeline/locators.ts",
-    "components/audio-ui/timeline/navigator-controller.ts",
-    "components/audio-ui/timeline/navigator.ts",
+    "components/audio-ui/timeline/meter.ts",
+    "components/audio-ui/timeline/navigation.ts",
     "components/audio-ui/timeline/position.ts",
-    "components/audio-ui/timeline/range-controller.ts",
-    "components/audio-ui/timeline/ranges.ts",
+    "components/audio-ui/timeline/region-controller.ts",
+    "components/audio-ui/timeline/regions.ts",
+    "components/audio-ui/timeline/ruler.ts",
     "components/audio-ui/timeline/scale.ts",
+    "components/audio-ui/timeline/scrollbar.ts",
+    "components/audio-ui/timeline/ticks.ts",
     "components/audio-ui/timeline/track-controller.ts",
-    "components/audio-ui/timeline/wheel-zoom.ts",
+    "components/audio-ui/timeline/window.ts",
     "components/audio-ui/timeline/react.tsx"
   ],
   "timeline-svelte-demo": [
     "components/examples/timeline-demo.svelte"
   ],
   "timeline-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/timeline/core.ts",
+    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/frame.ts",
     "~/src/lib/components/audio-ui/grid.ts",
     "~/src/lib/components/audio-ui/timeline/clip-controller.ts",
@@ -1428,24 +1655,26 @@
     "~/src/lib/components/audio-ui/timeline/edge-scroll.ts",
     "~/src/lib/components/audio-ui/timeline/layout.ts",
     "~/src/lib/components/audio-ui/timeline/locators.ts",
-    "~/src/lib/components/audio-ui/timeline/navigator-controller.ts",
-    "~/src/lib/components/audio-ui/timeline/navigator.ts",
+    "~/src/lib/components/audio-ui/timeline/meter.ts",
+    "~/src/lib/components/audio-ui/timeline/navigation.ts",
     "~/src/lib/components/audio-ui/timeline/position.ts",
-    "~/src/lib/components/audio-ui/timeline/range-controller.ts",
-    "~/src/lib/components/audio-ui/timeline/ranges.ts",
+    "~/src/lib/components/audio-ui/timeline/region-controller.ts",
+    "~/src/lib/components/audio-ui/timeline/regions.ts",
+    "~/src/lib/components/audio-ui/timeline/ruler.ts",
     "~/src/lib/components/audio-ui/timeline/scale.ts",
+    "~/src/lib/components/audio-ui/timeline/scrollbar.ts",
+    "~/src/lib/components/audio-ui/timeline/ticks.ts",
     "~/src/lib/components/audio-ui/timeline/track-controller.ts",
-    "~/src/lib/components/audio-ui/timeline/wheel-zoom.ts",
+    "~/src/lib/components/audio-ui/timeline/window.ts",
     "~/src/lib/components/audio-ui/timeline/svelte/Clip.svelte",
     "~/src/lib/components/audio-ui/timeline/svelte/ClipFade.svelte",
     "~/src/lib/components/audio-ui/timeline/svelte/ClipFadeHandle.svelte",
     "~/src/lib/components/audio-ui/timeline/svelte/ClipHandle.svelte",
     "~/src/lib/components/audio-ui/timeline/svelte/Mark.svelte",
-    "~/src/lib/components/audio-ui/timeline/svelte/NavigatorHandle.svelte",
-    "~/src/lib/components/audio-ui/timeline/svelte/NavigatorWindow.svelte",
-    "~/src/lib/components/audio-ui/timeline/svelte/Range.svelte",
-    "~/src/lib/components/audio-ui/timeline/svelte/RangeHandle.svelte",
+    "~/src/lib/components/audio-ui/timeline/svelte/Region.svelte",
+    "~/src/lib/components/audio-ui/timeline/svelte/RegionHandle.svelte",
     "~/src/lib/components/audio-ui/timeline/svelte/Ruler.svelte",
+    "~/src/lib/components/audio-ui/timeline/svelte/Scrollbar.svelte",
     "~/src/lib/components/audio-ui/timeline/svelte/TrackResizeHandle.svelte",
     "~/src/lib/components/audio-ui/timeline/svelte/index.ts",
     "~/src/lib/components/audio-ui/timeline/svelte/parts.ts"
@@ -1454,8 +1683,8 @@
     "components/examples/timeline-demo.vue"
   ],
   "timeline-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/timeline/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/timeline/clip-controller.ts",
@@ -1464,22 +1693,25 @@
     "components/audio-ui/timeline/edge-scroll.ts",
     "components/audio-ui/timeline/layout.ts",
     "components/audio-ui/timeline/locators.ts",
-    "components/audio-ui/timeline/navigator-controller.ts",
-    "components/audio-ui/timeline/navigator.ts",
+    "components/audio-ui/timeline/meter.ts",
+    "components/audio-ui/timeline/navigation.ts",
     "components/audio-ui/timeline/position.ts",
-    "components/audio-ui/timeline/range-controller.ts",
-    "components/audio-ui/timeline/ranges.ts",
+    "components/audio-ui/timeline/region-controller.ts",
+    "components/audio-ui/timeline/regions.ts",
+    "components/audio-ui/timeline/ruler.ts",
     "components/audio-ui/timeline/scale.ts",
+    "components/audio-ui/timeline/scrollbar.ts",
+    "components/audio-ui/timeline/ticks.ts",
     "components/audio-ui/timeline/track-controller.ts",
-    "components/audio-ui/timeline/wheel-zoom.ts",
+    "components/audio-ui/timeline/window.ts",
     "components/audio-ui/timeline/vue.ts"
   ],
   "timeline-web-demo": [
     "components/examples/timeline-demo.js"
   ],
   "timeline-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/timeline/core.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
     "components/audio-ui/timeline/clip-controller.ts",
@@ -1488,14 +1720,17 @@
     "components/audio-ui/timeline/edge-scroll.ts",
     "components/audio-ui/timeline/layout.ts",
     "components/audio-ui/timeline/locators.ts",
-    "components/audio-ui/timeline/navigator-controller.ts",
-    "components/audio-ui/timeline/navigator.ts",
+    "components/audio-ui/timeline/meter.ts",
+    "components/audio-ui/timeline/navigation.ts",
     "components/audio-ui/timeline/position.ts",
-    "components/audio-ui/timeline/range-controller.ts",
-    "components/audio-ui/timeline/ranges.ts",
+    "components/audio-ui/timeline/region-controller.ts",
+    "components/audio-ui/timeline/regions.ts",
+    "components/audio-ui/timeline/ruler.ts",
     "components/audio-ui/timeline/scale.ts",
+    "components/audio-ui/timeline/scrollbar.ts",
+    "components/audio-ui/timeline/ticks.ts",
     "components/audio-ui/timeline/track-controller.ts",
-    "components/audio-ui/timeline/wheel-zoom.ts",
+    "components/audio-ui/timeline/window.ts",
     "components/audio-ui/timeline/web.ts"
   ],
   "timeline": [
@@ -1520,8 +1755,45 @@
   "transient-panel": [
     "components/audio-ui/devices/transient/panel.tsx"
   ],
+  "transport-bar": [
+    "components/audio-ui/transport-bar.tsx"
+  ],
   "transport-demo": [
     "components/examples/transport-demo.tsx"
+  ],
+  "transport-react": [
+    "components/audio-ui/transport/core.ts",
+    "components/audio-ui/transport/player.ts",
+    "components/audio-ui/transport/time.ts",
+    "components/audio-ui/transport/react.tsx"
+  ],
+  "transport-svelte-demo": [
+    "components/examples/transport-demo.svelte"
+  ],
+  "transport-svelte": [
+    "~/src/lib/components/audio-ui/transport/core.ts",
+    "~/src/lib/components/audio-ui/transport/player.ts",
+    "~/src/lib/components/audio-ui/transport/time.ts",
+    "~/src/lib/components/audio-ui/transport/svelte/index.ts",
+    "~/src/lib/components/audio-ui/transport/svelte/parts.ts"
+  ],
+  "transport-vue-demo": [
+    "components/examples/transport-demo.vue"
+  ],
+  "transport-vue": [
+    "components/audio-ui/transport/core.ts",
+    "components/audio-ui/transport/player.ts",
+    "components/audio-ui/transport/time.ts",
+    "components/audio-ui/transport/vue.ts"
+  ],
+  "transport-web-demo": [
+    "components/examples/transport-demo.js"
+  ],
+  "transport-web": [
+    "components/audio-ui/transport/core.ts",
+    "components/audio-ui/transport/player.ts",
+    "components/audio-ui/transport/time.ts",
+    "components/audio-ui/transport/web.ts"
   ],
   "transport": [
     "components/audio-ui/transport.tsx",
@@ -1532,6 +1804,9 @@
   ],
   "tuner": [
     "components/audio-ui/tuner.tsx"
+  ],
+  "typed-value": [
+    "components/audio-ui/typed-value.ts"
   ],
   "undo-history": [
     "lib/undo-history.ts"
@@ -1631,6 +1906,9 @@
   "use-synth-voices": [
     "hooks/use-synth-voices.ts"
   ],
+  "use-tanstack-highlighted-code": [
+    "hooks/use-tanstack-highlighted-code.ts"
+  ],
   "use-time-selection": [
     "hooks/use-time-selection.ts"
   ],
@@ -1698,28 +1976,59 @@
   "wave-shaper-panel": [
     "components/audio-ui/devices/wave-shaper/panel.tsx"
   ],
+  "waveform-editor-demo": [
+    "components/examples/waveform-editor-demo.tsx"
+  ],
+  "waveform-edits": [
+    "components/audio-ui/waveform/boxes.ts",
+    "components/audio-ui/waveform/clip.ts",
+    "components/audio-ui/waveform/cues.ts",
+    "components/audio-ui/waveform/edits.ts",
+    "components/audio-ui/waveform/frequencies.ts",
+    "components/audio-ui/waveform/gain-line.ts",
+    "components/audio-ui/waveform/length.ts",
+    "components/audio-ui/waveform/markers.ts",
+    "components/audio-ui/waveform/notes.ts",
+    "components/audio-ui/waveform/warp.ts"
+  ],
   "waveform-lane": [
     "components/audio-ui/waveform-lane.tsx"
   ],
-  "waveform-live-demo": [
-    "components/examples/waveform-live-demo.tsx"
-  ],
-  "waveform-live-vue-demo": [
-    "components/examples/waveform-live-demo.vue"
+  "waveform-look": [
+    "components/audio-ui/waveform/look.ts",
+    "components/audio-ui/waveform/ruler.ts"
   ],
   "waveform-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/waveform/core.ts",
-    "components/audio-ui/frame.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
-    "components/audio-ui/waveform/bar-layout.ts",
-    "components/audio-ui/waveform/level-history.ts",
-    "components/audio-ui/waveform/levels-engine.ts",
+    "components/audio-ui/waveform/aim.ts",
+    "components/audio-ui/waveform/audition.ts",
+    "components/audio-ui/waveform/boxes.ts",
+    "components/audio-ui/waveform/clip.ts",
+    "components/audio-ui/waveform/clipping.ts",
+    "components/audio-ui/waveform/cues.ts",
+    "components/audio-ui/waveform/edge-scroll.ts",
+    "components/audio-ui/waveform/edits.ts",
+    "components/audio-ui/waveform/frequencies.ts",
+    "components/audio-ui/waveform/gain-line.ts",
+    "components/audio-ui/waveform/guides.ts",
+    "components/audio-ui/waveform/length.ts",
     "components/audio-ui/waveform/levels.ts",
-    "components/audio-ui/waveform/paint-bars.ts",
-    "components/audio-ui/waveform/paint-canvas.ts",
-    "components/audio-ui/waveform/peaks.ts",
-    "components/audio-ui/waveform/scope.ts",
+    "components/audio-ui/waveform/look.ts",
+    "components/audio-ui/waveform/marker-gestures.ts",
+    "components/audio-ui/waveform/markers.ts",
+    "components/audio-ui/waveform/notes.ts",
+    "components/audio-ui/waveform/paint-notes.ts",
+    "components/audio-ui/waveform/paint-take.ts",
+    "components/audio-ui/waveform/paint.ts",
+    "components/audio-ui/waveform/picture.ts",
+    "components/audio-ui/waveform/ruler.ts",
+    "components/audio-ui/waveform/selections.ts",
+    "components/audio-ui/waveform/track-settings.ts",
+    "components/audio-ui/waveform/tracks.ts",
+    "components/audio-ui/waveform/warp.ts",
+    "components/audio-ui/waveform/window.ts",
     "components/audio-ui/waveform/react.tsx"
   ],
   "waveform-region-demo": [
@@ -1732,65 +2041,143 @@
     "components/examples/waveform-demo.svelte"
   ],
   "waveform-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/waveform/core.ts",
-    "~/src/lib/components/audio-ui/frame.ts",
+    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/grid.ts",
-    "~/src/lib/components/audio-ui/waveform/bar-layout.ts",
-    "~/src/lib/components/audio-ui/waveform/level-history.ts",
-    "~/src/lib/components/audio-ui/waveform/levels-engine.ts",
+    "~/src/lib/components/audio-ui/waveform/aim.ts",
+    "~/src/lib/components/audio-ui/waveform/audition.ts",
+    "~/src/lib/components/audio-ui/waveform/boxes.ts",
+    "~/src/lib/components/audio-ui/waveform/clip.ts",
+    "~/src/lib/components/audio-ui/waveform/clipping.ts",
+    "~/src/lib/components/audio-ui/waveform/cues.ts",
+    "~/src/lib/components/audio-ui/waveform/edge-scroll.ts",
+    "~/src/lib/components/audio-ui/waveform/edits.ts",
+    "~/src/lib/components/audio-ui/waveform/frequencies.ts",
+    "~/src/lib/components/audio-ui/waveform/gain-line.ts",
+    "~/src/lib/components/audio-ui/waveform/guides.ts",
+    "~/src/lib/components/audio-ui/waveform/length.ts",
     "~/src/lib/components/audio-ui/waveform/levels.ts",
-    "~/src/lib/components/audio-ui/waveform/paint-bars.ts",
-    "~/src/lib/components/audio-ui/waveform/paint-canvas.ts",
-    "~/src/lib/components/audio-ui/waveform/peaks.ts",
-    "~/src/lib/components/audio-ui/waveform/scope.ts",
-    "~/src/lib/components/audio-ui/waveform/svelte/Bars.svelte",
+    "~/src/lib/components/audio-ui/waveform/look.ts",
+    "~/src/lib/components/audio-ui/waveform/marker-gestures.ts",
+    "~/src/lib/components/audio-ui/waveform/markers.ts",
+    "~/src/lib/components/audio-ui/waveform/notes.ts",
+    "~/src/lib/components/audio-ui/waveform/paint-notes.ts",
+    "~/src/lib/components/audio-ui/waveform/paint-take.ts",
+    "~/src/lib/components/audio-ui/waveform/paint.ts",
+    "~/src/lib/components/audio-ui/waveform/picture.ts",
+    "~/src/lib/components/audio-ui/waveform/ruler.ts",
+    "~/src/lib/components/audio-ui/waveform/selections.ts",
+    "~/src/lib/components/audio-ui/waveform/track-settings.ts",
+    "~/src/lib/components/audio-ui/waveform/tracks.ts",
+    "~/src/lib/components/audio-ui/waveform/warp.ts",
+    "~/src/lib/components/audio-ui/waveform/window.ts",
+    "~/src/lib/components/audio-ui/waveform/svelte/Box.svelte",
     "~/src/lib/components/audio-ui/waveform/svelte/Control.svelte",
+    "~/src/lib/components/audio-ui/waveform/svelte/EditHandle.svelte",
+    "~/src/lib/components/audio-ui/waveform/svelte/GainLine.svelte",
+    "~/src/lib/components/audio-ui/waveform/svelte/LevelRuler.svelte",
+    "~/src/lib/components/audio-ui/waveform/svelte/Markers.svelte",
     "~/src/lib/components/audio-ui/waveform/svelte/RegionHandle.svelte",
+    "~/src/lib/components/audio-ui/waveform/svelte/Scrollbar.svelte",
+    "~/src/lib/components/audio-ui/waveform/svelte/SelectionHandle.svelte",
+    "~/src/lib/components/audio-ui/waveform/svelte/Warp.svelte",
     "~/src/lib/components/audio-ui/waveform/svelte/index.ts",
     "~/src/lib/components/audio-ui/waveform/svelte/parts.ts"
+  ],
+  "waveform-take": [
+    "components/audio-ui/waveform/paint-take.ts"
   ],
   "waveform-vue-demo": [
     "components/examples/waveform-demo.vue"
   ],
   "waveform-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/waveform/core.ts",
-    "components/audio-ui/frame.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
-    "components/audio-ui/waveform/bar-layout.ts",
-    "components/audio-ui/waveform/level-history.ts",
-    "components/audio-ui/waveform/levels-engine.ts",
+    "components/audio-ui/waveform/aim.ts",
+    "components/audio-ui/waveform/audition.ts",
+    "components/audio-ui/waveform/boxes.ts",
+    "components/audio-ui/waveform/clip.ts",
+    "components/audio-ui/waveform/clipping.ts",
+    "components/audio-ui/waveform/cues.ts",
+    "components/audio-ui/waveform/edge-scroll.ts",
+    "components/audio-ui/waveform/edits.ts",
+    "components/audio-ui/waveform/frequencies.ts",
+    "components/audio-ui/waveform/gain-line.ts",
+    "components/audio-ui/waveform/guides.ts",
+    "components/audio-ui/waveform/length.ts",
     "components/audio-ui/waveform/levels.ts",
-    "components/audio-ui/waveform/paint-bars.ts",
-    "components/audio-ui/waveform/paint-canvas.ts",
-    "components/audio-ui/waveform/peaks.ts",
-    "components/audio-ui/waveform/scope.ts",
+    "components/audio-ui/waveform/look.ts",
+    "components/audio-ui/waveform/marker-gestures.ts",
+    "components/audio-ui/waveform/markers.ts",
+    "components/audio-ui/waveform/notes.ts",
+    "components/audio-ui/waveform/paint-notes.ts",
+    "components/audio-ui/waveform/paint-take.ts",
+    "components/audio-ui/waveform/paint.ts",
+    "components/audio-ui/waveform/picture.ts",
+    "components/audio-ui/waveform/ruler.ts",
+    "components/audio-ui/waveform/selections.ts",
+    "components/audio-ui/waveform/track-settings.ts",
+    "components/audio-ui/waveform/tracks.ts",
+    "components/audio-ui/waveform/warp.ts",
+    "components/audio-ui/waveform/window.ts",
     "components/audio-ui/waveform/vue.ts"
   ],
   "waveform-web-demo": [
     "components/examples/waveform-demo.js"
   ],
   "waveform-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/waveform/core.ts",
-    "components/audio-ui/frame.ts",
+    "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
-    "components/audio-ui/waveform/bar-layout.ts",
-    "components/audio-ui/waveform/level-history.ts",
-    "components/audio-ui/waveform/levels-engine.ts",
+    "components/audio-ui/waveform/aim.ts",
+    "components/audio-ui/waveform/audition.ts",
+    "components/audio-ui/waveform/boxes.ts",
+    "components/audio-ui/waveform/clip.ts",
+    "components/audio-ui/waveform/clipping.ts",
+    "components/audio-ui/waveform/cues.ts",
+    "components/audio-ui/waveform/edge-scroll.ts",
+    "components/audio-ui/waveform/edits.ts",
+    "components/audio-ui/waveform/frequencies.ts",
+    "components/audio-ui/waveform/gain-line.ts",
+    "components/audio-ui/waveform/guides.ts",
+    "components/audio-ui/waveform/length.ts",
     "components/audio-ui/waveform/levels.ts",
-    "components/audio-ui/waveform/paint-bars.ts",
-    "components/audio-ui/waveform/paint-canvas.ts",
-    "components/audio-ui/waveform/peaks.ts",
-    "components/audio-ui/waveform/scope.ts",
+    "components/audio-ui/waveform/look.ts",
+    "components/audio-ui/waveform/marker-gestures.ts",
+    "components/audio-ui/waveform/markers.ts",
+    "components/audio-ui/waveform/notes.ts",
+    "components/audio-ui/waveform/paint-notes.ts",
+    "components/audio-ui/waveform/paint-take.ts",
+    "components/audio-ui/waveform/paint.ts",
+    "components/audio-ui/waveform/picture.ts",
+    "components/audio-ui/waveform/ruler.ts",
+    "components/audio-ui/waveform/selections.ts",
+    "components/audio-ui/waveform/track-settings.ts",
+    "components/audio-ui/waveform/tracks.ts",
+    "components/audio-ui/waveform/warp.ts",
+    "components/audio-ui/waveform/window.ts",
     "components/audio-ui/waveform/web.ts"
   ],
   "waveform": [
-    "components/audio-ui/waveform.tsx"
+    "components/audio-ui/waveform.tsx",
+    "components/audio-ui/waveform-parts.ts"
   ],
   "web-audio": [
     "lib/web-audio.ts"
+  ],
+  "webgl-editor": [
+    "lib/webgl/editor/colormaps.ts",
+    "lib/webgl/editor/fills.ts",
+    "lib/webgl/editor/frequencies.ts",
+    "lib/webgl/editor/index.ts",
+    "lib/webgl/editor/look.ts",
+    "lib/webgl/editor/oklab.ts",
+    "lib/webgl/editor/page-color.ts",
+    "lib/webgl/editor/shared.ts",
+    "lib/webgl/editor/spectral-color.ts",
+    "lib/webgl/editor/spectrogram.ts",
+    "lib/webgl/editor/wave.ts"
   ],
   "webgl-lane": [
     "lib/webgl/lane/index.ts"
@@ -1814,7 +2201,6 @@
     "components/examples/xypad-live-value-demo.tsx"
   ],
   "xypad-react": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/xypad/core.ts",
     "components/audio-ui/xypad/react.tsx"
   ],
@@ -1822,9 +2208,7 @@
     "components/examples/xypad-demo.svelte"
   ],
   "xypad-svelte": [
-    "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/xypad/core.ts",
-    "~/src/lib/components/audio-ui/xypad/svelte/Thumb.svelte",
     "~/src/lib/components/audio-ui/xypad/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/xypad/svelte/index.ts",
     "~/src/lib/components/audio-ui/xypad/svelte/parts.ts"
@@ -1833,7 +2217,6 @@
     "components/examples/xypad-demo.vue"
   ],
   "xypad-vue": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/xypad/core.ts",
     "components/audio-ui/xypad/vue.ts"
   ],
@@ -1841,7 +2224,6 @@
     "components/examples/xypad-demo.js"
   ],
   "xypad-web": [
-    "components/audio-ui/primitive.ts",
     "components/audio-ui/xypad/core.ts",
     "components/audio-ui/xypad/web.ts"
   ],

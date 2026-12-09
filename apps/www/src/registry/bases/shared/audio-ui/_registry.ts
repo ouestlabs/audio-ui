@@ -62,6 +62,42 @@ export const audioUi: RegistryItem[] = [
     "Sequencer",
     "A step sequencer: a row of steps per sound, the beats marked, and a bar under each row for how loud each step plays."
   ),
+  // The field is ui-sdk's number input in these frameworks, with what typed-value adds: no adapter of ours under it.
+  ...(["vue", "svelte"] as const).map((framework): RegistryItem => {
+    const svelte = framework === "svelte";
+    const type = svelte
+      ? ("registry:component" as const)
+      : ("registry:ui" as const);
+    const file = `ParameterField.${framework}`;
+    return {
+      categories: ["parameter-field", framework],
+      dependencies: [
+        `@ui-sdk/core@${UI_SDK}`,
+        `@ui-sdk/${framework}@${UI_SDK}`,
+        ...(svelte ? [] : ["vue"]),
+      ],
+      description: `A parameter's value as a field: type it, in its unit too (2k, 2 kHz), step it with the arrows, drag its label or unit to scrub it, or double click them to return to its default. Its ${framework} component, ui-sdk's number input drawn by the element's sheet.`,
+      files: [
+        {
+          path: `audio-ui/elements/${framework}/${file}`,
+          target: `${svelte ? "~/src/lib/components/" : "components/"}audio-ui/parameter-field/${file}`,
+          type,
+        },
+        // A Svelte project keeps it under `$lib`: the field ships it, where the Vue one asks for its item.
+        ...(svelte
+          ? [
+              {
+                path: "primitives/typed-value.ts",
+                target: "~/src/lib/components/audio-ui/typed-value.ts",
+                type,
+              },
+            ]
+          : []),
+      ],
+      name: `parameter-field-element-${framework}`,
+      type,
+    };
+  }),
   ...styledItems(
     "piano",
     "Piano",
@@ -850,12 +886,16 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
-    dependencies: [],
+    dependencies: ["@audio-ui/icons"],
     description:
-      "Draws audio: a seekable waveform with regions and markers, a live waveform that scrolls with the signal, and a bar visualizer.",
+      "A sound as an audio editor shows it: its real shape drawn on the GPU from its samples, or its spectrogram, to seek, zoom down to the samples, select, edit with fades, a level and moves, mark and split in tracks, with a time ruler, a level ruler, a grid, regions and markers.",
     files: [
       {
         path: "audio-ui/elements/waveform.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/waveform-parts.ts",
         type: "registry:ui",
       },
     ],
@@ -1095,7 +1135,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     description:
-      "DAW transport controls: play, pause and stop, the position in bars, beats and sixteenths, loop and metronome toggles, tempo and time signature.",
+      "A transport bar over a player: back to the start, play and pause, record, a loop, punch in and out, a metronome whose needle swings on the beat, a count-in and the automation arm, the position in bars, beats and sixteenths, the time and a seek, with your own controls at its end (the tempo and the signature, the metronome's rhythm), folded into its menu when the bar is narrow. usePlayer makes a player of an engine of your own.",
     files: [
       {
         path: "audio-ui/elements/transport.tsx",
@@ -1110,12 +1150,14 @@ export const audioUi: RegistryItem[] = [
     name: "transport",
     dependencies: ["@audio-ui/icons"],
     registryDependencies: [
-      "@audio-ui/toolbar",
+      "@audio-ui/transport-react",
       "@audio-ui/bpm-control",
       "@shadcn/button",
       "@shadcn/button-group",
       "@shadcn/dropdown-menu",
+      "@shadcn/kbd",
       "@shadcn/select",
+      "@shadcn/tooltip",
     ],
     type: "registry:ui",
   },
@@ -1227,6 +1269,134 @@ export const audioUi: RegistryItem[] = [
       "@audio-ui/use-time-selection",
       "@audio-ui/use-timeline-cursor",
     ],
+    type: "registry:ui",
+  },
+  {
+    categories: ["transport"],
+    dependencies: [],
+    description:
+      "The transport bar over the models: play, the loop, the position in the meter's bars and the tempo, with the record button over a recording, and the metronome, the count-in, the punch and the automation arm when asked; a main volume's field beside the tempo.",
+    files: [
+      {
+        path: "audio-ui/panels/transport-bar.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "transport-bar",
+    registryDependencies: ["@audio-ui/transport", "@audio-ui/parameter-field"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["transport"],
+    dependencies: [`@ui-sdk/core@${UI_SDK}`],
+    description:
+      "Undo, redo, and taking back what the agent did, over a model history: buttons a person and the agent can both press, undo and redo by their keys anywhere on the page too, their glyphs alone in a narrow bar.",
+    files: [
+      {
+        path: "audio-ui/panels/history-buttons.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "history-buttons",
+    registryDependencies: ["@shadcn/button", "@shadcn/kbd", "@shadcn/tooltip"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["piano-roll"],
+    dependencies: [],
+    description:
+      "A note editor's notes in a piano roll: in a timeline over the notes' length, zoomed and scrolled in its viewport, the grid following the zoom, the rows opened on the notes, the velocity and chance lanes its tools show, a key pressed or a note drawn auditioned, and a playhead where the transport is.",
+    files: [
+      {
+        path: "audio-ui/panels/note-roll.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "note-roll",
+    registryDependencies: ["@audio-ui/piano-roll", "@audio-ui/timeline"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["instrument", "synth"],
+    dependencies: [],
+    description:
+      "The controls of a device's panel over its parameters: a number or a choice on a knob, named under its group's title, its value under it, and the volume with the output's meter beside its dial.",
+    files: [
+      {
+        path: "audio-ui/panels/panel-controls.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "panel-controls",
+    registryDependencies: ["@audio-ui/knob", "@audio-ui/meter"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["instrument", "synth"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "An instrument's panel drawn from its description: its sections side by side, each titled with its glyph, the filter on a pad over its response, the envelope drawn, drawbars on faders, a knob for each other control and the output's meter beside the volume, each change one step of its undo.",
+    files: [
+      {
+        path: "audio-ui/panels/instrument-panel.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "instrument-panel",
+    registryDependencies: [
+      "@audio-ui/panel-controls",
+      "@audio-ui/envelope",
+      "@audio-ui/fader",
+      "@audio-ui/plot-react",
+      "@audio-ui/xypad",
+      "@audio-ui/instrument-controls",
+      "@shadcn/toggle",
+    ],
+    type: "registry:ui",
+  },
+  {
+    categories: ["instrument", "piano"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "Whether the page listens to its MIDI devices, on a toggle the caller holds the state of: the devices heard named in its title, or why none is; disabled where the browser has no Web MIDI.",
+    files: [
+      {
+        path: "audio-ui/panels/midi-toggle.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "midi-toggle",
+    registryDependencies: ["@shadcn/toggle"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["audio-editor"],
+    dependencies: [],
+    description:
+      "The script of the edits made to a sound, a step each, as audio.js runs it: pointed at by the pointer or the keys, a step's marks are over the sound; pressed, they stay until it is pressed again. The page's agent points at one through the script model.",
+    files: [
+      {
+        path: "audio-ui/panels/script-steps.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "script-steps",
+    registryDependencies: ["@audio-ui/audio-editor", "@shadcn/button"],
+    type: "registry:ui",
+  },
+  {
+    categories: ["instrument", "sequencer"],
+    dependencies: [],
+    description:
+      "A choice as a menu of its options, the one chosen named on the button that opens it, as tall as the buttons beside it: an instrument, a kit or a beat. One chosen is a step of the choice's history; the page agent reaches the choice itself.",
+    files: [
+      {
+        path: "audio-ui/panels/choice-menu.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "choice-menu",
+    registryDependencies: ["@shadcn/button", "@shadcn/dropdown-menu"],
     type: "registry:ui",
   },
 ];

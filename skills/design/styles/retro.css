@@ -240,7 +240,7 @@
     0 5px 8px rgb(0 0 0 / 0.5),
     inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
-.skin-retro .pad[data-active] {
+.skin-retro .pad[data-selected] {
   color: var(--amber);
   background: radial-gradient(
     circle at 50% 40%,
@@ -275,7 +275,7 @@
     0 3px 4px rgb(0 0 0 / 0.6),
     inset 0 -3px 2px rgb(255 255 255 / 0.12);
 }
-.skin-retro .piano-key[data-active] {
+.skin-retro .piano-key[data-selected] {
   filter: brightness(0.82) sepia(0.4);
 }
 

@@ -42,7 +42,26 @@ const { state: next, changes, rejected } = driveDevice.apply(state, {
 // rejected: [{ id: "tone", reason: "not a number" }, { id: "gain", reason: "unknown parameter" }]
 ```
 
-A value out of range is brought in and marked `adjusted`; a value of the wrong type, or an id the device does not have, is rejected and the parameter is left as it was. `sanitize` makes a valid state of anything, such as a preset saved by an older version. `normalize` and `denormalize` place a value along its travel from 0 to 1, on its scale, which is what a knob draws, and `format` prints it with its unit, "4000 Hz".
+A value out of range is brought in and marked `adjusted`; a value of the wrong type, or an id the device does not have, is rejected and the parameter is left as it was. `sanitize` makes a valid state of anything, such as a preset saved by an older version. `normalize` and `denormalize` place a value along its travel from 0 to 1, on its scale, which is what a knob draws, and `format` prints it with its unit, "4 kHz".
+
+### A parameter's rules
+
+The same rules hold for a parameter alone, read from its description, so a control, a model and an agent agree with the device:
+
+```ts
+import { clampOf, formatOf, parseOf, positionOf, takesOf, valueAtPosition } from "@/lib/engine/device";
+
+const cutoff = { id: "cutoff", label: "Cutoff", min: 20, max: 20000, default: 1000, scale: "log", unit: "Hz" };
+
+clampOf(cutoff, 30000); // 20000
+formatOf(cutoff, 2000); // "2 kHz", the locale's decimal mark through Intl.NumberFormat
+parseOf(cutoff, "2,5 kHz", "fr"); // 2500
+positionOf(cutoff, 1000); // 0.566, where 1 kHz sits along the travel
+valueAtPosition(cutoff, 0.5); // 632.45…, the middle of a log travel
+takesOf(cutoff); // "Cutoff takes a number in Hz from 20 to 20000, or text such as \"1 kHz\"."
+```
+
+A level in dB takes `scale: "db"`, the travel of a mixing fader: 0 dB sits about three quarters up a -60 to +6 range, so the bottom of the travel is not spent on levels nobody hears. `refusalOf` says why a value cannot go in, `detentOf` and `marksOf` give a choice its detents on a control bound by its travel, and `numberScaleOf` turns a scale into what a ui-sdk control takes.
 
 ## Bindings
 

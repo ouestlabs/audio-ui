@@ -34,6 +34,12 @@ xypadSuite("custom elements", async ({ label, options, thumbLabel }) => {
       <audio-ui-xypad-value></audio-ui-xypad-value>
     </audio-ui-xypad>`;
   const pad = container.querySelector("audio-ui-xypad") as HTMLElement;
+  // An option that is a function is a property, as a script sets it.
+  for (const [name, value] of Object.entries(options)) {
+    if (typeof value === "function" && !name.startsWith("on")) {
+      Object.assign(pad, { [name]: value });
+    }
+  }
   // The callbacks are the pad's events, a cancel its preventDefault().
   pad.addEventListener("input", (event) => {
     const detail = detailOf(event);
@@ -44,7 +50,7 @@ xypadSuite("custom elements", async ({ label, options, thumbLabel }) => {
   });
   pad.addEventListener("change", (event) => {
     const detail = detailOf(event);
-    options.onValueCommitted(detail.value, { reason: detail.reason });
+    options.onValueCommit(detail.value, { reason: detail.reason });
   });
   await Promise.resolve();
   return {

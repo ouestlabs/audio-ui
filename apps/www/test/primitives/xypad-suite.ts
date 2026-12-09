@@ -29,7 +29,7 @@ export interface XYPadTree {
   label?: string;
   options: XYPadOptions & {
     onValueChange: (value: Point, details: ChangeDetails) => void;
-    onValueCommitted: (value: Point, details: { reason: string }) => void;
+    onValueCommit: (value: Point, details: { reason: string }) => void;
   };
   thumbLabel?: string;
 }
@@ -42,6 +42,12 @@ export interface Mounted {
 }
 
 export type MountXYPad = (tree: XYPadTree) => Promise<Mounted>;
+
+/** Where the root places the point on each axis, as a share of the pad. */
+const SHARE = {
+  x: /--xy-pad-x:\s*([-\d.]+)%/,
+  y: /--xy-pad-y:\s*([-\d.]+)%/,
+};
 
 async function render(
   mount: MountXYPad,
@@ -58,7 +64,7 @@ async function render(
         changes.push([{ ...value }, details.reason]);
         options.onValueChange?.(value, details);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([{ ...value }, details.reason]);
       },
     },
@@ -70,20 +76,21 @@ async function render(
   const control = part("control");
   // A 100×100 pad at the origin: x runs left to right, y from the bottom.
   mockRect(control, { bottom: 100, height: 100, right: 100, width: 100 });
-  const inputs = [
-    ...mounted.container.querySelectorAll<HTMLInputElement>(
-      'input[type="range"]'
-    ),
-  ];
+  const root = part("");
   return {
     ...mounted,
+    /** The point the root places, from its `--xy-pad-x` and `--xy-pad-y` on a 0 to 100 pad. */
+    at: (): Point => {
+      const style = root.getAttribute("style") ?? "";
+      const share = (axis: "x" | "y") =>
+        Number.parseFloat(SHARE[axis].exec(style)?.[1] ?? "NaN");
+      return { x: share("x"), y: 100 - share("y") };
+    },
     changes,
     commits,
     control,
-    inputX: inputs[0] as HTMLInputElement,
-    inputY: inputs[1] as HTMLInputElement,
     label: part("label"),
-    root: part(""),
+    root,
     thumb: part("thumb"),
     value: part("value"),
   };
@@ -96,58 +103,66 @@ const styleOf = (element: HTMLElement) => element.getAttribute("style") ?? "";
 
 export function xypadSuite(framework: string, mount: MountXYPad) {
   describe(`the XY pad in ${framework}`, () => {
-    test("two native range inputs, one per axis, named by the thumb", async () => {
+    test("the thumb is one slider of two axes, named by its aria-label, and the pad's one tab stop", async () => {
       const p = await render(mount);
-      expect(p.inputX.type).toBe("range");
-      expect(p.inputY.type).toBe("range");
-      expect([p.inputX.value, p.inputY.value]).toEqual(["50", "50"]);
-      expect(p.inputX.getAttribute("aria-label")).toBe("Cursor X");
-      expect(p.inputY.getAttribute("aria-label")).toBe("Cursor Y");
-      expect(p.inputX.getAttribute("aria-orientation")).toBe("horizontal");
-      expect(p.inputY.getAttribute("aria-orientation")).toBe("vertical");
-      expect(p.thumb.hasAttribute("aria-label")).toBe(false);
-      // Only the X input is in the tab order.
-      expect(p.inputY.getAttribute("tabindex")).toBe("-1");
-      expect(p.inputX.hasAttribute("tabindex")).toBe(false);
+      expect(p.thumb.getAttribute("role")).toBe("slider");
+      expect(p.thumb.getAttribute("aria-roledescription")).toBe("2D slider");
+      expect(p.thumb.getAttribute("aria-label")).toBe("Cursor");
+      expect(p.thumb.getAttribute("tabindex")).toBe("0");
+      expect(p.thumb.getAttribute("aria-valuenow")).toBe("50");
+      expect(
+        p.container.querySelector('input:not([type="hidden"])')
+      ).toBeNull();
       p.unmount();
     });
 
     test("starts at defaultValue, and clamps a value", async () => {
       const start = await render(mount, { defaultValue: { x: 10, y: 90 } });
-      expect([start.inputX.value, start.inputY.value]).toEqual(["10", "90"]);
+      expect(start.at()).toEqual({ x: 10, y: 90 });
       start.unmount();
       const clamped = await render(mount, { value: { x: 400, y: -5 } });
-      expect([clamped.inputX.value, clamped.inputY.value]).toEqual([
-        "100",
-        "0",
-      ]);
+      expect(clamped.at()).toEqual({ x: 100, y: 0 });
       clamped.unmount();
     });
 
-    test("writes each axis and the pair, for the value part and aria-valuetext", async () => {
+    test("writes both axes for the value part and the thumb's aria-valuetext", async () => {
       const p = await render(mount, {
         locale: "en-US",
         value: { x: 25, y: 75 },
       });
       expect(p.value.textContent).toContain("25");
       expect(p.value.textContent).toContain("75");
-      expect(p.inputX.getAttribute("aria-valuetext")).toBe("25");
-      expect(p.inputY.getAttribute("aria-valuetext")).toBe("75");
+      expect(p.thumb.getAttribute("aria-valuetext")).toContain("25");
+      expect(p.thumb.getAttribute("aria-valuetext")).toContain("75");
       p.unmount();
     });
 
-    test("a label part names the inputs when the thumb has no name", async () => {
+    test("getAriaValueText says the point in the app's words", async () => {
+      const p = await render(mount, {
+        getAriaValueText: ({ x, y }: Point) => `cutoff ${x}, resonance ${y}`,
+        value: { x: 25, y: 75 },
+      });
+      expect(p.thumb.getAttribute("aria-valuetext")).toBe(
+        "cutoff 25, resonance 75"
+      );
+      p.unmount();
+    });
+
+    test("a label part names the thumb when it has no name", async () => {
       const p = await render(mount, {}, { label: "Filter" });
       expect(p.label.id).not.toBe("");
-      expect(p.inputX.getAttribute("aria-labelledby")).toBe(p.label.id);
-      expect(p.inputY.getAttribute("aria-labelledby")).toBe(p.label.id);
+      expect(p.thumb.getAttribute("aria-labelledby")).toBe(p.label.id);
       p.unmount();
     });
 
-    test("the form names are the pad's name and the axis", async () => {
-      const p = await render(mount, { name: "pad" });
-      expect(p.inputX.getAttribute("name")).toBe("pad.x");
-      expect(p.inputY.getAttribute("name")).toBe("pad.y");
+    test("a named pad puts each axis in the form, as a hidden input", async () => {
+      const p = await render(mount, { name: "pad", value: { x: 25, y: 75 } });
+      const field = (name: string) =>
+        p.root.querySelector<HTMLInputElement>(
+          `input[type="hidden"][name="${name}"]`
+        );
+      expect(field("pad.x")?.value).toBe("25");
+      expect(field("pad.y")?.value).toBe("75");
       p.unmount();
     });
 
@@ -160,29 +175,29 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
       p.unmount();
     });
 
-    test("arrows move one axis a step, Shift ten, and report a keyboard reason", async () => {
+    test("arrows move one axis a step, Shift ten, each a change and a commit", async () => {
       const p = await render(mount);
       let event: KeyboardEvent | undefined;
       await p.act(() => {
-        event = key(p.inputX, "ArrowRight");
+        event = key(p.thumb, "ArrowRight");
       });
       expect(event?.defaultPrevented).toBe(true);
-      expect(p.inputX.value).toBe("51");
-      expect(p.changes.at(-1)).toEqual([{ x: 51, y: 50 }, "keyboard"]);
-      expect(p.commits.at(-1)).toEqual([{ x: 51, y: 50 }, "keyboard"]);
-      await p.act(() => key(p.inputX, "ArrowUp", { shiftKey: true }));
-      expect(p.inputY.value).toBe("60");
+      expect(p.at()).toEqual({ x: 51, y: 50 });
+      expect(p.changes.at(-1)).toEqual([{ x: 51, y: 50 }, "step-key"]);
+      expect(p.commits.at(-1)).toEqual([{ x: 51, y: 50 }, "step-key"]);
+      await p.act(() => key(p.thumb, "ArrowUp", { shiftKey: true }));
+      expect(p.at()).toEqual({ x: 51, y: 60 });
       p.unmount();
     });
 
-    test("Page Up moves y by ten steps, Home and End go to the ends of x", async () => {
+    test("Page Up moves y by a tenth of its range, Home and End go to the ends of x", async () => {
       const p = await render(mount);
-      await p.act(() => key(p.inputX, "PageUp"));
-      expect(p.inputY.value).toBe("60");
-      await p.act(() => key(p.inputX, "End"));
-      expect(p.inputX.value).toBe("100");
-      await p.act(() => key(p.inputX, "Home"));
-      expect(p.inputX.value).toBe("0");
+      await p.act(() => key(p.thumb, "PageUp"));
+      expect(p.at().y).toBe(60);
+      await p.act(() => key(p.thumb, "End"));
+      expect(p.at().x).toBe(100);
+      await p.act(() => key(p.thumb, "Home"));
+      expect(p.at().x).toBe(0);
       p.unmount();
     });
 
@@ -205,8 +220,8 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
       const p = await render(mount, {
         onValueChange: (_value, details) => details.cancel(),
       });
-      await p.act(() => key(p.inputX, "ArrowRight"));
-      expect([p.inputX.value, p.inputY.value]).toEqual(["50", "50"]);
+      await p.act(() => key(p.thumb, "ArrowRight"));
+      expect(p.at()).toEqual({ x: 50, y: 50 });
       expect(p.commits).toEqual([]);
       p.unmount();
     });
@@ -220,7 +235,7 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
           pointerId: 1,
         })
       );
-      expect(p.changes.at(-1)).toEqual([{ x: 25, y: 75 }, "press"]);
+      expect(p.changes.at(-1)).toEqual([{ x: 25, y: 75 }, "track-press"]);
       await p.act(() =>
         pointer(p.control, "pointerup", {
           clientX: 25,
@@ -228,7 +243,7 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
           pointerId: 1,
         })
       );
-      expect(p.commits.at(-1)).toEqual([{ x: 25, y: 75 }, "press"]);
+      expect(p.commits.at(-1)).toEqual([{ x: 25, y: 75 }, "track-press"]);
       p.unmount();
     });
 
@@ -264,20 +279,13 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
       p.unmount();
     });
 
-    test("a double click, Alt + press and Delete return to defaultValue", async () => {
+    test("Alt + press and Delete return to defaultValue; a double click is two presses", async () => {
       const p = await render(mount, { defaultValue: { x: 30, y: 70 } });
-      await p.act(() => key(p.inputX, "End"));
-      await p.act(() =>
-        p.control.dispatchEvent(
-          new MouseEvent("dblclick", { bubbles: true, cancelable: true })
-        )
-      );
-      expect([p.inputX.value, p.inputY.value]).toEqual(["30", "70"]);
+      await p.act(() => key(p.thumb, "End"));
+      await p.act(() => key(p.thumb, "Delete"));
+      expect(p.at()).toEqual({ x: 30, y: 70 });
       expect(p.commits.at(-1)).toEqual([{ x: 30, y: 70 }, "reset"]);
-      await p.act(() => key(p.inputX, "End"));
-      await p.act(() => key(p.inputX, "Delete"));
-      expect([p.inputX.value, p.inputY.value]).toEqual(["30", "70"]);
-      await p.act(() => key(p.inputX, "End"));
+      await p.act(() => key(p.thumb, "End"));
       await p.act(() =>
         pointer(p.control, "pointerdown", {
           altKey: true,
@@ -286,14 +294,21 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
           pointerId: 3,
         })
       );
-      expect([p.inputX.value, p.inputY.value]).toEqual(["30", "70"]);
+      expect(p.at()).toEqual({ x: 30, y: 70 });
+      await p.act(() => key(p.thumb, "End"));
+      await p.act(() =>
+        p.control.dispatchEvent(
+          new MouseEvent("dblclick", { bubbles: true, cancelable: true })
+        )
+      );
+      expect(p.at()).toEqual({ x: 100, y: 70 });
       p.unmount();
     });
 
     test("a disabled pad takes no key, wheel or press, and says so", async () => {
       const p = await render(mount, { disabled: true });
       await p.act(() => {
-        key(p.inputX, "ArrowRight");
+        key(p.thumb, "ArrowRight");
         p.control.dispatchEvent(
           new WheelEvent("wheel", {
             bubbles: true,
@@ -308,7 +323,8 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
         });
       });
       expect(p.changes).toEqual([]);
-      expect(p.inputX.disabled).toBe(true);
+      expect(p.thumb.getAttribute("tabindex")).toBe("-1");
+      expect(p.thumb.getAttribute("aria-disabled")).toBe("true");
       expect(p.thumb.hasAttribute("data-disabled")).toBe(true);
       p.unmount();
     });

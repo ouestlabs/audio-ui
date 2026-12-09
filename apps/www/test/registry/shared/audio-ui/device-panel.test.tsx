@@ -89,7 +89,7 @@ describe("DevicePanel", () => {
     ).toBe("5.0 Hz");
     expect(
       view.getByRole("slider", { name: "Depth" }).getAttribute("aria-valuetext")
-    ).toBe("50 %");
+    ).toBe("50%");
   });
 
   test("draws the state it is given and keeps none of its own", () => {
@@ -315,12 +315,13 @@ function hosted() {
 }
 
 describe("the end of a change", () => {
-  test("a key on a knob changes the value, then commits it with the parameter's id", () => {
+  test("a key on a knob changes the value, then commits it with the parameter's id as it is let go", () => {
     const { heard, view } = hosted();
-    fireEvent.keyDown(view.getByRole("slider", { name: "Depth" }), {
-      key: "ArrowDown",
-    });
+    const knob = view.getByRole("slider", { name: "Depth" });
+    fireEvent.keyDown(knob, { key: "ArrowDown" });
     const state = { depth: 49, on: true, rate: 5 };
+    expect(heard).toEqual([["change", state]]);
+    fireEvent.keyUp(knob, { key: "ArrowDown" });
     expect(heard).toEqual([
       ["change", state],
       ["commit", state, "depth"],

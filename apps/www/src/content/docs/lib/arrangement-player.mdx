@@ -1,0 +1,49 @@
+---
+title: arrangement-player
+description: "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter"
+---
+
+<Entry name="arrangement-player" />
+
+## Usage
+
+`createArrangementPlayer` hears the models of an arrangement and plays them on the audio clock. It asks for its audio context on the first play, in the gesture that plays, and leaves it running once disposed; with no context it hears nothing and fails nothing.
+
+```ts
+import { createArrangementPlayer } from "@/lib/arrangement-player";
+import { webAudio } from "@/lib/web-audio";
+
+const player = createArrangementPlayer({
+  automation,
+  context: () => webAudio.getContext(), // the page's one context
+  meter,
+  sequence,
+  sources,
+  tracks,
+  transport,
+  volume, // optional: the main volume, in dB
+});
+
+player.monitor(["keys"], { on: true, pitch: 60, velocity: 0.8 }); // a key played live, on the MIDI track "keys"
+player.setInstrument("organ"); // what the MIDI tracks play through, from now on
+player.dispose();
+```
+
+- Each audio track's clips play through `clip-player`, each MIDI track's notes through `keys-instrument` (the electric piano unless told).
+- Every track goes through its low-pass, gain, pan and room send as its automation, mute and solo say, gliding there.
+- With the transport's metronome on, a click a beat; before a recording, the count-in's clicks, the metronome on or off.
+- A change to the tempo, the meter, the clips or the tracks is heard at once, round the loop too.
+
+A model can be given in part: a melody alone is one MIDI track holding one clip, with no automation.
+
+```ts
+const player = createArrangementPlayer({
+  automation: { held: () => undefined, points: () => [], subscribe: () => () => undefined },
+  context: () => webAudio.getContext(),
+  meter,
+  sequence: { get: () => [{ id: "clip", lane: "melody", length: meter.length(), source: notes.id, start: 0 }], subscribe: meter.subscribe },
+  sources: { notesOf: () => notes.get(), source: () => undefined, subscribe: notes.subscribe },
+  tracks: { get: () => [{ id: "melody", kind: "midi", name: "Melody" }], heard: () => true, parameters: () => [], subscribe: () => () => undefined },
+  transport,
+});
+```

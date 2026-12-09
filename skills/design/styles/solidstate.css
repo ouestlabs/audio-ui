@@ -309,7 +309,7 @@
   color: var(--ink);
   background: linear-gradient(180deg, #3b4258, #20242f);
 }
-.skin-solidstate .pad[data-active] {
+.skin-solidstate .pad[data-selected] {
   color: #111;
   background: color-mix(
     in oklab,
@@ -330,7 +330,7 @@
 .skin-solidstate .piano-key[data-color="black"] {
   background: linear-gradient(180deg, #34383c, #0a0b0c);
 }
-.skin-solidstate .piano-key[data-active] {
+.skin-solidstate .piano-key[data-selected] {
   background: var(--cap);
 }
 

@@ -1,33 +1,61 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  announce,
+  bindDrag,
+  createChange,
+  createCommit,
+  createInlineEdit,
   css,
+  definePrimitive,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
 import {
   clamp,
+  formatNumber,
   fractionOf,
-  numberFormatter,
+  type NumberFormat,
+  parseNumber,
   scrubTo,
   stepBy,
   stepFromKey,
 } from "@ui-sdk/core/number";
-import {
-  type ChangeDetails,
-  type CommitDetails,
-  createGestures,
-  createReporter,
-  definePrimitive,
-  flag,
-  measuredBox,
-  VISUALLY_HIDDEN,
-} from "../primitive";
+import { measuredBox } from "../measured-box";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
-/** The readout a reader types a value into, for the adapters that draw their own: React writes its field itself. */
-export { editableReadout } from "../primitive";
+/** The pointer gesture that runs: one at a time. */
+/** Text that is a number and nothing else, read when no `parse` is given and the locale's reading fails: `2.5`, `2,5`. */
+const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
+
+/** The keys on the fader that type its value in the readout. */
+const EDIT_KEYS = new Set(["Enter", "F2"]);
+
+type Running = {
+  /** Gives the drag up: the value back where it began, nothing committed. */
+  giveUp: (event?: Event) => void;
+  pointerId: number;
+  stop: () => void;
+};
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /** Which way a fader's travel runs. */
+/** The details of a change and of a commit, as the fader reports them. */
+export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
+
 export type FaderOrientation = "horizontal" | "vertical";
 
 /** The bottom of a fader's range unless given: -60, as for a level in dB. */
@@ -36,6 +64,16 @@ export const DEFAULT_MIN = -60;
 export const DEFAULT_MAX = 6;
 /** A wheel movement smaller than this is ignored. */
 const WHEEL_DELTA_EPSILON = 0.1;
+/** A run of the wheel ends this long after its last notch, in ms: its notches are one change, committed then, as ui-sdk's number input does. */
+const WHEEL_RUN_MS = 300;
+/** Holding Shift through a drag moves the thumb this much slower than the pointer, as the knob turns. */
+const FINE_DRAG = 0.25;
+/**
+ * Events the readout and its field took. React hands each part the native event and goes on through the handlers of the
+ * parts around it whatever the readout stopped, so the control leaves an event found here: a double click on the
+ * readout opens it and does not reset, a key typed in its field is text.
+ */
+const readoutEvents = new WeakSet<Event>();
 
 export interface FaderPrimitiveOptions {
   /** Value the fill starts from, such as `0` on a -1 to 1 pan. Defaults to `min`. */
@@ -43,8 +81,10 @@ export interface FaderPrimitiveOptions {
   /** Uncontrolled starting value, and what a reset returns to; defaults to the midpoint. */
   defaultValue?: number;
   disabled?: boolean;
+  /** Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the fader. */
+  editable?: boolean;
   /** How the value is written, e.g. `{ maximumFractionDigits: 1 }`. */
-  format?: Intl.NumberFormatOptions;
+  format?: NumberFormat;
   /** Step for Page Up, Page Down and Shift with the arrow keys. @default 10 */
   largeStep?: number;
   locale?: Intl.LocalesArgument;
@@ -55,9 +95,16 @@ export interface FaderPrimitiveOptions {
   /** The form field's name, which the native input carries. */
   name?: string;
   onValueChange?: (value: number, details: ChangeDetails) => void;
-  onValueCommitted?: (value: number, details: CommitDetails) => void;
+  onValueCommit?: (value: number, details: CommitDetails) => void;
   /** @default "vertical" */
   orientation?: FaderOrientation;
+  /**
+   * Reads what is typed into the readout, as a parameter's `parse` does:
+   * `-6 dB`, `2 kHz`, `1,5 kHz` in French. Text it gives no number for is
+   * refused, and the number it gives is taken as it is, held to the range:
+   * the app snaps it. Without it, the readout takes a number in the locale.
+   */
+  parse?: (text: string) => number | undefined;
   /** @default 1 */
   step?: number;
   /** The controlled value; leave it out for the fader to hold its own. */
@@ -71,7 +118,13 @@ export interface FaderState {
   /** Where a drag has taken the value, held until release so a controlled value that lags cannot pull the thumb back. */
   draft: number | null;
   dragging: boolean;
-  format: Intl.NumberFormatOptions | undefined;
+  /** Whether the readout can be typed into. */
+  editable: boolean;
+  /** The part being typed into, or `null`: the readout's id while it is. */
+  editing: string | null;
+  format: NumberFormat | undefined;
+  /** Whether the text typed was refused, until it is typed again or the readout is left. */
+  invalid: boolean;
   /** Whether a label part names the fader. */
   labelled: boolean;
   largeStep: number;
@@ -80,6 +133,7 @@ export interface FaderState {
   min: number;
   name: string | undefined;
   orientation: FaderOrientation;
+  parse: ((text: string) => number | undefined) | undefined;
   step: number;
   /** The value the app holds, or the fader's own. */
   value: number;
@@ -127,6 +181,35 @@ const displayed = (state: FaderState) =>
 
 const views = new WeakMap<FaderState, FaderSnapshot>();
 
+/** A value typed into the readout: read by `parse` when it is given, as the locale writes a number otherwise; `undefined` for text that is no number. */
+function typedValue(state: FaderState, text: string) {
+  // The text the readout opened on, left as it was: the value as it is.
+  if (text.trim() === viewOf(state).formatted.trim()) {
+    return displayed(state);
+  }
+  if (state.parse) {
+    const read = state.parse(text);
+    return read !== undefined && Number.isFinite(read) ? read : undefined;
+  }
+  const read =
+    parseNumber(
+      text,
+      state.locale as string | undefined,
+      typeof state.format === "function" ? undefined : state.format
+    ) ??
+    (PLAIN_NUMBER.test(text)
+      ? Number.parseFloat(text.replace(",", "."))
+      : null);
+  return read !== null && Number.isFinite(read) ? read : undefined;
+}
+
+/** What the readout takes, said as what is typed is refused: "Type a value from -60 dB to 6 dB." */
+const rangeHint = (state: FaderState) => {
+  const write = (value: number) =>
+    formatNumber(value, state.locale as string | undefined, state.format);
+  return `Type a value from ${write(state.min)} to ${write(state.max)}.`;
+};
+
 /** What the parts draw from `state`, worked out once per state. */
 export function viewOf(state: FaderState): FaderSnapshot {
   const cached = views.get(state);
@@ -143,10 +226,11 @@ export function viewOf(state: FaderState): FaderSnapshot {
       from: shareOf(state, Math.min(anchor, value)),
       to: shareOf(state, Math.max(anchor, value)),
     },
-    formatted: numberFormatter(
+    formatted: formatNumber(
+      value,
       state.locale as string | undefined,
       state.format
-    ).format(value),
+    ),
     largeStep: state.largeStep,
     max: state.max,
     min: state.min,
@@ -165,8 +249,12 @@ function isRtl(element: Element) {
   return view ? view.getComputedStyle(element).direction === "rtl" : false;
 }
 
-/** The value under a point of the control, on the grid, from its box and direction as the gesture measured them. */
-function valueUnder(
+/**
+ * The share of the travel under a point of the control, from its box and
+ * direction as the gesture measured them: 0 at `min`, 1 at `max`, and beyond
+ * past its ends, so a pointer gone past one comes back before the thumb does.
+ */
+function shareUnder(
   state: FaderState,
   box: DOMRect,
   rtl: boolean,
@@ -174,22 +262,22 @@ function valueUnder(
   y: number
 ) {
   const vertical = state.orientation === "vertical";
-  let share = vertical
+  const share = vertical
     ? (box.bottom - y) / (box.height || 1)
     : (x - box.left) / (box.width || 1);
-  if (!vertical && rtl) {
-    share = 1 - share;
-  }
-  return onGrid(
-    state,
-    state.min + clamp(share, 0, 1) * (state.max - state.min)
-  );
+  return !vertical && rtl ? 1 - share : share;
 }
+
+/** The value at a share of the travel, held to it and on the grid. */
+const valueAtShare = (state: FaderState, share: number) =>
+  onGrid(state, state.min + clamp(share, 0, 1) * (state.max - state.min));
 
 /** What the parts of a fader read: its state, drawn. */
 export interface FaderPublicState {
   disabled: boolean;
   dragging: boolean;
+  /** Whether the readout is being typed into. */
+  editing: boolean;
   formatted: string;
   max: number;
   min: number;
@@ -202,6 +290,7 @@ const publicState = (state: FaderState): FaderPublicState => {
   return {
     disabled: view.disabled,
     dragging: view.dragging,
+    editing: state.editing !== null,
     formatted: view.formatted,
     max: view.max,
     min: view.min,
@@ -212,15 +301,19 @@ const publicState = (state: FaderState): FaderPublicState => {
 
 /** The state attributes every part carries. */
 const stateAttrs = (state: FaderState) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(state.dragging),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": state.dragging ? "" : undefined,
   "data-orientation": state.orientation,
 });
 
 /** What a fader's `api` gives an adapter. */
 export interface FaderApi {
-  /** Handles a key on the fader's input: arrows, Page Up and Down, Home and End. Returns whether the fader took the key. */
+  /** Typing a value into the readout, from `createInlineEdit`. */
+  edit: ReturnType<typeof createInlineEdit>;
+  /** Handles a key on the fader's input: arrows, Page Up and Down, Home and End. Returns whether the fader took the key. A key held is one change, committed as it is let go. */
   keyDown: (event: KeyboardEvent, element: Element) => boolean;
+  /** A key let go: commits what the keys changed. */
+  keyUp: (event: KeyboardEvent) => void;
   /** Starts a pointer gesture on the control: a press on the track jumps to the value under it, a press on the thumb drags from where it was taken. */
   press: (
     event: PointerEvent,
@@ -229,8 +322,12 @@ export interface FaderApi {
   ) => void;
   /** Returns to the default value, reporting a `"reset"` change and commit. */
   reset: (event?: Event) => void;
+  /** The text typed into the readout changed, or the readout opened again: what was refused no longer is. */
+  retyped: () => void;
   /** Moves the fader to `value` from outside, as a property does: no change is reported. */
   set: (value: number) => void;
+  /** Commits a run of keys or of the wheel now, as the focus leaves. */
+  settle: (event?: Event) => void;
   /** Sets the value as typed: on the grid, reported and committed. */
   setValue: (value: number, event?: Event) => void;
   /** The value as displayed. */
@@ -271,6 +368,7 @@ export type FaderSlots = {
   thumb: SlotDefinition<FaderState, FaderApi, PartProps, FaderPublicState>;
   track: SlotDefinition<FaderState, FaderApi, PartProps, FaderPublicState>;
   value: SlotDefinition<FaderState, FaderApi, PartProps, FaderPublicState>;
+  "value-input": SlotDefinition<FaderState, FaderApi, PartProps, object>;
 };
 
 /**
@@ -303,6 +401,7 @@ function stateOf(options: FaderPrimitiveOptions) {
     anchor: options.anchor,
     defaultValue: options.defaultValue,
     disabled: options.disabled ?? false,
+    editable: options.editable ?? false,
     format: options.format,
     largeStep: options.largeStep ?? 10,
     locale: options.locale,
@@ -310,6 +409,7 @@ function stateOf(options: FaderPrimitiveOptions) {
     min: options.min ?? DEFAULT_MIN,
     name: options.name,
     orientation: options.orientation ?? "vertical",
+    parse: options.parse,
     step: options.step ?? 1,
   } satisfies Partial<FaderState>;
 }
@@ -317,14 +417,87 @@ function stateOf(options: FaderPrimitiveOptions) {
 export const fader: FaderPrimitive = definePrimitive({
   agent: { actions: ["setValue"] },
   api: (context) => {
-    const { commit, report, setAtOnce, state } = createReporter(
-      context,
-      displayed,
-      Object.is
-    );
-    const gestures = createGestures(context);
+    const change = createChange(context);
+    const commitValue = createCommit(context);
+    const state = () => context.store.get() as FaderState;
+    const report = (value: number, reason: string, event?: Event) =>
+      change("value", value, { event, reason });
+    const commit = (value: number, reason: string, event?: Event) =>
+      commitValue("value", value, { event, reason });
+    // A run of keys held or of the wheel: its changes are one, committed as it ends, as a host records one gesture.
+    let run: { event?: Event; reason: string } | null = null;
+    let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (event?: Event) => {
+      clearTimeout(wheelTimer);
+      const ended = run;
+      run = null;
+      if (ended) {
+        commit(displayed(state()), ended.reason, event ?? ended.event);
+      }
+    };
+    // A step of a run: a run of another kind ends first.
+    const stepRun = (value: number, reason: string, event: Event) => {
+      if (run && run.reason !== reason) {
+        settle(event);
+      }
+      if (
+        !Object.is(value, displayed(state())) &&
+        report(value, reason, event)
+      ) {
+        run = { event, reason };
+      }
+    };
+    // A change that is over as soon as it is made: a reset, a value typed or set.
+    const setAtOnce = (value: number, reason: string, event?: Event) => {
+      settle(event);
+      if (
+        !Object.is(value, displayed(state())) &&
+        report(value, reason, event)
+      ) {
+        commit(value, reason, event);
+      }
+    };
+    const edit = createInlineEdit(context, {
+      commit: (_id, text, details) => {
+        const current = state();
+        const typed = typedValue(current, text);
+        if (typed === undefined) {
+          // Left with text that is no value, the readout closes on the value as it was, the focus where it went.
+          if (details.reason === "focus-out") {
+            context.store.set({ editing: null });
+            return false;
+          }
+          // The readout stays open on the text, which is said to be refused with what the fader takes.
+          context.store.set({ invalid: true });
+          announce(rangeHint(current), {
+            doc:
+              (details.event?.target as Node | undefined)?.ownerDocument ??
+              undefined,
+          });
+          return false;
+        }
+        context.store.set({ invalid: false });
+        const taken = current.parse
+          ? clamp(typed, current.min, current.max)
+          : onGrid(current, typed);
+        setAtOnce(taken, "input-change", details.event);
+        return true;
+      },
+      disabled: () => state().disabled || !state().editable,
+      key: "editing",
+      value: () => viewOf(state()).formatted,
+    });
+    let running: Running | null = null;
+    context.onDestroy(() => {
+      settle();
+      const going = running;
+      running = null;
+      going?.stop();
+      going?.giveUp();
+    });
 
     return {
+      edit,
       keyDown: (event: KeyboardEvent, element: Element) => {
         const current = state();
         if (current.disabled) {
@@ -338,22 +511,31 @@ export const fader: FaderPrimitive = definePrimitive({
           return false;
         }
         const next = stepBy(displayed(current), move, range(current));
-        setAtOnce(onGrid(current, next), "keyboard", event);
+        stepRun(onGrid(current, next), "keyboard", event);
         return true;
+      },
+      keyUp: (event: KeyboardEvent) => {
+        if (run?.reason === "keyboard") {
+          settle(event);
+        }
       },
       press: (
         event: PointerEvent,
         control: HTMLElement,
         thumb: HTMLElement | null
       ) => {
-        if (
-          state().disabled ||
-          event.button !== 0 ||
-          !gestures.accepts(event, () =>
-            context.store.set({ dragging: false, draft: null } as never)
-          )
-        ) {
+        if (state().disabled || event.button !== 0) {
           return;
+        }
+        settle(event);
+        // Another pointer is refused; the same one pressing again missed its release.
+        if (running) {
+          if (running.pointerId !== event.pointerId) {
+            return;
+          }
+          running.stop();
+          running = null;
+          context.store.set({ dragging: false, draft: null });
         }
         const current = state();
         const vertical = current.orientation === "vertical";
@@ -370,6 +552,7 @@ export const fader: FaderPrimitive = definePrimitive({
             : event.clientX - (grip.left + grip.width / 2);
         }
         let value = displayed(current);
+        const from = value;
         // Whether the gesture set a value, even one it later came back from.
         let changed = false;
         let moved = false;
@@ -377,38 +560,62 @@ export const fader: FaderPrimitive = definePrimitive({
           if (next !== value && report(next, reason, source)) {
             value = next;
             changed = true;
-            context.store.set({ draft: next } as never);
+            context.store.set({ draft: next });
           }
         };
-        if (!onThumb) {
-          set(
-            valueUnder(current, box.get(), rtl, event.clientX, event.clientY),
-            "track-press",
-            event
+        /** The share under the pointer, where the grab holds the thumb. */
+        const under = (at: PointerEvent) =>
+          shareUnder(
+            state(),
+            box.get(),
+            rtl,
+            at.clientX - (vertical ? 0 : offset),
+            at.clientY - (vertical ? offset : 0)
           );
+        let last = under(event);
+        // How far behind the pointer the thumb is, in shares of the travel: Shift held, it goes a quarter as far, and stays behind after.
+        let lag = 0;
+        if (!onThumb) {
+          set(valueAtShare(current, last), "track-press", event);
         }
-        context.store.set({ dragging: true } as never);
-        gestures.start(control, event, null, {
-          onEnd: (end) => {
+        context.store.set({ dragging: true });
+        const entry: Running = {
+          // On Escape, a pointercancel or the fader going: told as a change with reason `"cancel"`.
+          giveUp: (end?: Event) => {
             box.stop();
-            context.store.set({ dragging: false, draft: null } as never);
+            context.store.set({ dragging: false, draft: null });
+            if (changed) {
+              report(from, "cancel", end);
+            }
+          },
+          pointerId: event.pointerId,
+          stop: () => undefined,
+        };
+        running = entry;
+        entry.stop = bindDrag(control, event, {
+          cancelOnEscape: true,
+          onEnd: (end, canceled) => {
+            if (running === entry) {
+              running = null;
+            }
+            if (canceled) {
+              entry.giveUp(end);
+              return;
+            }
+            box.stop();
+            context.store.set({ dragging: false, draft: null });
             if (changed) {
               commit(value, moved ? "drag" : "track-press", end);
             }
           },
-          onMove: (move) => {
+          onMove: ({ event: move }) => {
             moved = true;
-            set(
-              valueUnder(
-                state(),
-                box.get(),
-                rtl,
-                move.clientX - (vertical ? 0 : offset),
-                move.clientY - (vertical ? offset : 0)
-              ),
-              "drag",
-              move
-            );
+            const now = under(move);
+            if (move.shiftKey) {
+              lag -= (now - last) * (1 - FINE_DRAG);
+            }
+            last = now;
+            set(valueAtShare(state(), now + lag), "drag", move);
           },
         });
       },
@@ -423,13 +630,19 @@ export const fader: FaderPrimitive = definePrimitive({
           event ?? new Event("reset")
         );
       },
-      set: (value: number) => context.store.set({ value } as never),
+      set: (value: number) => context.store.set({ value }),
       setValue: (value: number, event?: Event) =>
         setAtOnce(
           onGrid(state(), value),
           "input-change",
           event ?? new Event("change")
         ),
+      retyped: () => {
+        if (state().invalid) {
+          context.store.set({ invalid: false });
+        }
+      },
+      settle,
       value: () => displayed(state()),
       wheel: (element: HTMLElement) => {
         const handle = (event: WheelEvent) => {
@@ -446,7 +659,9 @@ export const fader: FaderPrimitive = definePrimitive({
             { direction: event.deltaY < 0 ? 1 : -1, size: "step" },
             range(current)
           );
-          setAtOnce(onGrid(current, next), "wheel", event);
+          stepRun(onGrid(current, next), "wheel", event);
+          clearTimeout(wheelTimer);
+          wheelTimer = setTimeout(() => settle(), WHEEL_RUN_MS);
         };
         const listening = new AbortController();
         element.addEventListener("wheel", handle, {
@@ -457,12 +672,14 @@ export const fader: FaderPrimitive = definePrimitive({
       },
     };
   },
+  commits: ["value"],
   controlled: ["value"],
   name: "fader",
   options: {
     anchor: "number",
     defaultValue: "number",
     disabled: "boolean",
+    editable: "boolean",
     format: "value",
     largeStep: "number",
     locale: "value",
@@ -470,8 +687,10 @@ export const fader: FaderPrimitive = definePrimitive({
     min: "number",
     name: "string",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     orientation: "string",
+    // A reader, read for its result: "callback" would make it an event in Vue.
+    parse: "value",
     step: "number",
     value: "number",
   },
@@ -485,18 +704,21 @@ export const fader: FaderPrimitive = definePrimitive({
       on: {
         // A double click, an Alt + click or Delete return to the default, as in a DAW.
         dblclick: (event, { api, el }) => {
-          if (el) {
+          if (el && !readoutEvents.has(event)) {
             api.reset(event);
           }
         },
         keydown: (event, { api }) => {
+          if (readoutEvents.has(event)) {
+            return;
+          }
           if (event.key === "Delete" || event.key === "Backspace") {
             event.preventDefault();
             api.reset(event);
           }
         },
         pointerdown: (event, { api, el }) => {
-          if (!el || event.button !== 0) {
+          if (!el || event.button !== 0 || readoutEvents.has(event)) {
             return;
           }
           event.preventDefault();
@@ -553,15 +775,14 @@ export const fader: FaderPrimitive = definePrimitive({
           "aria-valuetext": props.getAriaValueText
             ? props.getAriaValueText(view.formatted, view.value, 0)
             : view.formatted,
-          disabled: flag(state.disabled),
+          disabled: state.disabled ? "" : undefined,
           max: String(state.max),
           min: String(state.min),
           name: state.name,
+          "aria-keyshortcuts": state.editable ? "Enter F2" : undefined,
           step: String(state.step),
           style: css({
-            ...VISUALLY_HIDDEN,
-            height: "100%",
-            width: "100%",
+            ...hiddenInput,
             ...(state.orientation === "vertical"
               ? { "writing-mode": "vertical-lr" }
               : {}),
@@ -573,13 +794,20 @@ export const fader: FaderPrimitive = definePrimitive({
       on: {
         change: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
+        // The focus gone ends what the keys or the wheel were changing.
+        focusout: (event, { api }) => api.settle(event),
         input: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
         keydown: (event, { api, el }) => {
+          // Enter or F2 types the value in the readout, which gives the fader the focus back once it closes.
+          if (EDIT_KEYS.has(event.key) && api.edit.keydown(event, "value")) {
+            return;
+          }
           if (el && api.keyDown(event, el)) {
             event.preventDefault();
           }
         },
+        keyup: (event, { api }) => api.keyUp(event),
       },
       props: { getAriaValueText: "value" },
     }),
@@ -603,8 +831,8 @@ export const fader: FaderPrimitive = definePrimitive({
           props.value <= Math.max(from, value);
         return {
           "aria-hidden": "true",
-          "data-active": flag(active),
-          "data-disabled": flag(state.disabled),
+          "data-selected": active ? "" : undefined,
+          "data-disabled": state.disabled ? "" : undefined,
           "data-orientation": state.orientation,
           style: css({
             position: "absolute",
@@ -666,8 +894,59 @@ export const fader: FaderPrimitive = definePrimitive({
       attrs: (state: FaderState) => ({
         ...stateAttrs(state),
         "aria-live": "off",
+        // Its direction from what it says: "65 ms" left to right on a page right to left too.
+        dir: "auto",
+        // Out of the tab order: Enter or F2 on the control, or a double click, types the value.
+        ...(state.editable
+          ? {
+              "data-editable": "",
+              "data-editing": state.editing === null ? undefined : "",
+              tabindex: "-1",
+            }
+          : {}),
       }),
+      on: {
+        // A readout inside a thumb or a control must not also reset or drag it.
+        dblclick: (event, { api }) => {
+          event.stopPropagation();
+          readoutEvents.add(event);
+          api.edit.dblclick(event, "value");
+        },
+        keydown: (event, { api }) => {
+          if (event.target === event.currentTarget) {
+            api.edit.keydown(event, "value");
+          }
+        },
+        pointerdown: (event) => {
+          event.stopPropagation();
+          readoutEvents.add(event);
+        },
+      },
       state: (state: FaderState) => publicState(state),
+    }),
+    // The field the readout turns into while a value is typed.
+    "value-input": slot({
+      attrs: (state: FaderState) => ({
+        "aria-invalid": state.invalid ? "true" : undefined,
+        dir: "auto",
+        inputmode: "decimal",
+        style: css({ font: "inherit", "text-align": "inherit" }),
+        title: state.invalid ? rangeHint(state) : undefined,
+        type: "text",
+      }),
+      bind: (el, { api }) => {
+        api.retyped();
+        return api.edit.bindInput(el as HTMLInputElement);
+      },
+      on: {
+        focusout: (event, { api }) => api.edit.end("focus-out", event),
+        input: (_event, { api }) => api.retyped(),
+        keydown: (event, { api }) => {
+          event.stopPropagation();
+          readoutEvents.add(event);
+          api.edit.inputKeydown(event);
+        },
+      },
     }),
   }),
   state: (options: FaderPrimitiveOptions): FaderState => {
@@ -675,6 +954,8 @@ export const fader: FaderPrimitive = definePrimitive({
       ...stateOf(options),
       draft: null,
       dragging: false,
+      editing: null,
+      invalid: false,
       labelled: false,
       value: 0,
     } satisfies FaderState;

@@ -359,7 +359,7 @@ function SelectionFrame({
       minLength={SHORTEST_SELECTION}
       movable={false}
       onValueChange={change}
-      onValueCommitted={commit}
+      onValueCommit={commit}
       // It is the selection already: a press on a handle does not pick it as a clip.
       selected={false}
       sourceLength={duration}

@@ -38,11 +38,19 @@
       "@/primitives/timeline": [
         "../www/src/registry/primitives/timeline/core.ts"
       ],
+      "@/primitives/transport": [
+        "../www/src/registry/primitives/transport/core.ts"
+      ],
       "@/primitives/waveform": [
         "../www/src/registry/primitives/waveform/core.ts"
       ],
       "@/primitives/xypad": ["../www/src/registry/primitives/xypad/core.ts"],
-      "@/engine/*": ["../www/src/registry/lib/engine/*/index.ts"]
+      "@/engine/*": ["../www/src/registry/lib/engine/*/index.ts"],
+      "@/webgl/*": ["../www/src/registry/lib/webgl/*/index.ts"],
+      "@/models/*": [
+        "../www/src/registry/lib/models/*/index.ts",
+        "../www/src/registry/lib/models/*.ts"
+      ]
     },
     "types": ["bun", "react", "react-dom"]
   },

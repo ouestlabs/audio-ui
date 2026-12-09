@@ -12,4 +12,5 @@ export const parts = createParts(fader, {
   thumb: "div",
   track: "div",
   value: "output",
+  "value-input": "input",
 });

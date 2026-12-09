@@ -1,0 +1,22 @@
+---
+title: agent
+description: "One agent for the models and the page: `createModelAgent` reaches every model registered, shown or not, through the actions its agent face declares, and `registerModelTools` offers them as WebMCP tools."
+---
+
+<Module from="@/lib/models/agent" />
+
+## Usage
+
+One agent reaches the models and the page. A model registered is reachable by its id or its label, shown on screen or not.
+
+```ts
+import { createModelAgent, registerModelTools } from "@/lib/models/agent";
+
+const agent = createModelAgent();
+const stop = agent.register(cutoff);
+
+await agent.act({ steps: [{ action: "set", args: ["2 kHz"], ref: "Cutoff" }] });
+agent.snapshot(); // every model, as an agent reads it
+
+registerModelTools(agent); // the same, as WebMCP tools of the page
+```

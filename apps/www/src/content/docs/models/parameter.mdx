@@ -1,0 +1,30 @@
+---
+title: parameter
+description: "A parameter as a model: its value set by a person, a host or an agent, refused or brought into range with the reason said, a gesture committed once, and a choice followed."
+---
+
+<Module from="@/lib/models/parameter" />
+
+## Usage
+
+`createParameter` takes a device's description of one parameter. A knob, a fader, a field, an engine and an agent all change it through the same verbs, and each change says who made it.
+
+```ts
+import { createParameter } from "@/lib/models/parameter";
+
+const cutoff = createParameter(
+  { default: 1000, id: "cutoff", label: "Cutoff", max: 20_000, min: 20, scale: "log", unit: "Hz" },
+  { locale: "en" }
+);
+
+cutoff.set("2 kHz", { reason: "input", source: "keyboard" }); // { ok: true, value: 2000, display: "2 kHz", ... }
+cutoff.position(); // its place along a control's travel, from 0 to 1
+cutoff.guard((value, details) => {
+  if (value > 10_000) details.cancel(); // the value stays, and the view's change is cancelled
+});
+cutoff.subscribe((change) => {
+  if (change.type === "commit") save(change.value); // once a gesture ends
+});
+```
+
+The rules it follows (the range, the scale, the text it prints and reads) are the engine's, `@/lib/engine/device`: a device's values and its parameter's model never disagree.

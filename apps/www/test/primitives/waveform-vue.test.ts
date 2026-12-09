@@ -15,8 +15,7 @@ waveformSuite("Vue", async (tree) => {
         tree.thumb ? h(Waveform.Thumb) : null,
         tree.marker ? h(Waveform.Marker, tree.marker) : null,
         tree.hover ? h(Waveform.Hover, tree.hover as never) : null,
-        tree.bars ? h(Waveform.Bars, tree.bars) : null,
-        tree.canvas ? h(Waveform.Canvas) : null,
+        tree.wave ? h(Waveform.Wave) : null,
         region
           ? h(
               Waveform.Region,

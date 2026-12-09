@@ -33,13 +33,17 @@ export interface PianoRollOptions {
 /** What the suite asks a framework to render, besides the roll itself. */
 export interface PianoRollTree {
   options: PianoRollOptions & {
+    onLanesChange: (
+      lanes: Record<string, { height: number }>,
+      details: ChangeDetails
+    ) => void;
     onNoteOn: (pitch: number, details: object) => void;
     onSelectionChange: (
       selection: (number | string)[],
       details: ChangeDetails
     ) => void;
     onValueChange: (value: Note[], details: ChangeDetails) => void;
-    onValueCommitted: (value: Note[], details: { reason: string }) => void;
+    onValueCommit: (value: Note[], details: { reason: string }) => void;
   };
 }
 
@@ -70,11 +74,23 @@ async function render(mount: MountPianoRoll, options: PianoRollOptions = {}) {
   const selections: [(number | string)[], string][] = [];
   const commits: [Note[], string][] = [];
   const noteOns: number[] = [];
+  const lanes: [number, string][] = [];
+  // A lane taller than this is refused, when the test asks it with `refuseAbove`.
+  const { refuseAbove, ...given } = options as PianoRollOptions & {
+    refuseAbove?: number;
+  };
   const mounted = await mount({
     options: {
       ...BASE,
       defaultValue: NOTES,
-      ...options,
+      ...given,
+      onLanesChange: (value, details) => {
+        const height = value.velocity?.height ?? 0;
+        lanes.push([height, details.reason]);
+        if (refuseAbove !== undefined && height > refuseAbove) {
+          details.cancel();
+        }
+      },
       onNoteOn: (pitch) => {
         noteOns.push(pitch);
       },
@@ -84,7 +100,7 @@ async function render(mount: MountPianoRoll, options: PianoRollOptions = {}) {
       onValueChange: (value, details) => {
         changes.push([value.map((note) => ({ ...note })), details.reason]);
       },
-      onValueCommitted: (value, details) => {
+      onValueCommit: (value, details) => {
         commits.push([value.map((note) => ({ ...note })), details.reason]);
       },
     },
@@ -114,6 +130,7 @@ async function render(mount: MountPianoRoll, options: PianoRollOptions = {}) {
     commits,
     grid,
     lane,
+    lanes,
     noteOns,
     notes: () => all("note"),
     one,
@@ -334,6 +351,9 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
 
     test("a marquee measures the grid once for the gesture, not on each move", async () => {
       const p = await render(mount);
+      // The kernel's auto-scroll reads the boxes under the pointer each frame a drag holds: this counts the roll's own reads.
+      const hits = document.elementsFromPoint;
+      document.elementsFromPoint = () => [];
       const measure = p.grid.getBoundingClientRect.bind(p.grid);
       let reads = 0;
       p.grid.getBoundingClientRect = () => {
@@ -363,6 +383,7 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       await p.act(() =>
         pointer(p.grid, "pointerup", { clientX: 35, clientY: 35, pointerId: 1 })
       );
+      document.elementsFromPoint = hits;
       p.unmount();
     });
 
@@ -395,6 +416,46 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       await p.act(() => key(p.grid, "Enter"));
       const last = p.changes.at(-1)?.[0] ?? [];
       expect(last.some((note) => note.start === 40)).toBe(true);
+      p.unmount();
+    });
+
+    test("the velocity lane starts at its default height, under a named handle that takes the focus", async () => {
+      const p = await render(mount);
+      const handle = p.one("velocityResizeHandle");
+      expect(handle.getAttribute("aria-label")).toBe("Resize velocity lane");
+      expect(handle.tabIndex).toBe(0);
+      expect(styleOf(p.lane)).toContain("56px");
+      p.unmount();
+    });
+
+    test("the handle's keys resize the lane a step at a time, four with Shift, within its bounds", async () => {
+      const p = await render(mount);
+      const handle = p.one("velocityResizeHandle");
+      await p.act(() => key(handle, "ArrowUp"));
+      expect(p.lanes).toStrictEqual([[64, "resize-key"]]);
+      expect(styleOf(p.lane)).toContain("64px");
+      await p.act(() => key(handle, "ArrowUp", { shiftKey: true }));
+      expect(styleOf(p.lane)).toContain("96px");
+      await p.act(() => {
+        for (let times = 0; times < 4; times += 1) {
+          key(handle, "ArrowDown", { shiftKey: true });
+        }
+      });
+      expect(styleOf(p.lane)).toContain("32px");
+      const count = p.lanes.length;
+      await p.act(() => key(handle, "ArrowDown", { shiftKey: true }));
+      expect(p.lanes).toHaveLength(count);
+      p.unmount();
+    });
+
+    test("an app refuses a lane height, and the lane stays as it was", async () => {
+      const p = await render(mount, { refuseAbove: 60 });
+      const handle = p.one("velocityResizeHandle");
+      await p.act(() => key(handle, "ArrowUp"));
+      expect(p.lanes).toStrictEqual([[64, "resize-key"]]);
+      expect(styleOf(p.lane)).toContain("56px");
+      await p.act(() => key(handle, "ArrowDown"));
+      expect(styleOf(p.lane)).toContain("48px");
       p.unmount();
     });
 

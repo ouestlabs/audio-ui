@@ -47,7 +47,7 @@ envelopeSuite("custom elements", async ({ options }) => {
       reason: string;
       value: never;
     }>;
-    options.onValueCommitted(detail.value, {
+    options.onValueCommit(detail.value, {
       index: detail.index,
       reason: detail.reason,
     });
@@ -57,8 +57,8 @@ envelopeSuite("custom elements", async ({ options }) => {
   return {
     act: async (interact) => {
       interact();
-      await Promise.resolve();
-      await Promise.resolve();
+      // The parts bind a microtask after they connect, and a point just added takes the focus a task later.
+      await new Promise((resolve) => setTimeout(resolve));
     },
     container,
     unmount: () => container.remove(),

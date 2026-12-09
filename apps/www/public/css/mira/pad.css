@@ -61,7 +61,7 @@
   outline-style: none;
   &:hover {
     @media (hover: hover) {
-      &:not(*:where([data-state="active"]),  *:where([data-active]:not([data-active="false"]))) {
+      &:not(*:where([data-selected="true"])) {
         background-color: var(--muted);
       }
     }
@@ -82,35 +82,35 @@
   @media (prefers-reduced-motion: reduce) {
     transition-property: none;
   }
-  &:where([data-disabled="true"]), &:where([data-disabled]:not([data-disabled="false"])) {
-    pointer-events: none;
-  }
-  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+  &:where([data-selected="true"]) {
     scale: 0.97;
   }
-  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+  &:where([data-selected="true"]) {
     border-color: var(--primary);
   }
-  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+  &:where([data-selected="true"]) {
     background-color: var(--primary);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab,var(--primary) calc(55% + var(--pad-velocity,1) * 45%),var(--muted));
     }
   }
-  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+  &:where([data-selected="true"]) {
     color: var(--primary-foreground);
   }
-  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+  &:where([data-selected="true"]) {
     --tw-duration: 0ms;
     transition-duration: 0ms;
   }
   @media (prefers-reduced-motion: reduce) {
-    &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+    &:where([data-selected="true"]) {
       --tw-scale-x: 100%;
       --tw-scale-y: 100%;
       --tw-scale-z: 100%;
       scale: var(--tw-scale-x) var(--tw-scale-y);
     }
+  }
+  &:where([data-disabled="true"]), &:where([data-disabled]:not([data-disabled="false"])) {
+    pointer-events: none;
   }
 }
 @property --tw-border-style {

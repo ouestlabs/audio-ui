@@ -1,0 +1,35 @@
+---
+title: audio-editor-sound
+description: "What an audio editor's sound is heard through: audio.js making it from its script on the page's context, alone or a mix of tracks, each edit rewriting the script, a held caret scrubbing it, an edit heard as it is made, and takes recorded from the microphone"
+---
+
+<Entry name="audio-editor-sound" />
+
+## Usage
+
+`createSound` makes the sound of an [audio-editor](/docs/lib/audio-editor) from a script, with audio.js ([sound](/docs/engine/sound)): `alone`, or with `several` the mix of `tracks` (a script each, by name), a row each. Each edit asked rewrites the script and audio.js makes the sound again.
+
+```ts
+import { DEMO_SAMPLE_FILES, demoSample } from "@/lib/demo-samples";
+import { createSound } from "@/lib/audio-editor-sound";
+import { webAudio } from "@/lib/web-audio";
+
+const sound = createSound({
+  alone: "audio('chime.wav')",
+  context: () => webAudio.getContext(),
+  sources: () => ({ [DEMO_SAMPLE_FILES.chime]: demoSample("chime") }),
+});
+
+const audio = await sound.ready; // the samples the waveform draws
+sound.ask({ range: [0.5, 1], ranges: [[0.5, 1]], track: null, type: "remove" }, "agent");
+const after = await sound.edit(sound.edits.get()); // `null` when others were asked since
+```
+
+- `player` is what plays, for a transport; `dispose` lets go of what it plays through, never of the page's context.
+- `scrub(time, details)` plays the moment held by the method `scrubBy` sets ([scrub](/docs/engine/scrub)), of one track and one band alone; what played waits, and goes on after.
+- `audition(heard)` plays an edit as it is being made, of its track alone, while `auditionBy(true)`.
+- `compare()` plays the sound before its edits at the loudness of the sound after them (BS.1770), in what plays and what is drawn, until the next `edit`: it gives that sound and the gain it took, in dB, or `null` with no edit, for a mix of tracks, or when another edit was asked meanwhile.
+- `record()` records a take from the microphone at the playhead into the track edited (`editTrack`), the others playing; again, stops it and makes it an edit. `recorder` is the take, for the waveform to draw.
+- `guides` marks an edit once made, `point(index)` what a step of the script sets, and `settings` each track's height, colour and whether it is heard.
+- `readingsOf(channels, sampleRate)` reads a sound as a status bar says it: its peak and where it is, its true peak, RMS, crest and loudness (BS.1770), each channel's level, and with two channels how alike they are, which side is louder and how much quieter they sum to mono. It reads every sample: call it after the sound is drawn.
+- audio.js renders on the main thread: a long sound stretched or pitched takes a moment to make again.

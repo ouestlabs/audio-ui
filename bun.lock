@@ -343,6 +343,7 @@
         "@audio/mir-key": "catalog:",
         "@audio/musicxml": "catalog:",
         "@audio/note": "catalog:",
+        "@audio/pitch-pyin": "catalog:",
         "@audio/pitch-yin": "catalog:",
         "@audio/resample-sinc": "catalog:",
         "@audio/reverb-dattorro": "catalog:",
@@ -350,12 +351,21 @@
         "@audio/reverb-freeverb": "catalog:",
         "@audio/reverb-schroeder": "catalog:",
         "@audio/reverb-spring": "catalog:",
+        "@audio/scrub": "1.0.0",
         "@audio/shift": "1.4.0",
         "@audio/spatial-binaural": "catalog:",
         "@audio/spatial-microshift": "catalog:",
         "@audio/stft": "2.1.0",
         "@audio/stretch": "2.6.0",
+        "@audio/synth-chirp": "catalog:",
+        "@audio/synth-drum": "catalog:",
+        "@audio/synth-modal": "catalog:",
         "@audio/synth-noise": "catalog:",
+        "@audio/synth-osc": "catalog:",
+        "@audio/synth-pluck": "catalog:",
+        "@audio/synth-rhythm": "catalog:",
+        "@audio/synth-sfx": "catalog:",
+        "@audio/weighting-a": "catalog:",
         "@audio/weighting-k": "catalog:",
         "@base-ui/react": "catalog:",
         "@fontsource-variable/geist": "^5.3.0",
@@ -376,6 +386,8 @@
         "@tanstack/react-router": "catalog:",
         "@tanstack/react-router-devtools": "catalog:",
         "@tanstack/react-start": "catalog:",
+        "audio": "2.19.2",
+        "audio-buffer": "7.3.2",
         "class-variance-authority": "catalog:",
         "cmdk": "^1.1.1",
         "cn": "catalog:",
@@ -547,6 +559,7 @@
     "@audio/mir-key": "1.0.2",
     "@audio/musicxml": "0.2.0",
     "@audio/note": "1.1.0",
+    "@audio/pitch-pyin": "2.1.0",
     "@audio/pitch-yin": "1.1.1",
     "@audio/resample-sinc": "1.4.0",
     "@audio/reverb-dattorro": "1.2.1",
@@ -556,7 +569,14 @@
     "@audio/reverb-spring": "1.2.1",
     "@audio/spatial-binaural": "0.2.1",
     "@audio/spatial-microshift": "1.2.1",
+    "@audio/synth-chirp": "1.1.4",
+    "@audio/synth-drum": "2.0.3",
+    "@audio/synth-modal": "0.2.3",
     "@audio/synth-noise": "2.0.3",
+    "@audio/synth-osc": "1.2.1",
+    "@audio/synth-pluck": "1.1.5",
+    "@audio/synth-rhythm": "1.2.1",
+    "@audio/synth-sfx": "1.1.5",
     "@audio/weighting-a": "1.3.1",
     "@audio/weighting-k": "1.3.1",
     "@base-ui/react": "^1.9.0",
@@ -608,11 +628,27 @@
 
     "@audio-ui/icons": ["@audio-ui/icons@workspace:packages/icons"],
 
+    "@audio/amp": ["@audio/amp@1.3.0", "", { "dependencies": { "@audio/amp-cabinet": "^1.3.0", "@audio/amp-tube": "^1.3.0" } }, "sha512-0DWKcW+BTmJadQDVyr4EjpSexL6bAgFg7UYDRIk8qXGe/ZTRaTDAL76c9w2TCYQQEzrfuTAu7EyrvCZitSIqHQ=="],
+
+    "@audio/amp-cabinet": ["@audio/amp-cabinet@1.3.2", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/reverb-convolution": "^1.0.0" } }, "sha512-7cQVmJg/udAJiRDJEIlIMdzmyt4WoLnZyoZwDMiZINndz9jlAI8/+/ztIhUS7BhxGEgSZVB6kpruFWzskFAz6g=="],
+
+    "@audio/amp-tube": ["@audio/amp-tube@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/resample-sinc": "^1.4.0", "@audio/saturate-tube": "^1.1.0" } }, "sha512-zeHG0lZaCl9ywBMlTCeiPmJerUlvC5hOcz54kjVSJPFalY+QZ4eNf8DYVCWSS+VJfz7X1FSiJHY5NEEIZnhGRw=="],
+
+    "@audio/beat": ["@audio/beat@3.2.0", "", { "dependencies": { "@audio/beat-detect": "^1.1.0", "@audio/beat-onset": "^1.0.4", "@audio/beat-tempo": "^2.0.0", "@audio/beat-track": "^1.1.0", "@audio/onset": "^1.0.3" } }, "sha512-2m5jUAZyrr6DkVS+ZX3z7pISpDNurSfnCPfyenKOfBwaCOtTok+AD6HxvKLwVlwSQQRcsbz31YFHgVvivdvicA=="],
+
     "@audio/beat-detect": ["@audio/beat-detect@1.1.0", "", { "dependencies": { "@audio/beat-tempo": "^2.0.0", "@audio/onset": "^1.0.3" } }, "sha512-yO7DuuVunglnbZ+BdRF+9iQmK/Ssnc4Dg0dagyPdSsUnbPvP+EXPriF5AFG8zhQ30KFU6tOkZZ0IjXpGxYHgbA=="],
+
+    "@audio/beat-onset": ["@audio/beat-onset@1.0.4", "", { "dependencies": { "@audio/onset": "^1.0.0", "fourier-transform": "^2.2.0", "window-function": "^3.0.0" } }, "sha512-zZJoiGVXdqvmN7OIkchDKUdQOzFtR0WxuqSpAANei1TuZA/LdmDio4KA7E+QvH/3zNRU8o4IwihSkr9mYE2l5w=="],
 
     "@audio/beat-tempo": ["@audio/beat-tempo@2.0.0", "", { "dependencies": { "@audio/onset": "^1.0.3" } }, "sha512-dcv8dV9YyxH9W8/OFPdmRL1hRqKPNSzfArcc7KL+IoLJv+jpDCxbjndPPKJKwqH0ZuV+gZAwM+VHbJ6nBoyPgA=="],
 
+    "@audio/beat-track": ["@audio/beat-track@1.1.0", "", { "dependencies": { "@audio/beat-tempo": "^2.0.0", "@audio/onset": "^1.0.3" } }, "sha512-dWuQWU2+iLeamcg1Nx2Bxy3yC0igo+Mr5r1E76DnOWNcX9eY5+axYtSoMloe0FCvYFmc2076L5OpC650tJH5bA=="],
+
     "@audio/biquad": ["@audio/biquad@1.3.0", "", {}, "sha512-fS/2YnrFQpudDQktqkhxtykxnp3q32+R7gt0YR7wIelHvDqeEGuMYbTL6AZjVdDGLjrZK9wREMfV4vco59Dbdg=="],
+
+    "@audio/chain": ["@audio/chain@0.7.2", "", { "dependencies": { "@audio/denoise-declick": "^0.4.0", "@audio/denoise-declip": "^0.5.0", "@audio/denoise-dehum": "^0.7.1", "@audio/denoise-deplosive": "^0.4.0", "@audio/denoise-dereverb": "^0.6.0", "@audio/denoise-detect": "^0.8.1", "@audio/denoise-omlsa": "^0.7.0", "@audio/dynamics-deesser": "^0.5.0", "@audio/dynamics-limiter": "^0.3.0", "@audio/dynamics-multiband": "^0.5.0", "@audio/eq-fir": "^1.0.2", "@audio/filter-biquad": "^2.0.2", "@audio/loudness-lra": "^1.3.0", "@audio/loudness-lufs": "^1.2.0", "@audio/loudness-truepeak": "^1.1.6", "@audio/spatial-midside": "^1.1.3", "@audio/spectral-ltas": "^1.1.4", "@audio/spectral-target": "^1.1.0", "@audio/vad": "^2.0.0" }, "peerDependencies": { "@audio/neural-denoise": "^0.8.0" }, "optionalPeers": ["@audio/neural-denoise"] }, "sha512-blXX2H4ZtV8tGU9AFZQ10smpDqhVvsQyoojKizhJDwB42RnQoacGw6uXbUT2ytR0l0EiAufRzubNTRrca2bu7g=="],
+
+    "@audio/decode": ["@audio/decode@4.4.0", "", { "dependencies": { "@audio/decode-aac": "^1.6.0", "@audio/decode-ac3": "^1.0.0", "@audio/decode-aiff": "^1.3.1", "@audio/decode-amr": "^1.3.1", "@audio/decode-ape": "^1.0.0", "@audio/decode-avi": "^1.1.0", "@audio/decode-caf": "^1.4.2", "@audio/decode-dsd": "^1.0.0", "@audio/decode-dts": "^1.0.0", "@audio/decode-eac3": "^1.0.0", "@audio/decode-flac": "^2.0.0", "@audio/decode-gsm": "^0.1.0", "@audio/decode-mod": "^1.0.0", "@audio/decode-mp3": "^1.3.1", "@audio/decode-mp4": "^1.3.1", "@audio/decode-mpc": "^1.0.0", "@audio/decode-opus": "^1.3.3", "@audio/decode-qoa": "^2.0.0", "@audio/decode-tta": "^2.0.0", "@audio/decode-vorbis": "^1.3.4", "@audio/decode-wav": "^2.0.0", "@audio/decode-wavpack": "^2.0.0", "@audio/decode-webm": "^1.6.1", "@audio/decode-wma": "^1.4.0", "audio-type": "^2.8.0" } }, "sha512-8nIY4GgnrdNjuKyS9p/B9mL4fc1WvwSZuCpgH2vfLkmZZrnsmaPG7E07XgTyJscavjZTG/cqNVNqW1bGJ4uTfw=="],
 
     "@audio/decode-aac": ["@audio/decode-aac@1.6.0", "", {}, "sha512-4EdPNlHkFstqlfZhMC1pER+SKKldh1ZubD2VaxLAxSPH8fLA6upwVCVyMnqZ41PD6XTBrvf87aRZ0aPQTb4eiw=="],
 
@@ -622,7 +658,13 @@
 
     "@audio/decode-amr": ["@audio/decode-amr@1.3.1", "", {}, "sha512-rYwY8HpmAwptaQDeNAoccbzbcYteHmL4s+KWVW8Y+NgJugQFhApsFeqs0ljVmuI2TvOmZRivMJwvg6++MdsUaA=="],
 
+    "@audio/decode-ape": ["@audio/decode-ape@1.0.0", "", {}, "sha512-kvLN1R0bxU1yiaCko2iW1xjQ56nR9+QpZZxrbP+s3/RAyVFnCNlG8wsNmLcLnky3l4iZ4mRtbu0DVvCipdL5/A=="],
+
+    "@audio/decode-avi": ["@audio/decode-avi@1.1.0", "", { "dependencies": { "@audio/decode-aac": "^1.5.0", "@audio/decode-ac3": "^1.0.0", "@audio/decode-dts": "^1.0.0", "@audio/decode-mp3": "^1.3.0" } }, "sha512-/EczjSR5RG1ZfRZ3aJy1XD82/g54wfqpq+CCo3tooiEvumGpAhUSmAMnQtdJrmE1cY+iximJYwpvjQhJKNDmdg=="],
+
     "@audio/decode-caf": ["@audio/decode-caf@1.4.2", "", {}, "sha512-y0EE54inb503DelpguEr7Lb54qqrfzZHI0TuTfaDZqQT7KeiX8oL/Hp9QHpvGtlggxq7CvnmFy0KFESB8BMF9w=="],
+
+    "@audio/decode-dsd": ["@audio/decode-dsd@1.0.0", "", { "dependencies": { "@audio/decode-mp3": "^1.3.0" } }, "sha512-CRO0jS1M7DAeePn8cSDxw41xHDRLe79bZkOGYdCvZkjpdkrMHXR2eVJ6YIge3NX21wM+RLrJuMCmoHVikQcgnA=="],
 
     "@audio/decode-dts": ["@audio/decode-dts@1.0.0", "", {}, "sha512-WApeOndo8C+3IzncPFg7vwRm9/ZbWjCzB93mx86en/+4/IWpUVz0W/wRINzg5gKGQa23xz5ZwGMGNC0X7i8nJw=="],
 
@@ -630,13 +672,39 @@
 
     "@audio/decode-flac": ["@audio/decode-flac@2.0.0", "", { "dependencies": { "@wasm-audio-decoders/flac": "~0.2.10", "codec-parser": "~2.5.0" } }, "sha512-Wv7XXs81Zp8vKb6LtDuKL//Z+kAT5OxeelTmvRguqYt5Cp0Q9R1qFXdBToAg6052BHGipA11kIJQRrveNWFXRA=="],
 
+    "@audio/decode-gsm": ["@audio/decode-gsm@0.1.0", "", {}, "sha512-QqD9PaLy4fH5ExFI4Sh4gqLYNaXtO2Vhmm7BEe7QQMNlzQighG8goUq+9kWgesK6vT3UG71rAzW//Mg3xnX4KQ=="],
+
+    "@audio/decode-mod": ["@audio/decode-mod@1.0.0", "", {}, "sha512-tqLhIFdVgokthJjE6UIwFG/LERqBqpp6iYD5wfRFl5g7AppRJMYNHVOQL8SBEfz79lZdmlmOii+KXGvbym2TNg=="],
+
     "@audio/decode-mp3": ["@audio/decode-mp3@1.3.1", "", { "dependencies": { "mpg123-decoder": "^1.0.3" } }, "sha512-GhGm6C2hwngU+t5uEpUc94jZGCrCIXrgfneDURfK9/2tgFAWHVeckFNsSRmL4+Vd7u32uv8wQamjTnBSlrkVGA=="],
 
     "@audio/decode-mp4": ["@audio/decode-mp4@1.3.1", "", { "dependencies": { "@audio/decode-aac": "^1.6.0", "@audio/decode-ac3": "^1.0.0", "@audio/decode-amr": "^1.3.0", "@audio/decode-dts": "^1.0.0", "@audio/decode-eac3": "^1.0.0", "@audio/decode-flac": "^1.3.0", "@audio/decode-mp3": "^1.3.0", "@audio/decode-opus": "^1.3.3" } }, "sha512-t0EhxlrR7WFzk40SGjgXpi+Y8xUzkGKouw4wwsfii0S2iKvMbZwA5NAx2ZcZbWRzl4zWwzitll6XTek54RHT5A=="],
 
+    "@audio/decode-mpc": ["@audio/decode-mpc@1.0.0", "", {}, "sha512-oRHDBSHNW8sDjz0QvqlF6gHRh4Gz0zgwqLxc0MBE9hLOBlwshiJ4LuA7XKasRxF3V/zPgYTLOQHhUaWwor7e4w=="],
+
     "@audio/decode-opus": ["@audio/decode-opus@1.3.3", "", { "dependencies": { "codec-parser": "~2.5.0" } }, "sha512-/iykUcA9cgdqqj9pLwPjBkJ4z+WlpLIyWA4xGzvTBkHb1uWpMxYX5yoG+slw8HhmBmrBP2LxKqw6i779g4acVA=="],
 
+    "@audio/decode-qoa": ["@audio/decode-qoa@2.0.0", "", { "dependencies": { "qoa-format": "^1.0.1" } }, "sha512-ZmP6nqYcCRyKOoyVElWzfm0B0+qN+RK+t7m0wu3coXdbEjhQ6q8Fzuqa87MIxoEzMmFkzRXMLxKALDcDBjIRdA=="],
+
+    "@audio/decode-tta": ["@audio/decode-tta@2.0.0", "", {}, "sha512-kJ7h2EUfWAwAidvP0+LbTzY6ivz3x03Qbpo9M+h3b9/F2VOTtEP/SAIV+FQLfDh9r5R5lzppvGB4lxg1Bp2hsQ=="],
+
+    "@audio/decode-vorbis": ["@audio/decode-vorbis@1.3.4", "", { "dependencies": { "@wasm-audio-decoders/ogg-vorbis": "~0.1.20", "codec-parser": "~2.5.0" } }, "sha512-0bgH1zgLlpgjdHj9NWdiYkMeLyCz5w1UEuvg2qiwJFXbwYSvRhOcmeT82CQUlb8RZSblS3AWpDJzLnAmQJ2cgg=="],
+
     "@audio/decode-wav": ["@audio/decode-wav@2.0.1", "", {}, "sha512-RDtmBM9zy6i0Haxq6yXUnMKQ3j9mmN8k0mYuunXunO3FZZi/HvHGQkio7xXENrqMHosiPXbQyCtE6LIhaB6Kbg=="],
+
+    "@audio/decode-wavpack": ["@audio/decode-wavpack@2.0.0", "", {}, "sha512-4zekpAQ84pZe2QhEwEKdoqb06XkyhERl7i3HOyAfMSozbQCRjRIK5rzTml5SHOGXQTGHY/0eirz17mJ6jKzjhQ=="],
+
+    "@audio/decode-webm": ["@audio/decode-webm@1.6.1", "", { "dependencies": { "@audio/decode-aac": "^1.5.0", "@audio/decode-ac3": "^1.0.0", "@audio/decode-dts": "^1.0.0", "@audio/decode-eac3": "^1.0.0", "@audio/decode-flac": "^1.3.0", "@audio/decode-mp3": "^1.3.0", "@audio/decode-opus": "^1.3.0", "@audio/decode-vorbis": "^1.3.0" } }, "sha512-Te5A7MOUKV2Eb0y3iIFQMhg0dT8IC2I/8Hwc8BZlsHjU9Ka1qoH+LpWiFPrImOCvRcMDr6hd3qilkvBy3PJRDw=="],
+
+    "@audio/decode-wma": ["@audio/decode-wma@1.4.0", "", {}, "sha512-jRkArGnTKmPczd0WZiOnzm5cBYsJ5n4jg2LyXlpToZoEbudVRlzvIinnZ8bI+FihSMJiLzJNDbQhz2KP5KO4QA=="],
+
+    "@audio/defeedback": ["@audio/defeedback@1.5.1", "", { "dependencies": { "@audio/defeedback-analyzer": "^1.1.0", "@audio/defeedback-notchbank": "^1.3.0", "@audio/defeedback-tracker": "^1.1.0" } }, "sha512-FrSYlsGRmy7mOo/IewWFwt7TJqzBOOduVvJ0VTTQ6wm3vLU+gWyCDvVPtL2eHeTK9B9vevHPJCCSSPuQJnHsLw=="],
+
+    "@audio/defeedback-analyzer": ["@audio/defeedback-analyzer@1.1.0", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-9v/wL0Swd24+rsy08GhxrqfaNkhlCLm3HgxgmmAjHwefzkhcnKdQow0jnEH3watEmZ9Mngonv2BnmsHnfG4apw=="],
+
+    "@audio/defeedback-notchbank": ["@audio/defeedback-notchbank@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-nIudlk36zCCxvHFE4iNgMC/43tXdwM73TbdZwF0cA1qoQQMfMWj5lkmrUtIoqxsdHb1WlhE1NLu3c7ZrmPgs8A=="],
+
+    "@audio/defeedback-tracker": ["@audio/defeedback-tracker@1.1.0", "", {}, "sha512-5ynTTY26yETpMKkFAiLDF2BQFde8HnVvd2nrtDNS72mCl7RlMy0AVnPXUO/cD8hM8SDs5BdDOHTwWJEj9mDTgg=="],
 
     "@audio/denoise": ["@audio/denoise@0.11.2", "", { "dependencies": { "@audio/denoise-debleed": "^0.3.0", "@audio/denoise-debreath": "^0.4.0", "@audio/denoise-declick": "^0.4.0", "@audio/denoise-declip": "^0.5.1", "@audio/denoise-decrackle": "^0.4.0", "@audio/denoise-dehum": "^0.7.1", "@audio/denoise-deplosive": "^0.3.0", "@audio/denoise-dereverb": "^0.6.0", "@audio/denoise-desilence": "^0.2.1", "@audio/denoise-desqueak": "^0.3.0", "@audio/denoise-detect": "^0.7.1", "@audio/denoise-dewind": "^0.4.0", "@audio/denoise-dewow": "^0.3.0", "@audio/denoise-omlsa": "^0.6.0", "@audio/denoise-repair": "^0.4.0", "@audio/denoise-spectral": "^0.3.0", "@audio/denoise-wiener": "^0.4.0", "@audio/dynamics-gate": "^0.1.4", "@audio/noise-estimate": "^2.3.0", "@audio/quality": "^1.0.0", "@audio/stft": "^2.0.0", "@audio/vad": "^2.0.1" } }, "sha512-xXvZvVA4fIb7wQf33qQ8LcTB1KXhDgmzLhO7fYPG4vvSueIko7NIpqFNsd1y1O6vCKf7p4l+hwldgIaeS8Sehg=="],
 
@@ -674,6 +742,8 @@
 
     "@audio/denoise-wiener": ["@audio/denoise-wiener@0.4.0", "", { "dependencies": { "@audio/noise-estimate": "^2.3.0", "@audio/stft": "^2.0.0" } }, "sha512-IlEM5l4bQlHPFRcIgbzE/0rD5Xq19s0YO72OpNU2zlolgdejKn7O2macoX3iguNtYljMsCjWJH0cXdWuB+1F6A=="],
 
+    "@audio/dynamics": ["@audio/dynamics@0.7.0", "", { "dependencies": { "@audio/dynamics-compand": "^0.2.0", "@audio/dynamics-compressor": "^0.4.0", "@audio/dynamics-deesser": "^0.5.1", "@audio/dynamics-ducker": "^0.2.0", "@audio/dynamics-envelope": "^0.1.4", "@audio/dynamics-expander": "^0.3.0", "@audio/dynamics-fet": "^0.3.0", "@audio/dynamics-gate": "^0.2.0", "@audio/dynamics-leveler": "^0.2.2", "@audio/dynamics-limiter": "^0.3.0", "@audio/dynamics-multiband": "^0.5.0", "@audio/dynamics-opto": "^0.3.0", "@audio/dynamics-softclip": "^0.3.0", "@audio/dynamics-transient-shaper": "^0.2.0", "@audio/dynamics-unlimit": "^0.2.0", "@audio/dynamics-varimu": "^0.3.0", "@audio/dynamics-vca": "^0.3.0" } }, "sha512-xVMe83RNkrhdAtcuHte/h5FVzYK27zLYom8zqSq1998knOP/nD+DOr4c7Z7QMis8h0SsSyTBvo+jxA1qP9UR6A=="],
+
     "@audio/dynamics-compand": ["@audio/dynamics-compand@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-B54dVY8g69cwbXCGz9G9J3aw5NUp/JLm92pA0v5j3YXx8bq8Pt6hB4Ooe+5YQI36nmiHbxt53sehVL95qSjJcQ=="],
 
     "@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.4.1", "", {}, "sha512-05pf4wTEDo2TsUtbpmxcZg00MdYsvI6RKM1zKJAVqnsHODq1fwg56yHCka4pZD3v75ZC3cOsbrwWSeM+jY0N4w=="],
@@ -690,9 +760,15 @@
 
     "@audio/dynamics-gate": ["@audio/dynamics-gate@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-HM/Nz/udjXfwmy9ks9McbPBtARiUF0EqJb7Ws67nan/7i/8X/BHoheyduQJ5Q57k2i3Leu/UBBrW/dEtpPFUQQ=="],
 
+    "@audio/dynamics-leveler": ["@audio/dynamics-leveler@0.2.3", "", {}, "sha512-4Nd8+j9QTemMLmlpQwEReaJBHnqw05Ix9ZKx0Q+m/D3uvb//kXEtU49iGtwN3hkyspgbtKgS25pba9FOtw69XA=="],
+
     "@audio/dynamics-limiter": ["@audio/dynamics-limiter@0.3.1", "", {}, "sha512-P7DCRvJs5RbV19Yw7Wnf2TYHTVTa+Ik6V7bXGVj9DXhyPybIq3K56YEifB/W7G72o0Z/HX5PdwrezYE62fTzwQ=="],
 
+    "@audio/dynamics-multiband": ["@audio/dynamics-multiband@0.5.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/dynamics-compressor": "^0.2.0", "@audio/eq-crossover": "^1.0.0" } }, "sha512-ojERPcLb6HOJNfnhLRjVMmVifafH+6/FKMpvrmQTkFS7SSSYVRbcQp3/AR2ohysMxTEk6V9c9VknS5x63hNtEQ=="],
+
     "@audio/dynamics-opto": ["@audio/dynamics-opto@0.3.1", "", { "dependencies": { "@audio/dynamics-compressor": "^0.2.0", "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-nST0uYRLoXvhNHSqJYBKdDbJtnQxuXmsUpqCK45YTgmM7gq8RTt6h4iFmSrxiI8athG26fqxciscgCvSsckkZw=="],
+
+    "@audio/dynamics-softclip": ["@audio/dynamics-softclip@0.3.1", "", { "dependencies": { "@audio/resample-sinc": "^1.4.0" } }, "sha512-F/NoRaiLU/Jd8c3MBJzO1WCJejlcu8J9XNWOmq1Mn60wKjVzUvk382cqKk5bVjPOAv1oIjYDYtlY3574hUYXnQ=="],
 
     "@audio/dynamics-transient-shaper": ["@audio/dynamics-transient-shaper@0.2.1", "", {}, "sha512-jmwiVEFQV3MHXxPvvUoIN7vEE3HhPREjw852iB4a7y0tg/J9FoTHvYA7Mo+kO+uSDu9IfSVtJKMG/dB/h+eS3A=="],
 
@@ -702,21 +778,31 @@
 
     "@audio/dynamics-vca": ["@audio/dynamics-vca@0.3.1", "", { "dependencies": { "@audio/dynamics-compressor": "^0.2.0", "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-y5FIRAGi3s56xfbKtxw6DvnAAHNcqlPQz93tAFgfjIA9tc5tyWclXK8OSn/7roQTvCUFTW/7mqvrmprBp45DTQ=="],
 
+    "@audio/effect": ["@audio/effect@2.4.0", "", { "dependencies": { "@audio/effect-autowah": "^1.1.6", "@audio/effect-bitcrusher": "^1.1.6", "@audio/effect-chorus": "^2.1.0", "@audio/effect-delay": "^1.1.0", "@audio/effect-distortion": "^1.1.6", "@audio/effect-exciter": "^1.2.2", "@audio/effect-flanger": "^2.1.0", "@audio/effect-freqshift": "^1.2.0", "@audio/effect-gain": "^1.1.3", "@audio/effect-graindelay": "^1.2.0", "@audio/effect-lofi": "^1.2.0", "@audio/effect-mixer": "^1.0.2", "@audio/effect-multitap": "^1.1.7", "@audio/effect-noiseshaper": "^1.1.6", "@audio/effect-phaser": "^1.2.0", "@audio/effect-pingpong": "^1.2.0", "@audio/effect-ringmod": "^1.1.6", "@audio/effect-rotary": "^0.2.0", "@audio/effect-sbr": "^1.3.0", "@audio/effect-slew": "^1.1.6", "@audio/effect-stutter": "^1.2.0", "@audio/effect-subbass": "^1.3.0", "@audio/effect-tapestop": "^0.2.0", "@audio/effect-tremolo": "^1.2.0", "@audio/effect-vibrato": "^2.1.0", "@audio/effect-wah": "^1.2.0" } }, "sha512-MLX/OQQwN7TWmTCt8PZxBZbd8sjUDDUI/+cXsXZqmkmYBcWBxKdGU7RGeHKIrcVGpmWYy8fG7PiRDDzvY14Utw=="],
+
     "@audio/effect-autowah": ["@audio/effect-autowah@1.1.7", "", {}, "sha512-uL94m46oq9wq2zf5606tGKpX1nukEqepMN9l7ex4M+lxRAZV8Zh4nW/egsUkhMK1QBLVPaKMzEhh8EbDOsAAWw=="],
 
     "@audio/effect-bitcrusher": ["@audio/effect-bitcrusher@1.1.7", "", {}, "sha512-OdvWnUQI5hfLLTWZaAqotyVuptuq5WVReVrry+urOXV+9I64/e3UpWUoEe6XKSvSsuze0EeE64bbxFosL1lv8A=="],
 
     "@audio/effect-chorus": ["@audio/effect-chorus@2.1.1", "", {}, "sha512-mfi9MT4zJBswNDIJiksgs/5ZbLHMqAEaS6Yb4/UBLJlIN6u+zI3EaRa/0E5WMF2GpWWiDgGfQqzbMUnXpVLs8w=="],
 
+    "@audio/effect-delay": ["@audio/effect-delay@1.1.1", "", {}, "sha512-fUtHdW7tuPCXQMSi7C5UYjAxWCWRBn62YniJzkf6RuwzeitUFfopBiTUWj0gVtNClRR8Zxcpm0DCX2y8sIXwCg=="],
+
     "@audio/effect-distortion": ["@audio/effect-distortion@1.1.7", "", {}, "sha512-QFZ75tMJ7xC69Yw9UnOxts7MRaknKLC8P6TGzOQZofuE9AWtfHVZ1wO4RsnTvVkujeVF3FOFVKegPwayyzSvSg=="],
 
     "@audio/effect-exciter": ["@audio/effect-exciter@1.2.3", "", {}, "sha512-BBEr/kuQ1ttl3km+5itQui3GHTp3/2uRW/FfArQSl0HlVzcl57ObQExSJzRJ4IIyEwu3rS9Tp3/Tl9b33RpRdw=="],
 
+    "@audio/effect-flanger": ["@audio/effect-flanger@2.1.1", "", {}, "sha512-m1wb2SwQXGx48dp4zHONqHypXwa8avZ7a5fMAbmqti/DY19E+libndRj8ugnOhXxK/gFM7X156RJJlW81FKWpQ=="],
+
     "@audio/effect-freqshift": ["@audio/effect-freqshift@1.2.1", "", {}, "sha512-/xbfglGGMFGS1uvft9dcdVpV6k9Rq9SeXRIJWcmPpCPLDzXcFAN1GTtJhJCDA+QGZ2NldBl7oszICd3sDH7CUQ=="],
+
+    "@audio/effect-gain": ["@audio/effect-gain@1.1.4", "", {}, "sha512-qdfyUsQbhg5Q/aAyBKFNN8Ee+Ko2Yuf2yu9Tr1fUQiu4Z2Xf6CZArcRWDIPCGjc6H7iJ2O2YEQNc0jGx1YRMkw=="],
 
     "@audio/effect-graindelay": ["@audio/effect-graindelay@1.2.1", "", {}, "sha512-zWk60o41axbRWUGCCYbWZlyr5wpKweqgnujKDOj6ZlQccjKn371tc6T/+NZbhBlAWlzQ2aiBbrbr5K/x8FjGFw=="],
 
     "@audio/effect-lofi": ["@audio/effect-lofi@1.2.1", "", {}, "sha512-fddQfJzqf/+BzUtEPao+4XRe2yHaEwyewEb2HBWcUW/gzR9sNS8h7qkg+pa7bm4bE8AZex42bInB0Z8sfuL9Ww=="],
+
+    "@audio/effect-mixer": ["@audio/effect-mixer@1.0.2", "", {}, "sha512-DgWK936EU5w69mj2EWPIjaapkgnZtZWUMzs+wqUiJAqWvwbOyYnMtjdLhi3dIBIyNVrcs5G/f7/enVEfeXljeg=="],
 
     "@audio/effect-multitap": ["@audio/effect-multitap@1.1.8", "", {}, "sha512-26JSiMtnFyKamguuJKNtHW50LI6XKnztsKwKCGWiDGmA+tBEZMBh/8gfVClqmruqVbQdFXPcJkC2UDwXgBvdbg=="],
 
@@ -730,9 +816,19 @@
 
     "@audio/effect-rotary": ["@audio/effect-rotary@0.2.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/eq-crossover": "^1.0.0" } }, "sha512-5rhVtbHv9juZbvV0y8G9fLL6XlAbV1iUzqpHKZF11/9CPxOV+BA/kWYs/DJDaulf067T40zM/v+9aJBmv13N6w=="],
 
+    "@audio/effect-sbr": ["@audio/effect-sbr@1.3.1", "", {}, "sha512-z7YpmpNI5H/sin/aIu3yi/acBSqdVoToexAwrSske4lqIS6aVmWzQNRvU71SXj/xFgFuoxTXMRuGKoFRmVnULQ=="],
+
+    "@audio/effect-slew": ["@audio/effect-slew@1.1.7", "", {}, "sha512-J2/yGgOV5axZ7arbEnMpZl7kCh+D5V2+xxj4XNq0lY+mWVJHbn/+ttt9LvgZMZcZD/zOKxVcQ3Nz0I3Q7p4ZhQ=="],
+
     "@audio/effect-stutter": ["@audio/effect-stutter@1.2.1", "", {}, "sha512-tkftPrYcDsahZMX4Ia6K7nXy6kG8Jx3YCZ3+CUZcaEx0eMbR9WCPhgK+5NEd8rjMHO/2uVzoOS3oUF6HiaD4PQ=="],
 
     "@audio/effect-subbass": ["@audio/effect-subbass@1.3.1", "", {}, "sha512-amN4L6TK4cVa8KAM6cvP3rcihHW9tboPEzPk1FpUK5k1bENKra07e0XCxdAWPjVOOOhwmeO02yq4LfM29uW+Zw=="],
+
+    "@audio/effect-tapestop": ["@audio/effect-tapestop@0.2.1", "", {}, "sha512-deLw3NNpDeROYmSSPZ1BB6NMdBYghTPkz6PpS8GLSiTHQkTW3fGTi9GcpZNNTFenCrxgPvZkij0uuV9wzgzoIw=="],
+
+    "@audio/effect-tremolo": ["@audio/effect-tremolo@1.2.1", "", {}, "sha512-TYvm1HiHUkP1BqsaGD4sRPcSSMflzUU7pzuJcko1bD+lvULDISpuXZMqe6BST8jk3vGZy0BVZkqXWG+HeZ1Jhw=="],
+
+    "@audio/effect-vibrato": ["@audio/effect-vibrato@2.1.1", "", {}, "sha512-vHlYZnLpXQhBEl2ffTDaa+3YYRPrF/4K1Ajb9ZY0R1Rf4DpIEArCC+0ploSMtKSB9fatVd7CUG+bs1uK5C6EXg=="],
 
     "@audio/effect-wah": ["@audio/effect-wah@1.2.1", "", {}, "sha512-r1EDjukJLftqE4GWtjYfvCTWOPAqo1GX4tPmKFQXo9g9VwDMDR4gvI97fRmvYQRPjJiHktXA2YK2DMQ5bF5vMA=="],
 
@@ -766,11 +862,37 @@
 
     "@audio/encode-webm": ["@audio/encode-webm@1.3.1", "", { "dependencies": { "@audio/encode-opus": "^1.3.2" } }, "sha512-04iHcWQikUC7Tdi4w+FVYfxUvllsdQryxdDszx46Fc3Bd5rPn6mPKrSs04snYhZmQdcGGo/WM2sOzKoe0a314Q=="],
 
+    "@audio/eq": ["@audio/eq@1.3.0", "", { "dependencies": { "@audio/eq-baxandall": "^1.3.0", "@audio/eq-crossover": "^1.0.2", "@audio/eq-dynamic": "^1.3.0", "@audio/eq-fir": "^1.0.2", "@audio/eq-fit": "^0.1.1", "@audio/eq-graphic": "^1.3.0", "@audio/eq-highshelf": "^1.1.2", "@audio/eq-lowshelf": "^1.1.2", "@audio/eq-parametric": "^1.1.2", "@audio/eq-tilt": "^1.3.0" } }, "sha512-4TSyv8YNxZcdeJ7+oHG7gQy1C3q2fs/gJdgGAkq+Bt5z3GgePUa8IU+44loJfpuxE/2VBAB8GEqGn2AcUZoeJQ=="],
+
+    "@audio/eq-baxandall": ["@audio/eq-baxandall@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-oi0IjxvnD4Y9NAuWBE3NCggZvKqaoMDTqV9eJVZnYP7cDnrddOL7DM7YbLeaCL5e/axkRr9H4cDcoVlsYMDj5A=="],
+
     "@audio/eq-crossover": ["@audio/eq-crossover@1.0.2", "", { "dependencies": { "digital-filter": "^2.0.0" } }, "sha512-BjW5We/+FTvZVqXLCFPJLgI5YGbTBvvi81+pQ4r/rfZSnLlk4T7uhSUjSVfyCK+S7Jy2aQLHEtAK8wrXa7YPgA=="],
+
+    "@audio/eq-dynamic": ["@audio/eq-dynamic@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-6HHLSiYvE+iHJmAxuzT+IoW0CtN3K1ZaKagpcJiVCzy7gXvIUEh1McfeR9JGLcdrPNFdhxcO/3sOroNT22ImPw=="],
+
+    "@audio/eq-fir": ["@audio/eq-fir@1.0.2", "", { "dependencies": { "fourier-transform": "^2.4.1" } }, "sha512-SDXz/N7+2oaitwuCqybou2Udtht6THynRuSwAusn7bGa5hV4Q/8r5Nlubk+2YFXoG/WrDpfskXz1uDfkjWTbCg=="],
+
+    "@audio/eq-fit": ["@audio/eq-fit@0.1.1", "", { "dependencies": { "@audio/biquad": "^1.2.1" } }, "sha512-0GMOEwCggkT0tf+ipph6ZJUeL83yUzB21HRKuNSxOqPHE6yRmYU0JJq5+j3SvRBIOLaSAVsD/ESXyFk5jbRFSw=="],
 
     "@audio/eq-graphic": ["@audio/eq-graphic@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-K3dmyHBhkfE92WYGwTW2TBBtaH2sF1xSCcm5/DEbHytknI+TgsgTeJfx3SqjdRMy+03KizaYcM1WLLVXaxv4BA=="],
 
+    "@audio/eq-highshelf": ["@audio/eq-highshelf@1.1.2", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-oOXJWJDevSRuCHtMSR4H0V7Wd8w9qSR7xZlsHv93ZU8XXU39OAumEpX67x0jQ19ZDnWM7QvCaOQ/gjpxQcMaSA=="],
+
+    "@audio/eq-lowshelf": ["@audio/eq-lowshelf@1.1.2", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-57NV1Lsy23hS6p03xRJ5ehT2hGXO946taibybgeVAl+ZhgnNJncYWDEFSJVenN1dBvnMnREBkcW+nJYH186NZw=="],
+
+    "@audio/eq-parametric": ["@audio/eq-parametric@1.1.2", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-1XHrD1SHCE3A3Ch9znBCxzHllT5nEHtGdTcIU7ZmWsWNqJYHAqHimsE2iAqqL3O0DSNVIAEVZnkABEmdzo1OJA=="],
+
     "@audio/eq-tilt": ["@audio/eq-tilt@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-Yd3KygR28B22D1e9AnBIalBiyBia6GGI32dIoMW8RmzHOC3Uh9ux+dAE+Lr4nd9eID12Xm/BGaKmh2YOgT2aUg=="],
+
+    "@audio/filter": ["@audio/filter@3.6.0", "", { "dependencies": { "@audio/filter-biquad": "^2.1.0", "@audio/filter-comb": "^1.2.0", "@audio/filter-dcblocker": "^1.2.0", "@audio/filter-derivative": "^1.1.0", "@audio/filter-diode-ladder": "^1.3.0", "@audio/filter-korg35": "^1.3.0", "@audio/filter-moog-ladder": "^1.3.0", "@audio/filter-oberheim": "^1.3.0", "@audio/filter-preemphasis": "^1.2.0", "@audio/filter-resonator": "^1.3.0", "@audio/filter-spectral-tilt": "^1.3.0", "@audio/filter-variable": "^1.3.0" } }, "sha512-v0TOFPryoKY+uqWGdYrr25ogerK8qVheN62YmdTvx4+VYlJBZljx4u8GNUJ6UwsS7FTzGSITf562zoMBgc3L7g=="],
+
+    "@audio/filter-biquad": ["@audio/filter-biquad@2.1.1", "", { "dependencies": { "@audio/biquad": "^1.3.0" } }, "sha512-stsABbsF1eIosIaE9oQXhZVDAddaxscYn0AbMbc8BG3IlzogpkTBsDsEirQFGAEjog/cfuRJE5IqNw7CPLA7/g=="],
+
+    "@audio/filter-comb": ["@audio/filter-comb@1.2.1", "", {}, "sha512-X359ad/Agrzyq6ta2nQM23exWd+4QQaxOUXy6YljAoO3O0oWSCalMq/Y80uYtmVWZCOj5A3WGFhnadVthg3SmQ=="],
+
+    "@audio/filter-dcblocker": ["@audio/filter-dcblocker@1.2.1", "", {}, "sha512-rgbvqiIaujaDyB3sPZ3af+QSW3s2J0ga8Gi2usBbwUcrFNL6vZ2EKZDA37ue+++8b9vkAbGFixMs45rBEDJG4g=="],
+
+    "@audio/filter-derivative": ["@audio/filter-derivative@1.1.1", "", {}, "sha512-aEGD1wixjJLeSbuwTwpbI1BHJuultid1njbA38AhPYGJqK4P8zL9ixh0oIikc9aD1JSsFAMpg9SU9VYIphUaQw=="],
 
     "@audio/filter-diode-ladder": ["@audio/filter-diode-ladder@1.3.1", "", {}, "sha512-/OOdJhAvXFU7OKymKt0WDr862u5ucTY9QzAUll+KLT0sZw9THGLfwbmIvo8No7QyO9pIxvDOj2M7NAZfi9ZegQ=="],
 
@@ -780,7 +902,27 @@
 
     "@audio/filter-oberheim": ["@audio/filter-oberheim@1.3.1", "", {}, "sha512-BkH+dgpwTJdbszjJwdh02mWNmRlhbriiQ/JQgrpCQZdkhrCnaGV/Nd5Dr3sdrz3BAfNLtl1NEnjVAUl9wN4Fxg=="],
 
+    "@audio/filter-preemphasis": ["@audio/filter-preemphasis@1.2.1", "", {}, "sha512-kC/i92RrNXVfDBjxL9WvronjNjsxhXoB5KWcAIDCnr93aitwvs2yj6P22NBTVcM8nAHn+BgMLNuUFl9hRWQVdg=="],
+
+    "@audio/filter-resonator": ["@audio/filter-resonator@1.3.1", "", {}, "sha512-p+vG6ExsAytRECCclDigVn8DwTu+H8BMo5CaqkzQHLLL9CQaOH8N2r2JnESXOZi3rrgkNy9azW3yf7Irq4zC3g=="],
+
+    "@audio/filter-spectral-tilt": ["@audio/filter-spectral-tilt@1.3.1", "", {}, "sha512-4WQOGGlE6sJQQwufrwbkUwizFegC5Dxk/qppVqpzxB2Jd8dlXunFg9JqzQbl3gD4QXoDtehgbQBeCJ0JMVrBfQ=="],
+
+    "@audio/filter-variable": ["@audio/filter-variable@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.3.0" } }, "sha512-u1qPIxZE2Ro7igyJjuqo9LE9HvQ/jPK/uwpEwPJzj/8jIjVtqdC2Hg0koBYeaZ6q6ZtNw6PImk0W/ln5AT6ZZw=="],
+
+    "@audio/loudness": ["@audio/loudness@1.4.0", "", { "dependencies": { "@audio/loudness-contrast": "^1.0.4", "@audio/loudness-dr": "^1.1.4", "@audio/loudness-lra": "^1.3.0", "@audio/loudness-lufs": "^1.2.0", "@audio/loudness-replaygain": "^1.2.1", "@audio/loudness-sounds": "^1.0.3", "@audio/loudness-truepeak": "^1.1.7" } }, "sha512-nxHO72AWEC7lRbl6HY4VPKMZxxg397yiavrRQei3AyvtUD7rssvlrAijjw7tMI8bSBBDusu+NB/WHqVBjfd9AA=="],
+
+    "@audio/loudness-contrast": ["@audio/loudness-contrast@1.0.4", "", {}, "sha512-EBXlOFxE+ztt26yNZHz0m8tQJzpoy+PykT1/JtlqUjj7Hp4SuFnYtH769wY/+hrDvQ0gNPNs3sF891E2Qt1jJQ=="],
+
+    "@audio/loudness-dr": ["@audio/loudness-dr@1.1.4", "", {}, "sha512-/7m0fLfmUEhJV3ndh9rFJMKv/v7GmL7KuvsrzHtA2PWd52ZZhIKy33ZvOaQWXyLWfNmop4RR9jXFch58FYoDnw=="],
+
+    "@audio/loudness-lra": ["@audio/loudness-lra@1.3.0", "", { "dependencies": { "@audio/biquad": "^1.2.0", "@audio/weighting-k": "^1.0.0" } }, "sha512-ZYEMV2fPkbSPGqnRygivxLh4ft5Eiyv/izmOh6PFiFIHfgdeoiUD5v0m29jWcaNvSilIDoXNm3CfaQvhVMSvZg=="],
+
     "@audio/loudness-lufs": ["@audio/loudness-lufs@1.2.0", "", { "dependencies": { "@audio/biquad": "^1.2.0", "@audio/weighting-k": "^1.0.0" } }, "sha512-SX7p4IEPxj6/3yoh9fepUMlvshv6SNGoGVfqqZutCjMczEinnfmEb38eMrj1n0eRblnha3WeZ/PFXXDcVMVsqA=="],
+
+    "@audio/loudness-replaygain": ["@audio/loudness-replaygain@1.2.1", "", { "dependencies": { "@audio/loudness-lufs": "^1.2.0" } }, "sha512-wBYBnKaShH8EnEKG4CkO/Ta+0JLOL9To0bmoDpDTKr4TgnMOP6Gn7QblOeN/xQIdkQ//a8mlm7lLAi7Jw/KMQw=="],
+
+    "@audio/loudness-sounds": ["@audio/loudness-sounds@1.0.3", "", {}, "sha512-fk7FuJoYbiX2rwapntnBQbqFBGC2FTU7T0kn3LS1/wnQEJVnTNWdeMScVoo4m//AaTfsxf4gSkIY0NKoLiEHlg=="],
 
     "@audio/loudness-truepeak": ["@audio/loudness-truepeak@1.1.7", "", {}, "sha512-4kVZOM5vTSV+gDyM9aru6+K+1i6knOtw1L2xzokkTlRk03FihC4RNnmPkpCJr0a0+ZSPCljqLgXaZdcSkUzPTw=="],
 
@@ -792,13 +934,51 @@
 
     "@audio/measure-response": ["@audio/measure-response@1.0.2", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-zF1nyrTBu6gmhR/y9Dy2jBbB1mjabXIkueWHdGU/qbp4yA/KMPx5l4byposdaHXpQfrsy/udjQrJFfPBSudaXQ=="],
 
+    "@audio/mic": ["@audio/mic@2.0.0", "", { "optionalDependencies": { "@audio/mic-darwin-arm64": ">=0.0.0", "@audio/mic-darwin-x64": ">=0.0.0", "@audio/mic-linux-arm64": ">=0.0.0", "@audio/mic-linux-x64": ">=0.0.0", "@audio/mic-win32-x64": ">=0.0.0" } }, "sha512-oVLkLe3lcbvnAe5mjfxivcOJHfEwgmVsWNr3oiLQytPN11GgX3r2qTQ/rPHWwQ66DgIveZISygqcHBmxjsPE5Q=="],
+
+    "@audio/mic-darwin-arm64": ["@audio/mic-darwin-arm64@1.5.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-WDX2t5jDZOk9vcXW76OrliS6DkpbqQcfzVQNUeELwnMdk1RrY0PUcgrsGo4LLMJum3PAuDwc6E+wrbjsQ5fXfA=="],
+
+    "@audio/mic-darwin-x64": ["@audio/mic-darwin-x64@1.5.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-/f1Q/c2n3eXRTlYSUTb/Qdts3oFHrDzzLCKIElPDqKAeVl7bF8lvSN/H4Ficp4mTgcao2msg+zLZJFWKfPcuVw=="],
+
+    "@audio/mic-linux-arm64": ["@audio/mic-linux-arm64@1.5.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-OHxuA2IpPU9U5Z4UuXMEJiFXG4/WVdhIAM7gmjo55A7sCZ9g9gnatReUrrSt2PaqKOv42oxzzy3Z1CEoBoLnDQ=="],
+
+    "@audio/mic-linux-x64": ["@audio/mic-linux-x64@1.5.1", "", { "os": "linux", "cpu": "x64" }, "sha512-HlNng4NPyzjcwfyCpT1KYZ0rpvkWhmLCwDb1AD0Mt02IR9IPCzZOYi/sqc4JcqkByRyWCt8BLln3xf3pqKCfOQ=="],
+
+    "@audio/mic-win32-x64": ["@audio/mic-win32-x64@1.5.1", "", { "os": "win32", "cpu": "x64" }, "sha512-QePxUdY5SWPSi07iImzMgQq6V/LuIak4432PHW+zFwJqSOODuROSmsOO9qiJbkCGS3XhnSqRf0NYZlAw7mAY+Q=="],
+
     "@audio/midi-parse": ["@audio/midi-parse@1.0.3", "", {}, "sha512-l454ohl5+X5XeozLAd4hZeS+QUmNLDepL50/6+rxGTf8rnq/QdE/aiqn0xG6QNxkY7ezRujUUh1V1JQ4FPZRYg=="],
 
     "@audio/midi-write": ["@audio/midi-write@1.0.3", "", {}, "sha512-WJI3FBTT7+LBwkp2CH5/6KDEcD0kjINztn7SzcDhYQeJJrlifkiq92yDKfdew+E9o4oDqY3oI3VWMiunt0JquQ=="],
 
+    "@audio/mir": ["@audio/mir@1.3.0", "", { "dependencies": { "@audio/mir-chord": "^1.0.2", "@audio/mir-chroma": "^1.1.3", "@audio/mir-coversong": "^1.1.5", "@audio/mir-downbeat": "^1.1.5", "@audio/mir-drums": "^1.1.6", "@audio/mir-fingerprint": "^1.1.4", "@audio/mir-key": "^1.0.2", "@audio/mir-melody": "^1.1.4", "@audio/mir-multif0": "^1.1.5", "@audio/mir-similarity": "^1.1.5", "@audio/mir-structure": "^1.1.4", "@audio/mir-tempogram": "^1.1.5", "@audio/mir-tonnetz": "^1.1.3", "@audio/mir-transcribe": "^1.1.5" } }, "sha512-7j65n9JoeLQKRFMJl2DAuQmBGOLpV5q43GyiWNZzVQwKHY+DGRNCsYG3MyViZWrrRiH5Q1BoGEmyIat/jBxs4g=="],
+
+    "@audio/mir-chord": ["@audio/mir-chord@1.0.2", "", {}, "sha512-tmd3bWWB63Zm6e4P6iZ0eByzB/M7mVTammnlzhOeBNeYnHa/u8bZDBVBVSZypeHNFiEEul6Ub4cDNM1K4cgv6g=="],
+
     "@audio/mir-chroma": ["@audio/mir-chroma@1.1.3", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-BmN3I2WZa98N0AksUsi3ZPlAhnMD3q6fWZaZfi9L6CtL/WDLq+li4ks3l5e/MIXhNMl/e7tcwfw77vymbLzsZA=="],
 
+    "@audio/mir-coversong": ["@audio/mir-coversong@1.1.5", "", { "dependencies": { "@audio/mir-chroma": "^1.0.0" } }, "sha512-NsGed08ZgSEgpXL81i0MTeDWvlE2bj3KEK6G5/+5FdYKTwoGaZ5LwcEbmFWtf5odgnmsacxDHu97wBSYWtNKXg=="],
+
+    "@audio/mir-downbeat": ["@audio/mir-downbeat@1.1.5", "", { "dependencies": { "@audio/mir-chroma": "^1.0.0", "fourier-transform": "^2.3.0" } }, "sha512-Hv+jTjQp9/VgwDP3Vm/4goUvFFSGTyI61Yuzvo0qe9oQIZ4qF5I3R65tGpCjJxgXCjXifyPTTHoixgxlT9PzAA=="],
+
+    "@audio/mir-drums": ["@audio/mir-drums@1.1.6", "", { "dependencies": { "@audio/onset": "^1.0.0", "fourier-transform": "^2.3.0" } }, "sha512-lW6C5uvkWb6HB7CzVqWvvnV8BzwsCJxPt8zssIKn3FwUuwDML363FyuCAIwz8E2DZA46GZl4XszotYOw8af1TA=="],
+
+    "@audio/mir-fingerprint": ["@audio/mir-fingerprint@1.1.4", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-dkOmnvHsuGJENCjFLpx9n0l58ufTUVzRH/qvO3l9ciX7HDZZRnE6nXmmZyyK3p3kKXEMsA7hglAfh1buceFKsg=="],
+
     "@audio/mir-key": ["@audio/mir-key@1.0.2", "", {}, "sha512-b/WZ2Sw5OSMnWY4u1lDXlY2QobnN/SHrQl0jc3oQMwNm2wpFOnpl/9T5KRI54WjQNOAYiX/LBygvssS8qKKSxw=="],
+
+    "@audio/mir-melody": ["@audio/mir-melody@1.1.4", "", { "dependencies": { "@audio/pitch-yin": "^1.0.0" } }, "sha512-Ry6oEA1T2a+YuiWzbnXL00Z/X5NxIPitJfVO+LcFfzOw2FsJIxL96oM1L+VTjnmX/RzI1ybpOCCNVE4T4B/2yQ=="],
+
+    "@audio/mir-multif0": ["@audio/mir-multif0@1.1.5", "", { "dependencies": { "fourier-transform": "^2.3.0" } }, "sha512-d9V4YZRIEDUsj7zHalEs9TjXHSa8sXySsr3MFbdJChKFCKOXcDOA8kf2EVNcDEGSVOdChAKO/+RMwePt8sPVtA=="],
+
+    "@audio/mir-similarity": ["@audio/mir-similarity@1.1.5", "", { "dependencies": { "@audio/mir-chroma": "^1.0.0", "@audio/spectral-mfcc": "^1.0.0" } }, "sha512-lu0jhq/DBilK06rRvVVDGSA1l5gE+ZYpMn12Dffic1Bk1o9NDv/45IUYzClxymTFhJWnbcxaem+JXkKF7AKv9Q=="],
+
+    "@audio/mir-structure": ["@audio/mir-structure@1.1.4", "", { "dependencies": { "@audio/spectral-mfcc": "^1.0.0" } }, "sha512-RVRFjJ8E6wjN0y4SYhUCasur7k3LynRg3k0/YNWe10A2+BUduMOA49DWD8IP87QDTKZkMw/P7W+ccz1yvSrkWw=="],
+
+    "@audio/mir-tempogram": ["@audio/mir-tempogram@1.1.5", "", { "dependencies": { "@audio/onset": "^1.0.0" } }, "sha512-fF88vzhiyyD9YeLKqP24KkBdlmAUZFJABIEcchSIfOGOlTW2UasJl5heP0GuPymslZlddCctJ0+7lF7+AFYc8w=="],
+
+    "@audio/mir-tonnetz": ["@audio/mir-tonnetz@1.1.3", "", { "dependencies": { "@audio/mir-chroma": "^1.0.0" } }, "sha512-pmrN4Tw3UrTy2d8q3Aa+RHV13n8xuuFrwj6MKs4R9xf02FKCagqtRn/tmljypWCebddxzKi0ZkTAk76UY9Ihdw=="],
+
+    "@audio/mir-transcribe": ["@audio/mir-transcribe@1.1.5", "", { "dependencies": { "@audio/mir-multif0": "^1.0.0", "@audio/note": "^1.0.0" } }, "sha512-mHdo8W4fMaYgaqF+qTWL7d7DNz8MOdeTi+LgbgiaZZWvovx3/JB/GmOigGf8UG0ysqE1uTF0Mp9+76H2ivcKxA=="],
 
     "@audio/musicxml": ["@audio/musicxml@0.2.0", "", {}, "sha512-pUy/WQx8PXaHphRbrmcBEqPOxXNgi2aGpia0pZj06GSllqTRskPgEK/BSOQIPwVqIHA1/cqP2c+QICR3U2jcBg=="],
 
@@ -808,7 +988,21 @@
 
     "@audio/onset": ["@audio/onset@1.0.3", "", { "dependencies": { "fourier-transform": "^2.2.0", "window-function": "^3.0.0" } }, "sha512-zt/RDdOt6WhSbtd+GCtCg62PvNFynjR3/Sm0suJJfRcRVXM3VDWz3E6Sz27oSOOyEx8Ds6GWJg1XRqY/Wp8J3Q=="],
 
+    "@audio/pitch": ["@audio/pitch@2.4.0", "", { "dependencies": { "@audio/pitch-amdf": "^1.0.2", "@audio/pitch-autocorrelation": "^1.0.2", "@audio/pitch-cepstrum": "^1.0.2", "@audio/pitch-hps": "^1.0.2", "@audio/pitch-mcleod": "^1.0.2", "@audio/pitch-pyin": "^2.1.0", "@audio/pitch-swipe": "^1.0.2", "@audio/pitch-yin": "^1.1.0" } }, "sha512-plqJbuJfIRPmSfB0Ot2UOVCmhwJjY17PhUFJcFazHaa24O0DlCgCULB7C80gwMsdOih6TNIjhtbeVXviN4pJvw=="],
+
+    "@audio/pitch-amdf": ["@audio/pitch-amdf@1.0.2", "", {}, "sha512-WgitZkZEdo4wJdmUdjH3k7StATC40O7jbN4cuHQFbn9ppEtMw8vjDeQek7SoiR0n0iCLRZI12KCHS+IyJxHHAw=="],
+
+    "@audio/pitch-autocorrelation": ["@audio/pitch-autocorrelation@1.0.2", "", {}, "sha512-2sGeo/SYz18xF+AA098nGmuLk2qKXMztFe4YWdfH0FPFstZcI5Rjzw+idvusMzgDZ+bezkjQRbUVv8XLY6siZw=="],
+
+    "@audio/pitch-cepstrum": ["@audio/pitch-cepstrum@1.0.2", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-ojk+XZ9ZFDH63tUBI2HMnPPRgACE2Fi817Hz3qDp3y3mAmrwmmc3U1RZV9EwD8jnnLENrX28RexZ9Sfss7OXLQ=="],
+
+    "@audio/pitch-hps": ["@audio/pitch-hps@1.0.2", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-FIfy1gNO/vkjYEflcvutaMbg8/2I3LPIdTFG+qOE74eH9UKeQYDZ9m/5dG5bgfPZCmPkDWZxUvGU1UKmO1jxNg=="],
+
+    "@audio/pitch-mcleod": ["@audio/pitch-mcleod@1.0.2", "", {}, "sha512-sLXmzciqPB0Lqg2hC1n/OOwNHJA6+6c/DG1/qFSzyicjYCLBEcxmjg+rMNZrd33+4GPN4iWNlVLC3ciSHzgVYQ=="],
+
     "@audio/pitch-pyin": ["@audio/pitch-pyin@2.1.0", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-3zrytphqDnqHvPnOjH3/Aha864/qSMBR1YEZXm05wzOPyuK4ajEsiGGRFUEoLKxeettqpAFAesyq/uqY5BwXZg=="],
+
+    "@audio/pitch-swipe": ["@audio/pitch-swipe@1.0.2", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-+WYVbFIFhiYihmRmEegyarm//fEk59asZMlP7EN6rSx3jW1WaYfyUpHBUwAm+oUoXInVmaZsskPbBtsL2hA3gw=="],
 
     "@audio/pitch-yin": ["@audio/pitch-yin@1.1.1", "", {}, "sha512-ahAovPe8yLTDOW11nTqcgvx9C2yK05m1ub4AjX5rAyGS1Z/QTqyW8WvKeAfAaCbvof2b62zihsI6YRQcXA6jkw=="],
 
@@ -818,6 +1012,10 @@
 
     "@audio/resample-sinc": ["@audio/resample-sinc@1.4.0", "", {}, "sha512-hFIhk9awEVmA7wSOaUDJCAXV9QcQnrbIpEoxLUM0hXAwXETCxX3XL+L41Zjx99hT4nk8cMYoDtHCdeBzNUUdcw=="],
 
+    "@audio/reverb": ["@audio/reverb@1.4.0", "", { "dependencies": { "@audio/reverb-convolution": "^1.2.0", "@audio/reverb-dattorro": "^1.2.0", "@audio/reverb-fdn": "^1.2.0", "@audio/reverb-freeverb": "^1.1.0", "@audio/reverb-schroeder": "^1.2.0", "@audio/reverb-shimmer": "^1.2.0", "@audio/reverb-spring": "^1.2.0" } }, "sha512-UVfaZ6Bq4G4VQ3cH0kFw+GDgwh44HQVwZpmDUKAbM42ypq3wU/9ZzL2c2uJcwi7SxROhkiW397IHDZQOEWxbCg=="],
+
+    "@audio/reverb-convolution": ["@audio/reverb-convolution@1.2.1", "", { "dependencies": { "fourier-transform": "^2.4.0" } }, "sha512-XAFTttsaqKKbyb1nYjSGagreBug91R8QjZ6Vb7iKA4fAyx2DukJkFkxWaaS3vmhTksXhVWcp84Vk/9hvRN2KPw=="],
+
     "@audio/reverb-dattorro": ["@audio/reverb-dattorro@1.2.1", "", {}, "sha512-M3lvU7tA5bGuA6PeUdLmIjcwEcERrc1tNQA7yU8gUouMVkHfFfg0zvopPZYLhZu2v9wXUG1EzpbsT4VQfNlUHQ=="],
 
     "@audio/reverb-fdn": ["@audio/reverb-fdn@1.2.1", "", {}, "sha512-VahwwmENPmRkB7U3xy42FoCT9Qy/cFS7g5qbFXbIC14+BccpzluWu81IzKcioxPDDwAvOKeJ12Iv5ryIBSjlRA=="],
@@ -826,7 +1024,21 @@
 
     "@audio/reverb-schroeder": ["@audio/reverb-schroeder@1.2.1", "", {}, "sha512-bRucsvqQNr9DTmmMGB3gius8hAUh6ukV4gfUGFxOLzmqFbsFJCBd62XSc7qvJuUK9cY4h1FFLWQ4U3VGBO3PgA=="],
 
+    "@audio/reverb-shimmer": ["@audio/reverb-shimmer@1.2.1", "", {}, "sha512-3vb+lfnO082ylU23jvtbRQ5Icc72KinD8bU3XcUg9/qakODD/65ilEuCCGfaBMQrT1GZr5cO5XIWMdHUaoTdxQ=="],
+
     "@audio/reverb-spring": ["@audio/reverb-spring@1.2.1", "", {}, "sha512-T332ldl3tvtgoo68BNaOp4mDtYp6a8FwOy6/CHjIv4PzLwosI1N5pm+FgDrl3SRp86qBxsy59doICnjeWHyCLw=="],
+
+    "@audio/saturate": ["@audio/saturate@1.3.0", "", { "dependencies": { "@audio/saturate-multiband": "^1.2.0", "@audio/saturate-tape": "^1.2.0", "@audio/saturate-transistor": "^1.2.0", "@audio/saturate-tube": "^1.1.0", "@audio/saturate-waveshaper": "^1.2.0" } }, "sha512-dE7rxomlXU3P+EInqx1EwBGB0d1+s61PCLLzX34Tb5aPRxHXzABS2wRgTN65EauF4iHzFk3+gJx7FdgyykFq0A=="],
+
+    "@audio/saturate-multiband": ["@audio/saturate-multiband@1.2.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/eq-crossover": "^1.0.0", "@audio/saturate-tube": "^1.1.0" } }, "sha512-fz3DcIeEygQvOI6/a+h2wmV4nJzEhF4cFe6o25IhwwN6cyhAfaUIoB57MM/BUudU1awKDCl7cli0hOS83UF5rQ=="],
+
+    "@audio/saturate-tape": ["@audio/saturate-tape@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.4.0" } }, "sha512-ANIaJTIQdqCXsNmKDmXja8/zZyqG7/W4NLwcOa9nEh5f6wqE5RBl8PvdOYVr4wAKaj+OWDJNg5AdVdNTSVOWeQ=="],
+
+    "@audio/saturate-transistor": ["@audio/saturate-transistor@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.4.0" } }, "sha512-D0xxo1V1bmMWrFyKwEDdNlh5m7wJNRYgwwNn0pMhDCDwiSHzZAUg+Pe0NXKdNnwVLq7w1qz/2GQcj9+gHWY09g=="],
+
+    "@audio/saturate-tube": ["@audio/saturate-tube@1.1.1", "", { "dependencies": { "@audio/resample-sinc": "^1.4.0" } }, "sha512-FdeJ96kNTmEIvmfaePggq0jM3ijh0wEyJLvF/pXc+/8VswB9GM2rTSAkQ/dNQo73X41aA7Azo8n5bVIL5y/Fvg=="],
+
+    "@audio/saturate-waveshaper": ["@audio/saturate-waveshaper@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.4.0" } }, "sha512-gpiVRmowkZMGuSXD1e0lasJqFi6pgmUCYyXpm5qmwZOSZ0rawRl2jlhr1x6D3TpRkwuzHhEQZ2hUDLryAwg5ww=="],
 
     "@audio/scrub": ["@audio/scrub@1.0.0", "", {}, "sha512-0sIfvdI3LXRL1zctoEEMNqAwRreaqLNJNbewfIN1egAD2Bpt4K41RVzPmFjo1hTYcWgK9adlYAWyPjKeKDRlBw=="],
 
@@ -864,11 +1076,79 @@
 
     "@audio/sinusoidal-track": ["@audio/sinusoidal-track@1.0.2", "", { "dependencies": { "@audio/window": "^1.0.2", "fourier-transform": "^2.2.0" } }, "sha512-w8oDST6XEmOwS2fcdrP3Q06nWmPLg0igtZXYFNUPrN3wyMVkjlzMBSjCBztcn1Bz5IIdeyfgGpioM3WqjLpLdg=="],
 
+    "@audio/spatial": ["@audio/spatial@1.3.0", "", { "dependencies": { "@audio/spatial-ambisonic": "^0.2.0", "@audio/spatial-autopan": "^1.2.0", "@audio/spatial-binaural": "^0.2.0", "@audio/spatial-channelsplit": "^1.0.1", "@audio/spatial-crossfeed": "^1.1.1", "@audio/spatial-delay": "^1.0.1", "@audio/spatial-haas": "^1.2.0", "@audio/spatial-microshift": "^1.2.0", "@audio/spatial-midside": "^1.2.0", "@audio/spatial-panner": "^1.2.0", "@audio/spatial-surround": "^1.2.0", "@audio/spatial-widener": "^1.2.0" } }, "sha512-f8yvLi6pZ4p2lyppH49wdeo+dLeWQHpt2Zr5iQd0VGoIVRipOhoBnXiSMGjZpqSwBVPhOcGp7muxZMesPigvSQ=="],
+
+    "@audio/spatial-ambisonic": ["@audio/spatial-ambisonic@0.2.1", "", { "dependencies": { "@audio/spatial-binaural": "^0.1.1" } }, "sha512-c3CMafdfRZzsiwEy2YS5zx8MG7HnUW1bdT0fIGl95QkJpOKmBQvbQgZbAH7IaGPs8I+kKPTHeg6SeLR6H5LMXQ=="],
+
+    "@audio/spatial-autopan": ["@audio/spatial-autopan@1.2.1", "", {}, "sha512-AW1jtSpITU7WVpMPvGd3KVGGDJoitof/u9dalDElFb+ICkmA0cTyj9CQcqWpxIkdYP1yJERfssL3GoNl3saR9w=="],
+
     "@audio/spatial-binaural": ["@audio/spatial-binaural@0.2.1", "", {}, "sha512-caTl6Lp7TTan+qZ8twONhJfLQQnhAZAHIyFRhh0Ucgh0ht6LIR0tgJcJjtl1bd+Yz/ooDHPdp+DLabqF0iwRZw=="],
+
+    "@audio/spatial-channelsplit": ["@audio/spatial-channelsplit@1.0.1", "", {}, "sha512-JetvWLqhNZwBjScDZ87Mzy6HaBfcSNjLE/yYg2qOMYClywEhs/wIUfDJCLFn17x/shJbCp3V2/cFRRA7hbC+Xg=="],
+
+    "@audio/spatial-crossfeed": ["@audio/spatial-crossfeed@1.1.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-iggyKWDn1/jAzrciBH0FJgzYp3fxyQbxqOZ9fCVchTguDavmyrBFRnAYjX28kjAKmp6AibxfLNilrAYyo1AxnA=="],
+
+    "@audio/spatial-delay": ["@audio/spatial-delay@1.0.1", "", {}, "sha512-vaihTbVof5PeDCv7Yz9jM05eK5/n2Jz8G6dH7L5cZ6noTMJcM1Cjw9NCaREL7jAIw4YafYGZXGLpkrE3Iy1K4A=="],
+
+    "@audio/spatial-haas": ["@audio/spatial-haas@1.2.1", "", {}, "sha512-xfNnUnfQAvAsOvOcpgf+sOjdHOhk5kjQWYmDMFOhJCT3jHUjqS8uDNswcK20w1uW9SydczEo4hHexjyYnpFsPg=="],
 
     "@audio/spatial-microshift": ["@audio/spatial-microshift@1.2.1", "", {}, "sha512-y7dPMwudorvj8HBuitzIs9aSex07NV9hDjd3v0qVdrQAxdLoaB99zdNjzoaXwkZH/rjC2zzxKQGt78VqT77GQg=="],
 
+    "@audio/spatial-midside": ["@audio/spatial-midside@1.2.1", "", {}, "sha512-LPUmsyinsLBfdJjO9PhVJ28KLK3eh3nggaiN7Pw5yUAI7BTj+VW0CkigBchmGLgEBLwsF7a37Ja7qOWUEWLw+A=="],
+
+    "@audio/spatial-panner": ["@audio/spatial-panner@1.2.1", "", {}, "sha512-0QTxPdkAID+HINp+YY53kKn8cqV+zANiTjMnw5X/bE8NZD+4sMWrD90KzOEAQ+2ah5gJfzW3rDaNSr71DM9mXw=="],
+
+    "@audio/spatial-surround": ["@audio/spatial-surround@1.2.1", "", {}, "sha512-y1CSRGEiyO2BKf5+yTTHJm6QvjWXoqf0AIWROp/CZknE+JjQGBADGnxRzpRj/L6KH81bLixqAwDkNGYSzBDo9w=="],
+
+    "@audio/spatial-widener": ["@audio/spatial-widener@1.2.1", "", {}, "sha512-tjdI/B2zwu4mcl2vqrm7WRAm3uBniBlkXkUcR06FB5KtOuWuS1YdxDSP5NA1tcClcGq8MzPZ4pqsZgQC5xYkJg=="],
+
+    "@audio/speaker": ["@audio/speaker@2.5.1", "", { "optionalDependencies": { "@audio/speaker-darwin-arm64": ">=2.0.0", "@audio/speaker-darwin-x64": ">=2.0.0", "@audio/speaker-linux-arm64": ">=2.0.0", "@audio/speaker-linux-x64": ">=2.0.0", "@audio/speaker-win32-x64": ">=2.0.0" } }, "sha512-mJH1mH+k0EgoTC9t30HF3BB0EiQFo9D5Twu/UsfHMSj+TWHtuvefNsiQcfW3Xj7tHmFOuN6Eim1RhW15++x17w=="],
+
+    "@audio/speaker-darwin-arm64": ["@audio/speaker-darwin-arm64@2.5.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-RtK5ucwByUV6Cs3lrudFGpsgw+5gG/LRHkywlZgvBwRluYYrn4be/rwWvmJc9sMdd5+y9ZCueCYOKENOfrIaSA=="],
+
+    "@audio/speaker-darwin-x64": ["@audio/speaker-darwin-x64@2.5.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-RasTzOGshwdRHKARKCZfxySggeE1rZlD7aiXdi4kinLsN6vj+xi3WJLH74/dmyRCMM8Ex5Nrx7Lu0jX2D6tvEQ=="],
+
+    "@audio/speaker-linux-arm64": ["@audio/speaker-linux-arm64@2.5.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-IEeRBZcGt6QUkJR1aX8CtCAB+wk/gmAmavSNCGdS6t3xVrutm+qsJJ0G4/tTecx5uOGdpBpMMHrZzRUv6Jz77A=="],
+
+    "@audio/speaker-linux-x64": ["@audio/speaker-linux-x64@2.5.0", "", { "os": "linux", "cpu": "x64" }, "sha512-OP2zZb9t6zBd4r/OeofdQi6jAfdWL1uoexxNh1AYeFEO8q0DEXA6lfQXt13cZzB0paHdFs/EoIPpFi0B3EVgZw=="],
+
+    "@audio/speaker-win32-x64": ["@audio/speaker-win32-x64@2.3.3", "", { "os": "win32", "cpu": "x64" }, "sha512-fD7E3otk2kZjaCC1d5iBOcqvnS6xTrdQRYm0J7FyGnByVFZzol2oG+RSSxUYT2rolMCQvBMWif7vJAyLBcXX9w=="],
+
+    "@audio/spectral": ["@audio/spectral@1.4.0", "", { "dependencies": { "@audio/spectral-centroid": "^1.0.3", "@audio/spectral-contrast": "^1.1.4", "@audio/spectral-cqt": "^1.0.2", "@audio/spectral-crest": "^1.0.3", "@audio/spectral-edit": "^1.0.3", "@audio/spectral-flatness": "^1.0.3", "@audio/spectral-flux": "^1.1.5", "@audio/spectral-freeze": "^1.0.2", "@audio/spectral-harmonics": "^1.0.3", "@audio/spectral-ltas": "^1.1.5", "@audio/spectral-mfcc": "^1.0.3", "@audio/spectral-pvoc": "^1.4.0", "@audio/spectral-rolloff": "^1.1.5", "@audio/spectral-slope": "^1.1.5", "@audio/spectral-spread": "^1.1.5", "@audio/spectral-target": "^1.1.0", "@audio/spectral-zcr": "^1.0.3" } }, "sha512-Stt74QuQLF5vq+99HrJ97qS5s51V6z9rTUDTiiQknJ2juG15OSaZUTDp+6mtJKLDCbXnqS+yzJrcBW+1+msHCQ=="],
+
+    "@audio/spectral-centroid": ["@audio/spectral-centroid@1.0.3", "", {}, "sha512-oI493BBnw5xj8E50NZSPz4FFx5XzmIzh+7kW2wpzfsqQk8ZV3qFuYjtxMiZIh5PmN0UfOo+0zCJx2HLNAjRqDw=="],
+
+    "@audio/spectral-contrast": ["@audio/spectral-contrast@1.1.4", "", { "dependencies": { "fourier-transform": "^2.3.1" } }, "sha512-HkDIBRM4Njn+FbRGxX+6x3BMmXptZ7fgpGkyiuoJ21JldgDOQrbYFq5xeYyb9K0JVC7JK6p1aKnNlpvvZFVBNQ=="],
+
+    "@audio/spectral-cqt": ["@audio/spectral-cqt@1.0.2", "", {}, "sha512-z454epQf2l+CdKIuxWzc6I9AS7FeNtktl4w0qdnB7cLJNizacueTS7Su6U4U31/WR9p79ZQKzFoJEUvMs37Tew=="],
+
+    "@audio/spectral-crest": ["@audio/spectral-crest@1.0.3", "", {}, "sha512-qMYW/JIbYFvwyMYoOkCxkZNHUP9GLbUaB14o2sShJXshx29sIVh0M+7eIQRat/xW+xadeHJokEPWv9+KfKP+CQ=="],
+
+    "@audio/spectral-edit": ["@audio/spectral-edit@1.0.3", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-TpOZ9yxKG/yo84vXFIpxX+H+HPPUpY0/Fqr/D6iN7BUz/d2n3i9TPWIgK8bwxKSuLyjLmWXZ6pLSFDVpnFb1jw=="],
+
+    "@audio/spectral-flatness": ["@audio/spectral-flatness@1.0.3", "", {}, "sha512-NSuaqwBNHe9SCURJNVst41XOB8Qka9/rsjCUwO3P1WePkJJ4ySPxyO5+bsQL/eF8Io0HbjejXykR3AQHpFt/wQ=="],
+
+    "@audio/spectral-flux": ["@audio/spectral-flux@1.1.5", "", { "dependencies": { "fourier-transform": "^2.3.1" } }, "sha512-mhnGcMJfpq0i6pynhp8XeEIL4laZlHgzaK/Pq9l6Em1uIM9FU03GqYOEObT9A+zG9QHM6pvNRfEMCKWd199kyA=="],
+
+    "@audio/spectral-freeze": ["@audio/spectral-freeze@1.0.2", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-ouBes7urjF2Ko7XDXj2EKiJwj4/8YEnhbxefqmk+njZc5Gz8vWL4tUtk+cWJqFVqbSCHgteNEo8q9J9tdL15ig=="],
+
+    "@audio/spectral-harmonics": ["@audio/spectral-harmonics@1.0.3", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-AYAYsnsM0n13yhGxYk5oTxmcyuPIYpNyJ78mOJ/3bY5BgLY/o0gLIwmWwEkmum3y35zRpeJv/Eoa7SVi33P+PQ=="],
+
+    "@audio/spectral-ltas": ["@audio/spectral-ltas@1.1.5", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-zSUPTass8t5yEsZXadEhAozgXZB5pNZL/ZPj2N/XnkNv2YI4MVtt+vCG/44P23Hv74HelJR+WOrBwaG0RqnT6g=="],
+
+    "@audio/spectral-mfcc": ["@audio/spectral-mfcc@1.0.3", "", { "dependencies": { "fourier-transform": "^2.2.0" } }, "sha512-r8JCzhcdLYJ9wLblt1ugOeO9bboRV4q394/N43u1vrNCwPdgm3yXyDLehh+ncK4Sf1cau1mWBuTbo0zakvn7mQ=="],
+
     "@audio/spectral-pvoc": ["@audio/spectral-pvoc@1.1.1", "", {}, "sha512-v3mHH7fLFvJSLLif3TH2YhhWxgpwG6y2YbDcazHS8JgOhcBrF44RMzHjfLlpd8j7H7FtBbQNmrcyqy3F+wNuqQ=="],
+
+    "@audio/spectral-rolloff": ["@audio/spectral-rolloff@1.1.5", "", { "dependencies": { "fourier-transform": "^2.3.1" } }, "sha512-dH7Bhlcl/42MILXyansfA/H1B4rL1OuAFikncxdCqNTIbxHzyiMnvGrIbHfJRiOdkh36U87XxpPcdHracCtWzA=="],
+
+    "@audio/spectral-slope": ["@audio/spectral-slope@1.1.5", "", { "dependencies": { "fourier-transform": "^2.3.1" } }, "sha512-TLI07PLr5UBr8KnyLmlTB6ET2fednyldp39P3vzvpCavRlJ88RKhnkZY63n75lwbi/Iii2/1eEHFtPoZpSFB3g=="],
+
+    "@audio/spectral-spread": ["@audio/spectral-spread@1.1.5", "", { "dependencies": { "fourier-transform": "^2.3.1" } }, "sha512-05ba5EVhDEu3TSuDx3iwzZ/JcVHCqE7kkltILcD6K5L6/fjS4co7r/91TeCFhJNwrl2R8x1zU83Ca2SqTPVIYA=="],
+
+    "@audio/spectral-target": ["@audio/spectral-target@1.1.0", "", {}, "sha512-J2D5v1YoBb/cjlVciG6WpkuBTSkHTz5VPkP8FN/8anYJ+IbfEegKB8/KUi4jpS6KAZcVphCPXAkh0cHPu8Z9NQ=="],
+
+    "@audio/spectral-zcr": ["@audio/spectral-zcr@1.0.3", "", {}, "sha512-7gX6doD3nHqEHC5yT5r1t8vmYcyGE9syg2GtboY2iLEAyHfDonh+5ZbKaYMXBLj0mdJkeLNAsQuTnxkuFrAjlQ=="],
 
     "@audio/stft": ["@audio/stft@2.0.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-LXBAOKP01lEd4UQYWPI3/ErL367jTrUTZMFgN57QJFTmoQegRn3IRyXQz297OL0hfb4xm5UkBb9zjggWdcl4wQ=="],
 
@@ -894,13 +1174,75 @@
 
     "@audio/stretch-wsola": ["@audio/stretch-wsola@2.0.0", "", {}, "sha512-bqsO6gfFq9oSKpKMYHuJE9L/jBnROTIA2mlP9eqD62TJPnovO/pywpp2Bwn6wnp9ygUhAR9B415+1QWoScD5TQ=="],
 
+    "@audio/synth": ["@audio/synth@1.8.0", "", { "dependencies": { "@audio/synth-chirp": "^1.1.3", "@audio/synth-drum": "^2.0.1", "@audio/synth-dtmf": "^1.0.1", "@audio/synth-dx7": "^0.2.1", "@audio/synth-envelope": "^1.1.3", "@audio/synth-fm": "^0.2.1", "@audio/synth-lfo": "^1.0.1", "@audio/synth-modal": "^0.2.1", "@audio/synth-modal-fit": "^0.1.1", "@audio/synth-noise": "^2.0.1", "@audio/synth-osc": "^1.2.0", "@audio/synth-pluck": "^1.1.3", "@audio/synth-poly": "^1.3.0", "@audio/synth-rhythm": "^1.2.0", "@audio/synth-risset": "^1.1.3", "@audio/synth-sfx": "^1.1.4", "@audio/synth-tonewheel": "^0.2.0", "@audio/synth-tonewheel-fit": "^0.1.1", "@audio/synth-voice": "^1.3.0", "@audio/synth-wavetable": "^1.0.2" } }, "sha512-U8nKNRbw2EqYJx1+nhi12btdgqREmsh42IA2v6Tt2vJ5bYmhf7Y/STfkjhNaKLYScjEPUIJwiPKwkJ4bg/hXkA=="],
+
+    "@audio/synth-chirp": ["@audio/synth-chirp@1.1.4", "", {}, "sha512-XSXUv101yH5nacxz+FtgaRD+qIilJRmrQxhZCVfAezwOoq4bRHWxES9bhCXYrh51baMqfaFqg6lf+GxCoNHuZA=="],
+
+    "@audio/synth-drum": ["@audio/synth-drum@2.0.3", "", {}, "sha512-ELz8r/6stPMRUanmkiNcUNqAfiJcD7zpUvz2aoWK9JBbuhj7Ns2O+Az9C47Qw2A/+sMO/iDiUbU1mieIEZmmpQ=="],
+
+    "@audio/synth-dtmf": ["@audio/synth-dtmf@1.0.1", "", {}, "sha512-wgN7vQea4LSoBOsP8NsRb7v7EggRHaARoY1A8mx+jRoEZM3Lj3sFMBS0iTo7T+qF9r3qoZG8dZwHmWiznxN4vw=="],
+
+    "@audio/synth-dx7": ["@audio/synth-dx7@0.2.2", "", {}, "sha512-/JZzvQ4jUjxJBCghxrogY/mn/MrCkSBU4H0qw5PwPZjJrmIzpBryqhy+qp48k+jMjy6YYjBGQTIMMb+HdLXhOw=="],
+
+    "@audio/synth-envelope": ["@audio/synth-envelope@1.1.4", "", {}, "sha512-cLwNgkWmuAUCWEAPEPE0G+0/V2jo5AkPsJKzMS1h+FAcwZI5iyt5yNmbZZcxOR6I2G/RmmczG0Gs3qaWGDTlfQ=="],
+
+    "@audio/synth-fm": ["@audio/synth-fm@0.2.2", "", {}, "sha512-TV1RARmvidxNg4o/1RhveI2um3MSoRHFBTnfb7+U80AW3OfiWbO8WcG4YOFrgrYzY1v7opN06pRd5PyylMwYjg=="],
+
+    "@audio/synth-lfo": ["@audio/synth-lfo@1.0.1", "", {}, "sha512-JK8bnKsNCMGLMRv0bU28yK5PIkQhzP2UWfOoqu4dOdjRExW61/Mayfp23MFmJskiv0QrcLrRfQhWAkHnZFQang=="],
+
+    "@audio/synth-modal": ["@audio/synth-modal@0.2.3", "", {}, "sha512-aQnL87kzWEhq5VZWSZr843wVKTY0qPvIoCZPtpYWkf6r4BMgy9y2ZutJYRLvougS8b/cyLPAKYqEtRw2hY59Og=="],
+
+    "@audio/synth-modal-fit": ["@audio/synth-modal-fit@0.1.1", "", { "dependencies": { "fourier-transform": "^2.4.0" } }, "sha512-nIXsFrxHhvtl1aJqsxlb8U5N4aW7hEKDlq7ySqlC6CKtmOqJ0ensWMq5xVGCK6Y8ibzXIAhRR6upJGNBdidRyg=="],
+
     "@audio/synth-noise": ["@audio/synth-noise@2.0.3", "", {}, "sha512-u84oEgkBEJu3k7F9TIL2XllbDbe7k3z8JnzNLlMl59O/m7m13JHUxD96dipctaSaEfZBdNI6USlw24yVrvtyuA=="],
+
+    "@audio/synth-osc": ["@audio/synth-osc@1.2.1", "", {}, "sha512-UQKfjsJkXkt2MI5T8q5qOVf0m1Atmz48pTQerx/VvSKAFr4iuxD3Qi/2wRZuFdzvNtZFV3FsGcKbkod9dNFe0w=="],
+
+    "@audio/synth-pluck": ["@audio/synth-pluck@1.1.5", "", {}, "sha512-GGFJnXz8Q69Re66nsSiv3YGN+Y/flexugUpOE3z2P964x56iZoA24cKcPZkmxjZ4BFj8AAyKGmVl2dsUF4mUvg=="],
+
+    "@audio/synth-poly": ["@audio/synth-poly@1.3.1", "", { "dependencies": { "@audio/note": "^1.0.0", "@audio/synth-voice": "^1.1.0" } }, "sha512-7gUn5AJXGQjg8C+JK5GXZdE3DajngojTggSM5oKB2hdLsng4HpH3wt5PtaCalek1ZThirLLamrhVn6Hu7+TNww=="],
+
+    "@audio/synth-rhythm": ["@audio/synth-rhythm@1.2.1", "", {}, "sha512-mwroEM3nZEW5yyXwqksg0VpMymuWwnp92jlw1LGMPj5VPbjiyudfUcByau8/+eOdr1AL3iE86zn+k+dIM10i7g=="],
+
+    "@audio/synth-risset": ["@audio/synth-risset@1.1.4", "", {}, "sha512-ZRNo1A5Upw1I18dE5ESwM/8kvhTzQYhriM9lkGRiNQahcuBkezUUIByk4aIja6xnHR6igoZa8wULfwVNMThmqA=="],
+
+    "@audio/synth-sfx": ["@audio/synth-sfx@1.1.5", "", { "dependencies": { "@audio/synth-osc": "^1.1.0" } }, "sha512-e7WhG2zXrMMrS1tU5itIkbtijlRO41xjP6Rgk30VGjuTyOqYjlimZucVD0JGSVbJl69Swf97d0+3UQR4oa1GRQ=="],
+
+    "@audio/synth-tonewheel": ["@audio/synth-tonewheel@0.2.1", "", {}, "sha512-kTcE6QXX0EM3C9KCst/flZviBbqCzbaDNhNYpW6xPHag2DrTmwXOwdd/QC9nnnY43LkSSXlOJN51jBtfbYuq/w=="],
+
+    "@audio/synth-tonewheel-fit": ["@audio/synth-tonewheel-fit@0.1.1", "", { "dependencies": { "@audio/synth-tonewheel": "^0.2.0", "fourier-transform": "^2.4.0" } }, "sha512-iWx2lXlQ/KvGktyokbqDDLlI9l2NeLhdQHJ0EePJrtceml1cClPacDzmrZFfEUmqGgUCm3Kh4t0ANWZHIxX6/A=="],
+
+    "@audio/synth-voice": ["@audio/synth-voice@1.3.1", "", { "dependencies": { "@audio/note": "^1.0.0", "@audio/synth-envelope": "^1.0.0", "@audio/synth-osc": "^1.0.0" } }, "sha512-SJBPURx+Ii6wcDan06lVAopPbnt+m5Vby7C8FiTmcqZnwaQU/GNJCfxTdLOd9Bdfgs7gBXiY7HnimLU8BmZH+Q=="],
+
+    "@audio/synth-wavetable": ["@audio/synth-wavetable@1.0.2", "", {}, "sha512-jq2D4jPgCcRSj9ObRnBPJmaKFEXvSpcANJVHl7JlI+1PZ5kJSSPl+Rech32jxy4TTiOirJtgFHNmdSt8Mcs7jA=="],
+
+    "@audio/tune": ["@audio/tune@0.7.0", "", { "dependencies": { "@audio/tune-curve": "^0.4.0", "@audio/tune-midi": "^1.0.2", "@audio/tune-snap": "^2.0.2" } }, "sha512-7YXBAKc3Pu1zwelEy4t5AXqHA23YTsRI6rBA7iQQvpPbOT9rNo8NL5akeqMfaeuctJ2oIt7T/zrWiFxCCTMpKg=="],
+
+    "@audio/tune-curve": ["@audio/tune-curve@0.4.0", "", { "dependencies": { "@audio/pitch-pyin": "^2.1.0" } }, "sha512-aWpHcKFP0S8Jegp9xU9Hwtm5TAh7SeFeZEuXH1S4Ltr7UHXvdm+tQW8NFXEv3wtKkq4osAbFQztAi2Xq88gxyg=="],
+
+    "@audio/tune-midi": ["@audio/tune-midi@1.0.2", "", { "dependencies": { "@audio/note": "^1.0.0", "@audio/pitch-yin": "^1.0.0", "@audio/shift-psola": "^1.0.0" } }, "sha512-T/E4gDR6Tj/gi/mVz194cMS03+rzO1x/Hvger+lQ71niBV4lyh0J42uMMkhnLMmZmbdyaV1C8h2G2S1xXKKDwQ=="],
+
+    "@audio/tune-snap": ["@audio/tune-snap@2.0.4", "", { "dependencies": { "@audio/note": "^1.1.0", "@audio/pitch-pyin": "^2.1.0", "@audio/tune-curve": "^0.4.0" } }, "sha512-Hjb14VsXJoqJWSEJzYivAYBpm49NyRN87rqlIQ+/X01lkJs9ZDHxiVBHlmPHR7gOlGhb/s/UEGiTpMnWJ6anSw=="],
 
     "@audio/vad": ["@audio/vad@2.0.1", "", { "dependencies": { "@audio/noise-estimate": "^2.2.0", "@audio/stft": "^2.0.0", "fourier-transform": "^2.4.0" } }, "sha512-dvzqufPt4B4hjaF3UBK02m5F3yvoorrP9JxMavFOy5DEq2tcPwhQgx65azKOD+AUox77dxXl4YI3uMk90+RxHg=="],
 
+    "@audio/vocals": ["@audio/vocals@1.0.5", "", { "dependencies": { "@audio/spatial-midside": "^1.0.0" } }, "sha512-70zDOmNPmS15W4BxXtjJ8UNiRClimoKqMWlBGuSVyBO5oSBVc/vOPn9i31mdM6xCj0csfOPN0rZinMjXV6AvoQ=="],
+
+    "@audio/weighting": ["@audio/weighting@1.5.0", "", { "dependencies": { "@audio/weighting-a": "^1.3.0", "@audio/weighting-b": "^1.2.0", "@audio/weighting-c": "^1.3.0", "@audio/weighting-d": "^1.1.0", "@audio/weighting-itu468": "^1.3.0", "@audio/weighting-k": "^1.3.0", "@audio/weighting-riaa": "^1.2.0" } }, "sha512-QQBNRkNt2nxJGYxbnzIFzjB3fj4n4aG/OaKT9cKE1NtW1igCINjjqp/y0l3Cg96LjpJajkpCN4jlOiZRFrzGjA=="],
+
     "@audio/weighting-a": ["@audio/weighting-a@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "digital-filter": "^2.0.0" } }, "sha512-07YV2fvq0cdTkUWpIvPBXHSJMo7IQQ5EIoc0pjtfRsuRj7fOY2/AHvKVC5TSbc8QJ4yGqwx7vi/789r/HtaelQ=="],
 
+    "@audio/weighting-b": ["@audio/weighting-b@1.2.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "digital-filter": "^2.0.0" } }, "sha512-+w+OXh1pimAdEbiEdFvZj/HzMZlYyKq0Fi+D4JXMI9Vf9N+D0i8Bb3ZlzIC6U9A5DRcKWwHPE6eY2cPN171MYA=="],
+
+    "@audio/weighting-c": ["@audio/weighting-c@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "digital-filter": "^2.0.0" } }, "sha512-mRtsBmIJKtzncCWAgO/iCZkl9PiETDKVrBpBo2Kry1UmF3hb/flY49fegUZ4Cw6cLPrxFIfUbZ/+/MspZK6Yqg=="],
+
+    "@audio/weighting-d": ["@audio/weighting-d@1.1.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "digital-filter": "^2.0.0" } }, "sha512-5/fu0JpHJrMynxYcRN3lQpGo3OMln01fjqeTO3hxcMryiqwqRdY74IMzl3I9aeYMePb10UqeheY6hnUliKFHHA=="],
+
+    "@audio/weighting-itu468": ["@audio/weighting-itu468@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "digital-filter": "^2.0.0" } }, "sha512-dZwvs4PPovD2Ib4rsJog4ExwTwTz8zqSqaMq06nZnM2z9je0x+mk7aTCz6DFQCA/ZWN1inYrK5kMtsfI5mwsYg=="],
+
     "@audio/weighting-k": ["@audio/weighting-k@1.3.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-EeCEqsNk6dMBXISgtvM6JmyMg/19LW7oDnHA/f762+HEnilt6X+etQ9cUnPKO75QqiCGGEMrxF51j+3MCyQrXg=="],
+
+    "@audio/weighting-riaa": ["@audio/weighting-riaa@1.2.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-fzvApsQ8SolRWABDdIUpoLSvm/OIfAA4gXXO8fqVYHA8z3w+tS+9ESHM7OHYiYlAGPNfP1FlhAq1hwOIiEbFdw=="],
 
     "@audio/window": ["@audio/window@1.0.4", "", { "dependencies": { "window-function": "^3.0.1" } }, "sha512-t3w1XDPA9YJxRos8Qm4TLMO9F0FIDuXdrsrjTZPa09WbRyKUN14flSi2c0pyHkDnHLn0YueCK8VZIQLD8VTIbw=="],
 
@@ -2010,6 +2352,8 @@
 
     "@wasm-audio-decoders/flac": ["@wasm-audio-decoders/flac@0.2.11", "", { "dependencies": { "@wasm-audio-decoders/common": "9.0.7", "codec-parser": "2.5.0" } }, "sha512-bbSGuDDxY89CrS7FYc2cBBfvtgk3EY9As8dVe8PFIgX7ECd/wefdi8UbGlvcdQZczRwE500KBt4cqf/+mMVsfw=="],
 
+    "@wasm-audio-decoders/ogg-vorbis": ["@wasm-audio-decoders/ogg-vorbis@0.1.20", "", { "dependencies": { "@wasm-audio-decoders/common": "9.0.7", "codec-parser": "2.5.0" } }, "sha512-zaQPasU5usRjUDXtXOHYED5tfkR4QMXd+EH3Nrz1+4+M5pCsdD+s9YxJqb0oqnTyRu/KUujOmu5Z/m/NT47vwg=="],
+
     "@webassemblyjs/ast": ["@webassemblyjs/ast@1.14.1", "", { "dependencies": { "@webassemblyjs/helper-numbers": "1.13.2", "@webassemblyjs/helper-wasm-bytecode": "1.13.2" } }, "sha512-nuBEDgQfm1ccRp/8bCQrx1frohyufl4JlbMMZ4P1wpeOfDhF6FQkxZJ1b/e+PLwr6X1Nhw6OLme5usuBWYBvuQ=="],
 
     "@webassemblyjs/floating-point-hex-parser": ["@webassemblyjs/floating-point-hex-parser@1.13.2", "", {}, "sha512-6oXyTOzbKxGH4steLbLNOu71Oj+C8Lg34n6CqRvqfS2O71BxY6ByfMDRhBytzknj9yGUPVJ1qIKhRlAwO1AovA=="],
@@ -2039,6 +2383,8 @@
     "@webassemblyjs/wasm-parser": ["@webassemblyjs/wasm-parser@1.14.1", "", { "dependencies": { "@webassemblyjs/ast": "1.14.1", "@webassemblyjs/helper-api-error": "1.13.2", "@webassemblyjs/helper-wasm-bytecode": "1.13.2", "@webassemblyjs/ieee754": "1.13.2", "@webassemblyjs/leb128": "1.13.2", "@webassemblyjs/utf8": "1.13.2" } }, "sha512-JLBl+KZ0R5qB7mCnud/yyX08jWFw5MsoalJ1pQ4EdFlgj9VdXKGuENGsiCIjegI1W7p91rUlcB/LB5yRJKNTcQ=="],
 
     "@webassemblyjs/wast-printer": ["@webassemblyjs/wast-printer@1.14.1", "", { "dependencies": { "@webassemblyjs/ast": "1.14.1", "@xtuc/long": "4.2.2" } }, "sha512-kPSSXE6De1XOR820C90RIo2ogvZG+c3KiHzqUoO/F34Y2shGzesfqv7o57xrxovZJH/MetF5UjroJ/R/3isoiw=="],
+
+    "@webaudiomodules/sdk": ["@webaudiomodules/sdk@0.0.12", "", {}, "sha512-8eV+7wX8Wjrkjs3sIysq508ehS4mBEkLdwk8xinY3IXGi/zvWIfoipbWfvQ+AsaKnN3hBMGZI0AgLf1GlApBIA=="],
 
     "@xtuc/ieee754": ["@xtuc/ieee754@1.2.0", "", {}, "sha512-DX8nKgqcGwsc0eJSqYt5lwP4DH5FlHnmuWWBRy7X0NcaGR0ZtuyeESgMwTYVEtxmsNGY+qit4QYT/MIYTOTPeA=="],
 
@@ -2107,6 +2453,12 @@
     "astring": ["astring@1.9.0", "", { "bin": { "astring": "bin/astring" } }, "sha512-LElXdjswlqjWrPpJFg1Fx4wpkOCxj1TDHlSV4PlaRxHGWko024xICaa97ZkMfs6DRKlCguiAI+rbXv5GWwXIkg=="],
 
     "atomically": ["atomically@1.7.0", "", {}, "sha512-Xcz9l0z7y9yQ9rdDaxlmaI4uJHf/T8g9hOEzJcsEqX2SjCj4J20uK7+ldkDHMbpJDK76wF7xEIgxc/vSlsfw5w=="],
+
+    "audio": ["audio@2.19.2", "", { "dependencies": { "@audio/biquad": "^1.2.1", "@audio/decode": "^4.4.0", "@audio/decode-gsm": "^0.1.0", "@audio/decode-mp3": "^1.3.1", "@audio/encode": "^1.12.0", "@audio/encode-gsm": "^0.1.0", "@audio/encode-mp4": "^1.2.1", "@audio/eq": "^1.3.0", "@audio/eq-fit": "^0.1.1", "@audio/eq-highshelf": "^1.1.2", "@audio/eq-lowshelf": "^1.1.2", "@audio/eq-parametric": "^1.1.2", "@audio/filter": "^3.6.0", "@audio/filter-biquad": "^2.1.0", "@audio/pitch": "^2.4.0", "@audio/pitch-pyin": "^2.1.0", "@audio/stretch": "^2.6.0", "@audio/stretch-pvoc-lock": "^1.5.0", "@audio/stretch-pvsola": "^1.0.0", "@audio/stretch-wsola": "^2.0.0", "@audio/weighting": "^1.5.0", "@audio/weighting-a": "^1.3.0", "@audio/weighting-k": "^1.3.0", "audio-type": "^2.8.0", "fourier-transform": "^2.6.0", "parse-duration": "^2.1.9", "pcm-convert": "^3.3.0", "window-function": "^3.0.0" }, "optionalDependencies": { "@audio/amp": "^1.3.0", "@audio/beat": "^3.2.0", "@audio/chain": "^0.7.1", "@audio/defeedback": "^1.5.0", "@audio/denoise": "^0.13.0", "@audio/denoise-declick": "^0.4.0", "@audio/denoise-declip": "^0.5.2", "@audio/denoise-dereverb": "^0.6.0", "@audio/denoise-omlsa": "^0.7.0", "@audio/denoise-repair": "^0.4.0", "@audio/dynamics": "^0.7.0", "@audio/effect": "^2.4.0", "@audio/loudness": "^1.4.0", "@audio/mic": "^2.0.0", "@audio/mir": "^1.3.0", "@audio/mir-chroma": "^1.1.3", "@audio/mir-key": "^1.0.2", "@audio/note": "^1.0.2", "@audio/reverb": "^1.4.0", "@audio/reverb-convolution": "^1.2.0", "@audio/saturate": "^1.3.0", "@audio/shift": "^1.4.0", "@audio/spatial": "^1.3.0", "@audio/speaker": "^2.5.0", "@audio/spectral": "^1.4.0", "@audio/stft": "^2.0.0", "@audio/synth": "^1.8.0", "@audio/tune": "^0.7.0", "@audio/tune-curve": "^0.4.0", "@audio/vad": "^2.0.1", "@audio/vocals": "^1.0.5", "@webaudiomodules/sdk": "^0.0.12" }, "peerDependencies": { "@audio/host": "^0.2.0", "@audio/mir-chordino": "^1.0.0", "@audio/mir-nnls-chroma": "^1.0.0", "@audio/neural-denoise": "^0.8.1", "@audio/neural-pitch": "^0.1.0", "@audio/neural-quality": "^0.1.0", "@audio/neural-restore": "^0.1.0", "@audio/neural-separate": "^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0", "@audio/neural-tag": "^0.1.0", "@audio/neural-transcribe": "^0.1.0", "@audio/neural-vocode": "^0.1.0", "web-audio-api": "^1.6.0" }, "optionalPeers": ["@audio/host", "@audio/mir-chordino", "@audio/mir-nnls-chroma", "@audio/neural-denoise", "@audio/neural-pitch", "@audio/neural-quality", "@audio/neural-restore", "@audio/neural-separate", "@audio/neural-tag", "@audio/neural-transcribe", "@audio/neural-vocode", "web-audio-api"], "bin": { "audio": "bin/cli.js" } }, "sha512-gPeSo+cSCcFOeC8St1CqQ5xNvAehwQITmFe1qd0YU/OoaqmG8bLg1nesWhuNpt7nMRz8yo8JCZg3b8Vryr5nKA=="],
+
+    "audio-buffer": ["audio-buffer@7.3.2", "", {}, "sha512-Kq/38pVlPFEqSw01CE2vUm31iSYeT0o7Qjjk9Cj5TKAoEI1MfvWwChH6Wm5k/j9QxA8xmRMLQt/4JPkfnG8aIw=="],
+
+    "audio-type": ["audio-type@2.8.0", "", {}, "sha512-11GuSvJedvhjc7/6JaCHVndKcapelof4jicOTcM6Sn6j+YyZBnd4+7YnQBEJgwAzJ5Ts4yIv8Vfdt8P7/XaNeQ=="],
 
     "axobject-query": ["axobject-query@4.1.0", "", {}, "sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ=="],
 
@@ -3010,6 +3362,8 @@
 
     "parse-css-color": ["parse-css-color@0.2.1", "", { "dependencies": { "color-name": "^1.1.4", "hex-rgb": "^4.1.0" } }, "sha512-bwS/GGIFV3b6KS4uwpzCFj4w297Yl3uqnSgIPsoQkx7GMLROXfMnWvxfNkL0oh8HVhZA4hvJoEoEIqonfJ3BWg=="],
 
+    "parse-duration": ["parse-duration@2.1.11", "", {}, "sha512-Z1Njr25ZXSDXdN6u5s2rtnn4khB/Yc+/p0kWhJFnvCWJhDsf5hAv7AO0xMa/nF7uafwwi2JxIp6TGx9CTX4diQ=="],
+
     "parse-entities": ["parse-entities@4.0.2", "", { "dependencies": { "@types/unist": "^2.0.0", "character-entities-legacy": "^3.0.0", "character-reference-invalid": "^2.0.0", "decode-named-character-reference": "^1.0.0", "is-alphanumerical": "^2.0.0", "is-decimal": "^2.0.0", "is-hexadecimal": "^2.0.0" } }, "sha512-GG2AQYWoLgL877gQIKeRPGO1xF9+eG1ujIb5soS5gPvLQ1y2o8FL90w2QWNdf9I361Mpp7726c+lj3U0qK1uGw=="],
 
     "parse-github-url": ["parse-github-url@1.0.4", "", { "bin": { "parse-github-url": "cli.js" } }, "sha512-CEtCOt55fHmd6DpBc/N7H5NC4vJpcquhzzs9Iw2mRj8bVxo1O5TQI5MXKOMO7+yBOqD+5dKCCRK4Kj1KskZc6Q=="],
@@ -3033,6 +3387,8 @@
     "path-type": ["path-type@4.0.0", "", {}, "sha512-gDKb8aZMDeD/tZWs9P6+q0J9Mwkdl6xMV8TjnGP3qJVJ06bdMgkbBlLU8IdfOsIsFz2BW1rNVT3XuNEl8zPAvw=="],
 
     "pathe": ["pathe@2.0.3", "", {}, "sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w=="],
+
+    "pcm-convert": ["pcm-convert@3.3.0", "", { "dependencies": { "@audio/resample-polyphase": "^1.0.0" } }, "sha512-ZdiB5JZ06FrwAcKNRbX0PQdzqHuDXN4X7uH1JcUyy6zVp2EaZccQ4x2IvoHn/alTjhEV6k8Wan5ngLmB81PeHw=="],
 
     "periodic-function": ["periodic-function@2.1.2", "", {}, "sha512-/plcq6tcduzQC4nnjDKv6g4J8wwTfGghWCKC5puj4wPQ4FcDxRmaJ0V8yIoJ1Vd1xE6tYwx0T3qO6V9zsYIyMQ=="],
 
@@ -3514,7 +3870,23 @@
 
     "zwitch": ["zwitch@2.0.4", "", {}, "sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A=="],
 
+    "@audio/beat-onset/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/chain/@audio/denoise-declip": ["@audio/denoise-declip@0.5.3", "", { "dependencies": { "@audio/lpc": "^1.2.0", "fourier-transform": "^2.4.0" } }, "sha512-8AHTabkscGbVqL7Msg5aubw/IqP4SCpwOGHzpO3gIfcSArYX0jJCjJfdmVf5JwUve31rdOTu0eGnnRfQDBlD5Q=="],
+
+    "@audio/chain/@audio/denoise-dehum": ["@audio/denoise-dehum@0.7.3", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-UoITFEp5n6yhmMjLFoQGKLrIVOA5Ncl7/JNgfLIij+ABSpNbVy/ptR6YSQ2p+gUmmc+3TpPTWYi8zGtsUcuVmg=="],
+
+    "@audio/chain/@audio/denoise-deplosive": ["@audio/denoise-deplosive@0.4.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-DpBqekxoegMZOVfL12Owsv/lTmbkbBPFB7TBJbK9WfSENVr7jwXngedWtBpnhTTDILnBCjLMAbGjfBpg/WbJjQ=="],
+
+    "@audio/chain/@audio/denoise-detect": ["@audio/denoise-detect@0.8.1", "", { "dependencies": { "@audio/denoise-declick": "^0.4.0", "@audio/denoise-dehum": "^0.7.1", "@audio/denoise-dereverb": "^0.6.0", "@audio/denoise-dewind": "^0.5.0", "@audio/denoise-omlsa": "^0.7.0", "@audio/denoise-wiener": "^0.5.0", "@audio/dynamics-deesser": "^0.4.0", "@audio/lpc": "^1.2.0", "@audio/stft": "^2.0.0" } }, "sha512-vYW6v1jwPR/13uOJ2USwBu4TCnKNz+ZsHi+/f14zkLFxiZbeJYJESR/cfvFgC5BT3fZFgyXRxzJWQeCwdoUBvA=="],
+
+    "@audio/chain/@audio/denoise-omlsa": ["@audio/denoise-omlsa@0.7.1", "", { "dependencies": { "@audio/noise-estimate": "^2.4.0", "@audio/stft": "^2.1.0", "fourier-transform": "^2.3.0" } }, "sha512-vhrp1n8mdQKQl36E+AZJaB4wG4eIquuh8ZXIsYpZE1gpe1KBRKN++DPLqFg7fYUFzsX2qB2bz5VFW2xCyRVIKw=="],
+
     "@audio/decode-mp4/@audio/decode-flac": ["@audio/decode-flac@1.3.5", "", { "dependencies": { "@wasm-audio-decoders/flac": "~0.2.10", "codec-parser": "~2.5.0" } }, "sha512-ZaPeaprVjBpFfTFRjrfzWpxj5MBVJZR0j90g7aCfDTb82KFEdsVaf5cMrrVCKKrnSu0b2VBqXnEm6JZY1poTpA=="],
+
+    "@audio/decode-webm/@audio/decode-flac": ["@audio/decode-flac@1.3.5", "", { "dependencies": { "@wasm-audio-decoders/flac": "~0.2.10", "codec-parser": "~2.5.0" } }, "sha512-ZaPeaprVjBpFfTFRjrfzWpxj5MBVJZR0j90g7aCfDTb82KFEdsVaf5cMrrVCKKrnSu0b2VBqXnEm6JZY1poTpA=="],
+
+    "@audio/defeedback-analyzer/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
 
     "@audio/denoise/@audio/dynamics-gate": ["@audio/dynamics-gate@0.1.7", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-NEj7l8SwpvwbdFl4quIPLnq5TTxQPfKtV2Ig901PRvjbpFc4fmv1lGLmXA575DsAqJ8Fq0anwFj/tyY2dxIT0A=="],
 
@@ -3552,6 +3924,8 @@
 
     "@audio/dynamics-fet/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
+    "@audio/dynamics-multiband/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
+
     "@audio/dynamics-opto/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
     "@audio/dynamics-unlimit/@audio/dynamics-expander": ["@audio/dynamics-expander@0.2.2", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-JZamezZ4Uqqw1/5uQCxRQPlsnKZcdZMBwgCLR3vzTPA2A/F+q7iDRI2mWZ54N5wx3vKWpnc4YF2HBkHHbh+nFA=="],
@@ -3560,13 +3934,61 @@
 
     "@audio/dynamics-vca/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
+    "@audio/eq-fir/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/mir-downbeat/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/mir-drums/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/mir-fingerprint/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/mir-multif0/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
     "@audio/noise-estimate/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
 
+    "@audio/pitch-cepstrum/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/pitch-hps/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
     "@audio/pitch-pyin/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/pitch-swipe/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/reverb-convolution/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
 
     "@audio/shift-ola/@audio/stretch-wsola": ["@audio/stretch-wsola@1.2.2", "", {}, "sha512-+D+ki44y+zhIl+jvGEYq1Hek54b0zQ0A80NIIGch0ZTGBa/CYrzhg8UQRmNIJrYlInOI+ev3Zc7JPKoh69IgqQ=="],
 
     "@audio/shift-wsola/@audio/stretch-wsola": ["@audio/stretch-wsola@1.2.2", "", {}, "sha512-+D+ki44y+zhIl+jvGEYq1Hek54b0zQ0A80NIIGch0ZTGBa/CYrzhg8UQRmNIJrYlInOI+ev3Zc7JPKoh69IgqQ=="],
+
+    "@audio/spatial-ambisonic/@audio/spatial-binaural": ["@audio/spatial-binaural@0.1.1", "", {}, "sha512-N1Upm2h9uqA6yOZZhWf5DgaLe9+bOD9ASe12fadfMfmM3I/nSV5//Nqg51e5pnlNh1ttP6loD/qUO+UsHOT3jg=="],
+
+    "@audio/spectral/@audio/spectral-pvoc": ["@audio/spectral-pvoc@1.4.0", "", {}, "sha512-TxenDC/2qK72FKXPsYyPdL66ilruY7UDNJltMxGEA4IU2W6kuB1BqCAtEIdNhCNTZ5HWPb+cZizJ4YcWj0TAaQ=="],
+
+    "@audio/spectral-contrast/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-edit/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-flux/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-freeze/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-harmonics/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-ltas/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-mfcc/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-rolloff/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-slope/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/spectral-spread/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/synth-modal-fit/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/synth-tonewheel-fit/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "@audio/tune-midi/@audio/shift-psola": ["@audio/shift-psola@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0", "@audio/stretch-psola": "^1.0.1" } }, "sha512-JQQwu3seW4haKZ4QKcJ55VkrHl5ZAs3bGVmj7sOgqMt6G8qUnijXT39MG1w9QdIbMn581NSTtgXi5yrqCRuDnA=="],
 
     "@audio/vad/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
 
@@ -3687,6 +4109,22 @@
     "@vue/compiler-sfc/magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 
     "accepts/mime-types": ["mime-types@3.0.2", "", { "dependencies": { "mime-db": "^1.54.0" } }, "sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A=="],
+
+    "audio/@audio/denoise": ["@audio/denoise@0.13.0", "", { "dependencies": { "@audio/denoise-debleed": "^0.3.0", "@audio/denoise-debreath": "^0.4.0", "@audio/denoise-declick": "^0.4.0", "@audio/denoise-declip": "^0.5.2", "@audio/denoise-decrackle": "^0.4.0", "@audio/denoise-dehum": "^0.7.2", "@audio/denoise-deplosive": "^0.4.0", "@audio/denoise-dereverb": "^0.6.0", "@audio/denoise-desilence": "^0.2.1", "@audio/denoise-desqueak": "^0.4.0", "@audio/denoise-detect": "^0.8.1", "@audio/denoise-dewind": "^0.5.0", "@audio/denoise-dewow": "^0.3.0", "@audio/denoise-omlsa": "^0.7.0", "@audio/denoise-repair": "^0.4.0", "@audio/denoise-spectral": "^0.4.0", "@audio/denoise-wiener": "^0.5.0", "@audio/dynamics-gate": "^0.1.4", "@audio/noise-estimate": "^2.4.0", "@audio/quality": "^1.0.0", "@audio/stft": "^2.0.0", "@audio/vad": "^2.0.1" } }, "sha512-M8YKgxqk7uJaSHY2CATjywgw78w83Y6kIuQ0dl7IGqrdVU6a6G1vnAwqvROFTPiRYycu6SF4k5/YOJAW19yr3Q=="],
+
+    "audio/@audio/denoise-declip": ["@audio/denoise-declip@0.5.3", "", { "dependencies": { "@audio/lpc": "^1.2.0", "fourier-transform": "^2.4.0" } }, "sha512-8AHTabkscGbVqL7Msg5aubw/IqP4SCpwOGHzpO3gIfcSArYX0jJCjJfdmVf5JwUve31rdOTu0eGnnRfQDBlD5Q=="],
+
+    "audio/@audio/denoise-omlsa": ["@audio/denoise-omlsa@0.7.1", "", { "dependencies": { "@audio/noise-estimate": "^2.4.0", "@audio/stft": "^2.1.0", "fourier-transform": "^2.3.0" } }, "sha512-vhrp1n8mdQKQl36E+AZJaB4wG4eIquuh8ZXIsYpZE1gpe1KBRKN++DPLqFg7fYUFzsX2qB2bz5VFW2xCyRVIKw=="],
+
+    "audio/@audio/shift": ["@audio/shift@1.4.0", "", { "dependencies": { "@audio/shift-delay": "^1.2.0", "@audio/shift-formant": "^1.2.0", "@audio/shift-granular": "^1.2.0", "@audio/shift-hpss": "^1.2.0", "@audio/shift-hybrid": "^1.2.0", "@audio/shift-lpc": "^1.2.0", "@audio/shift-ola": "^1.2.0", "@audio/shift-paulstretch": "^1.2.0", "@audio/shift-psola": "^1.2.0", "@audio/shift-pvoc": "^1.2.0", "@audio/shift-pvoc-lock": "^1.0.3", "@audio/shift-sample": "^1.2.0", "@audio/shift-sms": "^1.2.0", "@audio/shift-transient": "^1.2.0", "@audio/shift-wsola": "^1.2.0" } }, "sha512-yvh6i5x8U+TNr536jWqv8ZuFstG/BgLbA3qBfs/0GNDyzBWU1sJq5iKMmKyMXkZe+oTx9ExEmwlUUv9LMarqJg=="],
+
+    "audio/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "audio/@audio/stretch": ["@audio/stretch@2.6.0", "", { "dependencies": { "@audio/stretch-hybrid": "^1.2.3", "@audio/stretch-paulstretch": "^1.2.3", "@audio/stretch-pghi": "^1.3.0", "@audio/stretch-psola": "^1.2.4", "@audio/stretch-pvoc": "^1.2.3", "@audio/stretch-pvoc-lock": "^1.5.0", "@audio/stretch-pvsola": "^1.0.0", "@audio/stretch-sms": "^1.2.2", "@audio/stretch-transient": "^1.2.3", "@audio/stretch-wsola": "^2.0.0" } }, "sha512-XkZLxHhQn4w4AEJ9cG/zuv8xz5xVQHtl/46FlnfEMmrXwDJMMdk0p588rikGpE9dWWUbLIxDXLz79753cmAjKg=="],
+
+    "audio/@audio/stretch-pvoc-lock": ["@audio/stretch-pvoc-lock@1.5.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.3.0", "fourier-transform": "^2.7.0" } }, "sha512-exwSLGY16FAF02DxDmZrSZtokmZTQAF+QG7joJ/RR1smfzdhhxQldE3vZ3zEJKk00RmChUt34bKqOMeIpI8OFA=="],
+
+    "audio/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
 
     "body-parser/content-type": ["content-type@2.1.0", "", {}, "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="],
 
@@ -3819,6 +4257,20 @@
     "www/@audio/stretch": ["@audio/stretch@2.6.0", "", { "dependencies": { "@audio/stretch-hybrid": "^1.2.3", "@audio/stretch-paulstretch": "^1.2.3", "@audio/stretch-pghi": "^1.3.0", "@audio/stretch-psola": "^1.2.4", "@audio/stretch-pvoc": "^1.2.3", "@audio/stretch-pvoc-lock": "^1.5.0", "@audio/stretch-pvsola": "^1.0.0", "@audio/stretch-sms": "^1.2.2", "@audio/stretch-transient": "^1.2.3", "@audio/stretch-wsola": "^2.0.0" } }, "sha512-XkZLxHhQn4w4AEJ9cG/zuv8xz5xVQHtl/46FlnfEMmrXwDJMMdk0p588rikGpE9dWWUbLIxDXLz79753cmAjKg=="],
 
     "youch/cookie": ["cookie@1.1.1", "", {}, "sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ=="],
+
+    "@audio/chain/@audio/denoise-detect/@audio/denoise-dehum": ["@audio/denoise-dehum@0.7.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-PNl01i9gWJYEnsimYvQuRNOdnGmVOZ/M2LyCpg69vbe7PGcOoOnqgsZbt/p0QA1djUN1dB5/rzjEhtO8RIKyyA=="],
+
+    "@audio/chain/@audio/denoise-detect/@audio/denoise-dewind": ["@audio/denoise-dewind@0.5.1", "", { "dependencies": { "@audio/stft": "^2.1.0", "fourier-transform": "^2.4.0" } }, "sha512-qrhlL8LFh0ff60v726kjJaIm54F5NDW5bt/1/NYmbHM7/FoBlclEjicCZgo8IRJfbySNSbFEDtjr/1dj9zxRDw=="],
+
+    "@audio/chain/@audio/denoise-detect/@audio/denoise-wiener": ["@audio/denoise-wiener@0.5.1", "", { "dependencies": { "@audio/noise-estimate": "^2.3.0", "@audio/stft": "^2.1.0" } }, "sha512-NveKCX+Wiqwuv5YGUcw9cssTmTS8G5lERG0Xx1D5yYRcXddYik/TI6KKvdIQejKPqNk55xrZt1IOBXr6htveVA=="],
+
+    "@audio/chain/@audio/denoise-detect/@audio/dynamics-deesser": ["@audio/dynamics-deesser@0.4.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/dynamics-compressor": "^0.2.0" } }, "sha512-QtUI7MAJ7ji7NS5+mCZ3KMvORnYuTYCcqa8jM758dCXgfHJMtoxTL45X8RepzBS0QDDS2i/GT5iKLk8qAYNnPw=="],
+
+    "@audio/chain/@audio/denoise-detect/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
+
+    "@audio/chain/@audio/denoise-omlsa/@audio/noise-estimate": ["@audio/noise-estimate@2.4.0", "", { "dependencies": { "@audio/stft": "^2.0.0" } }, "sha512-ZcbvfYLwKXxKg2LVg1DCnpKfG/BSHFavLdrO3TXMzq+lKWRrmaa78f0P5TPE6vkZreg3D/97C9fV0SLWzbmaEg=="],
+
+    "@audio/chain/@audio/denoise-omlsa/@audio/stft": ["@audio/stft@2.1.0", "", { "dependencies": { "fourier-transform": "^2.3.0", "window-function": "^3.0.0" } }, "sha512-TZwBwLMcMb21RVGi3e0Y5Cd9CGuwBKY2RF+2cJ8ogrqZLZMaqhoGRRse3vHSB6+iBlEn9OYe0McHzSdOEaejqw=="],
 
     "@audio/denoise-detect/@audio/dynamics-deesser/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
@@ -3959,6 +4411,66 @@
     "@tailwindcss/postcss/@tailwindcss/oxide/@tailwindcss/oxide-win32-x64-msvc": ["@tailwindcss/oxide-win32-x64-msvc@4.3.5", "", { "os": "win32", "cpu": "x64" }, "sha512-XiKFfIy1RWe7qK4WqByxNW7Oz1/nkOy8o/BWhHminyV1PmpUd8Eedj5v2A8h2kpqeVlz6xRnwk9Fr/ZXNLcZfg=="],
 
     "accepts/mime-types/mime-db": ["mime-db@1.54.0", "", {}, "sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ=="],
+
+    "audio/@audio/denoise/@audio/denoise-dehum": ["@audio/denoise-dehum@0.7.3", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-UoITFEp5n6yhmMjLFoQGKLrIVOA5Ncl7/JNgfLIij+ABSpNbVy/ptR6YSQ2p+gUmmc+3TpPTWYi8zGtsUcuVmg=="],
+
+    "audio/@audio/denoise/@audio/denoise-deplosive": ["@audio/denoise-deplosive@0.4.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-DpBqekxoegMZOVfL12Owsv/lTmbkbBPFB7TBJbK9WfSENVr7jwXngedWtBpnhTTDILnBCjLMAbGjfBpg/WbJjQ=="],
+
+    "audio/@audio/denoise/@audio/denoise-desqueak": ["@audio/denoise-desqueak@0.4.1", "", { "dependencies": { "@audio/biquad": "^1.2.1", "@audio/denoise-dehum": "^0.7.2", "@audio/denoise-omlsa": "^0.7.0", "@audio/stft": "^2.0.0", "fourier-transform": "^2.4.0" } }, "sha512-DJxPrNl7Ul6VxEO7yz6azoYtG0WieBWcLXOJJn0rSq2MQyw3HYqYVdmiq9zidLVYlUQbXzwufTHmZvDP1fWlJg=="],
+
+    "audio/@audio/denoise/@audio/denoise-detect": ["@audio/denoise-detect@0.8.1", "", { "dependencies": { "@audio/denoise-declick": "^0.4.0", "@audio/denoise-dehum": "^0.7.1", "@audio/denoise-dereverb": "^0.6.0", "@audio/denoise-dewind": "^0.5.0", "@audio/denoise-omlsa": "^0.7.0", "@audio/denoise-wiener": "^0.5.0", "@audio/dynamics-deesser": "^0.4.0", "@audio/lpc": "^1.2.0", "@audio/stft": "^2.0.0" } }, "sha512-vYW6v1jwPR/13uOJ2USwBu4TCnKNz+ZsHi+/f14zkLFxiZbeJYJESR/cfvFgC5BT3fZFgyXRxzJWQeCwdoUBvA=="],
+
+    "audio/@audio/denoise/@audio/denoise-dewind": ["@audio/denoise-dewind@0.5.1", "", { "dependencies": { "@audio/stft": "^2.1.0", "fourier-transform": "^2.4.0" } }, "sha512-qrhlL8LFh0ff60v726kjJaIm54F5NDW5bt/1/NYmbHM7/FoBlclEjicCZgo8IRJfbySNSbFEDtjr/1dj9zxRDw=="],
+
+    "audio/@audio/denoise/@audio/denoise-spectral": ["@audio/denoise-spectral@0.4.1", "", { "dependencies": { "@audio/noise-estimate": "^2.3.0", "@audio/stft": "^2.1.0" } }, "sha512-5ts6z82pBf7mHPBJJEKr2d+iyhmux4uh5GLg8X+1EWlylfPBXBXTqcR7RhorSFW/uLYyQ7hrAbg9LfzbCgyA9w=="],
+
+    "audio/@audio/denoise/@audio/denoise-wiener": ["@audio/denoise-wiener@0.5.1", "", { "dependencies": { "@audio/noise-estimate": "^2.3.0", "@audio/stft": "^2.1.0" } }, "sha512-NveKCX+Wiqwuv5YGUcw9cssTmTS8G5lERG0Xx1D5yYRcXddYik/TI6KKvdIQejKPqNk55xrZt1IOBXr6htveVA=="],
+
+    "audio/@audio/denoise/@audio/dynamics-gate": ["@audio/dynamics-gate@0.1.7", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-NEj7l8SwpvwbdFl4quIPLnq5TTxQPfKtV2Ig901PRvjbpFc4fmv1lGLmXA575DsAqJ8Fq0anwFj/tyY2dxIT0A=="],
+
+    "audio/@audio/denoise/@audio/noise-estimate": ["@audio/noise-estimate@2.4.0", "", { "dependencies": { "@audio/stft": "^2.0.0" } }, "sha512-ZcbvfYLwKXxKg2LVg1DCnpKfG/BSHFavLdrO3TXMzq+lKWRrmaa78f0P5TPE6vkZreg3D/97C9fV0SLWzbmaEg=="],
+
+    "audio/@audio/denoise-declip/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/denoise-omlsa/@audio/noise-estimate": ["@audio/noise-estimate@2.4.0", "", { "dependencies": { "@audio/stft": "^2.0.0" } }, "sha512-ZcbvfYLwKXxKg2LVg1DCnpKfG/BSHFavLdrO3TXMzq+lKWRrmaa78f0P5TPE6vkZreg3D/97C9fV0SLWzbmaEg=="],
+
+    "audio/@audio/denoise-omlsa/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-delay": ["@audio/shift-delay@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0" } }, "sha512-WbNRcIm2MUdD2ANRm4OGzB8MbgMkYii8mUWMQ0SvBdWvbMdk6ABbSr2QfI66FzM3DettScmOG4olxbfB8LTwcg=="],
+
+    "audio/@audio/shift/@audio/shift-formant": ["@audio/shift-formant@1.2.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.0.0", "fourier-transform": "^2.4.2" } }, "sha512-KJ6lYelX3kkZWb+0I5pNDkg2bOMSKJ7NXmjAySgIr7onMYc6F1wODW/HKLs/57IG5LdXhCUNYNy6ozjx4N46TA=="],
+
+    "audio/@audio/shift/@audio/shift-granular": ["@audio/shift-granular@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0" } }, "sha512-UD2awjzlWNf6+oE+uMlxjD8cjnt98Kb09QCi1lwkLR9RuNTyjiWLjjINNfIl+Yg+1DToS4D5elFHXc8XTI8ZzA=="],
+
+    "audio/@audio/shift/@audio/shift-hpss": ["@audio/shift-hpss@1.2.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.0.0", "fourier-transform": "^2.3.0" } }, "sha512-UOgPC1j05QVftjyoMpyk0aX4qFlFHcnTRVATKD9ZR5H3sX9kfVnhvlOlZzrOTasE+0qz8oGA0livX9T4TFYXzQ=="],
+
+    "audio/@audio/shift/@audio/shift-hybrid": ["@audio/shift-hybrid@1.2.1", "", { "dependencies": { "@audio/shift-pvoc-lock": "^1.0.0", "@audio/shift-wsola": "^1.2.0", "fourier-transform": "^2.3.0" } }, "sha512-4AbSWP8hgy8Ouk57i4jkEDgp/eM1K0+fdAr5FOkDr6MlC1UWA+EYoKYfj0+hOCkmgM+hN5C7Wo/sp62jwYhXRw=="],
+
+    "audio/@audio/shift/@audio/shift-lpc": ["@audio/shift-lpc@1.2.1", "", { "dependencies": { "@audio/shift-delay": "^1.0.0" } }, "sha512-lCZ2fgXPE/hhBVXiSiQU0ZCdo44tqWyr+IK6KHi5QxmJ5EdfY6ZYbS+SPsdhY+e5+OrQWTszZjWmTAC8OLlgcg=="],
+
+    "audio/@audio/shift/@audio/shift-ola": ["@audio/shift-ola@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0", "@audio/stretch-wsola": "^1.0.1" } }, "sha512-DHVSrjLNnsXwy1jP8AZizDw3PQl948St2m5CHDX1XJtojHPnCEGVkQ9sICDj0iiJIuXB1kwh3cb/PP31nQA0ig=="],
+
+    "audio/@audio/shift/@audio/shift-paulstretch": ["@audio/shift-paulstretch@1.2.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.0.0", "fourier-transform": "^2.3.0" } }, "sha512-vg0rMHeuJ4OS8SKLPOi8EcnSqpC8K1wXT1PRvAG66k78PHOklr0smz8xi/r5J7VMRxD9pAZXQncK6Pv9362R7Q=="],
+
+    "audio/@audio/shift/@audio/shift-psola": ["@audio/shift-psola@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0", "@audio/stretch-psola": "^1.0.1" } }, "sha512-JQQwu3seW4haKZ4QKcJ55VkrHl5ZAs3bGVmj7sOgqMt6G8qUnijXT39MG1w9QdIbMn581NSTtgXi5yrqCRuDnA=="],
+
+    "audio/@audio/shift/@audio/shift-pvoc": ["@audio/shift-pvoc@1.2.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.0.0", "fourier-transform": "^2.4.2" } }, "sha512-xUJq1jzN0f382hyV5u2bizmn7LrOZxgM4XI9HhQP4TA5q0BA2QPkGoIlnBR8uorpR5NFSEQDz5T27JF2OSa3IQ=="],
+
+    "audio/@audio/shift/@audio/shift-sample": ["@audio/shift-sample@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0" } }, "sha512-LB3CQ1TVRAmZWnl4POW3CTo9v1mv/J+s//oNmq57UDI0vdforRPtK4WgA5KC1VBN73fqyCTV6Nanj0a0/KeSCw=="],
+
+    "audio/@audio/shift/@audio/shift-sms": ["@audio/shift-sms@1.2.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.0.0", "fourier-transform": "^2.3.0" } }, "sha512-MyLMracV1yUc8R04ixy1gDeXJooKrsWEau17rIYBT1Pq4IGFXk/zc1gC2Pzy2gy/FvJpxA/CgVomg1Vi+k5OLg=="],
+
+    "audio/@audio/shift/@audio/shift-transient": ["@audio/shift-transient@1.2.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.0.0", "fourier-transform": "^2.3.0" } }, "sha512-L8l0Hubx8aDnd6dNqOqDmMmfg4rqP32vAPZD24ZWU+7Cn0g7RnL5Cx2k+dbY66EzvjjpZUYS7h03QunCTZGlLQ=="],
+
+    "audio/@audio/shift/@audio/shift-wsola": ["@audio/shift-wsola@1.2.1", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0", "@audio/stretch-wsola": "^1.0.1" } }, "sha512-oiF1gwN7FoEQj6vrboSXQ7PWBU2cqchGyDDV4vjav2GvbUw2EEU9WXoLAnqYnD27tDkn05lLptXo2LwttJJX5g=="],
+
+    "audio/@audio/stft/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/stretch/@audio/stretch-paulstretch": ["@audio/stretch-paulstretch@1.2.4", "", { "dependencies": { "fourier-transform": "^2.4.2" } }, "sha512-c5icBk9d6QCXQgwJj41XxV4NoWYQMe9mDpguActO8/nLaWSpIZx1Pc95GDLL4UQAoRlPjmCza1SeyDRa5/cTiw=="],
+
+    "audio/@audio/stretch/@audio/stretch-psola": ["@audio/stretch-psola@1.2.5", "", { "dependencies": { "@audio/stretch-wsola": "^2.0.0" } }, "sha512-+sqeNfBC7jaOFjV3p9HFdjLU6SdshhrHJ3HITs+1CdI36JdLZrX/6lU5E27PV4b0Dd/gcGQxgvSDM1dnK20PnQ=="],
+
+    "audio/@audio/stretch-pvoc-lock/@audio/spectral-pvoc": ["@audio/spectral-pvoc@1.4.0", "", {}, "sha512-TxenDC/2qK72FKXPsYyPdL66ilruY7UDNJltMxGEA4IU2W6kuB1BqCAtEIdNhCNTZ5HWPb+cZizJ4YcWj0TAaQ=="],
 
     "cross-spawn/which/isexe": ["isexe@2.0.0", "", {}, "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw=="],
 
@@ -4142,6 +4654,8 @@
 
     "www/@audio/stretch/@audio/stretch-pvoc-lock": ["@audio/stretch-pvoc-lock@1.5.1", "", { "dependencies": { "@audio/spectral-pvoc": "^1.3.0", "fourier-transform": "^2.7.0" } }, "sha512-exwSLGY16FAF02DxDmZrSZtokmZTQAF+QG7joJ/RR1smfzdhhxQldE3vZ3zEJKk00RmChUt34bKqOMeIpI8OFA=="],
 
+    "@audio/chain/@audio/denoise-detect/@audio/dynamics-deesser/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
+
     "@cloudflare/vite-plugin/wrangler/esbuild/@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.28.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ=="],
 
     "@cloudflare/vite-plugin/wrangler/esbuild/@esbuild/android-arm": ["@esbuild/android-arm@0.28.2", "", { "os": "android", "cpu": "arm" }, "sha512-kXXoiPVVGQcnIYGOeaovwOURpniDBpSq4A03qkQ+BMQqtGG6HYap3xne9C1O1yo4TR3qxlCX5IqqmX6fFo2Lqg=="],
@@ -4212,6 +4726,40 @@
 
     "@tailwindcss/postcss/@tailwindcss/oxide/@tailwindcss/oxide-wasm32-wasi/tslib": ["tslib@2.9.1", "", { "bundled": true }, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 
+    "audio/@audio/denoise/@audio/denoise-desqueak/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/denoise/@audio/denoise-detect/@audio/denoise-dehum": ["@audio/denoise-dehum@0.7.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-PNl01i9gWJYEnsimYvQuRNOdnGmVOZ/M2LyCpg69vbe7PGcOoOnqgsZbt/p0QA1djUN1dB5/rzjEhtO8RIKyyA=="],
+
+    "audio/@audio/denoise/@audio/denoise-detect/@audio/dynamics-deesser": ["@audio/dynamics-deesser@0.4.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/dynamics-compressor": "^0.2.0" } }, "sha512-QtUI7MAJ7ji7NS5+mCZ3KMvORnYuTYCcqa8jM758dCXgfHJMtoxTL45X8RepzBS0QDDS2i/GT5iKLk8qAYNnPw=="],
+
+    "audio/@audio/denoise/@audio/denoise-dewind/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/denoise/@audio/denoise-spectral/@audio/noise-estimate": ["@audio/noise-estimate@2.3.0", "", { "dependencies": { "@audio/stft": "^2.0.0" } }, "sha512-n47pLPo2eanhSfrtyniyN/MdAVsasIlR1yoVDzCkEaedJEEf9RY+iBKp4BFsJ5lw39EhxjRGpMhco8iinol6XQ=="],
+
+    "audio/@audio/denoise/@audio/denoise-wiener/@audio/noise-estimate": ["@audio/noise-estimate@2.3.0", "", { "dependencies": { "@audio/stft": "^2.0.0" } }, "sha512-n47pLPo2eanhSfrtyniyN/MdAVsasIlR1yoVDzCkEaedJEEf9RY+iBKp4BFsJ5lw39EhxjRGpMhco8iinol6XQ=="],
+
+    "audio/@audio/shift/@audio/shift-formant/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-hpss/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-hybrid/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-lpc/@audio/shift-delay": ["@audio/shift-delay@1.1.0", "", { "dependencies": { "@audio/resample-sinc": "^1.1.0" } }, "sha512-xtajsPELW3mtUa98HJ4eaSelzpBFDUNOaDAfjDs/Rfa993RM+klQvHSaYFY8PGnCBOokIbKGN6NsnNfvJfeMVA=="],
+
+    "audio/@audio/shift/@audio/shift-ola/@audio/stretch-wsola": ["@audio/stretch-wsola@1.2.2", "", {}, "sha512-+D+ki44y+zhIl+jvGEYq1Hek54b0zQ0A80NIIGch0ZTGBa/CYrzhg8UQRmNIJrYlInOI+ev3Zc7JPKoh69IgqQ=="],
+
+    "audio/@audio/shift/@audio/shift-paulstretch/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-pvoc/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-sms/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-transient/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
+    "audio/@audio/shift/@audio/shift-wsola/@audio/stretch-wsola": ["@audio/stretch-wsola@1.2.2", "", {}, "sha512-+D+ki44y+zhIl+jvGEYq1Hek54b0zQ0A80NIIGch0ZTGBa/CYrzhg8UQRmNIJrYlInOI+ev3Zc7JPKoh69IgqQ=="],
+
+    "audio/@audio/stretch/@audio/stretch-paulstretch/fourier-transform": ["fourier-transform@2.5.1", "", {}, "sha512-9LLx88HeCiipLu0TAMqI25UrHYR5IxFzRcmzxMdWEwGAZPSVQH9Ucqm/h5LMebcRcxU6cuuj9yaCf2/b7RdzMw=="],
+
     "www/@audio/denoise/@audio/denoise-detect/@audio/denoise-dehum": ["@audio/denoise-dehum@0.7.1", "", { "dependencies": { "@audio/biquad": "^1.1.0" } }, "sha512-PNl01i9gWJYEnsimYvQuRNOdnGmVOZ/M2LyCpg69vbe7PGcOoOnqgsZbt/p0QA1djUN1dB5/rzjEhtO8RIKyyA=="],
 
     "www/@audio/denoise/@audio/denoise-detect/@audio/dynamics-deesser": ["@audio/dynamics-deesser@0.4.1", "", { "dependencies": { "@audio/biquad": "^1.1.0", "@audio/dynamics-compressor": "^0.2.0" } }, "sha512-QtUI7MAJ7ji7NS5+mCZ3KMvORnYuTYCcqa8jM758dCXgfHJMtoxTL45X8RepzBS0QDDS2i/GT5iKLk8qAYNnPw=="],
@@ -4229,6 +4777,8 @@
     "www/@audio/stretch/@audio/stretch-pvoc-lock/@audio/spectral-pvoc": ["@audio/spectral-pvoc@1.4.0", "", {}, "sha512-TxenDC/2qK72FKXPsYyPdL66ilruY7UDNJltMxGEA4IU2W6kuB1BqCAtEIdNhCNTZ5HWPb+cZizJ4YcWj0TAaQ=="],
 
     "www/@audio/stretch/@audio/stretch-pvoc-lock/fourier-transform": ["fourier-transform@2.8.0", "", {}, "sha512-4vlENSXkGsoYdTUc+iejfuu2niTNo3PMsCf/AOjSnjIPI0t5eS7TVaYHTDGuXSAOdh4I0Ldj7EDNp6AuRlRytA=="],
+
+    "audio/@audio/denoise/@audio/denoise-detect/@audio/dynamics-deesser/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
 
     "www/@audio/denoise/@audio/denoise-detect/@audio/dynamics-deesser/@audio/dynamics-compressor": ["@audio/dynamics-compressor@0.2.1", "", { "dependencies": { "@audio/dynamics-envelope": "^0.1.0" } }, "sha512-8g7pplFtHtTj4o+/mo4HRf9+yoKZdRrLSQzGwQRKObcMft+4nLxDB0B8fA5ROQ4BoO98n10DF5fep3ofyOQbmQ=="],
   }

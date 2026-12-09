@@ -85,7 +85,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/pad-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -99,7 +99,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add pad
@@ -164,9 +164,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same two files for every framework: `pad.ts`, the pad grid's behavior written on the kernel's helpers, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same file for every framework: `pad/core.ts`, the pad grid's behavior written on the kernel's helpers. Copy it into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="pad-react" to={2} />
+<ItemFiles name="pad-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -183,13 +183,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="pad-react" from={2} />
+<ItemFiles name="pad-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="pad-vue" from={2} />
+<ItemFiles name="pad-vue" part="adapter" />
 
 </TabsContent>
 
@@ -197,7 +197,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 The parts, made from the primitive in `parts.ts`, and an `index.ts` that names them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="pad-svelte" from={2} />
+<ItemFiles name="pad-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -205,7 +205,7 @@ The parts, made from the primitive in `parts.ts`, and an `index.ts` that names t
 
 Import it once, and it registers the `audio-ui-pad` tags.
 
-<ItemFiles name="pad-web" from={2} />
+<ItemFiles name="pad-web" part="adapter" />
 
 </TabsContent>
 
@@ -367,7 +367,7 @@ export function Drums({ play }: { play: (name: string, velocity: number) => void
   return (
     <Pad.Root className="grid grid-cols-2 gap-2" columns={2} onPadOn={(value, { velocity }) => play(value, velocity)}>
       {KIT.map((name) => (
-        <Pad.Item className="size-20 rounded-md bg-muted data-active:bg-primary" key={name} value={name}>
+        <Pad.Item className="size-20 rounded-md bg-muted data-selected:bg-primary" key={name} value={name}>
           {name}
         </Pad.Item>
       ))}
@@ -390,7 +390,7 @@ const emit = defineEmits<{ play: [name: string, velocity: number] }>();
 
 <template>
   <Pad.Root class="grid grid-cols-2 gap-2" :columns="2" @pad-on="(value, { velocity }) => emit('play', value, velocity)">
-    <Pad.Item v-for="name in kit" :key="name" :value="name" class="size-20 rounded-md bg-muted data-active:bg-primary">
+    <Pad.Item v-for="name in kit" :key="name" :value="name" class="size-20 rounded-md bg-muted data-selected:bg-primary">
       {{ name }}
     </Pad.Item>
   </Pad.Root>
@@ -411,7 +411,7 @@ const emit = defineEmits<{ play: [name: string, velocity: number] }>();
 
 <Pad.Root class="grid grid-cols-2 gap-2" columns={2} onPadOn={(value, { velocity }) => play(value, velocity)}>
   {#each kit as name (name)}
-    <Pad.Item class="size-20 rounded-md bg-muted data-active:bg-primary" value={name}>{name}</Pad.Item>
+    <Pad.Item class="size-20 rounded-md bg-muted data-selected:bg-primary" value={name}>{name}</Pad.Item>
   {/each}
 </Pad.Root>
 ```
@@ -498,7 +498,7 @@ An Item takes its `value`, a `disabled`, and a `chokeGroup`: pads that share one
 
 ### States to style from
 
-- `data-active` on a pad while it sounds, held here or listed in `activePads`, and `data-disabled` on the Root and the pads.
+- `data-selected` on a pad while it sounds, held here or listed in `activePads`, and `data-disabled` on the Root and the pads.
 - `--pad-velocity` on a pad, from 0 to 1: how hard it was last struck, for a flash that follows the force.
 
 ### Parts
@@ -525,10 +525,10 @@ The tags the web adapter registers: the inputs inside a part are made for you.
 
 ## Examples
 
-### Drum rack
+### Drum machine
 
-Sixteen pads, each its own sound: strike a pad to play and select it, then shape it with the knobs. The three hihats share a choke group.
+Nine pads, each a [Drum Synth](/docs/components/base/drum-synth), beside the pattern they play on a [Sequencer](/docs/components/base/sequencer), over the [models](/docs/models). A pad struck by the pointer, the computer's keys or a MIDI device sounds and is chosen: its sound on the panel under the pads, its velocities under its row. The transport plays the pattern in a loop with its swing, and records the pads struck while it plays. A kit and a beat are chosen by name, each change is one step of undo, and the page's agent strikes the same pads and edits the same pattern.
 
-<ComponentPreview styleName="ui-sdk-nova" name="block-drum-rack" />
+<ComponentPreview styleName="ui-sdk-nova" name="block-drum-machine" />
 
 </ForFrameworks>

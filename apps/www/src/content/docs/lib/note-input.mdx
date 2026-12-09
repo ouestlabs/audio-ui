@@ -1,0 +1,31 @@
+---
+title: note-input
+description: "Where a recording takes its notes from: the page's MIDI devices or notes made in code, and the armed MIDI tracks hearing them as they come"
+---
+
+<Entry name="note-input" />
+
+## Usage
+
+A `NoteSource` is notes as they come: `createDeviceNotes` over the page's MIDI devices, `createCodeNotes` an arpeggio made in code, a note a beat while the transport plays. `noteInputOf` makes the input of a note recording from the source chosen when it starts.
+
+```ts
+import { createMidiInput } from "@/lib/engine/midi";
+import { createNoteRecording } from "@/lib/models/recording";
+import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
+
+const source = createDeviceNotes(createMidiInput());
+const recording = createNoteRecording({
+  id: "melody-recording",
+  input: noteInputOf(() => source),
+  label: "Melody recording",
+  sequence,
+  transport,
+});
+
+// The notes heard on the armed MIDI tracks as they come, recording or not.
+const stop = bindMonitor({ monitor: player.monitor, source, tracks });
+```
+
+- `open()` asks the browser for the MIDI devices and is refused with why when there are none.
+- `bindMonitor` listens only while a MIDI track is armed, and lets go of the keys held when it stops, so none rings on.

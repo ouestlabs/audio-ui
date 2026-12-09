@@ -25,8 +25,12 @@ The moment a gesture ends and the parameter's pending value becomes final. Disti
 _Avoid_: change (for gesture-end), submit
 
 **Primitive**:
-A headless, unstyled, accessible control written once on the UI SDK kernel and installed from the registry for each framework (Envelope, Fader, Knob, Meter, Pad, Piano, PianoRoll, Plot, Sequencer, Timeline, Waveform, XYPad).
+A headless, unstyled, accessible control written once on the UI SDK kernel and installed from the registry for each framework (Envelope, Fader, Knob, Meter, Pad, Piano, PianoRoll, Plot, Sequencer, Timeline, Transport, Waveform, XYPad).
 _Avoid_: component (when the headless building block is meant), widget
+
+**Model**:
+What a person, a host and an agent act on, with no view: a Parameter, a Trigger, a Transport, a Sequence, the arrangement's tracks and clips. Each has an id and a label, reports each change and each Commit as a `ModelChange` that says who made it, and shows an agent the actions it takes. A binding for each framework (`@/lib/models/react`, `vue`, `svelte`, `web`) gives a Primitive the props of a model; any number of views can show one model, and an agent reaches it shown or not. Installed from the registry as `models-<module>`, beside the engine.
+_Avoid_: store, state (a model holds state and its rules), view model
 
 **Element**:
 A styled registry wrapper over a primitive, copied into user projects via the registry. Adds appearance only, never behavior.

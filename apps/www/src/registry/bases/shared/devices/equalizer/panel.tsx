@@ -112,7 +112,7 @@ function BandHandle({
     <PlotHandle
       aria-label={`${BAND_NAMES[index]} band`}
       className={cn(selected && "bg-primary")}
-      data-active={selected || undefined}
+      data-selected={selected || undefined}
       getAriaValueText={describeValue}
       onDoubleClick={reset}
       onFocus={select}

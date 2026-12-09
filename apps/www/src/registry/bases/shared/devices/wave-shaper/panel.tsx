@@ -108,7 +108,7 @@ function WaveShaperPanel({
           minX={0}
           minY={0}
           onValueChange={move}
-          onValueCommitted={onNoteOff}
+          onValueCommit={onNoteOff}
           value={shown}
         />
         <WaveformSelect

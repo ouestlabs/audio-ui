@@ -351,7 +351,7 @@ audio-ui-pad-item:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
 }
 
-audio-ui-pad-item[data-active] {
+audio-ui-pad-item[data-selected] {
   background: var(--primary);
   color: var(--primary-foreground);
 }`,
@@ -359,7 +359,7 @@ audio-ui-pad-item[data-active] {
       "audio-ui-pad":
         "grid w-72 grid-cols-4 gap-[calc(var(--spacing)*2*var(--density,1))]",
       "audio-ui-pad-item":
-        "flex aspect-square select-none items-center justify-center rounded-md bg-muted text-muted-foreground text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-active:bg-primary data-active:text-primary-foreground",
+        "flex aspect-square select-none items-center justify-center rounded-md bg-muted text-muted-foreground text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-selected:bg-primary data-selected:text-primary-foreground",
     },
   },
   piano: {
@@ -390,14 +390,14 @@ audio-ui-piano-key[data-color="black"] {
   background: var(--foreground);
 }
 
-audio-ui-piano-key[data-active] {
+audio-ui-piano-key[data-selected] {
   border-color: var(--primary);
   background: var(--primary);
 }`,
     tailwind: {
       "audio-ui-piano": "relative block h-28 w-full max-w-lg",
       "audio-ui-piano-keys":
-        "*:top-0 *:z-0 *:h-full *:cursor-pointer *:rounded-b-[4px] *:border *:border-border *:bg-background *:outline-none *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-active:border-primary *:data-active:bg-primary",
+        "*:top-0 *:z-0 *:h-full *:cursor-pointer *:rounded-b-[4px] *:border *:border-border *:bg-background *:outline-none *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-selected:border-primary *:data-selected:bg-primary",
     },
   },
   "piano-roll": {
@@ -448,7 +448,7 @@ audio-ui-piano-roll-keys audio-ui-piano-key[data-color="black"] {
   background: var(--foreground);
 }
 
-audio-ui-piano-roll-keys audio-ui-piano-key[data-active] {
+audio-ui-piano-roll-keys audio-ui-piano-key[data-selected] {
   border-color: var(--primary);
   background: var(--primary);
 }
@@ -488,8 +488,15 @@ audio-ui-piano-roll-marquee {
 
 audio-ui-piano-roll-velocity-lane {
   grid-column-start: 2;
-  height: calc(var(--spacing, 0.25rem) * 12);
   border-top: 1px solid var(--border);
+}
+
+audio-ui-piano-roll-velocity-resize-handle {
+  position: absolute;
+  inset-inline: 0;
+  top: -4px;
+  height: 8px;
+  cursor: ns-resize;
 }
 
 audio-ui-piano-roll-velocity {
@@ -511,7 +518,7 @@ audio-ui-timeline-playhead {
     tailwind: {
       "audio-ui-piano": "block h-full",
       "audio-ui-piano-keys":
-        "*:inset-x-0 *:top-auto *:z-0 *:h-full *:cursor-pointer *:border-0 *:border-border *:border-b *:bg-background *:outline-none *:data-[color=black]:right-[35%] *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-active:border-primary *:data-active:bg-primary",
+        "*:inset-x-0 *:top-auto *:z-0 *:h-full *:cursor-pointer *:border-0 *:border-border *:border-b *:bg-background *:outline-none *:data-[color=black]:right-[35%] *:data-[color=black]:z-1 *:data-[color=black]:h-[62%] *:data-[color=black]:border-foreground *:data-[color=black]:bg-foreground *:data-selected:border-primary *:data-selected:bg-primary",
       "audio-ui-piano-roll":
         "grid grid-cols-[3rem_1fr] overflow-hidden rounded-md border",
       "audio-ui-piano-roll-grid": "h-48 outline-none",
@@ -661,7 +668,7 @@ audio-ui-timeline-mark {
   font-size: 10px;
 }
 
-audio-ui-timeline-range {
+audio-ui-timeline-region {
   top: 0;
   bottom: 0;
   background: color-mix(in oklab, var(--primary) 15%, transparent);
@@ -704,7 +711,8 @@ audio-ui-timeline-clip-header {
   cursor: grab;
 }
 
-audio-ui-timeline-clip-handle {
+audio-ui-timeline-clip-trim-start,
+audio-ui-timeline-clip-trim-end {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -713,11 +721,11 @@ audio-ui-timeline-clip-handle {
   cursor: ew-resize;
 }
 
-audio-ui-timeline-clip-handle[edge="start"] {
+audio-ui-timeline-clip-trim-start {
   left: 0;
 }
 
-audio-ui-timeline-clip-handle[edge="end"] {
+audio-ui-timeline-clip-trim-end {
   right: 0;
 }
 
@@ -728,33 +736,15 @@ audio-ui-timeline-playhead {
   background: var(--foreground);
 }
 
-audio-ui-timeline-navigator {
+audio-ui-timeline-scrollbar {
   height: calc(var(--spacing, 0.25rem) * 3);
   margin-top: calc(var(--spacing, 0.25rem) * 2);
   border-radius: calc(var(--radius) - 4px);
   background: var(--muted);
+  cursor: pointer;
 }
 
-audio-ui-timeline-navigator-handle {
-  top: calc(var(--spacing, 0.25rem) * 0.5);
-  bottom: calc(var(--spacing, 0.25rem) * 0.5);
-  width: calc(var(--spacing, 0.25rem) * 2);
-  border: 1px solid var(--ring);
-  /* Concentric with the window: its radius less the gap around the handle. */
-  border-radius: max(calc(var(--radius) - 4px - var(--spacing, 0.25rem) * 0.5), 0px);
-  background: var(--card);
-  cursor: ew-resize;
-}
-
-audio-ui-timeline-navigator-handle[edge="start"] {
-  margin-inline-start: calc(var(--spacing, 0.25rem) * 0.5);
-}
-
-audio-ui-timeline-navigator-handle[edge="end"] {
-  translate: calc(-100% - var(--spacing, 0.25rem) * 0.5) 0;
-}
-
-audio-ui-timeline-navigator-window {
+audio-ui-timeline-scroll-thumb {
   top: 0;
   bottom: 0;
   border-radius: calc(var(--radius) - 4px);
@@ -765,20 +755,21 @@ audio-ui-timeline-navigator-window {
       "audio-ui-timeline": "block w-full max-w-xl",
       "audio-ui-timeline-clip":
         "inset-y-1 overflow-hidden rounded-sm bg-primary/15 data-selected:ring-2 data-selected:ring-ring",
-      "audio-ui-timeline-clip-handle":
-        "absolute inset-y-0 w-1.5 cursor-ew-resize bg-primary/35 [&[edge=end]]:right-0 [&[edge=start]]:left-0",
       "audio-ui-timeline-clip-header":
         "cursor-grab truncate bg-primary px-1.5 text-[10px] text-primary-foreground",
+      "audio-ui-timeline-clip-trim-end":
+        "absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-primary/35",
+      "audio-ui-timeline-clip-trim-start":
+        "absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-primary/35",
       "audio-ui-timeline-mark":
         "h-full border-s ps-1 text-[10px] text-muted-foreground",
-      "audio-ui-timeline-navigator": "mt-2 h-3 rounded-sm bg-muted",
-      "audio-ui-timeline-navigator-handle":
-        "inset-y-0.5 w-2 cursor-ew-resize rounded-[max(calc(var(--radius)-6px),0px)] border border-ring bg-card [&[edge=end]]:-translate-x-[calc(100%+0.125rem)] [&[edge=start]]:ms-0.5",
-      "audio-ui-timeline-navigator-window":
-        "inset-y-0 cursor-grab rounded-sm bg-primary/25",
       "audio-ui-timeline-playhead": "inset-y-0 w-px bg-foreground",
-      "audio-ui-timeline-range": "inset-y-0 bg-primary/15",
+      "audio-ui-timeline-region": "inset-y-0 bg-primary/15",
       "audio-ui-timeline-ruler": "ms-20 h-6 cursor-pointer bg-muted",
+      "audio-ui-timeline-scroll-thumb":
+        "inset-y-0 cursor-grab rounded-sm bg-primary/25",
+      "audio-ui-timeline-scrollbar":
+        "mt-2 h-3 cursor-pointer rounded-sm bg-muted",
       "audio-ui-timeline-track": "h-14 border-t",
       "audio-ui-timeline-track-header":
         "w-20 border-e bg-background p-2 text-xs",
@@ -802,10 +793,11 @@ audio-ui-waveform-control {
   cursor: pointer;
 }
 
-audio-ui-waveform-canvas {
-  position: absolute;
-  inset: 0;
-  --waveform-progress-color: var(--primary);
+audio-ui-waveform-wave {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
   color: var(--muted-foreground);
 }
 
@@ -815,7 +807,8 @@ audio-ui-waveform-region {
   background: color-mix(in oklab, var(--primary) 10%, transparent);
 }
 
-audio-ui-waveform-region-handle {
+audio-ui-waveform-region-start,
+audio-ui-waveform-region-end {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -824,11 +817,11 @@ audio-ui-waveform-region-handle {
   cursor: ew-resize;
 }
 
-audio-ui-waveform-region-handle[edge="start"] {
+audio-ui-waveform-region-start {
   left: 0;
 }
 
-audio-ui-waveform-region-handle[edge="end"] {
+audio-ui-waveform-region-end {
   right: 0;
 }
 
@@ -851,16 +844,18 @@ audio-ui-waveform-hover {
 }`,
     tailwind: {
       "audio-ui-waveform": "block w-full max-w-xl",
-      "audio-ui-waveform-canvas":
-        "absolute inset-0 text-muted-foreground [--waveform-progress-color:var(--primary)]",
       "audio-ui-waveform-control":
         "relative block h-20 cursor-pointer rounded-md bg-muted",
       "audio-ui-waveform-hover":
         "pointer-events-none -top-6 -translate-x-1/2 rounded bg-popover px-1 font-mono text-[10px]",
       "audio-ui-waveform-playhead": "inset-y-0 w-0.5 bg-foreground",
       "audio-ui-waveform-region": "inset-y-0 bg-primary/10",
-      "audio-ui-waveform-region-handle":
-        "absolute inset-y-0 w-1 cursor-ew-resize bg-primary [&[edge=end]]:right-0 [&[edge=start]]:left-0",
+      "audio-ui-waveform-region-end":
+        "absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-primary",
+      "audio-ui-waveform-region-start":
+        "absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-primary",
+      "audio-ui-waveform-wave":
+        "relative block size-full text-muted-foreground",
     },
   },
   xypad: {

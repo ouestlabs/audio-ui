@@ -80,11 +80,56 @@ const items: RegistryItem[] = [
       "@audio-ui/reverb-device",
     ],
   }),
+  libItem("drum-machine", {
+    categories: ["lib", "audio", "pad", "sequencer"],
+    description:
+      "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+    registryDependencies: [
+      "@audio-ui/arrangement",
+      "@audio-ui/drum-kit",
+      "@audio-ui/drum-synth-device",
+    ],
+  }),
+  libItem("drum-machine-sound", {
+    categories: ["lib", "audio", "pad", "sequencer"],
+    description:
+      "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
+    registryDependencies: [
+      "@audio-ui/drum-machine",
+      "@audio-ui/arrangement",
+      "@audio-ui/drum-synth-device",
+      "@audio-ui/drum-synth-engine",
+      "@audio-ui/reverb-device",
+      "@audio-ui/reverb-engine",
+      "@audio-ui/master-bus",
+    ],
+  }),
   libItem("drum-steps", {
     categories: ["lib", "audio"],
     dependencies: [],
     description:
       "A drum clip's notes as steps: a row per pad, a step per stretch of the grid, with each step's velocity, chance and shift, and the edits a step sequencer makes on the notes (switch a step, set its level, fill a row every n steps).",
+  }),
+  libItem("audio-editor", {
+    categories: ["lib", "audio", "audio-editor", "waveform"],
+    description:
+      "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
+    registryDependencies: ["@audio-ui/waveform-react"],
+  }),
+  libItem("audio-editor-sound", {
+    categories: ["lib", "audio", "audio-editor", "waveform"],
+    description:
+      "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
+    registryDependencies: [
+      "@audio-ui/audio-editor",
+      "@audio-ui/waveform-react",
+    ],
+  }),
+  libItem("demo-samples", {
+    categories: ["lib", "audio"],
+    dependencies: [],
+    description:
+      "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
   }),
   libItem("demo-song", {
     categories: ["lib", "audio"],
@@ -186,6 +231,60 @@ const items: RegistryItem[] = [
     description:
       "A track's player of audio clips on an AudioWorklet: its recordings to the frame on the audio clock, with gain, fades, loops, reverse and warp, in a running or an offline context",
     registryDependencies: [],
+  }),
+  libItem("arrangement-player", {
+    categories: ["lib", "audio", "timeline"],
+    description:
+      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter",
+    registryDependencies: [
+      "@audio-ui/clip-player",
+      "@audio-ui/drum-synthesis",
+      "@audio-ui/keys-instrument",
+      "@audio-ui/master-bus",
+    ],
+  }),
+  libItem("keys-instrument", {
+    categories: ["lib", "audio", "device", "piano"],
+    description:
+      "Plays notes on an instrument of the registry that holds chords (electric piano, organ, poly synth, string machine, tape keys), a voice each, at times of the audio clock",
+    registryDependencies: [
+      "@audio-ui/electric-piano-device",
+      "@audio-ui/electric-piano-engine",
+      "@audio-ui/organ-device",
+      "@audio-ui/organ-engine",
+      "@audio-ui/poly-synth-device",
+      "@audio-ui/poly-synth-engine",
+      "@audio-ui/string-machine-device",
+      "@audio-ui/string-machine-engine",
+      "@audio-ui/tape-keys-device",
+      "@audio-ui/tape-keys-engine",
+      "@audio-ui/polyphony",
+    ],
+  }),
+  libItem("instrument-controls", {
+    categories: ["lib", "audio", "device", "piano"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "One of the five instruments that hold chords, as a screen plays and sets it: the one chosen, its keys, the octave, the velocity and Hold, its controls and presets with their undo, the sections of its panel drawn from its description, and its filter's response",
+    registryDependencies: [
+      "@audio-ui/electric-piano-device",
+      "@audio-ui/organ-device",
+      "@audio-ui/poly-synth-device",
+      "@audio-ui/string-machine-device",
+      "@audio-ui/tape-keys-device",
+      "@audio-ui/keys-instrument",
+    ],
+  }),
+  libItem("instrument-sound", {
+    categories: ["lib", "audio", "device", "piano"],
+    description:
+      "What an instrument chosen among the five is heard through: its engine over a master bus, its controls heard as they move, the notes sounding going on to the next one chosen, and its output measured for a meter",
+    registryDependencies: ["@audio-ui/keys-instrument", "@audio-ui/master-bus"],
+  }),
+  libItem("note-input", {
+    categories: ["lib", "audio", "midi"],
+    description:
+      "Where a recording takes its notes from: the page's MIDI devices or notes made in code, and the armed MIDI tracks hearing them as they come",
   }),
   libItem("device-library", {
     categories: ["lib", "audio", "device"],

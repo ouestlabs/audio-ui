@@ -371,7 +371,6 @@
       "arrangement-editor",
       "arrangement-engine",
       "arrangement-view",
-      "block-audio-editor",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
@@ -380,6 +379,8 @@
       "dawproject",
       "device-view",
       "drum-kit",
+      "drum-machine",
+      "drum-machine-sound",
       "drum-rack",
       "drum-rack-panel",
       "instrument-rack",
@@ -466,13 +467,497 @@
     ],
     "usedBy": [
       "arrangement-view",
-      "block-audio-editor",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
       "mixer-view",
       "use-bake",
       "use-midi-playback"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter",
+    "exports": [
+      {
+        "kind": "type",
+        "name": "ArrangementPlayer",
+        "summary": "Plays the arrangement as the transport goes: each audio track's clips through the registry's clip player, each MIDI track's notes on an instrument of the registry (the electric piano unless told), every track through its low-pass, gain, pan and room as its automation, mute and solo say, into one output with a limiter, at the main volume; with the transport's metronome on, a click a beat, and the count-in's clicks before a recording, the metronome on or off."
+      },
+      {
+        "kind": "function",
+        "name": "createArrangementPlayer",
+        "summary": ""
+      }
+    ],
+    "files": [
+      "lib/arrangement-player.ts"
+    ],
+    "from": "@/lib/arrangement-player",
+    "kind": "lib",
+    "name": "arrangement-player",
+    "registryDependencies": [
+      "clip-player",
+      "drum-synthesis",
+      "keys-instrument",
+      "master-bus"
+    ],
+    "usedBy": [
+      "block-piano-roll"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Audio",
+        "summary": "The sound an audio editor edits, as a waveform draws it."
+      },
+      {
+        "kind": "const",
+        "name": "PROCESSES",
+        "summary": "What audio.js does to a stretch in place, its length kept, as a step of the script says it done to that length."
+      },
+      {
+        "kind": "type",
+        "name": "SoundProcess",
+        "summary": "A process of audio.js the editor asks over a stretch: `normalize`, `declick` or `repair`."
+      },
+      {
+        "kind": "interface",
+        "name": "ProcessEdit",
+        "summary": "An edit of the editor's own, beside the waveform's: audio.js's `process` over the range, its length kept."
+      },
+      {
+        "kind": "type",
+        "name": "SoundChange",
+        "summary": "What audio.js does to the whole sound, its length kept: resampled to a rate, its channels mixed to a count or some kept in an order (`null` a silent one), or a channel's polarity flipped."
+      },
+      {
+        "kind": "interface",
+        "name": "WholeEdit",
+        "summary": "An edit of the whole sound, beside the waveform's: a change of its rate or its channels, its range all of it."
+      },
+      {
+        "kind": "interface",
+        "name": "CallEdit",
+        "summary": "An edit chosen from the editor's list of edits: audio.js's calls, made in turn on the whole sound or over a stretch of it, as the list names it."
+      },
+      {
+        "kind": "type",
+        "name": "AskedEdit",
+        "summary": "An edit asked of the editor: one the waveform asks, a process of a stretch, a change of the whole sound, or one of the list's."
+      },
+      {
+        "kind": "type",
+        "name": "MadeEdit",
+        "summary": "An edit as it is kept: a paste with what it needs of the sound as it was then."
+      },
+      {
+        "kind": "function",
+        "name": "tracksIn",
+        "summary": "The sounds of the mix by name, with the script of each: those given, then those a stretch carried under the last made."
+      },
+      {
+        "kind": "function",
+        "name": "clipOf",
+        "summary": "What was copied of `sound`, a script, as one: its ranges one after the other."
+      },
+      {
+        "kind": "function",
+        "name": "soundSource",
+        "summary": "`source` as an address a script may read, or `null`."
+      },
+      {
+        "kind": "const",
+        "name": "stepOf",
+        "summary": "An edit as a step of the script, as audio.js makes it: what the studio shows of it."
+      },
+      {
+        "kind": "function",
+        "name": "gainLineOf",
+        "summary": "The gain line a track has, while nothing was made over it since: an edit after it holds its gains, and a line begins again."
+      },
+      {
+        "kind": "function",
+        "name": "cuesWith",
+        "summary": "The cues found in a track, with each one moved where it was put: a stretched sound may not be found there again."
+      },
+      {
+        "kind": "const",
+        "name": "cuesBy",
+        "summary": "The cues found in a track, with those put by hand and without those taken off."
+      },
+      {
+        "kind": "function",
+        "name": "handAfter",
+        "summary": "The cues by hand once one is put, or taken off: one put there before goes, one taken off there comes back."
+      },
+      {
+        "kind": "const",
+        "name": "edited",
+        "summary": "The script of a sound with the edits of `track` made, in the order they were asked."
+      },
+      {
+        "kind": "function",
+        "name": "createEdits",
+        "summary": "The edits made to the sound and the markers put over it, a model a history tracks: each edit, and each change of the markers, is one step of undo, with who made it, so what an agent did can be taken back alone."
+      },
+      {
+        "kind": "type",
+        "name": "Edits",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "GUIDED",
+        "summary": "Whose edits are marked over the sound once made: an agent's, anyone's, or no one's."
+      },
+      {
+        "kind": "type",
+        "name": "Guided",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createGuides",
+        "summary": "The marks over the sound: those of the last edit made, until another, an undo or a press, or those an agent asked."
+      },
+      {
+        "kind": "type",
+        "name": "Guides",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "ScriptStep",
+        "summary": "A step of the script: the call audio.js makes, and what it does in words."
+      },
+      {
+        "kind": "const",
+        "name": "stepsOf",
+        "summary": "The steps of the script, in the order they were made."
+      },
+      {
+        "kind": "function",
+        "name": "createScriptModel",
+        "summary": "The script of the edits as an agent reads it, beside the waveform: its steps, and the one pointed at, whose marks are over the sound as a person pointing at it sees them."
+      },
+      {
+        "kind": "interface",
+        "name": "TransportLoop",
+        "summary": "A loop as a transport holds it: where it runs, in beats from the start, and whether it does."
+      },
+      {
+        "kind": "const",
+        "name": "TEMPO",
+        "summary": "The tempo the loop's beats are counted at: the sample's own tempo is not known, so a steady 120."
+      },
+      {
+        "kind": "const",
+        "name": "secondsOf",
+        "summary": "Beats as seconds, at the tempo."
+      },
+      {
+        "kind": "const",
+        "name": "beatsOf",
+        "summary": "Seconds as beats, at the tempo."
+      },
+      {
+        "kind": "const",
+        "name": "FIRST_LOOP",
+        "summary": "The loop to start from: beats 4 to 8, off."
+      },
+      {
+        "kind": "interface",
+        "name": "LoopStore",
+        "summary": "The loop the transport bar and the waveform's region both show, held once: a change to either is the other's."
+      },
+      {
+        "kind": "function",
+        "name": "createLoopStore",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "VIEW",
+        "summary": "What the rows draw: the sound's shape, its frequencies over time, or the notes found in it."
+      },
+      {
+        "kind": "const",
+        "name": "SOUND_HELD",
+        "summary": "What the caret plays while it is held or dragged: audio.js's ways to hear a moment, or nothing."
+      },
+      {
+        "kind": "const",
+        "name": "EDIT_HEARD",
+        "summary": "Whether an edit is heard while it is made, as it will sound."
+      },
+      {
+        "kind": "const",
+        "name": "GUIDES",
+        "summary": "Whose edits are marked over the sound once made."
+      },
+      {
+        "kind": "const",
+        "name": "MARKERS",
+        "summary": "Places of the sound with a name, in a strip over it."
+      },
+      {
+        "kind": "const",
+        "name": "CHANNELS",
+        "summary": "A wave's channels in a row each, rather than over each other in one."
+      },
+      {
+        "kind": "const",
+        "name": "GAIN_LINE",
+        "summary": "The gain over time, as a line with points to drag."
+      },
+      {
+        "kind": "function",
+        "name": "createAudioEditorSettings",
+        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, the markers' strip, a wave's channels apart and the gain line."
+      },
+      {
+        "kind": "type",
+        "name": "AudioEditorSettings",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "scrubMethodOf",
+        "summary": "The way to hear a moment set, or `null` for none."
+      },
+      {
+        "kind": "const",
+        "name": "withoutLine",
+        "summary": "The sound with no gain line to edit: the one it has is in its samples."
+      },
+      {
+        "kind": "const",
+        "name": "withCues",
+        "summary": "The sound with the cues put and taken off by hand."
+      },
+      {
+        "kind": "const",
+        "name": "EDIT_KINDS",
+        "summary": "The kinds of edit the list of edits offers, in its order: audio.js's."
+      },
+      {
+        "kind": "type",
+        "name": "EditKind",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "EditSetting",
+        "summary": "A value an edit is made with, as audio.js's settings have it: a number in a range, with its unit, or one of a few."
+      },
+      {
+        "kind": "interface",
+        "name": "ListedEdit",
+        "summary": "An edit the list offers: one of audio.js's methods, under its kind."
+      },
+      {
+        "kind": "const",
+        "name": "LISTED_EDITS",
+        "summary": "Every edit the list offers, by kind, in audio.js's order."
+      },
+      {
+        "kind": "const",
+        "name": "listedEdit",
+        "summary": "A listed edit by its method's name."
+      },
+      {
+        "kind": "function",
+        "name": "pressedValues",
+        "summary": "The values a press makes an edit with: what audio.js cannot do without, else its first setting; none for one that learns, or that takes none."
+      },
+      {
+        "kind": "function",
+        "name": "formatValue",
+        "summary": "A value as the list writes it, its unit right after it: −40dB, 8kHz, 0.5s, 1.25×."
+      },
+      {
+        "kind": "const",
+        "name": "dragsValue",
+        "summary": "Whether a drag sets a value of a row: a number, of a setting with a range rather than choices."
+      },
+      {
+        "kind": "function",
+        "name": "placeOf",
+        "summary": "A value's place along its setting's range, 0 to 1, as a drag moves it: by ratio for a frequency's or a Q's."
+      },
+      {
+        "kind": "function",
+        "name": "valueAt",
+        "summary": "The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range."
+      },
+      {
+        "kind": "const",
+        "name": "valuesText",
+        "summary": "An edit's values as its row says them, each with its unit, parted by commas."
+      },
+      {
+        "kind": "function",
+        "name": "listedCall",
+        "summary": "The call an edit of the list makes, with `values`: over `over`, the stretch selected, where there is one; one that learns learns there, and acts on all of the sound."
+      },
+      {
+        "kind": "interface",
+        "name": "EditedSound",
+        "summary": "What is known of the sound a list's edit is made on: how long it is, its channels, what is selected and where the caret is."
+      },
+      {
+        "kind": "function",
+        "name": "listedEditOf",
+        "summary": "The list's edit `edit` with `values`, made on the sound as it is: over what is selected, or all of it."
+      },
+      {
+        "kind": "const",
+        "name": "silenceAt",
+        "summary": "Silence put in at the caret: a second of it, as audio.js's list puts it."
+      },
+      {
+        "kind": "function",
+        "name": "readListedCall",
+        "summary": "A call as an agent or a page writes it, `trim(-40)` or `reverse`, read: the edit it is and its values; `null` for one the list does not offer, or values that are no numbers or words."
+      },
+      {
+        "kind": "const",
+        "name": "AUTO_EDIT",
+        "summary": "The one automatic edit: audio.js's auto, which measures the sound and builds its chain, a song's at −14 LUFS."
+      },
+      {
+        "kind": "interface",
+        "name": "EditRecipe",
+        "summary": "A recipe: a goal's whole chain of audio.js's edits, put on the sound at once, one step of undo."
+      },
+      {
+        "kind": "const",
+        "name": "EDIT_RECIPES",
+        "summary": "audio.js's recipes, those the editor makes as they are written: the first the list offers, then the rest, each a goal's whole chain."
+      },
+      {
+        "kind": "const",
+        "name": "recipeCalls",
+        "summary": "A recipe's calls for a sound of `channels`: a record's for one channel where it has them."
+      },
+      {
+        "kind": "const",
+        "name": "recipeFits",
+        "summary": "Whether a recipe is for a sound of `channels`."
+      },
+      {
+        "kind": "const",
+        "name": "recipeEditOf",
+        "summary": "A recipe made on the sound as it is: its whole chain, one step."
+      },
+      {
+        "kind": "const",
+        "name": "autoEditOf",
+        "summary": "The automatic edit made on the sound as it is."
+      },
+      {
+        "kind": "function",
+        "name": "createEditListModel",
+        "summary": "The list of edits as an agent reads and drives it: every edit a press makes, by kind, as its row says it, and the recipes; `edit` makes one, written as a call (`trim(-40)`, `reverse`), over what is selected; `recipe` puts a recipe on by its name."
+      }
+    ],
+    "files": [
+      "lib/audio-editor.ts"
+    ],
+    "from": "@/lib/audio-editor",
+    "kind": "lib",
+    "name": "audio-editor",
+    "registryDependencies": [
+      "waveform-react"
+    ],
+    "usedBy": [
+      "audio-editor-sound",
+      "block-audio-editor",
+      "script-steps"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
+    "exports": [
+      {
+        "kind": "type",
+        "name": "Heard",
+        "summary": "The stretch heard, `[from, to]` in seconds of the sound edited."
+      },
+      {
+        "kind": "function",
+        "name": "stretchOf",
+        "summary": "The stretch to hear of an edit: the one heard until now while the moment held is in it, so a drag goes on sounding in one place."
+      },
+      {
+        "kind": "function",
+        "name": "createAudition",
+        "summary": "Plays an edit while it is being made, as it will sound, by a sound of its own beside the one edited."
+      },
+      {
+        "kind": "interface",
+        "name": "Take",
+        "summary": "A take as it is once stopped: where it began, its samples at their rate, and the track it goes into."
+      },
+      {
+        "kind": "function",
+        "name": "createRecorder",
+        "summary": "Records from the microphone on the page's context, which it never closes: the take as it comes, for the waveform to draw, and its samples once it is stopped."
+      },
+      {
+        "kind": "type",
+        "name": "Recorder",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "listened",
+        "summary": "The samples with what the engine finds in them: where its sounds start, and its silences."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundReadings",
+        "summary": "What a sound reads, as audio.js's status bar says it: its levels, and how its channels sound together."
+      },
+      {
+        "kind": "function",
+        "name": "readingsOf",
+        "summary": "What `channels` at `sampleRate` read: every sample is read, the true peak four times over, so measure it where the page can wait."
+      },
+      {
+        "kind": "function",
+        "name": "notesIn",
+        "summary": "The notes of a sound, the notes view's alone: they are found only once it is shown, a pYIN pass a track."
+      },
+      {
+        "kind": "interface",
+        "name": "Sound",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createSound",
+        "summary": "A sound to edit, as audio.js makes it from a script: `alone`, or with `several` the mix of `tracks`, a row each, the files they open taken from `sources` (made when the sound is first made)."
+      }
+    ],
+    "files": [
+      "lib/audio-editor-sound.ts"
+    ],
+    "from": "@/lib/audio-editor-sound",
+    "kind": "lib",
+    "name": "audio-editor-sound",
+    "registryDependencies": [
+      "audio-editor",
+      "waveform-react"
+    ],
+    "usedBy": [
+      "block-audio-editor"
     ]
   },
   {
@@ -600,7 +1085,6 @@
       "use-arrangement"
     ],
     "usedBy": [
-      "block-audio-editor",
       "use-clip-edits"
     ]
   },
@@ -658,7 +1142,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-engine",
-      "block-audio-editor",
+      "arrangement-player",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
@@ -719,6 +1203,37 @@
       "limiter-device"
     ],
     "usedBy": []
+  },
+  {
+    "dependencies": [],
+    "description": "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
+    "exports": [
+      {
+        "kind": "type",
+        "name": "DemoSampleName",
+        "summary": "A sample of audio.js by name."
+      },
+      {
+        "kind": "const",
+        "name": "DEMO_SAMPLE_FILES",
+        "summary": "The samples there are, by the file name a script opens them by."
+      },
+      {
+        "kind": "function",
+        "name": "demoSample",
+        "summary": "A sample's channels and rate, synthesized the first time it is asked, then the same ones."
+      }
+    ],
+    "files": [
+      "lib/demo-samples.ts"
+    ],
+    "from": "@/lib/demo-samples",
+    "kind": "lib",
+    "name": "demo-samples",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-audio-editor"
+    ]
   },
   {
     "dependencies": [],
@@ -808,7 +1323,6 @@
       "drum-synthesis"
     ],
     "usedBy": [
-      "block-audio-editor",
       "block-auto-pan",
       "block-chorus",
       "block-delay",
@@ -958,7 +1472,6 @@
     ],
     "usedBy": [
       "arrangement-engine",
-      "block-audio-editor",
       "block-device-browser",
       "block-device-chain",
       "block-mixer",
@@ -1077,7 +1590,208 @@
       "arrangement-view",
       "block-timeline",
       "demo-song",
-      "device-view"
+      "device-view",
+      "drum-machine"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+    "exports": [
+      {
+        "kind": "const",
+        "name": "KIT",
+        "summary": "The kit the drum machine plays: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group."
+      },
+      {
+        "kind": "const",
+        "name": "PAD_COLUMNS",
+        "summary": "How many pads a row holds, as the pads and the computer's keys lay them out."
+      },
+      {
+        "kind": "const",
+        "name": "PADS",
+        "summary": "The kit's pads, struck by their id, their name or the General MIDI note each answers."
+      },
+      {
+        "kind": "const",
+        "name": "PAD_KEYS",
+        "summary": "The pad each computer's key strikes, by its place: three rows of three from Q."
+      },
+      {
+        "kind": "const",
+        "name": "VELOCITY",
+        "summary": "How hard the computer's keys strike, of 127, as a MIDI velocity reads."
+      },
+      {
+        "kind": "const",
+        "name": "PATTERN",
+        "summary": "The pattern: a bar of sixteenths, a row per pad, in the pads' order."
+      },
+      {
+        "kind": "const",
+        "name": "LENGTH",
+        "summary": "How long the pattern is: a bar of sixteen steps, or two of thirty-two."
+      },
+      {
+        "kind": "const",
+        "name": "SWING",
+        "summary": "How late the off-beat sixteenths play, from 0 % (straight) to 100 % (a third of a step late, as in a triplet)."
+      },
+      {
+        "kind": "const",
+        "name": "BEAT",
+        "summary": "A beat to start from: the kick on one and three, the snare on two and four, the closed hat on every eighth, its offbeats softer."
+      },
+      {
+        "kind": "const",
+        "name": "BEATS",
+        "summary": "The beats to start from, the first the drum machine's own."
+      },
+      {
+        "kind": "const",
+        "name": "KITS",
+        "summary": "The kits to start from, the first the registry's own."
+      },
+      {
+        "kind": "const",
+        "name": "KIT_PRESET",
+        "summary": "The kit chosen to start from, loaded as it is chosen."
+      },
+      {
+        "kind": "const",
+        "name": "BEAT_PRESET",
+        "summary": "The beat chosen to start from, loaded as it is chosen."
+      },
+      {
+        "kind": "const",
+        "name": "CHOSEN",
+        "summary": "The pad chosen: the one whose velocities the grid draws under its row."
+      },
+      {
+        "kind": "const",
+        "name": "PAN",
+        "summary": "Where a pad sits between the speakers, from -1 (left) to 1 (right), written `L30`, `C`, `R15`."
+      },
+      {
+        "kind": "interface",
+        "name": "PadSound",
+        "summary": "A pad's sound as controls: its Drum Synth's, the panel the agent reads them in, and its pan."
+      },
+      {
+        "kind": "interface",
+        "name": "PadControl",
+        "summary": "A control of a pad's panel: a number on a knob, a choice on a knob by its detents, or the volume, the pad's meter beside it."
+      },
+      {
+        "kind": "function",
+        "name": "panelOf",
+        "summary": "A pad's panel, group by group as its Drum Synth has them: its voice and tune, its decay, tone and snap, then its pan and its volume."
+      },
+      {
+        "kind": "interface",
+        "name": "Kit",
+        "summary": "What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound, the transport and the recording of the pads into the pattern, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in."
+      },
+      {
+        "kind": "const",
+        "name": "padInputOf",
+        "summary": "The pads struck, as a recording hears them: each by its General MIDI note, from a pointer, the computer's keys, a MIDI device or the agent; what the pattern plays is not heard."
+      },
+      {
+        "kind": "const",
+        "name": "stepsRecorded",
+        "summary": "The edits a pass recorded on the pads makes in `pattern`: each hit on the step nearest it, in its pad's row, at its velocity, one rounding up to the pattern's end coming round to its start; on a step already on, its velocity; two hits on one step, the last."
+      },
+      {
+        "kind": "function",
+        "name": "createKit",
+        "summary": "The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, with nothing to undo; a change of the pattern or of a pad's sound is a step of the kit's history, and so is a kit or a beat chosen, with what it loads."
+      },
+      {
+        "kind": "const",
+        "name": "swungStart",
+        "summary": "Where the step `item` is heard, in beats, at `swing` (0 to 100): an off-beat sixteenth late by as much as a third of a step."
+      },
+      {
+        "kind": "const",
+        "name": "playheadOf",
+        "summary": "The step the transport plays, as the grid's playhead reads it: none while it is stopped."
+      },
+      {
+        "kind": "function",
+        "name": "choosePadsStruck",
+        "summary": "Chooses the pad a person strikes on the pads, by a press or with Enter or Space on it; the computer's keys, a MIDI device and the agent play the pads and choose none."
+      },
+      {
+        "kind": "const",
+        "name": "rowOf",
+        "summary": "The row of the pattern the pad `id` is."
+      },
+      {
+        "kind": "const",
+        "name": "recordedStepsOf",
+        "summary": "How the grid marks the steps being recorded: a note's row is its pad's, a step a sixteenth, as long as the pattern."
+      }
+    ],
+    "files": [
+      "lib/drum-machine.ts"
+    ],
+    "from": "@/lib/drum-machine",
+    "kind": "lib",
+    "name": "drum-machine",
+    "registryDependencies": [
+      "arrangement",
+      "drum-kit",
+      "drum-synth-device"
+    ],
+    "usedBy": [
+      "block-drum-machine",
+      "drum-machine-sound"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "KitSound",
+        "summary": "The kit as the page hears it: a pad struck now or at a time of its clock, the hits to come taken back, each pad's sound and pan as its controls set them, the pad metered, and how to stop."
+      },
+      {
+        "kind": "function",
+        "name": "createKitSound",
+        "summary": "The kit `rack` heard from the page, a pad's Drum Synth per hit, each through its pan and, for the snare and the clap, its room: its audio is made on the `context` the first strike asks for, which a gesture makes, since a page sounds only after one (`() => webAudio.getContext()` for the page's own)."
+      },
+      {
+        "kind": "function",
+        "name": "followPadSounds",
+        "summary": "Keeps the kit's sound on `sounds`: each pad's Drum Synth on its controls, where they start and heard from its next hit as they move, its volume at once, and its place between the speakers on its pan, as a person, the agent, a kit loaded or an undo moves them."
+      },
+      {
+        "kind": "function",
+        "name": "playPattern",
+        "summary": "Plays `pattern` through the kit as `transport` goes, round its loop, each step its pad (the row it is in) at its velocity, on the kit's clock, the off-beat sixteenths late by `swing`; a stop takes back the hits not heard yet."
+      }
+    ],
+    "files": [
+      "lib/drum-machine-sound.ts"
+    ],
+    "from": "@/lib/drum-machine-sound",
+    "kind": "lib",
+    "name": "drum-machine-sound",
+    "registryDependencies": [
+      "drum-machine",
+      "arrangement",
+      "drum-synth-device",
+      "drum-synth-engine",
+      "reverb-device",
+      "reverb-engine",
+      "master-bus"
+    ],
+    "usedBy": [
+      "block-drum-machine"
     ]
   },
   {
@@ -1237,7 +1951,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-engine",
-      "block-drum-rack",
+      "arrangement-player",
       "demo-sound",
       "drum-rack",
       "pad-demo",
@@ -1291,6 +2005,157 @@
     ]
   },
   {
+    "dependencies": [
+      "@audio-ui/icons"
+    ],
+    "description": "One of the five instruments that hold chords, as a screen plays and sets it: the one chosen, its keys, the octave, the velocity and Hold, its controls and presets with their undo, the sections of its panel drawn from its description, and its filter's response",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Instrument",
+        "summary": "An instrument the keys play: the device that describes it, its presets, and its id as `keys-instrument` plays it."
+      },
+      {
+        "kind": "const",
+        "name": "INSTRUMENTS",
+        "summary": "The five instruments that hold chords, in the bar's order: the poly synth first, the sound the keys start at."
+      },
+      {
+        "kind": "const",
+        "name": "instrumentOf",
+        "summary": "The instrument `id`, the poly synth for an id there is none of."
+      },
+      {
+        "kind": "const",
+        "name": "INSTRUMENT",
+        "summary": "The instrument the keys play, chosen in the bar by its name: each its own panel and its own presets, the keys, the octave and the notes held staying."
+      },
+      {
+        "kind": "const",
+        "name": "KEYBOARD",
+        "summary": "Four octaves of keys from C2."
+      },
+      {
+        "kind": "const",
+        "name": "OCTAVE",
+        "summary": "The octave the computer's keys play, as its C names it: 4 plays from middle C."
+      },
+      {
+        "kind": "const",
+        "name": "VELOCITY",
+        "summary": "How hard the computer's keys play, of 127, as a MIDI note's velocity."
+      },
+      {
+        "kind": "const",
+        "name": "HOLD",
+        "summary": "Keeps the notes let go sounding until it is let go, as a sustain pedal does."
+      },
+      {
+        "kind": "interface",
+        "name": "Playing",
+        "summary": "What is played, and with what: the instrument chosen, its keys, and the octave, the velocity and the hold of the computer's keys and a MIDI device."
+      },
+      {
+        "kind": "function",
+        "name": "createPlaying",
+        "summary": "The keys and the bar's parameters, the instrument `instrument` chosen, each the agent's too."
+      },
+      {
+        "kind": "function",
+        "name": "movesOf",
+        "summary": "The letters of the computer's keys that move the octave and the velocity, as the page's `layout` writes them: Z and X, C and V on a QWERTY keyboard, W and X, C and V on an AZERTY one."
+      },
+      {
+        "kind": "interface",
+        "name": "Synth",
+        "summary": "An instrument as its panel sets it: its controls and its presets, each the agent's too, and their history, a control's gesture or a preset loaded one step of undo."
+      },
+      {
+        "kind": "function",
+        "name": "createSynth",
+        "summary": "The controls of the instrument `id` from its description at the sound of `preset`, its presets, and their history, with nothing to undo."
+      },
+      {
+        "kind": "interface",
+        "name": "Synths",
+        "summary": "Each instrument as its panel sets it, made the first time it is chosen and kept after: back to one, its sound and its undo are as they were left."
+      },
+      {
+        "kind": "function",
+        "name": "createSynths",
+        "summary": "The instruments' synths, `first` at the sound of `preset`, the others at Init."
+      },
+      {
+        "kind": "function",
+        "name": "followInstrument",
+        "summary": "Calls `use` with the synth of the instrument playing, now and each time another is chosen, at once, as it is chosen, before the next step of an agent or the next note: what `use` returns is called as that instrument is left."
+      },
+      {
+        "kind": "const",
+        "name": "VOLUME",
+        "summary": "An instrument's control on a knob with the output's meter beside its dial, after its others: the volume."
+      },
+      {
+        "kind": "const",
+        "name": "CUTOFF",
+        "summary": "The poly synth's controls on the filter's pad, in place of their knobs: the cutoff across, the resonance up."
+      },
+      {
+        "kind": "const",
+        "name": "RESONANCE",
+        "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "FilterPad",
+        "summary": "The filter's two controls on its pad."
+      },
+      {
+        "kind": "interface",
+        "name": "Section",
+        "summary": "A section of the panel: a group of the instrument, the glyph its title is drawn with, the poly synth's filter pad where it holds the cutoff and its envelope drawn where it holds the attack, then its controls on knobs (a toggle on a button), and the volume's with the output's meter beside it where it holds the volume; or the organ's drawbars, on faders; the section as wide as its share of the instrument's controls."
+      },
+      {
+        "kind": "function",
+        "name": "sectionsOf",
+        "summary": "The panel's sections, as any view draws them: the instrument's groups, each title with its glyph, its controls on knobs; the controls in no group at the head of the output, or where its face puts them; the volume's knob with the output's meter beside it; the poly synth's cutoff and resonance on the filter's pad and its envelope drawn before its knobs; the organ's drawbars on faders, before its groups."
+      },
+      {
+        "kind": "const",
+        "name": "RESPONSE_AXES",
+        "summary": "The axes of the filter's response under its pad: the frequency across on a log scale, as far as the cutoff goes, so the cutoff's place on the pad is its place on the plot; the level up in dB, from a floor under 0 dB to the resonance's top, the pad over the part above 0 dB."
+      },
+      {
+        "kind": "const",
+        "name": "RESPONSE_GRID",
+        "summary": "The grid's lines under the response: a decade each across, and 0 dB, the pad's floor."
+      },
+      {
+        "kind": "function",
+        "name": "filterResponse",
+        "summary": "The filter's response in dB by frequency, as the synth plays it at middle C before its envelope opens it: the low-pass at the cutoff, as loud there as the resonance, in dB."
+      }
+    ],
+    "files": [
+      "lib/instrument-controls.ts"
+    ],
+    "from": "@/lib/instrument-controls",
+    "kind": "lib",
+    "name": "instrument-controls",
+    "registryDependencies": [
+      "electric-piano-device",
+      "organ-device",
+      "poly-synth-device",
+      "string-machine-device",
+      "tape-keys-device",
+      "keys-instrument"
+    ],
+    "usedBy": [
+      "block-instrument",
+      "instrument-panel"
+    ]
+  },
+  {
     "dependencies": [],
     "description": "Instrument racks: an instrument whose chains each start with an instrument of the library, then effects, all played by every note in layers and summed as a rack with its macros; the engine that plays one on a MIDI track.",
     "exports": [
@@ -1325,6 +2190,95 @@
     "usedBy": [
       "arrangement-engine",
       "drum-rack"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "What an instrument chosen among the five is heard through: its engine over a master bus, its controls heard as they move, the notes sounding going on to the next one chosen, and its output measured for a meter",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "InstrumentSound",
+        "summary": "The instrument as the page hears it: notes to start and end, its controls, and how to stop."
+      },
+      {
+        "kind": "function",
+        "name": "createInstrumentSound",
+        "summary": "The instrument chosen heard from the page, a voice per note, with the controls last given, its output measured into `levels` before its bus, as a plugin meters what it puts out."
+      }
+    ],
+    "files": [
+      "lib/instrument-sound.ts"
+    ],
+    "from": "@/lib/instrument-sound",
+    "kind": "lib",
+    "name": "instrument-sound",
+    "registryDependencies": [
+      "keys-instrument",
+      "master-bus"
+    ],
+    "usedBy": [
+      "block-instrument"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "Plays notes on an instrument of the registry that holds chords (electric piano, organ, poly synth, string machine, tape keys), a voice each, at times of the audio clock",
+    "exports": [
+      {
+        "kind": "const",
+        "name": "KEYS_INSTRUMENTS",
+        "summary": "The instruments of the registry that play chords, which the keys can play through."
+      },
+      {
+        "kind": "type",
+        "name": "KeysInstrumentId",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "DEFAULT_KEYS_INSTRUMENT",
+        "summary": "What the keys play when nothing is chosen."
+      },
+      {
+        "kind": "const",
+        "name": "KEYS_INSTRUMENT_CHOICES",
+        "summary": "The instruments, the default first, as a bench's choice lists them."
+      },
+      {
+        "kind": "interface",
+        "name": "KeysPlayer",
+        "summary": "Plays notes on an instrument, at times of the audio clock, each by an id its note off gives again."
+      },
+      {
+        "kind": "function",
+        "name": "createKeysPlayer",
+        "summary": "The instrument `id` of the registry with a voice for each note it holds, into `output`: an engine of it per voice at its defaults, `voices` of them (eight unless told), the chords spread over them by the registry's polyphony."
+      }
+    ],
+    "files": [
+      "lib/keys-instrument.ts"
+    ],
+    "from": "@/lib/keys-instrument",
+    "kind": "lib",
+    "name": "keys-instrument",
+    "registryDependencies": [
+      "electric-piano-device",
+      "electric-piano-engine",
+      "organ-device",
+      "organ-engine",
+      "poly-synth-device",
+      "poly-synth-engine",
+      "string-machine-device",
+      "string-machine-engine",
+      "tape-keys-device",
+      "tape-keys-engine",
+      "polyphony"
+    ],
+    "usedBy": [
+      "arrangement-player",
+      "instrument-controls",
+      "instrument-sound"
     ]
   },
   {
@@ -1384,6 +2338,9 @@
     "name": "master-bus",
     "registryDependencies": [],
     "usedBy": [
+      "arrangement-player",
+      "drum-machine-sound",
+      "instrument-sound",
       "use-master-bus"
     ]
   },
@@ -1441,6 +2398,47 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-engine"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "Where a recording takes its notes from: the page's MIDI devices or notes made in code, and the armed MIDI tracks hearing them as they come",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "NoteSource",
+        "summary": "Notes as they come, to whoever listens: the page's MIDI devices, or notes made in code."
+      },
+      {
+        "kind": "function",
+        "name": "createCodeNotes",
+        "summary": "Notes made in code, as a person would play them: while the transport plays, a note of an arpeggio on each of its beats, held half a beat."
+      },
+      {
+        "kind": "function",
+        "name": "createDeviceNotes",
+        "summary": "The page's MIDI devices through the registry's MIDI input: each key pressed or let go on any of them."
+      },
+      {
+        "kind": "function",
+        "name": "noteInputOf",
+        "summary": "What a recording takes its notes from: the source `chosen` gives when it starts."
+      },
+      {
+        "kind": "function",
+        "name": "bindMonitor",
+        "summary": "Plays the notes of `source` on the armed MIDI tracks, recording or not, as an instrument is heard while it is played: listened to while a MIDI track is armed, the source got ready when one is (a refusal heard nothing)."
+      }
+    ],
+    "files": [
+      "lib/note-input.ts"
+    ],
+    "from": "@/lib/note-input",
+    "kind": "lib",
+    "name": "note-input",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-piano-roll"
     ]
   },
   {
@@ -1562,6 +2560,7 @@
     "name": "polyphony",
     "registryDependencies": [],
     "usedBy": [
+      "keys-instrument",
       "use-polyphony",
       "voice-pool"
     ]
@@ -1697,9 +2696,7 @@
     "registryDependencies": [
       "arrangement"
     ],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -1812,7 +2809,6 @@
     "name": "sound-operations",
     "registryDependencies": [],
     "usedBy": [
-      "block-audio-editor",
       "clip-panel",
       "process-menu",
       "use-bake"
@@ -1979,7 +2975,6 @@
       "arrangement-editor",
       "arrangement-engine",
       "arrangement-view",
-      "block-audio-editor",
       "block-device-chain",
       "block-mixer",
       "block-timeline",
@@ -2011,7 +3006,6 @@
     "name": "use-audio-levels",
     "registryDependencies": [],
     "usedBy": [
-      "block-audio-editor",
       "block-timeline",
       "mixer-view",
       "needle-meter-demo",
@@ -2088,7 +3082,7 @@
   },
   {
     "dependencies": [],
-    "description": "An AnalyserNode as live signals for a waveform: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
+    "description": "An AnalyserNode as live signals: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
     "exports": [
       {
         "kind": "interface",
@@ -2148,7 +3142,6 @@
       "sound-operations"
     ],
     "usedBy": [
-      "block-audio-editor",
       "use-sound-report"
     ]
   },
@@ -2174,9 +3167,7 @@
       "clip-edits",
       "use-arrangement"
     ],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -2535,7 +3526,6 @@
       "block-deesser",
       "block-delay",
       "block-distortion",
-      "block-drum-rack",
       "block-drum-synth",
       "block-ducker",
       "block-electric-piano",
@@ -2556,7 +3546,6 @@
       "block-organ",
       "block-overdrive",
       "block-phaser",
-      "block-piano-roll",
       "block-pocket-synth",
       "block-poly-synth",
       "block-redux",
@@ -2655,7 +3644,6 @@
       "block-guitar",
       "block-mono-synth",
       "block-organ",
-      "block-piano-roll",
       "block-poly-synth",
       "block-sampler",
       "block-string-machine",
@@ -2733,7 +3721,6 @@
       "web-audio"
     ],
     "usedBy": [
-      "block-piano-roll",
       "piano-roll-playback-demo"
     ]
   },
@@ -2865,9 +3852,7 @@
     "kind": "hook",
     "name": "use-silence-hover",
     "registryDependencies": [],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -2914,9 +3899,7 @@
       "clip-player",
       "use-bake"
     ],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -2968,9 +3951,7 @@
     "kind": "hook",
     "name": "use-status-line",
     "registryDependencies": [],
-    "usedBy": [
-      "block-audio-editor"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3002,10 +3983,32 @@
       "envelope-ramp"
     ],
     "usedBy": [
-      "block-piano-roll",
       "piano-roll-playback-demo",
       "spectrum-analyzer-demo",
       "use-piano-roll-playback"
+    ]
+  },
+  {
+    "dependencies": [
+      "@tanstack/highlight"
+    ],
+    "description": "Code highlighted by TanStack Highlight, an element a line for a code block's lines: shadcn's useHighlightedCode by the same call, at once and on the server too, its colors GitHub's light and dark.",
+    "exports": [
+      {
+        "kind": "function",
+        "name": "useTanStackHighlightedCode",
+        "summary": "The lines of `value` highlighted in `language` by TanStack Highlight, an element each, for a code block's lines: what shadcn's `useHighlightedCode` gives, by the same call, but at once, with no grammar to load, so the first render is highlighted, on the server too."
+      }
+    ],
+    "files": [
+      "hooks/use-tanstack-highlighted-code.ts"
+    ],
+    "from": "@/hooks/use-tanstack-highlighted-code",
+    "kind": "hook",
+    "name": "use-tanstack-highlighted-code",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-audio-editor"
     ]
   },
   {
@@ -3037,7 +4040,6 @@
     "usedBy": [
       "arrangement-editor",
       "arrangement-view",
-      "block-audio-editor",
       "block-timeline"
     ]
   },
@@ -3126,6 +4128,16 @@
         "kind": "function",
         "name": "useTimelineZoom",
         "summary": "The zoom of an arrangement's timeline, in px per second."
+      },
+      {
+        "kind": "type",
+        "name": "TimelineZoom",
+        "summary": "What `useTimelineZoom` returns."
+      },
+      {
+        "kind": "function",
+        "name": "useTimelineZoomValue",
+        "summary": "What `select` makes of the zoom drawn, for a component that shows it: rendered again only when that changes, such as the share of the fitted view a field shows or the spacing of a ruler's numbers."
       }
     ],
     "files": [
@@ -3232,9 +4244,7 @@
     "registryDependencies": [
       "undo-history"
     ],
-    "usedBy": [
-      "block-piano-roll"
-    ]
+    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3308,8 +4318,9 @@
       "arrangement-engine",
       "block-audio-editor",
       "block-device-chain",
-      "block-drum-rack",
+      "block-drum-machine",
       "block-drum-synth",
+      "block-instrument",
       "block-mixer",
       "block-piano-roll",
       "block-sampler",

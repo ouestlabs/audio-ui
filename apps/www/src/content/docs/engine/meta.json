@@ -13,6 +13,8 @@
     "format",
     "playback",
     "repair",
+    "sound",
+    "scrub",
     "worklet"
   ]
 }

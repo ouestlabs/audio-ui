@@ -13,6 +13,7 @@ export const parts = createParts(knob, {
   thumb: "div",
   track: "svg",
   value: "output",
+  "value-input": "input",
 });
 
 /** What a provider gives every knob below it. UI SDK has no such thing. */

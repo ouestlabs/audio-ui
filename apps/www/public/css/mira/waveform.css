@@ -21,12 +21,19 @@
 [data-slot=waveform] {
   width: 100%;
   min-width: 0px;
+  &:has(*[data-slot="waveform-level-ruler"]) {
+    display: grid;
+  }
+  &:has(*[data-slot="waveform-level-ruler"]) {
+    grid-template-columns: minmax(0,1fr) auto;
+  }
   &:where([data-disabled="true"]), &:where([data-disabled]:not([data-disabled="false"])) {
     cursor: not-allowed;
   }
 }
 [data-slot=waveform-control] {
   position: relative;
+  grid-column-start: 1;
   height: calc(var(--spacing, 0.25rem) * 20);
   width: 100%;
   min-width: 0px;
@@ -34,7 +41,6 @@
   touch-action: none;
   overflow: hidden;
   border-radius: var(--radius);
-  padding-block: var(--spacing, 0.25rem);
   -webkit-user-select: none;
   user-select: none;
   &:has(*:focus-visible) {
@@ -47,8 +53,40 @@
       --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
     }
   }
+  &[data-aiming] {
+    cursor: crosshair;
+  }
+  &[data-cue] {
+    cursor: col-resize;
+  }
   &[data-loading] {
     cursor: progress;
+  }
+  &[data-gain="line"] {
+    cursor: ns-resize;
+  }
+  &[data-gain="point"] {
+    cursor: move;
+  }
+  &[data-grab="copy"] {
+    cursor: copy;
+  }
+  &[data-grab="move"] {
+    cursor: grab;
+  }
+  &[data-dragging] {
+    &[data-grab="move"] {
+      cursor: grabbing;
+    }
+  }
+  &[data-grab="open"] {
+    cursor: col-resize;
+  }
+  &[data-press="add"] {
+    cursor: copy;
+  }
+  &[data-press="extend"] {
+    cursor: text;
   }
   &:where([data-disabled="true"]), &:where([data-disabled]:not([data-disabled="false"])) {
     pointer-events: none;
@@ -57,19 +95,47 @@
     opacity: 50%;
   }
 }
-[data-slot=waveform-canvas] {
+[data-slot=waveform-wave] {
   pointer-events: none;
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
-  mask-image: linear-gradient(to right,transparent,black 16px,black calc(100% - 16px),transparent);
-  --waveform-bar-radius: max(0px, min(var(--radius-sm), 3px));
-  --waveform-color: var(--muted-foreground);
+  color: var(--foreground);
   @supports (color: color-mix(in lab, red, red)) {
-    --waveform-color: color-mix(in oklab,var(--muted-foreground) 50%,transparent);
+    color: color-mix(in oklab, var(--foreground) 70%, transparent);
   }
-  --waveform-progress-color: var(--primary);
-  -webkit-mask-image: linear-gradient(to right,transparent,black 16px,black calc(100% - 16px),transparent);
+}
+[data-slot=waveform-spectrogram] {
+  pointer-events: none;
+  position: absolute;
+  inset: 0px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--foreground);
+}
+[data-slot=waveform-notes] {
+  pointer-events: none;
+  position: absolute;
+  inset: 0px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--foreground);
+  --waveform-pitch: var(--primary);
+}
+[data-slot=waveform-take] {
+  pointer-events: none;
+  position: absolute;
+  inset: 0px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--destructive);
+  @supports (color: color-mix(in lab, red, red)) {
+    color: color-mix(in oklab, var(--destructive) 80%, transparent);
+  }
 }
 [data-slot=waveform-playhead] {
   inset-block: 0px;
@@ -79,6 +145,1309 @@
   background-color: var(--primary);
   :is(:where([data-slot=waveform])[data-outside] &) {
     display: none;
+  }
+}
+:is([data-slot=waveform-grid] > *) {
+  inset-block: 0px;
+  width: 1px;
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
+  }
+}
+:is([data-slot=waveform-grid][data-grid="paper"] > *) {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+}
+[data-slot=waveform-grid][data-grid="paper"] > [data-fine] {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
+  }
+}
+[data-slot=waveform-grid] > [data-major] {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+}
+[data-slot=waveform-grid][data-grid="paper"] > [data-major] {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+  }
+}
+[data-slot=waveform-edges]::before {
+  position: absolute;
+  inset-block: 0px;
+  left: 0px;
+  width: calc(var(--spacing, 0.25rem) * 6);
+  --tw-gradient-position: to right;
+  @supports (background-image: linear-gradient(in lab, red, red)) {
+    --tw-gradient-position: to right in oklab;
+  }
+  background-image: linear-gradient(var(--tw-gradient-stops));
+  --tw-gradient-from: var(--background);
+  content: var(--tw-content);
+  --tw-gradient-to: transparent;
+  --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+}
+[data-slot=waveform-edges]:not([data-start])::before {
+  content: var(--tw-content);
+  display: none;
+}
+[data-slot=waveform-edges]::after {
+  position: absolute;
+  inset-block: 0px;
+  right: 0px;
+  width: calc(var(--spacing, 0.25rem) * 6);
+  --tw-gradient-position: to left;
+  @supports (background-image: linear-gradient(in lab, red, red)) {
+    --tw-gradient-position: to left in oklab;
+  }
+  background-image: linear-gradient(var(--tw-gradient-stops));
+  --tw-gradient-from: var(--background);
+  content: var(--tw-content);
+  --tw-gradient-to: transparent;
+  --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+}
+[data-slot=waveform-edges]:not([data-end])::after {
+  content: var(--tw-content);
+  display: none;
+}
+[data-slot=waveform-clipping] > [data-slot=waveform-clipping-cross] {
+  width: calc(var(--spacing, 0.25rem) * 1.75);
+  height: calc(var(--spacing, 0.25rem) * 1.75);
+  --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+  --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+}
+[data-slot=waveform-clipping] > [data-slot=waveform-clipping-cross]::before {
+  position: absolute;
+  inset-block: 0px;
+  left: calc(1 / 2 * 100%);
+  width: 1px;
+  --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+  content: var(--tw-content);
+  background-color: var(--destructive);
+}
+[data-slot=waveform-clipping] > [data-slot=waveform-clipping-cross]::after {
+  position: absolute;
+  inset-inline: 0px;
+  top: calc(1 / 2 * 100%);
+  height: 1px;
+  --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+  content: var(--tw-content);
+  background-color: var(--destructive);
+}
+[data-slot=waveform-clipping] > [data-slot=waveform-clipping-over] {
+  background-color: var(--destructive);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+  }
+}
+[data-slot=waveform-clipping] > [data-slot=waveform-clipping-stretch] {
+  height: calc(var(--spacing, 0.25rem) * 0.5);
+  background-color: var(--destructive);
+}
+[data-slot=waveform-level-lines][data-grid="paper"] > * {
+  border-block-style: var(--tw-border-style);
+  border-block-width: 1px;
+  border-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+  }
+}
+[data-slot=waveform-level-lines] > * > * {
+  inset-inline: 0px;
+  height: 1px;
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
+  }
+}
+[data-slot=waveform-level-lines][data-grid="paper"] > * > * {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+}
+[data-slot=waveform-level-lines] > * > [data-full] {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 25%, transparent);
+  }
+}
+[data-slot=waveform-level-lines] > * > [data-silence] {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+}
+[data-slot=waveform-level-lines] > * > [data-slot=waveform-level-aim] {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 40%, transparent);
+  }
+}
+[data-slot=waveform-level-lines] > [data-edited] {
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 3%, transparent);
+  }
+}
+[data-slot=waveform-level-ruler] {
+  width: calc(var(--spacing, 0.25rem) * 9);
+  border-left-style: var(--tw-border-style);
+  border-left-width: 1px;
+  font-size: 0.625rem;
+  --tw-leading: 1;
+  line-height: 1;
+  color: var(--muted-foreground);
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  -webkit-user-select: none;
+  user-select: none;
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-inset: inset;
+  }
+  &[data-zoomable] {
+    cursor: ns-resize;
+  }
+  &>*>* {
+    right: var(--spacing, 0.25rem);
+  }
+  &>*>* {
+    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  &>*>* {
+    white-space: nowrap;
+  }
+  &>*>[data-edge=bottom] {
+    --tw-translate-y: calc(calc(100% + 2px) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  &>*>[data-edge=top] {
+    --tw-translate-y: calc(var(--spacing, 0.25rem) * 0.5);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  &>*>[data-full] {
+    color: var(--foreground);
+  }
+  &>*>[data-slot=waveform-level-aim] {
+    inset-inline: 0px;
+  }
+  &>*>[data-slot=waveform-level-aim] {
+    background-color: var(--foreground);
+  }
+  &>*>[data-slot=waveform-level-aim] {
+    padding-inline: var(--spacing, 0.25rem);
+  }
+  &>*>[data-slot=waveform-level-aim] {
+    padding-block: calc(var(--spacing, 0.25rem) * 0.5);
+  }
+  &>*>[data-slot=waveform-level-aim] {
+    text-align: right;
+  }
+  &>*>[data-slot=waveform-level-aim] {
+    white-space: pre;
+  }
+  &>*>[data-slot=waveform-level-aim] {
+    color: var(--background);
+  }
+  &>[data-slot=waveform-gap] {
+    border-block-style: var(--tw-border-style);
+    border-block-width: 1px;
+  }
+  &>[data-slot=waveform-gap] {
+    background-color: var(--background);
+  }
+}
+[data-slot=waveform-gaps] {
+  z-index: 20;
+  &>[data-slot=waveform-gap] {
+    border-block-style: var(--tw-border-style);
+    border-block-width: 1px;
+  }
+  &>[data-slot=waveform-gap] {
+    background-color: var(--background);
+  }
+  &>[data-slot=waveform-muted] {
+    background-color: var(--background);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--background) 70%, transparent);
+    }
+  }
+}
+[data-slot=waveform-track-head] {
+  z-index: 30;
+  display: flex;
+  max-width: 100%;
+  cursor: pointer;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline: calc(var(--spacing, 0.25rem) * 2);
+  text-align: left;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--tw-leading, var(--text-xs--line-height, calc(1 / 0.75)));
+  --tw-font-weight: var(--font-weight-medium, 500);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--muted-foreground);
+  --tw-outline-style: none;
+  outline-style: none;
+  &:hover {
+    @media (hover: hover) {
+      color: var(--foreground);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:focus-visible {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-inset: inset;
+  }
+  &[data-colored] {
+    &::before {
+      content: var(--tw-content);
+      margin-right: calc(var(--spacing, 0.25rem) * 1.5);
+    }
+  }
+  &[data-colored] {
+    &::before {
+      content: var(--tw-content);
+      width: calc(var(--spacing, 0.25rem) * 2);
+      height: calc(var(--spacing, 0.25rem) * 2);
+    }
+  }
+  &[data-colored] {
+    &::before {
+      content: var(--tw-content);
+      border-radius: calc(infinity * 1px);
+    }
+  }
+  &[data-colored] {
+    &::before {
+      content: var(--tw-content);
+      background-color: var(--waveform-track-color);
+    }
+  }
+  &[data-colored] {
+    &::before {
+      content: var(--tw-content);
+      --tw-content: '';
+      content: var(--tw-content);
+    }
+  }
+  &[data-edited] {
+    color: var(--foreground);
+  }
+  &[data-locked] {
+    cursor: not-allowed;
+  }
+}
+[data-slot=waveform-track-mute] {
+  right: calc(var(--spacing, 0.25rem) * 11);
+  z-index: 30;
+  display: flex;
+  width: calc(var(--spacing, 0.25rem) * 5);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.625rem;
+  --tw-leading: 1;
+  line-height: 1;
+  --tw-font-weight: var(--font-weight-medium, 500);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--muted-foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+  }
+  --tw-outline-style: none;
+  outline-style: none;
+  &:hover {
+    @media (hover: hover) {
+      color: var(--foreground);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:focus-visible {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-inset: inset;
+  }
+  &[aria-pressed="true"] {
+    color: var(--destructive);
+  }
+  & svg {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
+  }
+}
+[data-slot=waveform-track-solo] {
+  right: calc(var(--spacing, 0.25rem) * 6);
+  z-index: 30;
+  display: flex;
+  width: calc(var(--spacing, 0.25rem) * 5);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.625rem;
+  --tw-leading: 1;
+  line-height: 1;
+  --tw-font-weight: var(--font-weight-medium, 500);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--muted-foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+  }
+  --tw-outline-style: none;
+  outline-style: none;
+  &:hover {
+    @media (hover: hover) {
+      color: var(--foreground);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:focus-visible {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-inset: inset;
+  }
+  &[aria-pressed="true"] {
+    color: var(--foreground);
+  }
+  & svg {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
+  }
+}
+[data-slot=waveform-track-lock] {
+  right: var(--spacing, 0.25rem);
+  z-index: 30;
+  display: flex;
+  width: calc(var(--spacing, 0.25rem) * 5);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.625rem;
+  --tw-leading: 1;
+  line-height: 1;
+  --tw-font-weight: var(--font-weight-medium, 500);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--muted-foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+  }
+  --tw-outline-style: none;
+  outline-style: none;
+  &:hover {
+    @media (hover: hover) {
+      color: var(--foreground);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:focus-visible {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:focus-visible {
+    --tw-ring-inset: inset;
+  }
+  &[aria-pressed="true"] {
+    color: var(--foreground);
+  }
+  & svg {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
+  }
+}
+[data-slot=waveform-track-foot] {
+  z-index: 30;
+  cursor: row-resize;
+  --tw-outline-style: none;
+  outline-style: none;
+  &:hover {
+    @media (hover: hover) {
+      background-color: var(--border);
+    }
+  }
+  &:focus-visible {
+    background-color: var(--ring);
+  }
+}
+[data-slot=waveform-track-scrollbar] {
+  z-index: 30;
+  width: calc(var(--spacing, 0.25rem) * 2);
+  &>[data-slot=waveform-track-scroll-thumb] {
+    border-radius: calc(infinity * 1px);
+  }
+  &>[data-slot=waveform-track-scroll-thumb] {
+    background-color: var(--foreground);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--foreground) 25%, transparent);
+    }
+  }
+  &>[data-slot=waveform-track-scroll-thumb] {
+    &:hover {
+      @media (hover: hover) {
+        background-color: var(--foreground);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, var(--foreground) 40%, transparent);
+        }
+      }
+    }
+  }
+}
+[data-slot=waveform-selection] {
+  container-type: inline-size;
+  inset-block: 0px;
+  background-color: var(--primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--primary) 15%, transparent);
+  }
+  &[data-band] {
+    background-color: transparent;
+  }
+}
+[data-slot=waveform-box] {
+  z-index: 10;
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-inset: inset;
+  }
+  & [data-slot=waveform-box-rect] {
+    background-color: var(--primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--primary) 20%, transparent);
+    }
+  }
+  & [data-slot=waveform-box-rect] {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
+  }
+  & [data-slot=waveform-box-rect] {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
+  }
+  & [data-slot=waveform-box-rect] {
+    outline-color: var(--primary);
+  }
+}
+[data-slot=waveform-fade-in] {
+  top: 1px;
+  z-index: 10;
+  margin-left: calc(var(--spacing, 0.25rem) * 0.5);
+  display: none;
+  width: calc(var(--spacing, 0.25rem) * 4);
+  height: calc(var(--spacing, 0.25rem) * 4);
+  cursor: ew-resize;
+  background-color: var(--background);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--background) 90%, transparent);
+  }
+  color: var(--muted-foreground);
+  &::after {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  &::after {
+    content: var(--tw-content);
+    inset: calc(var(--spacing, 0.25rem) * -0.5);
+  }
+  &:hover {
+    @media (hover: hover) {
+      color: var(--foreground);
+    }
+  }
+  &:has(*:focus-visible) {
+    color: var(--foreground);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &[data-editing] {
+    color: var(--foreground);
+  }
+  @container (width >= 3rem) {
+    &:not(*:is([hidden])) {
+      display: block;
+    }
+  }
+  @media (pointer: coarse) {
+    &::after {
+      content: var(--tw-content);
+      inset: calc(var(--spacing, 0.25rem) * -2);
+    }
+  }
+  &>svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+[data-slot=waveform-fade-out] {
+  top: 1px;
+  z-index: 10;
+  margin-left: calc(var(--spacing, 0.25rem) * -0.5);
+  display: none;
+  width: calc(var(--spacing, 0.25rem) * 4);
+  height: calc(var(--spacing, 0.25rem) * 4);
+  cursor: ew-resize;
+  background-color: var(--background);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--background) 90%, transparent);
+  }
+  color: var(--muted-foreground);
+  &::after {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  &::after {
+    content: var(--tw-content);
+    inset: calc(var(--spacing, 0.25rem) * -0.5);
+  }
+  &:hover {
+    @media (hover: hover) {
+      color: var(--foreground);
+    }
+  }
+  &:has(*:focus-visible) {
+    color: var(--foreground);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &[data-editing] {
+    color: var(--foreground);
+  }
+  @container (width >= 3rem) {
+    &:not(*:is([hidden])) {
+      display: block;
+    }
+  }
+  @media (pointer: coarse) {
+    &::after {
+      content: var(--tw-content);
+      inset: calc(var(--spacing, 0.25rem) * -2);
+    }
+  }
+  &>svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+[data-slot=waveform-gain] {
+  top: 0px;
+  z-index: 10;
+  display: none;
+  height: calc(var(--spacing, 0.25rem) * 3);
+  width: calc(var(--spacing, 0.25rem) * 9);
+  --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+  cursor: ns-resize;
+  border-radius: calc(infinity * 1px);
+  &::before {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  &::before {
+    content: var(--tw-content);
+    inset-inline: calc(var(--spacing, 0.25rem) * 2);
+  }
+  &::before {
+    content: var(--tw-content);
+    top: var(--spacing, 0.25rem);
+  }
+  &::before {
+    content: var(--tw-content);
+    height: var(--spacing, 0.25rem);
+  }
+  &::before {
+    content: var(--tw-content);
+    border-radius: calc(infinity * 1px);
+  }
+  &::before {
+    content: var(--tw-content);
+    background-color: var(--primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--primary) 60%, transparent);
+    }
+  }
+  &::before {
+    content: var(--tw-content);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &::before {
+    content: var(--tw-content);
+    --tw-ring-color: var(--background);
+  }
+  &:hover {
+    @media (hover: hover) {
+      &::before {
+        content: var(--tw-content);
+        background-color: var(--primary);
+      }
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &[data-editing] {
+    &::before {
+      content: var(--tw-content);
+      background-color: var(--primary);
+    }
+  }
+  @container (width >= 4.5rem) {
+    &:not(*:is([hidden])) {
+      display: block;
+    }
+  }
+  @media (pointer: coarse) {
+    height: calc(var(--spacing, 0.25rem) * 6);
+  }
+}
+[data-slot=waveform-gain-line] {
+  z-index: 10;
+  color: var(--foreground);
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-inset: inset;
+  }
+  & [data-mirrored] {
+    opacity: 40%;
+  }
+  & [data-slot=waveform-gain-label] {
+    margin-top: calc(var(--spacing, 0.25rem) * -5);
+  }
+  & [data-slot=waveform-gain-label] {
+    margin-left: calc(var(--spacing, 0.25rem) * 2);
+  }
+  & [data-slot=waveform-gain-label] {
+    border-radius: calc(var(--radius) - 4px);
+  }
+  & [data-slot=waveform-gain-label] {
+    background-color: var(--foreground);
+  }
+  & [data-slot=waveform-gain-label] {
+    padding-inline: var(--spacing, 0.25rem);
+  }
+  & [data-slot=waveform-gain-label] {
+    padding-block: calc(var(--spacing, 0.25rem) * 0.5);
+  }
+  & [data-slot=waveform-gain-label] {
+    font-size: 0.625rem;
+  }
+  & [data-slot=waveform-gain-label] {
+    --tw-leading: 1;
+    line-height: 1;
+  }
+  & [data-slot=waveform-gain-label] {
+    --tw-font-weight: var(--font-weight-medium, 500);
+    font-weight: var(--font-weight-medium, 500);
+  }
+  & [data-slot=waveform-gain-label] {
+    white-space: nowrap;
+  }
+  & [data-slot=waveform-gain-label] {
+    color: var(--background);
+  }
+  & [data-slot=waveform-gain-label] {
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  & [data-slot=waveform-gain-label][data-before] {
+    margin-left: calc(var(--spacing, 0.25rem) * -2);
+  }
+  & [data-slot=waveform-gain-label][data-before] {
+    --tw-translate-x: -100%;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  & [data-slot=waveform-gain-label][data-under] {
+    margin-top: calc(var(--spacing, 0.25rem) * 2);
+  }
+  & [data-slot=waveform-gain-point] {
+    width: calc(var(--spacing, 0.25rem) * 2);
+    height: calc(var(--spacing, 0.25rem) * 2);
+  }
+  & [data-slot=waveform-gain-point] {
+    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  & [data-slot=waveform-gain-point] {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+  & [data-slot=waveform-gain-point] {
+    border-color: var(--foreground);
+  }
+  & [data-slot=waveform-gain-point] {
+    background-color: var(--background);
+  }
+  & [data-slot=waveform-gain-point][data-active] {
+    background-color: var(--foreground);
+  }
+}
+[data-slot=waveform-move]:has(:focus-visible) {
+  --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  --tw-ring-color: var(--ring);
+  @supports (color: color-mix(in lab, red, red)) {
+    --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+  --tw-ring-inset: inset;
+}
+[data-slot=waveform-edit] {
+  z-index: 10;
+  color: var(--foreground);
+  &>[data-handle=fade-out] {
+    --tw-translate-x: -100%;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  &>[data-handle=gain] {
+    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  &>[data-slot=waveform-edit-label] {
+    top: calc(var(--spacing, 0.25rem) * 5);
+  }
+  &>[data-slot=waveform-edit-label] {
+    border-radius: calc(var(--radius) - 4px);
+  }
+  &>[data-slot=waveform-edit-label] {
+    background-color: var(--foreground);
+  }
+  &>[data-slot=waveform-edit-label] {
+    padding-inline: var(--spacing, 0.25rem);
+  }
+  &>[data-slot=waveform-edit-label] {
+    padding-block: calc(var(--spacing, 0.25rem) * 0.5);
+  }
+  &>[data-slot=waveform-edit-label] {
+    font-size: 0.625rem;
+  }
+  &>[data-slot=waveform-edit-label] {
+    --tw-leading: 1;
+    line-height: 1;
+  }
+  &>[data-slot=waveform-edit-label] {
+    --tw-font-weight: var(--font-weight-medium, 500);
+    font-weight: var(--font-weight-medium, 500);
+  }
+  &>[data-slot=waveform-edit-label] {
+    white-space: nowrap;
+  }
+  &>[data-slot=waveform-edit-label] {
+    color: var(--background);
+  }
+  &>[data-slot=waveform-edit-label] {
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+}
+:is([data-slot=waveform-others] > *) {
+  inset-block: 0px;
+  background-color: var(--primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+  }
+}
+[data-slot=waveform-others] > * > * {
+  inset-block: 0px;
+  width: 1px;
+  cursor: ew-resize;
+  background-color: var(--primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--primary) 60%, transparent);
+  }
+}
+[data-slot=waveform-others] > * > *::after {
+  position: absolute;
+  inset-inline: calc(var(--spacing, 0.25rem) * -1.5);
+  content: var(--tw-content);
+  inset-block: 0px;
+}
+@media (hover: hover) {
+  [data-slot=waveform-others] > * > *:hover::after {
+    content: var(--tw-content);
+    background-color: var(--primary);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--primary) 15%, transparent);
+    }
+  }
+}
+[data-slot=waveform-others] > * > [data-edge=end] {
+  right: 0px;
+}
+[data-slot=waveform-others] > * > [data-edge=start] {
+  left: 0px;
+}
+[data-slot=waveform-others] > [data-caret] {
+  width: 1px;
+  background-color: var(--primary);
+}
+[data-slot=waveform-warp] {
+  z-index: 10;
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-inset: inset;
+  }
+  & [data-pinned] {
+    opacity: 40%;
+  }
+  & [data-slot=waveform-warp-line] {
+    inset-block: 0px;
+  }
+  & [data-slot=waveform-warp-line] {
+    width: 1px;
+  }
+  & [data-slot=waveform-warp-line] {
+    background-color: var(--primary);
+  }
+}
+:is([data-slot=waveform-cues] > *) {
+  inset-block: 0px;
+  width: 1px;
+  background-color: var(--primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--primary) 40%, transparent);
+  }
+}
+[data-slot=waveform-measure] {
+  font-size: 0.625rem;
+  --tw-font-weight: var(--font-weight-medium, 500);
+  font-weight: var(--font-weight-medium, 500);
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  :is(& > *) {
+    bottom: calc(var(--spacing, 0.25rem) * 3);
+  }
+  :is(& > *) {
+    display: flex;
+  }
+  :is(& > *) {
+    height: calc(var(--spacing, 0.25rem) * 2);
+  }
+  :is(& > *) {
+    align-items: center;
+  }
+  :is(& > *) {
+    justify-content: center;
+  }
+  :is(& > *) {
+    border-inline-style: var(--tw-border-style);
+    border-inline-width: 1px;
+  }
+  :is(& > *) {
+    border-color: var(--foreground);
+  }
+  :is(& > *) {
+    &::before {
+      content: var(--tw-content);
+      position: absolute;
+    }
+  }
+  :is(& > *) {
+    &::before {
+      content: var(--tw-content);
+      inset-inline: 0px;
+    }
+  }
+  :is(& > *) {
+    &::before {
+      content: var(--tw-content);
+      height: 1px;
+    }
+  }
+  :is(& > *) {
+    &::before {
+      content: var(--tw-content);
+      background-color: var(--foreground);
+    }
+  }
+  &>*>* {
+    position: relative;
+  }
+  &>*>* {
+    border-radius: calc(var(--radius) - 4px);
+  }
+  &>*>* {
+    background-color: var(--foreground);
+  }
+  &>*>* {
+    padding-inline: var(--spacing, 0.25rem);
+  }
+  &>*>* {
+    color: var(--background);
+  }
+  &>[data-beside=end]>* {
+    left: 100%;
+  }
+  &>[data-beside=end]>* {
+    margin-left: var(--spacing, 0.25rem);
+  }
+  &>[data-beside=start]>* {
+    right: 100%;
+  }
+  &>[data-beside=start]>* {
+    margin-right: var(--spacing, 0.25rem);
+  }
+  &>[data-beside]>* {
+    position: absolute;
+  }
+}
+[data-slot=waveform-guides] {
+  z-index: 10;
+  color: var(--chart-4);
+  & [data-slot=waveform-guide-label] {
+    border-radius: calc(var(--radius) - 4px);
+  }
+  & [data-slot=waveform-guide-label] {
+    background-color: var(--chart-4);
+  }
+  & [data-slot=waveform-guide-label] {
+    padding-inline: var(--spacing, 0.25rem);
+  }
+  & [data-slot=waveform-guide-label] {
+    padding-block: calc(var(--spacing, 0.25rem) * 0.5);
+  }
+  & [data-slot=waveform-guide-label] {
+    font-size: 0.625rem;
+  }
+  & [data-slot=waveform-guide-label] {
+    --tw-leading: 1;
+    line-height: 1;
+  }
+  & [data-slot=waveform-guide-label] {
+    --tw-font-weight: var(--font-weight-medium, 500);
+    font-weight: var(--font-weight-medium, 500);
+  }
+  & [data-slot=waveform-guide-label] {
+    white-space: nowrap;
+  }
+  & [data-slot=waveform-guide-label] {
+    color: var(--background);
+  }
+  & [data-slot=waveform-guide-label] {
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  &>[data-quiet] {
+    opacity: 35%;
+  }
+}
+[data-slot=waveform-snap] {
+  inset-block: 0px;
+  width: calc(var(--spacing, 0.25rem) * 2);
+  --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+  translate: var(--tw-translate-x) var(--tw-translate-y);
+  background-color: var(--primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--primary) 25%, transparent);
+  }
+  &::before {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  &::before {
+    content: var(--tw-content);
+    inset-inline: 0px;
+  }
+  &::before {
+    content: var(--tw-content);
+    top: 0px;
+  }
+  &::before {
+    content: var(--tw-content);
+    height: calc(var(--spacing, 0.25rem) * 2);
+  }
+  &::before {
+    content: var(--tw-content);
+    background-color: var(--primary);
+  }
+  &::after {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  &::after {
+    content: var(--tw-content);
+    inset-inline: 0px;
+  }
+  &::after {
+    content: var(--tw-content);
+    bottom: 0px;
+  }
+  &::after {
+    content: var(--tw-content);
+    height: calc(var(--spacing, 0.25rem) * 2);
+  }
+  &::after {
+    content: var(--tw-content);
+    background-color: var(--primary);
+  }
+}
+[data-slot=waveform-selection-start] {
+  position: absolute;
+  inset-block: 0px;
+  left: 0px;
+  width: calc(var(--spacing, 0.25rem) * 0.5);
+  cursor: ew-resize;
+  background-color: var(--primary);
+  &::after {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  &::after {
+    content: var(--tw-content);
+    inset-inline: calc(var(--spacing, 0.25rem) * -1.5);
+  }
+  &::after {
+    content: var(--tw-content);
+    inset-block: 0px;
+  }
+  &:hover {
+    @media (hover: hover) {
+      &::after {
+        content: var(--tw-content);
+        background-color: var(--primary);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, var(--primary) 15%, transparent);
+        }
+      }
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  @media (pointer: coarse) {
+    &::after {
+      content: var(--tw-content);
+      inset-inline: calc(var(--spacing, 0.25rem) * -3);
+    }
+  }
+}
+[data-slot=waveform-selection-end] {
+  position: absolute;
+  inset-block: 0px;
+  right: 0px;
+  width: calc(var(--spacing, 0.25rem) * 0.5);
+  cursor: ew-resize;
+  background-color: var(--primary);
+  &::after {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  &::after {
+    content: var(--tw-content);
+    inset-inline: calc(var(--spacing, 0.25rem) * -1.5);
+  }
+  &::after {
+    content: var(--tw-content);
+    inset-block: 0px;
+  }
+  &:hover {
+    @media (hover: hover) {
+      &::after {
+        content: var(--tw-content);
+        background-color: var(--primary);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, var(--primary) 15%, transparent);
+        }
+      }
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  @media (pointer: coarse) {
+    &::after {
+      content: var(--tw-content);
+      inset-inline: calc(var(--spacing, 0.25rem) * -3);
+    }
+  }
+}
+[data-slot=waveform-scrollbar] {
+  grid-column-start: 1;
+  height: calc(var(--spacing, 0.25rem) * 2);
+  width: 100%;
+  cursor: pointer;
+  border-block-style: var(--tw-border-style);
+  border-block-width: 1px;
+  background-color: var(--muted);
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &[data-whole] {
+    cursor: default;
+  }
+}
+[data-slot=waveform-scroll-thumb] {
+  inset-block: 0px;
+  min-width: calc(var(--spacing, 0.25rem) * 2);
+  background-color: var(--foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--foreground) 25%, transparent);
+  }
+  &:hover {
+    @media (hover: hover) {
+      background-color: var(--foreground);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--foreground) 40%, transparent);
+      }
+    }
+  }
+  :where(*[data-whole]) & {
+    visibility: hidden;
+  }
+}
+[data-slot=waveform-ruler] {
+  grid-column-start: 1;
+  height: calc(var(--spacing, 0.25rem) * 5);
+  width: 100%;
+  font-size: 0.625rem;
+  color: var(--muted-foreground);
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  -webkit-user-select: none;
+  user-select: none;
+  :is(& > *) {
+    top: 0px;
+  }
+  :is(& > *) {
+    height: var(--spacing, 0.25rem);
+  }
+  :is(& > *) {
+    border-left-style: var(--tw-border-style);
+    border-left-width: 1px;
+  }
+  :is(& > *) {
+    border-color: var(--border);
+  }
+  :is(& > *) {
+    white-space: nowrap;
+  }
+  &>[data-major] {
+    height: 100%;
+  }
+  &>[data-major] {
+    padding-left: var(--spacing, 0.25rem);
+  }
+  &>[data-major] {
+    --tw-leading: calc(var(--spacing, 0.25rem) * 5);
+    line-height: calc(var(--spacing, 0.25rem) * 5);
   }
 }
 [data-slot=waveform-thumb] {
@@ -211,6 +1580,189 @@
     }
   }
 }
+[data-slot=waveform-markers] {
+  grid-column-start: 1;
+  height: calc(var(--spacing, 0.25rem) * 6);
+  width: 100%;
+  cursor: default;
+  border-bottom-style: var(--tw-border-style);
+  border-bottom-width: 1px;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--tw-leading, var(--text-xs--line-height, calc(1 / 0.75)));
+  -webkit-user-select: none;
+  user-select: none;
+  &:has(*:focus-visible) {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-color: var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+  &:has(*:focus-visible) {
+    --tw-ring-inset: inset;
+  }
+  & [data-edge=end] {
+    right: calc(var(--spacing, 0.25rem) * -1);
+  }
+  & [data-edge=start] {
+    left: calc(var(--spacing, 0.25rem) * -1);
+  }
+  & [data-elsewhere] {
+    opacity: 50%;
+  }
+  & [data-lit] {
+    background-color: var(--chart-3);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--chart-3) 25%, transparent);
+    }
+  }
+  & [data-naming] {
+    z-index: 10;
+  }
+  & [data-naming]>[data-slot=waveform-marker-name] {
+    visibility: hidden;
+  }
+  & [data-numbered] {
+    color: var(--muted-foreground);
+  }
+  & [data-range]>[data-slot=waveform-marker-edge] {
+    display: block;
+  }
+  & [data-slot=waveform-marker-edge] {
+    inset-block: 0px;
+  }
+  & [data-slot=waveform-marker-edge] {
+    display: none;
+  }
+  & [data-slot=waveform-marker-edge] {
+    width: calc(var(--spacing, 0.25rem) * 2);
+  }
+  & [data-slot=waveform-marker-edge] {
+    cursor: ew-resize;
+  }
+  & [data-slot=waveform-marker-field] {
+    position: absolute;
+  }
+  & [data-slot=waveform-marker-field] {
+    inset-block: 0px;
+  }
+  & [data-slot=waveform-marker-field] {
+    left: 0px;
+  }
+  & [data-slot=waveform-marker-field] {
+    width: calc(var(--spacing, 0.25rem) * 32);
+  }
+  & [data-slot=waveform-marker-field] {
+    border-radius: calc(var(--radius) - 4px);
+  }
+  & [data-slot=waveform-marker-field] {
+    background-color: var(--background);
+  }
+  & [data-slot=waveform-marker-field] {
+    padding-inline: var(--spacing, 0.25rem);
+  }
+  & [data-slot=waveform-marker-field] {
+    color: var(--foreground);
+  }
+  & [data-slot=waveform-marker-field] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  & [data-slot=waveform-marker-field] {
+    --tw-ring-color: var(--ring);
+  }
+  & [data-slot=waveform-marker-field] {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  & [data-slot=waveform-marker-field] {
+    --tw-ring-inset: inset;
+  }
+  & [data-slot=waveform-marker-name] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & [data-slot=waveform-marker-tag] {
+    inset-block: calc(var(--spacing, 0.25rem) * 0.5);
+  }
+  & [data-slot=waveform-marker-tag] {
+    display: flex;
+  }
+  & [data-slot=waveform-marker-tag] {
+    min-width: calc(var(--spacing, 0.25rem) * 2);
+  }
+  & [data-slot=waveform-marker-tag] {
+    cursor: pointer;
+  }
+  & [data-slot=waveform-marker-tag] {
+    align-items: center;
+  }
+  & [data-slot=waveform-marker-tag] {
+    border-top-right-radius: calc(var(--radius) - 4px);
+    border-bottom-right-radius: calc(var(--radius) - 4px);
+  }
+  & [data-slot=waveform-marker-tag] {
+    border-left-style: var(--tw-border-style);
+    border-left-width: 2px;
+  }
+  & [data-slot=waveform-marker-tag] {
+    border-color: var(--chart-3);
+  }
+  & [data-slot=waveform-marker-tag] {
+    padding-inline: var(--spacing, 0.25rem);
+  }
+  & [data-slot=waveform-marker-tag] {
+    color: var(--foreground);
+  }
+  & [data-slot=waveform-marker-tag]:hover {
+    background-color: var(--chart-3);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--chart-3) 25%, transparent);
+    }
+  }
+  & [data-slot=waveform-marker-tag][data-active] {
+    background-color: var(--chart-3);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--chart-3) 35%, transparent);
+    }
+  }
+  & [data-slot=waveform-marker-tag][data-range] {
+    border-radius: calc(var(--radius) - 4px);
+  }
+  & [data-slot=waveform-marker-tag][data-range] {
+    border-right-style: var(--tw-border-style);
+    border-right-width: 2px;
+  }
+  & [data-slot=waveform-marker-tag][data-range] {
+    background-color: var(--chart-3);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--chart-3) 15%, transparent);
+    }
+  }
+}
+[data-slot=waveform-marker-lines] > [data-active] {
+  background-color: var(--chart-3);
+}
+[data-slot=waveform-marker-lines] > [data-elsewhere] {
+  opacity: 50%;
+}
+[data-slot=waveform-marker-lines] > [data-slot=waveform-marker-line] {
+  width: 1px;
+  background-color: var(--chart-3);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--chart-3) 60%, transparent);
+  }
+}
+[data-slot=waveform-marker-lines] > [data-slot=waveform-marker-place] {
+  background-color: var(--chart-3);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-color: color-mix(in oklab, var(--chart-3) 10%, transparent);
+  }
+}
 [data-slot=waveform-marker] {
   pointer-events: none;
   inset-block: 0px;
@@ -242,76 +1794,29 @@
   @supports (color: color-mix(in lab, red, red)) {
     background-color: color-mix(in oklab, var(--foreground) 40%, transparent);
   }
-  text-indent: var(--spacing, 0.25rem);
+  font-size: 0.625rem;
   white-space: nowrap;
-}
-[data-slot=waveform][data-variant=live] {
-  position: relative;
-  height: calc(var(--spacing, 0.25rem) * 16);
-}
-[data-slot=waveform][data-variant=live] [data-slot=waveform-canvas] {
-  pointer-events: none;
-  display: block;
-  width: 100%;
-  height: 100%;
-  mask-image: linear-gradient(to right,transparent,black 16px,black calc(100% - 16px),transparent);
-  --waveform-bar-radius: max(0px, min(var(--radius-sm), 3px));
-  --waveform-color: var(--primary);
-  -webkit-mask-image: linear-gradient(to right,transparent,black 16px,black calc(100% - 16px),transparent);
-}
-[data-slot=waveform][data-variant=bars] {
-  min-height: 0px;
-  min-width: 0px;
-  color: var(--primary);
-  &[data-orientation="horizontal"] {
-    height: calc(var(--spacing, 0.25rem) * 16);
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  :is(& > *) {
+    margin-inline: var(--spacing, 0.25rem);
   }
-  &[data-orientation="horizontal"] {
-    width: 100%;
+  :is(& > *) {
+    border-radius: calc(var(--radius) - 4px);
   }
-  &[data-orientation="vertical"] {
-    height: 100%;
+  :is(& > *) {
+    background-color: var(--background);
   }
-  &[data-orientation="vertical"] {
-    width: calc(var(--spacing, 0.25rem) * 16);
+  :is(& > *) {
+    padding-inline: var(--spacing, 0.25rem);
   }
-}
-[data-slot=waveform-bars] {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  justify-content: center;
-  gap: calc(var(--spacing, 0.25rem) * 0.75);
-  :where(*[data-align="center"]) & {
-    align-items: center;
+  :is(& > *) {
+    &:empty {
+      display: none;
+    }
   }
-  :where(*[data-align="end"]) & {
-    align-items: flex-end;
-  }
-  :where(*[data-align="start"]) & {
-    align-items: flex-start;
-  }
-  :where(*[data-orientation="vertical"]) & {
-    flex-direction: column;
-  }
-}
-[data-slot=waveform-bar] {
-  min-height: 0px;
-  min-width: 0px;
-  flex: 1;
-  border-radius: calc(var(--radius) - 2px);
-  background-color: currentcolor;
-  :where(*[data-orientation="horizontal"]) & {
-    height: calc(var(--waveform-level) * 100%);
-  }
-  :where(*[data-orientation="horizontal"]) & {
-    max-width: calc(var(--spacing, 0.25rem) * 1.5);
-  }
-  :where(*[data-orientation="vertical"]) & {
-    max-height: calc(var(--spacing, 0.25rem) * 1.5);
-  }
-  :where(*[data-orientation="vertical"]) & {
-    width: calc(var(--waveform-level) * 100%);
+  &[data-flip] {
+    direction: rtl;
   }
 }
 @property --tw-shadow {
@@ -394,19 +1899,90 @@
   inherits: false;
   initial-value: 0;
 }
-@property --tw-border-style {
-  syntax: "*";
-  inherits: false;
-  initial-value: solid;
-}
 @property --tw-content {
   syntax: "*";
   initial-value: "";
   inherits: false;
 }
+@property --tw-gradient-position {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-gradient-from {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0000;
+}
+@property --tw-gradient-via {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0000;
+}
+@property --tw-gradient-to {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0000;
+}
+@property --tw-gradient-stops {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-gradient-via-stops {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-gradient-from-position {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@property --tw-gradient-via-position {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@property --tw-gradient-to-position {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --tw-border-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+@property --tw-leading {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ordinal {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-slashed-zero {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-figure {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-spacing {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-fraction {
+  syntax: "*";
+  inherits: false;
+}
 @property --tw-font-weight {
   syntax: "*";
   inherits: false;
+}
+@property --tw-outline-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
 }
 @layer properties {
   @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
@@ -428,9 +2004,25 @@
       --tw-translate-x: 0;
       --tw-translate-y: 0;
       --tw-translate-z: 0;
-      --tw-border-style: solid;
       --tw-content: "";
+      --tw-gradient-position: initial;
+      --tw-gradient-from: #0000;
+      --tw-gradient-via: #0000;
+      --tw-gradient-to: #0000;
+      --tw-gradient-stops: initial;
+      --tw-gradient-via-stops: initial;
+      --tw-gradient-from-position: 0%;
+      --tw-gradient-via-position: 50%;
+      --tw-gradient-to-position: 100%;
+      --tw-border-style: solid;
+      --tw-leading: initial;
+      --tw-ordinal: initial;
+      --tw-slashed-zero: initial;
+      --tw-numeric-figure: initial;
+      --tw-numeric-spacing: initial;
+      --tw-numeric-fraction: initial;
       --tw-font-weight: initial;
+      --tw-outline-style: solid;
     }
   }
 }

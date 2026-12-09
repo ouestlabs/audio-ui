@@ -1,3 +1,4 @@
+import { type ChangeDetails, sourceOf } from "@ui-sdk/core";
 import {
   NumberInput,
   NumberInputControl,
@@ -13,6 +14,7 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -26,6 +28,13 @@ import {
   InputGroupText,
 } from "@/components/ui/input-group";
 import { cn } from "@/registry/lib/utils";
+import {
+  bindReset,
+  bindTypedValue,
+  type FieldReset,
+  type TypedValue,
+  typedValueOf,
+} from "@/registry/primitives/typed-value";
 
 const parameterFieldVariants = cva("cn-parameter-field", {
   defaultVariants: { size: "default" },
@@ -53,7 +62,7 @@ export interface ParameterFieldSteppers {
 
 export interface ParameterFieldProps {
   className?: string;
-  /** The value it starts at, when it keeps its own value. @default min, or 0 */
+  /** The value it starts at, when it keeps its own value, and what a double click on its label or its unit returns it to. With none, it starts at `min`, or 0, and has no reset. */
   defaultValue?: number;
   disabled?: boolean;
   /** How the value is shown and read back, past `precision`: a sign, a percent, grouping (off by default). */
@@ -71,12 +80,16 @@ export interface ParameterFieldProps {
   label: string;
   /** The step of Shift, the Page keys, and a scrub with Shift held. @default step × 10 */
   largeStep?: number;
+  /** The language numbers are written and read in, `"fr"` for `1,5`. @default the page's */
+  locale?: string;
   max?: number;
   min?: number;
-  /** Every change, as a scrub or a step goes; a typed value once it is committed. */
-  onValueChange?: (value: number) => void;
-  /** A gesture that changed the value ended: a scrub let go, a step, a typed value committed. */
-  onValueCommitted?: (value: number) => void;
+  /** Every change, as a scrub or a step goes; a typed value once it is committed. `details.cancel()` refuses it. */
+  onValueChange?: (value: number, details: ChangeDetails) => void;
+  /** A gesture that changed the value ended: a scrub let go, a step, a typed value committed, a reset. */
+  onValueCommit?: (value: number) => void;
+  /** Reads a value typed in its unit, as the parameter does (`2k`, `2 kHz`), or returns `undefined` for text that is no value: the field then takes the letters of a unit, and refuses such text on Enter with the range it takes. */
+  parse?: (text: string) => number | undefined;
   /** Reads typed text back, with `formatValue`: `null` keeps the value as it was. */
   parseValue?: (text: string) => number | null;
   /** Digits after the point. @default as many as `step` has, or as `format` says when it is given */
@@ -103,6 +116,22 @@ export interface ParameterFieldProps {
   unit?: ReactNode;
   /** The value, when it is held outside. */
   value?: number;
+}
+
+/** The details of a change the field makes itself: what moved it, and a cancel the listener may call. */
+function detailsOf(reason: string, event?: Event) {
+  let canceled = false;
+  return {
+    cancel: () => {
+      canceled = true;
+    },
+    get canceled() {
+      return canceled;
+    },
+    event,
+    reason,
+    source: sourceOf(event),
+  } as ChangeDetails;
 }
 
 const SCRUB_CURSOR = (
@@ -148,10 +177,12 @@ function NumberParameterField({
   hideLabel = false,
   label,
   largeStep: largeStepProp,
+  locale,
   max,
   min,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
+  parse,
   precision,
   scrub = "horizontal",
   scrubSensitivity = 4,
@@ -181,16 +212,32 @@ function NumberParameterField({
     [digits, format, precision]
   );
 
+  // What typing reads with, as the props are now: asked at each key, so the field binds once.
+  const typing = useRef<TypedValue | undefined>(undefined);
+  useEffect(() => {
+    typing.current = parse
+      ? typedValueOf({
+          format: shown,
+          locale,
+          max,
+          min,
+          parse,
+          unit: typeof unit === "string" ? unit : undefined,
+          value,
+        })
+      : undefined;
+  });
+
   const handleValueChange = useCallback(
-    (next: number | null, details: { reason: string }) => {
+    (next: number | null, details: ChangeDetails) => {
       // While it is being typed the field keeps its own text.
       if (next === null || details.reason === "input-change") {
         return;
       }
-      if (valueProp === undefined) {
+      onValueChange?.(next, details);
+      if (valueProp === undefined && !details.canceled) {
         setOwn(next);
       }
-      onValueChange?.(next);
     },
     [onValueChange, valueProp]
   );
@@ -198,11 +245,37 @@ function NumberParameterField({
   const handleCommit = useCallback(
     (next: number | null) => {
       if (next !== null) {
-        onValueCommitted?.(next);
+        onValueCommit?.(next);
       }
     },
-    [onValueCommitted]
+    [onValueCommit]
   );
+
+  // What a double click on the label or the unit returns to, as the props are now.
+  const resetting = useRef<FieldReset | undefined>(undefined);
+  useEffect(() => {
+    resetting.current = {
+      defaultValue,
+      disabled,
+      onValueChange: handleValueChange,
+      onValueCommit: handleCommit,
+      value,
+    };
+  });
+  const bind = useCallback((root: HTMLDivElement | null) => {
+    if (!root) {
+      return;
+    }
+    const stops = [
+      bindTypedValue(root, () => typing.current),
+      bindReset(root, () => resetting.current),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, []);
 
   const scrubbing = (content: ReactNode) =>
     scrub && !disabled ? (
@@ -235,10 +308,12 @@ function NumberParameterField({
       disabled={disabled}
       format={shown}
       largeStep={largeStep}
+      locale={locale}
       max={max}
       min={min}
       onValueChange={handleValueChange}
       onValueCommit={handleCommit}
+      ref={bind}
       render={
         <InputGroup
           className={cn(parameterFieldVariants({ size }), className)}
@@ -341,7 +416,7 @@ function TextParameterField({
   max,
   min,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   parseValue,
   scrub = "horizontal",
   scrubSensitivity = 4,
@@ -366,7 +441,7 @@ function TextParameterField({
   const remainder = useRef(0);
 
   const set = useCallback(
-    (next: number) => {
+    (next: number, reason: string, event?: Event) => {
       const clamped = Math.min(
         max ?? Number.POSITIVE_INFINITY,
         Math.max(min ?? Number.NEGATIVE_INFINITY, next)
@@ -374,23 +449,27 @@ function TextParameterField({
       if (clamped === latest.current) {
         return;
       }
+      const details = detailsOf(reason, event);
+      onValueChange?.(clamped, details);
+      if (details.canceled) {
+        return;
+      }
       latest.current = clamped;
       if (valueProp === undefined) {
         setOwn(clamped);
       }
-      onValueChange?.(clamped);
     },
     [max, min, onValueChange, valueProp]
   );
   const commit = useCallback(
-    () => onValueCommitted?.(latest.current),
-    [onValueCommitted]
+    () => onValueCommit?.(latest.current),
+    [onValueCommit]
   );
   const settle = useCallback(() => {
     if (typed !== null) {
       const next = parseValue(typed);
       if (next !== null && Number.isFinite(next)) {
-        set(next);
+        set(next, "input-change");
         commit();
       }
       setTyped(null);
@@ -418,7 +497,11 @@ function TextParameterField({
           by = smallStep;
         }
         const move = steps[event.key] as number;
-        set(latest.current + (Math.abs(move) === 1 ? move * by : move));
+        set(
+          latest.current + (Math.abs(move) === 1 ? move * by : move),
+          "keyboard",
+          event.nativeEvent
+        );
         commit();
         setTyped(null);
       } else if (event.key === "Enter") {
@@ -461,7 +544,7 @@ function TextParameterField({
       } else if (event.altKey) {
         by = smallStep;
       }
-      set(latest.current + whole * by);
+      set(latest.current + whole * by, "scrub", event.nativeEvent);
     },
     [largeStep, scrub, scrubSensitivity, set, smallStep, step]
   );

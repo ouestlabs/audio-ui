@@ -26,6 +26,12 @@ const deploymentId =
 const buildDay = new Date().toISOString().slice(0, 10);
 
 const SDK_VARIANTS = ["parameter-field", "rocker-switch"];
+// What a demo of Vue, Svelte or the web imports a module of the engine, of webgl or of the models as.
+const MODULE_IMPORT = /^@\/(engine|webgl|models)\/([a-z-]+)$/;
+// A file of a model's module, `@/models/note-editor/bar`, as the TypeScript paths have it.
+const MODEL_FILE_IMPORT = /^@\/models\/([a-z-]+)\/([a-z-]+)$/;
+// What a demo of Vue, Svelte or the web imports a primitive as.
+const PRIMITIVE_IMPORT = /^@\/primitives\/([a-z-]+)$/;
 
 export default defineConfig({
   define: {
@@ -79,6 +85,20 @@ export default defineConfig({
       {
         find: "@/registry",
         replacement: fileURLToPath(new URL("./src/registry", import.meta.url)),
+      },
+      // A module of the engine, of webgl or of the models, `@/engine/analysis`, is its index, as the TypeScript paths have it.
+      {
+        find: MODULE_IMPORT,
+        replacement: `${fileURLToPath(new URL("./src/registry/lib", import.meta.url))}/$1/$2/index.ts`,
+      },
+      {
+        find: MODEL_FILE_IMPORT,
+        replacement: `${fileURLToPath(new URL("./src/registry/lib/models", import.meta.url))}/$1/$2.ts`,
+      },
+      // A primitive, `@/primitives/transport`, is its core, as the TypeScript paths have it.
+      {
+        find: PRIMITIVE_IMPORT,
+        replacement: `${fileURLToPath(new URL("./src/registry/primitives", import.meta.url))}/$1/core.ts`,
       },
     ],
     dedupe: ["react", "react-dom"],

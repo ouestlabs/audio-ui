@@ -178,7 +178,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-opto .pad[data-active] {
+.skin-opto .pad[data-selected] {
   color: var(--accent);
   box-shadow: inset 0 2px 5px #000;
   transform: translateY(2px);
@@ -196,7 +196,7 @@
   background: linear-gradient(180deg, #2a2724, #050505);
   border-radius: 0 0 3px 3px;
 }
-.skin-opto .piano-key[data-active] {
+.skin-opto .piano-key[data-selected] {
   background: var(--accent);
 }
 

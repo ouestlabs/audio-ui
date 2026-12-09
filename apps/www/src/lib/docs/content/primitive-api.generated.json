@@ -1,6 +1,9 @@
 [
   {
-    "actions": [],
+    "actions": [
+      "addPoint",
+      "removePoint"
+    ],
     "component": "Envelope",
     "events": [
       {
@@ -9,9 +12,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "envelope",
@@ -41,6 +44,12 @@
         "type": "Intl.LocalesArgument"
       },
       {
+        "description": "Where the points go when a person moves the one at `index`, by a drag or a key, to `to`: the points to hold, as many and in order, or null to leave them as they are. By default the point goes to `to`, between its neighbors. Points that stand for values, such as an ADSR's times and its level, keep a point on its line, put it on its value's step and take the ones after it along.",
+        "name": "movePoint",
+        "optional": true,
+        "type": "( points: Breakpoint[], index: number, to: { x: number; y: number } ) => Breakpoint[] | null"
+      },
+      {
         "description": "",
         "name": "onValueChange",
         "optional": true,
@@ -48,7 +57,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: Breakpoint[], details: CommitDetails) => void"
       },
@@ -123,9 +132,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "fader",
@@ -143,10 +152,16 @@
         "type": "boolean"
       },
       {
+        "description": "Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the fader.",
+        "name": "editable",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "description": "How the value is written, e.g. `{ maximumFractionDigits: 1 }`.",
         "name": "format",
         "optional": true,
-        "type": "Intl.NumberFormatOptions"
+        "type": "NumberFormat"
       },
       {
         "default": "10",
@@ -189,7 +204,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: number, details: CommitDetails) => void"
       },
@@ -199,6 +214,12 @@
         "name": "orientation",
         "optional": true,
         "type": "FaderOrientation"
+      },
+      {
+        "description": "Reads what is typed into the readout, as a parameter's `parse` does: `-6 dB`, `2 kHz`, `1,5 kHz` in French. Text it gives no number for is refused, and the number it gives is taken as it is, held to the range: the app snaps it. Without it, the readout takes a number in the locale.",
+        "name": "parse",
+        "optional": true,
+        "type": "(text: string) => number | undefined"
       },
       {
         "default": "1",
@@ -261,7 +282,8 @@
       "audio-ui-fader-mark",
       "audio-ui-fader-thumb",
       "audio-ui-fader-track",
-      "audio-ui-fader-value"
+      "audio-ui-fader-value",
+      "audio-ui-fader-value-input"
     ]
   },
   {
@@ -276,9 +298,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "knob",
@@ -303,10 +325,16 @@
         "type": "KnobDragMode"
       },
       {
+        "description": "Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the knob.",
+        "name": "editable",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "description": "How the value is written, e.g. `{ maximumFractionDigits: 1 }`.",
         "name": "format",
         "optional": true,
-        "type": "Intl.NumberFormatOptions"
+        "type": "NumberFormat"
       },
       {
         "default": "10",
@@ -349,9 +377,15 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: number, details: CommitDetails) => void"
+      },
+      {
+        "description": "Reads what is typed into the readout, as a parameter's `parse` does: `2 kHz`, `2k`, `1,5 kHz` in French. Text it gives no number for is refused, and the number it gives is taken as it is, held to the range: the app snaps it. Without it, the readout takes a number in the locale.",
+        "name": "parse",
+        "optional": true,
+        "type": "(text: string) => number | undefined"
       },
       {
         "default": "\"linear\"",
@@ -429,7 +463,8 @@
       "audio-ui-knob-mark",
       "audio-ui-knob-thumb",
       "audio-ui-knob-track",
-      "audio-ui-knob-value"
+      "audio-ui-knob-value",
+      "audio-ui-knob-value-input"
     ]
   },
   {
@@ -790,6 +825,11 @@
     "component": "PianoRoll",
     "events": [
       {
+        "callback": "onLanesChange",
+        "event": "laneschange",
+        "vue": "lanes-change"
+      },
+      {
         "callback": "onNoteOff",
         "event": "noteoff",
         "vue": "note-off"
@@ -810,9 +850,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "piano-roll",
@@ -828,6 +868,12 @@
         "name": "createNoteId",
         "optional": true,
         "type": "() => NoteId"
+      },
+      {
+        "description": "The lanes' heights to start from.",
+        "name": "defaultLanes",
+        "optional": true,
+        "type": "Record<string, ResizeBox>"
       },
       {
         "description": "",
@@ -873,6 +919,12 @@
         "type": "(note: Note) => string"
       },
       {
+        "description": "The heights of the velocity lanes, by `level`, as boxes (`height` is what matters): controlled when given.",
+        "name": "lanes",
+        "optional": true,
+        "type": "Record<string, ResizeBox>"
+      },
+      {
         "description": "",
         "name": "maxPitch",
         "optional": true,
@@ -897,7 +949,13 @@
         "type": "\"draw\" | \"select\""
       },
       {
-        "description": "A pitch stops sounding, from a key, a note or a gesture on the grid.",
+        "description": "A lane is resized by its handle, by a drag or a key: `details.cancel()` refuses it.",
+        "name": "onLanesChange",
+        "optional": true,
+        "type": "( lanes: Record<string, ResizeBox>, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "",
         "name": "onNoteOff",
         "optional": true,
         "type": "(pitch: number, details: RollNoteOffDetails) => void"
@@ -922,7 +980,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: Note[], details: CommitDetails) => void"
       },
@@ -1054,6 +1112,13 @@
         "props": {
           "level": "string"
         }
+      },
+      {
+        "element": "button",
+        "name": "VelocityResizeHandle",
+        "props": {
+          "level": "string"
+        }
       }
     ],
     "tags": [
@@ -1072,11 +1137,15 @@
       "audio-ui-piano-roll-stretch-start",
       "audio-ui-piano-roll-velocity",
       "audio-ui-piano-roll-velocity-input",
-      "audio-ui-piano-roll-velocity-lane"
+      "audio-ui-piano-roll-velocity-lane",
+      "audio-ui-piano-roll-velocity-resize-handle"
     ]
   },
   {
-    "actions": [],
+    "actions": [
+      "reset",
+      "setValue"
+    ],
     "component": "Plot",
     "events": [
       {
@@ -1085,9 +1154,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "plot",
@@ -1135,7 +1204,7 @@
       },
       {
         "description": "A handle's gesture ended, or a key or input moved it.",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: PlotPoint, details: HandleCommitDetails) => void"
       },
@@ -1261,7 +1330,11 @@
     ]
   },
   {
-    "actions": [],
+    "actions": [
+      "clearRange",
+      "setVelocity",
+      "toggleCell"
+    ],
     "component": "Sequencer",
     "events": [
       {
@@ -1270,9 +1343,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       },
       {
         "callback": "onVelocityChange",
@@ -1313,7 +1386,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: boolean[][], details: CommitDetails) => void"
       },
@@ -1390,7 +1463,14 @@
   },
   {
     "actions": [
-      "setPosition"
+      "setPosition",
+      "setRange",
+      "showAll",
+      "zoomIn",
+      "zoomOut",
+      "scrollTo",
+      "zoomToSelection",
+      "zoomBack"
     ],
     "component": "Timeline",
     "events": [
@@ -1406,7 +1486,7 @@
       },
       {
         "callback": "onClipDragOffsetChange",
-        "event": null,
+        "event": "clipdragoffset",
         "vue": "clip-drag-offset-change"
       },
       {
@@ -1445,9 +1525,14 @@
         "vue": "range-change"
       },
       {
-        "callback": "onRangeCommitted",
-        "event": "rangecommit",
-        "vue": "range-committed"
+        "callback": "onRegionChange",
+        "event": "regionchange",
+        "vue": "region-change"
+      },
+      {
+        "callback": "onRegionCommitted",
+        "event": "regioncommit",
+        "vue": "region-committed"
       },
       {
         "callback": "onSelectionChange",
@@ -1577,16 +1662,22 @@
         "type": "(value: number, details: CommitDetails) => void"
       },
       {
-        "description": "",
+        "description": "The window shown moved: scrolled, zoomed, or set by an agent.",
         "name": "onRangeChange",
         "optional": true,
-        "type": "( value: readonly [number, number], details: RangeChangeDetails ) => void"
+        "type": "(range: TimelineWindow, details: { reason: string }) => void"
       },
       {
         "description": "",
-        "name": "onRangeCommitted",
+        "name": "onRegionChange",
         "optional": true,
-        "type": "( value: readonly [number, number], details: RangeCommitDetails ) => void"
+        "type": "( value: readonly [number, number], details: RegionChangeDetails ) => void"
+      },
+      {
+        "description": "",
+        "name": "onRegionCommitted",
+        "optional": true,
+        "type": "( value: readonly [number, number], details: RegionCommitDetails ) => void"
       },
       {
         "description": "A Shift drag on the ruler, or on a seekable lane, selected a stretch.",
@@ -1625,6 +1716,25 @@
         "type": "number"
       },
       {
+        "description": "A window to bring into view: each new array is shown, the same window too, then the window moves with the person and the page, as `onRangeChange` reports.",
+        "name": "reveal",
+        "optional": true,
+        "type": "TimelineWindow"
+      },
+      {
+        "default": "{ beatsPerBar: 4, beatUnit: 4 }",
+        "description": "The bar the ruler counts in from the start.",
+        "name": "signature",
+        "optional": true,
+        "type": "TimelineSignature"
+      },
+      {
+        "description": "Where the signature changes, in quarter notes: the bars are counted through them.",
+        "name": "signatures",
+        "optional": true,
+        "type": "readonly TimelineSignatureChange[]"
+      },
+      {
         "description": "",
         "name": "snapOffset",
         "optional": true,
@@ -1655,6 +1765,19 @@
         "type": "number"
       },
       {
+        "description": "Where the tempo changes, in quarter notes: the ruler's time is read through them.",
+        "name": "tempi",
+        "optional": true,
+        "type": "readonly TimelineTempoChange[]"
+      },
+      {
+        "default": "120",
+        "description": "Quarter notes a minute from the start, which the ruler's time is read at.",
+        "name": "tempo",
+        "optional": true,
+        "type": "number"
+      },
+      {
         "description": "",
         "name": "zoom",
         "optional": true,
@@ -1662,6 +1785,11 @@
       }
     ],
     "parts": [
+      {
+        "element": "div",
+        "name": "BarTicks",
+        "props": {}
+      },
       {
         "element": "div",
         "name": "Clip",
@@ -1673,6 +1801,7 @@
           "disabled": "boolean",
           "minLength": "number",
           "movable": "boolean",
+          "reversed": "boolean",
           "selected": "boolean",
           "sourceLength": "number",
           "value": "value"
@@ -1718,22 +1847,6 @@
       },
       {
         "element": "div",
-        "name": "Navigator",
-        "props": {
-          "minWindowWidth": "number"
-        }
-      },
-      {
-        "name": "NavigatorHandle",
-        "props": {}
-      },
-      {
-        "element": "div",
-        "name": "NavigatorWindow",
-        "props": {}
-      },
-      {
-        "element": "div",
         "name": "Playhead",
         "props": {
           "id": "id"
@@ -1741,7 +1854,7 @@
       },
       {
         "element": "div",
-        "name": "Range",
+        "name": "Region",
         "props": {
           "defaultValue": "value",
           "disabled": "boolean",
@@ -1749,12 +1862,12 @@
           "minDrawnWidth": "number",
           "minLength": "number",
           "movable": "boolean",
-          "range": "key",
+          "region": "key",
           "value": "value"
         }
       },
       {
-        "name": "RangeHandle",
+        "name": "RegionHandle",
         "props": {}
       },
       {
@@ -1765,6 +1878,21 @@
       {
         "element": "div",
         "name": "Ruler",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "ScrollThumb",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Scrollbar",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "TimeTicks",
         "props": {}
       },
       {
@@ -1794,12 +1922,18 @@
       },
       {
         "element": "div",
+        "name": "TrackScrollbar",
+        "props": {}
+      },
+      {
+        "element": "div",
         "name": "Viewport",
         "props": {}
       }
     ],
     "tags": [
       "audio-ui-timeline",
+      "audio-ui-timeline-bar-ticks",
       "audio-ui-timeline-clip",
       "audio-ui-timeline-clip-fade-in",
       "audio-ui-timeline-clip-fade-in-handle",
@@ -1815,35 +1949,462 @@
       "audio-ui-timeline-clip-trim-start-input",
       "audio-ui-timeline-lane",
       "audio-ui-timeline-mark",
-      "audio-ui-timeline-navigator",
-      "audio-ui-timeline-navigator-end",
-      "audio-ui-timeline-navigator-end-input",
-      "audio-ui-timeline-navigator-start",
-      "audio-ui-timeline-navigator-start-input",
-      "audio-ui-timeline-navigator-window",
-      "audio-ui-timeline-navigator-window-input",
       "audio-ui-timeline-playhead",
-      "audio-ui-timeline-range",
-      "audio-ui-timeline-range-end",
-      "audio-ui-timeline-range-end-input",
-      "audio-ui-timeline-range-input",
-      "audio-ui-timeline-range-start",
-      "audio-ui-timeline-range-start-input",
+      "audio-ui-timeline-region",
+      "audio-ui-timeline-region-end",
+      "audio-ui-timeline-region-end-input",
+      "audio-ui-timeline-region-input",
+      "audio-ui-timeline-region-start",
+      "audio-ui-timeline-region-start-input",
       "audio-ui-timeline-ruler",
       "audio-ui-timeline-ruler-input",
+      "audio-ui-timeline-scroll-input",
+      "audio-ui-timeline-scroll-thumb",
+      "audio-ui-timeline-scrollbar",
+      "audio-ui-timeline-time-ticks",
       "audio-ui-timeline-track",
       "audio-ui-timeline-track-header",
       "audio-ui-timeline-track-resize-handle",
       "audio-ui-timeline-track-resize-input",
+      "audio-ui-timeline-track-scrollbar",
       "audio-ui-timeline-viewport"
     ]
   },
   {
     "actions": [
-      "setValue"
+      "play",
+      "pause",
+      "toggle",
+      "rewind",
+      "seek",
+      "setLoop",
+      "toggleAutomationArm",
+      "toggleCountIn",
+      "toggleLoop",
+      "toggleMetronome",
+      "togglePunch",
+      "toggleRecording"
+    ],
+    "component": "Transport",
+    "events": [
+      {
+        "callback": "onAutomationArmChange",
+        "event": "automationarmchange",
+        "vue": "automation-arm-change"
+      },
+      {
+        "callback": "onCountInChange",
+        "event": "countinchange",
+        "vue": "count-in-change"
+      },
+      {
+        "callback": "onLoopChange",
+        "event": "loopchange",
+        "vue": "loop-change"
+      },
+      {
+        "callback": "onMetronomeChange",
+        "event": "metronomechange",
+        "vue": "metronome-change"
+      },
+      {
+        "callback": "onPunchChange",
+        "event": "punchchange",
+        "vue": "punch-change"
+      },
+      {
+        "callback": "onRecordingChange",
+        "event": "recordingchange",
+        "vue": "recording-change"
+      }
+    ],
+    "name": "transport",
+    "options": [
+      {
+        "description": "Whether a control moved while it records writes its automation, held by the caller: what the automation arm shows.",
+        "name": "automationArm",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The beats `seconds` reach, through an app's own tempo changes. Defaults to `tempo`.",
+        "name": "beatsAt",
+        "optional": true,
+        "type": "(seconds: number) => number"
+      },
+      {
+        "default": "4",
+        "description": "How many beats make a bar.",
+        "name": "beatsPerBar",
+        "optional": true,
+        "type": "number"
+      },
+      {
+        "description": "The count-in going on, read every frame, or nothing: while there is one the transport counts (`data-counting`) and the position shows the beats left, `-1.3`.",
+        "name": "countdown",
+        "optional": true,
+        "type": "() => TransportCountdown | undefined"
+      },
+      {
+        "description": "Whether a recording is counted in, held by the caller: what the count-in button shows.",
+        "name": "countIn",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "Whether a control moved while it records writes its automation at first, when the transport holds it.",
+        "name": "defaultAutomationArm",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "Whether a recording is counted in at first, when the transport holds it.",
+        "name": "defaultCountIn",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The loop to start from, when the transport holds it.",
+        "name": "defaultLoop",
+        "optional": true,
+        "type": "TransportLoop | null"
+      },
+      {
+        "description": "Whether the metronome clicks at first, when the transport holds it.",
+        "name": "defaultMetronome",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The punch to start from, when the transport holds it.",
+        "name": "defaultPunch",
+        "optional": true,
+        "type": "TransportPunch"
+      },
+      {
+        "description": "Whether it records at first, when the transport holds it.",
+        "name": "defaultRecording",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The loop it plays inside, held by the caller.",
+        "name": "loop",
+        "optional": true,
+        "type": "TransportLoop | null"
+      },
+      {
+        "description": "Whether the metronome clicks, held by the caller: what the metronome button shows.",
+        "name": "metronome",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The metronome's beats from the start to `beats`, through an app's own signatures: an eighth a beat in 6/8. Its needle swings on them. Defaults to the beats.",
+        "name": "metronomeBeats",
+        "optional": true,
+        "type": "(beats: number) => number"
+      },
+      {
+        "description": "A position in beats as bars, beats and sixteenths, through an app's own signature changes. Defaults to `beatsPerBar`.",
+        "name": "nameOf",
+        "optional": true,
+        "type": "(beats: number) => string"
+      },
+      {
+        "description": "The automation arm switched on or off. `details.cancel()` refuses it.",
+        "name": "onAutomationArmChange",
+        "optional": true,
+        "type": "( automationArm: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The count-in switched on or off. `details.cancel()` refuses it.",
+        "name": "onCountInChange",
+        "optional": true,
+        "type": "( countIn: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The loop changed: it was switched on or off. `details.cancel()` refuses it.",
+        "name": "onLoopChange",
+        "optional": true,
+        "type": "( loop: TransportLoop | null, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The metronome switched on or off. `details.cancel()` refuses it.",
+        "name": "onMetronomeChange",
+        "optional": true,
+        "type": "( metronome: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "Punch in or out switched. `details.cancel()` refuses it.",
+        "name": "onPunchChange",
+        "optional": true,
+        "type": "( punch: TransportPunch, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "The record button pressed. `details.cancel()` refuses it.",
+        "name": "onRecordingChange",
+        "optional": true,
+        "type": "( recording: boolean, details: { cancel: () => void; reason: string; source?: string } ) => void"
+      },
+      {
+        "description": "What plays: a native `<audio>`, audio.js's `<audio-sound>`, or any `Player`.",
+        "name": "player",
+        "optional": true,
+        "type": "Player"
+      },
+      {
+        "description": "The punch, held by the caller.",
+        "name": "punch",
+        "optional": true,
+        "type": "TransportPunch"
+      },
+      {
+        "description": "Whether it records, held by the caller: what the record button shows.",
+        "name": "recording",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "Whether the recording asked waits to begin, held by the caller: for its input, its count-in or the punch in. The record button blinks (`data-record-waiting`).",
+        "name": "recordWaiting",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The seconds from the start to `beats`: what `beatsAt` gives, turned round. Defaults to `tempo`.",
+        "name": "secondsAt",
+        "optional": true,
+        "type": "(beats: number) => number"
+      },
+      {
+        "default": "120",
+        "description": "Beats a minute.",
+        "name": "tempo",
+        "optional": true,
+        "type": "number"
+      }
+    ],
+    "parts": [
+      {
+        "element": "button",
+        "name": "AutomationArm",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "CountIn",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Loop",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Metronome",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Play",
+        "props": {}
+      },
+      {
+        "element": "output",
+        "name": "Position",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "PunchIn",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "PunchOut",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Record",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "Rewind",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Root",
+        "props": {}
+      },
+      {
+        "element": "input",
+        "name": "Seek",
+        "props": {}
+      },
+      {
+        "element": "output",
+        "name": "Time",
+        "props": {}
+      }
+    ],
+    "tags": [
+      "audio-ui-transport",
+      "audio-ui-transport-automation-arm",
+      "audio-ui-transport-count-in",
+      "audio-ui-transport-loop",
+      "audio-ui-transport-metronome",
+      "audio-ui-transport-play",
+      "audio-ui-transport-position",
+      "audio-ui-transport-punch-in",
+      "audio-ui-transport-punch-out",
+      "audio-ui-transport-record",
+      "audio-ui-transport-rewind",
+      "audio-ui-transport-seek",
+      "audio-ui-transport-time"
+    ]
+  },
+  {
+    "actions": [
+      "setValue",
+      "setSelection",
+      "setSelections",
+      "addSelection",
+      "addCaret",
+      "addNext",
+      "extendSelection",
+      "clearSelection",
+      "fade",
+      "crossfade",
+      "gain",
+      "move",
+      "selectAcross",
+      "pitch",
+      "insertAudio",
+      "setGainLine",
+      "putGainPoint",
+      "removeGainPoint",
+      "addCue",
+      "removeCue",
+      "moveCue",
+      "insertSilence",
+      "resize",
+      "setLengthMode",
+      "setFadeCurve",
+      "selectFragment",
+      "selectPhrase",
+      "aim",
+      "clearAim",
+      "setRange",
+      "showAll",
+      "setTrack",
+      "setLevels",
+      "showAllLevels",
+      "setView",
+      "setFrequencyScale",
+      "setSpectrogramLook",
+      "setWaveLook",
+      "setFrameLook",
+      "setGuides",
+      "addMarker",
+      "updateMarker",
+      "updateTrack",
+      "soloTrack",
+      "scrollTracks",
+      "removeMarker",
+      "selectMarker",
+      "setMarkers",
+      "setFrequencies",
+      "selectBox",
+      "setBand",
+      "addBox",
+      "setBoxes",
+      "clearBand",
+      "removeBand",
+      "removeSelection",
+      "copySelection",
+      "cutSelection",
+      "paste",
+      "cropSelection",
+      "repairBand",
+      "setRegion"
     ],
     "component": "Waveform",
     "events": [
+      {
+        "callback": "onAudition",
+        "event": "audition",
+        "vue": "audition"
+      },
+      {
+        "callback": "onBandChange",
+        "event": "bandchange",
+        "vue": "band-change"
+      },
+      {
+        "callback": "onBoxesChange",
+        "event": "boxeschange",
+        "vue": "boxes-change"
+      },
+      {
+        "callback": "onClipChange",
+        "event": "clipchange",
+        "vue": "clip-change"
+      },
+      {
+        "callback": "onEdit",
+        "event": "edit",
+        "vue": "edit"
+      },
+      {
+        "callback": "onFadeCurveChange",
+        "event": "fadecurvechange",
+        "vue": "fade-curve-change"
+      },
+      {
+        "callback": "onFrameLookChange",
+        "event": "framelookchange",
+        "vue": "frame-look-change"
+      },
+      {
+        "callback": "onFrequenciesChange",
+        "event": "frequencieschange",
+        "vue": "frequencies-change"
+      },
+      {
+        "callback": "onFrequencyScaleChange",
+        "event": "frequencyscalechange",
+        "vue": "frequency-scale-change"
+      },
+      {
+        "callback": "onGuidesChange",
+        "event": "guideschange",
+        "vue": "guides-change"
+      },
+      {
+        "callback": "onLengthModeChange",
+        "event": null,
+        "vue": "length-mode-change"
+      },
+      {
+        "callback": "onLevelsChange",
+        "event": "levelschange",
+        "vue": "levels-change"
+      },
+      {
+        "callback": "onMarkersChange",
+        "event": "markerschange",
+        "vue": "markers-change"
+      },
+      {
+        "callback": "onRangeChange",
+        "event": "rangechange",
+        "vue": "range-change"
+      },
       {
         "callback": "onRegionChange",
         "event": "regionchange",
@@ -1853,6 +2414,11 @@
         "callback": "onRegionCommitted",
         "event": "regioncommit",
         "vue": "region-committed"
+      },
+      {
+        "callback": "onScrub",
+        "event": "scrub",
+        "vue": "scrub"
       },
       {
         "callback": "onSelectionChange",
@@ -1865,23 +2431,201 @@
         "vue": "selection-committed"
       },
       {
+        "callback": "onSelectionsChange",
+        "event": "selectionschange",
+        "vue": "selections-change"
+      },
+      {
+        "callback": "onSpectrogramLookChange",
+        "event": "spectrogramlookchange",
+        "vue": "spectrogram-look-change"
+      },
+      {
+        "callback": "onTrackChange",
+        "event": "trackchange",
+        "vue": "track-change"
+      },
+      {
+        "callback": "onTrackSettingsChange",
+        "event": "tracksettingschange",
+        "vue": "track-settings-change"
+      },
+      {
         "callback": "onValueChange",
         "event": "input",
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
+      },
+      {
+        "callback": "onViewChange",
+        "event": "viewchange",
+        "vue": "view-change"
+      },
+      {
+        "callback": "onWaveLookChange",
+        "event": "wavelookchange",
+        "vue": "wave-look-change"
       }
     ],
     "name": "waveform",
     "options": [
       {
+        "description": "The band of frequencies selected with the selection's time range, `[low, high]` in Hz: a box of the spectrogram, drawn with `mod` held. `null` for none.",
+        "name": "band",
+        "optional": true,
+        "type": "WaveformBand | null"
+      },
+      {
+        "description": "Every box selected, the active one last: Alt and a drag adds one. In place of `selection` and `band`, which are the active one's.",
+        "name": "boxes",
+        "optional": true,
+        "type": "readonly WaveformBox[]"
+      },
+      {
+        "description": "The audio's samples, a channel each, drawn as the real shape of the sound by the `wave` part: the exact highest and lowest of each column, their RMS inside, a row a channel.",
+        "name": "channels",
+        "optional": true,
+        "type": "WaveformChannels"
+      },
+      {
+        "description": "A controller made outside any component, `createController<WaveformApi>()` from `",
+        "name": "controller",
+        "optional": true,
+        "type": "WaveformApi"
+      },
+      {
+        "description": "Times the engine found in the sound, where a sound starts or ends: what a selection snaps to and a double-click stops at.",
+        "name": "cues",
+        "optional": true,
+        "type": "readonly number[]"
+      },
+      {
+        "description": "The band selected at first, when the waveform holds it.",
+        "name": "defaultBand",
+        "optional": true,
+        "type": "WaveformBand | null"
+      },
+      {
+        "description": "The boxes selected at first, when the waveform holds them.",
+        "name": "defaultBoxes",
+        "optional": true,
+        "type": "readonly WaveformBox[]"
+      },
+      {
+        "description": "What was copied at first, when the waveform holds it.",
+        "name": "defaultClip",
+        "optional": true,
+        "type": "WaveformClip | null"
+      },
+      {
+        "default": "\"linear\"",
+        "description": "The curve of the fades at first, when the waveform holds it.",
+        "name": "defaultFadeCurve",
+        "optional": true,
+        "type": "WaveformFadeCurve"
+      },
+      {
+        "description": "The frame at first, when the waveform holds it.",
+        "name": "defaultFrameLook",
+        "optional": true,
+        "type": "Partial<WaveformFrameLook>"
+      },
+      {
+        "description": "The part of the frequency axis shown at first, when the waveform holds it.",
+        "name": "defaultFrequencies",
+        "optional": true,
+        "type": "WaveformFrequencies"
+      },
+      {
+        "default": "\"log\"",
+        "description": "How a spectrogram spaces its frequencies at first, when the waveform holds it.",
+        "name": "defaultFrequencyScale",
+        "optional": true,
+        "type": "WaveformFrequencyScale"
+      },
+      {
+        "description": "The guides shown at first, when the waveform holds them.",
+        "name": "defaultGuides",
+        "optional": true,
+        "type": "readonly WaveformGuide[]"
+      },
+      {
+        "default": "\"stretch\"",
+        "description": "How a range's length changes at first, when the waveform holds it.",
+        "name": "defaultLengthMode",
+        "optional": true,
+        "type": "WaveformLengthMode"
+      },
+      {
+        "description": "The levels shown at first, when the waveform holds them.",
+        "name": "defaultLevels",
+        "optional": true,
+        "type": "WaveformLevels"
+      },
+      {
+        "description": "The markers at first, when the waveform holds them.",
+        "name": "defaultMarkers",
+        "optional": true,
+        "type": "readonly WaveformMarker[]"
+      },
+      {
+        "description": "The stretch shown at first, when the waveform holds it.",
+        "name": "defaultRange",
+        "optional": true,
+        "type": "WaveformWindow"
+      },
+      {
+        "description": "The selection at first, when the waveform holds it.",
+        "name": "defaultSelection",
+        "optional": true,
+        "type": "Stretch | null"
+      },
+      {
+        "description": "The ranges and carets at first, when the waveform holds them.",
+        "name": "defaultSelections",
+        "optional": true,
+        "type": "readonly Stretch[]"
+      },
+      {
+        "description": "How a spectrogram is drawn at first, when the waveform holds it: the keys given over audio.js's look.",
+        "name": "defaultSpectrogramLook",
+        "optional": true,
+        "type": "Partial<WaveformSpectrogramLook>"
+      },
+      {
+        "description": "The track edited at first, when the waveform holds it. Defaults to the first.",
+        "name": "defaultTrack",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "description": "What is set of each track at first, when the waveform holds it.",
+        "name": "defaultTrackSettings",
+        "optional": true,
+        "type": "WaveformTracksSettings"
+      },
+      {
         "description": "",
         "name": "defaultValue",
         "optional": true,
         "type": "number"
+      },
+      {
+        "default": "\"wave\"",
+        "description": "What the rows show at first, when the waveform holds it.",
+        "name": "defaultView",
+        "optional": true,
+        "type": "WaveformViewKind"
+      },
+      {
+        "description": "How the wave is drawn at first, when the waveform holds it: the keys given over audio.js's look.",
+        "name": "defaultWaveLook",
+        "optional": true,
+        "type": "Partial<WaveformWaveLook>"
       },
       {
         "description": "",
@@ -1897,16 +2641,68 @@
         "type": "number"
       },
       {
+        "default": "false",
+        "description": "Whether the sound can be edited from its picture: the selection's handles fade it and set its level, and `onEdit` says it to the engine.",
+        "name": "editable",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The curve of the fades made from the selection's corners.",
+        "name": "fadeCurve",
+        "optional": true,
+        "type": "WaveformFadeCurve"
+      },
+      {
+        "description": "What stands around the sound: how its ruler and its grid mark it, its edges, where it clips. A key left out is audio.js's.",
+        "name": "frameLook",
+        "optional": true,
+        "type": "Partial<WaveformFrameLook>"
+      },
+      {
+        "default": "[0, 1]",
+        "description": "The part of a spectrogram's frequency axis shown, `[low, high]` as shares of it: 0 is its floor, 1 half the sample rate.",
+        "name": "frequencies",
+        "optional": true,
+        "type": "WaveformFrequencies"
+      },
+      {
+        "description": "How a spectrogram spaces its frequencies: by octave from 20 Hz, mel, auditory filter or hertz.",
+        "name": "frequencyScale",
+        "optional": true,
+        "type": "WaveformFrequencyScale"
+      },
+      {
+        "description": "Marks over the sound of what a step or an edit sets, drawn in the guides part.",
+        "name": "guides",
+        "optional": true,
+        "type": "readonly WaveformGuide[]"
+      },
+      {
         "description": "Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`.",
         "name": "largeStep",
         "optional": true,
         "type": "number"
       },
       {
-        "description": "A live signal drawn outside any render, instead of `peaks`.",
+        "description": "How a range's length changes, by Alt at its end.",
+        "name": "lengthMode",
+        "optional": true,
+        "type": "WaveformLengthMode"
+      },
+      {
+        "default": "[-1, 1]",
+        "description": "The sample values at the bottom and the top of each row: under full scale a quiet sound is magnified, over it what clips is seen.",
         "name": "levels",
         "optional": true,
-        "type": "LevelsSource"
+        "type": "WaveformLevels"
+      },
+      {
+        "default": "\"db\"",
+        "description": "How levels are written: decibels under full scale, or sample values.",
+        "name": "levelUnit",
+        "optional": true,
+        "type": "WaveformLevelUnit"
       },
       {
         "default": "false",
@@ -1922,6 +2718,84 @@
         "type": "string"
       },
       {
+        "description": "The edit being made, each time it is another one, and `null` once it is let go or dropped: the engine plays it as it will sound.",
+        "name": "onAudition",
+        "optional": true,
+        "type": "(heard: WaveformAudition | null) => void"
+      },
+      {
+        "description": "A band was selected with the time range, moved or let go (`null`).",
+        "name": "onBandChange",
+        "optional": true,
+        "type": "(band: WaveformBand | null, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The boxes selected changed: one drawn, added, moved or let go.",
+        "name": "onBoxesChange",
+        "optional": true,
+        "type": "( boxes: readonly WaveformBox[], details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Something was copied, or cut: the engine keeps its audio, which the sound may not have by the time it is pasted.",
+        "name": "onClipChange",
+        "optional": true,
+        "type": "(clip: WaveformClip | null, details: ChangeDetails) => void"
+      },
+      {
+        "description": "An edit to make: the engine makes it and gives its new samples back, and the waveform draws it until they come. `details.cancel()` drops it.",
+        "name": "onEdit",
+        "optional": true,
+        "type": "(edit: WaveformEdit, details: ChangeDetails) => void"
+      },
+      {
+        "description": "Another curve for the fades, by a click on a corner.",
+        "name": "onFadeCurveChange",
+        "optional": true,
+        "type": "( curve: WaveformFadeCurve, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "An agent asked for another frame.",
+        "name": "onFrameLookChange",
+        "optional": true,
+        "type": "(look: WaveformFrameLook, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The frequencies shown moved: by the wheel, a drag, a pinch or a key on their axis.",
+        "name": "onFrequenciesChange",
+        "optional": true,
+        "type": "( frequencies: WaveformFrequencies, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Another spacing of the frequencies, asked by an agent.",
+        "name": "onFrequencyScaleChange",
+        "optional": true,
+        "type": "( scale: WaveformFrequencyScale, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "An agent asked for other guides, or for none.",
+        "name": "onGuidesChange",
+        "optional": true,
+        "type": "( guides: readonly WaveformGuide[], details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Another way of changing a range's length, by an Alt-click at its end.",
+        "name": "onLengthModeChange",
+        "optional": true,
+        "type": "( mode: WaveformLengthMode, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "The levels shown moved: by the wheel, a drag, a pinch or a key on their axis.",
+        "name": "onLevelsChange",
+        "optional": true,
+        "type": "(levels: WaveformLevels, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The stretch shown moved: by the wheel, a pinch, a key, the scrollbar, or following the position.",
+        "name": "onRangeChange",
+        "optional": true,
+        "type": "(range: WaveformWindow, details: ChangeDetails) => void"
+      },
+      {
         "description": "A Shift + drag moved the selection: `[start, end]`, with `details.cancel()` to keep it.",
         "name": "onRegionChange",
         "optional": true,
@@ -1934,16 +2808,40 @@
         "type": "( value: WaveformRegionValue, details: RegionCommitDetails ) => void"
       },
       {
-        "description": "",
+        "description": "The moment under the caret or an edge as it is held, and `null` on release: the engine plays it.",
+        "name": "onScrub",
+        "optional": true,
+        "type": "(time: number | null, heard: ScrubDetails) => void"
+      },
+      {
+        "description": "A selection was made, moved or cleared (`null`).",
         "name": "onSelectionChange",
         "optional": true,
-        "type": "( range: readonly [number, number], details: ChangeDetails ) => void"
+        "type": "(range: Stretch | null, details: ChangeDetails) => void"
       },
       {
         "description": "",
         "name": "onSelectionCommitted",
         "optional": true,
-        "type": "( range: readonly [number, number], details: CommitDetails ) => void"
+        "type": "( range: Stretch | null, details: CommitDetails ) => void"
+      },
+      {
+        "description": "Another look of the spectrogram, asked by an agent, whole.",
+        "name": "onSpectrogramLookChange",
+        "optional": true,
+        "type": "( look: WaveformSpectrogramLook, details: ChangeDetails ) => void"
+      },
+      {
+        "description": "Another track is edited, by a press in it, its name or a key: nothing is selected in it.",
+        "name": "onTrackChange",
+        "optional": true,
+        "type": "(name: string, details: ChangeDetails) => void"
+      },
+      {
+        "description": "Called with what is set of every track, as one is changed.",
+        "name": "onTrackSettingsChange",
+        "optional": true,
+        "type": "( settings: WaveformTracksSettings, details: ChangeDetails ) => void"
       },
       {
         "description": "",
@@ -1953,21 +2851,64 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: number, details: CommitDetails) => void"
       },
       {
-        "description": "The audio's shape: a level per slice, or `{ min, max }` samples per slice.",
-        "name": "peaks",
+        "description": "The rows show the other thing, asked by an agent.",
+        "name": "onViewChange",
         "optional": true,
-        "type": "WaveformPeaks"
+        "type": "(view: WaveformViewKind, details: ChangeDetails) => void"
+      },
+      {
+        "description": "Another look of the wave, asked by an agent, whole.",
+        "name": "onWaveLookChange",
+        "optional": true,
+        "type": "(look: WaveformWaveLook, details: ChangeDetails) => void"
+      },
+      {
+        "description": "The painters of the sound: `wave` draws the `wave` part's canvas, `spectrogram` the `spectrogram` part's. `createWaveformPaint` from `@/lib/webgl/editor` paints both on the GPU. Left out, the sound is not drawn.",
+        "name": "paint",
+        "optional": true,
+        "type": "WaveformPaint"
+      },
+      {
+        "description": "The silences the engine found: what a triple-click stops at.",
+        "name": "pauses",
+        "optional": true,
+        "type": "readonly Stretch[]"
       },
       {
         "description": "The stretch of the audio shown, `[start, end]` in `duration` units.",
         "name": "range",
         "optional": true,
-        "type": "readonly [number, number]"
+        "type": "WaveformWindow"
+      },
+      {
+        "description": "A take the app is recording: drawn over what it replaces as it comes, the window following it. Nothing is pressed or edited meanwhile.",
+        "name": "recording",
+        "optional": true,
+        "type": "WaveformRecording | null"
+      },
+      {
+        "default": "false",
+        "description": "Whether a press puts the caret and a drag selects, as in an audio editor, in place of a drag scrubbing.",
+        "name": "selectable",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
+        "description": "The selected stretch, or `null` for none: the active one among several.",
+        "name": "selection",
+        "optional": true,
+        "type": "Stretch | null"
+      },
+      {
+        "description": "How a spectrogram is drawn: its colours, gamma, depth in dB, FFT size and method, the keys given over audio.js's look.",
+        "name": "spectrogramLook",
+        "optional": true,
+        "type": "Partial<WaveformSpectrogramLook>"
       },
       {
         "description": "Step for the arrow keys. Defaults to a hundredth of `duration`.",
@@ -1976,51 +2917,104 @@
         "type": "number"
       },
       {
+        "description": "The name of the track edited, which holds the selection.",
+        "name": "track",
+        "optional": true,
+        "type": "string"
+      },
+      {
+        "description": "Sounds side by side in time, a row each under its name, in place of `channels`.",
+        "name": "tracks",
+        "optional": true,
+        "type": "readonly WaveformTrack[]"
+      },
+      {
+        "description": "What is set of each track, by its name: its colour, its height, whether it is muted or locked.",
+        "name": "trackSettings",
+        "optional": true,
+        "type": "WaveformTracksSettings"
+      },
+      {
         "description": "",
         "name": "value",
         "optional": true,
         "type": "number"
+      },
+      {
+        "description": "What the rows show: the sound's shape, or its frequencies over time.",
+        "name": "view",
+        "optional": true,
+        "type": "WaveformViewKind"
+      },
+      {
+        "description": "How the wave is drawn: its colour by frequency, its fill, the colormap, its channels in a row each or in one, and the weighting of its levels, the keys given over audio.js's look.",
+        "name": "waveLook",
+        "optional": true,
+        "type": "Partial<WaveformWaveLook>"
+      },
+      {
+        "default": "false",
+        "description": "Whether the person can zoom and scroll through time, and through the levels or the frequencies on their axis: the wheel, Ctrl or ⌘ and the wheel, a pinch, the keys `+` `-` `0`, the scrollbar.",
+        "name": "zoomable",
+        "optional": true,
+        "type": "boolean"
       }
     ],
     "parts": [
       {
-        "element": "span",
-        "name": "Bar",
-        "props": {
-          "index": "key"
-        }
+        "element": "div",
+        "name": "Box",
+        "props": {}
       },
       {
         "element": "div",
-        "name": "Bars",
-        "props": {
-          "count": "number",
-          "gain": "number",
-          "idle": "string",
-          "minLevel": "number",
-          "mirrored": "boolean"
-        }
-      },
-      {
-        "element": "canvas",
-        "name": "Canvas",
-        "props": {
-          "barGap": "number",
-          "barRadius": "number",
-          "barWidth": "number",
-          "gain": "number",
-          "idle": "string",
-          "lineWidth": "number",
-          "minBarHeight": "number",
-          "mirrored": "boolean",
-          "mode": "string",
-          "scrollSpeed": "number",
-          "variant": "string"
-        }
+        "name": "Clipping",
+        "props": {}
       },
       {
         "element": "div",
         "name": "Control",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Cues",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Edges",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Edit",
+        "props": {
+          "describe": "value"
+        }
+      },
+      {
+        "name": "EditHandle",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "GainLine",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Gaps",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Grid",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Guides",
         "props": {}
       },
       {
@@ -2032,10 +3026,47 @@
       },
       {
         "element": "div",
+        "name": "LevelLines",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "LevelRuler",
+        "props": {}
+      },
+      {
+        "element": "div",
         "name": "Marker",
         "props": {
           "value": "number"
         }
+      },
+      {
+        "element": "div",
+        "name": "MarkerLines",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Markers",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Measure",
+        "props": {
+          "format": "value"
+        }
+      },
+      {
+        "element": "canvas",
+        "name": "Notes",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Others",
+        "props": {}
       },
       {
         "element": "div",
@@ -2065,26 +3096,163 @@
       },
       {
         "element": "div",
+        "name": "Ruler",
+        "props": {
+          "format": "value"
+        }
+      },
+      {
+        "element": "div",
+        "name": "ScrollThumb",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Scrollbar",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Selection",
+        "props": {}
+      },
+      {
+        "name": "SelectionHandle",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "Snap",
+        "props": {}
+      },
+      {
+        "element": "canvas",
+        "name": "Spectrogram",
+        "props": {}
+      },
+      {
+        "element": "canvas",
+        "name": "Take",
+        "props": {}
+      },
+      {
+        "element": "div",
         "name": "Thumb",
+        "props": {}
+      },
+      {
+        "element": "div",
+        "name": "TrackFoot",
+        "props": {
+          "value": "string"
+        }
+      },
+      {
+        "element": "button",
+        "name": "TrackHead",
+        "props": {
+          "value": "string"
+        }
+      },
+      {
+        "element": "button",
+        "name": "TrackLock",
+        "props": {
+          "value": "string"
+        }
+      },
+      {
+        "element": "button",
+        "name": "TrackMute",
+        "props": {
+          "value": "string"
+        }
+      },
+      {
+        "element": "div",
+        "name": "TrackScrollbar",
+        "props": {}
+      },
+      {
+        "element": "button",
+        "name": "TrackSolo",
+        "props": {
+          "value": "string"
+        }
+      },
+      {
+        "element": "div",
+        "name": "Warp",
+        "props": {}
+      },
+      {
+        "element": "canvas",
+        "name": "Wave",
         "props": {}
       }
     ],
     "tags": [
       "audio-ui-waveform",
-      "audio-ui-waveform-bar",
-      "audio-ui-waveform-bars",
-      "audio-ui-waveform-canvas",
+      "audio-ui-waveform-box",
+      "audio-ui-waveform-box-input",
+      "audio-ui-waveform-clipping",
       "audio-ui-waveform-control",
+      "audio-ui-waveform-cues",
+      "audio-ui-waveform-edges",
+      "audio-ui-waveform-edit",
+      "audio-ui-waveform-fade-in",
+      "audio-ui-waveform-fade-in-input",
+      "audio-ui-waveform-fade-out",
+      "audio-ui-waveform-fade-out-input",
+      "audio-ui-waveform-gain",
+      "audio-ui-waveform-gain-input",
+      "audio-ui-waveform-gain-line",
+      "audio-ui-waveform-gain-line-input",
+      "audio-ui-waveform-gaps",
+      "audio-ui-waveform-grid",
+      "audio-ui-waveform-guides",
       "audio-ui-waveform-hover",
       "audio-ui-waveform-input",
+      "audio-ui-waveform-level-input",
+      "audio-ui-waveform-level-lines",
+      "audio-ui-waveform-level-ruler",
       "audio-ui-waveform-marker",
+      "audio-ui-waveform-marker-lines",
+      "audio-ui-waveform-markers",
+      "audio-ui-waveform-markers-input",
+      "audio-ui-waveform-measure",
+      "audio-ui-waveform-move",
+      "audio-ui-waveform-move-input",
+      "audio-ui-waveform-notes",
+      "audio-ui-waveform-others",
       "audio-ui-waveform-playhead",
       "audio-ui-waveform-region",
       "audio-ui-waveform-region-end",
       "audio-ui-waveform-region-end-input",
       "audio-ui-waveform-region-start",
       "audio-ui-waveform-region-start-input",
-      "audio-ui-waveform-thumb"
+      "audio-ui-waveform-ruler",
+      "audio-ui-waveform-scroll-input",
+      "audio-ui-waveform-scroll-thumb",
+      "audio-ui-waveform-scrollbar",
+      "audio-ui-waveform-selection",
+      "audio-ui-waveform-selection-end",
+      "audio-ui-waveform-selection-end-input",
+      "audio-ui-waveform-selection-start",
+      "audio-ui-waveform-selection-start-input",
+      "audio-ui-waveform-snap",
+      "audio-ui-waveform-spectrogram",
+      "audio-ui-waveform-take",
+      "audio-ui-waveform-thumb",
+      "audio-ui-waveform-track-foot",
+      "audio-ui-waveform-track-head",
+      "audio-ui-waveform-track-lock",
+      "audio-ui-waveform-track-mute",
+      "audio-ui-waveform-track-scrollbar",
+      "audio-ui-waveform-track-solo",
+      "audio-ui-waveform-warp",
+      "audio-ui-waveform-warp-input",
+      "audio-ui-waveform-wave"
     ]
   },
   {
@@ -2099,9 +3267,9 @@
         "vue": "value-change"
       },
       {
-        "callback": "onValueCommitted",
+        "callback": "onValueCommit",
         "event": "change",
-        "vue": "value-committed"
+        "vue": "value-commit"
       }
     ],
     "name": "xypad",
@@ -2117,6 +3285,12 @@
         "name": "format",
         "optional": true,
         "type": "Intl.NumberFormatOptions"
+      },
+      {
+        "description": "The text screen readers hear for the point. Defaults to both axes, formatted.",
+        "name": "getAriaValueText",
+        "optional": true,
+        "type": "(value: XYPadPoint) => string"
       },
       {
         "description": "",
@@ -2153,7 +3327,7 @@
         "type": "number"
       },
       {
-        "description": "The form field's name: each axis input is `<name>.x` and `<name>.y`.",
+        "description": "The form field's name: each axis is a hidden input, `<name>.x` and `<name>.y`.",
         "name": "name",
         "optional": true,
         "type": "string"
@@ -2166,7 +3340,7 @@
       },
       {
         "description": "",
-        "name": "onValueCommitted",
+        "name": "onValueCommit",
         "optional": true,
         "type": "(value: XYPadPoint, details: CommitDetails) => void"
       },
@@ -2215,8 +3389,6 @@
     "tags": [
       "audio-ui-xypad",
       "audio-ui-xypad-control",
-      "audio-ui-xypad-input-x",
-      "audio-ui-xypad-input-y",
       "audio-ui-xypad-label",
       "audio-ui-xypad-thumb",
       "audio-ui-xypad-value"

@@ -1,13 +1,14 @@
 /**
  * A primitive as the registry ships it: one file written by hand,
- * `registry/primitives/<name>/core.ts`, over `registry/primitives/primitive.ts`,
+ * `registry/primitives/<name>/core.ts`, with the files it reads beside it,
  * installed with each adapter in the same layout, `components/audio-ui/`
  * (`src/lib/components/audio-ui/` in Svelte). Its relative imports resolve as
  * written, with no alias and no package of ours.
  *
- * `primitive.ts` is the same file in every primitive's items, written at the
- * same path with the same content, which the CLI skips, so a project that
- * installs two primitives holds it once.
+ * A file several primitives read (`primitive.ts`, `grid.ts`, `pitch.ts`…) is
+ * the same file in each of their items, written at the same path with the
+ * same content, which the CLI skips, so a project that installs two
+ * primitives holds it once.
  */
 
 const OUR_PACKAGES = /["'](?:@audio-ui\/core\/|@\/primitives\/)[^"']*["']/g;
@@ -24,23 +25,29 @@ export const SHIPPED_PRIMITIVES = new Set([
   "plot",
   "sequencer",
   "timeline",
+  "transport",
   "waveform",
   "xypad",
 ]);
 
-/** The files a large primitive keeps beside its own, by subject, and the shared grid it reads. */
+/** The files a primitive reads beside its own, by subject, and the shared ones (`grid.ts`, `primitive.ts`…). */
 const MORE_FILES: Record<string, string[]> = {
-  envelope: ["envelope/geometry.ts"],
+  envelope: ["envelope/geometry.ts", "adaptive-samples.ts", "measured-box.ts"],
+  fader: ["measured-box.ts"],
   meter: ["meter/levels.ts"],
-  piano: ["pitch.ts"],
+  piano: ["pitch.ts", "measured-box.ts"],
+  plot: ["adaptive-samples.ts"],
   "piano-roll": [
     "pitch.ts",
     "grid.ts",
+    "measured-box.ts",
     "piano-roll/controller.ts",
     "piano-roll/edits.ts",
     "piano-roll/rows.ts",
+    "piano-roll/scale.ts",
   ],
   timeline: [
+    "primitive.ts",
     "frame.ts",
     "grid.ts",
     "timeline/clip-controller.ts",
@@ -49,32 +56,54 @@ const MORE_FILES: Record<string, string[]> = {
     "timeline/edge-scroll.ts",
     "timeline/layout.ts",
     "timeline/locators.ts",
-    "timeline/navigator-controller.ts",
-    "timeline/navigator.ts",
+    "timeline/meter.ts",
+    "timeline/navigation.ts",
     "timeline/position.ts",
-    "timeline/range-controller.ts",
-    "timeline/ranges.ts",
+    "timeline/region-controller.ts",
+    "timeline/regions.ts",
+    "timeline/ruler.ts",
     "timeline/scale.ts",
+    "timeline/scrollbar.ts",
+    "timeline/ticks.ts",
     "timeline/track-controller.ts",
-    "timeline/wheel-zoom.ts",
+    "timeline/window.ts",
   ],
+  transport: ["transport/player.ts", "transport/time.ts"],
   waveform: [
-    "frame.ts",
+    "primitive.ts",
     "grid.ts",
-    "waveform/bar-layout.ts",
-    "waveform/level-history.ts",
-    "waveform/levels-engine.ts",
+    "waveform/aim.ts",
+    "waveform/audition.ts",
+    "waveform/boxes.ts",
+    "waveform/clip.ts",
+    "waveform/clipping.ts",
+    "waveform/cues.ts",
+    "waveform/edge-scroll.ts",
+    "waveform/edits.ts",
+    "waveform/frequencies.ts",
+    "waveform/gain-line.ts",
+    "waveform/guides.ts",
+    "waveform/length.ts",
     "waveform/levels.ts",
-    "waveform/paint-bars.ts",
-    "waveform/paint-canvas.ts",
-    "waveform/peaks.ts",
-    "waveform/scope.ts",
+    "waveform/look.ts",
+    "waveform/marker-gestures.ts",
+    "waveform/markers.ts",
+    "waveform/notes.ts",
+    "waveform/paint-notes.ts",
+    "waveform/paint-take.ts",
+    "waveform/paint.ts",
+    "waveform/picture.ts",
+    "waveform/ruler.ts",
+    "waveform/selections.ts",
+    "waveform/track-settings.ts",
+    "waveform/tracks.ts",
+    "waveform/warp.ts",
+    "waveform/window.ts",
   ],
 };
 
 /** The files of a primitive, by path from `registry/primitives/`. */
 export const primitiveFiles = (name: string) => [
-  "primitive.ts",
   `${name}/core.ts`,
   ...(MORE_FILES[name] ?? []),
 ];
@@ -130,6 +159,12 @@ export const SHARED_ITEMS: Record<
     files: ["primitive.ts"],
     uiSdk: true,
   },
+  "typed-value": {
+    description:
+      "What a number field adds to the number input under it: a value typed in its unit (2k, 2 kHz), refused with the range it takes and said so, and a return to its default on a double click on its name or its unit.",
+    files: ["typed-value.ts"],
+    uiSdk: true,
+  },
   pitch: {
     description:
       "Note names and black keys from a MIDI pitch: C4 for 60, C# for the pitch class, whether a pitch is a black key.",
@@ -157,13 +192,59 @@ export const SHARED_ITEMS: Record<
   "envelope-geometry": {
     description:
       "The points of a breakpoint envelope and how a segment between two of them bends, with no view: the level at a point, where a point is added, the polyline that draws it.",
-    files: ["primitive.ts", "envelope/geometry.ts"],
+    files: ["envelope/geometry.ts"],
     uiSdk: true,
   },
   "meter-levels": {
     description:
       "How a level in dB is placed along a meter (linear, IEC or VU), one reading of a meter, and the VU and PPM ballistics that give a needle its swing.",
     files: ["meter/levels.ts", "meter/ballistics.ts"],
+    uiSdk: false,
+  },
+  "timeline-meter": {
+    description:
+      "A timeline's meter, with no view: its time signatures and tempo changes, the bars and sections they make, and the seconds at a beat and back.",
+    files: ["timeline/meter.ts"],
+    uiSdk: false,
+  },
+  "timeline-layout": {
+    description:
+      "Where a timeline places what it draws, with no view: the CSS properties of a beat's width and a part's offset and length, the stretch in view, and the scroll at its edges during a drag.",
+    files: [
+      "frame.ts",
+      "timeline/layout.ts",
+      "timeline/window.ts",
+      "timeline/edge-scroll.ts",
+    ],
+    uiSdk: false,
+  },
+  "waveform-edits": {
+    description:
+      "The edits of a waveform and its markers, with no view: the pieces a cut, a gain, a fade or a warp leaves, the boxes of a spectral edit, the cues and the notes found in a sound.",
+    files: [
+      "waveform/boxes.ts",
+      "waveform/clip.ts",
+      "waveform/cues.ts",
+      "waveform/edits.ts",
+      "waveform/frequencies.ts",
+      "waveform/gain-line.ts",
+      "waveform/length.ts",
+      "waveform/markers.ts",
+      "waveform/notes.ts",
+      "waveform/warp.ts",
+    ],
+    uiSdk: false,
+  },
+  "waveform-look": {
+    description:
+      "How a waveform looks, with no view: its wave and its spectrogram, their colours and their scales, and the ruler beside them.",
+    files: ["waveform/look.ts", "waveform/ruler.ts"],
+    uiSdk: false,
+  },
+  "waveform-take": {
+    description:
+      "A take being recorded drawn as it comes in: its samples' peaks on a canvas of its own, growing at its end.",
+    files: ["waveform/paint-take.ts"],
     uiSdk: false,
   },
 };

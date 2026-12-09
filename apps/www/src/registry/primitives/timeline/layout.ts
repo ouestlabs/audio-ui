@@ -1,4 +1,3 @@
-/** Set on every lane: the width of one unit of time, so parts place themselves with `calc()`. */
 export const UNIT_PROPERTY = "--timeline-unit";
 /** Set on every placed part: where it sits, in units. */
 export const OFFSET_PROPERTY = "--timeline-offset";

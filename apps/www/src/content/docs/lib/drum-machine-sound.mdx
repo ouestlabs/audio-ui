@@ -1,0 +1,38 @@
+---
+title: drum-machine-sound
+description: "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered"
+---
+
+<Entry name="drum-machine-sound" />
+
+## Usage
+
+`createKitSound(rack, { context, levels })` plays the pads of a [drum-machine](/docs/lib/drum-machine) kit through a master bus, on the audio context the first strike asks for, and writes the level of the pad `meter` names into `levels` for a meter and the agent.
+
+```ts
+import { followChoice } from "@/lib/models/parameter";
+import { createKit, KIT } from "@/lib/drum-machine";
+import {
+  createKitSound,
+  followPadSounds,
+  playPattern,
+} from "@/lib/drum-machine-sound";
+import { webAudio } from "@/lib/web-audio";
+
+const kit = createKit();
+const sound = createKitSound(KIT, {
+  context: () => webAudio.getContext(),
+  levels: kit.levels,
+});
+
+kit.pads.onNote(sound.play); // a pad struck is heard
+followPadSounds(sound, kit.sounds); // each pad's controls and pan heard as they move
+followChoice(kit.chosen, (id) => sound.meter(id)); // the pad chosen metered
+const stop = playPattern(sound, kit); // the pattern played as the transport goes, with its swing
+
+sound.dispose(); // leaves the page's context running
+```
+
+- A pad of a choke group cuts the others short: the closed hat cuts the open one.
+- The steps are told 0.12 s ahead on the audio clock, each at its velocity, an off-beat sixteenth late by the swing; a stop takes back the hits not heard yet, and a drum ringing rings on.
+- The first hit waits for the bus's limiter to settle.

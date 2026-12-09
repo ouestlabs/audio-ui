@@ -33,7 +33,7 @@ How to get sound out of audio/ui controls and show it live, for AI agents and LL
    - 2.4 [Meter levels from an AnalyserNode](#24-meter-levels-from-an-analysernode)
    - 2.5 [One MIDI input for the page, connected from a click](#25-one-midi-input-for-the-page-connected-from-a-click)
    - 2.6 [Playheads and playback position](#26-playheads-and-playback-position)
-   - 2.7 [Waveform peaks: decode once](#27-waveform-peaks-decode-once)
+   - 2.7 [Waveform samples: decode once](#27-waveform-samples-decode-once)
    - 2.8 [Showing a live value as text](#28-showing-a-live-value-as-text)
    - 2.9 [Spectrum on a Plot](#29-spectrum-on-a-plot)
 
@@ -673,34 +673,33 @@ useEffect(() => {
 }, [audio, position]);
 ```
 
-Commit seeks (the user dropping the playhead) through `onValueCommitted`, then set `audio.currentTime`.
+Commit seeks (the user dropping the playhead) through the waveform's `onValueCommit` or the timeline's `onPositionCommitted`, then set `audio.currentTime`.
 
-### 2.7 Waveform peaks: decode once
+### 2.7 Waveform samples: decode once
 
 **Impact: HIGH (no audio decoding on render)**
 
-Decoding and reducing an audio file is expensive. Do it once per file, at a resolution above the widest view, and pass the result as a plain prop.
+Decoding an audio file is expensive. Do it once per file and pass the channels as a plain prop: the waveform reads its samples once, and a zoom or a scroll only moves what its painter shows.
 
 **Incorrect:**
 
 ```tsx
 function Track({ file }: { file: ArrayBuffer }) {
-  const peaks = computePeaks(decode(file), width); // on every render, at the current width
-  return <Waveform.Root peaks={peaks} />;
+  const channels = decode(file); // on every render
+  return <Waveform.Root channels={channels} paint={paint} />;
 }
 ```
 
 **Correct:**
 
 ```ts
-// npx shadcn@latest add @audio-ui/audio-decode, then: import { computePeaks, normalizePeaks } from "@/lib/engine/analysis"
-const channels = await decodeAudioChannels(ctx, file);
-const values = normalizePeaks(computePeaks(channels, 4096)); // once, at load
+// npx shadcn@latest add @audio-ui/engine-files, then: import { decodeAudioChannels } from "@/lib/engine/files"
+const channels = await decodeAudioChannels(ctx, await file.arrayBuffer()); // once, at load
 ```
 
-The waveform fits the peaks to its own width and zoom.
+Keep the same array until the sound changes: a new array is new samples, sent to the GPU again.
 
-The primitive takes the result as `peaks` on `Waveform.Root` (the registry component calls the same prop `values`), and draws it on `Waveform.Canvas`; its color is the `--waveform-color` and `--waveform-progress-color` variables, and `count` and `mirrored` belong to `Waveform.Bars`, not the canvas. Markup and CSS: the design skill's `directions.md`.
+The primitive takes the result as `channels` on `Waveform.Root`, and its `paint` draws it on `Waveform.Wave`: `createWaveformPaint()` from `@/lib/webgl/editor`, with the engine's `createSpectralStretches` and `weighedLeaves` to colour and weigh it. The wave takes the part's CSS `color`. Markup and CSS: the design skill's `directions.md`.
 
 ### 2.8 Showing a live value as text
 

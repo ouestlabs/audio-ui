@@ -1,0 +1,37 @@
+---
+title: drum-machine
+description: "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo"
+---
+
+<Entry name="drum-machine" />
+
+## Usage
+
+`createKit` makes every model of the drum machine, each one the page's agent can reach: the pads (`pads`), the velocity of the computer's keys, the pattern and its `length` and `swing`, the pad `chosen`, each pad's sound (`sounds`), the kit and the beat to start from (`kitPreset`, `beatPreset`), the `transport` and the `recording`, with one `history` for all of them.
+
+```ts
+import {
+  choosePadsStruck,
+  createKit,
+  panelOf,
+  playheadOf,
+  rowOf,
+} from "@/lib/drum-machine";
+
+const kit = createKit(); // the first kit and beat, with nothing to undo
+
+// The pad a person strikes on the pads is the one chosen.
+const stop = choosePadsStruck({ chosen: kit.chosen, pads: kit.pads });
+
+const sound = kit.sounds.get(String(kit.chosen.get()));
+const groups = sound ? panelOf(sound) : []; // the chosen pad's panel, group by group
+
+const playhead = playheadOf(kit.transport); // the step playing, -1 while stopped
+const velocityRow = rowOf(kit.chosen.get()); // the grid's row of the pad chosen
+```
+
+- A pad's sound is its Drum Synth's `controls` and its `pan`: a gesture on either is one step of undo.
+- A kit chosen loads every pad's sound, and a beat its steps and its length, in the same step of undo as the choice; undo and redo load nothing.
+- The length is the meter's: the pattern and the transport's loop follow it, and a pattern shortened loses the steps past its end in the same step of undo.
+- The recording writes the pads struck while the transport plays to the step nearest each hit, at its velocity, one pass round the loop a step of undo; `recordedStepsOf(pattern)` tells the grid which steps it marks as they come.
+- `PAD_KEYS` are the computer's keys of the pads, three rows of three from Q, by their place on the keyboard.

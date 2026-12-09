@@ -26,42 +26,41 @@ function quietInputs<Parts extends object>(source: Parts): Parts {
 /** Which element each part is. */
 const parts = quietInputs(
   createParts(timeline, {
+    "bar-ticks": "div",
     clip: "div",
-    clipFadeIn: "svg",
-    clipFadeInHandle: "div",
-    clipFadeInInput: "input",
-    clipFadeOut: "svg",
-    clipFadeOutHandle: "div",
-    clipFadeOutInput: "input",
-    clipHeader: "div",
-    clipInput: "input",
-    clipTrimEnd: "div",
-    clipTrimEndInput: "input",
-    clipTrimStart: "div",
-    clipTrimStartInput: "input",
+    "clip-fade-in": "svg",
+    "clip-fade-in-handle": "div",
+    "clip-fade-in-input": "input",
+    "clip-fade-out": "svg",
+    "clip-fade-out-handle": "div",
+    "clip-fade-out-input": "input",
+    "clip-header": "div",
+    "clip-input": "input",
+    "clip-trim-end": "div",
+    "clip-trim-end-input": "input",
+    "clip-trim-start": "div",
+    "clip-trim-start-input": "input",
     lane: "div",
     mark: "div",
-    navigator: "div",
-    navigatorEnd: "div",
-    navigatorEndInput: "input",
-    navigatorStart: "div",
-    navigatorStartInput: "input",
-    navigatorWindow: "div",
-    navigatorWindowInput: "input",
-    range: "div",
-    rangeEnd: "div",
-    rangeEndInput: "input",
-    rangeInput: "input",
-    rangeStart: "div",
-    rangeStartInput: "input",
+    region: "div",
+    "region-end": "div",
+    "region-end-input": "input",
+    "region-input": "input",
+    "region-start": "div",
+    "region-start-input": "input",
     playhead: "div",
     root: "div",
+    "scroll-input": "input",
+    "scroll-thumb": "div",
+    "time-ticks": "div",
+    scrollbar: "div",
     ruler: "div",
-    rulerInput: "input",
+    "ruler-input": "input",
     track: "div",
-    trackHeader: "div",
-    trackResizeHandle: "div",
-    trackResizeInput: "input",
+    "track-header": "div",
+    "track-scrollbar": "div",
+    "track-resize-handle": "div",
+    "track-resize-input": "input",
     viewport: "div",
   })
 );
@@ -207,7 +206,7 @@ function ClipHandle({
   const Input =
     edge === "start" ? parts.ClipTrimStartInput : parts.ClipTrimEndInput;
   return (
-    <Handle {...(props as object)} clip={clip}>
+    <Handle {...props} clip={clip}>
       {children}
       <Input
         aria-describedby={describedBy}
@@ -231,7 +230,7 @@ type ClipFadeHandleProps = Omit<
     getAriaValueText?: (value: number, duration: number) => string;
   };
 
-/** Sets one fade of the clip, by dragging or from the keyboard through its native input. A double click, or Enter, steps its shape. */
+/** Sets one fade of the clip, by dragging or from the keyboard through its native input. A click, or Enter, steps its shape. */
 function ClipFadeHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
@@ -246,7 +245,7 @@ function ClipFadeHandle({
     edge === "in" ? parts.ClipFadeInHandle : parts.ClipFadeOutHandle;
   const Input = edge === "in" ? parts.ClipFadeInInput : parts.ClipFadeOutInput;
   return (
-    <Handle {...(props as object)} clip={clip}>
+    <Handle {...props} clip={clip}>
       {children}
       <Input
         aria-describedby={describedBy}
@@ -271,7 +270,7 @@ type ClipFadeProps = Omit<
 function ClipFade({ clip, edge, ...props }: ClipFadeProps) {
   const Fade = edge === "in" ? parts.ClipFadeIn : parts.ClipFadeOut;
   return (
-    <Fade {...(props as object)} clip={clip}>
+    <Fade {...props} clip={clip}>
       {({ fill, line }: { fill: string; line: string }) => (
         <>
           <path
@@ -291,75 +290,36 @@ function ClipFade({ clip, edge, ...props }: ClipFadeProps) {
   );
 }
 
-type WindowProps = Omit<
-  ComponentProps<typeof parts.NavigatorWindow>,
-  "children"
-> &
+type ScrollbarProps = Omit<ComponentProps<typeof parts.Scrollbar>, "children"> &
   Naming & {
     children?: ReactNode;
+    /** Returns how the window's start is announced. */
     getAriaValueText?: (value: number, duration: number) => string;
   };
 
-/** The stretch the viewport shows, inside the navigator: dragging it scrolls. Its native input moves it from the keyboard. */
-function NavigatorWindow({
+/** Where the window is in the whole timeline: a drag, a press off its thumb or its native input's keys scroll it. */
+function Scrollbar({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   children,
   getAriaValueText,
   ...props
-}: WindowProps) {
+}: ScrollbarProps) {
   return (
-    <parts.NavigatorWindow {...props}>
+    <parts.Scrollbar {...props}>
       {children}
-      <parts.NavigatorWindowInput
+      <parts.ScrollInput
         aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         getAriaValueText={getAriaValueText}
       />
-    </parts.NavigatorWindow>
+    </parts.Scrollbar>
   );
 }
 
-type NavigatorHandleProps = Omit<
-  ComponentProps<typeof parts.NavigatorStart>,
-  "children"
-> &
-  Naming & {
-    children?: ReactNode;
-    /** The edge of the window this handle moves: dragging it zooms. */
-    edge: "end" | "start";
-    getAriaValueText?: (value: number, duration: number) => string;
-  };
-
-/** An edge of the navigator's window: dragging it zooms, holding the other edge still. */
-function NavigatorHandle({
-  "aria-describedby": describedBy,
-  "aria-label": label,
-  "aria-labelledby": labelledBy,
-  children,
-  edge,
-  getAriaValueText,
-  ...props
-}: NavigatorHandleProps) {
-  const Handle = edge === "start" ? parts.NavigatorStart : parts.NavigatorEnd;
-  const Input =
-    edge === "start" ? parts.NavigatorStartInput : parts.NavigatorEndInput;
-  return (
-    <Handle {...(props as object)}>
-      {children}
-      <Input
-        aria-describedby={describedBy}
-        aria-label={label}
-        aria-labelledby={labelledBy}
-        getAriaValueText={getAriaValueText}
-      />
-    </Handle>
-  );
-}
-
-type RangeProps = Omit<ComponentProps<typeof parts.Range>, "children"> &
+type RegionProps = Omit<ComponentProps<typeof parts.Region>, "children"> &
   Naming & {
     children?: ReactNode;
     getAriaValueText?: (value: number, duration: number) => string;
@@ -367,74 +327,77 @@ type RangeProps = Omit<ComponentProps<typeof parts.Range>, "children"> &
 
 /**
  * A stretch laid over a lane, such as a loop or a selection. Its edges take
- * the same `range` name. Its own native `<input type="range">` moves it from
+ * the same `region` name. Its own native `<input type="range">` moves it from
  * the keyboard and carries its name, unless it is not `movable`.
  */
-function Range({
+function Region({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   children,
   getAriaValueText,
   movable = true,
-  range,
+  region,
   ...props
-}: RangeProps) {
+}: RegionProps) {
   return (
-    <parts.Range {...props} movable={movable} range={range}>
+    <parts.Region {...props} movable={movable} region={region}>
       {children}
       {movable ? (
-        <parts.RangeInput
+        <parts.RegionInput
           aria-describedby={describedBy}
           aria-label={label}
           aria-labelledby={labelledBy}
           getAriaValueText={getAriaValueText}
-          range={range}
+          region={region}
         />
       ) : null}
-    </parts.Range>
+    </parts.Region>
   );
 }
 
-type RangeHandleProps = Omit<
-  ComponentProps<typeof parts.RangeStart>,
+type RegionHandleProps = Omit<
+  ComponentProps<typeof parts.RegionStart>,
   "children"
 > &
   Naming & {
     children?: ReactNode;
-    /** The edge of the range this handle resizes. */
+    /** The edge of the region this handle resizes. */
     edge: "end" | "start";
     getAriaValueText?: (value: number, duration: number) => string;
   };
 
-/** Resizes one edge of a range, by dragging or from the keyboard through its native input. */
-function RangeHandle({
+/** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
+function RegionHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   children,
   edge,
   getAriaValueText,
-  range,
+  region,
   ...props
-}: RangeHandleProps) {
-  const Handle = edge === "start" ? parts.RangeStart : parts.RangeEnd;
-  const Input = edge === "start" ? parts.RangeStartInput : parts.RangeEndInput;
+}: RegionHandleProps) {
+  const Handle = edge === "start" ? parts.RegionStart : parts.RegionEnd;
+  const Input =
+    edge === "start" ? parts.RegionStartInput : parts.RegionEndInput;
   return (
-    <Handle {...(props as object)} range={range}>
+    <Handle {...props} region={region}>
       {children}
       <Input
         aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         getAriaValueText={getAriaValueText}
-        range={range}
+        region={region}
       />
     </Handle>
   );
 }
 
+/** The parts with no look: the styled timeline wears them, and so can a look of your own. */
 export const Timeline = {
+  BarTicks: parts.BarTicks,
   Clip,
   ClipFade,
   ClipFadeHandle,
@@ -442,14 +405,15 @@ export const Timeline = {
   ClipHeader: parts.ClipHeader,
   Lane: parts.Lane,
   Mark,
-  Navigator: parts.Navigator,
-  NavigatorHandle,
-  NavigatorWindow,
   Playhead: parts.Playhead,
-  Range,
-  RangeHandle,
+  Region,
+  RegionHandle,
   Root: parts.Root,
   Ruler,
+  ScrollThumb: parts.ScrollThumb,
+  TrackScrollbar: parts.TrackScrollbar,
+  Scrollbar,
+  TimeTicks: parts.TimeTicks,
   Track: parts.Track,
   TrackHeader: parts.TrackHeader,
   TrackResizeHandle,

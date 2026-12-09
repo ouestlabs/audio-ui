@@ -37,7 +37,7 @@ A display-only app (a tuner, a readout, a scope) uses none of the knob, fader or
 
 - **One accent.** One signal color for value, selection and the active state. A second hue only for danger (clipping).
 - **Type is a tool.** Labels small, uppercase, tracked; values in tabular numbers (`font-variant-numeric: tabular-nums`) so they do not jitter while dragging.
-- **State is drawn.** `data-dragging`, `data-active`, `data-clipping`, `data-disabled`, `:focus-visible` (rule `design-feedback-by-state`).
+- **State is drawn.** `data-dragging`, `data-selected`, `data-active`, `data-clipping`, `data-disabled`, `:focus-visible` (rule `design-feedback-by-state`).
 - **Hit areas.** A thumb drawn at 12px is still grabbed at 24px or more: widen with a pseudo-element, not with the drawing.
 - **Contrast.** Value text and focus rings at 4.5:1 and 3:1 against what they sit on. Dim ink is for secondary labels only. Skeuomorphic depth never carries meaning alone: pair it with color or a mark.
 - **Motion.** 60 to 120ms on a hit, on the properties that change, no bounce. Honor `prefers-reduced-motion`.

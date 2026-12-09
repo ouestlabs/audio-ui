@@ -184,7 +184,7 @@
     0 2px 0 #8795a3,
     inset 0 0 0 1px #fff;
 }
-.skin-plugin .pad[data-active],
+.skin-plugin .pad[data-selected],
 .skin-plugin .toggle[aria-pressed="true"] {
   color: #fff;
   background: linear-gradient(180deg, #6cc0ff, var(--accent));
@@ -207,7 +207,7 @@
   background: linear-gradient(180deg, #2b3a4a, #0f1b27);
   border-radius: 0 0 4px 4px;
 }
-.skin-plugin .piano-key[data-active] {
+.skin-plugin .piano-key[data-selected] {
   background: var(--accent);
 }
 

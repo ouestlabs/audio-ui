@@ -84,7 +84,7 @@
   mask-composite: intersect;
 }
 
-.skin-hardware :is([data-slot=knob-mark], [data-slot=fader-mark])[data-active] :is([data-slot=knob-mark-label], [data-slot=fader-mark-label]) {
+.skin-hardware :is([data-slot=knob-mark], [data-slot=fader-mark])[data-selected] :is([data-slot=knob-mark-label], [data-slot=fader-mark-label]) {
   color: var(--audio-accent);
 }
 

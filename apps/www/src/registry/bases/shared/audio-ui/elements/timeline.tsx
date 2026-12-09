@@ -59,15 +59,15 @@ type ClipCallbacks = {
   onRemove?: (details: { clip: string }) => void;
   onSelectedChange?: RootProps["onClipSelectedChange"];
   onValueChange?: RootProps["onClipChange"];
-  onValueCommitted?: RootProps["onClipCommitted"];
+  onValueCommit?: RootProps["onClipCommitted"];
 };
-type RangeCallbacks = {
-  onValueChange?: RootProps["onRangeChange"];
-  onValueCommitted?: RootProps["onRangeCommitted"];
+type RegionCallbacks = {
+  onValueChange?: RootProps["onRegionChange"];
+  onValueCommit?: RootProps["onRegionCommitted"];
 };
 type MarkCallbacks = {
   onValueChange?: RootProps["onMarkChange"];
-  onValueCommitted?: RootProps["onMarkCommitted"];
+  onValueCommit?: RootProps["onMarkCommitted"];
 };
 type TrackCallbacks = {
   onHeightChange?: RootProps["onTrackHeightChange"];
@@ -82,15 +82,15 @@ type RulerCallbacks = {
 interface Registry {
   clips: Map<string, ClipCallbacks>;
   marks: Map<string, MarkCallbacks>;
-  ranges: Map<string, RangeCallbacks>;
+  regions: Map<string, RegionCallbacks>;
   rulers: Set<RulerCallbacks>;
   tracks: Map<string, TrackCallbacks>;
 }
 const TimelineRegistry = createContext<RefObject<Registry> | null>(null);
 
-/** The name of the clip, range or track a part is in, so its parts need not be told. */
+/** The name of the clip, region or track a part is in, so its parts need not be told. */
 const ClipName = createContext("");
-const RangeName = createContext("");
+const RegionName = createContext("");
 const TrackName = createContext("");
 
 /** What a piano roll over a timeline reads of it, to take as its own options. */
@@ -130,7 +130,7 @@ export function useTimelineValues(): TimelineValues | null {
 }
 
 /** Registers `callbacks` for the part called `name` in the timeline's registry, for as long as the part is there. */
-function useRegistered<Kind extends "clips" | "marks" | "ranges" | "tracks">(
+function useRegistered<Kind extends "clips" | "marks" | "regions" | "tracks">(
   kind: Kind,
   name: string,
   callbacks: Registry[Kind] extends Map<string, infer Value> ? Value : never
@@ -155,8 +155,8 @@ function Timeline({
   onClipSelectedChange,
   onMarkChange,
   onMarkCommitted,
-  onRangeChange,
-  onRangeCommitted,
+  onRegionChange,
+  onRegionCommitted,
   onSelectionChange,
   onSelectionCommitted,
   onTrackHeightChange,
@@ -168,7 +168,7 @@ function Timeline({
   const registry = useRef<Registry>({
     clips: new Map(),
     marks: new Map(),
-    ranges: new Map(),
+    regions: new Map(),
     rulers: new Set(),
     tracks: new Map(),
   });
@@ -247,7 +247,7 @@ function Timeline({
       onClipCommitted: (value, details) => {
         registry.current.clips
           .get(details.clip)
-          ?.onValueCommitted?.(value, details);
+          ?.onValueCommit?.(value, details);
         onClipCommitted?.(value, details);
       },
       onClipDragOffsetChange: (offset, details) => {
@@ -273,20 +273,20 @@ function Timeline({
       onMarkCommitted: (value, details) => {
         registry.current.marks
           .get(details.mark)
-          ?.onValueCommitted?.(value, details);
+          ?.onValueCommit?.(value, details);
         onMarkCommitted?.(value, details);
       },
-      onRangeChange: (value, details) => {
-        registry.current.ranges
-          .get(details.range)
+      onRegionChange: (value, details) => {
+        registry.current.regions
+          .get(details.region)
           ?.onValueChange?.(value, details);
-        onRangeChange?.(value, details);
+        onRegionChange?.(value, details);
       },
-      onRangeCommitted: (value, details) => {
-        registry.current.ranges
-          .get(details.range)
-          ?.onValueCommitted?.(value, details);
-        onRangeCommitted?.(value, details);
+      onRegionCommitted: (value, details) => {
+        registry.current.regions
+          .get(details.region)
+          ?.onValueCommit?.(value, details);
+        onRegionCommitted?.(value, details);
       },
       onSelectionChange: (range, details) => {
         for (const ruler of registry.current.rulers) {
@@ -321,8 +321,8 @@ function Timeline({
       onClipSelectedChange,
       onMarkChange,
       onMarkCommitted,
-      onRangeChange,
-      onRangeCommitted,
+      onRegionChange,
+      onRegionCommitted,
       onSelectionChange,
       onSelectionCommitted,
       onTrackHeightChange,
@@ -352,7 +352,7 @@ function Timeline({
 type TimelineViewportProps = ComponentProps<
   typeof TimelinePrimitive.Viewport
 > & {
-  /** `hidden` drops the native scrollbar, for a `TimelineNavigator` to scroll with instead. */
+  /** `hidden` drops the native scrollbar, for a `TimelineScrollbar` to scroll with instead. */
   scrollbar?: "hidden" | "native";
 };
 
@@ -537,14 +537,14 @@ function TimelineMark({
   mark,
   movable,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   ...props
 }: TimelineMarkProps) {
   const own = useId();
   const name = mark ?? own;
   const callbacks = useMemo(
-    () => ({ onValueChange, onValueCommitted }),
-    [onValueChange, onValueCommitted]
+    () => ({ onValueChange, onValueCommit }),
+    [onValueChange, onValueCommit]
   );
   useRegistered("marks", name, callbacks);
   return (
@@ -556,7 +556,7 @@ function TimelineMark({
       data-slot="timeline-mark"
       mark={name}
       // A mark that is told of its moves can be dragged.
-      movable={movable ?? Boolean(onValueChange || onValueCommitted)}
+      movable={movable ?? Boolean(onValueChange || onValueCommit)}
       {...props}
     />
   );
@@ -578,69 +578,70 @@ function TimelinePlayhead({
   );
 }
 
-type TimelineRangeProps = Omit<
-  ComponentProps<typeof TimelinePrimitive.Range>,
-  "range"
+type TimelineRegionProps = Omit<
+  ComponentProps<typeof TimelinePrimitive.Region>,
+  "region"
 > &
-  RangeCallbacks & {
-    /** The range's name, in what the timeline reports. Defaults to one of its own. */
-    range?: string;
+  RegionCallbacks & {
+    /** The region's name, in what the timeline reports. Defaults to one of its own. */
+    region?: string;
   };
 
-function TimelineRange({
+function TimelineRegion({
   children,
   className,
   onValueChange,
-  onValueCommitted,
-  range,
+  onValueCommit,
+  region,
   ...props
-}: TimelineRangeProps) {
+}: TimelineRegionProps) {
   const own = useId();
-  const name = range ?? own;
+  const name = region ?? own;
   const callbacks = useMemo(
-    () => ({ onValueChange, onValueCommitted }),
-    [onValueChange, onValueCommitted]
+    () => ({ onValueChange, onValueCommit }),
+    [onValueChange, onValueCommit]
   );
-  useRegistered("ranges", name, callbacks);
+  useRegistered("regions", name, callbacks);
   return (
-    <RangeName value={name}>
-      <TimelinePrimitive.Range
+    <RegionName value={name}>
+      <TimelinePrimitive.Region
         className={cn(
-          "cn-timeline-range @container/range inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+          "cn-timeline-region @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
           className
         )}
-        data-slot="timeline-range"
+        data-slot="timeline-region"
         minDrawnWidth={32}
-        range={name}
+        region={name}
         {...props}
       >
         {/* Its true length against the ruler, while it is drawn wider to keep its handles apart. */}
         <span
           aria-hidden="true"
-          className="cn-timeline-range-extent pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden"
-          data-slot="timeline-range-extent"
+          className="cn-timeline-region-extent pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/region:hidden"
+          data-slot="timeline-region-extent"
         />
         {children}
-      </TimelinePrimitive.Range>
-    </RangeName>
+      </TimelinePrimitive.Region>
+    </RegionName>
   );
 }
 
-function TimelineRangeHandle({
+function TimelineRegionHandle({
   className,
   ...props
-}: Omit<ComponentProps<typeof TimelinePrimitive.RangeHandle>, "range">) {
-  const range = use(RangeName);
+}: Omit<ComponentProps<typeof TimelinePrimitive.RegionHandle>, "region">) {
+  const region = use(RegionName);
   return (
-    <TimelinePrimitive.RangeHandle
+    <TimelinePrimitive.RegionHandle
       className={cn(
-        "cn-timeline-range-handle absolute inset-y-1 w-2 cursor-ew-resize data-[edge=end]:right-1 data-[edge=start]:left-1",
+        // Over a marker's label at the same place (z-10), under the sticky track headers (z-20). The edge that punches in or out is wider.
+        "cn-timeline-region-handle absolute inset-y-0 z-15 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 in-data-punch-in:data-[edge=start]:w-1 in-data-punch-out:data-[edge=end]:w-1",
         // The room to aim at grows away from the other handle, never over it.
         "after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
         className
       )}
-      data-slot="timeline-range-handle"
-      range={range}
+      data-slot="timeline-region-handle"
+      region={region}
       {...props}
     />
   );
@@ -668,9 +669,9 @@ function switchesOn(mix: Pick<Mix, "muted" | "soloed">, armed?: boolean) {
   ];
 }
 
-/** Where a fade being dragged stops: the other fade's start, as a dashed line. */
+/** Where a fade being dragged stops: the other fade's start, as a dashed line, under the header like the fade. */
 const FADE_LIMIT =
-  "pointer-events-none absolute inset-y-0 z-30 hidden border-foreground/60 border-l border-dashed";
+  "pointer-events-none absolute top-(--clip-fade-top) bottom-0 z-30 hidden border-foreground/60 border-l border-dashed";
 
 type TimelineClipProps = Omit<
   ComponentProps<typeof TimelinePrimitive.Clip>,
@@ -689,7 +690,7 @@ function TimelineClip({
   onRemove,
   onSelectedChange,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   ...props
 }: TimelineClipProps) {
   const own = useId();
@@ -700,14 +701,14 @@ function TimelineClip({
       onRemove,
       onSelectedChange,
       onValueChange,
-      onValueCommitted,
+      onValueCommit,
     }),
     [
       onDragOffsetChange,
       onRemove,
       onSelectedChange,
       onValueChange,
-      onValueCommitted,
+      onValueCommit,
     ]
   );
   useRegistered("clips", name, callbacks);
@@ -715,7 +716,8 @@ function TimelineClip({
     <ClipName value={name}>
       <TimelinePrimitive.Clip
         className={cn(
-          "cn-timeline-clip group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed",
+          // Its outline is drawn over what it holds (a waveform, notes), from a layer of its own.
+          "cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-carried:z-10 data-dragging:z-10 data-disabled:cursor-not-allowed",
           className
         )}
         clip={name}
@@ -728,15 +730,14 @@ function TimelineClip({
           className={cn(FADE_LIMIT, "group-data-[fading=in]/clip:block")}
           style={{
             insetInlineStart:
-              "calc(var(--timeline-unit) * var(--clip-fade-in-max))",
+              "calc(var(--clip-unit) * var(--clip-fade-in-max))",
           }}
         />
         <span
           aria-hidden="true"
           className={cn(FADE_LIMIT, "group-data-[fading=out]/clip:block")}
           style={{
-            insetInlineEnd:
-              "calc(var(--timeline-unit) * var(--clip-fade-out-max))",
+            insetInlineEnd: "calc(var(--clip-unit) * var(--clip-fade-out-max))",
           }}
         />
       </TimelinePrimitive.Clip>
@@ -744,8 +745,17 @@ function TimelineClip({
   );
 }
 
-/** The clip's title bar: drag it to move the clip. Put the clip's name in it. */
+/** A header's content: what it is given, or what a function of the clip's state makes. */
+function titleOf<State>(
+  children: ReactNode | ((state: State) => ReactNode),
+  state: State
+): ReactNode {
+  return typeof children === "function" ? children(state) : children;
+}
+
+/** The clip's title bar: drag it to move the clip. Put the clip's name in it: it stays in view while the clip scrolls out, as far as the clip goes. */
 function TimelineClipHeader({
+  children,
   className,
   ...props
 }: Omit<ComponentProps<typeof TimelinePrimitive.ClipHeader>, "clip">) {
@@ -753,13 +763,23 @@ function TimelineClipHeader({
   return (
     <TimelinePrimitive.ClipHeader
       className={cn(
-        "cn-timeline-clip-header flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
+        "cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center overflow-clip px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
         className
       )}
       clip={clip}
       data-slot="timeline-clip-header"
       {...props}
-    />
+    >
+      {(state) => (
+        <span
+          // Past the track headers, as wide as `--timeline-header-width`.
+          className="sticky left-2 min-w-0 truncate [[data-slot=timeline-track-header]~*_&]:left-[calc(var(--timeline-header-width,11rem)+0.5rem)]"
+          data-slot="timeline-clip-title"
+        >
+          {titleOf(children, state)}
+        </span>
+      )}
+    </TimelinePrimitive.ClipHeader>
   );
 }
 
@@ -782,7 +802,12 @@ function TimelineClipHandle({
   );
 }
 
-/** Shades what a fade attenuates, over the clip's content. */
+/**
+ * Shades what a fade attenuates, over the clip's content: it starts under the
+ * header (`--clip-fade-top`, set on the clip). Its drawing reaches half a pixel
+ * up, so the curve's 1px line lies on the header's border line, which is above
+ * the drawing and so is not shaded.
+ */
 function TimelineClipFade({
   className,
   ...props
@@ -790,7 +815,10 @@ function TimelineClipFade({
   const clip = use(ClipName);
   return (
     <TimelinePrimitive.ClipFade
-      className={cn("cn-timeline-clip-fade", className)}
+      className={cn(
+        "cn-timeline-clip-fade !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px]",
+        className
+      )}
       clip={clip}
       data-slot="timeline-clip-fade"
       {...props}
@@ -836,9 +864,8 @@ function TimelineClipFadeHandle({
   const handle = (
     <TimelinePrimitive.ClipFadeHandle
       className={cn(
-        "cn-timeline-clip-fade-handle top-6 z-20 size-3 cursor-ew-resize data-[edge=in]:ms-1 data-[edge=out]:me-1 opacity-0 transition-opacity",
-        "group-hover/clip:opacity-100 group-data-selected/clip:opacity-100 data-dragging:opacity-100 has-focus-visible:opacity-100",
-        "after:absolute after:-inset-1 pointer-coarse:opacity-100 pointer-coarse:after:-inset-2",
+        // A flat square at the clip's top corner with the fade's curve drawn in it: dragged for its length, clicked for the next curve.
+        "cn-timeline-clip-fade-handle top-(--clip-fade-top) z-20 size-4 cursor-ew-resize outline-none after:absolute after:-inset-0.5 pointer-coarse:after:-inset-2 [&>svg]:size-full",
         className
       )}
       clip={clip}
@@ -873,40 +900,66 @@ function TimelineClipFadeHandle({
   );
 }
 
-/** The whole timeline as one bar: drag the window to scroll, an edge to zoom, double-click to show everything. */
-function TimelineNavigator({
+/** The ruler's ticks over a lane, in bars and beats or in time at the timeline's tempo: labelled by a step that follows the zoom. */
+function TimelineTicks({
   className,
-  getAriaValueText,
+  scale = "bars",
   ...props
-}: ComponentProps<typeof TimelinePrimitive.Navigator> & {
-  /** Announces the visible range, e.g. `"0:10 to 0:40"`. */
-  getAriaValueText?: ComponentProps<
-    typeof TimelinePrimitive.NavigatorWindow
-  >["getAriaValueText"];
+}: ComponentProps<typeof TimelinePrimitive.BarTicks> & {
+  /** What the ticks count in: bars and beats, or the time at the timeline's tempo. @default "bars" */
+  scale?: "bars" | "time";
 }) {
+  const Ticks =
+    scale === "time" ? TimelinePrimitive.TimeTicks : TimelinePrimitive.BarTicks;
   return (
-    <TimelinePrimitive.Navigator
-      className={cn("cn-timeline-navigator shrink-0 select-none", className)}
-      data-slot="timeline-navigator"
-      minWindowWidth={48}
+    <Ticks
+      className={cn(
+        "cn-timeline-ticks select-none tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
+        className
+      )}
+      data-slot="timeline-ticks"
+      {...props}
+    />
+  );
+}
+
+/** Where the window is in the whole timeline: drag the thumb, press off it to bring the window there; its thumb is hidden while everything is shown. */
+function TimelineScrollbar({
+  className,
+  ...props
+}: ComponentProps<typeof TimelinePrimitive.Scrollbar>) {
+  return (
+    <TimelinePrimitive.Scrollbar
+      aria-label="Scroll"
+      className={cn(
+        "cn-timeline-scrollbar w-full shrink-0 cursor-pointer data-whole:cursor-default",
+        className
+      )}
+      data-slot="timeline-scrollbar"
       {...props}
     >
-      <TimelinePrimitive.NavigatorWindow
-        aria-label="Visible range"
-        className="cn-timeline-navigator-window inset-y-0 cursor-grab rounded-[inherit] active:cursor-grabbing"
-        getAriaValueText={getAriaValueText}
+      <TimelinePrimitive.ScrollThumb
+        className="cn-timeline-scroll-thumb inset-y-0 min-w-2 in-data-whole:invisible"
+        data-slot="timeline-scroll-thumb"
       />
-      <TimelinePrimitive.NavigatorHandle
-        aria-label="Start of the visible range"
-        className="cn-timeline-navigator-handle inset-y-1 ms-1 w-2 cursor-ew-resize after:absolute after:-inset-x-1.5 after:inset-y-0"
-        edge="start"
-      />
-      <TimelinePrimitive.NavigatorHandle
-        aria-label="End of the visible range"
-        className="cn-timeline-navigator-handle inset-y-1 w-2 cursor-ew-resize data-[edge=end]:-translate-x-[calc(100%+0.25rem)] after:absolute after:-inset-x-1.5 after:inset-y-0"
-        edge="end"
-      />
-    </TimelinePrimitive.Navigator>
+    </TimelinePrimitive.Scrollbar>
+  );
+}
+
+/** How much of the tracks is seen, beside them: drag the thumb, press off it to bring the tracks there; hidden while they all fit. */
+function TimelineTrackScrollbar({
+  className,
+  ...props
+}: ComponentProps<typeof TimelinePrimitive.TrackScrollbar>) {
+  return (
+    <TimelinePrimitive.TrackScrollbar
+      className={cn(
+        "cn-timeline-track-scrollbar shrink-0 cursor-pointer [&[hidden]]:hidden [&>[data-slot=timeline-track-scroll-thumb]]:min-h-2",
+        className
+      )}
+      data-slot="timeline-track-scrollbar"
+      {...props}
+    />
   );
 }
 
@@ -995,6 +1048,21 @@ const formatPan = (pan: number) => {
     return "C";
   }
   return `${pan < 0 ? "L" : "R"}${amount}`;
+};
+
+/** A pan typed as the readout prints it, `C`, `L20` or `R20`, or as a signed percentage, `-20`. */
+const PAN_TEXT = /^\s*(?:(c)|([lr])?\s*(-?\d+(?:[.,]\d+)?)\s*%?)\s*$/i;
+
+const parsePan = (text: string) => {
+  const match = PAN_TEXT.exec(text);
+  if (!match) {
+    return;
+  }
+  if (match[1]) {
+    return 0;
+  }
+  const percent = Number.parseFloat((match[3] ?? "").replace(",", ".")) / 100;
+  return match[2]?.toLowerCase() === "l" ? -percent : percent;
 };
 
 type TrackAction = (trackId: string) => void;
@@ -1406,7 +1474,7 @@ function TimelineTrackControls({
               max={TRACK_MAX_DB}
               min={TRACK_MIN_DB}
               onValueChange={handleGain}
-              onValueCommitted={handleMixCommit}
+              onValueCommit={handleMixCommit}
               orientation="horizontal"
               size="sm"
               step={0.5}
@@ -1423,7 +1491,8 @@ function TimelineTrackControls({
               max={1}
               min={-1}
               onValueChange={handlePan}
-              onValueCommitted={handleMixCommit}
+              onValueCommit={handleMixCommit}
+              parse={parsePan}
               size="sm"
               step={0.01}
               value={mix.pan}
@@ -1530,14 +1599,16 @@ export {
   TimelineGridMenuItems,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
-  TimelineRange,
-  TimelineRangeHandle,
+  TimelineRegion,
+  TimelineRegionHandle,
   TimelineRuler,
+  TimelineScrollbar,
+  TimelineTicks,
   TimelineTrack,
   TimelineTrackControls,
   TimelineTrackHeader,
   TimelineTrackResizeHandle,
+  TimelineTrackScrollbar,
   TimelineViewport,
 };

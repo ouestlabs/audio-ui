@@ -178,7 +178,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-tube .pad[data-active] {
+.skin-tube .pad[data-selected] {
   color: var(--accent);
   box-shadow: inset 0 2px 5px #000;
   transform: translateY(2px);
@@ -196,7 +196,7 @@
   background: linear-gradient(180deg, #2a2724, #050505);
   border-radius: 0 0 3px 3px;
 }
-.skin-tube .piano-key[data-active] {
+.skin-tube .piano-key[data-selected] {
   background: var(--accent);
 }
 

@@ -43,6 +43,8 @@ const RULE_ID =
 const INSTALLED_PRIMITIVE = /"@\/components\/audio-ui\/([a-z-]+)\/react"/g;
 // What every primitive shares, as a project imports it.
 const INSTALLED_SHARED = /"@\/components\/audio-ui\/primitive"/g;
+// A module of the engine or of webgl, as a project imports it: `@/lib/webgl/editor`.
+const INSTALLED_MODULE = /"@\/lib\/(engine|webgl|models)\/([a-z-]+)"/g;
 // A module of the engine, where it installs: `@/lib/engine/time`.
 const ENGINE_ENTRY = /@\/lib\/engine\/([a-z0-9-]+)/g;
 // A fenced code block of a markdown file.
@@ -284,6 +286,11 @@ describe("skills/design styles", () => {
         .replace(
           INSTALLED_SHARED,
           `"${ROOT}/apps/www/src/registry/primitives/primitive.ts"`
+        )
+        .replace(
+          INSTALLED_MODULE,
+          (_, kind, name) =>
+            `"${ROOT}/apps/www/src/registry/lib/${kind}/${name}/index.ts"`
         )
     );
     const panel = await import(copy).finally(() => Bun.file(copy).delete());

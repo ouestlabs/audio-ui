@@ -120,7 +120,7 @@ export const parts = createParts(sequencer, {
     display: "block",
     events: {
       onValueChange: "input",
-      onValueCommitted: "change",
+      onValueCommit: "change",
       onVelocityChange: "velocitychange",
       onVelocityCommitted: "velocitycommit",
     },
@@ -137,7 +137,7 @@ export const parts = createParts(sequencer, {
   },
   row: { display: "block", tag: ROW },
   velocity: { display: "block", tag: VELOCITY },
-  velocityInput: {
+  "velocity-input": {
     display: "contents",
     tag: INPUT,
     target: wrappedChild("input"),

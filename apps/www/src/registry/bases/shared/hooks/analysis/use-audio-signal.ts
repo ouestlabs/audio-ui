@@ -3,8 +3,8 @@ import { type SpectrumBandsOptions, spectrumBands } from "@/engine/analysis";
 
 /**
  * A live signal of levels, 0-1 each, in the shape of an external store. Pass
- * it to a LiveWaveform or a BarVisualizer's `source`. The snapshot is one
- * array, updated in place.
+ * it to a plot's trace as its `source`. The snapshot is one array, updated in
+ * place.
  */
 export interface AudioSignalSource {
   getSnapshot: () => Float32Array;

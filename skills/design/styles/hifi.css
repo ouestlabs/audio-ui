@@ -177,7 +177,7 @@
     transform 60ms linear,
     box-shadow 60ms linear;
 }
-.skin-hifi .pad[data-active] {
+.skin-hifi .pad[data-selected] {
   color: var(--accent);
   box-shadow: inset 0 2px 5px #000;
   transform: translateY(2px);
@@ -193,7 +193,7 @@
 .skin-hifi .piano-key[data-color="black"] {
   background: linear-gradient(180deg, #2c2d30, #050506);
 }
-.skin-hifi .piano-key[data-active] {
+.skin-hifi .piano-key[data-selected] {
   background: var(--accent);
 }
 

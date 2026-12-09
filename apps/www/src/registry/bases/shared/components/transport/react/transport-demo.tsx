@@ -1,67 +1,73 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { DEFAULT_TEMPO, type MetronomeRhythm, type Tempo } from "@/engine/time";
+import { createSilentPlayer } from "@/primitives/transport";
 import {
-  DEFAULT_TEMPO,
-  type MetronomeRhythm,
-  secondsPerBar,
-  type Tempo,
-} from "@/engine/time";
-import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
-import { createSource } from "@/registry/primitives/primitive";
+  Transport,
+  TransportRhythm,
+  TransportTempo,
+  transportTime,
+} from "@/registry/bases/shared/audio-ui/elements/transport";
 
-const LOOP_BARS = 4;
+/** Eight bars at 120 BPM, in seconds. */
+const LENGTH = 16;
+/** The first four bars, in beats. */
+const LOOP = { end: 16, on: true, start: 0 };
 
-/** The transport of a DAW, with a clock standing in for the engine: play or pause, stop, loop four bars, tick the metronome (and pick how often it clicks), and change the tempo or the signature. */
+/** A player on the page's clock standing in for an engine: its time runs while it plays. */
+function useClockPlayer() {
+  const [player] = useState(() => createSilentPlayer(LENGTH));
+  useEffect(() => {
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      player.advance((now - last) / 1000);
+      last = now;
+      frame = player.playing ? requestAnimationFrame(tick) : 0;
+    };
+    const follow = () => {
+      if (player.playing && !frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    };
+    const stop = player.subscribe(follow);
+    return () => {
+      stop();
+      cancelAnimationFrame(frame);
+    };
+  }, [player]);
+  return player;
+}
+
+/** The transport over a clock standing in for an engine: play or pause, go back to the start, loop four bars, swing the metronome (and pick how often it clicks), seek, and change the tempo or the signature. */
 export default function TransportDemo() {
-  const [position] = useState(() => createSource(0));
-  const [playing, setPlaying] = useState(false);
-  const [looping, setLooping] = useState(true);
+  const player = useClockPlayer();
   const [metronome, setMetronome] = useState(true);
   const [rhythm, setRhythm] = useState<MetronomeRhythm>("auto");
   const [tempo, setTempo] = useState<Tempo>(DEFAULT_TEMPO);
-
-  useEffect(() => {
-    if (!playing) {
-      return;
-    }
-    const loopEnd = LOOP_BARS * secondsPerBar(tempo);
-    let frame = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      let next = position.getSnapshot() + (now - last) / 1000;
-      last = now;
-      if (looping && next >= loopEnd) {
-        next %= loopEnd;
-      }
-      position.set(next);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [looping, playing, position, tempo]);
-
-  const playPause = useCallback(() => setPlaying((on) => !on), []);
-  // Stop goes back to the top, as a DAW's does.
-  const stop = useCallback(() => {
-    setPlaying(false);
-    position.set(0);
-  }, [position]);
+  const time = useMemo(() => transportTime(tempo, { rhythm }), [rhythm, tempo]);
 
   return (
     <div className="w-full">
       <Transport
-        looping={looping}
+        aria-label="Transport"
+        defaultLoop={LOOP}
+        extra="Tempo"
+        metronomable
         metronome={metronome}
-        onLoopingChange={setLooping}
         onMetronomeChange={setMetronome}
-        onPlayPause={playPause}
-        onRhythmChange={setRhythm}
-        onStop={stop}
-        onTempoChange={setTempo}
-        playing={playing}
-        rhythm={rhythm}
-        source={position}
-        tempo={tempo}
-      />
+        player={player}
+        {...time}
+      >
+        <div className="flex items-center gap-2">
+          <TransportTempo onTempoChange={setTempo} tempo={tempo} />
+          <TransportRhythm
+            onRhythmChange={setRhythm}
+            rhythm={rhythm}
+            tempo={tempo}
+          />
+        </div>
+      </Transport>
     </div>
   );
 }

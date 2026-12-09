@@ -7,23 +7,6 @@
  */
 @layer ui-sdk;
 
-/*
- * The waveform's canvas reads these two as colors, not as text: registered as
- * colors, the browser resolves a `light-dark()` or a `var()` before the
- * canvas reads it.
- */
-@property --waveform-color {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: currentcolor;
-}
-
-@property --waveform-progress-color {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: currentcolor;
-}
-
 @layer ui-sdk {
   :where(:root, :host) {
     --audio-ui-background: var(
@@ -157,7 +140,7 @@
     background: var(--audio-ui-input);
   }
 
-  [data-slot="knob-mark"][data-active]::after {
+  [data-slot="knob-mark"][data-selected]::after {
     background: var(--audio-ui-foreground);
   }
 
@@ -214,7 +197,7 @@
   [data-slot="fader-mark"] {
     background: var(--audio-ui-input);
 
-    &[data-active] {
+    &[data-selected] {
       background: var(--audio-ui-foreground);
     }
 
@@ -397,7 +380,7 @@
     border: 1px solid var(--audio-ui-input);
 
     /* As bright as it was struck hard. */
-    &[data-active] {
+    &[data-selected] {
       color: var(--audio-ui-background);
       background: color-mix(
         in oklch,
@@ -469,16 +452,16 @@
     }
 
     /* A key sounding darkens, and is marked at its free end. */
-    &[data-active] {
+    &[data-selected] {
       background: oklch(from var(--audio-ui-key-white) calc(l - 0.15) c h);
       box-shadow: inset 0 -3px var(--audio-ui-key-black);
     }
 
-    &[data-orientation="vertical"][data-active] {
+    &[data-orientation="vertical"][data-selected] {
       box-shadow: inset -3px 0 var(--audio-ui-key-black);
     }
 
-    &[data-color="black"][data-active] {
+    &[data-color="black"][data-selected] {
       background: oklch(0.45 0 0);
       box-shadow: none;
     }
@@ -750,7 +733,7 @@
   [data-slot="plot-cursor"] {
     visibility: hidden;
 
-    &[data-active] {
+    &[data-selected] {
       visibility: visible;
     }
 
@@ -826,7 +809,7 @@
         inset 0 -1px var(--audio-ui-muted);
     }
 
-    &[data-active] {
+    &[data-selected] {
       background: color-mix(
         in oklch,
         var(--audio-ui-foreground) 12%,
@@ -891,9 +874,27 @@
   }
 
   [data-slot="piano-roll-velocity-lane"] {
-    height: 3rem;
     background: var(--audio-ui-muted);
     border: 1px solid var(--audio-ui-input);
+  }
+
+  /* The top edge of a lane resizes it, by a drag or the arrow keys. */
+  [data-slot="piano-roll-velocity-resize-handle"] {
+    position: absolute;
+    inset-inline: 0;
+    top: -0.25rem;
+    z-index: 1;
+    height: 0.5rem;
+    cursor: ns-resize;
+    outline: none;
+
+    &:is(:hover, :focus-visible, [data-resizing]) {
+      background: color-mix(
+        in oklch,
+        var(--audio-ui-foreground) 20%,
+        transparent
+      );
+    }
   }
 
   [data-slot="piano-roll-velocity"] {
@@ -917,11 +918,8 @@
   /* Waveform */
 
   [data-slot="waveform"] {
-    --waveform-color: var(--audio-ui-muted-foreground);
-    --waveform-progress-color: var(--audio-ui-foreground);
     display: block;
     width: 24rem;
-    height: 4rem;
 
     &[data-disabled] {
       opacity: 0.5;
@@ -935,8 +933,10 @@
 
   [data-slot="waveform-control"] {
     width: 100%;
-    height: 100%;
+    height: 4rem;
+    overflow: hidden;
     cursor: pointer;
+    user-select: none;
     background: var(--audio-ui-muted);
 
     &:has(:focus-visible) {
@@ -944,28 +944,91 @@
     }
   }
 
-  [data-slot="waveform-canvas"] {
+  /* The sound and its spectrogram, which the waveform's `paint` draws in the text color. */
+  [data-slot="waveform-wave"] {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
+    color: var(--audio-ui-foreground);
+    pointer-events: none;
   }
 
-  [data-slot="waveform-bars"] {
-    display: flex;
-    gap: 2px;
-    align-items: center;
+  [data-slot="waveform-spectrogram"] {
+    position: absolute;
+    inset: 0;
+    display: block;
     width: 100%;
     height: 100%;
+    color: var(--audio-ui-foreground);
+    pointer-events: none;
   }
 
-  [data-slot="waveform-bar"] {
-    flex: 1;
-    height: calc(var(--waveform-level, 0.08) * 100%);
-    background: var(--waveform-color);
-    border-radius: 1px;
+  /* The grid's lines and the ruler's ticks are their own spans, at the ruler's times. */
+  [data-slot="waveform-grid"] > * {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: color-mix(in oklch, var(--audio-ui-foreground) 6%, transparent);
 
-    &[data-played] {
-      background: var(--waveform-progress-color);
+    &[data-major] {
+      background: color-mix(
+        in oklch,
+        var(--audio-ui-foreground) 12%,
+        transparent
+      );
+    }
+  }
+
+  [data-slot="waveform-ruler"] {
+    height: 1.25rem;
+    font-size: 0.625rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--audio-ui-muted-foreground);
+    user-select: none;
+
+    & > * {
+      top: 0;
+      height: 0.25rem;
+      white-space: nowrap;
+      border-left: 1px solid var(--audio-ui-input);
+    }
+
+    & > [data-major] {
+      height: 100%;
+      padding-left: 0.25rem;
+      line-height: 1.25rem;
+    }
+  }
+
+  /* Where the window is in the whole sound: nothing to drag while the whole of it shows. */
+  [data-slot="waveform-scrollbar"] {
+    height: 0.5rem;
+    cursor: pointer;
+    background: var(--audio-ui-muted);
+    border-block: 1px solid var(--audio-ui-input);
+
+    &[data-whole] {
+      cursor: default;
+    }
+
+    &:has(:focus-visible) {
+      outline: 4px solid var(--audio-ui-ring);
+    }
+  }
+
+  [data-slot="waveform-scroll-thumb"] {
+    top: 0;
+    bottom: 0;
+    min-width: 0.5rem;
+    background: color-mix(
+      in oklch,
+      var(--audio-ui-foreground) 25%,
+      transparent
+    );
+
+    [data-whole] > & {
+      visibility: hidden;
     }
   }
 
@@ -977,7 +1040,7 @@
     pointer-events: none;
     background: var(--audio-ui-foreground);
 
-    [data-outside] > & {
+    [data-outside] & {
       display: none;
     }
   }
@@ -1127,7 +1190,27 @@
     }
   }
 
-  [data-slot="timeline-range"] {
+  /* The ruler's ticks, drawn by the timeline: a bar or a second labelled, its beats a short line. */
+  :is([data-slot="timeline-bar-ticks"], [data-slot="timeline-time-ticks"]) {
+    font-size: 0.625rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--audio-ui-muted-foreground);
+  }
+
+  [data-slot="timeline-tick"] {
+    bottom: 0;
+    height: 0.25rem;
+    white-space: nowrap;
+    border-left: 1px solid var(--audio-ui-muted-foreground);
+
+    &[data-major] {
+      top: 0;
+      height: auto;
+      padding-left: 0.25rem;
+    }
+  }
+
+  [data-slot="timeline-region"] {
     top: 0;
     bottom: 0;
     cursor: grab;
@@ -1138,20 +1221,20 @@
     );
   }
 
-  :is([data-slot="timeline-range-start"], [data-slot="timeline-range-end"]) {
+  :is([data-slot="timeline-region-start"], [data-slot="timeline-region-end"]) {
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 0.375rem;
+    width: 0.125rem;
     cursor: ew-resize;
     background: var(--audio-ui-foreground);
   }
 
-  [data-slot="timeline-range-start"] {
+  [data-slot="timeline-region-start"] {
     left: 0;
   }
 
-  [data-slot="timeline-range-end"] {
+  [data-slot="timeline-region-end"] {
     right: 0;
   }
 
@@ -1198,23 +1281,149 @@
     right: 0;
   }
 
-  [data-slot="timeline-navigator"] {
-    position: relative;
-    height: 0.75rem;
+  /* Where the window is in the whole timeline, and how much of the tracks is seen: a thumb each, hidden while everything is shown. */
+  [data-slot="timeline-scrollbar"] {
+    height: 0.5rem;
+    cursor: pointer;
     background: var(--audio-ui-muted);
     border: 1px solid var(--audio-ui-input);
-  }
 
-  [data-slot="timeline-navigator-window"] {
-    cursor: grab;
-    background: var(--audio-ui-muted-foreground);
+    &:has(:focus-visible) {
+      outline: 2px solid var(--audio-ui-ring);
+    }
   }
 
   :is(
-    [data-slot="timeline-navigator-start"],
-    [data-slot="timeline-navigator-end"]
+    [data-slot="timeline-scroll-thumb"],
+    [data-slot="timeline-track-scroll-thumb"]
   ) {
-    cursor: ew-resize;
-    background: var(--audio-ui-foreground);
+    background: var(--audio-ui-muted-foreground);
+  }
+
+  [data-slot="timeline-scroll-thumb"] {
+    top: 0;
+    bottom: 0;
+    min-width: 0.5rem;
+
+    [data-whole] > & {
+      visibility: hidden;
+    }
+  }
+
+  [data-slot="timeline-track-scrollbar"] {
+    width: 0.5rem;
+    cursor: pointer;
+    background: var(--audio-ui-muted);
+    border-left: 1px solid var(--audio-ui-input);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  [data-slot="timeline-track-scroll-thumb"] {
+    min-height: 0.5rem;
+  }
+
+  /* Transport */
+
+  [data-slot="transport"] {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+  }
+
+  :is(
+    [data-slot="transport-automation-arm"],
+    [data-slot="transport-count-in"],
+    [data-slot="transport-loop"],
+    [data-slot="transport-metronome"],
+    [data-slot="transport-play"],
+    [data-slot="transport-punch-in"],
+    [data-slot="transport-punch-out"],
+    [data-slot="transport-record"],
+    [data-slot="transport-rewind"]
+  ) {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: var(--audio-ui-foreground);
+    cursor: pointer;
+    background: var(--audio-ui-muted);
+    border: 1px solid var(--audio-ui-input);
+
+    &[aria-pressed="true"] {
+      color: var(--audio-ui-background);
+      background: var(--audio-ui-foreground);
+      border-color: var(--audio-ui-foreground);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--audio-ui-ring);
+    }
+  }
+
+  [data-slot="transport-record"] {
+    color: var(--audio-ui-destructive);
+
+    &[aria-pressed="true"] {
+      background: var(--audio-ui-destructive);
+      border-color: var(--audio-ui-destructive);
+    }
+
+    /* It blinks while the recording asked waits to begin, or counts in. */
+    @media (prefers-reduced-motion: no-preference) {
+      &:is([data-record-waiting], [data-counting]) {
+        animation: audio-ui-transport-wait 1s steps(2) infinite;
+      }
+    }
+  }
+
+  @keyframes audio-ui-transport-wait {
+    to {
+      opacity: 0.4;
+    }
+  }
+
+  :is([data-slot="transport-position"], [data-slot="transport-time"]) {
+    flex-shrink: 0;
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-slot="transport-position"] {
+    min-width: 4rem;
+
+    [data-counting] & {
+      color: var(--audio-ui-destructive);
+    }
+  }
+
+  [data-slot="transport-time"] {
+    color: var(--audio-ui-muted-foreground);
+  }
+
+  [data-slot="transport-seek"] {
+    flex: 1;
+    min-width: 6rem;
+    accent-color: var(--audio-ui-foreground);
+  }
+
+  /* The metronome glyph's needle swings on the beat while it plays. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-metronome][data-playing] [data-slot="transport-needle"] {
+      transform: rotate(var(--transport-swing, 0deg));
+      transform-origin: 12.1px 15.1px;
+      transform-box: view-box;
+    }
   }
 }

@@ -58,13 +58,14 @@ export const LIB_GROUPS = {
     "arrangement-engine",
     "clip-edits",
     "clip-player",
+    "arrangement-player",
     "undo-history",
     "mixer-engine",
     "dawproject",
     "audio-export",
     "sound-operations",
   ],
-  demo: ["demo-song", "demo-sound"],
+  demo: ["demo-song", "demo-sound", "demo-samples"],
   devices: [
     "device-library",
     "device-signal",
@@ -73,6 +74,9 @@ export const LIB_GROUPS = {
     "instrument-rack",
     "voice-pool",
     "polyphony",
+    "keys-instrument",
+    "instrument-controls",
+    "instrument-sound",
     "manifest-worklet",
     "oversampling",
     "synced-rate",
@@ -85,8 +89,11 @@ export const LIB_GROUPS = {
     "drum-steps",
     "drum-synthesis",
     "step-player",
+    "drum-machine",
+    "drum-machine-sound",
   ],
-  input: ["input-recorder", "recording", "computer-keyboard"],
+  editing: ["audio-editor", "audio-editor-sound"],
+  input: ["input-recorder", "recording", "computer-keyboard", "note-input"],
   notes: ["note-edits", "piano-roll-tools"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -281,7 +288,10 @@ export function movedItem(name: string, module: string): RegistryItem {
 export function libModuleItems(): RegistryItem[] {
   return Object.entries(MODULE_SETS).flatMap(([set, modules]) =>
     Object.entries(modules).map(([module, spec]) => ({
-      dependencies: spec.dependencies,
+      // The kernel at the version the site is built with, as a primitive asks for it.
+      dependencies: spec.dependencies.map((name) =>
+        name.startsWith("@ui-sdk/") ? `${name}@${UI_SDK}` : name
+      ),
       description: spec.description,
       files: spec.files.map((file) =>
         fileOf(

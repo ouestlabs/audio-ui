@@ -5,9 +5,9 @@ import {
   TimelineClipHeader,
   TimelineLane,
   TimelineMark,
-  TimelineNavigator,
   TimelinePlayhead,
   TimelineRuler,
+  TimelineScrollbar,
   TimelineTrack,
   TimelineTrackHeader,
   TimelineViewport,
@@ -107,7 +107,7 @@ export function TimelineShowcase({ t }: { t: number }) {
           </Row>
         ))}
       </TimelineViewport>
-      <TimelineNavigator className="m-2" />
+      <TimelineScrollbar />
     </Timeline>
   );
 }

@@ -1,5 +1,17 @@
+import {
+  type HighlightTheme,
+  themeTokenClasses,
+} from "@tanstack/highlight/theme";
+import { githubDarkTheme } from "@tanstack/highlight/themes/github-dark";
+import { githubLightTheme } from "@tanstack/highlight/themes/github-light";
 import type { RegistryItem } from "shadcn/schema";
 import { hookItem } from "../../items";
+
+/** A TanStack Highlight theme as the `--th-*` variables its classes read. */
+const highlightVars = ({ tokens }: HighlightTheme) =>
+  Object.fromEntries(
+    Object.entries(tokens).map(([kind, color]) => [`th-${kind}`, color])
+  );
 
 /** The hooks: React integration over the libs and the Web Audio API, each in `hooks/`. */
 export const hooks: RegistryItem[] = [
@@ -184,6 +196,25 @@ export const hooks: RegistryItem[] = [
     description:
       "A line of status an editor says things on, what it is doing and what an action had nothing to do on, which clears itself after a few seconds",
   }),
+  {
+    ...hookItem("use-tanstack-highlighted-code", {
+      categories: ["code"],
+      dependencies: ["@tanstack/highlight"],
+      description:
+        "Code highlighted by TanStack Highlight, an element a line for a code block's lines: shadcn's useHighlightedCode by the same call, at once and on the server too, its colors GitHub's light and dark.",
+    }),
+    // GitHub's light and dark, as TanStack Highlight's classes read them.
+    css: Object.fromEntries(
+      themeTokenClasses.map((kind) => [
+        `.th-${kind}`,
+        { color: `var(--th-${kind})` },
+      ])
+    ),
+    cssVars: {
+      dark: highlightVars(githubDarkTheme),
+      light: highlightVars(githubLightTheme),
+    },
+  },
   hookItem("use-undo-history", {
     categories: ["timeline", "piano", "envelope"],
     description:
@@ -252,10 +283,10 @@ export const hooks: RegistryItem[] = [
     type: "registry:hook",
   },
   hookItem("use-audio-signal", {
-    categories: ["audio", "waveform"],
+    categories: ["audio", "plot"],
     dependencies: [],
     description:
-      "An AnalyserNode as live signals for a waveform: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
+      "An AnalyserNode as live signals: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
   }),
   hookItem("use-demo-source", {
     categories: ["hooks", "audio"],

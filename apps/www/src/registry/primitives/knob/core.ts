@@ -1,30 +1,58 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  announce,
+  bindDrag,
+  createChange,
+  createCommit,
+  createInlineEdit,
   css,
+  definePrimitive,
+  isRTL,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
 import {
   clamp,
+  formatNumber,
   fractionOf,
+  type NumberFormat,
   type NumberScale,
-  numberFormatter,
+  parseNumber,
   scrubTo,
   stepBy,
   stepFromKey,
   valueAt,
 } from "@ui-sdk/core/number";
-import {
-  type ChangeDetails,
-  type CommitDetails,
-  createGestures,
-  createReporter,
-  definePrimitive,
-  flag,
-  VISUALLY_HIDDEN,
-} from "../primitive";
+
+/** Text that is a number and nothing else, read when no `parse` is given and the locale's reading fails: `2.5`, `2,5`. */
+const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
+
+/** The keys on the knob that type its value in the readout. */
+const EDIT_KEYS = new Set(["Enter", "F2"]);
+
+/** The pointer gesture that runs: one at a time. */
+type Running = { data: Gesture; pointerId: number; stop: () => void };
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /** How a drag turns a knob: up and down, around its centre, or by the turns of the pointer. */
+/** The details of a change and of a commit, as the knob reports them. */
+export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
+
 export type KnobDragMode = "circular" | "revolution" | "vertical";
 
 /** Center of the 48 by 48 viewBox the arcs are drawn in. */
@@ -53,6 +81,14 @@ const TAP_MAX_MOVE_PX = 12;
 const DOUBLE_TAP_MAX_MS = 320;
 /** A wheel movement smaller than this is ignored. */
 const WHEEL_DELTA_EPSILON = 0.1;
+/** A run of the wheel ends this long after its last notch, in ms: its notches are one change, committed then, as ui-sdk's number input does. */
+const WHEEL_RUN_MS = 300;
+/**
+ * Events the readout and its field took. React hands each part the native event and goes on through the handlers of the
+ * parts around it whatever the readout stopped, so the control leaves an event found here: a double click on the
+ * readout opens it and does not reset, a key typed in its field is text.
+ */
+const readoutEvents = new WeakSet<Event>();
 /** Holding Shift turns the knob this much slower than the pointer moves. */
 const FINE_DRAG = 0.25;
 /** On a scale that is not linear, a key or wheel notch moves this share of the travel. */
@@ -68,8 +104,10 @@ export interface KnobPrimitiveOptions {
   disabled?: boolean;
   /** @default "circular" */
   dragMode?: KnobDragMode;
+  /** Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the knob. */
+  editable?: boolean;
   /** How the value is written, e.g. `{ maximumFractionDigits: 1 }`. */
-  format?: Intl.NumberFormatOptions;
+  format?: NumberFormat;
   /** Step for Page Up, Page Down and Shift with the arrow keys. @default 10 */
   largeStep?: number;
   locale?: Intl.LocalesArgument;
@@ -80,7 +118,14 @@ export interface KnobPrimitiveOptions {
   /** The form field's name, which the native input carries. */
   name?: string;
   onValueChange?: (value: number, details: ChangeDetails) => void;
-  onValueCommitted?: (value: number, details: CommitDetails) => void;
+  onValueCommit?: (value: number, details: CommitDetails) => void;
+  /**
+   * Reads what is typed into the readout, as a parameter's `parse` does:
+   * `2 kHz`, `2k`, `1,5 kHz` in French. Text it gives no number for is
+   * refused, and the number it gives is taken as it is, held to the range:
+   * the app snaps it. Without it, the readout takes a number in the locale.
+   */
+  parse?: (text: string) => number | undefined;
   /** `"linear"`, `"log"`, or a `{ to, from }` pair that maps values into an even space and back. @default "linear" */
   scale?: NumberScale;
   /** @default 1 */
@@ -97,7 +142,13 @@ export interface KnobState {
   draft: number | null;
   dragging: boolean;
   dragMode: KnobDragMode;
-  format: Intl.NumberFormatOptions | undefined;
+  /** Whether the readout can be typed into. */
+  editable: boolean;
+  /** The part being typed into, or `null`: the readout's id while it is. */
+  editing: string | null;
+  format: NumberFormat | undefined;
+  /** Whether the text typed was refused, until it is typed again or the readout is left. */
+  invalid: boolean;
   /** Whether a label part names the knob. */
   labelled: boolean;
   largeStep: number;
@@ -105,6 +156,7 @@ export interface KnobState {
   max: number;
   min: number;
   name: string | undefined;
+  parse: ((text: string) => number | undefined) | undefined;
   scale: NumberScale;
   step: number;
   /** The value the app holds, or the knob's own. */
@@ -160,11 +212,36 @@ const onGrid = (state: KnobState, raw: number) =>
 const displayed = (state: KnobState) =>
   state.draft ?? clamp(state.value, state.min, state.max);
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
-/** The readout a reader types a value into, for the adapters that draw their own: React writes its field itself. */
-export { editableReadout } from "../primitive";
-
 const views = new WeakMap<KnobState, KnobSnapshot>();
+
+/** A value typed into the readout: read by `parse` when it is given, as the locale writes a number otherwise; `undefined` for text that is no number. */
+function typedValue(state: KnobState, text: string) {
+  // The text the readout opened on, left as it was: the value as it is.
+  if (text.trim() === viewOf(state).formatted.trim()) {
+    return displayed(state);
+  }
+  if (state.parse) {
+    const read = state.parse(text);
+    return read !== undefined && Number.isFinite(read) ? read : undefined;
+  }
+  const read =
+    parseNumber(
+      text,
+      state.locale as string | undefined,
+      typeof state.format === "function" ? undefined : state.format
+    ) ??
+    (PLAIN_NUMBER.test(text)
+      ? Number.parseFloat(text.replace(",", "."))
+      : null);
+  return read !== null && Number.isFinite(read) ? read : undefined;
+}
+
+/** What the readout takes, said as what is typed is refused: "Type a value from 20 Hz to 20 kHz." */
+const rangeHint = (state: KnobState) => {
+  const write = (value: number) =>
+    formatNumber(value, state.locale as string | undefined, state.format);
+  return `Type a value from ${write(state.min)} to ${write(state.max)}.`;
+};
 
 /** What the parts draw from `state`, worked out once per state. */
 export function viewOf(state: KnobState): KnobSnapshot {
@@ -184,10 +261,11 @@ export function viewOf(state: KnobState): KnobSnapshot {
     disabled: state.disabled,
     dragMode: state.dragMode,
     dragging: state.dragging,
-    formatted: numberFormatter(
+    formatted: formatNumber(
+      value,
       state.locale as string | undefined,
       state.format
-    ).format(value),
+    ),
     largeStep: state.largeStep,
     max: state.max,
     min: state.min,
@@ -266,6 +344,8 @@ const pointerAngle = (x: number, y: number, rect: DOMRect) =>
 interface Gesture {
   /** Whether the gesture changed the value at least once; if so its end commits, even back on the start value. */
   changed: boolean;
+  /** The value it began on, which giving it up puts back. */
+  from: number;
   lastAngle: number;
   lastY: number;
   /** Farthest distance from the press point, in px. */
@@ -316,6 +396,8 @@ export interface KnobPublicState {
   disabled: boolean;
   dragging: boolean;
   dragMode: KnobDragMode;
+  /** Whether the readout is being typed into. */
+  editing: boolean;
   formatted: string;
   max: number;
   min: number;
@@ -333,6 +415,7 @@ const publicState = (state: KnobState): KnobPublicState => {
     disabled: view.disabled,
     dragging: view.dragging,
     dragMode: view.dragMode,
+    editing: state.editing !== null,
     formatted: view.formatted,
     max: view.max,
     min: view.min,
@@ -342,21 +425,29 @@ const publicState = (state: KnobState): KnobPublicState => {
 
 /** The state attributes every part carries. */
 const stateAttrs = (state: KnobState) => ({
-  "data-disabled": flag(state.disabled),
+  "data-disabled": state.disabled ? "" : undefined,
   "data-drag-mode": state.dragMode,
-  "data-dragging": flag(state.dragging),
+  "data-dragging": state.dragging ? "" : undefined,
 });
 
 /** What a knob's `api` gives an adapter. */
 export interface KnobApi {
-  /** Handles a key on the knob's input: arrows, Page Up and Down, Home, End, Delete or Backspace to reset. Returns whether the knob took the key. */
+  /** Typing a value into the readout, from `createInlineEdit`. */
+  edit: ReturnType<typeof createInlineEdit>;
+  /** Handles a key on the knob's input: arrows, Page Up and Down, Home, End, Delete or Backspace to reset. Returns whether the knob took the key. A key held is one change, committed as it is let go. */
   keyDown: (event: KeyboardEvent) => boolean;
-  /** Starts a pointer gesture on `control`: a drag turns the knob, a double tap or an Alt press resets it. */
+  /** A key let go: commits what the keys changed. */
+  keyUp: (event: KeyboardEvent) => void;
+  /** Starts a pointer gesture on `control`: a drag turns the knob, a double tap or an Alt press resets it, Escape or a pointercancel gives the drag up. */
   press: (event: PointerEvent, control: HTMLElement) => void;
   /** Returns to the default value, reporting a `"reset"` change and commit. */
   reset: (event?: Event) => void;
+  /** The text typed into the readout changed, or the readout opened again: what was refused no longer is. */
+  retyped: () => void;
   /** Moves the knob to `value` from outside, as a property does: no change is reported. */
   set: (value: number) => void;
+  /** Commits a run of keys or of the wheel now, as the focus leaves. */
+  settle: (event?: Event) => void;
   /** Sets the value as typed: on the grid, reported and committed. */
   setValue: (value: number, event?: Event) => void;
   /** The value as displayed. */
@@ -403,6 +494,7 @@ export type KnobSlots = {
     ArcState
   >;
   value: SlotDefinition<KnobState, KnobApi, PartProps, KnobPublicState>;
+  "value-input": SlotDefinition<KnobState, KnobApi, PartProps, object>;
 };
 
 /**
@@ -433,12 +525,14 @@ function stateOf(options: KnobPrimitiveOptions) {
     defaultValue: options.defaultValue,
     disabled: options.disabled ?? false,
     dragMode: options.dragMode ?? "circular",
+    editable: options.editable ?? false,
     format: options.format,
     largeStep: options.largeStep ?? 10,
     locale: options.locale,
     max: options.max ?? 100,
     min: options.min ?? 0,
     name: options.name,
+    parse: options.parse,
     scale: options.scale ?? "linear",
     step: options.step ?? 1,
   } satisfies Partial<KnobState>;
@@ -447,17 +541,94 @@ function stateOf(options: KnobPrimitiveOptions) {
 export const knob: KnobPrimitive = definePrimitive({
   agent: { actions: ["setValue"] },
   api: (context) => {
-    const { commit, report, setAtOnce, state } = createReporter(
-      context,
-      displayed
-    );
-    const gestures = createGestures<Gesture>(context);
+    const change = createChange(context);
+    const commitValue = createCommit(context);
+    const state = () => context.store.get() as KnobState;
+    const report = (value: number, reason: string, event?: Event) =>
+      change("value", value, { event, reason });
+    const commit = (value: number, reason: string, event?: Event) =>
+      commitValue("value", value, { event, reason });
+    // A run of keys held or of the wheel: its changes are one, committed as it ends, as a host records one gesture.
+    let run: { event?: Event; reason: string } | null = null;
+    let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (event?: Event) => {
+      clearTimeout(wheelTimer);
+      const ended = run;
+      run = null;
+      if (ended) {
+        commit(displayed(state()), ended.reason, event ?? ended.event);
+      }
+    };
+    // A step of a run: a run of another kind ends first.
+    const stepRun = (value: number, reason: string, event: Event) => {
+      if (run && run.reason !== reason) {
+        settle(event);
+      }
+      if (report(value, reason, event)) {
+        run = { event, reason };
+      }
+    };
+    // A change that is over as soon as it is made: a reset, a value typed or set.
+    const setAtOnce = (value: number, reason: string, event?: Event) => {
+      settle(event);
+      if (report(value, reason, event)) {
+        commit(value, reason, event);
+      }
+    };
+    const edit = createInlineEdit(context, {
+      commit: (_id, text, details) => {
+        const current = state();
+        const typed = typedValue(current, text);
+        if (typed === undefined) {
+          // Left with text that is no value, the readout closes on the value as it was, the focus where it went.
+          if (details.reason === "focus-out") {
+            context.store.set({ editing: null });
+            return false;
+          }
+          // The readout stays open on the text, which is said to be refused with what the knob takes.
+          context.store.set({ invalid: true });
+          announce(rangeHint(current), {
+            doc:
+              (details.event?.target as Node | undefined)?.ownerDocument ??
+              undefined,
+          });
+          return false;
+        }
+        context.store.set({ invalid: false });
+        const taken = current.parse
+          ? clamp(typed, current.min, current.max)
+          : onGrid(current, typed);
+        setAtOnce(taken, "input-change", details.event);
+        return true;
+      },
+      disabled: () => state().disabled || !state().editable,
+      key: "editing",
+      value: () => viewOf(state()).formatted,
+    });
+    let running: Running | null = null;
     let lastTapAt = 0;
+    /** Gives a drag up, on Escape, a pointercancel or the knob going: the value back where it began, told as a change with reason `"cancel"`, and nothing committed. */
+    const giveUp = (ended: Gesture, event?: Event) => {
+      context.store.set({ dragging: false, draft: null });
+      lastTapAt = 0;
+      if (ended.changed) {
+        report(ended.from, "cancel", event);
+      }
+    };
+    context.onDestroy(() => {
+      settle();
+      const going = running;
+      running = null;
+      if (going) {
+        going.stop();
+        giveUp(going.data);
+      }
+    });
 
     /** Ends a gesture: a tap that moved little is a tap, and a second one soon after resets. */
     const finish = (end: PointerEvent, ended: Gesture, allowTap: boolean) => {
       const turned = displayed(state());
-      context.store.set({ dragging: false, draft: null } as never);
+      context.store.set({ dragging: false, draft: null });
       if (allowTap && ended.maxDistance <= TAP_MAX_MOVE_PX) {
         const now = performance.now();
         const isDoubleTap = now - lastTapAt <= DOUBLE_TAP_MAX_MS;
@@ -474,6 +645,7 @@ export const knob: KnobPrimitive = definePrimitive({
     };
 
     return {
+      edit,
       keyDown: (event: KeyboardEvent) => {
         const current = state();
         if (current.disabled) {
@@ -483,7 +655,13 @@ export const knob: KnobPrimitive = definePrimitive({
           setAtOnce(resetValue(current), "reset", event);
           return true;
         }
-        const move = stepFromKey(event);
+        const move = stepFromKey(event, {
+          dir:
+            event.target instanceof Element && isRTL(event.target)
+              ? "rtl"
+              : "ltr",
+          orientation: "horizontal",
+        });
         if (!move) {
           return false;
         }
@@ -496,15 +674,28 @@ export const knob: KnobPrimitive = definePrimitive({
         } else {
           return false;
         }
-        setAtOnce(onGrid(current, target), "keyboard", event);
+        stepRun(onGrid(current, target), "keyboard", event);
         return true;
       },
+      keyUp: (event: KeyboardEvent) => {
+        if (run?.reason === "keyboard") {
+          settle(event);
+        }
+      },
       press: (event: PointerEvent, control: HTMLElement) => {
-        if (
-          state().disabled ||
-          !gestures.accepts(event, (stale) => finish(event, stale, false))
-        ) {
+        if (state().disabled) {
           return;
+        }
+        settle(event);
+        // Another pointer is refused; the same one pressing again missed its release.
+        if (running) {
+          if (running.pointerId !== event.pointerId) {
+            return;
+          }
+          const stale = running;
+          running = null;
+          stale.stop();
+          finish(event, stale.data, false);
         }
         const current = state();
         // Alt and a press returns to the default, as in a DAW.
@@ -515,6 +706,7 @@ export const knob: KnobPrimitive = definePrimitive({
         const rect = control.getBoundingClientRect();
         const started: Gesture = {
           changed: false,
+          from: displayed(current),
           lastAngle: pointerAngle(event.clientX, event.clientY, rect),
           lastY: event.clientY,
           maxDistance: 0,
@@ -523,10 +715,26 @@ export const knob: KnobPrimitive = definePrimitive({
           startX: event.clientX,
           startY: event.clientY,
         };
-        context.store.set({ dragging: true } as never);
-        gestures.start(control, event, started, {
-          onEnd: (end, ended, canceled) => finish(end, ended, !canceled),
-          onMove: (move) => {
+        context.store.set({ dragging: true });
+        const entry: Running = {
+          data: started,
+          pointerId: event.pointerId,
+          stop: () => undefined,
+        };
+        running = entry;
+        entry.stop = bindDrag(control, event, {
+          cancelOnEscape: true,
+          onEnd: (end, canceled) => {
+            if (running === entry) {
+              running = null;
+            }
+            if (canceled) {
+              giveUp(started, end);
+            } else {
+              finish(end, started, true);
+            }
+          },
+          onMove: ({ event: move }) => {
             started.maxDistance = Math.max(
               started.maxDistance,
               Math.hypot(
@@ -538,7 +746,7 @@ export const knob: KnobPrimitive = definePrimitive({
             const next = onGrid(now, turn(now, started, move));
             if (report(next, "drag", move)) {
               started.changed = true;
-              context.store.set({ draft: next } as never);
+              context.store.set({ draft: next });
             }
           },
         });
@@ -549,13 +757,19 @@ export const knob: KnobPrimitive = definePrimitive({
           "reset",
           event ?? new Event("reset")
         ),
-      set: (value: number) => context.store.set({ value } as never),
+      set: (value: number) => context.store.set({ value }),
       setValue: (value: number, event?: Event) =>
         setAtOnce(
           onGrid(state(), value),
           "input-change",
           event ?? new Event("change")
         ),
+      retyped: () => {
+        if (state().invalid) {
+          context.store.set({ invalid: false });
+        }
+      },
+      settle,
       value: () => displayed(state()),
       wheel: (element: HTMLElement) => {
         const handle = (event: WheelEvent) => {
@@ -573,7 +787,9 @@ export const knob: KnobPrimitive = definePrimitive({
             event.deltaY < 0 ? 1 : -1,
             false
           );
-          setAtOnce(onGrid(current, next), "wheel", event);
+          stepRun(onGrid(current, next), "wheel", event);
+          clearTimeout(wheelTimer);
+          wheelTimer = setTimeout(() => settle(), WHEEL_RUN_MS);
         };
         const listening = new AbortController();
         element.addEventListener("wheel", handle, {
@@ -584,6 +800,7 @@ export const knob: KnobPrimitive = definePrimitive({
       },
     };
   },
+  commits: ["value"],
   controlled: ["value"],
   name: "knob",
   options: {
@@ -591,6 +808,7 @@ export const knob: KnobPrimitive = definePrimitive({
     defaultValue: "number",
     disabled: "boolean",
     dragMode: "string",
+    editable: "boolean",
     format: "value",
     largeStep: "number",
     locale: "value",
@@ -598,7 +816,9 @@ export const knob: KnobPrimitive = definePrimitive({
     min: "number",
     name: "string",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
+    // A reader, read for its result: "callback" would make it an event in Vue.
+    parse: "value",
     scale: "value",
     step: "number",
     value: "number",
@@ -612,7 +832,7 @@ export const knob: KnobPrimitive = definePrimitive({
       bind: (el, part) => part.api.wheel(el),
       on: {
         pointerdown: (event, { api, el }) => {
-          if (el) {
+          if (el && !readoutEvents.has(event)) {
             api.press(event, el);
           }
         },
@@ -645,12 +865,13 @@ export const knob: KnobPrimitive = definePrimitive({
           "aria-valuetext": props.getAriaValueText
             ? props.getAriaValueText(view.formatted, view.value)
             : view.formatted,
-          disabled: flag(state.disabled),
+          disabled: state.disabled ? "" : undefined,
           max: String(state.max),
           min: String(state.min),
           name: state.name,
+          "aria-keyshortcuts": state.editable ? "Enter F2" : undefined,
           step: String(state.step),
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(view.value),
         };
@@ -658,13 +879,20 @@ export const knob: KnobPrimitive = definePrimitive({
       on: {
         change: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
+        // The focus gone ends what the keys or the wheel were changing.
+        focusout: (event, { api }) => api.settle(event),
         input: (event, { api, el }) =>
           api.setValue(Number((el as HTMLInputElement).value), event),
         keydown: (event, { api }) => {
+          // Enter or F2 types the value in the readout, which gives the knob the focus back once it closes.
+          if (EDIT_KEYS.has(event.key) && api.edit.keydown(event, "value")) {
+            return;
+          }
           if (api.keyDown(event)) {
             event.preventDefault();
           }
         },
+        keyup: (event, { api }) => api.keyUp(event),
       },
       // A formatter, read for its result: "callback" would make it an event in Vue.
       props: { getAriaValueText: "value" },
@@ -689,9 +917,10 @@ export const knob: KnobPrimitive = definePrimitive({
         return {
           ...stateAttrs(state),
           "aria-hidden": "true",
-          "data-active": flag(
+          "data-selected":
             position >= lower - 1e-9 && position <= upper + 1e-9
-          ),
+              ? ""
+              : undefined,
           style: css({
             "--knob-mark-angle": `${angle}deg`,
             inset: "0",
@@ -731,8 +960,59 @@ export const knob: KnobPrimitive = definePrimitive({
       attrs: (state: KnobState) => ({
         ...stateAttrs(state),
         "aria-live": "off",
+        // Its direction from what it says: "65 ms" left to right on a page right to left too.
+        dir: "auto",
+        // Out of the tab order: Enter or F2 on the control, or a double click, types the value.
+        ...(state.editable
+          ? {
+              "data-editable": "",
+              "data-editing": state.editing === null ? undefined : "",
+              tabindex: "-1",
+            }
+          : {}),
       }),
+      on: {
+        // A readout inside a thumb or a control must not also reset or drag it.
+        dblclick: (event, { api }) => {
+          event.stopPropagation();
+          readoutEvents.add(event);
+          api.edit.dblclick(event, "value");
+        },
+        keydown: (event, { api }) => {
+          if (event.target === event.currentTarget) {
+            api.edit.keydown(event, "value");
+          }
+        },
+        pointerdown: (event) => {
+          event.stopPropagation();
+          readoutEvents.add(event);
+        },
+      },
       state: (state: KnobState) => publicState(state),
+    }),
+    // The field the readout turns into while a value is typed.
+    "value-input": slot({
+      attrs: (state: KnobState) => ({
+        "aria-invalid": state.invalid ? "true" : undefined,
+        dir: "auto",
+        inputmode: "decimal",
+        style: css({ font: "inherit", "text-align": "inherit" }),
+        title: state.invalid ? rangeHint(state) : undefined,
+        type: "text",
+      }),
+      bind: (el, { api }) => {
+        api.retyped();
+        return api.edit.bindInput(el as HTMLInputElement);
+      },
+      on: {
+        focusout: (event, { api }) => api.edit.end("focus-out", event),
+        input: (_event, { api }) => api.retyped(),
+        keydown: (event, { api }) => {
+          event.stopPropagation();
+          readoutEvents.add(event);
+          api.edit.inputKeydown(event);
+        },
+      },
     }),
   }),
   state: (options: KnobPrimitiveOptions): KnobState => {
@@ -741,6 +1021,8 @@ export const knob: KnobPrimitive = definePrimitive({
       ...rest,
       draft: null,
       dragging: false,
+      editing: null,
+      invalid: false,
       labelled: false,
       value: 0,
     } satisfies KnobState;

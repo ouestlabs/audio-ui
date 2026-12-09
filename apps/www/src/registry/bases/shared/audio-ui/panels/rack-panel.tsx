@@ -122,7 +122,7 @@ function Macro({
         max={1}
         min={0}
         onValueChange={change}
-        onValueCommitted={onCommit}
+        onValueCommit={onCommit}
         size="sm"
         step={0.01}
         value={value}
@@ -270,7 +270,7 @@ function RackChainRow({
         max={2}
         min={0}
         onValueChange={setGain}
-        onValueCommitted={onMixCommit}
+        onValueCommit={onMixCommit}
         size="sm"
         step={0.01}
         title="Volume"
@@ -284,7 +284,7 @@ function RackChainRow({
         max={1}
         min={-1}
         onValueChange={setPan}
-        onValueCommitted={onMixCommit}
+        onValueCommit={onMixCommit}
         size="sm"
         step={0.01}
         title="Pan"

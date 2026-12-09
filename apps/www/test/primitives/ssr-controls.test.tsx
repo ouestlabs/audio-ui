@@ -21,19 +21,22 @@ import { XYPad as VueXYPad } from "@/registry/primitives/xypad/vue/index.ts";
 import { range } from "./helpers.ts";
 
 /** What a fader at 25 and a pad at (25, 75) hold in their server HTML, before any script runs. */
+// The wave's canvas, as the server writes it.
+const WAVE_CANVAS = /<canvas[^>]*data-slot="waveform-wave"/;
+
 const faderFeatures = (markup: string) => ({
   input: markup.includes('type="range"'),
   place: markup.includes("bottom:25%") || markup.includes("bottom: 25%"),
   text: markup.includes(">25<"),
 });
 const padFeatures = (markup: string) => ({
-  inputs: markup.match(/type="range"/g)?.length,
+  slider: markup.includes('role="slider"'),
   place: markup.includes("left:25%") || markup.includes("left: 25%"),
   text: markup.includes("25") && markup.includes("75"),
 });
 
 const FADER = { input: true, place: true, text: true };
-const PAD = { inputs: 2, place: true, text: true };
+const PAD = { place: true, slider: true, text: true };
 
 describe("server rendering of the fader and the XY pad", () => {
   test("React", () => {
@@ -192,7 +195,7 @@ describe("server rendering of the fader and the XY pad", () => {
     );
     expect(html.match(/<button/g)).toHaveLength(2);
     expect(html).toContain('role="group"');
-    expect(html.match(/data-active/g)).toHaveLength(1);
+    expect(html.match(/data-selected/g)).toHaveLength(1);
   });
 
   test("the piano writes a button for each pitch, named by its note, in React", () => {
@@ -251,18 +254,19 @@ describe("server rendering of the fader and the XY pad", () => {
     expect(html).toContain('aria-label="Cutoff');
   });
 
-  test("the waveform writes its position, its input and its bars, in React", () => {
+  test("the waveform writes its position, its input and its wave's canvas, in React", () => {
     const html = renderToString(
       <Waveform.Root duration={100} value={25}>
-        <Waveform.Control aria-label="Position" />
-        <Waveform.Playhead />
-        <Waveform.Bars count={4} />
+        <Waveform.Control aria-label="Position">
+          <Waveform.Wave />
+          <Waveform.Playhead />
+        </Waveform.Control>
       </Waveform.Root>
     );
     expect(html).toContain("--waveform-position:25%");
     expect(html).toContain('aria-valuetext="25%"');
     expect(html).toContain('aria-label="Position"');
-    expect(html.match(/data-slot="waveform-bar"/g)).toHaveLength(4);
+    expect(html).toMatch(WAVE_CANVAS);
   });
 
   test("the timeline writes its lanes' unit, its clip's place and its ruler's input, in React", () => {

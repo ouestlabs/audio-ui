@@ -1,10 +1,5 @@
 import { createParts, wrappedChild } from "@ui-sdk/web";
-import {
-  editableReadout,
-  type FaderState,
-  fader,
-  viewOf,
-} from "@/primitives/fader";
+import { type FaderState, fader, viewOf } from "@/primitives/fader";
 
 /** A thumb's attributes that name its input instead, so they are read once. */
 const INPUT_NAMES = ["aria-describedby", "aria-label", "aria-labelledby"];
@@ -46,9 +41,9 @@ function writeText(part: Element, text: string) {
 }
 
 /**
- * What React renders as children, the fader draws here: the value's text,
- * on every change, and the field of an editable readout. The fader connects before its parts are parsed, so it
- * draws again once they bind.
+ * What React renders as children, the fader draws here: the value's text, on
+ * every change, or the field the reader types a value into. The fader
+ * connects before its parts are parsed, so it draws again once they bind.
  */
 function drawValue(
   el: HTMLElement,
@@ -57,40 +52,30 @@ function drawValue(
     subscribe: (listener: () => void) => () => void;
   }
 ) {
-  // A readout given `editable` lays a field over the text the fader keeps drawing.
-  const editable = new Map<Element, () => void>();
-  const bindEditable = () => {
-    for (const [readout, detach] of editable) {
-      if (!(readout.isConnected && readout.hasAttribute("editable"))) {
-        detach();
-        editable.delete(readout);
-      }
-    }
-    for (const readout of el.querySelectorAll<HTMLElement>(
-      "audio-ui-fader-value[editable]"
-    )) {
-      if (!editable.has(readout)) {
-        editable.set(readout, editableReadout(readout, "fader"));
-      }
-    }
-  };
   const draw = () => {
-    bindEditable();
-    const view = viewOf(instance.get() as FaderState);
+    const state = instance.get() as FaderState;
+    const view = viewOf(state);
+    // While the reader types a value, the readout holds its field in place of the text.
     for (const value of el.querySelectorAll("audio-ui-fader-value")) {
-      writeText(value, view.formatted);
+      const field = value.querySelector("audio-ui-fader-value-input");
+      if (state.editing === null) {
+        field?.remove();
+        writeText(value, view.formatted);
+      } else if (!field) {
+        const part = document.createElement("audio-ui-fader-value-input");
+        const input = document.createElement("input");
+        const label = value.getAttribute("aria-label");
+        if (label) {
+          input.setAttribute("aria-label", label);
+        }
+        part.appendChild(input);
+        value.replaceChildren(part);
+      }
     }
   };
   draw();
   queueMicrotask(draw);
-  const unsubscribe = instance.subscribe(draw);
-  return () => {
-    unsubscribe();
-    for (const detach of editable.values()) {
-      detach();
-    }
-    editable.clear();
-  };
+  return instance.subscribe(draw);
 }
 
 const jsonAttribute = (value: string | null) =>
@@ -110,12 +95,14 @@ export const parts = createParts(fader, {
   root: {
     api: ["setValue"],
     display: "block",
-    events: { onValueChange: "input", onValueCommitted: "change" },
+    events: { onValueChange: "input", onValueCommit: "change" },
     kinds: {
       format: jsonAttribute,
       locale: "string",
       orientation: "string",
     },
+    // `format` is also a property, over the attribute: Intl options as JSON in HTML, a function from a script.
+    properties: ["format"],
     render: drawValue,
     state: {
       value: {
@@ -128,4 +115,9 @@ export const parts = createParts(fader, {
   thumb: { display: "block", render: renderThumb, tag: "audio-ui-fader-thumb" },
   track: { display: "block", tag: "audio-ui-fader-track" },
   value: "audio-ui-fader-value",
+  "value-input": {
+    display: "contents",
+    tag: "audio-ui-fader-value-input",
+    target: wrappedChild("input"),
+  },
 });

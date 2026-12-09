@@ -1,5 +1,10 @@
 import { createParts } from "@ui-sdk/web";
-import { type PianoRollState, pianoRoll } from "@/primitives/piano-roll";
+import {
+  keyCalls,
+  type PianoRollApi,
+  type PianoRollState,
+  pianoRoll,
+} from "@/primitives/piano-roll";
 
 /** Makes, or takes away, the children of `parent` named `tag` so there is one for each key, in the order they came. */
 function syncChildren(
@@ -48,16 +53,61 @@ function part(tag: string, attribute: string, key: string, extra = {}) {
   return element;
 }
 
+/** What a key of the piano beside the grid reports: its pitch as `value`. */
+interface KeyEvent {
+  event?: Event;
+  reason: string;
+  source?: string;
+  value: number;
+  velocity?: number;
+}
+
+/**
+ * An `audio-ui-piano` in the roll's Keys plays through the roll, as the
+ * React and Vue keys do: the roll sounds its keys, Shift on one takes its
+ * row's notes, and its keys follow the rows and light the pitches sounding.
+ */
+function wireKeys(piano: Element, calls: ReturnType<typeof keyCalls>) {
+  piano.addEventListener("noteon", (event) => {
+    const { value, ...details } = (event as CustomEvent<KeyEvent>).detail;
+    calls.keyOn(value, { ...details, cancel: () => event.preventDefault() });
+  });
+  piano.addEventListener("noteoff", (event) => {
+    const { value, ...details } = (event as CustomEvent<KeyEvent>).detail;
+    calls.keyOff(value, details);
+  });
+}
+
+/** Sets `name` to `value` only when it changes, so a paint writes nothing it already wrote. */
+function writeAttribute(element: Element, name: string, value: string) {
+  if (element.getAttribute(name) !== value) {
+    element.setAttribute(name, value);
+  }
+}
+
 /** What the roll's own containers hold, one for each note or pitch. */
 function drawParts(
   el: HTMLElement,
   instance: {
+    api: Pick<PianoRollApi, "controller">;
     get: () => object;
     subscribe: (listener: () => void) => () => void;
   }
 ) {
+  const calls = keyCalls(instance.api.controller);
+  const wired = new WeakSet<Element>();
   const paint = () => {
     const { view } = instance.get() as PianoRollState;
+    for (const piano of el.querySelectorAll(
+      "audio-ui-piano-roll-keys audio-ui-piano"
+    )) {
+      if (!wired.has(piano)) {
+        wired.add(piano);
+        wireKeys(piano, calls);
+      }
+      writeAttribute(piano, "pitches", JSON.stringify(view.rows.pitches));
+      writeAttribute(piano, "active-notes", JSON.stringify([...view.active]));
+    }
     // The notes keep the order they came in: a note moved past another keeps its place in the DOM, which keeps a drag going.
     for (const notes of el.querySelectorAll("audio-ui-piano-roll-notes")) {
       syncChildren(
@@ -89,6 +139,20 @@ function drawParts(
       "audio-ui-piano-roll-velocity-lane"
     )) {
       const level = lane.getAttribute("level") ?? "velocity";
+      // Its top edge resizes the lane, by a drag or the arrow keys.
+      if (!lane.querySelector("audio-ui-piano-roll-velocity-resize-handle")) {
+        const handle = part(
+          "audio-ui-piano-roll-velocity-resize-handle",
+          "level",
+          level,
+          {
+            "aria-label": `Resize ${level === "chance" ? "chance" : "velocity"} lane`,
+            role: "button",
+            tabindex: 0,
+          }
+        );
+        lane.insertBefore(handle, lane.firstChild);
+      }
       syncChildren(
         lane,
         "audio-ui-piano-roll-velocity",
@@ -156,8 +220,8 @@ export const parts = createParts(pianoRoll, {
   keys: { display: "block", tag: "audio-ui-piano-roll-keys" },
   marquee: { display: "block", tag: "audio-ui-piano-roll-marquee" },
   note: { display: "block", tag: "audio-ui-piano-roll-note" },
-  noteEnd: { display: "block", tag: "audio-ui-piano-roll-note-end" },
-  noteStart: { display: "block", tag: "audio-ui-piano-roll-note-start" },
+  "note-end": { display: "block", tag: "audio-ui-piano-roll-note-end" },
+  "note-start": { display: "block", tag: "audio-ui-piano-roll-note-start" },
   notes: {
     display: "contents",
     tag: "audio-ui-piano-roll-notes",
@@ -165,11 +229,12 @@ export const parts = createParts(pianoRoll, {
   root: {
     display: "block",
     events: {
+      onLanesChange: "laneschange",
       onNoteOff: "noteoff",
       onNoteOn: "noteon",
       onSelectionChange: "selectionchange",
       onValueChange: "input",
-      onValueCommitted: "change",
+      onValueCommit: "change",
     },
     kinds: {
       activePitches: jsonAttribute,
@@ -192,21 +257,28 @@ export const parts = createParts(pianoRoll, {
     display: "contents",
     tag: "audio-ui-piano-roll-rows",
   },
-  selectionSpan: {
+  "selection-span": {
     display: "block",
     tag: "audio-ui-piano-roll-selection-span",
   },
-  stretchEnd: { display: "block", tag: "audio-ui-piano-roll-stretch-end" },
-  stretchStart: { display: "block", tag: "audio-ui-piano-roll-stretch-start" },
+  "stretch-end": { display: "block", tag: "audio-ui-piano-roll-stretch-end" },
+  "stretch-start": {
+    display: "block",
+    tag: "audio-ui-piano-roll-stretch-start",
+  },
   velocity: { display: "block", tag: "audio-ui-piano-roll-velocity" },
-  velocityInput: {
+  "velocity-input": {
     display: "contents",
     properties: ["getAriaValueText"],
     tag: "audio-ui-piano-roll-velocity-input",
     target: (el) => el.querySelector("input"),
   },
-  velocityLane: {
+  "velocity-lane": {
     display: "block",
     tag: "audio-ui-piano-roll-velocity-lane",
+  },
+  "velocity-resize-handle": {
+    display: "block",
+    tag: "audio-ui-piano-roll-velocity-resize-handle",
   },
 });

@@ -348,7 +348,7 @@
       inset: calc(var(--spacing, 0.25rem) * -3.5);
     }
   }
-  &:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+  &:where([data-selected="true"]) {
     background-color: var(--primary);
   }
 }

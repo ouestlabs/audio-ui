@@ -1,19 +1,8 @@
 import { createParts } from "@ui-sdk/vue/primitive";
-import {
-  defineComponent,
-  getCurrentInstance,
-  h,
-  type InjectionKey,
-  inject,
-  onBeforeUnmount,
-  onMounted,
-  provide,
-  watch,
-} from "vue";
+import { defineComponent, h, type InjectionKey, inject, provide } from "vue";
 import {
   type ArcState,
   DEFAULT_ARC_STROKE_WIDTH,
-  editableReadout,
   type KnobPrimitiveOptions,
   type KnobPublicState,
   knob,
@@ -30,6 +19,7 @@ const parts = createParts(knob, {
   thumb: "div",
   track: "svg",
   value: "output",
+  "value-input": "input",
 });
 
 /** What a provider gives every knob below it. UI SDK has no such thing. */
@@ -114,30 +104,21 @@ const Thumb = defineComponent(
   { inheritAttrs: false, name: "KnobThumb", props: ["getAriaValueText"] }
 );
 
+/** The readout: its text, or, while the reader types a value, the field laid in its place. */
 const Value = defineComponent(
-  (props: { editable?: boolean }, { attrs, slots }) => {
-    const self = getCurrentInstance();
-    let detach: (() => void) | undefined;
-    // An editable readout lays a field over the text Vue keeps drawing.
-    const sync = () => {
-      detach?.();
-      detach = undefined;
-      const el = self?.subTree.el;
-      if (props.editable && el instanceof HTMLElement) {
-        detach = editableReadout(el, "knob");
-      }
-    };
-    onMounted(sync);
-    watch(() => props.editable, sync, { flush: "post" });
-    onBeforeUnmount(() => detach?.());
-    return () =>
+  (_props, { attrs, slots }) =>
+    () =>
       h(parts.Value, attrs, {
-        default:
-          slots.default ??
-          (({ state }: { state: KnobPublicState }) => state.formatted),
-      });
-  },
-  { inheritAttrs: false, name: "KnobValue", props: ["editable"] }
+        default: (scope: { state: KnobPublicState }) => {
+          if (scope.state.editing) {
+            return h(parts.ValueInput, {
+              "aria-label": attrs["aria-label"] as string | undefined,
+            });
+          }
+          return slots.default ? slots.default(scope) : scope.state.formatted;
+        },
+      }),
+  { inheritAttrs: false, name: "KnobValue" }
 );
 
 export const Knob = {

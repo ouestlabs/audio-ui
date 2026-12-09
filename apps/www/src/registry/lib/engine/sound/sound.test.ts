@@ -1,0 +1,105 @@
+import { describe, expect, test } from "bun:test";
+import { renderScript, ScriptSound } from "./sound";
+
+const RATE = 8000;
+/** A second of a steady tone at half scale, as two channels. */
+const tone = (seconds = 1) => {
+  const channel = Float32Array.from(
+    { length: seconds * RATE },
+    (_, index) => 0.5 * Math.sin(index / 4)
+  );
+  return { channels: [channel, channel.slice()], sampleRate: RATE };
+};
+const peakOf = (samples: Float32Array, from: number, to: number) =>
+  samples
+    .subarray(from, to)
+    .reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+
+describe("renderScript", () => {
+  test("makes a sound a script opens by name, with its edits", async () => {
+    const output = await renderScript(
+      "audio('tone.wav').gain(-6, { at: 0.5, d: 0.5 }).crop({ at: 0.25, d: 0.5 })",
+      { "tone.wav": tone() }
+    );
+    expect(output.sampleRate).toBe(RATE);
+    expect(output.length).toBe(RATE / 2);
+    const [left = new Float32Array()] = output.channels;
+    expect(peakOf(left, 0, RATE / 4 - 10)).toBeCloseTo(0.5, 1);
+    expect(peakOf(left, RATE / 4 + 10, RATE / 2)).toBeCloseTo(0.25, 1);
+  });
+
+  test("hears several sounds together, as long as the longest", async () => {
+    const output = await renderScript(
+      "const a = audio('one.wav')\nconst b = audio('two.wav')",
+      { "one.wav": tone(1), "two.wav": tone(2) }
+    );
+    expect(output.length).toBe(2 * RATE);
+    expect(peakOf(output.channels[0] ?? new Float32Array(), 0, RATE)).toBe(1);
+  });
+
+  test("makes audio.js's generators on seconds of silence, and an empty sound of no seconds", async () => {
+    const scripts = [
+      "audio(2).osc({ freq: 440 })",
+      "audio(3).noise({ color: 'pink' })",
+      "audio(5).chirp()",
+      "audio(2).pluck({ freq: 220 })",
+      "audio(3).modal({ freq: 440 })",
+      "audio(0.6).kick()",
+      "audio(0.6).sfx({ preset: 'coin' })",
+      "audio(4).rhythm({ bpm: 120 })",
+    ];
+    const outputs = await Promise.all(
+      scripts.map((script) => renderScript(script))
+    );
+    for (const [index, output] of outputs.entries()) {
+      const script = scripts[index] ?? "";
+      const seconds = Number(script.slice(6, script.indexOf(")")));
+      expect(output.length / output.sampleRate).toBeCloseTo(seconds, 2);
+      const [first = new Float32Array()] = output.channels;
+      expect(peakOf(first, 0, first.length)).toBeGreaterThan(0.1);
+    }
+    expect((await renderScript("audio(0)")).length).toBe(0);
+  });
+
+  test("refuses a call that is not an edit, and one audio.js has not", async () => {
+    const sources = { "tone.wav": tone() };
+    await expect(
+      renderScript("audio('tone.wav').save('x.wav')", sources)
+    ).rejects.toThrow("save() is not an edit");
+    await expect(
+      renderScript("audio('tone.wav').nothing()", sources)
+    ).rejects.toThrow("audio.js has no nothing()");
+  });
+});
+
+describe("ScriptSound", () => {
+  test("runs its script, tells it ran, and runs it again once changed", async () => {
+    const sound = new ScriptSound({
+      script: "audio('tone.wav')",
+      sources: { "tone.wav": tone() },
+    });
+    const ran: number[] = [];
+    sound.addEventListener("run", () => ran.push(sound.duration));
+    expect(sound.duration).toBe(0);
+    await sound.run();
+    expect(ran).toEqual([1]);
+    sound.script = "audio('tone.wav').crop({ at: 0, d: 0.5 })";
+    expect(await sound.run()).toMatchObject({ length: RATE / 2 });
+    expect(ran).toEqual([1, 0.5]);
+    sound.dispose();
+  });
+
+  test("gives the last run alone, and says what went wrong", async () => {
+    const sound = new ScriptSound({ sources: { "tone.wav": tone() } });
+    sound.script = "audio('tone.wav')";
+    const first = sound.run();
+    sound.script = "audio('tone.wav').crop({ at: 0, d: 0.25 })";
+    const second = sound.run();
+    expect(await first).toBeNull();
+    expect(await second).toMatchObject({ length: RATE / 4 });
+    sound.script = "audio('tone.wav').play()";
+    expect(await sound.run()).toBeNull();
+    expect(sound.error).toContain("play() is not an edit");
+    sound.dispose();
+  });
+});

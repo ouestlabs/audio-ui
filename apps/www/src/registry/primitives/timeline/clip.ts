@@ -65,6 +65,8 @@ export interface ClipLimits {
   duration: number;
   /** The shortest a clip may be trimmed to. @default 0 */
   minLength?: number;
+  /** Whether the clip plays its source backwards: its start is then where the stretch it plays ends in the source, and its end where it begins. @default false */
+  reversed?: boolean;
   /** The length of the source: a clip cannot show more than it holds. @default Infinity */
   sourceLength?: number;
 }
@@ -96,7 +98,8 @@ export function moveClip(
 /**
  * Trims the clip's start to `start`: what is cut off stays in the source, so
  * the clip's content does not move on the timeline. Trimming back reveals the
- * source again, as far as its beginning.
+ * source again, as far as its beginning; a reversed clip's start shows the
+ * end of what it plays, so it reveals the source as far as its end.
  */
 export function trimClipStart(
   clip: ClipValue,
@@ -104,20 +107,28 @@ export function trimClipStart(
   limits: ClipLimits
 ): ClipValue {
   const minLength = limits.minLength ?? 0;
-  const earliest = Math.max(0, clip.start - clip.offset);
+  // Backwards, the start shows the end of the stretch: it goes as far as the source does.
+  const room = limits.reversed
+    ? (limits.sourceLength ?? Number.POSITIVE_INFINITY) -
+      clip.offset -
+      clip.length
+    : clip.offset;
+  const earliest = Math.max(0, clip.start - room);
   const latest = Math.max(earliest, clipEnd(clip) - minLength);
   const next = clampFinite(start, earliest, latest);
   const delta = next - clip.start;
   return fitFades({
     ...clip,
     length: clip.length - delta,
-    offset: clip.offset + delta,
+    offset: limits.reversed ? clip.offset : clip.offset + delta,
     start: next,
   });
 }
 
 /**
- * Trims the clip's end to `end`, as far as the timeline and the source allow.
+ * Trims the clip's end to `end`, as far as the timeline and the source allow:
+ * a reversed clip's end shows the start of what it plays, which moves with it,
+ * as far as the source's beginning.
  */
 export function trimClipEnd(
   clip: ClipValue,
@@ -125,14 +136,24 @@ export function trimClipEnd(
   limits: ClipLimits
 ): ClipValue {
   const minLength = limits.minLength ?? 0;
-  const sourceLength = limits.sourceLength ?? Number.POSITIVE_INFINITY;
+  // Backwards, the end shows the start of the stretch: it goes as far as the source's start, which moves with it.
+  const room = limits.reversed
+    ? clip.offset
+    : (limits.sourceLength ?? Number.POSITIVE_INFINITY) -
+      clip.offset -
+      clip.length;
   const earliest = Math.min(limits.duration, clip.start + minLength);
   const latest = Math.max(
     earliest,
-    Math.min(limits.duration, clip.start + (sourceLength - clip.offset))
+    Math.min(limits.duration, clipEnd(clip) + room)
   );
   const next = clampFinite(end, earliest, latest);
-  return fitFades({ ...clip, length: next - clip.start });
+  const length = next - clip.start;
+  return fitFades({
+    ...clip,
+    length,
+    offset: limits.reversed ? clip.offset + clip.length - length : clip.offset,
+  });
 }
 
 /** Gives the fade at `edge` the shape `shape`. */

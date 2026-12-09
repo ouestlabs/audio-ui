@@ -17,7 +17,7 @@ const history = useUndoHistory(notes, setNotes);
 
 <PianoRoll
   onValueChange={history.change}
-  onValueCommitted={history.commit}
+  onValueCommit={history.commit}
   value={notes}
 />
 <Button disabled={!history.canUndo} onClick={history.undo}>Undo</Button>

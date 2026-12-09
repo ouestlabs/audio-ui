@@ -39,7 +39,7 @@ The envelope's behavior is one file, the primitive, written on the UI SDK kernel
 
 ## Overview
 
-- **Value:** `value` is a list of `{ x, y, curve? }` points. Both axes are normalized to 0…1, and the points are sorted by `x`. Map that range to your own unit, such as time or level.
+- **Value:** `value` is a list of `{ x, y, curve?, fixed? }` points. Both axes are normalized to 0…1, and the points are sorted by `x`. Map that range to your own unit, such as time or level. A `fixed` point is part of the line with no handle: a person neither moves nor removes it, the app does.
 - **Curves:** a point's `curve`, from -1 to 1, bends the segment that leaves it. 0, or no value, draws a straight line. A positive curve holds the start of the segment and steepens its end; a negative curve is its mirror image, rushing the start and holding the end. The bend is the exponential of an analog envelope stage, `(e^(k·t) - 1) / (e^k - 1)` with `k` the curve times 11, so neither end turns vertical. The last point has no segment.
 - **Pointer:** drag a point to move it. Double-click empty space to add a point, or double-click a point to remove it. A point stays between its neighbors, so points never cross.
 - **Point count:** points are added and removed between `minPoints` (default `2`, a start and an end) and `maxPoints`. Set both to the same number to fix the shape.
@@ -86,7 +86,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/envelope-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -100,7 +100,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add envelope
@@ -165,9 +165,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same three files for every framework: `envelope.ts`, the envelope's behavior written on the kernel's helpers; `geometry.ts`, the envelope's points and segments with nothing to draw; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same four files for every framework: `envelope/core.ts`, the envelope's behavior written on the kernel's helpers; `envelope/geometry.ts`, its points and segments with nothing to draw; `adaptive-samples.ts`, the points that draw a bent segment closely enough, which the plot shares; and `measured-box.ts`, which measures its box once for a gesture rather than on each move, which the fader and the piano share. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="envelope-react" to={3} />
+<ItemFiles name="envelope-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -184,13 +184,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="envelope-react" from={3} />
+<ItemFiles name="envelope-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="envelope-vue" from={3} />
+<ItemFiles name="envelope-vue" part="adapter" />
 
 </TabsContent>
 
@@ -198,7 +198,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="envelope-svelte" from={3} />
+<ItemFiles name="envelope-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -206,7 +206,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-envelope` tags.
 
-<ItemFiles name="envelope-web" from={3} />
+<ItemFiles name="envelope-web" part="adapter" />
 
 </TabsContent>
 
@@ -327,7 +327,7 @@ const [points, setPoints] = useState(initialPoints);
 
 <Envelope
   onValueChange={setPoints}
-  onValueCommitted={(next, details) => console.log("Committed:", next, details.reason)}
+  onValueCommit={(next, details) => console.log("Committed:", next, details.reason)}
   value={points}
 />
 ```
@@ -526,7 +526,7 @@ The envelope makes the Points and the Segments itself, one for each, named "Poin
 <KeyRow gesture={"Alt + click a point"}>Removes it, unless at `minPoints`.</KeyRow>
 <KeyRow gesture={"Drag a segment's handle"}>Bends the segment: its midpoint follows the pointer up or down. A segment between two points of the same level has nothing to bend.</KeyRow>
 <KeyRow gesture={"Double-click a segment's handle"}>Straightens the segment.</KeyRow>
-<KeyRow gesture={"Commit event"}>`onValueCommitted` fires when a drag that moved a point ends, and right away for an add or a remove.</KeyRow>
+<KeyRow gesture={"Commit event"}>`onValueCommit` fires when a drag that moved a point ends, and right away for an add or a remove.</KeyRow>
 </KeyTable>
 
 A refused add or remove sets `data-blocked` for a moment on the graph or the point, which the registry styles turn into a short shake.
@@ -569,10 +569,11 @@ Each segment has a handle on its curve. The handles share one tab stop:
 <TypeRow name={"minPoints"} type={"number"} default={"2"}>Floor on the number of points; removal is blocked at this count.</TypeRow>
 <TypeRow name={"maxPoints"} type={"number"}>Ceiling on the number of points; adding is blocked at this count. Equal to `minPoints`, the shape is fixed.</TypeRow>
 <TypeRow name={"step"} type={"number"} default={"0.01"}>Keyboard step on both axes, in normalized units.</TypeRow>
-<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Whether the envelope is disabled.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Whether the envelope is disabled. Its points keep one tab stop, each saying it is disabled, and take no gesture.</TypeRow>
 <TypeRow name={"format"} type={"Intl.NumberFormatOptions"}>Formats point coordinates for each point's `aria-valuetext`.</TypeRow>
 <TypeRow name={"onValueChange"} type={"(points, eventDetails) => void"}>Fires on every change: drag, keyboard, add and remove.</TypeRow>
-<TypeRow name={"onValueCommitted"} type={"(points, eventDetails) => void"}>Fires when an interaction that changed the points ends.</TypeRow>
+<TypeRow name={"movePoint"} type={"(points, index, to) => points | null"}>Where the points go when a person moves the one at `index` to `to`: the points to hold, as many and in order, or `null` to leave them. By default the point goes to `to`, between its neighbors.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(points, eventDetails) => void"}>Fires when an interaction that changed the points ends.</TypeRow>
 </TypeTable>
 
 #### Layout and display
@@ -580,7 +581,9 @@ Each segment has a handle on its curve. The handles share one tab stop:
 <TypeTable>
 <TypeRow name={"size"} type={"\"sm\" | \"default\" | \"lg\""} default={"\"default\""}>Size variant (sets the envelope height).</TypeRow>
 <TypeRow name={"curves"} type={"boolean"} default={"true"}>Whether a handle on each segment bends it.</TypeRow>
-<TypeRow name={"formatValue"} type={"(point: { x: number; y: number }) => string"} default={"from the domains"}>Prints a point's value in its label and its accessible value text.</TypeRow>
+<TypeRow name={"formatValue"} type={"(point: { x: number; y: number }, index: number) => string"} default={"from the domains"}>Prints a point's value in its label and its accessible value text.</TypeRow>
+<TypeRow name={"getPointLabel"} type={"(index: number) => string"} default={"\"Point 2 of 5\""}>The name a point's handle is read by: `"Attack"`.</TypeRow>
+<TypeRow name={"grid"} type={"CSSProperties"} default={"the lines of `snap`"}>A grid of your own for the frame, such as a plane's on a log scale; `{}` draws none.</TypeRow>
 <TypeRow name={"xDomain / yDomain"} type={"[number, number]"} default={"percent"}>The values each axis runs from and to, so the labels read in real units: `xDomain={[0, 2000]}`.</TypeRow>
 <TypeRow name={"xUnit / yUnit"} type={"string"}>The unit written after the value, such as `"ms"` or `"dB"`.</TypeRow>
 <TypeRow name={"className"} type={"string"}>Classes for the graph surface.</TypeRow>
@@ -601,9 +604,10 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the po
 | `snap` | `number` or `{ x, y }` | `0` | The grid the pointer snaps points to, in normalized units: `0.25` snaps to quarters, `0` is no grid, `{ x: 0.125, y: 0 }` snaps across and leaves the level free. |
 | `step` | `number` | `0.01` | The keyboard step on both axes. |
 | `format`, `locale` | `Intl.NumberFormat` options, a locale | | How a point's coordinates are written for its `aria-valuetext`. |
-| `disabled` | `boolean` | `false` | Takes no gesture. |
+| `disabled` | `boolean` | `false` | Takes no gesture; the points keep one tab stop, with `aria-disabled`. |
+| `movePoint` | `(points, index, to) => points \| null` | | Where the points go when a person moves one: an ADSR keeps a point on its line and takes the ones after it along. By default the point goes to `to`, between its neighbors. |
 | `onValueChange` | `(points, details) => void` | | Every change, which `details.cancel()` refuses. |
-| `onValueCommitted` | `(points, details) => void` | | The end of a gesture. |
+| `onValueCommit` | `(points, details) => void` | | The end of a gesture. |
 
 The Line takes a `strokeWidth`, in pixels, which stays the same however the Graph is stretched. A Point takes `getAriaValueText(point, index)` to announce itself in your own words, and a Segment `getAriaValueText(curve, index)`.
 
@@ -619,7 +623,7 @@ The Line takes a `strokeWidth`, in pixels, which stays the same however the Grap
 
 While a pointer drags, the points follow it even if a controlled `value` lags behind.
 
-In the web adapter, `onValueChange` is an `input` event and `onValueCommitted` a `change` event, both with `detail: { value, reason, index, source }`, and `event.preventDefault()` refuses a change.
+In the web adapter, `onValueChange` is an `input` event and `onValueCommit` a `change` event, both with `detail: { value, reason, index, source }`, and `event.preventDefault()` refuses a change.
 
 ### States to style from
 

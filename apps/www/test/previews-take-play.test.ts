@@ -28,6 +28,8 @@ describe("takesPlay", () => {
       "fader-vertical-demo",
       "tuner-demo",
       "block-piano-roll",
+      "block-instrument",
+      "block-drum-machine",
       "block-pocket-synth",
     ]) {
       expect(takesPlay(name)).toBe(false);
@@ -40,7 +42,7 @@ describe("takesPlay", () => {
         ![
           "block-audio-editor",
           "block-device-browser",
-          "block-drum-rack",
+          "block-drum-machine",
           "block-mixer",
           "block-pocket-synth",
           "block-electric-piano",
@@ -56,6 +58,7 @@ describe("takesPlay", () => {
           "block-synth-panel",
           "block-wave-shaper",
           "block-piano-roll",
+          "block-instrument",
           "block-timeline",
         ].includes(name)
     );

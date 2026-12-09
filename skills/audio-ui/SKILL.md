@@ -53,7 +53,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 ### 1. Values & Events (HIGH)
 
 - `values-controlled-or-uncontrolled` - `value` + `onValueChange`, or `defaultValue`, never both
-- `values-commit-for-persistence` - Sound on `onValueChange`, saving and undo on `onValueCommitted`
+- `values-commit-for-persistence` - Sound on `onValueChange`, saving and undo on `onValueCommit`
 - `values-step-fits-range` - Set `step` and `largeStep` to the range; the defaults (1 and 10) assume 0 to 100
 - `values-log-scale-frequency` - `scale="log"` for frequency, Q and ratios
 - `values-cancel-change` - Reject a change with `eventDetails.cancel()`
@@ -93,7 +93,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | Two parameters on one surface | `xypad` |
 | ADSR or any breakpoint shape | `envelope` |
 | Level in dB with peak hold | `meter` |
-| Audio file shape, seeking, live scope | `waveform` |
+| A sound's shape, seeking, editing it | `waveform` |
 | EQ, filter or compressor curve with handles | `plot` |
 | Live spectrum, frequency analyzer | `spectrum-analyzer` |
 | Arrangement view, clips, ruler, playhead | `timeline` |
@@ -108,9 +108,9 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | A note editor's menus: scale, find, edit commands, MIDI and MusicXML files | `scale-menu`, `note-find`, `note-edit-menu`, `midi-file`, `musicxml-file` |
 | Process a sound: reverse, repeat, normalize, filter, stretch, pitch, speed, repair | `process-menu`, which installs `sound-operations`; `use-bake` for a track's sound as edited |
 | Play a piano roll's notes, with undo and redo | `use-piano-roll-playback`, `use-undo-history` |
-| Play, stop, record, loop, bars and tempo | `transport` |
+| Play, pause, record, loop, bars and tempo | `transport` |
 | Play and pause with a seek bar | `scrubber` |
-| Export to WAV, FLAC or MP3, normalized to a peak or a loudness | `export-dialog`, which installs `exportSound` |
+| Export to WAV, FLAC, MP3, OGG or AIFF, normalized to a peak or a loudness | `export-dialog`, which installs `exportSound` |
 
 Installed components import from `@/components/audio-ui/<name>`. Every import, install name and ready block: [components.md](./components.md).
 

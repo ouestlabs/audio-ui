@@ -1,17 +1,6 @@
 import { createParts } from "@ui-sdk/vue/primitive";
-import {
-  defineComponent,
-  getCurrentInstance,
-  h,
-  onBeforeUnmount,
-  onMounted,
-  watch,
-} from "vue";
-import {
-  editableReadout,
-  type FaderPublicState,
-  fader,
-} from "@/primitives/fader";
+import { defineComponent, h } from "vue";
+import { type FaderPublicState, fader } from "@/primitives/fader";
 
 /** Which element each part is. */
 const parts = createParts(fader, {
@@ -24,6 +13,7 @@ const parts = createParts(fader, {
   thumb: "div",
   track: "div",
   value: "output",
+  "value-input": "input",
 });
 
 /** The thumb, with the native input that carries the fader's name inside it. */
@@ -53,30 +43,21 @@ const Thumb = defineComponent(
   { inheritAttrs: false, name: "FaderThumb", props: ["getAriaValueText"] }
 );
 
+/** The readout: its text, or the field the reader types a value into. */
 const Value = defineComponent(
-  (props: { editable?: boolean }, { attrs, slots }) => {
-    const self = getCurrentInstance();
-    let detach: (() => void) | undefined;
-    // An editable readout lays a field over the text Vue keeps drawing.
-    const sync = () => {
-      detach?.();
-      detach = undefined;
-      const el = self?.subTree.el;
-      if (props.editable && el instanceof HTMLElement) {
-        detach = editableReadout(el, "fader");
-      }
-    };
-    onMounted(sync);
-    watch(() => props.editable, sync, { flush: "post" });
-    onBeforeUnmount(() => detach?.());
-    return () =>
+  (_props, { attrs, slots }) =>
+    () =>
       h(parts.Value, attrs, {
-        default:
-          slots.default ??
-          (({ state }: { state: FaderPublicState }) => state.formatted),
-      });
-  },
-  { inheritAttrs: false, name: "FaderValue", props: ["editable"] }
+        default: (scope: { state: FaderPublicState }) => {
+          if (scope.state.editing) {
+            return h(parts.ValueInput, {
+              "aria-label": attrs["aria-label"] as string | undefined,
+            });
+          }
+          return slots.default ? slots.default(scope) : scope.state.formatted;
+        },
+      }),
+  { inheritAttrs: false, name: "FaderValue" }
 );
 
 export const Fader = {

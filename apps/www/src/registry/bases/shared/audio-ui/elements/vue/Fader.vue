@@ -7,7 +7,7 @@ export type FaderMark = number | { label?: string; value: number };
 
 const props = withDefaults(
   defineProps<{
-    /** Lets you type the value: a double click on the readout, or Enter while it has focus. */
+    /** Lets you type the value: a double click on the readout, or Enter or F2 on the fader. */
     editableValue?: boolean;
     /** Prints the value in the readout and in what screen readers announce, e.g. as `"-6 dB"`. */
     formatValue?: (value: number) => string;
@@ -57,6 +57,14 @@ const grips = computed(() =>
   props.thumbMarks === false ? 0 : props.thumbMarks
 );
 
+// The readout's format: formatValue, else a `format` given as an attribute.
+const valueFormat = ({ format }: Record<string, unknown>) =>
+  props.formatValue ??
+  (format as
+    | Intl.NumberFormatOptions
+    | ((value: number) => string)
+    | undefined);
+
 const ariaValueText = computed(() => {
   const format = props.formatValue;
   return format
@@ -71,6 +79,8 @@ const ariaValueText = computed(() => {
     :data-marks="scale"
     :data-readout="valueLabel === 'hidden' ? undefined : valueLabel"
     :data-size="size"
+    :editable="editableValue"
+    :format="valueFormat($attrs)"
     :orientation="orientation"
   >
     <Fader.Control>
@@ -107,7 +117,7 @@ const ariaValueText = computed(() => {
             :data-orientation="orientation"
           />
         </div>
-        <Fader.Value v-if="valueLabel !== 'hidden'" :editable="editableValue">
+        <Fader.Value v-if="valueLabel !== 'hidden'">
           <template #default="{ state }">{{
             formatValue ? formatValue(state.value) : state.formatted
           }}</template>

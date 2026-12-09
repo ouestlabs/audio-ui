@@ -10,7 +10,7 @@
 export const DOCS_SECTIONS = [
   {
     description: "Get started, guides, hooks, libraries and the engine",
-    folders: ["(root)", "guides", "hooks", "lib", "engine", "webgl"],
+    folders: ["(root)", "guides", "hooks", "lib", "engine", "webgl", "models"],
     href: "/docs",
     id: "docs",
     label: "Docs",

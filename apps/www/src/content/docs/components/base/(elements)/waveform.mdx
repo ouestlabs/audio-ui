@@ -1,6 +1,6 @@
 ---
 title: Waveform
-description: "Draws audio: a seekable waveform with regions and markers, a live waveform that scrolls with the signal, and a bar visualizer."
+description: "An audio editor's view of a sound: its wave or its spectrogram drawn from the samples, a caret and selections, edits made on the picture, tracks, markers and regions, for any engine."
 component: true
 base: base
 ---
@@ -8,10 +8,6 @@ base: base
 <ForFrameworks only="vue">
 
 <ComponentPreview styleName="ui-sdk-nova" name="waveform-vue-demo" />
-
-A live waveform, scrolling with a made-up voice:
-
-<ComponentPreview styleName="ui-sdk-nova" name="waveform-live-vue-demo" />
 
 </ForFrameworks>
 
@@ -31,27 +27,26 @@ A live waveform, scrolling with a made-up voice:
 
 <ComponentPreview styleName="ui-sdk-nova" name="waveform-region-demo" />
 
-Components for drawing audio. `Waveform` shows a whole file and lets you scrub through it. `LiveWaveform` follows a signal as it plays. `BarVisualizer` turns that signal into a few bars you style in CSS. All three are written on the waveform primitive, which installs with them and works with any audio: decoded PCM samples, a microphone or a stream from your server.
+`Waveform` draws a sound from its samples and edits it from its picture: a caret and selections, fades, levels, moves and lengths, tracks, markers, regions and a spectrogram. It changes no audio. Each edit is asked of your engine through `onEdit`, and the waveform draws it until the engine gives the new samples back. It is written on the waveform primitive, which installs with it.
 
 </ForFrameworks>
 
 <ForFrameworks only="vue svelte web">
 
-The waveform's behavior is a few files, the primitive, written on the UI SDK kernel and copied into your project. It shows the shape of audio, from `peaks` known upfront or from a live `levels` signal, and follows a playback position that can be seeked. Each framework renders it with a thin adapter that you also own, and one suite of tests runs against each adapter.
+The waveform's behavior is a few files, the primitive, written on the UI SDK kernel and copied into your project. It lays out the rows of a sound, follows the zoom, the caret, the selections and the edits, and asks a `paint` you give it to draw the sound. Each framework renders it with a thin adapter that you also own, and one suite of tests runs against each adapter.
 
 </ForFrameworks>
 
 ## Overview
 
-- **Two kinds of data:** a file's shape is known in advance, so `Waveform` takes `values` (amplitudes from `0` to `1`, at any resolution). A live signal is not, so `LiveWaveform` and `BarVisualizer` take a [`source`](#live-signals) and follow it outside React.
-- **Value:** `value` is the playback position, from `0` to `duration` (default `1`, a fraction; pass the track length in seconds to work in seconds). The primitive owns the seek position, not the audio: connect `onValueChange` to your own `<audio>` element.
-- **Asymmetric shape:** give `values` the lowest and highest sample of each slice (`{ min, max }`) and the waveform is drawn asymmetric, as in a DAW. Plain amplitudes draw the same shape above and below the middle.
-- **Part of the audio:** `range` shows only a stretch of the audio, such as a clip's window onto its source or a zoomed view. The playhead, seeking, hover, regions and markers follow that stretch. See [Showing part of the audio](#showing-part-of-the-audio).
-- **Resolution:** the canvas draws as many bars as fit its width and keeps the loudest sample of each bar's slice, so detail holds at any size. Bars align to physical pixels, so their edges stay sharp at any pixel density or zoom. See [Feeding real audio](#feeding-real-audio).
-- **Shapes:** `shape="mirror"` (the default) centers the bars, `"bars"` stands them on the baseline, and `"line"` joins the levels into one shape. A live waveform can also be a `"scope"`: raw samples traced as one line, like an oscilloscope.
-- **On the timeline:** [`WaveformRegion`](#regions-and-markers) is a stretch you can move and resize, such as a loop. `WaveformMarker` is a labelled point. `WaveformHover` follows the pointer and shows the time under it.
-- **Performance:** moving parts are painted outside React, and only when something changes. A waveform that is off screen or at rest uses no frames. When reduced motion is requested, live waveforms repaint a few times per second, without smoothing or idle animation.
-- **Accessibility:** the seekable waveform holds a native `<input type="range">`: it takes focus, carries `aria-label`, announces the played share (or the text from `getAriaValueText`, such as a time), and supports the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd>. Each region handle holds one too. Live waveforms are images: give them an `aria-label`.
+- **Samples, not peaks:** `channels` takes the samples, a channel each, as a decoder gives them; `tracks` takes several sounds side by side. The wave is the exact lowest and highest of every pixel column, with the RMS inside, and the samples themselves once zoomed in.
+- **The drawing is given:** the primitive draws no picture of the sound. `paint` draws the `Wave` and `Spectrogram` canvases: [`createWaveformPaint`](/docs/webgl/editor) paints both on the GPU, coloured and weighted by [`@/lib/engine/analysis`](/docs/engine/analysis), and the styled component passes it for you. A painter of your own works as well.
+- **Value:** `value` is the caret and the playback position, from `0` to `duration`. The primitive owns no audio: connect `onValueChange` to your player, or give a `source` it follows outside any render.
+- **Two ways to press:** by default a press seeks and a drag scrubs. With `selectable`, a press puts the caret and a drag selects, as in an audio editor; a double-click selects the fragment between cues, a triple-click the sound between pauses. Shift extends, Alt adds another range.
+- **Edits on the picture:** with `editable`, the selection's corners fade, its top edge sets its level, the selection is carried elsewhere, Alt at its end changes its length, a cue dragged with `mod` warps the sound, and a gain line runs over it. Each is said once to `onEdit`, as a `WaveformEdit`.
+- **Zoom:** with `zoomable`, the wheel scrolls, `mod` and the wheel or a pinch zooms time (`range`), and the level ruler zooms the levels (`levels`), or the frequencies (`frequencies`) in a spectrogram.
+- **Views:** `view` draws the `"wave"`, the `"spectrogram"` or the `"notes"` an app found in the sound.
+- **Accessibility:** the position, each handle, a region's edges, the markers, the scrollbar and the level ruler are native range inputs: they take focus, carry a name and announce their value. Every gesture has its keys, and an agent of the UI SDK has an action for each.
 
 ## Installation
 
@@ -59,7 +54,7 @@ The primitives are built on the [UI SDK](https://ui-sdk.dev) kernel, in beta. No
 
 <ForFrameworks only="react">
 
-The styled component, with the seekable waveform, the live waveform and the bar visualizer, is one command:
+The styled component, with its wave and spectrogram drawn on the GPU and coloured by the engine's analysis, is one command:
 
 </ForFrameworks>
 
@@ -80,7 +75,7 @@ The styled component, with the seekable waveform, the live waveform and the bar 
 
 <TabsContent value="cli">
 
-The styled component, with size variants and theme styles:
+The styled component, with its rulers, tracks and handles, the GPU painters (`@audio-ui/webgl-editor`) and the analysis that colours the wave (`@audio-ui/engine-analysis`):
 
 ```bash component
 npx shadcn@latest add @audio-ui/waveform
@@ -92,7 +87,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/waveform-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages. The primitive draws nothing by itself: give it a `paint`, such as `@audio-ui/webgl-editor`'s. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -171,9 +166,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same files for every framework: `waveform.ts`, the waveform itself, with the painters of the canvas and the bars beside it (`paint-canvas.ts`, `paint-bars.ts`, and what they draw from); `frame.ts`, which runs them on animation frames; `grid.ts`, the ranges a region moves in, shared with the piano roll and the timeline; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same files for every framework: `core.ts`, the waveform itself, with the pure modules it reads beside it (the selections, the edits, the markers, the tracks, the levels, the window, the ruler and the rest, each tested without a browser) and `paint.ts`, the contract of the painters it is given; `grid.ts`, the ranges a region moves in, shared with the piano roll and the timeline; and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="waveform-react" to={12} />
+<ItemFiles name="waveform-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -190,13 +185,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="waveform-react" from={12} />
+<ItemFiles name="waveform-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="waveform-vue" from={12} />
+<ItemFiles name="waveform-vue" part="adapter" />
 
 </TabsContent>
 
@@ -204,7 +199,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="waveform-svelte" from={12} />
+<ItemFiles name="waveform-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -212,7 +207,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-waveform` tags.
 
-<ItemFiles name="waveform-web" from={12} />
+<ItemFiles name="waveform-web" part="adapter" />
 
 </TabsContent>
 
@@ -230,7 +225,7 @@ Import it once.
 
 ### 5. The styled component
 
-Optional: size variants and theme styles over the primitive.
+Optional: the editor as the registry draws it, its rulers, its tracks' buttons and its handles, with the GPU painters and the engine's analysis as its `paint`.
 
 <ItemFiles name="waveform" />
 
@@ -257,8 +252,7 @@ By hand:
 
 Both are served at `https://www.audio-ui.dev/css/`, with the skins in `/css/skins/`.
 
-The live waveform and the bar visualizer are the same root, told apart by an attribute the sheet reads: `data-variant="live"` on a root holding a `Canvas`, or `data-variant="bars"` on a root holding `Bars` and their `Bar`s, with `data-orientation` (`horizontal` or `vertical`) and `data-align` (`start`, `center` or `end`) for where the bars grow from.
-
+The sheet draws the parts; the sound is the `paint`'s, which the sheet colours through each canvas's text colour.
 
 </ForFrameworks>
 
@@ -278,8 +272,6 @@ The live waveform and the bar visualizer are the same root, told apart by an att
 
 ```tsx
 import {
-  BarVisualizer,
-  LiveWaveform,
   Waveform,
   WaveformHover,
   WaveformMarker,
@@ -288,44 +280,42 @@ import {
 } from "@/components/audio-ui/waveform";
 ```
 
-**A file, in seconds, with a playhead line and handle:**
+**A sound, in seconds, that seeks a player:**
 
 ```tsx
 <Waveform
-  aria-label="Track progress"
+  aria-label="Take"
+  channels={channels}
   duration={audio.duration}
   onValueChange={(seconds) => {
     audio.currentTime = seconds;
   }}
   value={currentTime}
-  values={values}
   variant="playhead"
 />
 ```
 
-A live waveform, scrolling with a made-up voice:
+**An editor, with its rulers, a grid, markers and the spectrogram a click away:**
 
-<ForFrameworks only="react">
-
-<ComponentPreview styleName="ui-sdk-nova" name="waveform-live-demo" />
-
-</ForFrameworks>
-
-**A microphone, scrolling as it comes in:**
+<ComponentPreview styleName="ui-sdk-nova" name="waveform-editor-demo" />
 
 ```tsx
-const { level } = useAudioSignal(analyser);
-
-<LiveWaveform aria-label="Microphone input" mode="scrolling" source={level} />;
+<Waveform
+  aria-label="Take"
+  channels={channels}
+  defaultMarkers={[{ id: "verse", label: "Verse", time: 0.5 }]}
+  duration={seconds}
+  grid
+  levelRuler
+  onViewChange={setView}
+  ruler
+  selectable
+  view={view}
+  zoomable
+/>
 ```
 
-**A voice, as bars:**
-
-```tsx
-const { bands } = useAudioSignal(analyser);
-
-<BarVisualizer aria-label="Agent speaking" mirrored source={bands} />;
-```
+`grid` draws lines behind the sound at the ruler's times, `levelRuler` the levels on its right, `ruler` the scrollbar and the time ruler under it. Children are laid over the sound, on the same time: a `WaveformRegion`, a `WaveformMarker`, a `WaveformHover`.
 
 </ForFrameworks>
 
@@ -335,15 +325,27 @@ The primitive alone, part by part:
 
 </ForFrameworks>
 
-A Root owns the position and what is shown. Everything else is a part you place in it:
+A Root owns the position, the selections and what is shown. Everything else is a part you place in it:
 
-- **Canvas**: draws the shape on the device pixel grid, sharp at any density, and only when something changed.
-- **Bars** and **Bar**: the shape as a fixed number of elements, styled in plain CSS from `--waveform-level`.
-- **Control**: the seekable surface. A press jumps to the pointer and a drag scrubs. It holds the native `<input type="range">` that takes focus and the keys, and carries the accessible name.
-- **Playhead** and **Thumb**: follow the position through the `--waveform-position` CSS variable.
-- **Hover**: shown at the hovered point, with the text `format` returns.
-- **Marker**: a point of interest at a `value`.
-- **Region** and **RegionHandle**: a named stretch laid over the waveform, moved by its body and resized by its edges.
+- **Control**: the surface a press and a drag act on. It holds the native `<input type="range">` of the position, which takes focus and the keys and carries the accessible name.
+- **Wave**, **Spectrogram**, **Notes** and **Take**: canvases. The `paint` draws the first two, the primitive the notes and a take being recorded.
+- **Playhead** and **Thumb**: follow the position through the `--waveform-position` CSS variable. **Hover** follows the pointer, with the time `format` writes.
+- **Grid**, **LevelLines**, **Edges**, **Clipping** and **Gaps**: what stands around the sound, its lines, its edges, where it clips and the strips between channels.
+- **Ruler**, **Scrollbar** with its **ScrollThumb**, and **LevelRuler**: the time and the levels, each zoomed and scrolled from itself.
+- **Selection** with a **SelectionHandle** per edge, and **Others** for the other ranges; **EditHandle** (`fade-in`, `fade-out`, `gain`, `move`), **Edit**, **GainLine**, **Warp**, **Box**: the edits, with `editable`.
+- **Cues**, **Snap**, **Measure** and **Guides**: what the pointer reads with `mod` held, and the marks of an edit.
+- **Markers** (their names, with one input) and **MarkerLines**; **Marker**, a line at a `value` of yours.
+- **Region** and **RegionHandle**: a named stretch laid over the sound, moved by its body and resized by its edges.
+- **TrackHead**, **TrackMute**, **TrackSolo**, **TrackLock**, **TrackFoot** and **TrackScrollbar**: a track's name and buttons over its row, the line under it that sets its height, and the scrollbar of more rows than fit.
+
+The `paint` is made once, in a module of yours, from [`@/lib/webgl/editor`](/docs/webgl/editor) and the engine's analysis:
+
+```ts title="paint.ts"
+import { createSpectralStretches, weighedLeaves } from "@/lib/engine/analysis";
+import { createWaveformPaint } from "@/lib/webgl/editor";
+
+export const paint = createWaveformPaint({ stretches: createSpectralStretches, weigh: weighedLeaves });
+```
 
 <FrameworkTabs defaultValue="react">
 
@@ -358,14 +360,16 @@ A Root owns the position and what is shown. Everything else is a part you place 
 
 ```tsx
 import { Waveform } from "@/components/audio-ui/waveform/react";
+import { paint } from "./paint";
 
-export function Player({ peaks, time, onSeek }: { peaks: number[]; time: number; onSeek: (time: number) => void }) {
+export function Player({ channels, time, onSeek }: { channels: Float32Array[]; time: number; onSeek: (time: number) => void }) {
   return (
-    <Waveform.Root duration={120} onValueChange={onSeek} peaks={peaks} value={time}>
-      <Waveform.Control aria-label="Position" className="relative h-16">
-        <Waveform.Canvas className="absolute inset-0 size-full text-muted-foreground" />
-        <Waveform.Playhead className="absolute inset-y-0 w-px bg-primary" />
+    <Waveform.Root channels={channels} duration={120} onValueChange={onSeek} paint={paint} value={time}>
+      <Waveform.Control aria-label="Position" className="h-24 bg-muted">
+        <Waveform.Wave className="text-foreground/70" />
+        <Waveform.Playhead className="inset-y-0 w-px bg-primary" />
       </Waveform.Control>
+      <Waveform.Ruler className="h-5 text-xs text-muted-foreground" />
     </Waveform.Root>
   );
 }
@@ -378,17 +382,19 @@ export function Player({ peaks, time, onSeek }: { peaks: number[]; time: number;
 ```vue
 <script setup lang="ts">
 import { Waveform } from "@/components/audio-ui/waveform/vue";
+import { paint } from "./paint";
 
-defineProps<{ peaks: number[]; time: number }>();
+defineProps<{ channels: Float32Array[]; time: number }>();
 const emit = defineEmits<{ seek: [time: number] }>();
 </script>
 
 <template>
-  <Waveform.Root :duration="120" :peaks="peaks" :value="time" @value-change="(next: number) => emit('seek', next)">
-    <Waveform.Control aria-label="Position" class="relative h-16">
-      <Waveform.Canvas class="absolute inset-0 size-full text-muted-foreground" />
-      <Waveform.Playhead class="absolute inset-y-0 w-px bg-primary" />
+  <Waveform.Root :channels="channels" :duration="120" :paint="paint" :value="time" @value-change="(next: number) => emit('seek', next)">
+    <Waveform.Control aria-label="Position" class="h-24 bg-muted">
+      <Waveform.Wave class="text-foreground/70" />
+      <Waveform.Playhead class="inset-y-0 w-px bg-primary" />
     </Waveform.Control>
+    <Waveform.Ruler class="h-5 text-xs text-muted-foreground" />
   </Waveform.Root>
 </template>
 ```
@@ -400,15 +406,17 @@ const emit = defineEmits<{ seek: [time: number] }>();
 ```svelte
 <script lang="ts">
   import { Waveform } from "$lib/components/audio-ui/waveform/svelte";
+  import { paint } from "./paint";
 
-  let { peaks, time, onSeek }: { peaks: number[]; time: number; onSeek: (time: number) => void } = $props();
+  let { channels, time, onSeek }: { channels: Float32Array[]; time: number; onSeek: (time: number) => void } = $props();
 </script>
 
-<Waveform.Root duration={120} onValueChange={onSeek} {peaks} value={time}>
-  <Waveform.Control aria-label="Position" class="relative h-16">
-    <Waveform.Canvas class="absolute inset-0 size-full text-muted-foreground" />
-    <Waveform.Playhead class="absolute inset-y-0 w-px bg-primary" />
+<Waveform.Root {channels} duration={120} onValueChange={onSeek} {paint} value={time}>
+  <Waveform.Control aria-label="Position" class="h-24 bg-muted">
+    <Waveform.Wave class="text-foreground/70" />
+    <Waveform.Playhead class="inset-y-0 w-px bg-primary" />
   </Waveform.Control>
+  <Waveform.Ruler class="h-5 text-xs text-muted-foreground" />
 </Waveform.Root>
 ```
 
@@ -419,76 +427,48 @@ With the latest SvelteKit, import through `#lib` in place of `$lib`: `#lib/compo
 <TabsContent value="web">
 
 ```html
-<audio-ui-waveform duration="120" style="display: block; position: relative">
-  <audio-ui-waveform-control aria-label="Position" style="height: 4rem">
-    <audio-ui-waveform-canvas style="position: absolute; inset: 0"></audio-ui-waveform-canvas>
+<audio-ui-waveform duration="120">
+  <audio-ui-waveform-control aria-label="Position" style="height: 6rem">
+    <audio-ui-waveform-wave></audio-ui-waveform-wave>
     <audio-ui-waveform-playhead></audio-ui-waveform-playhead>
   </audio-ui-waveform-control>
+  <audio-ui-waveform-ruler></audio-ui-waveform-ruler>
 </audio-ui-waveform>
 
 <script type="module">
   import "./audio-ui/waveform/web.ts";
+  import { paint } from "./paint.ts";
 
   const waveform = document.querySelector("audio-ui-waveform");
-  waveform.peaks = peaks;
+  waveform.paint = paint;
+  waveform.channels = channels;
   waveform.addEventListener("input", (event) => console.log(event.detail.value, event.detail.reason));
 </script>
 ```
 
-In the web adapter, `peaks`, `levels` and `source` are properties, not attributes, and a Hover's `format` too. The canvas, the control's input, the bars and a region's edge inputs are made for you. Each part binds a microtask after it connects: read the element's state after that.
+In the web adapter, `channels`, `tracks`, `notes`, `recording`, `paint` and `source` are properties, not attributes, and so are a Hover's `format` and an input's `getAriaValueText`. The arrays the other options take are JSON attributes: `range='[0, 4]'`, `default-markers='[{"id":"a","time":1}]'`. The canvases and the inputs are made for you. Each part binds a microtask after it connects: read the element's state after that.
 
 </TabsContent>
 
 </FrameworkTabs>
 
-### A live position and a live signal
+### Drawing the sound
 
-Give the Root a `source`, a live position in `duration` units in the shape of an external store: `getSnapshot()` returns it and `subscribe(listener)` is called on each tick. The `--waveform-position` variable, the Canvas and the input follow it straight in the DOM, with no render. `levels` is the same for a signal, such as a microphone or an analyser: each value is a level from 0 to 1, and while it is audible the Root carries `data-active`. Any object with those two methods works, with nothing to install.
+`channels` are the samples, a `Float32Array` (or any array of numbers) a channel, at one rate; each channel has a row of its own, 4 px apart. Decode a file with [`@/lib/engine/files`](/docs/engine/files):
 
-<ForFrameworks only="react">
-
-## Feeding real audio
-
-`values` is a plain prop: the component does not decode audio. `@/lib/engine/analysis` and the `audio-decode` lib (`npx shadcn@latest add @audio-ui/audio-decode`) turn a real audio file into `values`: `decodeAudioChannels` (from `audio-decode`) reads every channel's PCM samples at the context's sample rate, with the browser's own decoder, or for an AIFF, CAF or Apple Lossless file it refuses, as Chrome does, a decoder of its format and a resampler, loaded the first time one is needed; `computePeaks` reduces them to each slice's lowest and highest sample across all channels (so a take panned hard to one side still draws), and `normalizePeaks` scales them so the loudest sample reaches full height.
-
-```tsx
-import { computePeaks, normalizePeaks } from "@/lib/engine/analysis";
+```ts
 import { decodeAudioChannels } from "@/lib/engine/files";
 
-const context = new AudioContext();
 const channels = await decodeAudioChannels(context, await file.arrayBuffer());
-
-const values = normalizePeaks(computePeaks(channels, 4096));
 ```
 
-The second argument to `computePeaks` is a resolution, not a bar count: the canvas fits whatever you pass to its own width and to any `range`. Compute it once per file, with more slices than the widest view you expect will show (a few thousand covers a zoomed-in clip editor). For a simpler shape, `downsampleWaveform` and `normalizeWaveform` give one amplitude per slice instead.
+The samples are read once: a zoom, a scroll or a change of levels only tells the painter what to show. `levels` is the sample values at the bottom and the top of each row, `[-1, 1]` by default: less magnifies a quiet sound, more shows what goes past full scale. `waveLook` and `spectrogramLook` say how the painter draws, and `frameLook` what stands around the sound (its ruler, its grid, its edges, where it clips); [`editor`](/docs/webgl/editor) lists their keys.
 
-</ForFrameworks>
+`range` is the stretch shown, `[start, end]` in `duration` units, held by the app or by the waveform (`defaultRange`, `onRangeChange`). When the position is outside it, the Root carries `data-outside` and the playhead hides.
 
-<ForFrameworks only="react">
+### Following playback
 
-## Showing part of the audio
-
-`range` is the stretch of the audio to show, `[start, end]` in `duration` units. Everything follows it: the bars are drawn from that stretch of `values` alone, a press seeks inside it, the input's keys stay inside it, and regions and markers are placed across it.
-
-```tsx
-<Waveform
-  aria-label="Clip"
-  duration={source.duration}
-  range={[clip.offset, clip.offset + clip.length]}
-  values={source.peaks}
-/>
-```
-
-When the position is outside the stretch, the root carries `data-outside` and the playhead is hidden, rather than pinned to an edge it hasn't reached. Past the largest canvas a browser will draw (16,384 pixels a side), the bitmap is drawn coarser rather than going blank.
-
-</ForFrameworks>
-
-<ForFrameworks only="react">
-
-## Following playback
-
-`value` re-renders React each time it changes, which is fine for a `timeupdate` event a few times a second. For a playhead that glides every animation frame, pass a `source`, an object in the shape of an external store:
+`value` re-renders each time it changes, which is fine for a `timeupdate` a few times a second. For a playhead that glides every frame, give the Root a `source`, an object in the shape of an external store:
 
 ```ts
 interface WaveformSource {
@@ -497,242 +477,233 @@ interface WaveformSource {
 }
 ```
 
-The waveform subscribes to it and moves the playhead, repaints the canvas and updates the input itself. While the pointer scrubs, the waveform follows the pointer and ignores the source until release; the same holds for a controlled `value` that updates late.
+The `--waveform-position` variable and the input follow it straight in the DOM, with no render, and a position that runs off the window turns the page. While the pointer scrubs, the waveform follows the pointer and leaves the source until release.
 
-</ForFrameworks>
+### Selecting
 
-<ForFrameworks only="react">
+With `selectable`, a press puts the caret, which is the position, and a drag selects. `selection` is the active range, `[start, end]`, or `null` (`defaultSelection`, `onSelectionChange`, `onSelectionCommitted`). `selections` holds every range and caret (`[time, time]`), the active one last (`defaultSelections`, `onSelectionsChange`): Alt and a press adds a caret, Alt and a drag another range, and ranges that overlap become one.
 
-## Regions and markers
+A double-click selects the fragment around the press, between the `cues` the engine found (where sounds start and end) and the markers; a triple-click the sound between the `pauses` either side. A pressed or dragged time goes onto a cue or a marker within a few pixels. With `mod` held, the pointer aims: every cue shows, the one a press takes lights, the distance to the selection is drawn, and a drag goes a quarter as far, onto nothing.
 
-Anything inside `Waveform` is laid over the canvas, on the same timeline. A region is `[start, end]` in `duration` units; drag its body to move it, and give it a handle per edge to resize it:
+`onScrub` gives the moment under the caret or an edge as it is held, and `null` on release, for an engine that plays it.
+
+### Editing
+
+With `editable`, the sound is edited from its picture. The waveform keeps no audio and no history: each edit goes to `onEdit` once, `details.cancel()` drops it, and the waveform draws it until the `channels` change. Undo is the app's, over the edits it made.
 
 ```tsx
-const [loop, setLoop] = useState<readonly [number, number]>([48, 96]);
+<Waveform
+  aria-label="Take"
+  channels={channels}
+  duration={seconds}
+  editable
+  onEdit={(edit) => {
+    const next = engine.apply(edit); // the engine makes it, and gives the samples back
+    setChannels(next);
+  }}
+  selectable
+/>
+```
 
-<Waveform aria-label="Track progress" duration={180} values={values}>
+A `WaveformEdit` has its `range`, its `track` (`null` for the whole sound) and, through several tracks, `across`, with one of these:
+
+| `type` | Asked by | Holds |
+| --- | --- | --- |
+| `"fade"` | A top corner of the selection, dragged inward | `edge`, `curve` (`fadeCurve`: `"linear"`, `"exp"`, `"log"`, `"cos"`), `also` for the other ranges |
+| `"crossfade"` | A top corner dragged outward | `edge` |
+| `"gain"` | The pill on the selection's top edge, by a decibel | `db`, `also` |
+| `"move"` | The selection dragged; `mod` over what is there, Alt a copy, into another track's row | `to`, `copy`, `over`, `into` |
+| `"length"` | Alt at a range's end, by `lengthMode` (`"stretch"`, `"speed"`, `"trim"`) | `mode`, `to` |
+| `"warp"` | A cue dragged with `mod` | `from`, `to`, `pins` |
+| `"gain-line"` | A point of the gain line put, dragged or taken off | `points` |
+| `"remove"`, `"crop"` | <kbd>Delete</kbd>, <kbd>K</kbd> | `ranges` |
+| `"paste"`, `"insert"` | `mod+V` with a `clip`, an audio file pasted from the system | `at` and `clip`, `source` and `name` |
+| `"band"`, `"repair"` | A box's level handle or <kbd>Delete</kbd>, <kbd>R</kbd> | `boxes`, `db` |
+| `"pitch"` | The selection dragged up or down in the notes view | `semitones` |
+| `"cue"` | `mod` and a double-click, <kbd>C</kbd> | `time`, `on` |
+| `"record"` | The app, once a `recording` stops | |
+
+`onAudition` gives the edit being made each time it is another one, and `null` once it is let go, for an engine that plays it as it will sound. `gainLine` is the line the samples were made with, as `[time, decibels]` points; `clip` is what was copied (`defaultClip`, `onClipChange`), which an app shares between waveforms. `guides` (`defaultGuides`, `onGuidesChange`) marks over the sound what an edit set: `guidesOf(edit, { duration, peak })` from `guides.ts` says what one did.
+
+### Tracks
+
+`tracks` puts sounds side by side in time, a row each under its name, in place of `channels`: `{ name, channels, cues?, pauses?, gainLine?, notes? }`. One is edited, `track` (`defaultTrack`, `onTrackChange`): the selection is in its row, and its name is a button over it. `trackSettings` (`defaultTrackSettings`, `onTrackSettingsChange`) holds each track's `{ color, height, locked, muted }`: the mute, solo and lock buttons and the line under each row set them. A locked track takes no press and no edit.
+
+### Markers and regions
+
+`markers` (`defaultMarkers`, `onMarkersChange`) are places of the sound with a name, a moment or a range each: `{ id, time, length?, label?, track? }`. <kbd>M</kbd> puts one at each caret and over each range, a double-click in the `Markers` strip puts one or renames it, a drag moves it. They go with the sound an edit moves, reported with the reason `"edit"` right after `onEdit`; an app that undoes its edits leaves that one out and calls `markersAfter(markers, edit, duration)`.
+
+A region is a named stretch, `[start, end]`, such as a loop. Its body moves it, a handle per edge resizes it, and each handle is a range input of its own. The Root reports every region's change to `onRegionChange` and `onRegionCommitted`, with the region's name in `details.region`; the styled `WaveformRegion` takes `onValueChange` and `onValueCommit` of its own.
+
+```tsx
+const [loop, setLoop] = useState<readonly [number, number]>([2, 4]);
+
+<Waveform aria-label="Take" channels={channels} duration={seconds}>
   <WaveformRegion onValueChange={setLoop} value={loop}>
     <WaveformRegionHandle aria-label="Loop start" edge="start" />
     <WaveformRegionHandle aria-label="Loop end" edge="end" />
   </WaveformRegion>
-  <WaveformMarker value={124}>Chorus</WaveformMarker>
+  <WaveformMarker value={5}>Chorus</WaveformMarker>
   <WaveformHover format={formatTime} />
 </Waveform>
 ```
 
-A press on a region never seeks the waveform underneath. Each handle is a slider of its own: it takes focus, and the arrow keys, <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move its edge, which stops `minLength` short of the other one. Leave the handles out for a region that only moves, or pass `movable={false}` for one that only resizes.
+### The spectrogram
 
-</ForFrameworks>
+`view="spectrogram"` draws the same rows as frequencies over time, with the same caret, selection and edits (`defaultView`, `onViewChange`). `frequencyScale` spaces its rows: `"log"` from 20 Hz, `"mel"`, `"erb"` or `"lin"` (`defaultFrequencyScale`, `onFrequencyScaleChange`); `frequencies` is the part of that axis shown, `[low, high]` from 0 to 1 (`defaultFrequencies`, `onFrequenciesChange`), and the level ruler marks it in hertz. With `mod` held, the pointer reads the frequency and the loudness under it, and a drag selects a box, a time range and a band of frequencies: `band` (`defaultBand`, `onBandChange`), or several with Alt, `boxes` (`defaultBoxes`, `onBoxesChange`).
 
-<ForFrameworks only="react">
+`view="notes"` draws the `notes` the app found in the sound on a piano's keys, `{ time, duration, freq, f0?, level? }`; there, the selection dragged up or down asks a `"pitch"` edit.
 
-## Live signals
+### Recording
 
-A live waveform reads from a `source`, an object in the shape of an external store whose snapshot is the current levels, `0–1` each:
+`recording` is a take the app records, given as it grows: `{ at, channels, length, rate, track? }`. The `Take` part draws it over what it replaces, the window follows it, and nothing is pressed or edited meanwhile. Once stopped, the app asks it as a `"record"` edit.
 
-```ts
-interface LevelsSource {
-  getSnapshot: () => ArrayLike<number>;
-  subscribe: (listener: () => void) => () => void;
-}
-```
+### Driving it from an agent
 
-The `use-audio-signal` hook (`npx shadcn@latest add @audio-ui/use-audio-signal`) reads two of them from an `AnalyserNode`, every animation frame and only while something is drawing them:
+An agent of the UI SDK (`createAgent`) reads the waveform as one control: its position, `selection` and `selections`, `range`, `levels`, `view`, `markers`, `tracks`, the `aim` of the pointer and a `picture` of the sound, the window cut in 64 columns with the loudest of each as a digit. Every gesture has its action: `setValue`, `setSelection`, `addSelection`, `addCaret`, `extendSelection`, `selectFragment`, `fade`, `crossfade`, `gain`, `move`, `resize`, `moveCue`, `setGainLine`, `copySelection`, `paste`, `removeSelection`, `addMarker`, `setRegion`, `setRange`, `setLevels`, `setView`, `setTrack`, `updateTrack` and the rest. A change it makes is reported with `source: "agent"`, so the app can refuse it.
 
-```tsx
-const { level, bands, samples } = useAudioSignal(analyser, { bandCount: 32 });
-```
+### A menu of your own
 
-- `level` is the loudest sample of the moment, as a single level. Draw it with `mode="scrolling"`: the waveform records it over time, the newest entering from the right, or from the middle outwards with `mirrored`. When the signal stops (pass `null` as the analyser to pause), the trace holds still.
-- `bands` is the spectrum as log-spaced frequency bands, low to high. Draw it with a `BarVisualizer`, or a `LiveWaveform` in its default `mode="static"`: the bars stay in place and follow the bands, rising at once and falling smoothly.
-- `samples` is the raw waveform of the moment, `-1` to `1`. Draw it with `shape="scope"`.
-
-Any signal works. A source is an object with `getSnapshot()` and `subscribe(listener)`, which you push to yourself, from a WebSocket, a worklet or a test:
+`controller` takes a controller made outside any component, `createController<WaveformApi>()` from `@ui-sdk/core`: its calls go to the waveform's commands, the same as the agent's, for a context menu or a toolbar of the app's own. What they change is reported with `source: "programmatic"`. Before the waveform is there, and once it is gone, a call does nothing.
 
 ```tsx
-let frame = new Float32Array(16);
-const listeners = new Set<() => void>();
+import { createController } from "@ui-sdk/core";
+import type { WaveformApi } from "@/components/audio-ui/waveform/core";
 
-const levels = {
-  getSnapshot: () => frame,
-  subscribe(listener: () => void) {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  },
-};
+const commands = createController<WaveformApi>();
 
-socket.onmessage = (event) => {
-  frame = event.data;
-  for (const listener of listeners) listener();
-};
+<Waveform controller={commands} editable selectable>…</Waveform>
+<button onClick={() => commands.cutSelection()}>Cut</button>
 ```
-
-While its signal is audible, a live waveform carries `data-active`. `idle` picks what the bars do meanwhile (`"pulse"` breathes, `"wave"` ripples), and `loading` sweeps across them while a connection is on its way.
-
-</ForFrameworks>
-
-<ForFrameworks only="react">
-
-## Theming
-
-Colors come from CSS, and the canvas repaints when the theme changes:
-
-<TypeTable title="CSS variables">
-<TypeRow name={"--waveform-color"} default={"text color"}>Bars ahead of the position, and every bar of a live waveform.</TypeRow>
-<TypeRow name={"--waveform-progress-color"} default={"--waveform-color"}>Bars behind the position.</TypeRow>
-<TypeRow name={"--waveform-bar-radius"} default={"0px"}>Bar corner radius on the canvas (any CSS length).</TypeRow>
-<TypeRow name={"--waveform-position"}>Set on the root: the playback position, as a percentage.</TypeRow>
-<TypeRow name={"--waveform-level"}>Set on each bar of a `BarVisualizer`: its level, `0–1`.</TypeRow>
-</TypeTable>
-
-The bars of a `BarVisualizer` are plain elements: restyle them with `.cn-bar-visualizer-bar`. Those the playback position has passed carry `data-played`.
-
-</ForFrameworks>
 
 ## Interaction
 
-**Control**
+### Pointer
 
-- A press seeks, a drag scrubs, and the end of the gesture commits.
-- Shift with a drag selects a stretch instead, reported to `onSelectionChange` and `onSelectionCommitted`. Without them a Shift drag is an ordinary seek.
-- The arrows move by `step`, Shift with an arrow and Page Up and Page Down by `largeStep`, Home and End go to the ends.
-- Nothing seeks while `disabled` or `loading`.
+<KeyTable title="Gestures">
+<KeyRow gesture={"Press, drag"}>Seeks and scrubs. With `selectable`, a press puts the caret and a drag selects.</KeyRow>
+<KeyRow gesture={"Double-click, triple-click"}>Select the fragment between cues, the sound between pauses.</KeyRow>
+<KeyRow gesture={"`Shift` + press"}>Extends the selection to the press.</KeyRow>
+<KeyRow gesture={"`Alt` + press, `Alt` + drag"}>Adds a caret, or another range.</KeyRow>
+<KeyRow gesture={"`mod` held"}>Aims: the cues show, the distance to the selection is drawn, a drag goes a quarter as far. In a spectrogram, a drag selects a box.</KeyRow>
+<KeyRow gesture={"Drag the selection"}>With `editable`, carries its audio: `mod` over what is there, `Alt` a copy, into another track's row.</KeyRow>
+<KeyRow gesture={"Drag a top corner, the top pill"}>Fades the selection, or sets its level. A click on a corner takes the next curve.</KeyRow>
+<KeyRow gesture={"`Alt` + drag a range's end"}>Changes its length by `lengthMode`. On a caret's line, opens silence.</KeyRow>
+<KeyRow gesture={"`mod` + drag a cue"}>Warps the sound either side of it.</KeyRow>
+<KeyRow gesture={"Press and drag the gain line"}>Puts a point and drags it. A double-click takes a point off.</KeyRow>
+<KeyRow gesture={"Wheel, `mod` + wheel, pinch"}>With `zoomable`, scrolls, and zooms under the pointer. On the level ruler, the levels or the frequencies.</KeyRow>
+<KeyRow gesture={"Drag past the window's edge"}>The window goes on under any drag, faster the further it goes.</KeyRow>
+<KeyRow gesture={"Hold still 400 ms"}>Takes the caret, with a finger as with a mouse.</KeyRow>
+</KeyTable>
 
-**Regions**
+### Keyboard
 
-- Dragging a Region's body moves it, unless `movable` is false. Dragging a RegionHandle resizes that edge.
-- On a handle's input, the arrows and Page keys move the edge and Home and End send it to its limit.
-- A press on a region never reaches the Control underneath.
+<KeyTable title="Keys">
+<KeyRow gesture={"Arrow keys, `Page Up` / `Down`, `Home` / `End` on the position"}>Move by `step`, by `largeStep`, to either end. With tracks, `Up` and `Down` go to the track above and below.</KeyRow>
+<KeyRow gesture={"`Alt` or `Ctrl` + arrows"}>Step by cue, up and down by sound. `Shift` extends.</KeyRow>
+<KeyRow gesture={"`mod` + `A`, `Escape`, `mod` + `D`"}>Select all, let the selection go, add the next stretch like the one selected.</KeyRow>
+<KeyRow gesture={"`mod` + `C`, `X`, `V`, `K`"}>Copy, cut, paste at every caret, crop.</KeyRow>
+<KeyRow gesture={"`Delete`, `Backspace`"}>Take out every range selected, or a box's band.</KeyRow>
+<KeyRow gesture={"`M`, `C`, `I`"}>Put a marker, a cue at the caret, silence.</KeyRow>
+<KeyRow gesture={"`+`, `-`, `0`"}>With `zoomable`, zoom in, out, and show the whole sound.</KeyRow>
+<KeyRow gesture={"Arrows on a handle's input"}>Draw its edit; `Enter` asks it, `Escape` drops it, `Space` takes the next curve or way.</KeyRow>
+<KeyRow gesture={"`Escape` during a drag"}>Gives the drag up: nothing is asked.</KeyRow>
+</KeyTable>
+
+`waveformShortcuts` lists the editor's keys, `mod` being Command on Apple platforms and Control elsewhere.
 
 ## API reference
 
 <ForFrameworks only="react">
 
-### Registry component
+### Registry components
 
-`aria-label`, `aria-labelledby`, and `aria-describedby` are forwarded to the element that needs them: the waveform's input, a region handle's input, or the live waveform itself.
+Every option of the Root, below, is a prop of `Waveform`, which passes the GPU painters as `paint` unless you give your own.
 
-#### Waveform
-
-<TypeTable>
-<TypeRow name={"values"} type={"ArrayLike<number> | { min, max }"}>The audio's shape at any resolution: `0–1` amplitudes, or each slice's lowest and highest sample, `-1–1`.</TypeRow>
-<TypeRow name={"range"} type={"readonly [number, number]"} default={"whole audio"}>The stretch of the audio to show, `[start, end]` in `duration` units: a clip's window onto its source, a zoomed view. The playhead, seeking, hover, regions and markers all follow it. Defaults to the whole audio. While the position is outside it, the root carries `data-outside`.</TypeRow>
-<TypeRow name={"value"} type={"number"}>Controlled position, from `0` to `duration`.</TypeRow>
-<TypeRow name={"defaultValue"} type={"number"} default={"0"}>Uncontrolled starting position.</TypeRow>
-<TypeRow name={"source"} type={"WaveformSource"}>A live position followed outside React; takes precedence over `value`.</TypeRow>
-<TypeRow name={"duration"} type={"number"} default={"1"}>Length of the audio, in the unit `value` is in (typically seconds).</TypeRow>
-<TypeRow name={"step"} type={"number"} default={"duration / 100"}>Step for the arrow keys. Defaults to a hundredth of `duration`.</TypeRow>
-<TypeRow name={"largeStep"} type={"number"} default={"duration / 10"}>Step for Page Up/Page Down and Shift + arrow keys. Defaults to a tenth of `duration`.</TypeRow>
-<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Disables pointer and keyboard interaction.</TypeRow>
-<TypeRow name={"loading"} type={"boolean"} default={"false"}>Whether the audio is still on its way. Seeking waits, and the bars sweep.</TypeRow>
-<TypeRow name={"onValueChange"} type={"(value: number, eventDetails) => void"}>Fires while seeking. `eventDetails.reason` is `"press"`, `"drag"`, `"keyboard"`, or `"input-change"`; call `eventDetails.cancel()` to reject it.</TypeRow>
-<TypeRow name={"onValueCommitted"} type={"(value: number, eventDetails) => void"}>Fires when a seek that moved the position ends.</TypeRow>
-<TypeRow name={"getAriaValueText"} type={"(value: number, duration: number) => string"} default={"played share"}>Returns how the position is announced, e.g. `"0:12 of 1:42"`. Defaults to the played share, e.g. `"30%"`.</TypeRow>
-<TypeRow name={"onSelectionChange"} type={"(range: readonly [number, number], eventDetails) => void"}>Fires while a stretch is selected by dragging with Shift held, as `[start, end]` in `duration` units; feed it to a `Waveform.Region`. A plain press and drag still seek. `eventDetails.cancel()` keeps the selection as it was.</TypeRow>
-<TypeRow name={"onSelectionCommitted"} type={"(range: readonly [number, number], eventDetails) => void"}>Fires when a selection that changed ends.</TypeRow>
-<TypeRow name={"shape"} type={"\"mirror\" | \"bars\" | \"line\""} default={"\"mirror\""}>How the amplitudes are drawn.</TypeRow>
-<TypeRow name={"barWidth"} type={"number"} default={"2"}>Bar width, in CSS pixels, snapped to whole device pixels.</TypeRow>
-<TypeRow name={"barGap"} type={"number"} default={"1"}>Space between bars, in CSS pixels, snapped to whole device pixels.</TypeRow>
-<TypeRow name={"variant"} type={"\"default\" | \"playhead\""} default={"\"default\""}>`playhead` adds a playhead line and a handle.</TypeRow>
-<TypeRow name={"className"} type={"string"}>Classes for the waveform surface.</TypeRow>
+<TypeTable title="Components">
+<TypeRow name={"Waveform"}>The editor: the sound, its rulers and handles. `grid`, `levelRuler` and `ruler` show the grid, the level ruler and the time ruler with its scrollbar; `variant="playhead"` the playhead and its thumb. Its tracks' buttons follow `tracks`, its edits' handles `selectable` and `editable`, its markers' strip `markers`.</TypeRow>
+<TypeRow name={"WaveformRegion"}>A stretch laid over the sound, `value` or `defaultValue`, with `onValueChange` and `onValueCommit`, `minLength`, `movable` and `disabled`.</TypeRow>
+<TypeRow name={"WaveformRegionHandle"}>An edge of the region it is in, `edge="start"` or `"end"`, with its range input.</TypeRow>
+<TypeRow name={"WaveformMarker"}>A line at `value`, with its children as a label.</TypeRow>
+<TypeRow name={"WaveformHover"}>A line under the pointer, its time written by `format`.</TypeRow>
 </TypeTable>
-
-#### WaveformRegion
-
-<TypeTable>
-<TypeRow name={"value"} type={"readonly [number, number]"}>Controlled region, as `[start, end]` in `duration` units.</TypeRow>
-<TypeRow name={"defaultValue"} type={"readonly [number, number]"} default={"whole timeline"}>Uncontrolled starting region.</TypeRow>
-<TypeRow name={"minLength"} type={"number"} default={"the waveform's step"}>The shortest the region can be resized to, in `duration` units. Defaults to the root's `step`.</TypeRow>
-<TypeRow name={"movable"} type={"boolean"} default={"true"}>Whether dragging the region's body moves it.</TypeRow>
-<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Also disabled when the waveform is.</TypeRow>
-<TypeRow name={"onValueChange"} type={"(value, eventDetails) => void"}>Fires while moving or resizing. `eventDetails.edge` is `"start"`, `"end"` or `"both"`; `eventDetails.reason` is `"drag"`, `"keyboard"` or `"input-change"`.</TypeRow>
-<TypeRow name={"onValueCommitted"} type={"(value, eventDetails) => void"}>Fires when a move or resize that changed the region ends.</TypeRow>
-</TypeTable>
-
-`WaveformRegionHandle` takes `edge` (`"start"` or `"end"`) and `getAriaValueText`. `WaveformMarker` takes `value` and shows its children as a label. `WaveformHover` takes `format`, which prints the hovered position; without it only the line shows.
-
-#### LiveWaveform
-
-<TypeTable>
-<TypeRow name={"source"} type={"LevelsSource | null"}>A live position followed outside React; takes precedence over `value`.</TypeRow>
-<TypeRow name={"mode"} type={"\"static\" | \"scrolling\""} default={"\"static\""}>`static` spreads the current levels across the width; `scrolling` records the loudest one over time.</TypeRow>
-<TypeRow name={"scrollSpeed"} type={"number"} default={"60"}>How fast the scrolling mode moves, in CSS pixels per second.</TypeRow>
-<TypeRow name={"shape"} type={"\"mirror\" | \"bars\" | \"line\" | \"scope\""} default={"\"mirror\""}>How the signal is drawn. `scope` traces raw samples instead of levels.</TypeRow>
-<TypeRow name={"gain"} type={"number"} default={"1"}>Visual gain applied to the levels before they are drawn.</TypeRow>
-<TypeRow name={"mirrored"} type={"boolean"} default={"false"}>Makes the drawing symmetric: the first level in the center, or, when scrolling, the newest one, with older ones moving out on both sides.</TypeRow>
-<TypeRow name={"idle"} type={"\"none\" | \"pulse\" | \"wave\""} default={"\"none\""}>In `static` mode, what the bars do while there is no signal.</TypeRow>
-<TypeRow name={"loading"} type={"boolean"} default={"false"}>Whether the audio is still on its way. Seeking waits, and the bars sweep.</TypeRow>
-</TypeTable>
-
-#### BarVisualizer
-
-<TypeTable>
-<TypeRow name={"source"} type={"LevelsSource | null"}>A live position followed outside React; takes precedence over `value`.</TypeRow>
-<TypeRow name={"count"} type={"number"} default={"24"}>How many bars to draw. The levels are fitted to them.</TypeRow>
-<TypeRow name={"mirrored"} type={"boolean"} default={"false"}>Mirrors the levels around the middle bar, the lowest band in the center.</TypeRow>
-<TypeRow name={"minLevel"} type={"number"} default={"0.08"}>Resting level, 0…1: silent bars keep this much of their size.</TypeRow>
-<TypeRow name={"gain"} type={"number"} default={"1"}>Visual gain applied to the levels before they are drawn.</TypeRow>
-<TypeRow name={"idle"} type={"\"none\" | \"pulse\" | \"wave\""} default={"\"none\""}>What the bars do while there is no signal.</TypeRow>
-<TypeRow name={"loading"} type={"boolean"} default={"false"}>Whether the audio is still on its way. Seeking waits, and the bars sweep.</TypeRow>
-<TypeRow name={"align"} type={"\"start\" | \"center\" | \"end\""} default={"\"center\""}>Where the bars grow from.</TypeRow>
-<TypeRow name={"orientation"} type={"\"horizontal\" | \"vertical\""} default={"\"horizontal\""}>`vertical` stacks the bars and grows them sideways.</TypeRow>
-</TypeTable>
-
-The `Waveform` primitive that installs with it exposes the parts these components are built from:
-
-<TypeTable title="Parts">
-<TypeRow name={"Waveform.Root"}>Owns the data (`peaks`, or a live `levels` source) and the position (`value`, `source`, `duration`). Carries `data-active` while a live signal is audible.</TypeRow>
-<TypeRow name={"Waveform.Control"}>The seekable surface; holds the input. Leave it out for a waveform that is only shown.</TypeRow>
-<TypeRow name={"Waveform.Canvas"}>Draws on a canvas: `variant`, `mode`, `scrollSpeed`, `barWidth`, `barGap`, `barRadius`, `minBarHeight`, `lineWidth`, `gain`, `mirrored`, `idle`.</TypeRow>
-<TypeRow name={"Waveform.Bars, Waveform.Bar"}>Draws as elements: `count`, `minLevel`, `gain`, `mirrored`, `idle`. Each bar gets `--waveform-level`, `data-index` and `data-played`.</TypeRow>
-<TypeRow name={"Waveform.Region, Waveform.RegionHandle"}>A stretch of the timeline, named by `region`, and the handle of one of its edges. What they report goes to the Root's `onRegionChange` and `onRegionCommitted`, with the region's name in the details.</TypeRow>
-<TypeRow name={"Waveform.Marker"}>A point on the timeline.</TypeRow>
-<TypeRow name={"Waveform.Playhead, Waveform.Thumb"}>Follow the playback position.</TypeRow>
-<TypeRow name={"Waveform.Hover"}>Shown at the hovered position; its `format` turns that position into the text it writes.</TypeRow>
-</TypeTable>
-
-Every part accepts a `render` prop and `className` / `style` as functions of state, and exposes that state as data attributes such as `data-disabled`, `data-dragging` and `data-loading`.
 
 </ForFrameworks>
 
 ### Options
 
-Set on the Root, as props (an attribute in kebab case in the web adapter).
+Set on the Root, as props (an attribute in kebab case in the web adapter, the arrays and objects as JSON). Each `x` held by the app has its `defaultX` for the waveform to hold it, and its `onXChange`.
 
 | Option | Type | Default | |
 | --- | --- | --- | --- |
-| `value`, `defaultValue` | `number` | `0` | The position, controlled or starting. |
-| `source` | `{ getSnapshot, subscribe }` | | A live position, followed with no render. It takes precedence over `value`. |
-| `duration` | `number` | `1` | The length of the audio, in the unit `value` is in. |
-| `peaks` | `number[]` or `{ min, max }[]` | | The shape, at any resolution: a level per slice, or the lowest and highest sample of each. |
-| `levels` | `{ getSnapshot, subscribe }` | | A live signal drawn instead of `peaks`. |
-| `range` | `[start, end]` | the whole audio | The stretch shown. The position, seeking, hover, regions and markers follow it. |
-| `step`, `largeStep` | `number` | a hundredth, a tenth of `duration` | The keys' steps. |
-| `loading` | `boolean` | `false` | The audio is still on its way. Seeking waits. |
-| `disabled` | `boolean` | `false` | Takes no gesture. |
-| `name` | `string` | | The form field's name, carried by the seek input. |
-| `onValueChange`, `onValueCommitted` | `(value, details) => void` | | A seek, and its end. |
-| `onSelectionChange`, `onSelectionCommitted` | `(range, details) => void` | | A Shift drag. |
-| `onRegionChange`, `onRegionCommitted` | `(region, details) => void` | | A region moved or resized, with `details.region` and `details.edge`. |
+| `channels` | `ArrayLike<number>[]` | | The samples, a channel each. |
+| `paint` | `WaveformPaint` | | The painters of the `Wave` and `Spectrogram` parts. Left out, the sound is not drawn. |
+| `value`, `defaultValue` | `number` | `0` | The caret and the playback position. |
+| `source` | `{ getSnapshot, subscribe }` | | A live position followed outside any render; takes precedence over `value`. |
+| `duration` | `number` | `1` | The length of the sound, in the unit `value` is in. |
+| `step`, `largeStep` | `number` | a hundredth, a tenth of `duration` | The arrow keys' step, and that of `Page Up` / `Page Down` and `Shift`. |
+| `disabled`, `loading` | `boolean` | `false` | Takes no gesture; the sound is still on its way. |
+| `name` | `string` | | The form field's name. |
+| `selectable` | `boolean` | `false` | A press puts the caret and a drag selects, in place of a drag scrubbing. |
+| `editable` | `boolean` | `false` | The sound is edited from its picture, through `onEdit`. |
+| `zoomable` | `boolean` | `false` | Zoom and scroll through time, and the levels or the frequencies on their axis. |
+| `range`, `defaultRange` | `[number, number]` | the whole sound | The stretch shown. |
+| `levels`, `defaultLevels` | `[number, number]` | `[-1, 1]` | The sample values at the bottom and the top of each row. |
+| `levelUnit` | `"db"` or `"linear"` | `"db"` | How the level ruler writes them: decibels under full scale, or sample values. |
+| `selection`, `defaultSelection` | `[number, number]` or `null` | `null` | The active range. |
+| `selections`, `defaultSelections` | `[number, number][]` | `[]` | Every range and caret, the active one last. |
+| `cues`, `pauses` | `number[]`, `[number, number][]` | | The times where sounds start and end, and the silences, the engine found. |
+| `markers`, `defaultMarkers` | `WaveformMarker[]` | | Places of the sound with a name. `[]` to begin. |
+| `guides`, `defaultGuides` | `WaveformGuide[]` | | Marks over the sound of what an edit set. |
+| `fadeCurve`, `defaultFadeCurve` | `"linear"`, `"exp"`, `"log"` or `"cos"` | `"linear"` | The curve of the fades. |
+| `lengthMode`, `defaultLengthMode` | `"stretch"`, `"speed"` or `"trim"` | `"stretch"` | How a range's length changes. |
+| `gainLine` | `WaveformGainPoint[]` | | The gain line, `[time, decibels]` points. `[]` to begin. |
+| `clip`, `defaultClip` | `WaveformClip` or `null` | | What was copied. |
+| `tracks` | `WaveformTrack[]` | | Sounds side by side, in place of `channels`. |
+| `track`, `defaultTrack` | `string` | the first | The track edited. |
+| `trackSettings`, `defaultTrackSettings` | `Record<string, WaveformTrackSettings>` | | Each track's `color`, `height`, `locked` and `muted`. |
+| `view`, `defaultView` | `"wave"`, `"spectrogram"` or `"notes"` | `"wave"` | What the rows show. |
+| `notes` | `WaveformNote[]` | | The notes the app found, for the notes view. |
+| `frequencyScale`, `defaultFrequencyScale` | `"log"`, `"mel"`, `"erb"` or `"lin"` | `"log"` | How a spectrogram spaces its frequencies. |
+| `frequencies`, `defaultFrequencies` | `[number, number]` | `[0, 1]` | The part of the frequency axis shown. |
+| `band`, `defaultBand` | `[number, number]` or `null` | | The band of a box, in Hz. |
+| `boxes`, `defaultBoxes` | `WaveformBox[]` | | Every box, the active one last. |
+| `waveLook`, `defaultWaveLook` | `Partial<WaveformWaveLook>` | | How the wave is drawn: `color`, `fill`, `lanes`, `map`, `weighting`. |
+| `spectrogramLook`, `defaultSpectrogramLook` | `Partial<WaveformSpectrogramLook>` | | How a spectrogram is drawn: `map`, `gamma`, `depth`, `size`, `method`. |
+| `frameLook`, `defaultFrameLook` | `Partial<WaveformFrameLook>` | | What stands around the sound: `ruler`, `grid`, `edges`, `clipping`. |
+| `recording` | `WaveformRecording` or `null` | | A take being recorded. |
+| `controller` | `WaveformApi` | | A controller from `createController<WaveformApi>()`, whose calls go to the waveform's commands. |
+| `onValueChange`, `onValueCommit` | `(value, details) => void` | | The position moved, and a gesture that moved it ended. |
+| `onSelectionChange`, `onSelectionCommitted`, `onSelectionsChange` | `(selection, details) => void` | | The selection changed, a gesture that changed it ended, and every range. |
+| `onRangeChange`, `onLevelsChange`, `onFrequenciesChange` | `(value, details) => void` | | The stretch, the levels or the frequencies shown moved. |
+| `onEdit` | `(edit, details) => void` | | An edit to make. `details.cancel()` drops it. |
+| `onAudition` | `(heard) => void` | | The edit being made, and `null` once let go. |
+| `onScrub` | `(time, heard) => void` | | The moment held, and `null` on release. |
+| `onRegionChange`, `onRegionCommitted` | `(value, details) => void` | | A region moved or was resized, and the gesture ended: `details.region` names it, `details.edge` is `"start"`, `"end"` or `"both"`. |
+| `onMarkersChange`, `onGuidesChange`, `onClipChange` | `(value, details) => void` | | The markers, the guides or what was copied changed. |
+| `onFadeCurveChange`, `onLengthModeChange` | `(value, details) => void` | | Another curve, another way of changing a length. |
+| `onTrackChange`, `onTrackSettingsChange` | `(value, details) => void` | | Another track is edited; a track's settings changed. |
+| `onViewChange`, `onFrequencyScaleChange`, `onBandChange`, `onBoxesChange` | `(value, details) => void` | | Another view or spacing, another band or boxes. |
+| `onWaveLookChange`, `onSpectrogramLookChange`, `onFrameLookChange` | `(look, details) => void` | | An agent asked for another look, whole. |
 
-A Region takes `region` (its name), `value` or `defaultValue` (`[start, end]`), `minLength`, `movable` and `disabled`; a RegionHandle takes `edge` and the same `region`. The Canvas takes `variant`, `mode`, `barWidth`, `barGap`, `barRadius`, `gain`, `idle` and the rest of the painter's options, the Bars `count`, `gain`, `idle`, `minLevel` and `mirrored`. Colors come from `--waveform-color` and `--waveform-progress-color`.
+A Region takes its `region` name, `value` or `defaultValue`, `minLength`, `movable` and `disabled`; a RegionHandle its `region` and `edge`. A Marker takes its `value`, a Hover and a Ruler a `format`, an EditHandle its `edit`, and a track's parts the `value` of the track's name. The parts with an input take `getAriaValueText`.
 
 ### What a change reports
 
 `details` carries:
 
-- `reason`: `"press"`, `"drag"`, `"keyboard"` or `"input-change"`.
+- `reason`: what made the change, such as `"press"`, `"drag"`, `"keyboard"`, `"wheel"`, `"edit"` or an action's name.
 - `source`: `"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"programmatic"` or `"agent"`.
-- `event` and `cancel()`: the DOM event behind it, and the refusal.
-- For a region, `region` (its name) and `edge` (`"start"`, `"end"` or `"both"`).
+- `event` and `cancel()`: the DOM event behind it, and the refusal. A controlled option keeps the value you give it.
 
-In the web adapter, the seek is the `input` and `change` events, and the selection and the regions are `selectionchange`, `selectioncommit`, `regionchange` and `regioncommit`, each with a `detail` of the value and its reasons. `event.preventDefault()` refuses a change.
+In the web adapter, the position is the `input` and `change` events, and every other callback is the event `<PrimitiveEvents>` lists below, with a `detail` of the value and its reason. `event.preventDefault()` refuses a change.
 
 ### States to style from
 
-- `data-dragging` while a pointer scrubs or selects, `data-loading`, `data-disabled` on every part.
-- `data-active` on the Root while a live signal is audible, and `data-outside` while the position is outside the stretch shown.
-- `data-played` on the bars the position has passed, `data-index` on a bar, `data-region` and `data-edge` on a region and its handles.
+- On the Root and every part: `data-disabled`, `data-loading`, `data-dragging` while a pointer drags. On the Root `data-outside` while the position is outside the stretch shown, and the `--waveform-position` variable.
+- On the Control: `data-press` (`add` or `extend`) and `data-aiming` for what a press would do with the keys held, `data-grab` (`move`, `copy` or `open`), `data-gain` (`line` or `point`) and `data-cue` for what it would take.
+- On the Selection: `data-band` over a box, `data-across` through several tracks, `data-into` while it is carried into another. On the Edges: `data-start` and `data-end` where the sound runs past the window.
+- On a region's edge, the `data-edge` it is; on a track's part, `--waveform-track-color` from its settings.
 
 ### Parts
 
@@ -744,7 +715,7 @@ In the web adapter, the seek is the `input` and `change` events, and the selecti
 
 <ForFrameworks only="web">
 
-The tags the web adapter registers: the inputs inside a part are made for you.
+The tags the web adapter registers: the canvases and the inputs inside a part are made for you.
 
 <PrimitiveTags name="waveform" />
 

@@ -1,3 +1,4 @@
+import { LockIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
   createContext,
@@ -9,53 +10,23 @@ import {
   useId,
   useRef,
 } from "react";
+import { createSpectralStretches, weighedLeaves } from "@/engine/analysis";
+import {
+  HANDLE,
+  waveformParts,
+} from "@/registry/bases/shared/audio-ui/elements/waveform-parts";
 import { cn } from "@/registry/lib/utils";
+import { formatTime } from "@/registry/primitives/waveform/core";
 import { Waveform as WaveformPrimitive } from "@/registry/primitives/waveform/react";
+import { createWaveformPaint } from "@/webgl/editor";
 
-/** Fades the canvas out at both ends, so bars don't stop on a hard edge. */
-const EDGE_FADE =
-  "[-webkit-mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-16px),transparent)] mask-[linear-gradient(to_right,transparent,black_16px,black_calc(100%-16px),transparent)]";
-
-const HANDLE =
-  "cn-waveform-region-handle pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3";
-
-/**
- * How each part of the waveform is drawn, by its `data-slot`. A part's look
- * follows its attributes, never the waveform's props: the React waveform
- * applies these classes, and `registry:build` writes them as plain CSS on the
- * parts for every other framework. The root carries `data-outside` while the
- * playhead is out of view; a region's handle its `data-edge`.
- */
-export const waveformParts = Object.freeze({
-  waveform: "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed",
-  "waveform-control":
-    "cn-waveform relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden py-1 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress",
-  "waveform-canvas": `cn-waveform-canvas block size-full ${EDGE_FADE}`,
-  "waveform-playhead":
-    "cn-waveform-playhead group-data-outside/waveform:hidden",
-  "waveform-thumb": "cn-waveform-thumb group-data-outside/waveform:hidden",
-  "waveform-region": "cn-waveform-region pointer-events-none inset-y-0",
-  "waveform-region-start": HANDLE,
-  "waveform-region-end": HANDLE,
-  "waveform-marker": "cn-waveform-marker pointer-events-none inset-y-0 w-px",
-  "waveform-marker-label":
-    "cn-waveform-marker-label absolute top-0 left-1 whitespace-nowrap",
-  "waveform-hover":
-    "cn-waveform-hover pointer-events-none inset-y-0 z-10 w-px indent-1 whitespace-nowrap",
-  // A live waveform and a bar visualizer are the same root, told apart by `data-variant`: a framework that names the root keeps the attribute.
-  "waveform[data-variant=live]": "cn-live-waveform relative",
-  "waveform[data-variant=live] waveform-canvas": `cn-live-waveform-canvas block size-full ${EDGE_FADE}`,
-  "waveform[data-variant=bars]":
-    "cn-bar-visualizer min-h-0 min-w-0 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full",
-  // The bars grow from where the root's `data-align` says.
-  "waveform-bars":
-    "cn-bar-visualizer-bars flex size-full justify-center in-data-[orientation=vertical]:flex-col in-data-[align=center]:items-center in-data-[align=end]:items-end in-data-[align=start]:items-start",
-  "waveform-bar":
-    "cn-bar-visualizer-bar min-h-0 min-w-0 flex-1 in-data-[orientation=horizontal]:h-[calc(var(--waveform-level)*100%)] in-data-[orientation=horizontal]:max-w-1.5 in-data-[orientation=vertical]:max-h-1.5 in-data-[orientation=vertical]:w-[calc(var(--waveform-level)*100%)]",
+/** The wave and the spectrogram drawn on the GPU, coloured and weighted by the engine's analysis. */
+const PAINT = createWaveformPaint({
+  stretches: createSpectralStretches,
+  weigh: weighedLeaves,
 });
 
 type RootProps = ComponentProps<typeof WaveformPrimitive.Root>;
-type CanvasProps = ComponentProps<typeof WaveformPrimitive.Canvas>;
 type RegionCallbacks = Pick<RootProps, "onRegionChange" | "onRegionCommitted">;
 
 /** What a region part reads: the regions' callbacks, and the name of the region it is in. */
@@ -64,34 +35,160 @@ const RegionHandlers = createContext<RefObject<
 > | null>(null);
 const RegionName = createContext<string | null>(null);
 
-type LiveWaveformShape = NonNullable<CanvasProps["variant"]>;
-/** A file is drawn from its levels: the raw trace is for live samples. */
-type WaveformShape = Exclude<LiveWaveformShape, "scope">;
-
-type WaveformProps = Omit<RootProps, "children" | "levels" | "peaks"> &
-  Pick<ComponentProps<typeof WaveformPrimitive.Control>, "getAriaValueText"> &
-  Pick<CanvasProps, "barGap" | "barWidth"> & {
+type WaveformProps = Omit<RootProps, "children"> &
+  Pick<ComponentProps<typeof WaveformPrimitive.Control>, "getAriaValueText"> & {
     children?: ReactNode;
-    /** How the amplitudes are drawn. */
-    shape?: WaveformShape;
-    /** The audio's shape, at any resolution: amplitudes (0-1), or `{ min, max }` samples (-1-1) per slice. */
-    values: RootProps["peaks"];
+    /** Shows lines behind the sound at the ruler's times. */
+    grid?: boolean;
+    /** Shows the levels on the right of the sound, and their lines behind it with the grid. */
+    levelRuler?: boolean;
+    /** Shows the scrollbar and the time ruler under the sound. */
+    ruler?: boolean;
     variant?: "default" | "playhead";
   };
+
+/** The scrollbar and the time ruler under the sound. */
+function WaveformTimes() {
+  return (
+    <>
+      <WaveformPrimitive.Scrollbar
+        aria-label="Scroll"
+        className={waveformParts["waveform-scrollbar"]}
+        data-slot="waveform-scrollbar"
+      >
+        <WaveformPrimitive.ScrollThumb
+          className={waveformParts["waveform-scroll-thumb"]}
+          data-slot="waveform-scroll-thumb"
+        />
+      </WaveformPrimitive.Scrollbar>
+      <WaveformPrimitive.Ruler
+        className={waveformParts["waveform-ruler"]}
+        data-slot="waveform-ruler"
+      />
+    </>
+  );
+}
+
+/** What an editor selects: the stretch, with a handle on each edge, and those of its edits. */
+function WaveformSelection({ editable }: { editable?: boolean }) {
+  return (
+    <WaveformPrimitive.Selection
+      className={waveformParts["waveform-selection"]}
+      data-slot="waveform-selection"
+    >
+      <WaveformPrimitive.SelectionHandle
+        aria-label="Selection start"
+        className={waveformParts["waveform-selection-start"]}
+        edge="start"
+      />
+      <WaveformPrimitive.SelectionHandle
+        aria-label="Selection end"
+        className={waveformParts["waveform-selection-end"]}
+        edge="end"
+      />
+      {editable ? (
+        <>
+          <WaveformPrimitive.EditHandle
+            aria-label="Move"
+            className={waveformParts["waveform-move"]}
+            edit="move"
+          />
+          <WaveformPrimitive.EditHandle
+            aria-label="Fade in"
+            className={waveformParts["waveform-fade-in"]}
+            edit="fade-in"
+          />
+          <WaveformPrimitive.EditHandle
+            aria-label="Level"
+            className={waveformParts["waveform-gain"]}
+            edit="gain"
+          />
+          <WaveformPrimitive.EditHandle
+            aria-label="Fade out"
+            className={waveformParts["waveform-fade-out"]}
+            edit="fade-out"
+          />
+        </>
+      ) : null}
+    </WaveformPrimitive.Selection>
+  );
+}
+
+/** What the pointer reads in an editor: its time, the cues, the one a press takes, and the distance to the selection. */
+function WaveformAim() {
+  return (
+    <>
+      <WaveformPrimitive.Cues
+        className={waveformParts["waveform-cues"]}
+        data-slot="waveform-cues"
+      />
+      <WaveformPrimitive.Snap
+        className={waveformParts["waveform-snap"]}
+        data-slot="waveform-snap"
+      />
+      <WaveformPrimitive.Measure
+        className={waveformParts["waveform-measure"]}
+        data-slot="waveform-measure"
+      />
+      <WaveformHover format={formatTime} />
+    </>
+  );
+}
+
+/** What is over a track's row, and the line under it. */
+function WaveformTrackParts({ name }: { name: string }) {
+  return (
+    <>
+      <WaveformPrimitive.TrackHead
+        className={waveformParts["waveform-track-head"]}
+        data-slot="waveform-track-head"
+        value={name}
+      >
+        {name}
+      </WaveformPrimitive.TrackHead>
+      <WaveformPrimitive.TrackMute
+        className={waveformParts["waveform-track-mute"]}
+        data-slot="waveform-track-mute"
+        value={name}
+      >
+        M
+      </WaveformPrimitive.TrackMute>
+      <WaveformPrimitive.TrackSolo
+        className={waveformParts["waveform-track-solo"]}
+        data-slot="waveform-track-solo"
+        value={name}
+      >
+        S
+      </WaveformPrimitive.TrackSolo>
+      <WaveformPrimitive.TrackLock
+        className={waveformParts["waveform-track-lock"]}
+        data-slot="waveform-track-lock"
+        value={name}
+      >
+        <LockIcon aria-hidden="true" />
+      </WaveformPrimitive.TrackLock>
+      <WaveformPrimitive.TrackFoot
+        className={waveformParts["waveform-track-foot"]}
+        data-slot="waveform-track-foot"
+        value={name}
+      />
+    </>
+  );
+}
 
 function Waveform({
   "aria-describedby": ariaDescribedBy,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
-  barGap,
-  barWidth,
   children,
   className,
   getAriaValueText,
+  grid = false,
+  levelRuler = false,
   onRegionChange,
   onRegionCommitted,
-  shape,
-  values,
+  paint = PAINT,
+  ruler = false,
   variant = "default",
   ...props
 }: WaveformProps) {
@@ -118,9 +215,16 @@ function Waveform({
         data-slot="waveform"
         onRegionChange={changeRegion}
         onRegionCommitted={commitRegion}
-        peaks={values}
+        paint={paint}
         {...props}
       >
+        {props.markers || props.defaultMarkers ? (
+          <WaveformPrimitive.Markers
+            aria-label="Markers"
+            className={waveformParts["waveform-markers"]}
+            data-slot="waveform-markers"
+          />
+        ) : null}
         <WaveformPrimitive.Control
           aria-describedby={ariaDescribedBy}
           aria-label={ariaLabel}
@@ -129,13 +233,90 @@ function Waveform({
           data-slot="waveform-control"
           getAriaValueText={getAriaValueText}
         >
-          <WaveformPrimitive.Canvas
-            barGap={barGap}
-            barWidth={barWidth}
-            className={waveformParts["waveform-canvas"]}
-            variant={shape}
+          {grid ? (
+            <WaveformPrimitive.Grid
+              className={waveformParts["waveform-grid"]}
+              data-slot="waveform-grid"
+            />
+          ) : null}
+          {grid && levelRuler ? (
+            <WaveformPrimitive.LevelLines
+              className={waveformParts["waveform-level-lines"]}
+              data-slot="waveform-level-lines"
+            />
+          ) : null}
+          <WaveformPrimitive.Wave
+            className={waveformParts["waveform-wave"]}
+            data-slot="waveform-wave"
+          />
+          <WaveformPrimitive.Spectrogram
+            className={waveformParts["waveform-spectrogram"]}
+            data-slot="waveform-spectrogram"
+          />
+          <WaveformPrimitive.Notes
+            className={waveformParts["waveform-notes"]}
+            data-slot="waveform-notes"
+          />
+          <WaveformPrimitive.Take
+            className={waveformParts["waveform-take"]}
+            data-slot="waveform-take"
+          />
+          <WaveformPrimitive.Edges
+            className={waveformParts["waveform-edges"]}
+            data-slot="waveform-edges"
+          />
+          <WaveformPrimitive.Clipping
+            className={waveformParts["waveform-clipping"]}
+            data-slot="waveform-clipping"
           />
           {children}
+          {props.selectable ? (
+            <WaveformPrimitive.Others
+              className={waveformParts["waveform-others"]}
+              data-slot="waveform-others"
+            />
+          ) : null}
+          {props.selectable ? (
+            <WaveformSelection editable={props.editable} />
+          ) : null}
+          {props.selectable && props.editable ? (
+            <WaveformPrimitive.Edit
+              className={waveformParts["waveform-edit"]}
+              data-slot="waveform-edit"
+            />
+          ) : null}
+          {props.markers || props.defaultMarkers ? (
+            <WaveformPrimitive.MarkerLines
+              className={waveformParts["waveform-marker-lines"]}
+              data-slot="waveform-marker-lines"
+            />
+          ) : null}
+          {props.selectable && props.editable ? (
+            <WaveformPrimitive.Warp
+              aria-label="Cues"
+              className={waveformParts["waveform-warp"]}
+              data-slot="waveform-warp"
+            />
+          ) : null}
+          {props.selectable ? (
+            <WaveformPrimitive.Box
+              aria-label="Band"
+              className={waveformParts["waveform-box"]}
+              data-slot="waveform-box"
+            />
+          ) : null}
+          {props.editable ? (
+            <WaveformPrimitive.GainLine
+              aria-label="Gain line"
+              className={waveformParts["waveform-gain-line"]}
+              data-slot="waveform-gain-line"
+            />
+          ) : null}
+          <WaveformPrimitive.Guides
+            className={waveformParts["waveform-guides"]}
+            data-slot="waveform-guides"
+          />
+          {props.selectable ? <WaveformAim /> : null}
           {variant === "playhead" ? (
             <>
               <WaveformPrimitive.Playhead
@@ -146,7 +327,28 @@ function Waveform({
               />
             </>
           ) : null}
+          <WaveformPrimitive.Gaps
+            className={waveformParts["waveform-gaps"]}
+            data-slot="waveform-gaps"
+          />
+          {props.tracks?.map(({ name }) => (
+            <WaveformTrackParts key={name} name={name} />
+          ))}
+          {props.tracks?.length ? (
+            <WaveformPrimitive.TrackScrollbar
+              className={waveformParts["waveform-track-scrollbar"]}
+              data-slot="waveform-track-scrollbar"
+            />
+          ) : null}
         </WaveformPrimitive.Control>
+        {levelRuler ? (
+          <WaveformPrimitive.LevelRuler
+            aria-label="Levels"
+            className={waveformParts["waveform-level-ruler"]}
+            data-slot="waveform-level-ruler"
+          />
+        ) : null}
+        {ruler ? <WaveformTimes /> : null}
       </WaveformPrimitive.Root>
     </RegionHandlers>
   );
@@ -160,14 +362,14 @@ type WaveformRegionProps = Omit<
   region?: string;
   /** A move or a resize, as `[start, end]`. */
   onValueChange?: RegionCallbacks["onRegionChange"];
-  onValueCommitted?: RegionCallbacks["onRegionCommitted"];
+  onValueCommit?: RegionCallbacks["onRegionCommitted"];
 };
 
 /** A stretch of the audio, `[start, end]`, with handles to move and resize it. */
 function WaveformRegion({
   className,
   onValueChange,
-  onValueCommitted,
+  onValueCommit,
   region,
   ...props
 }: WaveformRegionProps) {
@@ -178,12 +380,12 @@ function WaveformRegion({
     const handlers = regions?.current;
     handlers?.set(name, {
       onRegionChange: onValueChange,
-      onRegionCommitted: onValueCommitted,
+      onRegionCommitted: onValueCommit,
     });
     return () => {
       handlers?.delete(name);
     };
-  }, [name, onValueChange, onValueCommitted, regions]);
+  }, [name, onValueChange, onValueCommit, regions]);
   return (
     <RegionName value={name}>
       <WaveformPrimitive.Region
@@ -249,123 +451,7 @@ function WaveformHover({
   );
 }
 
-type LiveWaveformProps = Omit<
-  ComponentProps<"div">,
-  "children" | "defaultValue"
-> &
-  Pick<CanvasProps, "gain" | "idle" | "mirrored" | "mode" | "scrollSpeed"> & {
-    /** Shows a sweep while the signal is on its way. */
-    loading?: boolean;
-    /** How the signal is drawn. `scope` traces raw samples instead of levels. */
-    shape?: LiveWaveformShape;
-    /** A live signal, such as `useAudioSignal(analyser).level` to scroll, `.bands` to dance or `.samples` for a scope. */
-    source?: RootProps["levels"] | null;
-  };
-
-function LiveWaveform({
-  className,
-  gain,
-  idle,
-  loading,
-  mirrored,
-  mode,
-  scrollSpeed,
-  shape,
-  source,
-  ...props
-}: LiveWaveformProps) {
-  return (
-    <WaveformPrimitive.Root
-      className={cn(
-        waveformParts.waveform,
-        waveformParts["waveform[data-variant=live]"],
-        className
-      )}
-      data-slot="waveform"
-      data-variant="live"
-      levels={source ?? undefined}
-      loading={loading}
-      role="img"
-      {...props}
-    >
-      <WaveformPrimitive.Canvas
-        className={waveformParts["waveform[data-variant=live] waveform-canvas"]}
-        gain={gain}
-        idle={idle}
-        mirrored={mirrored}
-        mode={mode}
-        scrollSpeed={scrollSpeed}
-        variant={shape}
-      />
-    </WaveformPrimitive.Root>
-  );
-}
-
-type BarVisualizerProps = Omit<
-  ComponentProps<"div">,
-  "children" | "defaultValue"
-> &
-  Pick<
-    ComponentProps<typeof WaveformPrimitive.Bars>,
-    "count" | "gain" | "idle" | "minLevel" | "mirrored"
-  > & {
-    /** Where the bars grow from. */
-    align?: "center" | "end" | "start";
-    /** Shows a sweep while the signal is on its way. */
-    loading?: boolean;
-    orientation?: "horizontal" | "vertical";
-    /** A live signal, such as `useAudioSignal(analyser).bands`. */
-    source?: RootProps["levels"] | null;
-  };
-
-function BarVisualizer({
-  align = "center",
-  className,
-  count,
-  gain,
-  idle,
-  loading,
-  minLevel,
-  mirrored,
-  orientation = "horizontal",
-  source,
-  ...props
-}: BarVisualizerProps) {
-  return (
-    <WaveformPrimitive.Root
-      className={cn(waveformParts["waveform[data-variant=bars]"], className)}
-      data-align={align}
-      data-orientation={orientation}
-      data-slot="waveform"
-      data-variant="bars"
-      levels={source ?? undefined}
-      loading={loading}
-      role="img"
-      {...props}
-    >
-      <WaveformPrimitive.Bars
-        className={waveformParts["waveform-bars"]}
-        count={count}
-        gain={gain}
-        idle={idle}
-        minLevel={minLevel}
-        mirrored={mirrored}
-      >
-        {(index) => (
-          <WaveformPrimitive.Bar
-            className={waveformParts["waveform-bar"]}
-            index={index}
-            key={index}
-          />
-        )}
-      </WaveformPrimitive.Bars>
-    </WaveformPrimitive.Root>
-  );
-}
-
 export {
-  BarVisualizer,
-  LiveWaveform,
   Waveform,
   WaveformHover,
   WaveformMarker,

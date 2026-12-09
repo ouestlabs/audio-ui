@@ -76,7 +76,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/knob-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
 
 ```bash component
 npx shadcn@latest add @audio-ui/primitives-css
@@ -90,7 +90,7 @@ npx shadcn@latest add @audio-ui/primitives-css
 
 <TabsContent value="cli">
 
-The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter, `primitive.ts` and the sheet of your style, with an index to import once. It installs the kernel's packages:
+The [CLI](/docs/cli) finds your framework in `package.json` and writes the styled component with what draws it: the primitive, its adapter and the sheet of your style, with an index to import once. It installs the kernel's packages:
 
 ```bash
 npx @audio-ui/cli add knob
@@ -155,9 +155,9 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
 
 ### 2. The primitive
 
-The same two files for every framework: `knob.ts`, the knob's behavior written on the kernel's helpers, and `primitive.ts`, the little every primitive shares. Copy them into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
+The same file for every framework: `knob/core.ts`, the knob's behavior written on the kernel's helpers. Copy it into `components/audio-ui/` (`src/lib/components/audio-ui/` in Svelte).
 
-<ItemFiles name="knob-react" to={2} />
+<ItemFiles name="knob-react" part="primitive" />
 
 ### 3. The adapter
 
@@ -174,13 +174,13 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 <TabsContent value="react">
 
-<ItemFiles name="knob-react" from={2} />
+<ItemFiles name="knob-react" part="adapter" />
 
 </TabsContent>
 
 <TabsContent value="vue">
 
-<ItemFiles name="knob-vue" from={2} />
+<ItemFiles name="knob-vue" part="adapter" />
 
 </TabsContent>
 
@@ -188,7 +188,7 @@ Your framework's few parts, over the primitive. They import it by a relative pat
 
 A component per part, and an `index.ts` that gathers them. Svelte keeps its files under `src/lib`, so the primitive goes in `src/lib/components/audio-ui/` too.
 
-<ItemFiles name="knob-svelte" from={2} />
+<ItemFiles name="knob-svelte" part="adapter" />
 
 </TabsContent>
 
@@ -196,7 +196,7 @@ A component per part, and an `index.ts` that gathers them. Svelte keeps its file
 
 Import it once, and it registers the `audio-ui-knob` tags.
 
-<ItemFiles name="knob-web" from={2} />
+<ItemFiles name="knob-web" part="adapter" />
 
 </TabsContent>
 
@@ -327,7 +327,7 @@ The primitive alone, part by part:
 
 </ForFrameworks>
 
-The parts are the same everywhere: a Root that owns the value, a Control that takes the pointer and the wheel, a Track and an Indicator that draw the arcs, a Thumb that holds the focusable input, and a Value for the text. A part takes the classes and attributes of its element, and a state attribute (`data-dragging`, `data-disabled`, `data-drag-mode`) on each part to style from.
+The parts are the same everywhere: a Root that owns the value, a Control that takes the pointer and the wheel, a Track and an Indicator that draw the arcs, a Thumb that holds the focusable input, and a Value for the text, which holds a text field while a value is typed. A part takes the classes and attributes of its element, and a state attribute (`data-dragging`, `data-disabled`, `data-drag-mode`) on each part to style from.
 
 <FrameworkTabs defaultValue="react">
 
@@ -482,21 +482,24 @@ On the focused knob:
 <KeyRow gesture={"`PageDown` / `Shift` + `ArrowDown`"}>Decrease by `largeStep` (default `10`)</KeyRow>
 <KeyRow gesture={"`Home`"}>Set to `min`</KeyRow>
 <KeyRow gesture={"`End`"}>Set to `max`</KeyRow>
+<KeyRow gesture={"`Delete` / `Backspace`"}>Reset to `defaultValue`</KeyRow>
 </KeyTable>
 
-On an editable readout, given `editable` on `Value` (the `editable` attribute on `audio-ui-knob-value` in plain HTML, `editableValue` on the styled knob), in every framework:
+A key held repeats its change and commits once, when it is released.
+
+On an editable knob, given `editable` on the Root (the `editable` attribute on `audio-ui-knob` in plain HTML, `editableValue` on the styled knob), in every framework:
 
 <KeyTable title="Editable readout">
-<KeyRow gesture={"Double click / `Enter` / `F2`"}>Lays a text field over the readout, its text selected</KeyRow>
-<KeyRow gesture={"`Enter` / leaving the field"}>Sets the number typed, as a change of the knob</KeyRow>
+<KeyRow gesture={"Double click on the readout / `Enter` / `F2` on the knob"}>Opens a text field in the readout, its text selected</KeyRow>
+<KeyRow gesture={"`Enter` / leaving the field"}>Sets the number typed, held to the range, as a change and a commit with reason `"input-change"`</KeyRow>
 <KeyRow gesture={"`Escape`"}>Keeps the value</KeyRow>
 </KeyTable>
 
-The readout carries `data-editable`, and `data-editing` while the field is open.
+The readout stays out of the tab order: the knob's input is the one stop, and its `aria-keyshortcuts` says `Enter F2`. Text that is no number keeps the field open, marked `aria-invalid` with the range in its title, and announced; leaving the field then closes it on the value as it was. `parse` reads what is typed, such as `2k` or `2 kHz`; without it the field takes a number in the locale. The readout carries `data-editable`, and `data-editing` while the field is open.
 
 ### Wheel
 
-The mouse wheel over the knob moves the value by `step` and reports `eventDetails.reason === "wheel"`.
+The mouse wheel over the knob moves the value by `step` and reports `eventDetails.reason === "wheel"`. A run of wheel steps commits once, 300 ms after the last.
 
 ## API reference
 
@@ -519,18 +522,19 @@ The mouse wheel over the knob moves the value by `step` and reports `eventDetail
 <TypeRow name={"marks"} type={"(number | { value, label? })[]"}>Graduations drawn around the dial, on its scale. Those the value has reached from `anchor` light up.</TypeRow>
 <TypeRow name={"valueLabel"} type={"\"auto\" | \"always\" | \"hidden\""} default={"\"auto\""}>When the value shows under the dial: `auto` while hovered, turned or focused from the keyboard.</TypeRow>
 <TypeRow name={"formatValue"} type={"(value: number) => string"} default={"format"}>How the value prints in that readout and in what screen readers announce, e.g. `"8.7 kHz"`.</TypeRow>
-<TypeRow name={"editableValue"} type={"boolean"} default={"false"}>Lets you type the value in the readout: a double click, or Enter while it has focus.</TypeRow>
+<TypeRow name={"editableValue"} type={"boolean"} default={"false"}>Lets you type the value in the readout: a double click on it, or Enter or F2 on the knob.</TypeRow>
+<TypeRow name={"parse"} type={"(text: string) => number | undefined"}>Reads what is typed into the readout, such as `2k`. Text it gives no number for is refused.</TypeRow>
 <TypeRow name={"disabled"} type={"boolean"} default={"false"}>Disables pointer, wheel, and keyboard.</TypeRow>
-<TypeRow name={"format"} type={"Intl.NumberFormatOptions"}>Formats the value for `Knob.Value` and the input's `aria-valuetext`.</TypeRow>
+<TypeRow name={"format"} type={"Intl.NumberFormatOptions | (value: number) => string"}>Formats the value for `Knob.Value` and the input's `aria-valuetext`.</TypeRow>
 <TypeRow name={"locale"} type={"Intl.LocalesArgument"} default={"runtime"}>Locale used by `format`.</TypeRow>
 <TypeRow name={"name"} type={"string"}>Identifies the field when a form is submitted.</TypeRow>
 <TypeRow name={"onValueChange"} type={"(value: number, eventDetails) => void"}>Fires on every change: drag, keyboard, wheel, reset and input changes.</TypeRow>
-<TypeRow name={"onValueCommitted"} type={"(value: number, eventDetails) => void"}>Fires when an interaction ends with a new value.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(value: number, eventDetails) => void"}>Fires when an interaction ends with a new value: a drag released, a key let go, a wheel run settled, a value typed.</TypeRow>
 <TypeRow name={"size"} type={"\"xs\" | \"sm\" | \"default\" | \"lg\" | \"xl\""} default={"\"default\""}>Diameter variant.</TypeRow>
 <TypeRow name={"className"} type={"string"}>On the root wrapper.</TypeRow>
 </TypeTable>
 
-The knob primitive that installs with it exposes `Knob.Root`, `Knob.Control` (pointer, wheel, reset), `Knob.Track` and `Knob.Indicator` (SVG arcs; `strokeWidth` in the 48×48 viewBox), `Knob.Thumb` (rotates with the value and holds the input), `Knob.Value` (formatted `<output>`), `Knob.Provider` (the default `dragMode` of the knobs below it), `Knob.Mark` (a graduation at a `value`, rotated onto the dial's scale, with `data-active` once reached), and `Knob.Label`. Every part accepts a `render` prop, `className` / `style` as functions of state, and exposes `data-disabled` / `data-dragging`.
+The knob primitive that installs with it exposes `Knob.Root`, `Knob.Control` (pointer, wheel, reset), `Knob.Track` and `Knob.Indicator` (SVG arcs; `strokeWidth` in the 48×48 viewBox), `Knob.Thumb` (rotates with the value and holds the input), `Knob.Value` (formatted `<output>`, and its text field while a value is typed), `Knob.Provider` (the default `dragMode` of the knobs below it), `Knob.Mark` (a graduation at a `value`, rotated onto the dial's scale, with `data-selected` once reached), and `Knob.Label`. Every part accepts a `render` prop, `className` / `style` as functions of state, and exposes `data-disabled` / `data-dragging`.
 
 </ForFrameworks>
 
@@ -546,22 +550,24 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `anchor` | `number` | | Where the Indicator's arc starts, like `0` for a pan. |
 | `scale` | `"linear"`, `"log"` or `{ to, from }` | `"linear"` | How the value maps onto the dial. |
 | `dragMode` | `"circular"`, `"revolution"`, `"vertical"` | `"circular"` | How pointer travel turns into value. |
-| `format`, `locale` | `Intl.NumberFormat` options, a locale | | The Value's text and the input's `aria-valuetext`. |
+| `format`, `locale` | `Intl.NumberFormat` options or `(value) => string`, a locale | | The Value's text and the input's `aria-valuetext`. |
+| `editable` | `boolean` | `false` | Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the knob. |
+| `parse` | `(text) => number \| undefined` | | Reads what is typed into the readout. Without it, a number in the locale. |
 | `disabled` | `boolean` | `false` | Takes no key, wheel or drag. |
 | `name` | `string` | | The form field's name, carried by the input. |
 | `onValueChange` | `(value, details) => void` | | Every change, which `details.cancel()` refuses. |
-| `onValueCommitted` | `(value, details) => void` | | The end of a gesture. |
+| `onValueCommit` | `(value, details) => void` | | The end of a gesture: a drag released, a key let go, a wheel run settled, a value typed. |
 
 ### What a change reports
 
 `details` carries what moved the value and how:
 
-- `reason`: `"drag"`, `"wheel"`, `"keyboard"` or `"reset"`.
+- `reason`: `"drag"`, `"wheel"`, `"keyboard"`, `"reset"`, `"input-change"` (a value typed) or `"cancel"` (a drag given up with Escape, its value back where it began).
 - `source`: `"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"programmatic"` or `"agent"`, for analytics and for telling a person from an agent. It is never a reason to behave differently.
 - `event`: the DOM event behind it, when there is one.
 - `cancel()`: refuses the change. A controlled knob keeps the value you give it.
 
-In the web adapter, `onValueChange` is an `input` event and `onValueCommitted` a `change` event, both with `detail: { value, reason, source }`, and `event.preventDefault()` refuses a change.
+In the web adapter, `onValueChange` is an `input` event and `onValueCommit` a `change` event, both with `detail: { value, reason, source }`, and `event.preventDefault()` refuses a change.
 
 ### Parts
 

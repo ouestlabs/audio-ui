@@ -37,6 +37,13 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-note-end": NOTE_HANDLE,
   "piano-roll-marquee": "cn-piano-roll-marquee z-10",
   "piano-roll-selection-span": "cn-piano-roll-selection",
+  "piano-roll-velocity-resize-handle":
+    "absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-visible:bg-ring/50 data-resizing:bg-primary/30",
+  "piano-roll-velocity-scale":
+    "relative my-1.5 flex-1 text-[10px] text-muted-foreground tabular-nums leading-none",
+  "piano-roll-velocity-scale-mark":
+    "absolute end-1.5 flex translate-y-1/2 items-center gap-1",
+  "piano-roll-velocity-scale-tick": "h-px w-1 bg-muted-foreground",
   "piano-roll-velocity-lane":
     "cn-piano-roll-velocity touch-none select-none data-[mode=draw]:cursor-crosshair",
   "piano-roll-velocity":

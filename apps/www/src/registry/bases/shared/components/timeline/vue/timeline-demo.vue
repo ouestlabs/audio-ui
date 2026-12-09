@@ -21,12 +21,12 @@ import { Timeline } from "@/registry/primitives/timeline/vue";
         />
         <Timeline.Clip
           aria-label="Kick"
-          class="cn-timeline-clip group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed"
+          class="cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-dragging:z-10 data-disabled:cursor-not-allowed"
           clip="kick"
           :default-value="{ start: 2, length: 10, offset: 0, fadeIn: 0, fadeOut: 0 }"
         >
           <Timeline.ClipHeader
-            class="cn-timeline-clip-header flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
+            class="cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
             clip="kick"
             >Kick</Timeline.ClipHeader
           >
@@ -45,12 +45,12 @@ import { Timeline } from "@/registry/primitives/timeline/vue";
         </Timeline.Clip>
         <Timeline.Clip
           aria-label="Fill"
-          class="cn-timeline-clip group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed"
+          class="cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-dragging:z-10 data-disabled:cursor-not-allowed"
           clip="fill"
           :default-value="{ start: 14, length: 8, offset: 0, fadeIn: 0, fadeOut: 0 }"
         >
           <Timeline.ClipHeader
-            class="cn-timeline-clip-header flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
+            class="cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
             clip="fill"
             >Fill</Timeline.ClipHeader
           >
@@ -74,12 +74,12 @@ import { Timeline } from "@/registry/primitives/timeline/vue";
         />
         <Timeline.Clip
           aria-label="Bass"
-          class="cn-timeline-clip group/clip isolate inset-y-0 touch-none data-dragging:z-10 data-disabled:cursor-not-allowed"
+          class="cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-dragging:z-10 data-disabled:cursor-not-allowed"
           clip="bass"
           :default-value="{ start: 6, length: 12, offset: 0, fadeIn: 0, fadeOut: 0 }"
         >
           <Timeline.ClipHeader
-            class="cn-timeline-clip-header flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
+            class="cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center truncate px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed"
             clip="bass"
             >Bass</Timeline.ClipHeader
           >

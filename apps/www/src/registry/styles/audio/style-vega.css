@@ -63,11 +63,11 @@
   }
 
   .cn-knob-mark-tick {
-    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[active]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
+    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[selected]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
   }
 
   .cn-knob-mark-label {
-    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[active]:text-[color:var(--audio-readout,var(--foreground))];
+    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[selected]:text-[color:var(--audio-readout,var(--foreground))];
   }
 
   .cn-knob-value {
@@ -100,11 +100,11 @@
   }
 
   .cn-fader-mark-tick {
-    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[active]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
+    @apply bg-[color:var(--audio-print,color-mix(in_oklab,var(--muted-foreground)_40%,transparent))] transition-colors duration-150 ease-out in-data-[selected]:data-[color]:bg-[color:var(--audio-accent,var(--primary))] motion-reduce:transition-none;
   }
 
   .cn-fader-mark-label {
-    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[active]:text-[color:var(--audio-readout,var(--foreground))];
+    @apply text-[10px] leading-none text-[color:var(--audio-print,var(--muted-foreground))] tabular-nums in-data-[selected]:text-[color:var(--audio-readout,var(--foreground))];
   }
 
   .cn-fader-value {
@@ -292,7 +292,7 @@
   }
 
   .cn-piano-key {
-    @apply top-0 outline-none transition-colors duration-100 ease-out focus-visible:z-20 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-[color=white]:z-0 data-[color=white]:h-full data-[color=white]:border-[color:color-mix(in_oklab,var(--piano-key-black)_30%,transparent)] data-[color=white]:border-x data-[color=white]:bg-(--piano-key-white) data-[color=black]:z-10 data-[color=black]:h-[60%] data-[color=black]:rounded-b-[min(var(--radius-sm),4px)] data-[color=black]:bg-(--piano-key-black) data-[active]:data-[color]:bg-primary motion-reduce:transition-none;
+    @apply top-0 outline-none transition-colors duration-100 ease-out focus-visible:z-20 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-[color=white]:z-0 data-[color=white]:h-full data-[color=white]:border-[color:color-mix(in_oklab,var(--piano-key-black)_30%,transparent)] data-[color=white]:border-x data-[color=white]:bg-(--piano-key-white) data-[color=black]:z-10 data-[color=black]:h-[60%] data-[color=black]:rounded-b-[min(var(--radius-sm),4px)] data-[color=black]:bg-(--piano-key-black) data-[selected]:data-[color]:bg-primary motion-reduce:transition-none;
   }
 
   /* MARK: Envelope (container ← cn-xypad, path/point ← cn-fader-range/thumb) */
@@ -321,7 +321,7 @@
   }
 
   .cn-envelope-point {
-    @apply rounded-full border-2 border-primary bg-background shadow-xs data-active:bg-primary transition-[box-shadow] duration-150 ease-out hover:ring-4 hover:ring-ring/30 focus-within:ring-3 focus-within:ring-ring/50 data-dragging:ring-4 data-dragging:ring-ring/30 motion-reduce:transition-none data-blocked:animate-[envelope-shake_280ms_linear] motion-reduce:data-blocked:animate-none;
+    @apply rounded-full border-2 border-primary bg-background shadow-xs data-selected:bg-primary transition-[box-shadow] duration-150 ease-out hover:ring-4 hover:ring-ring/30 focus-within:ring-3 focus-within:ring-ring/50 data-dragging:ring-4 data-dragging:ring-ring/30 motion-reduce:transition-none data-blocked:animate-[envelope-shake_280ms_linear] motion-reduce:data-blocked:animate-none;
   }
 
   .cn-envelope-curve {
@@ -368,7 +368,7 @@
 
   /* MARK: Pad (pad ← cn-sequencer-cell, flash mixes primary by --pad-velocity) */
   .cn-pad-item {
-    @apply rounded-[min(var(--radius-md),10px)] border bg-muted/60 text-muted-foreground outline-none transition-[background-color,border-color,color,transform] duration-100 ease-out hover:not-data-active:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-active:scale-[0.97] data-active:border-primary data-active:bg-[color-mix(in_oklab,var(--primary)_calc(55%_+_var(--pad-velocity,1)*45%),var(--muted))] data-active:text-primary-foreground data-active:duration-0 motion-reduce:transition-none motion-reduce:data-active:scale-100 focus-visible:border-ring;
+    @apply rounded-[min(var(--radius-md),10px)] border bg-muted/60 text-muted-foreground outline-none transition-[background-color,border-color,color,transform] duration-100 ease-out hover:not-data-selected:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-selected:scale-[0.97] data-selected:border-primary data-selected:bg-[color-mix(in_oklab,var(--primary)_calc(55%_+_var(--pad-velocity,1)*45%),var(--muted))] data-selected:text-primary-foreground data-selected:duration-0 motion-reduce:transition-none motion-reduce:data-selected:scale-100 focus-visible:border-ring;
   }
 
   /* MARK: Plot */
@@ -425,7 +425,7 @@
   }
 
   .cn-plot-handle {
-    @apply rounded-full border-2 border-primary bg-background shadow-xs data-active:bg-primary transition-[box-shadow] duration-150 ease-out hover:ring-4 hover:ring-ring/30 focus-within:ring-3 focus-within:ring-ring/50 data-dragging:ring-4 data-dragging:ring-ring/30 motion-reduce:transition-none;
+    @apply rounded-full border-2 border-primary bg-background shadow-xs data-selected:bg-primary transition-[box-shadow] duration-150 ease-out hover:ring-4 hover:ring-ring/30 focus-within:ring-3 focus-within:ring-ring/50 data-dragging:ring-4 data-dragging:ring-ring/30 motion-reduce:transition-none;
   }
 
   /* MARK: Piano Roll */
@@ -454,7 +454,7 @@
   }
 
   .cn-piano-roll-row {
-    @apply data-[color=black]:bg-foreground/13 data-folded:border-t data-folded:border-foreground/25 data-octave:border-t data-octave:border-foreground/25 data-active:bg-primary/10 data-out-of-scale:bg-foreground/13 data-in-scale:data-[color=black]:bg-transparent data-scale-root:bg-linear-to-r data-scale-root:from-primary/8 data-scale-root:to-primary/8 data-scale-root:shadow-[inset_3px_0_0_var(--primary)] data-in-scale:data-scale-root:border-t data-in-scale:data-scale-root:border-primary/60;
+    @apply data-[color=black]:bg-foreground/13 data-folded:border-t data-folded:border-foreground/25 data-octave:border-t data-octave:border-foreground/25 data-selected:bg-primary/10 data-out-of-scale:bg-foreground/13 data-in-scale:data-[color=black]:bg-transparent data-scale-root:bg-linear-to-r data-scale-root:from-primary/8 data-scale-root:to-primary/8 data-scale-root:shadow-[inset_3px_0_0_var(--primary)] data-in-scale:data-scale-root:border-t data-in-scale:data-scale-root:border-primary/60;
   }
 
   .cn-piano-roll-velocity {
@@ -486,7 +486,7 @@
   }
 
   .cn-piano-roll-key {
-    @apply border-border/60 border-b bg-background text-muted-foreground transition-colors duration-100 ease-out last:border-b-0 hover:bg-muted focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none data-[color=black]:bg-foreground/85 data-[color=black]:text-background data-[color=black]:not-data-[active]:hover:bg-foreground/70 data-[active]:data-[color]:bg-primary data-[active]:data-[color]:text-primary-foreground;
+    @apply border-border/60 border-b bg-background text-muted-foreground transition-colors duration-100 ease-out last:border-b-0 hover:bg-muted focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none data-[color=black]:bg-foreground/85 data-[color=black]:text-background data-[color=black]:not-data-[selected]:hover:bg-foreground/70 data-[selected]:data-[color]:bg-primary data-[selected]:data-[color]:text-primary-foreground;
   }
 
   /* MARK: Timeline */
@@ -502,12 +502,16 @@
     @apply h-7 border-b bg-background text-muted-foreground text-xs has-focus-visible:bg-muted;
   }
 
+  .cn-timeline-ticks {
+    @apply text-[0.625rem] text-muted-foreground *:border-foreground/30;
+  }
+
   .cn-timeline-lane {
     @apply h-14 border-b bg-muted/30;
   }
 
   .cn-timeline-track-header {
-    @apply w-44 border-e bg-background text-sm data-[selected]:bg-muted;
+    @apply w-(--timeline-header-width,11rem) border-e bg-background text-sm data-[selected]:bg-muted;
   }
 
   .cn-timeline-track-resize-handle {
@@ -522,24 +526,25 @@
     @apply bg-primary;
   }
 
-  .cn-timeline-range {
+  .cn-timeline-region {
     @apply bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
   }
 
-  .cn-timeline-range-extent {
+  .cn-timeline-region-extent {
     @apply bg-primary;
   }
 
-  .cn-timeline-range-handle {
-    @apply rounded-[min(var(--radius-sm),6px)] border-primary border bg-card shadow-sm transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-4 has-focus-visible:ring-ring/50 active:ring-4 active:ring-ring/50 motion-reduce:transition-none;
+  /* The edge that punches in or out is the recording colour. */
+  .cn-timeline-region-handle {
+    @apply bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none in-data-punch-in:data-[edge=start]:bg-destructive in-data-punch-out:data-[edge=end]:bg-destructive;
   }
 
   .cn-timeline-clip {
-    @apply rounded-[min(var(--radius-sm),6px)] overflow-hidden bg-primary/25 ring-1 ring-primary/60 ring-inset data-[selected]:bg-primary/40 data-[selected]:ring-2 data-[selected]:ring-primary has-focus-visible:ring-2 has-focus-visible:ring-ring;
+    @apply rounded-[min(var(--radius-sm),6px)] overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring;
   }
 
   .cn-timeline-clip-header {
-    @apply bg-primary/30 data-[selected]:bg-primary/50;
+    @apply bg-primary/30 data-[selected]:bg-primary/50 border-primary/60 border-b;
   }
 
   .cn-timeline-clip-handle {
@@ -547,32 +552,28 @@
   }
 
   .cn-timeline-clip-fade {
-    @apply text-foreground/80 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)];
+    @apply text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)];
   }
 
   .cn-timeline-clip-fade-handle {
-    @apply rounded-[min(var(--radius-sm),6px)] border-primary border bg-card shadow-sm transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-4 has-focus-visible:ring-ring/50 active:ring-4 active:ring-ring/50 motion-reduce:transition-none;
+    @apply bg-background/90 text-muted-foreground hover:text-foreground data-dragging:text-foreground has-focus-visible:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
   }
 
-  .cn-timeline-navigator {
-    @apply h-6 rounded-[min(var(--radius-sm),6px)] bg-muted;
+  .cn-timeline-scrollbar {
+    @apply h-2 border-y bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
   }
 
-  .cn-timeline-navigator-window {
-    @apply bg-primary/25 hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50;
+  .cn-timeline-scroll-thumb {
+    @apply bg-foreground/25 hover:bg-foreground/40;
   }
 
-  .cn-timeline-navigator-handle {
-    @apply rounded-[min(var(--radius-sm),6px)] border-primary border bg-card shadow-sm transition-[color,box-shadow] hover:ring-2 hover:ring-ring/40 has-focus-visible:ring-4 has-focus-visible:ring-ring/50 active:ring-4 active:ring-ring/50 motion-reduce:transition-none;
+  .cn-timeline-track-scrollbar {
+    @apply w-2 border-s bg-muted [&>[data-slot=timeline-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=timeline-track-scroll-thumb]]:hover:bg-foreground/40;
   }
 
   /* MARK: Waveform */
   .cn-waveform {
     @apply relative h-20 rounded-xl;
-  }
-
-  .cn-waveform-canvas {
-    @apply pointer-events-none [--waveform-bar-radius:max(0px,min(var(--radius-sm),3px))] [--waveform-color:color-mix(in_oklab,var(--muted-foreground)_50%,transparent)] [--waveform-progress-color:var(--primary)];
   }
 
   .cn-waveform-playhead {
@@ -603,30 +604,9 @@
     @apply bg-foreground/40;
   }
 
-  .cn-waveform-hover-label {
-    @apply rounded-[min(var(--radius-sm),6px)] bg-foreground px-1.5 py-0.5 font-mono text-[0.625rem] text-background tabular-nums;
-  }
-
-  /* MARK: Live Waveform */
-  .cn-live-waveform {
-    @apply h-16;
-  }
-
-  .cn-live-waveform-canvas {
-    @apply pointer-events-none [--waveform-bar-radius:max(0px,min(var(--radius-sm),3px))] [--waveform-color:var(--primary)];
-  }
-
-  /* MARK: Bar Visualizer */
-  .cn-bar-visualizer {
-    @apply text-primary data-[orientation=horizontal]:h-16 data-[orientation=vertical]:w-16;
-  }
-
-  .cn-bar-visualizer-bars {
-    @apply gap-0.75;
-  }
-
-  .cn-bar-visualizer-bar {
-    @apply rounded-full bg-current;
+  /* MARK: Transport seek (a native range: track ← cn-slider-track, its played part ← cn-slider-range up to --transport-played, thumb ← cn-slider-thumb) */
+  .cn-transport-seek {
+    @apply h-4 cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-default disabled:opacity-50 [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--primary)_var(--transport-played,0%),var(--muted)_var(--transport-played,0%))] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:-mt-1.25 [&::-webkit-slider-thumb]:box-border [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:ring-ring/50 [&::-webkit-slider-thumb]:transition-[color,box-shadow] hover:[&::-webkit-slider-thumb]:ring-4 focus-visible:[&::-webkit-slider-thumb]:ring-4 [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-muted [&::-moz-range-progress]:h-1.5 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-primary [&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-sm [&::-moz-range-thumb]:ring-ring/50 [&::-moz-range-thumb]:transition-[color,box-shadow] hover:[&::-moz-range-thumb]:ring-4 focus-visible:[&::-moz-range-thumb]:ring-4;
   }
 
   /* MARK: Panel, block surface radius ← cn-card (synth, device-style blocks) */

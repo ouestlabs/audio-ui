@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { MODULE_SETS } from "@/registry/bases/modules";
 
 /**
- * The items of the engine and of webgl list each module's files, the npm packages
+ * The items of the engine, of webgl and of the models list each module's files, the npm packages
  * they import and the other modules they reach: the folders decide, so a file
  * added, removed or importing something new shows here first.
  */
@@ -61,7 +61,8 @@ test.each(each)(
           if (parts[0] && parts[0] !== module) {
             reached.add(parts[0]);
           }
-        } else {
+        } else if (!specifier.startsWith("@/")) {
+          // An alias (`@/engine/time`, `@/registry/primitives/grid`) is the registry's own: the build gives the item that installs it.
           packages.add(
             (SCOPED.exec(specifier) ?? BARE.exec(specifier))?.[0] ?? specifier
           );

@@ -47,7 +47,8 @@ async function render(
   options: PianoOptions = {},
   extra: Pick<PianoTree, "labels"> = {}
 ) {
-  const ons: [number, string, number, string | undefined][] = [];
+  // The source is ui-sdk's to say, and a script's event is "programmatic" to it: the core's tests check it with trusted events.
+  const ons: [number, string, number][] = [];
   const offs: [number, string][] = [];
   const mounted = await mount({
     options: {
@@ -57,7 +58,7 @@ async function render(
         offs.push([pitch, details.reason]);
       },
       onNoteOn: (pitch, details) => {
-        ons.push([pitch, details.reason, details.velocity, details.source]);
+        ons.push([pitch, details.reason, details.velocity]);
         options.onNoteOn?.(pitch, details);
       },
     },
@@ -149,8 +150,8 @@ export function pianoSuite(framework: string, mount: MountPiano) {
           pointerId: 1,
         })
       );
-      expect(p.ons).toEqual([[61, "press", 1, "mouse"]]);
-      expect(p.key(61).hasAttribute("data-active")).toBe(true);
+      expect(p.ons).toEqual([[61, "press", 1]]);
+      expect(p.key(61).hasAttribute("data-selected")).toBe(true);
       await p.act(() =>
         pointer(p.root, "pointerup", {
           clientX: 150,
@@ -159,7 +160,7 @@ export function pianoSuite(framework: string, mount: MountPiano) {
         })
       );
       expect(p.offs).toEqual([[61, "press"]]);
-      expect(p.key(61).hasAttribute("data-active")).toBe(false);
+      expect(p.key(61).hasAttribute("data-selected")).toBe(false);
       await p.act(() =>
         pointer(p.root, "pointerdown", {
           clientX: 50,
@@ -192,7 +193,7 @@ export function pianoSuite(framework: string, mount: MountPiano) {
         [60, "press"],
         [61, "glide"],
       ]);
-      expect(p.key(61).hasAttribute("data-active")).toBe(true);
+      expect(p.key(61).hasAttribute("data-selected")).toBe(true);
       p.unmount();
     });
 
@@ -242,8 +243,8 @@ export function pianoSuite(framework: string, mount: MountPiano) {
           pointerId: 2,
         });
       });
-      expect(p.key(60).hasAttribute("data-active")).toBe(true);
-      expect(p.key(62).hasAttribute("data-active")).toBe(true);
+      expect(p.key(60).hasAttribute("data-selected")).toBe(true);
+      expect(p.key(62).hasAttribute("data-selected")).toBe(true);
       p.unmount();
     });
 
@@ -251,7 +252,7 @@ export function pianoSuite(framework: string, mount: MountPiano) {
       const p = await render(mount);
       p.key(62).focus();
       await p.act(() => key(p.key(62), "Enter"));
-      expect(p.ons).toEqual([[62, "keyboard", 0.8, "keyboard"]]);
+      expect(p.ons).toEqual([[62, "keyboard", 0.8]]);
       await p.act(() =>
         p
           .key(62)
@@ -265,11 +266,9 @@ export function pianoSuite(framework: string, mount: MountPiano) {
 
     test("notes lit from elsewhere are active", async () => {
       const p = await render(mount, { activeNotes: [61] });
-      expect(p.keys().map((each) => each.hasAttribute("data-active"))).toEqual([
-        false,
-        true,
-        false,
-      ]);
+      expect(
+        p.keys().map((each) => each.hasAttribute("data-selected"))
+      ).toEqual([false, true, false]);
       p.unmount();
     });
 
@@ -284,7 +283,7 @@ export function pianoSuite(framework: string, mount: MountPiano) {
           pointerId: 1,
         })
       );
-      expect(p.key(61).hasAttribute("data-active")).toBe(false);
+      expect(p.key(61).hasAttribute("data-selected")).toBe(false);
       p.unmount();
     });
 

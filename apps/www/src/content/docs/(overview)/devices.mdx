@@ -81,6 +81,10 @@ A device is its parameters. Write them once, with their ranges and units, and th
 | [Pocket synth](/docs/components/base/pocket-synth) | Play one oscillator through a resonant filter. |
 | [Wave shaper](/docs/components/base/wave-shaper) | Play two detuned oscillators through a distortion and a filter. |
 
+The five instruments that hold chords (electric piano, organ, poly synth, string machine, tape keys) play on one screen too, over the [models](/docs/models): the instrument chosen by its name, its panel drawn from its description over a keyboard that the pointer, the computer's keys, a MIDI device and an agent play, its presets, Hold, the octave and the velocity in its bar, each change one step of its undo.
+
+<ComponentPreview styleName="ui-sdk-nova" name="block-instrument" />
+
 ## The state
 
 A state is a plain object keyed by parameter id. It holds numbers, booleans and strings, and it is safe to turn into JSON. The device keeps no instance, so you store the state, save it with your project and send it where you like.
