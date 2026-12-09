@@ -39,6 +39,27 @@ test("every module of the packages has its own page, headed by its entry", async
   expect(wrong.filter(Boolean)).toEqual([]);
 });
 
+test("each package's overview links every module of it", async () => {
+  const missing = await Promise.all(
+    SECTIONS.map(async (section) => {
+      const overview = await Bun.file(
+        `${DOCS}/${section.folder}/index.mdx`
+      ).text();
+      return packageModules
+        .filter(
+          (each) =>
+            sectionOf(each.from) === section && each.from !== section.from
+        )
+        .map((each) => pageOf(each.from, section.from))
+        .filter(
+          (page) => !overview.includes(`](/docs/${section.folder}/${page})`)
+        )
+        .map((page) => `${section.folder}/${page}`);
+    })
+  );
+  expect(missing.flat()).toEqual([]);
+});
+
 test("each package's sidebar lists every module once, beside its guides and overview", async () => {
   const listed = await Promise.all(
     SECTIONS.map(async (section) => {

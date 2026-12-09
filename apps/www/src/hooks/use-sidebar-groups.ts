@@ -138,7 +138,7 @@ function sectionAt(tree: PageTree, pathname: string): DocsSectionId {
     : sectionOfPath(pathname);
 }
 
-/** The section of the page being read: the Docs, the Core, the Elements, React, the Registry or the Icons. */
+/** The section of the page being read: the Docs, the models, the engine, the components or the icons. */
 export function useReadingSection(tree: PageTree): DocsSectionId {
   const pathname = useLocation({ select: (location) => location.pathname });
   return React.useMemo(() => sectionAt(tree, pathname), [tree, pathname]);
@@ -169,8 +169,8 @@ export function useSiteSections(tree: PageTree): SiteSection[] {
 }
 
 /**
- * The docs sidebar's groups for the section being read (the Docs, the Core,
- * the Elements, React or the Registry), with whether each is open. A space
+ * The docs sidebar's groups for the section being read (the Docs, the
+ * models, the engine or the components), with whether each is open. A space
  * folds when the reader says so, remembered in their browser and shared by the
  * desktop sidebar and the mobile menu. Only the space of the page being read
  * is open on a first visit and on the server, with the ones the reader opened:
@@ -244,7 +244,7 @@ export function useSidebarGroups(tree: PageTree) {
                 )
                 // A group's own page, named as the group (Engine under Engine), reads Overview.
                 .map((page) =>
-                  titled && nodeText(page.name) === group.title
+                  nodeText(page.name) === group.title
                     ? { ...page, name: "Overview" }
                     : page
                 ),
