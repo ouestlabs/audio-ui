@@ -101,4 +101,22 @@ describe("the page's keys", () => {
     expect(ran).toStrictEqual(["play"]);
     expect(release.defaultPrevented).toBe(true);
   });
+
+  it("keeps a Space taken until its own release, whatever key comes while it is held", () => {
+    const { ran, root } = bind();
+    const button = document.createElement("button");
+    root.appendChild(button);
+    document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    button.focus();
+    press(button, " ");
+    press(button, "l");
+    const release = new KeyboardEvent("keyup", {
+      bubbles: true,
+      cancelable: true,
+      key: " ",
+    });
+    button.dispatchEvent(release);
+    expect(ran).toStrictEqual(["play", "loop"]);
+    expect(release.defaultPrevented).toBe(true);
+  });
 });
