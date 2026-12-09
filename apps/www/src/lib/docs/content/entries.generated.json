@@ -470,7 +470,7 @@
   },
   {
     "dependencies": [],
-    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its low-pass, gain, pan and room as its automation, mute and solo say, the metronome and the count-in, into one output with a limiter",
+    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its devices, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
     "exports": [
       {
         "kind": "type",
@@ -496,6 +496,7 @@
     "name": "arrangement-player",
     "registryDependencies": [
       "clip-player",
+      "device-library",
       "drum-synthesis",
       "keys-instrument",
       "master-bus"
@@ -1454,6 +1455,7 @@
     ],
     "usedBy": [
       "arrangement-engine",
+      "arrangement-player",
       "block-device-browser",
       "block-device-chain",
       "block-mixer",

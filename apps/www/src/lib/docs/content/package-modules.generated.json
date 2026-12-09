@@ -4050,6 +4050,7 @@
     "from": "@/lib/models/signal",
     "package": "@audio-ui/models-signal",
     "usedBy": [
+      "arrangement-player",
       "drum-machine",
       "drum-machine-sound",
       "instrument-sound"
@@ -4316,6 +4317,11 @@
         "kind": "interface",
         "name": "Take",
         "summary": "A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own."
+      },
+      {
+        "kind": "interface",
+        "name": "TrackDevice",
+        "summary": "A device on a track's chain: the device of the library it is, by its id, its own id on the track, its state, and whether it plays."
       },
       {
         "kind": "interface",

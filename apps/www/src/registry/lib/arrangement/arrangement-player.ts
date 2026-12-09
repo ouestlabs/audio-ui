@@ -26,6 +26,7 @@ import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import type { NoteEvent } from "@/models/recording";
 import type { Sequence } from "@/models/sequence";
+import type { Levels } from "@/models/signal/levels";
 import type { AudioSource, Sources } from "@/models/sources";
 import { notesIn } from "@/models/sources/played";
 import { playedLane, type Track, type Tracks } from "@/models/tracks";
@@ -37,6 +38,11 @@ import {
   loadClipPlayer,
   type RecordingSource,
 } from "@/registry/lib/arrangement/clip-player";
+import {
+  type AnyDeviceState,
+  type LibraryEngine,
+  libraryDevice,
+} from "@/registry/lib/devices/device-library";
 import {
   createKeysPlayer,
   DEFAULT_KEYS_INSTRUMENT,
@@ -64,7 +70,11 @@ const ROOM_SECONDS = 1.6;
 const ROOM_SEND = 0.45;
 /** A track's way to the output: what plays into it, its low-pass, gain and pan, and its send to the room. */
 interface Strip {
+  /** Its chain as it was made: the devices that play, in order. A change makes the strip again. */
+  chain: string;
   cutoff?: BiquadFilterNode;
+  /** Its devices' engines, by their id on the track, each with the state it was given last. */
+  engines: Map<string, { engine: LibraryEngine; state: unknown }>;
   gain: GainNode;
   input: GainNode;
   /** A MIDI track's instrument. */
@@ -76,6 +86,13 @@ interface Strip {
   /** What it sends to each return track, by its id, after its fader. */
   sends: Map<string, GainNode>;
 }
+
+/** A track's chain as a strip is made with it: the devices that play, in order. */
+const chainOf = (track: Pick<Track, "devices">) =>
+  (track.devices ?? [])
+    .filter((each) => each.on !== false)
+    .map((each) => `${each.id}:${each.device}`)
+    .join(",");
 
 /** A room made of decaying noise, the same each time. */
 function roomOf(ctx: BaseAudioContext) {
@@ -186,6 +203,28 @@ export function createArrangementPlayer(models: {
     const gain = audio.createGain();
     const pan = audio.createStereoPanner();
     let last: AudioNode = input;
+    // Its effects, in order, from the library: an instrument has no input here.
+    const engines = new Map<
+      string,
+      { engine: LibraryEngine; state: unknown }
+    >();
+    for (const each of track.devices ?? []) {
+      const found = each.on === false ? undefined : libraryDevice(each.device);
+      if (!found) {
+        continue;
+      }
+      const engine = found.create(
+        audio,
+        found.device.sanitize(each.state) as AnyDeviceState
+      );
+      if (!engine.input) {
+        engine.dispose();
+        continue;
+      }
+      last.connect(engine.input);
+      last = engine.output;
+      engines.set(each.id, { engine, state: each.state });
+    }
     let cutoff: BiquadFilterNode | undefined;
     if (parameters.some((parameter) => parameter.id === "cutoff")) {
       cutoff = audio.createBiquadFilter();
@@ -219,6 +258,8 @@ export function createArrangementPlayer(models: {
       player,
       room: send,
       sends: new Map(),
+      engines,
+      chain: chainOf(track),
     };
   };
 
@@ -231,6 +272,27 @@ export function createArrangementPlayer(models: {
     strip.room?.disconnect();
     for (const send of strip.sends.values()) {
       send.disconnect();
+    }
+    for (const { engine } of strip.engines.values()) {
+      engine.output.disconnect();
+      engine.dispose();
+    }
+  };
+
+  /** The levels measured, by track, the main output's under `null`: what each listens to, and how to stop. */
+  const metered = new Map<
+    string | null,
+    { levels: Pick<Levels, "listen">; node?: AudioNode; stop?: () => void }
+  >();
+  /** Each levels listening to its track's strip after its fader and pan, or to the main output: again when a strip is made anew. */
+  const remeter = () => {
+    for (const [track, each] of metered) {
+      const node = track === null ? bus?.input : strips.get(track)?.pan;
+      if (node !== each.node) {
+        each.stop?.();
+        each.stop = node ? each.levels.listen(node) : undefined;
+        each.node = node;
+      }
     }
   };
 
@@ -304,7 +366,11 @@ export function createArrangementPlayer(models: {
     const before = new Set(strips.values());
     for (const [id, strip] of strips) {
       const track = list.find((each) => each.id === id);
-      if (!track || track.kind !== strip.kind) {
+      if (
+        !track ||
+        track.kind !== strip.kind ||
+        chainOf(track) !== strip.chain
+      ) {
         dropStrip(strip);
         strips.delete(id);
       }
@@ -322,6 +388,21 @@ export function createArrangementPlayer(models: {
       wired = "";
     }
     wire(ctx);
+    remeter();
+    // A device's state changed is heard on its engine, the chain kept.
+    for (const track of list) {
+      const strip = strips.get(track.id);
+      for (const each of track.devices ?? []) {
+        const made = strip?.engines.get(each.id);
+        const found = made && libraryDevice(each.device);
+        if (made && found && made.state !== each.state) {
+          made.engine.update(
+            found.device.sanitize(each.state) as AnyDeviceState
+          );
+          made.state = each.state;
+        }
+      }
+    }
   };
 
   /** What each track plays: its clips to its player, its notes to the scheduler. */
@@ -746,11 +827,29 @@ export function createArrangementPlayer(models: {
       dropStrip(strip);
     }
     strips.clear();
+    for (const each of metered.values()) {
+      each.stop?.();
+    }
+    metered.clear();
     room?.disconnect();
     bus?.dispose();
   };
 
-  return { dispose, monitor, setInstrument };
+  /** Measures a track's output after its fader and pan into `levels`, or the main output's with `null`, from the first play, until the returned function runs. */
+  const listen = (track: string | null, levels: Pick<Levels, "listen">) => {
+    metered.get(track)?.stop?.();
+    metered.set(track, { levels });
+    remeter();
+    return () => {
+      const each = metered.get(track);
+      if (each?.levels === levels) {
+        each.stop?.();
+        metered.delete(track);
+      }
+    };
+  };
+
+  return { dispose, listen, monitor, setInstrument };
 }
 
 const unchanging = () => () => undefined;

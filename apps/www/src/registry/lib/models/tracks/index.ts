@@ -21,6 +21,15 @@ export interface Take {
   name: string;
 }
 
+/** A device on a track's chain: the device of the library it is, by its id, its own id on the track, its state, and whether it plays. */
+export interface TrackDevice {
+  device: string;
+  id: string;
+  /** Off, the sound passes it by. @default true */
+  on?: boolean;
+  state: Readonly<Record<string, unknown>>;
+}
+
 /** A track of the arrangement: its lane in the sequence, its name, how it is drawn and whether it is heard. */
 export interface Track {
   /** Armed: what is recorded goes into it. */
@@ -35,6 +44,8 @@ export interface Track {
   automationShown?: boolean;
   /** Its colour, one of the clips': its clips with none of their own wear it. */
   color?: ClipColor;
+  /** The devices its sound goes through, in order, before its fader: a return's reverb. */
+  devices?: readonly TrackDevice[];
   /** Folded to a thin row. */
   folded?: boolean;
   /** The group track it plays into, by id: none, and it plays into the main output. */
