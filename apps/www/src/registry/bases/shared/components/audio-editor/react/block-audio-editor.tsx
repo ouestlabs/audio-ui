@@ -198,10 +198,6 @@ import { MenuCaret } from "@/registry/bases/shared/audio-ui/panels/choice-menu";
 import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { useTanStackHighlightedCode } from "@/registry/bases/shared/hooks/use-tanstack-highlighted-code";
 import {
-  DEFAULT_EXPORT_SETTINGS,
-  exportSound,
-} from "@/registry/lib/arrangement/audio-export";
-import {
   DEMO_SAMPLE_FILES,
   demoSample,
 } from "@/registry/lib/demo/demo-samples";
@@ -253,6 +249,10 @@ import {
   type Sound,
   type SoundReadings,
 } from "@/registry/lib/editing/audio-editor-sound";
+import {
+  DEFAULT_EXPORT_SETTINGS,
+  exportSound,
+} from "@/registry/lib/editing/audio-export";
 import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 import {

@@ -6,7 +6,7 @@ import {
   type ExportSettings,
   type ExportStage,
   exportSound,
-} from "@/registry/lib/arrangement/audio-export";
+} from "@/registry/lib/editing/audio-export";
 
 const RATE = 48_000;
 /** A float WAV, so the gain reads back exactly. */

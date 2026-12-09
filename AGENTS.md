@@ -72,10 +72,10 @@ registry/bases/shared/
 ├── audio-ui/panels/    # Panels that are no device's own: clip, rack, drum rack, the generic device-panel
 ├── devices/<name>/  # A device, named as it installs: device.ts, engine.ts, panel.tsx
 ├── components/      # Catalog by category folder: block-{component}-{variant}.tsx + {component}-*-demo.tsx
-└── hooks/           # by use: arrangement/, timeline/, analysis/, devices/, input/ (`HOOK_GROUPS` in `bases/items.ts`), and use-mobile… at the root; a hook installs to `hooks/<name>.ts` whichever folder it is written in
+└── hooks/           # by use: analysis/, devices/, input/ (`HOOK_GROUPS` in `bases/items.ts`), and use-demo-source… at the root; a hook installs to `hooks/<name>.ts` whichever folder it is written in
 
 registry/primitives/ # at the registry root, served by every base: the thirteen primitives and their adapters
-registry/lib/        # at the registry root, served by every base: engine/ and webgl/ (modules), then arrangement/, drums/, devices/, notes/, input/, demo/ (by use, `LIB_GROUPS` in `bases/items.ts`) and web-audio, zip, sortable-drag at the root; a lib installs to `lib/<name>.ts` whichever folder it is written in
+registry/lib/        # at the registry root, served by every base: engine/, webgl/ and models/ (modules), then arrangement/, devices/, drums/, editing/, input/, notes/, demo/ (by use, `LIB_GROUPS` in `bases/items.ts`) and web-audio, sortable-drag at the root; a lib installs to `lib/<name>.ts` whichever folder it is written in
 ```
 
 Each of `audio-ui/`, `devices/`, `components/`, `hooks/`, `lib/`, `primitives/` has an `_registry.ts`: **update the matching one when adding anything**. File paths inside are relative to `bases/shared/`, except those of `lib/` and `primitives/`, which start at `registry/` (`lib/web-audio.ts`). Items are declared through the factories of `registry/bases/items.ts` (`libItem`, `hookItem`, `deviceItems`), which write a file's path, target and type and a device's four items from one description. A device's folder mirrors where it installs (`components/audio-ui/devices/<name>/`), each file with its `target`. The audio.js a device runs is the engine's: its worklet's kernels come from `@/lib/engine/kernels` (listed in `apps/www/scripts/engine/kernels.ts`, written by `bun run engine:kernels` there, checked by its `kernels.test.ts`) and the processors its description uses from `@/lib/engine/dsp`; a registry file never imports an `@audio/*` atom.
@@ -91,8 +91,9 @@ Shared audio glue has one home each. Use it rather than writing a copy into a bl
 | Anything an audio.js atom does (a decoder, an encoder, loudness, a pitch or a key, MIDI files) | the engine's modules (`@/engine/<module>`), never the atom imported in the registry |
 | Chords on an instrument whose engine plays one voice | `hooks/use-polyphony` over `lib/polyphony`; `lib/voice-pool` for a device of the library |
 | Every device with its engine, by stable id | `lib/device-library` |
-| Steps and the playhead on the audio clock | `hooks/use-transport-clock` over `@/lib/engine/time` |
-| Editing an arrangement, with undo | `lib/arrangement-state` (`apply(state, command)`), `hooks/use-arrangement` |
+| Steps and the playhead on the audio clock | `@/lib/models/player` (`createStepPlayer`) over `@/lib/engine/time` |
+| Editing an arrangement, with undo | `@/lib/models/tracks` and `@/lib/models/sequence` (the tracks and their clips), `@/lib/models/history` (`createModelHistory`) |
+| Playing an arrangement: its clips, devices, sends and returns | `lib/arrangement-player` (`createArrangementPlayer`) |
 
 State that changes over time keeps one source of truth: an engine object or a pure reducer, with React state only mirroring what the screen shows. Values that move every frame (playheads, meters, spectra) go through a source (`createSource`), never `setState`. An engine that loads a worklet exposes `ready` and checks it was not disposed before it builds on the load.
 

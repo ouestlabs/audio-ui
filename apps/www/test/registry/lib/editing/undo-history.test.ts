@@ -7,7 +7,7 @@ import {
   recordChange,
   redo,
   undo,
-} from "@/registry/lib/arrangement/undo-history";
+} from "@/registry/lib/editing/undo-history";
 
 describe("undo", () => {
   test("has nothing to take back on a fresh history", () => {

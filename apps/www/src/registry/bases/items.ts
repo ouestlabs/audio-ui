@@ -52,13 +52,7 @@ function flat(
 
 /** The folders of `registry/lib/` that group its files by use, with the libs each holds. A lib installs to `lib/<name>.ts` whichever folder it is written in; those left out sit at the root of `lib/`. */
 export const LIB_GROUPS = {
-  arrangement: [
-    "arrangement-state",
-    "clip-player",
-    "arrangement-player",
-    "undo-history",
-    "audio-export",
-  ],
+  arrangement: ["clip-player", "arrangement-player"],
   demo: ["demo-sound", "demo-samples", "demo-arrangement"],
   devices: [
     "device-library",
@@ -84,15 +78,20 @@ export const LIB_GROUPS = {
     "drum-machine",
     "drum-machine-sound",
   ],
-  editing: ["audio-editor", "audio-editor-sound", "clip-editor"],
-  input: ["input-recorder", "recording", "note-input", "record-input"],
+  editing: [
+    "audio-editor",
+    "audio-editor-sound",
+    "clip-editor",
+    "audio-export",
+    "undo-history",
+  ],
+  input: ["recording", "note-input", "record-input"],
   notes: ["note-edits"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The folders of `bases/shared/hooks/`, by use, with the hooks each holds. A hook installs to `hooks/<name>.ts` whichever folder it is written in. */
 export const HOOK_GROUPS = {
   analysis: ["use-audio-levels", "use-pitch", "use-spectrum"],
-  arrangement: [],
   devices: [
     "use-device-controls",
     "use-device-engines",
@@ -104,7 +103,6 @@ export const HOOK_GROUPS = {
     "use-master-bus",
   ],
   input: ["use-microphone", "use-midi-input", "use-audio-session"],
-  timeline: [],
 } as const satisfies Record<string, readonly string[]>;
 
 const groupOf = (groups: Record<string, readonly string[]>, name: string) =>

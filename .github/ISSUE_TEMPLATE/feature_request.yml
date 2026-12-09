@@ -29,7 +29,7 @@ body:
     attributes:
       label: Affected component/components
       description: Is this feature request relevant to any of the already existing components?
-      placeholder: ex. Knob, Timeline, use-transport-clock...
+      placeholder: ex. Knob, Timeline, use-audio-levels...
     validations:
       required: false
 
