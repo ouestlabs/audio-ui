@@ -125,18 +125,27 @@ const items: RegistryItem[] = [
       "@audio-ui/waveform-react",
     ],
   }),
+  libItem("clip-editor", {
+    categories: ["lib", "audio", "audio-editor", "waveform", "timeline"],
+    description:
+      "What edits the sound of an audio clip shown in an arrangement's clip view, as an audio editor edits its sound: each edit a waveform asks made by audio.js over the clip's first sound with every edit so far, and written to the clip's own copy of its source with its edges on the same moments, one step of the arrangement's undo; the cues put by hand, the marks of an edit, the stretch heard while one is made and the moment held, and the props a waveform takes from it",
+    registryDependencies: [
+      "@audio-ui/audio-editor",
+      "@audio-ui/audio-editor-sound",
+      "@audio-ui/waveform-react",
+    ],
+  }),
+  libItem("demo-arrangement", {
+    categories: ["lib", "audio"],
+    dependencies: [],
+    description:
+      "What an arrangement's demo clips play, eight bars at 120 BPM made in code with no file to fetch: a drum beat and a bass groove as sounds, and three passes at four chords as notes, the third begun a bar late. What the timeline's demo opens.",
+  }),
   libItem("demo-samples", {
     categories: ["lib", "audio"],
     dependencies: [],
     description:
       "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
-  }),
-  libItem("demo-song", {
-    categories: ["lib", "audio"],
-    dependencies: [],
-    description:
-      "A chill song at 80 BPM on one two-bar loop, E minor seven, G and A, all of it notes for MIDI tracks: its drums on a drum kit's pads, one part each with a fill, and an organ, a pad, a bass and a lead hook. What the arrangement's demo plays.",
-    registryDependencies: ["@audio-ui/drum-kit"],
   }),
   libItem("arrangement", {
     categories: ["lib", "audio", "timeline"],
@@ -280,6 +289,12 @@ const items: RegistryItem[] = [
     description:
       "What an instrument chosen among the five is heard through: its engine over a master bus, its controls heard as they move, the notes sounding going on to the next one chosen, and its output measured for a meter",
     registryDependencies: ["@audio-ui/keys-instrument", "@audio-ui/master-bus"],
+  }),
+  libItem("record-input", {
+    categories: ["lib", "audio", "recording"],
+    description:
+      "Where a recording takes its sound from: the page's microphone on the page's context, its blocks handed on a frame at a time with its latency, or a note on each beat made in code that comes as late as a microphone would",
+    registryDependencies: ["@audio-ui/recording"],
   }),
   libItem("note-input", {
     categories: ["lib", "audio", "midi"],

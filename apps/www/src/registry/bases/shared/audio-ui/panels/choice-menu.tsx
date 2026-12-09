@@ -5,6 +5,9 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Parameter } from "@/models/parameter";
@@ -75,5 +78,42 @@ export function ChoiceMenu({
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * A choice as a submenu of another menu, the one chosen named beside it: a
+ * setting a bar keeps in its ⋯ menu, what a recording takes in or the
+ * instrument a track plays through. One chosen is a step of the choice's
+ * history; the page agent reaches the choice itself.
+ */
+export function ChoiceSubmenu({ parameter }: { parameter: Parameter }) {
+  const { options, segmented } = useChoice(parameter);
+  const chosen =
+    options.find((option) => String(option.value) === segmented.value)?.label ??
+    segmented.value;
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger aria-label={`${parameter.label}: ${chosen}`}>
+        <span className="flex-1">{parameter.label}</span>
+        <span className="text-muted-foreground">{chosen}</span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent aria-label={parameter.label}>
+        <DropdownMenuRadioGroup
+          onValueChange={segmented.onValueChange}
+          value={segmented.value}
+        >
+          {options.map((option) => (
+            <DropdownMenuRadioItem
+              closeOnSelect
+              key={String(option.value)}
+              value={String(option.value)}
+            >
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

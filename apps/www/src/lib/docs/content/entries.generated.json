@@ -373,7 +373,6 @@
       "arrangement-view",
       "block-device-chain",
       "block-mixer",
-      "block-timeline",
       "clip-edits",
       "clip-waveform",
       "dawproject",
@@ -469,7 +468,6 @@
       "arrangement-view",
       "block-device-chain",
       "block-mixer",
-      "block-timeline",
       "mixer-view",
       "use-bake",
       "use-midi-playback"
@@ -503,7 +501,8 @@
       "master-bus"
     ],
     "usedBy": [
-      "block-piano-roll"
+      "block-piano-roll",
+      "block-timeline"
     ]
   },
   {
@@ -878,6 +877,7 @@
     "usedBy": [
       "audio-editor-sound",
       "block-audio-editor",
+      "clip-editor",
       "script-steps"
     ]
   },
@@ -957,7 +957,8 @@
       "waveform-react"
     ],
     "usedBy": [
-      "block-audio-editor"
+      "block-audio-editor",
+      "clip-editor"
     ]
   },
   {
@@ -1006,6 +1007,86 @@
       "block-audio-editor",
       "export-dialog",
       "export-dialog-demo"
+    ]
+  },
+  {
+    "dependencies": [],
+    "description": "What edits the sound of an audio clip shown in an arrangement's clip view, as an audio editor edits its sound: each edit a waveform asks made by audio.js over the clip's first sound with every edit so far, and written to the clip's own copy of its source with its edges on the same moments, one step of the arrangement's undo; the cues put by hand, the marks of an edit, the stretch heard while one is made and the moment held, and the props a waveform takes from it",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "Samples",
+        "summary": "Samples at their rate: what a sound is made of."
+      },
+      {
+        "kind": "type",
+        "name": "SoundNames",
+        "summary": "The sounds a script opens by name, as the engine reads them: each source's first sound, under the name its script gives it."
+      },
+      {
+        "kind": "interface",
+        "name": "ClipEngine",
+        "summary": "What makes a clip's sound edited and heard: audio.js on the page, a stand-in in a test."
+      },
+      {
+        "kind": "function",
+        "name": "createSoundEngine",
+        "summary": "audio.js on the page's context, which it never closes: it makes the edits' scripts, plays an edit as it is being made and a moment held."
+      },
+      {
+        "kind": "interface",
+        "name": "ClipLook",
+        "summary": "How the editor's waveform draws a sound: its view, and the look of each."
+      },
+      {
+        "kind": "interface",
+        "name": "ClipSound",
+        "summary": "What the editor's waveform draws of the clip shown, in seconds of its sound."
+      },
+      {
+        "kind": "function",
+        "name": "edgesAfter",
+        "summary": "Where a clip's edges are in its sound once `edit` is made, a sound `length` seconds long then: on the same moments, a step long at least."
+      },
+      {
+        "kind": "function",
+        "name": "createClipEditor",
+        "summary": "What edits the sound of the audio clip shown in the clip view, as an audio editor edits its sound: each edit the waveform asks is made by the engine over the sound as it was first (`base`, with every edit so far), and written to the clip's own copy of its source with its edges on the same moments of the sound, one step of the arrangement's undo."
+      },
+      {
+        "kind": "type",
+        "name": "ClipEditor",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "CLIP_EDGE_LABELS",
+        "summary": "What a clip's edges are called, to a person and to a screen reader."
+      },
+      {
+        "kind": "const",
+        "name": "placeIn",
+        "summary": "A moment of the clip's sound, in its seconds, said in bars and beats of its source, as the clip view says them."
+      },
+      {
+        "kind": "function",
+        "name": "editorPropsOf",
+        "summary": "What a waveform takes from the clip editor: how it draws the sound, and where its edits, what it copies, the marks of an edit, the stretch heard and the moment scrubbed go."
+      }
+    ],
+    "files": [
+      "lib/clip-editor.ts"
+    ],
+    "from": "@/lib/clip-editor",
+    "kind": "lib",
+    "name": "clip-editor",
+    "registryDependencies": [
+      "audio-editor",
+      "audio-editor-sound",
+      "waveform-react"
+    ],
+    "usedBy": [
+      "block-timeline"
     ]
   },
   {
@@ -1145,7 +1226,6 @@
       "arrangement-player",
       "block-device-chain",
       "block-mixer",
-      "block-timeline",
       "use-bake",
       "use-sound-report"
     ]
@@ -1206,6 +1286,27 @@
   },
   {
     "dependencies": [],
+    "description": "What an arrangement's demo clips play, eight bars at 120 BPM made in code with no file to fetch: a drum beat and a bass groove as sounds, and three passes at four chords as notes, the third begun a bar late. What the timeline's demo opens.",
+    "exports": [
+      {
+        "kind": "function",
+        "name": "demoArrangementSources",
+        "summary": "What the arrangement's demo clips play, eight bars at 120 BPM: the drums' beat and the bass's groove, sounds made here rather than decoded, and the keys' three passes at the chords as notes."
+      }
+    ],
+    "files": [
+      "lib/demo-arrangement.ts"
+    ],
+    "from": "@/lib/demo-arrangement",
+    "kind": "lib",
+    "name": "demo-arrangement",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-timeline"
+    ]
+  },
+  {
+    "dependencies": [],
     "description": "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
     "exports": [
       {
@@ -1233,44 +1334,6 @@
     "registryDependencies": [],
     "usedBy": [
       "block-audio-editor"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "A chill song at 80 BPM on one two-bar loop, E minor seven, G and A, all of it notes for MIDI tracks: its drums on a drum kit's pads, one part each with a fill, and an organ, a pad, a bass and a lead hook. What the arrangement's demo plays.",
-    "exports": [
-      {
-        "kind": "const",
-        "name": "SONG_TEMPO",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "SongNote",
-        "summary": "A note of the song, as a MIDI clip holds it: its pitch, and its start and length in beats."
-      },
-      {
-        "kind": "const",
-        "name": "SONG_SCORE",
-        "summary": "The song's notes by part, for MIDI tracks to play, each as long as its loop."
-      },
-      {
-        "kind": "type",
-        "name": "SongScorePart",
-        "summary": ""
-      }
-    ],
-    "files": [
-      "lib/demo-song.ts"
-    ],
-    "from": "@/lib/demo-song",
-    "kind": "lib",
-    "name": "demo-song",
-    "registryDependencies": [
-      "drum-kit"
-    ],
-    "usedBy": [
-      "block-timeline"
     ]
   },
   {
@@ -1588,8 +1651,6 @@
     ],
     "usedBy": [
       "arrangement-view",
-      "block-timeline",
-      "demo-song",
       "device-view",
       "drum-machine"
     ]
@@ -2277,6 +2338,7 @@
     ],
     "usedBy": [
       "arrangement-player",
+      "block-timeline",
       "instrument-controls",
       "instrument-sound"
     ]
@@ -2438,7 +2500,8 @@
     "name": "note-input",
     "registryDependencies": [],
     "usedBy": [
-      "block-piano-roll"
+      "block-piano-roll",
+      "block-timeline"
     ]
   },
   {
@@ -2633,6 +2696,34 @@
   },
   {
     "dependencies": [],
+    "description": "Where a recording takes its sound from: the page's microphone on the page's context, its blocks handed on a frame at a time with its latency, or a note on each beat made in code that comes as late as a microphone would",
+    "exports": [
+      {
+        "kind": "function",
+        "name": "createToneInput",
+        "summary": "A sound made in code, as it would come from a microphone: a note on each beat of the transport as it plays, dying away, in blocks as time goes, each sample coming as late as a microphone's latency, which it tells."
+      },
+      {
+        "kind": "function",
+        "name": "createMicInput",
+        "summary": "The page's microphone on the context `context` gives, which it never closes: its blocks gathered and handed on a frame at a time, from the moment it is listened to, and its latency as the browser tells it (none where it does not)."
+      }
+    ],
+    "files": [
+      "lib/record-input.ts"
+    ],
+    "from": "@/lib/record-input",
+    "kind": "lib",
+    "name": "record-input",
+    "registryDependencies": [
+      "recording"
+    ],
+    "usedBy": [
+      "block-timeline"
+    ]
+  },
+  {
+    "dependencies": [],
     "description": "Recording into an arrangement: an input recorder on an AudioWorklet that keeps each block with its frame on the audio clock, the frames of a take with the latency taken off, and the audio or MIDI clip a take becomes, with record quantization and overdub",
     "exports": [
       {
@@ -2696,7 +2787,9 @@
     "registryDependencies": [
       "arrangement"
     ],
-    "usedBy": []
+    "usedBy": [
+      "record-input"
+    ]
   },
   {
     "dependencies": [],
@@ -2977,7 +3070,6 @@
       "arrangement-view",
       "block-device-chain",
       "block-mixer",
-      "block-timeline",
       "clip-edits",
       "dawproject",
       "device-view",
@@ -3006,7 +3098,6 @@
     "name": "use-audio-levels",
     "registryDependencies": [],
     "usedBy": [
-      "block-timeline",
       "mixer-view",
       "needle-meter-demo",
       "track-level"
@@ -3491,8 +3582,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-editor",
-      "arrangement-view",
-      "block-timeline"
+      "arrangement-view"
     ]
   },
   {
@@ -4039,8 +4129,7 @@
     ],
     "usedBy": [
       "arrangement-editor",
-      "arrangement-view",
-      "block-timeline"
+      "arrangement-view"
     ]
   },
   {
@@ -4068,8 +4157,7 @@
       "arrangement"
     ],
     "usedBy": [
-      "arrangement-editor",
-      "block-timeline"
+      "arrangement-editor"
     ]
   },
   {
@@ -4111,8 +4199,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-editor",
-      "arrangement-view",
-      "block-timeline"
+      "arrangement-view"
     ]
   },
   {
@@ -4149,8 +4236,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-editor",
-      "arrangement-view",
-      "block-timeline"
+      "arrangement-view"
     ]
   },
   {
@@ -4180,8 +4266,7 @@
     ],
     "usedBy": [
       "arrangement-editor",
-      "arrangement-view",
-      "block-timeline"
+      "arrangement-view"
     ]
   },
   {

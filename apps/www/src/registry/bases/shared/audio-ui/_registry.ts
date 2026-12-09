@@ -1275,7 +1275,7 @@ export const audioUi: RegistryItem[] = [
     categories: ["transport"],
     dependencies: [],
     description:
-      "The transport bar over the models: play, the loop, the position in the meter's bars and the tempo, with the record button over a recording, and the metronome, the count-in, the punch and the automation arm when asked; a main volume's field beside the tempo.",
+      "The transport bar over the models: play, the loop, the position in the meter's bars and the tempo, with the record button over a recording, and the metronome, the count-in, the punch and the automation arm when asked; a main volume's field beside the tempo, and the app's own items at the end of its ⋯ menu.",
     files: [
       {
         path: "audio-ui/panels/transport-bar.tsx",
@@ -1388,7 +1388,7 @@ export const audioUi: RegistryItem[] = [
     categories: ["instrument", "sequencer"],
     dependencies: [],
     description:
-      "A choice as a menu of its options, the one chosen named on the button that opens it, as tall as the buttons beside it: an instrument, a kit or a beat. One chosen is a step of the choice's history; the page agent reaches the choice itself.",
+      "A choice as a menu of its options, the one chosen named on the button that opens it, as tall as the buttons beside it: an instrument, a kit or a beat. Or as a submenu of another menu, the one chosen named beside it, for a setting a bar keeps in its ⋯ menu. One chosen is a step of the choice's history; the page agent reaches the choice itself.",
     files: [
       {
         path: "audio-ui/panels/choice-menu.tsx",

@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { type ReactNode, useMemo, useSyncExternalStore } from "react";
 import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { transportOptionsOf } from "@/models/arrangement/transport-options";
 import type { Meter } from "@/models/meter";
@@ -38,11 +38,13 @@ function Field({ parameter }: { parameter: Parameter }) {
  * meter's bars, and the tempo; with a `recording`, its record button; with
  * `metronomable`, the metronome switch; with `countable`, the count-in
  * switch; with `punchable`, the punch; with `automatable`, the automation
- * arm; with a `volume`, its field beside the tempo.
+ * arm; with a `volume`, its field beside the tempo; with a `menu`, the
+ * app's own items at the end of its ⋯ menu.
  */
 export function TransportBar({
   automatable = false,
   countable = false,
+  menu,
   meter,
   metronomable = false,
   punchable = false,
@@ -53,6 +55,8 @@ export function TransportBar({
 }: {
   automatable?: boolean;
   countable?: boolean;
+  /** Items of the app's own at the end of the ⋯ menu, in a `DropdownMenuGroup`: settings the bar has no room for. */
+  menu?: ReactNode;
   meter: Meter;
   metronomable?: boolean;
   punchable?: boolean;
@@ -82,6 +86,7 @@ export function TransportBar({
       countable={countable}
       countIn={state.countIn.on}
       loop={state.loop}
+      menu={menu}
       metronomable={metronomable}
       metronome={state.metronome}
       punch={state.punch}

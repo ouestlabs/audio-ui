@@ -1,0 +1,588 @@
+import { createScrub } from "@/engine/scrub";
+import { renderScript, ScriptSound, type SoundSamples } from "@/engine/sound";
+import type { ClipView } from "@/models/clip-view";
+import type { ModelCallResult } from "@/models/model";
+import type { Item, Sequence } from "@/models/sequence";
+import {
+  type AudioSource,
+  type SoundEdit,
+  type Sources,
+  secondsOf,
+  sourceIdOf,
+} from "@/models/sources";
+import {
+  type Audio,
+  clipOf,
+  createGuides,
+  cuesBy,
+  cuesWith,
+  edited,
+  gainLineOf,
+  handAfter,
+} from "@/registry/lib/editing/audio-editor";
+import {
+  createAudition,
+  listened,
+  notesIn,
+} from "@/registry/lib/editing/audio-editor-sound";
+import {
+  markersAfter,
+  type ScrubDetails,
+  type WaveformAudition,
+  type WaveformClip,
+  type WaveformEdit,
+  type WaveformFrameLook,
+  type WaveformFrequencyScale,
+  type WaveformSpectrogramLook,
+  type WaveformViewKind,
+  type WaveformWaveLook,
+} from "@/registry/primitives/waveform/core";
+import { timeAfter } from "@/registry/primitives/waveform/edits";
+import {
+  FRAME_LOOK,
+  SPECTROGRAM_LOOK,
+  WAVE_LOOK,
+} from "@/registry/primitives/waveform/look";
+
+/** Samples at their rate: what a sound is made of. */
+export interface Samples {
+  channels: readonly Float32Array[];
+  rate: number;
+}
+
+/** The sounds a script opens by name, as the engine reads them: each source's first sound, under the name its script gives it. */
+export type SoundNames = Record<string, SoundSamples>;
+
+/** What makes a clip's sound edited and heard: audio.js on the page, a stand-in in a test. */
+export interface ClipEngine {
+  /** Plays an edit being made, until `null`: the sound with it, `script` giving it. */
+  audition: (
+    heard: WaveformAudition | null,
+    script: (edit: WaveformEdit | null) => string
+  ) => void;
+  remove: () => void;
+  /** What a script comes to; `null` when it made nothing. */
+  render: (script: string) => Promise<Samples | null>;
+  /** Plays the moment at `time` of `sound` while it is held, until `null`. */
+  scrub: (time: number | null, details: ScrubDetails, sound: Samples) => void;
+}
+
+/**
+ * audio.js on the page's context, which it never closes: it makes the edits'
+ * scripts, plays an edit as it is being made and a moment held. The sounds
+ * the scripts open by name are `sources`, which the clip editor fills.
+ */
+export function createSoundEngine({
+  context,
+  sources,
+}: {
+  context: () => AudioContext | null;
+  sources: SoundNames;
+}): ClipEngine {
+  let draft: ReturnType<typeof createAudition> | undefined;
+  let drafted: ScriptSound | undefined;
+  let scriptOf: (edit: WaveformEdit | null) => string = () => "";
+  const voice = createScrub({ context });
+  return {
+    audition: (heard, script) => {
+      if (!heard) {
+        draft?.stop();
+        return;
+      }
+      scriptOf = script;
+      if (!draft) {
+        drafted = new ScriptSound({ context, sources });
+        draft = createAudition(drafted, (edit) => scriptOf(edit));
+      }
+      draft.play(heard);
+    },
+    remove: () => {
+      voice.remove();
+      draft?.stop();
+      drafted?.dispose();
+    },
+    render: async (script) => {
+      const { channels, length, sampleRate } = await renderScript(
+        script,
+        sources
+      );
+      return length ? { channels, rate: sampleRate } : null;
+    },
+    scrub: (time, { band }, { channels, rate }) => {
+      if (time === null) {
+        voice.stop();
+        return;
+      }
+      voice
+        .play({ channels, sampleRate: rate }, time, "hybrid", band)
+        .catch(() => undefined);
+    },
+  };
+}
+
+/** How the editor's waveform draws a sound: its view, and the look of each. */
+export interface ClipLook {
+  frameLook: WaveformFrameLook;
+  frequencyScale: WaveformFrequencyScale;
+  spectrogramLook: WaveformSpectrogramLook;
+  view: WaveformViewKind;
+  waveLook: WaveformWaveLook;
+}
+
+/** What the editor's waveform draws of the clip shown, in seconds of its sound. */
+export interface ClipSound extends Samples {
+  /** Where its sounds start and end, found in it, moved and put by hand. */
+  cues: readonly number[];
+  duration: number;
+  /** The gain line last drawn, while it is the last edit. */
+  gainLine: readonly (readonly [number, number])[];
+  /** What the waveform is called, to a person and an agent. */
+  label: string;
+  /** The stretch the clip loops, when it does: what its brace marks. */
+  loop?: readonly [number, number];
+  /** Its silences. */
+  pauses: readonly (readonly [number, number])[];
+  /** A step of the arrangement and a bar, in seconds: what the keys move by. */
+  steps: { large: number; small: number };
+  /** The tempo its beats are counted at. */
+  tempo: number;
+  /** The stretch the clip plays. */
+  window: readonly [number, number];
+}
+
+/** How the editor's waveform draws the sound at first: its wave, as the transport's does. */
+const FIRST_LOOK: ClipLook = {
+  frameLook: FRAME_LOOK,
+  frequencyScale: "log",
+  spectrogramLook: SPECTROGRAM_LOOK,
+  view: "wave",
+  waveLook: WAVE_LOOK,
+};
+
+/** Beats in a bar of the arrangement's meter. */
+const BAR = 4;
+
+/** What is not a letter, a digit or a dash of a sound's name. */
+const NOT_A_NAME = /[^\w-]/g;
+
+/** What the engine finds in samples, once for each. */
+const found = new WeakMap<readonly Float32Array[], Audio>();
+const listenedTo = ({ channels, rate }: AudioSource) => {
+  const known = found.get(channels);
+  if (known) {
+    return known;
+  }
+  const heard = listened(channels, rate, channels[0]?.length ?? 0);
+  found.set(channels, heard);
+  return heard;
+};
+
+/**
+ * Where a clip's edges are in its sound once `edit` is made, a sound `length`
+ * seconds long then: on the same moments, a step long at least. Its offset
+ * and length, in beats.
+ */
+export function edgesAfter(
+  clip: Pick<Item, "length" | "offset">,
+  tempo: number,
+  edit: WaveformEdit,
+  length: number,
+  step: number
+) {
+  const inSeconds = (beats: number) => (beats * 60) / tempo;
+  const inBeats = (time: number) => (time * tempo) / 60;
+  const at = (time: number) =>
+    Math.min(Math.max(timeAfter(time, edit), 0), length);
+  const from = inSeconds(clip.offset ?? 0);
+  const start = at(from);
+  const end = at(from + inSeconds(clip.length));
+  return {
+    length: Math.max(inBeats(end - start), step),
+    offset: inBeats(start),
+  };
+}
+
+/** How long a sound is, in seconds. */
+const durationOf = ({ channels, rate }: AudioSource) =>
+  (channels[0]?.length ?? 0) / rate;
+
+/**
+ * What edits the sound of the audio clip shown in the clip view, as an audio
+ * editor edits its sound: each edit the waveform asks is made by the engine
+ * over the sound as it was first (`base`, with every edit so far), and
+ * written to the clip's own copy of its source with its edges on the same
+ * moments of the sound, one step of the arrangement's undo. A cue put or
+ * taken off by hand changes no sample. The marks of an edit, the stretch
+ * heard while one is made and the moment scrubbed are an audio editor's.
+ * A source's first sound is opened by name in the scripts (`audio('beat.wav')`),
+ * from `names`, which the engine reads.
+ */
+export function createClipEditor(options: {
+  /** Makes the commits of several models one step: a history's `batch`. */
+  batch?: <T>(run: () => T) => T;
+  clipView: ClipView;
+  /** The sounds the scripts open by name: the same record the engine reads. */
+  names?: SoundNames;
+  sequence: Sequence;
+  sources: Sources;
+}) {
+  const { clipView, sequence, sources } = options;
+  const names = options.names ?? {};
+  const batch = options.batch ?? (<T>(run: () => T) => run());
+  const listeners = new Set<() => void>();
+  const tell = () => {
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+  let engine: ClipEngine | null = null;
+  let making = false;
+  /** What was copied, as a script of the sound it was copied from. */
+  let copied = "";
+  const changed = new Set<() => void>();
+  // Made again or taken back, the sound is not the one the marks were over.
+  const guides = createGuides({
+    subscribe: (listener) => {
+      changed.add(listener);
+      return () => changed.delete(listener);
+    },
+  });
+  const clearMarks = () => {
+    for (const listener of changed) {
+      listener();
+    }
+  };
+
+  /** A source's sound as a script of the engine, the same for the same samples: its name, opened from `names`. */
+  const named = new WeakMap<readonly Float32Array[], string>();
+  const baseOf = (source: AudioSource) => {
+    if (source.base) {
+      return source.base;
+    }
+    const known = named.get(source.channels);
+    if (known) {
+      return known;
+    }
+    const stem = source.id.replace(NOT_A_NAME, "-");
+    let name = `${stem}.wav`;
+    for (let index = 2; name in names; index += 1) {
+      name = `${stem}-${index}.wav`;
+    }
+    names[name] = { channels: source.channels, sampleRate: source.rate };
+    const script = `audio('${name}')`;
+    named.set(source.channels, script);
+    return script;
+  };
+
+  /** The audio clip shown and the sound it plays; none for another clip. */
+  const shown = (): { clip: Item; source: AudioSource } | undefined => {
+    const clip = clipView.shown();
+    const source =
+      clip && !clip.parts ? sources.source(sourceIdOf(clip)) : undefined;
+    return clip && source?.kind === "audio" ? { clip, source } : undefined;
+  };
+
+  /** Writes what an edit made to the clip's own source, its edges following `edit`; one step. */
+  const commit = (
+    clip: Item,
+    source: AudioSource,
+    next: Parameters<Sources["setSound"]>[1],
+    edit: WaveformEdit | null,
+    by: string
+  ): ModelCallResult => {
+    const origin = { reason: "edit", source: by };
+    return batch(() => {
+      const owned = sources.own(clip.id, origin);
+      if (!(owned.ok && owned.source)) {
+        return owned;
+      }
+      const done = sources.setSound(owned.source, next, origin);
+      if (!(done.ok && edit && next.channels)) {
+        return done;
+      }
+      const fields = edgesAfter(
+        clip,
+        source.tempo,
+        edit,
+        (next.channels[0]?.length ?? 0) / (next.rate ?? source.rate),
+        sequence.spec.step
+      );
+      if (
+        fields.offset === (clip.offset ?? 0) &&
+        fields.length === clip.length
+      ) {
+        return done;
+      }
+      return sequence.edit([{ fields, id: clip.id, type: "set" }], origin);
+    });
+  };
+
+  /** The script of the sound shown with its edits so far, and `more` after them. */
+  const scriptOf = (source: AudioSource, more: readonly SoundEdit[] = []) =>
+    edited(baseOf(source), [...(source.edits ?? []), ...more], null);
+
+  /** Has the engine make `edit` over the sound, then writes it if the sound is still the one it was of. */
+  const make = async (
+    using: ClipEngine,
+    clip: Item,
+    source: AudioSource,
+    edit: WaveformEdit,
+    by: string
+  ): Promise<ModelCallResult> => {
+    const made: SoundEdit =
+      edit.type === "paste" ? { ...edit, sound: copied } : edit;
+    const edits = [...(source.edits ?? []), made];
+    const base = baseOf(source);
+    making = true;
+    tell();
+    const samples = await using
+      .render(edited(base, edits, null))
+      .catch(() => null);
+    making = false;
+    tell();
+    if (!samples) {
+      return { error: "The engine made nothing of that edit.", ok: false };
+    }
+    // Another clip, or the sound changed meanwhile: the edit was of a sound no longer there.
+    const still = shown();
+    if (still?.clip.id !== clip.id || still.source !== source) {
+      return {
+        error: "The sound changed while the edit was made: ask it again.",
+        ok: false,
+      };
+    }
+    const done = commit(
+      clip,
+      source,
+      {
+        base,
+        channels: samples.channels,
+        cues: markersAfter(source.cues ?? [], edit, durationOf(source)),
+        edits,
+        rate: samples.rate,
+      },
+      edit,
+      by
+    );
+    if (done.ok) {
+      guides.mark(edit, by, listenedTo(source));
+    }
+    return done;
+  };
+
+  const ask = async (
+    edit: WaveformEdit,
+    by: string
+  ): Promise<ModelCallResult> => {
+    const now = shown();
+    if (!now) {
+      return { error: "The clip view shows no sound to edit.", ok: false };
+    }
+    const { clip, source } = now;
+    if (edit.type === "cue") {
+      return commit(
+        clip,
+        source,
+        { cues: handAfter(source.cues ?? [], edit) },
+        null,
+        by
+      );
+    }
+    if (!engine) {
+      return {
+        error:
+          "A sound is edited by audio.js, which is not connected here: `connect` an engine first.",
+        ok: false,
+      };
+    }
+    if (edit.type === "paste" && !copied) {
+      return { error: "Nothing was copied to paste.", ok: false };
+    }
+    return await make(engine, clip, source, edit, by);
+  };
+
+  /** Sounds worked out for a source, the same object while it is. */
+  const drawn = new WeakMap<
+    AudioSource,
+    Omit<ClipSound, "label" | "loop" | "steps" | "window">
+  >();
+  /** The sound last drawn, the same object while its clip and its source are. */
+  let last: { clip: Item; source: AudioSource; value: ClipSound } | undefined;
+  const sound = (): ClipSound | undefined => {
+    const now = shown();
+    if (!now) {
+      return;
+    }
+    const { clip, source } = now;
+    if (last?.clip === clip && last.source === source) {
+      return last.value;
+    }
+    let known = drawn.get(source);
+    if (!known) {
+      const heard = listenedTo(source);
+      const edits = source.edits ?? [];
+      known = {
+        channels: source.channels,
+        cues: cuesBy(
+          cuesWith(heard.cues, edits, null),
+          source.cues ?? [],
+          null
+        ),
+        duration: durationOf(source),
+        gainLine: gainLineOf(edits, null),
+        pauses: heard.pauses,
+        rate: source.rate,
+        tempo: source.tempo,
+      };
+      drawn.set(source, known);
+    }
+    const from = secondsOf(source, clip.offset ?? 0);
+    const looped = sources.loopOf(clip);
+    const value: ClipSound = {
+      ...known,
+      ...(looped
+        ? {
+            loop: [secondsOf(source, looped[0]), secondsOf(source, looped[1])],
+          }
+        : {}),
+      label: `${clip.name ?? "Clip"}'s sound`,
+      steps: {
+        large: secondsOf(source, BAR),
+        small: secondsOf(source, sequence.spec.step),
+      },
+      window: [from, from + secondsOf(source, clip.length)],
+    };
+    last = { clip, source, value };
+    return value;
+  };
+
+  let look = FIRST_LOOK;
+
+  const stops = [
+    clipView.subscribe(() => {
+      clearMarks();
+      tell();
+    }),
+    sources.subscribe((change) => {
+      if (change.type === "commit") {
+        clearMarks();
+      }
+      tell();
+    }),
+  ];
+
+  return {
+    /** Takes an edit the waveform asks, by `by` (an agent, a key, a pointer): made, then written in one step. */
+    ask,
+    /** Plays an edit being made, until `null`. */
+    audition: (heard: WaveformAudition | null) => {
+      const now = shown();
+      if (engine && now) {
+        engine.audition(heard, (edit) =>
+          scriptOf(now.source, edit ? [edit] : [])
+        );
+      } else if (engine) {
+        engine.audition(null, () => "");
+      }
+    },
+    /** Uses `next` to make and hear the edits: `null` for none. */
+    connect: (next: ClipEngine | null) => {
+      engine?.remove();
+      engine = next;
+      tell();
+    },
+    /** Keeps what was copied of the sound shown, as it sounds now, for the pastes to come. */
+    copied: (clip: WaveformClip | null) => {
+      const now = shown();
+      copied = clip && now ? clipOf(clip, scriptOf(now.source)) : "";
+    },
+    destroy: () => {
+      for (const stop of stops) {
+        stop();
+      }
+      engine?.remove();
+    },
+    /** Whether an engine edits the sound here. */
+    editable: () => engine !== null,
+    /** The marks of the last edit an agent made, over the sound. */
+    guides,
+    /** How the waveform draws the sound: its view, and the look of each. */
+    look: () => look,
+    /** Whether an edit is being made. */
+    making: () => making,
+    /** The sounds the scripts open by name: what an engine reads them from. */
+    names,
+    /** The notes heard in the sound, found once it is shown in the notes view. */
+    notes: () => {
+      const now = shown();
+      if (!now || look.view !== "notes") {
+        return;
+      }
+      // Worked out with the sound, once for each source.
+      sound();
+      const known = drawn.get(now.source);
+      return known ? notesIn(known, "notes").notes : undefined;
+    },
+    /** Plays the moment at `time` of the sound shown, until `null`. */
+    scrub: (time: number | null, details: ScrubDetails) => {
+      const now = shown();
+      if (engine && now) {
+        engine.scrub(time, details, now.source);
+      }
+    },
+    /** What the waveform draws: the clip shown's sound, its cues, its silences and its gain line, and the stretch it plays. */
+    sound,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    /** Draws the sound another way: a view, or a look, as the waveform's menu or an agent asks. */
+    turn: (next: Partial<ClipLook>) => {
+      look = { ...look, ...next };
+      tell();
+    },
+  };
+}
+
+export type ClipEditor = ReturnType<typeof createClipEditor>;
+
+/** What a clip's edges are called, to a person and to a screen reader. */
+export const CLIP_EDGE_LABELS = { end: "Clip end", start: "Clip start" };
+
+/** A moment of the clip's sound, in its seconds, said in bars and beats of its source, as the clip view says them. */
+export const placeIn =
+  (clipView: Pick<ClipView, "nameOf">, editor: Pick<ClipEditor, "sound">) =>
+  (time: number) =>
+    clipView.nameOf((time * (editor.sound()?.tempo ?? 60)) / 60);
+
+/**
+ * What a waveform takes from the clip editor: how it draws the sound, and
+ * where its edits, what it copies, the marks of an edit, the stretch heard
+ * and the moment scrubbed go. It edits, selects and zooms as an audio
+ * editor's does.
+ */
+export function editorPropsOf(editor: ClipEditor) {
+  return {
+    ...editor.look(),
+    editable: true,
+    onAudition: editor.audition,
+    onClipChange: editor.copied,
+    onEdit: (edit: WaveformEdit, details: { source: string }) => {
+      editor.ask(edit, details.source).catch(() => undefined);
+    },
+    onFrameLookChange: (frameLook: WaveformFrameLook) =>
+      editor.turn({ frameLook }),
+    onFrequencyScaleChange: (frequencyScale: WaveformFrequencyScale) =>
+      editor.turn({ frequencyScale }),
+    onGuidesChange: editor.guides.set,
+    onScrub: editor.scrub,
+    onSpectrogramLookChange: (spectrogramLook: WaveformSpectrogramLook) =>
+      editor.turn({ spectrogramLook }),
+    onViewChange: (view: WaveformViewKind) => editor.turn({ view }),
+    onWaveLookChange: (waveLook: WaveformWaveLook) => editor.turn({ waveLook }),
+    selectable: true,
+    zoomable: true,
+  };
+}

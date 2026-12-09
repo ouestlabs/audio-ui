@@ -1,0 +1,277 @@
+import { describe, expect, test } from "bun:test";
+import { createClipView } from "@/models/clip-view";
+import { createModelHistory } from "@/models/history";
+import { createSequence, type Item } from "@/models/sequence";
+import { type AudioSource, createSources } from "@/models/sources";
+import {
+  type ClipEngine,
+  createClipEditor,
+  edgesAfter,
+  type Samples,
+} from "@/registry/lib/editing/clip-editor";
+import type { WaveformEdit } from "@/registry/primitives/waveform/core";
+
+/** Four seconds at a thousand samples a second, counted at 120 bpm: eight beats. */
+const RATE = 1000;
+const BEAT: AudioSource = {
+  channels: [new Float32Array(4 * RATE)],
+  id: "beat",
+  kind: "audio",
+  rate: RATE,
+  tempo: 120,
+};
+
+/** What a script's removes take off, in seconds. */
+const REMOVED = /\.remove\(\{ at: [\d.]+, d: ([\d.]+)/g;
+
+/** An engine that takes off what a script removes, and hears nothing: the scripts it was given kept. */
+function fakeEngine(wait?: Promise<unknown>) {
+  const scripts: string[] = [];
+  const engine: ClipEngine = {
+    audition: () => undefined,
+    remove: () => undefined,
+    render: async (script): Promise<Samples> => {
+      scripts.push(script);
+      await wait;
+      const removed = [...script.matchAll(REMOVED)].reduce(
+        (all, [, length]) => all + Number(length),
+        0
+      );
+      return {
+        channels: [new Float32Array(Math.round((4 - removed) * RATE))],
+        rate: RATE,
+      };
+    },
+    scrub: () => undefined,
+  };
+  return { engine, scripts };
+}
+
+const setup = (items?: Item[]) => {
+  const sequence = createSequence(
+    {
+      id: "arrangement",
+      kind: "clips",
+      label: "Arrangement",
+      lanes: [{ id: "drums", label: "Drums" }],
+      length: 32,
+      step: 0.25,
+    },
+    {
+      items: items ?? [
+        {
+          id: "beat",
+          lane: "drums",
+          length: 8,
+          name: "Beat",
+          source: "beat",
+          start: 0,
+        },
+      ],
+    }
+  );
+  const history = createModelHistory();
+  const sources = createSources({
+    batch: history.batch,
+    initial: [BEAT],
+    sequence,
+  });
+  history.track(sequence);
+  history.track(sources);
+  const clipView = createClipView({ batch: history.batch, sequence, sources });
+  const editor = createClipEditor({
+    batch: history.batch,
+    clipView,
+    sequence,
+    sources,
+  });
+  clipView.open("Beat");
+  return { clipView, editor, history, sequence, sources };
+};
+
+const removed = (from: number, to: number) =>
+  ({
+    range: [from, to],
+    ranges: [[from, to]],
+    track: null,
+    type: "remove",
+  }) as WaveformEdit;
+
+const samplesOf = (source: unknown) =>
+  (source as AudioSource).channels[0]?.length;
+
+describe("createClipEditor", () => {
+  test("shows the audio clip shown's sound in seconds, the stretch it plays and what is found in it", () => {
+    const { editor } = setup();
+    expect(editor.sound()).toMatchObject({
+      duration: 4,
+      label: "Beat's sound",
+      rate: RATE,
+      tempo: 120,
+      window: [0, 4],
+    });
+  });
+
+  test("an edit is made by the engine and written to the clip's sound, its edges following, one step", async () => {
+    const { editor, history, sequence, sources } = setup();
+    const { engine, scripts } = fakeEngine();
+    editor.connect(engine);
+    expect(await editor.ask(removed(1, 2), "agent")).toMatchObject({
+      ok: true,
+    });
+    expect(scripts[0]).toContain(".remove({ at: 1, d: 1");
+    // The sound is opened by name, its samples where the engine reads them.
+    expect(scripts[0]).toStartWith("audio('beat.wav')");
+    expect(editor.names["beat.wav"]?.channels).toBe(BEAT.channels);
+    expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
+    expect(sources.source("beat")).toMatchObject({
+      edits: [{ type: "remove" }],
+    });
+    // A second of its sound gone: two beats shorter.
+    expect(sequence.get()[0]).toMatchObject({ length: 6, offset: 0 });
+    expect(editor.sound()?.window).toEqual([0, 3]);
+    // The next edit is made over the sound as it was first, with both.
+    await editor.ask(removed(0, 1), "agent");
+    expect(scripts[1]?.match(REMOVED)).toHaveLength(2);
+    history.undo();
+    expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
+    history.undo();
+    expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
+    expect(sequence.get()[0]).toMatchObject({ length: 8 });
+    expect(sources.source("beat")).not.toHaveProperty("edits");
+  });
+
+  test("a sound another clip plays too is copied for the clip edited, in the same step", async () => {
+    const { editor, history, sequence, sources } = setup([
+      {
+        id: "beat",
+        lane: "drums",
+        length: 8,
+        name: "Beat",
+        source: "beat",
+        start: 0,
+      },
+      {
+        id: "again",
+        lane: "drums",
+        length: 8,
+        name: "Again",
+        source: "beat",
+        start: 8,
+      },
+    ]);
+    editor.connect(fakeEngine().engine);
+    await editor.ask(removed(3, 4), "keyboard");
+    expect(sequence.get().map((item) => item.source)).toEqual([
+      "beat-2",
+      "beat",
+    ]);
+    expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
+    history.undo();
+    expect(sources.get()).toHaveLength(1);
+  });
+
+  test("without an engine an edit is refused, saying why, and nothing changes", async () => {
+    const { editor, sources } = setup();
+    expect(await editor.ask(removed(1, 2), "agent")).toMatchObject({
+      error: expect.stringContaining("audio.js"),
+      ok: false,
+    });
+    expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
+  });
+
+  test("a paste puts in what was copied, as the sound was then", async () => {
+    const { editor } = setup();
+    const { engine, scripts } = fakeEngine();
+    editor.connect(engine);
+    const paste = {
+      at: [3],
+      clip: { ranges: [[0, 1]], track: null },
+      range: [3, 3],
+      track: null,
+      type: "paste",
+    } as WaveformEdit;
+    expect(await editor.ask(paste, "agent")).toMatchObject({ ok: false });
+    editor.copied({ ranges: [[0, 1]], track: null });
+    await editor.ask(paste, "agent");
+    expect(scripts[0]).toContain(".crop({ at: 0, d: 1 })");
+    expect(scripts[0]).toContain(".insert(audio('beat.wav')");
+  });
+
+  test("an edit of a sound that changed while it was made is dropped", async () => {
+    const { clipView, editor, sources } = setup([
+      {
+        id: "beat",
+        lane: "drums",
+        length: 8,
+        name: "Beat",
+        source: "beat",
+        start: 0,
+      },
+      {
+        id: "again",
+        lane: "drums",
+        length: 8,
+        name: "Again",
+        source: "beat",
+        start: 8,
+      },
+    ]);
+    const { promise: waiting, resolve: release } = Promise.withResolvers();
+    editor.connect(fakeEngine(waiting).engine);
+    const asked = editor.ask(removed(1, 2), "agent");
+    expect(editor.making()).toBe(true);
+    clipView.open("Again");
+    release(undefined);
+    expect(await asked).toMatchObject({ ok: false });
+    expect(editor.making()).toBe(false);
+    expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
+  });
+
+  test("a cue put by hand changes no sample, and is one step", async () => {
+    const { editor, history, sources } = setup();
+    const { engine, scripts } = fakeEngine();
+    editor.connect(engine);
+    await editor.ask(
+      { on: true, range: [1.5, 1.5], time: 1.5, track: null, type: "cue" },
+      "mouse"
+    );
+    expect(scripts).toHaveLength(0);
+    expect(editor.sound()?.cues).toContain(1.5);
+    history.undo();
+    expect(sources.source("beat")).not.toHaveProperty("cues");
+  });
+
+  test("a gain line drawn is shown while it is the last edit", async () => {
+    const { editor } = setup();
+    editor.connect(fakeEngine().engine);
+    const points = [
+      [0, 0],
+      [2, -6],
+    ] as const;
+    await editor.ask(
+      { points, range: [0, 4], track: null, type: "gain-line" },
+      "agent"
+    );
+    expect(editor.sound()?.gainLine).toEqual(points);
+  });
+
+  test("a clip's edges stay on the same moments of its sound", () => {
+    const clip = { length: 4, offset: 4 };
+    // Before its stretch, a second gone: it starts two beats sooner in its sound.
+    expect(edgesAfter(clip, 120, removed(0, 1), 3, 0.25)).toEqual({
+      length: 4,
+      offset: 2,
+    });
+    // Within it: two beats shorter.
+    expect(edgesAfter(clip, 120, removed(2.5, 3), 3.5, 0.25)).toEqual({
+      length: 3,
+      offset: 4,
+    });
+    // All of it: a step long.
+    expect(edgesAfter(clip, 120, removed(2, 4), 2, 0.25)).toEqual({
+      length: 0.25,
+      offset: 4,
+    });
+  });
+});

@@ -15,6 +15,7 @@ export const REACT_LIBS = [
   "audio-editor",
   "audio-editor-sound",
   "clip-edits",
+  "clip-editor",
   "dawproject",
 ];
 
