@@ -669,11 +669,7 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "timeline",
-    registryDependencies: [
-      "@audio-ui/timeline-react",
-      "@shadcn/context-menu",
-      "@shadcn/dropdown-menu",
-    ],
+    registryDependencies: ["@audio-ui/timeline-react", "@shadcn/context-menu"],
     type: "registry:ui",
   },
   {

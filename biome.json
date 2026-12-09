@@ -27,6 +27,9 @@
   },
   "linter": {
     "rules": {
+      "correctness": {
+        "noUnusedVariables": { "level": "error", "fix": "none" }
+      },
       "style": {
         "noEnum": "off",
         "noNamespace": "off",

@@ -15,20 +15,11 @@ import {
 } from "react";
 import {
   ContextMenu,
-  ContextMenuCheckboxItem,
   ContextMenuContent,
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import {
-  DropdownMenuCheckboxItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-import { dbToGain } from "@/engine/analysis";
 import { cn } from "@/registry/lib/utils";
 import {
   FADE_SHAPES,
@@ -646,9 +637,6 @@ function TimelineRegionHandle({
   );
 }
 
-/** A track header's switch: as small as its other buttons, a letter or a light in it. */
-const _TRACK_SWITCH = "h-6 min-w-6 px-0";
-
 /**
  * What a pressed Solo and Mute look like, wherever a track's switches are: a
  * tint each, read at a glance across many tracks, the letter as it is. A theme
@@ -658,15 +646,6 @@ export const SWITCH_TONES = {
   mute: "aria-pressed:border-[color-mix(in_oklab,var(--mute,oklch(0.8_0.16_75))_55%,transparent)] aria-pressed:bg-[color-mix(in_oklab,var(--mute,oklch(0.8_0.16_75))_22%,transparent)]",
   solo: "aria-pressed:border-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_55%,transparent)] aria-pressed:bg-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_22%,transparent)]",
 } as const;
-
-/** Which of a track's switches are on, as its toggle group holds them. */
-function _switchesOn(mix: Pick<Mix, "muted" | "soloed">, armed?: boolean) {
-  return [
-    ...(mix.soloed ? ["solo"] : []),
-    ...(mix.muted ? ["mute"] : []),
-    ...(armed ? ["arm"] : []),
-  ];
-}
 
 /** Where a fade being dragged stops: the other fade's start, as a dashed line, under the header like the fade. */
 const FADE_LIMIT =
@@ -962,22 +941,6 @@ function TimelineTrackScrollbar({
   );
 }
 
-const _selectText = (element: HTMLInputElement | null) => element?.select();
-
-/** A track's volume, in dB as a mixer's channel has it: at the bottom, silence. */
-const TRACK_MIN_DB = -60;
-const _TRACK_MAX_DB = 6;
-const _gainOfDb = (db: number) => (db <= TRACK_MIN_DB ? 0 : dbToGain(db));
-const _formatGainDb = (db: number) =>
-  db <= TRACK_MIN_DB ? "-inf dB" : `${db.toFixed(1)} dB`;
-
-/** A track is never shorter than its full header needs: to go smaller, fold it. */
-export const MIN_TRACK_HEIGHT = 79;
-/** Below this a track is a strip: the full header (name, solo, mute, gain, pan) needs this much room, so a shorter track keeps the name, solo and mute and drops the rest. */
-export const COMPACT_TRACK_HEIGHT = 79;
-export const MAX_TRACK_HEIGHT = 320;
-export const TRACK_HEIGHT_STEP = 8;
-
 /**
  * The colors a track can take: the theme's chart tokens, written out for the
  * stylesheet to find. A project whose theme has none gets the design system's
@@ -1016,95 +979,6 @@ export const TRACK_COLORS = [
   },
 ] as const;
 
-/** The pieces that paint one color of a track: classes for its header edge, its clips and its dots, and the style that carries a color of the user's own. */
-interface TrackSwatch {
-  clip?: string;
-  dot?: string;
-  edge?: string;
-  style?: CSSProperties;
-}
-
-/**
- * How a track's color paints. An index takes the palette's classes; a CSS
- * color of the user's own paints through `--track-color`, which `style`
- * sets, so a header, its clips and its dots all follow it.
- */
-export function trackSwatch(color: TrackColor): TrackSwatch {
-  if (typeof color === "string") {
-    return {
-      clip: "[--primary:var(--track-color)]",
-      dot: "bg-(--track-color)",
-      edge: "border-s-(--track-color)",
-      style: { "--track-color": color } as CSSProperties,
-    };
-  }
-  return TRACK_COLORS[color] ?? {};
-}
-
-/** The menu items of the grid, for a context menu or a dropdown menu. */
-type GridMenuKit = {
-  RadioGroup: typeof ContextMenuRadioGroup;
-  RadioItem: typeof ContextMenuRadioItem;
-  CheckboxItem: typeof ContextMenuCheckboxItem;
-  Separator: typeof ContextMenuSeparator;
-};
-
-const CONTEXT_GRID_KIT: GridMenuKit = {
-  RadioGroup: ContextMenuRadioGroup,
-  RadioItem: ContextMenuRadioItem,
-  CheckboxItem: ContextMenuCheckboxItem,
-  Separator: ContextMenuSeparator,
-};
-
-const DROPDOWN_GRID_KIT: GridMenuKit = {
-  RadioGroup: DropdownMenuRadioGroup,
-  RadioItem: DropdownMenuRadioItem,
-  CheckboxItem: DropdownMenuCheckboxItem,
-  Separator: DropdownMenuSeparator,
-};
-
-/** The grid's divisions and its two flags, as the menu a right-click on a lane or a dropdown opens. */
-function TimelineGridMenuItems({
-  division,
-  divisions,
-  onDivisionChange,
-  onSnapChange,
-  onTripletChange,
-  snap,
-  triplet,
-  variant = "context",
-}: {
-  division: string;
-  divisions: { label: string; value: string }[];
-  onDivisionChange: (value: string) => void;
-  onSnapChange: (checked: boolean) => void;
-  onTripletChange: (checked: boolean) => void;
-  snap: boolean;
-  triplet: boolean;
-  variant?: "context" | "dropdown";
-}) {
-  const { RadioGroup, RadioItem, CheckboxItem, Separator } =
-    variant === "dropdown" ? DROPDOWN_GRID_KIT : CONTEXT_GRID_KIT;
-  return (
-    <>
-      <RadioGroup onValueChange={onDivisionChange} value={division}>
-        {divisions.map((item) => (
-          <RadioItem key={item.value} value={item.value}>
-            {item.label.replace("Grid: ", "")}
-          </RadioItem>
-        ))}
-      </RadioGroup>
-      <Separator />
-      <CheckboxItem checked={triplet} onCheckedChange={onTripletChange}>
-        Triplet grid
-      </CheckboxItem>
-      <CheckboxItem checked={snap} onCheckedChange={onSnapChange}>
-        Snap to grid
-      </CheckboxItem>
-    </>
-  );
-}
-
 export {
   Timeline,
   TimelineClip,
@@ -1112,7 +986,6 @@ export {
   TimelineClipFadeHandle,
   TimelineClipHandle,
   TimelineClipHeader,
-  TimelineGridMenuItems,
   TimelineLane,
   TimelineMark,
   TimelinePlayhead,
