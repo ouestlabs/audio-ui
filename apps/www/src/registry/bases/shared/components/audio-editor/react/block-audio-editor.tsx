@@ -185,18 +185,23 @@ import {
   bindPageKeys,
   transportShortcuts,
 } from "@/models/arrangement/transport-keys";
-import { historyShortcuts } from "@/models/history";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice } from "@/models/react";
-import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
+import {
+  Transport,
+  useFolded,
+} from "@/registry/bases/shared/audio-ui/elements/transport";
 import {
   Waveform,
   WaveformRegion,
   WaveformRegionHandle,
 } from "@/registry/bases/shared/audio-ui/elements/waveform";
 import { MenuCaret } from "@/registry/bases/shared/audio-ui/panels/choice-menu";
-import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
+import {
+  HistoryButtons,
+  HistoryMenuItems,
+} from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { useTanStackHighlightedCode } from "@/registry/bases/shared/hooks/use-tanstack-highlighted-code";
 import {
   DEMO_SAMPLE_FILES,
@@ -779,10 +784,6 @@ function SaveMenu({
   );
 }
 
-/** An item of the ⋯ that runs a command, reporting whether the keys or the pointer pressed it. */
-const sourceOf = (event: Event) =>
-  event instanceof KeyboardEvent ? "keyboard" : "mouse";
-
 /**
  * The buttons at the end of the bar as items of the transport's ⋯, where the
  * bar has no room for them: Undo and Redo, Before, Save and its formats, the
@@ -806,142 +807,66 @@ function FoldedItems({
   onSave: (format: AudioFileFormat) => void;
   saveable: boolean;
 }) {
-  const { history } = edits;
   const some = useSyncExternalStore(
     edits.subscribe,
     () => edits.get().length > 0,
     () => false
   );
-  const canUndo = useSyncExternalStore(
-    history.subscribe,
-    history.canUndo,
-    history.canUndo
-  );
-  const canRedo = useSyncExternalStore(
-    history.subscribe,
-    history.canRedo,
-    history.canRedo
-  );
-  const undo = useCallback(
-    (event: Event) => history.undo(sourceOf(event)),
-    [history]
-  );
-  const redo = useCallback(
-    (event: Event) => history.redo(sourceOf(event)),
-    [history]
-  );
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuItem disabled={!canUndo} {...selectProps(undo)}>
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4"
-          hugeicons="Undo02Icon"
-          lucide="Undo2Icon"
-          phosphor="ArrowUUpLeftIcon"
-          remixicon="RiArrowGoBackLine"
-          tabler="IconArrowBackUp"
-        />
-        Undo
-        <DropdownMenuShortcut>
-          {formatShortcut(historyShortcuts.undo.split(" ")[0] ?? "")}
-        </DropdownMenuShortcut>
-      </DropdownMenuItem>
-      <DropdownMenuItem disabled={!canRedo} {...selectProps(redo)}>
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4"
-          hugeicons="Redo02Icon"
-          lucide="Redo2Icon"
-          phosphor="ArrowUUpRightIcon"
-          remixicon="RiArrowGoForwardLine"
-          tabler="IconArrowForwardUp"
-        />
-        Redo
-        <DropdownMenuShortcut>
-          {formatShortcut(historyShortcuts.redo.split(" ")[0] ?? "")}
-        </DropdownMenuShortcut>
-      </DropdownMenuItem>
-      <DropdownMenuCheckboxItem
-        checked={before}
-        closeOnSelect
-        disabled={!(some || before)}
-        onCheckedChange={onBefore}
-      >
-        <CompareIcon className="size-4" />
-        Before
-        <DropdownMenuShortcut>{BEFORE_KEY}</DropdownMenuShortcut>
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger disabled={!saveable}>
+    <>
+      <HistoryMenuItems history={edits.history} revertable={false} />
+      <DropdownMenuGroup>
+        <DropdownMenuCheckboxItem
+          checked={before}
+          closeOnSelect
+          disabled={!(some || before)}
+          onCheckedChange={onBefore}
+        >
+          <CompareIcon className="size-4" />
+          Before
+          <DropdownMenuShortcut>{BEFORE_KEY}</DropdownMenuShortcut>
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger disabled={!saveable}>
+            <IconPlaceholder
+              aria-hidden="true"
+              className="size-4"
+              hugeicons="Download01Icon"
+              lucide="DownloadIcon"
+              phosphor="DownloadSimpleIcon"
+              remixicon="RiDownloadLine"
+              tabler="IconDownload"
+            />
+            Save
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent aria-label="Save as" className="w-60">
+            <DropdownMenuGroup>
+              {SAVE_FORMATS.map((item) => (
+                <SaveItem
+                  checked={item.format === format}
+                  key={item.format}
+                  onSave={onSave}
+                  {...item}
+                />
+              ))}
+            </DropdownMenuGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuItem {...selectProps(onCode)}>
           <IconPlaceholder
             aria-hidden="true"
             className="size-4"
-            hugeicons="Download01Icon"
-            lucide="DownloadIcon"
-            phosphor="DownloadSimpleIcon"
-            remixicon="RiDownloadLine"
-            tabler="IconDownload"
+            hugeicons="CodeIcon"
+            lucide="CodeIcon"
+            phosphor="CodeIcon"
+            remixicon="RiCodeLine"
+            tabler="IconCode"
           />
-          Save
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent aria-label="Save as" className="w-60">
-          <DropdownMenuGroup>
-            {SAVE_FORMATS.map((item) => (
-              <SaveItem
-                checked={item.format === format}
-                key={item.format}
-                onSave={onSave}
-                {...item}
-              />
-            ))}
-          </DropdownMenuGroup>
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
-      <DropdownMenuItem {...selectProps(onCode)}>
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4"
-          hugeicons="CodeIcon"
-          lucide="CodeIcon"
-          phosphor="CodeIcon"
-          remixicon="RiCodeLine"
-          tabler="IconCode"
-        />
-        Code
-      </DropdownMenuItem>
-    </DropdownMenuGroup>
+          Code
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+    </>
   );
-}
-
-/**
- * Whether the bar has no room left for what is at its end, as the
- * transport's own fold measures it: the row it takes unfolded, and folded
- * while the bar is narrower than that. The bar and each of its parts are
- * watched, again at each render, for what it holds changes too: the sound
- * there, its name, Before once there is an edit.
- */
-function useFolded(bar: RefObject<HTMLElement | null>) {
-  const [folded, setFolded] = useState(false);
-  const needed = useRef(0);
-  useEffect(() => {
-    const element = bar.current;
-    if (!element || typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const look = () => {
-      if (!folded) {
-        needed.current = element.scrollWidth;
-      }
-      setFolded(element.clientWidth < needed.current);
-    };
-    const observer = new ResizeObserver(look);
-    for (const part of [element, ...element.children]) {
-      observer.observe(part);
-    }
-    return () => observer.disconnect();
-  });
-  return folded;
 }
 
 /** Each kind's glyph, beside its row in the list of edits. */

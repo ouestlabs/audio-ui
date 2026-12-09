@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  DropdownMenuGroup,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -35,7 +44,11 @@ import {
   positionSourceOf,
   type Transport,
 } from "@/models/transport";
-import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
+import { useFolded } from "@/registry/bases/shared/audio-ui/elements/transport";
+import {
+  HistoryButtons,
+  HistoryMenuItems,
+} from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { NoteRoll } from "@/registry/bases/shared/audio-ui/panels/note-roll";
 import { TransportBar } from "@/registry/bases/shared/audio-ui/panels/transport-bar";
 import { createMelodyPlayer } from "@/registry/lib/arrangement/arrangement-player";
@@ -45,6 +58,7 @@ import {
   createDeviceNotes,
   noteInputOf,
 } from "@/registry/lib/input/note-input";
+import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 
 /** Four bars of notes over five octaves, C2 to C7, on a grid of sixteenths. */
@@ -182,9 +196,13 @@ export default function BlockPianoRoll() {
     };
   }, [meter, sequence, transport]);
   const [input, setInput] = useState<InputId>("code");
-  const choose = useCallback((value: InputId | null) => {
-    if (value) {
-      setInput(value);
+  const inputLabel = INPUTS.find((item) => item.value === input)?.label;
+  const bar = useRef<HTMLDivElement>(null);
+  const folded = useFolded(bar);
+  const choose = useCallback((value: string | null) => {
+    const picked = INPUTS.find((item) => item.value === value);
+    if (picked) {
+      setInput(picked.value);
     }
   }, []);
   const sources = useMemo(
@@ -244,10 +262,49 @@ export default function BlockPianoRoll() {
 
   return (
     <div className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card">
-      <div className="@container/bar flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2 @max-2xl/bar:gap-2">
+      <div
+        className="@container/bar flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2 @max-2xl/bar:gap-2"
+        ref={bar}
+      >
         <div className="min-w-0 flex-1" data-agent-hidden>
           <TransportBar
             countable
+            menu={
+              folded ? (
+                <>
+                  <HistoryMenuItems history={history} />
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger
+                        aria-label={`Record from: ${inputLabel}`}
+                      >
+                        <span className="flex-1">Record from</span>
+                        <span className="text-muted-foreground">
+                          {inputLabel}
+                        </span>
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent aria-label="Record from">
+                        <DropdownMenuRadioGroup
+                          onValueChange={choose}
+                          value={input}
+                        >
+                          {INPUTS.map((item) => (
+                            <DropdownMenuRadioItem
+                              closeOnSelect
+                              key={item.value}
+                              value={item.value}
+                            >
+                              {item.label}
+                            </DropdownMenuRadioItem>
+                          ))}
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  </DropdownMenuGroup>
+                </>
+              ) : null
+            }
             meter={meter}
             metronomable
             recording={recording}
@@ -255,21 +312,29 @@ export default function BlockPianoRoll() {
             transport={transport}
           />
         </div>
-        <Select items={INPUTS} onValueChange={choose} value={input}>
-          <SelectTrigger aria-label="Record from" className="w-36" size="sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {INPUTS.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <HistoryButtons history={history} />
+        {/* Where the bar has no room, the input and the history go into the transport's ⋯: the history stays mounted, for its keys. */}
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-6 @max-2xl/bar:gap-2",
+            folded && "hidden"
+          )}
+        >
+          <Select items={INPUTS} onValueChange={choose} value={input}>
+            <SelectTrigger aria-label="Record from" className="w-36" size="sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {INPUTS.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <HistoryButtons history={history} />
+        </div>
       </div>
       <Views
         editor={editor}

@@ -4,6 +4,7 @@ import {
   type ComponentProps,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -562,6 +563,50 @@ interface PlayerControls {
   seek: (seconds: number) => void;
   /** Where it is, in seconds, a live value. */
   source: Source<number>;
+}
+
+/**
+ * Whether a bar that holds a transport has no room left for what is at its
+ * end, which then goes into the transport's ⋯ (`menu`), as its own fold
+ * measures it: the row it takes unfolded, and folded while the bar is
+ * narrower than that. The row counts what overflows the bar and what a part
+ * overflows within it, as a transport shrunk past its own fold under what
+ * follows it. The bar and each of its parts are watched, again at each
+ * render, for what it holds changes too, such as a name or a button that
+ * comes; it folds on the next frame, as the transport does.
+ */
+export function useFolded(bar: RefObject<HTMLElement | null>) {
+  const [folded, setFolded] = useState(false);
+  const needed = useRef(0);
+  useEffect(() => {
+    const element = bar.current;
+    if (!element || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    let frame = 0;
+    const look = () => {
+      if (!folded) {
+        const within = [...element.children].reduce(
+          (sum, part) => sum + Math.max(0, part.scrollWidth - part.clientWidth),
+          0
+        );
+        needed.current = element.scrollWidth + within;
+      }
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() =>
+        setFolded(element.clientWidth < needed.current)
+      );
+    };
+    const observer = new ResizeObserver(look);
+    for (const part of [element, ...element.children]) {
+      observer.observe(part);
+    }
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  });
+  return folded;
 }
 
 /**

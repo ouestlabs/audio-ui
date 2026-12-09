@@ -14,7 +14,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { DropdownMenuGroup } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenuGroup,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { toggleVariants } from "@/components/ui/toggle";
 import type { ChoiceParameter, ParameterDescriptor } from "@/engine/device";
 import { createMidiInput } from "@/engine/midi";
@@ -191,13 +194,17 @@ import {
   TimelineTrackScrollbar,
   TimelineViewport,
 } from "@/registry/bases/shared/audio-ui/elements/timeline";
+import { useFolded } from "@/registry/bases/shared/audio-ui/elements/transport";
 import {
   Waveform,
   WaveformRegion,
   WaveformRegionHandle,
 } from "@/registry/bases/shared/audio-ui/elements/waveform";
 import { ChoiceSubmenu } from "@/registry/bases/shared/audio-ui/panels/choice-menu";
-import { HistoryButtons } from "@/registry/bases/shared/audio-ui/panels/history-buttons";
+import {
+  HistoryButtons,
+  HistoryMenuItems,
+} from "@/registry/bases/shared/audio-ui/panels/history-buttons";
 import { NoteRoll } from "@/registry/bases/shared/audio-ui/panels/note-roll";
 import { TransportBar } from "@/registry/bases/shared/audio-ui/panels/transport-bar";
 import {
@@ -1994,19 +2001,33 @@ export default function BlockTimeline() {
     volume,
   ]);
 
+  const bar = useRef<HTMLDivElement>(null);
+  const folded = useFolded(bar);
+
   return (
     <div className="cn-audio-panel flex h-full min-h-144 w-full min-w-0 flex-col overflow-hidden border bg-card">
-      <div className="@container/bar flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2 @max-2xl/bar:gap-2">
+      <div
+        className="@container/bar flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2 @max-2xl/bar:gap-2"
+        ref={bar}
+      >
         <div className="min-w-0 flex-1" data-agent-hidden>
           <TransportBar
             automatable
             countable
             menu={
-              <DropdownMenuGroup>
-                <ChoiceSubmenu parameter={soundInput} />
-                <ChoiceSubmenu parameter={notesInput} />
-                <ChoiceSubmenu parameter={keysInstrument} />
-              </DropdownMenuGroup>
+              <>
+                {folded ? (
+                  <>
+                    <HistoryMenuItems history={history} />
+                    <DropdownMenuSeparator />
+                  </>
+                ) : null}
+                <DropdownMenuGroup>
+                  <ChoiceSubmenu parameter={soundInput} />
+                  <ChoiceSubmenu parameter={notesInput} />
+                  <ChoiceSubmenu parameter={keysInstrument} />
+                </DropdownMenuGroup>
+              </>
             }
             meter={meter}
             metronomable
@@ -2017,7 +2038,10 @@ export default function BlockTimeline() {
             volume={volume}
           />
         </div>
-        <HistoryButtons history={history} />
+        {/* Where the bar has no room, the history goes into the transport's ⋯: it stays mounted, for its keys. */}
+        <div className={cn("shrink-0", folded && "hidden")}>
+          <HistoryButtons history={history} />
+        </div>
       </div>
       {/* What it shows takes the height it is given, adding none: the clip view opens in its share of it. */}
       <div className="relative min-h-0 flex-1">

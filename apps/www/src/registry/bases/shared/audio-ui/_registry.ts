@@ -824,7 +824,13 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "history-buttons",
-    registryDependencies: ["@shadcn/button", "@shadcn/kbd", "@shadcn/tooltip"],
+    registryDependencies: [
+      "@audio-ui/menu-select",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+      "@shadcn/kbd",
+      "@shadcn/tooltip",
+    ],
     type: "registry:ui",
   },
   {
