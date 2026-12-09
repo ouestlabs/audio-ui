@@ -86,6 +86,10 @@ export const lanesFor = (list: readonly Track[]): Lane[] =>
     })),
   ]);
 
+/** A new track's kind, as it holds it: none for an audio track, the default. */
+const kindPart = (kind: unknown): Pick<Track, "kind"> =>
+  kind === undefined || kind === "audio" ? {} : { kind: kind as TrackKind };
+
 /** What a track can hold, as `add` takes it. */
 const TRACK_KINDS: readonly TrackKind[] = ["audio", "midi", "group", "return"];
 
@@ -741,9 +745,7 @@ export function createTracks(options: {
         : tracks.findIndex((each) => each.id === last) + 1;
     const fresh: Track = {
       id: freeId(),
-      ...(kind === undefined || kind === "audio"
-        ? {}
-        : { kind: kind as TrackKind }),
+      ...kindPart(kind),
       name: wanted,
     };
     replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
@@ -918,11 +920,11 @@ export function createTracks(options: {
     };
   };
 
-  const set: Tracks["set"] = (value, origin = {}) => {
-    if (!Array.isArray(value)) {
+  const set: Tracks["set"] = (asked, origin = {}) => {
+    if (!Array.isArray(asked)) {
       return refuse("A list of tracks is an array.");
     }
-    const next = value.filter(
+    const next = asked.filter(
       (each): each is Track =>
         typeof each?.id === "string" && typeof each.name === "string"
     );
