@@ -86,9 +86,12 @@ It reads every sample, the true peak at four points a sample: about half a secon
 
 ### While it plays
 
-`useLoudness` measures a node as it plays, on the audio thread: momentary, short-term and integrated LUFS every 100 ms as a live source, and `clear` to start the integrated loudness over.
+`createLoudnessMeter(ctx, onLoudness)` measures what is connected to its `input` as it plays, on the audio thread, and calls `onLoudness` with the momentary, short-term and integrated LUFS every 100 ms; `clear` starts the integrated loudness over.
 
-Usage and API: [`useLoudness`](/docs/hooks/use-loudness).
+```ts
+const meter = await createLoudnessMeter(ctx, (loudness) => source.set(loudness));
+output.connect(meter.input); // only listened to, never heard
+```
 
 </ForFrameworks>
 

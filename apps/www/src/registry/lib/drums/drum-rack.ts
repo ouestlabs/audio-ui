@@ -12,7 +12,7 @@ import type {
   Rack,
   RackChain,
   TrackDevice,
-} from "@/registry/lib/arrangement/arrangement";
+} from "@/models/chain/rack";
 import { chainInstrument } from "@/registry/lib/devices/instrument-rack";
 import {
   createRackEngine,

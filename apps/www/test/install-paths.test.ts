@@ -228,7 +228,7 @@ test("named imports from @/components/audio-ui exist in the installed file", asy
  * which its block brings with the chain and the library.
  */
 const PAGE_ITEM: Record<string, string> = {
-  arrangement: "arrangement-editor",
+  arrangement: "block-timeline",
   "device-chain": "block-device-chain",
   rack: "rack-panel",
 };

@@ -62,10 +62,8 @@ describe("a style's rules reach a project", () => {
     expect(content).toContain("group-data-on/sequencer-velocity:bg-primary");
   });
 
-  test("the envelopes bring the shake they refuse with", async () => {
-    const items = await Promise.all(
-      ["envelope", "automation-envelope"].map(served)
-    );
+  test("the envelope brings the shake it refuses with", async () => {
+    const items = await Promise.all(["envelope"].map(served));
     for (const { content, css } of items) {
       expect(css["@keyframes envelope-shake"]).toBeDefined();
       expect(content).toContain("data-blocked:animate-[envelope-shake");

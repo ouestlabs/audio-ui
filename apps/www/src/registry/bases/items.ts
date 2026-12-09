@@ -53,16 +53,11 @@ function flat(
 /** The folders of `registry/lib/` that group its files by use, with the libs each holds. A lib installs to `lib/<name>.ts` whichever folder it is written in; those left out sit at the root of `lib/`. */
 export const LIB_GROUPS = {
   arrangement: [
-    "arrangement",
     "arrangement-state",
-    "arrangement-engine",
     "clip-player",
     "arrangement-player",
     "undo-history",
-    "mixer-engine",
-    "dawproject",
     "audio-export",
-    "sound-operations",
   ],
   demo: ["demo-sound", "demo-samples", "demo-arrangement"],
   devices: [
@@ -84,39 +79,20 @@ export const LIB_GROUPS = {
   drums: [
     "drum-kit",
     "drum-rack",
-    "drum-steps",
     "drum-synthesis",
     "step-player",
     "drum-machine",
     "drum-machine-sound",
   ],
   editing: ["audio-editor", "audio-editor-sound", "clip-editor"],
-  input: [
-    "input-recorder",
-    "recording",
-    "computer-keyboard",
-    "note-input",
-    "record-input",
-  ],
+  input: ["input-recorder", "recording", "note-input", "record-input"],
   notes: ["note-edits"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The folders of `bases/shared/hooks/`, by use, with the hooks each holds. A hook installs to `hooks/<name>.ts` whichever folder it is written in. */
 export const HOOK_GROUPS = {
-  analysis: [
-    "use-audio-levels",
-    "use-loudness",
-    "use-loudest",
-    "use-pitch",
-    "use-spectrum",
-  ],
-  arrangement: [
-    "use-arrangement",
-    "use-arrangement-engine",
-    "use-arranged-clips",
-    "use-track-automation",
-    "use-track-reorder",
-  ],
+  analysis: ["use-audio-levels", "use-pitch", "use-spectrum"],
+  arrangement: [],
   devices: [
     "use-device-controls",
     "use-device-engines",
@@ -127,20 +103,8 @@ export const HOOK_GROUPS = {
     "use-noise-through-eq",
     "use-master-bus",
   ],
-  input: [
-    "use-microphone",
-    "use-midi-input",
-    "use-computer-keyboard",
-    "use-audio-session",
-  ],
-  timeline: [
-    "use-timeline-cursor",
-    "use-timeline-grid",
-    "use-timeline-markers",
-    "use-timeline-zoom",
-    "use-time-selection",
-    "use-marquee-selection",
-  ],
+  input: ["use-microphone", "use-midi-input", "use-audio-session"],
+  timeline: [],
 } as const satisfies Record<string, readonly string[]>;
 
 const groupOf = (groups: Record<string, readonly string[]>, name: string) =>

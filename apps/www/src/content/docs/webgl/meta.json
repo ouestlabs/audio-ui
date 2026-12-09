@@ -1,4 +1,4 @@
 {
   "title": "WebGL",
-  "pages": ["index", "lane", "waveform", "spectrogram", "editor"]
+  "pages": ["index", "editor"]
 }

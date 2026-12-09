@@ -1,20 +1,6 @@
 {
-  "arranged-clip": [
-    "components/audio-ui/arranged-clip.tsx",
-    "hooks/use-arranged-clips.ts"
-  ],
-  "arrangement-engine": [
-    "lib/arrangement-engine.ts",
-    "hooks/use-arrangement-engine.ts"
-  ],
   "arrangement-player": [
     "lib/arrangement-player.ts"
-  ],
-  "arrangement-view": [
-    "components/audio-ui/arrangement-view.tsx"
-  ],
-  "arrangement": [
-    "lib/arrangement.ts"
   ],
   "audio-editor-sound": [
     "lib/audio-editor-sound.ts"
@@ -33,9 +19,6 @@
   ],
   "auto-pan-panel": [
     "components/audio-ui/devices/auto-pan/panel.tsx"
-  ],
-  "automation-envelope": [
-    "components/audio-ui/automation-envelope.tsx"
   ],
   "bass-enhancer-device": [
     "components/audio-ui/devices/bass-enhancer/device.ts"
@@ -250,20 +233,8 @@
   "clip-editor": [
     "lib/clip-editor.ts"
   ],
-  "clip-panel": [
-    "components/audio-ui/clip-panel.tsx"
-  ],
   "clip-player": [
     "lib/clip-player.ts"
-  ],
-  "clip-spectrogram": [
-    "components/audio-ui/clip-spectrogram.tsx"
-  ],
-  "clip-view": [
-    "components/audio-ui/clip-view.tsx"
-  ],
-  "clip-waveform": [
-    "components/audio-ui/clip-waveform.tsx"
   ],
   "compander-device": [
     "components/audio-ui/devices/compander/device.ts"
@@ -285,10 +256,6 @@
   ],
   "curve-select": [
     "components/audio-ui/curve-select.tsx"
-  ],
-  "dawproject": [
-    "lib/dawproject.ts",
-    "lib/zip.ts"
   ],
   "deesser-device": [
     "components/audio-ui/devices/deesser/device.ts"
@@ -336,9 +303,6 @@
   "device-signal": [
     "lib/device-signal.ts"
   ],
-  "device-view": [
-    "components/audio-ui/device-view.tsx"
-  ],
   "distortion-device": [
     "components/audio-ui/devices/distortion/device.ts"
   ],
@@ -365,12 +329,6 @@
   ],
   "drum-rack": [
     "lib/drum-rack.ts"
-  ],
-  "drum-step-editor": [
-    "components/audio-ui/drum-step-editor.tsx"
-  ],
-  "drum-steps": [
-    "lib/drum-steps.ts"
   ],
   "drum-synth-device": [
     "components/audio-ui/devices/drum-synth/device.ts"
@@ -890,20 +848,11 @@
   "mid-side-panel": [
     "components/audio-ui/devices/mid-side/panel.tsx"
   ],
-  "midi-clip-panel": [
-    "components/audio-ui/midi-clip-panel.tsx"
-  ],
   "midi-connect-control": [
     "components/audio-ui/midi-connect-control.tsx"
   ],
   "midi-toggle": [
     "components/audio-ui/midi-toggle.tsx"
-  ],
-  "mixer-engine": [
-    "lib/mixer-engine.ts"
-  ],
-  "mixer-view": [
-    "components/audio-ui/mixer-view.tsx"
   ],
   "mixer": [
     "components/audio-ui/mixer.tsx"
@@ -1395,9 +1344,6 @@
   "primitives-css": [
     "~/src/audio-ui-primitives.css"
   ],
-  "process-menu": [
-    "components/audio-ui/process-menu.tsx"
-  ],
   "rack-panel": [
     "components/audio-ui/rack-panel.tsx"
   ],
@@ -1408,7 +1354,6 @@
     "lib/record-input.ts"
   ],
   "recording": [
-    "lib/recording.ts",
     "lib/input-recorder.ts"
   ],
   "redux-device": [
@@ -1478,9 +1423,6 @@
     "components/audio-ui/scrubber.tsx",
     "components/audio-ui/scrubber-default.tsx"
   ],
-  "selection-frame": [
-    "components/audio-ui/selection-frame.tsx"
-  ],
   "sequencer-demo": [
     "components/examples/sequencer-demo.tsx"
   ],
@@ -1533,12 +1475,6 @@
   ],
   "sortable-drag": [
     "lib/sortable-drag.ts"
-  ],
-  "sound-lane": [
-    "components/audio-ui/sound-lane.tsx"
-  ],
-  "sound-operations": [
-    "lib/sound-operations.ts"
   ],
   "sound-readouts-demo": [
     "components/examples/sound-readouts-readouts-demo.tsx"
@@ -1600,9 +1536,6 @@
   "tilt-eq-panel": [
     "components/audio-ui/devices/tilt-eq/panel.tsx"
   ],
-  "time-selection": [
-    "components/audio-ui/time-selection.tsx"
-  ],
   "timeline-clips": [
     "components/audio-ui/grid.ts",
     "components/audio-ui/timeline/clip.ts",
@@ -1613,10 +1546,6 @@
     "components/audio-ui/timeline/layout.ts",
     "components/audio-ui/timeline/window.ts",
     "components/audio-ui/timeline/edge-scroll.ts"
-  ],
-  "timeline-markers": [
-    "components/audio-ui/timeline-markers.tsx",
-    "hooks/use-timeline-markers.ts"
   ],
   "timeline-meter": [
     "components/audio-ui/timeline/meter.ts"
@@ -1743,15 +1672,8 @@
   "toolbar": [
     "components/ui/toolbar.tsx"
   ],
-  "track-automation": [
-    "components/audio-ui/track-automation.tsx",
-    "hooks/use-track-automation.ts"
-  ],
   "track-chain": [
     "components/audio-ui/track-chain.tsx"
-  ],
-  "track-level": [
-    "components/audio-ui/track-level.tsx"
   ],
   "transient-device": [
     "components/audio-ui/devices/transient/device.ts"
@@ -1827,19 +1749,11 @@
   "unlimiter-panel": [
     "components/audio-ui/devices/unlimiter/panel.tsx"
   ],
-  "use-arrangement": [
-    "hooks/use-arrangement.ts",
-    "lib/arrangement-state.ts"
-  ],
   "use-audio-levels": [
     "hooks/use-audio-levels.ts"
   ],
   "use-audio-session": [
     "hooks/use-audio-session.tsx"
-  ],
-  "use-computer-keyboard": [
-    "hooks/use-computer-keyboard.ts",
-    "lib/computer-keyboard.ts"
   ],
   "use-demo-source": [
     "hooks/use-demo-source.ts"
@@ -1855,15 +1769,6 @@
   ],
   "use-device-signal": [
     "hooks/use-device-signal.ts"
-  ],
-  "use-loudest": [
-    "hooks/use-loudest.ts"
-  ],
-  "use-loudness": [
-    "hooks/use-loudness.ts"
-  ],
-  "use-marquee-selection": [
-    "hooks/use-marquee-selection.ts"
   ],
   "use-master-bus": [
     "hooks/use-master-bus.ts"
@@ -1894,22 +1799,6 @@
   ],
   "use-tanstack-highlighted-code": [
     "hooks/use-tanstack-highlighted-code.ts"
-  ],
-  "use-time-selection": [
-    "hooks/use-time-selection.ts"
-  ],
-  "use-timeline-cursor": [
-    "hooks/use-timeline-cursor.ts"
-  ],
-  "use-timeline-grid": [
-    "hooks/use-timeline-grid.ts"
-  ],
-  "use-timeline-zoom": [
-    "hooks/use-timeline-zoom.ts"
-  ],
-  "use-track-reorder": [
-    "hooks/use-track-reorder.ts",
-    "components/audio-ui/track-grip.tsx"
   ],
   "utility-device": [
     "components/audio-ui/devices/utility/device.ts"
@@ -1970,9 +1859,6 @@
     "components/audio-ui/waveform/markers.ts",
     "components/audio-ui/waveform/notes.ts",
     "components/audio-ui/waveform/warp.ts"
-  ],
-  "waveform-lane": [
-    "components/audio-ui/waveform-lane.tsx"
   ],
   "waveform-look": [
     "components/audio-ui/waveform/look.ts",
@@ -2158,15 +2044,6 @@
     "lib/webgl/editor/spectral-color.ts",
     "lib/webgl/editor/spectrogram.ts",
     "lib/webgl/editor/wave.ts"
-  ],
-  "webgl-lane": [
-    "lib/webgl/lane/index.ts"
-  ],
-  "webgl-spectrogram": [
-    "lib/webgl/spectrogram/index.ts"
-  ],
-  "webgl-waveform": [
-    "lib/webgl/waveform/index.ts"
   ],
   "xypad-bipolar-range-demo": [
     "components/examples/xypad-bipolar-range-demo.tsx"

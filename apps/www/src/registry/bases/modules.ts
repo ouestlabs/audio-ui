@@ -311,27 +311,6 @@ export const WEBGL_MODULES: Record<string, LibModule> = {
     ],
     modules: [],
   },
-  lane: {
-    dependencies: [],
-    description:
-      "What every GPU lane shares: placing the canvas on what the view shows, the clips in view with the frames they read, drawing again on a change of inputs, a resize, a scroll or the theme, and whether this browser has WebGL 2.",
-    files: ["index.ts"],
-    modules: [],
-  },
-  spectrogram: {
-    dependencies: ["gl-spectrogram"],
-    description:
-      "The spectrograms of a lane's clips on one canvas and one WebGL context, computed on the GPU by gl-spectrogram on one of four frequency axes, with the band zoom, the pointer's cell and the frequency axis laid out for a lane.",
-    files: ["index.ts"],
-    modules: ["lane"],
-  },
-  waveform: {
-    dependencies: ["gl-waveform"],
-    description:
-      "The waveforms of a lane's clips on one canvas and one WebGL context, drawn on the GPU by gl-waveform: exact peaks and the RMS inside, a line through the samples zoomed in, plain or as the three bands of the sound.",
-    files: ["index.ts"],
-    modules: ["lane"],
-  },
 };
 
 /**

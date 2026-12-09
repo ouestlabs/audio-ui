@@ -1,3 +1,4 @@
+import type { Rack, RackChain } from "@/models/chain/rack";
 import type { Parameter } from "@/models/parameter";
 import { createStepPlayer } from "@/models/player/steps";
 import type { Sequence } from "@/models/sequence";
@@ -17,7 +18,6 @@ import {
   createReverbEngine,
   type ReverbEngine,
 } from "@/registry/bases/shared/devices/reverb/engine";
-import type { Rack, RackChain } from "@/registry/lib/arrangement/arrangement";
 import {
   createMasterBus,
   type MasterBus,

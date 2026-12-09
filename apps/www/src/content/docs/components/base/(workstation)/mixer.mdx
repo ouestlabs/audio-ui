@@ -105,10 +105,6 @@ Each control sets where its track holds the parameter (`tracks.setValue`), a dra
 
 The console asks nothing of an engine: it reads and sets the tracks, and draws the levels it is given. An engine of your own (an AudioWorklet, WASM) plays the tracks as they say, and feeds each channel's levels, with `levels.listen(node)` on a node of its graph or `levels.measure(samples, elapsed)` from samples it reads.
 
-## The arrangement document's mixer
-
-`mixer-view` is the mixer of the older arrangement document (`useArrangement`, `useArrangementEngine`), with groups, the main track's loudness and channels moved by their names. It stays for the apps built on that document until they move to the models.
-
 ## Accessibility
 
 A channel is a group named after its track, so a screen reader reads "Drums, group", then its sends, its pan and its volume, each a slider named after its parameter, then "Solo Drums" and "Mute Drums", toggle buttons. The faders and knobs take the arrow keys, Home and End.

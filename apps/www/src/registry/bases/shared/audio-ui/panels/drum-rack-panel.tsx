@@ -27,6 +27,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
+import {
+  DRUM_DECAYS,
+  type DrumSound,
+  type DrumVoice,
+  type Rack,
+  type RackChain,
+  type RackMapping,
+} from "@/models/chain/rack";
 import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
 import { Pad, PadItem } from "@/registry/bases/shared/audio-ui/elements/pad";
 import {
@@ -37,14 +45,6 @@ import {
   RackMacros,
   type RackParameter,
 } from "@/registry/bases/shared/audio-ui/panels/rack-panel";
-import {
-  DRUM_DECAYS,
-  type DrumSound,
-  type DrumVoice,
-  type Rack,
-  type RackChain,
-  type RackMapping,
-} from "@/registry/lib/arrangement/arrangement";
 import { cn } from "@/registry/lib/utils";
 import type { PadOnDetails } from "@/registry/primitives/pad/core";
 import { pitchName } from "@/registry/primitives/pitch";
