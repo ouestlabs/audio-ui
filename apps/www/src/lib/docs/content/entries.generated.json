@@ -49,101 +49,6 @@
         "summary": "A track's automation: for each parameter it moves, the points of its envelope across the whole arrangement, `x` from its start (0) to its end (1) and `y` the parameter's value from 0 to 1, with the curve of the segment leaving each point."
       },
       {
-        "kind": "interface",
-        "name": "TrackDevice",
-        "summary": "A device on a track's chain: which one (its stable id, such as `audioui.compressor`), its state, and whether it is switched on."
-      },
-      {
-        "kind": "interface",
-        "name": "RackChain",
-        "summary": "A chain of a rack: devices in series, and how loud and where it sits in what the rack sums."
-      },
-      {
-        "kind": "interface",
-        "name": "ChainZone",
-        "summary": "The notes a chain of an instrument rack plays: its keys, lowest to highest pitch, and its velocities, 0 to 1, both ends in."
-      },
-      {
-        "kind": "const",
-        "name": "FULL_ZONE",
-        "summary": "The zone of a chain with none: every key, every velocity."
-      },
-      {
-        "kind": "function",
-        "name": "inZone",
-        "summary": "Whether a chain plays a note of `pitch` struck as hard as `velocity`: inside its keys and its velocities."
-      },
-      {
-        "kind": "type",
-        "name": "DrumVoice",
-        "summary": "The voices of the drum synthesis a pad can play."
-      },
-      {
-        "kind": "type",
-        "name": "DrumSound",
-        "summary": "What a pad of a drum rack plays: a voice of the drum synthesis, or a recording, `tune` semitones from its own pitch, for `decay` seconds (a recording ends sooner when it is shorter)."
-      },
-      {
-        "kind": "interface",
-        "name": "DrumPad",
-        "summary": "The note a chain of a drum rack answers, 0 to 127, and what it plays: the instrument at the head of its chain, such as a Drum Synth, or else `sound`."
-      },
-      {
-        "kind": "interface",
-        "name": "RackMapping",
-        "summary": "A parameter a macro turns: the device by its id, and the stretch of the parameter's travel the macro's turn covers, 0 to 1 of it."
-      },
-      {
-        "kind": "interface",
-        "name": "RackMacro",
-        "summary": "A knob of a rack, 0 to 1, that turns the parameters mapped to it together."
-      },
-      {
-        "kind": "interface",
-        "name": "Rack",
-        "summary": "Devices in parallel chains, summed, and eight macros over the devices inside."
-      },
-      {
-        "kind": "const",
-        "name": "RACK_DEVICE",
-        "summary": "The id a rack's track device carries in place of a device of the library."
-      },
-      {
-        "kind": "const",
-        "name": "MACRO_COUNT",
-        "summary": "How many macros a rack has."
-      },
-      {
-        "kind": "function",
-        "name": "newRack",
-        "summary": "A rack with one chain holding `devices`, and its eight macros at rest, turning nothing."
-      },
-      {
-        "kind": "const",
-        "name": "INSTRUMENT_RACK_DEVICE",
-        "summary": "The id an instrument rack's track device carries: an instrument whose chains each start with an instrument, played together by every note."
-      },
-      {
-        "kind": "const",
-        "name": "DRUM_RACK_DEVICE",
-        "summary": "The id a drum rack's track device carries: an instrument whose chains are pads, each played by a note."
-      },
-      {
-        "kind": "const",
-        "name": "DRUM_DECAYS",
-        "summary": "How long each voice of the drum synthesis rings by default, in seconds."
-      },
-      {
-        "kind": "const",
-        "name": "SAMPLE_DECAY",
-        "summary": "How long a recording on a pad plays by default, in seconds, unless it ends sooner."
-      },
-      {
-        "kind": "function",
-        "name": "newDrumRack",
-        "summary": "The kit a drum rack starts with: a kick on C2, a snare on D2 and a closed hat on F#2 (notes 36, 38 and 42), given the ids of their chains."
-      },
-      {
         "kind": "function",
         "name": "padRecordings",
         "summary": "The recordings the pads of `tracks`' drum racks play: what a project keeps with its clips' recordings."
@@ -152,11 +57,6 @@
         "kind": "function",
         "name": "renamePadRecordings",
         "summary": "A track whose drum racks' pads play the recordings `rename` gives for theirs: what a project opened under new recording ids needs."
-      },
-      {
-        "kind": "function",
-        "name": "rackDevices",
-        "summary": "Every device inside a rack, down the racks within it."
       },
       {
         "kind": "type",
@@ -468,7 +368,7 @@
   },
   {
     "dependencies": [],
-    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on an instrument of the registry, every track through its devices, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
+    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument of the library) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
     "exports": [
       {
         "kind": "type",
@@ -495,9 +395,13 @@
     "registryDependencies": [
       "clip-player",
       "device-library",
+      "drum-rack",
       "drum-synthesis",
+      "instrument-rack",
       "keys-instrument",
-      "master-bus"
+      "master-bus",
+      "rack",
+      "voice-pool"
     ],
     "usedBy": [
       "block-mixer",
@@ -1818,7 +1722,8 @@
       "voice-pool"
     ],
     "usedBy": [
-      "arrangement-engine"
+      "arrangement-engine",
+      "arrangement-player"
     ]
   },
   {
@@ -2132,6 +2037,7 @@
     ],
     "usedBy": [
       "arrangement-engine",
+      "arrangement-player",
       "drum-rack"
     ]
   },
@@ -2522,6 +2428,7 @@
     ],
     "usedBy": [
       "arrangement-engine",
+      "arrangement-player",
       "drum-rack",
       "instrument-rack"
     ]
@@ -3965,6 +3872,7 @@
     ],
     "usedBy": [
       "arrangement-engine",
+      "arrangement-player",
       "drum-rack",
       "instrument-rack"
     ]

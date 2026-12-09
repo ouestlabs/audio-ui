@@ -29,10 +29,10 @@ player.setInstrument("organ"); // what the MIDI tracks play through, from now on
 player.dispose();
 ```
 
-- Each audio track's clips play through `clip-player`, each MIDI track's notes through `keys-instrument` (the electric piano unless told).
+- Each audio track's clips play through `clip-player`. A MIDI track's notes play through the instrument at the head of its [chain](/docs/models/chain): a drum rack, its pads each a note; an instrument rack, its chains in layers; an instrument of the library, a voice per note. A MIDI track with none plays through `keys-instrument` (the electric piano unless told).
 - Every track goes through its low-pass, gain, pan and room send as its automation, mute and solo say, gliding there.
 - With the transport's metronome on, a click a beat; before a recording, the count-in's clicks, the metronome on or off.
-- A track's `devices` play in order before its fader; a return track (`kind: "return"`) is fed by every other track's send to it, after their faders, and a track naming a `group` plays into that group's track.
+- A track's `devices` play in order before its fader, a rack's chains in parallel, a device switched off passed by; a return track (`kind: "return"`) is fed by every other track's send to it, after their faders, and a track naming a `group` plays into that group's track.
 - `listen(track, levels)` measures a track's output after its fader into a [levels](/docs/models/signal) model, the main output's with `null`, until the returned function runs.
 - A change to the tempo, the meter, the clips or the tracks is heard at once, round the loop too.
 

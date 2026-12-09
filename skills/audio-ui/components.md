@@ -291,6 +291,7 @@ What a person, a host and an agent act on, with no view: a parameter, a trigger,
 | `models-clip-view` | `@/lib/models/clip-view` | The clip view: whether it is shown, the clip it shows, and a beat of the clip's source against the arrangement's, trimmed to the clip. |
 | `models-note-editor` | `@/lib/models/note-editor` | The note editor of a clip: its tools, its commands (quantize, legato, transpose, fit to a scale), its rows and its scale, and the notes being recorded. |
 | `models-device` | `@/lib/models/device` | A device as models: a parameter for each of its controls, grouped as its panel draws them, its envelope, and its presets, read from the device's description. |
+| `models-chain` | `@/lib/models/chain` | A track's device chain: the devices its sound goes through, an instrument first on a MIDI track, racks of parallel chains with their macros, an instrument rack's zones and a drum rack's pads; `createDeviceChains({ tracks, describe })` adds, moves, switches and sets them, each one step, read and changed by an agent. The data (`TrackDevice`, `Rack`, `newDrumRack`…) is in `@/lib/models/chain/rack` |
 | `models-arrangement` | `@/lib/models/arrangement` | The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the transport and the view. |
 
 ## More pieces

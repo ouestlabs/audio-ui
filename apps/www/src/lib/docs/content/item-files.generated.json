@@ -945,6 +945,10 @@
   "models-axis": [
     "lib/models/axis/index.ts"
   ],
+  "models-chain": [
+    "lib/models/chain/index.ts",
+    "lib/models/chain/rack.ts"
+  ],
   "models-clip-view": [
     "lib/models/clip-view/index.ts"
   ],

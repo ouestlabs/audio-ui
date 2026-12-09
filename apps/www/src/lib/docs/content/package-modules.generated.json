@@ -755,7 +755,6 @@
     "from": "@/lib/engine/device",
     "package": "@audio-ui/engine-device",
     "usedBy": [
-      "arrangement",
       "arrangement-engine",
       "audio-editor",
       "dawproject",
@@ -768,6 +767,7 @@
       "keys-instrument",
       "models-arrangement",
       "models-automation",
+      "models-chain",
       "models-device",
       "models-parameter",
       "models-plane",
@@ -3168,6 +3168,82 @@
     "exports": [
       {
         "kind": "interface",
+        "name": "ChainDeviceDescription",
+        "summary": "What the chains know of a device of a library: its name, whether it is an instrument, its state at rest, and the state it keeps of one asked for."
+      },
+      {
+        "kind": "function",
+        "name": "findDevice",
+        "summary": "The device `id` of a chain, wherever it is, down the racks within."
+      },
+      {
+        "kind": "function",
+        "name": "mapDevice",
+        "summary": "A chain of devices with the device `id` changed, wherever it is, down the racks within; the same chain when nothing changed."
+      },
+      {
+        "kind": "function",
+        "name": "dropDevice",
+        "summary": "A chain of devices without the device `id`, wherever it is; the same chain when it was not there."
+      },
+      {
+        "kind": "function",
+        "name": "placeDevice",
+        "summary": "A chain with `device` at `index`, or at its end: an instrument goes first, in place of the one there was, and no effect goes before it."
+      },
+      {
+        "kind": "const",
+        "name": "withChain",
+        "summary": "A rack with the chain `id` changed."
+      },
+      {
+        "kind": "const",
+        "name": "withMacro",
+        "summary": "A rack with its macro `index` changed."
+      },
+      {
+        "kind": "function",
+        "name": "zoned",
+        "summary": "A chain's zone with `patch` over it: its keys whole notes from 0 to 127, its velocities from 0 to 1."
+      },
+      {
+        "kind": "function",
+        "name": "setPad",
+        "summary": "The sound of `note`'s pad put on: on the chain that answers it, an instrument at its head giving way, or on a new chain `id`."
+      },
+      {
+        "kind": "function",
+        "name": "movePad",
+        "summary": "A pad moved to `note`, and the pad there, if any, to the note the first had."
+      },
+      {
+        "kind": "interface",
+        "name": "ChainPatch",
+        "summary": "What a change of a rack's chain sets: its name, its mix, its zone."
+      },
+      {
+        "kind": "interface",
+        "name": "DeviceChains",
+        "summary": "A track's device chains as a model: devices added, removed, moved, switched and set, racks and what they hold, each one step."
+      },
+      {
+        "kind": "function",
+        "name": "createDeviceChains",
+        "summary": "The device chains of `tracks` as a model: on each track, the devices its sound goes through, in order, an instrument first on a MIDI track; racks of parallel chains with their macros, an instrument rack's zones, a drum rack's pads."
+      }
+    ],
+    "from": "@/lib/models/chain",
+    "package": "@audio-ui/models-chain",
+    "usedBy": [
+      "arrangement",
+      "arrangement-player"
+    ]
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "interface",
         "name": "Copied",
         "summary": "What was copied: clips, or a stretch of time with what it holds, each from its start."
       },
@@ -4317,11 +4393,6 @@
         "kind": "interface",
         "name": "Take",
         "summary": "A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own."
-      },
-      {
-        "kind": "interface",
-        "name": "TrackDevice",
-        "summary": "A device on a track's chain: the device of the library it is, by its id, its own id on the track, its state, and whether it plays."
       },
       {
         "kind": "interface",
