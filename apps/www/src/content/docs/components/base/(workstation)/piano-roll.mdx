@@ -374,6 +374,181 @@ agent.snapshot(); // every model registered, as an agent reads it
 
 Usage and API: [agent](/docs/models/agent), [note-editor](/docs/models/note-editor).
 
+</ForFrameworks>
+
+<ForFrameworks only="react">
+
+The primitive alone, part by part:
+
+</ForFrameworks>
+
+A Root holds the notes and their selection. The roll is a column of parts you place in it:
+
+- **Grid**: the surface the notes are drawn on, a lane of the timeline. A press draws a note in draw mode, or starts a marquee in select mode; a double click adds or removes a note; Enter adds one at the playback position.
+- **Rows** and **Row**: a row for each pitch drawn, to style from `data-color`, `data-in-scale`, `data-scale-root`, `data-octave` and `data-selected` (its pitch sounding).
+- **Notes** and **Note**: a note for each note of the roll, in reading order. A press selects it and a drag moves it. A **NoteHandle** resizes an edge.
+- **Marquee**: the box a drag across the bare grid draws. **SelectionSpan** shows the stretch the selection covers, and a **StretchHandle** in it stretches the selected notes.
+- **VelocityLane** and **Velocity**: a bar under each note, whose height is its velocity (or its chance, with `level="chance"`), set by a drag or through its native input. A **VelocityResizeHandle** on the lane's top edge resizes it, by a drag or the arrow keys, from 32 to 240 px; a double click gives it back its 56 px. The heights are `lanes`, by level, controlled or not, and `onLanesChange` reports each one asked.
+- **Keys**: gives the pitches drawn, the ones sounding and the audition calls, to draw a vertical [piano](/docs/components/base/piano#installation) beside the grid. The part is a grid of one cell, so the piano drawn inside takes its whole height and width: stretch the part beside the grid, and the keys line up with the rows.
+
+<FrameworkTabs defaultValue="react">
+
+<TabsList>
+  <TabsTrigger value="react"><Icons.reactColor /> React</TabsTrigger>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="react">
+
+```tsx
+import type { Note } from "@/components/audio-ui/piano-roll/core";
+import { Piano } from "@/components/audio-ui/piano/react";
+import { PianoRoll } from "@/components/audio-ui/piano-roll/react";
+
+export function Roll({ notes, onNotes }: { notes: Note[]; onNotes: (notes: Note[]) => void }) {
+  return (
+    <PianoRoll.Root
+      className="flex"
+      duration={16}
+      maxPitch={72}
+      minPitch={48}
+      mode="select"
+      onValueChange={onNotes}
+      snapStep={0.25}
+      value={notes}
+    >
+      <PianoRoll.Keys className="w-16">
+        {({ active, keyOff, keyOn, pitches }) => (
+          <Piano.Root
+            activeNotes={active}
+            layout="even"
+            onNoteOff={keyOff}
+            onNoteOn={keyOn}
+            orientation="vertical"
+            pitches={pitches}
+          >
+            {({ pitches }) => pitches.map((pitch) => <Piano.Key key={pitch} pitch={pitch} />)}
+          </Piano.Root>
+        )}
+      </PianoRoll.Keys>
+      <PianoRoll.Grid className="relative h-64 flex-1">
+        <PianoRoll.Rows>{(pitch) => <PianoRoll.Row className="data-[color=black]:bg-muted" pitch={pitch} />}</PianoRoll.Rows>
+        <PianoRoll.Notes>
+          {(note) => (
+            <PianoRoll.Note className="rounded bg-primary data-selected:ring-2" note={note}>
+              <PianoRoll.NoteHandle className="absolute inset-y-0 right-0 w-1" edge="end" note={note} />
+            </PianoRoll.Note>
+          )}
+        </PianoRoll.Notes>
+        <PianoRoll.Marquee className="border border-primary bg-primary/10" />
+      </PianoRoll.Grid>
+    </PianoRoll.Root>
+  );
+}
+```
+
+</TabsContent>
+
+<TabsContent value="vue">
+
+```vue
+<script setup lang="ts">
+import type { Note } from "@/components/audio-ui/piano-roll/core";
+import { PianoRoll } from "@/components/audio-ui/piano-roll/vue";
+
+defineProps<{ notes: Note[] }>();
+const emit = defineEmits<{ notes: [notes: Note[]] }>();
+</script>
+
+<template>
+  <PianoRoll.Root
+    :duration="16"
+    :max-pitch="72"
+    :min-pitch="48"
+    :snap-step="0.25"
+    :value="notes"
+    @value-change="(next: Note[]) => emit('notes', next)"
+  >
+    <PianoRoll.Grid class="relative h-64">
+      <PianoRoll.Rows>
+        <template #default="{ pitch }"><PianoRoll.Row :pitch="pitch" /></template>
+      </PianoRoll.Rows>
+      <PianoRoll.Notes>
+        <template #default="{ note }">
+          <PianoRoll.Note class="rounded bg-primary data-selected:ring-2" :note="note">
+            <PianoRoll.NoteHandle class="absolute inset-y-0 right-0 w-1" edge="end" :note="note" />
+          </PianoRoll.Note>
+        </template>
+      </PianoRoll.Notes>
+      <PianoRoll.Marquee class="border border-primary bg-primary/10" />
+    </PianoRoll.Grid>
+  </PianoRoll.Root>
+</template>
+```
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<script lang="ts">
+  import type { Note } from "$lib/components/audio-ui/piano-roll/core";
+  import { PianoRoll } from "$lib/components/audio-ui/piano-roll/svelte";
+
+  let { notes, onNotes }: { notes: Note[]; onNotes: (notes: Note[]) => void } = $props();
+</script>
+
+<PianoRoll.Root duration={16} maxPitch={72} minPitch={48} onValueChange={onNotes} snapStep={0.25} value={notes}>
+  <PianoRoll.Grid class="relative h-64">
+    <PianoRoll.Rows>
+      {#snippet children(pitch)}
+        <PianoRoll.Row {pitch} />
+      {/snippet}
+    </PianoRoll.Rows>
+    <PianoRoll.Notes>
+      {#snippet children(note)}
+        <PianoRoll.Note class="rounded bg-primary data-selected:ring-2" {note}>
+          <PianoRoll.NoteHandle class="absolute inset-y-0 right-0 w-1" edge="end" {note} />
+        </PianoRoll.Note>
+      {/snippet}
+    </PianoRoll.Notes>
+    <PianoRoll.Marquee class="border border-primary bg-primary/10" />
+  </PianoRoll.Grid>
+</PianoRoll.Root>
+```
+
+With the latest SvelteKit, import through `#lib` in place of `$lib`: `#lib/components/audio-ui/piano-roll/svelte`.
+
+</TabsContent>
+
+<TabsContent value="web">
+
+```html
+<audio-ui-piano-roll duration="16" min-pitch="48" max-pitch="72" snap-step="0.25">
+  <audio-ui-piano-roll-grid style="height: 16rem">
+    <audio-ui-piano-roll-rows></audio-ui-piano-roll-rows>
+    <audio-ui-piano-roll-notes handles></audio-ui-piano-roll-notes>
+    <audio-ui-piano-roll-marquee></audio-ui-piano-roll-marquee>
+  </audio-ui-piano-roll-grid>
+</audio-ui-piano-roll>
+
+<script type="module">
+  import "./audio-ui/piano-roll/web.ts";
+
+  const roll = document.querySelector("audio-ui-piano-roll");
+  roll.value = [{ id: 1, pitch: 60, start: 0, length: 2 }];
+  roll.addEventListener("input", (event) => console.log(event.detail.value, event.detail.reason));
+</script>
+```
+
+In the web adapter the rows, the notes (with a handle for each edge, with the `handles` attribute) and the velocity bars are made for you, one for each pitch or note, and style from their tags and `data-*` attributes. A note keeps its place among the others while it is dragged. Each velocity lane gets its resize handle. Put an `audio-ui-piano` in `audio-ui-piano-roll-keys`: its keys follow the rows, light the pitches sounding and play through the roll, so `noteon` fires on the roll and `Shift` on a key selects its row's notes.
+
+</TabsContent>
+
+</FrameworkTabs>
+
 ### The timeline it sits on
 
 The roll reads a timeline's length, grid, zoom and playback position. The UI SDK has no provider to read them from, so you give them to the Root, as the values you give the [Timeline](/docs/components/base/arrangement#installation):
