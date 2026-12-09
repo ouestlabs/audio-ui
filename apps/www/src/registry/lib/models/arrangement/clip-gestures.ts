@@ -8,7 +8,7 @@ import type { TimeCommand, TimeCommands } from "../time-commands";
 import { openUnderTracks, refuseOtherKinds } from "./clip-drag";
 import { laneAt, nameField, sayKeys } from "./gestures";
 import {
-  colorMenu,
+  colorChoice,
   glyphOf,
   ITEM_CLASS,
   indicator,
@@ -175,8 +175,8 @@ function clipMenu(
     )
   );
   items.get("paste")?.insertAdjacentElement("afterend", time);
-  const colors = colorMenu(color);
-  items.get("rename")?.insertAdjacentElement("afterend", colors.sub);
+  const colors = colorChoice(element, color);
+  items.get("rename")?.insertAdjacentElement("afterend", colors.item);
   // Loop, a switch after Reverse: checked while every clip meant loops.
   const looping = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
     glyphOf(glyphs.loop),
@@ -191,6 +191,7 @@ function clipMenu(
   items.get("reverse")?.insertAdjacentElement("afterend", looping);
   return {
     element,
+    picker: colors.element,
     open: (
       event: MouseEvent,
       now: {
@@ -215,9 +216,9 @@ function clipMenu(
       for (const [name, item] of timeItems) {
         Object.assign(item, { disabled: !now.available.includes(name) });
       }
-      Object.assign(colors.trigger, { disabled: !now.some });
+      Object.assign(colors.item, { disabled: !now.some });
       Object.assign(looping, { checked: now.looped, disabled: !now.some });
-      Object.assign(colors.choices, { value: now.color });
+      colors.prepare(event, now.color);
       openAt(event);
     },
   };
@@ -368,6 +369,7 @@ export function bindClips(
     keepFocus
   );
   document.body.appendChild(menu.element);
+  document.body.appendChild(menu.picker);
 
   const key = (event: KeyboardEvent) => {
     const target = event.target as Element | null;
@@ -495,5 +497,6 @@ export function bindClips(
     root.removeEventListener("click", clicked);
     root.removeEventListener("dblclick", doubleClick, true);
     menu.element.remove();
+    menu.picker.remove();
   };
 }

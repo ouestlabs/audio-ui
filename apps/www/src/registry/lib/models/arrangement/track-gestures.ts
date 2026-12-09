@@ -9,11 +9,11 @@ import {
 import type { Automation } from "../automation";
 import type { Source } from "../model";
 import type { Selection } from "../selection";
-import type { ClipColor, Sequence } from "../sequence";
+import type { ClipColor, OwnColor, Sequence } from "../sequence";
 import type { Takes } from "../takes";
 import { TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
 import { showsAutomation } from "./automation-lane";
-import { CLIP_HUES } from "./clip-look";
+import { hueOf } from "./clip-look";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
@@ -24,7 +24,7 @@ import {
   watchRows,
 } from "./gestures";
 import {
-  colorMenu,
+  colorChoice,
   glyphOf,
   itemOf,
   make,
@@ -174,13 +174,13 @@ export const TRACK_NAME_CLASS =
 export const trackLook = (
   track: Pick<Track, "color">
 ): Record<string, string> =>
-  track.color ? { "--track-color": CLIP_HUES[track.color] } : {};
+  track.color ? { "--track-color": hueOf(track.color) } : {};
 
 /** The colour a clip wears: its own, else its track's. */
 export const clipColorOn = (
-  clip: { color?: ClipColor },
+  clip: { color?: ClipColor | OwnColor },
   track: Pick<Track, "color">
-): ClipColor | undefined => clip.color ?? track.color;
+): ClipColor | OwnColor | undefined => clip.color ?? track.color;
 
 const INSERT_AUDIO = {
   glyph: glyphs.addaudiotrack,
@@ -267,8 +267,8 @@ function trackMenu(
     items.set(each.name, item);
     content.appendChild(item);
   }
-  const colors = colorMenu(color);
-  items.get("rename")?.insertAdjacentElement("afterend", colors.sub);
+  const colors = colorChoice(element, color);
+  items.get("rename")?.insertAdjacentElement("afterend", colors.item);
   /** An item's label, as what it would do now. */
   const say = (name: Command, label: string) => {
     const span = items.get(name)?.querySelector("span");
@@ -278,6 +278,7 @@ function trackMenu(
   };
   return {
     element,
+    picker: colors.element,
     open: (
       event: MouseEvent,
       now: {
@@ -322,7 +323,7 @@ function trackMenu(
           disabled: now.off[name],
         });
       }
-      Object.assign(colors.choices, { value: now.color });
+      colors.prepare(event, now.color);
       openAt(event);
     },
   };
@@ -584,6 +585,7 @@ export function bindTracks(
     )
   );
   document.body.appendChild(menu.element);
+  document.body.appendChild(menu.picker);
   document.body.appendChild(under.element);
   // The whole corner under the headers, the scrollbar's row and the time's over it (a lane and its top edge): a menu of the tracks to put at the end.
   const adding = make(
@@ -873,6 +875,7 @@ export function bindTracks(
     root.removeEventListener("keydown", key, true);
     root.removeEventListener("contextmenu", open);
     menu.element.remove();
+    menu.picker.remove();
     under.element.remove();
     adder.remove();
   };

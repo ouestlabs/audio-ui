@@ -3579,6 +3579,16 @@
         "summary": ""
       },
       {
+        "kind": "type",
+        "name": "OwnColor",
+        "summary": "A colour of the user's own, as a CSS hex such as `#3e63dd`."
+      },
+      {
+        "kind": "const",
+        "name": "wearable",
+        "summary": "Whether a clip or a track can wear `wanted`: one of the hues, or a colour of the user's own as a hex such as `#3e63dd`."
+      },
+      {
         "kind": "function",
         "name": "pieceOf",
         "summary": "The piece of a clip from `from` to `to`, two beats of the arrangement, its source following the cut: a reversed one plays it from the other end."
