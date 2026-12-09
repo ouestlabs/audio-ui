@@ -281,40 +281,6 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
-    categories: ["audio-editor"],
-    dependencies: [],
-    description:
-      "What a sound was read as, in a dialog: its loudness and true peak, its key and tempo when it has them, and each of ACX's audiobook requirements with whether the sound meets it. Controlled: it is open while a report is set",
-    files: [
-      {
-        path: "audio-ui/elements/sound-report.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "sound-report",
-    registryDependencies: ["@shadcn/dialog"],
-    type: "registry:ui",
-  },
-  {
-    categories: ["transport"],
-    description:
-      "The settings of an export in a dialog: the file's format, its bit depth or bitrate, and its level, left as it is, brought to its peak, or to a loudness target for streaming, podcasts or broadcast. Controlled: Export sends the settings",
-    files: [
-      {
-        path: "audio-ui/elements/export-dialog.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "export-dialog",
-    registryDependencies: [
-      "@audio-ui/audio-export",
-      "@shadcn/button",
-      "@shadcn/dialog",
-      "@shadcn/select",
-    ],
-    type: "registry:ui",
-  },
-  {
     categories: ["piano"],
     dependencies: [],
     description:
@@ -567,21 +533,6 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
-    categories: ["device", "hooks"],
-    dependencies: ["@audio-ui/icons"],
-    description:
-      "A play and pause button for a demo signal: the icon follows the state, the name says what pressing it does.",
-    files: [
-      {
-        path: "audio-ui/elements/play-toggle.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "play-toggle",
-    registryDependencies: ["@shadcn/button"],
-    type: "registry:ui",
-  },
-  {
     dependencies: [],
     description:
       "The level of a sound across frequencies, live, on a log axis in hertz, with held peaks.",
@@ -771,23 +722,6 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "value-display",
-    type: "registry:ui",
-  },
-  {
-    description:
-      "A button that connects the page's MIDI input, with the device's name beside it. Renders nothing when the browser has no Web MIDI.",
-    files: [
-      {
-        path: "audio-ui/elements/midi-connect-control.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "midi-connect-control",
-    registryDependencies: [
-      "@audio-ui/use-midi-input",
-      "@shadcn/button",
-      "@shadcn/button-group",
-    ],
     type: "registry:ui",
   },
   {
@@ -1000,21 +934,6 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "midi-toggle",
     registryDependencies: ["@shadcn/toggle"],
-    type: "registry:ui",
-  },
-  {
-    categories: ["audio-editor"],
-    dependencies: [],
-    description:
-      "The script of the edits made to a sound, a step each, as audio.js runs it: pointed at by the pointer or the keys, a step's marks are over the sound; pressed, they stay until it is pressed again. The page's agent points at one through the script model.",
-    files: [
-      {
-        path: "audio-ui/panels/script-steps.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "script-steps",
-    registryDependencies: ["@audio-ui/audio-editor", "@shadcn/button"],
     type: "registry:ui",
   },
   {

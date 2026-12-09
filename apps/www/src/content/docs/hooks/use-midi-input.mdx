@@ -7,7 +7,7 @@ description: "The notes of the page's MIDI input, with velocity and pitch bend: 
 
 ## Usage
 
-`useMidiInput` hears the page's MIDI input: every component that calls it hears the same devices, and connecting from one connects them all. Browsers ask for permission, so connect from a click, with `requestAccess` or with the ready-made button (`npx shadcn@latest add @audio-ui/midi-connect-control`).
+`useMidiInput` hears the page's MIDI input: every component that calls it hears the same devices, and connecting from one connects them all. Browsers ask for permission, so connect from a click, with `requestAccess`.
 
 ```tsx
 import { useMidiInput } from "@/hooks/use-midi-input";

@@ -1,7 +1,8 @@
 /**
  * Exporting sound to a file: the settings an export picks, and the steps from
  * rendered channels to the file, measured, brought to a peak or a loudness,
- * then encoded. What `export-dialog` asks for and a render gives.
+ * then encoded. What a host's export asks for, such as the audio editor's
+ * Save menu, and a render gives.
  */
 import {
   dbToGain,

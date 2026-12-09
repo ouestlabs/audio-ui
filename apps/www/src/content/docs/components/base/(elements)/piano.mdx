@@ -323,7 +323,7 @@ import { Piano } from "@/components/audio-ui/piano";
 <Piano activeNotes={midiInputNotes} maxPitch={72} minPitch={48} />
 ```
 
-**A MIDI keyboard:** `useMidiInput` listens to the page's MIDI input. Browsers ask for permission, so connect it from a click: with `requestAccess`, or the ready-made button, `npx shadcn@latest add @audio-ui/midi-connect-control`.
+**A MIDI keyboard:** `useMidiInput` listens to the page's MIDI input. Browsers ask for permission, so connect it from a click, with `requestAccess`.
 
 ```tsx
 import { useMidiInput } from "@/hooks/use-midi-input";

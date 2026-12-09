@@ -417,8 +417,7 @@
     "usedBy": [
       "audio-editor-sound",
       "block-audio-editor",
-      "clip-editor",
-      "script-steps"
+      "clip-editor"
     ]
   },
   {
@@ -544,9 +543,7 @@
     "name": "audio-export",
     "registryDependencies": [],
     "usedBy": [
-      "block-audio-editor",
-      "export-dialog",
-      "export-dialog-demo"
+      "block-audio-editor"
     ]
   },
   {
@@ -2662,7 +2659,6 @@
       "block-sampler",
       "block-string-machine",
       "block-tape-keys",
-      "midi-connect-control",
       "piano-size-default-demo",
       "spectrum-analyzer-demo"
     ]

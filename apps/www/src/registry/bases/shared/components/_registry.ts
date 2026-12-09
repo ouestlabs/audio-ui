@@ -2403,24 +2403,6 @@ export const components: RegistryItem[] = [
     type: "registry:example",
   },
   {
-    categories: ["transport"],
-    description:
-      "The export dialog over two seconds of a chord: pick a format and a level, and Export saves the file and says how loud it came out, in LUFS and dBTP",
-    files: [
-      {
-        path: "components/transport/react/export-dialog-demo.tsx",
-        type: "registry:example",
-      },
-    ],
-    name: "export-dialog-demo",
-    registryDependencies: [
-      "@audio-ui/audio-export",
-      "@audio-ui/export-dialog",
-      "@shadcn/button",
-    ],
-    type: "registry:example",
-  },
-  {
     categories: ["audio-editor"],
     description:
       "A sound's facts as parts: its level in the measure you pick, its sample rate and its channels, each a menu that says what to convert it to",
