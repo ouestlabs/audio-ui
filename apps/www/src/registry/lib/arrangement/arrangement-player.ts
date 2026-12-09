@@ -73,6 +73,8 @@ interface Strip {
   pan: StereoPannerNode;
   player?: ClipPlayer;
   room?: GainNode;
+  /** What it sends to each return track, by its id, after its fader. */
+  sends: Map<string, GainNode>;
 }
 
 /** A room made of decaying noise, the same each time. */
@@ -191,21 +193,18 @@ export function createArrangementPlayer(models: {
       cutoff.Q.value = 0.7;
       last = last.connect(cutoff);
     }
-    last
-      .connect(gain)
-      .connect(pan)
-      .connect(bus?.input ?? audio.destination);
+    // Where it plays into is wired once every strip is made: the main output, its group or nowhere yet.
+    last.connect(gain).connect(pan);
     let send: GainNode | undefined;
     if (room && parameters.some((parameter) => parameter.id === "room")) {
       send = audio.createGain();
       send.gain.value = 0;
-      pan.connect(send).connect(room);
     }
     let player: ClipPlayer | undefined;
     let keys: KeysPlayer | undefined;
     if (track.kind === "midi") {
       keys = createKeysPlayer(audio, instrument, input);
-    } else if (players) {
+    } else if (players && (track.kind ?? "audio") === "audio") {
       player = createClipPlayer(audio);
       player.output.connect(input);
       player.schedule(state);
@@ -219,6 +218,7 @@ export function createArrangementPlayer(models: {
       pan,
       player,
       room: send,
+      sends: new Map(),
     };
   };
 
@@ -229,6 +229,70 @@ export function createArrangementPlayer(models: {
       node?.disconnect();
     }
     strip.room?.disconnect();
+    for (const send of strip.sends.values()) {
+      send.disconnect();
+    }
+  };
+
+  // How the strips were wired last: a track's group and the returns there are.
+  let wired = "";
+  /**
+   * Each strip into where it plays: its group's strip, else the main output;
+   * its room send into the room; and, unless it is a return, a send after its
+   * fader into each return's strip, silent until the mix raises it. Done again
+   * only when a group or the returns change.
+   */
+  const wire = (audio: AudioContext) => {
+    const list = tracks.get();
+    const returns = list.filter((track) => track.kind === "return");
+    const routing = JSON.stringify([
+      list.map((track) => [track.id, track.group ?? ""]),
+      returns.map((track) => track.id),
+    ]);
+    if (routing === wired) {
+      return;
+    }
+    wired = routing;
+    const out = bus?.input ?? audio.destination;
+    for (const track of list) {
+      const strip = strips.get(track.id);
+      if (!strip) {
+        continue;
+      }
+      strip.pan.disconnect();
+      const group = track.group ? strips.get(track.group) : undefined;
+      strip.pan.connect(group && group !== strip ? group.input : out);
+      if (strip.room && room) {
+        strip.pan.connect(strip.room);
+        strip.room.connect(room);
+      }
+      for (const [to, send] of strip.sends) {
+        if (
+          track.kind === "return" ||
+          !returns.some((each) => each.id === to)
+        ) {
+          send.disconnect();
+          strip.sends.delete(to);
+        }
+      }
+      if (track.kind === "return") {
+        continue;
+      }
+      for (const each of returns) {
+        const into = strips.get(each.id);
+        if (!into) {
+          continue;
+        }
+        let send = strip.sends.get(each.id);
+        if (!send) {
+          send = audio.createGain();
+          send.gain.value = 0;
+          strip.sends.set(each.id, send);
+        }
+        send.disconnect();
+        strip.pan.connect(send).connect(into.input);
+      }
+    }
   };
 
   /** The strips as the tracks are: one each, made again when a track changes kind. */
@@ -237,6 +301,7 @@ export function createArrangementPlayer(models: {
       return;
     }
     const list = tracks.get();
+    const before = new Set(strips.values());
     for (const [id, strip] of strips) {
       const track = list.find((each) => each.id === id);
       if (!track || track.kind !== strip.kind) {
@@ -249,6 +314,14 @@ export function createArrangementPlayer(models: {
         strips.set(track.id, makeStrip(ctx, track));
       }
     }
+    // A strip made or dropped is wired again, even under the same id.
+    if (
+      strips.size !== before.size ||
+      [...strips.values()].some((strip) => !before.has(strip))
+    ) {
+      wired = "";
+    }
+    wire(ctx);
   };
 
   /** What each track plays: its clips to its player, its notes to the scheduler. */
@@ -333,6 +406,9 @@ export function createArrangementPlayer(models: {
       }
       if (strip.room && levels.room !== undefined) {
         strip.room.gain.setTargetAtTime(levels.room * ROOM_SEND, now, GLIDE);
+      }
+      for (const [to, send] of strip.sends) {
+        send.gain.setTargetAtTime(levels.sends?.[to] ?? 0, now, GLIDE);
       }
     }
   };

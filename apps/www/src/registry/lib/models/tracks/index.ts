@@ -11,7 +11,7 @@ import {
   type Lane,
   type Sequence,
 } from "../sequence";
-import type { SourceKind } from "../sources";
+import type { TrackKind } from "../sources";
 
 /** A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own. */
 export interface Take {
@@ -37,12 +37,14 @@ export interface Track {
   color?: ClipColor;
   /** Folded to a thin row. */
   folded?: boolean;
+  /** The group track it plays into, by id: none, and it plays into the main output. */
+  group?: string;
   /** Its height in px, set by hand: without one, it shares the room the others leave. */
   height?: number;
   /** Its lane in the sequence: what its clips' `lane` holds. */
   id: string;
-  /** What its clips play: sounds, or notes. A clip of the other kind is refused on it. @default "audio" */
-  kind?: SourceKind;
+  /** What it holds: clips of sound, clips of notes, the tracks of a group (those naming it as their `group`), or what the others send it (a return). A clip of another kind is refused on it, and a group or a return takes none. @default "audio" */
+  kind?: TrackKind;
   muted?: boolean;
   name: string;
   /** Parameters of its own, beside the ones every track has: what its device gives, which a copy keeps. */
@@ -81,16 +83,47 @@ export const lanesFor = (list: readonly Track[]): Lane[] =>
     })),
   ]);
 
-/** What a track's automation can be of: the parameters every track has, then its own. */
+/** What a track can hold, as `add` takes it. */
+const TRACK_KINDS: readonly TrackKind[] = ["audio", "midi", "group", "return"];
+
+/** The parameter of a track's send to the return track `id`. */
+export const sendId = (id: string) => `send:${id}`;
+
+/** The return track a send parameter goes to, by its id; none for a parameter that is no send. */
+export const returnOfSend = (parameter: string) =>
+  parameter.startsWith("send:") ? parameter.slice("send:".length) : undefined;
+
+/** The lowest a send goes, in dB: there, nothing is sent. */
+export const SEND_OFF = -70;
+
+/** A send to each return track of `list`, in dB, off until it is raised: what every track but a return can send. */
+export const sendsFor = (list: readonly Track[]): ParameterDescriptor[] =>
+  list
+    .filter((track) => track.kind === "return")
+    .map((track) => ({
+      default: SEND_OFF,
+      id: sendId(track.id),
+      label: `Send ${track.name}`,
+      max: 6,
+      min: SEND_OFF,
+      step: 0.1,
+      unit: "dB",
+    }));
+
+/** What a track's automation can be of: the parameters every track has, its sends unless it is a return, then its own. */
 export const parametersOf = (
-  track: Pick<Track, "parameters">,
-  common: readonly ParameterDescriptor[]
-): readonly ParameterDescriptor[] => [
-  ...common,
-  ...(track.parameters ?? []).filter(
-    (own) => !common.some((each) => each.id === own.id)
-  ),
-];
+  track: Pick<Track, "kind" | "parameters">,
+  common: readonly ParameterDescriptor[],
+  sends: readonly ParameterDescriptor[] = []
+): readonly ParameterDescriptor[] => {
+  const shared = [...common, ...(track.kind === "return" ? [] : sends)];
+  return [
+    ...shared,
+    ...(track.parameters ?? []).filter(
+      (own) => !shared.some((each) => each.id === own.id)
+    ),
+  ];
+};
 
 /** The lane of the automation's sequence that holds a track's points for a parameter, shown as a lane or not. */
 export const automationLaneId = (track: string, parameter: string) =>
@@ -112,7 +145,7 @@ export const automationLanesFor = (
   common: readonly ParameterDescriptor[]
 ): Lane[] =>
   list.flatMap((track) => {
-    const own = parametersOf(track, common);
+    const own = parametersOf(track, common, sendsFor(list));
     const listed = (track.automation ?? []).flatMap((id) =>
       own.filter((each) => each.id === id)
     );
@@ -194,7 +227,7 @@ export interface Tracks {
   readonly id: string;
   /** The track a lane is of, its own, one of its take lanes and that take, or one of its automation lanes and that parameter. */
   /** What a lane takes, its track's kind: none for a lane the tracks do not have. */
-  kindOf: (lane: string) => SourceKind | undefined;
+  kindOf: (lane: string) => TrackKind | undefined;
   readonly label: string;
   laneOf: (
     lane: string
@@ -343,6 +376,9 @@ export function createTracks(options: {
       id: lane.id,
       name: lane.label,
     }));
+  /** A track's parameters: every track's, its sends to the returns there are now unless it is one, then its own. */
+  const paramsOf = (track: Pick<Track, "kind" | "parameters">) =>
+    parametersOf(track, common, sendsFor(tracks));
   // Tracks with take lanes from the start: the sequence has them too.
   if (tracks.some((track) => track.takes?.length)) {
     sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
@@ -455,7 +491,7 @@ export function createTracks(options: {
       if (take) {
         return { take, track };
       }
-      const parameter = parametersOf(track, common).find(
+      const parameter = paramsOf(track).find(
         (each) => automationLaneId(track.id, each.id) === lane
       );
       if (parameter) {
@@ -670,9 +706,9 @@ export function createTracks(options: {
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
       return refuse(`A track's name is text. ${JSON.stringify(name)} is not.`);
     }
-    if (kind !== undefined && kind !== "audio" && kind !== "midi") {
+    if (kind !== undefined && !TRACK_KINDS.includes(kind as TrackKind)) {
       return refuse(
-        `A track is "audio" or "midi". ${JSON.stringify(kind)} is not.`
+        `A track is ${TRACK_KINDS.map((each) => `"${each}"`).join(", ")}. ${JSON.stringify(kind)} is not.`
       );
     }
     const wanted =
@@ -696,7 +732,9 @@ export function createTracks(options: {
         : tracks.findIndex((each) => each.id === last) + 1;
     const fresh: Track = {
       id: freeId(),
-      ...(kind === "midi" ? { kind } : {}),
+      ...(kind === undefined || kind === "audio"
+        ? {}
+        : { kind: kind as TrackKind }),
       name: wanted,
     };
     replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
@@ -737,7 +775,7 @@ export function createTracks(options: {
       copyOf.set(take.id, copy.id);
       return copy;
     });
-    for (const parameter of parametersOf(track, common)) {
+    for (const parameter of paramsOf(track)) {
       copyOf.set(
         automationLaneId(track.id, parameter.id),
         automationLaneId(id, parameter.id)
@@ -814,9 +852,7 @@ export function createTracks(options: {
     const gone = new Set([
       ...laneIdsOf(removing),
       ...removing.flatMap((track) =>
-        parametersOf(track, common).map((each) =>
-          automationLaneId(track.id, each.id)
-        )
+        paramsOf(track).map((each) => automationLaneId(track.id, each.id))
       ),
     ]);
     return batch(() => {
@@ -898,7 +934,7 @@ export function createTracks(options: {
   /** A track's parameter, by its id or its name. */
   const parameterOf = (track: Track, asked: unknown) => {
     const wanted = String(asked).trim().toLowerCase();
-    return parametersOf(track, common).find(
+    return paramsOf(track).find(
       (each) => each.id === asked || each.label.toLowerCase() === wanted
     );
   };
@@ -925,9 +961,8 @@ export function createTracks(options: {
     const descriptor = parameterOf(track, parameter);
     if (!descriptor) {
       return refuse(
-        `${track.name} has no parameter ${JSON.stringify(parameter)}: it has ${parametersOf(
-          track,
-          common
+        `${track.name} has no parameter ${JSON.stringify(parameter)}: it has ${paramsOf(
+          track
         )
           .map((each) => each.label)
           .join(", ")}.`
@@ -958,7 +993,7 @@ export function createTracks(options: {
 
   /** Where a track's parameters stand, as an agent reads them (`"-6.0 dB"`), for a track that has any. */
   const valuesRead = (track: Track) => {
-    const parameters = parametersOf(track, common);
+    const parameters = paramsOf(track);
     return parameters.length === 0
       ? {}
       : {
@@ -1083,7 +1118,7 @@ export function createTracks(options: {
     laneOf,
     move,
     mute,
-    parameters: (track) => parametersOf(track, common),
+    parameters: (track) => paramsOf(track),
     remove,
     rename,
     resize,

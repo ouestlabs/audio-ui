@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import { mixAt } from "../arrangement/playback";
 import { createModelHistory } from "../history";
 import { createMeter } from "../meter";
 import { createSelection } from "../selection";
 import { createSequence } from "../sequence";
-import { createTracks, type Tracks } from ".";
+import { holdKinds } from "../sources";
+import { createTracks, returnOfSend, SEND_OFF, type Tracks } from ".";
 
 const AGENT = { reason: "agent", source: "agent" };
 
@@ -485,5 +487,96 @@ describe("where a track's parameters stand with no automation line", () => {
       Pan: "-20",
       Volume: "0.0 dB",
     });
+  });
+});
+
+describe("return tracks and the sends to them", () => {
+  const VOLUME = {
+    default: 0,
+    id: "volume",
+    label: "Volume",
+    max: 6,
+    min: -70,
+    step: 0.1,
+    unit: "dB",
+  } as const;
+
+  function withReturn() {
+    const sequence = createSequence(
+      {
+        id: "song",
+        kind: "clips",
+        label: "Song",
+        lanes: [
+          { id: "drums", label: "Drums" },
+          { id: "verb", label: "A Reverb" },
+        ],
+        length: 32,
+        step: 1,
+      },
+      { items: [] }
+    );
+    const tracks = createTracks({
+      initial: [{ id: "verb", kind: "return" }],
+      parameters: [VOLUME],
+      sequence,
+    });
+    return { sequence, tracks };
+  }
+
+  it("give every track but a return a send to each return, off until raised", () => {
+    const { tracks } = withReturn();
+    const drums = tracks.trackOf("drums");
+    const verb = tracks.trackOf("verb");
+    expect(drums && tracks.parameters(drums).map((each) => each.id)).toEqual([
+      "volume",
+      "send:verb",
+    ]);
+    expect(verb && tracks.parameters(verb).map((each) => each.id)).toEqual([
+      "volume",
+    ]);
+    expect(tracks.value("drums", "send:verb")).toBe(SEND_OFF);
+    expect(tracks.setValue("Drums", "Send A Reverb", "-12 dB").ok).toBe(true);
+    expect(tracks.value("drums", "send:verb")).toBe(-12);
+    expect(returnOfSend("send:verb")).toBe("verb");
+    expect(returnOfSend("volume")).toBeUndefined();
+  });
+
+  it("are added by kind, and a send follows a return added", () => {
+    const { tracks } = withReturn();
+    expect(tracks.add("B Delay", undefined, {}, "return").ok).toBe(true);
+    const drums = tracks.trackOf("drums");
+    expect(drums && tracks.parameters(drums).map((each) => each.label)).toEqual(
+      ["Volume", "Send A Reverb", "Send B Delay"]
+    );
+    expect(tracks.add("Bus", undefined, {}, "group").ok).toBe(true);
+    expect(tracks.add("Odd", undefined, {}, "bus").ok).toBe(false);
+  });
+
+  it("take no clip", () => {
+    const { sequence, tracks } = withReturn();
+    holdKinds(sequence, { clip: () => "audio", lane: tracks.kindOf });
+    const result = sequence.edit([
+      {
+        item: { id: "beat", lane: "verb", length: 4, name: "Beat", start: 0 },
+        type: "add",
+      },
+    ]);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("a return track");
+  });
+
+  it("each send is heard as a gain after the fader, nothing at its bottom", () => {
+    const { tracks } = withReturn();
+    tracks.setValue("drums", "send:verb", -6);
+    const drums = tracks.trackOf("drums");
+    const parameters = drums ? tracks.parameters(drums) : [];
+    const mix = mixAt(drums ?? { id: "drums" }, parameters, () => [], true, 0);
+    expect(mix.sends?.verb).toBeCloseTo(0.501, 3);
+    tracks.setValue("drums", "send:verb", SEND_OFF);
+    const off = tracks.trackOf("drums");
+    expect(
+      mixAt(off ?? { id: "drums" }, parameters, () => [], true, 0).sends?.verb
+    ).toBe(0);
   });
 });
