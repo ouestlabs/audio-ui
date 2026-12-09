@@ -7,6 +7,12 @@ description: "A sound as a script of audio.js makes it: the script read into cal
 
 ## Usage
 
+A bundler resolves every import of audio.js, among them an optional one of `audio-buffer`, which stands in for `AudioBuffer` where the page has none (a worker, the server). Install it beside the module, or a production build fails to resolve it:
+
+```bash
+npm install audio-buffer
+```
+
 A script is audio.js's chain, `audio(source)` and its calls, as its editor writes it. `readScript` reads it into calls and runs nothing: numbers, texts, lists, objects and other sounds are its only values, and anything else is refused with where it is. Several sounds, a `const` each on a line, are heard together.
 
 ```ts
