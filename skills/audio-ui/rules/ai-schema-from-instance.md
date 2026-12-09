@@ -30,14 +30,17 @@ function createDrumTools({ instruments, stepCount }: { instruments: [string, ...
 }
 ```
 
-Build the tool set with a factory that takes the config. For a piano roll it is installable:
+Build the tool set with a factory that takes the config. The registry's models already do: each one's actions are checked against its own range, a note on the roll's rows and its grid, a control within its bounds, and the page's agent refuses a call the instance can't take, saying why:
 
 ```bash
-npx shadcn@latest add @audio-ui/piano-roll-tools   # needs zod
+npx shadcn@latest add @audio-ui/models-agent @audio-ui/models-sequence
 ```
 
 ```ts
-const tools = createPianoRollTools({ minPitch: 36, maxPitch: 72, stepCount: 32 });
-// setNotes, addNotes, removeNotes, transpose, clear, setTempo
-// state: { bpm, notes: { id, pitch, start, length, velocity }[] }, start/length in grid steps
+import { pageAgent } from "@/lib/models/agent";
+
+const agent = pageAgent();
+const stop = agent.register(notes); // a sequence of notes: its rows and grid are its own
+await agent.act({ steps: [{ action: "add", args: [{ lane: "60", length: 1, start: 0 }], ref: "Melody" }] });
+agent.snapshot(); // what an agent reads: every model registered, its actions and its values
 ```

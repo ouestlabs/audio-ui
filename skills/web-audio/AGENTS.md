@@ -127,19 +127,20 @@ setInterval(() => {
 
 **Correct:**
 
-```tsx
-// npx shadcn@latest add @audio-ui/use-transport-clock
-const clock = useTransportClock({
-  bpm,
-  totalSteps: 16,
-  onStep: (step, time) => {
-    if (pattern[row][step]) playKick(time); // osc.start(time), envelope at time
-  },
-  onReset: () => releaseAll(), // seek/stop: silence what was scheduled ahead
-});
+```ts
+// npx shadcn@latest add @audio-ui/models-player @audio-ui/models-transport @audio-ui/models-sequence
+import { createStepPlayer } from "@/lib/models/player/steps";
+
+const stop = createStepPlayer({
+  clock: () => ctx,
+  hush: () => releaseAll(), // a stop or a seek: silence what was told ahead
+  play: (step, time) => playKick(time), // osc.start(time), envelope at time
+  sequence: pattern, // a sequence of steps: a lane per row
+  transport, // play, stop, seek, the loop and the tempo
+}).dispose;
 ```
 
-The clock looks ahead and hands you the exact `AudioContext` time of each step. Start every node at that `time`. `clock.getPosition()` gives the playhead in steps for the UI; `@audio-ui/musical-time` converts tempo to seconds. `start()` does not resume a suspended context: call `ctx.resume()` in the same click first (rule `audio-resume-in-gesture`).
+The player looks ahead and hands you the exact `AudioContext` time of each step. Start every node at that `time`. `stepSourceOf(transport, 0.25)` gives the step playing for the UI, through a source; `@audio-ui/musical-time` converts tempo to seconds. `transport.play()` does not resume a suspended context: call `ctx.resume()` in the same click first (rule `audio-resume-in-gesture`).
 
 Without the registry, the same clock is a timer that only looks ahead: every 25 ms it schedules the steps that fall in the next 120 ms at their exact audio time. The timer decides when to look, the audio clock decides when a note sounds:
 

@@ -418,11 +418,9 @@
       "models-signal",
       "sound-operations",
       "use-audio-levels",
-      "use-audio-signal",
       "use-loudness",
       "use-noise-through-eq",
       "use-pitch",
-      "use-sound-report",
       "use-spectrum"
     ]
   },
@@ -1609,7 +1607,6 @@
       "models-sources",
       "models-trigger",
       "use-pitch",
-      "use-synth-voices",
       "voice-pool"
     ]
   },
@@ -1928,8 +1925,7 @@
       "mixer-engine",
       "models-arrangement",
       "models-player",
-      "rack",
-      "use-piano-roll-playback"
+      "rack"
     ]
   },
   {
@@ -2408,9 +2404,7 @@
       "synced-rate",
       "use-arrangement",
       "use-device-loop",
-      "use-piano-roll-playback",
-      "use-timeline-grid",
-      "use-transport-clock"
+      "use-timeline-grid"
     ]
   },
   {

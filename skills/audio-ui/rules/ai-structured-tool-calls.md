@@ -34,20 +34,19 @@ tool({
 // app/api/chat/route.ts
 import { convertToModelMessages, streamText, tool, type UIMessage } from "ai";
 import type { ZodType } from "zod";
-import { pianoRollTools } from "@/lib/piano-roll-ai"; // createPianoRollTools(your roll's config)
-import type { PianoRollState } from "@/lib/piano-roll-tools";
+import { rollTools, type RollState } from "@/lib/roll-tools"; // your factory over the roll's config (rule ai-schema-from-instance)
 
 // No `execute`. The schemas are widened to ZodType: `tool()` can't infer one
 // input type from six different schemas.
 const tools = Object.fromEntries(
-  Object.entries(pianoRollTools).map(([name, t]) => [
+  Object.entries(rollTools).map(([name, t]) => [
     name,
     tool({ description: t.description, inputSchema: t.schema as ZodType }),
   ])
 );
 
 export async function POST(request: Request) {
-  const { messages, state }: { messages: UIMessage[]; state: PianoRollState } =
+  const { messages, state }: { messages: UIMessage[]; state: RollState } =
     await request.json();
 
   const result = streamText({
@@ -69,7 +68,7 @@ import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } fro
 
 export function useRollChat(
   applyTool: (name: string, input: unknown) => string, // from the rule ai-tools-edit-state
-  getState: () => PianoRollState
+  getState: () => RollState
 ) {
   const chat = useChat({
     onToolCall: ({ toolCall }) => {

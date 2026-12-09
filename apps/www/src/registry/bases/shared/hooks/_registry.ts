@@ -25,18 +25,24 @@ export const hooks: RegistryItem[] = [
   },
   {
     description:
-      "Gone: a playhead with no sound is not a clock. Installs use-transport-clock, the clock on the audio clock.",
+      "Gone: a playhead with no sound is not a clock. Installs a transport model and the models' player, whose step player plays on the audio clock.",
     files: [],
     name: "use-playback-clock",
-    registryDependencies: ["@audio-ui/use-transport-clock"],
+    registryDependencies: [
+      "@audio-ui/models-transport",
+      "@audio-ui/models-player",
+    ],
     type: "registry:hook",
   },
   {
     description:
-      "Gone: a playhead with no sound is not a clock; use-transport-clock moves one on the audio clock, and the arrangement engine's position is where its sound plays. Installs use-transport-clock.",
+      "Gone: a playhead with no sound is not a clock; a transport model moves one, and the models' step player plays on the audio clock. Installs both.",
     files: [],
     name: "use-simulated-clock",
-    registryDependencies: ["@audio-ui/use-transport-clock"],
+    registryDependencies: [
+      "@audio-ui/models-transport",
+      "@audio-ui/models-player",
+    ],
     type: "registry:hook",
   },
   hookItem("use-marquee-selection", {
@@ -126,75 +132,11 @@ export const hooks: RegistryItem[] = [
     description:
       "The grid of an arrangement's timeline: adaptive to the zoom or a fixed division, straight or triplet, snapping or not, its name for a menu button, and the changes Cmd/Ctrl + 1 to 5 make.",
   }),
-  hookItem("use-transport-clock", {
-    categories: ["audio", "sequencer", "piano"],
-    dependencies: [],
-    description:
-      "A look-ahead transport clock on the audio clock: it calls back with the audio time of each step so notes are scheduled sample-accurately, with a loop region, seek and tempo changes.",
-    registryDependencies: ["@audio-ui/web-audio"],
-  }),
-  hookItem("use-piano-roll-playback", {
-    categories: ["audio", "piano", "sequencer"],
-    dependencies: [],
-    description:
-      "Plays a piano roll's notes, which you own: play, pause and stop, a loop or once through, a metronome, seeking, and the notes the roll auditions, with a playhead for the timeline and a clock for the transport.",
-    registryDependencies: [
-      "@audio-ui/drum-synthesis",
-      "@audio-ui/use-transport-clock",
-      "@audio-ui/use-synth-voices",
-      "@audio-ui/envelope-ramp",
-      "@audio-ui/web-audio",
-    ],
-  }),
-  hookItem("use-clip-edits", {
-    categories: ["audio", "timeline"],
-    dependencies: [],
-    description:
-      "The edits of one sound on a track, each one step of undo: Cut, Copy, Paste, Delete, Crop, Mark, Louder and Quieter on a time selection, Trim silence and Shrink pauses from the pauses it is given, and the keyboard of all of them with Undo and Redo",
-    registryDependencies: [
-      "@audio-ui/selection-frame",
-      "@audio-ui/arrangement",
-      "@audio-ui/clip-edits",
-      "@audio-ui/use-arrangement",
-    ],
-  }),
   hookItem("use-loudest", {
     categories: ["audio", "timeline"],
     dependencies: [],
     description:
       "The loudest sample of a recording, from the leaves of a streamed one or read in chunks a frame apart so a long one does not hold the page: what a waveform drawn on the GPU is scaled by, null until it is read",
-  }),
-  hookItem("use-bake", {
-    categories: ["audio", "timeline"],
-    description:
-      "Changes the samples of a sound as edited: renders what a track's clips play, hands the channels to an operation and puts the result back as one step of undo; process(operation) bakes one of the Process menu's operations, named after it",
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/arrangement-engine",
-      "@audio-ui/clip-player",
-      "@audio-ui/sound-operations",
-    ],
-  }),
-  hookItem("use-sound-report", {
-    categories: ["audio", "timeline"],
-    dependencies: [],
-    description:
-      "Reads the sound of a track as edited, to tell what it is: its loudness, key and tempo, and whether it meets ACX's audiobook requirements, held as a report until it is cleared",
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/clip-player",
-      "@audio-ui/use-bake",
-    ],
-  }),
-  hookItem("use-silence-hover", {
-    categories: ["audio", "timeline"],
-    description:
-      "The pause under the pointer on a lane, to draw as a zone while it is there: give the lane its pointer handlers and the zoom it is drawn at",
-  }),
-  hookItem("use-status-line", {
-    categories: ["audio"],
-    description:
-      "A line of status an editor says things on, what it is doing and what an action had nothing to do on, which clears itself after a few seconds",
   }),
   {
     ...hookItem("use-tanstack-highlighted-code", {
@@ -215,12 +157,6 @@ export const hooks: RegistryItem[] = [
       light: highlightVars(githubLightTheme),
     },
   },
-  hookItem("use-undo-history", {
-    categories: ["timeline", "piano", "envelope"],
-    description:
-      "Undo and redo over a value you own: an edit made in one go, or a gesture that undoes as one.",
-    registryDependencies: ["@audio-ui/undo-history"],
-  }),
   hookItem("use-master-bus", {
     categories: ["audio", "synth", "sequencer"],
     description:
@@ -257,13 +193,6 @@ export const hooks: RegistryItem[] = [
       "@audio-ui/use-device-engines",
     ],
   }),
-  hookItem("use-synth-voices", {
-    categories: ["audio", "synth", "piano", "envelope"],
-    dependencies: [],
-    description:
-      "Polyphonic synth voices on the Web Audio API: start and release notes with an envelope, a velocity and a pitch bend.",
-    registryDependencies: ["@audio-ui/envelope-ramp"],
-  }),
   hookItem("use-midi-input", {
     categories: ["audio", "piano", "synth"],
     dependencies: [],
@@ -288,12 +217,6 @@ export const hooks: RegistryItem[] = [
     registryDependencies: [],
     type: "registry:hook",
   },
-  hookItem("use-audio-signal", {
-    categories: ["audio", "plot"],
-    dependencies: [],
-    description:
-      "An AnalyserNode as live signals: the loudest sample of the moment, frequency bands and the raw samples, read every frame without re-rendering",
-  }),
   hookItem("use-demo-source", {
     categories: ["hooks", "audio"],
     description:

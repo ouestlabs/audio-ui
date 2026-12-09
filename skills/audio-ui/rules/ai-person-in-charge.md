@@ -43,7 +43,7 @@ const tools = {
 // npx shadcn@latest add @audio-ui/undo-history
 import { emptyHistory, recordChange, settleChange, undo } from "@/lib/undo-history";
 
-const historyRef = useRef(emptyHistory<PianoRollState>());
+const historyRef = useRef(emptyHistory<RollState>());
 
 // in applyTool, before showing `next`: what it replaces is one step
 historyRef.current = recordChange(

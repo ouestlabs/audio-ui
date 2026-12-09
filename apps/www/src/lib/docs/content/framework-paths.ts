@@ -14,7 +14,6 @@ export const REACT_LIBS = [
   "arrangement-engine",
   "audio-editor",
   "audio-editor-sound",
-  "clip-edits",
   "clip-editor",
   "dawproject",
 ];
