@@ -146,6 +146,32 @@ export function placeDevice(
   return [...others.slice(0, at), device, ...others.slice(at)];
 }
 
+/** A chain with the device `id` moved to `to` in the list that holds it, a rack's chain too; the same chain when it is not there. */
+export function moveDevice(
+  devices: readonly TrackDevice[],
+  id: string,
+  to: number
+): readonly TrackDevice[] {
+  const here = devices.find((device) => device.id === id);
+  if (here) {
+    const next = placeDevice(devices, here, to);
+    return sameItems(next, devices) ? devices : next;
+  }
+  const next = devices.map((device) => {
+    if (!device.rack) {
+      return device;
+    }
+    const chains = device.rack.chains.map((chain) => {
+      const inside = moveDevice(chain.devices, id, to);
+      return inside === chain.devices ? chain : { ...chain, devices: inside };
+    });
+    return sameItems(chains, device.rack.chains)
+      ? device
+      : { ...device, rack: { ...device.rack, chains } };
+  });
+  return sameItems(next, devices) ? devices : next;
+}
+
 /** A rack with the chain `id` changed. */
 export const withChain = (
   rack: Rack,
@@ -280,7 +306,7 @@ export interface ChainPatch {
 
 /** A track's device chains as a model: devices added, removed, moved, switched and set, racks and what they hold, each one step. */
 export interface DeviceChains extends Model {
-  /** Adds the device `device` (an id of the library, or a rack's) at `at` on the track's chain, or at its end, at rest: an instrument goes first, and only on a MIDI track. */
+  /** Adds the device `device` (an id of the library, or a rack's) at rest: at the index `at` on the track's chain, or at its end, or into a rack's chain (`{ rack, chain, index }`). An instrument goes first, only on a MIDI track or into an instrument rack's or a drum rack's chain. */
   add: (
     track: unknown,
     device: unknown,
@@ -295,6 +321,14 @@ export interface DeviceChains extends Model {
   ) => ModelCallResult;
   /** Opens a gesture, such as a knob's drag: its changes are one step, at `end`. */
   begin: (origin?: ChangeOrigin) => boolean;
+  /** Changes the sound of a drum rack's pad: how far it is tuned, in semitones, and how long it rings, in seconds. */
+  changePad: (
+    track: unknown,
+    rack: unknown,
+    chain: unknown,
+    patch: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Sets the choke group of a drum rack's pad, or none: a hit on a pad of the group cuts the others short. */
   choke: (
     track: unknown,
@@ -328,7 +362,7 @@ export interface DeviceChains extends Model {
     mapping: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** Moves a device of a track's chain to `to`: an effect stays after the instrument. */
+  /** Moves a device to `to` in the chain that holds it, the track's or a rack's: an effect stays after the instrument. */
   move: (
     track: unknown,
     id: unknown,
@@ -504,6 +538,46 @@ export function createDeviceChains(options: {
       return "error" in rack ? rack : { ...device, rack };
     });
 
+  /** Adds `made` into a rack's chain, `{ rack, chain, index }`: an instrument only into an instrument rack's or a drum rack's. */
+  const addInto = (
+    asked: unknown,
+    made: TrackDevice,
+    instrument: boolean,
+    at: object,
+    origin: ChangeOrigin
+  ): ModelCallResult => {
+    const into = at as { chain?: unknown; index?: unknown; rack?: unknown };
+    const done = changingRack(
+      asked,
+      into.rack,
+      origin,
+      "add",
+      (inside, holder) => {
+        if (!inside.chains.some((each) => each.id === into.chain)) {
+          return {
+            error: `The rack has no chain ${JSON.stringify(into.chain)}.`,
+          };
+        }
+        if (instrument && holder.device === RACK_DEVICE) {
+          return {
+            error: `${nameOf(made.device)} plays notes: an effect rack's chains take effects.`,
+          };
+        }
+        return withChain(inside, String(into.chain), (each) => ({
+          ...each,
+          devices: placeDevice(
+            each.devices,
+            made,
+            typeof into.index === "number" ? into.index : undefined
+          ),
+        }));
+      }
+    );
+    return done.ok
+      ? { ...done, device: nameOf(made.device), id: made.id }
+      : done;
+  };
+
   const add: DeviceChains["add"] = (asked, device, at, origin = {}) => {
     const found = trackFor(asked);
     if (!found.ok) {
@@ -516,12 +590,15 @@ export function createDeviceChains(options: {
       return refuse(`No device is ${JSON.stringify(device)}.`);
     }
     const instrument = rack?.instrument ?? description?.instrument ?? false;
+    const made = madeDevice(kind, instrument, description, taken());
+    if (typeof at === "object" && at !== null) {
+      return addInto(asked, made, instrument, at, origin);
+    }
     if (instrument && found.track.kind !== "midi") {
       return refuse(
         `${nameOf(kind)} plays notes: ${found.track.name} is not a MIDI track.`
       );
     }
-    const made = madeDevice(kind, instrument, description, taken());
     const index = typeof at === "number" ? at : undefined;
     return write(
       found.track,
@@ -551,8 +628,7 @@ export function createDeviceChains(options: {
       return found;
     }
     const devices = found.track.devices ?? [];
-    const device = devices.find((each) => each.id === id);
-    if (!device) {
+    if (!findDevice(devices, String(id))) {
       return refuse(
         `${found.track.name}'s chain has no device ${JSON.stringify(id)}.`
       );
@@ -562,10 +638,9 @@ export function createDeviceChains(options: {
         `A place on the chain is a number. ${JSON.stringify(to)} is not.`
       );
     }
-    const next = placeDevice(devices, device, Math.round(to));
     return write(
       found.track,
-      sameItems(next, devices) ? devices : next,
+      moveDevice(devices, String(id), Math.round(to)),
       origin,
       "move"
     );
@@ -786,6 +861,38 @@ export function createDeviceChains(options: {
         : { error: "Name a pad of the rack and the note to move it to." }
     );
 
+  const changePad: DeviceChains["changePad"] = (
+    asked,
+    rack,
+    chain,
+    patch,
+    origin = {}
+  ) =>
+    changingRack(asked, rack, origin, "pad", (inside) => {
+      const there = inside.chains.find((each) => each.id === chain);
+      const sound = there?.pad?.sound;
+      if (!(there?.pad && sound)) {
+        return {
+          error: `The rack has no pad ${JSON.stringify(chain)} with a sound.`,
+        };
+      }
+      const asks = (patch ?? {}) as { decay?: unknown; tune?: unknown };
+      const next: DrumSound = {
+        ...sound,
+        ...(typeof asks.decay === "number"
+          ? { decay: Math.min(10, Math.max(0.01, asks.decay)) }
+          : {}),
+        ...(typeof asks.tune === "number"
+          ? { tune: Math.min(48, Math.max(-48, asks.tune)) }
+          : {}),
+      };
+      const { pad: held } = there;
+      return withChain(inside, there.id, (each) => ({
+        ...each,
+        pad: { ...held, sound: next },
+      }));
+    });
+
   const choke: DeviceChains["choke"] = (
     asked,
     rack,
@@ -842,6 +949,7 @@ export function createDeviceChains(options: {
       "unmap",
       "pad",
       "movePad",
+      "changePad",
       "choke",
     ],
     call: (action, args, origin) => {
@@ -875,6 +983,8 @@ export function createDeviceChains(options: {
           return pad(a, b, c, d, origin);
         case "movePad":
           return movePadOn(a, b, c, d, origin);
+        case "changePad":
+          return changePad(a, b, c, d, origin);
         case "choke":
           return choke(a, b, c, d, origin);
         default:
@@ -894,6 +1004,7 @@ export function createDeviceChains(options: {
     add,
     addChain,
     agent,
+    changePad,
     begin: (origin = {}) =>
       tracks.begin({ ...origin, reason: origin.reason ?? "drag" }),
     choke,

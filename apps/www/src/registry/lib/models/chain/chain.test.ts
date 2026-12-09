@@ -266,3 +266,44 @@ describe("the device chains of the tracks", () => {
     ).toEqual([{ device: "Compressor", id: "compressor-1", on: true }]);
   });
 });
+
+describe("inside a rack", () => {
+  it("adds a device into a rack's chain, moves it there, and refuses an instrument in an effect rack", () => {
+    const { chains } = setup();
+    chains.add("drums", "audioui.compressor");
+    const grouped = chains.group("drums", ["compressor-1"]);
+    const rackId = String((grouped as Record<string, unknown>).id);
+    const chainId = chains.devices("drums")[0]?.rack?.chains[0]?.id ?? "";
+    const added = chains.add("drums", "audioui.compressor", {
+      chain: chainId,
+      index: 0,
+      rack: rackId,
+    });
+    expect(added).toMatchObject({ id: "compressor-2", ok: true });
+    const inside = () =>
+      ids(chains.devices("drums")[0]?.rack?.chains[0]?.devices ?? []);
+    expect(inside()).toEqual(["compressor-2", "compressor-1"]);
+    chains.move("drums", "compressor-2", 1);
+    expect(inside()).toEqual(["compressor-1", "compressor-2"]);
+    expect(
+      chains.add("keys", "audioui.poly-synth", {
+        chain: chainId,
+        rack: rackId,
+      }).ok
+    ).toBe(false);
+  });
+
+  it("changes a drum pad's sound, its tune and its decay held to their ranges", () => {
+    const { chains } = setup();
+    chains.add("keys", DRUM_RACK_DEVICE);
+    const rack = chains.devices("keys")[0];
+    const kick = rack?.rack?.chains[0]?.id ?? "";
+    chains.changePad("keys", rack?.id, kick, { decay: 40, tune: 3 });
+    expect(
+      chains.devices("keys")[0]?.rack?.chains[0]?.pad?.sound
+    ).toMatchObject({
+      decay: 10,
+      tune: 3,
+    });
+  });
+});

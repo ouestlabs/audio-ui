@@ -3192,6 +3192,11 @@
         "summary": "A chain with `device` at `index`, or at its end: an instrument goes first, in place of the one there was, and no effect goes before it."
       },
       {
+        "kind": "function",
+        "name": "moveDevice",
+        "summary": "A chain with the device `id` moved to `to` in the list that holds it, a rack's chain too; the same chain when it is not there."
+      },
+      {
         "kind": "const",
         "name": "withChain",
         "summary": "A rack with the chain `id` changed."
